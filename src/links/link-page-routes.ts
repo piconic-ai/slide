@@ -116,15 +116,22 @@ function show(c: C, target: LinkTarget, page: Shown) {
  * The page of the event the address stands for, as `/events/:id` shows it,
  * or null when there is no event or it has no public talk. The page of an
  * event has one path (`eventRest`): asked at another, the answer moves there.
+ * What the viewer muted or blocked leaves talks out of the page, never the
+ * event out of its path: an event whose public talks are all hidden from
+ * this viewer answers as an address no one gathered, at its own address,
+ * and does not move to the page of another event (F45-AC15).
  */
 async function eventPage(c: C, sent: string, target: LinkTarget) {
   const viewer = (await currentOwner(c))?.userId ?? null
   for (const id of await findEventIdsByKey(c.env.DB, eventKeysOf(target))) {
     const read = await readEventPage(c.env.DB, id, viewer)
-    if (!read) continue
-    return target.eventRest !== null && sent !== target.eventRest
-      ? c.redirect(PREFIX + target.eventRest, 301)
-      : shownEvent(c, target, read)
+    // The event is there when anyone can see a talk of it, not only this viewer.
+    const public_ =
+      read ?? (viewer === null ? null : await readEventPage(c.env.DB, id, null))
+    if (!public_) continue
+    if (target.eventRest !== null && sent !== target.eventRest)
+      return c.redirect(PREFIX + target.eventRest, 301)
+    return read ? shownEvent(c, target, read) : missing(c, target)
   }
   return null
 }
