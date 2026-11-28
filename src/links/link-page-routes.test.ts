@@ -2,8 +2,9 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { events, lumaEventAliases } from '../db/schema'
+import { accounts, blocks, events, lumaEventAliases } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { seedTalkLink } from '../communities/test-communities'
 import { eventRefOf } from '../events/event-url'
 import { resetFeeds } from '../feeds/test-feeds'
 import {
@@ -281,6 +282,42 @@ test('F45-AC35: Given no event kept with www., When the www. path opens, Then it
   expect(written.status).toBe(301)
   expect(written.headers.get('Location')).toBe('/link/example.com/conf')
   expect((await open('/link/example.com/conf')).status).toBe(200)
+})
+
+test('F45-AC15: Given events of another site kept with and without www. by two authors, When a viewer who blocked the author of the www. one opens its address, Then the page of that event stays there with none of its talks, and does not move to the other event; others still see the talk', async () => {
+  await drizzle(db)
+    .insert(accounts)
+    .values({ user_id: '2', handle: 'bob', created_at: 1 })
+  await seedPublic(db, 'with-www', 100, 'with-www', '2')
+  await seedTalkLink(db, {
+    deckId: 'with-www',
+    url: 'https://www.example.com/conf',
+    owner: '2',
+  })
+  await seedEventOfAnotherSite('without', 'https://example.com/conf')
+  await drizzle(db)
+    .insert(blocks)
+    .values({ blocker_user_id: OWNER_ID, blocked_user_id: '2', created_at: 1 })
+
+  const hidden = await open('/link/www.example.com/conf', { Cookie: owner })
+  expect(hidden.status).toBe(200)
+  expect(hidden.headers.get('Location')).toBeNull()
+  const hiddenBody = await flat(hidden)
+  expect(hiddenBody).not.toContain('<span class="deck-name">with-www</span>')
+  expect(hiddenBody).not.toContain('<span class="deck-name">without</span>')
+  // Written another way, it moves to its own path, as it does for anyone.
+  const written = await open(
+    '/link/https://www.example.com/conf/?utm_source=x',
+    { Cookie: owner },
+  )
+  expect(written.status).toBe(301)
+  expect(written.headers.get('Location')).toBe('/link/www.example.com/conf')
+  expect((await open('/link/example.com/conf', { Cookie: owner })).status).toBe(
+    200,
+  )
+  const other = await open('/link/www.example.com/conf')
+  expect(other.status).toBe(200)
+  expect(await flat(other)).toContain('<span class="deck-name">with-www</span>')
 })
 
 test('F45-AC12: Given an event of another site kept with www. whose only slide is a draft, When the www. path opens, Then it moves like an address no one wrote', async () => {
