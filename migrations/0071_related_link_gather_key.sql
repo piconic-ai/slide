@@ -62,10 +62,17 @@ keys AS (
     ), '') AS gather_key
   FROM ruled
 )
-UPDATE related_links SET gather_key = coalesce(
-  (SELECT gather_key FROM keys WHERE keys.id = related_links.id),
-  normalized_url
-);
+-- A compared form whose host still starts with www. was written with www.
+-- more than once. gatherKeyOf drops them all and then applies the site's
+-- rule, which SQL here does not do, so such a link gets no key: it is
+-- gathered with no other until a later migration builds its key.
+UPDATE related_links SET gather_key = CASE
+  WHEN substr(normalized_url, 9, 4) = 'www.' THEN NULL
+  ELSE coalesce(
+    (SELECT gather_key FROM keys WHERE keys.id = related_links.id),
+    normalized_url
+  )
+END;
 
 WITH
 -- The address after https:// and before #.

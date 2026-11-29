@@ -298,6 +298,57 @@ test('F20-AC21: Given a public slide already in a community, When a later follow
   expect(await told()).toEqual([])
 })
 
+test('F20-AC21: F30-AC65: Given a public slide whose event of another site is written with a port, When its kind becomes article, Then it joins the community of the host and the follower is told', async () => {
+  await seedCommunity(database, {
+    id: 62,
+    handle: 'example',
+    name: 'Example',
+    links: ['https://example.com/'],
+    creator: OWNER_ID,
+  })
+  await followAs(BOB, 62)
+  await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
+  // As an event, the link is matched by its event's host, which keeps the
+  // port: no community holds example.com:8443.
+  await post('/my/slides/talk/links', {
+    kind: 'event',
+    url: 'https://example.com:8443/meetup',
+    title: '',
+  })
+  expect(await told()).toEqual([])
+  const [link] = await db.all<{ id: string }>(
+    sql`SELECT id FROM related_links WHERE deck_id = 'talk'`,
+  )
+  // As an article, it is matched by the host it was written with.
+  await post('/my/slides/talk/links/kinds', { [`kind-${link!.id}`]: 'article' })
+  expect(await told()).toEqual([
+    { to: BOB, kind: 'community_published', community: 62, deck: 'talk' },
+  ])
+})
+
+test("F20-AC21: Given a public slide already in a community by a link, When a later follower exists and the link's kind changes while it stays in the community, Then the later follower is not told", async () => {
+  await seedCommunity(database, {
+    id: 62,
+    handle: 'example',
+    name: 'Example',
+    links: ['https://example.com/'],
+    creator: OWNER_ID,
+  })
+  await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
+  await post('/my/slides/talk/links', {
+    kind: 'article',
+    url: 'https://example.com/meetup',
+    title: '',
+  })
+  await followAs(BOB, 62)
+  const [link] = await db.all<{ id: string }>(
+    sql`SELECT id FROM related_links WHERE deck_id = 'talk'`,
+  )
+  for (const kind of ['other', 'event', 'video'])
+    await post('/my/slides/talk/links/kinds', { [`kind-${link!.id}`]: kind })
+  expect(await told()).toEqual([])
+})
+
 test('F20-AC21: Given a draft, and a slide paused before it was ever public, When an event link is added, Then nobody is told', async () => {
   await followAs(BOB)
   await draft('talk', null)
