@@ -213,6 +213,19 @@ test("F45-AC34: Given the footer's switch of a /link/ page, When followed, Then 
   expect(response.headers.get('Set-Cookie')).toMatch(/^language=en;/)
 })
 
+test("F45-AC34: Given the footer's switch of the page of an event of another site kept with www., When followed, Then the reader is sent back to that event's page, www. and all", async () => {
+  const response = await open(
+    `/link?to=${encodeURIComponent('/link/www.example.com/conf')}&lang=en`,
+  )
+  expect(response.status).toBe(302)
+  expect(response.headers.get('Location')).toBe('/link/www.example.com/conf')
+  // Any other way of writing an address goes to its one path.
+  const other = await open(
+    `/link?to=${encodeURIComponent('/link/www.example.com/conf/')}&lang=en`,
+  )
+  expect(other.headers.get('Location')).toBe('/link/example.com/conf')
+})
+
 test.each([
   '',
   '?lang=en',
