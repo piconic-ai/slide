@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { recordFrom } from '../metrics/record-routes'
 import { ERROR_PAGE_POLICY, errorPage } from '../site/error-pages'
 import { langOf } from '../site/lang'
-import { linkPagePath, parseLinkPath } from './link-address'
+import { linkTargetOf, parseLinkPath } from './link-address'
 
 type C = Context<{ Bindings: Env }>
 
@@ -57,5 +57,10 @@ linkPageRoutes.get('/link', (c) => {
     ? parseLinkPath(to.slice(PREFIX.length))
     : null
   if (!read || read.kind === 'refused') return refused(c)
-  return c.redirect(linkPagePath(read.url), 302)
+  // The page of an event of another site has the address as written as its
+  // path (`www.` and all): a `to` written that way goes back there, so the
+  // switch keeps the reader on that event; any other goes to the one path.
+  const target = linkTargetOf(read.url)
+  const asWritten = to.slice(PREFIX.length) === target.eventRest
+  return c.redirect(PREFIX + (asWritten ? target.eventRest : target.rest), 302)
 })
