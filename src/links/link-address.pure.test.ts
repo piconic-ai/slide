@@ -69,7 +69,7 @@ const REFUSED: readonly string[] = [
   'https%3A%2F%2F%ZZ',
   'https%3A%2F%2Fexam%0Aple.com',
   'exam ple.com/a',
-  `example.com/${'a'.repeat(1981)}`,
+  `example.com/${'a'.repeat(2013)}`,
 ]
 
 describe('parseLinkPath and linkTargetOf', () => {
@@ -97,11 +97,34 @@ describe('parseLinkPath and linkTargetOf', () => {
     },
   )
 
-  test('F45-AC13: Given an address of exactly 2000 characters, When it is read, Then it is kept, and one more character is refused', () => {
-    const rest = `example.com/${'a'.repeat(1980)}`
-    expect(`https://${rest}`).toHaveLength(2000)
+  test('F45-AC13: Given an address of exactly 2032 characters, the longest a related link and a site rule make, When it is read, Then it is kept, and one more character is refused', () => {
+    const rest = `example.com/${'a'.repeat(2012)}`
+    expect(`https://${rest}`).toHaveLength(2032)
     expect(canonical(rest)).toBe(rest)
     expect(canonical(`${rest}a`)).toBe('refused')
+  })
+
+  test.each([
+    ['youtu.be/ID?list=', 'youtube.com/watch?list='],
+    ['nico.ms/sm9?x=', 'nicovideo.jp/watch/sm9?x='],
+  ])(
+    'F45-AC31: F45-AC13: Given a 2000-character related link of %s, which a site rule makes longer, When its canonical form is read again, Then it is kept as it is',
+    (start, canonicalStart) => {
+      const written = `https://${start}`
+      const href = written + 'a'.repeat(2000 - written.length)
+      expect(href).toHaveLength(2000)
+      const rest = canonical(href)
+      expect(rest.startsWith(canonicalStart)).toBe(true)
+      expect(`https://${rest}`.length).toBeGreaterThan(2000)
+      expect(canonical(rest)).toBe(rest)
+    },
+  )
+
+  test('F45-AC13: Given an address whose canonical form would be too long to read, When it is read, Then it is refused, and so no path that cannot be read again is made', () => {
+    const written = 'https://youtu.be/ID?list='
+    const href = written + 'a'.repeat(2032 - written.length)
+    expect(href).toHaveLength(2032)
+    expect(canonical(href)).toBe('refused')
   })
 
   test('F45-AC13: Given a host and its port, When it is read, Then it is not taken for another scheme', () => {
