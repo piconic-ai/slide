@@ -7,7 +7,22 @@ import { comparedUrlOf } from './normalize'
  * "event" are gathered by the key of their event instead
  * (`src/events/event-url.ts`). `href` is an address as parseHttpsUrl keeps it.
  */
-export const gatherKeyOf = (href: string): string =>
+export function gatherKeyOf(href: string): string {
+  // One step drops only one leading `www.`, and the site of a host is found
+  // only once it has none (`www.www.youtube.com`), so the steps go on until
+  // the key stays as it is: the key saved for a link is the one its page
+  // looks up (`linkTargetOf`). A step that changes the key makes it shorter
+  // or is one of the few site rules, so the bound is never reached.
+  let key = gatheredOnce(href)
+  for (let step = href.length / 'www.'.length + 12; step > 0; step -= 1) {
+    const next = gatheredOnce(key)
+    if (next === key) break
+    key = next
+  }
+  return key
+}
+
+const gatheredOnce = (href: string): string =>
   comparedUrlOf(href, (site) => site?.gatheredWithout ?? [])
 
 /**
