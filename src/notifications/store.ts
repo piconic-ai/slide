@@ -112,6 +112,7 @@ export async function notifyCommunityPublished(
     deckId,
     now,
     linkId,
+    exceptCommunities,
   }: Readonly<{
     deckId: string
     now: number
@@ -123,8 +124,21 @@ export async function notifyCommunityPublished(
      * publication.
      */
     linkId?: string
+    /**
+     * Communities the link was already in before the change that calls
+     * this: their followers were told, or followed after, so they are not
+     * told again.
+     */
+    exceptCommunities?: readonly number[]
   }>,
 ) {
+  const except =
+    exceptCommunities === undefined || exceptCommunities.length === 0
+      ? sql`1`
+      : sql`${communityFollows.community_id} NOT IN (${sql.join(
+          exceptCommunities.map((id) => sql`${id}`),
+          sql`, `,
+        )})`
   await drizzle(database).run(sql`
     INSERT INTO ${notifications} (id, recipient_user_id, kind, actor_user_id, deck_id, community_id, created_at)
     SELECT lower(hex(randomblob(16))), recipient, 'community_published', author, deck, community, ${now}
@@ -140,6 +154,7 @@ export async function notifyCommunityPublished(
         AND ${deployments.deck_id} = ${decks.id}
         AND ${deployments.state} = 'ready'
       WHERE ${decks.id} = ${deckId}
+        AND ${except}
         AND ${
           linkId === undefined
             ? sql`1`
@@ -166,7 +181,12 @@ export async function notifyCommunityPublished(
  */
 export async function notifyCommunityPublishedQuietly(
   database: D1Database,
-  input: Readonly<{ deckId: string; now: number; linkId?: string }>,
+  input: Readonly<{
+    deckId: string
+    now: number
+    linkId?: string
+    exceptCommunities?: readonly number[]
+  }>,
 ) {
   try {
     await notifyCommunityPublished(database, input)

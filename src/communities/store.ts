@@ -323,6 +323,23 @@ export const linkInCommunity = (
 ): SQL => sql`${linkId} IN (${linksIn(communityId, 'id')})`
 
 /**
+ * The communities a related link is in now (`linkInCommunity`): what a
+ * change of its kind compares, so that only the communities the change puts
+ * the slide into are told of it (F20-AC21).
+ */
+export async function listLinkCommunityIds(
+  database: D1Database,
+  linkId: string,
+): Promise<readonly number[]> {
+  const rows = await drizzle(database)
+    .select({ id: communities.id })
+    .from(communities)
+    .where(linkInCommunity(communities.id, sql`${linkId}`))
+    .all()
+  return rows.map((row) => row.id)
+}
+
+/**
  * The slides in a community, as a condition on `decks.id` (F30-AC65): those
  * with a related link in it, of any kind. The one definition every list of a
  * community's slides reads: its tab of slides, the follow feeds, the profile
