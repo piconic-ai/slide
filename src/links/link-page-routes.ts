@@ -131,7 +131,11 @@ async function eventPage(c: C, sent: string, target: LinkTarget) {
     if (!public_) continue
     if (target.eventRest !== null && sent !== target.eventRest)
       return c.redirect(PREFIX + target.eventRest, 301)
-    return read ? shownEvent(c, target, read) : missing(c, target)
+    // Hidden from this viewer: the answer stays at the event's own address,
+    // in its text and in the language switch.
+    return read
+      ? shownEvent(c, target, read)
+      : missing(c, { ...target, rest: target.eventRest ?? target.rest })
   }
   return null
 }

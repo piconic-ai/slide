@@ -155,7 +155,7 @@ test.each([
   '/link/https://user:pw@example.com/secret-word',
   '/link/https://exa mple.com/secret-word',
   '/link/https%3A%2F%2Fexample.com%2Fsecret-word%ZZ',
-  `/link/example.com/secret-word/${'a'.repeat(2000)}`,
+  `/link/example.com/secret-word/${'a'.repeat(2100)}`,
   '/link/',
 ])(
   'F45-AC13: Given %s, which is not an https address to read, When opened, Then it answers the common 404 and what was written is in no text and no href',
@@ -315,7 +315,15 @@ test('F45-AC15: Given events of another site kept with and without www. by two a
   const hidden = await open('/link/www.example.com/conf', { Cookie: owner })
   expect(hidden.status).toBe(404)
   expect(hidden.headers.get('Location')).toBeNull()
-  expect(await flat(hidden)).not.toContain('without')
+  const hiddenBody = await flat(hidden)
+  expect(hiddenBody).not.toContain('without')
+  // The answer names the event's own address, in its text and in where the
+  // language switch goes back to, not the one without www.
+  expect(hiddenBody).toContain(
+    '<p class="link-missing-address">https://www.example.com/conf</p>',
+  )
+  expect(hiddenBody).toContain(encodeURIComponent('/link/www.example.com/conf'))
+  expect(hiddenBody).not.toContain(encodeURIComponent('/link/example.com/conf'))
   // Written another way, it moves to its own path, as it does for anyone.
   const written = await open(
     '/link/https://www.example.com/conf/?utm_source=x',
