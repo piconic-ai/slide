@@ -27,6 +27,8 @@ const EXAMPLES = [
   'https://example.com/a?t=1&from=2#t=3',
   'https://example.com/a?utm_source=x&t=1',
   'https://www.www.youtube.com/watch?v=dQw4w9WgXcQ&t=1',
+  'https://www.www.example.com/a',
+  'https://www.www.youtu.be/dQw4w9WgXcQ?t=1',
   'https://例え.jp/a?t=1',
   'https://WWW.例え.JP./ü?q=ü',
   'https://pieceofcake.connpass.com/event/300000/?t=1&from=2',
@@ -132,10 +134,21 @@ test('F45-AC5, F45-AC23: Given links kept before the gathering key existed, When
   expect(kept.slice(0, -1)).toEqual(
     hrefs.map((url) => ({
       url,
-      key: gatherKeyOf(url),
+      // An address written with www. more than once gets its key later; any
+      // other gets the very key a new link of it would.
+      key: new URL(normalizedUrlOf(url)).hostname.startsWith('www.')
+        ? null
+        : gatherKeyOf(url),
       host: linkHostOf(url),
     })),
   )
+  // Only the addresses written with www. more than once wait for their key.
+  expect(
+    kept
+      .filter((row) => row.key === null)
+      .map((row) => row.url)
+      .filter((url) => !/^https:\/\/(?:www\.){2,}/iu.test(url)),
+  ).toEqual(['https://Example.com/'])
   expect(kept.at(-1)).toMatchObject({ key: null, host: 'example.com' })
   // The pairs the spec names end up with one key.
   const keyOf = (url: string) => kept.find((row) => row.url === url)?.key
