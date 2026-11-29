@@ -155,7 +155,7 @@ test.each([
   '/link/https://user:pw@example.com/secret-word',
   '/link/https://exa mple.com/secret-word',
   '/link/https%3A%2F%2Fexample.com%2Fsecret-word%ZZ',
-  `/link/example.com/secret-word/${'a'.repeat(2000)}`,
+  `/link/example.com/secret-word/${'a'.repeat(2100)}`,
   '/link/',
 ])(
   'F45-AC13: Given %s, which is not an https address to read, When opened, Then it answers the common 404 and what was written is in no text and no href',
@@ -211,6 +211,19 @@ test("F45-AC34: Given the footer's switch of a /link/ page, When followed, Then 
     '/link/example.com/a?b=1&lang=ja',
   )
   expect(response.headers.get('Set-Cookie')).toMatch(/^language=en;/)
+})
+
+test("F45-AC34: Given the footer's switch of the page of an event of another site kept with www., When followed, Then the reader is sent back to that event's page, www. and all", async () => {
+  const response = await open(
+    `/link?to=${encodeURIComponent('/link/www.example.com/conf')}&lang=en`,
+  )
+  expect(response.status).toBe(302)
+  expect(response.headers.get('Location')).toBe('/link/www.example.com/conf')
+  // Any other way of writing an address goes to its one path.
+  const other = await open(
+    `/link?to=${encodeURIComponent('/link/www.example.com/conf/')}&lang=en`,
+  )
+  expect(other.headers.get('Location')).toBe('/link/example.com/conf')
 })
 
 test.each([
@@ -305,6 +318,9 @@ test('F45-AC15: Given events of another site kept with and without www. by two a
   const hiddenBody = await flat(hidden)
   expect(hiddenBody).not.toContain('<span class="deck-name">with-www</span>')
   expect(hiddenBody).not.toContain('<span class="deck-name">without</span>')
+  // The language switch goes back to the event's own address.
+  expect(hiddenBody).toContain(encodeURIComponent('/link/www.example.com/conf'))
+  expect(hiddenBody).not.toContain(encodeURIComponent('/link/example.com/conf'))
   // Written another way, it moves to its own path, as it does for anyone.
   const written = await open(
     '/link/https://www.example.com/conf/?utm_source=x',

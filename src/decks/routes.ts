@@ -29,6 +29,7 @@ import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 import { kindedOf, parseLinkInput, parseLinkRefusal } from '../links/link'
 import { addLink, listLinks, removeLink, setLinkKind } from '../links/store'
+import { listLinkCommunityIds } from '../communities/store'
 import { notifyCommunityPublishedQuietly } from '../notifications/store'
 import { readCalendarsForEventSoon, waitUntilOf } from '../feeds/reader-routes'
 import { kindChanges } from '../links/kind-changes'
@@ -300,6 +301,11 @@ deckForms.post('/:deck/links/kinds', csrf(), requireOwner, async (c) => {
   for (const change of changes.changes) {
     const kinding = kindedOf(change.kind, change.url)
     if (!kinding) continue
+    // A change of kind can move the link between being matched by its event
+    // and by the host it was written with (`URL.host` keeps a port, the
+    // written host does not), so it may bring the slide into a community it
+    // was not in, whatever the new kind.
+    const before = await listLinkCommunityIds(c.env.DB, change.id)
     const changed = await setLinkKind(c.env.DB, {
       deckId: deck.id,
       ownerUserId,
@@ -307,16 +313,16 @@ deckForms.post('/:deck/links/kinds', csrf(), requireOwner, async (c) => {
       kinding,
       now: now(),
     })
-    // Only a link that becomes an event may bring the slide into a community
-    // it was not in: any other kind is matched by its host, as it was before.
-    if (changed === 'changed' && kinding.kind === 'event') {
-      await notifyCommunityPublishedQuietly(c.env.DB, {
-        deckId: deck.id,
-        now: now(),
-        linkId: change.id,
-      })
+    if (changed !== 'changed') continue
+    // Only the communities the link was not in before are told.
+    await notifyCommunityPublishedQuietly(c.env.DB, {
+      deckId: deck.id,
+      now: now(),
+      linkId: change.id,
+      exceptCommunities: before,
+    })
+    if (kinding.kind === 'event')
       await readCalendarsForEventSoon(c.env, waitUntilOf(c), kinding.event)
-    }
   }
   return c.redirect(`/my/slides/${deck.slug}#links`, 303)
 })
