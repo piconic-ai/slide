@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { gatherKeyOf, linkHostOf } from './gather'
+import { linkTargetOf } from './link-address'
 import { normalizedUrlOf } from './normalize'
 
 const keyOf = (address: string) => gatherKeyOf(new URL(address).href)
@@ -11,6 +12,20 @@ const expectApart = (...addresses: string[]) =>
   expect(new Set(addresses.map(keyOf)).size).toBe(addresses.length)
 
 describe('gatherKeyOf', () => {
+  test.each([
+    ['https://www.www.example.com/a', 'https://example.com/a'],
+    [
+      'https://www.www.youtube.com/watch?v=ID&t=5',
+      'https://youtube.com/watch?v=ID',
+    ],
+  ])(
+    'F45-AC23: Given %s, with www. written twice, When it is gathered, Then its key is the one its page looks up',
+    (address, key) => {
+      expect(keyOf(address)).toBe(key)
+      expect(linkTargetOf(new URL(address).href).gatherKey).toBe(key)
+    },
+  )
+
   test('F45-AC5: Given YouTube addresses of one video that differ in t, When they are gathered, Then they have one key, though they are compared as two links', () => {
     expectGathered(
       'https://youtu.be/ID?t=30',
