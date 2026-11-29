@@ -31,8 +31,19 @@ export type LinkTarget = Readonly<{
   gatherKey: string
 }>
 
-/** The longest address read, as a related link keeps it (F27). */
+/** The longest address a related link keeps (F27). */
 const MAX_LENGTH = 2000
+/**
+ * The most characters a site rule adds to an address on its way to the
+ * canonical form: `youtu.be/ID` becomes `youtube.com/watch?v=ID` (12 more)
+ * and `nico.ms/sm1` becomes `nicovideo.jp/watch/sm1` (11 more).
+ */
+const MOST_ADDED = 32
+/**
+ * The longest address read after `/link/`, written or canonical: the page of
+ * any related link has a path, and that path is read again as it is.
+ */
+const MAX_READ = MAX_LENGTH + MOST_ADDED
 const ENCODED = /^https?%3a/iu
 const HTTP_SCHEME = /^https?:\/{0,2}/iu
 const SCHEME = /^[a-z][a-z0-9+.-]*:/iu
@@ -65,8 +76,9 @@ function parsed(address: string): URL | null {
  * them, never decoded by the router) as an https address. The address may be
  * written with `https://`, `http://`, `https:/`, without a scheme, or wholly
  * `%`-encoded (F45-AC31). Any other scheme, a user name or password, an
- * address that cannot be read and one longer than a related link may be are
- * refused (F45-AC13). What follows `#` is left out (F45-AC32).
+ * address that cannot be read and one too long to read (MAX_READ, written
+ * or in its canonical form) are refused (F45-AC13). What follows `#` is left
+ * out (F45-AC32).
  */
 export function parseLinkPath(rest: string): LinkPath {
   const text = ENCODED.test(rest) ? decoded(rest) : rest
@@ -75,8 +87,11 @@ export function parseLinkPath(rest: string): LinkPath {
   if (SCHEME.test(address) && !HOST_AND_PORT.test(address)) return REFUSED
   const url = parsed(`https://${address}`)
   if (!url || url.username !== '' || url.password !== '') return REFUSED
-  if (EMPTY_LABEL.test(url.hostname) || url.href.length > MAX_LENGTH)
+  if (EMPTY_LABEL.test(url.hostname) || url.href.length > MAX_READ)
     return REFUSED
+  // The canonical form is read again when the page is moved to it, so an
+  // address whose canonical form could not be read is refused here.
+  if (settledKeyOf(url.href).length > MAX_READ) return REFUSED
   return { kind: 'address', url: url.href }
 }
 
@@ -87,11 +102,11 @@ const keyOf = (href: string) =>
 /**
  * The most steps the key of an address can need. A step that changes the key
  * either drops one leading `www.` (four characters of an address no longer
- * than MAX_LENGTH) or is one of the few that turn the compared form into the
+ * than MAX_READ) or is one of the few that turn the compared form into the
  * key of an event, so this bound is never reached; it only shows that the
  * loop ends.
  */
-const MAX_STEPS = MAX_LENGTH / 'www.'.length + 12
+const MAX_STEPS = MAX_READ / 'www.'.length + 12
 
 /**
  * The key no further step changes. One step is not always enough: the
