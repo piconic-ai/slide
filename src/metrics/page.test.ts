@@ -138,7 +138,9 @@ test('F40-AC18: Given counts outside the twelve weeks, When the page is opened, 
 })
 
 test('F40-AC18: Given the languages of one event on a day, When the page is opened, Then they are added into one count', async () => {
-  const day = dayOf(NOW - 86400)
+  // The Monday of the newest week is always in that week, and never after
+  // today. Yesterday is in the previous week when today is a Monday.
+  const day = weeks[weeks.length - 1]!.start
   for (const lang of ['ja', 'en'] as const)
     await db.insert(metricDaily).values({
       day,
