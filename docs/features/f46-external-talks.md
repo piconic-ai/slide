@@ -106,7 +106,14 @@
 - だれでもコミュニティを作れるので、スライドでない URL を並べる場所にも使える。
 - 管理者が、回ごとに足す作業を続けるかは、分からない。エージェントを使う管理者がどれだけいるかの数字も、持っていない。
 
+### プレイヤーの URL (F46-AC13〜F46-AC15)
+
+2026-11-30 に Speaker Deck の公開資料を 2 本、Docswell の公開資料を 3 本開き、共有用の埋め込みコードを確かめた。
+
+- Speaker Deck は「Share」の「Copy iframe code」でコピーする `iframe` の `src` を読む。受け取る形は `https://speakerdeck.com/player/<ID>` で、ID は小文字の 16 進数 32 桁。埋め込みコードから保存するのは、この URL だけである。[Introduce Sub::Meta](https://speakerdeck.com/kfly8/introduce-sub-meta)、[Perlの生きのこり](https://speakerdeck.com/kfly8/perlnosheng-kinokori) で確認した。
+- Docswell の「埋め込む」欄では、`docswell.com` と `www.docswell.com` の公開 URL (`/s/<ユーザー>/<ID>-<題名部分>`) の ID が、コードの `data-src` にも使われていた。ID は大文字の英字と数字からなる 6 文字。公開 URL からこの ID を取り出して `https://www.docswell.com/slide/<ID>/embed` を作る。この形から ID を取り出せない資料には、元のサイトへ進むリンクを出す。[オルグ 会社案内](https://www.docswell.com/s/org-net_Araki/ZPG341-company_profile_org)、[AI・IT支援サービス](https://www.docswell.com/s/hrapp/ZE1LVG-6)、[Docswell（ドクセル）はじめました](https://docswell.com/s/ku-suke/LK7J5V-hello-docswell) で確認した。最後の資料は共有欄の URL にも `www` がないが、同じ ID のプレイヤーを `www.docswell.com` で開けた。
+- プレイヤーの URL は上記の HTTPS の origin とパスに限り、ユーザー名、パスワード、クエリ、フラグメントを含むものは理由を出して断る。
+
 ## 未決事項
 
 - F46-AC13、F46-AC14、F46-AC16: プレイヤーを開くと、読者のブラウザが、元のサービスと直接通信する。プライバシーポリシーと「外部への送信」の文面([利用規約とプライバシーポリシーを読む](f34-legal-pages.md))を、依頼者が直す。直すまで、プレイヤーを開く部分は、本番に出さない。
-- F46-AC14、F46-AC15: Speaker Deck のプレイヤーの URL の形と、埋め込みコードから読む方法。Docswell のプレイヤーの URL の作り方。実装の最初に、実物で確かめて、この文書に書く。
