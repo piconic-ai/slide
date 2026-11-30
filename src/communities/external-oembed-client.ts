@@ -1,4 +1,5 @@
 import { resolve4, resolve6 } from 'node:dns/promises'
+import { revealPresentation } from './external-reveal'
 import {
   frameSource,
   headerEndpoints,
@@ -75,13 +76,68 @@ async function readText(response: Response, limit: number, prefix: boolean) {
 
 class RefusedDestination extends Error {}
 
+type PublicSource = { sourceUrl: string; sourceFormat?: 'reveal' }
+type Resource = { url: URL; response: Response }
+
+async function advertisedPlayer(
+  page: Resource,
+  get: (url: string, accept: string) => Promise<Resource>,
+  destination: (url: string) => Promise<URL>,
+  onSource: (source: PublicSource) => void,
+) {
+  const tried = new Set<string>()
+  async function tryPlayer(
+    endpoint: string | undefined,
+    format: 'json' | 'xml',
+  ) {
+    if (!endpoint) return null
+    const key = format + ':' + endpoint
+    if (tried.has(key)) return null
+    tried.add(key)
+    try {
+      const { url, response } = await get(
+        endpoint,
+        format === 'json'
+          ? 'application/json, application/json+oembed'
+          : 'text/xml, application/xml',
+      )
+      const body = await readText(response, MAX_OEMBED, false)
+      const source =
+        format === 'json'
+          ? frameSource(JSON.parse(body), url.href)
+          : xmlFrameSource(body, url.href)
+      return source ? (await destination(source)).href : null
+    } catch {
+      return null
+    }
+  }
+  const header = headerEndpoints(
+    page.response.headers.get('Link') ?? '',
+    page.url.href,
+  )
+  const headerPlayer = await tryPlayer(header.json, 'json')
+  if (headerPlayer) {
+    await page.response.body?.cancel()
+    return headerPlayer
+  }
+  const html = await readText(page.response, MAX_HTML, true).catch(() => '')
+  if (revealPresentation(html))
+    onSource({ sourceUrl: page.url.href, sourceFormat: 'reveal' })
+  const markup = htmlEndpoints(html, page.url.href)
+  return (
+    (await tryPlayer(markup.json, 'json')) ??
+    (await tryPlayer(header.xml, 'xml')) ??
+    (await tryPlayer(markup.xml, 'xml'))
+  )
+}
+
 async function discover(
   slideUrl: string,
   publicOrigin: string,
   contentOrigin: string,
   network: DiscoveryNetwork,
   signal: AbortSignal,
-  onSource: (url: string) => void,
+  onSource: (source: PublicSource) => void,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
@@ -128,43 +184,21 @@ async function discover(
     .trim()
     .toLowerCase()
   const html = type === 'text/html' || type === 'application/xhtml+xml'
-  if (!html && type && /^[\w.+-]+\/[\w.+-]+$/.test(type))
+  if (!html && type && /^[\w.+-]+\/[\w.+-]+$/.test(type)) {
+    // Classify the source immediately, including when the producer stalls on cancellation.
+    void page.response.body?.cancel().catch(() => {})
     throw new RefusedDestination()
-  onSource(page.url.href)
+  }
+  onSource({ sourceUrl: page.url.href })
   if (!html) {
     await page.response.body?.cancel()
     return null
   }
-  const header = headerEndpoints(
-    page.response.headers.get('Link') ?? '',
-    page.url.href,
-  )
-  let links = header
-  if (header.json) await page.response.body?.cancel()
-  else {
-    const markup = htmlEndpoints(
-      await readText(page.response, MAX_HTML, true),
-      page.url.href,
-    )
-    links = { json: markup.json, xml: header.xml ?? markup.xml }
-  }
-  const endpoint = links.json ?? links.xml
-  if (!endpoint) return null
-  const { url, response } = await get(
-    endpoint,
-    links.json
-      ? 'application/json, application/json+oembed'
-      : 'text/xml, application/xml',
-  )
-  const body = await readText(response, MAX_OEMBED, false)
-  const source = links.json
-    ? frameSource(JSON.parse(body), url.href)
-    : xmlFrameSource(body, url.href)
-  return source ? (await destination(source)).href : null
+  return advertisedPlayer(page, get, destination, onSource)
 }
 
 type PlayerDiscovery =
-  | { sourceUrl: string; playerUrl: string | null }
+  | (PublicSource & { playerUrl: string | null })
   | { sourceUrl: null; playerUrl: null }
 
 export async function discoverExternalPlayer(
@@ -173,7 +207,7 @@ export async function discoverExternalPlayer(
   contentOrigin: string,
   network: DiscoveryNetwork = internet,
 ): Promise<PlayerDiscovery> {
-  let confirmedSource: string | undefined
+  let confirmedSource: PublicSource | undefined
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -196,11 +230,11 @@ export async function discoverExternalPlayer(
       ),
       timeout,
     ])
-    return { sourceUrl: confirmedSource ?? slideUrl, playerUrl }
+    return { ...(confirmedSource ?? { sourceUrl: slideUrl }), playerUrl }
   } catch (error) {
     if (!confirmedSource && error instanceof RefusedDestination)
       return { sourceUrl: null, playerUrl: null }
-    return { sourceUrl: confirmedSource ?? slideUrl, playerUrl: null }
+    return { ...(confirmedSource ?? { sourceUrl: slideUrl }), playerUrl: null }
   } finally {
     clearTimeout(timer)
     controller.abort()
