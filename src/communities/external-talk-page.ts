@@ -2,10 +2,17 @@ import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { communityActionPath } from './community'
 import { communityStyle } from './community-style'
-import type { ExternalTalkFields } from './external-talk-input'
+import type {
+  ExternalTalkFields,
+  ExternalTalkText,
+} from './external-talk-input'
 
 const text = messages({
   ja: {
+    edit: '編集',
+    editTitle: '外部のスライドを編集',
+    save: '保存する',
+    remove: '取り外す',
     add: '外部のスライドを足す',
     meetingUrl: '回の URL',
     url: 'スライドの URL',
@@ -23,6 +30,10 @@ const text = messages({
     },
   },
   en: {
+    edit: 'Edit',
+    editTitle: 'Edit external slide',
+    save: 'Save',
+    remove: 'Remove',
     add: 'Add an external slide',
     meetingUrl: 'Gathering URL',
     url: 'Slide URL',
@@ -57,6 +68,25 @@ export const externalAddLink = (
     >${text[lang].add}${community ? ` (${community})` : ''}</a
   >`
 
+const talkField = (
+  field: keyof ExternalTalkFields,
+  value: string,
+  lang: Lang,
+  invalid = false,
+) =>
+  html` <div class="field">
+    <label for="talk-${field}">${text[lang][field]}</label>
+    <input
+      id="talk-${field}"
+      name="${field}"
+      type="${field === 'url' || field === 'meetingUrl' ? 'url' : 'text'}"
+      value="${value}"
+      ${field === 'presenter' ? '' : 'required'}
+      ${invalid && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
+    />
+    ${invalid && html`<p class="field-error" id="talk-${field}-error" role="alert">${text[lang].problems[field]}</p>`}
+  </div>`
+
 export function externalAddBody(
   id: number,
   fields: ExternalTalkFields,
@@ -75,20 +105,50 @@ export function externalAddBody(
         action="${externalAddPath(id)}"
       >
         ${fromGathered && html`<input type="hidden" name="fromGathered" value="${fromGathered}" />`}
-        ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map(
-          (field) =>
-            html` <div class="field">
-              <label for="talk-${field}">${t[field]}</label>
-              <input
-                id="talk-${field}"
-                name="${field}"
-                type="${field === 'url' || field === 'meetingUrl' ? 'url' : 'text'}"
-                value="${fields[field]}"
-                ${field === 'presenter' ? '' : 'required'}
-              />
-            </div>`,
+        ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>
+          talkField(field, fields[field], lang),
         )}
         <button type="submit" class="button-primary">${t.add}</button>
+      </form>
+    </div>`
+}
+
+const talkAction = (id: number, talk: number, action: 'edit' | 'remove') =>
+  communityActionPath(id, `external-talks/${talk}/${action}`)
+
+export const externalEditLink = (id: number, talk: number, lang: Lang) =>
+  html`<a class="button-secondary" href="${talkAction(id, talk, 'edit')}"
+    >${text[lang].edit}</a
+  >`
+
+export const externalEditTitle = (lang: Lang) => text[lang].editTitle
+
+export function externalEditBody(
+  id: number,
+  talk: number,
+  fields: ExternalTalkText,
+  problem: keyof ExternalTalkText | null,
+  lang: Lang,
+) {
+  const t = text[lang]
+  return html`${communityStyle}
+    <div class="community-form-page">
+      <h1>${t.editTitle}</h1>
+      <form
+        method="post"
+        class="community-form"
+        action="${talkAction(id, talk, 'edit')}"
+      >
+        ${talkField('title', fields.title, lang, problem === 'title')}
+        ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
+        <button type="submit" class="button-primary">${t.save}</button>
+      </form>
+      <form
+        method="post"
+        class="community-form"
+        action="${talkAction(id, talk, 'remove')}"
+      >
+        <button type="submit" class="button-danger">${t.remove}</button>
       </form>
     </div>`
 }

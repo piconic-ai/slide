@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { communityAdmins, externalTalks } from '../db/schema'
+import { communityAdmins, externalTalks, lumaEventAliases } from '../db/schema'
 import { linkTargetOf } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
@@ -8,6 +8,7 @@ import {
   readableMeetingTalk,
   parseExternalTalk,
   type ExternalTalkFields,
+  type ExternalTalkText,
 } from './external-talk-input'
 import { externalMeeting } from './external-meeting-store'
 import {
@@ -21,6 +22,9 @@ type AddResult =
   | { kind: 'added'; id: number }
   | { kind: 'duplicate' }
   | { kind: 'full' }
+
+const isAdmin = (communityId: number, userId: string) =>
+  sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${communityId} AND ${communityAdmins.user_id} = ${userId})`
 
 export async function addExternalTalk(
   database: D1Database,
@@ -45,7 +49,7 @@ export async function addExternalTalk(
     database,
     fromGathered ? linkTargetOf(input.meetingUrl).gatherKey : input.meetingUrl,
   )
-  const admin = sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${input.communityId} AND ${communityAdmins.user_id} = ${input.addedBy})`
+  const admin = isAdmin(input.communityId, input.addedBy)
   const direct = meetingInCommunity(
     input.communityId,
     linkHostOf(input.meetingUrl),
@@ -120,3 +124,53 @@ export async function listMeetingTalks(
 }
 
 export type MeetingTalk = Awaited<ReturnType<typeof listMeetingTalks>>[number]
+
+export type ManagedTalk = Readonly<{
+  communityId: number
+  talkId: number
+  userId: string
+}>
+
+const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
+  and(
+    eq(externalTalks.id, talkId),
+    eq(externalTalks.community_id, communityId),
+    isAdmin(communityId, userId),
+  )
+
+export function readManagedTalk(database: D1Database, target: ManagedTalk) {
+  const key = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`
+  return drizzle(database)
+    .select({ title: externalTalks.title, presenter: externalTalks.presenter })
+    .from(externalTalks)
+    .leftJoin(
+      lumaEventAliases,
+      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
+    )
+    .where(and(managedRow(target), matchesStoredMeeting(key)))
+    .get()
+}
+
+export async function updateExternalTalk(
+  database: D1Database,
+  target: ManagedTalk,
+  fields: ExternalTalkText,
+) {
+  const result = await drizzle(database)
+    .update(externalTalks)
+    .set(fields)
+    .where(managedRow(target))
+    .run()
+  return result.meta.changes === 1
+}
+
+export async function removeExternalTalk(
+  database: D1Database,
+  target: ManagedTalk,
+) {
+  const result = await drizzle(database)
+    .delete(externalTalks)
+    .where(managedRow(target))
+    .run()
+  return result.meta.changes === 1
+}

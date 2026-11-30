@@ -8,7 +8,10 @@ export type ExternalTalkRow = Pick<
   'url' | 'title' | 'presenter'
 >
 
-export const externalTalkRows = (talks: readonly ExternalTalkRow[]) =>
+export const externalTalkRows = <T extends ExternalTalkRow>(
+  talks: readonly T[],
+  action?: (talk: T) => ReturnType<typeof html> | string,
+) =>
   html`<ul class="link-rows">
     ${talks.map(
       (talk) =>
@@ -23,6 +26,7 @@ export const externalTalkRows = (talks: readonly ExternalTalkRow[]) =>
             ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
             <span class="link-row-site">${siteNameOf(talk.url)}</span>
           </a>
+          ${action?.(talk)}
         </li>`,
     )}
   </ul>`

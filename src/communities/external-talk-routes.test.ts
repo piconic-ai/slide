@@ -5,13 +5,18 @@ import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import {
   externalTalks,
+  communityAdmins,
   communityFeedEvents,
   communityLinks,
 } from '../db/schema'
 import { block } from '../blocks/store'
 import { followCommunity } from './follow-store'
 import { mute } from '../mutes/store'
-import { addExternalTalk } from './external-talk-store'
+import {
+  addExternalTalk,
+  removeExternalTalk,
+  updateExternalTalk,
+} from './external-talk-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedDeck,
@@ -70,6 +75,135 @@ const post = (
     }),
     env,
   )
+
+const change = (path: string, fields: Record<string, string>, cookie: string) =>
+  server.fetch(
+    new Request(TEST_ORIGIN + path, {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, Cookie: cookie },
+      body: new URLSearchParams(fields),
+    }),
+    env,
+  )
+
+test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, When editing its title and presenter, Then validated text reaches both pages without fetching the slide', async () => {
+  await post()
+  const row = (await db.select().from(externalTalks).get())!
+  const edit = `/communities/1/external-talks/${row.id}/edit`
+  await db
+    .insert(communityAdmins)
+    .values({ community_id: 1, user_id: '2', added_at: 100 })
+  expect(await (await get('/@team', bob)).text()).toContain(`href="${edit}"`)
+  const form = await get(edit, bob)
+  expect(form.status).toBe(200)
+  expect(await form.text()).toContain('value="&lt;Talk&gt;"')
+  for (const [field, value, reason] of [
+    ['title', ' ', '題名は必須です。100 文字以内で入れてください。'],
+    [
+      'title',
+      '学'.repeat(101),
+      '題名は必須です。100 文字以内で入れてください。',
+    ],
+    ['presenter', '人'.repeat(51), '発表者名は 50 文字以内で入れてください。'],
+  ]) {
+    const result = await change(edit, { ...fields, [field]: value }, bob)
+    expect(result.status).toBe(400)
+    const html = await result.text()
+    const input = html.match(
+      new RegExp(`<input[^>]*name="${field}"[^>]*>`, 'u'),
+    )?.[0]
+    expect(input).toContain('aria-invalid="true"')
+    expect(input).toContain(`aria-describedby="talk-${field}-error"`)
+    expect(html.match(/aria-invalid="true"/gu)).toHaveLength(1)
+    const below = html.split(input!)[1].split('</div>')[0]
+    expect(below).toContain(`id="talk-${field}-error"`)
+    expect(below).toContain('role="alert"')
+    expect(below).toContain(reason)
+  }
+  expect(await db.select().from(externalTalks).get()).toEqual(row)
+  const title = '📖'.repeat(96) + '<&>'
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  try {
+    const updated = await change(
+      edit,
+      {
+        title: ' ' + title,
+        presenter: ' <Speaker> ',
+        url: 'https://other.example/',
+      },
+      bob,
+    )
+    expect(updated.status).toBe(303)
+    expect(updated.headers.get('location')).toBe('/@team')
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    fetch.mockRestore()
+  }
+  expect(await db.select().from(externalTalks).get()).toEqual({
+    ...row,
+    title,
+    presenter: '<Speaker>',
+  })
+  for (const path of ['/@team', '/link/connpass.com/event/123']) {
+    const html = await (await get(path, '')).text()
+    expect(html).toContain('&lt;&amp;&gt;')
+    expect(html).toContain('&lt;Speaker&gt;')
+    expect(html).not.toContain(edit)
+  }
+  const removed = await change(edit.replace('/edit', '/remove'), {}, bob)
+  expect(removed.status).toBe(303)
+  expect(removed.headers.get('location')).toBe('/@team')
+  expect((await get('/link/connpass.com/event/123', '')).status).toBe(404)
+  expect((await get(edit, bob)).status).toBe(404)
+})
+
+test('F46-AC2 F46-AC9: Given communities sharing a meeting, When a visitor or another community administrator tries to manage the slide, Then only the originating community can change it', async () => {
+  await post()
+  await seedCommunity(database, {
+    id: 2,
+    handle: 'other',
+    creator: '2',
+    links: ['https://other.connpass.com/'],
+  })
+  await seedPublic(database, 'public', 100, 'Public slide')
+  await seedTalkLink(database, {
+    deckId: 'public',
+    url: 'https://other.connpass.com/event/123/',
+  })
+  const row = (await db.select().from(externalTalks).get())!
+  const other = await (await get('/@other', bob)).text()
+  expect(other).toContain('&lt;Talk&gt;')
+  expect(other).not.toContain(`external-talks/${row.id}/edit`)
+  for (const [community, cookie] of [
+    ['1', ''],
+    ['1', bob],
+    ['2', bob],
+  ]) {
+    const path = `/communities/${community}/external-talks/${row.id}`
+    expect((await get(path + '/edit', cookie)).status).toBe(404)
+    expect(
+      (
+        await change(
+          path + '/edit',
+          { title: 'Changed', presenter: '' },
+          cookie,
+        )
+      ).status,
+    ).toBe(404)
+    expect((await change(path + '/remove', {}, cookie)).status).toBe(404)
+  }
+  for (const communityId of [1, 2]) {
+    const target = { communityId, talkId: row.id, userId: '2' }
+    expect(
+      await updateExternalTalk(database, target, {
+        title: 'Changed',
+        presenter: '',
+      }),
+    ).toBe(false)
+    expect(await removeExternalTalk(database, target)).toBe(false)
+  }
+  expect(await db.select().from(externalTalks).get()).toEqual(row)
+})
 
 test('F46-AC1: Given a public gathering in a community, When its administrator opens the links tab or gathering, Then both lead to the form and it saves the talk', async () => {
   await seedPublic(database, 'deck', 100, 'Talk')
@@ -352,6 +486,13 @@ test.each(['unlink', 'delete'])(
       expect(html).toContain('Other external slide')
     }
     expect(await (await get(page, '')).text()).toContain('&lt;Talk&gt;')
+    const ownRow = (await db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.community_id, 1))
+      .get())!
+    const edit = `/communities/1/external-talks/${ownRow.id}/edit`
+    expect((await get(edit)).status).toBe(200)
     if (change === 'unlink')
       await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
     else {
@@ -365,6 +506,7 @@ test.each(['unlink', 'delete'])(
       )
       expect(deleted.status).toBe(303)
     }
+    expect((await get(edit)).status).toBe(404)
     const tab = await (await get('/@second', '')).text()
     expect(tab).toContain('Other external slide')
     expect(tab).not.toContain('&lt;Talk&gt;')
@@ -436,9 +578,16 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
     "UPDATE decks SET public_deployment_id = NULL WHERE id = 'hosted'",
   )
   expect(await open(meetingUrl, 0, 2)).not.toContain('Hosted deck')
-  await db.delete(externalTalks).where(eq(externalTalks.community_id, 1))
+  const rows = await db.select().from(externalTalks).orderBy(externalTalks.id)
+  const remove = (row: (typeof rows)[number]) =>
+    change(
+      `/communities/${row.community_id}/external-talks/${row.id}/remove`,
+      {},
+      owner,
+    )
+  expect((await remove(rows[0])).status).toBe(303)
   expect(await open(other, 0, 1)).toContain('Second')
-  await db.delete(communityLinks).where(eq(communityLinks.community_id, 2))
+  expect((await remove(rows[1])).status).toBe(303)
   const missing = await get(page, '')
   expect(missing.status).toBe(404)
   expect(await missing.text()).toContain('この URL の集まりは、まだありません')

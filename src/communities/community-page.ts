@@ -1,7 +1,7 @@
 import { html } from 'hono/html'
 import { externalTalkRows } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
-import { externalAddLink } from './external-talk-page'
+import { externalAddLink, externalEditLink } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -189,6 +189,7 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
 function linkRow(
   event: CommunityLink,
   index: number,
+  adminCommunity: number | null,
   contentBase: URL | null,
   lang: Lang,
 ) {
@@ -247,7 +248,7 @@ function linkRow(
         ? html`<p class="community-event-count">
               ${t.external(event.externalTalks.length)}
             </p>
-            ${externalTalkRows(event.externalTalks)}`
+            ${externalTalkRows(event.externalTalks, (talk) => (adminCommunity && talk.localId ? externalEditLink(adminCommunity, talk.localId, lang) : ''))}`
         : ''
     }
   </section>`
@@ -260,13 +261,18 @@ export type CommunityTabView =
   /** The followers, which the work on following lists. */
   | Readonly<{ kind: 'followers'; list: ReturnType<typeof html> | string }>
 
-function tabBody(view: CommunityTabView, contentBase: URL | null, lang: Lang) {
+function tabBody(
+  view: CommunityTabView,
+  adminCommunity: number | null,
+  contentBase: URL | null,
+  lang: Lang,
+) {
   const t = text[lang]
   switch (view.kind) {
     case 'links':
       return view.links.length === 0
         ? html`<p class="empty">${t.noLinks}</p>`
-        : html`${view.links.map((link, index) => linkRow(link, index, contentBase, lang))}`
+        : html`${view.links.map((link, index) => linkRow(link, index, adminCommunity, contentBase, lang))}`
     case 'slides':
       return view.slides.length === 0
         ? html`<p class="empty">${t.noSlides}</p>`
@@ -301,7 +307,7 @@ export function communityPageBody(
       ${communityHead(input.community, input.reader, lang)}
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
       ${input.view.kind === 'links' && input.reader.admin ? externalAddLink(input.community.id, lang) : ''}
-      ${tabBody(input.view, input.contentBase, lang)}
+      ${tabBody(input.view, input.reader.admin ? input.community.id : null, input.contentBase, lang)}
       ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
     </div>`
 }
