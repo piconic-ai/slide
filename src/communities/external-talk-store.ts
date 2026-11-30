@@ -111,6 +111,7 @@ export async function listMeetingTalks(
   const rows = await drizzle(database)
     .select({
       key,
+      playerUrl: externalTalks.player_url,
       id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
@@ -194,7 +195,11 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
 
 export function readManagedTalk(database: D1Database, target: ManagedTalk) {
   return drizzle(database)
-    .select({ title: externalTalks.title, presenter: externalTalks.presenter })
+    .select({
+      url: externalTalks.url,
+      title: externalTalks.title,
+      presenter: externalTalks.presenter,
+    })
     .from(externalTalks)
     .leftJoin(
       lumaEventAliases,
@@ -208,10 +213,11 @@ export async function updateExternalTalk(
   database: D1Database,
   target: ManagedTalk,
   fields: ExternalTalkText,
+  playerUrl: string | null = null,
 ) {
   const result = await drizzle(database)
     .update(externalTalks)
-    .set(fields)
+    .set({ ...fields, player_url: playerUrl ?? undefined })
     .where(managedRow(target))
     .run()
   return result.meta.changes === 1

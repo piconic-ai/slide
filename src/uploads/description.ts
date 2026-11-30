@@ -20,7 +20,7 @@ export const DESCRIPTION_MAX_LENGTH = 300
 const TOKENS = new RegExp(
   [
     COMMENT,
-    String.raw`<(${OPAQUE_ELEMENTS}|title)(?=[\s/>])${TAG_BODY}>[\s\S]*?(?:<\/\1\s*>|$)`,
+    String.raw`<(${OPAQUE_ELEMENTS}|title)(?=[\s/>])(${TAG_BODY})>[\s\S]*?(?:<\/\1\s*>|$)`,
     TEMPLATE_TAG,
     String.raw`<meta(?=[\s/>])(${TAG_BODY})>`,
     String.raw`<\/?[a-z][a-z0-9-]*(?=[\s/>])${TAG_BODY}>`,
@@ -42,13 +42,15 @@ function attributesOf(body: string): Map<string, string> {
   return attributes
 }
 
-/** The attributes of each <meta> of the document itself, in order. */
-export function* metasOf(html: string): Generator<Map<string, string>> {
+/** Read a real element's attributes, skipping comments, raw text and templates. */
+export function* elementAttributes(html: string, tag: 'meta' | 'iframe') {
   let depth = 0
-  for (const token of html.matchAll(TOKENS)) {
-    if (token[2] !== undefined) depth = templateDepth(depth, token[2])
-    if (token[3] === undefined || depth > 0) continue
-    yield attributesOf(token[3])
+  for (const [, opaque, attributes, slash, meta] of html.matchAll(TOKENS)) {
+    if (slash !== undefined) depth = templateDepth(depth, slash)
+    if (depth > 0) continue
+    if (tag === 'meta' && meta !== undefined) yield attributesOf(meta)
+    if (tag === 'iframe' && opaque?.toLowerCase() === tag)
+      yield attributesOf(attributes)
   }
 }
 
@@ -59,7 +61,7 @@ export function* metasOf(html: string): Generator<Map<string, string>> {
  * result is plain text; pages escape it when they render it.
  */
 export function descriptionOf(html: string): string | null {
-  for (const attributes of metasOf(html)) {
+  for (const attributes of elementAttributes(html, 'meta')) {
     if (attributes.get('name')?.toLowerCase() !== 'description') continue
     // An attribute value keeps `&copy=` as written, where text would not.
     const text = plainText(

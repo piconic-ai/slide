@@ -229,7 +229,7 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: homePagePolicy(contentBase),
+    policy: `${homePagePolicy(contentBase)}; frame-src https://speakerdeck.com https://www.docswell.com`,
     width: 'wide',
   })
 }

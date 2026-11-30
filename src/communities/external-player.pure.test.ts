@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { docswellPlayerUrl, parsePlayerUrl } from './external-player'
+import {
+  docswellPlayerUrl,
+  parsePlayerUrl,
+  playerForTalk,
+  speakerDeckEmbed,
+} from './external-player'
 
 const id = '0123456789abcdef0123456789abcdef'
 const speakerDeck = `https://speakerdeck.com/player/${id}`
@@ -79,3 +84,42 @@ test.each([
     expect(docswellPlayerUrl(slide)).toBeNull()
   },
 )
+
+test('F46-AC14 F46-AC15: Given pasted markup, When reading a Speaker Deck player, Then only the iframe src supplies the URL', () => {
+  const slide = 'https://speakerdeck.com/author/talk'
+  const iframe = `<IFRAME title="Example > slide" SRC='${speakerDeck}'></IFRAME>`
+  expect(speakerDeckEmbed(slide, `<div>${iframe}</div>`)).toEqual({
+    ok: true,
+    url: speakerDeck,
+  })
+  for (const code of [
+    `<script>${iframe}</script>`,
+    `<template>${iframe}</template>`,
+    `<div title="${iframe.replaceAll('"', "'")}"></div>`,
+    `<iframe title="src='${speakerDeck}'"></iframe>`,
+    `<iframe src="${docswell}" src="${speakerDeck}"></iframe>`,
+  ])
+    expect(speakerDeckEmbed(slide, code)).toEqual({
+      ok: false,
+      reason: 'embedCode',
+    })
+  expect(speakerDeckEmbed(slide, '  ')).toEqual({ ok: true, url: null })
+})
+
+test('F46-AC13 F46-AC14: Given a stored player and a slide, When choosing the player, Then the slide determines the service', () => {
+  expect(
+    playerForTalk('http://docswell.com/s/author/ZPG341-talk', speakerDeck),
+  ).toBe(docswell)
+  expect(playerForTalk('http://speakerdeck.com/author/talk', speakerDeck)).toBe(
+    speakerDeck,
+  )
+  for (const slide of [
+    'https://other.example/',
+    'https://speakerdeck.com:8080/talk',
+    'https://person@speakerdeck.com/talk',
+  ])
+    expect(playerForTalk(slide, speakerDeck)).toBeNull()
+  expect(
+    playerForTalk('https://speakerdeck.com/author/talk', docswell),
+  ).toBeNull()
+})

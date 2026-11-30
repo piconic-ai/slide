@@ -1,5 +1,5 @@
 import { decodeHTMLAttribute } from 'entities'
-import { metasOf } from './description'
+import { elementAttributes } from './description'
 
 /** Cover paths longer than this are not taken. */
 export const COVER_PATH_MAX_LENGTH = 300
@@ -33,7 +33,7 @@ function pathInDeck(written: string): string | null {
  * has not.
  */
 export function coverPathOf(html: string): string | null {
-  for (const attributes of metasOf(html)) {
+  for (const attributes of elementAttributes(html, 'meta')) {
     const key = attributes.get('property') ?? attributes.get('name')
     if (key?.toLowerCase() !== 'og:image') continue
     const path = pathInDeck(

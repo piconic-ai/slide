@@ -991,6 +991,19 @@ document.addEventListener('click', (event) => {
   if (!trigger || !isPlainPress(event)) return
   if (openLoginPrompt(trigger)) event.preventDefault()
 })
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('button[data-external-player]')
+  if (!button) return
+  const frame = document.createElement('iframe')
+  frame.className = 'external-talk-player'
+  frame.title = button.dataset.playerTitle
+  frame.src = button.dataset.externalPlayer
+  frame.referrerPolicy = 'no-referrer'
+  frame.allowFullscreen = true
+  button.replaceWith(frame)
+  frame.focus()
+})
+
 // A related link or a link of the article out of the service (data-link-check)
 // shows the whole address it leads to before it is followed (F27-AC53,
 // F26-AC97). The address is the link's href as the page holds it, which the
