@@ -174,6 +174,17 @@ export function linkTargetOf(url: string): LinkTarget {
 export const eventKeysOf = (target: LinkTarget): readonly string[] =>
   target.eventKey === null ? [] : [target.eventKey]
 
+/** A separate written event may keep its page after its last hosted slide leaves. */
+export const isDistinctEventKey = (target: LinkTarget, key: string): boolean =>
+  key === target.eventKey &&
+  new URL(key).href !== new URL(target.gatherKey).href
+
+/** A separate written event only includes links gathered under its own key. */
+export const gatheredPageKey = (target: LinkTarget, storedEvent: boolean) =>
+  storedEvent && target.eventKey && target.eventRest !== target.rest
+    ? target.eventKey
+    : target.gatherKey
+
 /**
  * The one path of the page of links an https address belongs to: the page
  * links of any kind but "event" are gathered on.

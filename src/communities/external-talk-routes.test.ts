@@ -8,6 +8,9 @@ import {
   communityFeedEvents,
   communityLinks,
 } from '../db/schema'
+import { block } from '../blocks/store'
+import { mute } from '../mutes/store'
+import { addExternalTalk } from './external-talk-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedDeck,
@@ -523,3 +526,151 @@ test('F45-AC39 F45-AC42: Given a normal gathering with only external slides, Whe
   })
   expect(await publicSource()).toBe(source)
 })
+
+test('F30-AC75: Given mixed and external-only meetings, When their community opens, Then the earliest valid material orders each meeting and only hosted slides are counted', async () => {
+  await seedPublic(database, 'hosted', 300, 'Hosted deck')
+  await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
+  const other = 'https://team.connpass.com/event/456/'
+  for (const [index, meeting] of [meetingUrl, meetingUrl, other].entries()) {
+    const url = 'https://external.example/' + index
+    expect((await post({ meetingUrl: meeting, url })).status).toBe(303)
+    await db
+      .update(externalTalks)
+      .set({ created_at: [100, 400, 200][index] })
+      .where(eq(externalTalks.url, url))
+  }
+  const sections = async () =>
+    (await (await get('/@team', '')).text())
+      .replace(/\s+/gu, ' ')
+      .split('<section class="community-event">')
+      .slice(1)
+  const mixed = await sections()
+  expect(mixed).toHaveLength(2)
+  expect(mixed[0]).toMatch(
+    /href="\/link\/connpass.com\/event\/456".*スライド 0 本/u,
+  )
+  expect(mixed[1]).toMatch(
+    /href="\/link\/connpass.com\/event\/123".*スライド 1 本.*Hosted deck/u,
+  )
+  await db
+    .update(externalTalks)
+    .set({ url: 'bad URL' })
+    .where(eq(externalTalks.created_at, 100))
+  expect((await sections())[0]).toContain('href="/link/connpass.com/event/123"')
+  await db
+    .update(externalTalks)
+    .set({ url: 'also invalid' })
+    .where(eq(externalTalks.created_at, 200))
+  expect(await sections()).toHaveLength(1)
+})
+
+test.each(['mute', 'block'])(
+  'F30-AC38 F30-AC75: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then only its card and count change and both meetings keep their order',
+  async (action) => {
+    await seedCommunity(database, {
+      id: 2,
+      handle: 'second',
+      links: ['https://second.connpass.com/'],
+    })
+    await seedPublic(database, 'hosted', 100, 'Hosted slide')
+    await seedTalkLink(database, {
+      deckId: 'hosted',
+      url: 'https://second.connpass.com/event/123/',
+    })
+    for (const meeting of [
+      { communityId: 1, meetingUrl, now: 300 },
+      {
+        communityId: 2,
+        meetingUrl: 'https://second.connpass.com/event/456/',
+        now: 200,
+      },
+    ]) {
+      expect(
+        (
+          await addExternalTalk(database, {
+            ...fields,
+            ...meeting,
+            addedBy: '722500',
+            playerUrl: null,
+          })
+        ).kind,
+      ).toBe('added')
+    }
+    const order = (html: string) =>
+      [
+        ...html.matchAll(/<h2><a href="\/link\/connpass.com\/event\/(\d+)"/gu),
+      ].map((match) => match[1])
+    const expectedOrder = ['456', '123']
+    expect(order(await (await get('/@second', '')).text())).toEqual(
+      expectedOrder,
+    )
+    if (action === 'mute')
+      await mute(database, { muter: '2', muted: '722500', now: 230 })
+    else await block(database, { blocker: '2', blocked: '722500', now: 230 })
+    const html = await (await get('/@second', bob)).text()
+    expect(html).not.toContain('Hosted slide')
+    expect(html).toContain('スライド <span class="count">0</span>')
+    expect(order(html)).toEqual(expectedOrder)
+    expect(html).toContain('スライド 0 本')
+    await db.delete(externalTalks)
+    expect(await (await get('/@second', bob)).text()).toContain(
+      'まだリンクはありません。',
+    )
+  },
+)
+
+test.each([
+  { path: '/conf', external: 'added after publication', unpublished: false },
+  { path: '/conf', external: 'added after publication', unpublished: true },
+  { path: '/conf', external: 'removed after publication', unpublished: false },
+  { path: '/', external: 'added before publication', unpublished: false },
+  { path: '/', external: 'added after publication', unpublished: true },
+])(
+  'F30-AC75 F45-AC10: Given event and article links at $path with external slides $external and unpublished=$unpublished, When a reader opens the community, Then the meeting heading matches its link page',
+  async ({ path, external, unpublished }) => {
+    const url = 'https://group.example' + path
+    await db.insert(communityLinks).values({
+      community_id: 1,
+      kind: 'web',
+      url: 'https://group.example/',
+      host: 'group.example',
+      created_at: 1,
+    })
+    const addExternal = async () =>
+      expect((await post({ meetingUrl: url })).status).toBe(303)
+    if (external === 'added before publication') await addExternal()
+    await seedPublic(database, 'event-deck', 100, 'Event deck')
+    await seedTalkLink(database, {
+      deckId: 'event-deck',
+      url,
+      kind: 'event',
+      title: 'Conference event',
+    })
+    await seedPublic(database, 'article-deck', 200, 'Article deck')
+    await seedTalkLink(database, {
+      deckId: 'article-deck',
+      url,
+      kind: 'article',
+      title: 'New article',
+    })
+    if (external !== 'added before publication') await addExternal()
+    if (external === 'removed after publication') await db.delete(externalTalks)
+    if (unpublished) {
+      await database.exec("UPDATE events SET name='Old event title'")
+      await database.exec('UPDATE decks SET public_deployment_id=NULL')
+    }
+    const tab = await (await get('/@team', '')).text()
+    const entry = tab.match(/<h2><a href="([^"]+)">([^<]+)<\/a><\/h2>/u)
+    expect(entry?.[1]).toMatch(/^\/link\/group\.example/u)
+    const response = await get(entry![1], '')
+    const page =
+      response.status === 301
+        ? await (await get(response.headers.get('location')!, '')).text()
+        : await response.text()
+    const heading = page.match(/<h1>([^<]+)<\/h1>/u)?.[1]
+    expect(heading).toBe(
+      unpublished ? 'group.example ' + url : 'Conference event',
+    )
+    expect(entry?.[2]).toBe(heading)
+  },
+)

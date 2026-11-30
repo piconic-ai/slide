@@ -95,7 +95,7 @@
 | list topVisitor | 3 | 0 | 2 | 15,160 | 0 | 0 | 0 | 33 |
 | list topMember | 5 | 0 | 32 | 32,385 | 0 | 0 | 0 | 389 |
 | list profile | 1 | 0 | 11 | 30,473 | 0 | 0 | 0 | 138 |
-| list community | 1 | 0 | 5 | 207 | 0 | 0 | 0 | 42 |
+| list community | 1 | 0 | 6 | 226 | 0 | 0 | 0 | 12 |
 | cover | 1 | 1 | 1 | 2 | 0 | 0 | 0 | 9 |
 
 読み方と限界は次のとおり。
@@ -325,7 +325,7 @@ node scripts/load/run.mjs post-talk-uploads --origin http://localhost:8811 --coo
 | スライドのページ(`/@<handle>/<slug>`) | 40,013 | このスライドを引用している人の一覧と件数(20,000 ずつ) |
 | 人のページ(`/@<handle>`) | 30,473 | 引用の組の一覧と件数(15,000 ずつ) |
 | 人のページの一覧(`/following`、`/followers`、`/cited`、`/citing`、`/communities`) | 30,538〜45,530 | 同じ(`/cited`、`/citing` は 3 回) |
-| コミュニティのページ(`/@<community>`) | 207 | フォロワーの数(203) |
+| コミュニティのページ(`/@<community>`) | 226 | フォロワーの数(203) |
 | 「自分のスライド」、お知らせ、設定 | 14、9、23 | なし |
 
 ### 読む行の多い問い合わせ

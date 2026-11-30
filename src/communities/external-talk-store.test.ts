@@ -1,3 +1,4 @@
+import { readCommunityTalks } from './page-store'
 import { count, eq, inArray } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -222,7 +223,7 @@ test('F46-AC1: Given a public event already in the community, When its admin add
 const add = (meetingUrl: string, url: string) =>
   addExternalTalk(database, { ...input, meetingUrl, url })
 
-test('F46-AC7 F46-AC8 F46-AC10: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
+test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
   const aliasKey = 'https://luma.com/event/evt-late'
   const eventKey = 'https://luma.com/late-name'
   const [feed] = await db
@@ -272,6 +273,9 @@ test('F46-AC7 F46-AC8 F46-AC10: Given 99 talks saved under a Luma ID, When the f
     env,
   )
   const html = await response.text()
+  const links = (await readCommunityTalks(database, 1, null)).links
+  expect(links.map((link) => link.url)).not.toContain(aliasKey)
+  expect(links.filter((link) => link.url === eventKey)).toHaveLength(1)
   expect(html).toContain('https://slides.example/late/0"')
   expect(html).toMatch(
     /外部のスライド\s*<span class="event-talks-count">100 本/u,

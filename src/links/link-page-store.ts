@@ -3,6 +3,7 @@
  * address stands for, or the links gathered by its key.
  */
 import {
+  type SQL,
   and,
   asc,
   desc,
@@ -20,7 +21,6 @@ import { notBlockedBy } from '../blocks/store'
 import { matchesStoredMeeting } from '../communities/external-membership-store'
 import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
-import { eventRefOf } from '../events/event-url'
 import { linkHostOf } from './gather'
 import { sanitizedUrlOf } from './sanitize'
 import type { EventCommunityView } from '../communities/community'
@@ -45,11 +45,18 @@ import { notHidden, notHiddenOf } from '../publication/takedown-store'
 import { handleSchema, type Handle } from '../share/handle'
 import {
   eventKeysOf,
+  gatheredPageKey,
+  isDistinctEventKey,
   eventPagePath,
   linkTargetOf,
   type LinkTarget,
 } from './link-address'
-import { pageShown, sourceOf, type NamedEvent } from './link-heading'
+import {
+  gatheredHeading,
+  pageShown,
+  sourceOf,
+  type NamedEvent,
+} from './link-heading'
 
 /**
  * The events kept under the keys, in the order of the keys. The keys are
@@ -111,13 +118,13 @@ export const firstPublicTitle = sql<string | null>`(
  * the oldest titled link with its key on a slide anyone may open, as
  * `readGatheredPage` picks it for the page (F45-AC10).
  */
-export const firstGatheredTitle = sql<string | null>`(
+export const firstGatheredTitleFor = (key: SQL) => sql<string | null>`(
   SELECT l.title FROM related_links AS l
   JOIN decks AS titled_deck ON titled_deck.id = l.deck_id
   JOIN accounts AS a ON a.user_id = titled_deck.owner_user_id
   JOIN deployments AS p ON p.id = titled_deck.public_deployment_id
     AND p.deck_id = titled_deck.id AND p.state = 'ready'
-  WHERE l.gather_key = "related_links"."gather_key" AND l.title IS NOT NULL
+  WHERE l.gather_key = ${key} AND l.title IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM related_link_events AS le
       WHERE le.link_id = l.id)
     AND ${notHiddenOf(titled)}
@@ -330,7 +337,7 @@ export async function findShownEventUrl(
 }
 
 // A scalar subquery for choosing an event page inside a guarded write.
-export function shownEventKey(database: D1Database, key: string) {
+export function shownEventKey(database: D1Database, key: string | SQL<string>) {
   const db = drizzle(database)
   return db
     .select({ key: events.key })
@@ -398,10 +405,7 @@ export async function readGatheredPage(
   const db = drizzle(database)
   // A written event (www. included) can outlive its last hosted talk.
   // The page at the compared URL still owns links gathered at that URL.
-  const key =
-    storedEvent && target.eventKey && target.eventRest !== target.rest
-      ? target.eventKey
-      : target.gatherKey
+  const key = gatheredPageKey(target, storedEvent !== undefined)
   const [links, rows] = await Promise.all([
     gatheredLinks(db, null)
       .where(gatheredBy([key]))
@@ -427,29 +431,26 @@ export async function readGatheredPage(
   const decksOnce = [...new Map(rows.map((row) => [row.deckId, row])).values()]
   const firstTitle =
     links.find((link) => link.linkTitle !== null)?.linkTitle ?? null
-  const event =
-    storedEvent ??
-    (firstExternal && target.eventShaped && target.eventKey
-      ? eventRefOf(target.eventKey)
-      : null)
+  const heading = gatheredHeading(
+    target,
+    key,
+    firstTitle,
+    !!firstExternal,
+    storedEvent,
+  )
   const firstUrl =
     links[0]?.href ??
     (firstExternal ? sanitizedUrlOf(firstExternal.meetingUrl) : key)
-  const source = event
-    ? sourceOf({ kind: 'event', event, firstLinkHost: linkHostOf(firstUrl) })
-    : sourceOf({ kind: 'link', firstLinkUrl: firstUrl })
+  const source =
+    storedEvent || (firstExternal && target.eventShaped)
+      ? sourceOf({
+          kind: 'event',
+          event: heading,
+          firstLinkHost: linkHostOf(firstUrl),
+        })
+      : sourceOf({ kind: 'link', firstLinkUrl: firstUrl })
   return {
-    event: event
-      ? { id: null, name: null, ...event, firstTitle }
-      : {
-          id: null,
-          service: 'web',
-          ref: '',
-          host: new URL(key).host,
-          url: key,
-          name: null,
-          firstTitle,
-        },
+    event: { id: storedEvent?.id ?? null, ...heading },
     source,
     talks: talkSchema.array().parse(decksOnce),
     // Only an event's group is offered a community (F45-AC27).
@@ -472,9 +473,7 @@ export async function readEventPageOf(
     // An ordinary gathering and a draft event can share the same key. Only
     // revive an event when its distinct written key was kept by an external row.
     const fallback =
-      firstExternal &&
-      firstExternal.key === target.eventKey &&
-      firstExternal.key !== target.gatherKey
+      firstExternal && isDistinctEventKey(target, firstExternal.key)
         ? { target, first: firstExternal }
         : undefined
     const read = await readEventPage(database, id, viewer, fallback)

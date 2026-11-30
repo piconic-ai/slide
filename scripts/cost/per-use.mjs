@@ -143,9 +143,9 @@ export const PER_USE = {
     community: {
       workerRequests: 1,
       internalRequests: 0,
-      d1Queries: 5,
-      cpuMs: 42,
-      d1RowsRead: 207,
+      d1Queries: 6,
+      cpuMs: 12,
+      d1RowsRead: 226,
       d1RowsWritten: 0,
       r2ClassA: 0,
       r2ClassB: 0,
