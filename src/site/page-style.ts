@@ -1941,6 +1941,22 @@ export const pageStyle = html`<style>
   .external-talks-heading h2 {
     margin: 0;
   }
+  @media (max-width: 599px) {
+    .external-talks-heading {
+      gap: 8px;
+    }
+    .external-talks-heading h2 {
+      font-size: 18px;
+      gap: 6px;
+    }
+    .external-talks-heading > .button-secondary {
+      min-height: 44px;
+      padding-inline: 12px;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+  }
   .event-talks-count {
     color: var(--muted-foreground);
     font-size: 14px;

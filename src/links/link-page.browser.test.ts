@@ -265,7 +265,17 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
     ).kind,
   ).toBe('added')
   const path = linkPagePath(meetingUrl)
-  const { page } = await open(path, { width: 375 })
+  const { page } = await open(path, { width: 375, signedIn: true })
+  const heading = (await page
+    .getByRole('heading', { name: /外部のスライド/ })
+    .boundingBox())!
+  const add = (await page
+    .getByRole('link', { name: '外部のスライドを足す' })
+    .boundingBox())!
+  expect(add.x).toBeGreaterThanOrEqual(heading.x + heading.width)
+  expect(add.y).toBeLessThan(heading.y + heading.height)
+  expect(add.y + add.height).toBeGreaterThan(heading.y)
+  expect(add.height).toBeGreaterThanOrEqual(44)
   const row = page
     .getByRole('region', { name: /外部のスライド/ })
     .getByRole('link', { name: new RegExp(LONG) })
