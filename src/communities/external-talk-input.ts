@@ -27,11 +27,19 @@ export function parseExternalTalk(fields: ExternalTalkFields) {
     return { ok: false, reason: 'meetingUrl' } as const
   const url = httpUrl(fields.url)
   if (!url) return { ok: false, reason: 'url' } as const
+  const text = parseExternalTalkText(fields)
+  if (!text.ok) return text
+  return { ok: true, value: { meetingUrl, url, ...text.value } } as const
+}
+
+export type ExternalTalkText = Pick<ExternalTalkFields, 'title' | 'presenter'>
+
+export function parseExternalTalkText(fields: ExternalTalkText) {
   const title = fields.title.trim()
   const presenter = fields.presenter.trim()
   if (!title || Array.from(title).length > 100)
     return { ok: false, reason: 'title' } as const
   if (Array.from(presenter).length > 50)
     return { ok: false, reason: 'presenter' } as const
-  return { ok: true, value: { meetingUrl, url, title, presenter } } as const
+  return { ok: true, value: { title, presenter } } as const
 }

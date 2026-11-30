@@ -1,6 +1,7 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { renderPage } from '../decks/pages'
+import { profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { adminRequest, communityIdOf } from './edit-routes'
 import { valueOf } from './new-form'
@@ -8,16 +9,33 @@ import {
   externalAddBody,
   externalAddPath,
   externalAddTitle,
+  externalEditBody,
+  externalEditTitle,
 } from './external-talk-page'
-import { addExternalTalk } from './external-talk-store'
+import {
+  parseExternalTalkText,
+  type ExternalTalkText,
+} from './external-talk-input'
+import {
+  addExternalTalk,
+  readManagedTalk,
+  type ManagedTalk,
+  removeExternalTalk,
+  updateExternalTalk,
+} from './external-talk-store'
 
-export const externalTalkRoutes = new Hono<{
+type ExternalEnv = {
   Bindings: Env
-  Variables: { admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>> }
-}>()
+  Variables: {
+    admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>>
+    target: ManagedTalk
+    talk: ExternalTalkText
+  }
+}
+export const externalTalkRoutes = new Hono<ExternalEnv>()
 const path = '/communities/:id/external-talks/new'
 
-externalTalkRoutes.use(path, async (c, next) => {
+externalTalkRoutes.use('/communities/:id/external-talks/*', async (c, next) => {
   const id = communityIdOf(c.req.param('id'))
   const admin = await adminRequest(c, id)
   if (!admin) return c.notFound()
@@ -85,4 +103,57 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     undefined,
     'narrow',
   )
+})
+
+const rowPath = '/communities/:id/external-talks/:talk'
+externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
+  const talkId = communityIdOf(c.req.param('talk'))
+  if (talkId === null) return c.notFound()
+  const { community, owner } = c.get('admin')
+  const target = { communityId: community.id, userId: owner.userId, talkId }
+  const talk = await readManagedTalk(c.env.DB, target)
+  if (!talk) return c.notFound()
+  c.set('target', target)
+  c.set('talk', talk)
+  return next()
+})
+
+function editForm(
+  c: Context<ExternalEnv>,
+  fields: ExternalTalkText,
+  problem: keyof ExternalTalkText | null,
+) {
+  const { communityId, talkId } = c.get('target')
+  const lang = langOf(c)
+  return renderPage(
+    c,
+    externalEditTitle(lang),
+    externalEditBody(communityId, talkId, fields, problem, lang),
+    problem ? 400 : 200,
+    undefined,
+    'narrow',
+  )
+}
+
+externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
+  editForm(c, c.get('talk'), null),
+)
+
+externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
+  const body = await c.req.parseBody()
+  const fields = {
+    title: valueOf(body, 'title'),
+    presenter: valueOf(body, 'presenter'),
+  }
+  const parsed = parseExternalTalkText(fields)
+  if (!parsed.ok) return editForm(c, fields, parsed.reason)
+  if (!(await updateExternalTalk(c.env.DB, c.get('target'), parsed.value)))
+    return c.notFound()
+  return c.redirect(profilePath(c.get('admin').community.handle), 303)
+})
+
+externalTalkRoutes.post(`${rowPath}/remove`, csrf(), async (c) => {
+  if (!(await removeExternalTalk(c.env.DB, c.get('target'))))
+    return c.notFound()
+  return c.redirect(profilePath(c.get('admin').community.handle), 303)
 })

@@ -44,7 +44,7 @@ export type CommunityLink = NamedEvent &
     /** The address its page of links is found by: `events.url`, or the key. */
     url: string
     talks: readonly CommunityTalk[]
-    externalTalks: readonly ExternalTalkRow[]
+    externalTalks: readonly (ExternalTalkRow & { localId: number | null })[]
   }>
 
 /** Where a community's logo and cover are served, by its number. */
