@@ -6,14 +6,12 @@ const text = messages({
   en: { more: 'More actions' },
 })
 
-export const moreMenu = (lang: Lang, items: ReturnType<typeof html>) =>
-  html`<details class="action-menu more-menu" data-menu>
-    <summary
-      class="button-icon"
-      aria-label="${text[lang].more}"
-      aria-expanded="false"
-    >
+export function moreMenu(lang: Lang, items: ReturnType<typeof html>) {
+  const label = text[lang].more
+  return html`<details class="action-menu more-menu" data-menu>
+    <summary class="button-icon" aria-label="${label}" aria-expanded="false">
       <span aria-hidden="true">⋯</span>
     </summary>
     <div class="menu-items">${items}</div>
   </details>`
+}
