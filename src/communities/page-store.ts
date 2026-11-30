@@ -13,7 +13,7 @@ import {
   relatedLinks,
 } from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
-import { linkTargetOf } from '../links/link-address'
+import { isDistinctEventKey, linkTargetOf } from '../links/link-address'
 import { firstGatheredTitle, firstPublicTitle } from '../links/link-page-store'
 import { communityExternalTalks } from './external-community-store'
 import { EVENT_SERVICES, eventRefOf } from '../events/event-url'
@@ -230,6 +230,28 @@ function linkOf(
   }
 }
 
+// A public event takes precedence over an article sharing its URL. Of events
+// with no public slides, only a distinct written event keeps its saved name.
+function externalMeetingHeading(
+  talk: Awaited<ReturnType<typeof communityExternalTalks>>[number],
+) {
+  const target = linkTargetOf(talk.key)
+  const storedUrl =
+    talk.publicEvent || isDistinctEventKey(target, talk.key)
+      ? talk.eventUrl
+      : null
+  const eventUrl = storedUrl ?? (target.eventShaped ? talk.key : null)
+  const event = eventUrl ? eventRefOf(eventUrl) : null
+  return {
+    service: event?.service ?? 'web',
+    host: event?.host ?? new URL(talk.key).host,
+    ref: event?.ref ?? '',
+    url: storedUrl ?? event?.url ?? talk.key,
+    name: storedUrl ? talk.name : null,
+    firstTitle: talk.publicEvent ? talk.eventTitle : talk.gatheredTitle,
+  }
+}
+
 /**
  * Community gatherings, sorted by their first published slide or external
  * addition (F30-AC75), and the public slides once each (F30-AC21). At the same
@@ -280,21 +302,16 @@ export async function readCommunityTalks(
   ])
   for (const talk of external) {
     const page = new URL(talk.key).href
-    const event = linkTargetOf(talk.key).eventShaped
-      ? eventRefOf(talk.key)
-      : null
-    const entry: Entry = byPage.get(page) ?? {
-      service: event?.service ?? 'web',
-      host: event?.host ?? new URL(talk.key).host,
-      ref: event?.ref ?? '',
-      url: event?.url ?? talk.key,
-      name: talk.name,
-      firstTitle: talk.firstTitle,
-      eventId: null,
-      talks: new Map<string, CommunityTalk>(),
-      externalTalks: [],
-      firstAt: talk.createdAt,
-    }
+    const current = byPage.get(page)
+    const entry: Entry = current?.externalTalks.length
+      ? current
+      : {
+          ...externalMeetingHeading(talk),
+          eventId: current?.eventId ?? null,
+          talks: current?.talks ?? new Map<string, CommunityTalk>(),
+          externalTalks: [],
+          firstAt: current?.firstAt ?? talk.createdAt,
+        }
     entry.firstAt = Math.min(entry.firstAt, talk.createdAt)
     entry.externalTalks.push(talk)
     byPage.set(page, entry)

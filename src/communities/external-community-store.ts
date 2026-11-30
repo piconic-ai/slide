@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   firstGatheredTitleFor,
   firstPublicTitle,
+  shownEventKey,
 } from '../links/link-page-store'
 import { matchesStoredMeeting } from './external-membership-store'
 import { readableMeetingTalk } from './external-talk-input'
@@ -16,7 +17,10 @@ const externalRow = z.object({
   presenter: z.string(),
   createdAt: z.number(),
   name: z.string().nullable(),
-  firstTitle: z.string().nullable(),
+  eventUrl: z.string().nullable(),
+  publicEvent: z.number(),
+  eventTitle: z.string().nullable(),
+  gatheredTitle: z.string().nullable(),
 })
 
 /** Only look up talks for the community's hosted, curated or calendar meetings. */
@@ -43,7 +47,9 @@ export async function communityExternalTalks(
     )
     SELECT ${named} AS key, external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.created_at AS createdAt,
-      events.name, coalesce(${firstPublicTitle}, ${firstGatheredTitleFor(named)}) AS firstTitle
+      events.name, events.url AS eventUrl, ${firstPublicTitle} AS eventTitle,
+      CASE WHEN events.id IS NULL THEN 0 ELSE EXISTS(${shownEventKey(database, named).getSQL()}) END AS publicEvent,
+      ${firstGatheredTitleFor(named)} AS gatheredTitle
     FROM external_talks
     LEFT JOIN luma_event_aliases a ON a.alias_key = external_talks.gather_key
     LEFT JOIN events ON events.key = ${named}

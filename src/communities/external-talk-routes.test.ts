@@ -628,3 +628,50 @@ test.each(['mute', 'block'])(
     )
   },
 )
+
+test.each(['public', 'unpublished'])(
+  'F30-AC75 F45-AC10: Given a %s event and an article at the same address with external slides, When a reader opens the community, Then the meeting heading matches its link page',
+  async (state) => {
+    const url = 'https://group.example/conf'
+    await db
+      .insert(communityLinks)
+      .values({
+        community_id: 1,
+        kind: 'web',
+        url: 'https://group.example/',
+        host: 'group.example',
+        created_at: 1,
+      })
+    await seedPublic(database, 'event-deck', 100, 'Event deck')
+    await seedTalkLink(database, {
+      deckId: 'event-deck',
+      url,
+      kind: 'event',
+      title: 'Conference event',
+    })
+    await seedPublic(database, 'article-deck', 200, 'Article deck')
+    await seedTalkLink(database, {
+      deckId: 'article-deck',
+      url,
+      kind: 'article',
+      title: 'New article',
+    })
+    expect((await post({ meetingUrl: url })).status).toBe(303)
+    if (state === 'unpublished') {
+      await database.exec("UPDATE events SET name='Old event title'")
+      await database.exec('UPDATE decks SET public_deployment_id=NULL')
+    }
+    const href = '/link/group.example/conf'
+    const page = await (await get(href, '')).text()
+    const heading = page.match(/<h1>([^<]+)<\/h1>/u)?.[1]
+    expect(heading).toBe(
+      state === 'public' ? 'Conference event' : 'group.example ' + url,
+    )
+    const tab = await (await get('/@team', '')).text()
+    expect(
+      tab.match(
+        /<h2><a href="\/link\/group.example\/conf">([^<]+)<\/a><\/h2>/u,
+      )?.[1],
+    ).toBe(heading)
+  },
+)

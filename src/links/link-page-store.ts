@@ -46,6 +46,7 @@ import { notHidden, notHiddenOf } from '../publication/takedown-store'
 import { handleSchema, type Handle } from '../share/handle'
 import {
   eventKeysOf,
+  isDistinctEventKey,
   eventPagePath,
   linkTargetOf,
   type LinkTarget,
@@ -335,7 +336,7 @@ export async function findShownEventUrl(
 }
 
 // A scalar subquery for choosing an event page inside a guarded write.
-export function shownEventKey(database: D1Database, key: string) {
+export function shownEventKey(database: D1Database, key: string | SQL<string>) {
   const db = drizzle(database)
   return db
     .select({ key: events.key })
@@ -477,9 +478,7 @@ export async function readEventPageOf(
     // An ordinary gathering and a draft event can share the same key. Only
     // revive an event when its distinct written key was kept by an external row.
     const fallback =
-      firstExternal &&
-      firstExternal.key === target.eventKey &&
-      firstExternal.key !== target.gatherKey
+      firstExternal && isDistinctEventKey(target, firstExternal.key)
         ? { target, first: firstExternal }
         : undefined
     const read = await readEventPage(database, id, viewer, fallback)
