@@ -187,8 +187,8 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 | `put_article_draft` | `slide`、`body`(Markdown の全文)、`revision`(記事があるときは必須) | 本文を、読者に見えないところに書く。記事がなければ下書きの記事を作り、下書きなら `body` を、公開中なら `draft_body` を置き換える(D-71)。返すのは、新しい `revision`、状態、記事の編集ページの URL、次に人がすること(F23-AC29〜AC37、AC22) |
 | `add_related_link` | `slide`、`kind`(`video`・`article`・`other`)、`url`、`title` | 関連リンクを足す。返すのは、リンクの一覧(外すときの `id` つき)と、スライドの編集ページ(`/my/slides/<slug>#links`)の URL(F23-AC15、AC22) |
 | `remove_related_link` | `slide`、`linkId` | 関連リンクを 1 件外す(F23-AC16) |
-| `add_external_talk` | `gatheringUrl`（または `communityId` と `meetingUrl`）、`url`、`title`、任意の `presenter`、`playerUrl` | 管理するコミュニティの回に外部資料を足し、行の `id` を返す。資料は読者の一覧に出る |
-| `list_external_talks` | `gatheringUrl`（または `communityId` と `meetingUrl`） | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` がある |
+| `add_external_talk` | `gatheringUrl`（または `communityId` と `meetingUrl`）、`url`、`title`、任意の `presenter`、`playerUrl`、`presenterPostUrl` | 管理するコミュニティの回に外部資料を足し、行の `id` を返す。資料は読者の一覧に出る |
+| `list_external_talks` | `gatheringUrl`（または `communityId` と `meetingUrl`） | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` があり、登録済みなら `presenterPostUrl` で発表者本人の投稿を参照できる |
 | `update_external_talk_title` | `gatheringUrl`、`talkId`、`title`、追加先の選択時は `communityId` | 一覧で選んだ行の題名を訂正し、`updated: true` を返す |
 | `remove_external_talk` | `communityId`、`talkId` | 管理するコミュニティの外部資料を一覧から外し、`removed: true` を返す |
 | `export_account` | なし | アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧(F35-AC32)。範囲 `slides:export` が要る |
@@ -196,7 +196,7 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 
 書き出しの 2 つの道具の入出力と、取り出すための URL(`GET /mcp/files/<値>`)は [AI エージェントからの書き出しの実装設計](f35-agent-export.md)。`get_article_draft` は、公開中の本文(`publishedBody`)と関連リンク(`relatedLinks`)も返す(F35-AC42)。
 
-エージェントは追加前に資料の配布元で正式な題名を確かめる。掲載後に訂正を頼まれたときは、回の URL で一覧を読み、資料 URL を照合し、題名が異なる行を訂正する。確認できない資料は管理者に知らせる。
+エージェントは追加前に資料の配布元で正式な題名を確かめる。発表者本人がその発表を告知した投稿の URL が分かっているときは、`presenterPostUrl` に指定できる。掲載後に訂正を頼まれたときは、回の URL で一覧を読み、資料 URL を照合し、題名が異なる行を訂正する。確認できない資料は管理者に知らせる。
 
 外部資料の道具は `communities:external-talks` の許可と、そのコミュニティの管理者権限を毎回確かめる。追加するときは、読者が開く回の URL (`gatheringUrl`) と資料の一覧をエージェントに渡す。エージェントは資料ごとに道具を呼び、登録済みの URL (`alreadyListed: true`) は既存の行や表示状態を変えずに飛ばす。追加先が複数あるときだけ、返された `communities` の名前（同名なら `@handle` も併記）から選んでもらい、対応する `communityId` を添えて続ける。追加の規則は[コミュニティに外部のスライドを集める](../features/f46-external-talks.md)と共通である。
 

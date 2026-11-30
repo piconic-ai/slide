@@ -20,7 +20,9 @@ export default defineArticle({
             を入れます。回のページから開くと、その URL が入っています。
           </li>
           <li>
-            「スライドの URL」と「題名」を入れます。「発表者名」は任意です。
+            「スライドの
+            URL」と「題名」を入れます。「発表者名」は任意です。発表者本人がこの発表を告知した投稿があれば、その投稿の
+            URL も入れられます。
           </li>
           <li>
             Speaker Deck の資料を回のページで見られるようにするには、Speaker
@@ -31,6 +33,11 @@ export default defineArticle({
             「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
           </li>
         </ol>
+        <p>
+          投稿の URL を保存すると、資料の行に「発表者の投稿を見る
+          ↗」が表示されます。後から変えるには資料を編集し、新しい投稿の URL
+          を入れて保存します。空欄にして保存すると投稿へのリンクを外せます。
+        </p>
         <h2>エージェントに追加や訂正を頼む</h2>
         <p>
           エージェントに回のページの URL
@@ -66,7 +73,10 @@ export default defineArticle({
             one of the links your community uses to gather talks. If you opened
             the form from the gathering’s page, this field is already filled in.
           </li>
-          <li>Enter the “Slide URL” and “Title”. “Presenter” is optional.</li>
+          <li>
+            Enter the “Slide URL” and “Title”. You can also add the presenter’s
+            name and a link to their own post announcing the talk.
+          </li>
           <li>
             To let readers view Speaker Deck slides on the gathering’s page,
             open “Share” on Speaker Deck, choose “Copy iframe code”, and paste
@@ -77,6 +87,11 @@ export default defineArticle({
             gathering’s page, you return there.
           </li>
         </ol>
+        <p>
+          When you save a post URL, readers can open the presenter’s post from
+          the slide’s row. To change the link later, edit the slide and replace
+          the URL. Clear the field and save to remove the link.
+        </p>
         <h2>Ask an agent to add slides or correct titles</h2>
         <p>
           Give your agent the gathering page URL and a list of slide links. Ask
