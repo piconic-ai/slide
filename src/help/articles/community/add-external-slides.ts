@@ -13,7 +13,7 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            管理するコミュニティの「リンク」タブか、資料を載せたい回のページで「外部のスライドを足す」を押します。
+            管理するコミュニティの「リンク」タブか、回のページの「外部のスライド」見出しの横で「外部のスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -27,7 +27,9 @@ export default defineArticle({
             Deck の「Share」から「Copy iframe
             code」を選び、コピーしたコードを埋め込みコードの欄に貼ります。
           </li>
-          <li>「外部のスライドを足す」を押して保存します。</li>
+          <li>
+            「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
+          </li>
         </ol>
         <h2>回のページで見る</h2>
         <p>
@@ -38,7 +40,7 @@ export default defineArticle({
         <h2>自分の発表資料の掲載を外してほしいとき</h2>
         <p>
           <a href="/contact">お問い合わせ</a>から運営に、回のページと資料の URL
-          を添えてご連絡ください。ログインしている方は、資料の行にある「通報する」から理由を選んで知らせることもできます。
+          を添えてご連絡ください。ログインしている方は、資料の行の「⋯」（そのほかの操作）を開き、「通報する」から理由を選んで知らせることもできます。
         </p>`,
   },
   en: {
@@ -49,8 +51,8 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            On your community’s “Links” tab or the gathering’s page, choose “Add
-            an external slide”.
+            Choose “Add an external slide” on your community’s “Links” tab or
+            beside the “External slides” heading on the gathering’s page.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
@@ -63,7 +65,10 @@ export default defineArticle({
             open “Share” on Speaker Deck, choose “Copy iframe code”, and paste
             the code into the embed code field.
           </li>
-          <li>Choose “Add an external slide” to save.</li>
+          <li>
+            Choose “Add an external slide” to save. If you started on the
+            gathering’s page, you return there.
+          </li>
         </ol>
         <h2>View slides on the gathering’s page</h2>
         <p>
@@ -77,7 +82,8 @@ export default defineArticle({
         <p>
           Use the <a href="/contact">contact page</a> to send the operator the
           gathering’s page URL and the slide URL. If you are signed in, you can
-          also choose “Report” beside the slide and select a reason.
+          also open “⋯” (More actions) beside the slide, choose “Report”, and
+          select a reason.
         </p>`,
   },
 })

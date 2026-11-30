@@ -284,14 +284,24 @@ test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest
       /href="([^"]*external-talks\/new\?meetingUrl=[^"]+)"/u,
     )?.[1]
     expect(formPath).toBeDefined()
-    const form = await get(formPath!)
-    const meeting = (await form.text()).match(
-      /name="meetingUrl"[^>]*value="([^"]+)"/u,
-    )?.[1]
+    const form = await get(decodeHTML(formPath!))
+    const html = await form.text()
+    const action = decodeHTML(
+      html.match(
+        /<form[^>]*method="post"[^>]*action="([^"]+external-talks\/new[^"]*)"/u,
+      )![1],
+    )
+    const meeting = html.match(/name="meetingUrl"[^>]*value="([^"]+)"/u)?.[1]
     expect(meeting).toBeDefined()
-    expect(
-      (await post({ meetingUrl: meeting!, title: 'Title for ' + key })).status,
-    ).toBe(303)
+    const data = { ...fields, meetingUrl: meeting!, title: 'Title for ' + key }
+    const rejected = await change(action, { ...data, title: '' }, owner)
+    expect(rejected.status).toBe(400)
+    expect(decodeHTML(await rejected.text())).toContain(`action="${action}"`)
+    const added = await change(action, data, owner)
+    expect(added.status).toBe(303)
+    expect(added.headers.get('location')).toBe(
+      '/link/' + key.slice('https://'.length),
+    )
     const saved = await db
       .select({ key: externalTalks.gather_key })
       .from(externalTalks)
@@ -344,6 +354,10 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     url: 'https://other.connpass.com/event/123/',
   })
   const html = await (await get('/link/connpass.com/event/123')).text()
+  const heading = html.match(
+    /<header[^>]*>\s*<h2 id="external-talks">[\s\S]*?<\/header>/u,
+  )?.[0]
+  expect(heading).toBeDefined()
   for (const [id, name] of [
     [1, 'team'],
     [2, 'other'],
@@ -351,7 +365,7 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     expect(html).toContain(
       '/communities/' + id + '/external-talks/new?meetingUrl=',
     )
-    expect(html).toContain('外部のスライドを足す (' + name + ')')
+    expect(heading).toContain('外部のスライドを足す (' + name + ')')
   }
 })
 
@@ -636,7 +650,9 @@ test('F45-AC18 F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the 
   const entry =
     path + '?meetingUrl=' + encodeURIComponent(written) + '&from=gathered'
   expect(alone).toContain(entry.replace('&from=', '&amp;from='))
-  const form = await (await get(entry)).text()
+  const form = await (
+    await get(entry + '&returnTo=' + encodeURIComponent(page))
+  ).text()
   expect(form).toContain('name="fromGathered" value="' + written + '"')
   // The www address now has its own event. The submitted form still adds to
   // the page it was opened on and saves the group's actual written address.
@@ -648,7 +664,14 @@ test('F45-AC18 F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the 
     title: 'From the gathered page',
     url: 'https://slides.example/second',
   }
-  expect((await post(over)).status).toBe(303)
+  const action = decodeHTML(
+    form.match(
+      /<form[^>]*method="post"[^>]*action="([^"]+external-talks\/new[^"]*)"/u,
+    )![1],
+  )
+  const saved = await change(action, { ...fields, ...over }, owner)
+  expect(saved.status).toBe(303)
+  expect(saved.headers.get('location')).toBe(page)
   expect(await (await get(page, '')).text()).toContain(over.title)
   expect(
     await (await get('/link/www.group.example/conf', '')).text(),
@@ -1057,3 +1080,15 @@ test.each(['add', 'edit'] as const)(
     expect(await (await get(form)).text()).not.toContain(player)
   },
 )
+
+test('F46-AC1: Given a return URL outside the gathering pages, When the slide is added, Then the browser returns to the local add form', async () => {
+  const response = await change(
+    path + '?returnTo=https://slides.example/',
+    fields,
+    owner,
+  )
+  expect(response.status).toBe(303)
+  expect(response.headers.get('location')).toBe(
+    path + '?added=1&meetingUrl=' + encodeURIComponent(meetingUrl),
+  )
+})

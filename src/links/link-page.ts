@@ -45,6 +45,7 @@ export const NEW_COMMUNITY_PATH = '/communities/new'
 
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
+  path: string
   /** What the heading is made of: an event, or a link that is none. */
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
@@ -114,27 +115,41 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
           <a href="${view.community.href}">${view.community.name}</a>
         </p>`
 
-const externalSection = (talks: LinkPageView['externalTalks'], lang: Lang) => {
-  if (talks.length === 0) return ''
+const externalSection = (view: LinkPageView, lang: Lang) => {
+  const { externalTalks: talks, addTo } = view
+  if (talks.length === 0 && addTo.length === 0) return ''
   const t = text[lang]
   return html`<section class="event-talks" aria-labelledby="external-talks">
-    <h2 id="external-talks">
-      ${t.externalTalks}
-      <span class="event-talks-count">${t.count(talks.length)}</span>
-    </h2>
-    ${externalTalkRows(talks, lang, (talk) => {
-      const player = playerForTalk(talk.url, talk.playerUrl)
-      return player
-        ? html`<button
-            class="button-secondary"
-            type="button"
-            data-external-player="${player}"
-            data-player-title="${talk.title}"
-          >
-            ${t.openPlayer}
-          </button>`
-        : ''
-    })}
+    <header class="external-talks-heading">
+      <h2 id="external-talks">
+        ${t.externalTalks}
+        ${talks.length > 0 && html`<span class="event-talks-count">${t.count(talks.length)}</span>`}
+      </h2>
+      ${addTo.map((community) =>
+        externalAddLink(community.id, lang, {
+          meetingUrl: community.meetingUrl,
+          fromGathered: community.fromGathered,
+          communityName: addTo.length > 1 ? community.name : undefined,
+          returnTo: view.path,
+        }),
+      )}
+    </header>
+    ${
+      talks.length > 0 &&
+      externalTalkRows(talks, lang, (talk) => {
+        const player = playerForTalk(talk.url, talk.playerUrl)
+        return player
+          ? html`<button
+              class="button-secondary"
+              type="button"
+              data-external-player="${player}"
+              data-player-title="${talk.title}"
+            >
+              ${t.openPlayer}
+            </button>`
+          : ''
+      })
+    }
   </section>`
 }
 
@@ -146,7 +161,6 @@ const externalSection = (talks: LinkPageView['externalTalks'], lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const t = text[lang]
-  const destinations = view.addTo
   // The logo's own styles come with it, as on the community's pages.
   return html`${view.community ? communityStyle : ''}
     <div class="event-page">
@@ -162,7 +176,6 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           >
         </p>
         ${communityPrompt(view, lang)}
-        ${destinations.map((community) => externalAddLink(community.id, lang, community.meetingUrl, destinations.length > 1 ? community.name : undefined, community.fromGathered))}
       </header>
       <section class="event-talks">
         <h2 id="event-talks">
@@ -175,7 +188,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           'event-talks',
         )}
       </section>
-      ${externalSection(view.externalTalks, lang)}
+      ${externalSection(view, lang)}
     </div>
     ${linkCheckPrompt(lang)}`
 }

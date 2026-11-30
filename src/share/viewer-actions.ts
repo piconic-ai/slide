@@ -1,5 +1,6 @@
 import { html } from 'hono/html'
 import type { ViewerAuthorState } from '../follows/pages'
+import { moreMenu } from '../site/more-menu'
 import { copyLabel } from '../site/copy-row'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt, loginPromptTrigger } from '../site/login-prompt'
@@ -21,7 +22,6 @@ const text = messages({
     copyEmbedCode: '埋め込みコードをコピー',
     otherApps: 'ほかのアプリで共有',
     copied: 'コピーしました',
-    more: 'そのほかの操作',
     report: '通報する',
     mute: 'この作者をミュート',
     muted: 'ミュート中',
@@ -45,7 +45,6 @@ const text = messages({
     copyEmbedCode: 'Copy embed code',
     otherApps: 'Share with another app',
     copied: 'Copied',
-    more: 'More actions',
     report: 'Report',
     mute: 'Mute this author',
     muted: 'Muted',
@@ -225,23 +224,17 @@ const shareMenu = (view: ViewerActionsView, lang: Lang) => {
  * What a reader rarely needs: reporting the slides, muting or blocking their
  * author.
  */
-const moreMenu = (view: ViewerActionsView, lang: Lang) => {
-  const t = text[lang]
-  return html`<details class="action-menu more-menu" data-menu>
-    <summary class="button-icon" aria-label="${t.more}" aria-expanded="false">
-      <span aria-hidden="true">⋯</span>
-    </summary>
-    <div class="menu-items">
-      <a
+const viewerMoreMenu = (view: ViewerActionsView, lang: Lang) =>
+  moreMenu(
+    lang,
+    html`<a
         data-slide-return
         ${view.controls === 'signed-out' ? loginPromptTrigger('report') : ''}
         href="/reports/new?slide=${encodeURIComponent(view.slide)}"
-        >${t.report}</a
+        >${text[lang].report}</a
       >
-      ${muteMenuItem(view, lang)} ${blockMenuItem(view, lang)}
-    </div>
-  </details>`
-}
+      ${muteMenuItem(view, lang)} ${blockMenuItem(view, lang)}`,
+  )
 
 /**
  * The viewer's actions, right of the title: editing for the author alone,
@@ -270,7 +263,7 @@ export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
     >
       ${t.fullscreen}
     </button>
-    ${view.preview ? '' : html`${shareMenu(view, lang)} ${moreMenu(view, lang)}`}
+    ${view.preview ? '' : html`${shareMenu(view, lang)} ${viewerMoreMenu(view, lang)}`}
     ${
       view.controls === 'signed-out' && !view.preview
         ? html`${loginPrompt('mute', view.slide, lang)}${loginPrompt('report', view.slide, lang)}`
