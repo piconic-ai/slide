@@ -2,7 +2,7 @@ import { html } from 'hono/html'
 import { REMOVAL_REASON_MAX } from '../profile/picture-removal'
 import { TAKEDOWN_REASON_MAX } from '../publication/takedown'
 import type { ReportReason } from '../reports/report'
-import type { ReportedDeck } from '../reports/store'
+import type { ReportedSlide } from '../reports/store'
 import type { Invite } from '../auth/invites-store'
 import type { Operator } from './access'
 import type { HiddenDeck, SuspendedAccount } from './store'
@@ -107,13 +107,13 @@ const reportReasonLabel = {
   other: 'その他',
 } satisfies Record<ReportReason, string>
 
-const reportedRow = (deck: ReportedDeck) =>
+const reportedRow = (slide: ReportedSlide) =>
   html`<tr>
-    ${cell('スライド', html`<code>@${deck.handle}/${deck.slug}</code>`)}
-    ${cell('人数', String(deck.reporters))}
+    ${cell('スライド', 'talkId' in slide ? html`外部のスライド #${slide.talkId}<br />${slide.title}<br />${slide.url}` : html`<code>@${slide.handle}/${slide.slug}</code>`)}
+    ${cell('人数', String(slide.reporters))}
     ${cell(
       '通報',
-      html`${deck.reports.map(
+      html`${slide.reports.map(
         (report) =>
           html`<div>
             ${reportReasonLabel[report.reason]} ${report.note}
@@ -121,7 +121,7 @@ const reportedRow = (deck: ReportedDeck) =>
           </div>`,
       )}`,
     )}
-    ${cell('最後の通報', date(deck.lastReportedAt))}
+    ${cell('最後の通報', date(slide.lastReportedAt))}
   </tr>`
 
 const hiddenRow = (deck: HiddenDeck) =>
@@ -139,7 +139,7 @@ const hiddenRow = (deck: HiddenDeck) =>
 
 export type OperatorHomeView = Readonly<{
   operator: Operator
-  reported: readonly ReportedDeck[]
+  reported: readonly ReportedSlide[]
   hidden: readonly HiddenDeck[]
   suspended: readonly SuspendedAccount[]
   invites: readonly Invite[]

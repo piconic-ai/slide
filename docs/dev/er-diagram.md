@@ -38,6 +38,7 @@ erDiagram
     decks
     deployments
     events
+    external_talk_reports
     external_talks
     follows
     handles
@@ -82,6 +83,7 @@ erDiagram
     deployments |o--o{ decks : "resume_deployment_id"
     deployments |o--o{ decks : "public_deployment_id"
     decks |o--o{ deployments : "deck_id"
+    external_talks ||--o{ external_talk_reports : "talk_id"
     communities ||--o{ external_talks : "community_id"
     accounts ||--o{ mcp_codes : "owner_user_id"
     mcp_clients ||--o{ mcp_codes : "client_id"
@@ -326,10 +328,17 @@ erDiagram
 
 通報と、アカウントの停止。
 
-表: `reports`、`suspensions`
+表: `reports`、`external_talk_reports`、`suspensions`
 
 ```mermaid
 erDiagram
+    external_talk_reports {
+        INTEGER talk_id PK, FK
+        TEXT reporter_user_id PK
+        TEXT reason "CHECK"
+        TEXT note
+        INTEGER updated_at
+    }
     reports {
         TEXT id PK
         TEXT deck_id FK, UK "unique: deck_id + reporter_user_id"
@@ -348,6 +357,8 @@ erDiagram
         TEXT suspended_by
     }
     decks
+    external_talks
+    external_talks ||--o{ external_talk_reports : "talk_id"
     decks ||--o{ reports : "deck_id"
 ```
 

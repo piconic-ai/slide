@@ -6,6 +6,7 @@ import { readableMeetingTalk } from './external-talk-input'
 
 const externalRow = z.object({
   key: z.string(),
+  id: z.number().int().positive(),
   localId: z.number().nullable(),
   meetingUrl: z.string(),
   url: z.string(),
@@ -36,7 +37,7 @@ export async function communityExternalTalks(
       UNION SELECT rtrim(key, '/') FROM local_keys WHERE key LIKE 'https://%/' AND instr(substr(key, 9, length(key) - 9), '/') = 0
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
-    SELECT ${named} AS key, CASE WHEN external_talks.community_id = ${communityId} THEN external_talks.id END AS localId,
+    SELECT ${named} AS key, external_talks.id, CASE WHEN external_talks.community_id = ${communityId} THEN external_talks.id END AS localId,
       external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.created_at AS createdAt
     FROM external_talks

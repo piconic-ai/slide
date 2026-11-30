@@ -1,0 +1,66 @@
+import { Hono } from 'hono'
+import { csrf } from 'hono/csrf'
+import { currentOwner } from '../auth/owner-middleware'
+import { renderPage } from '../decks/pages'
+import { eventPagePath } from '../links/link-address'
+import { langOf } from '../site/lang'
+import {
+  reportFormBody,
+  reportReceivedBody,
+  reportSignInBody,
+  reportTitle,
+} from './pages'
+import { parseReport } from './report'
+import { readReportableTalk, saveExternalReport } from './external-store'
+
+export const externalReportForms = new Hono<{ Bindings: Env }>()
+const path = '/external/:id{[1-9][0-9]*}'
+externalReportForms.post(path, csrf())
+externalReportForms.on(['GET', 'POST'], path, async (c) => {
+  const id = Number(c.req.param('id'))
+  if (!Number.isSafeInteger(id)) return c.notFound()
+  const lang = langOf(c)
+  const title = reportTitle(lang)
+  const owner = await currentOwner(c)
+  if (!owner)
+    return renderPage(c, title, reportSignInBody(c.req.path, lang), 401)
+  const talk = await readReportableTalk(c.env.DB, id)
+  if (!talk) return c.notFound()
+  if (c.req.method === 'GET' && c.req.query('result') === 'received')
+    return renderPage(
+      c,
+      title,
+      reportReceivedBody(eventPagePath(talk.key), lang, 'backToMeeting'),
+    )
+  const form =
+    c.req.method === 'POST' ? await c.req.parseBody({ all: true }) : null
+  const report = form && parseReport(form)
+  if (report?.kind === 'valid') {
+    const saved = await saveExternalReport(
+      c.env.DB,
+      id,
+      owner.userId,
+      report,
+      Math.floor(Date.now() / 1000),
+    )
+    return saved
+      ? c.redirect(c.req.path + '?result=received', 303)
+      : c.notFound()
+  }
+  return renderPage(
+    c,
+    title,
+    reportFormBody(
+      {
+        talkId: id,
+        title: talk.title,
+        url: talk.url,
+        reason: typeof form?.reason === 'string' ? form.reason : '',
+        note: typeof form?.note === 'string' ? form.note : '',
+        error: report?.kind ?? null,
+      },
+      lang,
+    ),
+    report ? 400 : 200,
+  )
+})

@@ -20,6 +20,7 @@ const text = messages({
     signInNeeded: '通報するには、ログインが必要です。',
     signIn: 'ログイン',
     back: 'スライドに戻る',
+    backToMeeting: '回のページに戻る',
     errors: {
       invalid_reason: '通報の理由を選んでください。',
       invalid_note: '説明はテキストで入力してください。',
@@ -43,6 +44,7 @@ const text = messages({
     signInNeeded: 'Sign in to report.',
     signIn: 'Sign in',
     back: 'Back to the slides',
+    backToMeeting: 'Back to the gathering',
     errors: {
       invalid_reason: 'Choose a reason for your report.',
       invalid_note: 'Enter the details as text.',
@@ -76,24 +78,30 @@ export const reportSignInBody = (slide: string, lang: Lang) => {
   </div>`
 }
 
-export const reportReceivedBody = (slide: string, lang: Lang) => {
+export const reportReceivedBody = (
+  slide: string,
+  lang: Lang,
+  back: 'back' | 'backToMeeting' = 'back',
+) => {
   const t = text[lang]
   return html`<div class="narrow">
     <h1>${t.title}</h1>
     <p class="notice-success" role="status">${t.received}</p>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
+    <p><a class="button-secondary" href="${slide}">${t[back]}</a></p>
   </div>`
 }
 
 export function reportFormBody(
-  view: Readonly<{
-    slide: string
-    /** The embed page of the slides, which the report frames. */
-    embed: string
-    reason: string
-    note: string
-    error: ReportFailure | null
-  }>,
+  view: Readonly<
+    {
+      reason: string
+      note: string
+      error: ReportFailure | null
+    } & (
+      | { slide: string; embed: string }
+      | { talkId: number; title: string; url: string }
+    )
+  >,
   lang: Lang,
 ) {
   const t = text[lang]
@@ -106,15 +114,22 @@ export function reportFormBody(
           </p>`
         : ''
     }
-    <div class="report-slide">
-      <iframe
-        src="${view.embed}"
-        title="${t.slideTitle}: ${view.slide}"
-        loading="lazy"
-      ></iframe>
-    </div>
-    <form method="post" action="/reports">
-      <input type="hidden" name="slide" value="${view.slide}" />
+    ${
+      'embed' in view
+        ? html`<div class="report-slide">
+            <iframe
+              src="${view.embed}"
+              title="${t.slideTitle}: ${view.slide}"
+              loading="lazy"
+            ></iframe>
+          </div>`
+        : html`<p>${view.title}<br />${view.url}</p>`
+    }
+    <form
+      method="post"
+      action="${'talkId' in view ? '/reports/external/' + view.talkId : '/reports'}"
+    >
+      ${'slide' in view && html`<input type="hidden" name="slide" value="${view.slide}" />`}
       <fieldset class="choices">
         <legend>${t.reasonLegend}</legend>
         ${reportReasonSchema.options.map(

@@ -248,7 +248,7 @@ function linkRow(
         ? html`<p class="community-event-count">
               ${t.external(event.externalTalks.length)}
             </p>
-            ${externalTalkRows(event.externalTalks, (talk) => (adminCommunity && talk.localId ? externalEditLink(adminCommunity, talk.localId, lang) : ''))}`
+            ${externalTalkRows(event.externalTalks, lang, (talk) => (adminCommunity && talk.localId ? externalEditLink(adminCommunity, talk.localId, lang) : ''))}`
         : ''
     }
   </section>`

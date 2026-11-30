@@ -109,6 +109,7 @@ export async function listMeetingTalks(
   const rows = await drizzle(database)
     .select({
       key,
+      id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
       url: externalTalks.url,
@@ -168,9 +169,10 @@ export async function removeExternalTalk(
   database: D1Database,
   target: ManagedTalk,
 ) {
-  const result = await drizzle(database)
+  const removed = await drizzle(database)
     .delete(externalTalks)
     .where(managedRow(target))
-    .run()
-  return result.meta.changes === 1
+    .returning({ id: externalTalks.id })
+    .get()
+  return removed !== undefined
 }

@@ -50,7 +50,7 @@ export const DOMAINS = [
     id: 'moderation',
     title: '通報と運営',
     summary: '通報と、アカウントの停止。',
-    tables: ['reports', 'suspensions'],
+    tables: ['reports', 'external_talk_reports', 'suspensions'],
   },
   {
     id: 'social',
