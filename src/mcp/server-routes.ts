@@ -540,6 +540,7 @@ function slideServer(session: Session): McpServer {
         url: z.string(),
         title: z.string(),
         presenter: z.string().optional(),
+        presenterPostUrl: z.string().optional(),
         playerUrl: z.string().optional(),
       }),
       annotations: ADDITIVE,

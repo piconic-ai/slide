@@ -1792,6 +1792,20 @@ export const pageStyle = html`<style>
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
+  .external-talk-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .external-talk-actions > a[data-link-check] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .external-talk-actions:has(.external-talk-player) {
+    display: contents;
+  }
   .external-talk-player {
     order: 1;
     flex: 0 0 100%;
@@ -1861,6 +1875,10 @@ export const pageStyle = html`<style>
     .external-talk-row > .action-menu {
       grid-column: 2;
       grid-row: 1;
+    }
+    .external-talk-row > .external-talk-actions,
+    .external-talk-actions:has(.external-talk-player) > a {
+      grid-column: 1 / -1;
     }
     .external-talk-row > .button-secondary {
       justify-self: start;

@@ -5,6 +5,7 @@ import { linkTargetOf, parseLinkPath } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
 import {
+  externalHttpUrl,
   readableMeetingTalk,
   parseExternalTalk,
   type ExternalTalkFields,
@@ -79,6 +80,9 @@ export async function addExternalTalk(
           hidden_at: sql<null>`NULL`.as('hidden_at'),
           added_by: sql<string>`${input.addedBy}`.as('added_by'),
           created_at: sql<number>`${input.now}`.as('created_at'),
+          presenter_post_url: sql<
+            string | null
+          >`${input.presenterPostUrl ?? null}`.as('presenter_post_url'),
         })
         .from(page)
         .where(
@@ -103,6 +107,10 @@ export async function addExternalTalk(
   return { kind: checked[0].reason }
 }
 
+const storedPostUrl = sql`${externalTalks.presenter_post_url}`.mapWith(
+  externalHttpUrl,
+)
+
 export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
@@ -118,6 +126,7 @@ export async function listMeetingTalks(
       url: externalTalks.url,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
+      presenterPostUrl: storedPostUrl,
     })
     .from(page)
     .crossJoin(externalTalks)
@@ -141,6 +150,7 @@ function managedMeetingRows(
       url: externalTalks.url,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
+      presenterPostUrl: storedPostUrl,
       playerUrl: externalTalks.player_url,
     })
     .from(page)
@@ -199,6 +209,7 @@ export function readManagedTalk(database: D1Database, target: ManagedTalk) {
       url: externalTalks.url,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
+      presenterPostUrl: storedPostUrl,
     })
     .from(externalTalks)
     .leftJoin(
@@ -217,7 +228,12 @@ export async function updateExternalTalk(
 ) {
   const result = await drizzle(database)
     .update(externalTalks)
-    .set({ ...fields, player_url: playerUrl ?? undefined })
+    .set({
+      title: fields.title,
+      presenter: fields.presenter,
+      presenter_post_url: fields.presenterPostUrl,
+      player_url: playerUrl ?? undefined,
+    })
     .where(managedRow(target))
     .run()
   return result.meta.changes === 1

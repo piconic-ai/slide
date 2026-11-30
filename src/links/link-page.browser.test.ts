@@ -294,8 +294,9 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
   await page.close()
 })
 
-test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
+test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
   const meetingUrl = 'https://players.connpass.com/event/345/'
+  const postUrl = 'https://social.example/@speaker/123'
   const docs = 'https://www.docswell.com/slide/ZPG341/embed'
   const speaker =
     'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
@@ -319,6 +320,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain lin
           url,
           title,
           presenter: '',
+          presenterPostUrl: title === 'Docswell' ? postUrl : undefined,
           communityId: 42,
           addedBy: OWNER_ID,
           playerUrl,
@@ -342,6 +344,23 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain lin
       .count(),
   ).toBe(0)
   expect(external).toEqual([])
+  const postLink = section.getByRole('link', { name: '発表者の投稿を見る ↗' })
+  expect(await postLink.count()).toBe(1)
+  const buttonBox = (await section
+    .getByRole('button', { name: 'ここで見る' })
+    .first()
+    .boundingBox())!
+  const linkBox = (await postLink.boundingBox())!
+  expect(linkBox.height).toBeGreaterThanOrEqual(44)
+  expect(linkBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width)
+  expect(linkBox.y).toBeLessThan(buttonBox.y + buttonBox.height)
+  await postLink.click()
+  const dialog = page.getByRole('dialog')
+  expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(
+    postUrl,
+  )
+  expect(await section.locator('iframe').count()).toBe(0)
+  await page.keyboard.press('Escape')
   for (const [title, player] of [
     ['Docswell', docs],
     ['Speaker Deck', speaker],
@@ -360,6 +379,11 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain lin
       (await row.locator('.link-row-body').boundingBox())!.y,
     )
   }
+  await postLink.click()
+  expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(
+    postUrl,
+  )
+  await page.keyboard.press('Escape')
   expect(external).toEqual([docs, speaker])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,

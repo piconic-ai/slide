@@ -47,3 +47,35 @@ test('F46-AC6: Given a required title and an optional presenter, When checking t
     reason: 'presenter',
   })
 })
+
+test('F46-AC29: Given a presenter post, When checking the optional URL, Then only HTTP(S) without credentials is accepted and a slide is still required', () => {
+  for (const url of [
+    'http://speaker.example/notice',
+    'https://social.example/@speaker/1?lang=ja',
+  ]) {
+    expect(
+      parseExternalTalk({ ...fields, presenterPostUrl: ' ' + url + ' ' }),
+    ).toMatchObject({ ok: true, value: { presenterPostUrl: url } })
+  }
+  for (const presenterPostUrl of [
+    'ftp://media.example/p',
+    'javascript:alert(1)',
+    'https://alice:pw@social.example/p',
+    '/post',
+  ]) {
+    expect(parseExternalTalk({ ...fields, presenterPostUrl })).toEqual({
+      ok: false,
+      reason: 'presenterPostUrl',
+    })
+  }
+  expect(
+    parseExternalTalk({ ...fields, presenterPostUrl: '  ' }),
+  ).toMatchObject({ ok: true, value: { presenterPostUrl: null } })
+  expect(
+    parseExternalTalk({
+      ...fields,
+      url: '',
+      presenterPostUrl: 'https://social.example/post',
+    }),
+  ).toEqual({ ok: false, reason: 'url' })
+})
