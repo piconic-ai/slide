@@ -1,5 +1,6 @@
 import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
+import { externalAddLink } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
 import { citationCardGrid, type CitationCard } from '../citations/cards'
@@ -46,6 +47,8 @@ export type LinkPageView = Readonly<{
   community: (EventCommunityView & EventCommunity & { cover: Cover }) | null
   /** Where covers load from; without one the cards show the names alone. */
   contentBase: URL | null
+  meetingUrl: string
+  addTo: readonly { id: number; name: string }[]
 }>
 
 const cardOf = (talk: EventTalk, contentBase: URL | null): CitationCard => ({
@@ -105,6 +108,7 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const t = text[lang]
+  const destinations = view.addTo
   // The logo's own styles come with it, as on the community's pages.
   return html`${view.community ? communityStyle : ''}
     <div class="event-page">
@@ -120,6 +124,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           >
         </p>
         ${communityPrompt(view, lang)}
+        ${destinations.map((community) => externalAddLink(community.id, lang, view.meetingUrl, destinations.length > 1 ? community.name : undefined))}
       </header>
       <section class="event-talks">
         <h2 id="event-talks">

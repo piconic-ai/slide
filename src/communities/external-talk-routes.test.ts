@@ -1,0 +1,249 @@
+import { drizzle } from 'drizzle-orm/d1'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import {
+  externalTalks,
+  communityFeedEvents,
+  communityLinks,
+} from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import {
+  resetCommunities,
+  seedCommunity,
+  seedTalkLink,
+} from './test-communities'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const database = platform.env.DB
+const db = drizzle(database)
+const env = testEnv(platform.env)
+const path = '/communities/1/external-talks/new'
+const meetingUrl = 'https://team.connpass.com/event/123/'
+const fields = {
+  meetingUrl,
+  url: 'http://talk.example/talk',
+  title: '<Talk>',
+  presenter: '<Presenter>',
+}
+let owner = '',
+  bob = ''
+beforeAll(() => applyMigrations(database))
+beforeEach(async () => {
+  await resetCommunities(database)
+  owner = await signIn(env)
+  bob = await signIn(env, 'bob', { id: '2' })
+  await seedCommunity(database, {
+    id: 1,
+    handle: 'team',
+    links: ['https://team.connpass.com/'],
+  })
+})
+afterAll(() => platform.dispose())
+
+const get = (url: string, cookie = owner) =>
+  server.fetch(
+    new Request(TEST_ORIGIN + url, { headers: { Cookie: cookie } }),
+    env,
+  )
+const post = (over: Partial<typeof fields> = {}, cookie = owner) =>
+  server.fetch(
+    new Request(TEST_ORIGIN + path, {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, Cookie: cookie },
+      body: new URLSearchParams({ ...fields, ...over }),
+    }),
+    env,
+  )
+
+test('F46-AC1: Given a public gathering in a community, When its administrator opens the links tab or gathering, Then both lead to the form and it saves the talk', async () => {
+  await seedPublic(database, 'deck', 100, 'Talk')
+  await seedTalkLink(database, { deckId: 'deck', url: meetingUrl })
+  expect(await (await get('/@team')).text()).toContain(path)
+  expect(await (await get('/link/connpass.com/event/123')).text()).toContain(
+    path + '?meetingUrl=' + encodeURIComponent(meetingUrl),
+  )
+  expect(
+    await (
+      await get(path + '?meetingUrl=' + encodeURIComponent(meetingUrl))
+    ).text(),
+  ).toContain(`value="${meetingUrl}"`)
+  const saved = await post()
+  expect(saved.status).toBe(303)
+  const next = saved.headers.get('location')
+  expect(next).toBe(
+    path + '?added=1&meetingUrl=' + encodeURIComponent(meetingUrl),
+  )
+  expect(await (await get(next!)).text()).toContain(
+    '外部のスライドを追加しました。',
+  )
+  expect(await (await get(next + '&lang=en')).text()).toContain(
+    'External slide added.',
+  )
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    community_id: 1,
+    meeting_url: meetingUrl,
+    gather_key: 'https://connpass.com/event/123',
+    url: fields.url,
+    title: fields.title,
+    presenter: fields.presenter,
+  })
+})
+
+test('F46-AC2: Given a visitor or a non-admin, When opening either entry, the form or submitting it, Then no add action is available', async () => {
+  await seedPublic(database, 'deck', 100, 'Talk')
+  await seedTalkLink(database, { deckId: 'deck', url: meetingUrl })
+  expect((await get(path)).status).toBe(200)
+  for (const cookie of ['', bob]) {
+    expect(await (await get('/@team', cookie)).text()).not.toContain(path)
+    expect(
+      await (await get('/link/connpass.com/event/123', cookie)).text(),
+    ).not.toContain(path)
+    expect((await get(path, cookie)).status).toBe(404)
+    expect((await post({}, cookie)).status).toBe(404)
+  }
+  expect(await db.select().from(externalTalks)).toHaveLength(0)
+})
+
+test('F46-AC1: Given a gathered page and a separate event at its oldest link, When adding the same slide from each page, Then each row belongs to the page where the administrator started', async () => {
+  const written = 'https://www.group.example/conf'
+  await db.insert(communityLinks).values({
+    community_id: 1,
+    kind: 'web',
+    url: 'https://www.group.example/',
+    host: 'www.group.example',
+    created_at: 101,
+  })
+  await seedPublic(database, 'article', 100, 'Article')
+  await seedTalkLink(database, {
+    deckId: 'article',
+    url: written,
+    kind: 'article',
+  })
+  await seedPublic(database, 'event', 101, 'Event')
+  await seedTalkLink(database, { deckId: 'event', url: written, kind: 'event' })
+
+  const keys = ['https://group.example/conf', written]
+  for (const key of keys) {
+    const page = await get('/link/' + key.slice('https://'.length))
+    expect(page.status).toBe(200)
+    const formPath = (await page.text()).match(
+      /href="([^"]*external-talks\/new\?meetingUrl=[^"]+)"/u,
+    )?.[1]
+    expect(formPath).toBeDefined()
+    const form = await get(formPath!)
+    const meeting = (await form.text()).match(
+      /name="meetingUrl"[^>]*value="([^"]+)"/u,
+    )?.[1]
+    expect(meeting).toBeDefined()
+    expect((await post({ meetingUrl: meeting! })).status).toBe(303)
+    const saved = await db
+      .select({ key: externalTalks.gather_key })
+      .from(externalTalks)
+      .orderBy(externalTalks.id)
+    expect(saved.at(-1)?.key).toBe(key)
+  }
+})
+
+test('F46-AC3 F46-AC18: Given a matching gathering with no slides, When its administrator adds the first talk, Then it is saved without fetching its URL', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  try {
+    expect((await post()).status).toBe(303)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(await db.select().from(externalTalks).get()).toMatchObject({
+      title: fields.title,
+    })
+  } finally {
+    fetch.mockRestore()
+  }
+})
+
+test('F46-AC1: Given a gathering in two communities, When their administrator opens the gathering, Then both add forms are named and linked', async () => {
+  await seedCommunity(database, {
+    id: 2,
+    handle: 'other',
+    links: ['https://other.connpass.com/'],
+  })
+  await seedPublic(database, 'first', 100, 'First')
+  await seedPublic(database, 'second', 101, 'Second')
+  await seedTalkLink(database, { deckId: 'first', url: meetingUrl })
+  await seedTalkLink(database, {
+    deckId: 'second',
+    url: 'https://other.connpass.com/event/123/',
+  })
+  const html = await (await get('/link/connpass.com/event/123')).text()
+  for (const [id, name] of [
+    [1, 'team'],
+    [2, 'other'],
+  ]) {
+    expect(html).toContain(
+      '/communities/' + id + '/external-talks/new?meetingUrl=',
+    )
+    expect(html).toContain('外部のスライドを足す (' + name + ')')
+  }
+})
+
+test('F46-AC3: Given a Luma calendar and no hosted slides, When the meeting is in its feed, Then the administrator can add a talk', async () => {
+  const [link] = await db
+    .insert(communityLinks)
+    .values({
+      community_id: 1,
+      kind: 'luma',
+      url: 'https://api.luma.com/ics/get?entity=calendar&id=cal-example',
+      host: null,
+      created_at: 100,
+    })
+    .returning()
+  await db.insert(communityFeedEvents).values({
+    link_id: link!.id,
+    event_key: 'https://luma.com/demo',
+    added_at: 100,
+  })
+  expect((await post({ meetingUrl: 'https://lu.ma/demo' })).status).toBe(303)
+})
+
+test('F46-AC4 F46-AC6: Given an unrelated gathering and HTML punctuation, When submitted, Then the reason and entered text appear as text', async () => {
+  const response = await post({
+    meetingUrl: 'https://other.connpass.com/event/345/',
+  })
+  expect(response.status).toBe(400)
+  const html = await response.text()
+  expect(html).toContain('紐づけ用リンク')
+  expect(html).toContain('&lt;Talk&gt;')
+  expect(html).toContain('&lt;Presenter&gt;')
+  expect(await db.select().from(externalTalks)).toHaveLength(0)
+})
+
+test('F46-AC5 F46-AC6: Given invalid form fields, When submitted, Then the form shows the reason and no row is saved', async () => {
+  for (const [over, message] of [
+    [{ url: 'ftp://talk.example/a' }, 'HTTP'],
+    [{ url: 'https://name:pw@talk.example/a' }, 'HTTP'],
+    [{ title: '' }, '題名は必須'],
+    [{ title: 'あ'.repeat(101) }, '100 文字'],
+    [{ presenter: '名'.repeat(51) }, '50 文字'],
+  ] as const) {
+    const result = await post(over)
+    expect(result.status).toBe(400)
+    expect(await result.text()).toContain(message)
+  }
+  expect(await db.select().from(externalTalks)).toHaveLength(0)
+})
+
+test('F46-AC7 F46-AC8: Given a duplicate URL or a full gathering, When submitted through the form, Then the administrator sees the reason', async () => {
+  expect((await post()).status).toBe(303)
+  expect(await (await post({ url: fields.url + '#two' })).text()).toContain(
+    'すでに',
+  )
+  await database.exec(
+    "INSERT INTO external_talks (community_id, gather_key, meeting_url, url, normalized_url, title, presenter, added_by, created_at) SELECT 1, 'https://connpass.com/event/123', 'https://team.connpass.com/event/123/', 'http://talk.example/' || n, 'https://talk.example/' || n, 'talk', '', 'admin', 100 FROM (WITH RECURSIVE ns(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM ns WHERE n < 99) SELECT n FROM ns)",
+  )
+  expect(
+    await (await post({ url: 'https://talk.example/new' })).text(),
+  ).toContain('100 本')
+})
