@@ -814,6 +814,33 @@ export const communities = sqliteTable(
   ],
 )
 
+/** External slides collected by community administrators for a link page. */
+export const externalTalks = sqliteTable(
+  'external_talks',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    community_id: integer()
+      .notNull()
+      .references(() => communities.id, { onDelete: 'cascade' }),
+    gather_key: text().notNull(),
+    meeting_url: text().notNull(),
+    url: text().notNull(),
+    normalized_url: text().notNull(),
+    title: text().notNull(),
+    presenter: text().notNull(),
+    player_url: text(),
+    added_by: text().notNull(),
+    created_at: integer().notNull(),
+  },
+  (table) => [
+    uniqueIndex('external_talks_gather_url').on(
+      table.gather_key,
+      table.normalized_url,
+    ),
+    index('external_talks_community').on(table.community_id),
+  ],
+)
+
 /** The people who run a community; see migrations/0056. */
 export const communityAdmins = sqliteTable(
   'community_admins',

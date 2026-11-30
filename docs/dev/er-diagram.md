@@ -38,6 +38,7 @@ erDiagram
     decks
     deployments
     events
+    external_talks
     follows
     handles
     invited_emails
@@ -81,6 +82,7 @@ erDiagram
     deployments |o--o{ decks : "resume_deployment_id"
     deployments |o--o{ decks : "public_deployment_id"
     decks |o--o{ deployments : "deck_id"
+    communities ||--o{ external_talks : "community_id"
     accounts ||--o{ mcp_codes : "owner_user_id"
     mcp_clients ||--o{ mcp_codes : "client_id"
     accounts ||--o{ mcp_grants : "owner_user_id"
@@ -476,7 +478,7 @@ erDiagram
 
 コミュニティ、その管理者、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。
 
-表: `communities`、`community_admins`、`community_links`、`community_feed_events`、`community_follows`
+表: `communities`、`community_admins`、`external_talks`、`community_links`、`community_feed_events`、`community_follows`
 
 ```mermaid
 erDiagram
@@ -513,10 +515,24 @@ erDiagram
         TEXT host "CHECK"
         INTEGER created_at
     }
+    external_talks {
+        INTEGER id PK
+        INTEGER community_id FK
+        TEXT gather_key UK "unique: gather_key + normalized_url"
+        TEXT meeting_url
+        TEXT url
+        TEXT normalized_url UK "unique: gather_key + normalized_url"
+        TEXT title
+        TEXT presenter
+        TEXT player_url
+        TEXT added_by
+        INTEGER created_at
+    }
     communities ||--o{ community_admins : "community_id"
     community_links ||--o{ community_feed_events : "link_id"
     communities ||--o{ community_follows : "community_id"
     communities ||--o{ community_links : "community_id"
+    communities ||--o{ external_talks : "community_id"
 ```
 
 ## Luma の配信
