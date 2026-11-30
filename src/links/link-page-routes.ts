@@ -1,6 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
-import { listMeetingTalks } from '../communities/external-talk-store'
+import { readViews } from '../communities/event-communities-store'
+import {
+  listMeetingTalks,
+  type MeetingTalk,
+} from '../communities/external-talk-store'
 import { externalTalkDestinations } from '../communities/external-meeting-store'
 import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
@@ -117,9 +121,14 @@ function show(c: C, target: LinkTarget, page: Shown) {
  * event or it has no public talk. The page of an event has one path
  * (`eventRest`): asked at another, the answer moves there.
  */
-async function eventPage(c: C, sent: string, target: LinkTarget) {
+async function eventPage(
+  c: C,
+  sent: string,
+  target: LinkTarget,
+  external: readonly MeetingTalk[],
+) {
   const viewer = (await currentOwner(c))?.userId ?? null
-  const read = await readEventPageOf(c.env.DB, target, viewer)
+  const read = await readEventPageOf(c.env.DB, target, viewer, external[0])
   if (!read) return null
   return target.eventRest !== null && sent !== target.eventRest
     ? c.redirect(PREFIX + target.eventRest, 301)
@@ -130,6 +139,7 @@ async function eventPage(c: C, sent: string, target: LinkTarget) {
         { ...target, rest: target.eventRest ?? target.rest },
         read,
         viewer,
+        external,
       )
 }
 
@@ -137,10 +147,14 @@ async function eventPage(c: C, sent: string, target: LinkTarget) {
  * The page of the links gathered by the key of the address, or null when
  * too few slides carry it for a page (F45-AC2).
  */
-async function gatheredPage(c: C, target: LinkTarget) {
+async function gatheredPage(
+  c: C,
+  target: LinkTarget,
+  external: readonly MeetingTalk[],
+) {
   const viewer = (await currentOwner(c))?.userId ?? null
-  const read = await readGatheredPage(c.env.DB, target, viewer)
-  return read && shownPage(c, target, read, viewer)
+  const read = await readGatheredPage(c.env.DB, target, viewer, external[0])
+  return read && shownPage(c, target, read, viewer, external)
 }
 
 async function shownPage(
@@ -148,16 +162,25 @@ async function shownPage(
   target: LinkTarget,
   read: LinkPage,
   viewer: string | null,
+  externalTalks: readonly MeetingTalk[],
 ) {
-  const { community } = read
+  const first = externalTalks[0]
+  const community =
+    read.community ??
+    (first
+      ? (await readViews(c.env.DB, [first.communityId])).get(first.communityId)
+      : null)
   // The oldest outgoing link on a gathered page can point to a separate event.
-  const meetingUrl = read.event.id === null ? read.event.url : read.source
-  const [externalTalks, addTo] = await Promise.all([
-    listMeetingTalks(c.env.DB, meetingUrl),
+  const meetingUrl =
+    !read.community && first
+      ? first.meetingUrl
+      : read.event.id === null
+        ? read.event.url
+        : read.source
+  const addTo =
     viewer && community
-      ? externalTalkDestinations(c.env.DB, viewer, meetingUrl)
-      : [],
-  ])
+      ? await externalTalkDestinations(c.env.DB, viewer, meetingUrl)
+      : []
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
   return show(c, target, {
@@ -168,11 +191,13 @@ async function shownPage(
         meetingUrl,
         externalTalks,
         addTo,
-        community: community && {
-          ...community,
-          href: communityHref(community.handle),
-          cover: communityCoverOf(community),
-        },
+        community: community
+          ? {
+              ...community,
+              href: communityHref(community.handle),
+              cover: communityCoverOf(community),
+            }
+          : null,
         contentBase,
       },
       lang,
@@ -234,10 +259,17 @@ linkPageRoutes.get('/link/*', async (c) => {
   const read = parseLinkPath(sent)
   if (read.kind === 'refused') return refused(c)
   const target = linkTargetOf(read.url)
-  const written = target.eventShaped ? null : await eventPage(c, sent, target)
+  const external = await listMeetingTalks(c.env.DB, read.url)
+  const written = target.eventShaped
+    ? null
+    : await eventPage(c, sent, target, external)
   if (written !== null) return written
   const moved = await movedTo(c.env.DB, sent, target)
   if (moved !== null) return c.redirect(moved, 301)
-  const event = target.eventShaped ? await eventPage(c, sent, target) : null
-  return event ?? (await gatheredPage(c, target)) ?? missing(c, target)
+  const event = target.eventShaped
+    ? await eventPage(c, sent, target, external)
+    : null
+  return (
+    event ?? (await gatheredPage(c, target, external)) ?? missing(c, target)
+  )
 })

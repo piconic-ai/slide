@@ -17,6 +17,10 @@ import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
+import type { MeetingTalk } from '../communities/external-talk-store'
+import { eventRefOf } from '../events/event-url'
+import { linkHostOf } from './gather'
+import { sanitizedUrlOf } from './sanitize'
 import type { EventCommunityView } from '../communities/community'
 import {
   findHostCommunity,
@@ -219,6 +223,7 @@ export async function readEventPage(
   eventId: number,
   /** Who is looking. Null for a reader not signed in. */
   viewer: string | null = null,
+  fallback?: Readonly<{ target: LinkTarget; first: MeetingTalk }>,
 ): Promise<LinkPage | null> {
   const db = drizzle(database)
   const [event, links, rows, shownWith] = await Promise.all([
@@ -250,7 +255,17 @@ export async function readEventPage(
       .all(),
     listEventCommunities(database, [eventId]),
   ])
-  if (!event || links.length === 0) return null
+  if (!event) return null
+  if (links.length === 0) {
+    if (!fallback) return null
+    return readGatheredPage(
+      database,
+      fallback.target,
+      viewer,
+      fallback.first,
+      event,
+    )
+  }
   // The keys of the event's public links come from a subquery, not as bound
   // values: an event whose links were written with many queries has more keys
   // than D1 binds in one statement.
@@ -374,9 +389,16 @@ export async function readGatheredPage(
   database: D1Database,
   target: LinkTarget,
   viewer: string | null,
+  firstExternal?: MeetingTalk,
+  storedEvent?: Omit<StoredEvent, 'firstTitle'>,
 ): Promise<LinkPage | null> {
   const db = drizzle(database)
-  const key = target.gatherKey
+  // A written event (www. included) can outlive its last hosted talk.
+  // The page at the compared URL still owns links gathered at that URL.
+  const key =
+    storedEvent && target.eventKey && target.eventRest !== target.rest
+      ? target.eventKey
+      : target.gatherKey
   const [links, rows] = await Promise.all([
     gatheredLinks(db, null)
       .where(gatheredBy([key]))
@@ -398,20 +420,34 @@ export async function readGatheredPage(
     eventShaped: target.eventShaped,
     inCommunity: community !== null,
   } as const
-  if (!pageShown(facts)) return null
+  if (!firstExternal && !pageShown(facts)) return null
   const decksOnce = [...new Map(rows.map((row) => [row.deckId, row])).values()]
+  const firstTitle =
+    links.find((link) => link.linkTitle !== null)?.linkTitle ?? null
+  const event =
+    storedEvent ??
+    (firstExternal && target.eventShaped && target.eventKey
+      ? eventRefOf(target.eventKey)
+      : null)
+  const firstUrl =
+    links[0]?.href ??
+    (firstExternal ? sanitizedUrlOf(firstExternal.meetingUrl) : key)
+  const source = event
+    ? sourceOf({ kind: 'event', event, firstLinkHost: linkHostOf(firstUrl) })
+    : sourceOf({ kind: 'link', firstLinkUrl: firstUrl })
   return {
-    event: {
-      id: null,
-      service: 'web',
-      ref: '',
-      host: new URL(key).host,
-      url: key,
-      name: null,
-      firstTitle:
-        links.find((link) => link.linkTitle !== null)?.linkTitle ?? null,
-    },
-    source: sourceOf({ kind: 'link', firstLinkUrl: links[0]?.href ?? key }),
+    event: event
+      ? { id: null, name: null, ...event, firstTitle }
+      : {
+          id: null,
+          service: 'web',
+          ref: '',
+          host: new URL(key).host,
+          url: key,
+          name: null,
+          firstTitle,
+        },
+    source,
     talks: talkSchema.array().parse(decksOnce),
     // Only an event's group is offered a community (F45-AC27).
     linkHosts: new Set(),
@@ -427,9 +463,14 @@ export async function readEventPageOf(
   database: D1Database,
   target: LinkTarget,
   viewer: string | null,
+  firstExternal?: MeetingTalk,
 ): Promise<LinkPage | null> {
   for (const id of await findEventIdsByKey(database, eventKeysOf(target))) {
-    const read = await readEventPage(database, id, viewer)
+    const fallback =
+      firstExternal && firstExternal.key === target.eventKey
+        ? { target, first: firstExternal }
+        : undefined
+    const read = await readEventPage(database, id, viewer, fallback)
     if (read) return read
   }
   return null

@@ -16,6 +16,12 @@ import { linkTargetOf, type LinkTarget } from '../links/link-address'
 import { shownEventKey } from '../links/link-page-store'
 import { inCommunity, onPublicDeck } from './store'
 
+// The stored meeting URL is a serialized HTTP(S) URL without credentials.
+// Community link hosts are DNS names. Keep www. and group labels, drop a port or final dot.
+const afterScheme = sql`substr(${externalTalks.meeting_url}, instr(${externalTalks.meeting_url}, '//') + 2)`
+const authority = sql`substr(${afterScheme}, 1, instr(${afterScheme}, '/') - 1)`
+export const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority} || ':', ':') - 1), '.')`
+
 /** The written event takes precedence over the event at F45's redirect destination. */
 function meetingKey(
   database: D1Database,
@@ -32,7 +38,11 @@ function meetingKey(
   for (const key of new Set([eventKey, canonical])) {
     if (key === gatherKey) break
     if (key !== null)
-      choices.push(sql`(${shownEventKey(database, key).getSQL()})`)
+      choices.push(sql`coalesce((${shownEventKey(database, key).getSQL()}),
+        (SELECT ${externalTalks.gather_key} FROM ${externalTalks}
+         WHERE ${externalTalks.gather_key} = ${key}
+           AND ${meetingInCommunity(externalTalks.community_id, meetingHost, sql<string>`${key}`)}
+         LIMIT 1))`)
   }
   if (!choices.length) return sql<string>`${gatherKey}`
   return sql<string>`coalesce(${sql.join(choices, sql`, `)}, ${gatherKey})`

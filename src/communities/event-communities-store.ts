@@ -107,7 +107,7 @@ export async function findHostCommunity(
 }
 
 /** The communities of the numbers as they are shown, those that stand. */
-async function readViews(
+export async function readViews(
   database: D1Database,
   communityIds: readonly number[],
 ): Promise<ReadonlyMap<number, EventCommunityView>> {

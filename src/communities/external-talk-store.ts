@@ -8,7 +8,11 @@ import {
   parseExternalTalk,
   type ExternalTalkFields,
 } from './external-talk-input'
-import { externalMeeting, meetingInCommunity } from './external-meeting-store'
+import {
+  externalMeeting,
+  meetingInCommunity,
+  meetingHost,
+} from './external-meeting-store'
 
 type AddResult =
   | { kind: 'forbidden' }
@@ -80,12 +84,6 @@ export async function addExternalTalk(
   return { kind: checked[0].reason }
 }
 
-// The stored meeting URL is a serialized HTTP(S) URL without credentials.
-// Community link hosts are DNS names. Keep www. and group labels, drop a port or final dot.
-const afterScheme = sql`substr(${externalTalks.meeting_url}, instr(${externalTalks.meeting_url}, '//') + 2)`
-const authority = sql`substr(${afterScheme}, 1, instr(${afterScheme}, '/') - 1)`
-const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority} || ':', ':') - 1), '.')`
-
 export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
@@ -93,6 +91,9 @@ export async function listMeetingTalks(
   const { page, key, gathering } = externalMeeting(database, meetingUrl)
   const rows = await drizzle(database)
     .select({
+      key,
+      meetingUrl: externalTalks.meeting_url,
+      communityId: externalTalks.community_id,
       url: externalTalks.url,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
@@ -107,5 +108,9 @@ export async function listMeetingTalks(
     )
     .orderBy(externalTalks.created_at, externalTalks.id)
     .all()
-  return rows.filter((row) => httpUrl(row.url) !== null)
+  return rows.filter(
+    (row) => httpUrl(row.url) !== null && httpUrl(row.meetingUrl) !== null,
+  )
 }
+
+export type MeetingTalk = Awaited<ReturnType<typeof listMeetingTalks>>[number]

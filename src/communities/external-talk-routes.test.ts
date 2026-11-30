@@ -159,6 +159,16 @@ test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest
     expect(html).toContain('Title for ' + key)
     expect(html.match(/Title for /gu)).toHaveLength(1)
   }
+  await database.exec(
+    "UPDATE decks SET public_deployment_id=NULL WHERE id='event'",
+  )
+  const eventPage = await get('/link/www.group.example/conf')
+  expect(eventPage.status).toBe(200)
+  const eventHtml = await eventPage.text()
+  expect(eventHtml).toContain('Title for ' + written)
+  expect(eventHtml).not.toContain('Title for https://group.example/conf')
+  expect(eventHtml).not.toContain('>Article<')
+  expect((await post({ meetingUrl: written })).status).toBe(409)
 })
 
 test('F46-AC3 F46-AC18: Given a matching gathering with no slides, When its administrator adds the first talk, Then it is saved without fetching its URL', async () => {
@@ -353,3 +363,96 @@ test.each(['unlink', 'delete'])(
     }
   },
 )
+
+test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC11 F46-AC20: Given an external-only event, When public links and external rows change, Then the oldest remaining source and counts follow them until the page disappears', async () => {
+  const page = '/link/connpass.com/event/123'
+  expect((await get(page, '')).status).toBe(404)
+  await seedCommunity(database, {
+    id: 2,
+    handle: 'second',
+    links: ['https://second.connpass.com/'],
+  })
+  expect(
+    (
+      await post({
+        meetingUrl: 'http://TEAM.connpass.com/event/0123/?utm_source=first',
+      })
+    ).status,
+  ).toBe(303)
+  const other = 'https://second.connpass.com/event/123/'
+  const second = await server.fetch(
+    new Request(TEST_ORIGIN + '/communities/2/external-talks/new', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, Cookie: owner },
+      body: new URLSearchParams({
+        ...fields,
+        meetingUrl: other,
+        url: 'https://slides.example/second',
+        title: 'Second',
+      }),
+    }),
+    env,
+  )
+  expect(second.status).toBe(303)
+  const open = async (source: string, hosted: number, external: number) => {
+    const res = await get(page, '')
+    expect(res.status).toBe(200)
+    const html = (await res.text()).replace(/\s+/gu, ' ')
+    expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
+    expect(html).toContain(
+      'スライド <span class="event-talks-count">' + hosted + ' 本',
+    )
+    expect(html).toContain(
+      '外部のスライド <span class="event-talks-count">' + external + ' 本',
+    )
+    return html
+  }
+  expect(await open(meetingUrl, 0, 2)).toContain('href="/@team"')
+  const hostedUrl = 'https://public.connpass.com/event/123/'
+  await seedPublic(database, 'hosted', 100, 'Hosted deck')
+  await seedTalkLink(database, { deckId: 'hosted', url: hostedUrl })
+  expect(await open(hostedUrl, 1, 2)).toContain('Hosted deck')
+  await database.exec(
+    "UPDATE decks SET public_deployment_id = NULL WHERE id = 'hosted'",
+  )
+  expect(await open(meetingUrl, 0, 2)).not.toContain('Hosted deck')
+  await db.delete(externalTalks).where(eq(externalTalks.community_id, 1))
+  expect(await open(other, 0, 1)).toContain('Second')
+  await db.delete(communityLinks).where(eq(communityLinks.community_id, 2))
+  const missing = await get(page, '')
+  expect(missing.status).toBe(404)
+  expect(await missing.text()).toContain('この URL の集まりは、まだありません')
+})
+
+test('F45-AC39 F45-AC42 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
+  const written = 'https://www.group.example/conf/?utm_source=group'
+  const hosted = 'https://group.example/conf?utm_source=public'
+  await db.insert(communityLinks).values({
+    community_id: 1,
+    kind: 'web',
+    url: 'https://www.group.example/',
+    host: 'www.group.example',
+    created_at: 101,
+  })
+  await seedPublic(database, 'article', 100, 'One hosted deck')
+  await seedTalkLink(database, {
+    deckId: 'article',
+    url: hosted,
+    kind: 'article',
+  })
+  const page = '/link/group.example/conf'
+  expect((await get(page, '')).status).toBe(404)
+  expect((await post({ meetingUrl: written })).status).toBe(303)
+  const mixed = await get(page, '')
+  expect(mixed.status).toBe(200)
+  const html = await mixed.text()
+  expect(html).toContain('One hosted deck')
+  expect(html).toContain('&lt;Talk&gt;')
+  expect(html).toContain('href="https://group.example/conf"')
+  await database.exec("DELETE FROM related_links WHERE deck_id='article'")
+  const external = await get(page)
+  expect(external.status).toBe(200)
+  const alone = await external.text()
+  expect(alone).toContain('href="https://www.group.example/conf/"')
+  expect(alone).toContain(path + '?meetingUrl=' + encodeURIComponent(written))
+})
