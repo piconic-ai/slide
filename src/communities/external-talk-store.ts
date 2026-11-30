@@ -1,14 +1,19 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { communityAdmins, externalTalks } from '../db/schema'
+import { linkTargetOf } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
 import {
-  httpUrl,
+  readableMeetingTalk,
   parseExternalTalk,
   type ExternalTalkFields,
 } from './external-talk-input'
-import { externalMeeting, meetingInCommunity } from './external-meeting-store'
+import { externalMeeting } from './external-meeting-store'
+import {
+  matchesStoredMeeting,
+  meetingInCommunity,
+} from './external-membership-store'
 
 type AddResult =
   | { kind: 'forbidden' }
@@ -22,6 +27,7 @@ export async function addExternalTalk(
   fields: ExternalTalkFields &
     Readonly<{
       communityId: number
+      fromGathered?: string
       playerUrl: string | null
       addedBy: string
       now: number
@@ -32,13 +38,24 @@ export async function addExternalTalk(
   const input = { ...fields, ...parsed.value }
   const db = drizzle(database)
   const normalized = normalizedUrlOf(input.url)
-  const { page, key, gathering } = externalMeeting(database, input.meetingUrl)
+  // A form opened on a gathered page keeps the group's written URL even when
+  // a separate event now exists at that spelling. Editing the URL starts over.
+  const fromGathered = fields.fromGathered === input.meetingUrl
+  const { page, key, gathering } = externalMeeting(
+    database,
+    fromGathered ? linkTargetOf(input.meetingUrl).gatherKey : input.meetingUrl,
+  )
   const admin = sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${input.communityId} AND ${communityAdmins.user_id} = ${input.addedBy})`
-  const matches = meetingInCommunity(
+  const direct = meetingInCommunity(
     input.communityId,
     linkHostOf(input.meetingUrl),
     key,
   )
+  const matches = fromGathered
+    ? sql`(${direct} AND EXISTS (SELECT 1 FROM ${externalTalks}
+        WHERE ${gathering} AND ${externalTalks.community_id} = ${input.communityId}
+        AND ${externalTalks.meeting_url} = ${input.meetingUrl}))`
+    : direct
   const duplicate = sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
   const insert = db
     .insert(externalTalks)
@@ -80,12 +97,6 @@ export async function addExternalTalk(
   return { kind: checked[0].reason }
 }
 
-// The stored meeting URL is a serialized HTTP(S) URL without credentials.
-// Community link hosts are DNS names. Keep www. and group labels, drop a port or final dot.
-const afterScheme = sql`substr(${externalTalks.meeting_url}, instr(${externalTalks.meeting_url}, '//') + 2)`
-const authority = sql`substr(${afterScheme}, 1, instr(${afterScheme}, '/') - 1)`
-const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority} || ':', ':') - 1), '.')`
-
 export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
@@ -93,19 +104,19 @@ export async function listMeetingTalks(
   const { page, key, gathering } = externalMeeting(database, meetingUrl)
   const rows = await drizzle(database)
     .select({
+      key,
+      meetingUrl: externalTalks.meeting_url,
+      communityId: externalTalks.community_id,
       url: externalTalks.url,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(
-      and(
-        gathering,
-        meetingInCommunity(externalTalks.community_id, meetingHost, key),
-      ),
-    )
+    .where(and(gathering, matchesStoredMeeting(key)))
     .orderBy(externalTalks.created_at, externalTalks.id)
     .all()
-  return rows.filter((row) => httpUrl(row.url) !== null)
+  return rows.filter(readableMeetingTalk)
 }
+
+export type MeetingTalk = Awaited<ReturnType<typeof listMeetingTalks>>[number]

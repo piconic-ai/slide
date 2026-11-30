@@ -49,10 +49,11 @@ export const externalAddLink = (
   lang: Lang,
   meeting?: string,
   community?: string,
+  fromGathered = false,
 ) =>
   html`<a
     class="button-secondary"
-    href="${externalAddPath(id)}${meeting ? '?meetingUrl=' + encodeURIComponent(meeting) : ''}"
+    href="${externalAddPath(id)}${meeting ? '?meetingUrl=' + encodeURIComponent(meeting) + (fromGathered ? '&from=gathered' : '') : ''}"
     >${text[lang].add}${community ? ` (${community})` : ''}</a
   >`
 
@@ -61,6 +62,7 @@ export function externalAddBody(
   fields: ExternalTalkFields,
   notice: keyof typeof text.ja.problems | 'saved' | null,
   lang: Lang,
+  fromGathered = '',
 ) {
   const t = text[lang]
   return html`${communityStyle}
@@ -72,6 +74,7 @@ export function externalAddBody(
         method="post"
         action="${externalAddPath(id)}"
       >
+        ${fromGathered && html`<input type="hidden" name="fromGathered" value="${fromGathered}" />`}
         ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map(
           (field) =>
             html` <div class="field">

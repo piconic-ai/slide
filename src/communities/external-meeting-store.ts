@@ -1,20 +1,18 @@
-import { and, eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
-  communityLinks,
   communities,
   communityAdmins,
-  communityFeedEvents,
-  relatedLinks,
-  relatedLinkEvents,
-  events,
   externalTalks,
   lumaEventAliases,
 } from '../db/schema'
 import { linkHostOf } from '../links/gather'
 import { linkTargetOf, type LinkTarget } from '../links/link-address'
 import { shownEventKey } from '../links/link-page-store'
-import { inCommunity, onPublicDeck } from './store'
+import {
+  matchesStoredMeeting,
+  meetingInCommunity,
+} from './external-membership-store'
 
 /** The written event takes precedence over the event at F45's redirect destination. */
 function meetingKey(
@@ -32,7 +30,11 @@ function meetingKey(
   for (const key of new Set([eventKey, canonical])) {
     if (key === gatherKey) break
     if (key !== null)
-      choices.push(sql`(${shownEventKey(database, key).getSQL()})`)
+      choices.push(sql`coalesce((${shownEventKey(database, key).getSQL()}),
+        (SELECT ${externalTalks.gather_key} FROM ${externalTalks}
+         WHERE ${externalTalks.gather_key} = ${key}
+           AND ${matchesStoredMeeting(sql<string>`${key}`)}
+         LIMIT 1))`)
   }
   if (!choices.length) return sql<string>`${gatherKey}`
   return sql<string>`coalesce(${sql.join(choices, sql`, `)}, ${gatherKey})`
@@ -64,23 +66,6 @@ export function externalMeeting(database: D1Database, url: string) {
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
   return { page, key: pageKey, gathering }
 }
-
-/** A matching address or calendar also admits a meeting before the first local talk. */
-export const meetingInCommunity = (
-  communityId: number | AnyColumn,
-  host: string | SQL<string>,
-  key: SQL<string>,
-) =>
-  sql`(EXISTS (SELECT 1 FROM ${communityLinks}
-    LEFT JOIN ${communityFeedEvents} ON ${communityFeedEvents.link_id} = ${communityLinks.id}
-    WHERE ${communityLinks.community_id} = ${communityId}
-      AND (${communityLinks.host} = ${host} OR ${communityFeedEvents.event_key} = ${key}))
-    OR EXISTS (SELECT 1 FROM ${events} WHERE ${events.key} = ${key} AND ${inCommunity(communityId)})
-    OR EXISTS (SELECT 1 FROM ${relatedLinks} JOIN ${communityLinks}
-      ON ${relatedLinks.link_host} = ${communityLinks.host}
-      WHERE ${communityLinks.community_id} = ${communityId} AND ${relatedLinks.gather_key} = ${key}
-        AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} WHERE ${relatedLinkEvents.link_id} = ${relatedLinks.id})
-        AND ${onPublicDeck(relatedLinks.id)}))`
 
 export const externalTalkDestinations = (
   database: D1Database,

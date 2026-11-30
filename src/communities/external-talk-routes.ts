@@ -41,6 +41,7 @@ externalTalkRoutes.get(path, (c) => {
       fields,
       c.req.query('added') === '1' ? 'saved' : null,
       lang,
+      c.req.query('from') === 'gathered' ? fields.meetingUrl : '',
     ),
     200,
     undefined,
@@ -57,8 +58,10 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
   }
+  const fromGathered = valueOf(body, 'fromGathered')
   const result = await addExternalTalk(c.env.DB, {
     ...fields,
+    fromGathered,
     communityId: community.id,
     playerUrl: null,
     addedBy: owner.userId,
@@ -70,13 +73,14 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     return c.redirect(
       externalAddPath(community.id) +
         '?added=1&meetingUrl=' +
-        encodeURIComponent(fields.meetingUrl),
+        encodeURIComponent(fields.meetingUrl) +
+        (fromGathered === fields.meetingUrl ? '&from=gathered' : ''),
       303,
     )
   return renderPage(
     c,
     externalAddTitle(lang),
-    externalAddBody(community.id, fields, result.kind, lang),
+    externalAddBody(community.id, fields, result.kind, lang, fromGathered),
     result.kind === 'duplicate' || result.kind === 'full' ? 409 : 400,
     undefined,
     'narrow',
