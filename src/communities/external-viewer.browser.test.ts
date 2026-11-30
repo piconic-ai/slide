@@ -8,6 +8,7 @@ import {
   expect,
   test,
 } from 'vitest'
+import { discoverExternalPlayer } from './external-oembed-client'
 import { openTestBrowser } from '../test-open-browser'
 import type { Lang } from '../site/i18n'
 import {
@@ -233,6 +234,49 @@ test.each([
       .toContain('一ページ目 alpha')
   },
 )
+
+test('F46-AC30 F46-AC31: Given a reveal.js deck with an HTTP Link player, When switching to the simple viewer and requesting the next page, Then the reader sees slide two', async () => {
+  await revealFixture('dist-hash')
+  const url = provider + '/talk/index.html'
+  const markup = await readFile(
+    'scripts/fixtures/tools/revealjs/dist-hash/index.html',
+    'utf8',
+  )
+  const view = await discoverExternalPlayer(
+    url,
+    service,
+    'https://content.example',
+    {
+      addresses: async () => ['1.1.1.1'],
+      fetch: async (request) =>
+        request.url === url
+          ? new Response(markup, {
+              headers: {
+                'Content-Type': 'text/html',
+                Link: '</oembed>; rel="alternate"; type="application/json+oembed"',
+              },
+            })
+          : Response.json({
+              type: 'rich',
+              html: `<iframe src="${player}"></iframe>`,
+            }),
+    },
+  )
+  if (!view.sourceUrl || !view.playerUrl)
+    throw Error('Expected a provider player')
+  await page.route(player, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Provider player</p>' }),
+  )
+  await open(view.sourceUrl, view.playerUrl, 'en', url, view.sourceFormat)
+  await page.getByRole('button', { name: 'Use simple viewer' }).click()
+  const shown = page
+    .frameLocator('iframe')
+    .locator('.slides > section.present h2')
+  await expect.poll(() => shown.textContent()).toContain('alpha')
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect.poll(() => shown.textContent()).toContain('bravo')
+  expect(await page.locator('iframe').getAttribute('src')).toBe(url + '#/1')
+})
 
 test('F46-AC31: Given Marp opened at its bare address, When the reader requests the next page, Then it shows slide two', async () => {
   const source = provider + '/marp'
