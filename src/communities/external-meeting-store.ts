@@ -1,7 +1,9 @@
-import { sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { and, eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   communityLinks,
+  communities,
+  communityAdmins,
   communityFeedEvents,
   relatedLinks,
   relatedLinkEvents,
@@ -79,3 +81,27 @@ export const meetingInCommunity = (
       WHERE ${communityLinks.community_id} = ${communityId} AND ${relatedLinks.gather_key} = ${key}
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} WHERE ${relatedLinkEvents.link_id} = ${relatedLinks.id})
         AND ${onPublicDeck(relatedLinks.id)}))`
+
+export const externalTalkDestinations = (
+  database: D1Database,
+  userId: string,
+  url: string,
+) => {
+  const { page, key } = externalMeeting(database, url)
+  return drizzle(database)
+    .select({ id: communities.id, name: communities.name })
+    .from(communities)
+    .crossJoin(page)
+    .innerJoin(
+      communityAdmins,
+      eq(communityAdmins.community_id, communities.id),
+    )
+    .where(
+      and(
+        eq(communityAdmins.user_id, userId),
+        meetingInCommunity(communities.id, url, key),
+      ),
+    )
+    .orderBy(communities.id)
+    .all()
+}

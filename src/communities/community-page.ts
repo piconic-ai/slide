@@ -1,4 +1,5 @@
 import { html } from 'hono/html'
+import { externalAddLink } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -287,6 +288,7 @@ export function communityPageBody(
       ${communityCover(input.community, lang)}
       ${communityHead(input.community, input.reader, lang)}
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
+      ${input.view.kind === 'links' && input.reader.admin ? externalAddLink(input.community.id, lang) : ''}
       ${tabBody(input.view, input.contentBase, lang)}
     </div>`
 }

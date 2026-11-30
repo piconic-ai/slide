@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { externalTalkDestinations } from '../communities/external-meeting-store'
 import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
 import { recordFrom } from '../metrics/record-routes'
@@ -123,7 +124,12 @@ async function eventPage(c: C, sent: string, target: LinkTarget) {
     ? c.redirect(PREFIX + target.eventRest, 301)
     : // The language switch comes back to the path of the event, not to the
       // canonical path of the other links.
-      shownPage(c, { ...target, rest: target.eventRest ?? target.rest }, read)
+      shownPage(
+        c,
+        { ...target, rest: target.eventRest ?? target.rest },
+        read,
+        viewer,
+      )
 }
 
 /**
@@ -133,10 +139,15 @@ async function eventPage(c: C, sent: string, target: LinkTarget) {
 async function gatheredPage(c: C, target: LinkTarget) {
   const viewer = (await currentOwner(c))?.userId ?? null
   const read = await readGatheredPage(c.env.DB, target, viewer)
-  return read && shownPage(c, target, read)
+  return read && shownPage(c, target, read, viewer)
 }
 
-function shownPage(c: C, target: LinkTarget, read: LinkPage) {
+async function shownPage(
+  c: C,
+  target: LinkTarget,
+  read: LinkPage,
+  viewer: string | null,
+) {
   const { community } = read
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
@@ -145,6 +156,10 @@ function shownPage(c: C, target: LinkTarget, read: LinkPage) {
     body: linkPageBody(
       {
         ...read,
+        addTo:
+          viewer && community
+            ? await externalTalkDestinations(c.env.DB, viewer, read.source)
+            : [],
         community: community && {
           ...community,
           href: communityHref(community.handle),
