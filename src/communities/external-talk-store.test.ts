@@ -276,6 +276,9 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   const links = (await readCommunityTalks(database, 1, null)).links
   expect(links.map((link) => link.url)).not.toContain(aliasKey)
   expect(links.filter((link) => link.url === eventKey)).toHaveLength(1)
+  expect(
+    links.find((link) => link.url === eventKey)?.externalTalks,
+  ).toHaveLength(100)
   expect(html).toContain('https://slides.example/late/0"')
   expect(html).toMatch(
     /外部のスライド\s*<span class="event-talks-count">100 本/u,
