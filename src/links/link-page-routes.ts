@@ -149,6 +149,8 @@ async function shownPage(
   viewer: string | null,
 ) {
   const { community } = read
+  // The oldest outgoing link on a gathered page can point to a separate event.
+  const meetingUrl = read.event.id === null ? read.event.url : read.source
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
   return show(c, target, {
@@ -156,9 +158,10 @@ async function shownPage(
     body: linkPageBody(
       {
         ...read,
+        meetingUrl,
         addTo:
           viewer && community
-            ? await externalTalkDestinations(c.env.DB, viewer, read.source)
+            ? await externalTalkDestinations(c.env.DB, viewer, meetingUrl)
             : [],
         community: community && {
           ...community,

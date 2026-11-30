@@ -111,6 +111,46 @@ test('F46-AC2: Given a visitor or a non-admin, When opening either entry, the fo
   expect(await db.select().from(externalTalks)).toHaveLength(0)
 })
 
+test('F46-AC1: Given a gathered page and a separate event at its oldest link, When adding the same slide from each page, Then each row belongs to the page where the administrator started', async () => {
+  const written = 'https://www.group.example/conf'
+  await db.insert(communityLinks).values({
+    community_id: 1,
+    kind: 'web',
+    url: 'https://www.group.example/',
+    host: 'www.group.example',
+    created_at: 101,
+  })
+  await seedPublic(database, 'article', 100, 'Article')
+  await seedTalkLink(database, {
+    deckId: 'article',
+    url: written,
+    kind: 'article',
+  })
+  await seedPublic(database, 'event', 101, 'Event')
+  await seedTalkLink(database, { deckId: 'event', url: written, kind: 'event' })
+
+  const keys = ['https://group.example/conf', written]
+  for (const key of keys) {
+    const page = await get('/link/' + key.slice('https://'.length))
+    expect(page.status).toBe(200)
+    const formPath = (await page.text()).match(
+      /href="([^"]*external-talks\/new\?meetingUrl=[^"]+)"/u,
+    )?.[1]
+    expect(formPath).toBeDefined()
+    const form = await get(formPath!)
+    const meeting = (await form.text()).match(
+      /name="meetingUrl"[^>]*value="([^"]+)"/u,
+    )?.[1]
+    expect(meeting).toBeDefined()
+    expect((await post({ meetingUrl: meeting! })).status).toBe(303)
+    const saved = await db
+      .select({ key: externalTalks.gather_key })
+      .from(externalTalks)
+      .orderBy(externalTalks.id)
+    expect(saved.at(-1)?.key).toBe(key)
+  }
+})
+
 test('F46-AC3 F46-AC18: Given a matching gathering with no slides, When its administrator adds the first talk, Then it is saved without fetching its URL', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch')
   try {
