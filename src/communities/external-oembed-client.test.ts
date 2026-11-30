@@ -376,16 +376,78 @@ test('F46-AC30: Given an explicitly non-HTML response, When its source is refuse
   expect(cancel).toHaveBeenCalledOnce()
 })
 
+const revealDeck =
+  '<div class="reveal"><div class="slides"><section>First</section></div></div>'
+
 test('F46-AC30: Given a Reveal deck at a bare source URL, When oEmbed is missing or fails, Then the viewer keeps the detected format', async () => {
-  const markup =
-    '<div class="reveal"><div class="slides"><section>First</section></div></div>'
   for (const links of ['', link]) {
     expect(
       await discovery(async (req) =>
         req.url === page
-          ? html(links + markup)
+          ? html(links + revealDeck)
           : new Response(null, { status: 503 }),
       ),
     ).toEqual({ sourceUrl: page, sourceFormat: 'reveal', playerUrl: null })
+  }
+})
+
+test.each([
+  [jsonHeader, '', endpoint, json],
+  ['', link, endpoint, json],
+  [xmlHeader, '', page + 'info.xml', xml],
+  ['', xmlLink, page + 'info.xml', xml],
+] as const)(
+  'F46-AC30: Given a Reveal deck with player advertisement in header %s or markup %s, When discovery succeeds, Then the reader can switch to the detected simple viewer',
+  async (header, markup, advertised, response) => {
+    const send = vi.fn(async (req: Request) =>
+      req.url === page
+        ? html(markup + revealDeck, { Link: header })
+        : response(),
+    )
+    expect(await discovery(send)).toEqual({
+      sourceUrl: page,
+      sourceFormat: 'reveal',
+      playerUrl: player,
+    })
+    expect(send.mock.calls.map(([req]) => req.url)).toEqual([page, advertised])
+  },
+)
+
+test('F46-AC30: Given a working HTTP player and a stalled source body, When the shared deadline expires, Then the reader can use the verified player', async () => {
+  vi.useFakeTimers()
+  try {
+    const send = vi.fn(async (req: Request) =>
+      req.url === page
+        ? new Response(new ReadableStream(), {
+            headers: { 'Content-Type': 'text/html', Link: jsonHeader },
+          })
+        : json(),
+    )
+    const result = discovery(send)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({ sourceUrl: page, playerUrl: player })
+    expect(send.mock.calls.map(([req]) => req.url)).toEqual([page, endpoint])
+    expect(send.mock.calls[0][0].signal.aborted).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F46-AC30: Given Reveal markup and a stalled HTTP player, When the deadline expires, Then the reader can page through the detected source', async () => {
+  vi.useFakeTimers()
+  try {
+    const result = discovery(async (req) =>
+      req.url === page
+        ? html(revealDeck, { Link: jsonHeader })
+        : new Promise<Response>(() => {}),
+    )
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({
+      sourceUrl: page,
+      sourceFormat: 'reveal',
+      playerUrl: null,
+    })
+  } finally {
+    vi.useRealTimers()
   }
 })

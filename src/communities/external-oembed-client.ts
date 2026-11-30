@@ -77,13 +77,14 @@ async function readText(response: Response, limit: number, prefix: boolean) {
 class RefusedDestination extends Error {}
 
 type PublicSource = { sourceUrl: string; sourceFormat?: 'reveal' }
+type DiscoveryProgress = { source?: PublicSource; headerPlayer: string | null }
 type Resource = { url: URL; response: Response }
 
 async function advertisedPlayer(
   page: Resource,
   get: (url: string, accept: string) => Promise<Resource>,
   destination: (url: string) => Promise<URL>,
-  onSource: (source: PublicSource) => void,
+  progress: DiscoveryProgress,
 ) {
   const tried = new Set<string>()
   async function tryPlayer(
@@ -115,14 +116,17 @@ async function advertisedPlayer(
     page.response.headers.get('Link') ?? '',
     page.url.href,
   )
-  const headerPlayer = await tryPlayer(header.json, 'json')
-  if (headerPlayer) {
-    await page.response.body?.cancel()
-    return headerPlayer
-  }
+  // Either the HTML body or the HTTP-advertised player can outlive the deadline.
+  // Keep what each has confirmed while the other is still pending.
+  const headerResult = tryPlayer(header.json, 'json').then((player) => {
+    progress.headerPlayer = player
+    return player
+  })
   const html = await readText(page.response, MAX_HTML, true).catch(() => '')
   if (revealPresentation(html))
-    onSource({ sourceUrl: page.url.href, sourceFormat: 'reveal' })
+    progress.source = { sourceUrl: page.url.href, sourceFormat: 'reveal' }
+  const headerPlayer = await headerResult
+  if (headerPlayer) return headerPlayer
   const markup = htmlEndpoints(html, page.url.href)
   return (
     (await tryPlayer(markup.json, 'json')) ??
@@ -137,7 +141,7 @@ async function discover(
   contentOrigin: string,
   network: DiscoveryNetwork,
   signal: AbortSignal,
-  onSource: (source: PublicSource) => void,
+  progress: DiscoveryProgress,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
@@ -189,12 +193,12 @@ async function discover(
     void page.response.body?.cancel().catch(() => {})
     throw new RefusedDestination()
   }
-  onSource({ sourceUrl: page.url.href })
+  progress.source = { sourceUrl: page.url.href }
   if (!html) {
     await page.response.body?.cancel()
     return null
   }
-  return advertisedPlayer(page, get, destination, onSource)
+  return advertisedPlayer(page, get, destination, progress)
 }
 
 type PlayerDiscovery =
@@ -207,7 +211,7 @@ export async function discoverExternalPlayer(
   contentOrigin: string,
   network: DiscoveryNetwork = internet,
 ): Promise<PlayerDiscovery> {
-  let confirmedSource: PublicSource | undefined
+  const progress: DiscoveryProgress = { headerPlayer: null }
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -216,27 +220,28 @@ export async function discoverExternalPlayer(
       resolve(null)
     }, TIMEOUT_MS)
   })
+  let playerUrl: string | null = null
   try {
-    const playerUrl = await Promise.race([
+    playerUrl = await Promise.race([
       discover(
         slideUrl,
         publicOrigin,
         contentOrigin,
         network,
         controller.signal,
-        (confirmed) => {
-          confirmedSource = confirmed
-        },
+        progress,
       ),
       timeout,
     ])
-    return { ...(confirmedSource ?? { sourceUrl: slideUrl }), playerUrl }
   } catch (error) {
-    if (!confirmedSource && error instanceof RefusedDestination)
+    if (!progress.source && error instanceof RefusedDestination)
       return { sourceUrl: null, playerUrl: null }
-    return { ...(confirmedSource ?? { sourceUrl: slideUrl }), playerUrl: null }
   } finally {
     clearTimeout(timer)
     controller.abort()
+  }
+  return {
+    ...(progress.source ?? { sourceUrl: slideUrl }),
+    playerUrl: playerUrl ?? progress.headerPlayer,
   }
 }
