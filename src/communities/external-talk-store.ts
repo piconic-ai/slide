@@ -6,10 +6,7 @@ import {
   parseExternalTalk,
   type ExternalTalkFields,
 } from './external-talk-input'
-import {
-  externalMeetingKey,
-  meetingInCommunity,
-} from './external-meeting-store'
+import { externalMeeting, meetingInCommunity } from './external-meeting-store'
 
 type AddResult =
   | { kind: 'forbidden' }
@@ -33,11 +30,10 @@ export async function addExternalTalk(
   const input = { ...fields, ...parsed.value }
   const db = drizzle(database)
   const normalized = normalizedUrlOf(input.url)
-  const key = await externalMeetingKey(database, input.meetingUrl)
-  const gathering = eq(externalTalks.gather_key, key)
+  const { page, key, gathering } = externalMeeting(database, input.meetingUrl)
   const admin = sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${input.communityId} AND ${communityAdmins.user_id} = ${input.addedBy})`
   const matches = meetingInCommunity(input.communityId, input.meetingUrl, key)
-  const duplicate = and(gathering, eq(externalTalks.normalized_url, normalized))
+  const duplicate = sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
   const insert = db
     .insert(externalTalks)
     .select(
@@ -55,9 +51,9 @@ export async function addExternalTalk(
           added_by: sql<string>`${input.addedBy}`.as('added_by'),
           created_at: sql<number>`${input.now}`.as('created_at'),
         })
-        .from(sql`(SELECT 1)`)
+        .from(page)
         .where(
-          sql`${admin} AND ${matches} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
+          sql`${admin} AND ${matches} AND NOT ${duplicate} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
         ),
     )
     .onConflictDoNothing({
@@ -68,10 +64,10 @@ export async function addExternalTalk(
       .select({
         reason: sql<'forbidden' | 'meetingUrl' | 'duplicate' | 'full'>`CASE
         WHEN NOT ${admin} THEN 'forbidden' WHEN NOT ${matches} THEN 'meetingUrl'
-        WHEN EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${duplicate}) THEN 'duplicate'
+        WHEN ${duplicate} THEN 'duplicate'
         ELSE 'full' END`.as('reason'),
       })
-      .from(sql`(SELECT 1)`),
+      .from(page),
     insert.returning({ id: externalTalks.id }),
   ])
   if (added[0]) return { kind: 'added', id: added[0].id }

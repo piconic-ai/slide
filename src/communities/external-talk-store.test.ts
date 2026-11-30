@@ -1,7 +1,8 @@
-import { count, eq } from 'drizzle-orm'
+import { count, eq, inArray } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
 import {
   communities,
   communityAdmins,
@@ -10,8 +11,14 @@ import {
   lumaEventAliases,
   externalTalks,
 } from '../db/schema'
+import { addEventAliases } from '../feeds/alias-store'
 import { applyMigrations } from '../db/test-migrations'
-import { seedPublic, signIn, testEnv } from '../publication/test-support'
+import {
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
 import { seedTalkLink } from './test-communities'
 import { addExternalTalk } from './external-talk-store'
 
@@ -210,4 +217,121 @@ test('F46-AC1: Given a public event already in the community, When its admin add
     gather_key: 'https://connpass.com/event/789',
     community_id: 1,
   })
+})
+
+const add = (meetingUrl: string, url: string) =>
+  addExternalTalk(database, { ...input, meetingUrl, url })
+
+test('F46-AC7 F46-AC8: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
+  const aliasKey = 'https://luma.com/event/evt-late'
+  const eventKey = 'https://luma.com/late-name'
+  const [feed] = await db
+    .insert(communityLinks)
+    .values({
+      community_id: 1,
+      url: 'https://api.luma.com/ics/get?entity=calendar&id=cal-late',
+      kind: 'luma',
+      host: null,
+      created_at: 100,
+    })
+    .returning()
+  await db
+    .insert(communityFeedEvents)
+    .values({ link_id: feed.id, event_key: aliasKey, added_at: 100 })
+  for (let i = 0; i < 99; i++)
+    expect((await add(aliasKey, `https://slides.example/late/${i}`)).kind).toBe(
+      'added',
+    )
+
+  await addEventAliases(database, [{ aliasKey, eventKey }], 101)
+  expect
+    .soft(await add(eventKey, 'https://slides.example/late/0#again'))
+    .toEqual({ kind: 'duplicate' })
+  const final = await Promise.all([
+    add(aliasKey, 'https://slides.example/late/a'),
+    add(eventKey, 'https://slides.example/late/b'),
+  ])
+  expect(final.map((result) => result.kind).sort()).toEqual(['added', 'full'])
+  expect(
+    await db
+      .select({ key: externalTalks.gather_key, total: count() })
+      .from(externalTalks)
+      .where(inArray(externalTalks.gather_key, [aliasKey, eventKey]))
+      .groupBy(externalTalks.gather_key)
+      .orderBy(externalTalks.gather_key),
+  ).toEqual([
+    { key: aliasKey, total: 99 },
+    { key: eventKey, total: 1 },
+  ])
+})
+
+test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity', async () => {
+  const env = testEnv(platform.env)
+  const bare = 'https://group.example/'
+  const www = 'https://www.group.example/'
+  await db.insert(communityLinks).values(
+    [bare, www].map((url) => ({
+      community_id: 1,
+      url,
+      host: new URL(url).host,
+      kind: 'web' as const,
+      created_at: 100,
+    })),
+  )
+  const firstUrl = 'https://slides.example/web-root'
+  expect((await add(www, firstUrl)).kind).toBe('added')
+  expect(
+    await db
+      .select({ key: externalTalks.gather_key })
+      .from(externalTalks)
+      .where(eq(externalTalks.url, firstUrl))
+      .get(),
+  ).toEqual({ key: bare })
+
+  await signIn(env)
+  await seedPublic(database, 'bare-root', 100, 'Bare root talk')
+  await seedTalkLink(database, { deckId: 'bare-root', url: bare })
+  const open = (path: string) =>
+    server.fetch(new Request(TEST_ORIGIN + path), env)
+  const fromWww = await open('/link/www.group.example/')
+  expect(fromWww.status).toBe(301)
+  expect(fromWww.headers.get('location')).toBe('/link/group.example/')
+  const fromBare = await open('/link/group.example/')
+  expect(fromBare.status).toBe(301)
+  expect(fromBare.headers.get('location')).toBe('/link/group.example')
+  const page = await open('/link/group.example')
+  expect(page.status).toBe(200)
+  expect(await page.text()).toContain('Bare root talk')
+
+  expect
+    .soft(await add(bare, firstUrl + '#again'))
+    .toEqual({ kind: 'duplicate' })
+  const another = 'https://slides.example/web-root-next'
+  expect((await add(www, another)).kind).toBe('added')
+  expect(
+    await db
+      .select({ key: externalTalks.gather_key })
+      .from(externalTalks)
+      .where(eq(externalTalks.url, another))
+      .get(),
+  ).toEqual({ key: 'https://group.example' })
+  expect
+    .soft(await add(bare, another + '#again'))
+    .toEqual({ kind: 'duplicate' })
+  for (let n = 2; n < 99; n++)
+    expect((await add(www, `https://slides.example/web-root/${n}`)).kind).toBe(
+      'added',
+    )
+  const last = await Promise.all([
+    add(bare, 'https://slides.example/web-root/a'),
+    add(www, 'https://slides.example/web-root/b'),
+  ])
+  expect.soft(last.map((row) => row.kind).sort()).toEqual(['added', 'full'])
+
+  await seedPublic(database, 'www-root', 100, 'Separate www talk')
+  await seedTalkLink(database, { deckId: 'www-root', url: www })
+  const separate = await open('/link/www.group.example')
+  expect(separate.status).toBe(200)
+  expect(await separate.text()).toContain('Separate www talk')
+  expect((await add(www, firstUrl)).kind).toBe('added')
 })
