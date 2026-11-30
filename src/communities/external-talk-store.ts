@@ -1,30 +1,43 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { externalTalks } from '../db/schema'
+import { communityAdmins, externalTalks } from '../db/schema'
 import { normalizedUrlOf } from '../links/normalize'
+import {
+  parseExternalTalk,
+  type ExternalTalkFields,
+} from './external-talk-input'
+import {
+  externalMeetingKey,
+  meetingInCommunity,
+} from './external-meeting-store'
 
 type AddResult =
+  | { kind: 'forbidden' }
+  | { kind: keyof ExternalTalkFields }
   | { kind: 'added'; id: number }
   | { kind: 'duplicate' }
   | { kind: 'full' }
 
 export async function addExternalTalk(
   database: D1Database,
-  input: Readonly<{
-    communityId: number
-    meetingUrl: string
-    gatherKey: string
-    url: string
-    title: string
-    presenter: string
-    playerUrl: string | null
-    addedBy: string
-    now: number
-  }>,
+  fields: ExternalTalkFields &
+    Readonly<{
+      communityId: number
+      playerUrl: string | null
+      addedBy: string
+      now: number
+    }>,
 ): Promise<AddResult> {
+  const parsed = parseExternalTalk(fields)
+  if (!parsed.ok) return { kind: parsed.reason }
+  const input = { ...fields, ...parsed.value }
   const db = drizzle(database)
   const normalized = normalizedUrlOf(input.url)
-  const gathering = eq(externalTalks.gather_key, input.gatherKey)
+  const key = await externalMeetingKey(database, input.meetingUrl)
+  const gathering = eq(externalTalks.gather_key, key)
+  const admin = sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${input.communityId} AND ${communityAdmins.user_id} = ${input.addedBy})`
+  const matches = meetingInCommunity(input.communityId, input.meetingUrl, key)
+  const duplicate = and(gathering, eq(externalTalks.normalized_url, normalized))
   const insert = db
     .insert(externalTalks)
     .select(
@@ -32,7 +45,7 @@ export async function addExternalTalk(
         .select({
           id: sql<null>`NULL`.as('id'),
           community_id: sql<number>`${input.communityId}`.as('community_id'),
-          gather_key: sql<string>`${input.gatherKey}`.as('gather_key'),
+          gather_key: sql<string>`${key}`.as('gather_key'),
           meeting_url: sql<string>`${input.meetingUrl}`.as('meeting_url'),
           url: sql<string>`${input.url}`.as('url'),
           normalized_url: sql<string>`${normalized}`.as('normalized_url'),
@@ -44,20 +57,23 @@ export async function addExternalTalk(
         })
         .from(sql`(SELECT 1)`)
         .where(
-          sql`(SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
+          sql`${admin} AND ${matches} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
         ),
     )
     .onConflictDoNothing({
       target: [externalTalks.gather_key, externalTalks.normalized_url],
     })
-  const [existing, added] = await db.batch([
+  const [checked, added] = await db.batch([
     db
-      .select({ id: externalTalks.id })
-      .from(externalTalks)
-      .where(and(gathering, eq(externalTalks.normalized_url, normalized)))
-      .limit(1),
+      .select({
+        reason: sql<'forbidden' | 'meetingUrl' | 'duplicate' | 'full'>`CASE
+        WHEN NOT ${admin} THEN 'forbidden' WHEN NOT ${matches} THEN 'meetingUrl'
+        WHEN EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${duplicate}) THEN 'duplicate'
+        ELSE 'full' END`.as('reason'),
+      })
+      .from(sql`(SELECT 1)`),
     insert.returning({ id: externalTalks.id }),
   ])
   if (added[0]) return { kind: 'added', id: added[0].id }
-  return existing.length > 0 ? { kind: 'duplicate' } : { kind: 'full' }
+  return { kind: checked[0].reason }
 }
