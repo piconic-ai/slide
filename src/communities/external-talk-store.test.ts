@@ -274,7 +274,7 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   )
   const html = await response.text()
   const links = (await readCommunityTalks(database, 1, null)).links
-  expect(links.filter((link) => link.url.includes('luma.com'))).toHaveLength(1)
+  expect(links.map((link) => link.url)).not.toContain(aliasKey)
   expect(
     links.find((link) => link.url === eventKey)?.externalTalks,
   ).toHaveLength(100)

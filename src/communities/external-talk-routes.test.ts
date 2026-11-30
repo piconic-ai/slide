@@ -8,6 +8,7 @@ import {
   communityFeedEvents,
   communityLinks,
 } from '../db/schema'
+import { followCommunity } from './follow-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedDeck,
@@ -533,6 +534,9 @@ test('F45-AC39 F45-AC42: Given a normal gathering with only external slides, Whe
 })
 
 test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material and external slides only appear under the matching meetings', async () => {
+  expect(
+    await followCommunity(database, { userId: '2', communityId: 1, now: 50 }),
+  ).toBe(true)
   await seedPublic(database, 'hosted', 300, 'Hosted deck')
   await seedTalkLink(database, {
     deckId: 'hosted',
@@ -583,9 +587,10 @@ test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-onl
     '/api/home/communities',
     '/api/home/following-slides',
   ]) {
-    const response = await get(path)
+    const response = await get(path, bob)
     expect(response.status, path).toBe(200)
     const body = await response.text()
+    if (path.startsWith('/api/home/')) expect(body).toContain('Hosted deck')
     for (const title of titles) expect(body, path).not.toContain(title)
   }
   await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
