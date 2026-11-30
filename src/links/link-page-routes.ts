@@ -172,8 +172,11 @@ linkPageRoutes.get('/link', (c) => {
  * site's rule rewrites).
  */
 linkPageRoutes.get('/link/*', async (c) => {
-  const viewer = (await currentOwner(c))?.userId ?? null
-  const page = await readLinkPage(c.env.DB, sentRestOf(c), viewer)
+  const page = await readLinkPage(
+    c.env.DB,
+    sentRestOf(c),
+    async () => (await currentOwner(c))?.userId ?? null,
+  )
   switch (page.kind) {
     case 'refused':
       return refused(c)
@@ -182,6 +185,6 @@ linkPageRoutes.get('/link/*', async (c) => {
     case 'missing':
       return missing(c, page.target)
     case 'shown':
-      return shownPage(c, page.target, page.read, viewer, page.external)
+      return shownPage(c, page.target, page.read, page.viewer, page.external)
   }
 })

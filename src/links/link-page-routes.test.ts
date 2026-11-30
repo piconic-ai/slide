@@ -2,7 +2,13 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { accounts, blocks, events, lumaEventAliases } from '../db/schema'
+import {
+  accounts,
+  blocks,
+  events,
+  lumaEventAliases,
+  suspensions,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { seedTalkLink } from '../communities/test-communities'
 import { eventRefOf } from '../events/event-url'
@@ -87,6 +93,25 @@ test.each([
     expect(response.status).toBe(301)
     expect(response.headers.get('Location')).toBe(KANAGAWA)
     expect(response.headers.get('Set-Cookie')).toBeNull()
+  },
+)
+
+test.each([
+  ['/link/%', 404],
+  [KANAGAWA + '/', 301],
+  [KANAGAWA, 403],
+] as const)(
+  'F45-AC13 F45-AC31: Given a suspended reader, When opening %s, Then the route returns %s',
+  async (path, status) => {
+    await drizzle(db).insert(suspensions).values({
+      user_id: OWNER_ID,
+      reason: 'test',
+      suspended_at: 1,
+      suspended_by: 'operator',
+    })
+    const response = await open(path, { Cookie: owner })
+    expect(response.status).toBe(status)
+    if (status === 301) expect(response.headers.get('Location')).toBe(KANAGAWA)
   },
 )
 

@@ -81,7 +81,7 @@ async function pageDestination(
   let rest = url.pathname.slice('/link/'.length) + url.search
   // A noncanonical address can redirect to its canonical key and then a Luma alias.
   for (let hop = 0; hop <= 2; hop++) {
-    const page = await readLinkPage(env.DB, rest, ownerUserId)
+    const page = await readLinkPage(env.DB, rest, async () => ownerUserId)
     if (page.kind === 'moved') {
       rest = page.rest
       continue

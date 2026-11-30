@@ -20,6 +20,7 @@ type Page = Readonly<
       kind: 'shown'
       target: LinkTarget
       read: LinkPage
+      viewer: string | null
       external: MeetingTalk[]
     }
 >
@@ -35,7 +36,7 @@ async function eventPage(
   if (!read) return null
   const rest = target.eventRest ?? target.rest
   return sent === rest
-    ? { kind: 'shown', target: { ...target, rest }, read, external }
+    ? { kind: 'shown', target: { ...target, rest }, read, viewer, external }
     : { kind: 'moved', rest }
 }
 
@@ -43,26 +44,26 @@ async function eventPage(
 export async function readLinkPage(
   db: D1Database,
   sent: string,
-  viewer: string | null,
+  readViewer: () => Promise<string | null>,
 ): Promise<Page> {
   const address = parseLinkPath(sent)
   if (address.kind === 'refused') return address
   const target = linkTargetOf(address.url)
-  const external = await listMeetingTalks(db, address.url)
-  if (!target.eventShaped) {
-    const written = await eventPage(db, sent, target, viewer, external)
-    if (written) return written
-  }
-  if (sent !== target.rest) return { kind: 'moved', rest: target.rest }
   if (target.eventShaped) {
+    if (sent !== target.rest) return { kind: 'moved', rest: target.rest }
     const named = target.eventKey && (await findAliasedKey(db, target.eventKey))
     if (named) return { kind: 'moved', rest: linkTargetOf(named).rest }
-    const event = await eventPage(db, sent, target, viewer, external)
-    if (event) return event
   }
+  const [viewer, external] = await Promise.all([
+    readViewer(),
+    listMeetingTalks(db, address.url),
+  ])
+  const event = await eventPage(db, sent, target, viewer, external)
+  if (event) return event
+  if (sent !== target.rest) return { kind: 'moved', rest: target.rest }
   const read = await readGatheredPage(db, target, viewer, external[0])
   return read
-    ? { kind: 'shown', target, read, external }
+    ? { kind: 'shown', target, read, viewer, external }
     : { kind: 'missing', target }
 }
 
