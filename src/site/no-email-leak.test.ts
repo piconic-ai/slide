@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -22,7 +24,7 @@ import {
   PAGES,
   SCOPE4_PATHS,
 } from './test-no-email-pages'
-import { invite, signIn } from '../publication/test-support'
+import { invite, OWNER_ID, signIn } from '../publication/test-support'
 import { applyMigrations } from '../db/test-migrations'
 import { gravatarHash } from '../profile/gravatar'
 import { callTool, connectAgent, mcpClient } from '../mcp/test-connect'
@@ -49,6 +51,23 @@ let bob = ''
 beforeAll(async () => {
   await applyMigrations(platform.env.DB)
   ;({ owner, bob } = await seedIntegration(env))
+  await seedCommunity(env.DB, {
+    id: 1,
+    handle: 'gathering',
+    links: ['https://gathering.example/'],
+  })
+  const added = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 1,
+    meetingUrl: 'https://gathering.example/meeting',
+    url: 'https://slides.example/talk.html',
+    title: 'External slides',
+    presenter: '',
+    playerUrl: null,
+  })
+  expect(added).toMatchObject({ kind: 'added', id: 1 })
+  expect((await get('/embed/external-talk/1', '')).status).toBe(200)
 })
 afterAll(() => platform.dispose())
 afterEach(() => vi.restoreAllMocks())

@@ -29,6 +29,7 @@ export const PAGES = [
   '/@bob/cited',
   '/@bob/reply',
   '/embed/@owner/talk',
+  '/embed/external-talk/1',
   `/oembed?url=${encodeURIComponent(`${TEST_ORIGIN}/@owner/talk`)}`,
   '/api/home',
   '/api/session',
