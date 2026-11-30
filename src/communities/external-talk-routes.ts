@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { renderPage } from '../decks/pages'
+import { gatheringReturnPath } from '../links/link-address'
 import { profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { adminRequest, communityIdOf } from './edit-routes'
@@ -62,6 +63,7 @@ externalTalkRoutes.get(path, (c) => {
       c.req.query('added') === '1' ? 'saved' : null,
       lang,
       c.req.query('from') === 'gathered' ? fields.meetingUrl : '',
+      gatheringReturnPath(c.req.query('returnTo')),
     ),
     200,
     undefined,
@@ -93,12 +95,14 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     : { kind: player.reason }
   const lang = langOf(c)
   if (result.kind === 'forbidden') return c.notFound()
+  const returnTo = gatheringReturnPath(c.req.query('returnTo'))
   if (result.kind === 'added')
     return c.redirect(
-      externalAddPath(community.id) +
-        '?added=1&meetingUrl=' +
-        encodeURIComponent(fields.meetingUrl) +
-        (fromGathered === fields.meetingUrl ? '&from=gathered' : ''),
+      returnTo ??
+        externalAddPath(community.id) +
+          '?added=1&meetingUrl=' +
+          encodeURIComponent(fields.meetingUrl) +
+          (fromGathered === fields.meetingUrl ? '&from=gathered' : ''),
       303,
     )
   return renderPage(
@@ -110,6 +114,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
       result.kind,
       lang,
       fromGathered,
+      returnTo,
     ),
     result.kind === 'duplicate' || result.kind === 'full' ? 409 : 400,
     undefined,

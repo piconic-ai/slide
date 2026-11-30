@@ -70,15 +70,25 @@ export const externalAddTitle = (lang: Lang) => text[lang].add
 export const externalAddLink = (
   id: number,
   lang: Lang,
-  meeting?: string,
-  community?: string,
-  fromGathered = false,
-) =>
-  html`<a
+  entry?: Readonly<{
+    meetingUrl: string
+    fromGathered: boolean
+    communityName?: string
+    returnTo: string
+  }>,
+) => {
+  const query = new URLSearchParams()
+  if (entry) {
+    query.set('meetingUrl', entry.meetingUrl)
+    if (entry.fromGathered) query.set('from', 'gathered')
+    query.set('returnTo', entry.returnTo)
+  }
+  return html`<a
     class="button-secondary"
-    href="${externalAddPath(id)}${meeting ? '?meetingUrl=' + encodeURIComponent(meeting) + (fromGathered ? '&from=gathered' : '') : ''}"
-    >${text[lang].add}${community ? ` (${community})` : ''}</a
+    href="${externalAddPath(id)}${entry ? '?' + query : ''}"
+    >${text[lang].add}${entry?.communityName ? ` (${entry.communityName})` : ''}</a
   >`
+}
 
 const talkField = (
   field: keyof ExternalTalkFields,
@@ -127,6 +137,7 @@ export function externalAddBody(
   notice: keyof typeof text.ja.problems | 'saved' | null,
   lang: Lang,
   fromGathered = '',
+  returnTo: string | null = null,
 ) {
   const t = text[lang]
   return html`${communityStyle}
@@ -136,7 +147,7 @@ export function externalAddBody(
       <form
         class="community-form"
         method="post"
-        action="${externalAddPath(id)}"
+        action="${externalAddPath(id)}${returnTo ? '?' + new URLSearchParams({ returnTo }) : ''}"
       >
         ${fromGathered && html`<input type="hidden" name="fromGathered" value="${fromGathered}" />`}
         ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>

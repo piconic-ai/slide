@@ -202,3 +202,14 @@ export function eventPagePath(eventUrl: string): string {
   const target = linkTargetOf(eventUrl)
   return `/link/${target.eventRest ?? target.rest}`
 }
+
+/** The local gathering to reopen, preserving the spelling of a separate event. */
+export function gatheringReturnPath(path: string | undefined): string | null {
+  const prefix = '/link/'
+  if (!path?.startsWith(prefix)) return null
+  const rest = path.slice(prefix.length)
+  const read = parseLinkPath(rest)
+  if (read.kind === 'refused') return null
+  const target = linkTargetOf(read.url)
+  return prefix + (rest === target.eventRest ? rest : target.rest)
+}

@@ -16,6 +16,7 @@ import { langOf } from '../site/lang'
 import { pageShell } from '../site/shell'
 import {
   linkPagePath,
+  gatheringReturnPath,
   linkTargetOf,
   parseLinkPath,
   type LinkTarget,
@@ -215,6 +216,7 @@ async function shownPage(
     body: linkPageBody(
       {
         ...read,
+        path: PREFIX + target.rest,
         externalTalks,
         addTo,
         community: community
@@ -259,16 +261,8 @@ export const linkPageRoutes = new Hono<{ Bindings: Env }>()
  * Registered before `/link/*`, which would also match `/link`.
  */
 linkPageRoutes.get('/link', (c) => {
-  const to = c.req.query('to') ?? ''
-  const read = to.startsWith(PREFIX)
-    ? parseLinkPath(to.slice(PREFIX.length))
-    : null
-  if (!read || read.kind === 'refused') return refused(c)
-  // The page of an event of another site has the address as written as its
-  // path: a `to` written that way goes back there, any other to the one path.
-  const target = linkTargetOf(read.url)
-  const asWritten = to.slice(PREFIX.length) === target.eventRest
-  return c.redirect(PREFIX + (asWritten ? target.eventRest : target.rest), 302)
+  const path = gatheringReturnPath(c.req.query('to'))
+  return path ? c.redirect(path, 302) : refused(c)
 })
 
 /**

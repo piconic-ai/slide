@@ -45,6 +45,7 @@ export const NEW_COMMUNITY_PATH = '/communities/new'
 
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
+  path: string
   /** What the heading is made of: an event, or a link that is none. */
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
@@ -124,7 +125,14 @@ const externalSection = (view: LinkPageView, lang: Lang) => {
         ${t.externalTalks}
         ${talks.length > 0 && html`<span class="event-talks-count">${t.count(talks.length)}</span>`}
       </h2>
-      ${addTo.map((community) => externalAddLink(community.id, lang, community.meetingUrl, addTo.length > 1 ? community.name : undefined, community.fromGathered))}
+      ${addTo.map((community) =>
+        externalAddLink(community.id, lang, {
+          meetingUrl: community.meetingUrl,
+          fromGathered: community.fromGathered,
+          communityName: addTo.length > 1 ? community.name : undefined,
+          returnTo: view.path,
+        }),
+      )}
     </header>
     ${
       talks.length > 0 &&

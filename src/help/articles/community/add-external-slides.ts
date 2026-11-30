@@ -27,7 +27,9 @@ export default defineArticle({
             Deck の「Share」から「Copy iframe
             code」を選び、コピーしたコードを埋め込みコードの欄に貼ります。
           </li>
-          <li>「外部のスライドを足す」を押して保存します。</li>
+          <li>
+            「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
+          </li>
         </ol>
         <h2>回のページで見る</h2>
         <p>
@@ -63,7 +65,10 @@ export default defineArticle({
             open “Share” on Speaker Deck, choose “Copy iframe code”, and paste
             the code into the embed code field.
           </li>
-          <li>Choose “Add an external slide” to save.</li>
+          <li>
+            Choose “Add an external slide” to save. If you started on the
+            gathering’s page, you return there.
+          </li>
         </ol>
         <h2>View slides on the gathering’s page</h2>
         <p>
