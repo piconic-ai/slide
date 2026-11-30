@@ -356,3 +356,40 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain lin
   )
   await page.close()
 })
+
+test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions on either listing, Then the report link appears for that slide', async () => {
+  const meetingUrl = 'https://menu.connpass.com/event/512/'
+  await seedCommunity(env.DB, {
+    id: 43,
+    handle: 'menu',
+    links: ['https://menu.connpass.com/'],
+  })
+  const added = await addExternalTalk(env.DB, {
+    meetingUrl,
+    url: 'https://slides.example/menu',
+    title: 'Menu slide',
+    presenter: '',
+    communityId: 43,
+    addedBy: OWNER_ID,
+    playerUrl: null,
+    now: 6,
+  })
+  if (added.kind !== 'added') throw new Error(added.kind)
+  for (const path of ['/link/connpass.com/event/512', '/@menu']) {
+    const { page } = await open(path, { width: 375, javaScriptEnabled: false })
+    const row = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: /Menu slide/ }) })
+    const report = row.getByRole('link', { name: '通報する' })
+    expect(await report.isVisible()).toBe(false)
+    await row.getByLabel('そのほかの操作').press('Enter')
+    expect(await report.isVisible()).toBe(true)
+    expect(await report.getAttribute('href')).toBe(
+      '/reports/external/' + added.id,
+    )
+    const box = (await report.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(375)
+    await page.close()
+  }
+})

@@ -1,4 +1,5 @@
 import { html } from 'hono/html'
+import { moreMenu } from '../site/more-menu'
 import { reportTitle } from '../reports/pages'
 import type { Lang } from '../site/i18n'
 import { siteNameOf } from '../links/link'
@@ -18,7 +19,7 @@ export const externalTalkRows = <T extends ExternalTalkRow>(
   html`<ul class="link-rows">
     ${talks.map(
       (talk) =>
-        html`<li class="link-row">
+        html`<li class="link-row external-talk-row">
           <a
             class="link-row-body"
             href="${talk.url}"
@@ -29,10 +30,8 @@ export const externalTalkRows = <T extends ExternalTalkRow>(
             ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
             <span class="link-row-site">${siteNameOf(talk.url)}</span>
           </a>
-          <a class="button-secondary" href="/reports/external/${talk.id}"
-            >${reportTitle(lang)}</a
-          >
           ${action?.(talk)}
+          ${moreMenu(lang, html`<a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`)}
         </li>`,
     )}
   </ul>`

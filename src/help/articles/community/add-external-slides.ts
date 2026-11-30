@@ -38,7 +38,7 @@ export default defineArticle({
         <h2>自分の発表資料の掲載を外してほしいとき</h2>
         <p>
           <a href="/contact">お問い合わせ</a>から運営に、回のページと資料の URL
-          を添えてご連絡ください。ログインしている方は、資料の行にある「通報する」から理由を選んで知らせることもできます。
+          を添えてご連絡ください。ログインしている方は、資料の行の「⋯」（そのほかの操作）を開き、「通報する」から理由を選んで知らせることもできます。
         </p>`,
   },
   en: {
@@ -77,7 +77,8 @@ export default defineArticle({
         <p>
           Use the <a href="/contact">contact page</a> to send the operator the
           gathering’s page URL and the slide URL. If you are signed in, you can
-          also choose “Report” beside the slide and select a reason.
+          also open “⋯” (More actions) beside the slide, choose “Report”, and
+          select a reason.
         </p>`,
   },
 })

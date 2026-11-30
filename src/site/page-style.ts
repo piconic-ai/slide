@@ -1793,6 +1793,7 @@ export const pageStyle = html`<style>
     border-bottom: 1px solid var(--border);
   }
   .external-talk-player {
+    order: 1;
     flex: 0 0 100%;
     grid-column: 1 / -1;
     grid-row: 3;
@@ -1850,6 +1851,19 @@ export const pageStyle = html`<style>
     .link-rows .link-row > .link-row-body {
       grid-column: 1 / -1;
       grid-row: 2;
+    }
+  }
+  @media (max-width: 599px) {
+    .link-rows .external-talk-row > .link-row-body {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .external-talk-row > .action-menu {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .external-talk-row > .button-secondary {
+      justify-self: start;
     }
   }
   /* The default cover of a community or an event (D-46): rounded squares in
