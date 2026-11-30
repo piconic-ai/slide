@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.12](https://github.com/piconic-ai/slide/compare/v0.4.11...v0.4.12) - 2026-11-30
+
+- 読者向けの回 URL から MCP で外部スライドを追加できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/791
+- 配布元の正式な題名を使い、掲載後も MCP から訂正できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/793
+- 外部スライドの行から発表者本人の告知投稿を開けるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/794
+- 回のページで独自 HTML スライドの oEmbed と簡易ビューアーを開く by @kfly8 in https://github.com/piconic-ai/slide/pull/796
+
 ## [v0.4.11](https://github.com/piconic-ai/slide/compare/v0.4.10...v0.4.11) - 2026-11-30
 
 - 回の外部資料の追加ボタン・保存後の移動・通報メニューを整える by @kfly8 in https://github.com/piconic-ai/slide/pull/790
