@@ -351,6 +351,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
     .first()
     .boundingBox())!
   const linkBox = (await postLink.boundingBox())!
+  expect(linkBox.height).toBeGreaterThanOrEqual(44)
   expect(linkBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width)
   expect(linkBox.y).toBeLessThan(buttonBox.y + buttonBox.height)
   await postLink.click()

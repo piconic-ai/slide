@@ -1798,6 +1798,11 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 8px 16px;
   }
+  .external-talk-actions > a[data-link-check] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .external-talk-actions:has(.external-talk-player) {
     display: contents;
   }
