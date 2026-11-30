@@ -99,14 +99,17 @@ test('F46-AC30: Given a missing or unsuitable response, When resolving the playe
 
 test('F46-AC30: Given nonpublic DNS, a service redirect or excessive redirects, When fetching, Then lookup stops before the refused request', async () => {
   const send = vi.fn(async () => html(''))
-  for (const records of [[], ['1.1.1.1', '127.0.0.1']])
-    expect(await discovery(send, async () => records)).toEqual({
-      sourceUrl: page,
-      playerUrl: null,
-    })
+  expect(await discovery(send, async () => [])).toEqual({
+    sourceUrl: page,
+    playerUrl: null,
+  })
+  expect(await discovery(send, async () => ['1.1.1.1', '127.0.0.1'])).toEqual({
+    sourceUrl: null,
+    playerUrl: null,
+  })
   expect(send).not.toHaveBeenCalled()
   const local = vi.fn(async () => redirect('https://content.example/private'))
-  expect(await discovery(local)).toEqual({ sourceUrl: page, playerUrl: null })
+  expect(await discovery(local)).toEqual({ sourceUrl: null, playerUrl: null })
   expect(local).toHaveBeenCalledTimes(1)
   const moving = vi.fn(async () => redirect('/next'))
   expect(await discovery(moving)).toEqual({ sourceUrl: page, playerUrl: null })
@@ -237,4 +240,34 @@ test('F46-AC30: Given a public source that redirected, When its advertised endpo
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('F46-AC30: Given a restricted destination, When resolving a redirect, Then the source is withheld only when the slide itself led there', async () => {
+  const refused = { sourceUrl: null, playerUrl: null }
+  const send = vi.fn(async () => redirect('https://lan.example/'))
+  expect(
+    await discovery(send, async (host) =>
+      host === 'lan.example' ? ['10.0.0.1'] : ['1.1.1.1'],
+    ),
+  ).toEqual(refused)
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(
+    await discoverExternalPlayer(
+      'https://localhost/private',
+      publicOrigin,
+      contentOrigin,
+      { addresses, fetch: send },
+    ),
+  ).toEqual(refused)
+  expect(send).toHaveBeenCalledTimes(1)
+  const open = { sourceUrl: page, playerUrl: null }
+  const privateEndpoint = async (req: Request) =>
+    req.url === page ? html(link) : redirect('https://content.example/oembed')
+  expect(await discovery(privateEndpoint)).toEqual(open)
+  expect(
+    await discovery(
+      async (req) => (req.url === page ? html(link) : json()),
+      async (host) => (host === 'players.example' ? ['10.0.0.1'] : ['1.1.1.1']),
+    ),
+  ).toEqual(open)
 })

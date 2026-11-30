@@ -73,6 +73,8 @@ async function readText(response: Response, limit: number, prefix: boolean) {
   }
 }
 
+class RefusedDestination extends Error {}
+
 async function discover(
   slideUrl: string,
   publicOrigin: string,
@@ -84,11 +86,11 @@ async function discover(
   async function destination(raw: string) {
     signal.throwIfAborted()
     const url = publicEmbedUrl(raw, publicOrigin, contentOrigin)
-    if (!url) throw new Error('Invalid embed URL')
+    if (!url) throw new RefusedDestination()
     const addresses = await network.addresses(url.hostname)
     signal.throwIfAborted()
-    if (!addresses.length || !addresses.every(publicAddress))
-      throw new Error('No public destination')
+    if (!addresses.length) throw new Error('No DNS records')
+    if (!addresses.every(publicAddress)) throw new RefusedDestination()
     return url
   }
 
@@ -158,13 +160,17 @@ async function discover(
   return source ? (await destination(source)).href : null
 }
 
+type PlayerDiscovery =
+  | { sourceUrl: string; playerUrl: string | null }
+  | { sourceUrl: null; playerUrl: null }
+
 export async function discoverExternalPlayer(
   slideUrl: string,
   publicOrigin: string,
   contentOrigin: string,
   network: DiscoveryNetwork = internet,
-): Promise<{ sourceUrl: string; playerUrl: string | null }> {
-  let sourceUrl = slideUrl
+): Promise<PlayerDiscovery> {
+  let confirmedSource: string | undefined
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -182,14 +188,16 @@ export async function discoverExternalPlayer(
         network,
         controller.signal,
         (confirmed) => {
-          sourceUrl = confirmed
+          confirmedSource = confirmed
         },
       ),
       timeout,
     ])
-    return { sourceUrl, playerUrl }
-  } catch {
-    return { sourceUrl, playerUrl: null }
+    return { sourceUrl: confirmedSource ?? slideUrl, playerUrl }
+  } catch (error) {
+    if (!confirmedSource && error instanceof RefusedDestination)
+      return { sourceUrl: null, playerUrl: null }
+    return { sourceUrl: confirmedSource ?? slideUrl, playerUrl: null }
   } finally {
     clearTimeout(timer)
   }
