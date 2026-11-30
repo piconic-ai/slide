@@ -72,6 +72,7 @@ const talkField = (
   field: keyof ExternalTalkFields,
   value: string,
   lang: Lang,
+  invalid = false,
 ) =>
   html` <div class="field">
     <label for="talk-${field}">${text[lang][field]}</label>
@@ -81,7 +82,9 @@ const talkField = (
       type="${field === 'url' || field === 'meetingUrl' ? 'url' : 'text'}"
       value="${value}"
       ${field === 'presenter' ? '' : 'required'}
+      ${invalid && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
     />
+    ${invalid && html`<p class="field-error" id="talk-${field}-error" role="alert">${text[lang].problems[field]}</p>`}
   </div>`
 
 export function externalAddBody(
@@ -131,14 +134,13 @@ export function externalEditBody(
   return html`${communityStyle}
     <div class="community-form-page">
       <h1>${t.editTitle}</h1>
-      ${problem && html`<p role="alert" class="field-error">${t.problems[problem]}</p>`}
       <form
         method="post"
         class="community-form"
         action="${talkAction(id, talk, 'edit')}"
       >
-        ${talkField('title', fields.title, lang)}
-        ${talkField('presenter', fields.presenter, lang)}
+        ${talkField('title', fields.title, lang, problem === 'title')}
+        ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>
       <form

@@ -97,14 +97,28 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   const form = await get(edit, bob)
   expect(form.status).toBe(200)
   expect(await form.text()).toContain('value="&lt;Talk&gt;"')
-  for (const invalid of [
-    { title: ' ' },
-    { title: '学'.repeat(101) },
-    { presenter: '人'.repeat(51) },
+  for (const [field, value, reason] of [
+    ['title', ' ', '題名は必須です。100 文字以内で入れてください。'],
+    [
+      'title',
+      '学'.repeat(101),
+      '題名は必須です。100 文字以内で入れてください。',
+    ],
+    ['presenter', '人'.repeat(51), '発表者名は 50 文字以内で入れてください。'],
   ]) {
-    const result = await change(edit, { ...fields, ...invalid }, bob)
+    const result = await change(edit, { ...fields, [field]: value }, bob)
     expect(result.status).toBe(400)
-    expect(await result.text()).toContain('role="alert"')
+    const html = await result.text()
+    const input = html.match(
+      new RegExp(`<input[^>]*name="${field}"[^>]*>`, 'u'),
+    )?.[0]
+    expect(input).toContain('aria-invalid="true"')
+    expect(input).toContain(`aria-describedby="talk-${field}-error"`)
+    expect(html.match(/aria-invalid="true"/gu)).toHaveLength(1)
+    const below = html.split(input!)[1].split('</div>')[0]
+    expect(below).toContain(`id="talk-${field}-error"`)
+    expect(below).toContain('role="alert"')
+    expect(below).toContain(reason)
   }
   expect(await db.select().from(externalTalks).get()).toEqual(row)
   const title = '📖'.repeat(96) + '<&>'
