@@ -50,10 +50,12 @@ async function open(
   playerUrl: string | null = null,
   lang: Lang = 'en',
   originalUrl = sourceUrl ?? '',
+  sourceFormat?: 'reveal',
 ) {
   const view = {
     title: 'Slides <at the source>',
     originalUrl,
+    sourceFormat,
     sourceUrl,
     playerUrl,
   }
@@ -182,15 +184,17 @@ test('F46-AC31: Given a self-hosted module player without cross-origin headers, 
   await expect.poll(() => result.textContent()).toBe('dark')
 })
 
-async function revealFixture(dist: 'dist-hash' | 'dist-vertical') {
+async function revealFixture(dist: 'dist' | 'dist-hash' | 'dist-vertical') {
   // reveal.js switches to its scrolling layout on narrow screens.
   await page.setViewportSize({ width: 1280, height: 720 })
-  for (const [file, contentType] of [
+  const files = [
     ['index.html', 'text/html'],
     ['dist/reveal.js', 'text/javascript'],
     ['dist/reset.css', 'text/css'],
     ['dist/reveal.css', 'text/css'],
-  ]) {
+  ]
+  if (dist === 'dist') files.push(['dist/theme/black.css', 'text/css'])
+  for (const [file, contentType] of files) {
     const body = await readFile(
       'scripts/fixtures/tools/revealjs/' + dist + '/' + file,
     )
@@ -200,6 +204,49 @@ async function revealFixture(dist: 'dist-hash' | 'dist-vertical') {
     )
   }
 }
+
+test.each([
+  ['dist-hash', ''],
+  ['dist', ''],
+  ['dist-hash', '#/'],
+] as const)(
+  'F46-AC31: Given the first reveal.js slide (%s %s), When the reader moves forward and back, Then the second and first slides appear',
+  async (dist, hash) => {
+    await revealFixture(dist)
+    const source = provider + '/talk/index.html' + hash
+    await open(source, null, 'en', source, 'reveal')
+    const shown = page
+      .frameLocator('iframe')
+      .locator('.slides > section.present h2')
+    await expect
+      .poll(() => shown.allTextContents())
+      .toContain('一ページ目 alpha')
+    const next = page.getByRole('button', { name: 'Next page' })
+    expect(await next.isVisible()).toBe(true)
+    await next.click()
+    await expect
+      .poll(() => shown.allTextContents())
+      .toContain('二ページ目 bravo')
+    await page.getByRole('button', { name: 'Previous page' }).click()
+    await expect
+      .poll(() => shown.allTextContents())
+      .toContain('一ページ目 alpha')
+  },
+)
+
+test('F46-AC31: Given Marp opened at its bare address, When the reader requests the next page, Then it shows slide two', async () => {
+  const source = provider + '/marp'
+  await page.route(source, (route) =>
+    route.fulfill({ contentType: 'text/html', body: marp }),
+  )
+  await open(source)
+  const shown = page
+    .frameLocator('iframe')
+    .locator('.bespoke-marp-active section')
+  await expect.poll(() => shown.getAttribute('id')).toBe('1')
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect.poll(() => shown.getAttribute('id')).toBe('2')
+})
 
 test('F46-AC31: Given horizontal reveal.js slides after a redirect, When changing pages in the wrapper, Then zero-based slide hashes use the final source and the link keeps the registered URL', async () => {
   await revealFixture('dist-hash')

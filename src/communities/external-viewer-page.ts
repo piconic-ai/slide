@@ -130,7 +130,11 @@ const style = html`<style>
 </style>`
 
 export function externalViewerPage(
-  view: ExternalViewerSources & { title: string; originalUrl: string },
+  view: ExternalViewerSources & {
+    title: string
+    originalUrl: string
+    sourceFormat?: 'reveal'
+  },
   lang: Lang,
 ) {
   const t = text[lang]
@@ -148,6 +152,7 @@ export function externalViewerPage(
           view.sourceUrl
             ? html`<iframe
                 data-source-url="${view.sourceUrl}"
+                data-source-format="${view.sourceFormat ?? ''}"
                 title="${view.title}"
                 src="${view.playerUrl ?? view.sourceUrl}"
                 sandbox="allow-scripts allow-same-origin"

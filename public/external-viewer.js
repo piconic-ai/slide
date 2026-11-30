@@ -11,7 +11,9 @@ const queryPage = source.searchParams.get('slide')
 // reveal.js horizontal hashes count from zero. Its vertical stacks and
 // fragments need the deck's native controls to know which slide comes next.
 const horizontal =
-  queryPage === null && /^#\/(0|[1-9][0-9]{0,3})$/.test(source.hash)
+  queryPage === null &&
+  (/^#\/(?:0|[1-9][0-9]{0,3})?$/.test(source.hash) ||
+    (source.hash === '' && frame.dataset.sourceFormat === 'reveal'))
 const initial = queryPage ?? (source.hash.slice(1) || '1')
 let page = horizontal ? Number(source.hash.slice(2)) + 1 : Number(initial)
 const numbered = horizontal ? page <= 9999 : /^[1-9][0-9]{0,3}$/.test(initial)
