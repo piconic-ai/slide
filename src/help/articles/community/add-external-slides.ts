@@ -31,6 +31,13 @@ export default defineArticle({
             「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
           </li>
         </ol>
+        <h2>エージェントに追加や訂正を頼む</h2>
+        <p>
+          エージェントに回のページの URL
+          と資料の一覧を渡し、「配布元の題名でこの資料を載せて」と頼めます。掲載後は、回の
+          URL
+          を添えて「この回の登壇タイトルを配布元の題名に直して」と頼めます。発表者名、プレイヤー、掲載順、通報は引き継がれます。題名を確認できない資料があれば、エージェントからお知らせします。
+        </p>
         <h2>回のページで見る</h2>
         <p>
           Docswell の資料では、対応する公開 URL
@@ -70,6 +77,15 @@ export default defineArticle({
             gathering’s page, you return there.
           </li>
         </ol>
+        <h2>Ask an agent to add slides or correct titles</h2>
+        <p>
+          Give your agent the gathering page URL and a list of slide links. Ask
+          it to add each slide under the title on its source page. To fix
+          existing titles, give it the gathering page URL and ask it to check
+          the titles against their sources. The presenter, player, listing
+          order, and reports stay with each slide. The agent tells you which
+          titles it could not verify.
+        </p>
         <h2>View slides on the gathering’s page</h2>
         <p>
           A supported public Docswell URL enables “View here”. For Speaker Deck,

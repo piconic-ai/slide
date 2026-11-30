@@ -22,7 +22,7 @@ export default defineArticle({
             >)。
           </li>
           <li>
-            ブラウザで開く「エージェントとの接続を許可しますか」の画面に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティに、外部のスライドを足す」が並んでいることを確かめて、「許可する」を押します。
+            ブラウザで開く「エージェントとの接続を許可しますか」の画面に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティの外部スライドを追加し、題名を直し、掲載を外す」が並んでいることを確かめて、「許可する」を押します。
           </li>
           <li>エージェントに、書き出しをもう一度頼みます。</li>
         </ol>
@@ -57,7 +57,8 @@ export default defineArticle({
             On the “Allow this agent to connect?” screen that opens in the
             browser, check that it lists “Put up your slides and replace them”,
             “Read your slides and articles, and take them out”, and “Add
-            external slides to communities you manage”. Then press “Allow”.
+            external slides, correct their titles, and remove them from
+            communities you manage”. Then press “Allow”.
           </li>
           <li>Ask the agent to write everything out again.</li>
         </ol>
