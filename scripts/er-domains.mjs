@@ -84,6 +84,7 @@ export const DOMAINS = [
     tables: [
       'communities',
       'community_admins',
+      'external_talks',
       'community_links',
       'community_feed_events',
       'community_follows',

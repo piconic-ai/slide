@@ -138,6 +138,13 @@ export const ADDRESS_COLUMNS: readonly AddressColumn[] = [
     kind: 'operator',
     reason: 'The operator who named an event.',
   },
+  {
+    table: 'external_talks',
+    column: 'added_by',
+    kind: 'not-an-address',
+    reason:
+      'The account user ID of the community administrator who added the slide.',
+  },
 ]
 
 /** The names that make a column one to declare: a part of its name. */
