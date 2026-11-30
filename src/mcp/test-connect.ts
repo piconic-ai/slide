@@ -64,7 +64,7 @@ export async function answerConsent(
     '/oauth/authorize',
     // What the page lists: the form carries it back, as the page's own does.
     new URLSearchParams({
-      shown_scope: 'slides:upload slides:export',
+      shown_scope: 'slides:upload slides:export communities:external-talks',
       ...fields,
       decision,
     }),

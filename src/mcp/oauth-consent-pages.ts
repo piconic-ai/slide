@@ -26,7 +26,8 @@ const text = messages({
     can: 'このエージェントは、次のことができます。',
     mayPut: 'あなたのスライドを置く、差し替える',
     mayExport: '自分のスライドと記事を読み、取り出す',
-    cannot: '公開はできません。',
+    mayManageTalks: '管理するコミュニティに、外部のスライドを足す',
+    cannot: 'あなたのスライドと記事の公開はできません。',
     compare: `名前は、エージェントが自分で付けたもので、${SERVICE_NAME} は確かめていません。戻り先が、あなたが使っているエージェントのものかを確かめてください。`,
     loopback:
       '戻り先は、このコンピューターで動いているアプリです。自分で始めた接続でなければ、許可しないでください。',
@@ -59,7 +60,8 @@ const text = messages({
     can: 'This agent can do the following.',
     mayPut: 'Put up your slides and replace them',
     mayExport: 'Read your slides and articles, and take them out',
-    cannot: 'It cannot publish them.',
+    mayManageTalks: 'Add external slides to communities you manage',
+    cannot: 'It cannot publish your slides or articles.',
     compare: `The agent chose its name itself; ${SERVICE_NAME} has not checked it. Make sure the place it returns to belongs to the agent you are using.`,
     loopback:
       'That is an app running on this computer. If you did not start this connection yourself, do not allow it.',
@@ -119,6 +121,7 @@ export function consentBody(
     <ul>
       <li>${t.mayPut}</li>
       <li>${t.mayExport}</li>
+      <li>${t.mayManageTalks}</li>
     </ul>
     <p>${t.cannot}</p>
     ${frameHelpLink('agent-consent', lang)}

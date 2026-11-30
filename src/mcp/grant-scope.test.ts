@@ -42,7 +42,7 @@ const storedScopes = async () =>
     (row) => row.scope,
   )
 
-test('F23-AC46: Given an author who allows an agent, When it exchanges the code, Then the code, the grant and the token answer carry both scopes the screen listed', async () => {
+test('F23-AC46: Given an author who allows an agent, When it exchanges the code, Then the code, the grant and the token answer carry the scopes the screen listed', async () => {
   const clientId = await registerClient(env)
   const allowed = await answerConsent(
     env,
@@ -56,7 +56,7 @@ test('F23-AC46: Given an author who allows an agent, When it exchanges the code,
     (await db.select({ scope: mcpCodes.scope }).from(mcpCodes)).map(
       (row) => row.scope,
     ),
-  ).toEqual(['slides:upload slides:export'])
+  ).toEqual(['slides:upload slides:export communities:external-talks'])
   const response = await requestToken(env, {
     grant_type: 'authorization_code',
     code,
@@ -65,9 +65,11 @@ test('F23-AC46: Given an author who allows an agent, When it exchanges the code,
     code_verifier: VERIFIER,
   })
   expect(((await response.json()) as Tokens).scope).toBe(
-    'slides:upload slides:export',
+    'slides:upload slides:export communities:external-talks',
   )
-  expect(await storedScopes()).toEqual(['slides:upload slides:export'])
+  expect(await storedScopes()).toEqual([
+    'slides:upload slides:export communities:external-talks',
+  ])
 })
 
 test('F23-AC46: Given an authorization request that names only the upload scope, When the author allows it, Then the grant still holds what the screen listed', async () => {
@@ -87,7 +89,9 @@ test('F23-AC46: Given an authorization request that names only the upload scope,
     redirect_uri: REDIRECT_URI,
     code_verifier: VERIFIER,
   })
-  expect(await storedScopes()).toEqual(['slides:upload slides:export'])
+  expect(await storedScopes()).toEqual([
+    'slides:upload slides:export communities:external-talks',
+  ])
 })
 
 test('F23-AC47: Given a code allowed before the export scope existed, When it is exchanged afterwards, Then the grant holds the upload scope only', async () => {
@@ -112,38 +116,41 @@ test('F23-AC47: Given a code allowed before the export scope existed, When it is
   expect(await storedScopes()).toEqual(['slides:upload'])
 })
 
-test('F23-AC47, F23-AC48: Given a connection made before the export scope, When its refresh token is used, Then the new tokens keep the upload scope only, and connecting again gives both', async () => {
-  const { clientId, tokens } = await connectAgent(env, alice, 'Old agent')
-  // The connection as an older version made it.
-  await db.update(mcpGrants).set({ scope: 'slides:upload' })
-  const refreshed = await requestToken(env, {
-    grant_type: 'refresh_token',
-    refresh_token: tokens.refresh_token,
-    client_id: clientId,
-  })
-  expect(refreshed.status).toBe(200)
-  expect(((await refreshed.json()) as Tokens).scope).toBe('slides:upload')
-  expect(await storedScopes()).toEqual(['slides:upload'])
+test.each(['slides:upload', 'slides:upload slides:export'])(
+  'F46-AC24 F23-AC47 F23-AC48: Given a connection with %s, When it refreshes, Then it keeps its previous permissions until the author allows the new ones',
+  async (scope) => {
+    const { clientId, tokens } = await connectAgent(env, alice, 'Old agent')
+    // The connection as an older version made it.
+    await db.update(mcpGrants).set({ scope })
+    const refreshed = await requestToken(env, {
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+    })
+    expect(refreshed.status).toBe(200)
+    expect(((await refreshed.json()) as Tokens).scope).toBe(scope)
+    expect(await storedScopes()).toEqual([scope])
 
-  // The author allows the same agent again: the grant is replaced by one
-  // that holds both.
-  const allowed = await answerConsent(
-    env,
-    alice,
-    await authorizationFields(clientId),
-  )
-  const code =
-    new URL(allowed.headers.get('location') ?? '').searchParams.get('code') ??
-    ''
-  await requestToken(env, {
-    grant_type: 'authorization_code',
-    code,
-    client_id: clientId,
-    redirect_uri: REDIRECT_URI,
-    code_verifier: VERIFIER,
-  })
-  expect(await storedScopes()).toEqual(['slides:upload slides:export'])
-})
+    const allowed = await answerConsent(
+      env,
+      alice,
+      await authorizationFields(clientId),
+    )
+    const code =
+      new URL(allowed.headers.get('location') ?? '').searchParams.get('code') ??
+      ''
+    await requestToken(env, {
+      grant_type: 'authorization_code',
+      code,
+      client_id: clientId,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: VERIFIER,
+    })
+    expect(await storedScopes()).toEqual([
+      'slides:upload slides:export communities:external-talks',
+    ])
+  },
+)
 
 test('F23-AC46: Given a code written by a later version with a word this one does not know, When it is exchanged, Then only the known words are granted', async () => {
   const clientId = await registerClient(env)
@@ -179,14 +186,18 @@ test('F23-AC46: Given the consent page, When it is opened, Then its form carries
     )
   ).text()
   expect(page).toContain(
-    'name="shown_scope" value="slides:upload slides:export"',
+    'name="shown_scope" value="slides:upload slides:export communities:external-talks"',
   )
 })
 
 test.each([
   ['an older page that listed only putting up', 'slides:upload'],
+  ['the previous page with upload and export', 'slides:upload slides:export'],
   ['an older form that carried nothing', ''],
-  ['a list with a word the page never had', 'slides:upload slides:export x'],
+  [
+    'a list with a word the page never had',
+    'slides:upload slides:export communities:external-talks x',
+  ],
 ])(
   'F23-AC46: Given %s answered with Allow, When the answer arrives, Then nothing is granted and the page is shown again; Don’t allow still answers',
   async (_, shown) => {
@@ -199,7 +210,9 @@ test.each([
     expect(stale.status).toBe(200)
     expect(stale.headers.get('location')).toBeNull()
     const page = await stale.text()
-    expect(page).toContain('slides:upload slides:export')
+    expect(page).toContain(
+      'slides:upload slides:export communities:external-talks',
+    )
     expect(page).toContain('name="decision" value="allow"')
     expect(await db.select().from(mcpCodes)).toEqual([])
     expect(await db.select().from(mcpGrants)).toEqual([])
