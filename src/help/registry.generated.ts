@@ -20,6 +20,7 @@ import article_articles_markdown from './articles/articles/markdown'
 import article_articles_publish from './articles/articles/publish'
 import article_articles_related_links from './articles/articles/related-links'
 import article_articles_write from './articles/articles/write'
+import article_community_add_external_slides from './articles/community/add-external-slides'
 import article_community_ask_us from './articles/community/ask-us'
 import article_community_cite_slides from './articles/community/cite-slides'
 import article_community_community_admins from './articles/community/community-admins'
@@ -81,6 +82,7 @@ export const HELP_REGISTRY: readonly RegisteredArticle[] = [
   ['articles/publish', article_articles_publish],
   ['articles/related-links', article_articles_related_links],
   ['articles/write', article_articles_write],
+  ['community/add-external-slides', article_community_add_external_slides],
   ['community/ask-us', article_community_ask_us],
   ['community/cite-slides', article_community_cite_slides],
   ['community/community-admins', article_community_community_admins],

@@ -75,9 +75,13 @@ async function open(path: string, opening: Opening = {}) {
     javaScriptEnabled: opening.javaScriptEnabled ?? true,
   })
   const asked: string[] = []
+  const external: string[] = []
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
-    if (url.origin !== TEST_ORIGIN) return route.abort()
+    if (url.origin !== TEST_ORIGIN) {
+      external.push(url.href)
+      return route.fulfill({ contentType: 'text/html', body: 'intercepted' })
+    }
     if (url.pathname === '/share.js')
       return route.fulfill({
         contentType: 'text/javascript',
@@ -100,7 +104,7 @@ async function open(path: string, opening: Opening = {}) {
     })
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
-  return { page, asked }
+  return { page, asked, external }
 }
 
 test('F45-AC31: Given an address pasted whole after /link/, When a browser opens it, Then the `//` arrives as written and the browser ends at the one path', async () => {
@@ -277,5 +281,78 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
     await dialog.getByRole('link', { name: '開く' }).getAttribute('href'),
   ).toBe(url)
   expect(page.url()).toBe(TEST_ORIGIN + path)
+  await page.close()
+})
+
+test('F46-AC13 F46-AC14 F46-AC16 F46-AC21: Given supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
+  const meetingUrl = 'https://players.connpass.com/event/345/'
+  const docs = 'https://www.docswell.com/slide/ZPG341/embed'
+  const speaker =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  await seedCommunity(env.DB, {
+    id: 42,
+    handle: 'players',
+    links: ['https://players.connpass.com/'],
+  })
+  for (const [title, url, playerUrl] of [
+    ['Docswell', 'http://docswell.com/s/person/ZPG341-talk', null],
+    ['Speaker Deck', 'https://speakerdeck.com/person/talk', speaker],
+    ['No player', 'https://speakerdeck.com/person/pending', null],
+    ['Wrong service', 'https://slides.example/other', speaker],
+    ['Invalid stored URL', 'https://speakerdeck.com/person/bad', docs],
+    ['Unknown Docswell URL', 'https://www.docswell.com/about', docs],
+  ] as const) {
+    expect(
+      (
+        await addExternalTalk(env.DB, {
+          meetingUrl,
+          url,
+          title,
+          presenter: '',
+          communityId: 42,
+          addedBy: OWNER_ID,
+          playerUrl,
+          now: 5,
+        })
+      ).kind,
+    ).toBe('added')
+  }
+  const { page, external } = await open('/link/connpass.com/event/345', {
+    width: 375,
+  })
+  await page.waitForLoadState('networkidle')
+  const section = page.getByRole('region', { name: /外部のスライド/ })
+  expect(
+    await section.getByRole('button', { name: 'ここで見る' }).count(),
+  ).toBe(2)
+  expect(await section.locator('iframe').count()).toBe(0)
+  expect(
+    await page
+      .locator('link[rel~=preconnect], link[rel~=dns-prefetch]')
+      .count(),
+  ).toBe(0)
+  expect(external).toEqual([])
+  for (const [title, player] of [
+    ['Docswell', docs],
+    ['Speaker Deck', speaker],
+  ]) {
+    const row = section.getByRole('listitem').filter({
+      has: page.getByRole('link', { name: new RegExp('^' + title) }),
+    })
+    await row.getByRole('button', { name: 'ここで見る' }).click()
+    const frame = row.locator('iframe')
+    expect(await frame.getAttribute('src')).toBe(player)
+    expect(await frame.getAttribute('title')).toBe(title)
+    await expect.poll(() => external.at(-1)).toBe(player)
+    const box = (await frame.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(375)
+    expect(box.y).toBeGreaterThan(
+      (await row.locator('.link-row-body').boundingBox())!.y,
+    )
+  }
+  expect(external).toEqual([docs, speaker])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  )
   await page.close()
 })

@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
+import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -64,7 +65,10 @@ const get = (url: string, cookie = owner) =>
     env,
   )
 const post = (
-  over: Partial<typeof fields> & { fromGathered?: string } = {},
+  over: Partial<typeof fields> & {
+    fromGathered?: string
+    embedCode?: string
+  } = {},
   cookie = owner,
 ) =>
   server.fetch(
@@ -960,5 +964,96 @@ test.each(['gathering', 'community'] as const)(
       )
     expect((await get(path, bob)).status).toBe(404)
     expect((await change(path, { reason: 'rights' }, bob)).status).toBe(404)
+  },
+)
+
+test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds or replaces the iframe code, Then only the validated URL is saved and a text edit keeps it', async () => {
+  const url = 'https://speakerdeck.com/person/talk'
+  const player =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  const next = player.replace('0123', 'abcd')
+  const code = (src: string) =>
+    `<div><iframe class="speakerdeck-iframe" src="${src}" title="copied title"></iframe></div>`
+  for (const embedCode of [
+    player,
+    `<!--${code(player)}-->`,
+    `<iframe data-src="${player}"></iframe>`,
+    code(player + '?bad'),
+    code('https://www.docswell.com/slide/ZPG341/embed'),
+  ]) {
+    const refused = await post({ url, embedCode })
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toContain('Copy iframe code')
+  }
+  expect(
+    (await post({ url: fields.url, embedCode: code(player) })).status,
+  ).toBe(400)
+  expect(await db.select().from(externalTalks)).toHaveLength(0)
+  expect((await post({ url, embedCode: code(player) })).status).toBe(303)
+  const saved = (await db.select().from(externalTalks).get())!
+  expect(saved.player_url).toBe(player)
+  const edit = `/communities/1/external-talks/${saved.id}/edit`
+  for (const form of [path, edit])
+    expect(await (await get(form)).text()).toContain('name="embedCode"')
+  expect(
+    (await change(edit, { ...fields, embedCode: code(next) }, owner)).status,
+  ).toBe(303)
+  expect(
+    (await change(edit, { ...fields, embedCode: code(next + '#x') }, owner))
+      .status,
+  ).toBe(400)
+  expect((await change(edit, fields, owner)).status).toBe(303)
+  expect((await change(edit, { ...fields, embedCode: '' }, owner)).status).toBe(
+    303,
+  )
+  expect((await db.select().from(externalTalks).get())!.player_url).toBe(next)
+  const meeting = await get('/link/connpass.com/event/123', '')
+  expect(meeting.headers.get('Content-Security-Policy')).toMatch(
+    /; frame-src https:\/\/speakerdeck\.com https:\/\/www\.docswell\.com$/u,
+  )
+  expect(await meeting.text()).not.toContain('copied title')
+  const community = await get('/@team', '')
+  expect(community.headers.get('Content-Security-Policy')).not.toContain(
+    'frame-src',
+  )
+  expect(await community.text()).not.toContain('ここで見る')
+})
+
+test.each(['add', 'edit'] as const)(
+  'F46-AC14: Given a pasted player on the %s form, When the administrator corrects a rejected title, Then the form keeps the code and saves its URL',
+  async (operation) => {
+    const url = 'https://speakerdeck.com/person/talk'
+    const player =
+      'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+    const embedCode = `<iframe src="${player}" title="Questions & answers"></iframe>`
+    let form = path
+    if (operation === 'edit') {
+      await post({ url })
+      const row = (await db.select().from(externalTalks).get())!
+      form = `/communities/1/external-talks/${row.id}/edit`
+    }
+    const refused = await change(
+      form,
+      { ...fields, url, title: 'a'.repeat(101), embedCode },
+      owner,
+    )
+    expect(refused.status).toBe(400)
+    const body = await refused.text()
+    const escaped = body.match(
+      /<textarea\b[^>]*name="embedCode"[^>]*>\n?([^<]*)<\/textarea>/u,
+    )?.[1]
+    expect(escaped).toBeDefined()
+    const retained = decodeHTML(escaped!)
+    expect(retained).toBe(embedCode)
+    const saved = await change(
+      form,
+      { ...fields, url, embedCode: retained },
+      owner,
+    )
+    expect(saved.status).toBe(303)
+    expect((await db.select().from(externalTalks).get())!.player_url).toBe(
+      player,
+    )
+    expect(await (await get(form)).text()).not.toContain(player)
   },
 )

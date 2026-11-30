@@ -4,6 +4,7 @@ import { renderPage } from '../decks/pages'
 import { profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { adminRequest, communityIdOf } from './edit-routes'
+import { speakerDeckEmbed } from './external-player'
 import { valueOf } from './new-form'
 import {
   externalAddBody,
@@ -29,7 +30,7 @@ type ExternalEnv = {
   Variables: {
     admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>>
     target: ManagedTalk
-    talk: ExternalTalkText
+    talk: ExternalTalkText & { url: string }
   }
 }
 export const externalTalkRoutes = new Hono<ExternalEnv>()
@@ -49,6 +50,7 @@ externalTalkRoutes.get(path, (c) => {
     url: '',
     title: '',
     presenter: '',
+    embedCode: '',
   }
   const lang = langOf(c)
   return renderPage(
@@ -77,14 +79,18 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     presenter: valueOf(body, 'presenter'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
-  const result = await addExternalTalk(c.env.DB, {
-    ...fields,
-    fromGathered,
-    communityId: community.id,
-    playerUrl: null,
-    addedBy: owner.userId,
-    now: Math.floor(Date.now() / 1000),
-  })
+  const embedCode = valueOf(body, 'embedCode')
+  const player = speakerDeckEmbed(fields.url, embedCode)
+  const result = player.ok
+    ? await addExternalTalk(c.env.DB, {
+        ...fields,
+        fromGathered,
+        communityId: community.id,
+        playerUrl: player.url,
+        addedBy: owner.userId,
+        now: Math.floor(Date.now() / 1000),
+      })
+    : { kind: player.reason }
   const lang = langOf(c)
   if (result.kind === 'forbidden') return c.notFound()
   if (result.kind === 'added')
@@ -98,7 +104,13 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
   return renderPage(
     c,
     externalAddTitle(lang),
-    externalAddBody(community.id, fields, result.kind, lang, fromGathered),
+    externalAddBody(
+      community.id,
+      { ...fields, embedCode },
+      result.kind,
+      lang,
+      fromGathered,
+    ),
     result.kind === 'duplicate' || result.kind === 'full' ? 409 : 400,
     undefined,
     'narrow',
@@ -120,8 +132,8 @@ externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
 
 function editForm(
   c: Context<ExternalEnv>,
-  fields: ExternalTalkText,
-  problem: keyof ExternalTalkText | null,
+  fields: ExternalTalkText & { embedCode: string },
+  problem: keyof ExternalTalkText | 'embedCode' | null,
 ) {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
@@ -136,7 +148,7 @@ function editForm(
 }
 
 externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
-  editForm(c, c.get('talk'), null),
+  editForm(c, { ...c.get('talk'), embedCode: '' }, null),
 )
 
 externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
@@ -144,10 +156,20 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
   const fields = {
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
+    embedCode: valueOf(body, 'embedCode'),
   }
   const parsed = parseExternalTalkText(fields)
   if (!parsed.ok) return editForm(c, fields, parsed.reason)
-  if (!(await updateExternalTalk(c.env.DB, c.get('target'), parsed.value)))
+  const player = speakerDeckEmbed(c.get('talk').url, fields.embedCode)
+  if (!player.ok) return editForm(c, fields, player.reason)
+  if (
+    !(await updateExternalTalk(
+      c.env.DB,
+      c.get('target'),
+      parsed.value,
+      player.url,
+    ))
+  )
     return c.notFound()
   return c.redirect(profilePath(c.get('admin').community.handle), 303)
 })

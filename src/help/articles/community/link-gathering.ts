@@ -31,7 +31,10 @@ export default defineArticle({
             >は、一般公開中のスライドが 1 本でもあれば、出ます。
           </li>
           <li>
-            並ぶのは、一般公開中のスライドだけで、一般公開の新しい順です。
+            一般公開中のスライドは、公開の新しい順に並びます。コミュニティの管理者が<a
+              href="/help/community/add-external-slides"
+              >回に外部のスライドを足す</a
+            >と、その資料が後ろに並びます。外部のスライドだけの回も開けます。
           </li>
           <li>
             追跡用のクエリ、<code>www.</code>、末尾の <code>/</code>、YouTube
@@ -101,8 +104,12 @@ export default defineArticle({
             show a page with even one public slide.
           </li>
           <li>
-            The page lists only public slides, the most recently made public
-            first.
+            Public slides appear in order of publication, newest first. When a
+            community admin
+            <a href="/help/community/add-external-slides"
+              >adds external slides to a gathering</a
+            >, they appear after the public slides. A gathering with only
+            external slides also has a page.
           </li>
           <li>
             The same URL, even with a different tracking query,

@@ -1792,6 +1792,21 @@ export const pageStyle = html`<style>
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
+  .external-talk-player {
+    flex: 0 0 100%;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    border: 0;
+    border-radius: var(--radius);
+  }
+  @media (scripting: none) {
+    button[data-external-player] {
+      display: none;
+    }
+  }
   .link-row form {
     margin: 0;
   }

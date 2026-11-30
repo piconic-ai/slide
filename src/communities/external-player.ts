@@ -1,3 +1,6 @@
+import { decodeHTMLAttribute } from 'entities'
+import { elementAttributes } from '../uploads/description'
+
 const DOCSWELL_ORIGIN = 'https://www.docswell.com'
 
 /** Accept only the two verified player shapes, including their written paths. */
@@ -31,4 +34,38 @@ export function docswellPlayerUrl(slideUrl: string): string | null {
     return null
   const id = /^\/s\/[^/]+\/([A-Z0-9]{6})-[^/]+$/u.exec(url.pathname)?.[1]
   return id ? `${DOCSWELL_ORIGIN}/slide/${id}/embed` : null
+}
+
+function speakerDeckPlayer(slideUrl: string, playerUrl: string) {
+  const slide = URL.parse(slideUrl)
+  if (
+    !slide ||
+    !['http://speakerdeck.com', 'https://speakerdeck.com'].includes(
+      slide.origin,
+    ) ||
+    slide.username ||
+    slide.password
+  )
+    return null
+  const player = parsePlayerUrl(playerUrl)
+  return player.ok && player.service === 'speakerdeck' ? player.url : null
+}
+
+export function playerForTalk(slideUrl: string, stored: string | null) {
+  return (
+    docswellPlayerUrl(slideUrl) ??
+    (stored && speakerDeckPlayer(slideUrl, stored))
+  )
+}
+
+export function speakerDeckEmbed(slideUrl: string, code: string) {
+  if (!code.trim()) return { ok: true, url: null } as const
+  const attributes = elementAttributes(code, 'iframe').next().value
+  const url = speakerDeckPlayer(
+    slideUrl,
+    decodeHTMLAttribute(attributes?.get('src') ?? ''),
+  )
+  return url
+    ? ({ ok: true, url } as const)
+    : ({ ok: false, reason: 'embedCode' } as const)
 }
