@@ -55,8 +55,12 @@ export type LinkPageView = Readonly<{
   community: (EventCommunityView & EventCommunity & { cover: Cover }) | null
   /** Where covers load from; without one the cards show the names alone. */
   contentBase: URL | null
-  meetingUrl: string
-  addTo: readonly { id: number; name: string }[]
+  addTo: readonly {
+    id: number
+    name: string
+    meetingUrl: string
+    fromGathered: boolean
+  }[]
 }>
 
 const cardOf = (talk: EventTalk, contentBase: URL | null): CitationCard => ({
@@ -160,7 +164,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           >
         </p>
         ${communityPrompt(view, lang)}
-        ${destinations.map((community) => externalAddLink(community.id, lang, view.meetingUrl, destinations.length > 1 ? community.name : undefined))}
+        ${destinations.map((community) => externalAddLink(community.id, lang, community.meetingUrl, destinations.length > 1 ? community.name : undefined, community.fromGathered))}
       </header>
       <section class="event-talks">
         <h2 id="event-talks">

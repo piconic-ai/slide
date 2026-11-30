@@ -53,7 +53,10 @@ const get = (url: string, cookie = owner) =>
     new Request(TEST_ORIGIN + url, { headers: { Cookie: cookie } }),
     env,
   )
-const post = (over: Partial<typeof fields> = {}, cookie = owner) =>
+const post = (
+  over: Partial<typeof fields> & { fromGathered?: string } = {},
+  cookie = owner,
+) =>
   server.fetch(
     new Request(TEST_ORIGIN + path, {
       method: 'POST',
@@ -364,7 +367,7 @@ test.each(['unlink', 'delete'])(
   },
 )
 
-test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC11 F46-AC20: Given an external-only event, When public links and external rows change, Then the oldest remaining source and counts follow them until the page disappears', async () => {
+test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an external-only event, When public links and external rows change, Then the oldest remaining source and counts follow them until the page disappears', async () => {
   const page = '/link/connpass.com/event/123'
   expect((await get(page, '')).status).toBe(404)
   await seedCommunity(database, {
@@ -408,6 +411,10 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC11 F46-AC20: Given an external-o
     return html
   }
   expect(await open(meetingUrl, 0, 2)).toContain('href="/@team"')
+  const adminPage = await (await get(page)).text()
+  expect(adminPage).toContain(
+    '/communities/2/external-talks/new?meetingUrl=' + encodeURIComponent(other),
+  )
   const hostedUrl = 'https://public.connpass.com/event/123/'
   await seedPublic(database, 'hosted', 100, 'Hosted deck')
   await seedTalkLink(database, { deckId: 'hosted', url: hostedUrl })
@@ -424,7 +431,7 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC11 F46-AC20: Given an external-o
   expect(await missing.text()).toContain('この URL の集まりは、まだありません')
 })
 
-test('F45-AC39 F45-AC42 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
+test('F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
   const written = 'https://www.group.example/conf/?utm_source=group'
   const hosted = 'https://group.example/conf?utm_source=public'
   await db.insert(communityLinks).values({
@@ -454,5 +461,30 @@ test('F45-AC39 F45-AC42 F46-AC10: Given a single author at the canonical host an
   expect(external.status).toBe(200)
   const alone = await external.text()
   expect(alone).toContain('href="https://www.group.example/conf/"')
-  expect(alone).toContain(path + '?meetingUrl=' + encodeURIComponent(written))
+  const entry =
+    path + '?meetingUrl=' + encodeURIComponent(written) + '&from=gathered'
+  expect(alone).toContain(entry.replace('&from=', '&amp;from='))
+  const form = await (await get(entry)).text()
+  expect(form).toContain('name="fromGathered" value="' + written + '"')
+  // The www address now has its own event. The submitted form still adds to
+  // the page it was opened on and saves the group's actual written address.
+  await seedPublic(database, 'event', 101, 'Different www event')
+  await seedTalkLink(database, { deckId: 'event', url: written, kind: 'event' })
+  const over = {
+    meetingUrl: written,
+    fromGathered: written,
+    title: 'From the gathered page',
+    url: 'https://slides.example/second',
+  }
+  expect((await post(over)).status).toBe(303)
+  expect(await (await get(page, '')).text()).toContain(over.title)
+  expect(
+    await (await get('/link/www.group.example/conf', '')).text(),
+  ).not.toContain(over.title)
+  await db
+    .delete(communityLinks)
+    .where(eq(communityLinks.host, 'www.group.example'))
+  expect(
+    (await post({ ...over, url: 'https://slides.example/third' })).status,
+  ).toBe(400)
 })

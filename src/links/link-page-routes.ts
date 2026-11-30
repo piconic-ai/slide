@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { listManagedCommunities } from '../communities/admin-store'
 import { readViews } from '../communities/event-communities-store'
 import {
   listMeetingTalks,
@@ -157,6 +158,37 @@ async function gatheredPage(
   return read && shownPage(c, target, read, viewer, external)
 }
 
+async function addDestinations(
+  db: D1Database,
+  viewer: string,
+  meetingUrl: string,
+  external: readonly MeetingTalk[],
+) {
+  const [direct, managed] = await Promise.all([
+    externalTalkDestinations(db, viewer, meetingUrl),
+    external.length ? listManagedCommunities(db, viewer) : [],
+  ])
+  const choices = new Map(
+    direct.map((community) => [
+      community.id,
+      { ...community, meetingUrl, fromGathered: false },
+    ]),
+  )
+  for (const { id, name } of managed) {
+    if (choices.has(id)) continue
+    const first = external.find((talk) => talk.communityId === id)
+    if (!first) continue
+    const written = linkTargetOf(first.meetingUrl)
+    choices.set(id, {
+      id,
+      name,
+      meetingUrl: first.meetingUrl,
+      fromGathered: !written.eventShaped && written.eventKey !== first.key,
+    })
+  }
+  return [...choices.values()].sort((a, b) => a.id - b.id)
+}
+
 async function shownPage(
   c: C,
   target: LinkTarget,
@@ -171,15 +203,10 @@ async function shownPage(
       ? (await readViews(c.env.DB, [first.communityId])).get(first.communityId)
       : null)
   // The oldest outgoing link on a gathered page can point to a separate event.
-  const meetingUrl =
-    !read.community && first
-      ? first.meetingUrl
-      : read.event.id === null
-        ? read.event.url
-        : read.source
+  const meetingUrl = read.event.id === null ? read.event.url : read.source
   const addTo =
     viewer && community
-      ? await externalTalkDestinations(c.env.DB, viewer, meetingUrl)
+      ? await addDestinations(c.env.DB, viewer, meetingUrl, externalTalks)
       : []
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
@@ -188,7 +215,6 @@ async function shownPage(
     body: linkPageBody(
       {
         ...read,
-        meetingUrl,
         externalTalks,
         addTo,
         community: community
