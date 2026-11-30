@@ -98,6 +98,7 @@ export async function isCommunityAdmin(
 const publishedAt = sql<number>`coalesce(${decks.first_published_at}, ${deployments.ready_at})`
 
 const slideColumns = {
+  visible: z.boolean(),
   deckId: z.string(),
   handle: handleSchema,
   slug: deckSlugSchema,
@@ -137,7 +138,7 @@ type TalkRow = z.infer<typeof talkRow>
  * (F30-AC65, F30-AC68), with the event of a link kept as one and the key of
  * any other. Newest first: the decks readers may open from a list, as on
  * the top page (a ready public version, not taken down, by an author with a
- * handle, and not by someone the viewer muted or blocked, F30-AC38).
+ * handle), with visibility for the current viewer (F30-AC38).
  */
 async function listTalkRows(
   database: D1Database,
@@ -146,6 +147,9 @@ async function listTalkRows(
 ): Promise<readonly TalkRow[]> {
   const rows = await drizzle(database)
     .selectDistinct({
+      visible: (
+        and(notMutedBy(viewer), notBlockedBy(viewer)) ?? sql`1`
+      ).mapWith(Boolean),
       eventId: events.id,
       eventKey: events.key,
       service: events.service,
@@ -185,7 +189,7 @@ async function listTalkRows(
     // The event of a link kept as one; none leaves its columns null.
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
     .leftJoin(events, eq(events.id, relatedLinkEvents.event_id))
-    .where(and(notHidden, notMutedBy(viewer), notBlockedBy(viewer)))
+    .where(notHidden)
     .orderBy(sql`published_at DESC`, asc(decks.slug), asc(events.id))
     .all()
   return talkRow.array().parse(rows)
@@ -242,20 +246,24 @@ export async function readCommunityTalks(
     slides: readonly CommunityTalk[]
   }>
 > {
-  const rows = await listTalkRows(database, communityId, viewer)
+  const publicRows = await listTalkRows(database, communityId, viewer)
+  // Membership comes from public links even when their author is muted. Only
+  // the reader's visible slides contribute cards or counts (F30-AC38).
+  const hostedKeys = publicRows
+    .map((row) => (row.eventId === null ? row.gatherKey : row.eventKey))
+    .filter((key) => key !== null)
+  const rows = publicRows.filter((row) => row.visible)
   type Entry = Omit<CommunityLink, 'talks' | 'externalTalks'> & {
     talks: Map<string, CommunityTalk>
     externalTalks: CommunityLink['externalTalks'][number][]
     firstAt: number
   }
   const byPage = new Map<string, Entry>()
-  const hostedKeys = new Set<string>()
   for (const row of rows) {
     const link = linkOf(row)
     if (!link) continue
     const key = row.eventId === null ? link.url : row.eventKey
     const page = new URL(key).href
-    hostedKeys.add(key)
     const entry = byPage.get(page) ?? {
       ...link,
       talks: new Map(),
@@ -268,7 +276,7 @@ export async function readCommunityTalks(
     byPage.set(page, entry)
   }
   const external = await communityExternalTalks(database, communityId, [
-    ...hostedKeys,
+    ...new Set(hostedKeys),
   ])
   for (const talk of external) {
     const page = new URL(talk.key).href

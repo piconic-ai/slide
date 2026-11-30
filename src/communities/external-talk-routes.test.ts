@@ -8,6 +8,8 @@ import {
   communityFeedEvents,
   communityLinks,
 } from '../db/schema'
+import { block } from '../blocks/store'
+import { mute } from '../mutes/store'
 import { followCommunity } from './follow-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -598,3 +600,31 @@ test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-onl
   expect(unlinked).toContain('まだリンクはありません。')
   for (const title of titles) expect(unlinked).not.toContain(title)
 })
+
+test.each(['mute', 'block'])(
+  'F30-AC38 F30-AC75 F46-AC12: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then the community still lists the external slide alone',
+  async (action) => {
+    await seedCommunity(database, {
+      id: 2,
+      handle: 'second',
+      links: ['https://second.connpass.com/'],
+    })
+    await seedPublic(database, 'hosted', 100, 'Hosted slide')
+    await seedTalkLink(database, {
+      deckId: 'hosted',
+      url: 'https://second.connpass.com/event/123/',
+    })
+    expect((await post()).status).toBe(303)
+    if (action === 'mute')
+      await mute(database, { muter: '2', muted: '722500', now: 230 })
+    else await block(database, { blocker: '2', blocked: '722500', now: 230 })
+    const html = await (await get('/@second', bob)).text()
+    expect(html).not.toContain('Hosted slide')
+    expect(html).toContain('スライド <span class="count">0</span>')
+    expect(html.includes('&lt;Talk&gt;')).toBe(true)
+    await db.delete(externalTalks)
+    expect(await (await get('/@second', bob)).text()).toContain(
+      'まだリンクはありません。',
+    )
+  },
+)
