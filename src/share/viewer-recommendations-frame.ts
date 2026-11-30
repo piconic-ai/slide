@@ -1,7 +1,7 @@
 import { html } from 'hono/html'
 import { citationCardGrid, type CitationCard } from '../citations/cards'
 import { communityHref } from '../communities/community'
-import { eventNameOf } from '../events/event-name'
+import { headingOf } from '../links/link-heading'
 import { messages, type Lang } from '../site/i18n'
 import { eventHref } from './viewer-events-frame'
 import type { ViewerTalks } from './viewer-talks'
@@ -23,7 +23,7 @@ const text = messages({
 })
 
 /**
- * One section: its heading with the way to the whole (F24-AC48), then the
+ * One section: its heading with the way to the whole (F24-AC52), then the
  * cards. With no card it holds nothing at all, heading included
  * (F24-AC44). Its place stays, so /share.js can put a fresh one there
  * after a reader mutes or releases an author, as it does the citations.
@@ -56,8 +56,8 @@ export const viewerSameEventFrame = (talks: ViewerTalks, lang: Lang) => {
   return section(
     'same-event',
     event && {
-      heading: t.sameEvent(eventNameOf(event, lang)),
-      href: eventHref(event.id),
+      heading: t.sameEvent(headingOf(event)),
+      href: eventHref(event),
       label: t.viewEvent,
     },
     talks.sameEvent,

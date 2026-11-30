@@ -5,8 +5,6 @@ import { checkHandle } from '../auth/handle-rules'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
 import { deckTitles, notFoundBody, renderPage } from '../decks/pages'
-import { mayRenameEvent, parseEventName } from '../events/event-rename'
-import { renameEvent } from '../events/store'
 import { FACE_ASKED_AGAIN, FACE_KEPT } from '../profile/face'
 import { cleanPng } from '../profile/picture-png'
 import { profilePath } from '../share/path'
@@ -19,7 +17,6 @@ import {
   editPageTitle,
   type EditNotice,
 } from './edit-page'
-import { listEventAdmins } from './event-communities-store'
 import { adminNoticeOf, type AdminNotice } from './admin-notice'
 import { adminsPanel, deletePanel } from './admin-page'
 import {
@@ -40,11 +37,7 @@ import {
 } from './image-store'
 import { markTaken, type FormBody } from './new-form'
 import { findCommunity, isCommunityAdmin } from './page-store'
-import {
-  listRenamableEvents,
-  replaceCommunityLinks,
-  updateCommunity,
-} from './store'
+import { replaceCommunityLinks, updateCommunity } from './store'
 import { readNewCalendarsSoon, waitUntilOf } from '../feeds/reader-routes'
 
 type AppEnv = { Bindings: Env }
@@ -62,7 +55,7 @@ export const communityIdOf = (text: string | undefined) =>
 
 /**
  * The community a request may change, and who asks: only a signed-in admin
- * of it (F30-AC26). Anyone else, and a community that is not there, get
+ * of it (F30-AC70). Anyone else, and a community that is not there, get
  * null alike, so nobody learns who runs what.
  */
 export async function adminRequest<E extends AppEnv>(
@@ -97,10 +90,7 @@ const editPage = async <E extends AppEnv>(
   status: 200 | 400 | 409 = 200,
 ) => {
   const lang = langOf(c)
-  const [events, admins] = await Promise.all([
-    listRenamableEvents(c.env.DB, input.community.id),
-    listCommunityAdmins(c.env.DB, input.community.id),
-  ])
+  const admins = await listCommunityAdmins(c.env.DB, input.community.id)
   const below = html`${adminsPanel(
     { community: input.community, admins, viewer: input.viewer },
     lang,
@@ -108,7 +98,7 @@ const editPage = async <E extends AppEnv>(
   return renderPage(
     c,
     editPageTitle(lang),
-    editPageBody({ ...input, events, below }, lang),
+    editPageBody({ ...input, below }, lang),
     status,
     undefined,
     'narrow',
@@ -138,7 +128,7 @@ const backToEdit = (community: Community, notice: EditNotice | AdminNotice) =>
   `${profilePath(community.handle)}/edit${notice ? `?notice=${notice}` : ''}`
 
 /**
- * Saves what an admin changed (F30-AC25, F30-AC45): the name, the
+ * Saves what an admin changed (F30-AC69, F30-AC45): the name, the
  * description, the color, the other links and the links. A link another community holds is not taken,
  * and nothing is saved.
  */
@@ -251,36 +241,6 @@ communityEditForms.post(
   },
 )
 
-/**
- * Renames an event (F29-AC22): only the admins of a community the event is
- * in may.
- */
-communityEditForms.post(
-  '/communities/:id/events/:event/rename',
-  csrf(),
-  async (c) => {
-    const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
-    const eventId = communityIdOf(c.req.param('event'))
-    if (!asked || eventId === null) return notFound(c)
-    const admins = await listEventAdmins(c.env.DB, eventId)
-    if (
-      !admins.has(asked.owner.userId) ||
-      !mayRenameEvent({ kind: 'person', userId: asked.owner.userId }, admins)
-    )
-      return notFound(c)
-    const name = parseEventName((await c.req.parseBody()).name)
-    if (name === null)
-      return c.redirect(backToEdit(asked.community, 'name-refused'), 303)
-    await renameEvent(c.env.DB, {
-      eventId,
-      name,
-      by: asked.owner.userId,
-      now: Math.floor(Date.now() / 1000),
-    })
-    return c.redirect(backToEdit(asked.community, 'renamed'), 303)
-  },
-)
-
 /** What every picture answer says: an image and nothing else. */
 const IMAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -375,7 +335,7 @@ communityEditForms.post(
 )
 
 /**
- * Deletes the community (F30-AC32, F30-AC33) once its handle is typed: the
+ * Deletes the community (F30-AC32, F30-AC71) once its handle is typed: the
  * page enables "delete" only then, and the service checks it again.
  */
 communityEditForms.post('/communities/:id/delete', csrf(), async (c) => {

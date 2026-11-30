@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
 import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
-import { NEW_COMMUNITY_PATH } from '../events/event-page'
+import { NEW_COMMUNITY_PATH } from '../links/link-page'
 import { profilePath } from '../share/path'
 import { COMMUNITY_COLORS } from '../site/cover-pattern'
 import { langOf } from '../site/lang'
@@ -43,7 +43,7 @@ const now = () => Math.floor(Date.now() / 1000)
 /**
  * The page that makes a community. Someone not signed in is sent to sign
  * in (F30-AC10). From an event's page, the group's page comes along as the
- * first link (F30-AC40).
+ * first link (F30-AC73).
  */
 communityForms.get(NEW_COMMUNITY_PATH, async (c) => {
   const owner = await currentOwner(c)

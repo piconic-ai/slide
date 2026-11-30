@@ -90,7 +90,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | 操作のボタン(全画面、共有、⋯) | `viewerActions`(`src/share/viewer-actions.ts`) |
 | viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.ts`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |
-| スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、発表したイベント、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
+| スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、このスライドが並ぶページ、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
 | スライドの編集 | スライド(お知らせ、版の行 2 行まで、新しい版のドロップ欄) | `slideFrame`(`src/decks/slide-frame.ts`)。行は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.ts`)が出す |
 | スライドの編集 | 共有 URL と URL の名前 | `shareUrlFrame`(`src/decks/share-url-frame.ts`) |
 | スライドの編集 | 削除 | `deletionFrame`(`src/decks/deletion-frame.ts`) |
@@ -157,6 +157,15 @@ ETag は weak にする。Cloudflare は圧縮した応答から strong な `ETa
 iOS Safari は、touch の処理が登録された場所にだけ touch を送る。別の origin の iframe の中では、資料の `window`・`document` に付けた処理をこの判定に数えない。そのため `window` だけでスワイプを受け取る資料は、viewer の中では touch を 1 つも受け取れず、進まなかった（2026-11-07、iOS 18.7 の Safari 26.6.3。資料だけで開くと進み、Android Chrome は viewer の中でも進んだ）。資料の要素に touch の処理が 1 つでもあると、`window` にも届いた。viewer は `/share.js` で iframe 要素に何もしない passive な `touchstart` の処理を登録し、iframe の場所を touch の処理ありとみなさせる。実機で、`window` だけで受け取る資料が viewer の中でもスワイプで進むことを確かめた。
 
 タップは別の仕組みで、viewer では直せない。iOS Safari は、リンク・ボタン・click の処理が付いた要素など、クリックできると判定した要素でしか `click` を出さない。`window` に付けた処理は判定に数えないので、`window` でタップを受け取る資料は、資料だけで開いても iPhone ではタップで進まない。資料の作者は、タップの処理をスライドの要素に付ける（[slide-sample](https://github.com/piconic-ai/slide-sample) の `nav.js` を参照）。
+
+キーボードでしか送れない資料(touch の処理がない資料)には、サービスが差し込む script がスワイプとタップを補う（F03-AC202〜F03-AC208、`src/pages/gesture.ts`・`src/pages/script.ts`）。タップは `click` ではなく `touchstart`・`touchend` から判定する。iOS は `window` に付けた `click` を出さないが、viewer と埋め込みのページが iframe に passive な `touchstart` を登録しているので、資料の `window` には touch が届くためである。次へ・前へは、資料の `document.body` に `ArrowRight`・`ArrowLeft` の `keydown`（`key`・`code`・`keyCode`・`which` を付けたもの）を送る。
+
+- **二重送りの防ぎ方。** 資料が自前の touch 操作を持つかは、解析して決めない。操作の後 80ms（`SETTLE_MS`）待ち、ページ番号が操作の前と同じならキーを送る。変わっていたら、資料が自分で送ったとみなして、その文書では以後送らない。ページ番号は、`tell` と同じ `pageOf()` で読む（fragment、または reveal.js などの adapter）。操作が重なって、待っている間に別の操作が始まったときは、その間にサービス自身がキーを送っていれば、ページの変化を資料自身のものとみなさず、キーを送る(`afterSettling` の `sentSince`)。みなすと、速く連打しただけで補正が止まる。
+- **対象。** `tool === null`（reveal.js のような自前の touch を持つ既知のツールでない）で、ページ番号が分かる資料だけである。
+- **送らない操作。** リンク・ボタン・入力欄・動画・`cursor: pointer` の要素の上のタップ、縦のスワイプ、指 2 本以上、拡大中、テキスト選択中、横にスクロールできる要素（`overflow-x` が `auto`・`scroll` で、中身が幅を超えるもの）の上で始まったスワイプ。判定の純粋な部分（`gestureOf`、`tappedForItself`、`scrollsAcross`、`afterSettling`、`mayTurn`、`keyOf`）は `GESTURE_SOURCE` にあり、`src/pages/gesture.pure.test.ts` が同じ text を動かして確かめる。
+- **埋め込みでも動く。** これまで script は、スライドが viewer の直下にないとき（`parent !== top`）に何もせず終わっていた。いまは、枠の中（`parent !== window`）なら動かし、ページを viewer に伝える部分と、viewer の問い合わせに答える部分だけを、`parent === top` のときに限る。他の site に置いた埋め込みでも、補正が動く。
+- **限界。** 遷移のアニメーションが終わってから fragment を書く資料と、touch で送るのにページ番号を外に出さない資料は、二重に進みうる。`isTrusted` を見る資料と、キーを使わない資料には効かないが、何も起きないだけである。作者が補正を止める設定は、まだない（仕様の「作らないこと」）。
+- **確認。** `src/pages/gesture.browser.test.ts` は、Chromium（Pixel 7 の模擬）で、DevTools の入力 event を使って、viewer と埋め込みで操作する。WebKit では iOS の touch 配送を再現できないので、実機の iOS Safari と Android Chrome で、デプロイ後に人が確かめる。
 
 作者のファイルの CSP は `sandbox`・`worker-src`・`frame-ancestors` だけを制限し、外部の font・script・画像の読み込みと `fetch` は止めない。理由と、読者への説明は [外部との通信](#外部との通信) に書く。サービスは外部 URL を proxy せず、外部依存の可用性は作者の責任とする。発表で確実に使う資料は、依存を deployment に含めることを勧める。
 
