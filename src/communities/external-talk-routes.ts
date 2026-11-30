@@ -50,6 +50,7 @@ externalTalkRoutes.get(path, (c) => {
     url: '',
     title: '',
     presenter: '',
+    embedCode: '',
   }
   const lang = langOf(c)
   return renderPage(
@@ -78,7 +79,8 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     presenter: valueOf(body, 'presenter'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
-  const player = speakerDeckEmbed(fields.url, valueOf(body, 'embedCode'))
+  const embedCode = valueOf(body, 'embedCode')
+  const player = speakerDeckEmbed(fields.url, embedCode)
   const result = player.ok
     ? await addExternalTalk(c.env.DB, {
         ...fields,
@@ -102,7 +104,13 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
   return renderPage(
     c,
     externalAddTitle(lang),
-    externalAddBody(community.id, fields, result.kind, lang, fromGathered),
+    externalAddBody(
+      community.id,
+      { ...fields, embedCode },
+      result.kind,
+      lang,
+      fromGathered,
+    ),
     result.kind === 'duplicate' || result.kind === 'full' ? 409 : 400,
     undefined,
     'narrow',
@@ -124,7 +132,7 @@ externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
 
 function editForm(
   c: Context<ExternalEnv>,
-  fields: ExternalTalkText,
+  fields: ExternalTalkText & { embedCode: string },
   problem: keyof ExternalTalkText | 'embedCode' | null,
 ) {
   const { communityId, talkId } = c.get('target')
@@ -140,7 +148,7 @@ function editForm(
 }
 
 externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
-  editForm(c, c.get('talk'), null),
+  editForm(c, { ...c.get('talk'), embedCode: '' }, null),
 )
 
 externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
@@ -148,10 +156,11 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
   const fields = {
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
+    embedCode: valueOf(body, 'embedCode'),
   }
   const parsed = parseExternalTalkText(fields)
   if (!parsed.ok) return editForm(c, fields, parsed.reason)
-  const player = speakerDeckEmbed(c.get('talk').url, valueOf(body, 'embedCode'))
+  const player = speakerDeckEmbed(c.get('talk').url, fields.embedCode)
   if (!player.ok) return editForm(c, fields, player.reason)
   if (
     !(await updateExternalTalk(

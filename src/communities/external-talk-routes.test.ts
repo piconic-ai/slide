@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
+import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -1017,3 +1018,42 @@ test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds 
   )
   expect(await community.text()).not.toContain('ここで見る')
 })
+
+test.each(['add', 'edit'] as const)(
+  'F46-AC14: Given a pasted player on the %s form, When the administrator corrects a rejected title, Then the form keeps the code and saves its URL',
+  async (operation) => {
+    const url = 'https://speakerdeck.com/person/talk'
+    const player =
+      'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+    const embedCode = `<iframe src="${player}" title="Questions & answers"></iframe>`
+    let form = path
+    if (operation === 'edit') {
+      await post({ url })
+      const row = (await db.select().from(externalTalks).get())!
+      form = `/communities/1/external-talks/${row.id}/edit`
+    }
+    const refused = await change(
+      form,
+      { ...fields, url, title: 'a'.repeat(101), embedCode },
+      owner,
+    )
+    expect(refused.status).toBe(400)
+    const body = await refused.text()
+    const escaped = body.match(
+      /<textarea\b[^>]*name="embedCode"[^>]*>\n?([^<]*)<\/textarea>/u,
+    )?.[1]
+    expect(escaped).toBeDefined()
+    const retained = decodeHTML(escaped!)
+    expect(retained).toBe(embedCode)
+    const saved = await change(
+      form,
+      { ...fields, url, embedCode: retained },
+      owner,
+    )
+    expect(saved.status).toBe(303)
+    expect((await db.select().from(externalTalks).get())!.player_url).toBe(
+      player,
+    )
+    expect(await (await get(form)).text()).not.toContain(player)
+  },
+)

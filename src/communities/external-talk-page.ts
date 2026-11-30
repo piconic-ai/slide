@@ -99,7 +99,12 @@ const talkField = (
     ${invalid && html`<p class="field-error" id="talk-${field}-error" role="alert">${text[lang].problems[field]}</p>`}
   </div>`
 
-const embedField = (lang: Lang, invalid: boolean, editing = false) => {
+const embedField = (
+  value: string,
+  lang: Lang,
+  invalid: boolean,
+  editing = false,
+) => {
   const t = text[lang]
   return html`<div class="field">
     <label for="talk-embedCode">${t.embedCode}</label>
@@ -109,7 +114,8 @@ const embedField = (lang: Lang, invalid: boolean, editing = false) => {
       rows="3"
       aria-describedby="talk-embed-help${invalid ? ' talk-embed-error' : ''}"
       ${invalid && html`aria-invalid="true"`}
-    ></textarea>
+    >
+${value}</textarea>
     <p id="talk-embed-help">${t.embedHint} ${editing ? t.keepPlayer : ''}</p>
     ${invalid && html`<p id="talk-embed-error" class="field-error" role="alert">${t.problems.embedCode}</p>`}
   </div>`
@@ -117,7 +123,7 @@ const embedField = (lang: Lang, invalid: boolean, editing = false) => {
 
 export function externalAddBody(
   id: number,
-  fields: ExternalTalkFields,
+  fields: ExternalTalkFields & { embedCode: string },
   notice: keyof typeof text.ja.problems | 'saved' | null,
   lang: Lang,
   fromGathered = '',
@@ -136,7 +142,7 @@ export function externalAddBody(
         ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>
           talkField(field, fields[field], lang),
         )}
-        ${embedField(lang, notice === 'embedCode')}
+        ${embedField(fields.embedCode, lang, notice === 'embedCode')}
         <button type="submit" class="button-primary">${t.add}</button>
       </form>
     </div>`
@@ -155,7 +161,7 @@ export const externalEditTitle = (lang: Lang) => text[lang].editTitle
 export function externalEditBody(
   id: number,
   talk: number,
-  fields: ExternalTalkText,
+  fields: ExternalTalkText & { embedCode: string },
   problem: keyof ExternalTalkText | 'embedCode' | null,
   lang: Lang,
 ) {
@@ -170,7 +176,7 @@ export function externalEditBody(
       >
         ${talkField('title', fields.title, lang, problem === 'title')}
         ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
-        ${embedField(lang, problem === 'embedCode', true)}
+        ${embedField(fields.embedCode, lang, problem === 'embedCode', true)}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>
       <form
