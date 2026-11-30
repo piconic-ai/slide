@@ -388,9 +388,14 @@ test.each([
   ['ja', '管理するコミュニティに、外部のスライドを足す'],
   ['en', 'Add external slides to communities you manage'],
 ])(
-  'F46-AC24: Given a new connection in %s, When consent is requested, Then it lists the permission for managed communities',
+  'F46-AC24: Given a new connection in %s, When the author follows the reconnection guide, Then the guide and consent screen name the permission for managed communities',
   async (lang, permission) => {
     const response = await authorize({ ...fields, lang })
     expect(await response.text()).toContain('<li>' + permission + '</li>')
+    const guide = await server.fetch(
+      new Request(`${TEST_ORIGIN}/help/agent/reconnect?lang=${lang}`),
+      env,
+    )
+    expect((await guide.text()).replace(/\s+/gu, ' ')).toContain(permission)
   },
 )
