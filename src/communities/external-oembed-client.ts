@@ -79,6 +79,7 @@ async function discover(
   contentOrigin: string,
   network: DiscoveryNetwork,
   signal: AbortSignal,
+  onSource: (url: string) => void,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
@@ -96,8 +97,9 @@ async function discover(
     let next = raw
     for (;;) {
       const url = await destination(next)
+      const requestUrl = url.href.split('#', 1)[0]
       const response = await network.fetch(
-        new Request(url.href, {
+        new Request(requestUrl, {
           headers: { Accept: accept },
           redirect: 'manual',
           signal,
@@ -112,10 +114,13 @@ async function discover(
         ++redirects > MAX_REDIRECTS
       )
         throw new Error('Failed to fetch oEmbed')
+      // HTTP redirects inherit the source fragment only when Location omits it.
       next = new URL(location, url.href).href
+      if (!location.includes('#')) next += url.href.slice(requestUrl.length)
     }
   }
   const page = await get(slideUrl, 'text/html, application/xhtml+xml')
+  onSource(page.url.href)
   const type = page.response.headers
     .get('Content-Type')
     ?.split(';')[0]
@@ -158,7 +163,8 @@ export async function discoverExternalPlayer(
   publicOrigin: string,
   contentOrigin: string,
   network: DiscoveryNetwork = internet,
-): Promise<string | null> {
+): Promise<{ sourceUrl: string; playerUrl: string | null }> {
+  let sourceUrl = slideUrl
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -168,18 +174,22 @@ export async function discoverExternalPlayer(
     }, TIMEOUT_MS)
   })
   try {
-    return await Promise.race([
+    const playerUrl = await Promise.race([
       discover(
         slideUrl,
         publicOrigin,
         contentOrigin,
         network,
         controller.signal,
+        (confirmed) => {
+          sourceUrl = confirmed
+        },
       ),
       timeout,
     ])
+    return { sourceUrl, playerUrl }
   } catch {
-    return null
+    return { sourceUrl, playerUrl: null }
   } finally {
     clearTimeout(timer)
   }

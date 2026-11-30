@@ -43,7 +43,10 @@ test('F46-AC30: Given an external HTML slide with a discoverable player, When re
       return html(link + ' '.repeat(140000))
     return json()
   })
-  expect(result).toBe(player)
+  expect(result).toEqual({
+    sourceUrl: 'https://talks.example/new/deck/',
+    playerUrl: player,
+  })
   expect(requests).toEqual([
     page,
     'https://talks.example/new/deck/',
@@ -59,7 +62,7 @@ test('F46-AC30: Given an HTTP Link header, When the reader opens a slide, Then t
         })
       : json(),
   )
-  expect(await discovery(send)).toBe(player)
+  expect(await discovery(send)).toEqual({ sourceUrl: page, playerUrl: player })
   expect(send.mock.calls.map(([request]) => request.url)).toEqual([
     page,
     endpoint,
@@ -72,7 +75,10 @@ test('F46-AC30: Given a missing or unsuitable response, When resolving the playe
     new Response('file', { headers: { 'Content-Type': 'application/pdf' } }),
     html('<title>No player</title>'),
   ]) {
-    expect(await discovery(async () => response)).toBeNull()
+    expect(await discovery(async () => response)).toEqual({
+      sourceUrl: page,
+      playerUrl: null,
+    })
   }
   for (const response of [
     new Response('not json'),
@@ -87,20 +93,23 @@ test('F46-AC30: Given a missing or unsuitable response, When resolving the playe
       await discovery(async (req) =>
         req.url === page ? html(link) : response,
       ),
-    ).toBeNull()
+    ).toEqual({ sourceUrl: page, playerUrl: null })
   }
 })
 
 test('F46-AC30: Given nonpublic DNS, a service redirect or excessive redirects, When fetching, Then lookup stops before the refused request', async () => {
   const send = vi.fn(async () => html(''))
   for (const records of [[], ['1.1.1.1', '127.0.0.1']])
-    expect(await discovery(send, async () => records)).toBeNull()
+    expect(await discovery(send, async () => records)).toEqual({
+      sourceUrl: page,
+      playerUrl: null,
+    })
   expect(send).not.toHaveBeenCalled()
   const local = vi.fn(async () => redirect('https://content.example/private'))
-  expect(await discovery(local)).toBeNull()
+  expect(await discovery(local)).toEqual({ sourceUrl: page, playerUrl: null })
   expect(local).toHaveBeenCalledTimes(1)
   const moving = vi.fn(async () => redirect('/next'))
-  expect(await discovery(moving)).toBeNull()
+  expect(await discovery(moving)).toEqual({ sourceUrl: page, playerUrl: null })
   expect(moving).toHaveBeenCalledTimes(4)
 })
 
@@ -117,7 +126,7 @@ test('F46-AC30: Given a stalled provider, When the time budget expires, Then its
     )
     const result = discovery(pending)
     await vi.advanceTimersByTimeAsync(4000)
-    expect(await result).toBeNull()
+    expect(await result).toEqual({ sourceUrl: page, playerUrl: null })
     expect(pending.mock.calls[0][0].signal.aborted).toBe(true)
   } finally {
     vi.useRealTimers()
@@ -138,7 +147,10 @@ test('F46-AC30: Given an XML-only provider, When its HTML or HTTP header adverti
             { headers: { 'Content-Type': 'text/xml' } },
           ),
     )
-    expect(await discovery(send)).toBe(player)
+    expect(await discovery(send)).toEqual({
+      sourceUrl: page,
+      playerUrl: player,
+    })
     expect(send.mock.calls.map(([request]) => request.url)).toEqual([
       page,
       'https://talks.example/deck/info.xml',
@@ -147,7 +159,7 @@ test('F46-AC30: Given an XML-only provider, When its HTML or HTTP header adverti
   const send = vi.fn(async (req: Request) =>
     req.url === page ? html(link, { Link: xmlHeader }) : json(),
   )
-  expect(await discovery(send)).toBe(player)
+  expect(await discovery(send)).toEqual({ sourceUrl: page, playerUrl: player })
   expect(send.mock.calls.map(([request]) => request.url)).toEqual([
     page,
     endpoint,
@@ -166,14 +178,63 @@ test('F46-AC30: Given a public host with records in only one family, When the Wo
   try {
     expect(
       await discoverExternalPlayer(page, publicOrigin, contentOrigin),
-    ).toBe(player)
+    ).toEqual({ sourceUrl: page, playerUrl: player })
     expect(send).toHaveBeenCalledTimes(2)
     vi.mocked(resolve4).mockRejectedValue(new Error('Network unavailable'))
     expect(
       await discoverExternalPlayer(page, publicOrigin, contentOrigin),
-    ).toBeNull()
+    ).toEqual({ sourceUrl: page, playerUrl: null })
     expect(send).toHaveBeenCalledTimes(2)
   } finally {
     vi.unstubAllGlobals()
+  }
+})
+
+test.each([
+  ['https://published.example/talk/', '#/7'],
+  ['https://published.example/talk/#/first', '#/first'],
+  ['https://published.example/talk/#', '#'],
+])(
+  'F46-AC30: Given a published deck redirect to %s, When the provider has no player, Then its final public source keeps the redirect fragment %s',
+  async (location, fragment) => {
+    const send = vi.fn(async (request: Request) =>
+      request.url === page
+        ? redirect(location)
+        : html('<title>No player</title>'),
+    )
+    const result = await discoverExternalPlayer(
+      page + '#/7',
+      publicOrigin,
+      contentOrigin,
+      { fetch: send, addresses },
+    )
+    expect(send.mock.calls.map(([request]) => request.url)).toEqual([
+      page,
+      'https://published.example/talk/',
+    ])
+    expect(result).toEqual({
+      sourceUrl: 'https://published.example/talk/' + fragment,
+      playerUrl: null,
+    })
+  },
+)
+
+test('F46-AC30: Given a public source that redirected, When its advertised endpoint fails or times out, Then the simple viewer still gets the final source URL', async () => {
+  vi.useFakeTimers()
+  try {
+    const final = 'https://published.example/deck/'
+    for (const stalled of [false, true]) {
+      const pending = discovery(async (req) => {
+        if (req.url === page) return redirect(final)
+        if (req.url === final) return html(link)
+        return stalled
+          ? new Promise<Response>(() => {})
+          : new Response(null, { status: 500 })
+      })
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await pending).toEqual({ sourceUrl: final, playerUrl: null })
+    }
+  } finally {
+    vi.useRealTimers()
   }
 })
