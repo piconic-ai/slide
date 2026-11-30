@@ -4,7 +4,6 @@ import {
   externalTalkRows,
   type ExternalTalkRow,
 } from '../communities/external-talk-rows'
-import { playerForTalk } from '../communities/external-player'
 import { externalAddLink } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
@@ -50,7 +49,7 @@ export type LinkPageView = Readonly<{
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
-  externalTalks: readonly (ExternalTalkRow & { playerUrl: string | null })[]
+  externalTalks: readonly (ExternalTalkRow & { player: string | null })[]
   talks: readonly EventTalk[]
   /** The hosts the links of the talks were written with. */
   linkHosts: ReadonlySet<string>
@@ -137,7 +136,7 @@ const externalSection = (view: LinkPageView, lang: Lang) => {
     ${
       talks.length > 0 &&
       externalTalkRows(talks, lang, (talk) => {
-        const player = playerForTalk(talk.url, talk.playerUrl)
+        const player = talk.player
         return player
           ? html`<button
               class="button-secondary"

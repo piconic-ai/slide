@@ -49,7 +49,9 @@ export default defineArticle({
         <p>
           Docswell の資料では、対応する公開 URL
           から「ここで見る」が使えます。Speaker Deck
-          の資料では、埋め込みコードを登録すると使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。ほかの資料は、題名を押してリンク先を確認し、元のサイトで開けます。
+          の資料では、埋め込みコードを登録すると使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。独自
+          HTML
+          の資料は、配布元の埋め込みプレイヤーがあればそれを使い、なければ簡易ビューアーで開きます。枠の中で資料を操作できます。ページ番号に対応する資料は前後のボタンでもめくれます。表示できないときは「配布元を開く」を選んでください。
         </p>
         <h2>自分の発表資料の掲載を外してほしいとき</h2>
         <p>
@@ -106,8 +108,11 @@ export default defineArticle({
           A supported public Docswell URL enables “View here”. For Speaker Deck,
           the button appears when you add the embed code. When a reader chooses
           “View here”, their browser connects to that service and opens its
-          player below the slide’s title. For other slides, choose the title,
-          check the destination, and continue to the original site.
+          player below the slide’s title. For custom HTML slides, the gathering
+          uses the provider’s embedded player when available. Otherwise, the
+          simple viewer opens the original slides. Use the controls inside the
+          slides, or the previous and next buttons for decks with numbered page
+          URLs. Choose “Open original” if the site blocks embedding.
         </p>
         <h2>How to request removal of your slides</h2>
         <p>

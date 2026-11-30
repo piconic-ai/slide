@@ -1,6 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { readViews } from '../communities/event-communities-store'
+import {
+  EXTERNAL_VIEWER_PATH,
+  externalPlayerPath,
+} from '../communities/external-viewer'
 import type { MeetingTalk } from '../communities/external-talk-store'
 import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
@@ -114,7 +118,14 @@ async function shownPage(
       {
         ...read,
         path: PREFIX + target.rest,
-        externalTalks,
+        externalTalks: externalTalks.map((talk) => ({
+          ...talk,
+          player: externalPlayerPath(
+            talk,
+            c.env.PUBLIC_ORIGIN,
+            c.env.CONTENT_ORIGIN,
+          ),
+        })),
         addTo,
         community: community
           ? {
@@ -128,7 +139,7 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}; frame-src https://speakerdeck.com https://www.docswell.com`,
+    policy: `${homePagePolicy(contentBase)}; frame-src https://speakerdeck.com https://www.docswell.com ${new URL(EXTERNAL_VIEWER_PATH, c.env.PUBLIC_ORIGIN).href}`,
     width: 'wide',
   })
 }
