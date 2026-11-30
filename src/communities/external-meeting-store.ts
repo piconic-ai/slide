@@ -4,6 +4,7 @@ import {
   communities,
   communityAdmins,
   externalTalks,
+  handles,
   lumaEventAliases,
 } from '../db/schema'
 import { linkHostOf } from '../links/gather'
@@ -75,9 +76,20 @@ export const externalTalkDestinations = (
 ) => {
   const { page, key } = externalMeeting(database, url)
   return drizzle(database)
-    .select({ id: communities.id, name: communities.name })
+    .select({
+      id: communities.id,
+      name: communities.name,
+      handle: handles.handle,
+    })
     .from(communities)
     .crossJoin(page)
+    .innerJoin(
+      handles,
+      and(
+        eq(handles.owner_kind, 'community'),
+        eq(handles.owner_id, sql`CAST(${communities.id} AS TEXT)`),
+      ),
+    )
     .innerJoin(
       communityAdmins,
       eq(communityAdmins.community_id, communities.id),

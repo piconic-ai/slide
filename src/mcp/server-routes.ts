@@ -110,7 +110,7 @@ const guardedExport = <Args>(
   )
 
 /** The consent is per connection; community administration is checked on every call. */
-const guardedCommunity = <Args extends { communityId: number }>(
+const guardedCommunity = <Args extends { communityId?: number }>(
   session: Session,
   tool: ToolName,
   run: (session: Session, args: Args) => Promise<ToolResult>,
@@ -122,6 +122,7 @@ const guardedCommunity = <Args extends { communityId: number }>(
         'Reconnect this agent in Settings and allow it to manage external slides for your communities.',
       )
     if (
+      args.communityId !== undefined &&
       !(await isCommunityAdmin(
         session.env.DB,
         args.communityId,
@@ -526,7 +527,8 @@ function slideServer(session: Session): McpServer {
     'add_external_talk',
     {
       description: TOOL_DESCRIPTIONS.add_external_talk,
-      inputSchema: gathering.extend({
+      inputSchema: gathering.partial().extend({
+        gatheringUrl: z.string().optional(),
         url: z.string(),
         title: z.string(),
         presenter: z.string().optional(),
