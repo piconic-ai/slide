@@ -233,11 +233,8 @@ export async function readCommunityTalks(
     if (!key) continue
     hostedKeys.add(key)
     if (row.eventId === null && linkTargetOf(key).gatherKey !== key) continue
-    if (row.visible)
-      meetingAt(meetings, key, row.publishedAt).talks.set(
-        row.deckId,
-        talkOf(row),
-      )
+    const meeting = meetingAt(meetings, key, row.publishedAt)
+    if (row.visible) meeting.talks.set(row.deckId, talkOf(row))
   }
   // Public links establish membership even when the reader muted their author.
   const external = await communityExternalMeetings(database, communityId, [
@@ -245,14 +242,17 @@ export async function readCommunityTalks(
   ])
   for (const { key, createdAt } of external.values())
     meetingAt(meetings, key, createdAt)
+  const listed = [...meetings].filter(
+    ([page, meeting]) => meeting.talks.size > 0 || external.has(page),
+  )
   const headings = await readMeetingHeadings(
     database,
-    [...meetings.keys()].map((page) => ({
+    listed.map(([page]) => ({
       page,
       firstExternalKey: external.get(page)?.key,
     })),
   )
-  const links = [...meetings].map(([page, meeting]) => ({
+  const links = listed.map(([page, meeting]) => ({
     ...headings.get(page)!,
     ...meeting,
     talks: [...meeting.talks.values()],

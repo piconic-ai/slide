@@ -10,6 +10,7 @@ import {
 } from '../db/schema'
 import { block } from '../blocks/store'
 import { mute } from '../mutes/store'
+import { addExternalTalk } from './external-talk-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedDeck,
@@ -564,7 +565,7 @@ test('F30-AC75: Given mixed and external-only meetings, When their community ope
 })
 
 test.each(['mute', 'block'])(
-  'F30-AC38 F30-AC75: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then the meeting stays on the community with zero hosted slides',
+  'F30-AC38 F30-AC75: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then only its card and count change and both meetings keep their order',
   async (action) => {
     await seedCommunity(database, {
       id: 2,
@@ -576,14 +577,40 @@ test.each(['mute', 'block'])(
       deckId: 'hosted',
       url: 'https://second.connpass.com/event/123/',
     })
-    expect((await post()).status).toBe(303)
+    for (const meeting of [
+      { communityId: 1, meetingUrl, now: 300 },
+      {
+        communityId: 2,
+        meetingUrl: 'https://second.connpass.com/event/456/',
+        now: 200,
+      },
+    ]) {
+      expect(
+        (
+          await addExternalTalk(database, {
+            ...fields,
+            ...meeting,
+            addedBy: '722500',
+            playerUrl: null,
+          })
+        ).kind,
+      ).toBe('added')
+    }
+    const order = (html: string) =>
+      [
+        ...html.matchAll(/<h2><a href="\/link\/connpass.com\/event\/(\d+)"/gu),
+      ].map((match) => match[1])
+    const expectedOrder = ['456', '123']
+    expect(order(await (await get('/@second', '')).text())).toEqual(
+      expectedOrder,
+    )
     if (action === 'mute')
       await mute(database, { muter: '2', muted: '722500', now: 230 })
     else await block(database, { blocker: '2', blocked: '722500', now: 230 })
     const html = await (await get('/@second', bob)).text()
     expect(html).not.toContain('Hosted slide')
     expect(html).toContain('スライド <span class="count">0</span>')
-    expect(html).toContain('href="/link/connpass.com/event/123"')
+    expect(order(html)).toEqual(expectedOrder)
     expect(html).toContain('スライド 0 本')
     await db.delete(externalTalks)
     expect(await (await get('/@second', bob)).text()).toContain(
