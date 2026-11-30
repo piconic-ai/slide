@@ -633,15 +633,13 @@ test.each(['public', 'unpublished'])(
   'F30-AC75 F45-AC10: Given a %s event and an article at the same address with external slides, When a reader opens the community, Then the meeting heading matches its link page',
   async (state) => {
     const url = 'https://group.example/conf'
-    await db
-      .insert(communityLinks)
-      .values({
-        community_id: 1,
-        kind: 'web',
-        url: 'https://group.example/',
-        host: 'group.example',
-        created_at: 1,
-      })
+    await db.insert(communityLinks).values({
+      community_id: 1,
+      kind: 'web',
+      url: 'https://group.example/',
+      host: 'group.example',
+      created_at: 1,
+    })
     await seedPublic(database, 'event-deck', 100, 'Event deck')
     await seedTalkLink(database, {
       deckId: 'event-deck',
