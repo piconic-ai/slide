@@ -122,13 +122,16 @@ async function discover(
     }
   }
   const page = await get(slideUrl, 'text/html, application/xhtml+xml')
-  onSource(page.url.href)
   const type = page.response.headers
     .get('Content-Type')
     ?.split(';')[0]
     .trim()
     .toLowerCase()
-  if (type !== 'text/html' && type !== 'application/xhtml+xml') {
+  const html = type === 'text/html' || type === 'application/xhtml+xml'
+  if (!html && type && /^[\w.+-]+\/[\w.+-]+$/.test(type))
+    throw new RefusedDestination()
+  onSource(page.url.href)
+  if (!html) {
     await page.response.body?.cancel()
     return null
   }
@@ -200,5 +203,6 @@ export async function discoverExternalPlayer(
     return { sourceUrl: confirmedSource ?? slideUrl, playerUrl: null }
   } finally {
     clearTimeout(timer)
+    controller.abort()
   }
 }

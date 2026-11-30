@@ -72,7 +72,7 @@ test('F46-AC30: Given an HTTP Link header, When the reader opens a slide, Then t
 test('F46-AC30: Given a missing or unsuitable response, When resolving the player, Then discovery falls back', async () => {
   for (const response of [
     new Response('not found', { status: 404 }),
-    new Response('file', { headers: { 'Content-Type': 'application/pdf' } }),
+    new Response(new Uint8Array([42])),
     html('<title>No player</title>'),
   ]) {
     expect(await discovery(async () => response)).toEqual({
@@ -94,6 +94,21 @@ test('F46-AC30: Given a missing or unsuitable response, When resolving the playe
         req.url === page ? html(link) : response,
       ),
     ).toEqual({ sourceUrl: page, playerUrl: null })
+  }
+})
+
+test('F46-AC30: Given an extensionless PDF or other explicitly non-HTML response, When resolving a viewer, Then neither the file nor a player is framed', async () => {
+  for (const type of [
+    'application/pdf',
+    'image/png',
+    'text/plain; charset=utf-8',
+  ]) {
+    expect(
+      await discovery(
+        async () =>
+          new Response(new Uint8Array(), { headers: { 'Content-Type': type } }),
+      ),
+    ).toEqual({ sourceUrl: null, playerUrl: null })
   }
 })
 
