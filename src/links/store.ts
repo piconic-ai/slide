@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { decks, relatedLinkEvents, relatedLinks } from '../db/schema'
 import type { EventRef } from '../events/event-url'
 import { MAX_LINKS, type LinkInput, type LinkKind } from './link'
+import { gatherKeyOf, linkHostOf } from './gather'
 import { normalizedUrlOf } from './normalize'
 import { sanitizedUrlOf } from './sanitize'
 
@@ -91,8 +92,9 @@ const LINK_IN = 'EXISTS (SELECT 1 FROM related_links WHERE id = ?1)'
 /**
  * The statements that make the link ?1 a talk of its event, each run only
  * when `guard` holds (its parameters come first, in the same numbers): the
- * event is made when it is new, it takes the link's title as its name while
- * it has none (the first title saved), and the link is tied to it.
+ * event is made when it is new and the link is tied to it. The event is
+ * given no name: its heading is read from the titles of its links on public
+ * slides (F45-AC10).
  */
 function tieToEvent(
   database: D1Database,
@@ -115,7 +117,6 @@ function tieToEvent(
     event.url,
     now,
   ]
-  const title = '(SELECT title FROM related_links WHERE id = ?1)'
   return [
     database
       .prepare(
@@ -125,12 +126,6 @@ function tieToEvent(
         ON CONFLICT (key) DO NOTHING`,
       )
       .bind(...values),
-    database
-      .prepare(
-        `UPDATE events SET name = ${title}
-        WHERE key = ${at(1)} AND name IS NULL AND ${title} IS NOT NULL AND ${guard}`,
-      )
-      .bind(...params, event.key),
     database
       .prepare(
         `INSERT INTO related_link_events (link_id, event_id, host, created_at)
@@ -159,18 +154,20 @@ export async function addLink(
     ownerUserId: string
     link: LinkInput
     now: number
+    /** The id the link is kept under, for a caller that reads it back. */
+    linkId?: string
   }>,
 ): Promise<AddResult> {
   const { deckId, ownerUserId, link, now } = input
   const db = drizzle(database)
-  const linkId = crypto.randomUUID()
+  const linkId = input.linkId ?? crypto.randomUUID()
   const normalized = normalizedUrlOf(link.url)
   const insert = database
     .prepare(
-      `INSERT INTO related_links (id, deck_id, kind, url, normalized_url, sanitized_url, title, position, created_at)
+      `INSERT INTO related_links (id, deck_id, kind, url, normalized_url, sanitized_url, title, position, created_at, gather_key, link_host)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7,
         (SELECT coalesce(max(position), 0) + 1 FROM related_links WHERE deck_id = ?2),
-        ?8
+        ?8, ?11, ?12
       WHERE EXISTS (
         SELECT 1 FROM decks
         WHERE id = ?2 AND owner_user_id = ?9 AND deleted_at IS NULL)
@@ -189,6 +186,8 @@ export async function addLink(
       now,
       ownerUserId,
       MAX_LINKS,
+      gatherKeyOf(link.url),
+      linkHostOf(link.url),
     )
   const [result] = await database.batch([
     insert,

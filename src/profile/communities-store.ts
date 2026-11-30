@@ -10,13 +10,11 @@ import {
   decks,
   deployments,
   handles,
-  relatedLinkEvents,
-  relatedLinks,
 } from '../db/schema'
 import { notBlockedBy } from '../blocks/store'
 import type { CommunityTalk } from '../communities/community'
 import { countPeopleQuery } from '../follows/store'
-import { inCommunity } from '../communities/store'
+import { deckInCommunity } from '../communities/store'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -193,7 +191,7 @@ const publishedAt = sql`coalesce(${decks.first_published_at}, ${deployments.read
 /**
  * The newest public slides of each community, up to `each` (F31-AC8,
  * D-53): the slides readers may open from a list, but those of authors the
- * reader muted or blocked (F32-AC4), each once in a community.
+ * reader muted or blocked (F32-AC22), each once in a community.
  */
 export async function listRecentCommunityTalks(
   database: D1Database,
@@ -224,10 +222,7 @@ export async function listRecentCommunityTalks(
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
           ${deployments.cover_path} AS coverPath
         FROM ${communities}
-        JOIN ${relatedLinkEvents}
-          ON ${inCommunity(communities.id, relatedLinkEvents.event_id)}
-        JOIN ${relatedLinks} ON ${relatedLinks.id} = ${relatedLinkEvents.link_id}
-        JOIN ${decks} ON ${decks.id} = ${relatedLinks.deck_id}
+        JOIN ${decks} ON ${deckInCommunity(communities.id)}
         JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}
         JOIN ${deployments} ON ${deployments.id} = ${decks.public_deployment_id}
           AND ${deployments.deck_id} = ${decks.id}

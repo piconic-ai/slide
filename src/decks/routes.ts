@@ -29,10 +29,12 @@ import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 import { kindedOf, parseLinkInput, parseLinkRefusal } from '../links/link'
 import { addLink, listLinks, removeLink, setLinkKind } from '../links/store'
+import { listLinkCommunityIds } from '../communities/store'
 import { notifyCommunityPublishedQuietly } from '../notifications/store'
 import { readCalendarsForEventSoon, waitUntilOf } from '../feeds/reader-routes'
 import { kindChanges } from '../links/kind-changes'
 import { listDeckEvents } from '../events/store'
+import { listShownLinks } from '../links/link-page-store'
 import { parseResult, pointedId } from '../publication/panel'
 import { readHandle } from '../share/store'
 import { sharePath } from '../share/path'
@@ -122,6 +124,7 @@ deckForms.get('/:deck', async (c) => {
     links,
     article,
     deckEvents,
+    shown,
   ] = await Promise.all([
     pointedDeployment
       ? readPointedVersion(c.env.DB, deck.id, pointedDeployment)
@@ -134,6 +137,7 @@ deckForms.get('/:deck', async (c) => {
     listLinks(c.env.DB, deck.id),
     readArticle(c.env.DB, deck.id),
     listDeckEvents(c.env.DB, deck.id),
+    listShownLinks(c.env.DB, deck.id),
   ])
   const name = summary ? ownDeckName(summary) : deck.slug
   return renderPage(
@@ -150,6 +154,7 @@ deckForms.get('/:deck', async (c) => {
         urlName: { renamable, notice: parseSlugNotice(c.req.query('slug')) },
         links: { list: links, notice: parseLinkRefusal(c.req.query('links')) },
         events: deckEvents,
+        shown,
         article: article && { article, length: bodyLength(article.body) },
         publication: {
           state: publication,
@@ -242,23 +247,26 @@ deckForms.post('/:deck/links', csrf(), requireOwner, async (c) => {
     title: form.title,
   })
   if (!parsed.ok) return back(parsed.reason)
+  const linkId = crypto.randomUUID()
   const result = await addLink(c.env.DB, {
     deckId: deck.id,
     ownerUserId,
     link: parsed.link,
     now: now(),
+    linkId,
   })
-  if (result === 'added')
+  if (result === 'added') {
     recordFrom(c, { name: 'related_link_added', deckId: deck.id })
-  if (result === 'added' && parsed.link.kind === 'event') {
-    // A slide that is public may now be in a community (F20-AC16).
+    // A slide that is public may now be in a community, whatever the kind
+    // of the link (F20-AC21).
     await notifyCommunityPublishedQuietly(c.env.DB, {
       deckId: deck.id,
       now: now(),
-      eventKey: parsed.link.event.key,
+      linkId,
     })
-    await readCalendarsForEventSoon(c.env, waitUntilOf(c), parsed.link.event)
   }
+  if (result === 'added' && parsed.link.kind === 'event')
+    await readCalendarsForEventSoon(c.env, waitUntilOf(c), parsed.link.event)
   if (result === 'missing')
     return renderPage(
       c,
@@ -293,6 +301,11 @@ deckForms.post('/:deck/links/kinds', csrf(), requireOwner, async (c) => {
   for (const change of changes.changes) {
     const kinding = kindedOf(change.kind, change.url)
     if (!kinding) continue
+    // A change of kind can move the link between being matched by its event
+    // and by the host it was written with (`URL.host` keeps a port, the
+    // written host does not), so it may bring the slide into a community it
+    // was not in, whatever the new kind.
+    const before = await listLinkCommunityIds(c.env.DB, change.id)
     const changed = await setLinkKind(c.env.DB, {
       deckId: deck.id,
       ownerUserId,
@@ -300,14 +313,16 @@ deckForms.post('/:deck/links/kinds', csrf(), requireOwner, async (c) => {
       kinding,
       now: now(),
     })
-    if (changed === 'changed' && kinding.kind === 'event') {
-      await notifyCommunityPublishedQuietly(c.env.DB, {
-        deckId: deck.id,
-        now: now(),
-        eventKey: kinding.event.key,
-      })
+    if (changed !== 'changed') continue
+    // Only the communities the link was not in before are told.
+    await notifyCommunityPublishedQuietly(c.env.DB, {
+      deckId: deck.id,
+      now: now(),
+      linkId: change.id,
+      exceptCommunities: before,
+    })
+    if (kinding.kind === 'event')
       await readCalendarsForEventSoon(c.env, waitUntilOf(c), kinding.event)
-    }
   }
   return c.redirect(`/my/slides/${deck.slug}#links`, 303)
 })

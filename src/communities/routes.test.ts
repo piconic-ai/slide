@@ -14,6 +14,7 @@ import {
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
+  seedDeck,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -279,7 +280,7 @@ describe('making a community', () => {
     expect(page).not.toContain('<script>x</script>')
   })
 
-  test('F30-AC40: Given the way from an event page, When the page opens, Then the first link holds the group', async () => {
+  test('F30-AC73: Given the way from a page of links, When the page opens, Then the first link holds the group', async () => {
     const body = await flat(
       await open(
         '/communities/new?link=https%3A%2F%2Fkanagawapm.connpass.com%2F',
@@ -320,7 +321,7 @@ describe("a community's page", () => {
     })
   }
 
-  test('F30-AC18: Given a community, When its page opens, Then the cover, the head and the tabs come in order, and no count stands in the head', async () => {
+  test('F30-AC67: Given a community, When its page opens, Then the cover, the head and the tabs "Links", "Slides", "Followers" come in order, and no count stands in the head', async () => {
     await seedEvents()
     const body = await flat(await open('/@kanagawapm'))
     const at = (needle: string) => body.indexOf(needle)
@@ -341,15 +342,25 @@ describe("a community's page", () => {
       at('class="profile-tabs"'),
     )
     expect(head).not.toMatch(/class="count"/)
-    expect(body).toMatch(/イベント <span class="count">2<\/span>/)
-    expect(body).toMatch(/スライド <span class="count">9<\/span>/)
     // Its maker follows it from the start (F31-AC17).
-    expect(body).toMatch(/フォロワー <span class="count">1<\/span>/)
+    const tabs = (page: string) =>
+      [
+        ...page
+          .slice(page.indexOf('class="profile-tabs"'))
+          .matchAll(/>([^<>]+) <span class="count">(\d+)<\/span>/g),
+      ].map(([, name, count]) => `${name} ${count}`)
+    expect(tabs(body)).toEqual(['リンク 2', 'スライド 9', 'フォロワー 1'])
+    expect(tabs(await flat(await open('/@kanagawapm?lang=en')))).toEqual([
+      'Links 2',
+      'Slides 9',
+      'Followers 1',
+    ])
+    expect(body).not.toMatch(/>イベント </)
     // Not an admin: no way to edit.
     expect(body).not.toContain('/@kanagawapm/edit')
   })
 
-  test('F30-AC19: Given events with talks, When the events tab opens, Then the newest event comes first, each shows its count, six slides and "n more" to its page', async () => {
+  test('F30-AC68: Given links with talks, When the links tab opens, Then the link whose first talk went public last comes first, each shows its heading to its page of links, its count, six slides and "n more" to that page', async () => {
     await seedEvents()
     const body = await flat(await open('/@kanagawapm'))
     expect(body.indexOf('Kanagawa.pm #2')).toBeLessThan(
@@ -360,12 +371,100 @@ describe("a community's page", () => {
     const one = body.slice(body.indexOf('Kanagawa.pm #1'))
     expect(one.match(/class="deck-card"/g)).toHaveLength(6)
     expect(one).toMatch(
-      /<li class="carousel-more"> ?<a href="\/events\/\d+" ?>ほか 2 本<\/a ?> ?<\/li>/,
+      /<li class="carousel-more"> ?<a href="\/link\/connpass\.com\/event\/1" ?>ほか 2 本<\/a ?> ?<\/li>/,
+    )
+    // The heading leads to the same page of links (F45).
+    expect(body).toMatch(
+      /<h2> ?<a href="\/link\/connpass\.com\/event\/1" ?>Kanagawa\.pm #1<\/a>/,
     )
     expect(one.indexOf('One 7')).toBeLessThan(one.indexOf('One 2'))
     expect(one).not.toContain('One 1<')
     expect(body).toMatch(
       /role="region" aria-label="Kanagawa.pm #1 のスライド" tabindex="0"/,
+    )
+  })
+
+  test('F30-AC68: F45-AC4: F45-AC17: F32-AC22: Given links that are no event in a community, When the links tab opens, Then each is listed like an event, one author alone too, its heading leads to a page headed by the community, and a link left with no slide by a block is not listed', async () => {
+    await seedEvents()
+    await seedCommunity(db, {
+      id: 6,
+      handle: 'example',
+      name: 'Example',
+      links: ['https://example.com/'],
+    })
+    for (let i = 0; i < 7; i++) {
+      await seedPublic(db, `post-${i}`, 600 + i, `Post ${i}`)
+      await seedTalkLink(db, {
+        deckId: `post-${i}`,
+        url: 'https://example.com/post?utm_source=x',
+        kind: 'article',
+        title: i === 0 ? 'The post' : '',
+      })
+    }
+    await seedPublic(db, 'bobs', 900, 'Bobs', BOB)
+    for (const url of ['https://example.com/bob', `${KANAGAWA}9/`])
+      await seedTalkLink(db, { deckId: 'bobs', url, owner: BOB, kind: 'other' })
+    const headings = (body: string) =>
+      [...body.matchAll(/<h2> ?<a href="([^"]*)" ?>([^<]*)<\/a>/g)].map(
+        ([, href, name]) => `${href} ${name}`,
+      )
+    // Whoever looks, signed in or not, an admin or not.
+    for (const cookie of ['', bob]) {
+      const body = await flat(await open('/@example', cookie))
+      expect(headings(body)).toEqual([
+        '/link/example.com/bob example.com https://example.com/bob',
+        '/link/example.com/post The post',
+      ])
+      expect(body).toMatch(/リンク <span class="count">2<\/span>/)
+      const post = body.slice(body.indexOf('>The post<'))
+      expect(post).toContain('スライド 7 本')
+      expect(post.match(/class="deck-card"/g)).toHaveLength(6)
+      expect(post).toMatch(
+        /<li class="carousel-more"> ?<a href="\/link\/example\.com\/post" ?>ほか 1 本<\/a ?> ?<\/li>/,
+      )
+      expect(body).toMatch(
+        /id="community-link-2" role="region" aria-label="The post のスライド" tabindex="0"/,
+      )
+    }
+    // The page the heading leads to is headed by the community (F45-AC17).
+    const page = await open('/link/example.com/post')
+    expect(page.status).toBe(200)
+    expect(await flat(page)).toContain('href="/@example"')
+    // A link of a kind other than event to an event's address is its own
+    // entry of the community that holds the group.
+    expect(headings(await flat(await open('/@kanagawapm')))).toHaveLength(3)
+    await orm.insert(blocks).values({
+      blocker_user_id: OWNER_ID,
+      blocked_user_id: BOB,
+      created_at: 1,
+    })
+    const blocked = await flat(await open('/@example', owner))
+    expect(headings(blocked)).toEqual(['/link/example.com/post The post'])
+    expect(blocked).toMatch(/リンク <span class="count">1<\/span>/)
+    expect(blocked).toMatch(/スライド <span class="count">7<\/span>/)
+  })
+
+  test("F30-AC68: Given a link whose only talk is a draft and a community with no link, When the links tab opens, Then the draft's link is not listed, and the empty tab says so in both languages", async () => {
+    await seedEvents()
+    await seedDeck(db, 'draft')
+    await seedTalkLink(db, {
+      deckId: 'draft',
+      url: `${KANAGAWA}3/`,
+      title: 'Kanagawa.pm #3',
+    })
+    const body = await flat(await open('/@kanagawapm'))
+    expect(body).not.toContain('Kanagawa.pm #3')
+    expect(body).toMatch(/リンク <span class="count">2<\/span>/)
+    await seedCommunity(db, {
+      id: 6,
+      handle: 'empty',
+      links: ['https://empty.connpass.com/'],
+    })
+    expect(await flat(await open('/@empty'))).toContain(
+      '<p class="empty">まだリンクはありません。</p>',
+    )
+    expect(await flat(await open('/@empty?lang=en'))).toContain(
+      '<p class="empty">No links yet.</p>',
     )
   })
 
@@ -377,7 +476,7 @@ describe("a community's page", () => {
     expect(body).toContain('aria-current="page" >スライド')
   })
 
-  test('F30-AC38: F32-AC4: Given a reader who blocked bob, When they open the community, Then bob’s talk is in neither list nor count; someone else still sees it', async () => {
+  test('F30-AC38: F32-AC22: Given a reader who blocked bob, When they open the community, Then bob’s talk is in neither list nor count; someone else still sees it', async () => {
     await seedEvents()
     await orm.insert(blocks).values({
       blocker_user_id: OWNER_ID,
@@ -386,7 +485,7 @@ describe("a community's page", () => {
     })
     const events = await flat(await open('/@kanagawapm', owner))
     expect(events).not.toContain('Kanagawa.pm #2')
-    expect(events).toMatch(/イベント <span class="count">1<\/span>/)
+    expect(events).toMatch(/リンク <span class="count">1<\/span>/)
     const slides = await flat(await open('/@kanagawapm/slides', owner))
     expect(slides).not.toContain('Two')
     expect(slides).toMatch(/スライド <span class="count">8<\/span>/)

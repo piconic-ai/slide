@@ -1,5 +1,5 @@
 import type { DeckSlug } from '../decks/deck-id'
-import type { NamedEvent } from '../events/event-name'
+import type { NamedEvent } from '../links/link-heading'
 import type { Handle } from '../share/handle'
 import type { CommunityColor, Cover } from '../site/cover-pattern'
 import type { StoredCommunityLink } from './store'
@@ -32,9 +32,18 @@ export type CommunityTalk = Readonly<{
   coverPath: string | null
 }>
 
-/** One of a community's events, with its public talks, newest first. */
-export type CommunityEvent = NamedEvent &
-  Readonly<{ id: number; talks: readonly CommunityTalk[] }>
+/**
+ * One of a community's links as its page of links gathers them (F30-AC68),
+ * with its public slides in the community, newest first.
+ */
+export type CommunityLink = NamedEvent &
+  Readonly<{
+    /** The event the link is kept as; null for a link of another kind. */
+    eventId: number | null
+    /** The address its page of links is found by: `events.url`, or the key. */
+    url: string
+    talks: readonly CommunityTalk[]
+  }>
 
 /** Where a community's logo and cover are served, by its number. */
 export const logoPath = (communityId: number, at: number) =>
