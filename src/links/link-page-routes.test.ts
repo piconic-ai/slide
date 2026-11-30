@@ -114,7 +114,7 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   )
 })
 
-test('F45-AC12: Given an event whose only slide is a draft, and an address no one wrote, When their /link/ pages open, Then both answer 404 with the same guidance', async () => {
+test('F45-AC40: Given an event whose only slide is a draft, and an address no one wrote, When their /link/ pages open, Then both answer 404 with the same guidance', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   await add('draft', 'https://connpass.com/event/410635/')
@@ -336,7 +336,7 @@ test('F45-AC15: Given events of another site kept with and without www. by two a
   expect(await flat(other)).toContain('<span class="deck-name">with-www</span>')
 })
 
-test('F45-AC12: Given an event of another site kept with www. whose only slide is a draft, When the www. path opens, Then it moves like an address no one wrote', async () => {
+test('F45-AC40: Given an event of another site kept with www. whose only slide is a draft, When the www. path opens, Then it moves like an address no one wrote', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   await add('draft', 'https://www.example.com/conf')
