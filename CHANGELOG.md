@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.11](https://github.com/piconic-ai/slide/compare/v0.4.10...v0.4.11) - 2026-11-30
+
+- 回の外部資料の追加ボタン・保存後の移動・通報メニューを整える by @kfly8 in https://github.com/piconic-ai/slide/pull/790
+
 ## [v0.4.10](https://github.com/piconic-ai/slide/compare/v0.4.9...v0.4.10) - 2026-11-30
 
 - docs: F45(同じリンクでスライドが集まる)の仕様書を「実装済み」にする by @kfly8 in https://github.com/piconic-ai/slide/pull/771
