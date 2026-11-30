@@ -72,7 +72,11 @@ export default defineArticle({
           </li>
           <li>1 本のスライドは、いくつのイベントにも入れます。</li>
           <li>
-            リンクのページに並ぶのは、一般公開中のスライドだけで、一般公開の新しい順です。
+            リンクのページには、${SERVICE_NAME}
+            で一般公開中のスライドが、公開の新しい順に並びます。コミュニティの管理者が<a
+              href="/help/community/add-external-slides"
+              >その回に足した外部のスライド</a
+            >があれば、その後ろに並びます。
           </li>
           <li>
             照らすのは関連リンクだけです。スライドの本文や記事の中のリンクでは、イベントに入りません。
@@ -145,8 +149,11 @@ export default defineArticle({
           </li>
           <li>One slide can be in any number of events.</li>
           <li>
-            The page of links lists only public slides, the most recently made
-            public first.
+            The page of links lists public slides on ${SERVICE_NAME} in order
+            from newest to oldest by publication date. If a community admin
+            <a href="/help/community/add-external-slides"
+              >adds external slides to the gathering</a
+            >, they appear after the public slides.
           </li>
           <li>
             Only related links count. A link in the slides themselves or in the

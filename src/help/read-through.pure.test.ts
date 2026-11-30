@@ -344,8 +344,13 @@ test.each([
     ])
       expect(body).toContain(phrase)
     expect(bodyHtml).toContain('href="/contact"')
-    expect((await render('community/link-gathering', lang)).bodyHtml).toContain(
-      'href="/help/community/add-external-slides"',
-    )
+    for (const article of [
+      'community/link-gathering',
+      'community/list-event-talks',
+    ]) {
+      expect((await render(article, lang)).bodyHtml).toContain(
+        'href="/help/community/add-external-slides"',
+      )
+    }
   },
 )
