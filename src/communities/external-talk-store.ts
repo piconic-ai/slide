@@ -223,6 +223,29 @@ export async function updateExternalTalk(
   return result.meta.changes === 1
 }
 
+/** Recheck the reader page, visibility and admin rights in the title-only write. */
+export async function updateMeetingTalkTitle(
+  database: D1Database,
+  target: ManagedTalk,
+  pageMeetingUrl: string,
+  title: string,
+) {
+  const db = drizzle(database)
+  const { page, visible } = externalMeeting(database, pageMeetingUrl)
+  const shown = db
+    .select({ id: externalTalks.id })
+    .from(page)
+    .crossJoin(externalTalks)
+    .where(and(eq(externalTalks.id, target.talkId), visible))
+  const updated = await db
+    .update(externalTalks)
+    .set({ title })
+    .where(and(managedRow(target), inArray(externalTalks.id, shown)))
+    .returning({ id: externalTalks.id })
+    .get()
+  return updated !== undefined
+}
+
 export async function removeExternalTalk(
   database: D1Database,
   target: ManagedTalk,

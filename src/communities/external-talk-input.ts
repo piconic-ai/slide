@@ -38,11 +38,15 @@ export function parseExternalTalk(fields: ExternalTalkFields) {
 
 export type ExternalTalkText = Pick<ExternalTalkFields, 'title' | 'presenter'>
 
+export function externalTalkTitle(value: string): string | null {
+  const title = value.trim()
+  return title && Array.from(title).length <= 100 ? title : null
+}
+
 export function parseExternalTalkText(fields: ExternalTalkText) {
-  const title = fields.title.trim()
+  const title = externalTalkTitle(fields.title)
   const presenter = fields.presenter.trim()
-  if (!title || Array.from(title).length > 100)
-    return { ok: false, reason: 'title' } as const
+  if (!title) return { ok: false, reason: 'title' } as const
   if (Array.from(presenter).length > 50)
     return { ok: false, reason: 'presenter' } as const
   return { ok: true, value: { title, presenter } } as const

@@ -107,7 +107,7 @@ origin は `PUBLIC_ORIGIN` から作る。要求の `Host` からは作らない
 2. エージェントが metadata を読み、`POST /oauth/register` で自分を登録する。
 3. エージェントが、作者のブラウザで `GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&resource=…` を開く。
 4. ログインしていなければ、要求を cookie に預けて(下の「ログインをはさむ」)、`/login` へ送る。戻ると、同じ許可の画面になる。
-5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティに、外部のスライドを足す」の 3 行を並べ、本人のスライドと記事の公開はできないことを添える(F23-AC46、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
+5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティの外部スライドを追加し、題名を直し、掲載を外す」の 3 行を並べ、本人のスライドと記事の公開はできないことを添える(F23-AC46、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
 6. 「許可する」を押すと、code を作って、`redirect_uri?code=…&state=…&iss=…` へ 303 で送る。「許可しない」は `error=access_denied` を付けて送る。
 7. エージェントが `POST /oauth/token` で code を token に替える。以後、`Authorization: Bearer <access token>` で `/mcp` を呼ぶ(F23-AC2)。
 
@@ -188,12 +188,15 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 | `add_related_link` | `slide`、`kind`(`video`・`article`・`other`)、`url`、`title` | 関連リンクを足す。返すのは、リンクの一覧(外すときの `id` つき)と、スライドの編集ページ(`/my/slides/<slug>#links`)の URL(F23-AC15、AC22) |
 | `remove_related_link` | `slide`、`linkId` | 関連リンクを 1 件外す(F23-AC16) |
 | `add_external_talk` | `gatheringUrl`（または `communityId` と `meetingUrl`）、`url`、`title`、任意の `presenter`、`playerUrl` | 管理するコミュニティの回に外部資料を足し、行の `id` を返す。資料は読者の一覧に出る |
-| `list_external_talks` | `communityId`、`meetingUrl` | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` がある |
+| `list_external_talks` | `gatheringUrl`（または `communityId` と `meetingUrl`） | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` がある |
+| `update_external_talk_title` | `gatheringUrl`、`talkId`、`title`、追加先の選択時は `communityId` | 一覧で選んだ行の題名を訂正し、`updated: true` を返す |
 | `remove_external_talk` | `communityId`、`talkId` | 管理するコミュニティの外部資料を一覧から外し、`removed: true` を返す |
 | `export_account` | なし | アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧(F35-AC32)。範囲 `slides:export` が要る |
 | `get_slide_files` | `slide`、`cursor` | 公開中の版と準備済みの版の、ファイルごとのパス、大きさ、SHA-256、1 時間だけ開く取り出すための URL(F35-AC33、F35-AC34)。範囲 `slides:export` が要る |
 
 書き出しの 2 つの道具の入出力と、取り出すための URL(`GET /mcp/files/<値>`)は [AI エージェントからの書き出しの実装設計](f35-agent-export.md)。`get_article_draft` は、公開中の本文(`publishedBody`)と関連リンク(`relatedLinks`)も返す(F35-AC42)。
+
+エージェントは追加前に資料の配布元で正式な題名を確かめる。掲載後に訂正を頼まれたときは、回の URL で一覧を読み、資料 URL を照合し、題名が異なる行を訂正する。確認できない資料は管理者に知らせる。
 
 外部資料の道具は `communities:external-talks` の許可と、そのコミュニティの管理者権限を毎回確かめる。追加するときは、読者が開く回の URL (`gatheringUrl`) と資料の一覧をエージェントに渡す。エージェントは資料ごとに道具を呼び、登録済みの URL (`alreadyListed: true`) は既存の行や表示状態を変えずに飛ばす。追加先が複数あるときだけ、返された `communities` の名前（同名なら `@handle` も併記）から選んでもらい、対応する `communityId` を添えて続ける。追加の規則は[コミュニティに外部のスライドを集める](../features/f46-external-talks.md)と共通である。
 

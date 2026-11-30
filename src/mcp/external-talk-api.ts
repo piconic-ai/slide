@@ -1,12 +1,15 @@
 import { parsePlayerUrl } from '../communities/external-player'
 import {
   externalMeetingUrl,
+  externalTalkTitle,
   type ExternalTalkFields,
 } from '../communities/external-talk-input'
 import {
   addExternalTalk,
   listManagedMeetingTalks,
   removeVisibleMeetingTalk,
+  updateMeetingTalkTitle,
+  type MeetingTalk,
 } from '../communities/external-talk-store'
 import {
   gatheringDestinations,
@@ -31,14 +34,21 @@ type DestinationArgs = {
   meetingUrl?: string
   gatheringUrl?: string
 }
-type Destination =
-  | { communityId: number; meetingUrl: string; fromGathered?: string }
-  | { reply: ToolResult }
+type ChosenDestination = {
+  communityId: number
+  meetingUrl: string
+  fromGathered?: string
+}
+type Refusal = { reply: ToolResult }
+type ReaderDestination = ChosenDestination & {
+  pageMeetingUrl: string
+  talks: MeetingTalk[]
+}
 
 function chooseDestination(
   choices: Awaited<ReturnType<typeof gatheringDestinations>>,
   communityId: number | undefined,
-): Destination {
+): ChosenDestination | Refusal {
   if (communityId === undefined && choices.length > 1)
     return {
       reply: {
@@ -75,9 +85,18 @@ function chooseDestination(
 
 async function pageDestination(
   { env, ownerUserId }: ToolContext,
-  url: URL,
+  gatheringUrl: string,
   communityId: number | undefined,
-): Promise<Destination> {
+): Promise<ReaderDestination | Refusal> {
+  const url = URL.parse(gatheringUrl)
+  if (
+    !url ||
+    url.origin !== new URL(env.PUBLIC_ORIGIN).origin ||
+    url.username ||
+    url.password ||
+    !url.pathname.startsWith('/link/')
+  )
+    return { reply: invalidPage() }
   let rest = url.pathname.slice('/link/'.length) + url.search
   // A noncanonical address can redirect to its canonical key and then a Luma alias.
   for (let hop = 0; hop <= 2; hop++) {
@@ -94,7 +113,15 @@ async function pageDestination(
       page.read,
       page.external,
     )
-    return chooseDestination(choices, communityId)
+    const choice = chooseDestination(choices, communityId)
+    if ('reply' in choice) return choice
+    return {
+      ...choice,
+      pageMeetingUrl: 'https://' + rest,
+      talks: page.external.filter(
+        (talk) => talk.communityId === choice.communityId,
+      ),
+    }
   }
   return {
     reply: refusalResult(
@@ -113,7 +140,7 @@ const invalidPage = () =>
 async function destinationOf(
   session: ToolContext,
   args: DestinationArgs,
-): Promise<Destination> {
+): Promise<ChosenDestination | ReaderDestination | Refusal> {
   if (
     args.gatheringUrl === undefined &&
     args.communityId !== undefined &&
@@ -127,16 +154,7 @@ async function destinationOf(
         'Provide gatheringUrl, or both communityId and meetingUrl.',
       ),
     }
-  const url = URL.parse(args.gatheringUrl)
-  if (
-    !url ||
-    url.origin !== new URL(session.env.PUBLIC_ORIGIN).origin ||
-    url.username ||
-    url.password ||
-    !url.pathname.startsWith('/link/')
-  )
-    return { reply: invalidPage() }
-  return pageDestination(session, url, args.communityId)
+  return pageDestination(session, args.gatheringUrl, args.communityId)
 }
 
 export async function addTalk(
@@ -157,8 +175,11 @@ export async function addTalk(
       'Use a Speaker Deck or Docswell HTTPS player URL without a query or fragment.',
     )
   const result = await addExternalTalk(session.env.DB, {
-    ...args,
-    ...destination,
+    communityId: destination.communityId,
+    meetingUrl: destination.meetingUrl,
+    fromGathered: destination.fromGathered,
+    url: args.url,
+    title: args.title,
     presenter: args.presenter ?? '',
     playerUrl: player?.url ?? null,
     addedBy: session.ownerUserId,
@@ -174,19 +195,68 @@ export async function addTalk(
       )
 }
 
-export async function listTalks(
-  { env, ownerUserId }: ToolContext,
-  args: { communityId: number; meetingUrl: string },
-) {
-  const url = externalMeetingUrl(args.meetingUrl)
+export async function listTalks(session: ToolContext, args: DestinationArgs) {
+  const dest = await destinationOf(session, args)
+  if ('reply' in dest) return dest.reply
+  if ('talks' in dest) {
+    const talks = dest.talks.map(
+      ({ id, url, title, presenter, playerUrl }) => ({
+        id,
+        url,
+        title,
+        presenter,
+        playerUrl,
+      }),
+    )
+    return toolResult({ talks })
+  }
+  const url = externalMeetingUrl(dest.meetingUrl)
   if (!url) return refusalResult('meetingUrl', reasons.meetingUrl)
   const talks = await listManagedMeetingTalks(
-    env.DB,
-    args.communityId,
-    ownerUserId,
+    session.env.DB,
+    dest.communityId,
+    session.ownerUserId,
     url,
   )
   return toolResult({ talks })
+}
+
+const unknownTalk = () =>
+  refusalResult(
+    'unknown_external_talk',
+    'The community has no visible external slide with that ID in this gathering. Call list_external_talks to see its rows.',
+  )
+
+export async function updateTalkTitle(
+  session: ToolContext,
+  args: {
+    gatheringUrl: string
+    communityId?: number
+    talkId: number
+    title: string
+  },
+) {
+  const dest = await pageDestination(
+    session,
+    args.gatheringUrl,
+    args.communityId,
+  )
+  if ('reply' in dest) return dest.reply
+  if (!dest.talks.some((talk) => talk.id === args.talkId)) return unknownTalk()
+  const title = externalTalkTitle(args.title)
+  if (!title) return refusalResult('title', reasons.title)
+  const target = {
+    communityId: dest.communityId,
+    talkId: args.talkId,
+    userId: session.ownerUserId,
+  }
+  const updated = await updateMeetingTalkTitle(
+    session.env.DB,
+    target,
+    dest.pageMeetingUrl,
+    title,
+  )
+  return updated ? toolResult({ updated: true }) : unknownTalk()
 }
 
 export async function removeTalk(
