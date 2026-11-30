@@ -1,5 +1,25 @@
 # Changelog
 
+## [v0.4.9](https://github.com/piconic-ai/slide/compare/v0.4.8...v0.4.9) - 2026-11-30
+
+- docs: コミュニティに外部のスライドを集める仕様を足す(F46) by @kfly8 in https://github.com/piconic-ai/slide/pull/747
+- リンクのページ(3/11): /link/<URL> の経路と、「まだありません」のページ(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/740
+- リンクのページ(1/12): 仕様の決定と、集める鍵・アドレスの純粋な関数(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/756
+- リンクのページ(2/12): 言語・検索・予約語と、GET /link(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/757
+- リンクのページ(3/12): /link/ の経路と、「まだありません」のページ(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/758
+- リンクのページ(4/12): /events/:id を転送し、アプリのリンク先を /link/… にする(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/759
+- リンクのページ(5/12): 見出しと頭を作り直し、名前を直す経路をなくす(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/760
+- リンクのページ(6/12): コミュニティのタブを「リンク」にし、1 本の管理の文と枠を直す(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/761
+- リンクのページ(7/12): 関連リンクに集める鍵と書かれたホストを足す(migration 0071、F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/762
+- リンクのページ(8/12): イベントでないリンクが、2 人以上で 1 つのページに集まる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/763
+- リンクのページ(9/12): viewer の行と 1 本の管理から、リンクのページへ進める(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/764
+- リンクのページ(10/12): コミュニティに入る範囲を、種類を問わない関連リンクに広げる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/765
+- リンクのページ(11/12): コミュニティの「リンク」のタブに、種類を問わないリンクを並べる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/766
+- リンクのページ(12/12): ヘルプの記事と、実装設計の書き直し(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/767
+- suraido.js のスライドで、ページ番号つきの URL を同じ番号で働かせる by @kfly8 in https://github.com/piconic-ai/slide/pull/724
+- F40-AC18 の言語を足すテストを、曜日に依存しないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/770
+- 読み替えるツールのスライドで、記事の画像・ページの画像・埋め込みも同じページを指すようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/725
+
 ## [v0.4.8](https://github.com/piconic-ai/slide/compare/v0.4.7...v0.4.8) - 2026-11-27
 
 - カードの「フォロー中」の印を、出どころが変わったときに追わせる by @kfly8 in https://github.com/piconic-ai/slide/pull/728
