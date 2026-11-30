@@ -25,7 +25,8 @@ export function docswellPlayerUrl(slideUrl: string): string | null {
     !url ||
     url.username ||
     url.password ||
-    (url.origin !== DOCSWELL_ORIGIN && url.origin !== 'https://docswell.com')
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    (url.host !== 'www.docswell.com' && url.host !== 'docswell.com')
   )
     return null
   const id = /^\/s\/[^/]+\/([A-Z0-9]{6})-[^/]+$/u.exec(url.pathname)?.[1]

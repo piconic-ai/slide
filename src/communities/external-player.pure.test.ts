@@ -45,6 +45,11 @@ test.each([
 
 test.each([
   [
+    'http://www.docswell.com/s/org-net_Araki/ZPG341-company_profile_org',
+    docswell,
+  ],
+  ['http://docswell.com/s/org-net_Araki/ZPG341-company_profile_org', docswell],
+  [
     'https://www.docswell.com/s/org-net_Araki/ZPG341-company_profile_org',
     docswell,
   ],
@@ -62,6 +67,8 @@ test.each([
 test.each([
   'not a URL',
   'https://slides.example/s/author/ZPG341-talk',
+  'http://docswell.com:8080/s/author/ZPG341-talk',
+  'ftp://docswell.com/s/author/ZPG341-talk',
   'https://user@docswell.com/s/author/ZPG341-talk',
   'https://docswell.com/s/author/ZPG341',
   'https://docswell.com/s/author/ZPG341-',
