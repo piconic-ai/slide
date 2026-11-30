@@ -344,6 +344,10 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     url: 'https://other.connpass.com/event/123/',
   })
   const html = await (await get('/link/connpass.com/event/123')).text()
+  const heading = html.match(
+    /<header[^>]*>\s*<h2 id="external-talks">[\s\S]*?<\/header>/u,
+  )?.[0]
+  expect(heading).toBeDefined()
   for (const [id, name] of [
     [1, 'team'],
     [2, 'other'],
@@ -351,7 +355,7 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     expect(html).toContain(
       '/communities/' + id + '/external-talks/new?meetingUrl=',
     )
-    expect(html).toContain('外部のスライドを足す (' + name + ')')
+    expect(heading).toContain('外部のスライドを足す (' + name + ')')
   }
 })
 

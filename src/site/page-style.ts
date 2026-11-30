@@ -1931,6 +1931,16 @@ export const pageStyle = html`<style>
     align-items: baseline;
     gap: 12px;
   }
+  .external-talks-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+  }
+  .external-talks-heading h2 {
+    margin: 0;
+  }
   .event-talks-count {
     color: var(--muted-foreground);
     font-size: 14px;

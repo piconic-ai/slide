@@ -13,7 +13,7 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            管理するコミュニティの「リンク」タブか、資料を載せたい回のページで「外部のスライドを足す」を押します。
+            管理するコミュニティの「リンク」タブか、回のページの「外部のスライド」見出しの横で「外部のスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -49,8 +49,8 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            On your community’s “Links” tab or the gathering’s page, choose “Add
-            an external slide”.
+            Choose “Add an external slide” on your community’s “Links” tab or
+            beside the “External slides” heading on the gathering’s page.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
