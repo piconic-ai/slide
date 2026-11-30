@@ -15,7 +15,8 @@ import {
 import { deckSlugSchema } from '../decks/deck-id'
 import { linkTargetOf } from '../links/link-address'
 import { firstGatheredTitle, firstPublicTitle } from '../links/link-page-store'
-import { EVENT_SERVICES } from '../events/event-url'
+import { communityExternalTalks } from './external-community-store'
+import { EVENT_SERVICES, eventRefOf } from '../events/event-url'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -112,6 +113,7 @@ const slideColumns = {
 const talkRow = z.union([
   z.object({
     eventId: z.number().int(),
+    eventKey: z.string(),
     service: z.enum(EVENT_SERVICES),
     ref: z.string(),
     host: z.string(),
@@ -145,6 +147,7 @@ async function listTalkRows(
   const rows = await drizzle(database)
     .selectDistinct({
       eventId: events.id,
+      eventKey: events.key,
       service: events.service,
       ref: events.ref,
       host: events.host,
@@ -203,7 +206,9 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
  * its key leads to. Null for a key no page is found by (kept before keys
  * were, or one the path of a page does not lead back to).
  */
-function linkOf(row: TalkRow): Omit<CommunityLink, 'talks'> | null {
+function linkOf(
+  row: TalkRow,
+): Omit<CommunityLink, 'talks' | 'externalTalks'> | null {
   if (row.eventId !== null) {
     const { service, ref, host, url, name, firstTitle } = row
     return { eventId: row.eventId, service, ref, host, url, name, firstTitle }
@@ -222,10 +227,8 @@ function linkOf(row: TalkRow): Omit<CommunityLink, 'talks'> | null {
 }
 
 /**
- * The community's links with public slides, as their pages gather them (an
- * event by its number, any other by its key), the link whose first public
- * slide is newest first, each with its slides newest first (D-25,
- * F30-AC68); and its slides once each, newest first (F30-AC21). At the same
+ * Community gatherings, sorted by their first published slide or external
+ * addition (F30-AC75), and the public slides once each (F30-AC21). At the same
  * time the newer event comes first, then the other links by their address,
  * so the order never depends on how the rows came.
  */
@@ -240,28 +243,61 @@ export async function readCommunityTalks(
   }>
 > {
   const rows = await listTalkRows(database, communityId, viewer)
-  type Entry = Omit<CommunityLink, 'talks'> & {
+  type Entry = Omit<CommunityLink, 'talks' | 'externalTalks'> & {
     talks: Map<string, CommunityTalk>
+    externalTalks: CommunityLink['externalTalks'][number][]
+    firstAt: number
   }
   const byPage = new Map<string, Entry>()
+  const hostedKeys = new Set<string>()
   for (const row of rows) {
     const link = linkOf(row)
     if (!link) continue
-    const page = link.eventId === null ? link.url : `event ${link.eventId}`
-    const entry = byPage.get(page) ?? { ...link, talks: new Map() }
+    const key = row.eventId === null ? link.url : row.eventKey
+    const page = new URL(key).href
+    hostedKeys.add(key)
+    const entry = byPage.get(page) ?? {
+      ...link,
+      talks: new Map(),
+      externalTalks: [],
+      firstAt: row.publishedAt,
+    }
+    entry.firstAt = Math.min(entry.firstAt, row.publishedAt)
     // Two links of one slide with one key (`t=30`, `t=60`) list it once.
     entry.talks.set(row.deckId, talkOf(row))
+    byPage.set(page, entry)
+  }
+  const external = await communityExternalTalks(database, communityId, [
+    ...hostedKeys,
+  ])
+  for (const talk of external) {
+    const page = new URL(talk.key).href
+    const event = linkTargetOf(talk.key).eventShaped
+      ? eventRefOf(talk.key)
+      : null
+    const entry: Entry = byPage.get(page) ?? {
+      service: event?.service ?? 'web',
+      host: event?.host ?? new URL(talk.key).host,
+      ref: event?.ref ?? '',
+      url: event?.url ?? talk.key,
+      name: talk.name,
+      firstTitle: talk.firstTitle,
+      eventId: null,
+      talks: new Map<string, CommunityTalk>(),
+      externalTalks: [],
+      firstAt: talk.createdAt,
+    }
+    entry.firstAt = Math.min(entry.firstAt, talk.createdAt)
+    entry.externalTalks.push(talk)
     byPage.set(page, entry)
   }
   const links = [...byPage.values()].map((entry) => ({
     ...entry,
     talks: [...entry.talks.values()],
   }))
-  const firstAt = (link: CommunityLink) =>
-    Math.min(...link.talks.map((talk) => talk.publishedAt))
   links.sort(
     (a, b) =>
-      firstAt(b) - firstAt(a) ||
+      b.firstAt - a.firstAt ||
       (b.eventId ?? 0) - (a.eventId ?? 0) ||
       (a.url < b.url ? -1 : 1),
   )

@@ -342,6 +342,11 @@ test.each(['unlink', 'delete'])(
     )
     expect(second.status).toBe(303)
     const page = '/link/connpass.com/event/123'
+    for (const tab of ['/@team', '/@second']) {
+      const html = await (await get(tab, '')).text()
+      expect(html).toContain('&lt;Talk&gt;')
+      expect(html).toContain('Other external slide')
+    }
     expect(await (await get(page, '')).text()).toContain('&lt;Talk&gt;')
     if (change === 'unlink')
       await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
@@ -356,6 +361,9 @@ test.each(['unlink', 'delete'])(
       )
       expect(deleted.status).toBe(303)
     }
+    const tab = await (await get('/@second', '')).text()
+    expect(tab).toContain('Other external slide')
+    expect(tab).not.toContain('&lt;Talk&gt;')
     for (const cookie of ['', owner]) {
       const html = await (await get(page, cookie)).text()
       expect(html).toContain('Hosted slide')
@@ -522,4 +530,66 @@ test('F45-AC39 F45-AC42: Given a normal gathering with only external slides, Whe
     title: 'Unpublished meeting',
   })
   expect(await publicSource()).toBe(source)
+})
+
+test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material and external slides only appear under the matching meetings', async () => {
+  await seedPublic(database, 'hosted', 300, 'Hosted deck')
+  await seedTalkLink(database, {
+    deckId: 'hosted',
+    url: meetingUrl,
+    title: 'Mixed meeting',
+  })
+  const otherMeeting = 'https://team.connpass.com/event/456/'
+  const titles = ['First external', 'Second external', 'Only external']
+  for (const [index, title] of titles.entries()) {
+    expect(
+      (
+        await post({
+          meetingUrl: index === 2 ? otherMeeting : meetingUrl,
+          url: 'https://external.example/' + index,
+          title,
+        })
+      ).status,
+    ).toBe(303)
+    await db
+      .update(externalTalks)
+      .set({ created_at: [100, 400, 200][index] })
+      .where(eq(externalTalks.title, title))
+  }
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  try {
+    const response = await get('/@team', '')
+    expect(response.status).toBe(200)
+    const html = (await response.text()).replace(/\s+/gu, ' ')
+    expect(html).toContain('リンク <span class="count">2</span>')
+    expect(html).toContain('スライド <span class="count">1</span>')
+    const sections = html.split('<section class="community-event">').slice(1)
+    expect(sections).toHaveLength(2)
+    expect(sections[0]).toContain('href="/link/connpass.com/event/456"')
+    expect(sections[0]).toContain('スライド 0 本')
+    expect(sections[0]).toContain('Only external')
+    expect(sections[1]).toContain('スライド 1 本')
+    expect(sections[1]).toMatch(/Hosted deck.*First external.*Second external/u)
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    fetch.mockRestore()
+  }
+  for (const path of [
+    '/@team/slides',
+    '/',
+    '/api/public/slides',
+    '/@owner',
+    '/notifications',
+    '/api/home/communities',
+    '/api/home/following-slides',
+  ]) {
+    const response = await get(path)
+    expect(response.status, path).toBe(200)
+    const body = await response.text()
+    for (const title of titles) expect(body, path).not.toContain(title)
+  }
+  await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
+  const unlinked = await (await get('/@team')).text()
+  expect(unlinked).toContain('まだリンクはありません。')
+  for (const title of titles) expect(unlinked).not.toContain(title)
 })

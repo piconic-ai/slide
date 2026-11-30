@@ -193,3 +193,36 @@ test.each([
   },
   20000,
 )
+
+test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an external row and an admin opens the add form, Then the confirmation and form fit the screen', async () => {
+  const path = '/communities/3/external-talks/new'
+  const url = 'https://docs.example/a'
+  const title = 'x'.repeat(100)
+  const res = await server.fetch(
+    new Request(TEST_ORIGIN + path, {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams({
+        meetingUrl: 'https://kanagawapm.connpass.com/event/8/',
+        url,
+        title,
+        presenter: LONG.slice(0, 50),
+      }),
+    }),
+    env,
+  )
+  expect(res.status).toBe(303)
+  const page = await open('/@kanagawapm', 375)
+  const row = page.getByRole('link', { name: new RegExp(title) })
+  expect(await row.count()).toBe(1)
+  expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
+  expect(await page.evaluate(overflow)).toBe(0)
+  await row.click()
+  expect(
+    await page.getByRole('dialog').getByRole('link').getAttribute('href'),
+  ).toBe(url)
+  await page.goto(TEST_ORIGIN + path)
+  expect(await page.getByRole('textbox').count()).toBeGreaterThan(0)
+  expect(await page.evaluate(overflow)).toBe(0)
+  await page.close()
+})
