@@ -1,5 +1,26 @@
 # Changelog
 
+## [v0.4.10](https://github.com/piconic-ai/slide/compare/v0.4.9...v0.4.10) - 2026-11-30
+
+- docs: F45(同じリンクでスライドが集まる)の仕様書を「実装済み」にする by @kfly8 in https://github.com/piconic-ai/slide/pull/771
+- docs: 外部スライドのプレイヤー URL を実物で確かめる（F46） by @kfly8 in https://github.com/piconic-ai/slide/pull/773
+- Bump Songmu/tagpr from 1.21.4 to 1.22.0 by @dependabot[bot] in https://github.com/piconic-ai/slide/pull/705
+- feat: 同じ回の外部スライドの重複と100本の上限を保存時に守る（F46） by @kfly8 in https://github.com/piconic-ai/slide/pull/774
+- feat: コミュニティに属する回への外部スライド追加を検証する（F46） by @kfly8 in https://github.com/piconic-ai/slide/pull/775
+- feat: 管理者がコミュニティと回のページから外部のスライドを足せるようにする（F46） by @kfly8 in https://github.com/piconic-ai/slide/pull/776
+- 回のリンクページで公開スライドの後に外部資料を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/777
+- 外部資料だけの回にもリンクページを開く by @kfly8 in https://github.com/piconic-ai/slide/pull/778
+- 外部資料だけの回をコミュニティのリンク一覧に載せる by @kfly8 in https://github.com/piconic-ai/slide/pull/779
+- コミュニティの回の下に外部資料の行と件数を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/780
+- コミュニティの管理者が外部資料を編集・取り外しできるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/781
+- 外部のスライドを行ごとに通報できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/782
+- 運営が外部スライドを行ごとに非表示にできるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/783
+- 外部スライドのプレイヤー URL を検証する by @kfly8 in https://github.com/piconic-ai/slide/pull/784
+- 外部資料を扱う権限を MCP の同意画面に加える by @kfly8 in https://github.com/piconic-ai/slide/pull/785
+- MCP から管理する回の外部資料を追加・一覧・取り外しできるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/786
+- 回の外部スライドを「ここで見る」で開く by @kfly8 in https://github.com/piconic-ai/slide/pull/787
+- 外部のスライドを足す手順と掲載を外す窓口をヘルプに載せる by @kfly8 in https://github.com/piconic-ai/slide/pull/788
+
 ## [v0.4.9](https://github.com/piconic-ai/slide/compare/v0.4.8...v0.4.9) - 2026-11-30
 
 - docs: コミュニティに外部のスライドを集める仕様を足す(F46) by @kfly8 in https://github.com/piconic-ai/slide/pull/747
