@@ -8,7 +8,11 @@ import {
   listManagedMeetingTalks,
   removeVisibleMeetingTalk,
 } from '../communities/external-talk-store'
-import { refusalResult, toolResult } from './tools'
+import {
+  gatheringDestinations,
+  readLinkPage,
+} from '../links/link-page-resolution-store'
+import { refusalResult, toolResult, type ToolResult } from './tools'
 
 type ToolContext = Readonly<{ env: Env; ownerUserId: string }>
 
@@ -22,14 +26,125 @@ const reasons = {
   full: 'This gathering already has 100 external slides.',
 }
 
-export async function addTalk(
+type DestinationArgs = {
+  communityId?: number
+  meetingUrl?: string
+  gatheringUrl?: string
+}
+type Destination =
+  | { communityId: number; meetingUrl: string; fromGathered?: string }
+  | { reply: ToolResult }
+
+function chooseDestination(
+  choices: Awaited<ReturnType<typeof gatheringDestinations>>,
+  communityId: number | undefined,
+): Destination {
+  if (communityId === undefined && choices.length > 1)
+    return {
+      reply: {
+        ...toolResult({
+          error: 'choose_community',
+          communities: choices.map(({ id, name }) => ({ id, name })),
+          message:
+            'Ask the author which community to use by name, then retry with its communityId.',
+        }),
+        isError: true,
+      },
+    }
+  const choice =
+    communityId === undefined
+      ? choices[0]
+      : choices.find(({ id }) => id === communityId)
+  return choice
+    ? {
+        communityId: choice.id,
+        meetingUrl: choice.meetingUrl,
+        fromGathered: choice.fromGathered ? choice.meetingUrl : undefined,
+      }
+    : {
+        reply: refusalResult(
+          'not_community_admin',
+          'There is no matching community you administer for this gathering.',
+        ),
+      }
+}
+
+async function pageDestination(
   { env, ownerUserId }: ToolContext,
-  args: Omit<ExternalTalkFields, 'presenter'> & {
-    communityId: number
-    presenter?: string
-    playerUrl?: string
-  },
+  url: URL,
+  communityId: number | undefined,
+): Promise<Destination> {
+  let rest = url.pathname.slice('/link/'.length) + url.search
+  // A noncanonical address can redirect to its canonical key and then a Luma alias.
+  for (let hop = 0; hop <= 2; hop++) {
+    const page = await readLinkPage(env.DB, rest, ownerUserId)
+    if (page.kind === 'moved') {
+      rest = page.rest
+      continue
+    }
+    if (page.kind === 'refused') return { reply: invalidPage() }
+    if (page.kind === 'missing') break
+    const choices = await gatheringDestinations(
+      env.DB,
+      ownerUserId,
+      page.read,
+      page.external,
+    )
+    return chooseDestination(choices, communityId)
+  }
+  return {
+    reply: refusalResult(
+      'gathering_not_found',
+      'There is no public gathering at this URL.',
+    ),
+  }
+}
+
+const invalidPage = () =>
+  refusalResult(
+    'invalid_gathering_url',
+    'Provide a public gathering page URL on this service under /link/.',
+  )
+
+async function destinationOf(
+  session: ToolContext,
+  args: DestinationArgs,
+): Promise<Destination> {
+  if (
+    args.gatheringUrl === undefined &&
+    args.communityId !== undefined &&
+    args.meetingUrl !== undefined
+  )
+    return { communityId: args.communityId, meetingUrl: args.meetingUrl }
+  if (args.gatheringUrl === undefined || args.meetingUrl !== undefined)
+    return {
+      reply: refusalResult(
+        'invalid_destination',
+        'Provide gatheringUrl, or both communityId and meetingUrl.',
+      ),
+    }
+  const url = URL.parse(args.gatheringUrl)
+  if (
+    !url ||
+    url.origin !== new URL(session.env.PUBLIC_ORIGIN).origin ||
+    url.username ||
+    url.password ||
+    !url.pathname.startsWith('/link/')
+  )
+    return { reply: invalidPage() }
+  return pageDestination(session, url, args.communityId)
+}
+
+export async function addTalk(
+  session: ToolContext,
+  args: Pick<ExternalTalkFields, 'url' | 'title'> &
+    DestinationArgs & {
+      presenter?: string
+      playerUrl?: string
+    },
 ) {
+  const destination = await destinationOf(session, args)
+  if ('reply' in destination) return destination.reply
   const player =
     args.playerUrl === undefined ? null : parsePlayerUrl(args.playerUrl)
   if (player && !player.ok)
@@ -37,13 +152,16 @@ export async function addTalk(
       player.reason,
       'Use a Speaker Deck or Docswell HTTPS player URL without a query or fragment.',
     )
-  const result = await addExternalTalk(env.DB, {
+  const result = await addExternalTalk(session.env.DB, {
     ...args,
+    ...destination,
     presenter: args.presenter ?? '',
     playerUrl: player?.url ?? null,
-    addedBy: ownerUserId,
+    addedBy: session.ownerUserId,
     now: Math.floor(Date.now() / 1000),
   })
+  if (result.kind === 'duplicate' && args.gatheringUrl !== undefined)
+    return toolResult({ alreadyListed: true })
   return result.kind === 'added'
     ? toolResult({ id: result.id })
     : refusalResult(

@@ -4,9 +4,16 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
-import { communityLinks, externalTalks, mcpGrants } from '../db/schema'
+import {
+  communityLinks,
+  communityFeedEvents,
+  externalTalks,
+  lumaEventAliases,
+  mcpGrants,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  TEST_ORIGIN,
   seedPublic,
   signIn,
   testEnv,
@@ -70,6 +77,14 @@ const list = async (fields: Record<string, unknown> = {}) =>
 const remove = async (communityId: number, talkId: unknown) =>
   (await callTool(client, 'remove_external_talk', { communityId, talkId })).data
 
+const byPage = (rest: string, fields: Record<string, unknown> = {}) =>
+  callTool(client, 'add_external_talk', {
+    gatheringUrl: TEST_ORIGIN + '/link/' + rest,
+    url: slide.url,
+    title: slide.title,
+    ...fields,
+  })
+
 test('F46-AC23 F46-AC15: Given a community admin, When the agent adds, lists and removes an external slide, Then only the originating community can manage it', async () => {
   const { id } = await add()
   expect(id).toEqual(expect.any(Number))
@@ -112,21 +127,30 @@ test('F46-AC15: Given an unsupported player URL, When the agent adds an external
   expect(await list()).toEqual([])
 })
 
-test('F46-AC23: Given a hidden external slide, When its administrator lists or removes it, Then it stays hidden and stored', async () => {
-  const { id } = await add({ url: 'https://slides.example/hidden' })
+test('F46-AC23: Given a hidden external slide, When its administrator resubmits, lists or removes it, Then it stays hidden and stored', async () => {
+  const url = 'https://slides.example/hidden'
+  await seedPublic(database, 'hidden-meeting', 100, 'Public meeting')
+  await seedTalkLink(database, {
+    deckId: 'hidden-meeting',
+    url: meeting.meetingUrl,
+  })
+  const { id } = await add({ url })
   await db
     .update(externalTalks)
     .set({ hidden_at: 100 })
     .where(eq(externalTalks.id, Number(id)))
   expect(await list()).toEqual([])
+  expect(
+    (await byPage('connpass.com/event/123/', { url, title: 'New title' })).data,
+  ).toEqual({ alreadyListed: true })
   expect((await remove(1, id)).error).toBe('unknown_external_talk')
   expect(
     await db
-      .select({ hidden: externalTalks.hidden_at })
+      .select({ hidden: externalTalks.hidden_at, title: externalTalks.title })
       .from(externalTalks)
       .where(eq(externalTalks.id, Number(id)))
       .get(),
-  ).toEqual({ hidden: 100 })
+  ).toEqual({ hidden: 100, title: slide.title })
 })
 
 test.each(['gathering', 'community'])(
@@ -159,6 +183,148 @@ test.each(['gathering', 'community'])(
   },
 )
 
+test('F46-AC26: Given a reader page with one of 18 slides already listed, When an agent submits the list, Then it skips the existing slide and adds the other 17', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/426/'
+  const urls = Array.from(
+    { length: 18 },
+    (_, i) => 'https://slides.example/series/' + i,
+  )
+  await add({ meetingUrl, url: urls[0], title: 'Original' })
+  for (const [i, url] of urls.entries()) {
+    const reply = await byPage('connpass.com/event/426/', {
+      url: url + '#page',
+    })
+    expect(reply.isError).toBe(false)
+    expect(reply.data).toEqual(
+      i === 0 ? { alreadyListed: true } : { id: expect.any(Number) },
+    )
+  }
+  const rows = await list({ meetingUrl })
+  expect(rows).toHaveLength(18)
+  expect(rows).toContainEqual(
+    expect.objectContaining({ url: urls[0], title: 'Original' }),
+  )
+})
+
+test('F46-AC26: Given multiple eligible communities, When choosing by name, Then only manageable destinations are offered, and an already-listed slide from either community is skipped', async () => {
+  const rest = 'connpass.com/event/427/'
+  const first = 'https://study.' + rest
+  const second = 'https://second.' + rest
+  await add({ meetingUrl: first })
+  const previous = await add({
+    communityId: 2,
+    meetingUrl: second,
+    url: slide.url + '-2',
+  })
+  const extra = { url: slide.url + '-3' }
+  const choice = await byPage(rest, extra)
+  expect(choice.data).toMatchObject({
+    error: 'choose_community',
+    communities: [
+      { id: 1, name: 'study' },
+      { id: 2, name: 'second' },
+    ],
+  })
+  expect((await byPage(rest, { communityId: 2 })).data).toEqual({
+    alreadyListed: true,
+  })
+  expect((await byPage(rest, { communityId: 99 })).data.error).toBe(
+    'not_community_admin',
+  )
+  expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(1)
+  const added = await byPage(rest, { communityId: 2, ...extra })
+  expect(added.data.id).toEqual(expect.any(Number))
+  expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(2)
+  expect(await list({ meetingUrl: first })).toHaveLength(1)
+  await remove(2, previous.id)
+  await remove(2, added.data.id)
+  expect((await byPage(rest, { communityId: 2, ...extra })).data.error).toBe(
+    'not_community_admin',
+  )
+})
+
+test('F46-AC26: Given a reader page URL, When it is invalid, missing, or has no manageable destination, Then the agent receives a reason', async () => {
+  for (const gatheringUrl of [
+    'bad',
+    TEST_ORIGIN + '/manage',
+    'https://other.example/link/connpass.com/event/426/',
+    TEST_ORIGIN + '/link/%',
+  ]) {
+    expect((await byPage('', { gatheringUrl })).data.error).toBe(
+      'invalid_gathering_url',
+    )
+  }
+  expect(
+    (
+      await byPage('connpass.com/event/426/', {
+        meetingUrl: meeting.meetingUrl,
+      })
+    ).data.error,
+  ).toBe('invalid_destination')
+  expect((await byPage('missing.example/nothing')).data.error).toBe(
+    'gathering_not_found',
+  )
+  await seedPublic(database, 'foreign-talk', 101, 'Foreign event')
+  await seedTalkLink(database, {
+    deckId: 'foreign-talk',
+    url: 'https://foreign.connpass.com/event/333/',
+  })
+  expect((await byPage('connpass.com/event/333/')).data.error).toBe(
+    'not_community_admin',
+  )
+})
+
+test('F46-AC26: Given a Luma ID linked to a named event, When the agent submits a noncanonical reader URL, Then it adds to the named gathering', async () => {
+  const [calendar] = await db
+    .insert(communityLinks)
+    .values({
+      community_id: 1,
+      kind: 'luma',
+      url: 'https://api.luma.com/ics/get?entity=calendar&id=cal-example',
+      host: null,
+      created_at: 100,
+    })
+    .returning({ id: communityLinks.id })
+  const meetingUrl = 'https://luma.com/Tokyo-Meetup'
+  await db
+    .insert(communityFeedEvents)
+    .values({ link_id: calendar.id, event_key: meetingUrl, added_at: 100 })
+  await db.insert(lumaEventAliases).values({
+    alias_key: 'https://luma.com/event/evt-AbC123',
+    event_key: meetingUrl,
+    added_at: 100,
+  })
+  await add({ meetingUrl })
+  const added = await byPage('lu.ma/event/evt-AbC123', {
+    url: 'https://slides.example/luma',
+  })
+  expect(added.data).toEqual({ id: expect.any(Number) })
+  expect(await list({ meetingUrl })).toContainEqual(
+    expect.objectContaining({ id: added.data.id }),
+  )
+})
+
+test('F46-AC26: Given distinct gathered and event pages at bare and www hosts, When adding from the gathered page, Then the row uses its original gathering and community', async () => {
+  const written = 'https://www.alias.example/conf/'
+  await seedCommunity(database, {
+    id: 24,
+    handle: 'alias',
+    links: ['https://www.alias.example/'],
+  })
+  await add({ communityId: 24, meetingUrl: written })
+  await seedPublic(database, 'alias-event', 101, 'Separate event')
+  await seedTalkLink(database, { deckId: 'alias-event', url: written })
+  const fields = { url: 'https://slides.example/alias' }
+  const gathered = await byPage('alias.example/conf', fields)
+  const event = await byPage('www.alias.example/conf', fields)
+  expect(gathered.data.id).toEqual(expect.any(Number))
+  expect(event.data.id).toEqual(expect.any(Number))
+  expect(event.data.id).not.toEqual(gathered.data.id)
+  expect(await list({ communityId: 24, meetingUrl: written })).toEqual([
+    expect.objectContaining({ id: event.data.id }),
+  ])
+})
+
 const calls = [
   ['add_external_talk', slide],
   ['list_external_talks', meeting],
@@ -172,6 +338,9 @@ test('F46-AC23: Given a connection for a non-admin, When it tries all three tool
 })
 test('F46-AC23 F46-AC24: Given a connection that granted only upload and export, When it calls the external tools, Then all require new consent and existing tools still work', async () => {
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
+  expect((await byPage('missing.example/nothing')).data.error).toBe(
+    'reconnect_required',
+  )
   for (const [name, args] of calls)
     expect((await callTool(client, name, args)).data.error).toBe(
       'reconnect_required',
