@@ -1,11 +1,54 @@
-import { desc, eq, inArray, max, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, max, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
-import { visibleMeetingTalks } from '../communities/external-talk-store'
+import { externalMeeting } from '../communities/external-meeting-store'
+import {
+  communityTalkKey,
+  matchesStoredMeeting,
+} from '../communities/external-membership-store'
 import { parseLinkPath } from '../links/link-address'
 import { readableMeetingTalk } from '../communities/external-talk-input'
-import { externalTalkReports as reports, externalTalks } from '../db/schema'
+import {
+  externalTalkReports as reports,
+  externalTalks,
+  handles,
+  lumaEventAliases,
+} from '../db/schema'
 import { reportReasonSchema, type Report } from './report'
+
+/** A row can remain on either public surface as the gathering's key changes. */
+function reportableTalk(database: D1Database, pageUrl: string, id: number) {
+  const { page, key, visible } = externalMeeting(database, pageUrl)
+  const onCommunity = and(
+    isNotNull(handles.handle),
+    matchesStoredMeeting(communityTalkKey),
+  )
+  return drizzle(database)
+    .select({
+      id: externalTalks.id,
+      title: externalTalks.title,
+      url: externalTalks.url,
+      meetingUrl: externalTalks.meeting_url,
+      key,
+      backToCommunity: sql<
+        string | null
+      >`CASE WHEN ${visible} THEN NULL ELSE ${handles.handle} END`,
+    })
+    .from(page)
+    .crossJoin(externalTalks)
+    .leftJoin(
+      lumaEventAliases,
+      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
+    )
+    .leftJoin(
+      handles,
+      and(
+        eq(handles.owner_kind, 'community'),
+        eq(handles.owner_id, sql`CAST(${externalTalks.community_id} AS TEXT)`),
+      ),
+    )
+    .where(and(eq(externalTalks.id, id), or(visible, onCommunity)))
+}
 
 export async function readReportableTalk(database: D1Database, id: number) {
   const stored = await drizzle(database)
@@ -15,7 +58,7 @@ export async function readReportableTalk(database: D1Database, id: number) {
     .get()
   const page = stored && parseLinkPath(stored.key)
   if (page?.kind !== 'address') return null
-  const talk = await visibleMeetingTalks(database, page.url, id).get()
+  const talk = await reportableTalk(database, page.url, id).get()
   return talk && readableMeetingTalk(talk)
     ? { ...talk, pageUrl: page.url }
     : null
@@ -29,9 +72,7 @@ export async function saveExternalReport(
   now: number,
 ) {
   const db = drizzle(database)
-  const talk = visibleMeetingTalks(database, target.pageUrl, target.id).as(
-    'talk',
-  )
+  const talk = reportableTalk(database, target.pageUrl, target.id).as('talk')
   const { reason, note } = report
   // Select the target in the write too: the row or its community link may have gone away.
   const result = await db

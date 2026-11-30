@@ -1,4 +1,5 @@
 import { html, raw } from 'hono/html'
+import { eventPagePath } from '../links/link-address'
 import { messages, type Lang } from '../site/i18n'
 import { reportReasonSchema, type ParseReportResult } from './report'
 
@@ -21,6 +22,7 @@ const text = messages({
     signIn: 'ログイン',
     back: 'スライドに戻る',
     backToMeeting: '回のページに戻る',
+    backToCommunity: 'コミュニティに戻る',
     errors: {
       invalid_reason: '通報の理由を選んでください。',
       invalid_note: '説明はテキストで入力してください。',
@@ -45,6 +47,7 @@ const text = messages({
     signIn: 'Sign in',
     back: 'Back to the slides',
     backToMeeting: 'Back to the gathering',
+    backToCommunity: 'Back to the community',
     errors: {
       invalid_reason: 'Choose a reason for your report.',
       invalid_note: 'Enter the details as text.',
@@ -81,7 +84,7 @@ export const reportSignInBody = (slide: string, lang: Lang) => {
 export const reportReceivedBody = (
   slide: string,
   lang: Lang,
-  back: 'back' | 'backToMeeting' = 'back',
+  back: 'back' | 'backToMeeting' | 'backToCommunity' = 'back',
 ) => {
   const t = text[lang]
   return html`<div class="narrow">
@@ -90,6 +93,18 @@ export const reportReceivedBody = (
     <p><a class="button-secondary" href="${slide}">${t[back]}</a></p>
   </div>`
 }
+
+export const externalReportReceivedBody = (
+  talk: Readonly<{ key: string; backToCommunity: string | null }>,
+  lang: Lang,
+) =>
+  talk.backToCommunity === null
+    ? reportReceivedBody(eventPagePath(talk.key), lang, 'backToMeeting')
+    : reportReceivedBody(
+        '/@' + encodeURIComponent(talk.backToCommunity),
+        lang,
+        'backToCommunity',
+      )
 
 export function reportFormBody(
   view: Readonly<

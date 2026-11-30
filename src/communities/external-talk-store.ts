@@ -101,13 +101,12 @@ export async function addExternalTalk(
   return { kind: checked[0].reason }
 }
 
-export function visibleMeetingTalks(
+export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
-  id?: number,
 ) {
-  const { page, key, gathering } = externalMeeting(database, meetingUrl)
-  return drizzle(database)
+  const { page, key, visible } = externalMeeting(database, meetingUrl)
+  const rows = await drizzle(database)
     .select({
       key,
       id: externalTalks.id,
@@ -119,20 +118,7 @@ export function visibleMeetingTalks(
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(
-      and(
-        gathering,
-        matchesStoredMeeting(key),
-        id === undefined ? undefined : eq(externalTalks.id, id),
-      ),
-    )
-}
-
-export async function listMeetingTalks(
-  database: D1Database,
-  meetingUrl: string,
-) {
-  const rows = await visibleMeetingTalks(database, meetingUrl)
+    .where(visible)
     .orderBy(externalTalks.created_at, externalTalks.id)
     .all()
   return rows.filter(readableMeetingTalk)
