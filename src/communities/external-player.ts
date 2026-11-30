@@ -1,0 +1,33 @@
+const DOCSWELL_ORIGIN = 'https://www.docswell.com'
+
+/** Accept only the two verified player shapes, including their written paths. */
+export function parsePlayerUrl(raw: string) {
+  const input = raw.trim()
+  const url = URL.parse(input)
+  // The URL parser alone collapses dot segments and hides an empty query or fragment.
+  const path = /^https:\/\/[^/\\@?#\s]+(\/[^?#]*)$/iu.exec(input)?.[1] ?? ''
+  if (
+    url?.origin === 'https://speakerdeck.com' &&
+    /^\/player\/[a-f0-9]{32}$/u.test(path)
+  )
+    return { ok: true, service: 'speakerdeck', url: url.href } as const
+  if (
+    url?.origin === DOCSWELL_ORIGIN &&
+    /^\/slide\/[A-Z0-9]{6}\/embed$/u.test(path)
+  )
+    return { ok: true, service: 'docswell', url: url.href } as const
+  return { ok: false, reason: 'unsupported_player_url' } as const
+}
+
+export function docswellPlayerUrl(slideUrl: string): string | null {
+  const url = URL.parse(slideUrl)
+  if (
+    !url ||
+    url.username ||
+    url.password ||
+    (url.origin !== DOCSWELL_ORIGIN && url.origin !== 'https://docswell.com')
+  )
+    return null
+  const id = /^\/s\/[^/]+\/([A-Z0-9]{6})-[^/]+$/u.exec(url.pathname)?.[1]
+  return id ? `${DOCSWELL_ORIGIN}/slide/${id}/embed` : null
+}
