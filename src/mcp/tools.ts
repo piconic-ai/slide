@@ -26,7 +26,7 @@ export const SERVER_INSTRUCTIONS = [
 
 export const TOOL_DESCRIPTIONS = {
   add_external_talk:
-    'Adds a public link to external slides at a gathering in a community you manage. Give gatheringUrl, the public /link/ page URL. For a list, call once per slide and continue after alreadyListed, which skips a registered URL and preserves its row and visibility. If choose_community is returned, ask the author to choose by name and use that communityId for the list. Known communityId and meetingUrl can also be used together in place of gatheringUrl. Optionally provide a verified Speaker Deck or Docswell player URL.',
+    'Adds a public link to external slides at a gathering in a community you manage. Give gatheringUrl, the public /link/ page URL. For a list, call once per slide and continue after alreadyListed, which skips a registered URL and preserves its row and visibility. If choose_community is returned, ask the author to choose by name, show @handle when names match, and use the selected communityId for the list. Known communityId and meetingUrl can also be used together in place of gatheringUrl. Optionally provide a verified Speaker Deck or Docswell player URL.',
   list_external_talks:
     'Lists external slides added by the specified community to one gathering. Use the returned id to remove a row.',
   remove_external_talk:

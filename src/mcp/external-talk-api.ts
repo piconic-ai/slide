@@ -44,9 +44,13 @@ function chooseDestination(
       reply: {
         ...toolResult({
           error: 'choose_community',
-          communities: choices.map(({ id, name }) => ({ id, name })),
+          communities: choices.map(({ id, name, handle }) => ({
+            id,
+            name,
+            handle,
+          })),
           message:
-            'Ask the author which community to use by name, then retry with its communityId.',
+            'Ask the author which community to use by name (show @handle for matching names), then retry with its communityId.',
         }),
         isError: true,
       },

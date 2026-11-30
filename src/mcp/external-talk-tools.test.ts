@@ -48,6 +48,7 @@ beforeAll(async () => {
     await seedCommunity(database, {
       id,
       handle,
+      name: 'Study group',
       links: ['https://' + handle + '.connpass.com/'],
     })
   }
@@ -206,7 +207,7 @@ test('F46-AC26: Given a reader page with one of 18 slides already listed, When a
   )
 })
 
-test('F46-AC26: Given multiple eligible communities, When choosing by name, Then only manageable destinations are offered, and an already-listed slide from either community is skipped', async () => {
+test('F46-AC26: Given eligible communities with the same name, When choosing by handle, Then only manageable destinations are offered, and an already-listed slide from either community is skipped', async () => {
   const rest = 'connpass.com/event/427/'
   const first = 'https://study.' + rest
   const second = 'https://second.' + rest
@@ -217,12 +218,16 @@ test('F46-AC26: Given multiple eligible communities, When choosing by name, Then
     url: slide.url + '-2',
   })
   const extra = { url: slide.url + '-3' }
+  const tool = (await client.listTools()).tools.find(
+    ({ name }) => name === 'add_external_talk',
+  )
+  expect(tool?.description).toContain('@handle')
   const choice = await byPage(rest, extra)
   expect(choice.data).toMatchObject({
     error: 'choose_community',
     communities: [
-      { id: 1, name: 'study' },
-      { id: 2, name: 'second' },
+      { id: 1, name: 'Study group', handle: 'study' },
+      { id: 2, name: 'Study group', handle: 'second' },
     ],
   })
   expect((await byPage(rest, { communityId: 2 })).data).toEqual({

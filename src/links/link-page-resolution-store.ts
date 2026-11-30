@@ -85,7 +85,7 @@ export async function gatheringDestinations(
       { ...community, meetingUrl, fromGathered: false },
     ]),
   )
-  for (const { id, name } of managed) {
+  for (const { id, name, handle } of managed) {
     if (choices.has(id)) continue
     const first = external.find((talk) => talk.communityId === id)
     if (!first) continue
@@ -93,6 +93,7 @@ export async function gatheringDestinations(
     choices.set(id, {
       id,
       name,
+      handle,
       meetingUrl: first.meetingUrl,
       fromGathered: !written.eventShaped && written.eventKey !== first.key,
     })

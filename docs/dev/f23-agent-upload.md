@@ -195,7 +195,7 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 
 書き出しの 2 つの道具の入出力と、取り出すための URL(`GET /mcp/files/<値>`)は [AI エージェントからの書き出しの実装設計](f35-agent-export.md)。`get_article_draft` は、公開中の本文(`publishedBody`)と関連リンク(`relatedLinks`)も返す(F35-AC42)。
 
-外部資料の道具は `communities:external-talks` の許可と、そのコミュニティの管理者権限を毎回確かめる。追加するときは、読者が開く回の URL (`gatheringUrl`) と資料の一覧をエージェントに渡す。エージェントは資料ごとに道具を呼び、登録済みの URL (`alreadyListed: true`) は既存の行や表示状態を変えずに飛ばす。追加先が複数あるときだけ、返された `communities` の名前から選んでもらい、対応する `communityId` を添えて続ける。追加の規則は[コミュニティに外部のスライドを集める](../features/f46-external-talks.md)と共通である。
+外部資料の道具は `communities:external-talks` の許可と、そのコミュニティの管理者権限を毎回確かめる。追加するときは、読者が開く回の URL (`gatheringUrl`) と資料の一覧をエージェントに渡す。エージェントは資料ごとに道具を呼び、登録済みの URL (`alreadyListed: true`) は既存の行や表示状態を変えずに飛ばす。追加先が複数あるときだけ、返された `communities` の名前（同名なら `@handle` も併記）から選んでもらい、対応する `communityId` を添えて続ける。追加の規則は[コミュニティに外部のスライドを集める](../features/f46-external-talks.md)と共通である。
 
 記事と関連リンクの 4 つの道具は、作業 B と C の部品を使う。本文の検査と保存は `checkBody` と、編集ページの自動保存と同じ `autosaveArticle`(`src/articles/`)、リンクの検査と保存は `parseLinkInput`、`addLink`、`removeLink`(`src/links/`)で、道具のために検査や保存を重ねて書かない。記事を公開する、取り下げる道具は作らない(D-70、F23-AC21)。断りの `error` は、`body_too_long`(F23-AC17)、`revision_required`(F23-AC34)、`revision_mismatch`(F23-AC35)、`link_<理由>`(`url_scheme` など。F23-AC18)、`links_full`(F23-AC19)、`link_duplicate`(正規化した形が同じ URL がすでにある。上限より先に答える。F23-AC39、F23-AC40)、`unknown_link`、`unknown_slide`(自分のものでないスライドと存在しないスライドは同じ応答。F23-AC20)である。説明には、公開できないこと、本文の上限(50,000 文字)、ページの埋め込みの書き方(ページ番号つきの共有 URL を 1 行で)を書く(F23-AC23)。記事の道具の説明と `SERVER_INSTRUCTIONS` には、書く前に `get_article_draft` で読むこと、読んだ `revision` を添えること、公開中の記事に書いたものは編集中の下書きに入り読者に見えないことを書く(F23-AC38)。
 
