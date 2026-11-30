@@ -52,14 +52,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: tagpr
-        uses: Songmu/tagpr@v1.21.4
+        uses: Songmu/tagpr@v1.22.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   advance-release-branch:
     name: Advance the release branch
     needs: tagpr
-    # tagpr's `tag` output is empty unless it created a tag in this run.
+    # tagpr emits `tag` after creating a tag or recovering an existing release tag.
     if: needs.tagpr.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
