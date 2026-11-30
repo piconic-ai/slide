@@ -129,7 +129,7 @@ const post = (path: string, fields: Record<string, string>) =>
     env,
   )
 
-test('F20-AC15: Given followers of a community and a draft linked to its event, When the author publishes it first, Then each follower is told once, naming the community and the slide, and the author is not', async () => {
+test('F20-AC20: Given followers of a community and a draft linked to its event, When the author publishes it first, Then each follower is told once, naming the community and the slide, and the author is not', async () => {
   await followAs(BOB)
   await followAs(CAROL)
   // The community's maker follows it (F31-AC17) and is the author here.
@@ -162,7 +162,7 @@ test('F20-AC15: Given followers of a community and a draft linked to its event, 
   expect(await countUnread(database, OWNER_ID)).toBe(0)
 })
 
-test('F20-AC15: Given a draft not linked to any event, When it is published, Then no follower is told', async () => {
+test('F20-AC20: Given a draft not linked to any event, When it is published, Then no follower is told', async () => {
   await followAs(BOB)
   const first = await draft('talk', null)
   await change({ kind: 'publish', deploymentId: first }, 0)
@@ -243,7 +243,7 @@ test('F20-AC17: Given someone stopped the notice for people they follow, When th
   expect(await recipients()).toEqual([BOB])
 })
 
-test('F20-AC16: Given a public slide, When the author adds an event link by the form, Then the follower is told and the slide opens from the notice', async () => {
+test('F20-AC21: Given a public slide, When the author adds an event link by the form, Then the follower is told and the slide opens from the notice', async () => {
   await followAs(BOB)
   await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
   expect(await told()).toEqual([])
@@ -252,7 +252,7 @@ test('F20-AC16: Given a public slide, When the author adds an event link by the 
   expect(await recipients()).toEqual([BOB])
 })
 
-test('F20-AC16: Given a public slide, When an event link is added through the MCP service, Then the follower is told', async () => {
+test('F20-AC21: Given a public slide, When an event link is added through the MCP service, Then the follower is told', async () => {
   await followAs(BOB)
   await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
   await addRelatedLink({ env, ownerUserId: OWNER_ID }, 'talk', {
@@ -262,7 +262,7 @@ test('F20-AC16: Given a public slide, When an event link is added through the MC
   expect(await recipients()).toEqual([BOB])
 })
 
-test('F20-AC16: Given a public slide, When a link of another kind is added, or a link’s kind becomes event, Then only the event one tells', async () => {
+test('F20-AC21: Given a public slide, When a link of another kind is added, or a link’s kind becomes event, Then only the event one tells', async () => {
   await followAs(BOB)
   await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
   await post('/my/slides/talk/links', { url: 'https://example.com/a' })
@@ -277,7 +277,7 @@ test('F20-AC16: Given a public slide, When a link of another kind is added, or a
   expect(await recipients()).toEqual([BOB])
 })
 
-test('F20-AC16: Given a public slide already in a community, When a later follower exists and an unrelated event link is added by the form, a kind change or the MCP service, Then the later follower is not told', async () => {
+test('F20-AC21: Given a public slide already in a community, When a later follower exists and an unrelated event link is added by the form, a kind change or the MCP service, Then the later follower is not told', async () => {
   await change({ kind: 'publish', deploymentId: await draft() }, 0)
   await followAs(BOB)
   expect(await told()).toEqual([])
@@ -298,7 +298,58 @@ test('F20-AC16: Given a public slide already in a community, When a later follow
   expect(await told()).toEqual([])
 })
 
-test('F20-AC16: Given a draft, and a slide paused before it was ever public, When an event link is added, Then nobody is told', async () => {
+test('F20-AC21: F30-AC65: Given a public slide whose event of another site is written with a port, When its kind becomes article, Then it joins the community of the host and the follower is told', async () => {
+  await seedCommunity(database, {
+    id: 62,
+    handle: 'example',
+    name: 'Example',
+    links: ['https://example.com/'],
+    creator: OWNER_ID,
+  })
+  await followAs(BOB, 62)
+  await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
+  // As an event, the link is matched by its event's host, which keeps the
+  // port: no community holds example.com:8443.
+  await post('/my/slides/talk/links', {
+    kind: 'event',
+    url: 'https://example.com:8443/meetup',
+    title: '',
+  })
+  expect(await told()).toEqual([])
+  const [link] = await db.all<{ id: string }>(
+    sql`SELECT id FROM related_links WHERE deck_id = 'talk'`,
+  )
+  // As an article, it is matched by the host it was written with.
+  await post('/my/slides/talk/links/kinds', { [`kind-${link!.id}`]: 'article' })
+  expect(await told()).toEqual([
+    { to: BOB, kind: 'community_published', community: 62, deck: 'talk' },
+  ])
+})
+
+test("F20-AC21: Given a public slide already in a community by a link, When a later follower exists and the link's kind changes while it stays in the community, Then the later follower is not told", async () => {
+  await seedCommunity(database, {
+    id: 62,
+    handle: 'example',
+    name: 'Example',
+    links: ['https://example.com/'],
+    creator: OWNER_ID,
+  })
+  await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
+  await post('/my/slides/talk/links', {
+    kind: 'article',
+    url: 'https://example.com/meetup',
+    title: '',
+  })
+  await followAs(BOB, 62)
+  const [link] = await db.all<{ id: string }>(
+    sql`SELECT id FROM related_links WHERE deck_id = 'talk'`,
+  )
+  for (const kind of ['other', 'event', 'video'])
+    await post('/my/slides/talk/links/kinds', { [`kind-${link!.id}`]: kind })
+  expect(await told()).toEqual([])
+})
+
+test('F20-AC21: Given a draft, and a slide paused before it was ever public, When an event link is added, Then nobody is told', async () => {
   await followAs(BOB)
   await draft('talk', null)
   await addRelatedLink({ env, ownerUserId: OWNER_ID }, 'talk', {
@@ -333,7 +384,7 @@ test('F20-AC18: Given a slide that is public with an event link, When a communit
   expect(await told()).toEqual([])
 })
 
-test('F20-AC15: Given followers who muted or blocked the author (either way) or stopped the notice, When the slide is published, Then only the one without any of these is told', async () => {
+test('F20-AC20: Given followers who muted or blocked the author (either way) or stopped the notice, When the slide is published, Then only the one without any of these is told', async () => {
   const ERIN = '505'
   const FINN = '606'
   await db.insert(accounts).values([
@@ -370,7 +421,7 @@ test('F20-AC10: Given a notice, When the slide is hidden, or the author is block
   expect(await countUnread(database, BOB)).toBe(0)
 })
 
-test('F20-AC15: Given a notice, When the community is deleted, Then the notice goes and the others’ stay', async () => {
+test('F20-AC20: Given a notice, When the community is deleted, Then the notice goes and the others’ stay', async () => {
   await followAs(BOB)
   await change({ kind: 'publish', deploymentId: await draft() }, 0)
   await db.insert(notifications).values({
@@ -394,7 +445,7 @@ test('F20-AC15: Given a notice, When the community is deleted, Then the notice g
   ).toEqual(['other'])
 })
 
-test('F20-AC15: Given a follower with a notice, When they leave the service, Then it goes', async () => {
+test('F20-AC20: Given a follower with a notice, When they leave the service, Then it goes', async () => {
   await followAs(BOB)
   await followAs(CAROL)
   await change({ kind: 'publish', deploymentId: await draft() }, 0)
@@ -408,7 +459,7 @@ test('F31-AC19: Given the community, When someone follows it or lets go, Then no
   expect(await db.select().from(notifications)).toEqual([])
 })
 
-test('F20-AC15: Given the notifier fails, When the author first publishes, Then publication succeeds and the failure is logged', async () => {
+test('F20-AC20: Given the notifier fails, When the author first publishes, Then publication succeeds and the failure is logged', async () => {
   await followAs(BOB)
   await db.run(
     sql.raw(`CREATE TRIGGER refuse_community BEFORE INSERT ON notifications
@@ -444,7 +495,7 @@ test('F20-AC15: Given the notifier fails, When the author first publishes, Then 
   }
 })
 
-test('F20-AC16: Given the join of followers to events, When the query plan is read, Then the host index serves the event lookup', async () => {
+test('F20-AC21: Given the join of followers to events, When the query plan is read, Then the host index serves the event lookup', async () => {
   const plan = await db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN
     SELECT 1 FROM related_link_events WHERE host = 'kanagawapm.connpass.com'`)
   expect(plan.map((row) => row.detail).join('\n')).toContain(
@@ -452,7 +503,7 @@ test('F20-AC16: Given the join of followers to events, When the query plan is re
   )
 })
 
-test('F20-AC16: Given a slide first published at T, When an event link is added at exactly T plus 7 days, Then the follower is told; one second later, Then not', async () => {
+test('F20-AC21: Given a slide first published at T, When an event link is added at exactly T plus 7 days, Then the follower is told; one second later, Then not', async () => {
   const T = 1_000_000
   await followAs(BOB)
   await change(
@@ -460,25 +511,24 @@ test('F20-AC16: Given a slide first published at T, When an event link is added 
     0,
     T,
   )
-  await seedTalkLink(database, { deckId: 'talk', url: EVENT })
-  const [event] = await db.all<{ key: string }>(sql`SELECT key FROM events`)
-  const eventKey = event!.key
+  const linkId = 'added-link'
+  await seedTalkLink(database, { deckId: 'talk', url: EVENT, linkId })
   expect(noticeWindowStart(T + 7 * DAY)).toBe(T)
   await notifyCommunityPublished(database, {
     deckId: 'talk',
     now: T + 7 * DAY + 1,
-    eventKey,
+    linkId,
   })
   expect(await told()).toEqual([])
   await notifyCommunityPublished(database, {
     deckId: 'talk',
     now: T + 7 * DAY,
-    eventKey,
+    linkId,
   })
   expect(await recipients()).toEqual([BOB])
 })
 
-test('F20-AC16: Given a slide first published a month ago, When an event link is added through the form, Then nobody is told', async () => {
+test('F20-AC21: Given a slide first published a month ago, When an event link is added through the form, Then nobody is told', async () => {
   await followAs(BOB)
   await change(
     { kind: 'publish', deploymentId: await draft('talk', null) },
@@ -487,4 +537,125 @@ test('F20-AC16: Given a slide first published a month ago, When an event link is
   )
   await post('/my/slides/talk/links', { url: EVENT })
   expect(await told()).toEqual([])
+})
+
+const SITE = 62
+const POST = 'https://example.com/post'
+/** A community of a site of its own, which Dave made and so follows. */
+const seedSite = () =>
+  seedCommunity(database, {
+    id: SITE,
+    handle: 'example',
+    name: 'Example',
+    links: ['https://example.com/'],
+    creator: DAVE,
+  })
+
+test('F20-AC20: F20-AC18: Given a draft with a link that is no event on a community’s host, When the author first publishes it, Then the followers are told once, naming the community, and the author is not', async () => {
+  await seedSite()
+  await followAs(BOB, SITE)
+  await followAs(OWNER_ID, SITE)
+  const first = await draft('talk', null)
+  await seedTalkLink(database, { deckId: 'talk', url: POST, kind: 'article' })
+  await change({ kind: 'publish', deploymentId: first }, 0)
+  expect(await told()).toEqual(
+    [BOB, DAVE].map((to) => ({
+      to,
+      kind: 'community_published',
+      community: SITE,
+      deck: 'talk',
+    })),
+  )
+  const [notice] = await listNotifications(database, BOB, 10)
+  expect(notice).toMatchObject({
+    community: { handle: 'example', name: 'Example' },
+    deck: { handle: 'owner', slug: 'talk' },
+  })
+})
+
+test('F20-AC21: Given a public slide, When a link of any kind on a community’s host is added by the form or the MCP service, Then the followers are told; a link on `www.` of that host tells nobody', async () => {
+  await seedSite()
+  await change({ kind: 'publish', deploymentId: await draft('talk', null) }, 0)
+  await post('/my/slides/talk/links', {
+    url: 'https://www.example.com/post',
+    kind: 'article',
+  })
+  expect(await told()).toEqual([])
+  await post('/my/slides/talk/links', { url: `${POST}?p=1`, kind: 'video' })
+  expect(await recipients()).toEqual([DAVE])
+  await db.run(sql`DELETE FROM notifications`)
+  await addRelatedLink({ env, ownerUserId: OWNER_ID }, 'talk', {
+    kind: 'other',
+    url: 'https://example.com/other',
+  })
+  expect(await recipients()).toEqual([DAVE])
+})
+
+test('F20-AC21: Given a slide first published at T, When a link that is no event is added at exactly T plus 7 days, Then the follower is told; one second later, Then not', async () => {
+  const T = 1_000_000
+  await seedSite()
+  await change(
+    { kind: 'publish', deploymentId: await draft('talk', null) },
+    0,
+    T,
+  )
+  const linkId = 'added-link'
+  await seedTalkLink(database, {
+    deckId: 'talk',
+    url: POST,
+    kind: 'other',
+    linkId,
+  })
+  const tell = (now: number) =>
+    notifyCommunityPublished(database, { deckId: 'talk', now, linkId })
+  await tell(T + 7 * DAY + 1)
+  expect(await told()).toEqual([])
+  // A link of another slide, or one that is not there, brings nobody.
+  await notifyCommunityPublished(database, {
+    deckId: 'talk',
+    now: T,
+    linkId: 'no-such-link',
+  })
+  expect(await told()).toEqual([])
+  await tell(T + 7 * DAY)
+  expect(await recipients()).toEqual([DAVE])
+})
+
+test('F20-AC21: Given a draft, and a slide that is paused, When a link that is no event on a community’s host is added, Then nobody is told', async () => {
+  await seedSite()
+  await draft('talk', null)
+  await post('/my/slides/talk/links', { url: POST, kind: 'article' })
+  expect(await told()).toEqual([])
+  const first = await seedDeployment(database, 'talk')
+  await change({ kind: 'publish', deploymentId: first }, 0)
+  await change({ kind: 'pause' }, 1, 200)
+  await db.run(sql`DELETE FROM notifications`)
+  await post('/my/slides/talk/links', {
+    url: 'https://example.com/next',
+    kind: 'article',
+  })
+  expect(await told()).toEqual([])
+})
+
+test('F20-AC17: F20-AC18: Given a public slide in a community by its event, When a link that is no event brings it into another, Then each follower has one notice, of the community they followed first, and a later follower of the first community none', async () => {
+  await seedSite()
+  await followAs(BOB, COMMUNITY, 5)
+  await followAs(BOB, SITE, 9)
+  await change({ kind: 'publish', deploymentId: await draft() }, 0)
+  expect(await told()).toMatchObject([{ to: BOB, community: COMMUNITY }])
+  await followAs(CAROL, COMMUNITY, 20)
+  await post('/my/slides/talk/links', { url: POST, kind: 'article' })
+  // Bob keeps the one notice; Carol follows only the community the slide
+  // was in already, which this link did not bring it into.
+  expect(await told()).toMatchObject([
+    { to: BOB, community: COMMUNITY },
+    { to: DAVE, community: SITE },
+  ])
+  // Saving the kind again tells nobody new either.
+  await followAs(CAROL, SITE, 30)
+  const [plain] = await db.all<{ id: string }>(
+    sql`SELECT id FROM related_links WHERE deck_id = 'talk' AND url = ${POST}`,
+  )
+  await post('/my/slides/talk/links/kinds', { [`kind-${plain!.id}`]: 'video' })
+  expect(await recipients()).toEqual([BOB, DAVE])
 })

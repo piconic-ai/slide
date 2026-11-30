@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { communities, communityAdmins, events } from '../db/schema'
+import { communities, events } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { chunkTypes, png, withPngText } from '../profile/test-picture'
 import {
@@ -110,7 +110,7 @@ const fullForm = (over: Record<string, string> = {}) =>
   ] as const
 
 describe('the editing page', () => {
-  test('F30-AC25: Given an admin, When they save the name, description, other links and links, Then the community shows them', async () => {
+  test('F30-AC69: Given an admin, When they save the name, description, other links and links, Then the community shows them', async () => {
     const response = await save([
       ['name', 'Kanagawa.pm 2'],
       ['description', 'Perl の勉強会 https://example.com/'],
@@ -137,7 +137,7 @@ describe('the editing page', () => {
     ])
   })
 
-  test('F30-AC25: Given four other links, When saved, Then the fourth is refused and nothing changes', async () => {
+  test('F30-AC69: Given four other links, When saved, Then the fourth is refused and nothing changes', async () => {
     const response = await save([
       ...fullForm().filter(([k]) => k !== 'site'),
       ['site', 'https://a.example/'],
@@ -180,7 +180,7 @@ describe('the editing page', () => {
     ).toBe('Kanagawa.pm')
   })
 
-  test('F30-AC26: Given an admin, a person who is not one and someone signed out, When each opens the editing page, Then only the admin can, and only the admin sees "edit"', async () => {
+  test('F30-AC70: Given an admin, a person who is not one and someone signed out, When each opens the editing page, Then only the admin can, and only the admin sees "edit"', async () => {
     expect((await request('/@kanagawapm/edit')).status).toBe(200)
     // F36-AC43: the editing page leads to the article on running a community.
     expect(await (await request('/@kanagawapm/edit')).text()).toContain(
@@ -200,7 +200,7 @@ describe('the editing page', () => {
     ['not an admin', () => bob],
     ['signed out', () => ''],
   ])(
-    'F30-AC26: Given someone %s, When they send every editing form, Then each is refused and nothing changes',
+    'F30-AC70: Given someone %s, When they send every editing form, Then each is refused and nothing changes',
     async (_who, cookieOf) => {
       const cookie = cookieOf()
       expect(
@@ -411,7 +411,7 @@ describe('the logo and the cover', () => {
   })
 })
 
-describe('event names', () => {
+describe('no way to rename an event', () => {
   const eventId = async () =>
     (await orm
       .select()
@@ -427,47 +427,20 @@ describe('event names', () => {
     })
   })
 
-  test('F29-AC22: F30-AC25: Given an admin of the event’s community, When they rename it, Then the event page shows the new name', async () => {
+  test('F45-AC20: Given an admin of the event’s community, When the editing page opens and a new name is posted, Then there is neither a field nor a way to rename, and the heading stays', async () => {
     const id = await eventId()
-    expect(await flat(await request('/@kanagawapm/edit'))).toContain(
-      'value="Old name"',
-    )
+    const page = await flat(await request('/@kanagawapm/edit'))
+    expect(page).not.toContain('Old name')
+    expect(page).not.toContain('/rename')
     const response = await postForm(`/communities/${ID}/events/${id}/rename`, [
       ['name', 'Kanagawa.pm #3'],
     ])
-    expect(response.status).toBe(303)
-    expect(await flat(await request(`/events/${id}`, {}, ''))).toContain(
-      '<h1>Kanagawa.pm #3</h1>',
+    expect(response.status).toBe(404)
+    expect((await orm.select().from(events).get())?.name).not.toBe(
+      'Kanagawa.pm #3',
     )
-  })
-
-  test('F29-AC22: Given someone not an admin, signed out, or an admin of another community, When they rename the event, Then it is refused and the name stays', async () => {
-    const id = await eventId()
-    await seedCommunity(db, {
-      id: 50,
-      handle: 'other',
-      links: ['https://other.connpass.com/'],
-      creator: '2',
-    })
-    for (const [path, cookie] of [
-      [`/communities/${ID}/events/${id}/rename`, bob],
-      [`/communities/${ID}/events/${id}/rename`, ''],
-      [`/communities/50/events/${id}/rename`, bob],
-    ] as const)
-      expect(
-        (await postForm(path, [['name', 'Hijacked']], cookie)).status,
-      ).toBe(404)
-    expect((await orm.select().from(events).get())?.name).toBe('Old name')
-  })
-
-  test('F29-AC22: Given an admin who left, When they rename the event, Then it is refused', async () => {
-    await orm.delete(communityAdmins)
     expect(
-      (
-        await postForm(`/communities/${ID}/events/${await eventId()}/rename`, [
-          ['name', 'x'],
-        ])
-      ).status,
-    ).toBe(404)
+      await flat(await request('/link/connpass.com/event/410635', {}, '')),
+    ).toContain('<h1>Old name</h1>')
   })
 })

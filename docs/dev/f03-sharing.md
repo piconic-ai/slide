@@ -90,7 +90,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | 操作のボタン(全画面、共有、⋯) | `viewerActions`(`src/share/viewer-actions.ts`) |
 | viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.ts`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |
-| スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、発表したイベント、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
+| スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、このスライドが並ぶページ、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
 | スライドの編集 | スライド(お知らせ、版の行 2 行まで、新しい版のドロップ欄) | `slideFrame`(`src/decks/slide-frame.ts`)。行は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.ts`)が出す |
 | スライドの編集 | 共有 URL と URL の名前 | `shareUrlFrame`(`src/decks/share-url-frame.ts`) |
 | スライドの編集 | 削除 | `deletionFrame`(`src/decks/deletion-frame.ts`) |
@@ -158,6 +158,15 @@ iOS Safari は、touch の処理が登録された場所にだけ touch を送�
 
 タップは別の仕組みで、viewer では直せない。iOS Safari は、リンク・ボタン・click の処理が付いた要素など、クリックできると判定した要素でしか `click` を出さない。`window` に付けた処理は判定に数えないので、`window` でタップを受け取る資料は、資料だけで開いても iPhone ではタップで進まない。資料の作者は、タップの処理をスライドの要素に付ける（[slide-sample](https://github.com/piconic-ai/slide-sample) の `nav.js` を参照）。
 
+キーボードでしか送れない資料(touch の処理がない資料)には、サービスが差し込む script がスワイプとタップを補う（F03-AC202〜F03-AC208、`src/pages/gesture.ts`・`src/pages/script.ts`）。タップは `click` ではなく `touchstart`・`touchend` から判定する。iOS は `window` に付けた `click` を出さないが、viewer と埋め込みのページが iframe に passive な `touchstart` を登録しているので、資料の `window` には touch が届くためである。次へ・前へは、資料の `document.body` に `ArrowRight`・`ArrowLeft` の `keydown`（`key`・`code`・`keyCode`・`which` を付けたもの）を送る。
+
+- **二重送りの防ぎ方。** 資料が自前の touch 操作を持つかは、解析して決めない。操作の後 80ms（`SETTLE_MS`）待ち、ページ番号が操作の前と同じならキーを送る。変わっていたら、資料が自分で送ったとみなして、その文書では以後送らない。ページ番号は、`tell` と同じ `pageOf()` で読む（fragment、または reveal.js などの adapter）。操作が重なって、待っている間に別の操作が始まったときは、その間にサービス自身がキーを送っていれば、ページの変化を資料自身のものとみなさず、キーを送る(`afterSettling` の `sentSince`)。みなすと、速く連打しただけで補正が止まる。
+- **対象。** `tool === null`（reveal.js のような自前の touch を持つ既知のツールでない）で、ページ番号が分かる資料だけである。
+- **送らない操作。** リンク・ボタン・入力欄・動画・`cursor: pointer` の要素の上のタップ、縦のスワイプ、指 2 本以上、拡大中、テキスト選択中、横にスクロールできる要素（`overflow-x` が `auto`・`scroll` で、中身が幅を超えるもの）の上で始まったスワイプ。判定の純粋な部分（`gestureOf`、`tappedForItself`、`scrollsAcross`、`afterSettling`、`mayTurn`、`keyOf`）は `GESTURE_SOURCE` にあり、`src/pages/gesture.pure.test.ts` が同じ text を動かして確かめる。
+- **埋め込みでも動く。** これまで script は、スライドが viewer の直下にないとき（`parent !== top`）に何もせず終わっていた。いまは、枠の中（`parent !== window`）なら動かし、ページを viewer に伝える部分と、viewer の問い合わせに答える部分だけを、`parent === top` のときに限る。他の site に置いた埋め込みでも、補正が動く。
+- **限界。** 遷移のアニメーションが終わってから fragment を書く資料と、touch で送るのにページ番号を外に出さない資料は、二重に進みうる。`isTrusted` を見る資料と、キーを使わない資料には効かないが、何も起きないだけである。作者が補正を止める設定は、まだない（仕様の「作らないこと」）。
+- **確認。** `src/pages/gesture.browser.test.ts` は、Chromium（Pixel 7 の模擬）で、DevTools の入力 event を使って、viewer と埋め込みで操作する。WebKit では iOS の touch 配送を再現できないので、実機の iOS Safari と Android Chrome で、デプロイ後に人が確かめる。
+
 作者のファイルの CSP は `sandbox`・`worker-src`・`frame-ancestors` だけを制限し、外部の font・script・画像の読み込みと `fetch` は止めない。理由と、読者への説明は [外部との通信](#外部との通信) に書く。サービスは外部 URL を proxy せず、外部依存の可用性は作者の責任とする。発表で確実に使う資料は、依存を deployment に含めることを勧める。
 
 自動の確認は `src/share/viewer.browser.test.ts` で行う。engine は環境変数 `BROWSER`（`chromium`・`webkit`・`firefox`、既定は `chromium`）で選ぶ。`pnpm test` は Chromium で、CI の `Viewer on webkit`・`Viewer on firefox` が WebKit（Safari の engine）と Firefox で同じテストを動かす。スマートフォンは、WebKit では iPhone 13、Chromium では Pixel 7 の画面サイズ・タッチを模し、Firefox は幅 390px の画面で確かめる。実機の iOS Safari・Android Chrome とは別物である。service worker の登録が CSP で拒否されたときの文言は engine ごとに違うので、engine ごとに照合する。すべての request を Worker の `fetch` に通し、実際の header のもとで確かめる。
@@ -180,7 +189,7 @@ iOS Safari・Android Chrome の実機と、本番の Cloudflare 経由での表�
 - script は fragment の番号(`#6`)をページ番号として読み(query に `slide` があれば、そちらを先に読む。peitho の viewer は `?slide=6` に書くため。F03-AC174)、変わるたびに `postMessage` で viewer に `{ type: 'slide:page', page }` を送る。fragment がなければ 1 ページ目とする。見出しの名前や別のツールの綴りなど、ページ番号として読めない fragment のときは何も送らない(1 ページ目と決めつけると、読者のアドレスが見ていたページから外れるため)。`#6` は Marp の綴り、`?slide=6` は peitho の綴りである。ツールは History API でも fragment を変え、そのときは event が出ないので、`pushState` と `replaceState` を包んで拾う。送る相手は管理 origin だけで、スライド自身の最上位の文書だけが送る。viewer の script が後から読み込まれると、それより前の知らせは届かないので、viewer は受け取る準備ができたときに `{ type: 'slide:page-request' }` で尋ね、script は表示中のページをもう一度送る。
 - viewer(`public/share.js`)は、本体の枠の、その版の origin からの知らせだけを受け取る。下に小さく並べたほかのスライドの枠からの知らせと、1 から 9999 の整数でない番号は無視する。受け取ると、アドレスバーと、共有メニューの「いま見ているページの URL」と投稿のリンクを `/@handle/slug/6` に合わせる(1 ページ目は番号なし)。読者が共有する URL が、見ていたページを開く。スライド全体の共有 URL(「URL をコピー」)は変えない。
 - ページ番号はスライドの自己申告で、表示の補助にだけ使う。安全の判定には使わない。
-- ページを伝えない(query の `slide` や fragment がページ番号の形でない、または差し込めなかった)スライドは、これまでと同じに動く。Marp(`@marp-team/marp-cli` 4.5.1)で作ったスライドでは、矢印キーでめくるたびに番号が届くことを手元で確かめた。総ページ数と、Reveal.js のように fragment の形が違うツールには、まだ対応していない。
+- ページを伝えない(query の `slide` や fragment がページ番号の形でない、または差し込めなかった)スライドは、これまでと同じに動く。Marp(`@marp-team/marp-cli` 4.5.1)で作ったスライドでは、矢印キーでめくるたびに番号が届くことを手元で確かめた。総ページ数と、Reveal.js のように fragment の形が違うツールには、まだ対応していない。ツールごとの読み替えは、作ると決めた(2026-11-27。reveal.js から作っている。[ツールごとの読み替え](#ツールごとの読み替え))。
 
 ### 差し込み
 
@@ -199,6 +208,86 @@ iOS Safari・Android Chrome の実機と、本番の Cloudflare 経由での表�
 - 内部 cache(`ContentFiles`)は、置いたファイルの byte をそのまま持つ。差し込みは、内部 cache から読んだ後に、応答のたびに行う。差し込む script が変わっても、内部 cache を捨てずに済む。`304` で済む再訪問では、差し込みも行わない。
 - 作者だけが開ける版も、同じく差し込む(R2 から直接読み、cache しない)。作者が自分の版の viewer でページを送ると、アドレスバーが変わる。
 - 埋め込み(`/embed/@handle/slug`)の枠では、スライドの親(埋め込みのページ)が最上位の文書でないので、script は何も伝えない。表紙とページの撮影は、版の origin を最上位の文書として開くので、script は何も伝えない。撮影は、これまでどおり `/#6` で開いて撮る。
+
+### ツールごとの読み替え
+
+reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読み替え(#711。下の「Slidev」)と、suraido.js の読み替え(#713。下の「suraido.js」)を実装した。以降は、実装した部分と、実装の前に調べたことを分けて書く。
+
+#### 実装したもの(reveal.js)
+
+- 構成: ページ番号の読み書きの純粋な処理は `src/pages/reading.ts` の `READING_SOURCE`(関数の定義の文字列)に置く。差し込む script は 1 つの文字列として配るので、関数をそのまま import できないためである。`script.ts` がこの文字列を script の中に埋め込み、テストは同じ文字列を `new Function` で動かす(`src/pages/reading.pure.test.ts`)。文書やツールの API に触れる部分(`window.Reveal`、event)だけが `script.ts` に残る。Worker の中では `new Function` を使えないので、`reading.ts` は文字列を持つだけで、実行しない。
+- 判定: `window.Reveal` が、`isReady`・`getIndices`・`slide` を持つ関数として存在し、`.reveal .slides` が文書にあり、`isReady()` が真であること(ツールが公開している API と markup)。題名や本文の語は見ない(F03-AC196。`src/preview/page-script.browser.test.ts`)。差し込む script は `<head>` の先頭で動き、その時点では reveal.js の script がまだ読まれていないので、判定は reveal.js 自身の `ready` event(`.reveal` から document まで bubble する)と、`load` と、script が動いた時点の 3 つの時点で試す。1 度判定できたら、以後は同じツールとして読む。
+- 開くとき: 差し込む script が動く時点の fragment が、1 から 9999 の整数(`#3`)なら、それを「渡されたページ」として覚える。reveal.js は、起動のときに fragment を 1 度だけ、0 始まりの番号として読む(`#3` は 4 枚目)ので、`ready` の時点で、渡されたページの slide に `Reveal.slide(h, v, -1)` で移す。`hash: true`・`hashOneBasedIndex: true` の設定は見ない(`slide` の引数は設定に依らない)。移るときは、`.slides` に `no-transition` を足して、移動のアニメーションを見せない。`ready` の前は slide が描かれず、移るのは `ready` の event の中(同じ task)なので、4 枚目は見えない。
+  - 第 3 引数の `-1` は、fragment(1 つずつ出す要素)を 1 つも出していない状態を指す。省略すると、reveal.js は、後ろの slide から前の slide へ戻るときと同じに、その slide の fragment をすべて出す。`#3` で 4 枚目が先に開く場合(0 始まりの読み)がこれに当たり、3 ページ目が、fragment が出きった形で開いてしまう(F03-AC190 の fixture で再現した)。
+  - 渡されたページが slide の数を超えるときは、最後の slide に移る。
+- 表示中のページ: `Reveal.getIndices()` の横の位置を 1 始まりにしたもの。fragment(`f`)は数えない(F03-AC190)。`slidechanged` event で通知する。`hash: false`(既定)でも、`hash: true` でも、`hashOneBasedIndex` の有無でも、URL を読まずに API から読むので、同じ結果になる(F03-AC187〜F03-AC189)。
+- 縦の slide: `.slides > section` の列ごとに、中の `section` の数(なければ 1)を数え、読む順の通し番号をページ番号にする(`pageOfSlide`・`slideOfPage`。F03-AC199〜F03-AC201)。reveal.js 自身の `getSlidePastCount` は使わない。global の API に頼らず、DOM の構造と `getIndices()` の `h`・`v` だけで決まり、純粋な処理としてテストできるためである。1 列目が 1 枚、2 列目が縦に 3 枚、3 列目が 1 枚のスライドは、1・2・3・4・5 ページで、縦の列の下から右へ送ると 4 から 5 になる。縦の列が先頭にある出力、末尾にある出力(`[2, 1, 2]`)も、全部のキー操作のあとで、表示中の slide の番号とアドレスが合うことを確かめた。
+- `ETag`: 差し込む script は、これまでどおり `viewerOrigin` だけを持つ 1 つの文字列で、どのスライドにも同じである。判定は script の中で行うので、`ETag` の決め方は変わらない。script の文字列が変わるので、`ETag`(`scriptHashSource`)は変わり、前の script で配った byte を `304` にしない。
+- 読み替えない出力: global の `Reveal` がない出力(`import Reveal from './reveal.mjs'` で `new Reveal().initialize()` を呼ぶ ES module)は、読み替えない。起動を呼んだ instance に、差し込む script から届く手段がないためである。そのスライドは、これまでどおり `#3` を 1 始まりの番号として通知し、reveal.js は 4 枚目を開く(確かめた: `/@owner/<slug>/3` で 4 枚目が出て、めくってもアドレスバーは `/3` のまま)。F03-AC187〜F03-AC190 は、global の API で読み込むスライド(reveal.js の starter の形)で確かめた範囲である。2026-11-28 に、依頼者が、読み替えない範囲として受け入れると決めた。ヘルプの「ページ番号の決まりを知る」に、制限として書いた。実際に困る作者が出たら、別の issue で扱う。
+
+#### 実装したもの(Slidev)
+
+- 判定: `<meta property="slidev:version">`。差し込む script は `<head>` の先頭で動き、その時点では meta がまだ読まれていないので、`MutationObserver` で、parser が meta を足した時点を待つ(`DOMContentLoaded` と、script が動いた時点でも試す)。Slidev 自身の module は、文書を読み終えたあとに動くので、その前に、アドレスを書き換えられる。
+- 開くとき: Slidev の router は path を読み、`/` を `/1` に送り、fragment を捨てる。そこで、渡されたページ(`#3`)があり、path が `/` のときだけ、`history.replaceState` で path を `/3` にする(network の要求は起きない)。`?` 以降は残す。
+- 表示中のページ: path の `/N`(1 始まり)。`/` は 1。`/presenter/3`、`/overview`、`/entry` などは何も伝えない。fragment が `#/` で始まるとき(`routerMode: hash`)も、何も伝えない(仕様の未決事項。これまでどおり読む)。
+- **確かめて、止まっていること(#711 の「確認」)**: Slidev は、めくると枠の path を `/4` に書き換える。版の origin の `/4` にファイルはないので、枠が `/4` のまま文書として読み込まれると 404 になる。実物(ローカルの Worker、公開した版)で viewer を開き、2 回めくったあと、viewer を読み込み直し、履歴を戻り、進めた結果: **Chromium では、履歴を戻る(`page.goBack()`)と、枠が `/4` を文書として読み込み、404(`Not found`)になる**(進めても `/5` で 404)。viewer の読み込み直しは、枠が `/#5` から開き直されるので、404 にならない。Firefox では、読み込み直し、戻る、進むのどれでも 404 にならない。WebKit は、手元の実行が終わらず、確かめられていない。仕様の「作らないこと」に関わる(どの path でも `index.html` を返すと、転送の再現になる)ので、足さない。**2026-11-28 に、依頼者が、制限として受け入れると決めた**。ヘルプの「ページ番号の決まりを知る」(`sharing/page-numbers`)に、事実のまま書いた。viewer 側で、履歴の移動後に枠が 404 にならないようにすることは、別の issue([#723](https://github.com/piconic-ai/slide/issues/723))で扱う。
+
+#### 実装したもの(suraido.js)
+
+- 判定(実行時): ビルドした `index.html` に印がない(`<div id="root">` と、名前に hash の付いた script と CSS だけ)ので、動き出した後に判定する。deck 自身が実行時に設定する、次の 2 つがそろったとき、suraido.js の出力と判定する。(1) root の inline style に `--suraido-scale` がある(deck が、window に合わせて大きさを決める `fit()` で書く)。(2) root の CSS のカスタムプロパティ `--suraido-fg` と `--suraido-bg` が空でない(テーマの CSS。`getComputedStyle`)。片方だけでは判定しない(テーマの CSS にその名前が書いてあるだけの手書きのスライド、script が `--suraido-scale` だけを書く手書きのスライドを読み替えない。F03-AC195。`page-script.browser.test.ts`)。スライド自身の要素は見ない: 組み込みの layout(`<Pad>`。class `suraido-pad`)を使わず、通常の HTML だけを返すスライドには、suraido.js の名前の class も `data-suraido-*` の属性もないため、判定の条件にすると、そのスライドが読み替えられない(#724 の Pullfrog の指摘。実物の bundle から `suraido-pad` を変えた出力で再現し、テストに足した。`suraido-plain`)。
+- 判定する時点: `MutationObserver`(DOM が足されるたびと、root の style が変わるたび)、document の `load` event(capture。CSS の `<link>` が読み終わったとき)、window の `load` の 3 つで試す。判定できたら、observer をやめる。
+- 開くとき: suraido.js は、起動のときと `hashchange` のときに、fragment を 0 始まりの番号として読む(`#2` が 3 ページ目)。判定できたとき、渡されたページ(`#3`)があり、fragment が、そのページを 0 始まりで書いたもの(`#2`)でなければ、`location.replace` で fragment を `#2` に直す。`hashchange` が起き、suraido.js が 3 ページ目へ移る。
+- 表示中のページ: fragment の `#N`(0 または 1〜9998)に 1 を足す。`#0` は 1 ページ目で、アドレスバーはページ番号のない形になる(F03-AC186)。名前を付けたページ(`#intro`)とステップ(`#2.1`)は、何も伝えない(仕様の未決事項。これまでどおり)。
+- 見え方の実測(Chromium、実物の出力、ローカルの Worker。CSS と bundle の読み込みを 0〜900ms 遅らせた 4 通り): 判定が済むまで、suraido.js は渡された `#3` を 0 始まりで読み、4 ページ目を作る。DOM の上では、4 ページ目の文字が、**4〜16ms の間**だけ出て、そのあと 3 ページ目に直る(CSS が先に読まれ、bundle が遅いときが 16ms で、1 フレームに当たる。描画されたかは、DOM の記録だけでは確かめていない)。viewer へ伝えた番号は、どの通りでも `[3]` だけで、アドレスバーは 1 度も `/4` にならなかった(判定の前の通知は、渡された `#3` を 1 始まりで読んだ値で、正しい)。Firefox・WebKit でも、開く、めくる、1 ページ目へ戻る(`/3` → `/4` → 番号なし)が、期待どおりに動いた。
+
+#### 同じページ番号を渡す 3 か所(#712)
+
+- 記事のページの画像(F03-AC193): `public/share.js` は、枠の fragment を書き換える代わりに、枠へ `{ type: 'slide:open', page }` を `postMessage` で送る(`OPEN_MESSAGE`)。
+  - 受け取る側は、差し込む script である。読み替えるツールだと分かっていれば、そのツールの「開く」でページを開く。分からなければ、これまでと同じく、版の origin のトップに fragment(`#N`)を付けた URL へ移る。peitho が query に持つページを、この移動で落とすためである。
+  - 受け取った script は、要求の `id` を付けた `{ type: 'slide:opened', id }` を返す(`OPENED_MESSAGE`)。
+  - `share.js` は、返事の待ちを要求ごとに `id` で持つ。新しい要求を出すと、古い待ちをやめる。500ms 以内に続けて押したとき、返事が済んだ要求のために枠が動かないようにするためである。
+  - 返事が 500ms 以内に来ないスライドは、差し込む script を持たない。差し込まずに配る HTML の断片が当たる(F03-AC153)。このとき `share.js` は、これまでどおり枠を `/#N` へ移す。
+  - 方式を変えた理由: Slidev はページを path で持つので、枠の fragment だけを書き換えても動かない。枠の path が `/3` のときに `/#5` を設定すると、文書が読み込み直されるか、何も起きないかが、押す順で変わった。
+  - 送る相手は viewer の枠だけである。script が受け取るのは、viewer の origin から来た message だけである。
+- ページの画像の撮影(F03-AC194)と埋め込み(F03-AC198): 差し込む script は、次の 2 つの場合にも、ツールの判定と「開く」を行う。
+  - スライドの親が最上位の文書でないとき(埋め込み)。
+  - スライド自身が最上位の文書のとき(撮影)。
+  - この 2 つでは、ページを viewer に伝えず、offline の連携もしない(`viewed` が偽のとき)。タッチでのページ送りも、枠の中(`framed`)だけで登録するので、最上位の文書には付かない。
+  - 撮影は、これまでどおり `shotLocation`(`/#N`)で版の origin を開く。読み替えるツールのスライドでは、「開く」が働き、N ページ目が写る。
+- `PAGE_SHOT_REVISION` を `p1` から `p2` に上げた。読み替える前に撮った、ページ番号が 1 つずれた画像を、撮り直すためである。
+- テスト(`src/preview/real-tools.browser.test.ts`。Chromium、実物のツールの出力): suraido.js、reveal.js、Slidev の 3 つで、次を確かめる。
+  - 記事の画像を 3、5、3 の順に押すと、その順のページが出る(F03-AC193)。
+  - 版の origin を最上位の文書として `/#3` で開くと、3 ページ目が出る(F03-AC194)。
+  - 他のサイトのページに入れた `/embed/@owner/<slug>/3` を開くと、3 ページ目が出る(F03-AC198)。
+  - 読み替えを外すと、撮影と埋め込みのテストは失敗する。外して失敗を確かめたのは、撮影のほうである。
+  - 押す操作は、リンクの `click()`(page の script が見る click)で行う。画面の座標で押すと、viewer が滑らかにスクロールするために、外れることがあるからである。
+
+#### 実装の前に調べたこと
+
+[URL を渡して読んでもらう](../features/f03-sharing.md)の F03-AC184〜F03-AC201 を作るときの出発点として、決まっていることと、実物の出力で観測したことを書く。計画は [#694](https://github.com/piconic-ai/slide/issues/694) と、そこから切った issue にある。
+
+- 方針(2026-11-27、依頼者): ページの持ち方が slide の決まり(1 始まりの `#6`、peitho の `?slide=6`)と違うツールは、サービスが読み替える。作者のファイルは変えず、作者にツールの設定を求めない。ツールごとの読み取りを、ページを伝える script(`src/pages/script.ts`)に足す。[開発設計](design.md#deployment)の「manifest とページ」にある adapter の案(`ready`、`getPage`、`goToPage`、`onPageChanged`)が、ツールごとに持つ役割として近い。どのツールの出力かは、サービスが出力の手がかりで判定する。
+- 読み替えは 2 方向に要る。スライドから viewer へは、表示中のページを読むところ(`pageScript` の `pageOf`)。サービスからスライドへは、ページ番号を渡して開くところで、いまはどれも `/#6` を渡している。viewer の枠の URL(`src/share/routes.ts`。作者だけが開ける版は `/_preview/launch` の `page`)、記事のページの画像を押したときの移動(`public/share.js`)、ページの画像の撮影(`src/covers/shot.ts`)、埋め込みの枠の URL(`src/embed/routes.ts`)の 4 つである。
+
+実物の出力を置いて観測した、いまの動き(Chromium、ローカルの Worker・D1・R2。#703、#706、#707 のテストが記録した)と、判定の手がかりの候補は、次のとおり。
+
+| ツール(版) | ページの持ち方 | `/@handle/slug/3`(枠に `/#3`)を開く | 右矢印を 1 回押す | 判定の手がかりの候補 |
+| --- | --- | --- | --- | --- |
+| suraido.js(0.5.0) | fragment に 0 始まりの番号(`#2` が 3 ページ目)。`history.replaceState` で書く | 4 ページ目が出る | 5 ページ目が出て、枠は `/#4`。アドレスバーは `/@handle/slug/4`(1 つ小さい) | ビルドした `index.html` には印がない(`<div id="root">` と、名前に hash の付いた script と CSS だけ)。ビルドした CSS が、`--suraido-*` のカスタムプロパティを 28 種類定義している(`:root` にもある)。動き出した後の DOM に、`data-suraido-*` の属性と `suraido-*` の class が付く |
+| reveal.js(6.0.2、既定の設定) | `#/h/v/f`(0 始まり)。既定(`hash` を指定しない)では、めくっても URL を書かない | 4 ページ目が出る(`#3` を 0 始まりで読む) | 5 ページ目が出て、枠は `/#3` のまま。アドレスバーは `/@handle/slug/3` のまま | markup の `.reveal` の中の `.slides`。script を `<script src>` で読むスライドには global の `Reveal` があり、`getIndices`、`getHorizontalSlides`、`getVerticalSlides`、`slidechanged` の event を持つ |
+| Slidev(`@slidev/cli` 53.2.0) | path(`/3`、1 始まり)。`/` を `/1` に直す | 1 ページ目が出る。枠は `/1#3`(`#3` は読まれない) | 2 ページ目が出て、枠は `/2`(fragment は消える)。アドレスバーは `/@handle/slug`(fragment が空なので、1 ページ目と受け取る) | `index.html` の `<meta property="slidev:version" content="53.2.0">` |
+
+手がかりは候補で、決めていない。Slidev の `routerMode: hash` は、仕様の未決事項である。実装のときに確かめることは、次のとおり。
+
+- suraido.js は、実行時に判定する(2026-11-27、依頼者)。差し込む script が、動き出した後の印(`--suraido-*`、`data-suraido-*`)を見て判定し、ページ番号を読み替える。差し込む script は `<head>` の先頭で動き、その時点では、CSS の `<link>` も bundle の script も、まだ読まれていない。そこで確かめること: suraido.js が渡された `#3` を読んで描く前に、判定を済ませられるか。済ませられないとき、開いた直後の表示がどう見えるか(4 ページ目が出てから 3 ページ目に直るのか、どのくらいの間か)と、その間に viewer へ別の番号を伝えないか。見え方は、仕様の未決事項である。置いたときに判定して覚えておく案は、後に回した。
+- reveal.js の縦のスライドは、読む順の通し番号をページ番号にする(F03-AC199〜F03-AC201)。上の表の fixture は、縦のスライドを持たない。縦のスライドを持つ出力を fixture に足し、読む順の番号を何から読むかを確かめる(候補は、fixture の `dist/reveal.js` にある `getSlidePastCount`。reveal.js 自身のスライド番号の表示が使っている)。
+- reveal.js を ES module で読み込むスライドには、global の `Reveal` がない。そのスライドで、表示中のページを何から読むか(`.slides` の中の `section.present` など)。
+- 差し込む script は、いまは `viewerOrigin` だけを持ち、どのスライドにも同じ文字列である。`index.html` の `ETag` は、その文字列のハッシュで決まる(`injectedValidator`)。配信の側で判定して、ツールごとに違う文字列を差し込むなら、`ETag` の決め方も変わる。script の中で判定するなら、変わらない。
+- 差し込む script は、作者の最初の script より前に動くので、渡された `#3` を、ツールが URL を読む前に、そのツールの綴りへ直せる位置にある。ただし、その時点では `<head>` の残りがまだ読まれていない(Slidev の meta は、差し込む位置より後ろにある)。
+- ページの画像の撮影は、版の origin を最上位の文書として開く。埋め込みの枠では、スライドの親(埋め込みのページ)が最上位の文書でない。いまの script は、どちらでも何もしない(`parent === window || parent !== top`)。F03-AC194 と F03-AC198 には、そこでも、開くときの読み替えが要る(ページを伝えることは、これまでどおりしない)。
+- 読み替えが入る前に撮ったページの画像は、ずれたページを写している。撮り直すには、撮影の cache の key に入る版(`src/covers/shot.ts` の `PAGE_SHOT_REVISION`)を上げる。
+- Slidev は、めくると枠の path を `/4` に書き換える。版の origin の `/4` にファイルはないので、枠がその URL のまま文書を読み込み直すと 404 になる。viewer を読み込み直したときや、履歴を戻ったときに、ブラウザが枠の URL を復元するかを、3 つのブラウザで確かめる。
+- #703、#706、#707 が足したテスト(`src/preview/real-tools.browser.test.ts` の `RECORDED`)は、上の表の動きを「現状の記録」として固定している。読み替えを足す PR で、そのツールの行を、受け入れ条件の ID を持つ、期待を確かめるテストに置き換える(reveal.js の行は #709 で、Slidev の行は #711 で、suraido.js の行は #713 で置き換え、`RECORDED` はなくなった)。
 
 ## 外部との通信
 
@@ -254,8 +343,8 @@ iOS Safari・Android Chrome の実機と、本番の Cloudflare 経由での表�
 
 - 撮る対象は、表紙か、ある版の 1 ページかのどちらかで、`ShotTarget`(`src/covers/shot.ts`)で表す。撮るページは 1 から 200(`MAX_SHOT_PAGE`)まで。
 - ページは、版の origin の `/#6` を、表紙と同じ画面(1280×720)と同じ待ち方で開いて撮る。viewer が本体の枠に渡す URL と同じ綴りである。`#6` 以外の綴りには対応しない。総ページ数は取らないので、スライドにないページ番号でも、ブラウザが描いたものを撮る。
-- 内部 cache の鍵は、表紙が `https://cover-shots.internal/v1/<deployment ID>`、ページが `https://cover-shots.internal/p1/<deployment ID>/<ページ番号>` である。版・ページが同じなら鍵は 1 つで、違えば鍵も違う。
-- 撮影の版は、表紙(`COVER_SHOT_REVISION`、いまは `v1`)とページ(`PAGE_SHOT_REVISION`、いまは `p1`)で分けた。ページの撮り方だけを変えるとき(ページを開いてからの待ち方など)は `PAGE_SHOT_REVISION` だけを上げる。表紙の鍵はページを足す前と同じなので、すでに cache にある表紙は捨てない。画面の大きさや画質のように両方に効く変更では、両方を上げる。2 つの版の文字列は重ならないので、片方の鍵がもう片方として読まれることはない。
+- 内部 cache の鍵は、表紙が `https://cover-shots.internal/v1/<deployment ID>`、ページが `https://cover-shots.internal/p2/<deployment ID>/<ページ番号>` である。版・ページが同じなら鍵は 1 つで、違えば鍵も違う。
+- 撮影の版は、表紙(`COVER_SHOT_REVISION`、いまは `v1`)とページ(`PAGE_SHOT_REVISION`、いまは `p2`。読み替えるツールのスライドで、ページ番号が 1 つずれたページを撮っていた画像を撮り直すため、`p1` から上げた。F03-AC194)で分けた。ページの撮り方だけを変えるとき(ページを開いてからの待ち方など)は `PAGE_SHOT_REVISION` だけを上げる。表紙の鍵はページを足す前と同じなので、すでに cache にある表紙は捨てない。画面の大きさや画質のように両方に効く変更では、両方を上げる。2 つの版の文字列は重ならないので、片方の鍵がもう片方として読まれることはない。
 - 撮れた画像は、表紙と同じく長期に cache し、`Cache-Tag: deployment-<deployment ID>` を付ける。失敗は `503` を `public, max-age=60` で返し、同じ版の同じページを 1 分は撮り直さない。あるページの失敗は、ほかのページと表紙の鍵には影響しない。
 - 撮影の間に版が停止・置き換えされたときは、撮れた画像を cache せず 404 にする。表紙と同じである。
 

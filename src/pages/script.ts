@@ -1,14 +1,20 @@
+import { GESTURE_SOURCE } from './gesture'
 import {
   FRAME_SCRIPT_PATH,
   OFFLINE_MESSAGE,
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
+import { READING_SOURCE } from './reading'
 
 /** Where a slide loads the script that tells the viewer its page. */
 export const PAGE_SCRIPT_PATH = '/_preview/pages.js'
 
 /** The message a slide posts to the viewer when its page changes. */
 export const PAGE_MESSAGE = 'slide:page'
+/** The viewer's request that the slides move to a page, with its `page`. */
+export const OPEN_MESSAGE = 'slide:open'
+/** The slides' answer to OPEN_MESSAGE: they took the request, with its `id`. */
+export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
 export const PAGE_REQUEST = 'slide:page-request'
 
@@ -46,22 +52,35 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const running = Symbol.for(${JSON.stringify(RUNNING)})
   if (window[running]) return
   Object.defineProperty(window, running, { value: true })
-  if (parent === window || parent !== top) return
+  // Only slides the viewer shows directly tell their page. A capture of the
+  // page image (the slides are the top document) and an embed on another site
+  // (their parent is not the top) are opened at a page too, so the tool's own
+  // reading below still runs; they tell nobody.
+  const framed = parent !== window
+  const viewed = framed && parent === top
   ${STORED_AT_PLACEHOLDER}
-  const numberOf = (text) => {
-    const spelled = /^([1-9][0-9]{0,3})$/.exec(text)
-    return spelled ? Number(spelled[1]) : null
+  ${READING_SOURCE}
+  ${GESTURE_SOURCE}
+  // What a slide tool shows, once the script has recognised the tool by its
+  // own API (see the readers below). Until then, and for slides of no known
+  // tool, the page is what the address says.
+  let tool = null
+  const pageOf = () => tool ? tool.pageOf() : pageIn(location.search, location.hash)
+  // The page the reader was sent to, as the address said when this ran.
+  const requested = requestedIn(location.hash)
+  // Once a tool is recognised: the page the reader was sent to is opened,
+  // and the viewer is told the page.
+  const startTool = () => {
+    if (requested !== null) tool.open(requested)
+    tell()
   }
-  const pageOf = () => {
-    const query = new URLSearchParams(location.search).get('slide')
-    if (query !== null) return numberOf(query)
-    if (location.hash === '' || location.hash === '#') return 1
-    return numberOf(location.hash.slice(1))
-  }
+  // The hash this script set itself, which is not a request.
+  let ours = null
   let told = 0
   const tell = () => {
+    if (!viewed) return
     const page = pageOf()
-    if (page === null || page === told) return
+    if (!viewed || page === null || page === told) return
     told = page
     parent.postMessage({ type: ${JSON.stringify(PAGE_MESSAGE)}, page }, ${JSON.stringify(viewerOrigin)})
   }
@@ -74,15 +93,28 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }
   }
   const announce = () => {
+    if (!viewed) return
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   addEventListener('message', (event) => {
-    if (event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
+    if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
     if (type === ${JSON.stringify(PAGE_REQUEST)}) {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(OPEN_MESSAGE)}) {
+      // The article's image of a page (F03-AC193). A tool is told in its own
+      // way; for slides of no known tool the page goes where it is read from.
+      const asked = numberOf(String(event.data.page))
+      if (asked === null) return
+      parent.postMessage({ type: ${JSON.stringify(OPENED_MESSAGE)}, page: asked, id: event.data.id }, ${JSON.stringify(viewerOrigin)})
+      // For slides of no known tool the address is where the page is read
+      // from, as it was before the service knew any tool: the version's top
+      // with the page as the fragment, which drops what a tool such as
+      // peitho keeps in the query.
+      if (tool) tool.open(asked)
+      else location.replace(location.origin + '/#' + asked)
     } else if (type === ${JSON.stringify(OFFLINE_MESSAGE.register)}) {
       import(${JSON.stringify(FRAME_SCRIPT_PATH)})
         .then((frame) => frame.startFrame())
@@ -90,7 +122,190 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         .catch(() => {})
     }
   })
-  addEventListener('hashchange', tell)
+  // reveal.js. Its API is global when the page loads it with a script tag,
+  // and it tells the page of its own events (they bubble to the document):
+  // 'ready' once it has laid the slides out, 'slidechanged' when a slide
+  // shows. It reads the address once, on start, as a number from 0 (#3 is
+  // the fourth slide), so the page asked for is opened when it is ready.
+  const revealOf = () => {
+    const deck = window.Reveal
+    const known = deck && typeof deck.isReady === 'function' && typeof deck.getIndices === 'function' && typeof deck.slide === 'function'
+    return known && deck.isReady() && document.querySelector('.reveal .slides') ? deck : null
+  }
+  // How many slides each column holds: a column that is a stack holds the
+  // slides inside it, any other holds itself.
+  const columnsOf = () => Array.from(document.querySelectorAll('.reveal .slides > section'), (column) => Math.max(1, column.querySelectorAll(':scope > section').length))
+  const startReveal = () => {
+    const deck = tool ? null : revealOf()
+    if (!deck) return
+    tool = {
+      pageOf: () => {
+        const at = deck.getIndices()
+        return pageOfSlide(columnsOf(), at.h, at.v)
+      },
+      open: (page) => {
+        const slide = slideOfPage(columnsOf(), page)
+        if (!slide) return
+        // Without the slides' move from one to another, which would show, and
+        // at the first step of the slide: going back to a slide, reveal.js
+        // shows all its fragments unless told which one.
+        const slides = document.querySelector('.reveal .slides')
+        slides.classList.add('no-transition')
+        deck.slide(slide.h, slide.v, -1)
+        void slides.offsetWidth
+        slides.classList.remove('no-transition')
+      },
+    }
+    startTool()
+  }
+  // Turning pages by touch, for slides that only know the keyboard. Touches
+  // reach this window because the viewer (and the embed page) make the
+  // frame count as having a touch handler, which iOS Safari asks for. A
+  // tap is read from the touches: iOS gives no click to a window. The turn
+  // is the key the slides already answer to, sent after they have had a
+  // moment to turn the page themselves, so slides with a touch of their own
+  // are not turned twice.
+  // Only inside a frame: a capture or a direct visit has the slides as the
+  // top document and is left to them.
+  let touch = null
+  let spoiled = false
+  let latched = false
+  // When the service last sent a key, by performance.now().
+  let sentAt = -1
+  const chainOf = (element) => {
+    const chain = []
+    for (let at = element; at instanceof Element; at = at.parentElement) {
+      const style = getComputedStyle(at)
+      chain.push({
+        tag: at.localName,
+        role: at.getAttribute('role'),
+        onclick: at.hasAttribute('onclick'),
+        editable: at.isContentEditable,
+        pointer: style.cursor === 'pointer',
+        scrollsX: at.scrollWidth > at.clientWidth + 1 && (style.overflowX === 'auto' || style.overflowX === 'scroll'),
+      })
+    }
+    return chain
+  }
+  const zoomed = () => !!window.visualViewport && window.visualViewport.scale > 1.01
+  const selecting = () => String(getSelection() ?? '') !== ''
+  const press = (turn) => {
+    const { key, code, keyCode } = keyOf(turn)
+    sentAt = performance.now()
+    const event = new KeyboardEvent('keydown', { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })
+    // An engine that leaves the legacy codes out of the init is given them.
+    if (event.keyCode !== keyCode) Object.defineProperty(event, 'keyCode', { value: keyCode })
+    if (event.which !== keyCode) Object.defineProperty(event, 'which', { value: keyCode })
+    ;(document.body ?? document.documentElement).dispatchEvent(event)
+  }
+  if (framed) addEventListener('touchstart', (event) => {
+    spoiled = event.touches.length > 1
+    const first = event.changedTouches[0]
+    touch = spoiled || !first ? null : { x: first.clientX, y: first.clientY, t: event.timeStamp, page: pageOf(), element: event.target, began: performance.now() }
+  }, { passive: true })
+  if (framed) addEventListener('touchcancel', () => {
+    touch = null
+    spoiled = false
+  }, { passive: true })
+  if (framed) addEventListener('touchend', (event) => {
+    const began = touch
+    const alone = !spoiled && event.touches.length === 0
+    touch = null
+    if (event.touches.length === 0) spoiled = false
+    else spoiled = true
+    const last = event.changedTouches[0]
+    if (!began || !alone || !last) return
+    const gesture = gestureOf(began, { x: last.clientX, y: last.clientY, t: event.timeStamp }, innerWidth)
+    if (!gesture || zoomed() || selecting()) return
+    const chain = chainOf(began.element)
+    if (gesture.tap ? tappedForItself(chain) : scrollsAcross(chain)) return
+    if (!mayTurn(tool, began.page, latched)) return
+    setTimeout(() => {
+      if (afterSettling(began.page, pageOf(), sentAt > began.began) === 'send') press(gesture.turn)
+      else latched = true
+    }, SETTLE_MS)
+  }, { passive: true })
+  document.addEventListener('ready', startReveal)
+  document.addEventListener('slidechanged', tell)
+  addEventListener('load', startReveal)
+  startReveal()
+  // Slidev. Its only sign is a meta in the head (<meta property=
+  // "slidev:version">), and this script runs before the head is read, so the
+  // meta is waited for as the parser adds it: Slidev's own module runs only
+  // after the whole document is parsed, so the address can be set before it
+  // starts. Its router reads the path, not the fragment, and sends '/' on to
+  // '/1', so the page asked for is put into the path first.
+  const startSlidev = () => {
+    if (tool || !document.querySelector('meta[property="slidev:version"]')) return
+    tool = {
+      pageOf: () => slidevPageIn(location.pathname, location.hash),
+      // Its router reads the path. Before it runs, the path is enough (it
+      // sends '/' on to '/1', so the page asked for is set first); once it
+      // runs, it is told of the new path as it is of the back button: an
+      // event without a state of its own makes it go to the address.
+      open: (page) => {
+        history.replaceState(history.state, '', slidevPathOf(page) + location.search)
+        dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      },
+    }
+    startTool()
+  }
+  const observer = new MutationObserver(() => {
+    startSlidev()
+    if (tool) observer.disconnect()
+  })
+  observer.observe(document, { childList: true, subtree: true })
+  addEventListener('DOMContentLoaded', () => {
+    startSlidev()
+    observer.disconnect()
+  })
+  startSlidev()
+  // suraido.js. Nothing in its built index.html says what made it, so it is
+  // recognised once it runs, by what the deck itself sets: it writes its
+  // scale to the root's own style as --suraido-scale when it fits itself to
+  // the window, and its theme gives the root --suraido-fg and --suraido-bg.
+  // Both are needed: a stylesheet or a script may name one by chance, and a
+  // slide's own elements carry no mark of its name unless it uses the
+  // built-in layout, so they are not looked at. It reads the fragment as a
+  // number from 0 on start and on hashchange, so once it is recognised the
+  // page asked for is put there, as a number from 0.
+  const isSuraido = () => {
+    const root = document.documentElement
+    if (root.style.getPropertyValue('--suraido-scale').trim() === '') return false
+    const style = getComputedStyle(root)
+    return style.getPropertyValue('--suraido-fg').trim() !== '' && style.getPropertyValue('--suraido-bg').trim() !== ''
+  }
+  const startSuraido = () => {
+    if (tool || !isSuraido()) return
+    tool = {
+      pageOf: () => suraidoPageIn(location.hash),
+      open: (page) => {
+        if (suraidoPageIn(location.hash) === page) return
+        ours = suraidoHashOf(page)
+        location.replace(location.pathname + location.search + ours)
+      },
+    }
+    startTool()
+  }
+  const suraidoWatch = new MutationObserver(() => {
+    startSuraido()
+    if (tool) suraidoWatch.disconnect()
+  })
+  // The scale is written to the root's style, which is no change of its children.
+  suraidoWatch.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
+  // A stylesheet that loads after the page was built sets the properties.
+  document.addEventListener('load', startSuraido, true)
+  addEventListener('load', () => {
+    startSuraido()
+    suraidoWatch.disconnect()
+  })
+  // Each event carries its own address: two changes close together are two
+  // events, and the document's address is already the later one. A hash this
+  // script set for a tool is not a request of anyone's.
+  addEventListener('hashchange', (event) => {
+    if (new URL(event.newURL).hash === ours) ours = null
+    tell()
+  })
   addEventListener('popstate', tell)
   tell()
   announce()

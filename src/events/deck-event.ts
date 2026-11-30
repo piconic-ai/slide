@@ -1,5 +1,5 @@
 import type { EventCommunityView } from '../communities/community'
-import type { NamedEvent } from './event-name'
+import type { NamedEvent } from '../links/link-heading'
 
 /**
  * The community an event is shown with, as a page links to it
@@ -15,11 +15,7 @@ export type EventCommunity = Readonly<{ name: string; href: string }>
 export type DeckEvent = NamedEvent &
   Readonly<{
     id: number
+    /** Its address (`events.url`), which its page of links is found by. */
+    url: string
     community: (EventCommunityView & EventCommunity) | null
   }>
-
-/** The community of each event, by the event's number. */
-export const communitiesOf = (
-  events: readonly DeckEvent[],
-): ReadonlyMap<number, EventCommunity | null> =>
-  new Map(events.map((event) => [event.id, event.community]))

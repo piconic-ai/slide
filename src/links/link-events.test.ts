@@ -102,16 +102,43 @@ test('F27-AC87: Given the four kinds, When the author adds a link of each by cho
   expect(await kindsOf()).toEqual(['video', 'article', 'event', 'other'])
 })
 
-test('F29-AC28: Given an event address, When the author chooses another kind for it, Then it is that kind and in no event', async () => {
-  await seedPublic(db, 'talk', 100, 'Talk')
-  await add({
-    kind: 'article',
-    url: 'https://kanagawapm.connpass.com/event/1/',
-  })
-  expect(await kindsOf()).toEqual(['article'])
-  expect(await allEvents()).toEqual([])
-  expect(await ties()).toEqual([])
-})
+test.each(['video', 'article', 'other'])(
+  'F45-AC37: Given an event address, When the author adds it choosing the kind %s, Then it is still an event and tied to its event',
+  async (kind) => {
+    await seedPublic(db, 'talk', 100, 'Talk')
+    await add({ kind, url: 'https://kanagawapm.connpass.com/event/1/' })
+    expect(await kindsOf()).toEqual(['event'])
+    expect(await allEvents()).toMatchObject([
+      { key: 'https://connpass.com/event/1' },
+    ])
+    expect(await ties()).toMatchObject([{ host: 'kanagawapm.connpass.com' }])
+  },
+)
+
+test.each([
+  ['a query', 'https://connpass.com/event/7/?foo=1'],
+  ['leading zeros', 'https://connpass.com/event/007'],
+  [
+    'a group and a tracking query',
+    'https://g.connpass.com/event/7?utm_source=x',
+  ],
+])(
+  'F45-AC37: Given a connpass address with %s added with the kind other, When it is saved, Then it is tied to the event its /link/ page looks up',
+  async (_, url) => {
+    await seedPublic(db, 'talk', 100, 'Talk')
+    await add({ kind: 'other', url })
+    expect((await allEvents()).map((event) => event.key)).toEqual([
+      'https://connpass.com/event/7',
+    ])
+    expect(await ties()).toHaveLength(1)
+    const page = await server.fetch(
+      new Request(`${TEST_ORIGIN}/link/connpass.com/event/7`),
+      env,
+    )
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('<span class="deck-name">Talk</span>')
+  },
+)
 
 test('F29-AC28: Given an address of no known event shape, When the author chooses the kind event, Then it has the event of its host and path', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
@@ -201,7 +228,7 @@ test('F29-AC6: Given a connpass address with two trailing slashes saved first as
   expect(await ties()).toHaveLength(2)
 })
 
-test('F29-AC8: Given an event added with a title, When it is added again with another title, Then its name stays the first title', async () => {
+test('F45-AC10: Given an event added with a title and again with another, When they are saved, Then the event is given no name: its heading is read from its links', async () => {
   await seedPublic(db, 'a', 100, 'A')
   await seedPublic(db, 'b', 200, 'B')
   await add(
@@ -215,9 +242,7 @@ test('F29-AC8: Given an event added with a title, When it is added again with an
     { url: 'https://connpass.com/event/1/', title: 'Another name' },
     'b',
   )
-  expect((await allEvents()).map((event) => event.name)).toEqual([
-    'Kanagawa.pm #3',
-  ])
+  expect((await allEvents()).map((event) => event.name)).toEqual([null])
 })
 
 test('F27-AC44, F29-AC7: Given a deck in a connpass event, When a link to the same event under another group is added to it, Then it is refused and the deck stays in the event once', async () => {
@@ -234,20 +259,7 @@ test('F27-AC44, F29-AC7: Given a deck in a connpass event, When a link to the sa
   expect(await allEvents()).toHaveLength(1)
 })
 
-test('F29-AC8: Given an event first added with no title, When a link with a title is added, Then that title is its name, and a later one does not change it', async () => {
-  await seedPublic(db, 'a', 100, 'A')
-  await seedPublic(db, 'b', 200, 'B')
-  await seedPublic(db, 'c', 300, 'C')
-  await add({ url: 'https://luma.com/x1' }, 'a')
-  expect((await allEvents()).map((event) => event.name)).toEqual([null])
-  await add({ url: 'https://luma.com/x1', title: 'Hono Night #5' }, 'b')
-  await add({ url: 'https://luma.com/x1', title: 'Later' }, 'c')
-  expect((await allEvents()).map((event) => event.name)).toEqual([
-    'Hono Night #5',
-  ])
-})
-
-test('F29-AC11: Given a link in an event, When it is removed, Then it leaves the event and the event stays', async () => {
+test('F45-AC41: Given a link in an event, When it is removed, Then it leaves the event and the event stays', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({ url: 'https://luma.com/x1', title: 'Night' })
   const [link] = await listLinks(db, 'talk')
@@ -262,9 +274,10 @@ test('F29-AC11: Given a link in an event, When it is removed, Then it leaves the
   expect(await allEvents()).toHaveLength(1)
 })
 
-test('F29-AC11: Given a link in an event, When its kind is changed away from event, Then it leaves the event', async () => {
+test('F29-AC28: Given a link of another site made an event, When its kind is changed away from event, Then it leaves the event', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
-  await add({ url: 'https://luma.com/x1' })
+  await add({ kind: 'event', url: 'https://example.com/meetup/1' })
+  expect(await ties()).toHaveLength(1)
   const [link] = await listLinks(db, 'talk')
   expect(
     await setLinkKind(db, {
@@ -279,7 +292,31 @@ test('F29-AC11: Given a link in an event, When its kind is changed away from eve
   expect(await ties()).toEqual([])
 })
 
-test('F27-AC88: Given a link, When its kind is changed to event and back to other, Then each kind is the one listed', async () => {
+test('F45-AC37: Given a link to an event of Luma, When another kind is chosen for it in the list, Then it stays an event, tied as it was', async () => {
+  await seedPublic(db, 'talk', 100, 'Talk')
+  await add({ url: 'https://luma.com/x1' })
+  const before = await ties()
+  const [link] = await listLinks(db, 'talk')
+  for (const kind of ['video', 'article', 'other']) {
+    const response = await server.fetch(
+      new Request(`${TEST_ORIGIN}/my/slides/talk/links/kinds`, {
+        method: 'POST',
+        headers: {
+          Cookie: owner,
+          Origin: TEST_ORIGIN,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ [`kind-${link!.id}`]: kind }).toString(),
+      }),
+      env,
+    )
+    expect(response.status).toBe(303)
+    expect(await kindsOf()).toEqual(['event'])
+    expect(await ties()).toEqual(before)
+  }
+})
+
+test('F27-AC90: Given a link, When its kind is changed to event and back to other, Then each kind is the one listed', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({
     kind: 'other',
@@ -297,7 +334,8 @@ test('F27-AC88: Given a link, When its kind is changed to event and back to othe
     })
   await change({ kind: 'event', event: eventOf(link!.url) })
   expect(await kindsOf()).toEqual(['event'])
-  expect((await allEvents()).map((event) => event.name)).toEqual(['Meetup'])
+  // The event is given no name: its heading is read from its links.
+  expect((await allEvents()).map((event) => event.name)).toEqual([null])
   // Made an event twice, it is still one tie.
   await change({ kind: 'event', event: eventOf(link!.url) })
   expect(await ties()).toHaveLength(1)
@@ -306,7 +344,7 @@ test('F27-AC88: Given a link, When its kind is changed to event and back to othe
   expect(await ties()).toEqual([])
 })
 
-test("F27-AC88: Given another author's link, When its kind is changed or it is removed, Then nothing changes", async () => {
+test("F27-AC90: Given another author's link, When its kind is changed or it is removed, Then nothing changes", async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({ url: 'https://luma.com/x1' })
   const [link] = await listLinks(db, 'talk')
@@ -364,7 +402,7 @@ test('F29-AC11: Given a full deck, When an event link is refused, Then no event 
   expect(await allEvents()).toEqual([])
 })
 
-test('F29-AC11: Given decks in an event, When one is deleted and its author leaves with the other, Then their ties go and the event stays', async () => {
+test('F45-AC41: Given decks in an event, When one is deleted and its author leaves with the other, Then their ties go and the event stays', async () => {
   await seedPublic(db, 'a', 100, 'A')
   await seedPublic(db, 'b', 200, 'B')
   await add({ url: 'https://luma.com/x1' }, 'a')
@@ -376,7 +414,7 @@ test('F29-AC11: Given decks in an event, When one is deleted and its author leav
   expect(await allEvents()).toHaveLength(1)
 })
 
-test('F29-AC16: Given fetch watched, When event links are added, changed and removed, Then nothing is fetched', async () => {
+test('F45-AC19: Given fetch watched, When event links are added, changed and removed, Then nothing is fetched', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const fetched = vi.spyOn(globalThis, 'fetch')
   try {

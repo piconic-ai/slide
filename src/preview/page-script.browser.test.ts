@@ -133,6 +133,31 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
         '<button id="odd">odd</button></body>',
       ),
     },
+    // Hand-written slides that only name tools, in the title and the text:
+    // a name is no sign of a tool (F03-AC196).
+    named: {
+      'index.html': page(inline)
+        .replace('<title>t</title>', '<title>reveal.js 入門</title>')
+        .replace(
+          '発表のスライド',
+          'reveal.js・Slidev・suraido.js で作るスライド',
+        ),
+    },
+    // Hand-written slides with one of suraido.js's two signs and not the
+    // other: the theme's custom properties only, or the scale written to the
+    // root only. Neither is suraido.js, so the fragment is read from 1 as
+    // usual (F03-AC195).
+    'suraido-css': {
+      'index.html': page(
+        '<style>:root{--suraido-fg:#111;--suraido-bg:#fff}</style>' + inline,
+      ),
+    },
+    'suraido-scale': {
+      'index.html': page(
+        `<script>document.documentElement.style.setProperty('--suraido-scale', '1')</script>` +
+          inline,
+      ),
+    },
     // An inline script its own policy refuses: violations are seen.
     refused: {
       'index.html': page(policy("script-src 'self'") + '<script>1</script>'),
@@ -284,6 +309,34 @@ test.each([
       expect(
         apartFromOfflineScript(logged).filter((text) => CSP_MESSAGE.test(text)),
       ).toEqual([])
+    })
+  },
+  30000,
+)
+
+test('F03-AC196: Given slides that only name a tool in their title and text, and keep the page in the fragment from 1, When they are opened at /3 and turned, Then page 3 is told and the address follows from 1', async () => {
+  await withPage(async (page) => {
+    // openAtThree waits for the viewer to be told page 3: not read from 0.
+    const { deck } = await openAtThree(page, 'named')
+    expect(await deck.locator('#title').textContent()).toContain('reveal.js')
+    await deck.locator('#push').dispatchEvent('click')
+    await page.waitForURL((url) => url.pathname === '/@owner/named/2')
+    await deck.locator('#hash').dispatchEvent('click')
+    await page.waitForURL((url) => url.pathname === '/@owner/named/4')
+  })
+}, 30000)
+
+test.each(['suraido-css', 'suraido-scale'])(
+  'F03-AC195: Given hand-written slides (%s) with only one sign of suraido.js, and the fragment from 1, When they are opened at /3 and turned, Then they are not read as suraido.js: page 3 is told, and the address follows from 1',
+  async (slug) => {
+    await withPage(async (page) => {
+      const { deck } = await openAtThree(page, slug)
+      await deck.locator('#push').dispatchEvent('click')
+      await page.waitForURL((url) => url.pathname === `/@owner/${slug}/2`)
+      await deck.locator('#hash').dispatchEvent('click')
+      await page.waitForURL((url) => url.pathname === `/@owner/${slug}/4`)
+      // Not moved on to page 2 of suraido.js's count either.
+      expect(await deck.locator('#said').textContent()).toBe('pushed 1')
     })
   },
   30000,

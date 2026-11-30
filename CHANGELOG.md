@@ -1,5 +1,66 @@
 # Changelog
 
+## [v0.4.9](https://github.com/piconic-ai/slide/compare/v0.4.8...v0.4.9) - 2026-11-30
+
+- docs: コミュニティに外部のスライドを集める仕様を足す(F46) by @kfly8 in https://github.com/piconic-ai/slide/pull/747
+- リンクのページ(3/11): /link/<URL> の経路と、「まだありません」のページ(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/740
+- リンクのページ(1/12): 仕様の決定と、集める鍵・アドレスの純粋な関数(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/756
+- リンクのページ(2/12): 言語・検索・予約語と、GET /link(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/757
+- リンクのページ(3/12): /link/ の経路と、「まだありません」のページ(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/758
+- リンクのページ(4/12): /events/:id を転送し、アプリのリンク先を /link/… にする(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/759
+- リンクのページ(5/12): 見出しと頭を作り直し、名前を直す経路をなくす(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/760
+- リンクのページ(6/12): コミュニティのタブを「リンク」にし、1 本の管理の文と枠を直す(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/761
+- リンクのページ(7/12): 関連リンクに集める鍵と書かれたホストを足す(migration 0071、F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/762
+- リンクのページ(8/12): イベントでないリンクが、2 人以上で 1 つのページに集まる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/763
+- リンクのページ(9/12): viewer の行と 1 本の管理から、リンクのページへ進める(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/764
+- リンクのページ(10/12): コミュニティに入る範囲を、種類を問わない関連リンクに広げる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/765
+- リンクのページ(11/12): コミュニティの「リンク」のタブに、種類を問わないリンクを並べる(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/766
+- リンクのページ(12/12): ヘルプの記事と、実装設計の書き直し(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/767
+- suraido.js のスライドで、ページ番号つきの URL を同じ番号で働かせる by @kfly8 in https://github.com/piconic-ai/slide/pull/724
+- F40-AC18 の言語を足すテストを、曜日に依存しないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/770
+- 読み替えるツールのスライドで、記事の画像・ページの画像・埋め込みも同じページを指すようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/725
+
+## [v0.4.8](https://github.com/piconic-ai/slide/compare/v0.4.7...v0.4.8) - 2026-11-27
+
+- カードの「フォロー中」の印を、出どころが変わったときに追わせる by @kfly8 in https://github.com/piconic-ai/slide/pull/728
+- Turn pages by swipe and tap for slides that know only the keyboard by @kfly8 in https://github.com/piconic-ai/slide/pull/729
+- 仕様: 同じリンクでスライドが集まる(F45)を足す(1/5) by @kfly8 in https://github.com/piconic-ai/slide/pull/732
+- 仕様: 正規化した URL の使い道を広げる(F27、2/5) by @kfly8 in https://github.com/piconic-ai/slide/pull/733
+- 仕様: イベントのページを、リンクのページに置き換える(F29、F24、F23、F32、3/5) by @kfly8 in https://github.com/piconic-ai/slide/pull/734
+- 仕様: コミュニティのタブを「リンク」にし、種類を問わず入れる(F30、4/5) by @kfly8 in https://github.com/piconic-ai/slide/pull/735
+- 仕様: コミュニティに入ったスライドの知らせを、種類を問わないリンクに合わせる(F20、F31、F33、5/5) by @kfly8 in https://github.com/piconic-ai/slide/pull/736
+- アップロードしたアバターの R2 読み出しを Workers Cache の内側に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/731
+
+## [v0.4.7](https://github.com/piconic-ai/slide/compare/v0.4.6...v0.4.7) - 2026-11-27
+
+- Slidev のスライドで、ページ番号つきの URL を働かせる by @kfly8 in https://github.com/piconic-ai/slide/pull/718
+- トップページのカードで、表紙が作者の行に重ねて出る不具合を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/727
+
+## [v0.4.6](https://github.com/piconic-ai/slide/compare/v0.4.5...v0.4.6) - 2026-11-27
+
+- fix: F37-AC4 の保存依頼を、返信が来るまで尋ね直す by @kfly8 in https://github.com/piconic-ai/slide/pull/688
+- fix: write the viewer's shell once and expose when its list is idle by @kfly8 in https://github.com/piconic-ai/slide/pull/689
+- fix: 同時 start で名前の取り合いに負けた start を upload_busy にしない (F42-AC17 の flaky) by @kfly8 in https://github.com/piconic-ai/slide/pull/692
+- test: F03-AC75 が落ちたとき、動いた行と状態を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/696
+- 検証用スライドを examples から移し、ページ送りと引用先を合わせる by @kfly8 in https://github.com/piconic-ai/slide/pull/695
+- fix: 想定外のエラーのログに、原因(cause)を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/697
+- fix: wait for the stale warning in F26-AC88 before moving the clock by @kfly8 in https://github.com/piconic-ai/slide/pull/691
+- トップページのカードを、表紙とアイコン付きの作者だけにする by @kfly8 in https://github.com/piconic-ai/slide/pull/701
+- Bump pullfrog/pullfrog from 0.1.138 to 0.1.143 by @dependabot[bot] in https://github.com/piconic-ai/slide/pull/704
+- fix: 遅れて始まった start を、枠が埋まっているのに busy にしない (F42-AC17 の flaky、#666) by @kfly8 in https://github.com/piconic-ai/slide/pull/698
+- test: F24-AC10 は、viewer が 200 を返さないとき、状態を添えてすぐ失敗する by @kfly8 in https://github.com/piconic-ai/slide/pull/715
+- test: say the offline state when a withdrawn deck's shell stays by @kfly8 in https://github.com/piconic-ai/slide/pull/720
+- test: F33-AC11 の timeout は、Request を保持して、signal の中止を調べる by @kfly8 in https://github.com/piconic-ai/slide/pull/722
+- 仕様: ツールごとのページの読み替えと、配信設定ファイルを受け取りで無視すること(#694 の結論) by @kfly8 in https://github.com/piconic-ai/slide/pull/708
+- peitho の実物の出力で、ページ番号つきの URL を確かめる by @kfly8 in https://github.com/piconic-ai/slide/pull/699
+- Marp の実物の出力で、ページ番号つきの URL を確かめる by @kfly8 in https://github.com/piconic-ai/slide/pull/700
+- Slidev の実物の出力で、いまの動きを記録する(期待ではない) by @kfly8 in https://github.com/piconic-ai/slide/pull/703
+- suraido.js の実物の出力で、いまの動きを記録する(期待ではない) by @kfly8 in https://github.com/piconic-ai/slide/pull/706
+- reveal.js の実物の出力で、いまの動きを記録する(期待ではない) by @kfly8 in https://github.com/piconic-ai/slide/pull/707
+- ビルドの出力の _redirects と _headers を、断らずに無いものとして受け取る by @kfly8 in https://github.com/piconic-ai/slide/pull/714
+- reveal.js のスライドで、ページ番号つきの URL を働かせる(読み替えの土台つき) by @kfly8 in https://github.com/piconic-ai/slide/pull/716
+- reveal.js の縦のスライドを、読む順の通し番号のページにする by @kfly8 in https://github.com/piconic-ai/slide/pull/717
+
 ## [v0.4.5](https://github.com/piconic-ai/slide/compare/v0.4.4...v0.4.5) - 2026-11-27
 
 - dev-loop: main に追いついていなくても、通った branch は merge してよい by @kfly8 in https://github.com/piconic-ai/slide/pull/685
