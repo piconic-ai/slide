@@ -30,6 +30,8 @@
     "drizzle-zod": "^0.8.3",
     "entities": "8.1.0",
     "hono": "^4.6.0",
+    "htmlparser2": "^12.0.0",
+    "ipaddr.js": "^2.5.0",
     "jose": "^6.2.15",
     "markdown-it": "^15.0.3",
     "zod": "^4.6.7"
