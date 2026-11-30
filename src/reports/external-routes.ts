@@ -38,7 +38,7 @@ externalReportForms.on(['GET', 'POST'], path, async (c) => {
   if (report?.kind === 'valid') {
     const saved = await saveExternalReport(
       c.env.DB,
-      id,
+      talk,
       owner.userId,
       report,
       Math.floor(Date.now() / 1000),

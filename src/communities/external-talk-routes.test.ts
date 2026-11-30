@@ -904,3 +904,33 @@ test.each([
     expect(entry?.[2]).toBe(heading)
   },
 )
+
+test('F46-AC19: Given a gathered root promoted to an event, When only its current event still matches the community, Then readers can open and submit a report until that match goes away', async () => {
+  const bare = 'https://group.example/'
+  const www = 'https://www.group.example/'
+  await db.insert(communityLinks).values(
+    [bare, www].map((url) => ({
+      community_id: 1,
+      url,
+      host: new URL(url).host,
+      kind: 'web' as const,
+      created_at: 100,
+    })),
+  )
+  expect((await post({ meetingUrl: www })).status).toBe(303)
+  const row = (await db.select().from(externalTalks).get())!
+  await seedPublic(database, 'bare-root', 100, 'Bare root talk')
+  await seedTalkLink(database, { deckId: 'bare-root', url: bare })
+  await db.delete(communityLinks).where(eq(communityLinks.url, www))
+  const path = '/reports/external/' + row.id
+  const gathering = '/link/group.example'
+  expect(await (await get(gathering, bob)).text()).toContain(`href="${path}"`)
+  expect.soft((await get(path, bob)).status).toBe(200)
+  expect.soft((await change(path, { reason: 'rights' }, bob)).status).toBe(303)
+  await db.delete(communityLinks).where(eq(communityLinks.url, bare))
+  expect(await (await get(gathering, bob)).text()).not.toContain(
+    `href="${path}"`,
+  )
+  expect((await get(path, bob)).status).toBe(404)
+  expect((await change(path, { reason: 'rights' }, bob)).status).toBe(404)
+})

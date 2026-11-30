@@ -1,47 +1,37 @@
 import { desc, eq, inArray, max, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
-import { matchesStoredMeeting } from '../communities/external-membership-store'
+import { visibleMeetingTalks } from '../communities/external-talk-store'
+import { parseLinkPath } from '../links/link-address'
 import { readableMeetingTalk } from '../communities/external-talk-input'
-import {
-  externalTalkReports as reports,
-  externalTalks,
-  lumaEventAliases,
-} from '../db/schema'
+import { externalTalkReports as reports, externalTalks } from '../db/schema'
 import { reportReasonSchema, type Report } from './report'
 
-function visibleTalk(database: D1Database, id: number) {
-  const key = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`
-  return drizzle(database)
-    .select({
-      id: externalTalks.id,
-      title: externalTalks.title,
-      url: externalTalks.url,
-      key: key.as('meeting_key'),
-      meetingUrl: externalTalks.meeting_url,
-    })
-    .from(externalTalks)
-    .leftJoin(
-      lumaEventAliases,
-      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
-    )
-    .where(sql`${externalTalks.id} = ${id} AND ${matchesStoredMeeting(key)}`)
-}
-
 export async function readReportableTalk(database: D1Database, id: number) {
-  const talk = await visibleTalk(database, id).get()
-  return talk && readableMeetingTalk(talk) ? talk : null
+  const stored = await drizzle(database)
+    .select({ key: externalTalks.gather_key })
+    .from(externalTalks)
+    .where(eq(externalTalks.id, id))
+    .get()
+  const page = stored && parseLinkPath(stored.key)
+  if (page?.kind !== 'address') return null
+  const talk = await visibleMeetingTalks(database, page.url, id).get()
+  return talk && readableMeetingTalk(talk)
+    ? { ...talk, pageUrl: page.url }
+    : null
 }
 
 export async function saveExternalReport(
   database: D1Database,
-  id: number,
+  target: Readonly<{ id: number; pageUrl: string }>,
   userId: string,
   report: Report,
   now: number,
 ) {
   const db = drizzle(database)
-  const talk = visibleTalk(database, id).as('talk')
+  const talk = visibleMeetingTalks(database, target.pageUrl, target.id).as(
+    'talk',
+  )
   const { reason, note } = report
   // Select the target in the write too: the row or its community link may have gone away.
   const result = await db
