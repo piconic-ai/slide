@@ -15,7 +15,7 @@ import {
 import { deckSlugSchema } from '../decks/deck-id'
 import { linkTargetOf } from '../links/link-address'
 import { readMeetingHeadings } from './meeting-headings-store'
-import { communityExternalMeetings } from './external-community-store'
+import { communityExternalTalks } from './external-community-store'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -191,6 +191,7 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
 })
 
 type Meeting = {
+  externalTalks: Awaited<ReturnType<typeof communityExternalTalks>>
   talks: Map<string, CommunityTalk>
   firstAt: number
 }
@@ -202,7 +203,7 @@ function meetingAt(meetings: Map<string, Meeting>, key: string, at: number) {
     existing.firstAt = Math.min(existing.firstAt, at)
     return existing
   }
-  const meeting: Meeting = { talks: new Map(), firstAt: at }
+  const meeting: Meeting = { talks: new Map(), externalTalks: [], firstAt: at }
   meetings.set(page, meeting)
   return meeting
 }
@@ -237,19 +238,19 @@ export async function readCommunityTalks(
     if (row.visible) meeting.talks.set(row.deckId, talkOf(row))
   }
   // Public links establish membership even when the reader muted their author.
-  const external = await communityExternalMeetings(database, communityId, [
+  const external = await communityExternalTalks(database, communityId, [
     ...hostedKeys,
   ])
-  for (const { key, createdAt } of external.values())
-    meetingAt(meetings, key, createdAt)
+  for (const talk of external)
+    meetingAt(meetings, talk.key, talk.createdAt).externalTalks.push(talk)
   const listed = [...meetings].filter(
-    ([page, meeting]) => meeting.talks.size > 0 || external.has(page),
+    ([, meeting]) => meeting.talks.size > 0 || meeting.externalTalks.length > 0,
   )
   const headings = await readMeetingHeadings(
     database,
-    listed.map(([page]) => ({
+    listed.map(([page, meeting]) => ({
       page,
-      firstExternalKey: external.get(page)?.key,
+      firstExternalKey: meeting.externalTalks[0]?.key,
     })),
   )
   const links = listed.map(([page, meeting]) => ({

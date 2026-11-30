@@ -1893,7 +1893,8 @@ export const pageStyle = html`<style>
     max-width: 40em;
     color: var(--muted-foreground);
   }
-  .event-talks .link-row-body {
+  .event-talks .link-row-body,
+  .community-event .link-row-body {
     overflow-wrap: anywhere;
   }
   .event-talks h2 {

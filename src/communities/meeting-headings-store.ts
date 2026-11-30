@@ -15,7 +15,7 @@ import {
 } from '../links/link-page-store'
 import type { CommunityLink } from './community'
 
-type MeetingHeading = Omit<CommunityLink, 'talks'>
+type MeetingHeading = Omit<CommunityLink, 'talks' | 'externalTalks'>
 type MeetingPage = Readonly<{
   page: string
   firstExternalKey: string | undefined

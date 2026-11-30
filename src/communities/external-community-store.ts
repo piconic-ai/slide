@@ -8,11 +8,13 @@ const externalRow = z.object({
   key: z.string(),
   meetingUrl: z.string(),
   url: z.string(),
+  title: z.string(),
+  presenter: z.string(),
   createdAt: z.number(),
 })
 
 /** Only look up talks for the community's hosted, curated or calendar meetings. */
-export async function communityExternalMeetings(
+export async function communityExternalTalks(
   database: D1Database,
   communityId: number,
   hostedKeys: readonly string[],
@@ -34,18 +36,11 @@ export async function communityExternalMeetings(
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
     SELECT ${named} AS key, external_talks.meeting_url AS meetingUrl, external_talks.url,
-      external_talks.created_at AS createdAt
+      external_talks.title, external_talks.presenter, external_talks.created_at AS createdAt
     FROM external_talks
     LEFT JOIN luma_event_aliases a ON a.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
       AND ${matchesStoredMeeting(named)}
     ORDER BY external_talks.created_at, external_talks.id`)
-  const first = new Map<string, { key: string; createdAt: number }>()
-  for (const talk of externalRow.array().parse(rows)) {
-    if (!readableMeetingTalk(talk)) continue
-    const page = new URL(talk.key).href
-    if (!first.has(page))
-      first.set(page, { key: talk.key, createdAt: talk.createdAt })
-  }
-  return first
+  return externalRow.array().parse(rows).filter(readableMeetingTalk)
 }
