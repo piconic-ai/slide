@@ -105,7 +105,7 @@ test('F23-AC46: Given an English reader, When the authorization request opens, T
   expect(page).toContain(
     '<li>Read your slides and articles, and take them out</li>',
   )
-  expect(page).toContain('It cannot publish them.')
+  expect(page).toContain('It cannot publish your slides or articles.')
 })
 
 test('Given a client that registered an https redirect, When its request opens, Then no warning about this computer is shown', async () => {
@@ -383,3 +383,19 @@ test('Given a signed-in author’s cookie alone, When the token endpoint is call
   expect(await response.json()).toEqual({ error: 'invalid_grant' })
   expect((await requestToken(env, {})).status).toBe(400)
 })
+
+test.each([
+  ['ja', '管理するコミュニティに、外部のスライドを足す'],
+  ['en', 'Add external slides to communities you manage'],
+])(
+  'F46-AC24: Given a new connection in %s, When the author follows the reconnection guide, Then the guide and consent screen name the permission for managed communities',
+  async (lang, permission) => {
+    const response = await authorize({ ...fields, lang })
+    expect(await response.text()).toContain('<li>' + permission + '</li>')
+    const guide = await server.fetch(
+      new Request(`${TEST_ORIGIN}/help/agent/reconnect?lang=${lang}`),
+      env,
+    )
+    expect((await guide.text()).replace(/\s+/gu, ' ')).toContain(permission)
+  },
+)

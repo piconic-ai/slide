@@ -10,7 +10,9 @@ import {
 
 describe('the scope words of a connection', () => {
   test('F23-AC46: Given what the consent screen grants, When it is written as text and read back, Then the connection can export', () => {
-    expect(scopeText(GRANTED_SCOPES)).toBe('slides:upload slides:export')
+    expect(scopeText(GRANTED_SCOPES)).toBe(
+      'slides:upload slides:export communities:external-talks',
+    )
     expect(canExport(parseScopes(scopeText(GRANTED_SCOPES)))).toBe(true)
   })
 

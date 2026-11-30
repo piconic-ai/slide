@@ -1,11 +1,11 @@
 // What a connection may do. Pure.
 
-/**
- * The words a connection's scope is made of (RFC 6749, 3.3). `slides:upload`
- * puts slides and articles up; `slides:export` reads them out again. A
- * connection made before `slides:export` existed holds only the first.
- */
-export const SCOPES = ['slides:upload', 'slides:export'] as const
+// A grant keeps the permissions shown when the author allowed it (RFC 6749, 3.3).
+export const SCOPES = [
+  'slides:upload',
+  'slides:export',
+  'communities:external-talks',
+] as const
 export type Scope = (typeof SCOPES)[number]
 
 /** The scope every connection had before the export tools (docs/dev/f35-agent-export.md). */
