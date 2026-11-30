@@ -15,7 +15,7 @@ import {
 import { deckSlugSchema } from '../decks/deck-id'
 import { linkTargetOf } from '../links/link-address'
 import { readMeetingHeadings } from './meeting-headings-store'
-import { communityExternalTalks } from './external-community-store'
+import { communityExternalMeetings } from './external-community-store'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -192,7 +192,6 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
 
 type Meeting = {
   talks: Map<string, CommunityTalk>
-  externalTalks: Awaited<ReturnType<typeof communityExternalTalks>>
   firstAt: number
 }
 
@@ -203,7 +202,7 @@ function meetingAt(meetings: Map<string, Meeting>, key: string, at: number) {
     existing.firstAt = Math.min(existing.firstAt, at)
     return existing
   }
-  const meeting: Meeting = { talks: new Map(), externalTalks: [], firstAt: at }
+  const meeting: Meeting = { talks: new Map(), firstAt: at }
   meetings.set(page, meeting)
   return meeting
 }
@@ -241,16 +240,16 @@ export async function readCommunityTalks(
       )
   }
   // Public links establish membership even when the reader muted their author.
-  for (const talk of await communityExternalTalks(database, communityId, [
+  const external = await communityExternalMeetings(database, communityId, [
     ...hostedKeys,
-  ]))
-    meetingAt(meetings, talk.key, talk.createdAt).externalTalks.push(talk)
-
+  ])
+  for (const { key, createdAt } of external.values())
+    meetingAt(meetings, key, createdAt)
   const headings = await readMeetingHeadings(
     database,
-    [...meetings].map(([page, meeting]) => ({
+    [...meetings.keys()].map((page) => ({
       page,
-      firstExternalKey: meeting.externalTalks[0]?.key,
+      firstExternalKey: external.get(page)?.key,
     })),
   )
   const links = [...meetings].map(([page, meeting]) => ({

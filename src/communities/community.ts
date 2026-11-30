@@ -1,5 +1,4 @@
 import type { DeckSlug } from '../decks/deck-id'
-import type { ExternalTalkRow } from './external-talk-rows'
 import type { NamedEvent } from '../links/link-heading'
 import type { Handle } from '../share/handle'
 import type { CommunityColor, Cover } from '../site/cover-pattern'
@@ -44,7 +43,6 @@ export type CommunityLink = NamedEvent &
     /** The address its page of links is found by: `events.url`, or the key. */
     url: string
     talks: readonly CommunityTalk[]
-    externalTalks: readonly ExternalTalkRow[]
   }>
 
 /** Where a community's logo and cover are served, by its number. */

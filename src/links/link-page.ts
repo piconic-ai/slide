@@ -1,9 +1,6 @@
 import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
-import {
-  externalTalkRows,
-  type ExternalTalkRow,
-} from '../communities/external-talk-rows'
+import type { ExternalTalkFields } from '../communities/external-talk-input'
 import { externalAddLink } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
@@ -15,6 +12,7 @@ import { linkCheckPrompt, linkCheckTrigger } from '../share/link-check'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf, type Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
+import { siteNameOf } from './link'
 import { headingOf, sourceLinkTextOf, type NamedEvent } from './link-heading'
 import type { EventTalk } from './link-page-store'
 
@@ -46,7 +44,10 @@ export type LinkPageView = Readonly<{
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
-  externalTalks: readonly ExternalTalkRow[]
+  externalTalks: readonly Pick<
+    ExternalTalkFields,
+    'url' | 'title' | 'presenter'
+  >[]
   talks: readonly EventTalk[]
   /** The hosts the links of the talks were written with. */
   linkHosts: ReadonlySet<string>
@@ -119,7 +120,23 @@ const externalSection = (talks: LinkPageView['externalTalks'], lang: Lang) => {
       ${t.externalTalks}
       <span class="event-talks-count">${t.count(talks.length)}</span>
     </h2>
-    ${externalTalkRows(talks)}
+    <ul class="link-rows">
+      ${talks.map(
+        (talk) =>
+          html`<li class="link-row">
+            <a
+              class="link-row-body"
+              href="${talk.url}"
+              rel="noopener nofollow ugc"
+              ${linkCheckTrigger()}
+            >
+              <span>${talk.title}</span>
+              ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
+              <span class="link-row-site">${siteNameOf(talk.url)}</span>
+            </a>
+          </li>`,
+      )}
+    </ul>
   </section>`
 }
 

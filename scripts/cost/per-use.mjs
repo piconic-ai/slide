@@ -144,7 +144,7 @@ export const PER_USE = {
       workerRequests: 1,
       internalRequests: 0,
       d1Queries: 6,
-      cpuMs: 26,
+      cpuMs: 12,
       d1RowsRead: 226,
       d1RowsWritten: 0,
       r2ClassA: 0,

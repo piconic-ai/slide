@@ -1,6 +1,4 @@
 import { html } from 'hono/html'
-import { externalTalkRows } from './external-talk-rows'
-import { linkCheckPrompt } from '../share/link-check'
 import { externalAddLink } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
@@ -37,7 +35,6 @@ const text = messages({
     slides: 'スライド',
     followers: 'フォロワー',
     talks: (count: number) => `スライド ${count} 本`,
-    external: (count: number) => `外部のスライド ${count} 本`,
     more: (count: number) => `ほか ${count} 本`,
     region: (name: string) => `${name} のスライド`,
     previous: '前のスライド',
@@ -54,7 +51,6 @@ const text = messages({
     slides: 'Slides',
     followers: 'Followers',
     talks: (count: number) => `${count} ${count === 1 ? 'slide' : 'slides'}`,
-    external: (count: number) => `External slides: ${count}`,
     more: (count: number) => `${count} more`,
     region: (name: string) => `Slides of ${name}`,
     previous: 'Previous slides',
@@ -242,14 +238,6 @@ function linkRow(
         }
       </ul>
     </div>
-    ${
-      event.externalTalks.length
-        ? html`<p class="community-event-count">
-              ${t.external(event.externalTalks.length)}
-            </p>
-            ${externalTalkRows(event.externalTalks)}`
-        : ''
-    }
   </section>`
 }
 
@@ -302,6 +290,5 @@ export function communityPageBody(
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
       ${input.view.kind === 'links' && input.reader.admin ? externalAddLink(input.community.id, lang) : ''}
       ${tabBody(input.view, input.contentBase, lang)}
-      ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
     </div>`
 }
