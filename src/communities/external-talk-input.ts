@@ -7,7 +7,7 @@ export type ExternalTalkFields = Readonly<{
   presenter: string
 }>
 
-export const httpUrl = (value: string) => {
+const httpUrl = (value: string) => {
   const url = URL.parse(value.trim())
   return url &&
     (url.protocol === 'https:' || url.protocol === 'http:') &&
@@ -16,6 +16,10 @@ export const httpUrl = (value: string) => {
     ? url.href
     : null
 }
+
+export const readableMeetingTalk = (
+  row: Pick<ExternalTalkFields, 'url' | 'meetingUrl'>,
+) => httpUrl(row.url) !== null && httpUrl(row.meetingUrl) !== null
 
 export function parseExternalTalk(fields: ExternalTalkFields) {
   const meetingUrl = httpUrl(fields.meetingUrl)

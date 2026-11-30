@@ -17,6 +17,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
+import { matchesStoredMeeting } from '../communities/external-membership-store'
+import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
 import { eventRefOf } from '../events/event-url'
 import { linkHostOf } from './gather'
@@ -32,6 +34,7 @@ import {
   decks,
   deployments,
   events,
+  externalTalks,
   lumaEventAliases,
   relatedLinkEvents,
   relatedLinks,
@@ -466,8 +469,12 @@ export async function readEventPageOf(
   firstExternal?: MeetingTalk,
 ): Promise<LinkPage | null> {
   for (const id of await findEventIdsByKey(database, eventKeysOf(target))) {
+    // An ordinary gathering and a draft event can share the same key. Only
+    // revive an event when its distinct written key was kept by an external row.
     const fallback =
-      firstExternal && firstExternal.key === target.eventKey
+      firstExternal &&
+      firstExternal.key === target.eventKey &&
+      firstExternal.key !== target.gatherKey
         ? { target, first: firstExternal }
         : undefined
     const read = await readEventPage(database, id, viewer, fallback)
@@ -536,12 +543,50 @@ function pathOfKey(key: string, rows: readonly KeyRow[]): string | null {
 }
 
 /**
+ * The external gatherings among the links that public slides alone did not
+ * qualify. Read all of a deck's outstanding keys together (up to ten).
+ */
+async function externalPaths(database: D1Database, missing: readonly string[]) {
+  const candidates = new Map<string, string>()
+  for (const key of missing) {
+    const target = linkTargetOf(key)
+    if (target.gatherKey !== key) continue
+    candidates.set(key, '/link/' + target.rest)
+    // A root event's key drops the last slash; its page keeps that spelling.
+    if (target.eventKey && target.eventRest && target.eventKey !== key)
+      candidates.set(target.eventKey, '/link/' + target.eventRest)
+  }
+  const shown = new Map<string, string>()
+  if (!candidates.size) return shown
+  const rows = await drizzle(database)
+    .select({
+      key: externalTalks.gather_key,
+      url: externalTalks.url,
+      meetingUrl: externalTalks.meeting_url,
+    })
+    .from(externalTalks)
+    .where(
+      and(
+        inArray(externalTalks.gather_key, [...candidates.keys()]),
+        matchesStoredMeeting(sql<string>`${externalTalks.gather_key}`),
+      ),
+    )
+    .all()
+  for (const row of rows) {
+    const path = candidates.get(row.key)
+    if (!path || !readableMeetingTalk(row)) continue
+    const key = linkTargetOf(row.key).gatherKey
+    if (row.key !== key || !shown.has(key)) shown.set(key, path)
+  }
+  return shown
+}
+
+/**
  * The related links of a deck whose page of links shows, whoever is looking
  * (F29-AC29, F29-AC30, F45-AC18), each with the path of the page its slide
  * is listed on: the links to an event with a public talk, this deck's or
  * another's, and the other links, on the page of the event with the same
- * address or on the page of their key (`pathOfKey`). Two queries besides
- * the deck's own links, however many links it has.
+ * address or on the page of their key (`pathOfKey`). The remaining keys can also be pages of external slides (F45-AC39).
  */
 export async function listShownLinks(
   database: D1Database,
@@ -623,9 +668,15 @@ export async function listShownLinks(
       ),
     ]),
   )
+  const external = await externalPaths(
+    database,
+    [...keys].filter((key) => !pathsOfKeys.get(key)),
+  )
   return own.flatMap(({ linkId, eventId, key, community }) => {
     const path =
-      eventId === null ? pathsOfKeys.get(key ?? '') : pathOfEvent.get(eventId)
+      eventId === null
+        ? (pathsOfKeys.get(key ?? '') ?? external.get(key ?? ''))
+        : pathOfEvent.get(eventId)
     return path
       ? [
           {

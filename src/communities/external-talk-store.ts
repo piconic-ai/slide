@@ -5,15 +5,15 @@ import { linkTargetOf } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
 import {
-  httpUrl,
+  readableMeetingTalk,
   parseExternalTalk,
   type ExternalTalkFields,
 } from './external-talk-input'
+import { externalMeeting } from './external-meeting-store'
 import {
-  externalMeeting,
+  matchesStoredMeeting,
   meetingInCommunity,
-  meetingHost,
-} from './external-meeting-store'
+} from './external-membership-store'
 
 type AddResult =
   | { kind: 'forbidden' }
@@ -113,17 +113,10 @@ export async function listMeetingTalks(
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(
-      and(
-        gathering,
-        meetingInCommunity(externalTalks.community_id, meetingHost, key),
-      ),
-    )
+    .where(and(gathering, matchesStoredMeeting(key)))
     .orderBy(externalTalks.created_at, externalTalks.id)
     .all()
-  return rows.filter(
-    (row) => httpUrl(row.url) !== null && httpUrl(row.meetingUrl) !== null,
-  )
+  return rows.filter(readableMeetingTalk)
 }
 
 export type MeetingTalk = Awaited<ReturnType<typeof listMeetingTalks>>[number]

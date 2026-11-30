@@ -10,6 +10,7 @@ import {
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  seedDeck,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -431,7 +432,7 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
   expect(await missing.text()).toContain('この URL の集まりは、まだありません')
 })
 
-test('F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
+test('F45-AC18 F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
   const written = 'https://www.group.example/conf/?utm_source=group'
   const hosted = 'https://group.example/conf?utm_source=public'
   await db.insert(communityLinks).values({
@@ -448,8 +449,14 @@ test('F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical
     kind: 'article',
   })
   const page = '/link/group.example/conf'
+  const viewerLinks = async () =>
+    (await (await get('/@owner/article', '')).text()).match(
+      /<section class="related-links"[\s\S]*?<\/section>/u,
+    )?.[0]
   expect((await get(page, '')).status).toBe(404)
+  expect(await viewerLinks()).not.toContain('href="' + page + '"')
   expect((await post({ meetingUrl: written })).status).toBe(303)
+  expect(await viewerLinks()).toContain('href="' + page + '"')
   const mixed = await get(page, '')
   expect(mixed.status).toBe(200)
   const html = await mixed.text()
@@ -487,4 +494,32 @@ test('F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical
   expect(
     (await post({ ...over, url: 'https://slides.example/third' })).status,
   ).toBe(400)
+})
+
+test('F45-AC39 F45-AC42: Given a normal gathering with only external slides, When a draft links to its canonical address as an event, Then the public source stays the first written meeting URL', async () => {
+  await db.insert(communityLinks).values({
+    community_id: 1,
+    kind: 'web',
+    url: 'https://group.example/',
+    host: 'group.example',
+    created_at: 101,
+  })
+  const source = 'http://group.example/conf/#schedule'
+  expect((await post({ meetingUrl: source })).status).toBe(303)
+  const publicSource = async () => {
+    const page = await get('/link/group.example/conf', '')
+    expect(page.status).toBe(200)
+    return (await page.text()).match(
+      /href="([^"]+)"\s+rel="noopener nofollow ugc"/u,
+    )?.[1]
+  }
+  expect(await publicSource()).toBe(source)
+  await seedDeck(database, 'draft')
+  await seedTalkLink(database, {
+    deckId: 'draft',
+    url: 'https://group.example/conf',
+    kind: 'event',
+    title: 'Unpublished meeting',
+  })
+  expect(await publicSource()).toBe(source)
 })
