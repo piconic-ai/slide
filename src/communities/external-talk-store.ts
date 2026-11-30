@@ -253,7 +253,7 @@ export async function removeVisibleMeetingTalk(
     target.userId,
     page.url,
   ).as('rows')
-  const result = await db
+  const removed = await db
     .delete(externalTalks)
     .where(
       and(
@@ -261,6 +261,7 @@ export async function removeVisibleMeetingTalk(
         inArray(externalTalks.id, db.select({ id: rows.id }).from(rows)),
       ),
     )
-    .run()
-  return result.meta.changes === 1
+    .returning({ id: externalTalks.id })
+    .get()
+  return removed !== undefined
 }

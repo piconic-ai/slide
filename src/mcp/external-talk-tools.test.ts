@@ -12,6 +12,7 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
+import { saveExternalReport } from '../reports/external-store'
 import { callTool, connectAgent, mcpClient } from './test-connect'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -84,6 +85,22 @@ test('F46-AC23 F46-AC15: Given a community admin, When the agent adds, lists and
   expect(await list({ communityId: 2 })).toEqual([])
   expect((await remove(2, id)).error).toBe('unknown_external_talk')
   expect((await add({ url: slide.url + '#page' })).error).toBe('duplicate')
+  expect(await remove(1, id)).toEqual({ removed: true })
+  expect(await list()).toEqual([])
+})
+
+test('F46-AC23: Given a reported external slide, When its administrator removes it, Then the agent confirms removal', async () => {
+  const { id } = await add({ url: 'https://slides.example/reported' })
+  const target = { id: Number(id), pageUrl: meeting.meetingUrl }
+  expect(
+    await saveExternalReport(
+      database,
+      target,
+      'bob',
+      { reason: 'other', note: '' },
+      100,
+    ),
+  ).toBe(true)
   expect(await remove(1, id)).toEqual({ removed: true })
   expect(await list()).toEqual([])
 })
