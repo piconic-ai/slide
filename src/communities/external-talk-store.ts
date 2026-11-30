@@ -1,8 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { communityAdmins, externalTalks } from '../db/schema'
+import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
 import {
+  httpUrl,
   parseExternalTalk,
   type ExternalTalkFields,
 } from './external-talk-input'
@@ -32,7 +34,11 @@ export async function addExternalTalk(
   const normalized = normalizedUrlOf(input.url)
   const { page, key, gathering } = externalMeeting(database, input.meetingUrl)
   const admin = sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${input.communityId} AND ${communityAdmins.user_id} = ${input.addedBy})`
-  const matches = meetingInCommunity(input.communityId, input.meetingUrl, key)
+  const matches = meetingInCommunity(
+    input.communityId,
+    linkHostOf(input.meetingUrl),
+    key,
+  )
   const duplicate = sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
   const insert = db
     .insert(externalTalks)
@@ -72,4 +78,34 @@ export async function addExternalTalk(
   ])
   if (added[0]) return { kind: 'added', id: added[0].id }
   return { kind: checked[0].reason }
+}
+
+// The stored meeting URL is a serialized HTTP(S) URL without credentials.
+// Community link hosts are DNS names. Keep www. and group labels, drop a port or final dot.
+const afterScheme = sql`substr(${externalTalks.meeting_url}, instr(${externalTalks.meeting_url}, '//') + 2)`
+const authority = sql`substr(${afterScheme}, 1, instr(${afterScheme}, '/') - 1)`
+const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority} || ':', ':') - 1), '.')`
+
+export async function listMeetingTalks(
+  database: D1Database,
+  meetingUrl: string,
+) {
+  const { page, key, gathering } = externalMeeting(database, meetingUrl)
+  const rows = await drizzle(database)
+    .select({
+      url: externalTalks.url,
+      title: externalTalks.title,
+      presenter: externalTalks.presenter,
+    })
+    .from(page)
+    .crossJoin(externalTalks)
+    .where(
+      and(
+        gathering,
+        meetingInCommunity(externalTalks.community_id, meetingHost, key),
+      ),
+    )
+    .orderBy(externalTalks.created_at, externalTalks.id)
+    .all()
+  return rows.filter((row) => httpUrl(row.url) !== null)
 }

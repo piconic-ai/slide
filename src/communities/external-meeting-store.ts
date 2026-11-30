@@ -68,13 +68,13 @@ export function externalMeeting(database: D1Database, url: string) {
 /** A matching address or calendar also admits a meeting before the first local talk. */
 export const meetingInCommunity = (
   communityId: number | AnyColumn,
-  url: string,
+  host: string | SQL<string>,
   key: SQL<string>,
 ) =>
   sql`(EXISTS (SELECT 1 FROM ${communityLinks}
     LEFT JOIN ${communityFeedEvents} ON ${communityFeedEvents.link_id} = ${communityLinks.id}
     WHERE ${communityLinks.community_id} = ${communityId}
-      AND (${communityLinks.host} = ${linkHostOf(url)} OR ${communityFeedEvents.event_key} = ${key}))
+      AND (${communityLinks.host} = ${host} OR ${communityFeedEvents.event_key} = ${key}))
     OR EXISTS (SELECT 1 FROM ${events} WHERE ${events.key} = ${key} AND ${inCommunity(communityId)})
     OR EXISTS (SELECT 1 FROM ${relatedLinks} JOIN ${communityLinks}
       ON ${relatedLinks.link_host} = ${communityLinks.host}
@@ -99,7 +99,7 @@ export const externalTalkDestinations = (
     .where(
       and(
         eq(communityAdmins.user_id, userId),
-        meetingInCommunity(communities.id, url, key),
+        meetingInCommunity(communities.id, linkHostOf(url), key),
       ),
     )
     .orderBy(communities.id)
