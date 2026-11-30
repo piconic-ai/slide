@@ -21,7 +21,6 @@ import { notBlockedBy } from '../blocks/store'
 import { matchesStoredMeeting } from '../communities/external-membership-store'
 import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
-import { eventRefOf } from '../events/event-url'
 import { linkHostOf } from './gather'
 import { sanitizedUrlOf } from './sanitize'
 import type { EventCommunityView } from '../communities/community'
@@ -46,12 +45,18 @@ import { notHidden, notHiddenOf } from '../publication/takedown-store'
 import { handleSchema, type Handle } from '../share/handle'
 import {
   eventKeysOf,
+  gatheredPageKey,
   isDistinctEventKey,
   eventPagePath,
   linkTargetOf,
   type LinkTarget,
 } from './link-address'
-import { pageShown, sourceOf, type NamedEvent } from './link-heading'
+import {
+  gatheredHeading,
+  pageShown,
+  sourceOf,
+  type NamedEvent,
+} from './link-heading'
 
 /**
  * The events kept under the keys, in the order of the keys. The keys are
@@ -124,10 +129,6 @@ export const firstGatheredTitleFor = (key: SQL) => sql<string | null>`(
       WHERE le.link_id = l.id)
     AND ${notHiddenOf(titled)}
   ORDER BY l.created_at, l.rowid LIMIT 1)`
-
-export const firstGatheredTitle = firstGatheredTitleFor(
-  sql`${relatedLinks.gather_key}`,
-)
 
 /** A public slide given as a talk of an event. */
 export type EventTalk = Readonly<{
@@ -404,10 +405,7 @@ export async function readGatheredPage(
   const db = drizzle(database)
   // A written event (www. included) can outlive its last hosted talk.
   // The page at the compared URL still owns links gathered at that URL.
-  const key =
-    storedEvent && target.eventKey && target.eventRest !== target.rest
-      ? target.eventKey
-      : target.gatherKey
+  const key = gatheredPageKey(target, storedEvent !== undefined)
   const [links, rows] = await Promise.all([
     gatheredLinks(db, null)
       .where(gatheredBy([key]))
@@ -433,29 +431,26 @@ export async function readGatheredPage(
   const decksOnce = [...new Map(rows.map((row) => [row.deckId, row])).values()]
   const firstTitle =
     links.find((link) => link.linkTitle !== null)?.linkTitle ?? null
-  const event =
-    storedEvent ??
-    (firstExternal && target.eventShaped && target.eventKey
-      ? eventRefOf(target.eventKey)
-      : null)
+  const heading = gatheredHeading(
+    target,
+    key,
+    firstTitle,
+    !!firstExternal,
+    storedEvent,
+  )
   const firstUrl =
     links[0]?.href ??
     (firstExternal ? sanitizedUrlOf(firstExternal.meetingUrl) : key)
-  const source = event
-    ? sourceOf({ kind: 'event', event, firstLinkHost: linkHostOf(firstUrl) })
-    : sourceOf({ kind: 'link', firstLinkUrl: firstUrl })
+  const source =
+    storedEvent || (firstExternal && target.eventShaped)
+      ? sourceOf({
+          kind: 'event',
+          event: heading,
+          firstLinkHost: linkHostOf(firstUrl),
+        })
+      : sourceOf({ kind: 'link', firstLinkUrl: firstUrl })
   return {
-    event: event
-      ? { id: null, name: null, ...event, firstTitle }
-      : {
-          id: null,
-          service: 'web',
-          ref: '',
-          host: new URL(key).host,
-          url: key,
-          name: null,
-          firstTitle,
-        },
+    event: { id: storedEvent?.id ?? null, ...heading },
     source,
     talks: talkSchema.array().parse(decksOnce),
     // Only an event's group is offered a community (F45-AC27).

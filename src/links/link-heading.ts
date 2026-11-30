@@ -1,5 +1,6 @@
-import { sourceUrlOf, type EventService } from '../events/event-url'
+import { eventRefOf, sourceUrlOf, type EventService } from '../events/event-url'
 import type { Lang } from '../site/i18n'
+import type { LinkTarget } from './link-address'
 
 /** The parts of an event its heading and its way out are made of. */
 export type NamedEvent = Readonly<{
@@ -16,6 +17,29 @@ export type NamedEvent = Readonly<{
    */
   firstTitle: string | null
 }>
+
+/** The heading of a gathering with no public event link. */
+export function gatheredHeading(
+  target: LinkTarget,
+  key: string,
+  firstTitle: string | null,
+  hasExternal: boolean,
+  storedEvent?: Omit<NamedEvent, 'firstTitle'>,
+): NamedEvent {
+  const event =
+    storedEvent ??
+    (hasExternal && target.eventShaped && target.eventKey
+      ? eventRefOf(target.eventKey)
+      : null)
+  return {
+    service: event?.service ?? 'web',
+    ref: event?.ref ?? '',
+    host: event?.host ?? new URL(key).host,
+    url: event?.url ?? key,
+    name: storedEvent?.name ?? null,
+    firstTitle,
+  }
+}
 
 const SERVICE_NAMES: Readonly<Record<Exclude<EventService, 'web'>, string>> = {
   connpass: 'connpass',

@@ -13,10 +13,9 @@ import {
   relatedLinks,
 } from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
-import { isDistinctEventKey, linkTargetOf } from '../links/link-address'
-import { firstGatheredTitle, firstPublicTitle } from '../links/link-page-store'
+import { linkTargetOf } from '../links/link-address'
+import { readMeetingHeadings } from './meeting-headings-store'
 import { communityExternalTalks } from './external-community-store'
-import { EVENT_SERVICES, eventRefOf } from '../events/event-url'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -115,18 +114,11 @@ const talkRow = z.union([
   z.object({
     eventId: z.number().int(),
     eventKey: z.string(),
-    service: z.enum(EVENT_SERVICES),
-    ref: z.string(),
-    host: z.string(),
-    url: z.string(),
-    name: z.string().nullable(),
-    firstTitle: z.string().nullable(),
     ...slideColumns,
   }),
   z.object({
     eventId: z.null(),
     gatherKey: z.string().nullable(),
-    firstTitle: z.string().nullable(),
     ...slideColumns,
   }),
 ])
@@ -152,14 +144,7 @@ async function listTalkRows(
       ).mapWith(Boolean),
       eventId: events.id,
       eventKey: events.key,
-      service: events.service,
-      ref: events.ref,
-      host: events.host,
-      url: events.url,
-      name: events.name,
       gatherKey: relatedLinks.gather_key,
-      firstTitle: sql<string | null>`CASE WHEN ${events.id} IS NULL
-        THEN ${firstGatheredTitle} ELSE ${firstPublicTitle} END`,
       deckId: decks.id,
       handle: accounts.handle,
       slug: decks.slug,
@@ -205,51 +190,22 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
   coverPath: row.coverPath,
 })
 
-/**
- * What a row's link is listed as: its event, or, for another kind, the page
- * its key leads to. Null for a key no page is found by (kept before keys
- * were, or one the path of a page does not lead back to).
- */
-function linkOf(
-  row: TalkRow,
-): Omit<CommunityLink, 'talks' | 'externalTalks'> | null {
-  if (row.eventId !== null) {
-    const { service, ref, host, url, name, firstTitle } = row
-    return { eventId: row.eventId, service, ref, host, url, name, firstTitle }
-  }
-  const url = row.gatherKey
-  if (url === null || linkTargetOf(url).gatherKey !== url) return null
-  return {
-    eventId: null,
-    service: 'web',
-    ref: '',
-    host: new URL(url).host,
-    url,
-    name: null,
-    firstTitle: row.firstTitle,
-  }
+type Meeting = {
+  talks: Map<string, CommunityTalk>
+  externalTalks: Awaited<ReturnType<typeof communityExternalTalks>>
+  firstAt: number
 }
 
-// A public event takes precedence over an article sharing its URL. Of events
-// with no public slides, only a distinct written event keeps its saved name.
-function externalMeetingHeading(
-  talk: Awaited<ReturnType<typeof communityExternalTalks>>[number],
-) {
-  const target = linkTargetOf(talk.key)
-  const storedUrl =
-    talk.publicEvent || isDistinctEventKey(target, talk.key)
-      ? talk.eventUrl
-      : null
-  const eventUrl = storedUrl ?? (target.eventShaped ? talk.key : null)
-  const event = eventUrl ? eventRefOf(eventUrl) : null
-  return {
-    service: event?.service ?? 'web',
-    host: event?.host ?? new URL(talk.key).host,
-    ref: event?.ref ?? '',
-    url: storedUrl ?? event?.url ?? talk.key,
-    name: storedUrl ? talk.name : null,
-    firstTitle: talk.publicEvent ? talk.eventTitle : talk.gatheredTitle,
+function meetingAt(meetings: Map<string, Meeting>, key: string, at: number) {
+  const page = new URL(key).href
+  const existing = meetings.get(page)
+  if (existing) {
+    existing.firstAt = Math.min(existing.firstAt, at)
+    return existing
   }
+  const meeting: Meeting = { talks: new Map(), externalTalks: [], firstAt: at }
+  meetings.set(page, meeting)
+  return meeting
 }
 
 /**
@@ -269,56 +225,38 @@ export async function readCommunityTalks(
   }>
 > {
   const publicRows = await listTalkRows(database, communityId, viewer)
-  // Membership comes from public links even when their author is muted. Only
-  // the reader's visible slides contribute cards or counts (F30-AC38).
-  const hostedKeys = publicRows
-    .map((row) => (row.eventId === null ? row.gatherKey : row.eventKey))
-    .filter((key) => key !== null)
-  const rows = publicRows.filter((row) => row.visible)
-  type Entry = Omit<CommunityLink, 'talks' | 'externalTalks'> & {
-    talks: Map<string, CommunityTalk>
-    externalTalks: CommunityLink['externalTalks'][number][]
-    firstAt: number
+  const meetings = new Map<string, Meeting>()
+  const hostedKeys = new Set<string>()
+  const slides = new Map<string, CommunityTalk>()
+  for (const row of publicRows) {
+    if (row.visible) slides.set(row.deckId, talkOf(row))
+    const key = row.eventId === null ? row.gatherKey : row.eventKey
+    if (!key) continue
+    hostedKeys.add(key)
+    if (row.eventId === null && linkTargetOf(key).gatherKey !== key) continue
+    if (row.visible)
+      meetingAt(meetings, key, row.publishedAt).talks.set(
+        row.deckId,
+        talkOf(row),
+      )
   }
-  const byPage = new Map<string, Entry>()
-  for (const row of rows) {
-    const link = linkOf(row)
-    if (!link) continue
-    const key = row.eventId === null ? link.url : row.eventKey
-    const page = new URL(key).href
-    const entry = byPage.get(page) ?? {
-      ...link,
-      talks: new Map(),
-      externalTalks: [],
-      firstAt: row.publishedAt,
-    }
-    entry.firstAt = Math.min(entry.firstAt, row.publishedAt)
-    // Two links of one slide with one key (`t=30`, `t=60`) list it once.
-    entry.talks.set(row.deckId, talkOf(row))
-    byPage.set(page, entry)
-  }
-  const external = await communityExternalTalks(database, communityId, [
-    ...new Set(hostedKeys),
-  ])
-  for (const talk of external) {
-    const page = new URL(talk.key).href
-    const current = byPage.get(page)
-    const entry: Entry = current?.externalTalks.length
-      ? current
-      : {
-          ...externalMeetingHeading(talk),
-          eventId: current?.eventId ?? null,
-          talks: current?.talks ?? new Map<string, CommunityTalk>(),
-          externalTalks: [],
-          firstAt: current?.firstAt ?? talk.createdAt,
-        }
-    entry.firstAt = Math.min(entry.firstAt, talk.createdAt)
-    entry.externalTalks.push(talk)
-    byPage.set(page, entry)
-  }
-  const links = [...byPage.values()].map((entry) => ({
-    ...entry,
-    talks: [...entry.talks.values()],
+  // Public links establish membership even when the reader muted their author.
+  for (const talk of await communityExternalTalks(database, communityId, [
+    ...hostedKeys,
+  ]))
+    meetingAt(meetings, talk.key, talk.createdAt).externalTalks.push(talk)
+
+  const headings = await readMeetingHeadings(
+    database,
+    [...meetings].map(([page, meeting]) => ({
+      page,
+      firstExternalKey: meeting.externalTalks[0]?.key,
+    })),
+  )
+  const links = [...meetings].map(([page, meeting]) => ({
+    ...headings.get(page)!,
+    ...meeting,
+    talks: [...meeting.talks.values()],
   }))
   links.sort(
     (a, b) =>
@@ -326,9 +264,5 @@ export async function readCommunityTalks(
       (b.eventId ?? 0) - (a.eventId ?? 0) ||
       (a.url < b.url ? -1 : 1),
   )
-  // A slide with several links comes once a row; it is listed once.
-  const slides = [
-    ...new Map(rows.map((row) => [row.deckId, talkOf(row)])).values(),
-  ]
-  return { links, slides }
+  return { links, slides: [...slides.values()] }
 }
