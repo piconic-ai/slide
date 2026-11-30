@@ -7,6 +7,7 @@ import {
   asc,
   desc,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
@@ -308,6 +309,24 @@ export async function findShownEventUrl(
     publicTalks(db, null).where(ofEvent(eventId)).limit(1).get(),
   ])
   return event && talk ? event.url : null
+}
+
+// A scalar subquery for choosing an event page inside a guarded write.
+export function shownEventKey(database: D1Database, key: string) {
+  const db = drizzle(database)
+  return db
+    .select({ key: events.key })
+    .from(events)
+    .where(
+      and(
+        eq(events.key, key),
+        exists(
+          publicTalks(db, null).where(
+            eq(relatedLinkEvents.event_id, events.id),
+          ),
+        ),
+      ),
+    )
 }
 
 /**

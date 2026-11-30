@@ -1,0 +1,49 @@
+import { expect, test } from 'vitest'
+import { parseExternalTalk } from './external-talk-input'
+
+const fields = {
+  meetingUrl: 'https://group.example/nov',
+  url: 'http://speaker.example/talk',
+  title: 'Talk',
+  presenter: '',
+}
+
+test('F46-AC5: Given an external slide, When its URL is checked, Then only HTTP(S) without credentials is accepted', () => {
+  for (const url of ['http://abc.example/path', 'https://abc.example/path']) {
+    expect(parseExternalTalk({ ...fields, url })).toMatchObject({
+      ok: true,
+      value: { url },
+    })
+  }
+  for (const url of [
+    'text',
+    'ftp://example.net/t',
+    'https://who:pass@example.net/t',
+    'https://:pass@example.net/',
+  ]) {
+    expect(parseExternalTalk({ ...fields, url })).toEqual({
+      ok: false,
+      reason: 'url',
+    })
+  }
+})
+
+test('F46-AC6: Given a required title and an optional presenter, When checking their lengths, Then 100 and 50 Unicode characters respectively fit', () => {
+  expect(parseExternalTalk(fields).ok).toBe(true)
+  expect(
+    parseExternalTalk({
+      ...fields,
+      title: '😀'.repeat(100),
+      presenter: '😀'.repeat(50),
+    }).ok,
+  ).toBe(true)
+  for (const title of ['', '  ', '😀'.repeat(101)])
+    expect(parseExternalTalk({ ...fields, title })).toEqual({
+      ok: false,
+      reason: 'title',
+    })
+  expect(parseExternalTalk({ ...fields, presenter: '😀'.repeat(51) })).toEqual({
+    ok: false,
+    reason: 'presenter',
+  })
+})
