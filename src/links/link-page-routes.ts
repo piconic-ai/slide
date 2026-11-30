@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { listMeetingTalks } from '../communities/external-talk-store'
 import { externalTalkDestinations } from '../communities/external-meeting-store'
 import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
@@ -151,6 +152,12 @@ async function shownPage(
   const { community } = read
   // The oldest outgoing link on a gathered page can point to a separate event.
   const meetingUrl = read.event.id === null ? read.event.url : read.source
+  const [externalTalks, addTo] = await Promise.all([
+    listMeetingTalks(c.env.DB, meetingUrl),
+    viewer && community
+      ? externalTalkDestinations(c.env.DB, viewer, meetingUrl)
+      : [],
+  ])
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
   return show(c, target, {
@@ -159,10 +166,8 @@ async function shownPage(
       {
         ...read,
         meetingUrl,
-        addTo:
-          viewer && community
-            ? await externalTalkDestinations(c.env.DB, viewer, meetingUrl)
-            : [],
+        externalTalks,
+        addTo,
         community: community && {
           ...community,
           href: communityHref(community.handle),

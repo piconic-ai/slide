@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -111,7 +112,7 @@ test('F46-AC2: Given a visitor or a non-admin, When opening either entry, the fo
   expect(await db.select().from(externalTalks)).toHaveLength(0)
 })
 
-test('F46-AC1: Given a gathered page and a separate event at its oldest link, When adding the same slide from each page, Then each row belongs to the page where the administrator started', async () => {
+test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest link, When adding the same slide from each page, Then each row belongs to the page where the administrator started', async () => {
   const written = 'https://www.group.example/conf'
   await db.insert(communityLinks).values({
     community_id: 1,
@@ -142,12 +143,21 @@ test('F46-AC1: Given a gathered page and a separate event at its oldest link, Wh
       /name="meetingUrl"[^>]*value="([^"]+)"/u,
     )?.[1]
     expect(meeting).toBeDefined()
-    expect((await post({ meetingUrl: meeting! })).status).toBe(303)
+    expect(
+      (await post({ meetingUrl: meeting!, title: 'Title for ' + key })).status,
+    ).toBe(303)
     const saved = await db
       .select({ key: externalTalks.gather_key })
       .from(externalTalks)
       .orderBy(externalTalks.id)
     expect(saved.at(-1)?.key).toBe(key)
+  }
+  for (const key of keys) {
+    const html = await (
+      await get('/link/' + key.slice('https://'.length), '')
+    ).text()
+    expect(html).toContain('Title for ' + key)
+    expect(html.match(/Title for /gu)).toHaveLength(1)
   }
 })
 
@@ -247,3 +257,99 @@ test('F46-AC7 F46-AC8: Given a duplicate URL or a full gathering, When submitted
     await (await post({ url: 'https://talk.example/new' })).text(),
   ).toContain('100 本')
 })
+
+test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reader opens the page, Then the separate counts and text rows follow the hosted slide in saved order without fetching', async () => {
+  await seedPublic(database, 'hosted', 100, 'Hosted slide')
+  await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
+  expect(
+    await (await get('/link/connpass.com/event/123', '')).text(),
+  ).not.toContain('id="external-talks"')
+  for (const title of ['First', 'Second', 'Earlier']) {
+    expect(
+      (await post({ title, url: 'https://slides.example/' + title })).status,
+    ).toBe(303)
+  }
+  await db.update(externalTalks).set({ created_at: 100 })
+  await db
+    .update(externalTalks)
+    .set({ created_at: 50 })
+    .where(eq(externalTalks.title, 'Earlier'))
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  try {
+    for (const cookie of ['', owner]) {
+      const html = await (
+        await get('/link/connpass.com/event/123', cookie)
+      ).text()
+      expect(html).toMatch(/スライド\s*<span class="event-talks-count">1 本/)
+      expect(html).toMatch(
+        /外部のスライド\s*<span class="event-talks-count">3 本/,
+      )
+      const rows = html
+        .slice(html.indexOf('id="external-talks"'))
+        .split('</section>')[0]!
+      expect(html.indexOf('Hosted slide')).toBeLessThan(
+        html.indexOf('id="external-talks"'),
+      )
+      expect(rows).toMatch(/Earlier[\s\S]+First[\s\S]+Second/u)
+      expect(rows).toContain('&lt;Presenter&gt;')
+      expect(rows).toContain('slides.example</span>')
+      expect(rows).not.toContain('<img')
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    fetch.mockRestore()
+  }
+})
+
+test.each(['unlink', 'delete'])(
+  'F46-AC20: Given two communities sharing an event, When %s removes the adding community’s match, Then only its own row disappears for readers and admins',
+  async (change) => {
+    await seedCommunity(database, {
+      id: 2,
+      handle: 'second',
+      links: ['https://second.connpass.com/'],
+    })
+    await seedPublic(database, 'hosted', 100, 'Hosted slide')
+    const secondMeeting = 'https://second.connpass.com/event/123/'
+    await seedTalkLink(database, { deckId: 'hosted', url: secondMeeting })
+    expect((await post()).status).toBe(303)
+    const second = await server.fetch(
+      new Request(TEST_ORIGIN + '/communities/2/external-talks/new', {
+        method: 'POST',
+        headers: { Origin: TEST_ORIGIN, Cookie: owner },
+        body: new URLSearchParams({
+          ...fields,
+          meetingUrl: secondMeeting,
+          title: 'Other external slide',
+          url: 'https://slides.example/other',
+        }),
+      }),
+      env,
+    )
+    expect(second.status).toBe(303)
+    const page = '/link/connpass.com/event/123'
+    expect(await (await get(page, '')).text()).toContain('&lt;Talk&gt;')
+    if (change === 'unlink')
+      await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
+    else {
+      const deleted = await server.fetch(
+        new Request(TEST_ORIGIN + '/communities/1/delete', {
+          method: 'POST',
+          headers: { Origin: TEST_ORIGIN, Cookie: owner },
+          body: new URLSearchParams({ confirm: 'team' }),
+        }),
+        env,
+      )
+      expect(deleted.status).toBe(303)
+    }
+    for (const cookie of ['', owner]) {
+      const html = await (await get(page, cookie)).text()
+      expect(html).toContain('Hosted slide')
+      expect(html).toContain('Other external slide')
+      expect(html).toMatch(
+        /外部のスライド\s*<span class="event-talks-count">1 本/u,
+      )
+      expect(html).not.toContain('&lt;Talk&gt;')
+    }
+  },
+)

@@ -7,7 +7,7 @@ export type ExternalTalkFields = Readonly<{
   presenter: string
 }>
 
-const httpUrl = (value: string) => {
+export const httpUrl = (value: string) => {
   const url = URL.parse(value.trim())
   return url &&
     (url.protocol === 'https:' || url.protocol === 'http:') &&

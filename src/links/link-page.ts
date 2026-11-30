@@ -1,5 +1,6 @@
 import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
+import type { ExternalTalkFields } from '../communities/external-talk-input'
 import { externalAddLink } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
@@ -11,6 +12,7 @@ import { linkCheckPrompt, linkCheckTrigger } from '../share/link-check'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf, type Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
+import { siteNameOf } from './link'
 import { headingOf, sourceLinkTextOf, type NamedEvent } from './link-heading'
 import type { EventTalk } from './link-page-store'
 
@@ -18,6 +20,7 @@ const text = messages({
   ja: {
     cover: (name: string) => `${name} のカバー画像`,
     talks: 'スライド',
+    externalTalks: '外部のスライド',
     count: (count: number) => `${count} 本`,
     noCommunity: 'このグループのコミュニティはまだありません',
     create: '作る',
@@ -25,6 +28,7 @@ const text = messages({
   en: {
     cover: (name: string) => `Cover image of ${name}`,
     talks: 'Slides',
+    externalTalks: 'External slides',
     count: (count: number) => `${count}`,
     noCommunity: 'This group has no community yet',
     create: 'Create',
@@ -40,6 +44,10 @@ export type LinkPageView = Readonly<{
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
+  externalTalks: readonly Pick<
+    ExternalTalkFields,
+    'url' | 'title' | 'presenter'
+  >[]
   talks: readonly EventTalk[]
   /** The hosts the links of the talks were written with. */
   linkHosts: ReadonlySet<string>
@@ -100,6 +108,34 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
           <a href="${view.community.href}">${view.community.name}</a>
         </p>`
 
+const externalSection = (talks: LinkPageView['externalTalks'], lang: Lang) => {
+  if (talks.length === 0) return ''
+  const t = text[lang]
+  return html`<section class="event-talks" aria-labelledby="external-talks">
+    <h2 id="external-talks">
+      ${t.externalTalks}
+      <span class="event-talks-count">${t.count(talks.length)}</span>
+    </h2>
+    <ul class="link-rows">
+      ${talks.map(
+        (talk) =>
+          html`<li class="link-row">
+            <a
+              class="link-row-body"
+              href="${talk.url}"
+              rel="noopener nofollow ugc"
+              ${linkCheckTrigger()}
+            >
+              <span>${talk.title}</span>
+              ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
+              <span class="link-row-site">${siteNameOf(talk.url)}</span>
+            </a>
+          </li>`,
+      )}
+    </ul>
+  </section>`
+}
+
 /**
  * The page of the links to one address: the community it is in, the
  * heading, the way to the address's own page, which is never fetched and
@@ -137,6 +173,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           'event-talks',
         )}
       </section>
+      ${externalSection(view.externalTalks, lang)}
     </div>
     ${linkCheckPrompt(lang)}`
 }

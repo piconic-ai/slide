@@ -222,7 +222,7 @@ test('F46-AC1: Given a public event already in the community, When its admin add
 const add = (meetingUrl: string, url: string) =>
   addExternalTalk(database, { ...input, meetingUrl, url })
 
-test('F46-AC7 F46-AC8: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
+test('F46-AC7 F46-AC8 F46-AC10: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
   const aliasKey = 'https://luma.com/event/evt-late'
   const eventKey = 'https://luma.com/late-name'
   const [feed] = await db
@@ -263,6 +263,19 @@ test('F46-AC7 F46-AC8: Given 99 talks saved under a Luma ID, When the feed later
     { key: aliasKey, total: 99 },
     { key: eventKey, total: 1 },
   ])
+  const env = testEnv(platform.env)
+  await signIn(env)
+  await seedPublic(database, 'named', 100, 'Named meeting')
+  await seedTalkLink(database, { deckId: 'named', url: eventKey })
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + '/link/luma.com/late-name'),
+    env,
+  )
+  const html = await response.text()
+  expect(html).toContain('https://slides.example/late/0"')
+  expect(html).toMatch(
+    /外部のスライド\s*<span class="event-talks-count">100 本/u,
+  )
 })
 
 test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity', async () => {

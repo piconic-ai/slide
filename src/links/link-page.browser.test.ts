@@ -3,6 +3,8 @@ import { chromium, type Browser } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { applyMigrations } from '../db/test-migrations'
 import { eventRefOf } from '../events/event-url'
 import {
@@ -234,3 +236,46 @@ test.each([1280, 375])(
   },
   20000,
 )
+
+test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When clicked, Then the row fits and the existing confirmation shows its destination', async () => {
+  const meetingUrl = 'https://group.example/meet'
+  const url = 'https://slides.example/external'
+  await seedCommunity(env.DB, {
+    id: 41,
+    handle: 'reader',
+    links: ['https://group.example/'],
+  })
+  await seedTalkLink(env.DB, { deckId: 'talk-3', url: meetingUrl })
+  expect(
+    (
+      await addExternalTalk(env.DB, {
+        meetingUrl,
+        url,
+        title: LONG,
+        presenter: 'p'.repeat(50),
+        communityId: 41,
+        addedBy: OWNER_ID,
+        playerUrl: null,
+        now: 5,
+      })
+    ).kind,
+  ).toBe('added')
+  const path = linkPagePath(meetingUrl)
+  const { page } = await open(path, { width: 375 })
+  const row = page
+    .getByRole('region', { name: /外部のスライド/ })
+    .getByRole('link', { name: new RegExp(LONG) })
+  expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  )
+  await row.click()
+  const dialog = page.getByRole('dialog')
+  await expect.poll(() => dialog.isVisible(), SETTLE).toBe(true)
+  expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(url)
+  expect(
+    await dialog.getByRole('link', { name: '開く' }).getAttribute('href'),
+  ).toBe(url)
+  expect(page.url()).toBe(TEST_ORIGIN + path)
+  await page.close()
+})
