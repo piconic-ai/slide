@@ -74,8 +74,8 @@ export default defineArticle({
             the form from the gathering’s page, this field is already filled in.
           </li>
           <li>
-            Enter the “Slide URL” and “Title”. You can also add the presenter’s
-            name and a link to their own post announcing the talk.
+            Enter the “Slide URL” and “Title”. “Presenter” is optional. You can
+            also add a link to the presenter’s own post announcing the talk.
           </li>
           <li>
             To let readers view Speaker Deck slides on the gathering’s page,
