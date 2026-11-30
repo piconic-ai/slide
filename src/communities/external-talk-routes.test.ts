@@ -1075,8 +1075,12 @@ test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds 
   )
   expect((await db.select().from(externalTalks).get())!.player_url).toBe(next)
   const meeting = await get('/link/connpass.com/event/123', '')
-  expect(meeting.headers.get('Content-Security-Policy')).toMatch(
-    /; frame-src https:\/\/speakerdeck\.com https:\/\/www\.docswell\.com$/u,
+  expect(
+    meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
+  ).toBe(
+    'https://speakerdeck.com https://www.docswell.com ' +
+      TEST_ORIGIN +
+      '/embed/external-talk/',
   )
   expect(await meeting.text()).not.toContain('copied title')
   const community = await get('/@team', '')

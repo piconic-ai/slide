@@ -309,7 +309,8 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
     ['Docswell', 'http://docswell.com/s/person/ZPG341-talk', null],
     ['Speaker Deck', 'https://speakerdeck.com/person/talk', speaker],
     ['No player', 'https://speakerdeck.com/person/pending', null],
-    ['Wrong service', 'https://slides.example/other', speaker],
+    ['Custom HTML', 'https://talks.openwebconf.org/slides/', null],
+    ['Download', 'https://talks.openwebconf.org/slides.pdf', null],
     ['Invalid stored URL', 'https://speakerdeck.com/person/bad', docs],
     ['Unknown Docswell URL', 'https://www.docswell.com/about', docs],
   ] as const) {
@@ -336,7 +337,14 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
   const section = page.getByRole('region', { name: /外部のスライド/ })
   expect(
     await section.getByRole('button', { name: 'ここで見る' }).count(),
-  ).toBe(2)
+  ).toBe(3)
+  expect(
+    await section
+      .getByRole('listitem')
+      .filter({ hasText: 'Custom HTML' })
+      .getByRole('button', { name: 'ここで見る' })
+      .getAttribute('data-external-player'),
+  ).toMatch(/^\/embed\/external-talk\/\d+$/u)
   expect(await section.locator('iframe').count()).toBe(0)
   expect(
     await page

@@ -10,7 +10,8 @@ import {
   reportTitle,
 } from './pages'
 import { parseReport } from './report'
-import { readReportableTalk, saveExternalReport } from './external-store'
+import { readPublicExternalTalk } from '../communities/public-external-talk-store'
+import { saveExternalReport } from './external-store'
 
 export const externalReportForms = new Hono<{ Bindings: Env }>()
 const path = '/external/:id{[1-9][0-9]*}'
@@ -23,7 +24,7 @@ externalReportForms.on(['GET', 'POST'], path, async (c) => {
   const owner = await currentOwner(c)
   if (!owner)
     return renderPage(c, title, reportSignInBody(c.req.path, lang), 401)
-  const talk = await readReportableTalk(c.env.DB, id)
+  const talk = await readPublicExternalTalk(c.env.DB, id)
   if (!talk) return c.notFound()
   if (c.req.method === 'GET' && c.req.query('result') === 'received')
     return renderPage(c, title, externalReportReceivedBody(talk, lang))

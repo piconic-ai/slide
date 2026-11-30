@@ -35,6 +35,7 @@ import { recordFrom } from '../metrics/record-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
 import { eventRoutes } from '../events/routes'
+import { externalViewerRoutes } from '../communities/external-viewer-routes'
 import { linkPageRoutes } from '../links/link-page-routes'
 import { communityForms } from '../communities/routes'
 import { communityListRoutes } from '../communities/list-routes'
@@ -186,6 +187,7 @@ app.route('/', evictRoutes)
 app.route('/', shareRoutes)
 app.route('/', eventRoutes)
 app.route('/', linkPageRoutes)
+app.route('/', externalViewerRoutes)
 app.route('/', communityForms)
 app.route('/', communityListRoutes)
 app.route('/', communityEditForms)

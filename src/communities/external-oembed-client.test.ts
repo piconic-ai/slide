@@ -1,0 +1,453 @@
+import { expect, test, vi } from 'vitest'
+import { resolve4, resolve6 } from 'node:dns/promises'
+vi.mock('node:dns/promises', () => ({ resolve4: vi.fn(), resolve6: vi.fn() }))
+import { discoverExternalPlayer } from './external-oembed-client'
+
+const publicOrigin = 'https://slide.example'
+const contentOrigin = 'https://content.example'
+const page = 'https://talks.example/deck/'
+const endpoint = 'https://talks.example/deck/info.json'
+const player = 'https://players.example/view'
+const html = (source: string, headers: Record<string, string> = {}) =>
+  new Response(source, {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', ...headers },
+  })
+const json = () =>
+  Response.json({
+    version: '1.0',
+    type: 'rich',
+    html: `<iframe src="${player}"></iframe>`,
+  })
+const addresses = async () => ['1.1.1.1']
+const discovery = (
+  fetch: (req: Request) => Promise<Response>,
+  lookup: (hostname: string) => Promise<string[]> = addresses,
+) =>
+  discoverExternalPlayer(page, publicOrigin, contentOrigin, {
+    fetch,
+    addresses: lookup,
+  })
+const link =
+  '<link rel="alternate" type="application/json+oembed" href="info.json">'
+const redirect = (to: string) =>
+  new Response(null, { status: 302, headers: { Location: to } })
+
+test('F46-AC30: Given an external HTML slide with a discoverable player, When reading after a redirect, Then only its page and JSON are requested and the frame URL is returned', async () => {
+  const requests: string[] = []
+  const result = await discovery(async (request) => {
+    requests.push(request.url)
+    expect(request.redirect).toBe('manual')
+    expect([...request.headers.keys()]).toEqual(['accept'])
+    if (request.url === page) return redirect('/new/deck/')
+    if (request.url.endsWith('/new/deck/'))
+      return html(link + ' '.repeat(140000))
+    return json()
+  })
+  expect(result).toEqual({
+    sourceUrl: 'https://talks.example/new/deck/',
+    playerUrl: player,
+  })
+  expect(requests).toEqual([
+    page,
+    'https://talks.example/new/deck/',
+    'https://talks.example/new/deck/info.json',
+  ])
+})
+
+test('F46-AC30: Given an HTTP Link header, When the reader opens a slide, Then the advertised endpoint works without markup in its body', async () => {
+  const send = vi.fn(async (req: Request) =>
+    req.url === page
+      ? html('', {
+          Link: '<info.json>; rel=alternate; type="application/json+oembed"',
+        })
+      : json(),
+  )
+  expect(await discovery(send)).toEqual({ sourceUrl: page, playerUrl: player })
+  expect(send.mock.calls.map(([request]) => request.url)).toEqual([
+    page,
+    endpoint,
+  ])
+})
+
+test('F46-AC30: Given a missing or unsuitable response, When resolving the player, Then discovery falls back', async () => {
+  for (const response of [
+    new Response('not found', { status: 404 }),
+    new Response(new Uint8Array([42])),
+    html('<title>No player</title>'),
+  ]) {
+    expect(await discovery(async () => response)).toEqual({
+      sourceUrl: page,
+      playerUrl: null,
+    })
+  }
+  for (const response of [
+    new Response('not json'),
+    Response.json({ type: 'link' }),
+    new Response(' '.repeat(70000)),
+    Response.json({
+      type: 'rich',
+      html: '<iframe src="https://slide.example"></iframe>',
+    }),
+  ]) {
+    expect(
+      await discovery(async (req) =>
+        req.url === page ? html(link) : response,
+      ),
+    ).toEqual({ sourceUrl: page, playerUrl: null })
+  }
+})
+
+test('F46-AC30: Given an extensionless PDF or other explicitly non-HTML response, When resolving a viewer, Then neither the file nor a player is framed', async () => {
+  for (const type of [
+    'application/pdf',
+    'image/png',
+    'text/plain; charset=utf-8',
+  ]) {
+    expect(
+      await discovery(
+        async () =>
+          new Response(new Uint8Array(), { headers: { 'Content-Type': type } }),
+      ),
+    ).toEqual({ sourceUrl: null, playerUrl: null })
+  }
+})
+
+test('F46-AC30: Given nonpublic DNS, a service redirect or excessive redirects, When fetching, Then lookup stops before the refused request', async () => {
+  const send = vi.fn(async () => html(''))
+  expect(await discovery(send, async () => [])).toEqual({
+    sourceUrl: page,
+    playerUrl: null,
+  })
+  expect(await discovery(send, async () => ['1.1.1.1', '127.0.0.1'])).toEqual({
+    sourceUrl: null,
+    playerUrl: null,
+  })
+  expect(send).not.toHaveBeenCalled()
+  const local = vi.fn(async () => redirect('https://content.example/private'))
+  expect(await discovery(local)).toEqual({ sourceUrl: null, playerUrl: null })
+  expect(local).toHaveBeenCalledTimes(1)
+  const moving = vi.fn(async () => redirect('/next'))
+  expect(await discovery(moving)).toEqual({ sourceUrl: page, playerUrl: null })
+  expect(moving).toHaveBeenCalledTimes(4)
+})
+
+test('F46-AC30: Given a stalled provider, When the time budget expires, Then its request is aborted and the reader gets a fallback', async () => {
+  vi.useFakeTimers()
+  try {
+    const pending = vi.fn(
+      (request: Request) =>
+        new Promise<Response>((_, reject) =>
+          request.signal.addEventListener('abort', () =>
+            reject(new Error('aborted')),
+          ),
+        ),
+    )
+    const result = discovery(pending)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({ sourceUrl: page, playerUrl: null })
+    expect(pending.mock.calls[0][0].signal.aborted).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F46-AC30: Given an XML-only provider, When its HTML or HTTP header advertises an endpoint, Then the iframe in the XML response can be opened', async () => {
+  const xmlHeader = '<info.xml>; rel=alternate; type="text/xml+oembed"'
+  for (const pageResponse of [
+    html('<link rel="alternate" type="text/xml+oembed" href="info.xml">'),
+    html('', { Link: xmlHeader }),
+  ]) {
+    const send = vi.fn(async (req: Request) =>
+      req.url === page
+        ? pageResponse
+        : new Response(
+            `<oembed><type>rich</type><html><![CDATA[<iframe src="${player}"></iframe>]]></html></oembed>`,
+            { headers: { 'Content-Type': 'text/xml' } },
+          ),
+    )
+    expect(await discovery(send)).toEqual({
+      sourceUrl: page,
+      playerUrl: player,
+    })
+    expect(send.mock.calls.map(([request]) => request.url)).toEqual([
+      page,
+      'https://talks.example/deck/info.xml',
+    ])
+  }
+  const send = vi.fn(async (req: Request) =>
+    req.url === page ? html(link, { Link: xmlHeader }) : json(),
+  )
+  expect(await discovery(send)).toEqual({ sourceUrl: page, playerUrl: player })
+  expect(send.mock.calls.map(([request]) => request.url)).toEqual([
+    page,
+    endpoint,
+  ])
+})
+
+test('F46-AC30: Given a public host with records in only one family, When the Worker resolves the default transport, Then it can discover the player and other DNS failures stop the request', async () => {
+  vi.mocked(resolve4).mockResolvedValue(['1.1.1.1'])
+  vi.mocked(resolve6).mockRejectedValue(
+    Object.assign(new Error('No AAAA records'), { code: 'ENOTFOUND' }),
+  )
+  const send = vi.fn(async (req: Request) =>
+    req.url === page ? html(link) : json(),
+  )
+  vi.stubGlobal('fetch', send)
+  try {
+    expect(
+      await discoverExternalPlayer(page, publicOrigin, contentOrigin),
+    ).toEqual({ sourceUrl: page, playerUrl: player })
+    expect(send).toHaveBeenCalledTimes(2)
+    vi.mocked(resolve4).mockRejectedValue(new Error('Network unavailable'))
+    expect(
+      await discoverExternalPlayer(page, publicOrigin, contentOrigin),
+    ).toEqual({ sourceUrl: page, playerUrl: null })
+    expect(send).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test.each([
+  ['https://published.example/talk/', '#/7'],
+  ['https://published.example/talk/#/first', '#/first'],
+  ['https://published.example/talk/#', '#'],
+])(
+  'F46-AC30: Given a published deck redirect to %s, When the provider has no player, Then its final public source keeps the redirect fragment %s',
+  async (location, fragment) => {
+    const send = vi.fn(async (request: Request) =>
+      request.url === page
+        ? redirect(location)
+        : html('<title>No player</title>'),
+    )
+    const result = await discoverExternalPlayer(
+      page + '#/7',
+      publicOrigin,
+      contentOrigin,
+      { fetch: send, addresses },
+    )
+    expect(send.mock.calls.map(([request]) => request.url)).toEqual([
+      page,
+      'https://published.example/talk/',
+    ])
+    expect(result).toEqual({
+      sourceUrl: 'https://published.example/talk/' + fragment,
+      playerUrl: null,
+    })
+  },
+)
+
+test('F46-AC30: Given a public source that redirected, When its advertised endpoint fails or times out, Then the simple viewer still gets the final source URL', async () => {
+  vi.useFakeTimers()
+  try {
+    const final = 'https://published.example/deck/'
+    for (const stalled of [false, true]) {
+      const pending = discovery(async (req) => {
+        if (req.url === page) return redirect(final)
+        if (req.url === final) return html(link)
+        return stalled
+          ? new Promise<Response>(() => {})
+          : new Response(null, { status: 500 })
+      })
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await pending).toEqual({ sourceUrl: final, playerUrl: null })
+    }
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F46-AC30: Given a restricted destination, When resolving a redirect, Then the source is withheld only when the slide itself led there', async () => {
+  const refused = { sourceUrl: null, playerUrl: null }
+  const send = vi.fn(async () => redirect('https://lan.example/'))
+  expect(
+    await discovery(send, async (host) =>
+      host === 'lan.example' ? ['10.0.0.1'] : ['1.1.1.1'],
+    ),
+  ).toEqual(refused)
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(
+    await discoverExternalPlayer(
+      'https://localhost/private',
+      publicOrigin,
+      contentOrigin,
+      { addresses, fetch: send },
+    ),
+  ).toEqual(refused)
+  expect(send).toHaveBeenCalledTimes(1)
+  const open = { sourceUrl: page, playerUrl: null }
+  const privateEndpoint = async (req: Request) =>
+    req.url === page ? html(link) : redirect('https://content.example/oembed')
+  expect(await discovery(privateEndpoint)).toEqual(open)
+  expect(
+    await discovery(
+      async (req) => (req.url === page ? html(link) : json()),
+      async (host) => (host === 'players.example' ? ['10.0.0.1'] : ['1.1.1.1']),
+    ),
+  ).toEqual(open)
+})
+
+const xmlLink = '<link rel="alternate" type="text/xml+oembed" href="info.xml">'
+const jsonHeader = '<info.json>; rel=alternate; type="application/json+oembed"'
+const xmlHeader = '<info.xml>; rel=alternate; type="text/xml+oembed"'
+const xml = () =>
+  new Response(
+    `<oembed><type>rich</type><html><![CDATA[<iframe src="${player}"></iframe>]]></html></oembed>`,
+  )
+
+test.each([
+  [jsonHeader, xmlLink],
+  [xmlHeader, link],
+  [jsonHeader + ', ' + xmlHeader, ''],
+  [jsonHeader + ', ' + xmlHeader, link + xmlLink],
+  ['', link + xmlLink],
+])(
+  'F46-AC30: Given JSON and XML advertised by header %s and markup %s, When JSON does not yield a player, Then XML is tried without requesting the source again',
+  async (header, markup) => {
+    for (const invalid of [
+      () => new Response(null, { status: 503 }),
+      () => new Response('not JSON'),
+      () => Response.json({ type: 'link' }),
+    ]) {
+      const send = vi.fn(async (request: Request) => {
+        if (request.url === page) return html(markup, { Link: header })
+        if (request.url === endpoint) return invalid()
+        return xml()
+      })
+      expect(await discovery(send)).toEqual({
+        sourceUrl: page,
+        playerUrl: player,
+      })
+      expect(send.mock.calls.map(([req]) => req.url)).toEqual([
+        page,
+        endpoint,
+        page + 'info.xml',
+      ])
+    }
+  },
+)
+
+test('F46-AC30: Given both discovery formats, When their redirected endpoints exceed the shared redirect limit, Then XML does not restart the budget', async () => {
+  const requests: string[] = []
+  const result = await discovery(async (req) => {
+    requests.push(req.url)
+    if (req.url === page) return html(link + xmlLink)
+    if (req.url === endpoint) return redirect('json-step')
+    if (req.url === page + 'json-step') return redirect('broken')
+    if (req.url === page + 'broken') return new Response('broken')
+    if (req.url === page + 'info.xml') return redirect('xml-step')
+    if (req.url === page + 'xml-step') return redirect('excess')
+    return xml()
+  })
+  expect(result).toEqual({ sourceUrl: page, playerUrl: null })
+  expect(requests.at(-1)).toBe(page + 'xml-step')
+})
+
+test('F46-AC30: Given a slow JSON failure, When XML cannot finish within the remaining time, Then both attempts share the original deadline', async () => {
+  vi.useFakeTimers()
+  try {
+    const send = vi.fn(async (req: Request) => {
+      if (req.url === page) return html(link + xmlLink)
+      await new Promise((resolve) => setTimeout(resolve, 2500))
+      return req.url === endpoint ? new Response('invalid') : xml()
+    })
+    const result = discovery(send)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({ sourceUrl: page, playerUrl: null })
+    expect(send.mock.calls.map(([req]) => req.url)).toEqual([
+      page,
+      endpoint,
+      page + 'info.xml',
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F46-AC30: Given an explicitly non-HTML response, When its source is refused, Then the unread stream is cancelled', async () => {
+  const cancel = vi.fn()
+  const response = new Response(new ReadableStream({ cancel }), {
+    headers: { 'Content-Type': 'application/pdf' },
+  })
+  expect(await discovery(async () => response)).toEqual({
+    sourceUrl: null,
+    playerUrl: null,
+  })
+  expect(cancel).toHaveBeenCalledOnce()
+})
+
+const revealDeck =
+  '<div class="reveal"><div class="slides"><section>First</section></div></div>'
+
+test('F46-AC30: Given a Reveal deck at a bare source URL, When oEmbed is missing or fails, Then the viewer keeps the detected format', async () => {
+  for (const links of ['', link]) {
+    expect(
+      await discovery(async (req) =>
+        req.url === page
+          ? html(links + revealDeck)
+          : new Response(null, { status: 503 }),
+      ),
+    ).toEqual({ sourceUrl: page, sourceFormat: 'reveal', playerUrl: null })
+  }
+})
+
+test.each([
+  [jsonHeader, '', endpoint, json],
+  ['', link, endpoint, json],
+  [xmlHeader, '', page + 'info.xml', xml],
+  ['', xmlLink, page + 'info.xml', xml],
+] as const)(
+  'F46-AC30: Given a Reveal deck with player advertisement in header %s or markup %s, When discovery succeeds, Then the reader can switch to the detected simple viewer',
+  async (header, markup, advertised, response) => {
+    const send = vi.fn(async (req: Request) =>
+      req.url === page
+        ? html(markup + revealDeck, { Link: header })
+        : response(),
+    )
+    expect(await discovery(send)).toEqual({
+      sourceUrl: page,
+      sourceFormat: 'reveal',
+      playerUrl: player,
+    })
+    expect(send.mock.calls.map(([req]) => req.url)).toEqual([page, advertised])
+  },
+)
+
+test('F46-AC30: Given a working HTTP player and a stalled source body, When the shared deadline expires, Then the reader can use the verified player', async () => {
+  vi.useFakeTimers()
+  try {
+    const send = vi.fn(async (req: Request) =>
+      req.url === page
+        ? new Response(new ReadableStream(), {
+            headers: { 'Content-Type': 'text/html', Link: jsonHeader },
+          })
+        : json(),
+    )
+    const result = discovery(send)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({ sourceUrl: page, playerUrl: player })
+    expect(send.mock.calls.map(([req]) => req.url)).toEqual([page, endpoint])
+    expect(send.mock.calls[0][0].signal.aborted).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F46-AC30: Given Reveal markup and a stalled HTTP player, When the deadline expires, Then the reader can page through the detected source', async () => {
+  vi.useFakeTimers()
+  try {
+    const result = discovery(async (req) =>
+      req.url === page
+        ? html(revealDeck, { Link: jsonHeader })
+        : new Promise<Response>(() => {}),
+    )
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await result).toEqual({
+      sourceUrl: page,
+      sourceFormat: 'reveal',
+      playerUrl: null,
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})

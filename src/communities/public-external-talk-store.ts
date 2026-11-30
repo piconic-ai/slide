@@ -1,0 +1,62 @@
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { externalTalks, handles, lumaEventAliases } from '../db/schema'
+import { parseLinkPath } from '../links/link-address'
+import { externalMeeting } from './external-meeting-store'
+import {
+  communityTalkKey,
+  visibleStoredTalk,
+} from './external-membership-store'
+import { readableMeetingTalk } from './external-talk-input'
+
+/** A row can remain on either public surface as the gathering's key changes. */
+export function publicExternalTalkQuery(
+  database: D1Database,
+  pageUrl: string,
+  id: number,
+) {
+  const { page, key, visible } = externalMeeting(database, pageUrl)
+  const onCommunity = and(
+    isNotNull(handles.handle),
+    visibleStoredTalk(communityTalkKey),
+  )
+  return drizzle(database)
+    .select({
+      id: externalTalks.id,
+      title: externalTalks.title,
+      url: externalTalks.url,
+      meetingUrl: externalTalks.meeting_url,
+      key,
+      backToCommunity: sql<
+        string | null
+      >`CASE WHEN ${visible} THEN NULL ELSE ${handles.handle} END`,
+    })
+    .from(page)
+    .crossJoin(externalTalks)
+    .leftJoin(
+      lumaEventAliases,
+      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
+    )
+    .leftJoin(
+      handles,
+      and(
+        eq(handles.owner_kind, 'community'),
+        eq(handles.owner_id, sql`CAST(${externalTalks.community_id} AS TEXT)`),
+      ),
+    )
+    .where(and(eq(externalTalks.id, id), or(visible, onCommunity)))
+}
+
+export async function readPublicExternalTalk(database: D1Database, id: number) {
+  const stored = await drizzle(database)
+    .select({ key: externalTalks.gather_key })
+    .from(externalTalks)
+    .where(eq(externalTalks.id, id))
+    .get()
+  const page = stored && parseLinkPath(stored.key)
+  if (page?.kind !== 'address') return null
+  const talk = await publicExternalTalkQuery(database, page.url, id).get()
+  return talk && readableMeetingTalk(talk)
+    ? { ...talk, pageUrl: page.url }
+    : null
+}
