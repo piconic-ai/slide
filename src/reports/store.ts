@@ -3,9 +3,10 @@ import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { accounts, decks, reports } from '../db/schema'
 import { deckSlugSchema, type DeckId } from '../decks/deck-id'
+import { listReportedExternalTalks } from './external-store'
 import { reportReasonSchema, type Report } from './report'
 
-const REPORTED_DECK_LIMIT = 50
+const REPORTED_SLIDE_LIMIT = 50
 
 const listedReportSchema = z.object({
   reason: reportReasonSchema,
@@ -45,7 +46,7 @@ export async function listReportedDecks(
     .where(isNull(decks.deleted_at))
     .groupBy(decks.id)
     .orderBy(desc(max(reports.updated_at)), decks.slug, decks.id)
-    .limit(REPORTED_DECK_LIMIT)
+    .limit(REPORTED_SLIDE_LIMIT)
     .as('latest')
   const rows = await db
     .select({
@@ -112,3 +113,16 @@ export async function saveReport(
       set: updated,
     })
 }
+
+export async function listReportedSlides(database: D1Database) {
+  const [decks, external] = await Promise.all([
+    listReportedDecks(database),
+    listReportedExternalTalks(database, REPORTED_SLIDE_LIMIT),
+  ])
+  return [...decks, ...external]
+    .sort((a, b) => b.lastReportedAt - a.lastReportedAt)
+    .slice(0, REPORTED_SLIDE_LIMIT)
+}
+export type ReportedSlide = Awaited<
+  ReturnType<typeof listReportedSlides>
+>[number]

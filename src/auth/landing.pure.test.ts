@@ -28,6 +28,10 @@ test('F21-AC1: Given a canonical profile path, When sign-in chooses a landing, T
   expect(landingOf('/@owner')).toBe('/@owner')
 })
 
+test('F46-AC19: Given an external report destination, When sign-in finishes, Then the reader can resume the form', () => {
+  expect(landingOf('/reports/external/123')).toBe('/reports/external/123')
+})
+
 test.each(['/@owner/talk', '/@owner/talk/1', '/@owner/talk/9999'])(
   'F17-AC18: Given the share path %s, When sign-in chooses a landing, Then it returns to that slide',
   (path) => {
@@ -41,6 +45,7 @@ test.each([
   'slides',
   '/settings',
   '/reports/new',
+  '/reports/external/3?to=other',
   '/@Owner',
   '/%40owner',
   '/@owner/',

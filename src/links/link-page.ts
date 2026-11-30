@@ -119,7 +119,7 @@ const externalSection = (talks: LinkPageView['externalTalks'], lang: Lang) => {
       ${t.externalTalks}
       <span class="event-talks-count">${t.count(talks.length)}</span>
     </h2>
-    ${externalTalkRows(talks)}
+    ${externalTalkRows(talks, lang)}
   </section>`
 }
 

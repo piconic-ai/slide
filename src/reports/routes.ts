@@ -13,9 +13,12 @@ import {
   reportTitle,
 } from './pages'
 import { parseReport } from './report'
+import { externalReportForms } from './external-routes'
 import { saveReport } from './store'
 
 export const reportForms = new Hono<{ Bindings: Env }>()
+
+reportForms.route('/', externalReportForms)
 
 const targetOf = (input: unknown) => {
   if (typeof input !== 'string') return null

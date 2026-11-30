@@ -105,10 +105,11 @@ export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
 ) {
-  const { page, key, gathering } = externalMeeting(database, meetingUrl)
+  const { page, key, visible } = externalMeeting(database, meetingUrl)
   const rows = await drizzle(database)
     .select({
       key,
+      id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
       url: externalTalks.url,
@@ -117,7 +118,7 @@ export async function listMeetingTalks(
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(and(gathering, matchesStoredMeeting(key)))
+    .where(visible)
     .orderBy(externalTalks.created_at, externalTalks.id)
     .all()
   return rows.filter(readableMeetingTalk)
@@ -168,9 +169,10 @@ export async function removeExternalTalk(
   database: D1Database,
   target: ManagedTalk,
 ) {
-  const result = await drizzle(database)
+  const removed = await drizzle(database)
     .delete(externalTalks)
     .where(managedRow(target))
-    .run()
-  return result.meta.changes === 1
+    .returning({ id: externalTalks.id })
+    .get()
+  return removed !== undefined
 }

@@ -218,6 +218,26 @@ export const reports = sqliteTable(
   ],
 )
 
+export const externalTalkReports = sqliteTable(
+  'external_talk_reports',
+  {
+    talk_id: integer()
+      .notNull()
+      .references(() => externalTalks.id, { onDelete: 'cascade' }),
+    reporter_user_id: text().notNull(),
+    reason: text({ enum: ['nuisance', 'rights', 'other'] }).notNull(),
+    note: text().notNull(),
+    updated_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.talk_id, table.reporter_user_id] }),
+    check(
+      'external_report_reason',
+      sql`${table.reason} IN ('nuisance', 'rights', 'other')`,
+    ),
+  ],
+)
+
 /** Where a version can be sent from: a browser, or an agent through MCP. */
 export const UPLOAD_SOURCES = ['browser', 'mcp'] as const
 export type UploadSource = (typeof UPLOAD_SOURCES)[number]

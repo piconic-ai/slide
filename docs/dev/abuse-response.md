@@ -8,7 +8,7 @@ Google や Cloudflare の画面と手順は、相手の都合で変わる。こ�
 
 | 経路 | 何が届くか | どこで気づくか |
 | --- | --- | --- |
-| 読者の通報 | スライドごとの理由と説明 | 運営の画面(`admin.slide.community`)の「通報されたスライド」。通知はないので、見に行く |
+| 読者の通報 | スライドごとの理由と説明。外部の行には「外部のスライド #ID」と題名・URL も表示される | 運営の画面(`admin.slide.community`)の「通報されたスライド」。通知はないので、見に行く |
 | 問い合わせ | 権利者や読者からのメール | `contact@slide.community`(運営へ転送される) |
 | Google Safe Browsing | 配信ドメイン(`slideusercontent.com`)や `slide.community` が、危険なサイトとして登録された | Search Console の「セキュリティの問題」と、そこからのメール。読者のブラウザに、赤い警告が出る |
 | 事業者からの通知 | Cloudflare や registrar に届いた abuse report の転送 | Cloudflare のアカウントと、ドメインの登録者のメール |

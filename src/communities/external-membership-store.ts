@@ -6,6 +6,7 @@ import {
   relatedLinkEvents,
   events,
   externalTalks,
+  lumaEventAliases,
 } from '../db/schema'
 import { inCommunity, onPublicDeck } from './store'
 
@@ -35,3 +36,6 @@ export const meetingInCommunity = (
 /** Whether the community that added a stored talk still holds the meeting. */
 export const matchesStoredMeeting = (key: SQL<string>) =>
   meetingInCommunity(externalTalks.community_id, meetingHost, key)
+
+// The community tab groups a stored row under its Luma name or its original gathering key.
+export const communityTalkKey = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`

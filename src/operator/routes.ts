@@ -7,7 +7,7 @@ import { checkRemovalReason } from '../profile/picture-removal'
 import { removePictureAsOperator } from '../profile/picture-removal-store'
 import { applySuspensionCommand } from '../publication/suspension-store'
 import { applyOperatorCommand } from '../publication/takedown-store'
-import { listReportedDecks } from '../reports/store'
+import { listReportedSlides } from '../reports/store'
 import { siteHeaders } from '../site/middleware'
 import { listOperatorCommunities } from '../communities/admin-store'
 import { mountCommunityOperator } from '../communities/operator-routes'
@@ -164,7 +164,7 @@ export function operatorApp(
     c.html(
       operatorHome({
         operator: c.get('operator'),
-        reported: await listReportedDecks(c.env.DB),
+        reported: await listReportedSlides(c.env.DB),
         suspended: await listSuspendedAccounts(c.env.DB),
         invites: await listInvites(c.env.DB),
         ...(await listHiddenDecks(c.env.DB, parsePage(c.req.query('page')))),

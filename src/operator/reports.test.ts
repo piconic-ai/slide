@@ -2,12 +2,24 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { accounts } from '../db/schema'
+import {
+  addExternalTalk,
+  removeExternalTalk,
+} from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
+import {
+  externalTalkReports,
+  accounts,
+  externalTalks,
+  communityLinks,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { deckIdSchema } from '../decks/deck-id'
 import {
   OWNER_ID,
   resetTables,
+  signIn,
+  TEST_ORIGIN,
   seedDeck,
   testEnv,
 } from '../publication/test-support'
@@ -146,4 +158,96 @@ test('F17-AC17: Given stored reports and no valid Access token, When home is req
     expect(response.status).toBe(missing.status)
     expect(await response.text()).toBe(missingBody)
   }
+})
+
+test('F46-AC19: Given a visible external slide, When a reader selects a reason, Then the operator receives one updated report until the row is removed', async () => {
+  const db = drizzle(database)
+  const cookie = await signIn(env, 'report-reader', { id: 'report-reader-id' })
+  const meetingUrl = 'https://team.connpass.com/event/123/'
+  const url = 'https://slides.example/talk'
+  await seedCommunity(database, {
+    id: 1,
+    handle: 'team',
+    links: ['https://team.connpass.com/'],
+  })
+  const talk = await addExternalTalk(database, {
+    communityId: 1,
+    meetingUrl,
+    url,
+    title: '<Talk>',
+    presenter: '',
+    playerUrl: null,
+    addedBy: OWNER_ID,
+    now: 1,
+  })
+  if (talk.kind !== 'added') throw Error(talk.kind)
+  const path = '/reports/external/' + talk.id
+  const get = (path: string, reader = cookie) =>
+    server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: reader } }),
+      env,
+    )
+  const submit = (
+    reason: string,
+    note: string,
+    reader = cookie,
+    origin = TEST_ORIGIN,
+  ) =>
+    server.fetch(
+      new Request(TEST_ORIGIN + path, {
+        method: 'POST',
+        headers: { Cookie: reader, Origin: origin },
+        body: new URLSearchParams({ reason, note }),
+      }),
+      env,
+    )
+  for (const page of ['/@team', '/link/connpass.com/event/123']) {
+    expect(await (await get(page)).text()).toContain(`href="${path}"`)
+  }
+  expect((await get(path, '')).status).toBe(401)
+  expect((await submit('rights', '', '')).status).toBe(401)
+  expect(
+    (await submit('rights', '', cookie, 'https://wrong.example')).status,
+  ).toBe(403)
+  const form = await (await get(path)).text()
+  expect(form).toContain('&lt;Talk&gt;')
+  expect(form).toContain('value="rights"')
+  expect(form).not.toContain('<iframe')
+  expect((await submit('other', '')).status).toBe(400)
+  expect((await submit('rights', 'first report')).status).toBe(303)
+  const response = await submit('other', '<update>')
+  expect(response.status).toBe(303)
+  expect(response.headers.get('location')).toBe(path + '?result=received')
+  expect(await (await get(path + '?result=received')).text()).toContain(
+    '通報を受け付けました。',
+  )
+  const second = await signIn(env, 'second-reader', { id: 'second-reader-id' })
+  expect((await submit('rights', 'second report', second)).status).toBe(303)
+  await db.delete(communityLinks)
+  expect((await submit('nuisance', 'stale')).status).toBe(404)
+  const home = await (await open(await team.sign())).text()
+  const report =
+    home.split('通報されたスライド（')[1]?.split('</table>')[0] ?? ''
+  expect(report).toContain(`外部のスライド #${talk.id}`)
+  expect(report).toContain('&lt;Talk&gt;')
+  expect(report).toContain(url)
+  expect(report).toContain('その他')
+  expect(report).toContain('権利侵害')
+  expect(report).toMatch(/人数<\/span>2<\/td>/u)
+  expect(report).not.toContain('second-reader')
+  expect(report).toContain('&lt;update&gt;')
+  expect(report).not.toContain('first report')
+  expect(report).not.toContain('report-reader')
+  expect(
+    await removeExternalTalk(database, {
+      communityId: 1,
+      talkId: talk.id,
+      userId: OWNER_ID,
+    }),
+  ).toBe(true)
+  expect(await db.select().from(externalTalks)).toHaveLength(0)
+  expect(await db.select().from(externalTalkReports)).toHaveLength(0)
+  expect(await (await open(await team.sign())).text()).not.toContain(
+    '&lt;update&gt;',
+  )
 })

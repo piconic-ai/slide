@@ -64,7 +64,8 @@ export function externalMeeting(database: D1Database, url: string) {
     )
   }
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
-  return { page, key: pageKey, gathering }
+  const visible = and(gathering, matchesStoredMeeting(pageKey))
+  return { page, key: pageKey, gathering, visible }
 }
 
 export const externalTalkDestinations = (
