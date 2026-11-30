@@ -15,15 +15,22 @@ const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024))
  */
 export const SERVER_INSTRUCTIONS = [
   `${SERVICE_NAME} hosts HTML slides. These tools put built static files up for the signed-in author and replace them with new versions.`,
-  'They cannot publish, unpublish or delete slides, rename a slide URL, or change settings: the author does those in the browser. Everything put up here stays private to the author until they press Publish on the manage page.',
+  'They cannot publish, unpublish or delete slides, rename a slide URL, or change settings: the author does those in the browser. Each uploaded slide stays private to the author until they press Publish on the manage page.',
   'Send the built files as a list of paths and contents, not as a zip. The entry file must be index.html at the top level.',
   `Limits: ${megabytes(DEFAULT_UPLOAD_LIMITS.deploymentBytes)} MB per version, ${megabytes(DEFAULT_UPLOAD_LIMITS.fileBytes)} MB per file, ${DEFAULT_UPLOAD_LIMITS.files} files per version, ${DEFAULT_UPLOAD_LIMITS.decks} slides per author.`,
   'They can also read and write the article of a slide and add or remove its related links. Read the article with get_article_draft before writing it, and pass the revision read. A change to a published article goes into the author’s working draft, which readers do not see; the author publishes the article, and updates a published one, in the browser.',
+  'With community permission, agents can also manage external slide links for gatherings in communities the author administers. Added links are immediately visible to readers.',
   'After putting slides up, give the author the manage URL and tell them to check the slides there and press Publish.',
   'They can also read the author’s data out, so the author can keep a copy. To write out everything, in this order: call export_account and save its `account` as account.json; call list_slides; then for each slide call get_slide_files (again with `nextCursor` until it is null) and download every file from its `url`, saving it under the slide’s name, the version (`published` or `prepared`) and the file’s `path`, checking the bytes against `sha256`; then call get_article_draft and save its `body` (and `publishedBody` when it is not null) as the article, with `relatedLinks`. A file’s `url` stops working after an hour: call get_slide_files again for new ones. A connection made before this was added is refused, with a reason that tells the author to connect the agent again.',
 ].join(' ')
 
 export const TOOL_DESCRIPTIONS = {
+  add_external_talk:
+    'Adds a public link to external slides at a gathering in a community you manage. Use the numeric communityId from the community’s add form URL and the gathering’s meetingUrl. Optionally provide a verified Speaker Deck or Docswell player URL.',
+  list_external_talks:
+    'Lists external slides added by the specified community to one gathering. Use the returned id to remove a row.',
+  remove_external_talk:
+    'Removes an external slide link from a community you manage. Use its id from list_external_talks as talkId.',
   list_slides:
     'Lists the author’s own slides: each one’s URL name, title, whether readers can see it, its manage page, and its share URL when public.',
   get_status:

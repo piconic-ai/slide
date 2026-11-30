@@ -1,7 +1,7 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { communityAdmins, externalTalks, lumaEventAliases } from '../db/schema'
-import { linkTargetOf } from '../links/link-address'
+import { linkTargetOf, parseLinkPath } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
 import {
@@ -12,6 +12,7 @@ import {
 } from './external-talk-input'
 import { externalMeeting } from './external-meeting-store'
 import {
+  communityTalkKey,
   visibleStoredTalk,
   meetingInCommunity,
 } from './external-membership-store'
@@ -125,6 +126,56 @@ export async function listMeetingTalks(
   return rows.filter(readableMeetingTalk)
 }
 
+function managedMeetingRows(
+  database: D1Database,
+  communityId: number,
+  userId: string,
+  meetingUrl: string,
+) {
+  const { page, gathering, key } = externalMeeting(database, meetingUrl)
+  return drizzle(database)
+    .select({
+      id: externalTalks.id,
+      meetingUrl: externalTalks.meeting_url,
+      url: externalTalks.url,
+      title: externalTalks.title,
+      presenter: externalTalks.presenter,
+      playerUrl: externalTalks.player_url,
+    })
+    .from(page)
+    .crossJoin(externalTalks)
+    .leftJoin(
+      lumaEventAliases,
+      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
+    )
+    .where(
+      and(
+        gathering,
+        eq(externalTalks.community_id, communityId),
+        isAdmin(communityId, userId),
+        or(visibleStoredTalk(communityTalkKey), visibleStoredTalk(key)),
+      ),
+    )
+    .orderBy(externalTalks.created_at, externalTalks.id)
+}
+
+export async function listManagedMeetingTalks(
+  database: D1Database,
+  communityId: number,
+  userId: string,
+  meetingUrl: string,
+) {
+  const rows = await managedMeetingRows(
+    database,
+    communityId,
+    userId,
+    meetingUrl,
+  )
+  return rows
+    .filter(readableMeetingTalk)
+    .map(({ meetingUrl: _meetingUrl, ...talk }) => talk)
+}
+
 export type MeetingTalk = Awaited<ReturnType<typeof listMeetingTalks>>[number]
 
 export type ManagedTalk = Readonly<{
@@ -142,7 +193,6 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
   )
 
 export function readManagedTalk(database: D1Database, target: ManagedTalk) {
-  const key = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`
   return drizzle(database)
     .select({ title: externalTalks.title, presenter: externalTalks.presenter })
     .from(externalTalks)
@@ -150,7 +200,7 @@ export function readManagedTalk(database: D1Database, target: ManagedTalk) {
       lumaEventAliases,
       eq(lumaEventAliases.alias_key, externalTalks.gather_key),
     )
-    .where(and(managedRow(target), visibleStoredTalk(key)))
+    .where(and(managedRow(target), visibleStoredTalk(communityTalkKey)))
     .get()
 }
 
@@ -177,4 +227,40 @@ export async function removeExternalTalk(
     .returning({ id: externalTalks.id })
     .get()
   return removed !== undefined
+}
+
+/** Check current gathering membership in the delete, using the same rows as the list. */
+export async function removeVisibleMeetingTalk(
+  database: D1Database,
+  target: ManagedTalk,
+) {
+  const db = drizzle(database)
+  const stored = await db
+    .select({
+      key: externalTalks.gather_key,
+      url: externalTalks.url,
+      meetingUrl: externalTalks.meeting_url,
+    })
+    .from(externalTalks)
+    .where(managedRow(target))
+    .get()
+  if (!stored || !readableMeetingTalk(stored)) return false
+  const page = parseLinkPath(stored.key)
+  if (page.kind !== 'address') return false
+  const rows = managedMeetingRows(
+    database,
+    target.communityId,
+    target.userId,
+    page.url,
+  ).as('rows')
+  const result = await db
+    .delete(externalTalks)
+    .where(
+      and(
+        eq(externalTalks.id, target.talkId),
+        inArray(externalTalks.id, db.select({ id: rows.id }).from(rows)),
+      ),
+    )
+    .run()
+  return result.meta.changes === 1
 }
