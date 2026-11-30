@@ -251,3 +251,99 @@ test('F46-AC19: Given a visible external slide, When a reader selects a reason, 
     '&lt;update&gt;',
   )
 })
+
+test('F46-AC25 F45-AC39 F45-AC41: Given two external slides without a hosted slide, When the operator hides each row, Then the count and source follow the remaining row and the last one closes the page', async () => {
+  const cookie = await signIn(env)
+  const token = await team.sign()
+  await seedCommunity(database, {
+    id: 2,
+    handle: 'takedown',
+    links: ['https://one.connpass.com/', 'https://two.connpass.com/'],
+  })
+  const meeting = '/link/connpass.com/event/321'
+  const add = (name: string, host: string, now: number) =>
+    addExternalTalk(database, {
+      communityId: 2,
+      meetingUrl: `https://${host}.connpass.com/event/321/`,
+      url: 'https://slides.example/' + name,
+      title: name,
+      presenter: '',
+      playerUrl: null,
+      addedBy: OWNER_ID,
+      now,
+    })
+  const first = await add('First handout', 'one', 1)
+  const second = await add('Second handout', 'two', 2)
+  if (first.kind !== 'added' || second.kind !== 'added')
+    throw Error('missing external rows')
+  const get = (path: string) =>
+    server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      env,
+    )
+  const post = (
+    address: string,
+    fields: Record<string, string>,
+    headers: Record<string, string>,
+  ) =>
+    server.fetch(
+      new Request(address, {
+        method: 'POST',
+        headers,
+        body: new URLSearchParams(fields),
+      }),
+      env,
+    )
+  const hide = (id: string, jwt = token, origin = OPERATOR_ORIGIN) =>
+    post(
+      OPERATOR_ORIGIN + '/external-talks/hide',
+      { talkId: id },
+      { Origin: origin, [ACCESS_TOKEN_HEADER]: jwt },
+    )
+  const readerPost = (path: string, fields: Record<string, string>) =>
+    post(TEST_ORIGIN + path, fields, { Origin: TEST_ORIGIN, Cookie: cookie })
+  const report = '/reports/external/' + first.id
+  const edit = '/communities/2/external-talks/' + first.id
+  expect(
+    (await readerPost(report, { reason: 'rights', note: 'reported handout' }))
+      .status,
+  ).toBe(303)
+  expect(await (await open(token)).text()).toContain('reported handout')
+  expect(await (await get(meeting)).text()).toContain(
+    'href="https://one.connpass.com/event/321/"',
+  )
+  expect(await (await open(token)).text()).toContain(
+    'action="/external-talks/hide"',
+  )
+  expect((await hide(String(first.id), '')).status).toBe(404)
+  expect((await hide(String(first.id), token, TEST_ORIGIN)).status).toBe(403)
+  expect((await hide('0')).headers.get('location')).toBe(
+    '/?result=external_not_found',
+  )
+  expect((await hide('999999')).headers.get('location')).toBe(
+    '/?result=external_not_found',
+  )
+  expect((await hide(String(first.id))).headers.get('location')).toBe(
+    '/?result=hidden',
+  )
+  const page = await (await get(meeting)).text()
+  expect(page).not.toContain('First handout')
+  expect(page).not.toContain('href="https://one.connpass.com/event/321/"')
+  expect(page).toContain('href="https://two.connpass.com/event/321/"')
+  expect(page).toContain('Second handout')
+  expect(page).toMatch(/外部のスライド\s*<span class="event-talks-count">1 本/u)
+  const tab = await (await get('/@takedown')).text()
+  expect(tab).not.toContain('First handout')
+  expect(tab).toContain('Second handout')
+  expect((await get(report)).status).toBe(404)
+  expect((await readerPost(report, { reason: 'rights' })).status).toBe(404)
+  expect((await get(edit + '/edit')).status).toBe(404)
+  expect((await readerPost(edit + '/remove', {})).status).toBe(404)
+  expect(await add('First handout', 'one', 3)).toEqual({ kind: 'duplicate' })
+  expect(await (await open(token)).text()).not.toContain('reported handout')
+  expect((await hide(String(second.id))).headers.get('location')).toBe(
+    '/?result=hidden',
+  )
+  expect((await get(meeting)).status).toBe(404)
+  expect(await (await get('/@takedown')).text()).not.toContain(meeting)
+})

@@ -1,10 +1,20 @@
-import { and, desc, eq, inArray, isNotNull, max, or, sql } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { externalMeeting } from '../communities/external-meeting-store'
 import {
   communityTalkKey,
-  matchesStoredMeeting,
+  visibleStoredTalk,
 } from '../communities/external-membership-store'
 import { parseLinkPath } from '../links/link-address'
 import { readableMeetingTalk } from '../communities/external-talk-input'
@@ -21,7 +31,7 @@ function reportableTalk(database: D1Database, pageUrl: string, id: number) {
   const { page, key, visible } = externalMeeting(database, pageUrl)
   const onCommunity = and(
     isNotNull(handles.handle),
-    matchesStoredMeeting(communityTalkKey),
+    visibleStoredTalk(communityTalkKey),
   )
   return drizzle(database)
     .select({
@@ -120,6 +130,8 @@ export async function listReportedExternalTalks(
   const latest = db
     .select({ id: reports.talk_id })
     .from(reports)
+    .innerJoin(externalTalks, eq(externalTalks.id, reports.talk_id))
+    .where(isNull(externalTalks.hidden_at))
     .groupBy(reports.talk_id)
     .orderBy(desc(max(reports.updated_at)), reports.talk_id)
     .limit(limit)

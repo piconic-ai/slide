@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { communityAdmins, externalTalks, lumaEventAliases } from '../db/schema'
 import { linkTargetOf } from '../links/link-address'
@@ -12,7 +12,7 @@ import {
 } from './external-talk-input'
 import { externalMeeting } from './external-meeting-store'
 import {
-  matchesStoredMeeting,
+  visibleStoredTalk,
   meetingInCommunity,
 } from './external-membership-store'
 
@@ -58,7 +58,7 @@ export async function addExternalTalk(
   const matches = fromGathered
     ? sql`(${direct} AND EXISTS (SELECT 1 FROM ${externalTalks}
         WHERE ${gathering} AND ${externalTalks.community_id} = ${input.communityId}
-        AND ${externalTalks.meeting_url} = ${input.meetingUrl}))`
+        AND ${isNull(externalTalks.hidden_at)} AND ${externalTalks.meeting_url} = ${input.meetingUrl}))`
     : direct
   const duplicate = sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
   const insert = db
@@ -75,6 +75,7 @@ export async function addExternalTalk(
           title: sql<string>`${input.title}`.as('title'),
           presenter: sql<string>`${input.presenter}`.as('presenter'),
           player_url: sql<string | null>`${input.playerUrl}`.as('player_url'),
+          hidden_at: sql<null>`NULL`.as('hidden_at'),
           added_by: sql<string>`${input.addedBy}`.as('added_by'),
           created_at: sql<number>`${input.now}`.as('created_at'),
         })
@@ -135,6 +136,7 @@ export type ManagedTalk = Readonly<{
 const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
   and(
     eq(externalTalks.id, talkId),
+    isNull(externalTalks.hidden_at),
     eq(externalTalks.community_id, communityId),
     isAdmin(communityId, userId),
   )
@@ -148,7 +150,7 @@ export function readManagedTalk(database: D1Database, target: ManagedTalk) {
       lumaEventAliases,
       eq(lumaEventAliases.alias_key, externalTalks.gather_key),
     )
-    .where(and(managedRow(target), matchesStoredMeeting(key)))
+    .where(and(managedRow(target), visibleStoredTalk(key)))
     .get()
 }
 

@@ -18,7 +18,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
-import { matchesStoredMeeting } from '../communities/external-membership-store'
+import { visibleStoredTalk } from '../communities/external-membership-store'
 import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
 import { linkHostOf } from './gather'
@@ -567,7 +567,7 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
     .where(
       and(
         inArray(externalTalks.gather_key, [...candidates.keys()]),
-        matchesStoredMeeting(sql<string>`${externalTalks.gather_key}`),
+        visibleStoredTalk(sql<string>`${externalTalks.gather_key}`),
       ),
     )
     .all()

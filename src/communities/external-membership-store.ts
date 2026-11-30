@@ -1,4 +1,4 @@
-import { sql, type SQL, type AnyColumn } from 'drizzle-orm'
+import { and, isNull, sql, type SQL, type AnyColumn } from 'drizzle-orm'
 import {
   communityLinks,
   communityFeedEvents,
@@ -33,9 +33,12 @@ export const meetingInCommunity = (
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} WHERE ${relatedLinkEvents.link_id} = ${relatedLinks.id})
         AND ${onPublicDeck(relatedLinks.id)}))`
 
-/** Whether the community that added a stored talk still holds the meeting. */
-export const matchesStoredMeeting = (key: SQL<string>) =>
-  meetingInCommunity(externalTalks.community_id, meetingHost, key)
+/** The public row must be visible and its originating community must still hold the meeting. */
+export const visibleStoredTalk = (key: SQL<string>) =>
+  and(
+    isNull(externalTalks.hidden_at),
+    meetingInCommunity(externalTalks.community_id, meetingHost, key),
+  )
 
 // The community tab groups a stored row under its Luma name or its original gathering key.
 export const communityTalkKey = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`

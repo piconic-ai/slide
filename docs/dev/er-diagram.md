@@ -538,6 +538,7 @@ erDiagram
         TEXT player_url
         TEXT added_by
         INTEGER created_at
+        INTEGER hidden_at
     }
     communities ||--o{ community_admins : "community_id"
     community_links ||--o{ community_feed_events : "link_id"
