@@ -185,6 +185,7 @@ test('F23-AC44: Given the tool list, When its names and descriptions are read, T
     tools.filter(({ name }) => /communit|event|block|mute/i.test(name)),
   ).toEqual([])
   expect(tools.map(({ name }) => name).sort()).toEqual([
+    'add_external_talk',
     'add_related_link',
     'begin_upload',
     'export_account',
@@ -192,9 +193,11 @@ test('F23-AC44: Given the tool list, When its names and descriptions are read, T
     'get_article_draft',
     'get_slide_files',
     'get_status',
+    'list_external_talks',
     'list_slides',
     'put_article_draft',
     'put_slide',
+    'remove_external_talk',
     'remove_related_link',
     'replace_slide',
   ])

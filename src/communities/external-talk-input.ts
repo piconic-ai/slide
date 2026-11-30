@@ -21,10 +21,14 @@ export const readableMeetingTalk = (
   row: Pick<ExternalTalkFields, 'url' | 'meetingUrl'>,
 ) => httpUrl(row.url) !== null && httpUrl(row.meetingUrl) !== null
 
+export function externalMeetingUrl(value: string) {
+  const url = httpUrl(value)
+  return url && parseLinkPath(url).kind === 'address' ? url : null
+}
+
 export function parseExternalTalk(fields: ExternalTalkFields) {
-  const meetingUrl = httpUrl(fields.meetingUrl)
-  if (!meetingUrl || parseLinkPath(meetingUrl).kind === 'refused')
-    return { ok: false, reason: 'meetingUrl' } as const
+  const meetingUrl = externalMeetingUrl(fields.meetingUrl)
+  if (!meetingUrl) return { ok: false, reason: 'meetingUrl' } as const
   const url = httpUrl(fields.url)
   if (!url) return { ok: false, reason: 'url' } as const
   const text = parseExternalTalkText(fields)

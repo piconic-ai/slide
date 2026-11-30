@@ -467,6 +467,7 @@ test('F23-AC10: Given a file larger than one file may be, When begin_upload is c
 test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are the ones that list, put up, replace, upload, tell status, read and write an article draft and edit links, and none publishes, unpublishes or deletes', async () => {
   const { tools } = await client.listTools()
   expect(tools.map((tool) => tool.name).sort()).toEqual([
+    'add_external_talk',
     'add_related_link',
     'begin_upload',
     'export_account',
@@ -474,9 +475,11 @@ test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are t
     'get_article_draft',
     'get_slide_files',
     'get_status',
+    'list_external_talks',
     'list_slides',
     'put_article_draft',
     'put_slide',
+    'remove_external_talk',
     'remove_related_link',
     'replace_slide',
   ])

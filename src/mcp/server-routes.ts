@@ -22,6 +22,8 @@ import {
   putArticleDraft,
   removeRelatedLink,
 } from './article-api'
+import { addTalk, listTalks, removeTalk } from './external-talk-api'
+import { isCommunityAdmin } from '../communities/page-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
 import { MAX_CURSOR_LENGTH } from './files-page'
@@ -106,6 +108,32 @@ const guardedExport = <Args>(
   guarded(session, tool, async (args: Args) =>
     canExport(session.scopes) ? run(args) : toolError('reconnect_required'),
   )
+
+/** The consent is per connection; community administration is checked on every call. */
+const guardedCommunity = <Args extends { communityId: number }>(
+  session: Session,
+  tool: ToolName,
+  run: (session: Session, args: Args) => Promise<ToolResult>,
+) =>
+  guarded(session, tool, async (args: Args) => {
+    if (!session.scopes.includes('communities:external-talks'))
+      return toolError(
+        'reconnect_required',
+        'Reconnect this agent in Settings and allow it to manage external slides for your communities.',
+      )
+    if (
+      !(await isCommunityAdmin(
+        session.env.DB,
+        args.communityId,
+        session.ownerUserId,
+      ))
+    )
+      return refusalResult(
+        'not_community_admin',
+        'You are not an administrator of this community.',
+      )
+    return run(session, args)
+  })
 
 async function listSlides({ env, ownerUserId }: Session): Promise<ToolResult> {
   const [handle, decks] = await Promise.all([
@@ -491,6 +519,43 @@ function slideServer(session: Session): McpServer {
       (args: { slide: string; linkId: string }) =>
         removeRelatedLink(session, args.slide, args.linkId),
     ),
+  )
+  const communityId = z.number().int().positive()
+  const gathering = z.object({ communityId, meetingUrl: z.string() })
+  server.registerTool(
+    'add_external_talk',
+    {
+      description: TOOL_DESCRIPTIONS.add_external_talk,
+      inputSchema: gathering.extend({
+        url: z.string(),
+        title: z.string(),
+        presenter: z.string().optional(),
+        playerUrl: z.string().optional(),
+      }),
+      annotations: ADDITIVE,
+    },
+    guardedCommunity(session, 'add_external_talk', addTalk),
+  )
+  server.registerTool(
+    'list_external_talks',
+    {
+      description: TOOL_DESCRIPTIONS.list_external_talks,
+      inputSchema: gathering,
+      annotations: READ_ONLY,
+    },
+    guardedCommunity(session, 'list_external_talks', listTalks),
+  )
+  server.registerTool(
+    'remove_external_talk',
+    {
+      description: TOOL_DESCRIPTIONS.remove_external_talk,
+      inputSchema: z.object({
+        communityId,
+        talkId: z.number().int().positive(),
+      }),
+      annotations: { ...ADDITIVE, destructiveHint: true },
+    },
+    guardedCommunity(session, 'remove_external_talk', removeTalk),
   )
   server.registerTool(
     'export_account',
