@@ -849,6 +849,7 @@ export const externalTalks = sqliteTable(
     title: text().notNull(),
     presenter: text().notNull(),
     player_url: text(),
+    hidden_at: integer(),
     added_by: text().notNull(),
     created_at: integer().notNull(),
   },

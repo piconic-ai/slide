@@ -34,6 +34,7 @@ const resultText = {
   invalid_target:
     '対象を特定できませんでした。スライドは共有 URL または @handle/slug、アカウントは @handle またはプロフィール URL で入力してください。',
   invalid_reason: `理由を 1〜${TAKEDOWN_REASON_MAX} 文字で入力してください。`,
+  external_not_found: '指定した番号の外部のスライドが見つかりませんでした。',
   not_found: '対象のスライドまたはアカウントは見つかりませんでした。',
   community_admin_added: '管理者を足しました。',
   community_admin_already:
@@ -71,6 +72,7 @@ const resultNotice = {
   unchanged: 'notice-warning',
   invalid_target: 'notice-danger',
   invalid_reason: 'notice-danger',
+  external_not_found: 'notice-danger',
   not_found: 'notice-danger',
   community_admin_added: 'notice-success',
   community_admin_already: 'notice-warning',
@@ -350,6 +352,22 @@ export const operatorHome = (view: OperatorHomeView) =>
           ></textarea>
         </p>
         <button class="button-secondary">非表示にする</button>
+      </form>
+      <h2>外部のスライドを非表示にする</h2>
+      <form method="post" action="/external-talks/hide">
+        <p>
+          <label for="external-talk-id">外部のスライドの番号</label>
+          <input
+            class="text-input"
+            id="external-talk-id"
+            name="talkId"
+            type="text"
+            inputmode="numeric"
+            pattern="[1-9][0-9]*"
+            required
+          />
+        </p>
+        <button class="button-secondary">外部のスライドを非表示にする</button>
       </form>
       <h2>通報されたスライド（${view.reported.length} 件）</h2>
       <table class="data-table">

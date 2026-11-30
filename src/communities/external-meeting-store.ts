@@ -10,7 +10,7 @@ import { linkHostOf } from '../links/gather'
 import { linkTargetOf, type LinkTarget } from '../links/link-address'
 import { shownEventKey } from '../links/link-page-store'
 import {
-  matchesStoredMeeting,
+  visibleStoredTalk,
   meetingInCommunity,
 } from './external-membership-store'
 
@@ -33,7 +33,7 @@ function meetingKey(
       choices.push(sql`coalesce((${shownEventKey(database, key).getSQL()}),
         (SELECT ${externalTalks.gather_key} FROM ${externalTalks}
          WHERE ${externalTalks.gather_key} = ${key}
-           AND ${matchesStoredMeeting(sql<string>`${key}`)}
+           AND ${visibleStoredTalk(sql<string>`${key}`)}
          LIMIT 1))`)
   }
   if (!choices.length) return sql<string>`${gatherKey}`
@@ -64,7 +64,7 @@ export function externalMeeting(database: D1Database, url: string) {
     )
   }
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
-  const visible = and(gathering, matchesStoredMeeting(pageKey))
+  const visible = and(gathering, visibleStoredTalk(pageKey))
   return { page, key: pageKey, gathering, visible }
 }
 

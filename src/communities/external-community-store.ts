@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import {
   communityTalkKey,
-  matchesStoredMeeting,
+  visibleStoredTalk,
 } from './external-membership-store'
 import { readableMeetingTalk } from './external-talk-input'
 
@@ -30,7 +30,7 @@ export async function communityExternalTalks(
       UNION SELECT ${communityTalkKey} FROM external_talks
         LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
         WHERE external_talks.community_id = ${communityId}
-          AND ${matchesStoredMeeting(communityTalkKey)}
+          AND ${visibleStoredTalk(communityTalkKey)}
       UNION SELECT f.event_key FROM community_links c JOIN community_feed_events f ON f.link_id = c.id
         WHERE c.community_id = ${communityId}
     ), stored_keys(key) AS (
@@ -45,7 +45,7 @@ export async function communityExternalTalks(
     FROM external_talks
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
-      AND ${matchesStoredMeeting(communityTalkKey)}
+      AND ${visibleStoredTalk(communityTalkKey)}
     ORDER BY external_talks.created_at, external_talks.id`)
   return externalRow.array().parse(rows).filter(readableMeetingTalk)
 }

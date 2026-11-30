@@ -1,9 +1,15 @@
-import { and, count, desc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { PAGE_SIZE } from './pagination'
 import { deckSlugSchema } from '../decks/deck-id'
-import { accounts, decks, suspensionRowSchema, suspensions } from '../db/schema'
+import {
+  accounts,
+  decks,
+  externalTalks,
+  suspensionRowSchema,
+  suspensions,
+} from '../db/schema'
 import type { Suspension } from '../publication/suspension'
 import type { Handle } from '../share/handle'
 import { takedownFields } from '../publication/takedown-store'
@@ -146,4 +152,18 @@ export async function listSuspendedAccounts(
       },
     }
   })
+}
+
+export async function hideExternalTalk(
+  database: D1Database,
+  talkId: number,
+  now: number,
+) {
+  const row = await drizzle(database)
+    .update(externalTalks)
+    .set({ hidden_at: sql`coalesce(${externalTalks.hidden_at}, ${now})` })
+    .where(eq(externalTalks.id, talkId))
+    .returning({ id: externalTalks.id })
+    .get()
+  return row !== undefined
 }
