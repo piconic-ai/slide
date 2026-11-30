@@ -303,3 +303,49 @@ describe('the wording of the articles that was read through', () => {
     expect(en.body).toContain('After checking that it is you')
   })
 })
+
+test.each([
+  [
+    'ja',
+    [
+      '外部のスライドを足す',
+      '回の URL',
+      '題名',
+      '発表者名',
+      'ここで見る',
+      '掲載を外してほしい',
+      '通報する',
+    ],
+  ],
+  [
+    'en',
+    [
+      'Add an external slide',
+      'Gathering URL',
+      'Title',
+      'Presenter',
+      'View here',
+      'request removal',
+      'Report',
+    ],
+  ],
+] as const)(
+  'F46-AC22: Given the community help in %s, When a reader opens the external slides article, Then it explains adding, viewing and requesting removal',
+  async (lang, phrases) => {
+    const { body, bodyHtml } = await render(
+      'community/add-external-slides',
+      lang,
+    )
+    for (const phrase of [
+      ...phrases,
+      'Speaker Deck',
+      'Copy iframe code',
+      'Docswell',
+    ])
+      expect(body).toContain(phrase)
+    expect(bodyHtml).toContain('href="/contact"')
+    expect((await render('community/link-gathering', lang)).bodyHtml).toContain(
+      'href="/help/community/add-external-slides"',
+    )
+  },
+)

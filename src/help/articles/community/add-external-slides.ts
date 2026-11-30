@@ -1,0 +1,83 @@
+import { html } from 'hono/html'
+import { defineArticle } from '../../article'
+
+export default defineArticle({
+  order: 65,
+  form: 'howto',
+  related: ['community/link-gathering', 'community/link-rules'],
+  ja: {
+    title: '回に外部のスライドを足す',
+    lead: () =>
+      html`コミュニティの管理者は、ほかのサイトで公開されたスライドの URL
+      と題名を登録して、回のページに載せられます。`,
+    body: () =>
+      html`<ol>
+          <li>
+            管理するコミュニティの「リンク」タブか、資料を載せたい回のページで「外部のスライドを足す」を押します。
+          </li>
+          <li>
+            「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
+            を入れます。回のページから開くと、その URL が入っています。
+          </li>
+          <li>
+            「スライドの URL」と「題名」を入れます。「発表者名」は任意です。
+          </li>
+          <li>
+            Speaker Deck の資料を回のページで見られるようにするには、Speaker
+            Deck の「Share」から「Copy iframe
+            code」を選び、コピーしたコードを埋め込みコードの欄に貼ります。
+          </li>
+          <li>「外部のスライドを足す」を押して保存します。</li>
+        </ol>
+        <h2>回のページで見る</h2>
+        <p>
+          Docswell の資料では、対応する公開 URL
+          から「ここで見る」が使えます。Speaker Deck
+          の資料では、埋め込みコードを登録すると使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。ほかの資料は、題名を押してリンク先を確認し、元のサイトで開けます。
+        </p>
+        <h2>自分の発表資料の掲載を外してほしいとき</h2>
+        <p>
+          <a href="/contact">お問い合わせ</a>から運営に、回のページと資料の URL
+          を添えてご連絡ください。ログインしている方は、資料の行にある「通報する」から理由を選んで知らせることもできます。
+        </p>`,
+  },
+  en: {
+    title: 'Add an external slide to a gathering',
+    lead: () =>
+      html`Community admins can list slides hosted on another site by adding
+      their URL and title to a gathering.`,
+    body: () =>
+      html`<ol>
+          <li>
+            On your community’s “Links” tab or the gathering’s page, choose “Add
+            an external slide”.
+          </li>
+          <li>
+            In “Gathering URL”, enter the event page’s address. It must match
+            one of the links your community uses to gather talks. If you opened
+            the form from the gathering’s page, this field is already filled in.
+          </li>
+          <li>Enter the “Slide URL” and “Title”. “Presenter” is optional.</li>
+          <li>
+            To let readers view Speaker Deck slides on the gathering’s page,
+            open “Share” on Speaker Deck, choose “Copy iframe code”, and paste
+            the code into the embed code field.
+          </li>
+          <li>Choose “Add an external slide” to save.</li>
+        </ol>
+        <h2>View slides on the gathering’s page</h2>
+        <p>
+          A supported public Docswell URL enables “View here”. For Speaker Deck,
+          the button appears when you add the embed code. When a reader chooses
+          “View here”, their browser connects to that service and opens its
+          player below the slide’s title. For other slides, choose the title,
+          check the destination, and continue to the original site.
+        </p>
+        <h2>How to request removal of your slides</h2>
+        <p>
+          Use the <a href="/contact">contact page</a> to send the operator the
+          gathering’s page URL and the slide URL. If you are signed in, you can
+          also choose “Report” beside the slide and select a reason.
+        </p>`,
+  },
+})
