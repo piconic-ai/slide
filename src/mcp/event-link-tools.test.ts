@@ -200,6 +200,7 @@ test('F23-AC44: Given the tool list, When its names and descriptions are read, T
     'remove_external_talk',
     'remove_related_link',
     'replace_slide',
+    'update_external_talk_title',
   ])
 })
 

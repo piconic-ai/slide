@@ -22,7 +22,12 @@ import {
   putArticleDraft,
   removeRelatedLink,
 } from './article-api'
-import { addTalk, listTalks, removeTalk } from './external-talk-api'
+import {
+  addTalk,
+  listTalks,
+  removeTalk,
+  updateTalkTitle,
+} from './external-talk-api'
 import { isCommunityAdmin } from '../communities/page-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
@@ -522,13 +527,16 @@ function slideServer(session: Session): McpServer {
     ),
   )
   const communityId = z.number().int().positive()
-  const gathering = z.object({ communityId, meetingUrl: z.string() })
+  const gathering = z.object({
+    communityId: communityId.optional(),
+    meetingUrl: z.string().optional(),
+    gatheringUrl: z.string().optional(),
+  })
   server.registerTool(
     'add_external_talk',
     {
       description: TOOL_DESCRIPTIONS.add_external_talk,
-      inputSchema: gathering.partial().extend({
-        gatheringUrl: z.string().optional(),
+      inputSchema: gathering.extend({
         url: z.string(),
         title: z.string(),
         presenter: z.string().optional(),
@@ -546,6 +554,20 @@ function slideServer(session: Session): McpServer {
       annotations: READ_ONLY,
     },
     guardedCommunity(session, 'list_external_talks', listTalks),
+  )
+  server.registerTool(
+    'update_external_talk_title',
+    {
+      description: TOOL_DESCRIPTIONS.update_external_talk_title,
+      inputSchema: z.object({
+        gatheringUrl: z.string(),
+        communityId: communityId.optional(),
+        talkId: z.number().int().positive(),
+        title: z.string(),
+      }),
+      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
+    },
+    guardedCommunity(session, 'update_external_talk_title', updateTalkTitle),
   )
   server.registerTool(
     'remove_external_talk',

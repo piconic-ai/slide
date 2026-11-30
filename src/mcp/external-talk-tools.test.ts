@@ -7,6 +7,7 @@ import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import {
   communityLinks,
   communityFeedEvents,
+  externalTalkReports,
   externalTalks,
   lumaEventAliases,
   mcpGrants,
@@ -144,6 +145,15 @@ test('F46-AC23: Given a hidden external slide, When its administrator resubmits,
   expect(
     (await byPage('connpass.com/event/123/', { url, title: 'New title' })).data,
   ).toEqual({ alreadyListed: true })
+  expect(
+    (
+      await callTool(client, 'update_external_talk_title', {
+        gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+        talkId: id,
+        title: 'Updated',
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
   expect((await remove(1, id)).error).toBe('unknown_external_talk')
   expect(
     await db
@@ -237,6 +247,28 @@ test('F46-AC26: Given eligible communities with the same name, When choosing by 
     'not_community_admin',
   )
   expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(1)
+  const gatheringUrl = TEST_ORIGIN + '/link/' + rest
+  expect(
+    (await callTool(client, 'list_external_talks', { gatheringUrl })).data,
+  ).toEqual(choice.data)
+  expect(
+    (
+      await callTool(client, 'list_external_talks', {
+        gatheringUrl,
+        communityId: 2,
+      })
+    ).data.talks,
+  ).toEqual([expect.objectContaining({ id: previous.id })])
+  expect(
+    (
+      await callTool(client, 'update_external_talk_title', {
+        gatheringUrl,
+        communityId: 1,
+        talkId: previous.id,
+        title: 'Wrong community',
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
   const added = await byPage(rest, { communityId: 2, ...extra })
   expect(added.data.id).toEqual(expect.any(Number))
   expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(2)
@@ -325,17 +357,118 @@ test('F46-AC26: Given distinct gathered and event pages at bare and www hosts, W
   expect(gathered.data.id).toEqual(expect.any(Number))
   expect(event.data.id).toEqual(expect.any(Number))
   expect(event.data.id).not.toEqual(gathered.data.id)
+  const gatheredUrl = TEST_ORIGIN + '/link/alias.example/conf'
+  const eventUrl = TEST_ORIGIN + '/link/www.alias.example/conf'
+  expect(
+    (
+      await callTool(client, 'list_external_talks', {
+        gatheringUrl: gatheredUrl,
+      })
+    ).data.talks,
+  ).toEqual([
+    expect.objectContaining({ url: slide.url }),
+    expect.objectContaining({ id: gathered.data.id }),
+  ])
+  expect(
+    (await callTool(client, 'list_external_talks', { gatheringUrl: eventUrl }))
+      .data.talks,
+  ).toEqual([expect.objectContaining({ id: event.data.id })])
+  expect(
+    (
+      await callTool(client, 'update_external_talk_title', {
+        gatheringUrl: gatheredUrl,
+        talkId: event.data.id,
+        title: 'Wrong page',
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
+  expect(
+    (
+      await callTool(client, 'update_external_talk_title', {
+        gatheringUrl: gatheredUrl,
+        talkId: gathered.data.id,
+        title: 'Gathered title',
+      })
+    ).data,
+  ).toEqual({ updated: true })
   expect(await list({ communityId: 24, meetingUrl: written })).toEqual([
     expect.objectContaining({ id: event.data.id }),
   ])
 })
 
+test('F46-AC27: Given the agent handshake and tool list, When preparing an addition or correction, Then both direct it to verify titles at the source and skip unverifiable ones', async () => {
+  const { tools } = await client.listTools()
+  const writing = ['add_external_talk', 'update_external_talk_title']
+  const descriptions = writing.map(
+    (name) => tools.find((tool) => tool.name === name)?.description,
+  )
+  for (const text of [client.getInstructions(), ...descriptions]) {
+    expect(text).toMatch(/original distribution page/i)
+    expect(text).toMatch(/skip|leave the row unchanged/i)
+    expect(text).toMatch(/tell the author|report its URL to the author/i)
+  }
+})
+
+test('F46-AC28: Given a reported row with a placeholder title, When the agent corrects it from the reader page, Then only its title changes', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/481/'
+  const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/481/'
+  const { id } = await add({ meetingUrl, title: 'Sansan 登壇資料' })
+  await add({ meetingUrl, url: slide.url + '-second' })
+  const title = '意思決定の構造を読み解く コードリーディング技法'
+  expect(
+    await saveExternalReport(
+      database,
+      { id: Number(id), pageUrl: meetingUrl },
+      'bob',
+      { reason: 'other', note: 'Keep this report' },
+      100,
+    ),
+  ).toBe(true)
+  const rows = () =>
+    db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.meeting_url, meetingUrl))
+      .orderBy(externalTalks.created_at, externalTalks.id)
+  const before = await rows()
+  const reports = () =>
+    db
+      .select()
+      .from(externalTalkReports)
+      .where(eq(externalTalkReports.talk_id, Number(id)))
+  const beforeReports = await reports()
+  const result = await callTool(client, 'list_external_talks', { gatheringUrl })
+  expect(result.data.talks).toMatchObject([
+    { id, title: 'Sansan 登壇資料', url: slide.url },
+    { title: slide.title },
+  ])
+  const update = (title: string) =>
+    callTool(client, 'update_external_talk_title', {
+      gatheringUrl,
+      talkId: id,
+      title,
+    })
+  for (const invalid of [' ', '😀'.repeat(101)])
+    expect((await update(invalid)).data.error).toBe('title')
+  expect((await update(title)).data).toEqual({ updated: true })
+  expect(await rows()).toEqual([{ ...before[0], title }, before[1]])
+  expect(await reports()).toEqual(beforeReports)
+})
+
 const calls = [
   ['add_external_talk', slide],
   ['list_external_talks', meeting],
+  [
+    'update_external_talk_title',
+    {
+      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+      talkId: 1,
+      title: 'Verified',
+    },
+  ],
   ['remove_external_talk', { talkId: 1, communityId: 1 }],
 ] as const
-test('F46-AC23: Given a connection for a non-admin, When it tries all three tools, Then each gives an authorization reason', async () => {
+test('F46-AC23: Given a connection for a non-admin, When it tries the external tools, Then each gives an authorization reason', async () => {
   for (const [name, args] of calls)
     expect(
       (await callTool(client, name, { ...args, communityId: 99 })).data.error,
