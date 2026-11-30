@@ -31,7 +31,7 @@ type ExternalEnv = {
   Variables: {
     admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>>
     target: ManagedTalk
-    talk: ExternalTalkText & { url: string }
+    talk: NonNullable<Awaited<ReturnType<typeof readManagedTalk>>>
   }
 }
 export const externalTalkRoutes = new Hono<ExternalEnv>()
@@ -79,6 +79,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     url: valueOf(body, 'url'),
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
+    presenterPostUrl: valueOf(body, 'presenterPostUrl'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
   const embedCode = valueOf(body, 'embedCode')
@@ -145,7 +146,17 @@ function editForm(
   return renderPage(
     c,
     externalEditTitle(lang),
-    externalEditBody(communityId, talkId, fields, problem, lang),
+    externalEditBody(
+      communityId,
+      talkId,
+      {
+        ...fields,
+        presenterPostUrl:
+          fields.presenterPostUrl ?? c.get('talk').presenterPostUrl ?? '',
+      },
+      problem,
+      lang,
+    ),
     problem ? 400 : 200,
     undefined,
     'narrow',
@@ -161,6 +172,10 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
   const fields = {
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
+    presenterPostUrl:
+      typeof body.presenterPostUrl === 'string'
+        ? body.presenterPostUrl
+        : undefined,
     embedCode: valueOf(body, 'embedCode'),
   }
   const parsed = parseExternalTalkText(fields)

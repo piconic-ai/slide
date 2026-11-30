@@ -67,6 +67,7 @@ const get = (url: string, cookie = owner) =>
 const post = (
   over: Partial<typeof fields> & {
     fromGathered?: string
+    presenterPostUrl?: string
     embedCode?: string
   } = {},
   cookie = owner,
@@ -89,6 +90,49 @@ const change = (path: string, fields: Record<string, string>, cookie: string) =>
     }),
     env,
   )
+
+test('F46-AC29: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
+  const first = 'https://social.example/@speaker/1'
+  const next = 'http://speaker.example/notice'
+  const page = '/link/connpass.com/event/123'
+  const label = '発表者の投稿を見る ↗'
+  expect(
+    (await post({ presenterPostUrl: 'https://name:pw@example.org/post' }))
+      .status,
+  ).toBe(400)
+  expect((await post({ presenterPostUrl: first })).status).toBe(303)
+  const row = (await db.select().from(externalTalks).get())!
+  const edit = `/communities/1/external-talks/${row.id}/edit`
+  expect(await (await get(edit)).text()).toContain(`value="${first}"`)
+  for (const surface of [page, '/@team']) {
+    const html = await (await get(surface, '')).text()
+    const link = html.match(
+      /<a\b[^>]*href="https:\/\/social\.example\/@speaker\/1"[^>]*>[\s\S]*?<\/a>/u,
+    )?.[0]
+    expect(link).toContain(label)
+    expect(link).toContain('data-link-check')
+    expect(link).toContain('rel="noopener nofollow ugc"')
+  }
+  expect((await change(edit, fields, owner)).status).toBe(303)
+  expect(
+    (
+      await change(
+        edit,
+        { ...fields, presenterPostUrl: 'javascript:alert(1)' },
+        owner,
+      )
+    ).status,
+  ).toBe(400)
+  expect(await (await get(page)).text()).toContain(first)
+  expect(
+    (await change(edit, { ...fields, presenterPostUrl: next }, owner)).status,
+  ).toBe(303)
+  expect(await (await get(page)).text()).toContain(next)
+  expect(
+    (await change(edit, { ...fields, presenterPostUrl: '' }, owner)).status,
+  ).toBe(303)
+  expect(await (await get(page)).text()).not.toContain(label)
+})
 
 test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, When editing its title and presenter, Then validated text reaches both pages without fetching the slide', async () => {
   await post()

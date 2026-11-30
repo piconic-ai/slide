@@ -18,6 +18,7 @@ const text = messages({
     url: 'スライドの URL',
     title: '題名',
     presenter: '発表者名（任意）',
+    presenterPostUrl: '発表者本人の告知投稿の URL（任意）',
     embedCode: 'Speaker Deck の埋め込みコード（任意）',
     embedHint:
       'Speaker Deck の「Share」から「Copy iframe code」でコピーしたコードを貼ってください。',
@@ -31,6 +32,8 @@ const text = messages({
       url: '利用者名やパスワードを含まない HTTP または HTTPS の URL を入れてください。',
       title: '題名は必須です。100 文字以内で入れてください。',
       presenter: '発表者名は 50 文字以内で入れてください。',
+      presenterPostUrl:
+        '告知投稿には、利用者名やパスワードを含まない HTTP または HTTPS の URL を入れてください。',
       duplicate: 'このスライドはこの回にすでにあります。',
       full: '外部のスライドは 1 回に 100 本までです。',
     },
@@ -45,6 +48,7 @@ const text = messages({
     url: 'Slide URL',
     title: 'Title',
     presenter: 'Presenter (optional)',
+    presenterPostUrl: 'Presenter’s announcement URL (optional)',
     embedCode: 'Speaker Deck embed code (optional)',
     embedHint:
       'On Speaker Deck, choose Share, then Copy iframe code, and paste the code here.',
@@ -58,6 +62,8 @@ const text = messages({
       url: 'Enter an HTTP or HTTPS URL without a username or password.',
       title: 'Enter a title of up to 100 characters.',
       presenter: 'Use up to 50 characters for the presenter.',
+      presenterPostUrl:
+        'Enter an HTTP or HTTPS post URL without a username or password.',
       duplicate: 'This slide is already in this gathering.',
       full: 'A gathering can have up to 100 external slides.',
     },
@@ -101,9 +107,9 @@ const talkField = (
     <input
       id="talk-${field}"
       name="${field}"
-      type="${field === 'url' || field === 'meetingUrl' ? 'url' : 'text'}"
+      type="${field === 'url' || field.endsWith('Url') ? 'url' : 'text'}"
       value="${value}"
-      ${field === 'presenter' ? '' : 'required'}
+      ${field === 'presenter' || field === 'presenterPostUrl' ? '' : 'required'}
       ${invalid && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
     />
     ${invalid && html`<p class="field-error" id="talk-${field}-error" role="alert">${text[lang].problems[field]}</p>`}
@@ -143,7 +149,7 @@ export function externalAddBody(
   return html`${communityStyle}
     <div class="community-form-page">
       <h1>${t.add}</h1>
-      ${notice === 'saved' ? html`<p role="status" class="notice-success">${t.saved}</p>` : notice && notice !== 'embedCode' ? html`<p role="alert" class="field-error">${t.problems[notice]}</p>` : ''}
+      ${notice === 'saved' ? html`<p role="status" class="notice-success">${t.saved}</p>` : notice && notice !== 'embedCode' && notice !== 'presenterPostUrl' ? html`<p role="alert" class="field-error">${t.problems[notice]}</p>` : ''}
       <form
         class="community-form"
         method="post"
@@ -153,6 +159,7 @@ export function externalAddBody(
         ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>
           talkField(field, fields[field], lang),
         )}
+        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, notice === 'presenterPostUrl')}
         ${embedField(fields.embedCode, lang, notice === 'embedCode')}
         <button type="submit" class="button-primary">${t.add}</button>
       </form>
@@ -187,6 +194,7 @@ export function externalEditBody(
       >
         ${talkField('title', fields.title, lang, problem === 'title')}
         ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
+        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem === 'presenterPostUrl')}
         ${embedField(fields.embedCode, lang, problem === 'embedCode', true)}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>

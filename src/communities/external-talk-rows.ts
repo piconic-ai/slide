@@ -9,7 +9,21 @@ import type { ExternalTalkFields } from './external-talk-input'
 export type ExternalTalkRow = Pick<
   ExternalTalkFields,
   'url' | 'title' | 'presenter'
-> & { id: number }
+> & { id: number; presenterPostUrl: string | null }
+
+function rowActions(
+  action: ReturnType<typeof html> | string | undefined,
+  postUrl: string | null,
+  lang: Lang,
+) {
+  if (!postUrl) return action
+  return html`<div class="external-talk-actions">
+    ${action}
+    <a href="${postUrl}" rel="noopener nofollow ugc" ${linkCheckTrigger()}
+      >${lang === 'ja' ? '発表者の投稿を見る ↗' : 'View the presenter’s post ↗'}</a
+    >
+  </div>`
+}
 
 export const externalTalkRows = <T extends ExternalTalkRow>(
   talks: readonly T[],
@@ -30,7 +44,7 @@ export const externalTalkRows = <T extends ExternalTalkRow>(
             ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
             <span class="link-row-site">${siteNameOf(talk.url)}</span>
           </a>
-          ${action?.(talk)}
+          ${rowActions(action?.(talk), talk.presenterPostUrl, lang)}
           ${moreMenu(lang, html`<a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`)}
         </li>`,
     )}

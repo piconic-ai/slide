@@ -97,6 +97,7 @@ test('F46-AC23 F46-AC15: Given a community admin, When the agent adds, lists and
       title: 'Intro',
       presenter: 'A',
       playerUrl: slide.playerUrl,
+      presenterPostUrl: null,
     },
   ])
   expect(await list({ communityId: 2 })).toEqual([])
@@ -412,7 +413,15 @@ test('F46-AC27: Given the agent handshake and tool list, When preparing an addit
 test('F46-AC28: Given a reported row with a placeholder title, When the agent corrects it from the reader page, Then only its title changes', async () => {
   const meetingUrl = 'https://study.connpass.com/event/481/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/481/'
-  const { id } = await add({ meetingUrl, title: 'Sansan 登壇資料' })
+  const presenterPostUrl = 'https://speaker.example/posts/481'
+  expect(
+    (await add({ meetingUrl, presenterPostUrl: 'javascript:alert(1)' })).error,
+  ).toBe('presenterPostUrl')
+  const { id } = await add({
+    meetingUrl,
+    title: 'Sansan 登壇資料',
+    presenterPostUrl,
+  })
   await add({ meetingUrl, url: slide.url + '-second' })
   const title = '意思決定の構造を読み解く コードリーディング技法'
   expect(
@@ -439,7 +448,7 @@ test('F46-AC28: Given a reported row with a placeholder title, When the agent co
   const beforeReports = await reports()
   const result = await callTool(client, 'list_external_talks', { gatheringUrl })
   expect(result.data.talks).toMatchObject([
-    { id, title: 'Sansan 登壇資料', url: slide.url },
+    { id, title: 'Sansan 登壇資料', url: slide.url, presenterPostUrl },
     { title: slide.title },
   ])
   const update = (title: string) =>

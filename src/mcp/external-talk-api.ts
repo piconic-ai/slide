@@ -25,6 +25,8 @@ const reasons = {
   url: 'Enter an HTTP or HTTPS slide URL without a username or password.',
   title: 'Enter a title of 1 to 100 characters.',
   presenter: 'Use up to 50 characters for the presenter.',
+  presenterPostUrl:
+    'Enter an HTTP or HTTPS URL for the presenter’s post without a username or password.',
   duplicate: 'This gathering already has that slide URL.',
   full: 'This gathering already has 100 external slides.',
 }
@@ -162,6 +164,7 @@ export async function addTalk(
   args: Pick<ExternalTalkFields, 'url' | 'title'> &
     DestinationArgs & {
       presenter?: string
+      presenterPostUrl?: string
       playerUrl?: string
     },
 ) {
@@ -181,6 +184,7 @@ export async function addTalk(
     url: args.url,
     title: args.title,
     presenter: args.presenter ?? '',
+    presenterPostUrl: args.presenterPostUrl,
     playerUrl: player?.url ?? null,
     addedBy: session.ownerUserId,
     now: Math.floor(Date.now() / 1000),
@@ -200,11 +204,12 @@ export async function listTalks(session: ToolContext, args: DestinationArgs) {
   if ('reply' in dest) return dest.reply
   if ('talks' in dest) {
     const talks = dest.talks.map(
-      ({ id, url, title, presenter, playerUrl }) => ({
+      ({ id, url, title, presenter, presenterPostUrl, playerUrl }) => ({
         id,
         url,
         title,
         presenter,
+        presenterPostUrl,
         playerUrl,
       }),
     )

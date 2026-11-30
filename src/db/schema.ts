@@ -852,6 +852,7 @@ export const externalTalks = sqliteTable(
     hidden_at: integer(),
     added_by: text().notNull(),
     created_at: integer().notNull(),
+    presenter_post_url: text(),
   },
   (table) => [
     uniqueIndex('external_talks_gather_url').on(

@@ -5,7 +5,7 @@ import {
   communityTalkKey,
   visibleStoredTalk,
 } from './external-membership-store'
-import { readableMeetingTalk } from './external-talk-input'
+import { readableMeetingTalk, externalHttpUrl } from './external-talk-input'
 
 const externalRow = z.object({
   key: z.string(),
@@ -15,6 +15,7 @@ const externalRow = z.object({
   url: z.string(),
   title: z.string(),
   presenter: z.string(),
+  presenterPostUrl: z.string().transform(externalHttpUrl).nullable(),
   createdAt: z.number(),
 })
 
@@ -41,7 +42,7 @@ export async function communityExternalTalks(
     )
     SELECT ${communityTalkKey} AS key, external_talks.id, CASE WHEN external_talks.community_id = ${communityId} THEN external_talks.id END AS localId,
       external_talks.meeting_url AS meetingUrl, external_talks.url,
-      external_talks.title, external_talks.presenter, external_talks.created_at AS createdAt
+      external_talks.title, external_talks.presenter, external_talks.presenter_post_url AS presenterPostUrl, external_talks.created_at AS createdAt
     FROM external_talks
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
