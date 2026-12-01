@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.14](https://github.com/piconic-ai/slide/compare/v0.4.13...v0.4.14) - 2026-12-01
+
+- MCP の追加権限を会話から許可できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/800
+- 外部スライドの URL を訂正できるようにし、Speaker Deck のときだけ埋め込みコード欄を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/802
+- MCP から掲載済みの外部スライドの URL を訂正できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/803
+- MCP の操作を get・save・remove に統合する by @kfly8 in https://github.com/piconic-ai/slide/pull/804
+
 ## [v0.4.13](https://github.com/piconic-ai/slide/compare/v0.4.12...v0.4.13) - 2026-12-01
 
 - 回ページから外部資料を手直しできるようにし、コミュニティでは各回3件まで表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/797
