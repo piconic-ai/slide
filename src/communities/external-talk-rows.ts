@@ -19,7 +19,11 @@ function rowActions(
   if (!postUrl) return action
   return html`<div class="external-talk-actions">
     ${action}
-    <a href="${postUrl}" rel="noopener nofollow ugc" ${linkCheckTrigger()}
+    <a
+      href="${postUrl}"
+      target="_blank"
+      rel="noopener nofollow ugc"
+      ${linkCheckTrigger()}
       >${lang === 'ja' ? '発表者の投稿を見る ↗' : 'View the presenter’s post ↗'}</a
     >
   </div>`

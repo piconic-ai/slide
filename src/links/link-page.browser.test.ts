@@ -435,3 +435,60 @@ test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions 
     await page.close()
   }
 })
+
+test('F46-AC29: Given a presenter announcement on either listing, When the reader follows it with or without the link check, Then a new tab opens and the listing remains in place', async () => {
+  const postUrl = 'https://social.example/announcements/513'
+  await seedCommunity(env.DB, {
+    id: 44,
+    handle: 'announcements',
+    links: ['https://posts.connpass.com/'],
+  })
+  const talk = await addExternalTalk(env.DB, {
+    meetingUrl: 'https://posts.connpass.com/event/513/',
+    url: 'https://slides.example/513',
+    title: 'Announcement slides',
+    presenter: '',
+    presenterPostUrl: postUrl,
+    communityId: 44,
+    addedBy: OWNER_ID,
+    playerUrl: null,
+    now: 1,
+  })
+  expect(talk.kind).toBe('added')
+  for (const path of ['/link/connpass.com/event/513', '/@announcements']) {
+    for (const javaScriptEnabled of [true, false]) {
+      const { page } = await open(path, { javaScriptEnabled, width: 375 })
+      const context = page.context()
+      try {
+        await context.route(postUrl, (route) =>
+          route.fulfill({ contentType: 'text/html', body: 'Announcement' }),
+        )
+        const link = page.getByRole('link', { name: '発表者の投稿を見る ↗' })
+        let action = link
+        if (javaScriptEnabled) {
+          await link.click()
+          const dialog = page.getByRole('dialog')
+          expect(
+            await dialog.locator('[data-link-check-url]').textContent(),
+          ).toBe(postUrl)
+          expect(context.pages()).toHaveLength(1)
+          action = dialog.getByRole('link', { name: '開く' })
+          // The confirmation ignores presses while it is still appearing.
+          await page.waitForTimeout(600)
+        }
+        const [tab] = await Promise.all([
+          context.waitForEvent('page', { timeout: 3000 }),
+          action.click(),
+        ])
+        await tab.waitForURL(postUrl)
+        expect(await tab.locator('body').textContent()).toBe('Announcement')
+        expect(await tab.evaluate(() => window.opener)).toBe(null)
+        expect(page.url()).toBe(TEST_ORIGIN + path)
+        if (javaScriptEnabled)
+          await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      } finally {
+        await context.close()
+      }
+    }
+  }
+})
