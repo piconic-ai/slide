@@ -25,6 +25,25 @@ export function externalHtmlSource(
 export const externalFramePolicy = (publicOrigin: string) =>
   `frame-src https://speakerdeck.com https://www.docswell.com ${new URL(EXTERNAL_VIEWER_PATH, publicOrigin).href}`
 
+/** The public document URL sent to Speaker Deck's own oEmbed endpoint. */
+export function speakerDeckDocument(raw: string) {
+  const url = URL.parse(raw)
+  if (
+    !url ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    !['speakerdeck.com', 'www.speakerdeck.com'].includes(url.host) ||
+    url.username ||
+    url.password ||
+    !/^\/[^/]+\/[^/]+\/?$/u.test(url.pathname) ||
+    url.pathname.startsWith('/player/')
+  )
+    return null
+  url.protocol = 'https:'
+  url.hostname = 'speakerdeck.com'
+  url.hash = ''
+  return url.href
+}
+
 export function externalPlayerPath(
   talk: { id: number; url: string; playerUrl: string | null },
   publicOrigin: string,
@@ -32,7 +51,8 @@ export function externalPlayerPath(
 ) {
   const native = playerForTalk(talk.url, talk.playerUrl)
   if (native) return native
-  return externalHtmlSource(talk.url, publicOrigin, contentOrigin)
+  return speakerDeckDocument(talk.url) ||
+    externalHtmlSource(talk.url, publicOrigin, contentOrigin)
     ? EXTERNAL_VIEWER_PATH + talk.id
     : null
 }

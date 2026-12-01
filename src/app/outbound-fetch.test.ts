@@ -33,7 +33,7 @@ const OUTBOUND: Readonly<Record<string, string>> = {
     'discord.com (the alert webhook, D-58; no personal data in the body)',
   'src/auth/turnstile-client.ts': 'challenges.cloudflare.com (Turnstile)',
   'src/communities/external-oembed-client.ts':
-    'the public external slide and its advertised JSON or XML endpoint when a reader chooses the viewer (F46-AC30)',
+    'Speaker Deck’s fixed oEmbed endpoint or the public HTML slide and its advertised endpoint when a reader opens the viewer (F46-AC14, F46-AC30)',
   'src/feeds/luma-client.ts': 'api.luma.com (Luma calendar feeds, D-60–D-69)',
   'src/mail/mail-client.ts': 'api.cloudflare.com (Email Sending)',
   'src/metrics/analytics-client.ts':
