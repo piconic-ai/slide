@@ -26,6 +26,7 @@ import {
   updateExternalTalk,
   updateMeetingTalk,
   updateMeetingTalkUrl,
+  removeVisibleMeetingTalk,
 } from './external-talk-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -569,7 +570,7 @@ test('Given a listed talk, When its URL is corrected after separate edits, Then 
     title: 'Revised title',
   })
   await updateMeetingTalk(database, target, meetingUrl, {
-    presenter_post_url: 'https://posts.example/revised',
+    presenterPostUrl: 'https://posts.example/revised',
   })
   const before = await read()
   expect(
@@ -651,4 +652,69 @@ test('Given an existing row, When it falls outside the managed gathering, Then a
       .where(eq(externalTalks.id, added.id))
       .get(),
   ).toEqual({ url: input.url })
+})
+
+test('Given a listing correction with several fields, When its URL is duplicate or stale, Then every field stays intact and a valid correction updates them together', async () => {
+  const meetingUrl = 'https://events.example/atomic-listing'
+  const url = input.url + '/atomic'
+  const taken = url + '/taken'
+  const added = await add(meetingUrl, url)
+  if (added.kind !== 'added') throw Error(added.kind)
+  expect((await add(meetingUrl, taken)).kind).toBe('added')
+  const target = {
+    communityId: input.communityId,
+    userId: input.addedBy,
+    talkId: added.id,
+  }
+  const read = () =>
+    db.select().from(externalTalks).where(eq(externalTalks.id, added.id)).get()
+  const original = await read()
+  const fields = {
+    title: 'Combined correction',
+    presenterPostUrl: 'https://announcements.example/post',
+  }
+  const update = (before: string, after: string) =>
+    updateMeetingTalkUrl(
+      database,
+      target,
+      meetingUrl,
+      before,
+      after,
+      null,
+      fields,
+    )
+  expect(await update(url, taken)).toBe('duplicate')
+  expect(await read()).toEqual(original)
+  const corrected = url + '/corrected'
+  expect(await update(taken, corrected)).toBe('stale')
+  expect(await read()).toEqual(original)
+  expect(await update(url, corrected)).toBe('updated')
+  expect(await read()).toEqual({
+    ...original,
+    url: corrected,
+    normalized_url: corrected,
+    title: fields.title,
+    presenter_post_url: fields.presenterPostUrl,
+  })
+})
+
+test('Given an admin of two gatherings, When removing a visible listing from a specified gathering, Then the listing must still belong to that gathering', async () => {
+  const meetingUrl = 'https://group.connpass.com/event/818/'
+  const added = await add(meetingUrl, input.url)
+  if (added.kind !== 'added') throw Error(added.kind)
+  const target = {
+    communityId: input.communityId,
+    userId: input.addedBy,
+    talkId: added.id,
+  }
+  expect(
+    await removeVisibleMeetingTalk(
+      database,
+      target,
+      'https://group.connpass.com/event/819/',
+    ),
+  ).toBe(false)
+  expect(await removeVisibleMeetingTalk(database, target, meetingUrl)).toBe(
+    true,
+  )
 })
