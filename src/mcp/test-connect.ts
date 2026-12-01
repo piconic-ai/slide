@@ -2,9 +2,11 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client'
+import { DomUtils, parseDocument } from 'htmlparser2'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { hashToken } from './authorization'
+import { SCOPES, scopeText } from './scope'
 
 export const REDIRECT_URI = 'http://127.0.0.1:3334/callback'
 export const VERIFIER = 'v'.repeat(43)
@@ -41,7 +43,7 @@ export async function authorizationFields(
   extra: Record<string, string> = {},
 ): Promise<Record<string, string>> {
   return {
-    scope: 'slides:upload slides:export communities:external-talks',
+    scope: scopeText(SCOPES),
     response_type: 'code',
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
@@ -49,6 +51,49 @@ export async function authorizationFields(
     code_challenge_method: 'S256',
     state: 'st4te',
     ...extra,
+  }
+}
+
+/** Opens the consent page and prepares the answer from its hidden fields. */
+export async function openConsentForm(
+  env: Env,
+  cookie: string,
+  fields: Record<string, string>,
+) {
+  const { shown_scope, ...query } = fields
+  const page = await server.fetch(
+    new Request(
+      `${TEST_ORIGIN}/oauth/authorize?${new URLSearchParams(query)}`,
+      {
+        headers: { Cookie: cookie },
+      },
+    ),
+    env,
+  )
+  const html = await page.text()
+  const form = DomUtils.findOne(
+    (el) => el.name === 'form' && el.attribs.action === '/oauth/authorize',
+    parseDocument(html).children,
+  )
+  // A rejected GET has no form. Tests can still POST the rejected request.
+  const body = form
+    ? new URLSearchParams(
+        DomUtils.getElementsByTagName('input', form.children)
+          .filter((el) => el.attribs.type === 'hidden')
+          .map(({ attribs }) => [attribs.name, attribs.value]),
+      )
+    : new URLSearchParams(query)
+  if (shown_scope !== undefined) body.set('shown_scope', shown_scope)
+  return {
+    html,
+    answer(decision: 'allow' | 'deny', origin: string = TEST_ORIGIN) {
+      const submitted = new URLSearchParams(body)
+      submitted.set('decision', decision)
+      return post(env, '/oauth/authorize', submitted, {
+        Cookie: cookie,
+        Origin: origin,
+      })
+    },
   }
 }
 
@@ -60,19 +105,7 @@ export async function answerConsent(
   decision: 'allow' | 'deny' = 'allow',
   origin: string = TEST_ORIGIN,
 ) {
-  return post(
-    env,
-    '/oauth/authorize',
-    // What the page lists: the form carries it back, as the page's own does.
-    new URLSearchParams({
-      shown_scope:
-        fields.scope ??
-        'slides:upload slides:export communities:external-talks',
-      ...fields,
-      decision,
-    }),
-    { Cookie: cookie, Origin: origin },
-  )
+  return (await openConsentForm(env, cookie, fields)).answer(decision, origin)
 }
 
 /** Posts a form to the token endpoint, with no cookie. */
@@ -93,12 +126,17 @@ export type Tokens = Readonly<{
  * Connects an agent the whole way: registers it, allows it as the signed-in
  * author, and exchanges the code. Returns the client and its tokens.
  */
-export async function connectAgent(env: Env, cookie: string, name?: string) {
+export async function connectAgent(
+  env: Env,
+  cookie: string,
+  name?: string,
+  scope = scopeText(SCOPES),
+) {
   const clientId = await registerClient(env, name)
   const allowed = await answerConsent(
     env,
     cookie,
-    await authorizationFields(clientId),
+    await authorizationFields(clientId, { scope }),
   )
   const code =
     new URL(allowed.headers.get('location') ?? '').searchParams.get('code') ??
