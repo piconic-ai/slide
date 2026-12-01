@@ -464,6 +464,75 @@ test('F46-AC28: Given a reported row with a placeholder title, When the agent co
   expect(await reports()).toEqual(beforeReports)
 })
 
+test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces or explicitly clears its announcement, Then only the post link changes', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/489/'
+  const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/489'
+  const { id } = await add({ meetingUrl })
+  const other = await add({ meetingUrl, url: slide.url + '-other' })
+  const first = 'https://speaker.example/posts/1'
+  const next = 'https://speaker.example/posts/2'
+  expect(
+    await saveExternalReport(
+      database,
+      { id: Number(id), pageUrl: meetingUrl },
+      'bob',
+      { reason: 'other', note: 'Keep me' },
+      100,
+    ),
+  ).toBe(true)
+  const rows = () =>
+    db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.meeting_url, meetingUrl))
+      .orderBy(externalTalks.id)
+  const reports = () =>
+    db
+      .select()
+      .from(externalTalkReports)
+      .where(eq(externalTalkReports.talk_id, Number(id)))
+  const before = await rows()
+  const originalReports = await reports()
+  const tool = 'update_external_talk_presenter_post_url'
+  const target = { gatheringUrl, talkId: id }
+  const update = (presenterPostUrl: string | null) =>
+    callTool(client, tool, { ...target, presenterPostUrl })
+  expect((await update(first)).data).toEqual({ updated: true })
+  expect((await callTool(client, tool, target)).isError).toBe(true)
+  for (const invalid of [
+    '',
+    '   ',
+    'relative-post',
+    'javascript:alert(1)',
+    'https://user:password@speaker.example/',
+  ])
+    expect((await update(invalid)).data.error).toBe('presenterPostUrl')
+  expect(await rows()).toEqual([
+    { ...before[0], presenter_post_url: first },
+    before[1],
+  ])
+  for (const post of [next, next, null, null]) {
+    expect((await update(post)).data).toEqual({ updated: true })
+    expect(
+      (await callTool(client, 'list_external_talks', { gatheringUrl })).data
+        .talks,
+    ).toMatchObject([
+      { id, presenterPostUrl: post },
+      { id: other.id, presenterPostUrl: null },
+    ])
+    expect(await rows()).toEqual([
+      { ...before[0], presenter_post_url: post },
+      before[1],
+    ])
+    expect(await reports()).toEqual(originalReports)
+  }
+  await db
+    .update(externalTalks)
+    .set({ hidden_at: 100 })
+    .where(eq(externalTalks.id, Number(id)))
+  expect((await update(first)).data.error).toBe('unknown_external_talk')
+})
+
 const calls = [
   ['add_external_talk', slide],
   ['list_external_talks', meeting],
@@ -473,6 +542,14 @@ const calls = [
       gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
       talkId: 1,
       title: 'Verified',
+    },
+  ],
+  [
+    'update_external_talk_presenter_post_url',
+    {
+      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+      talkId: 1,
+      presenterPostUrl: null,
     },
   ],
   ['remove_external_talk', { talkId: 1, communityId: 1 }],

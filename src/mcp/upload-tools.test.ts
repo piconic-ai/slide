@@ -482,6 +482,7 @@ test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are t
     'remove_external_talk',
     'remove_related_link',
     'replace_slide',
+    'update_external_talk_presenter_post_url',
     'update_external_talk_title',
   ])
   const begin = tools.find((tool) => tool.name === 'begin_upload')

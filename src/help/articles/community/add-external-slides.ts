@@ -45,6 +45,10 @@ export default defineArticle({
           URL
           を添えて、各資料の題名を配布元に合わせて直すよう頼めます。発表者名、プレイヤー、掲載順、通報は引き継がれます。題名を確認できない資料があれば、エージェントからお知らせします。
         </p>
+        <p>
+          掲載済みの資料にも、回の URL、資料の URL、発表者本人の投稿 URL
+          を渡して「この資料に告知投稿を追加して」と頼めます。別の投稿への差し替えや、告知投稿のリンクだけを外すこともできます。
+        </p>
         <h2>回のページで見る</h2>
         <p>
           Docswell の資料では、対応する公開 URL
@@ -102,6 +106,11 @@ export default defineArticle({
           the titles against their sources. The presenter, player, listing
           order, and reports stay with each slide. The agent tells you which
           titles it could not verify.
+        </p>
+        <p>
+          To add an announcement to an existing listing, give the agent the
+          gathering URL, the slide URL, and the presenter’s post URL. You can
+          also ask it to replace the post or remove just that link.
         </p>
         <h2>View slides on the gathering’s page</h2>
         <p>

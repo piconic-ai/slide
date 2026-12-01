@@ -27,7 +27,7 @@ const text = messages({
     mayPut: 'あなたのスライドを置く、差し替える',
     mayExport: '自分のスライドと記事を読み、取り出す',
     mayManageTalks:
-      '管理するコミュニティの外部スライドを追加し、題名を直し、掲載を外す',
+      '管理するコミュニティの外部スライドを追加し、題名と告知投稿の URL を直し、掲載を外す',
     cannot: 'あなたのスライドと記事の公開はできません。',
     compare: `名前は、エージェントが自分で付けたもので、${SERVICE_NAME} は確かめていません。戻り先が、あなたが使っているエージェントのものかを確かめてください。`,
     loopback:
@@ -62,7 +62,7 @@ const text = messages({
     mayPut: 'Put up your slides and replace them',
     mayExport: 'Read your slides and articles, and take them out',
     mayManageTalks:
-      'Add external slides, correct their titles, and remove them from communities you manage',
+      'Add external slides, edit their titles and announcement links, and remove them from communities you manage',
     cannot: 'It cannot publish your slides or articles.',
     compare: `The agent chose its name itself; ${SERVICE_NAME} has not checked it. Make sure the place it returns to belongs to the agent you are using.`,
     loopback:

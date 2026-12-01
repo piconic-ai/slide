@@ -385,10 +385,13 @@ test('Given a signed-in author’s cookie alone, When the token endpoint is call
 })
 
 test.each([
-  ['ja', '管理するコミュニティの外部スライドを追加し、題名を直し、掲載を外す'],
+  [
+    'ja',
+    '管理するコミュニティの外部スライドを追加し、題名と告知投稿の URL を直し、掲載を外す',
+  ],
   [
     'en',
-    'Add external slides, correct their titles, and remove them from communities you manage',
+    'Add external slides, edit their titles and announcement links, and remove them from communities you manage',
   ],
 ])(
   'F46-AC24: Given a new connection in %s, When the author follows the reconnection guide, Then the guide and consent screen name the permission for managed communities',
