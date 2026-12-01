@@ -240,8 +240,8 @@ export async function updateExternalTalk(
 }
 
 export type MeetingTalkEdit =
-  | { title: string }
-  | { presenter_post_url: string | null }
+  | { title: string; presenter_post_url?: never }
+  | { presenter_post_url: string | null; title?: never }
 
 /** Recheck the reader page, visibility and admin rights in the single-field write. */
 export async function updateMeetingTalk(
