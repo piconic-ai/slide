@@ -203,19 +203,6 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
     isAdmin(communityId, userId),
   )
 
-function visibleManagedRow(
-  database: D1Database,
-  target: ManagedTalk,
-  { page, visible }: ReturnType<typeof externalMeeting>,
-) {
-  const shown = drizzle(database)
-    .select({ id: externalTalks.id })
-    .from(page)
-    .crossJoin(externalTalks)
-    .where(and(eq(externalTalks.id, target.talkId), visible))
-  return and(managedRow(target), inArray(externalTalks.id, shown))
-}
-
 type UrlCorrection =
   | { source: 'gathering'; url: string }
   | ({ source: 'community' } & ExternalTalkEdit)
@@ -229,18 +216,17 @@ async function correctExternalTalkUrl(
   const db = drizzle(database)
   const meeting = externalMeeting(database, target.pageUrl)
   const normalized = normalizedUrlOf(edit.url)
-  const row =
-    edit.source === 'gathering'
-      ? visibleManagedRow(database, target, meeting)
-      : managedRow(target)
+  const row = and(
+    managedRow(target),
+    edit.source === 'gathering' ? meeting.visible : undefined,
+  )
   const storedKey = db
     .select({ key: externalTalks.gather_key })
     .from(externalTalks)
     .where(eq(externalTalks.id, target.talkId))
   const duplicate = db
     .select({ id: externalTalks.id })
-    .from(meeting.page)
-    .crossJoin(externalTalks)
+    .from(externalTalks)
     .where(
       and(
         ne(externalTalks.id, target.talkId),
@@ -249,7 +235,11 @@ async function correctExternalTalkUrl(
       ),
     )
   const [existing, updated] = await db.batch([
-    db.select({ url: externalTalks.url }).from(externalTalks).where(row),
+    db
+      .select({ url: externalTalks.url })
+      .from(meeting.page)
+      .crossJoin(externalTalks)
+      .where(row),
     db
       .update(externalTalks)
       .set({
@@ -262,6 +252,7 @@ async function correctExternalTalkUrl(
           presenter_post_url: edit.presenterPostUrl,
         }),
       })
+      .from(meeting.page)
       .where(
         and(
           row,
@@ -321,7 +312,8 @@ export async function updateMeetingTalk(
   const updated = await db
     .update(externalTalks)
     .set(edit)
-    .where(visibleManagedRow(database, target, meeting))
+    .from(meeting.page)
+    .where(and(managedRow(target), meeting.visible))
     .returning({ id: externalTalks.id })
     .get()
   return updated !== undefined

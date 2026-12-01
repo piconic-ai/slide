@@ -344,7 +344,7 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   )
 })
 
-test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity', async () => {
+test('F46-AC7 F46-AC8 F46-AC34: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity and a later separate www event can correct its own listing', async () => {
   const env = testEnv(platform.env)
   const bare = 'https://group.example/'
   const www = 'https://www.group.example/'
@@ -418,7 +418,26 @@ test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When a
   const separate = await open('/link/www.group.example')
   expect(separate.status).toBe(200)
   expect(await separate.text()).toContain('Separate www talk')
-  expect((await add(www, firstUrl)).kind).toBe('added')
+  const added = await add(www, firstUrl)
+  if (added.kind !== 'added') throw Error(added.kind)
+  const corrected = 'https://slides.example/corrected-www-root'
+  expect(
+    await updateMeetingTalkUrl(
+      database,
+      {
+        talkId: added.id,
+        communityId: input.communityId,
+        userId: input.addedBy,
+      },
+      www,
+      firstUrl,
+      corrected,
+      null,
+    ),
+  ).toBe('updated')
+  expect(await (await open('/link/www.group.example')).text()).toContain(
+    corrected,
+  )
 })
 
 test('F46-AC7 F46-AC9: Given two listed talks, When concurrent edits use the same normalized URL, Then exactly one row changes and its old player is cleared', async () => {
