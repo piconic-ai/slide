@@ -39,13 +39,13 @@ afterAll(async () => {
 })
 
 test('D-72: Given tool calls that answer and one that is refused, When they are made, Then each is told to the counting seam once, by tool and outcome only', async () => {
-  await callTool(client, 'export_account')
-  await callTool(client, 'get_status', { slide: 'keynote' })
-  await callTool(client, 'get_status', { slide: 'nope-SECRET' })
+  await callTool(client, 'get', { object: 'account' })
+  await callTool(client, 'get', { object: 'slide', slide: 'keynote' })
+  await callTool(client, 'get', { object: 'slide', slide: 'nope-SECRET' })
   expect(record.mock.calls.map(([, use]) => use)).toEqual([
-    { tool: 'export_account', outcome: 'ok' },
-    { tool: 'get_status', outcome: 'ok' },
-    { tool: 'get_status', outcome: { refusedAs: 'unknown_slide' } },
+    { tool: 'get', outcome: 'ok' },
+    { tool: 'get', outcome: 'ok' },
+    { tool: 'get', outcome: { refusedAs: 'unknown_slide' } },
   ])
   // Nothing the author or the agent wrote, and nothing of the answer, goes.
   expect(JSON.stringify(record.mock.calls.map(([, use]) => use))).not.toMatch(
@@ -57,6 +57,6 @@ test('D-72: Given the counting seam throws, When a tool is called, Then the answ
   record.mockImplementationOnce(() => {
     throw new Error('Analytics is down')
   })
-  const { isError } = await callTool(client, 'export_account')
+  const { isError } = await callTool(client, 'get', { object: 'account' })
   expect(isError).toBe(false)
 })

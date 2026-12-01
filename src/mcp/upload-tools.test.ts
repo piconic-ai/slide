@@ -91,7 +91,8 @@ const send = (
   )
 }
 const begin = async (who = client, slide = 'keynote') => {
-  const { isError, data } = await callTool(who, 'begin_upload', {
+  const { isError, data } = await callTool(who, 'save', {
+    object: 'slide_upload',
     slide,
     files,
   })
@@ -101,7 +102,7 @@ const begin = async (who = client, slide = 'keynote') => {
 const stateOf = async (uploadId: string) =>
   (await db.select().from(deployments).where(eq(deployments.id, uploadId)))[0]
 
-test('F23-AC7: Given begin_upload’s answer, When the agent sends each file to its URL and calls finish_upload, Then the version with its image is ready and private, and the public version is unchanged', async () => {
+test('F23-AC7: Given save with object "slide_upload"’s answer, When the agent sends each file to its URL and calls save for slide_upload, Then the version with its image is ready and private, and the public version is unchanged', async () => {
   const plan = await begin()
   expect(plan.files).toEqual([
     {
@@ -125,7 +126,8 @@ test('F23-AC7: Given begin_upload’s answer, When the agent sends each file to 
   expect((await stateOf(plan.uploadId))?.state).toBe('uploading')
   for (const file of plan.files)
     expect((await send(plan, file.path)).status).toBe(200)
-  const { isError, data } = await callTool(client, 'finish_upload', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -158,7 +160,8 @@ test('F23-AC7: Given begin_upload’s answer, When the agent sends each file to 
 test('F22-AC52, F22-AC54: Given a list with _redirects and _headers at its top, When the agent begins, sends what the plan names and finishes, Then the plan and the stored version hold neither, and the version’s origin answers 404 for both', async () => {
   const redirects = Buffer.from('/* /index.html 200')
   const headers = Buffer.from('/*\n  X-Frame-Options: DENY')
-  const { isError, data } = await callTool(client, 'begin_upload', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
     slide: 'keynote',
     files: [
       listed('_redirects', redirects),
@@ -174,7 +177,8 @@ test('F22-AC52, F22-AC54: Given a list with _redirects and _headers at its top, 
   ])
   for (const file of plan.files)
     expect((await send(plan, file.path)).status).toBe(200)
-  const finished = await callTool(client, 'finish_upload', {
+  const finished = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -208,8 +212,9 @@ test('F22-AC52, F22-AC54: Given a list with _redirects and _headers at its top, 
   expect((await get('/_headers')).status).toBe(404)
 })
 
-test('F22-AC51: Given a list with a hosting file below the top, When begin_upload is called, Then it is refused as invalid and no upload starts', async () => {
-  const { isError, data } = await callTool(client, 'begin_upload', {
+test('F22-AC51: Given a list with a hosting file below the top, When the agent starts an upload, Then it is refused as invalid and no upload starts', async () => {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
     slide: 'keynote',
     files: [...files, listed('sub/_redirects', Buffer.from('x'))],
   })
@@ -218,8 +223,10 @@ test('F22-AC51: Given a list with a hosting file below the top, When begin_uploa
   expect(data).toMatchObject({ error: 'invalid_files' })
 })
 
-test('F23-AC7: Given begin_upload called without a slide, When the agent sends each file and calls finish_upload, Then new slides are made, private to the author, with a URL name from the title', async () => {
-  const { isError, data } = await callTool(client, 'begin_upload', {
+test('F23-AC7: Given save with object "slide_upload" called without a slide, When the agent sends each file and calls save for slide_upload, Then new slides are made, private to the author, with a URL name from the title', async () => {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
+    create: true,
     title: 'Big Deck',
     files,
   })
@@ -227,7 +234,8 @@ test('F23-AC7: Given begin_upload called without a slide, When the agent sends e
   const plan = data as unknown as Plan
   for (const file of plan.files)
     expect((await send(plan, file.path)).status).toBe(200)
-  const done = await callTool(client, 'finish_upload', {
+  const done = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -249,7 +257,7 @@ test('F23-AC7: Given begin_upload called without a slide, When the agent sends e
   ).toBe(404)
 })
 
-test('F23-AC7: Given a credential past its hour, When the agent sends a file with it, Then the file is refused; and so is finish_upload', async () => {
+test('F23-AC7: Given a credential past its hour, When the agent sends a file with it, Then the file is refused; and so is save with the uploadId and credential', async () => {
   const plan = await begin()
   await db
     .update(deployments)
@@ -258,7 +266,8 @@ test('F23-AC7: Given a credential past its hour, When the agent sends a file wit
   const refused = await send(plan, 'index.html')
   expect(refused.status).toBe(401)
   expect(await refused.json()).toMatchObject({ code: 'credential_expired' })
-  const { isError, data } = await callTool(client, 'finish_upload', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -293,10 +302,11 @@ test('F23-AC7: Given the access token of the MCP connection, When it is used in 
   ).toBe(401)
 })
 
-test('Given an upload with a file not yet sent, When finish_upload is called, Then it says which file is missing, and succeeds once the file arrives', async () => {
+test('Given an upload with a file not yet sent, When the agent completes an upload, Then it says which file is missing, and succeeds once the file arrives', async () => {
   const plan = await begin()
   expect((await send(plan, 'index.html')).status).toBe(200)
-  const early = await callTool(client, 'finish_upload', {
+  const early = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -304,7 +314,8 @@ test('Given an upload with a file not yet sent, When finish_upload is called, Th
   expect(early.data.error).toBe('files_missing')
   expect(early.data.message).toContain('img/dot.png')
   expect((await send(plan, 'img/dot.png')).status).toBe(200)
-  const done = await callTool(client, 'finish_upload', {
+  const done = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -323,7 +334,8 @@ test('Given bytes that differ from the listed hash, When they are sent, Then the
     env,
   )
   expect(response.status).toBe(400)
-  const finish = await callTool(client, 'finish_upload', {
+  const finish = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
@@ -334,10 +346,11 @@ test.each([
   ['another author’s slide', 'secret'],
   ['a slide that does not exist', 'no-such-slide'],
 ])(
-  'F23-AC8: Given %s, When begin_upload names it, Then it is refused the same way and no upload starts',
+  'F23-AC8: Given %s, When save names it, Then it is refused the same way and no upload starts',
   async (_, slide) => {
     const before = (await db.select().from(deployments)).length
-    const { isError, data } = await callTool(client, 'begin_upload', {
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'slide_upload',
       slide,
       files,
     })
@@ -347,18 +360,20 @@ test.each([
   },
 )
 
-test('F23-AC8: Given another author’s upload and even its credential, When finish_upload is called, Then it is unknown and stays unfinished', async () => {
+test('F23-AC8: Given another author’s upload and even its credential, When the agent completes an upload, Then it is unknown and stays unfinished', async () => {
   const plan = await begin(bobs, 'secret')
   for (const file of plan.files)
     expect((await send(plan, file.path)).status).toBe(200)
-  const { isError, data } = await callTool(client, 'finish_upload', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: plan.uploadId,
     credential: plan.credential,
   })
   expect(isError).toBe(true)
   expect(data.error).toBe('unknown_upload')
   expect((await stateOf(plan.uploadId))?.state).toBe('uploading')
-  const unknown = await callTool(client, 'finish_upload', {
+  const unknown = await callTool(client, 'save', {
+    object: 'slide_upload',
     uploadId: 'no-such-upload',
     credential: plan.credential,
   })
@@ -389,10 +404,11 @@ test.each([
     ],
   ],
 ])(
-  'Given %s, When begin_upload is called, Then the list is refused as invalid and no upload starts',
+  'Given %s, When the agent starts an upload, Then the list is refused as invalid and no upload starts',
   async (_, list) => {
     const before = (await db.select().from(deployments)).length
-    const { isError, data } = await callTool(client, 'begin_upload', {
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'slide_upload',
       slide: 'keynote',
       files: list,
     })
@@ -419,29 +435,38 @@ test.each([
   ],
   ['no files', { slide: 'keynote', files: [] }],
 ])(
-  'Given %s, When begin_upload is called, Then the arguments are refused',
+  'Given %s, When the agent starts an upload, Then the arguments are refused',
   async (_, args) => {
     const refused = await client
-      .callTool({ name: 'begin_upload', arguments: args })
+      .callTool({
+        name: 'save',
+        arguments: { payload: { object: 'slide_upload', ...args } },
+      })
       .then((result) => result.isError === true)
       .catch(() => true)
     expect(refused).toBe(true)
   },
 )
 
-test('Given a credential with characters no credential has, When finish_upload is called, Then the arguments are refused before anything is asked', async () => {
+test('Given a credential with characters no credential has, When the agent completes an upload, Then the arguments are refused before anything is asked', async () => {
   const plan = await begin()
   const refused = await client
     .callTool({
-      name: 'finish_upload',
-      arguments: { uploadId: plan.uploadId, credential: 'x\r\nX-Injected: 1' },
+      name: 'save',
+      arguments: {
+        payload: {
+          object: 'slide_upload',
+          uploadId: plan.uploadId,
+          credential: 'x\r\nX-Injected: 1',
+        },
+      },
     })
     .then((result) => result.isError === true)
     .catch(() => true)
   expect(refused).toBe(true)
 })
 
-test('F23-AC10: Given a file larger than one file may be, When begin_upload is called, Then it is refused and the answer says which limit', async () => {
+test('F23-AC10: Given a file larger than one file may be, When the agent starts an upload, Then it is refused and the answer says which limit', async () => {
   const limited = {
     ...env,
     UPLOAD_LIMITS: { fileBytes: 10, deploymentBytes: 1000, authorBytes: 1000 },
@@ -451,7 +476,8 @@ test('F23-AC10: Given a file larger than one file may be, When begin_upload is c
     (await connectAgent(limited, await signIn(limited, 'alice'), 'Strict'))
       .tokens.access_token,
   )
-  const { isError, data } = await callTool(strict, 'begin_upload', {
+  const { isError, data } = await callTool(strict, 'save', {
+    object: 'slide_upload',
     slide: 'keynote',
     files,
   })
@@ -467,26 +493,11 @@ test('F23-AC10: Given a file larger than one file may be, When begin_upload is c
 test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are the ones that list, put up, replace, upload, tell status, read and write an article draft and edit links, and none publishes, unpublishes or deletes', async () => {
   const { tools } = await client.listTools()
   expect(tools.map((tool) => tool.name).sort()).toEqual([
-    'add_external_talk',
-    'add_related_link',
-    'begin_upload',
-    'export_account',
-    'finish_upload',
-    'get_article_draft',
-    'get_slide_files',
-    'get_status',
-    'list_external_talks',
-    'list_slides',
-    'put_article_draft',
-    'put_slide',
-    'remove_external_talk',
-    'remove_related_link',
-    'replace_slide',
-    'update_external_talk_presenter_post_url',
-    'update_external_talk_title',
-    'update_external_talk_url',
+    'get',
+    'remove',
+    'save',
   ])
-  const begin = tools.find((tool) => tool.name === 'begin_upload')
+  const begin = tools.find((tool) => tool.name === 'save')
   // The service puts the page script in as it serves the slides (F23-AC24).
   expect(begin?.description).not.toContain('/_preview/pages.js')
   expect(begin?.description).toContain('cannot publish')

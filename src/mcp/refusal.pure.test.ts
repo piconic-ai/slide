@@ -89,7 +89,7 @@ describe('uploadRefusal', () => {
     ).toEqual({
       code: 'files_missing',
       message:
-        'Not every file has arrived: a.css, b.png. Send the missing files to their URLs, then call finish_upload again.',
+        'Not every file has arrived: a.css, b.png. Send the missing files to their URLs, then call save with object "slide_upload", uploadId and credential again.',
     })
     expect(
       uploadRefusal({ status: 409, message: 'x', code: 'files_missing' })

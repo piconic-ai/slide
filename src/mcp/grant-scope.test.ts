@@ -165,7 +165,7 @@ test('F23-AC54 F23-AC55: Given an upload connection, When the author declines an
   )
   const agent = await mcpClient(env, tokens.access_token)
   async function answerExportRequest(decision: 'deny' | 'allow') {
-    const challenge = await callTool(agent, 'export_account').catch(
+    const challenge = await callTool(agent, 'get', { object: 'account' }).catch(
       (error: unknown) => error,
     )
     assert.instanceOf(challenge, InsufficientScopeError)
@@ -184,7 +184,9 @@ test('F23-AC54 F23-AC55: Given an upload connection, When the author declines an
   expect(
     new URL(denied.headers.get('location')!).searchParams.get('error'),
   ).toBe('access_denied')
-  expect((await callTool(agent, 'list_slides')).isError).toBe(false)
+  expect((await callTool(agent, 'get', { object: 'slide' })).isError).toBe(
+    false,
+  )
   const allowed = await answerExportRequest('allow')
   const response = await requestToken(env, {
     grant_type: 'authorization_code',
@@ -197,8 +199,12 @@ test('F23-AC54 F23-AC55: Given an upload connection, When the author declines an
   expect(upgraded.scope).toBe('slides:upload slides:export')
   expect(await storedScopes()).toEqual([upgraded.scope])
   const after = await mcpClient(env, upgraded.access_token)
-  expect((await callTool(after, 'export_account')).isError).toBe(false)
-  expect((await callTool(after, 'list_slides')).isError).toBe(false)
+  expect((await callTool(after, 'get', { object: 'account' })).isError).toBe(
+    false,
+  )
+  expect((await callTool(after, 'get', { object: 'slide' })).isError).toBe(
+    false,
+  )
   await after.close()
   await agent.close()
 })
@@ -212,7 +218,9 @@ test('Given an export-only grant, When it calls an upload tool, Then the tool as
   )
   const agent = await mcpClient(env, tokens.access_token, { pin: '2026-07-28' })
   await expect(
-    callTool(agent, 'put_slide', {
+    callTool(agent, 'save', {
+      object: 'slide',
+      create: true,
       files: [{ path: 'index.html', content: 'test' }],
     }),
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')

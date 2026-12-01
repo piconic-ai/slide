@@ -85,8 +85,10 @@ async function pressPublish(manageUrl: string, uploadId: string) {
 
 let made: Record<string, unknown> = {}
 
-test('F23-AC4: Given small HTML, When put_slide is called, Then a slide is made with a URL name from its title, the manage and preview URLs come back, and only the author can see it', async () => {
-  const { isError, data } = await callTool(client, 'put_slide', {
+test('F23-AC4: Given small HTML, When the agent saves a new slide, Then a slide is made with a URL name from its title, the manage and preview URLs come back, and only the author can see it', async () => {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     files: [
       { path: 'index.html', text: page('My First Talk') },
       { path: 'assets/app.css', text: 'body { margin: 0 }' },
@@ -125,7 +127,7 @@ test('F23-AC4: Given small HTML, When put_slide is called, Then a slide is made 
   expect(manage.status).toBe(200)
   expect(await manage.text()).toContain('My First Talk')
   expect((await get(String(data.previewUrl), alice)).status).toBe(200)
-  const listed = await callTool(client, 'list_slides')
+  const listed = await callTool(client, 'get', { object: 'slide' })
   expect(listed.data.slides).toEqual([
     expect.objectContaining({
       slide: 'my-first-talk',
@@ -135,7 +137,7 @@ test('F23-AC4: Given small HTML, When put_slide is called, Then a slide is made 
   ])
 })
 
-test('F23-AC24: Given the slide put_slide made, When its stored index.html is read, Then it is the HTML as passed, without a page script added', async () => {
+test('F23-AC24: Given the slide save made, When its stored index.html is read, Then it is the HTML as passed, without a page script added', async () => {
   const [file] = (
     await db
       .select()
@@ -148,7 +150,7 @@ test('F23-AC24: Given the slide put_slide made, When its stored index.html is re
   expect(stored).toBe(page('My First Talk'))
 })
 
-test('F23-AC5: Given the manage page put_slide returned, When the author presses its publish button, Then the slides are readable at the share URL by anyone', async () => {
+test('F23-AC5: Given the manage page save returned, When the author presses its publish button, Then the slides are readable at the share URL by anyone', async () => {
   const pressed = await pressPublish(
     String(made.manageUrl),
     String(made.uploadId),
@@ -158,7 +160,8 @@ test('F23-AC5: Given the manage page put_slide returned, When the author presses
   const shared = await get('/@alice/my-first-talk')
   expect(shared.status).toBe(200)
   expect(await shared.text()).toContain('My First Talk')
-  const status = await callTool(client, 'get_status', {
+  const status = await callTool(client, 'get', {
+    object: 'slide',
     slide: 'my-first-talk',
   })
   expect(status.data).toMatchObject({
@@ -168,17 +171,23 @@ test('F23-AC5: Given the manage page put_slide returned, When the author presses
   })
 })
 
-test('Given a title passed beside the files, a title only in Japanese, and the same title again, When put_slide is called, Then the URL name comes from the title given, falls back to `slide`, and is numbered when taken', async () => {
-  const named = await callTool(client, 'put_slide', {
+test('Given a title passed beside the files, a title only in Japanese, and the same title again, When the agent saves a new slide, Then the URL name comes from the title given, falls back to `slide`, and is numbered when taken', async () => {
+  const named = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     title: 'Keynote 2026',
     files: [{ path: 'index.html', text: page('ignored') }],
   })
   expect(named.data.slide).toBe('keynote-2026')
-  const japanese = await callTool(client, 'put_slide', {
+  const japanese = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     files: [{ path: 'index.html', text: page('発表資料') }],
   })
   expect(japanese.data.slide).toBe('slide')
-  const again = await callTool(client, 'put_slide', {
+  const again = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     title: 'Keynote 2026',
     files: [{ path: 'index.html', text: page('second') }],
   })
@@ -201,24 +210,30 @@ test.each([
     'invalid_files',
   ],
 ])(
-  'F23-AC6: Given %s, When put_slide is called, Then it is refused as %s and no slide is made',
+  'F23-AC6: Given %s, When the agent saves a new slide, Then it is refused as %s and no slide is made',
   async (_, files, error) => {
     const before = (await decksOf(OWNER_ID)).length
-    const { isError, data } = await callTool(client, 'put_slide', { files })
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'slide',
+      create: true,
+      files,
+    })
     expect(isError).toBe(true)
     expect(data.error).toBe(error)
     expect(await decksOf(OWNER_ID)).toHaveLength(before)
   },
 )
 
-test('F23-AC10: Given an author who already has as many slides as one account may hold, When put_slide is called, Then it is refused with that reason and no slide is made', async () => {
+test('F23-AC10: Given an author who already has as many slides as one account may hold, When the agent saves a new slide, Then it is refused with that reason and no slide is made', async () => {
   const limited = { ...env, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
   const strict = await mcpClient(
     limited,
     (await connectAgent(limited, alice, 'Strict')).tokens.access_token,
   )
   const before = (await decksOf(OWNER_ID)).length
-  const { isError, data } = await callTool(strict, 'put_slide', {
+  const { isError, data } = await callTool(strict, 'save', {
+    object: 'slide',
+    create: true,
     files: [{ path: 'index.html', text: page('One too many') }],
   })
   expect(isError).toBe(true)
@@ -227,7 +242,7 @@ test('F23-AC10: Given an author who already has as many slides as one account ma
   await strict.close()
 })
 
-test('F42-AC20: Given a newly registered author at the limit of new slides, When their agent calls put_slide, Then it is refused with the reason and when a new slide can be started again, and no slide is made', async () => {
+test('F42-AC20: Given a newly registered author at the limit of new slides, When their agent calls save for slide, Then it is refused with the reason and when a new slide can be started again, and no slide is made', async () => {
   // The slides the earlier tests made count too: the limit leaves room for
   // exactly one more.
   const decksBefore = await decksOf(OWNER_ID)
@@ -250,11 +265,15 @@ test('F42-AC20: Given a newly registered author at the limit of new slides, When
       .where(eq(accounts.user_id, OWNER_ID))
   await setRegisteredAt(Math.floor(Date.now() / 1000) - 60)
   try {
-    const first = await callTool(strict, 'put_slide', {
+    const first = await callTool(strict, 'save', {
+      object: 'slide',
+      create: true,
       files: [{ path: 'index.html', text: page('Last of the day') }],
     })
     expect(first.isError).toBeFalsy()
-    const second = await callTool(strict, 'put_slide', {
+    const second = await callTool(strict, 'save', {
+      object: 'slide',
+      create: true,
       files: [{ path: 'index.html', text: page('One too many today') }],
     })
     expect(second.isError).toBe(true)
@@ -273,11 +292,13 @@ test('F42-AC20: Given a newly registered author at the limit of new slides, When
   }
 })
 
-test('F23-AC10: Given an author removed from the registered authors after connecting, When their agent calls put_slide, Then it is refused with the reason and no slide is made', async () => {
+test('F23-AC10: Given an author removed from the registered authors after connecting, When their agent calls save for slide, Then it is refused with the reason and no slide is made', async () => {
   await keepInvited(env.DB, [OWNER_ID])
   const removed = env
   const bobs = await mcpClient(removed, bobToken)
-  const { isError, data } = await callTool(bobs, 'put_slide', {
+  const { isError, data } = await callTool(bobs, 'save', {
+    object: 'slide',
+    create: true,
     files: [{ path: 'index.html', text: page('After') }],
   })
   expect(isError).toBe(true)
@@ -286,17 +307,19 @@ test('F23-AC10: Given an author removed from the registered authors after connec
   await bobs.close()
 })
 
-test('F23-AC3: Given put_slide beside the other tools, When they are listed, Then none publishes, unpublishes or deletes, and put_slide says it cannot publish', async () => {
+test('F23-AC3: Given save beside the other tools, When they are listed, Then none publishes, unpublishes or deletes, and save says it cannot publish', async () => {
   const { tools } = await client.listTools()
   for (const tool of tools)
     expect(tool.name).not.toMatch(/publish|pause|delete|rename|setting/i)
-  expect(
-    tools.find((tool) => tool.name === 'put_slide')?.description,
-  ).toContain('cannot publish')
+  expect(tools.find((tool) => tool.name === 'save')?.description).toContain(
+    'cannot publish',
+  )
 })
 
-test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files, When put_slide is called, Then a slide is made and its version holds neither', async () => {
-  const { isError, data } = await callTool(client, 'put_slide', {
+test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files, When the agent saves a new slide, Then a slide is made and its version holds neither', async () => {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     files: [
       { path: '_redirects', text: '/* /index.html 200' },
       { path: 'index.html', text: page('Settings Talk') },

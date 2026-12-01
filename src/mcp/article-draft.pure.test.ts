@@ -46,10 +46,10 @@ describe('writeBasis', () => {
     },
   )
 
-  it('F23-AC34, F23-AC35: Given each refusal, When its message is read, Then it says nothing was written and to read again with get_article_draft', () => {
+  it('F23-AC34, F23-AC35: Given each refusal, When its message is read, Then it says nothing was written and to read again with get with object "article"', () => {
     for (const message of Object.values(REVISION_MESSAGES)) {
       expect(message).toContain('nothing was written')
-      expect(message).toContain('get_article_draft')
+      expect(message).toContain('get with object "article"')
     }
   })
 })

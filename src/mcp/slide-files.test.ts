@@ -90,7 +90,11 @@ const slideFiles = async (
   slide: string,
   cursor?: string,
 ): Promise<{ isError: boolean; data: Record<string, unknown> }> =>
-  callTool(who, 'get_slide_files', { slide, ...(cursor ? { cursor } : {}) })
+  callTool(who, 'get', {
+    object: 'slide_files',
+    slide,
+    ...(cursor ? { cursor } : {}),
+  })
 const listed = async (who: Client, slide: string, cursor?: string) => {
   const answer = await slideFiles(who, slide, cursor)
   if (answer.isError) throw new Error(JSON.stringify(answer.data))
@@ -161,7 +165,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F35-AC33, F35-AC35: Given a slide with a published and a newer version, When the agent calls get_slide_files, Then each version lists every file with path, size, sha256 and an address, and no file’s content is in the answer', async () => {
+test('F35-AC33, F35-AC35: Given a slide with a published and a newer version, When the agent calls get for slide_files, Then each version lists every file with path, size, sha256 and an address, and no file’s content is in the answer', async () => {
   const answer = await slideFiles(alice, talk.slug)
   expect(answer.isError).toBe(false)
   const data = answer.data as unknown as Listed
@@ -204,7 +208,7 @@ test('F35-AC33, F35-AC35: Given a slide with a published and a newer version, Wh
   expect(answer.data.next).toEqual(expect.stringContaining('sha256'))
 })
 
-test('F35-AC36: Given the addresses get_slide_files returned, When each is fetched, Then the bytes match the answer’s sha256 and are what was put up, and the page script of the viewer is not added', async () => {
+test('F35-AC36: Given the addresses get with object "slide_files" returned, When each is fetched, Then the bytes match the answer’s sha256 and are what was put up, and the page script of the viewer is not added', async () => {
   const data = await listed(alice, talk.slug)
   for (const version of data.versions)
     for (const file of version.files) {
@@ -279,7 +283,7 @@ test('F35-AC40: Given a slide that is only private, one the author paused and on
   )
 })
 
-test('F35-AC33: Given a slide with no version, When get_slide_files is called, Then no version is listed and the answer says so', async () => {
+test('F35-AC33: Given a slide with no version, When the agent reads slide files, Then no version is listed and the answer says so', async () => {
   await seedDeck(database, 'bare', OWNER_ID)
   const data = await listed(alice, 'bare')
   expect(data.versions).toEqual([])
@@ -287,7 +291,7 @@ test('F35-AC33: Given a slide with no version, When get_slide_files is called, T
   expect(String(data.next)).toContain('no version to export')
 })
 
-test('F35-AC33, F35-AC38: Given a slide name that is another author’s or that is not there, When get_slide_files is called, Then it is unknown_slide, the same for both, and nothing of the slide comes back', async () => {
+test('F35-AC33, F35-AC38: Given a slide name that is another author’s or that is not there, When the agent reads slide files, Then it is unknown_slide, the same for both, and nothing of the slide comes back', async () => {
   const foreign = await slideFiles(alice, bobSlug)
   const missing = await slideFiles(alice, 'no-such-slide')
   expect(foreign).toEqual(missing)
@@ -346,7 +350,7 @@ test.each([
     btoa('{"r":"published","d":"x","a":"y"}').replaceAll('=', ''),
   ],
 ])(
-  'F35-AC34: Given %s as the cursor, When get_slide_files is called, Then it is refused with a reason and lists nothing',
+  'F35-AC34: Given %s as the cursor, When the agent reads slide files, Then it is refused with a reason and lists nothing',
   async (_, cursor) => {
     const answer = await slideFiles(alice, talk.slug, cursor)
     expect(answer.isError).toBe(true)
@@ -370,7 +374,7 @@ test('F35-AC37: Given an address, When it is used just before and just after its
   const after = await fetchUrl(url)
   expect(after.status).toBe(410)
   const body = await after.text()
-  expect(body).toContain('get_slide_files')
+  expect(body).toContain('get with object "slide_files"')
   expect(body).not.toContain(url.split('/').at(-1)!)
   expect(after.headers.get('Cache-Control')).toContain('no-store')
 })
@@ -515,7 +519,7 @@ test('F23-AC49: Given an author suspended after an address was made, When it is 
   expect(JSON.stringify(refused.data)).not.toContain('/mcp/files/')
 })
 
-test('F23-AC47: Given a connection made before the export scope, When it calls get_slide_files, Then it receives a scope challenge and gets no address; and an address made before it lost the scope stops too', async () => {
+test('F23-AC47: Given a connection made before the export scope, When it calls get for slide_files, Then it receives a scope challenge and gets no address; and an address made before it lost the scope stops too', async () => {
   const data = await listed(alice, talk.slug)
   const url = data.versions[0]!.files[0]!.url
   await db.update(mcpGrants).set({ scope: 'slides:upload' })
@@ -526,7 +530,7 @@ test('F23-AC47: Given a connection made before the export scope, When it calls g
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
 })
 
-test('D-08: Given a service with no secret to sign with, When get_slide_files is called and an address is fetched, Then the tool says it is unavailable, the address opens nothing, and the other export tool still works', async () => {
+test('D-08: Given a service with no secret to sign with, When the agent reads slide files and an address is fetched, Then the tool says it is unavailable, the address opens nothing, and the other export tool still works', async () => {
   const data = await listed(alice, talk.slug)
   const url = data.versions[0]!.files[0]!.url
   const bare = { ...env, BETTER_AUTH_SECRET: undefined } as unknown as Env
@@ -534,14 +538,16 @@ test('D-08: Given a service with no secret to sign with, When get_slide_files is
   const refused = await slideFiles(client, talk.slug)
   expect(refused.isError).toBe(true)
   expect(refused.data.error).toBe('unavailable')
-  expect((await callTool(client, 'export_account')).isError).toBe(false)
+  expect((await callTool(client, 'get', { object: 'account' })).isError).toBe(
+    false,
+  )
   expect((await server.fetch(new Request(url), bare)).status).toBe(404)
   const short = { ...env, BETTER_AUTH_SECRET: 'short' } as unknown as Env
   expect((await server.fetch(new Request(url), short)).status).toBe(404)
   await client.close()
 })
 
-test('F35-AC33: Given a published version whose file has an unsafe path and a newer version that is sound, When get_slide_files is called, Then the sound version lists its files and the other says why it does not, and no address is made for it', async () => {
+test('F35-AC33: Given a published version whose file has an unsafe path and a newer version that is sound, When the agent reads slide files, Then the sound version lists its files and the other says why it does not, and no address is made for it', async () => {
   const placed = await placeFiles(env, aliceCookie, {
     'index.html': '<p>x</p>',
     'a.html': '<p>a</p>',
@@ -585,7 +591,7 @@ test('F35-AC33: Given a published version whose file has an unsafe path and a ne
   expect(JSON.stringify(versions[0])).not.toContain('/mcp/files/')
 })
 
-test('F35-AC33: Given the only version has a file that is not stored, When get_slide_files is called, Then the version is named as unavailable with its reason and nothing else is listed', async () => {
+test('F35-AC33: Given the only version has a file that is not stored, When the agent reads slide files, Then the version is named as unavailable with its reason and nothing else is listed', async () => {
   const placed = await placeFiles(env, aliceCookie, {
     'index.html': '<p>x</p>',
   })
@@ -679,25 +685,25 @@ test('F35-AC36: Given an address, When it is asked for with another method or wi
   await asBob.arrayBuffer()
 })
 
-test('F23-AC50: Given the server’s instructions and the tools’ descriptions, When they are read, Then the order of writing everything out is there: export_account, list_slides, then get_slide_files and get_article_draft for each slide', async () => {
+test('F23-AC50: Given the server’s instructions and the tools’ descriptions, When they are read, Then the order of writing everything out is there: get with object "account", get with object "slide", then get with object "slide_files" and get with object "article" for each slide', async () => {
   const all = alice.getInstructions() ?? ''
   const instructions = all.slice(all.indexOf('To write out everything'))
   expect(instructions).not.toBe('')
   const at = (name: string) => instructions.indexOf(name)
-  expect(at('export_account')).toBeGreaterThan(-1)
-  expect(at('export_account')).toBeLessThan(at('list_slides'))
-  expect(at('list_slides')).toBeGreaterThan(
+  expect(at('object "account"')).toBeGreaterThan(-1)
+  expect(at('object "account"')).toBeLessThan(at('object "slide"'))
+  expect(at('object "slide"')).toBeGreaterThan(
     instructions.indexOf('To write out everything'),
   )
-  expect(at('list_slides')).toBeLessThan(at('get_slide_files'))
-  expect(at('get_slide_files')).toBeLessThan(at('get_article_draft'))
+  expect(at('object "slide"')).toBeLessThan(at('object "slide_files"'))
+  expect(at('object "slide_files"')).toBeLessThan(at('object "article"'))
   expect(instructions).toContain('nextCursor')
   expect(instructions).toContain('sha256')
   expect(instructions).toContain('stops working after an hour')
   const { tools } = await alice.listTools()
   const description = (name: string) =>
     tools.find((tool) => tool.name === name)?.description ?? ''
-  const files = description('get_slide_files')
+  const files = description('get')
   for (const word of [
     'nextCursor',
     'one hour',
@@ -707,9 +713,8 @@ test('F23-AC50: Given the server’s instructions and the tools’ descriptions,
     'never come back',
   ])
     expect(files).toContain(word)
-  expect(description('export_account')).toContain('get_slide_files')
+  expect(description('get')).toContain('slide_files')
   expect(
-    tools.find((tool) => tool.name === 'get_slide_files')?.annotations
-      ?.readOnlyHint,
+    tools.find((tool) => tool.name === 'get')?.annotations?.readOnlyHint,
   ).toBe(true)
 })

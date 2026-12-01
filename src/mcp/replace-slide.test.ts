@@ -64,8 +64,9 @@ async function storedText(uploadId: string, path: string) {
   return object ? object.text() : null
 }
 
-test('F23-AC9: Given a public slide, When replace_slide puts a new version up, Then the version is ready and private, the public version is unchanged, and the manage and preview URLs come back', async () => {
-  const { isError, data } = await callTool(client, 'replace_slide', {
+test('F23-AC9: Given a public slide, When save puts a new version up, Then the version is ready and private, the public version is unchanged, and the manage and preview URLs come back', async () => {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'keynote',
     files: [
       { path: 'index.html', text: page('Second') },
@@ -101,12 +102,13 @@ test('F23-AC9: Given a public slide, When replace_slide puts a new version up, T
   expect(await shared.text()).toContain('First')
 })
 
-test('F23-AC24: Given HTML put up through replace_slide, with or without the page script, When the stored file is read, Then it is the HTML as passed', async () => {
+test('F23-AC24: Given HTML put up through save, with or without the page script, When the stored file is read, Then it is the HTML as passed', async () => {
   for (const text of [
     page('Plain'),
     page('Has it').replace('</head>', `${TAG}</head>`),
   ]) {
-    const put = await callTool(client, 'replace_slide', {
+    const put = await callTool(client, 'save', {
+      object: 'slide',
       slide: 'draft',
       files: [{ path: 'index.html', text }],
     })
@@ -114,8 +116,9 @@ test('F23-AC24: Given HTML put up through replace_slide, with or without the pag
   }
 })
 
-test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files, When replace_slide is called, Then it is accepted and the version holds neither', async () => {
-  const put = await callTool(client, 'replace_slide', {
+test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files, When the agent saves a slide version, Then it is accepted and the version holds neither', async () => {
+  const put = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [
       { path: '_redirects', text: '/* /index.html 200' },
@@ -132,8 +135,9 @@ test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files
   expect(rows.map(({ path }) => path)).toEqual(['index.html'])
 })
 
-test('F22-AC51: Given a hosting setting below the top, When replace_slide is called, Then it is refused', async () => {
-  const put = await callTool(client, 'replace_slide', {
+test('F22-AC51: Given a hosting setting below the top, When the agent saves a slide version, Then it is refused', async () => {
+  const put = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [
       { path: 'index.html', text: page('Nested') },
@@ -150,10 +154,11 @@ test.each([
   ['a slide that does not exist', 'no-such-slide'],
   ['a name no slide can have', '../keynote'],
 ])(
-  'F23-AC8: Given %s, When replace_slide names it, Then it is refused the same way, and nothing is stored anywhere',
+  'F23-AC8: Given %s, When save names it, Then it is refused the same way, and nothing is stored anywhere',
   async (_, slide) => {
     const before = (await db.select().from(deployments)).length
-    const { isError, data } = await callTool(client, 'replace_slide', {
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'slide',
       slide,
       files: [{ path: 'index.html', text: page('Intruder') }],
     })
@@ -161,23 +166,24 @@ test.each([
     expect(data).toEqual({
       error: 'unknown_slide',
       message:
-        'The author has no slide with that URL name. Call list_slides to see the names.',
+        'The author has no slide with that URL name. Call get with object "slide" to see the names.',
     })
     expect(await db.select().from(deployments)).toHaveLength(before)
     expect(await versionsOf('bobs')).toEqual([])
   },
 )
 
-test('F23-AC6: Given HTML larger than a call may carry, When replace_slide is called, Then nothing is received and the answer says to use begin_upload and finish_upload', async () => {
+test('F23-AC6: Given HTML larger than a call may carry, When the agent saves a slide version, Then nothing is received and the answer says to use save with object "slide_upload" and save with the uploadId and credential', async () => {
   const before = (await versionsOf('draft')).length
-  const { isError, data } = await callTool(client, 'replace_slide', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [{ path: 'index.html', text: page('x'.repeat(MAX_ARGUMENT_BYTES)) }],
   })
   expect(isError).toBe(true)
   expect(data.error).toBe('too_large_for_arguments')
-  expect(data.message).toContain('begin_upload')
-  expect(data.message).toContain('finish_upload')
+  expect(data.message).toContain('save with object "slide_upload"')
+  expect(data.message).toContain('uploadId and credential')
   expect(await versionsOf('draft')).toHaveLength(before)
 })
 
@@ -192,10 +198,11 @@ test.each([
     ],
   ],
 ])(
-  'Given %s, When replace_slide is called, Then the files are refused as invalid and nothing is stored',
+  'Given %s, When the agent saves a slide version, Then the files are refused as invalid and nothing is stored',
   async (_, files) => {
     const before = (await versionsOf('draft')).length
-    const { isError, data } = await callTool(client, 'replace_slide', {
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'slide',
       slide: 'draft',
       files,
     })
@@ -220,11 +227,14 @@ test.each([
   ],
   ['no slide', { files: [{ path: 'index.html', text: 'x' }] }],
 ])(
-  'Given %s, When replace_slide is called, Then the arguments are refused and nothing is stored',
+  'Given %s, When the agent saves a slide version, Then the arguments are refused and nothing is stored',
   async (_, args) => {
     const before = (await versionsOf('draft')).length
     const refused = await client
-      .callTool({ name: 'replace_slide', arguments: args })
+      .callTool({
+        name: 'save',
+        arguments: { payload: { object: 'slide', ...args } },
+      })
       .then((result) => result.isError === true)
       .catch(() => true)
     expect(refused).toBe(true)
@@ -232,13 +242,14 @@ test.each([
   },
 )
 
-test('F23-AC10: Given a version with more files than one version may hold, When replace_slide is called, Then it is refused and the answer says which limit', async () => {
+test('F23-AC10: Given a version with more files than one version may hold, When the agent saves a slide version, Then it is refused and the answer says which limit', async () => {
   const limited = { ...env, UPLOAD_LIMITS: { files: 1 } } as unknown as Env
   const strict = await mcpClient(
     limited,
     (await connectAgent(limited, alice, 'Strict')).tokens.access_token,
   )
-  const { isError, data } = await callTool(strict, 'replace_slide', {
+  const { isError, data } = await callTool(strict, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [
       { path: 'index.html', text: page('Two') },
@@ -254,11 +265,12 @@ test('F23-AC10: Given a version with more files than one version may hold, When 
   await strict.close()
 })
 
-test('F23-AC10: Given an author removed from the registered authors after connecting, When their agent calls replace_slide, Then it is refused with the reason and nothing is stored', async () => {
+test('F23-AC10: Given an author removed from the registered authors after connecting, When their agent calls save for slide, Then it is refused with the reason and nothing is stored', async () => {
   await keepInvited(env.DB, [OWNER_ID])
   const removed = env
   const bobs = await mcpClient(removed, bobToken)
-  const { isError, data } = await callTool(bobs, 'replace_slide', {
+  const { isError, data } = await callTool(bobs, 'save', {
+    object: 'slide',
     slide: 'secret',
     files: [{ path: 'index.html', text: page('After') }],
   })
@@ -269,7 +281,7 @@ test('F23-AC10: Given an author removed from the registered authors after connec
   await bobs.close()
 })
 
-test('F23-AC10: Given an author suspended after connecting, When their agent calls replace_slide, Then it is refused with the reason and nothing is stored', async () => {
+test('F23-AC10: Given an author suspended after connecting, When their agent calls save for slide, Then it is refused with the reason and nothing is stored', async () => {
   const before = (await versionsOf('draft')).length
   await db.insert(suspensions).values({
     user_id: OWNER_ID,
@@ -277,7 +289,8 @@ test('F23-AC10: Given an author suspended after connecting, When their agent cal
     suspended_at: 1,
     suspended_by: 'operator',
   })
-  const { isError, data } = await callTool(client, 'replace_slide', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [{ path: 'index.html', text: page('After') }],
   })
@@ -287,7 +300,7 @@ test('F23-AC10: Given an author suspended after connecting, When their agent cal
   expect(await versionsOf('draft')).toHaveLength(before)
 })
 
-test('Given the author’s browser is in the middle of receiving a file for another slide, When their agent calls replace_slide, Then the agent is told an upload is in progress and the browser’s upload goes on', async () => {
+test('Given the author’s browser is in the middle of receiving a file for another slide, When their agent calls save for slide, Then the agent is told an upload is in progress and the browser’s upload goes on', async () => {
   const at = Math.floor(Date.now() / 1000)
   const receiving = await seedDeployment(database, 'keynote', 'uploading')
   await db
@@ -300,7 +313,8 @@ test('Given the author’s browser is in the middle of receiving a file for anot
     })
     .where(eq(deployments.id, receiving))
   const before = (await versionsOf('draft')).length
-  const { isError, data } = await callTool(client, 'replace_slide', {
+  const { isError, data } = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [{ path: 'index.html', text: page('Meanwhile') }],
   })
@@ -317,7 +331,8 @@ test('Given the author’s browser is in the middle of receiving a file for anot
     .update(deployments)
     .set({ lease_id: null, lease_until: null })
     .where(eq(deployments.id, receiving))
-  const later = await callTool(client, 'replace_slide', {
+  const later = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'draft',
     files: [{ path: 'index.html', text: page('After') }],
   })
@@ -328,21 +343,22 @@ test('Given the author’s browser is in the middle of receiving a file for anot
   expect(replaced?.state).toBe('expired')
 })
 
-test('Given a slide being deleted, When replace_slide names it, Then it is unknown', async () => {
+test('Given a slide being deleted, When save names it, Then it is unknown', async () => {
   await seedDeck(database, 'going', OWNER_ID)
   await db.update(decks).set({ deleted_at: 5 }).where(eq(decks.id, 'going'))
-  const { data } = await callTool(client, 'replace_slide', {
+  const { data } = await callTool(client, 'save', {
+    object: 'slide',
     slide: 'going',
     files: [{ path: 'index.html', text: page('Late') }],
   })
   expect(data.error).toBe('unknown_slide')
 })
 
-test('F23-AC3: Given the tools after replace_slide is added, When they are listed, Then none publishes, unpublishes or deletes, and replace_slide says it cannot publish', async () => {
+test('F23-AC3: Given the tools after save is added, When they are listed, Then none publishes, unpublishes or deletes, and save says it cannot publish', async () => {
   const { tools } = await client.listTools()
   for (const tool of tools)
     expect(tool.name).not.toMatch(/publish|pause|delete|rename|setting/i)
-  const replace = tools.find((tool) => tool.name === 'replace_slide')
+  const replace = tools.find((tool) => tool.name === 'save')
   expect(replace?.description).toContain('cannot publish')
-  expect(replace?.annotations).toMatchObject({ destructiveHint: false })
+  expect(replace?.annotations?.readOnlyHint).toBe(false)
 })

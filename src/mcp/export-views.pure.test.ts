@@ -23,7 +23,7 @@ const slide = (urlName: string, extra: Partial<Info['slides'][number]> = {}) =>
 
 const info = (slides: Info['slides']) => ({ slides }) as unknown as Info
 
-describe('the answer of export_account', () => {
+describe('the answer of get with object "account"', () => {
   test('F35-AC32: Given an account file with slides, When the answer is made, Then it holds the file as it is and a short list with each slide’s name, title and state', () => {
     const file = info([
       slide('a', { title: 'A', state: 'public' }),
@@ -48,7 +48,7 @@ describe('the answer of export_account', () => {
   })
 })
 
-describe('the answer of get_slide_files', () => {
+describe('the answer of get with object "slide_files"', () => {
   const version: ListedVersion = {
     status: 'listed',
     role: 'published',
@@ -90,7 +90,7 @@ describe('the answer of get_slide_files', () => {
       ],
     })
     expect(view.next).toContain('That is every file that can be listed')
-    expect(view.next).toContain('get_article_draft')
+    expect(view.next).toContain('get with object "article"')
   })
 
   test('F35-AC34: Given more files follow, When the answer is made, Then it says to go on with the cursor', () => {
@@ -102,7 +102,9 @@ describe('the answer of get_slide_files', () => {
       hasVersions: true,
     })
     expect(view.nextCursor).toBe('CURSOR')
-    expect(view.next).toContain('call get_slide_files again with cursor')
+    expect(view.next).toContain(
+      'call get with object "slide_files" again with cursor',
+    )
     expect(view.next).not.toContain('That is every file')
   })
 

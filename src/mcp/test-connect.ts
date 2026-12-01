@@ -2,6 +2,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client'
+import { z } from 'zod'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
@@ -201,11 +202,38 @@ export async function mcpClient(
 export async function callTool(
   client: Client,
   name: string,
-  args: Record<string, unknown> = {},
+  payload: Record<string, unknown>,
 ) {
-  const result = await client.callTool({ name, arguments: args })
+  const result = await client.callTool({ name, arguments: { payload } })
   return {
     isError: result.isError === true,
     data: (result.structuredContent ?? {}) as Record<string, unknown>,
   }
+}
+
+/** Find the public input variant advertised for this object by tools/list. */
+export function objectVariant(inputSchema: unknown, object: string) {
+  const property = z.object({
+    const: z.unknown().optional(),
+    enum: z.array(z.string()).optional(),
+  })
+  const variant = z.object({
+    properties: z.record(z.string(), property),
+    required: z.array(z.string()),
+  })
+  const {
+    properties: {
+      payload: { anyOf },
+    },
+  } = z
+    .object({
+      properties: z.object({ payload: z.object({ anyOf: z.array(variant) }) }),
+    })
+    .parse(inputSchema)
+  const found = anyOf.find(
+    (branch) => branch.properties.object?.const === object,
+  )
+  if (!found)
+    throw new Error(`The tool did not advertise a variant for ${object}`)
+  return found
 }

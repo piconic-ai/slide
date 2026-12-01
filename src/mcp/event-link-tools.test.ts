@@ -15,7 +15,12 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
-import { callTool, connectAgent, mcpClient } from './test-connect'
+import {
+  callTool,
+  connectAgent,
+  mcpClient,
+  objectVariant,
+} from './test-connect'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -46,7 +51,7 @@ async function slide(published = false) {
   return slug
 }
 const add = (slide: string, args: Record<string, unknown>) =>
-  callTool(client, 'add_related_link', { slide, ...args })
+  callTool(client, 'save', { object: 'related_link', slide, ...args })
 type Link = { url: string; kind: string }
 const kindOf = (links: unknown, url: string) =>
   (links as Link[]).find((link) => link.url === url)?.kind
@@ -78,7 +83,7 @@ test.each([
   ['a Luma event', 'https://luma.com/abc123'],
   ['a Luma event on lu.ma', 'https://lu.ma/def456'],
 ])(
-  'F23-AC42: Given add_related_link without a kind and the address of %s, When it is called, Then the link is an event',
+  'F23-AC42: Given save for a related link without a kind and the address of %s, When it is called, Then the link is an event',
   async (_name, url) => {
     const { isError, data } = await add(await slide(), { url })
     expect(isError).toBe(false)
@@ -93,7 +98,7 @@ test.each([
   ['a connpass event list', 'https://connpass.com/event/'],
   ['a look-alike of connpass', 'https://connpass.com.example/event/1/'],
 ])(
-  'F23-AC42: Given add_related_link without a kind and %s, When it is called, Then the link is not an event and no event is made',
+  'F23-AC42: Given save for a related link without a kind and %s, When it is called, Then the link is not an event and no event is made',
   async (_name, url) => {
     const before = (await db.select().from(events).all()).length
     const { isError, data } = await add(await slide(), { url })
@@ -104,7 +109,7 @@ test.each([
   },
 )
 
-test('F23-AC42: Given add_related_link with the kind event and an address of no event service, When it is called, Then the link is an event of that page', async () => {
+test('F23-AC42: Given save for a related link with the kind event and an address of no event service, When it is called, Then the link is an event of that page', async () => {
   const url = 'https://conf.example/2026/'
   const { isError, data } = await add(await slide(), { kind: 'event', url })
   expect(isError).toBe(false)
@@ -113,7 +118,7 @@ test('F23-AC42: Given add_related_link with the kind event and an address of no 
 })
 
 test.each(['video', 'article', 'other'])(
-  'F45-AC37: Given add_related_link with the kind %s and an event address, When it is called, Then the link is still an event, tied to its event',
+  'F45-AC37: Given save for a related link with the kind %s and an event address, When it is called, Then the link is still an event, tied to its event',
   async (kind) => {
     const url = `https://connpass.com/event/11/?from=${kind}`
     const { data } = await add(await slide(), { kind, url })
@@ -122,7 +127,7 @@ test.each(['video', 'article', 'other'])(
   },
 )
 
-test('F23-AC42: Given add_related_link with a kind that is not one of the kinds, When it is called, Then it is refused and nothing is added', async () => {
+test('F23-AC42: Given save for a related link with a kind that is not one of the kinds, When it is called, Then it is refused and nothing is added', async () => {
   const deck = await slide()
   const url = 'https://connpass.com/event/12/'
   const { isError } = await add(deck, { kind: 'community', url })
@@ -133,14 +138,11 @@ test('F23-AC42: Given add_related_link with a kind that is not one of the kinds,
   ).toEqual([])
 })
 
-test('F23-AC42: Given the tool list, When add_related_link is read, Then its kind may be event and is optional', async () => {
+test('F23-AC42: Given the tool list, When save for a related link is read, Then its kind may be event and is optional', async () => {
   const tool = (await client.listTools()).tools.find(
-    (one) => one.name === 'add_related_link',
+    (one) => one.name === 'save',
   )
-  const schema = tool?.inputSchema as {
-    required?: string[]
-    properties?: Record<string, { enum?: string[] }>
-  }
+  const schema = objectVariant(tool?.inputSchema, 'related_link')
   expect(schema.properties?.kind?.enum).toContain('event')
   expect(schema.required).not.toContain('kind')
 })
@@ -158,7 +160,7 @@ test.each([
     'www.conf.example/2027',
   ],
 ])(
-  'F23-AC52: Given a public slide, When add_related_link adds %s to it, Then the slide is listed on the page of links of the event',
+  'F23-AC52: Given a public slide, When save adds %s to it, Then the slide is listed on the page of links of the event',
   async (_name, link, rest) => {
     const deck = await slide(true)
     const { isError, data } = await add(deck, { ...link, title: 'Tokyo #42' })
@@ -171,7 +173,7 @@ test.each([
   },
 )
 
-test('F23-AC52: Given a private slide, When add_related_link adds an event address to it, Then the page of links of the event does not list it', async () => {
+test('F23-AC52: Given a private slide, When save adds an event address to it, Then the page of links of the event does not list it', async () => {
   const deck = await slide()
   await add(deck, { url: 'https://connpass.com/event/4343/' })
   const page = await linkPage('connpass.com/event/4343')
@@ -185,30 +187,15 @@ test('F23-AC44: Given the tool list, When its names and descriptions are read, T
     tools.filter(({ name }) => /communit|event|block|mute/i.test(name)),
   ).toEqual([])
   expect(tools.map(({ name }) => name).sort()).toEqual([
-    'add_external_talk',
-    'add_related_link',
-    'begin_upload',
-    'export_account',
-    'finish_upload',
-    'get_article_draft',
-    'get_slide_files',
-    'get_status',
-    'list_external_talks',
-    'list_slides',
-    'put_article_draft',
-    'put_slide',
-    'remove_external_talk',
-    'remove_related_link',
-    'replace_slide',
-    'update_external_talk_presenter_post_url',
-    'update_external_talk_title',
-    'update_external_talk_url',
+    'get',
+    'remove',
+    'save',
   ])
 })
 
-test('F23-AC53: Given the tool list, When add_related_link is read, Then its description says an event’s address lists the slide on the page of links of that event', async () => {
+test('F23-AC53: Given the tool list, When save for a related link is read, Then its description says an event’s address lists the slide on the page of links of that event', async () => {
   const tool = (await client.listTools()).tools.find(
-    (one) => one.name === 'add_related_link',
+    (one) => one.name === 'save',
   )
   const description = tool?.description ?? ''
   expect(description).toContain('video, article, event or other')

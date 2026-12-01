@@ -103,7 +103,7 @@ test('F23-AC11: Given an agent the author connected, When they open the settings
     'aria-label="&lt;i&gt;Agent&lt;/i&gt; &amp; 友 の接続を取り消す"',
   )
   const client = await mcpClient(env, tokens.access_token)
-  await callTool(client, 'list_slides')
+  await callTool(client, 'get', { object: 'slide' })
   await client.close()
   const after = agentsOf((await settings()).page)
   expect(after).toContain(`最後に使った日: ${today('ja')}`)
@@ -117,7 +117,9 @@ test('F23-AC11: Given an agent the author connected, When they open the settings
 test('F23-AC11: Given a listed agent, When the author disconnects it, Then it leaves the list and the agent’s next request is an authorization error, with either of its tokens', async () => {
   const { tokens, clientId } = await connectAgent(env, alice, 'Leaving')
   const client = await mcpClient(env, tokens.access_token)
-  expect((await callTool(client, 'list_slides')).isError).toBe(false)
+  expect((await callTool(client, 'get', { object: 'slide' })).isError).toBe(
+    false,
+  )
   const grant = await grantOf(OWNER_ID)
   const response = await revoke(grant?.id ?? '')
   expect(response.status).toBe(303)
@@ -129,7 +131,10 @@ test('F23-AC11: Given a listed agent, When the author disconnects it, Then it le
     'error="invalid_token"',
   )
   await expect(
-    client.callTool({ name: 'list_slides', arguments: {} }),
+    client.callTool({
+      name: 'get',
+      arguments: { payload: { object: 'slide' } },
+    }),
   ).rejects.toThrow()
   const refreshed = await requestToken(env, {
     grant_type: 'refresh_token',
@@ -161,7 +166,8 @@ test('F23-AC11: Given an upload an agent began and has not finished, When the au
   const client = await mcpClient(env, tokens.access_token)
   const bytes = new TextEncoder().encode('<!doctype html><title>x</title>')
   const digest = await crypto.subtle.digest('SHA-256', bytes)
-  const { data: plan } = await callTool(client, 'begin_upload', {
+  const { data: plan } = await callTool(client, 'save', {
+    object: 'slide_upload',
     slide: 'talk',
     files: [
       {

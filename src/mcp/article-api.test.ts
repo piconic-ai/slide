@@ -33,7 +33,12 @@ import {
   withInvited,
 } from '../publication/test-support'
 import { putArticleDraft } from './article-api'
-import { callTool, connectAgent, mcpClient } from './test-connect'
+import {
+  callTool,
+  connectAgent,
+  mcpClient,
+  objectVariant,
+} from './test-connect'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -74,7 +79,8 @@ const page = (path: string) =>
     env,
   )
 const link = (slide: string, extra: Record<string, unknown> = {}) =>
-  callTool(client, 'add_related_link', {
+  callTool(client, 'save', {
+    object: 'related_link',
     slide,
     kind: 'video',
     url: 'https://video.example/talk',
@@ -115,9 +121,11 @@ const fieldsOf = async (slug: string): Promise<ArticleFields | null> => {
 }
 const revisionOf = async (slug: string) =>
   (await readArticle(database, slug))?.revision ?? null
-const read = (slide: string) => callTool(client, 'get_article_draft', { slide })
+const read = (slide: string) =>
+  callTool(client, 'get', { object: 'article', slide })
 const write = (slide: string, body: string, revision?: unknown) =>
-  callTool(client, 'put_article_draft', {
+  callTool(client, 'save', {
+    object: 'article',
     slide,
     body,
     ...(revision === undefined ? {} : { revision }),
@@ -148,7 +156,7 @@ const pagesOf = (slug: string) => ({
   manageUrl: `${TEST_ORIGIN}/my/slides/${slug}`,
 })
 
-test('F23-AC25: Given a slide without an article, When get_article_draft reads it, Then it says there is none and that writing makes a new draft', async () => {
+test('F23-AC25: Given a slide without an article, When get reads it, Then it says there is none and that writing makes a new draft', async () => {
   const slug = await slideWith('none')
   const { isError, data } = await read(slug)
   expect(isError).toBe(false)
@@ -170,7 +178,7 @@ test.each([
   ['F23-AC27', 'published', 'PUBLISHED', 'published'],
   ['F23-AC27', 'pending', 'AUTHOR-EDIT', 'published_with_changes'],
 ] as const)(
-  '%s, F23-AC28: Given a %s article, When get_article_draft reads it, Then the text being edited, the state, the revision and the article page come back, and nothing is written',
+  '%s, F23-AC28: Given a %s article, When get reads it, Then the text being edited, the state, the revision and the article page come back, and nothing is written',
   async (_, state, body, shown) => {
     const slug = await slideWith(state)
     const before = await readArticle(database, slug)
@@ -201,7 +209,7 @@ test.each([
   ['published', 'PUBLISHED', 'published', 'no change waits'],
   ['published', '', 'published_with_changes', 'Update published article'],
 ] as const)(
-  'F23-AC29, F23-AC30, F23-AC31, F23-AC33, F23-AC37: Given a %s article, When put_article_draft writes “%s” at the revision read, Then it holds what the editing page’s autosave makes of it, and the new revision, the state, the pages and the next step come back',
+  'F23-AC29, F23-AC30, F23-AC31, F23-AC33, F23-AC37: Given a %s article, When save with object "article" writes “%s” at the revision read, Then it holds what the editing page’s autosave makes of it, and the new revision, the state, the pages and the next step come back',
   async (state, body, shown, step) => {
     const slug = await slideWith(state)
     const before = await fieldsOf(slug)
@@ -239,7 +247,7 @@ test('F23-AC31: Given a published article written by the agent, When the author 
 })
 
 test.each(['draft', 'published', 'pending'] as const)(
-  'F23-AC34: Given a %s article, When put_article_draft is called without a revision, Then it is refused, pointing to get_article_draft, and the article is unchanged',
+  'F23-AC34: Given a %s article, When the agent saves a draft without a revision, Then it is refused, pointing to get with object "article", and the article is unchanged',
   async (state) => {
     const slug = await slideWith(state)
     const before = await readArticle(database, slug)
@@ -247,7 +255,7 @@ test.each(['draft', 'published', 'pending'] as const)(
     expect(isError).toBe(true)
     expect(data).toEqual({
       error: 'revision_required',
-      message: expect.stringContaining('get_article_draft'),
+      message: expect.stringContaining('get with object "article"'),
     })
     expect(await readArticle(database, slug)).toEqual(before)
   },
@@ -263,7 +271,7 @@ test.each([
   ['pending', (known: number) => known - 1],
   ['pending', () => 0],
 ] as const)(
-  'F23-AC35: Given a %s article, When put_article_draft passes a revision it is not at, Then it is refused, pointing to get_article_draft, and the article is unchanged',
+  'F23-AC35: Given a %s article, When save with object "article" passes a revision it is not at, Then it is refused, pointing to get with object "article", and the article is unchanged',
   async (state, other) => {
     const slug = await slideWith(state)
     const before = await readArticle(database, slug)
@@ -275,7 +283,7 @@ test.each([
     expect(isError).toBe(true)
     expect(data).toEqual({
       error: 'revision_mismatch',
-      message: expect.stringContaining('get_article_draft'),
+      message: expect.stringContaining('get with object "article"'),
     })
     expect(await readArticle(database, slug)).toEqual(before)
   },
@@ -350,7 +358,7 @@ function racing(
 }
 
 test.each(['draft', 'published', 'pending'] as const)(
-  'F23-AC35: Given a %s article the author saves between the tool’s look and its write, When put_article_draft writes at the revision read, Then the write is refused in the same statement and the author’s save stays',
+  'F23-AC35: Given a %s article the author saves between the tool’s look and its write, When save with object "article" writes at the revision read, Then the write is refused in the same statement and the author’s save stays',
   async (state) => {
     const slug = await slideWith(state)
     const known = (await revisionOf(slug))!
@@ -381,7 +389,7 @@ test.each(['draft', 'published', 'pending'] as const)(
   },
 )
 
-test('F23-AC35: Given a slide without an article that the author starts between the tool’s look and its write, When put_article_draft writes without a revision, Then it is refused and the author’s draft stays', async () => {
+test('F23-AC35: Given a slide without an article that the author starts between the tool’s look and its write, When save with object "article" writes without a revision, Then it is refused and the author’s draft stays', async () => {
   const slug = await slideWith('none')
   const result = await putArticleDraft(
     {
@@ -483,7 +491,7 @@ test('F23-AC32, F26-AC95: Given a public slide with a published article that cit
 })
 
 test.each(['none', 'draft', 'published', 'pending'] as const)(
-  'F23-AC17: Given a %s article, When put_article_draft gets 50,001 characters, Then it is refused with the reason and the article is unchanged; 50,000 are kept',
+  'F23-AC17: Given a %s article, When save with object "article" gets 50,001 characters, Then it is refused with the reason and the article is unchanged; 50,000 are kept',
   async (state) => {
     const slug = await slideWith(state)
     const before = await readArticle(database, slug)
@@ -509,7 +517,7 @@ test.each(['none', 'draft', 'published', 'pending'] as const)(
 )
 
 test.each([-1, 1.5, '2', null])(
-  'F23-AC34: Given a revision of %s, which is no revision, When put_article_draft is called, Then it is refused and the article is unchanged',
+  'F23-AC34: Given a revision of %s, which is no revision, When the agent saves a draft, Then it is refused and the article is unchanged',
   async (revision) => {
     const slug = await slideWith('published')
     const before = await readArticle(database, slug)
@@ -531,7 +539,8 @@ test('F23-AC15, F23-AC16, F23-AC22: Given an own slide, When a link is added and
   for (const path of ['/my/slides/talk', '/@alice/talk'])
     expect(await (await page(path)).text()).toContain('Recording')
   const [{ id }] = (added.data.links as { id: string }[]).slice(-1)
-  const removed = await callTool(client, 'remove_related_link', {
+  const removed = await callTool(client, 'remove', {
+    object: 'related_link',
     slide: 'talk',
     linkId: id,
   })
@@ -541,7 +550,8 @@ test('F23-AC15, F23-AC16, F23-AC22: Given an own slide, When a link is added and
   for (const path of ['/my/slides/talk', '/@alice/talk'])
     expect(await (await page(path)).text()).not.toContain('Recording')
   // A link that is not there is refused.
-  const again = await callTool(client, 'remove_related_link', {
+  const again = await callTool(client, 'remove', {
+    object: 'related_link',
     slide: 'talk',
     linkId: id,
   })
@@ -554,7 +564,7 @@ test.each([
   ['credentials', { url: 'https://u:p@x.example/' }, 'link_url_credentials'],
   ['an invisible title', { title: '\u3164' }, 'link_title_missing'],
 ])(
-  'F23-AC18: Given %s, When add_related_link is called, Then it is refused with the reason and nothing is added',
+  'F23-AC18: Given %s, When the agent adds a related link, Then it is refused with the reason and nothing is added',
   async (_, extra, code) => {
     const { isError, data } = await link('talk', extra)
     expect(isError).toBe(true)
@@ -570,7 +580,7 @@ test.each([
   'https://:pass@x.example/',
   'https://user@x.example/a?b=1',
 ])(
-  'F23-AC41: Given %s with a user name or password, When add_related_link is called, Then it is refused with the reason and nothing is added',
+  'F23-AC41: Given %s with a user name or password, When the agent adds a related link, Then it is refused with the reason and nothing is added',
   async (url) => {
     const { isError, data } = await link('talk', { url })
     expect(isError).toBe(true)
@@ -593,7 +603,7 @@ test('F23-AC19: Given a slide with 10 links, When an 11th is added, Then it is r
   expect(await linksOf('live')).toHaveLength(MAX_LINKS)
 })
 
-test('F23-AC39: Given a slide with a link, When add_related_link is given an address of the same form, Then it is refused with the reason and the slide keeps one link', async () => {
+test('F23-AC39: Given a slide with a link, When save receives an address of the same form, Then it is refused with the reason and the slide keeps one link', async () => {
   expect((await link('talk', { url: 'https://youtu.be/abc' })).isError).toBe(
     false,
   )
@@ -607,7 +617,7 @@ test('F23-AC39: Given a slide with a link, When add_related_link is given an add
   expect(await linksOf('talk')).toHaveLength(1)
 })
 
-test('F23-AC40: Given a slide with 10 links, When add_related_link is given an address of the same form as one of them, Then the reason is that it is there already, not the limit', async () => {
+test('F23-AC40: Given a slide with 10 links, When save receives an address of the same form as one of them, Then the reason is that it is there already, not the limit', async () => {
   for (let i = (await linksOf('live')).length; i < MAX_LINKS; i += 1)
     expect(
       (await link('live', { url: `https://full.example/${i}` })).isError,
@@ -623,14 +633,19 @@ test('F23-AC40: Given a slide with 10 links, When add_related_link is given an a
 
 test('F23-AC20: Given another author’s slide and an unknown one, When the article and link tools name them, Then both are refused alike and nothing is written', async () => {
   const calls: [string, Record<string, unknown>][] = [
-    ['get_article_draft', {}],
-    ['put_article_draft', { body: 'x' }],
-    ['put_article_draft', { body: 'x', revision: 1 }],
+    ['get', { object: 'article' }],
+    ['save', { object: 'article', body: 'x' }],
+    ['save', { object: 'article', body: 'x', revision: 1 }],
     [
-      'add_related_link',
-      { kind: 'other', url: 'https://x.example/', title: 't' },
+      'save',
+      {
+        object: 'related_link',
+        kind: 'other',
+        url: 'https://x.example/',
+        title: 't',
+      },
     ],
-    ['remove_related_link', { linkId: 'abc' }],
+    ['remove', { object: 'related_link', linkId: 'abc' }],
   ]
   for (const [name, args] of calls) {
     const foreign = await callTool(client, name, { slide: 'secret', ...args })
@@ -658,14 +673,16 @@ test('F23-AC20: Given another author’s slide with a published article and a wo
     now: 2,
   })
   const before = await readArticle(database, 'bobs')
-  const foreign = await callTool(client, 'get_article_draft', {
+  const foreign = await callTool(client, 'get', {
+    object: 'article',
     slide: 'secret',
   })
   expect(foreign).toEqual(
-    await callTool(client, 'get_article_draft', { slide: 'nope' }),
+    await callTool(client, 'get', { object: 'article', slide: 'nope' }),
   )
   expect(JSON.stringify(foreign)).not.toMatch(/BOB-/)
-  const written = await callTool(client, 'put_article_draft', {
+  const written = await callTool(client, 'save', {
+    object: 'article',
     slide: 'secret',
     body: 'AGENT',
     revision: before!.revision,
@@ -677,14 +694,7 @@ test('F23-AC20: Given another author’s slide with a published article and a wo
 test('F23-AC21: Given the tool list, When its names are read, Then there is no tool that publishes or unpublishes an article', async () => {
   const { tools } = await client.listTools()
   const names = tools.map((tool) => tool.name)
-  expect(names).toEqual(
-    expect.arrayContaining([
-      'get_article_draft',
-      'put_article_draft',
-      'add_related_link',
-      'remove_related_link',
-    ]),
-  )
+  expect(names.sort()).toEqual(['get', 'remove', 'save'])
   expect(names.filter((name) => /publish|unpublish/i.test(name))).toEqual([])
 })
 
@@ -692,35 +702,31 @@ test('F23-AC23: Given the tool descriptions, When they are read, Then they say t
   const { tools } = await client.listTools()
   const description = (name: string) =>
     tools.find((tool) => tool.name === name)?.description ?? ''
-  const article = description('put_article_draft')
+  const article = description('save')
   expect(article).toContain('cannot publish')
   expect(article).toContain('50,000')
   expect(article).toContain('page number')
   expect(article).toContain('alone on a line')
-  expect(description('add_related_link')).toContain('https:')
+  expect(description('save')).toContain('https:')
 })
 
 test('F23-AC38: Given the tool descriptions and the server’s instructions, When they are read, Then they say to read before writing, to pass the revision read, and that a published article’s change goes into the working draft readers do not see', async () => {
   const { tools } = await client.listTools()
   const tool = (name: string) => tools.find((one) => one.name === name)
-  const reading = tool('get_article_draft')?.description ?? ''
-  const writing = tool('put_article_draft')?.description ?? ''
-  expect(reading).toContain('Call it before put_article_draft')
+  const reading = tool('get')?.description ?? ''
+  const writing = tool('save')?.description ?? ''
+  expect(reading).toContain('before using save')
   expect(reading).toContain('revision')
-  expect(writing).toContain('Read it with get_article_draft first')
-  expect(writing).toContain('pass the `revision`')
+  expect(writing).toContain('read it first with get')
+  expect(writing).toContain('revision')
   expect(writing).toContain('working draft')
-  expect(writing).toContain('readers keep seeing the published text')
   expect(writing).toContain('revision_mismatch')
-  expect(tool('get_article_draft')?.annotations?.readOnlyHint).toBe(true)
-  const schema = tool('put_article_draft')?.inputSchema as {
-    required?: string[]
-    properties?: Record<string, unknown>
-  }
+  expect(tool('get')?.annotations?.readOnlyHint).toBe(true)
+  const schema = objectVariant(tool('save')?.inputSchema, 'article')
   expect(schema.properties).toHaveProperty('revision')
   expect(schema.required).not.toContain('revision')
   const instructions = client.getInstructions() ?? ''
-  expect(instructions).toContain('get_article_draft before writing')
+  expect(instructions).toContain('get before writing')
   expect(instructions).toContain('working draft, which readers do not see')
 })
 
@@ -742,11 +748,12 @@ async function outside(use: () => Promise<void>) {
   return asked
 }
 
-test('F27-AC41: Given add_related_link without a title, When it is called, Then the link is added with no title, reported as none, and no request leaves the service', async () => {
+test('F27-AC41: Given save for a related link without a title, When it is called, Then the link is added with no title, reported as none, and no request leaves the service', async () => {
   const url = 'https://blog.example/mcp-none'
   let result: Awaited<ReturnType<typeof callTool>> | undefined
   const asked = await outside(async () => {
-    result = await callTool(client, 'add_related_link', {
+    result = await callTool(client, 'save', {
+      object: 'related_link',
       slide: 'titles',
       kind: 'article',
       url,
@@ -760,9 +767,10 @@ test('F27-AC41: Given add_related_link without a title, When it is called, Then 
   expect(asked).toEqual([])
 })
 
-test('F27-AC41: Given add_related_link with a title, When it is called, Then the title is used and reported as given', async () => {
+test('F27-AC41: Given save for a related link with a title, When it is called, Then the title is used and reported as given', async () => {
   const url = 'https://blog.example/mcp-given-title'
-  const { data } = await callTool(client, 'add_related_link', {
+  const { data } = await callTool(client, 'save', {
+    object: 'related_link',
     slide: 'titles',
     kind: 'other',
     url,
@@ -776,17 +784,17 @@ test('F27-AC41: Given add_related_link with a title, When it is called, Then the
   ).toBe('Mine')
 })
 
-test('F27-AC41: Given the tool list, When add_related_link is read, Then title is optional and the description says the page is never read', async () => {
+test('F27-AC41: Given the tool list, When save for a related link is read, Then title is optional and the description says the page is never read', async () => {
   const tool = (await client.listTools()).tools.find(
-    (one) => one.name === 'add_related_link',
+    (one) => one.name === 'save',
   )
-  const schema = tool?.inputSchema as { required?: string[] }
+  const schema = objectVariant(tool?.inputSchema, 'related_link')
   expect(schema.required).not.toContain('title')
   expect(tool?.description).toContain('titleSource')
   expect(tool?.description).toContain('never reads the linked page')
 })
 
-test('F27-AC41: Given add_related_link whose title is not text, When it is called through the service, Then it is refused and nothing is added', async () => {
+test('F27-AC41: Given save for a related link whose title is not text, When it is called through the service, Then it is refused and nothing is added', async () => {
   const { addRelatedLink } = await import('./article-api')
   const before = (await linksOf('titles')).length
   const result = await addRelatedLink(
@@ -804,9 +812,10 @@ test.each([
   ['a Zenn address', 'https://zenn.dev/x/articles/mcp', 'article'],
   ['an address not told apart', 'https://example.com/mcp-kind', 'other'],
 ])(
-  'F27-AC36: Given add_related_link without a kind and %s, When it is called, Then the kind is read from the address',
+  'F27-AC36: Given save for a related link without a kind and %s, When it is called, Then the kind is read from the address',
   async (_name, url, kind) => {
-    const { isError, data } = await callTool(client, 'add_related_link', {
+    const { isError, data } = await callTool(client, 'save', {
+      object: 'related_link',
       slide: 'titles',
       url,
       title: 'Kept as typed',
@@ -820,9 +829,10 @@ test.each([
   },
 )
 
-test('F27-AC36: Given add_related_link with a kind and an address of another kind, When it is called, Then the kind given is used', async () => {
+test('F27-AC36: Given save for a related link with a kind and an address of another kind, When it is called, Then the kind given is used', async () => {
   const url = 'https://www.youtube.com/watch?v=given'
-  const { data } = await callTool(client, 'add_related_link', {
+  const { data } = await callTool(client, 'save', {
+    object: 'related_link',
     slide: 'titles',
     kind: 'other',
     url,
@@ -835,12 +845,12 @@ test('F27-AC36: Given add_related_link with a kind and an address of another kin
   ).toBe('other')
 })
 
-test('F27-AC36: Given the tool list, When add_related_link is read, Then kind is optional and the description says it is read from the address', async () => {
+test('F27-AC36: Given the tool list, When save for a related link is read, Then kind is optional and the description says it is read from the address', async () => {
   const tool = (await client.listTools()).tools.find(
-    (one) => one.name === 'add_related_link',
+    (one) => one.name === 'save',
   )
-  expect((tool?.inputSchema as { required?: string[] }).required).not.toContain(
-    'kind',
-  )
+  expect(
+    objectVariant(tool?.inputSchema, 'related_link').required,
+  ).not.toContain('kind')
   expect(tool?.description).toContain('reads it from the address')
 })
