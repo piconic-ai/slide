@@ -2,9 +2,10 @@ import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { communityActionPath } from './community'
 import { communityStyle } from './community-style'
+import { speakerDeckSourceUrl } from './external-player'
 import type {
   ExternalTalkFields,
-  ExternalTalkText,
+  ExternalTalkEdit,
 } from './external-talk-input'
 
 const text = messages({
@@ -22,7 +23,14 @@ const text = messages({
     embedCode: 'Speaker Deck の埋め込みコード（任意）',
     embedHint:
       'Speaker Deck の「Share」から「Copy iframe code」でコピーしたコードを貼ってください。',
-    keepPlayer: '空欄のまま保存すると、登録済みのプレイヤーを引き継ぎます。',
+    embedAfterSave:
+      'Speaker Deck の資料は、URL を保存してからその資料の編集画面で埋め込みコードを追加できます。',
+    keepPlayer:
+      'スライドの URL が同じなら、空欄で保存しても登録済みのプレイヤーを引き継ぎます。',
+    stale:
+      '最新の掲載内容を表示しました。スライドの URL を確認してから、もう一度編集してください。',
+    otherProvider:
+      'この URL には Speaker Deck の埋め込みコードを設定できません。スライドの URL を確認し、もう一度保存してください。',
     saved: '外部のスライドを追加しました。',
     problems: {
       embedCode:
@@ -52,7 +60,14 @@ const text = messages({
     embedCode: 'Speaker Deck embed code (optional)',
     embedHint:
       'On Speaker Deck, choose Share, then Copy iframe code, and paste the code here.',
-    keepPlayer: 'Leave this field blank to keep the current player.',
+    embedAfterSave:
+      'For a Speaker Deck slide, save its URL, then edit the slide to add the embed code.',
+    keepPlayer:
+      'Leave this blank to keep the current player when the slide URL is unchanged.',
+    stale:
+      'Review the slide URL in the latest listing below before editing again.',
+    otherProvider:
+      'This slide URL cannot use a Speaker Deck embed code. Check the slide URL and save again.',
     saved: 'External slide added.',
     problems: {
       embedCode:
@@ -100,9 +115,13 @@ const talkField = (
   field: keyof ExternalTalkFields,
   value: string,
   lang: Lang,
-  invalid = false,
-) =>
-  html` <div class="field">
+  problem: keyof typeof text.ja.problems | 'stale' | null = null,
+) => {
+  const error =
+    problem === field || (field === 'url' && problem === 'duplicate')
+      ? text[lang].problems[problem]
+      : null
+  return html`<div class="field">
     <label for="talk-${field}">${text[lang][field]}</label>
     <input
       id="talk-${field}"
@@ -110,31 +129,36 @@ const talkField = (
       type="${field === 'url' || field.endsWith('Url') ? 'url' : 'text'}"
       value="${value}"
       ${field === 'presenter' || field === 'presenterPostUrl' ? '' : 'required'}
-      ${invalid && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
+      ${error && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
     />
-    ${invalid && html`<p class="field-error" id="talk-${field}-error" role="alert">${text[lang].problems[field]}</p>`}
+    ${error && html`<p class="field-error" id="talk-${field}-error" role="alert">${error}</p>`}
   </div>`
+}
 
 const embedField = (
-  value: string,
+  fields: { url: string; embedCode: string },
   lang: Lang,
   invalid: boolean,
   editing = false,
 ) => {
   const t = text[lang]
-  return html`<div class="field">
-    <label for="talk-embedCode">${t.embedCode}</label>
-    <textarea
-      id="talk-embedCode"
-      name="embedCode"
-      rows="3"
-      aria-describedby="talk-embed-help${invalid ? ' talk-embed-error' : ''}"
-      ${invalid && html`aria-invalid="true"`}
-    >
-${value}</textarea>
-    <p id="talk-embed-help">${t.embedHint} ${editing ? t.keepPlayer : ''}</p>
-    ${invalid && html`<p id="talk-embed-error" class="field-error" role="alert">${t.problems.embedCode}</p>`}
-  </div>`
+  const visible = speakerDeckSourceUrl(fields.url) !== null
+  return html`${!visible && html`<noscript><p>${t.embedAfterSave}</p></noscript>`}
+    ${invalid && !visible && html`<p class="field-error" role="alert">${t.otherProvider}</p>`}
+    <div class="field" id="talk-embed-field" ${!visible && 'hidden'}>
+      <label for="talk-embedCode">${t.embedCode}</label>
+      <textarea
+        id="talk-embedCode"
+        name="embedCode"
+        rows="3"
+        ${!visible && 'disabled'}
+        aria-describedby="talk-embed-help${invalid && visible ? ' talk-embed-error' : ''}"
+        ${invalid && visible && html`aria-invalid="true"`}
+      >
+${visible ? fields.embedCode : ''}</textarea>
+      <p id="talk-embed-help">${t.embedHint} ${editing ? t.keepPlayer : ''}</p>
+      ${invalid && visible && html`<p id="talk-embed-error" class="field-error" role="alert">${t.problems.embedCode}</p>`}
+    </div>`
 }
 
 export function externalAddBody(
@@ -146,10 +170,11 @@ export function externalAddBody(
   returnTo: string | null = null,
 ) {
   const t = text[lang]
+  const problem = notice === 'saved' ? null : notice
   return html`${communityStyle}
     <div class="community-form-page">
       <h1>${t.add}</h1>
-      ${notice === 'saved' ? html`<p role="status" class="notice-success">${t.saved}</p>` : notice && notice !== 'embedCode' && notice !== 'presenterPostUrl' ? html`<p role="alert" class="field-error">${t.problems[notice]}</p>` : ''}
+      ${notice === 'saved' ? html`<p role="status" class="notice-success">${t.saved}</p>` : notice === 'full' ? html`<p role="alert" class="field-error">${t.problems[notice]}</p>` : ''}
       <form
         class="community-form"
         method="post"
@@ -157,10 +182,10 @@ export function externalAddBody(
       >
         ${fromGathered && html`<input type="hidden" name="fromGathered" value="${fromGathered}" />`}
         ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>
-          talkField(field, fields[field], lang),
+          talkField(field, fields[field], lang, problem),
         )}
-        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, notice === 'presenterPostUrl')}
-        ${embedField(fields.embedCode, lang, notice === 'embedCode')}
+        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
+        ${embedField(fields, lang, notice === 'embedCode')}
         <button type="submit" class="button-primary">${t.add}</button>
       </form>
     </div>`
@@ -210,8 +235,8 @@ export const externalEditTitle = (lang: Lang) => text[lang].editTitle
 export function externalEditBody(
   id: number,
   talk: number,
-  fields: ExternalTalkText & { embedCode: string },
-  problem: keyof ExternalTalkText | 'embedCode' | null,
+  fields: ExternalTalkEdit & { embedCode: string; originalUrl: string },
+  problem: keyof ExternalTalkEdit | 'duplicate' | 'embedCode' | 'stale' | null,
   lang: Lang,
   returnTo?: string,
 ) {
@@ -219,15 +244,18 @@ export function externalEditBody(
   return html`${communityStyle}
     <div class="community-form-page">
       <h1>${t.editTitle}</h1>
+      ${problem === 'stale' && html`<p class="field-error" role="alert">${t.stale}</p>`}
       <form
         method="post"
         class="community-form"
         action="${talkActionPath(id, talk, 'edit', returnTo)}"
       >
-        ${talkField('title', fields.title, lang, problem === 'title')}
-        ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
-        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem === 'presenterPostUrl')}
-        ${embedField(fields.embedCode, lang, problem === 'embedCode', true)}
+        <input type="hidden" name="originalUrl" value="${fields.originalUrl}" />
+        ${talkField('url', fields.url, lang, problem)}
+        ${talkField('title', fields.title, lang, problem)}
+        ${talkField('presenter', fields.presenter, lang, problem)}
+        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
+        ${embedField(fields, lang, problem === 'embedCode', true)}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>
       <a href="${talkActionPath(id, talk, 'remove', returnTo)}">${t.remove}</a>

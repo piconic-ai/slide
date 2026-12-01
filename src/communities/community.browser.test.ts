@@ -3,7 +3,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
+import { addExternalTalk } from './external-talk-store'
 import {
+  OWNER_ID,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -60,9 +62,14 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-async function open(path: string, width: number): Promise<Page> {
+async function open(
+  path: string,
+  width: number,
+  javaScriptEnabled = true,
+): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height: 900 },
+    javaScriptEnabled,
     locale: 'ja-JP',
   })
   await page.route('**/*', async (route) => {
@@ -226,4 +233,59 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   expect(await page.getByRole('textbox').count()).toBeGreaterThan(0)
   expect(await page.evaluate(overflow)).toBe(0)
   await page.close()
+})
+
+test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then only a Speaker Deck source accepts code and another slide starts with an empty field', async () => {
+  const speakerDeck = 'https://speakerdeck.com/author/talk'
+  const added = await addExternalTalk(db, {
+    meetingUrl: 'https://kanagawapm.connpass.com/event/2/',
+    url: speakerDeck,
+    title: 'Form example',
+    presenter: '',
+    communityId: 3,
+    playerUrl: null,
+    addedBy: OWNER_ID,
+    now: 1,
+  })
+  if (added.kind !== 'added') throw new Error(added.kind)
+  const add = '/communities/3/external-talks/new'
+  const edit = `/communities/3/external-talks/${added.id}/edit`
+
+  for (const path of [add, edit]) {
+    const initial = await open(path, 375, false)
+    const initialCode = initial.getByLabel(
+      'Speaker Deck の埋め込みコード（任意）',
+    )
+    expect(await initialCode.isVisible()).toBe(path === edit)
+    expect(await initialCode.isEnabled()).toBe(path === edit)
+    const instructions = initial.locator('form noscript p')
+    expect(await instructions.isVisible()).toBe(path === add)
+    await initial.close()
+
+    const page = await open(path, 375)
+    const url = page.getByLabel('スライドの URL')
+    const code = page.getByLabel('Speaker Deck の埋め込みコード（任意）')
+    expect(await url.inputValue()).toBe(path === add ? '' : speakerDeck)
+    await url.fill(speakerDeck)
+    expect(await code.isVisible()).toBe(true)
+    await code.fill('first slide')
+    await url.fill('http://speakerdeck.com/author/another')
+    expect(await code.inputValue()).toBe('')
+    await code.fill('second slide')
+    for (const other of [
+      'https://speakerdeck.com.example/slides',
+      'https://speakerdeck.com:9999/author/slides',
+      'https://user@speakerdeck.com/author/slides',
+      'https://www.docswell.com/s/author/ZPG341-talk',
+      '',
+    ]) {
+      await url.fill(other)
+      expect(await code.isVisible(), other).toBe(false)
+      expect(await code.isDisabled(), other).toBe(true)
+    }
+    await url.fill(speakerDeck)
+    expect(await code.isEnabled()).toBe(true)
+    expect(await code.inputValue()).toBe('')
+    await page.close()
+  }
 })

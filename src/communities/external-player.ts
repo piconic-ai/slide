@@ -36,17 +36,19 @@ export function docswellPlayerUrl(slideUrl: string): string | null {
   return id ? `${DOCSWELL_ORIGIN}/slide/${id}/embed` : null
 }
 
-function speakerDeckPlayer(slideUrl: string, playerUrl: string) {
+export function speakerDeckSourceUrl(slideUrl: string): string | null {
   const slide = URL.parse(slideUrl)
-  if (
-    !slide ||
-    !['http://speakerdeck.com', 'https://speakerdeck.com'].includes(
-      slide.origin,
-    ) ||
-    slide.username ||
-    slide.password
-  )
-    return null
+  return slide &&
+    (slide.protocol === 'https:' || slide.protocol === 'http:') &&
+    slide.host === 'speakerdeck.com' &&
+    !slide.username &&
+    !slide.password
+    ? slide.href
+    : null
+}
+
+function speakerDeckPlayer(slideUrl: string, playerUrl: string) {
+  if (!speakerDeckSourceUrl(slideUrl)) return null
   const player = parsePlayerUrl(playerUrl)
   return player.ok && player.service === 'speakerdeck' ? player.url : null
 }

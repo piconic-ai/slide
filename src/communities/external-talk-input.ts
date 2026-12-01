@@ -31,14 +31,22 @@ export function externalMeetingUrl(value: string) {
 export function parseExternalTalk(fields: ExternalTalkFields) {
   const meetingUrl = externalMeetingUrl(fields.meetingUrl)
   if (!meetingUrl) return { ok: false, reason: 'meetingUrl' } as const
+  const slide = parseExternalTalkEdit(fields)
+  if (!slide.ok) return slide
+  return { ok: true, value: { meetingUrl, ...slide.value } } as const
+}
+
+export type ExternalTalkEdit = Omit<ExternalTalkFields, 'meetingUrl'>
+
+export function parseExternalTalkEdit(fields: ExternalTalkEdit) {
   const url = externalHttpUrl(fields.url)
   if (!url) return { ok: false, reason: 'url' } as const
   const text = parseExternalTalkText(fields)
   if (!text.ok) return text
-  return { ok: true, value: { meetingUrl, url, ...text.value } } as const
+  return { ok: true, value: { url, ...text.value } } as const
 }
 
-export type ExternalTalkText = Pick<
+type ExternalTalkText = Pick<
   ExternalTalkFields,
   'title' | 'presenter' | 'presenterPostUrl'
 >
@@ -48,7 +56,7 @@ export function externalTalkTitle(value: string): string | null {
   return title && Array.from(title).length <= 100 ? title : null
 }
 
-export function parseExternalTalkText(fields: ExternalTalkText) {
+function parseExternalTalkText(fields: ExternalTalkText) {
   const title = externalTalkTitle(fields.title)
   const presenter = fields.presenter.trim()
   if (!title) return { ok: false, reason: 'title' } as const

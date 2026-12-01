@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { communityAdmins, externalTalks, lumaEventAliases } from '../db/schema'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
@@ -9,7 +9,7 @@ import {
   readableMeetingTalk,
   parseExternalTalk,
   type ExternalTalkFields,
-  type ExternalTalkText,
+  type ExternalTalkEdit,
 } from './external-talk-input'
 import { externalMeeting } from './external-meeting-store'
 import {
@@ -205,21 +205,54 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
 
 export async function updateExternalTalk(
   database: D1Database,
-  target: ManagedTalk,
-  fields: ExternalTalkText,
-  playerUrl: string | null = null,
+  target: ManagedTalk & { pageUrl: string; url: string },
+  fields: ExternalTalkEdit,
+  playerUrl: string | null,
 ) {
-  const result = await drizzle(database)
-    .update(externalTalks)
-    .set({
-      title: fields.title,
-      presenter: fields.presenter,
-      presenter_post_url: fields.presenterPostUrl,
-      player_url: playerUrl ?? undefined,
-    })
-    .where(managedRow(target))
-    .run()
-  return result.meta.changes === 1
+  const db = drizzle(database)
+  const { page, gathering } = externalMeeting(database, target.pageUrl)
+  const normalized = normalizedUrlOf(fields.url)
+  const current = and(managedRow(target), eq(externalTalks.url, target.url))
+  const storedKey = db
+    .select({ key: externalTalks.gather_key })
+    .from(externalTalks)
+    .where(eq(externalTalks.id, target.talkId))
+  const duplicate = db
+    .select({ id: externalTalks.id })
+    .from(page)
+    .crossJoin(externalTalks)
+    .where(
+      and(
+        ne(externalTalks.id, target.talkId),
+        eq(externalTalks.normalized_url, normalized),
+        or(gathering, inArray(externalTalks.gather_key, storedKey)),
+      ),
+    )
+  const [existing, updated] = await db.batch([
+    db
+      .select({ url: externalTalks.url })
+      .from(externalTalks)
+      .where(managedRow(target)),
+    db
+      .update(externalTalks)
+      .set({
+        url: fields.url,
+        normalized_url: normalized,
+        title: fields.title,
+        presenter: fields.presenter,
+        presenter_post_url: fields.presenterPostUrl,
+        player_url: playerUrl ?? (fields.url === target.url ? undefined : null),
+      })
+      .where(
+        and(
+          current,
+          fields.url === target.url ? undefined : notExists(duplicate),
+        ),
+      ),
+  ])
+  if (updated.meta.changes === 1) return 'updated'
+  if (!existing[0]) return 'notFound'
+  return existing[0].url === target.url ? 'duplicate' : 'stale'
 }
 
 export type MeetingTalkEdit =
