@@ -347,15 +347,23 @@ function slideServer(session: Session): McpServer {
     { name: SERVICE_NAME, version: '1.0.0' },
     { instructions: SERVER_INSTRUCTIONS },
   )
-  function permissions(tool: ToolName, required: Scope) {
+  function permissions(
+    tool: ToolName,
+    requested: Scope,
+    ...alternatives: Scope[]
+  ) {
+    const accepted = [requested, ...alternatives]
     return {
       description: TOOL_DESCRIPTIONS[tool],
       scopeChallenge: async () => {
-        if (session.scopes.includes(required) || !(await session.mayAct()))
+        if (
+          session.scopes.some((scope) => accepted.includes(scope)) ||
+          !(await session.mayAct())
+        )
           return
         record(session.env, { name: 'mcp_tool_called', tool })
         return {
-          scopes: [required, ...session.scopes] satisfies [Scope, ...Scope[]],
+          scopes: [requested, ...session.scopes] satisfies [Scope, ...Scope[]],
           errorDescription: `Allow the additional permission from your agent and retry. Help: ${new URL('/help/agent/reconnect', session.env.PUBLIC_ORIGIN).href}`,
         }
       },
@@ -364,7 +372,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'list_slides',
     {
-      ...permissions('list_slides', 'slides:upload'),
+      ...permissions('list_slides', 'slides:export', 'slides:upload'),
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },
@@ -444,7 +452,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'get_article_draft',
     {
-      ...permissions('get_article_draft', 'slides:upload'),
+      ...permissions('get_article_draft', 'slides:export', 'slides:upload'),
       inputSchema: z.object({ slide: slideName }),
       annotations: READ_ONLY,
     },
