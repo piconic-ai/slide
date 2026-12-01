@@ -2,7 +2,7 @@ import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
 import {
   externalTalkRows,
-  type ExternalTalkRow,
+  type ShownExternalTalk,
 } from '../communities/external-talk-rows'
 import { externalAddLink } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
@@ -22,7 +22,6 @@ const text = messages({
   ja: {
     cover: (name: string) => `${name} のカバー画像`,
     talks: 'スライド',
-    openPlayer: 'ここで見る',
     externalTalks: '外部のスライド',
     count: (count: number) => `${count} 本`,
     noCommunity: 'このグループのコミュニティはまだありません',
@@ -31,7 +30,6 @@ const text = messages({
   en: {
     cover: (name: string) => `Cover image of ${name}`,
     talks: 'Slides',
-    openPlayer: 'View here',
     externalTalks: 'External slides',
     count: (count: number) => `${count}`,
     noCommunity: 'This group has no community yet',
@@ -49,7 +47,7 @@ export type LinkPageView = Readonly<{
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
-  externalTalks: readonly (ExternalTalkRow & { player: string | null })[]
+  externalTalks: readonly ShownExternalTalk[]
   talks: readonly EventTalk[]
   /** The hosts the links of the talks were written with. */
   linkHosts: ReadonlySet<string>
@@ -133,22 +131,7 @@ const externalSection = (view: LinkPageView, lang: Lang) => {
         }),
       )}
     </header>
-    ${
-      talks.length > 0 &&
-      externalTalkRows(talks, lang, (talk) => {
-        const player = talk.player
-        return player
-          ? html`<button
-              class="button-secondary"
-              type="button"
-              data-external-player="${player}"
-              data-player-title="${talk.title}"
-            >
-              ${t.openPlayer}
-            </button>`
-          : ''
-      })
-    }
+    ${talks.length > 0 && externalTalkRows(talks, lang, view.path)}
   </section>`
 }
 

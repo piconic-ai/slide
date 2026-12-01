@@ -238,9 +238,12 @@ export async function readCommunityTalks(
     if (row.visible) meeting.talks.set(row.deckId, talkOf(row))
   }
   // Public links establish membership even when the reader muted their author.
-  const external = await communityExternalTalks(database, communityId, [
-    ...hostedKeys,
-  ])
+  const external = await communityExternalTalks(
+    database,
+    communityId,
+    [...hostedKeys],
+    viewer,
+  )
   for (const talk of external)
     meetingAt(meetings, talk.key, talk.createdAt).externalTalks.push(talk)
   const listed = [...meetings].filter(

@@ -203,23 +203,6 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
     isAdmin(communityId, userId),
   )
 
-export function readManagedTalk(database: D1Database, target: ManagedTalk) {
-  return drizzle(database)
-    .select({
-      url: externalTalks.url,
-      title: externalTalks.title,
-      presenter: externalTalks.presenter,
-      presenterPostUrl: storedPostUrl,
-    })
-    .from(externalTalks)
-    .leftJoin(
-      lumaEventAliases,
-      eq(lumaEventAliases.alias_key, externalTalks.gather_key),
-    )
-    .where(and(managedRow(target), visibleStoredTalk(communityTalkKey)))
-    .get()
-}
-
 export async function updateExternalTalk(
   database: D1Database,
   target: ManagedTalk,

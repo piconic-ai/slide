@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   communities,
@@ -65,7 +65,16 @@ export function externalMeeting(database: D1Database, url: string) {
     )
   }
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
-  const visible = and(gathering, visibleStoredTalk(pageKey))
+  // A root gathering and its event can have keys that differ by a final slash.
+  // Its public community listings remain reachable from the full gathering list.
+  const membership =
+    !luma && canonical && canonical !== target.gatherKey
+      ? or(
+          visibleStoredTalk(pageKey),
+          visibleStoredTalk(sql<string>`${externalTalks.gather_key}`),
+        )
+      : visibleStoredTalk(pageKey)
+  const visible = and(gathering, membership)
   return { page, key: pageKey, gathering, visible }
 }
 

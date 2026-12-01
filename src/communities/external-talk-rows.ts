@@ -1,4 +1,5 @@
 import { html } from 'hono/html'
+import { talkActionPath } from './external-talk-page'
 import { moreMenu } from '../site/more-menu'
 import { reportTitle } from '../reports/pages'
 import type { Lang } from '../site/i18n'
@@ -10,6 +11,43 @@ export type ExternalTalkRow = Pick<
   ExternalTalkFields,
   'url' | 'title' | 'presenter'
 > & { id: number; presenterPostUrl: string | null }
+
+export type ShownExternalTalk = ExternalTalkRow & {
+  player: string | null
+  managedCommunityId: number | null
+}
+
+function rowMenu(talk: ShownExternalTalk, lang: Lang, returnTo?: string) {
+  const manage = talk.managedCommunityId
+  return moreMenu(
+    lang,
+    html` ${
+        manage !== null &&
+        html`
+          <a href="${talkActionPath(manage, talk.id, 'edit', returnTo)}"
+            >${lang === 'ja' ? '編集' : 'Edit'}</a
+          >
+          <a href="${talkActionPath(manage, talk.id, 'remove', returnTo)}"
+            >${lang === 'ja' ? '削除' : 'Delete'}</a
+          >
+        `
+      }
+      <a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`,
+  )
+}
+
+function playerButton(talk: ShownExternalTalk, lang: Lang) {
+  return talk.player
+    ? html`<button
+        class="button-secondary"
+        type="button"
+        data-external-player="${talk.player}"
+        data-player-title="${talk.title}"
+      >
+        ${lang === 'ja' ? 'ここで見る' : 'View here'}
+      </button>`
+    : ''
+}
 
 function rowActions(
   action: ReturnType<typeof html> | string | undefined,
@@ -25,10 +63,10 @@ function rowActions(
   </div>`
 }
 
-export const externalTalkRows = <T extends ExternalTalkRow>(
-  talks: readonly T[],
+export const externalTalkRows = (
+  talks: readonly ShownExternalTalk[],
   lang: Lang,
-  action?: (talk: T) => ReturnType<typeof html> | string,
+  returnTo?: string,
 ) =>
   html`<ul class="link-rows">
     ${talks.map(
@@ -44,8 +82,8 @@ export const externalTalkRows = <T extends ExternalTalkRow>(
             ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
             <span class="link-row-site">${siteNameOf(talk.url)}</span>
           </a>
-          ${rowActions(action?.(talk), talk.presenterPostUrl, lang)}
-          ${moreMenu(lang, html`<a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`)}
+          ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
+          ${rowMenu(talk, lang, returnTo)}
         </li>`,
     )}
   </ul>`

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { readViews } from '../communities/event-communities-store'
 import {
-  EXTERNAL_VIEWER_PATH,
+  externalFramePolicy,
   externalPlayerPath,
 } from '../communities/external-viewer'
 import type { MeetingTalk } from '../communities/external-talk-store'
@@ -110,6 +110,7 @@ async function shownPage(
   const addTo = viewer
     ? await gatheringDestinations(c.env.DB, viewer, read, externalTalks)
     : []
+  const managed = new Set(addTo.map((community) => community.id))
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
   return show(c, target, {
@@ -120,6 +121,9 @@ async function shownPage(
         path: PREFIX + target.rest,
         externalTalks: externalTalks.map((talk) => ({
           ...talk,
+          managedCommunityId: managed.has(talk.communityId)
+            ? talk.communityId
+            : null,
           player: externalPlayerPath(
             talk,
             c.env.PUBLIC_ORIGIN,
@@ -139,7 +143,7 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}; frame-src https://speakerdeck.com https://www.docswell.com ${new URL(EXTERNAL_VIEWER_PATH, c.env.PUBLIC_ORIGIN).href}`,
+    policy: `${homePagePolicy(contentBase)}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`,
     width: 'wide',
   })
 }

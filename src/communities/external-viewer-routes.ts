@@ -18,8 +18,7 @@ externalViewerRoutes.get(
     const id = Number(c.req.param('id'))
     if (!Number.isSafeInteger(id)) return c.notFound()
     const talk = await readPublicExternalTalk(c.env.DB, id)
-    // A row visible only on its community tab has no player on the gathering page.
-    if (!talk || talk.backToCommunity !== null) return c.notFound()
+    if (!talk) return c.notFound()
     const { PUBLIC_ORIGIN, CONTENT_ORIGIN } = c.env
     const sourceUrl = externalHtmlSource(
       talk.url,

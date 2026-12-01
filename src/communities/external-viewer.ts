@@ -22,6 +22,9 @@ export function externalHtmlSource(
   return source.href
 }
 
+export const externalFramePolicy = (publicOrigin: string) =>
+  `frame-src https://speakerdeck.com https://www.docswell.com ${new URL(EXTERNAL_VIEWER_PATH, publicOrigin).href}`
+
 export function externalPlayerPath(
   talk: { id: number; url: string; playerUrl: string | null },
   publicOrigin: string,

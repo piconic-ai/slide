@@ -2,7 +2,9 @@ import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { renderPage } from '../decks/pages'
 import { gatheringReturnPath } from '../links/link-address'
-import { profilePath } from '../share/path'
+import { readLinkPage } from '../links/link-page-resolution-store'
+import { readPublicExternalTalk } from './public-external-talk-store'
+import { parseSharePath, profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { adminRequest, communityIdOf } from './edit-routes'
 import { speakerDeckEmbed } from './external-player'
@@ -13,6 +15,8 @@ import {
   externalAddTitle,
   externalEditBody,
   externalEditTitle,
+  externalRemoveBody,
+  externalRemoveTitle,
 } from './external-talk-page'
 import {
   parseExternalTalkText,
@@ -20,7 +24,6 @@ import {
 } from './external-talk-input'
 import {
   addExternalTalk,
-  readManagedTalk,
   type ManagedTalk,
   removeExternalTalk,
   updateExternalTalk,
@@ -31,7 +34,7 @@ type ExternalEnv = {
   Variables: {
     admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>>
     target: ManagedTalk
-    talk: NonNullable<Awaited<ReturnType<typeof readManagedTalk>>>
+    talk: NonNullable<Awaited<ReturnType<typeof readPublicExternalTalk>>>
   }
 }
 export const externalTalkRoutes = new Hono<ExternalEnv>()
@@ -129,12 +132,20 @@ externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
   if (talkId === null) return c.notFound()
   const { community, owner } = c.get('admin')
   const target = { communityId: community.id, userId: owner.userId, talkId }
-  const talk = await readManagedTalk(c.env.DB, target)
-  if (!talk) return c.notFound()
+  const talk = await readPublicExternalTalk(c.env.DB, talkId)
+  if (!talk || talk.communityId !== community.id) return c.notFound()
   c.set('target', target)
   c.set('talk', talk)
   return next()
 })
+
+function rowBack(c: Context<ExternalEnv>) {
+  const path = c.req.query('returnTo')
+  if (path && parseSharePath(path).kind === 'profile') return path
+  return (
+    gatheringReturnPath(path) ?? profilePath(c.get('admin').community.handle)
+  )
+}
 
 function editForm(
   c: Context<ExternalEnv>,
@@ -156,6 +167,7 @@ function editForm(
       },
       problem,
       lang,
+      rowBack(c),
     ),
     problem ? 400 : 200,
     undefined,
@@ -191,11 +203,40 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
     ))
   )
     return c.notFound()
-  return c.redirect(profilePath(c.get('admin').community.handle), 303)
+  return c.redirect(rowBack(c), 303)
+})
+
+externalTalkRoutes.get(`${rowPath}/remove`, (c) => {
+  const { communityId, talkId } = c.get('target')
+  const lang = langOf(c)
+  return renderPage(
+    c,
+    externalRemoveTitle(lang),
+    externalRemoveBody(
+      communityId,
+      talkId,
+      c.get('talk').title,
+      rowBack(c),
+      lang,
+    ),
+    200,
+    undefined,
+    'narrow',
+  )
 })
 
 externalTalkRoutes.post(`${rowPath}/remove`, csrf(), async (c) => {
   if (!(await removeExternalTalk(c.env.DB, c.get('target'))))
     return c.notFound()
-  return c.redirect(profilePath(c.get('admin').community.handle), 303)
+  const back = rowBack(c)
+  if (back.startsWith('/link/')) {
+    const page = await readLinkPage(
+      c.env.DB,
+      back.slice('/link/'.length),
+      async () => c.get('admin').owner.userId,
+    )
+    if (page.kind !== 'shown')
+      return c.redirect(profilePath(c.get('admin').community.handle), 303)
+  }
+  return c.redirect(back, 303)
 })
