@@ -19,8 +19,8 @@ import {
   externalRemoveTitle,
 } from './external-talk-page'
 import {
-  parseExternalTalkText,
-  type ExternalTalkText,
+  parseExternalTalkEdit,
+  type ExternalTalkEdit,
 } from './external-talk-input'
 import {
   addExternalTalk,
@@ -149,8 +149,8 @@ function rowBack(c: Context<ExternalEnv>) {
 
 function editForm(
   c: Context<ExternalEnv>,
-  fields: ExternalTalkText & { embedCode: string },
-  problem: keyof ExternalTalkText | 'embedCode' | null,
+  fields: ExternalTalkEdit & { embedCode: string; originalUrl: string },
+  problem: keyof ExternalTalkEdit | 'embedCode' | 'duplicate' | 'stale' | null,
 ) {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
@@ -163,46 +163,75 @@ function editForm(
       {
         ...fields,
         presenterPostUrl:
-          fields.presenterPostUrl ?? c.get('talk').presenterPostUrl ?? '',
+          fields.presenterPostUrl === undefined
+            ? c.get('talk').presenterPostUrl
+            : fields.presenterPostUrl,
       },
       problem,
       lang,
       rowBack(c),
     ),
-    problem ? 400 : 200,
+    problem === 'duplicate' || problem === 'stale' ? 409 : problem ? 400 : 200,
     undefined,
     'narrow',
   )
 }
 
+function storedEditForm(
+  c: Context<ExternalEnv>,
+  talk: ExternalEnv['Variables']['talk'],
+  problem: 'stale' | null,
+) {
+  return editForm(c, { ...talk, originalUrl: talk.url, embedCode: '' }, problem)
+}
+
 externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
-  editForm(c, { ...c.get('talk'), embedCode: '' }, null),
+  storedEditForm(c, c.get('talk'), null),
 )
 
 externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
   const body = await c.req.parseBody()
+  const talk = c.get('talk')
+  const embedCode = valueOf(body, 'embedCode')
+  // Older forms did not identify the slide their pasted player belonged to.
+  const unboundPlayer =
+    body.originalUrl === undefined &&
+    body.url === undefined &&
+    embedCode.trim() !== ''
+  if (
+    unboundPlayer ||
+    (body.originalUrl !== undefined && body.originalUrl !== talk.url)
+  )
+    return storedEditForm(c, talk, 'stale')
   const fields = {
+    originalUrl: talk.url,
+    url: body.url === undefined ? talk.url : valueOf(body, 'url'),
     title: valueOf(body, 'title'),
     presenter: valueOf(body, 'presenter'),
     presenterPostUrl:
       typeof body.presenterPostUrl === 'string'
         ? body.presenterPostUrl
         : undefined,
-    embedCode: valueOf(body, 'embedCode'),
+    embedCode,
   }
-  const parsed = parseExternalTalkText(fields)
+  const parsed = parseExternalTalkEdit(fields)
   if (!parsed.ok) return editForm(c, fields, parsed.reason)
-  const player = speakerDeckEmbed(c.get('talk').url, fields.embedCode)
+  const player = speakerDeckEmbed(parsed.value.url, fields.embedCode)
   if (!player.ok) return editForm(c, fields, player.reason)
-  if (
-    !(await updateExternalTalk(
-      c.env.DB,
-      c.get('target'),
-      parsed.value,
-      player.url,
-    ))
+  const result = await updateExternalTalk(
+    c.env.DB,
+    { ...c.get('target'), pageUrl: talk.pageUrl, url: talk.url },
+    parsed.value,
+    player.url,
   )
-    return c.notFound()
+  if (result === 'notFound') return c.notFound()
+  if (result === 'stale') {
+    const current = await readPublicExternalTalk(c.env.DB, talk.id)
+    if (!current || current.communityId !== talk.communityId)
+      return c.notFound()
+    return storedEditForm(c, current, result)
+  }
+  if (result === 'duplicate') return editForm(c, fields, result)
   return c.redirect(rowBack(c), 303)
 })
 

@@ -134,7 +134,7 @@ test('F46-AC29: Given an external slide and its presenter’s post, When an admi
   expect(await (await get(page)).text()).not.toContain(label)
 })
 
-test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, When editing its title and presenter, Then validated text reaches both pages without fetching the slide', async () => {
+test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, When correcting its URL, title and presenter, Then both listings show the corrections without fetching the slide', async () => {
   await post()
   const row = (await db.select().from(externalTalks).get())!
   const edit = `/communities/1/external-talks/${row.id}/edit`
@@ -191,6 +191,8 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   }
   expect(await db.select().from(externalTalks).get()).toEqual({
     ...row,
+    url: 'https://other.example/',
+    normalized_url: 'https://other.example/',
     title,
     presenter: '<Speaker>',
   })
@@ -198,6 +200,8 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
     const html = await (await get(path, '')).text()
     expect(html).toContain('&lt;&amp;&gt;')
     expect(html).toContain('&lt;Speaker&gt;')
+    expect(html).toContain('href="https://other.example/"')
+    expect(html).not.toContain(fields.url)
     expect(html).not.toContain(edit)
   }
   const removed = await change(edit.replace('/edit', '/remove'), {}, bob)
@@ -205,6 +209,100 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   expect(removed.headers.get('location')).toBe('/@team')
   expect((await get('/link/connpass.com/event/123', '')).status).toBe(404)
   expect((await get(edit, bob)).status).toBe(404)
+})
+
+test('F46-AC5 F46-AC7 F46-AC9: Given two listed slides, When an edit submits an invalid or already listed URL, Then the form explains the error and neither listing changes', async () => {
+  await post()
+  const other = 'https://slides.example/other'
+  await post({ url: other })
+  const rows = await db.select().from(externalTalks).orderBy(externalTalks.id)
+  const edit = `/communities/1/external-talks/${rows[0]!.id}/edit`
+  for (const [url, status, reason] of [
+    ['', 400, 'HTTP'],
+    ['https://person:pass@slides.example/other', 400, 'HTTP'],
+    [
+      other + '?utm_source=event',
+      409,
+      'このスライドはこの回にすでにあります。',
+    ],
+  ] as const) {
+    const refused = await change(
+      edit,
+      { ...fields, url, title: 'Attempted correction' },
+      owner,
+    )
+    expect(refused.status).toBe(status)
+    const form = await refused.text()
+    expect(form).toContain(reason)
+    expect(form).toContain('value="Attempted correction"')
+    expect(form).toContain(`value="${url}"`)
+  }
+  expect(
+    await db.select().from(externalTalks).orderBy(externalTalks.id),
+  ).toEqual(rows)
+})
+
+test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the old URL, Then the first correction and its player remain intact', async () => {
+  await post()
+  const row = (await db.select().from(externalTalks).get())!
+  const edit = `/communities/1/external-talks/${row.id}/edit?returnTo=%2F%40team`
+  const openForm = async () => {
+    const form = await (await get(edit)).text()
+    const original = form.match(/name="originalUrl"[^>]*value="([^"]+)"/u)
+    return { ...fields, originalUrl: decodeHTML(original![1]) }
+  }
+  const first = await openForm()
+  const second = await openForm()
+  const url = 'https://speakerdeck.com/author/corrected'
+  const player =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  expect(
+    (
+      await change(
+        edit,
+        { ...first, url, embedCode: `<iframe src="${player}"></iframe>` },
+        owner,
+      )
+    ).status,
+  ).toBe(303)
+  const stale = await change(
+    edit,
+    { ...second, title: 'From an older tab' },
+    owner,
+  )
+  expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain('role="alert"')
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    id: row.id,
+    title: fields.title,
+    url,
+    player_url: player,
+  })
+  const legacy = await change(
+    edit,
+    {
+      title: 'Old player',
+      embedCode: `<iframe src="${player.replace('0123', 'abcd')}"></iframe>`,
+    },
+    owner,
+  )
+  expect(legacy.status).toBe(409)
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    url,
+    player_url: player,
+  })
+  const fresh = await openForm()
+  expect(fresh.originalUrl).toBe(url)
+  expect(
+    (await change(edit, { ...fresh, url, title: 'Corrected title' }, owner))
+      .status,
+  ).toBe(303)
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    id: row.id,
+    title: 'Corrected title',
+    url,
+    player_url: player,
+  })
 })
 
 test('F46-AC2 F46-AC9: Given communities sharing a meeting, When a visitor or another community administrator tries to manage the slide, Then only the originating community can change it', async () => {
@@ -245,11 +343,13 @@ test('F46-AC2 F46-AC9: Given communities sharing a meeting, When a visitor or an
   for (const communityId of [1, 2]) {
     const target = { communityId, talkId: row.id, userId: '2' }
     expect(
-      await updateExternalTalk(database, target, {
-        title: 'Changed',
-        presenter: '',
-      }),
-    ).toBe(false)
+      await updateExternalTalk(
+        database,
+        { ...target, pageUrl: meetingUrl, url: row.url },
+        { title: 'Changed', presenter: '', url: row.url },
+        null,
+      ),
+    ).toBe('notFound')
     expect(await removeExternalTalk(database, target)).toBe(false)
   }
   expect(await db.select().from(externalTalks).get()).toEqual(row)
@@ -1074,19 +1174,33 @@ test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds 
   const saved = (await db.select().from(externalTalks).get())!
   expect(saved.player_url).toBe(player)
   const edit = `/communities/1/external-talks/${saved.id}/edit`
-  for (const form of [path, edit])
-    expect(await (await get(form)).text()).toContain('name="embedCode"')
+  expect(await (await get(edit)).text()).toContain('name="embedCode"')
   expect(
-    (await change(edit, { ...fields, embedCode: code(next) }, owner)).status,
+    (await change(edit, { ...fields, url, embedCode: code(next) }, owner))
+      .status,
   ).toBe(303)
   expect(
-    (await change(edit, { ...fields, embedCode: code(next + '#x') }, owner))
-      .status,
+    (
+      await change(
+        edit,
+        { ...fields, url, embedCode: code(next + '#x') },
+        owner,
+      )
+    ).status,
   ).toBe(400)
-  expect((await change(edit, fields, owner)).status).toBe(303)
-  expect((await change(edit, { ...fields, embedCode: '' }, owner)).status).toBe(
-    303,
-  )
+  // A form opened before URL editing was available can still save its text.
+  expect(
+    (
+      await change(
+        edit,
+        { title: fields.title, presenter: fields.presenter },
+        owner,
+      )
+    ).status,
+  ).toBe(303)
+  expect(
+    (await change(edit, { ...fields, url, embedCode: '' }, owner)).status,
+  ).toBe(303)
   expect((await db.select().from(externalTalks).get())!.player_url).toBe(next)
   const meeting = await get('/link/connpass.com/event/123', '')
   expect(

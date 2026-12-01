@@ -21,7 +21,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { seedTalkLink } from './test-communities'
-import { addExternalTalk } from './external-talk-store'
+import { addExternalTalk, updateExternalTalk } from './external-talk-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -223,6 +223,20 @@ test('F46-AC1: Given a public event already in the community, When its admin add
 const add = (meetingUrl: string, url: string) =>
   addExternalTalk(database, { ...input, meetingUrl, url })
 
+const correctUrl = (row: typeof externalTalks.$inferSelect, url: string) =>
+  updateExternalTalk(
+    database,
+    {
+      userId: input.addedBy,
+      communityId: row.community_id,
+      talkId: row.id,
+      pageUrl: row.gather_key,
+      url: row.url,
+    },
+    { ...input, url, title: 'Corrected' },
+    null,
+  )
+
 test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
   const aliasKey = 'https://luma.com/event/evt-late'
   const eventKey = 'https://luma.com/late-name'
@@ -264,6 +278,32 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
     { key: aliasKey, total: 99 },
     { key: eventKey, total: 1 },
   ])
+  const lateRows = await db
+    .select()
+    .from(externalTalks)
+    .where(inArray(externalTalks.gather_key, [aliasKey, eventKey]))
+  const beforeAlias = lateRows.find((row) => row.gather_key === aliasKey)!
+  const afterAlias = lateRows.find((row) => row.gather_key === eventKey)!
+  for (const [current, other] of [
+    [beforeAlias, afterAlias],
+    [afterAlias, beforeAlias],
+  ]) {
+    expect(await correctUrl(current, other.url + '#from-alias')).toBe(
+      'duplicate',
+    )
+  }
+  // Two rows saved before their gathering keys converged can already be duplicates.
+  await db
+    .update(externalTalks)
+    .set({
+      url: beforeAlias.url + '#named',
+      normalized_url: beforeAlias.normalized_url,
+    })
+    .where(eq(externalTalks.id, afterAlias.id))
+  expect(await correctUrl(beforeAlias, beforeAlias.url)).toBe('updated')
+  expect(await correctUrl(beforeAlias, beforeAlias.url + '#named')).toBe(
+    'duplicate',
+  )
   const env = testEnv(platform.env)
   await signIn(env)
   await seedPublic(database, 'named', 100, 'Named meeting')
@@ -338,6 +378,12 @@ test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When a
   expect
     .soft(await add(bare, another + '#again'))
     .toEqual({ kind: 'duplicate' })
+  const beforeRoot = (await db
+    .select()
+    .from(externalTalks)
+    .where(eq(externalTalks.url, firstUrl))
+    .get())!
+  expect(await correctUrl(beforeRoot, another + '#from-root')).toBe('duplicate')
   for (let n = 2; n < 99; n++)
     expect((await add(www, `https://slides.example/web-root/${n}`)).kind).toBe(
       'added',
@@ -354,4 +400,109 @@ test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When a
   expect(separate.status).toBe(200)
   expect(await separate.text()).toContain('Separate www talk')
   expect((await add(www, firstUrl)).kind).toBe('added')
+})
+
+test('F46-AC7 F46-AC9: Given two listed talks, When concurrent edits use the same normalized URL, Then exactly one row changes and its old player is cleared', async () => {
+  const meetingUrl = 'https://events.example/correction'
+  const playerUrl =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  const firstUrl = 'https://speakerdeck.com/author/first'
+  const secondUrl = 'https://speakerdeck.com/author/second'
+  for (const url of [firstUrl, secondUrl]) {
+    expect(
+      (
+        await addExternalTalk(database, {
+          ...input,
+          meetingUrl,
+          url,
+          playerUrl,
+        })
+      ).kind,
+    ).toBe('added')
+  }
+  const listed = () =>
+    db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.meeting_url, meetingUrl))
+      .orderBy(externalTalks.id)
+  const before = await listed()
+  const urls = [
+    'https://speakerdeck.com/author/corrected',
+    'https://speakerdeck.com/author/corrected#slide-1',
+  ]
+  const results = await Promise.all(
+    before.map((row, index) => correctUrl(row, urls[index])),
+  )
+  expect(results.toSorted()).toEqual(['duplicate', 'updated'])
+  expect(await listed()).toEqual(
+    before.map((row, index) =>
+      results[index] === 'updated'
+        ? {
+            ...row,
+            url: urls[index],
+            normalized_url: urls[0],
+            title: 'Corrected',
+            player_url: null,
+          }
+        : row,
+    ),
+  )
+})
+
+test('F46-AC9: Given a URL read before another edit, When a write races with the correction, Then the stale write cannot change the row', async () => {
+  const meetingUrl = 'https://events.example/stale'
+  const url = 'https://speakerdeck.com/author/original'
+  expect((await add(meetingUrl, url)).kind).toBe('added')
+  const before = (await db
+    .select()
+    .from(externalTalks)
+    .where(eq(externalTalks.meeting_url, meetingUrl))
+    .get())!
+  const corrected = 'https://speakerdeck.com/author/new'
+  const player =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  const snapshot = {
+    userId: input.addedBy,
+    communityId: input.communityId,
+    talkId: before.id,
+    pageUrl: meetingUrl,
+    url,
+  }
+  expect(
+    await updateExternalTalk(
+      database,
+      snapshot,
+      { ...input, url: corrected },
+      player,
+    ),
+  ).toBe('updated')
+  expect(
+    await updateExternalTalk(
+      database,
+      snapshot,
+      { ...input, title: 'Stale', url },
+      null,
+    ),
+  ).toBe('stale')
+  expect(
+    await updateExternalTalk(
+      database,
+      { ...snapshot, userId: 'not-admin' },
+      { ...input, url },
+      null,
+    ),
+  ).toBe('notFound')
+  expect(
+    await db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.id, before.id))
+      .get(),
+  ).toEqual({
+    ...before,
+    url: corrected,
+    normalized_url: corrected,
+    player_url: player,
+  })
 })
