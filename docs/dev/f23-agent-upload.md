@@ -136,7 +136,7 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 | `response_type` | `code` |
 | `code_challenge`、`code_challenge_method` | 43〜128 文字の base64url、`S256`。`plain` は断る |
 | `resource` | あれば、`<PUBLIC_ORIGIN>/mcp` と一致する。なければ、それとして扱う |
-| `scope` | 読まない。許可の画面に並べた範囲(`slides:upload slides:export communities:external-talks`)を許す。以前の接続はトークンを更新しても元の許可だけを持つ。新しい範囲を許可するには、エージェントをつなぎ直す。範囲の持ち方は [AI エージェントからの書き出しの実装設計](f35-agent-export.md) |
+| `scope` | 要求された既知の範囲を同意画面に出す。省略したクライアントには従来どおり対応する全範囲を示す。通常の初回の 401 は `slides:upload` を示し、追加の権限は道具を呼んだときに 403 で求める。[AI エージェントからの書き出しの実装設計](f35-agent-export.md) |
 | `state` | あれば、そのまま返す。512 文字まで |
 
 `POST /oauth/authorize` は、フォームで同じ項目を受け取り、同じ検査をやり直す。画面に埋めた値を信用しない。既存のフォームと同じ `csrf()` を通す。許可の画面の CSP の `form-action` は、`'self'` と、その要求の `redirect_uri` の origin だけにする(ブラウザは、フォームの送信に続く redirect にも `form-action` を当てる)。

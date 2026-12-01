@@ -166,6 +166,26 @@ export async function takeCode(
     : null
 }
 
+export async function previouslyGrantedScopes(
+  database: D1Database,
+  clientId: string,
+  ownerUserId: string,
+  now: number,
+): Promise<readonly Scope[]> {
+  const row = await drizzle(database)
+    .select({ scope: mcpGrants.scope })
+    .from(mcpGrants)
+    .where(
+      and(
+        eq(mcpGrants.client_id, clientId),
+        eq(mcpGrants.owner_user_id, ownerUserId),
+        gt(mcpGrants.refresh_expires_at, now),
+      ),
+    )
+    .get()
+  return parseScopes(row?.scope ?? '')
+}
+
 /** Notes that a grant was made or refreshed through the client now. */
 const usedNow = (
   db: ReturnType<typeof drizzle>,

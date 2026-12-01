@@ -1,4 +1,5 @@
-import { MCP_SCOPE, RESOURCE_METADATA_PATH } from './oauth-metadata'
+import { RESOURCE_METADATA_PATH } from './oauth-metadata'
+import { UPLOAD_SCOPE } from './scope'
 
 // The longest token the server issues is far shorter; nothing longer is hashed.
 const BEARER = /^Bearer ([A-Za-z0-9._~+/-]{1,512}=*)$/
@@ -33,7 +34,7 @@ export function challengeOf(publicOrigin: string, rejected: boolean): string {
   const parts = [
     ...(rejected ? ['error="invalid_token"'] : []),
     `resource_metadata="${metadata}"`,
-    `scope="${MCP_SCOPE}"`,
+    `scope="${UPLOAD_SCOPE}"`,
   ]
   return `Bearer ${parts.join(', ')}`
 }

@@ -41,6 +41,7 @@ export async function authorizationFields(
   extra: Record<string, string> = {},
 ): Promise<Record<string, string>> {
   return {
+    scope: 'slides:upload slides:export communities:external-talks',
     response_type: 'code',
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
@@ -64,7 +65,9 @@ export async function answerConsent(
     '/oauth/authorize',
     // What the page lists: the form carries it back, as the page's own does.
     new URLSearchParams({
-      shown_scope: 'slides:upload slides:export communities:external-talks',
+      shown_scope:
+        fields.scope ??
+        'slides:upload slides:export communities:external-talks',
       ...fields,
       decision,
     }),

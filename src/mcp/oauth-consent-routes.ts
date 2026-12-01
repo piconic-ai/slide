@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { csrf } from 'hono/csrf'
+import type { Owner } from '../auth/owner-session'
 import { currentOwner } from '../auth/owner-middleware'
 import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
 import { langOf } from '../site/lang'
@@ -22,13 +23,12 @@ import {
   consentFailureBody,
   consentPolicy,
   consentTitle,
-  SHOWN_SCOPE,
   SHOWN_SCOPE_FIELD,
   type ConsentFailure,
 } from './oauth-consent-pages'
 import { AUTHORIZE_PATH, issuerOf, mcpResource } from './oauth-metadata'
-import { insertCode, readClient } from './oauth-store'
-import { GRANTED_SCOPES } from './scope'
+import { insertCode, previouslyGrantedScopes, readClient } from './oauth-store'
+import { scopeText } from './scope'
 
 type C = Context<{ Bindings: Env }>
 type Fields = Readonly<Record<string, string | undefined>>
@@ -123,16 +123,26 @@ oauthConsentRoutes.get(AUTHORIZE_PATH, async (c) => {
   if (decision.kind === 'untrusted') return failed(c, decision.reason)
   const owner = await currentOwner(c)
   if (!owner) return signInFirst(c, decision.request)
-  return consentPage(c, decision.request, owner.login)
+  return consentPage(c, decision.request, owner)
 })
 
 /** The page that asks the author, with the permissions it lists. */
-function consentPage(c: C, request: AuthorizationRequest, login: string) {
+async function consentPage(c: C, request: AuthorizationRequest, owner: Owner) {
   const lang = langOf(c)
   return renderPage(
     c,
     consentTitle(lang),
-    consentBody(request, login, lang),
+    consentBody(
+      request,
+      await previouslyGrantedScopes(
+        c.env.DB,
+        request.clientId,
+        owner.userId,
+        now(),
+      ),
+      owner.login,
+      lang,
+    ),
     200,
     consentPolicy(request.redirectUri),
     'narrow',
@@ -170,8 +180,8 @@ oauthConsentRoutes.post(AUTHORIZE_PATH, csrf(), async (c) => {
     })
   // What the author answered is what their page listed. A page opened
   // before the list changed (or one that never said) asks again.
-  if (fields[SHOWN_SCOPE_FIELD] !== SHOWN_SCOPE)
-    return consentPage(c, request, owner.login)
+  if (fields[SHOWN_SCOPE_FIELD] !== scopeText(request.scopes))
+    return consentPage(c, request, owner)
   const code = tokenOf(crypto.getRandomValues(new Uint8Array(32)))
   await insertCode(c.env.DB, {
     codeHash: await hashToken(code),
@@ -179,8 +189,7 @@ oauthConsentRoutes.post(AUTHORIZE_PATH, csrf(), async (c) => {
     ownerUserId: owner.userId,
     redirectUri: request.redirectUri,
     codeChallenge: request.codeChallenge,
-    // What the page listed; the request's own `scope` is not read.
-    scopes: GRANTED_SCOPES,
+    scopes: request.scopes,
     expiresAt: now() + CODE_SECONDS,
   })
   return answer(c, request.redirectUri, request.state, { code })

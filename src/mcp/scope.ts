@@ -12,13 +12,6 @@ export type Scope = (typeof SCOPES)[number]
 export const UPLOAD_SCOPE: Scope = 'slides:upload'
 export const EXPORT_SCOPE: Scope = 'slides:export'
 
-/**
- * What allowing on the consent screen grants: everything the screen lists.
- * The request's own `scope` is not read, so one answer covers all of it and
- * the screen never says less than what was granted.
- */
-export const GRANTED_SCOPES: readonly Scope[] = SCOPES
-
 /** A list of scopes as the space-separated text OAuth and D1 carry. */
 export const scopeText = (scopes: readonly Scope[]): string => scopes.join(' ')
 

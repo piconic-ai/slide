@@ -66,7 +66,10 @@ describe('the articles for the features of the fourth scope are in their aims’
     [
       'F36-AC31',
       'agent',
-      ['AI エージェントに全部を書き出してもらう', '接続をつなぎ直す'],
+      [
+        'AI エージェントに全部を書き出してもらう',
+        'エージェントに操作を追加で許可する',
+      ],
     ],
     ['F36-AC33', 'safety', ['メンテナンス中です、と出たとき']],
     [

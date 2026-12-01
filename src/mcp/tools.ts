@@ -21,7 +21,7 @@ export const SERVER_INSTRUCTIONS = [
   'They can also read and write the article of a slide and add or remove its related links. Read the article with get_article_draft before writing it, and pass the revision read. A change to a published article goes into the author’s working draft, which readers do not see; the author publishes the article, and updates a published one, in the browser.',
   'With community permission, agents can also manage external slide links for gatherings in communities the author administers. Added links are immediately visible to readers. Before adding or correcting a title, open the slide’s original distribution page and use its verified title. If you cannot verify it, skip the slide, keep any existing title, and tell the author which URL needs confirmation. Never guess a title from a placeholder or URL. To correct published titles, call list_external_talks with the reader’s gatheringUrl and use update_external_talk_title on the matching rows. To add or correct the presenter’s own announcement on an existing row, use update_external_talk_presenter_post_url.',
   'After putting slides up, give the author the manage URL and tell them to check the slides there and press Publish.',
-  'They can also read the author’s data out, so the author can keep a copy. To write out everything, in this order: call export_account and save its `account` as account.json; call list_slides; then for each slide call get_slide_files (again with `nextCursor` until it is null) and download every file from its `url`, saving it under the slide’s name, the version (`published` or `prepared`) and the file’s `path`, checking the bytes against `sha256`; then call get_article_draft and save its `body` (and `publishedBody` when it is not null) as the article, with `relatedLinks`. A file’s `url` stops working after an hour: call get_slide_files again for new ones. A connection made before this was added is refused, with a reason that tells the author to connect the agent again.',
+  'They can also read the author’s data out, so the author can keep a copy. To write out everything, in this order: call export_account and save its `account` as account.json; call list_slides; then for each slide call get_slide_files (again with `nextCursor` until it is null) and download every file from its `url`, saving it under the slide’s name, the version (`published` or `prepared`) and the file’s `path`, checking the bytes against `sha256`; then call get_article_draft and save its `body` (and `publishedBody` when it is not null) as the article, with `relatedLinks`. A file’s `url` stops working after an hour: call get_slide_files again for new ones. When additional permission is requested, let the author approve it from the agent and retry.',
 ].join(' ')
 
 export const TOOL_DESCRIPTIONS = {
@@ -64,7 +64,6 @@ export type ToolErrorCode =
   | 'unknown_slide'
   | 'unknown_upload'
   | 'unknown_account'
-  | 'reconnect_required'
   | 'unavailable'
   | 'invalid_cursor'
   | 'stale_cursor'
@@ -84,10 +83,6 @@ const ERROR_MESSAGES: Readonly<Record<ToolErrorCode, string>> = {
     'The cursor is not one this tool returned. Call get_slide_files again without a cursor to start from the first file.',
   stale_cursor:
     'The slide changed since that cursor was made (a new version was put up, or the version it listed is no longer exported). Call get_slide_files again without a cursor to start from the first file.',
-  // Said to the author as it is, by the agent, so it names what to do on
-  // which screen (F23-AC47).
-  reconnect_required:
-    'This connection was made before slide.community could export data, so it is not allowed to read your slides out. Nothing was read. Ask the author to disconnect this agent under “Put slides up from an AI agent” in the slide.community settings and connect it again, allowing the new permission on the screen that appears; then call this tool again.',
 }
 
 type Structured = Readonly<Record<string, unknown>>

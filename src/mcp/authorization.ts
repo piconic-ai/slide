@@ -1,3 +1,4 @@
+import { parseScopes, scopeText, SCOPES, type Scope } from './scope'
 import { isRegisteredRedirect } from './client-registration'
 
 export const CODE_SECONDS = 60
@@ -68,6 +69,7 @@ type KnownClient = Readonly<{
 
 export type AuthorizationRequest = Readonly<{
   clientId: string
+  scopes: readonly Scope[]
   clientName: string
   redirectUri: string
   codeChallenge: string
@@ -79,6 +81,7 @@ export type RequestError =
   | 'invalid_request'
   | 'unsupported_response_type'
   | 'invalid_target'
+  | 'invalid_scope'
 /** An error the client is told through its redirect URI (RFC 6749, 4.1.2.1). */
 export type RedirectedError = 'access_denied'
 
@@ -135,12 +138,15 @@ export function checkAuthorization(
       ? 'invalid_request'
       : refusalOf(fields, resource)
   if (reason) return { kind: 'untrusted', reason }
+  const scopes = fields.scope === undefined ? SCOPES : parseScopes(fields.scope)
+  if (scopes.length === 0) return { kind: 'untrusted', reason: 'invalid_scope' }
   const state = fields.state ?? null
   return {
     kind: 'ok',
     request: {
       clientId: client.id,
       clientName: client.name,
+      scopes,
       redirectUri,
       codeChallenge: fields.code_challenge ?? '',
       state,
@@ -151,6 +157,7 @@ export function checkAuthorization(
 /** The fields of a checked request, to carry it through a form or a cookie. */
 export const fieldsOf = (request: AuthorizationRequest) => ({
   response_type: 'code',
+  scope: scopeText(request.scopes),
   client_id: request.clientId,
   redirect_uri: request.redirectUri,
   code_challenge: request.codeChallenge,

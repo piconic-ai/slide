@@ -9,6 +9,7 @@ import { applyMigrations } from '../db/test-migrations'
 import {
   emailOf,
   INVITED_ID,
+  TEST_ORIGIN,
   OWNER_ID,
   seedDeck,
   seedPublic,
@@ -164,18 +165,15 @@ test('F35-AC32: Given a person who has no account, When export_account is run fo
   expect(answer.structuredContent.error).toBe('unknown_account')
 })
 
-test('F23-AC47: Given a connection made before the export scope, When it calls export_account, Then it is told to connect again, in words the agent can pass on, and nothing is read', async () => {
+test('F23-AC47: Given a connection made before the export scope, When it calls export_account, Then it receives the scope challenge and the help URL', async () => {
   await db.update(mcpGrants).set({ scope: 'slides:upload' })
-  const { isError, data } = await callTool(alice, 'export_account')
-  expect(isError).toBe(true)
-  expect(data.error).toBe('reconnect_required')
-  // F36-AC47: the answer holds the address of the article on connecting again.
-  expect(String(data.help)).toMatch(/\/help\/agent\/reconnect$/u)
-  const message = String(data.message)
-  expect(message).toContain('connect it again')
-  expect(message).toContain('Nothing was read')
-  expect(message).toContain('“Put slides up from an AI agent”')
-  expect(JSON.stringify(data)).not.toContain(emailOf('alice'))
+  await expect(callTool(alice, 'export_account')).rejects.toMatchObject({
+    requiredScope: 'slides:export slides:upload',
+    resourceMetadataUrl: {
+      href: TEST_ORIGIN + '/.well-known/oauth-protected-resource/mcp',
+    },
+    errorDescription: `Allow the additional permission from your agent and retry. Help: ${TEST_ORIGIN}/help/agent/reconnect`,
+  })
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
   expect((await callTool(alice, 'export_account')).isError).toBe(false)
 })

@@ -62,9 +62,9 @@ export default defineArticle({
         <h2>うまくいかないとき</h2>
         <ul>
           <li>
-            エージェントが、この接続は書き出しができるようになる前に作られたので、つなぎ直すように伝えてきたときは、接続をつなぎ直します(<a
+            書き出しの許可を求められたら、会話から許可画面を開いてください(<a
               href="/help/agent/reconnect"
-              >接続をつなぎ直す</a
+              >エージェントに操作を追加で許可する</a
             >)。
           </li>
           <li>
@@ -138,9 +138,9 @@ export default defineArticle({
         <h2>When it does not work</h2>
         <ul>
           <li>
-            If the agent says this connection was made before slide.community
-            could export data, connect it again (<a href="/help/agent/reconnect"
-              >Reconnect an AI agent</a
+            If the agent requests permission to export, open the permission
+            screen from the conversation (<a href="/help/agent/reconnect"
+              >Allow an additional agent permission</a
             >).
           </li>
           <li>

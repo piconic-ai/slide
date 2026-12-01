@@ -8,7 +8,6 @@ const ORIGIN = 'https://slide.example'
 
 describe('the address of the article that goes with a refusal', () => {
   test.each([
-    ['reconnect_required', '/help/agent/reconnect'],
     ['not_allowed', '/help/safety/appeal'],
     ['stale_cursor', '/help/agent/export-with-agent'],
     ['file_too_large', '/help/slides/limits'],
@@ -43,11 +42,11 @@ describe('the address of the article that goes with a refusal', () => {
   })
 
   test('F36-AC47: Given the words of a refusal, When the address is added, Then the words are not changed', () => {
-    const before = toolError('reconnect_required')
+    const before = toolError('not_allowed')
     const after = withHelpUrl(before, ORIGIN)
     expect(after.structuredContent.message).toBe(
       before.structuredContent.message,
     )
-    expect(after.structuredContent.error).toBe('reconnect_required')
+    expect(after.structuredContent.error).toBe('not_allowed')
   })
 })
