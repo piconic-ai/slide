@@ -49,7 +49,7 @@ async function serve(c: C): Promise<Response> {
       {
         error: 'expired',
         message:
-          'This address has run out (they last an hour). Call get_slide_files again for new ones.',
+          'This address has run out (they last an hour). Call get with object "slide_files" again for new ones.',
       },
       410,
       NO_STORE,

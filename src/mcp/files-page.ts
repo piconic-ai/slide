@@ -1,4 +1,4 @@
-// Which files of a slide one answer of get_slide_files holds, and how the
+// Which files of a slide one answer of get with object "slide_files" holds, and how the
 // next answer picks up. Pure.
 import { z } from 'zod'
 

@@ -93,9 +93,9 @@
 - **F22-AC49** F22-AC48 で置いた版に、`_redirects` と `_headers` は含まれない。版の origin の `/_redirects` と `/_headers` は 404 になる。
 - **F22-AC50** トップの `_redirects` と `_headers` は、ファイルの数と大きさの上限(F22-AC6)に数えない。この 2 つを除いて 100 ファイルの zip は、受け取られる。
 - **F22-AC51** トップ以外の階層にある同じ名前のファイル(`sub/_redirects`)と、ほかの受け取れない種類のファイル(`CNAME` など)を持つ zip のドロップは、これまでどおり、どのファイルかを示して断る。
-- **F22-AC52** AI エージェントから置くとき([AI エージェントから置く](f23-agent-upload.md) の `put_slide`、`replace_slide`、`begin_upload`)に、渡すファイルの一覧のトップに `_redirects` または `_headers` があっても、その 2 つを理由に断られない。
+- **F22-AC52** AI エージェントから置くとき([AI エージェントから置く](f23-agent-upload.md) の `save(slide, create: true)`、`save(slide, slide指定)`、`save(slide_upload, files指定)`)に、渡すファイルの一覧のトップに `_redirects` または `_headers` があっても、その 2 つを理由に断られない。
 - **F22-AC53** ヘルプの、置けるファイルの記事に、`_redirects` と `_headers` は置かれないことと、転送とヘッダーの設定は slide では働かないことが書かれている。日本語と英語の両方にある。
-- **F22-AC54** F22-AC52 で置いた版に、`_redirects` と `_headers` は含まれない。版の origin の `/_redirects` と `/_headers` は 404 になり、`begin_upload` が返す、送るファイルの一覧にも、この 2 つは出ない。
+- **F22-AC54** F22-AC52 で置いた版に、`_redirects` と `_headers` は含まれない。版の origin の `/_redirects` と `/_headers` は 404 になり、`save(slide_upload, files指定)` が返す、送るファイルの一覧にも、この 2 つは出ない。
 
 ## 決めたこと
 

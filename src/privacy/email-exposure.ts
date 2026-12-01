@@ -321,7 +321,7 @@ export type Exposure = Readonly<{
         method: 'GET' | 'POST'
         route: string
       }>
-    | Readonly<{ kind: 'agent-tool'; tool: string }>
+    | Readonly<{ kind: 'agent-tool'; tool: 'get'; object: 'account' }>
     | Readonly<{ kind: 'mail' }>
   reason: string
   /** What the help article says of it, in the words of the screens. */
@@ -356,7 +356,7 @@ export const ADDRESS_EXPOSURES: readonly Exposure[] = [
   },
   {
     id: 'export-agent',
-    where: { kind: 'agent-tool', tool: 'export_account' },
+    where: { kind: 'agent-tool', tool: 'get', object: 'account' },
     reason:
       'The same account information, for an AI agent the person connected and may export with.',
     scene: {

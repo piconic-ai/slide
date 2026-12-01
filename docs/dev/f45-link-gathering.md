@@ -144,7 +144,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 | 1 本の管理の「このスライドが並ぶページ」(「発表したイベント」から改めた) | `src/decks/placed-pages-frame.ts` |
 | コミュニティのリンクのタブの見出しと「ほか n 本」 | `src/communities/community-page.ts` |
 
-`add_related_link` の説明(`src/mcp/tools.ts`)は、イベントの URL を入れると、そのイベントのリンクのページ(`/link/` と、`https://` を除いた URL)にスライドが並ぶ、と書く(F23-AC53)。
+`save(related_link)` の説明(`src/mcp/tools.ts`)は、イベントの URL を入れると、そのイベントのリンクのページ(`/link/` と、`https://` を除いた URL)にスライドが並ぶ、と書く(F23-AC53)。
 
 ## 見出しと頭
 
@@ -177,7 +177,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ### イベントの形の URL は、種類にかかわらずイベント(F45-AC37)
 
-`kindedOf(kind, url)`(`src/links/link.ts`)は、URL が connpass、Doorkeeper、Luma のイベントの形なら、求められた種類にかかわらず、種類「イベント」とそのイベント(`EventRef`)を返す。関連リンクを足す入口(画面のフォーム、`add_related_link`)と、種類を選び直す経路(`POST /my/slides/:deck/links/kinds`)は、どれも `kindedOf` を通るので、イベントの形の URL は、必ず `related_link_events` の行(イベントの鍵)を持つ。`kindChanges`(`src/links/kind-changes.ts`)は、イベントの形の URL に別の種類が選ばれても、変更に数えない(結びつきと、その保存時刻を変えない)。
+`kindedOf(kind, url)`(`src/links/link.ts`)は、URL が connpass、Doorkeeper、Luma のイベントの形なら、求められた種類にかかわらず、種類「イベント」とそのイベント(`EventRef`)を返す。関連リンクを足す入口(画面のフォーム、`save(related_link)`)と、種類を選び直す経路(`POST /my/slides/:deck/links/kinds`)は、どれも `kindedOf` を通るので、イベントの形の URL は、必ず `related_link_events` の行(イベントの鍵)を持つ。`kindChanges`(`src/links/kind-changes.ts`)は、イベントの形の URL に別の種類が選ばれても、変更に数えない(結びつきと、その保存時刻を変えない)。
 
 - 理由: 種類「その他」の connpass の URL を集める鍵(`gather_key`。クエリを残す)で集めると、`https://connpass.com/event/7/?foo=1` の保存した鍵と、`/link/…` が引く鍵(クエリを除いたイベントの鍵)が食い違い、404 になった。先頭が 0 の番号(`event/007`)も同じである。Luma の配信との照合(`community_feed_events`)は `related_link_events` のあるリンクを起点にするので、種類「その他」の Luma の URL は、コミュニティに入らなかった。
 - 保存の形: `related_links.kind` は 3 種類(`video`、`article`、`other`)で、種類「イベント」は `other` と `related_link_events` の行で表す。イベントの形の URL に「動画」「記事」「その他」を選んでも、保存と表示は「イベント」になる。
@@ -308,7 +308,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 `notifyCommunityPublished` の引数を、イベントの鍵(`eventKey`)から、関連リンクの id(`linkId`)に替えた。`linkId` を渡すと、そのリンクでスライドが入るコミュニティ(`linkInCommunity`)だけを対象にし、初めて一般公開してから `COMMUNITY_NOTICE_WINDOW_SECONDS` 以内のスライドに限る(F20-AC21)。渡さないとき(初めての一般公開。F20-AC20)は、スライドが入っているコミュニティすべてである。届かない相手、重複の防ぎ方、添えるコミュニティの名前は変えていない。
 
-- リンクの追加(`POST /my/slides/:deck/links`、MCP の `add_related_link`)は、種類を問わず呼ぶ。id は、呼ぶ側が作って `addLink` に渡す(`linkId`)。
+- リンクの追加(`POST /my/slides/:deck/links`、MCP の `save(related_link)`)は、種類を問わず呼ぶ。id は、呼ぶ側が作って `addLink` に渡す(`linkId`)。
 - 種類の変更(`POST /my/slides/:deck/links/kinds`)は、これまでどおり、イベントに変えたときだけ呼ぶ。イベントでない種類への変更で、スライドが新しくコミュニティに入ることは無いからである(イベントでないリンクは、種類によらずホスト名で照らす。イベントからほかの種類に変えたリンクのホスト名が合うなら、一般公開中のスライドでは、そのイベントがすでに入っている)。呼ぶと、あとからフォローした人に、何も変わっていないのに届く。
 - Luma の配信の前倒し(`readCalendarsForEventSoon`)は、イベントのリンクだけである。
 

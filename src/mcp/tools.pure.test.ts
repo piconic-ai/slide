@@ -120,7 +120,7 @@ describe('tool results', () => {
     const result = toolError('unknown_slide')
     expect(result.isError).toBe(true)
     expect(result.structuredContent).toMatchObject({ error: 'unknown_slide' })
-    expect(result.content[0]?.text).toContain('list_slides')
+    expect(result.content[0]?.text).toContain('get with object "slide"')
   })
 
   it('Given the instructions, When an agent reads them, Then they say what cannot be done, the limits, and to send files and not a zip', () => {
@@ -133,7 +133,7 @@ describe('tool results', () => {
 })
 
 describe('the page script', () => {
-  it('F23-AC24: Given the instructions, every tool’s description and the answer of begin_upload, When an agent reads them, Then none asks for the page script', () => {
+  it('F23-AC24: Given the instructions, every tool’s description and the upload plan, When an agent reads them, Then none asks for the page script', () => {
     const plan = uploadPlan(origin, {
       deploymentId: 'd1',
       credential: 'c',

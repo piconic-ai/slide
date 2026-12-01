@@ -549,15 +549,17 @@ test('F40-AC9: Given an agent that calls tools, When they are counted, Then each
   const { tokens } = await connectAgent(env, alice)
   const client = await mcpClient(env, tokens.access_token)
   written.length = 0
-  await callTool(client, 'list_slides')
-  await callTool(client, 'list_slides')
-  await callTool(client, 'put_slide', {
+  await callTool(client, 'get', { object: 'slide' })
+  await callTool(client, 'get', { object: 'slide' })
+  await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
     files: [{ path: 'index.html', text: HTML }],
   })
   expect(blobsOf('mcp_tool_called').map(([detail]) => detail)).toEqual([
-    'list_slides',
-    'list_slides',
-    'put_slide',
+    'get',
+    'get',
+    'save',
   ])
   // The upload the agent made is counted as one that came from an agent.
   expect(blobsOf('upload_started').map(([detail]) => detail)).toEqual(['mcp'])

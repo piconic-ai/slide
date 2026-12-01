@@ -46,7 +46,7 @@
 | 契機 | 場所 | 失敗 |
 | --- | --- | --- |
 | 初めての一般公開 | `saveTransition`(`src/publication/store.ts`)の、`followee_published` を配信する分岐の直後 | ログ(`notifications_unrecorded`)だけで、公開は成立する |
-| 一般公開中のスライドへの、関連リンクの追加(種類を問わない)と、種類の「イベント」への変更 | `src/decks/routes.ts` の `POST /my/slides/:deck/links` と `/links/kinds`、`src/mcp/article-api.ts` の `add_related_link`(`notifyCommunityPublishedQuietly`) | ログだけで、リンクの追加は成立する |
+| 一般公開中のスライドへの、関連リンクの追加(種類を問わない)と、種類の「イベント」への変更 | `src/decks/routes.ts` の `POST /my/slides/:deck/links` と `/links/kinds`、`src/mcp/article-api.ts` の `save(related_link)`(`notifyCommunityPublishedQuietly`) | ログだけで、リンクの追加は成立する |
 
 リンクの追加と種類の変更では、その関連リンクの id(`linkId`)を渡し、そのリンクでコミュニティに入る場合だけ知らせる。スライドが前から入っているコミュニティに、あとからフォローした人へは、無関係なリンクの追加では届けない。初公開(F20-AC20)では `linkId` を渡さず、スライドのすべての関連リンクを見る。
 

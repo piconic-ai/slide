@@ -175,34 +175,39 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 
 ## 道具
 
-| 道具 | 引数 | 動作 |
+MCP の公開名は `get`、`save`、`remove` の 3 つ。引数は 3 つとも `{"payload": {...}}` の形で、`payload.object` によって入力形式と必要な権限を決める。以下では `get(article)` などの表記で道具名と `object` の組を示す。旧名を固定したクライアントは道具一覧を再取得し、下表の引数に切り替える。接続の許可は引き継ぐ。
+
+| 道具 | `object` | 入力と結果 |
 | --- | --- | --- |
-| `list_slides` | なし | 自分のスライドの一覧。URL の名前、題名、公開中かどうか、スライドの編集の URL、公開中なら共有 URL |
-| `put_slide` | `files`(`path` と `text` の組)、`title`(任意。なければ `index.html` の `<title>`) | 新しいスライドを作って置く。小さな HTML 用。URL の名前は、開始(`startUpload` の `target: { kind: 'new', name }`)が題名から決める。同じ作者の、版のないスライドは、開始が先に手放す([ドロップして置くための実装設計](f22-browser-drop.md)の「版のないスライドを残さない」) |
-| `replace_slide` | `slide`(URL の名前)、`files` | 自分のスライドに、新しい版を置く。小さな HTML 用 |
-| `begin_upload` | `slide`(任意。なければ新しいスライド)、`title`(任意。新しいスライドの URL の名前の元)、`files`(`path`、`size`、`sha256` の組) | 大きいもののための開始。ファイルごとの送り先と、一時の資格情報を返す |
-| `finish_upload` | `uploadId`、`credential` | 大きいもののための確定 |
-| `get_status` | `slide` | 公開中かどうか、いちばん新しい受け取りの状態 |
-| `get_article_draft` | `slide` | スライドの記事を、編集ページが開くのと同じ本文(`editingBody`。下書きは `body`、公開中は `draft_body` があればそれ、なければ `body`)で返す。あわせて、状態(`none`・`draft`・`published`・`published_with_changes`)、`revision`、記事の編集ページ(`/my/slides/<slug>/article`)とスライドの編集の URL、次に人がすること。記事がなければ `state: none` と、`revision` なしで書けば下書きの記事ができること(F23-AC25〜AC28) |
-| `put_article_draft` | `slide`、`body`(Markdown の全文)、`revision`(記事があるときは必須) | 本文を、読者に見えないところに書く。記事がなければ下書きの記事を作り、下書きなら `body` を、公開中なら `draft_body` を置き換える(D-71)。返すのは、新しい `revision`、状態、記事の編集ページの URL、次に人がすること(F23-AC29〜AC37、AC22) |
-| `add_related_link` | `slide`、`kind`(`video`・`article`・`other`)、`url`、`title` | 関連リンクを足す。返すのは、リンクの一覧(外すときの `id` つき)と、スライドの編集ページ(`/my/slides/<slug>#links`)の URL(F23-AC15、AC22) |
-| `remove_related_link` | `slide`、`linkId` | 関連リンクを 1 件外す(F23-AC16) |
-| `add_external_talk` | `gatheringUrl`（または `communityId` と `meetingUrl`）、`url`、`title`、任意の `presenter`、`playerUrl`、`presenterPostUrl` | 管理するコミュニティの回に外部資料を足し、行の `id` を返す。資料は読者の一覧に出る |
-| `list_external_talks` | `gatheringUrl`（または `communityId` と `meetingUrl`） | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` があり、登録済みなら `presenterPostUrl` で発表者本人の投稿を参照できる |
-| `update_external_talk_presenter_post_url` | `gatheringUrl`、`talkId`、`presenterPostUrl`、追加先の選択時は `communityId` | 本人の告知投稿の URL を追加・差し替える。`null` でリンクを取り外す。成功時は `updated: true` |
-| `update_external_talk_url` | `gatheringUrl`、`talkId`、一覧で読んだ現在の `currentUrl`、新しい `url`。必要に応じて `communityId` と Speaker Deck の `playerUrl` | 同じ掲載行の資料 URL を訂正する。重複や一覧取得後の URL 変更は拒否する。成功時は `updated: true` |
-| `update_external_talk_title` | `gatheringUrl`、`talkId`、`title`、追加先の選択時は `communityId` | 一覧で選んだ行の題名を訂正し、`updated: true` を返す |
-| `remove_external_talk` | `communityId`、`talkId` | 管理するコミュニティの外部資料を一覧から外し、`removed: true` を返す |
-| `export_account` | なし | アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧(F35-AC32)。範囲 `slides:export` が要る |
-| `get_slide_files` | `slide`、`cursor` | 公開中の版と準備済みの版の、ファイルごとのパス、大きさ、SHA-256、1 時間だけ開く取り出すための URL(F35-AC33、F35-AC34)。範囲 `slides:export` が要る |
+| `get` | `slide` | 引数を足さずに呼ぶと自分の一覧。`slide` に URL の名前を渡すと、公開状態と最新のアップロードの状態を返す |
+| `get` | `article` | `slide` を渡す。編集中と公開中の本文、状態、版番号、関連リンクとその ID を返す |
+| `get` | `account` / `slide_files` | アカウントを書き出すか、`slide` を指定してファイルの一時 URL を取得する。後者は `cursor` で続きが取れる。いずれも `slides:export` が必要。[書き出しの実装設計](f35-agent-export.md) |
+| `save` | `slide` | `files` にパスとテキストを渡す。新規作成は `create: true`、既存への新版追加は `slide` を指定する。新規の題名は任意 |
+| `save` | `slide_upload` | 同じ新規・新版の指定と、パス・大きさ・SHA-256 の目録を渡す。各ファイルを PUT したら、同じ対象に `uploadId` と `credential` を渡して確定する |
+| `save` | `article` | `slide` と Markdown 本文 `body` を渡す。既存の記事には読んだ `revision` が必須 |
+| `save` / `remove` | `related_link` | `save` は `slide` と `url`、任意の `kind` と `title` で追加する。`remove` は `slide` と `linkId` で 1 件外す |
+| `get` | `external_talk_listing` | 回の `gatheringUrl` または `communityId` と `meetingUrl` を渡す。各掲載の `listingId`、`slideUrl`、題名、発表者、`announcementUrl`、`playerUrl` を取得する |
+| `save` | `external_talk_listing` | 追加は回の指定、`slideUrl`、`title`。編集は `gatheringUrl`、`listingId` と `changes`。題名、資料 URL、告知 URL の訂正を一度に保存する。資料 URL を訂正する場合は取得時の値を `expectedSlideUrl` に指定する |
+| `remove` | `external_talk_listing` | `listingId` と回の URL または登録元の `communityId` を渡し、掲載を 1 件外す |
 
-書き出しの 2 つの道具の入出力と、取り出すための URL(`GET /mcp/files/<値>`)は [AI エージェントからの書き出しの実装設計](f35-agent-export.md)。`get_article_draft` は、公開中の本文(`publishedBody`)と関連リンク(`relatedLinks`)も返す(F35-AC42)。
+たとえば、告知 URL だけを取り消す `save` の引数は次の形になる。ほかの項目を省略すると値を維持する。不明な項目や取り外し用の引数を `save` に渡すと、その呼び出しを拒否する。
 
-エージェントは追加前に資料の配布元で正式な題名を確かめる。発表者本人がその発表を告知した投稿の URL が分かっているときは、`presenterPostUrl` に指定できる。掲載後に訂正を頼まれたときは、回の URL で一覧を読み、資料 URL を照合し、題名が異なる行を訂正する。確認できない資料は管理者に知らせる。
+```json
+{
+  "payload": {
+    "object": "external_talk_listing",
+    "gatheringUrl": "https://slide.community/link/yapcjapan.org/2026tokyo",
+    "listingId": 42,
+    "changes": { "announcementUrl": null }
+  }
+}
+```
+
+エージェントは追加前に資料の配布元で正式な題名を確かめる。発表者本人がその発表を告知した投稿の URL が分かっているときは、`announcementUrl` に指定できる。掲載後に訂正を頼まれたときは、回の URL で一覧を読み、資料 URL を照合し、題名が異なる行を訂正する。確認できない資料は管理者に知らせる。
 
 外部資料の道具は `communities:external-talks` の許可と、そのコミュニティの管理者権限を毎回確かめる。追加するときは、読者が開く回の URL (`gatheringUrl`) と資料の一覧をエージェントに渡す。エージェントは資料ごとに道具を呼び、登録済みの URL (`alreadyListed: true`) は既存の行や表示状態を変えずに飛ばす。追加先が複数あるときだけ、返された `communities` の名前（同名なら `@handle` も併記）から選んでもらい、対応する `communityId` を添えて続ける。追加の規則は[コミュニティに外部のスライドを集める](../features/f46-external-talks.md)と共通である。
 
-記事と関連リンクの 4 つの道具は、作業 B と C の部品を使う。本文の検査と保存は `checkBody` と、編集ページの自動保存と同じ `autosaveArticle`(`src/articles/`)、リンクの検査と保存は `parseLinkInput`、`addLink`、`removeLink`(`src/links/`)で、道具のために検査や保存を重ねて書かない。記事を公開する、取り下げる道具は作らない(D-70、F23-AC21)。断りの `error` は、`body_too_long`(F23-AC17)、`revision_required`(F23-AC34)、`revision_mismatch`(F23-AC35)、`link_<理由>`(`url_scheme` など。F23-AC18)、`links_full`(F23-AC19)、`link_duplicate`(正規化した形が同じ URL がすでにある。上限より先に答える。F23-AC39、F23-AC40)、`unknown_link`、`unknown_slide`(自分のものでないスライドと存在しないスライドは同じ応答。F23-AC20)である。説明には、公開できないこと、本文の上限(50,000 文字)、ページの埋め込みの書き方(ページ番号つきの共有 URL を 1 行で)を書く(F23-AC23)。記事の道具の説明と `SERVER_INSTRUCTIONS` には、書く前に `get_article_draft` で読むこと、読んだ `revision` を添えること、公開中の記事に書いたものは編集中の下書きに入り読者に見えないことを書く(F23-AC38)。
+記事と関連リンクの操作は、作業 B と C の部品を使う。本文の検査と保存は `checkBody` と、編集ページの自動保存と同じ `autosaveArticle`(`src/articles/`)、リンクの検査と保存は `parseLinkInput`、`addLink`、`removeLink`(`src/links/`)で、道具のために検査や保存を重ねて書かない。記事を公開する、取り下げる道具は作らない(D-70、F23-AC21)。断りの `error` は、`body_too_long`(F23-AC17)、`revision_required`(F23-AC34)、`revision_mismatch`(F23-AC35)、`link_<理由>`(`url_scheme` など。F23-AC18)、`links_full`(F23-AC19)、`link_duplicate`(正規化した形が同じ URL がすでにある。上限より先に答える。F23-AC39、F23-AC40)、`unknown_link`、`unknown_slide`(自分のものでないスライドと存在しないスライドは同じ応答。F23-AC20)である。説明には、公開できないこと、本文の上限(50,000 文字)、ページの埋め込みの書き方(ページ番号つきの共有 URL を 1 行で)を書く(F23-AC23)。記事の道具の説明と `SERVER_INSTRUCTIONS` には、書く前に `get(article)` で読むこと、読んだ `revision` を添えること、公開中の記事に書いたものは編集中の下書きに入り読者に見えないことを書く(F23-AC38)。
 
 記事の書き込み(D-71。2026-11-24 に変えた。それまでは、公開中の記事には書かず `article_published` で断り、`draft_body` を読みも書きもしなかった)は、次のように行う。
 
@@ -214,20 +219,20 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 - 採らなかった案(断る、書きかけがあるときだけ断る、`revision` なしで常に置き換える)と理由は、仕様の「決めたこと」にある。
 
 
-D-61 の 4 種類(一覧、新しく置く、差し替える、状態を見る)のうち、「新しく置く」と「差し替える」に、大きいもののための `begin_upload`・`finish_upload` が付く。公開する、公開を止める、削除する、URL の名前を変える、設定を変える道具は作らない。受け取りの処理は `decks` の公開の列に書き込まないので、どの道具も公開中の版を変えない(F23-AC3、F23-AC9)。
+D-61 の 4 種類(一覧、新しく置く、差し替える、状態を見る)のうち、「新しく置く」と「差し替える」に、大きいもののための `save(slide_upload, files指定)`・`save(slide_upload, uploadId指定)` が付く。公開する、公開を止める、削除する、URL の名前を変える、設定を変える道具は作らない。受け取りの処理は `decks` の公開の列に書き込まないので、どの道具も公開中の版を変えない(F23-AC3、F23-AC9)。
 
-### 引数で受け取る(`put_slide`、`replace_slide`)
+### 引数で受け取る(`save(slide, create: true)`、`save(slide, slide指定)`)
 
 1. `path` を、内容を読む前に、既存の検査(`parseInventoryStructure`)に通す。`..`、空の区切り、重複、受け付けない種類の path は、ここで断る。
-2. `files` の `text` を UTF-8 の byte にし、合計が 1MB(1,048,576 byte)を超えたら、受け取らずに、`begin_upload` を使うように伝える(F23-AC6)。
+2. `files` の `text` を UTF-8 の byte にし、合計が 1MB(1,048,576 byte)を超えたら、受け取らずに、`save(slide_upload, files指定)` を使うように伝える(F23-AC6)。
 3. その byte のまま、`path`、`size`、SHA-256 の一覧を作る。ページを伝える script の 1 行は足さない(F23-AC24。配信の側が版のトップへ差し込む。[共有 URL と配信の実装設計](f03-sharing.md#差し込み))。
 4. `startUpload`(`source: 'mcp'`)で開始する。`attempt` は、呼び出しごとにサーバーが作る。
 5. 既存の送信と確定の経路(`uploadsApi`)を、開始が返した資格情報で、Worker の中から呼ぶ。HTTP は通さないが、経路の検査(hash、lease、持ち主の確かめ直し)はすべて通る。
 6. スライドの編集の URL、プレビューの URL、次に人がすることを返す。
 
-### 大きいもの(`begin_upload`、`finish_upload`)
+### 大きいもの(`save(slide_upload, files指定)`、`save(slide_upload, uploadId指定)`)
 
-`begin_upload` は、`startUpload` の応答から、次を返す。
+`save(slide_upload, files指定)` は、`startUpload` の応答から、次を返す。
 
 ```json
 {
@@ -246,7 +251,7 @@ D-61 の 4 種類(一覧、新しく置く、差し替える、状態を見る)�
 }
 ```
 
-エージェントは、ファイルを `PUT` で送り、`finish_upload` を呼ぶ。資格情報の期限(1 時間)と範囲(その受け取りだけ)は、既存の受け取りと同じである。期限の切れた資格情報では送れない(F23-AC7)。
+エージェントは、ファイルを `PUT` で送り、`save(slide_upload, uploadId指定)` を呼ぶ。資格情報の期限(1 時間)と範囲(その受け取りだけ)は、既存の受け取りと同じである。期限の切れた資格情報では送れない(F23-AC7)。
 
 この道でも、ページを伝える script の 1 行を入れるようには求めない。配信の側が、版のトップの `index.html` へ差し込む(F23-AC24)。
 
@@ -275,7 +280,7 @@ D-61 の 4 種類(一覧、新しく置く、差し替える、状態を見る)�
 | 一覧が不正(path、重複、種類、`index.html` がない) | `invalid_files` |
 | 上限(ファイルの数、大きさ、作者の容量、1 日の回数、スライドの本数) | 既存の理由(`too_many_files` など)、`deck_limit` |
 | ほかの受け取りが、ちょうどファイルを受信している(lease を持っている) | `upload_busy` |
-| `finish_upload` に、自分のものでない受け取りを指定した(見分けられない) | `unknown_upload` |
+| `save(slide_upload, uploadId指定)` に、自分のものでない受け取りを指定した(見分けられない) | `unknown_upload` |
 | 確定のときに、届いていないファイルがある | `files_missing`(足りない path を添える) |
 | 資格情報が違う、または期限が切れた | `credential_expired` |
 
@@ -308,7 +313,7 @@ migration `0031` で、表を 3 つ足す。既存の表は変えない。
 
 - 説明の 1 段落と、「MCP サーバーの URL」(`<PUBLIC_ORIGIN>/mcp`)、「コピー」のボタン。コピーは `public/share.js` の既存の処理(`data-copy`)を使う。
 - 接続済みのエージェントの一覧。名前、接続した日、最後に使った日(`src/share/dates.ts` の書式。使う前は「まだ使っていません」)、「接続を取り消す」のボタン。1 件もなければ、その旨の 1 文。refresh token の期限が切れた接続は出さない。幅が狭いときは、名前と日付の下にボタンを置く。
-- 「接続を取り消す」は `POST /settings/agents/:id/revoke`。持ち主が本人の接続だけを消し、303 で `/settings#agents` へ戻る。接続の行に access token と refresh token の hash があるので、どちらの token も、次の要求から通らない。あわせて、その作者の、エージェントが始めて確定していない受け取り(`source` が `mcp` で `uploading`)を `expired` にする。`begin_upload` が返した資格情報は接続とは別のもので、そのままでは最長 1 時間通るためである。どの接続が始めた受け取りかは記録していないので、その作者のエージェントの受け取りを、すべて止める。
+- 「接続を取り消す」は `POST /settings/agents/:id/revoke`。持ち主が本人の接続だけを消し、303 で `/settings#agents` へ戻る。接続の行に access token と refresh token の hash があるので、どちらの token も、次の要求から通らない。あわせて、その作者の、エージェントが始めて確定していない受け取り(`source` が `mcp` で `uploading`)を `expired` にする。`save(slide_upload, files指定)` が返した資格情報は接続とは別のもので、そのままでは最長 1 時間通るためである。どの接続が始めた受け取りかは記録していないので、その作者のエージェントの受け取りを、すべて止める。
 
 ## 守り
 

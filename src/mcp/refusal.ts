@@ -64,7 +64,7 @@ function newAuthorMessage(message: string, availableAt: unknown): string {
 function missingMessage(missing: unknown): string {
   const paths = z.array(z.string()).safeParse(missing)
   const named = paths.success ? paths.data.slice(0, 20).join(', ') : ''
-  return `Not every file has arrived${named ? `: ${named}` : ''}. Send the missing files to their URLs, then call finish_upload again.`
+  return `Not every file has arrived${named ? `: ${named}` : ''}. Send the missing files to their URLs, then call save with object "slide_upload", uploadId and credential again.`
 }
 
 /**
@@ -93,7 +93,7 @@ export function uploadRefusal(input: unknown): UploadRefusal | null {
     return {
       code: 'credential_expired',
       message:
-        'The upload credential is wrong or has expired. Call begin_upload again for a new one.',
+        'The upload credential is wrong or has expired. Call save with object "slide_upload" and the file inventory again for a new one.',
     }
   if (status === 403)
     return {
