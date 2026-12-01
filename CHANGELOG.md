@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.13](https://github.com/piconic-ai/slide/compare/v0.4.12...v0.4.13) - 2026-12-01
+
+- 回ページから外部資料を手直しできるようにし、コミュニティでは各回3件まで表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/797
+- 告知投稿 URL を MCP で直せるようにし、資料一覧から別タブで開く by @kfly8 in https://github.com/piconic-ai/slide/pull/798
+
 ## [v0.4.12](https://github.com/piconic-ai/slide/compare/v0.4.11...v0.4.12) - 2026-11-30
 
 - 読者向けの回 URL から MCP で外部スライドを追加できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/791
