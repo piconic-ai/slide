@@ -21,7 +21,12 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { seedTalkLink } from './test-communities'
-import { addExternalTalk, updateExternalTalk } from './external-talk-store'
+import {
+  addExternalTalk,
+  updateExternalTalk,
+  updateMeetingTalk,
+  updateMeetingTalkUrl,
+} from './external-talk-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -291,6 +296,20 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
     expect(await correctUrl(current, other.url + '#from-alias')).toBe(
       'duplicate',
     )
+    expect(
+      await updateMeetingTalkUrl(
+        database,
+        {
+          communityId: current.community_id,
+          userId: input.addedBy,
+          talkId: current.id,
+        },
+        eventKey,
+        current.url,
+        other.url + '#from-alias',
+        null,
+      ),
+    ).toBe('duplicate')
   }
   // Two rows saved before their gathering keys converged can already be duplicates.
   await db
@@ -325,7 +344,7 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   )
 })
 
-test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity', async () => {
+test('F46-AC7 F46-AC8 F46-AC34: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity and a later separate www event can correct its own listing', async () => {
   const env = testEnv(platform.env)
   const bare = 'https://group.example/'
   const www = 'https://www.group.example/'
@@ -399,7 +418,26 @@ test('F46-AC7 F46-AC8: Given a web root that redirects to a public event, When a
   const separate = await open('/link/www.group.example')
   expect(separate.status).toBe(200)
   expect(await separate.text()).toContain('Separate www talk')
-  expect((await add(www, firstUrl)).kind).toBe('added')
+  const added = await add(www, firstUrl)
+  if (added.kind !== 'added') throw Error(added.kind)
+  const corrected = 'https://slides.example/corrected-www-root'
+  expect(
+    await updateMeetingTalkUrl(
+      database,
+      {
+        talkId: added.id,
+        communityId: input.communityId,
+        userId: input.addedBy,
+      },
+      www,
+      firstUrl,
+      corrected,
+      null,
+    ),
+  ).toBe('updated')
+  expect(await (await open('/link/www.group.example')).text()).toContain(
+    corrected,
+  )
 })
 
 test('F46-AC7 F46-AC9: Given two listed talks, When concurrent edits use the same normalized URL, Then exactly one row changes and its old player is cleared', async () => {
@@ -505,4 +543,112 @@ test('F46-AC9: Given a URL read before another edit, When a write races with the
     normalized_url: corrected,
     player_url: player,
   })
+})
+
+test('Given a listed talk, When its URL is corrected after separate edits, Then the listed URL must still match and the other fields survive', async () => {
+  const meetingUrl = 'https://events.example/listed-correction'
+  const url = 'https://speakerdeck.com/author/listed'
+  const player =
+    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
+  const added = await addExternalTalk(database, {
+    ...input,
+    meetingUrl,
+    url,
+    playerUrl: player,
+  })
+  expect(added.kind).toBe('added')
+  if (added.kind !== 'added') throw Error(added.kind)
+  const target = {
+    communityId: input.communityId,
+    userId: input.addedBy,
+    talkId: added.id,
+  }
+  const read = () =>
+    db.select().from(externalTalks).where(eq(externalTalks.id, added.id)).get()
+  await updateMeetingTalk(database, target, meetingUrl, {
+    title: 'Revised title',
+  })
+  await updateMeetingTalk(database, target, meetingUrl, {
+    presenter_post_url: 'https://posts.example/revised',
+  })
+  const before = await read()
+  expect(
+    await updateMeetingTalkUrl(database, target, meetingUrl, url, url, null),
+  ).toBe('updated')
+  expect(await read()).toEqual(before)
+  const corrected = url + '-corrected'
+  expect(
+    await updateMeetingTalkUrl(
+      database,
+      target,
+      meetingUrl,
+      url,
+      corrected,
+      null,
+    ),
+  ).toBe('updated')
+  expect(
+    await updateMeetingTalkUrl(database, target, meetingUrl, url, url, player),
+  ).toBe('stale')
+  expect(await read()).toEqual({
+    ...before,
+    url: corrected,
+    normalized_url: corrected,
+    player_url: null,
+  })
+  expect(
+    await updateMeetingTalkUrl(
+      database,
+      target,
+      meetingUrl,
+      corrected,
+      corrected,
+      player,
+    ),
+  ).toBe('updated')
+  expect(await read()).toEqual({
+    ...before,
+    url: corrected,
+    normalized_url: corrected,
+    player_url: player,
+  })
+})
+
+test('Given an existing row, When it falls outside the managed gathering, Then a URL correction returns notFound without changing it', async () => {
+  const meetingUrl = 'https://events.example/listed-scope'
+  const added = await add(meetingUrl, input.url)
+  expect(added.kind).toBe('added')
+  if (added.kind !== 'added') throw Error(added.kind)
+  const target = {
+    communityId: input.communityId,
+    userId: input.addedBy,
+    talkId: added.id,
+  }
+  const corrected = input.url + '-corrected'
+  const correct = (communityId: number, userId: string, page: string) =>
+    updateMeetingTalkUrl(
+      database,
+      { ...target, communityId, userId },
+      page,
+      input.url,
+      corrected,
+      null,
+    )
+  expect(await correct(2, input.addedBy, meetingUrl)).toBe('notFound')
+  expect(await correct(1, 'another-user', meetingUrl)).toBe('notFound')
+  expect(await correct(1, input.addedBy, meetingUrl + '-other')).toBe(
+    'notFound',
+  )
+  await db
+    .update(externalTalks)
+    .set({ hidden_at: 1 })
+    .where(eq(externalTalks.id, added.id))
+  expect(await correct(1, input.addedBy, meetingUrl)).toBe('notFound')
+  expect(
+    await db
+      .select({ url: externalTalks.url })
+      .from(externalTalks)
+      .where(eq(externalTalks.id, added.id))
+      .get(),
+  ).toEqual({ url: input.url })
 })

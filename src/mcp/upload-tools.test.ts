@@ -484,6 +484,7 @@ test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are t
     'replace_slide',
     'update_external_talk_presenter_post_url',
     'update_external_talk_title',
+    'update_external_talk_url',
   ])
   const begin = tools.find((tool) => tool.name === 'begin_upload')
   // The service puts the page script in as it serves the slides (F23-AC24).

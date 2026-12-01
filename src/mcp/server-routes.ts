@@ -27,6 +27,7 @@ import {
   listTalks,
   removeTalk,
   updateTalkTitle,
+  updateTalkUrl,
   updatePresenterPostUrl,
 } from './external-talk-api'
 import { isCommunityAdmin } from '../communities/page-store'
@@ -565,6 +566,19 @@ function slideServer(session: Session): McpServer {
     communityId: communityId.optional(),
     talkId: z.number().int().positive(),
   })
+  server.registerTool(
+    'update_external_talk_url',
+    {
+      ...permissions('update_external_talk_url', 'communities:external-talks'),
+      inputSchema: listedTalk.extend({
+        currentUrl: z.string(),
+        url: z.string(),
+        playerUrl: z.string().optional(),
+      }),
+      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
+    },
+    guardedCommunity(session, 'update_external_talk_url', updateTalkUrl),
+  )
   server.registerTool(
     'update_external_talk_title',
     {
