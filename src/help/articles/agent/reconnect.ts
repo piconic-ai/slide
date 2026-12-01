@@ -8,7 +8,7 @@ export default defineArticle({
   ja: {
     title: 'エージェントに操作を追加で許可する',
     lead: () =>
-      html`許可済みの操作は、更新後も同じ接続で使えます。新しい権限が必要な操作を頼むと、対応するエージェントが許可を求めます。`,
+      html`追加の権限が必要な操作を頼んだときは、対応するエージェントの案内に従って会話から許可できます。`,
     body: () =>
       html`<ol>
           <li>エージェントから許可画面を開き、名前と戻り先を確認します。</li>
@@ -22,16 +22,14 @@ export default defineArticle({
         </ol>
         <h2>許可画面が開かないとき</h2>
         <p>
-          エージェント側で、登録済みの接続から認可をやり直してください。slide
-          の設定で先に接続を取り消す必要はありません。新しい道具が一覧に見えない場合は、エージェント側で道具の一覧を更新してください。
+          エージェントで要求する権限を選べる場合は、登録済みの接続で必要な権限を選び、認可してください。選べない場合は、追加の許可に対応したバージョンか、対応するエージェントを使ってください。新しい道具が一覧に見えない場合は、エージェント側で道具の一覧を更新してください。
         </p>`,
   },
   en: {
     title: 'Allow an additional agent permission',
     lead: () =>
-      html`Your connection keeps its permissions after an update. When you ask
-      for an action that needs another permission, supported agents prompt you
-      to allow it.`,
+      html`When an action needs an additional permission, supported agents let
+      you approve it from the conversation.`,
     body: () =>
       html`<ol>
           <li>
@@ -52,9 +50,11 @@ export default defineArticle({
         </ol>
         <h2>If the permission screen does not open</h2>
         <p>
-          Reconnect using the existing connection in your agent. You can leave
-          the connection in slide settings in place. If a new tool is missing
-          from the list, refresh the tool list in your agent.
+          If your agent lets you choose permissions, select the permission you
+          need and reconnect from the existing entry in your agent. Otherwise,
+          use a version or an agent that supports additional permission
+          requests. If a new tool is missing from the list, refresh the tool
+          list in your agent.
         </p>`,
   },
 })
