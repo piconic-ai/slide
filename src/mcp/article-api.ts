@@ -124,7 +124,7 @@ export async function putArticleDraft(
   )
 }
 
-async function linksView(env: Env, deckId: string) {
+export async function linksView(env: Env, deckId: string) {
   return (await listLinks(env.DB, deckId)).map(({ id, kind, url, title }) => ({
     id,
     kind,
@@ -204,7 +204,7 @@ export async function removeRelatedLink(
   if (result === 'missing')
     return refusalResult(
       'unknown_link',
-      'The slide has no related link with that id. Read its relatedLinks with get and object "article".',
+      'The slide has no related link with that id. Read its relatedLinks with get and object "slide".',
     )
   return toolResult({
     slide: deck.slug,

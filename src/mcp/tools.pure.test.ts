@@ -120,7 +120,9 @@ describe('tool results', () => {
     const result = toolError('unknown_slide')
     expect(result.isError).toBe(true)
     expect(result.structuredContent).toMatchObject({ error: 'unknown_slide' })
-    expect(result.content[0]?.text).toContain('get with object "slide"')
+    expect(result.structuredContent.message).toContain(
+      'get with object "slide"',
+    )
   })
 
   it('Given the instructions, When an agent reads them, Then they say what cannot be done, the limits, and to send files and not a zip', () => {

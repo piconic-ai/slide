@@ -179,7 +179,7 @@ MCP の公開名は `get`、`save`、`remove` の 3 つ。引数は 3 つとも 
 
 | 道具 | `object` | 入力と結果 |
 | --- | --- | --- |
-| `get` | `slide` | 引数を足さずに呼ぶと自分の一覧。`slide` に URL の名前を渡すと、公開状態と最新のアップロードの状態を返す |
+| `get` | `slide` | 引数を足さずに呼ぶと自分の一覧。`slide` に URL の名前を渡すと、公開状態、最新のアップロードの状態、関連リンクとその ID を返す |
 | `get` | `article` | `slide` を渡す。編集中と公開中の本文、状態、版番号、関連リンクとその ID を返す |
 | `get` | `account` / `slide_files` | アカウントを書き出すか、`slide` を指定してファイルの一時 URL を取得する。後者は `cursor` で続きが取れる。いずれも `slides:export` が必要。[書き出しの実装設計](f35-agent-export.md) |
 | `save` | `slide` | `files` にパスとテキストを渡す。新規作成は `create: true`、既存への新版追加は `slide` を指定する。新規の題名は任意 |

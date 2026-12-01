@@ -221,7 +221,7 @@ test('Given an export-only grant, When it calls an upload tool, Then the tool as
     callTool(agent, 'save', {
       object: 'slide',
       create: true,
-      files: [{ path: 'index.html', content: 'test' }],
+      files: [{ path: 'index.html', text: '<title>Test</title>' }],
     }),
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
   await agent.close()

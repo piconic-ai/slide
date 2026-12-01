@@ -76,6 +76,18 @@ const ties = async (url: string) =>
     .where(eq(relatedLinks.url, url))
     .all()
 
+test('Given a slide with a related link, When the author gets the slide, Then its link can be selected for removal', async () => {
+  const slug = await slide()
+  const url = 'https://example.org/session'
+  const added = await add(slug, { url })
+  expect(added.isError).toBe(false)
+  const result = await callTool(client, 'get', { object: 'slide', slide: slug })
+  expect(result.data.relatedLinks).toEqual(added.data.links)
+  expect(result.data.relatedLinks).toEqual([
+    expect.objectContaining({ id: expect.any(String), url }),
+  ])
+})
+
 test.each([
   ['a connpass event of a group', 'https://kanagawapm.connpass.com/event/7/'],
   ['a connpass event without a group', 'https://connpass.com/event/8/'],

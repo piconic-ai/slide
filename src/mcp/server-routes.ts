@@ -21,6 +21,7 @@ import { hashToken } from './authorization'
 import {
   addRelatedLink,
   getArticleDraft,
+  linksView,
   putArticleDraft,
   removeRelatedLink,
 } from './article-api'
@@ -133,11 +134,15 @@ async function getStatus(
     ? await listOwnDecks(env.DB, ownerUserId, found.slug)
     : []
   if (!found || !deck) return toolError('unknown_slide')
-  const [handle, newest] = await Promise.all([
+  const [handle, newest, relatedLinks] = await Promise.all([
     readHandle(env.DB, ownerUserId),
     readNewestUpload(env.DB, found.id),
+    linksView(env, found.id),
   ])
-  return toolResult(statusView(env.PUBLIC_ORIGIN, handle, deck, newest))
+  return toolResult({
+    ...statusView(env.PUBLIC_ORIGIN, handle, deck, newest),
+    relatedLinks,
+  })
 }
 
 /**

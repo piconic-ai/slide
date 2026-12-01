@@ -14,7 +14,7 @@ const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024))
  * what it can do, what it cannot, and the limits.
  */
 const verifyTitle =
-  'Open the original distribution page before adding or correcting a title. If you cannot verify it, skip that change and tell the author which URL needs confirmation.'
+  'For external_talk_listing, open the original distribution page before adding or correcting a title. If you cannot verify it, skip that change and tell the author which URL needs confirmation.'
 
 export const SERVER_INSTRUCTIONS = [
   `${SERVICE_NAME} hosts HTML slides. Choose get to read, save to create or update, and remove to detach one link or external slide listing. Pass a payload object. Its object field selects the resource.`,
@@ -28,7 +28,7 @@ export const SERVER_INSTRUCTIONS = [
 
 export const TOOL_DESCRIPTIONS = {
   get: [
-    'Read one kind of resource. For slide, omit slide to list your slides or pass the URL name to read its status. For article, read the current body and revision before using save, plus publishedBody and relatedLinks.',
+    'Read one kind of resource. For slide, omit slide to list your slides or pass the URL name to read its status and relatedLinks. For article, read the current body and revision before using save, plus publishedBody and relatedLinks.',
     'For external_talk_listing, use the reader’s gatheringUrl, or communityId with meetingUrl. On choose_community ask the author to choose by name (show @handle for matching names). Match the title, presenter and slideUrl, then use the returned listingId.',
     'For account, write the account object to account.json privately and use its slides for the export. For slide_files, each secret download URL lasts one hour. File contents never come back in the answer. GET the URL without Authorization, store the bytes below the slide and version folder (reject absolute paths or “..”), and verify sha256. Pass nextCursor as cursor until null. Request fresh URLs on expiry and report any unavailable version.',
   ].join(' '),
@@ -36,7 +36,7 @@ export const TOOL_DESCRIPTIONS = {
     'Create or update one resource. For slide, send up to 1 MB of text files. Set create to true for a new slide or pass slide for a new version of that slide. For images, binary files or larger uploads, use slide_upload with the file inventory, PUT each file using the returned headers, then save slide_upload with uploadId and credential. Starting an upload replaces an idle unfinished upload and can return upload_busy while receiving a file. This tool cannot publish.',
     `For article, read it first with get, then send the whole Markdown body (up to ${MAX_ARTICLE_CHARS.toLocaleString('en-US')} characters) and its revision. Omit revision only for a new article. On revision_mismatch read again. Edits to a published article go to its working draft. To embed a slide page, put its share URL with the page number alone on a line.`,
     `For related_link, send an https: URL. Optional kind is video, article, event or other; if omitted the service reads it from the address (event pages on connpass, Doorkeeper and Luma). A public slide is listed on the page of links of that event (/link/ followed by the event’s address without https://). A slide holds up to ${MAX_LINKS} links. Optional title allows ${MAX_TITLE_LENGTH} characters. The service never reads the linked page and returns titleSource (given or none).`,
-    'For external_talk_listing, adding a slideUrl and title lists it publicly. To edit, get its listingId, then pass gatheringUrl, listingId and changes. Only supplied fields change. For changes.slideUrl also pass the exact listed URL as expectedSlideUrl; a new source drops the old player. Use announcementUrl only for the presenter’s own announcement and null only to clear that link.',
+    'For external_talk_listing, adding a slideUrl and title lists it publicly. On alreadyListed: true, keep the existing listing and continue with the next slide. To edit, get its listingId, then pass gatheringUrl, listingId and changes. Only supplied fields change. For changes.slideUrl also pass the exact listed URL as expectedSlideUrl; a new source drops the old player. Use announcementUrl only for the presenter’s own announcement and null only to clear that link.',
     verifyTitle,
   ].join(' '),
   remove:
