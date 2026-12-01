@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { externalFramePolicy, externalPlayerPath } from './external-viewer'
 import { homePagePolicy, renderPage } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
@@ -105,7 +106,21 @@ export async function showCommunity<E extends { Bindings: Env }>(
   const lang = langOf(c)
   const view: CommunityTabView =
     at.tab === 'links'
-      ? { kind: 'links', links: talks.links }
+      ? {
+          kind: 'links',
+          links: talks.links.map((link) => ({
+            ...link,
+            externalTalkCount: link.externalTalks.length,
+            externalTalks: link.externalTalks.slice(0, 3).map((talk) => ({
+              ...talk,
+              player: externalPlayerPath(
+                talk,
+                c.env.PUBLIC_ORIGIN,
+                c.env.CONTENT_ORIGIN,
+              ),
+            })),
+          })),
+        }
       : at.tab === 'slides'
         ? { kind: 'slides', slides: talks.slides }
         : {
@@ -152,6 +167,8 @@ export async function showCommunity<E extends { Bindings: Env }>(
       lang,
     ),
     200,
-    homePagePolicy(contentBase),
+    at.tab === 'links'
+      ? `${homePagePolicy(contentBase)}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`
+      : homePagePolicy(contentBase),
   )
 }

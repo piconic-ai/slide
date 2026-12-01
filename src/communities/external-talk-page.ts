@@ -166,13 +166,44 @@ export function externalAddBody(
     </div>`
 }
 
-const talkAction = (id: number, talk: number, action: 'edit' | 'remove') =>
-  communityActionPath(id, `external-talks/${talk}/${action}`)
+export function talkActionPath(
+  id: number,
+  talk: number,
+  action: 'edit' | 'remove',
+  returnTo?: string,
+) {
+  const path = communityActionPath(id, `external-talks/${talk}/${action}`)
+  return returnTo ? path + '?' + new URLSearchParams({ returnTo }) : path
+}
 
-export const externalEditLink = (id: number, talk: number, lang: Lang) =>
-  html`<a class="button-secondary" href="${talkAction(id, talk, 'edit')}"
-    >${text[lang].edit}</a
-  >`
+export const externalRemoveTitle = (lang: Lang) =>
+  lang === 'ja' ? '掲載を削除' : 'Remove listing'
+
+export function externalRemoveBody(
+  id: number,
+  talk: number,
+  title: string,
+  back: string,
+  lang: Lang,
+) {
+  return html`${communityStyle}
+    <div class="community-form-page">
+      <h1>${externalRemoveTitle(lang)}</h1>
+      <p>
+        ${lang === 'ja' ? `「${title}」をこの回の一覧から削除しますか？ 配布元のスライドはそのまま残ります。` : `Remove “${title}” from this gathering? The original slides will remain on the provider’s site.`}
+      </p>
+      <form
+        method="post"
+        class="community-form"
+        action="${talkActionPath(id, talk, 'remove', back)}"
+      >
+        <button type="submit" class="button-danger">
+          ${lang === 'ja' ? '削除する' : 'Remove'}
+        </button>
+        <a href="${back}">${lang === 'ja' ? 'キャンセル' : 'Cancel'}</a>
+      </form>
+    </div>`
+}
 
 export const externalEditTitle = (lang: Lang) => text[lang].editTitle
 
@@ -182,6 +213,7 @@ export function externalEditBody(
   fields: ExternalTalkText & { embedCode: string },
   problem: keyof ExternalTalkText | 'embedCode' | null,
   lang: Lang,
+  returnTo?: string,
 ) {
   const t = text[lang]
   return html`${communityStyle}
@@ -190,7 +222,7 @@ export function externalEditBody(
       <form
         method="post"
         class="community-form"
-        action="${talkAction(id, talk, 'edit')}"
+        action="${talkActionPath(id, talk, 'edit', returnTo)}"
       >
         ${talkField('title', fields.title, lang, problem === 'title')}
         ${talkField('presenter', fields.presenter, lang, problem === 'presenter')}
@@ -198,12 +230,6 @@ export function externalEditBody(
         ${embedField(fields.embedCode, lang, problem === 'embedCode', true)}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>
-      <form
-        method="post"
-        class="community-form"
-        action="${talkAction(id, talk, 'remove')}"
-      >
-        <button type="submit" class="button-danger">${t.remove}</button>
-      </form>
+      <a href="${talkActionPath(id, talk, 'remove', returnTo)}">${t.remove}</a>
     </div>`
 }

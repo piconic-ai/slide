@@ -141,7 +141,9 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   await db
     .insert(communityAdmins)
     .values({ community_id: 1, user_id: '2', added_at: 100 })
-  expect(await (await get('/@team', bob)).text()).toContain(`href="${edit}"`)
+  expect(await (await get('/@team', bob)).text()).toContain(
+    `href="${edit}?returnTo=%2F%40team"`,
+  )
   const form = await get(edit, bob)
   expect(form.status).toBe(200)
   expect(await form.text()).toContain('value="&lt;Talk&gt;"')
@@ -977,7 +979,7 @@ test.each([
 )
 
 test.each(['gathering', 'community'] as const)(
-  'F46-AC19: Given an external slide shown only on the %s page, When a reader follows its report link, Then the form and submission work until both pages lose the row',
+  'F46-AC19 F46-AC33: Given a root event with slides retained by the %s membership, When following the full list or a report link, Then every slide remains accessible until its source community loses the meeting',
   async (entry) => {
     const bare = 'https://group.example/'
     const www = 'https://www.group.example/'
@@ -991,7 +993,16 @@ test.each(['gathering', 'community'] as const)(
       })),
     )
     const removed = entry === 'gathering' ? www : bare
-    expect((await post({ meetingUrl: removed })).status).toBe(303)
+    for (const title of ['Alpha', 'Bravo', 'Charlie', 'Delta'])
+      expect(
+        (
+          await post({
+            meetingUrl: removed,
+            title,
+            url: 'https://slides.example/' + title,
+          })
+        ).status,
+      ).toBe(303)
     const row = (await db.select().from(externalTalks).get())!
     if (entry === 'community') {
       await seedPublic(database, 'www-article', 99, 'Community article')
@@ -1007,17 +1018,20 @@ test.each(['gathering', 'community'] as const)(
     const path = '/reports/external/' + row.id
     const gathering = '/link/group.example'
     const tab = '/@team'
-    const shown = entry === 'gathering' ? gathering : tab
-    const other = entry === 'gathering' ? tab : gathering
-    expect(await (await get(shown, bob)).text()).toContain(`href="${path}"`)
-    expect(await (await get(other, bob)).text()).not.toContain(`href="${path}"`)
+    const full = await (await get(gathering, bob)).text()
+    expect(full).toContain('https://slides.example/Delta')
+    expect(full).toContain(`href="${path}"`)
+    const preview = await (await get(tab, bob)).text()
+    expect(preview).toContain(`href="${gathering}#external-talks"`)
+    expect(preview).toContain(`href="${path}"`)
+    expect(preview).not.toContain('https://slides.example/Delta')
     expect.soft((await get(path, bob)).status).toBe(200)
     expect
       .soft((await change(path, { reason: 'rights' }, bob)).status)
       .toBe(303)
     expect
       .soft(await (await get(path + '?result=received', bob)).text())
-      .toContain(`href="${shown}"`)
+      .toContain(`href="${gathering}"`)
     await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))
     await seedCommunity(database, {
       id: 2,
@@ -1084,10 +1098,12 @@ test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds 
   )
   expect(await meeting.text()).not.toContain('copied title')
   const community = await get('/@team', '')
-  expect(community.headers.get('Content-Security-Policy')).not.toContain(
-    'frame-src',
+  expect(
+    community.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
+  ).toBe(
+    meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
   )
-  expect(await community.text()).not.toContain('ここで見る')
+  expect(await community.text()).toContain(`data-external-player="${next}"`)
 })
 
 test.each(['add', 'edit'] as const)(
@@ -1139,4 +1155,81 @@ test('F46-AC1: Given a return URL outside the gathering pages, When the slide is
   expect(response.headers.get('location')).toBe(
     path + '?added=1&meetingUrl=' + encodeURIComponent(meetingUrl),
   )
+})
+
+test('F46-AC32 F46-AC33: Given four listed slides, When using either list, Then the preview has three, the gathering has all four, and only the listing admin can edit or delete', async () => {
+  const gathering = '/link/connpass.com/event/123'
+  for (const title of ['One', 'Two', 'Three', 'Four'])
+    expect(
+      (await post({ title, url: 'https://slides.example/' + title })).status,
+    ).toBe(303)
+  const row = (await db
+    .select()
+    .from(externalTalks)
+    .where(eq(externalTalks.title, 'Two'))
+    .get())!
+  const base = `/communities/1/external-talks/${row.id}`
+  const preview = await (await get('/@team')).text()
+  expect(preview).toContain('外部のスライド 4 本')
+  expect(preview).not.toContain('https://slides.example/Four')
+  expect(preview).toContain(`href="${gathering}#external-talks"`)
+  const all = await (await get(gathering)).text()
+  for (const [html, source, size] of [
+    [all, gathering, 4],
+    [preview, '/@team', 3],
+  ] as const) {
+    expect(html.match(/class="link-row external-talk-row"/gu)).toHaveLength(
+      size,
+    )
+    const markup = html
+      .split('<li class="link-row external-talk-row">')
+      .find((part) => part.includes('href="https://slides.example/Two"'))!
+    const menu = markup.split('<details')[1].split('</details>')[0]
+    for (const action of ['edit', 'remove'])
+      expect(menu).toContain(
+        `href="${base}/${action}?returnTo=${encodeURIComponent(source)}"`,
+      )
+    expect(markup).toContain('data-external-player=')
+    for (const cookie of ['', bob]) {
+      const visitor = await (await get(source, cookie)).text()
+      expect(visitor).not.toContain(base + '/edit')
+      expect(visitor).not.toContain(base + '/remove')
+      expect(visitor).toContain('/reports/external/' + row.id)
+    }
+  }
+  const from = '?returnTo=' + encodeURIComponent(gathering)
+  expect((await get(base + '/remove' + from, bob)).status).toBe(404)
+  const confirmation = await (await get(base + '/remove' + from)).text()
+  expect(confirmation).toContain('「Two」')
+  expect(confirmation).toContain('キャンセル')
+  const invalid = await change(base + '/edit' + from, { title: '' }, owner)
+  expect(invalid.status).toBe(400)
+  expect(await invalid.text()).toContain(base + '/edit' + from)
+  expect(
+    (
+      await change(base + '/edit' + from, { title: 'Corrected' }, owner)
+    ).headers.get('Location'),
+  ).toBe(gathering)
+  expect(await (await get(gathering)).text()).toContain('Corrected')
+  expect(
+    (await change(base + '/remove' + from, {}, owner)).headers.get('Location'),
+  ).toBe(gathering)
+  const refreshed = await (await get('/@team')).text()
+  expect(refreshed).toContain('https://slides.example/Four')
+  expect(refreshed).not.toContain('リンクページですべて見る')
+  expect(refreshed).not.toContain('Corrected')
+})
+
+test('F46-AC32: Given a gathering containing only one external slide, When the admin removes it, Then they return to the community', async () => {
+  await post()
+  const row = (await db.select().from(externalTalks).get())!
+  const base = `/communities/1/external-talks/${row.id}`
+  const from = '?returnTo=%2Flink%2Fconnpass.com%2Fevent%2F123'
+  const edit = await (await get(base + '/edit' + from)).text()
+  expect(edit).toContain(`href="${base}/remove${from}"`)
+  expect(edit).not.toContain(`action="${base}/remove${from}"`)
+  const removed = await change(base + '/remove' + from, {}, owner)
+  expect(removed.status).toBe(303)
+  expect(removed.headers.get('Location')).toBe('/@team')
+  expect((await get('/link/connpass.com/event/123')).status).toBe(404)
 })

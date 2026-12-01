@@ -10,7 +10,8 @@ import { readableMeetingTalk, externalHttpUrl } from './external-talk-input'
 const externalRow = z.object({
   key: z.string(),
   id: z.number().int().positive(),
-  localId: z.number().nullable(),
+  managedCommunityId: z.number().nullable(),
+  playerUrl: z.string().nullable(),
   meetingUrl: z.string(),
   url: z.string(),
   title: z.string(),
@@ -24,6 +25,7 @@ export async function communityExternalTalks(
   database: D1Database,
   communityId: number,
   hostedKeys: readonly string[],
+  viewer: string | null,
 ) {
   const rows = await drizzle(database).all(sql`
     WITH local_keys(key) AS (
@@ -40,10 +42,11 @@ export async function communityExternalTalks(
       UNION SELECT rtrim(key, '/') FROM local_keys WHERE key LIKE 'https://%/' AND instr(substr(key, 9, length(key) - 9), '/') = 0
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
-    SELECT ${communityTalkKey} AS key, external_talks.id, CASE WHEN external_talks.community_id = ${communityId} THEN external_talks.id END AS localId,
+    SELECT ${communityTalkKey} AS key, external_talks.id, admins.community_id AS managedCommunityId, external_talks.player_url AS playerUrl,
       external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.presenter_post_url AS presenterPostUrl, external_talks.created_at AS createdAt
     FROM external_talks
+    LEFT JOIN community_admins admins ON admins.community_id = external_talks.community_id AND admins.user_id = ${viewer}
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
       AND ${visibleStoredTalk(communityTalkKey)}

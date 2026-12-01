@@ -20,24 +20,38 @@ const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority}
 export const meetingInCommunity = (
   communityId: number | AnyColumn,
   host: string | SQL<string>,
-  key: SQL<string>,
-) =>
-  sql`(EXISTS (SELECT 1 FROM ${communityLinks}
+  ...meetingKeys: [SQL<string>, ...SQL<string>[]]
+) => {
+  const keys = sql.join(meetingKeys, sql`, `)
+  return sql`(EXISTS (SELECT 1 FROM ${communityLinks}
     LEFT JOIN ${communityFeedEvents} ON ${communityFeedEvents.link_id} = ${communityLinks.id}
     WHERE ${communityLinks.community_id} = ${communityId}
-      AND (${communityLinks.host} = ${host} OR ${communityFeedEvents.event_key} = ${key}))
-    OR EXISTS (SELECT 1 FROM ${events} WHERE ${events.key} = ${key} AND ${inCommunity(communityId)})
+      AND (${communityLinks.host} = ${host} OR ${communityFeedEvents.event_key} IN (${keys})))
+    OR EXISTS (SELECT 1 FROM ${events} WHERE ${events.key} IN (${keys}) AND ${inCommunity(communityId)})
     OR EXISTS (SELECT 1 FROM ${relatedLinks} JOIN ${communityLinks}
       ON ${relatedLinks.link_host} = ${communityLinks.host}
-      WHERE ${communityLinks.community_id} = ${communityId} AND ${relatedLinks.gather_key} = ${key}
+      WHERE ${communityLinks.community_id} = ${communityId} AND ${relatedLinks.gather_key} IN (${keys})
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} WHERE ${relatedLinkEvents.link_id} = ${relatedLinks.id})
         AND ${onPublicDeck(relatedLinks.id)}))`
+}
+
+// Stored root gathering keys omit the final slash; root event keys include it.
+const otherRootKey = (key: SQL<string>) => sql<string>`CASE
+  WHEN instr(${key}, '?') > 0 OR instr(${key}, '#') > 0 THEN NULL
+  WHEN instr(substr(${key}, 9), '/') = 0 THEN ${key} || '/'
+  WHEN ${key} LIKE 'https://%/' AND instr(substr(${key}, 9, length(${key}) - 9), '/') = 0 THEN rtrim(${key}, '/')
+END`
 
 /** The public row must be visible and its originating community must still hold the meeting. */
 export const visibleStoredTalk = (key: SQL<string>) =>
   and(
     isNull(externalTalks.hidden_at),
-    meetingInCommunity(externalTalks.community_id, meetingHost, key),
+    meetingInCommunity(
+      externalTalks.community_id,
+      meetingHost,
+      key,
+      otherRootKey(key),
+    ),
   )
 
 // The community tab groups a stored row under its Luma name or its original gathering key.

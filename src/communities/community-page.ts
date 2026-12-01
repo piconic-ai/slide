@@ -1,7 +1,7 @@
 import { html } from 'hono/html'
-import { externalTalkRows } from './external-talk-rows'
+import { externalTalkRows, type ShownExternalTalk } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
-import { externalAddLink, externalEditLink } from './external-talk-page'
+import { externalAddLink } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -38,6 +38,7 @@ const text = messages({
     followers: 'フォロワー',
     talks: (count: number) => `スライド ${count} 本`,
     external: (count: number) => `外部のスライド ${count} 本`,
+    allExternal: 'リンクページですべて見る',
     more: (count: number) => `ほか ${count} 本`,
     region: (name: string) => `${name} のスライド`,
     previous: '前のスライド',
@@ -47,6 +48,7 @@ const text = messages({
     luma: 'Luma のカレンダー',
   },
   en: {
+    allExternal: 'View all on the gathering page',
     cover: (name: string) => `Cover image of ${name}`,
     edit: 'Edit community',
     tabs: 'Community lists',
@@ -186,10 +188,14 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
  * CAROUSEL_TALKS, then "n more" to that page. The buttons that send them
  * stay hidden until the page's script finds the row wider than its frame.
  */
+type ShownMeeting = Omit<CommunityLink, 'externalTalks'> & {
+  externalTalkCount: number
+  externalTalks: readonly ShownExternalTalk[]
+}
 function linkRow(
-  event: CommunityLink,
+  event: ShownMeeting,
   index: number,
-  adminCommunity: number | null,
+  returnTo: string,
   contentBase: URL | null,
   lang: Lang,
 ) {
@@ -246,9 +252,10 @@ function linkRow(
     ${
       event.externalTalks.length
         ? html`<p class="community-event-count">
-              ${t.external(event.externalTalks.length)}
+              ${t.external(event.externalTalkCount)}
             </p>
-            ${externalTalkRows(event.externalTalks, lang, (talk) => (adminCommunity && talk.localId ? externalEditLink(adminCommunity, talk.localId, lang) : ''))}`
+            ${externalTalkRows(event.externalTalks, lang, returnTo)}
+            ${event.externalTalkCount > event.externalTalks.length && html`<p><a href="${href}#external-talks">${t.allExternal}</a></p>`}`
         : ''
     }
   </section>`
@@ -256,14 +263,14 @@ function linkRow(
 
 /** What the open tab of a community's page lists. */
 export type CommunityTabView =
-  | Readonly<{ kind: 'links'; links: readonly CommunityLink[] }>
+  | Readonly<{ kind: 'links'; links: readonly ShownMeeting[] }>
   | Readonly<{ kind: 'slides'; slides: readonly CommunityTalk[] }>
   /** The followers, which the work on following lists. */
   | Readonly<{ kind: 'followers'; list: ReturnType<typeof html> | string }>
 
 function tabBody(
   view: CommunityTabView,
-  adminCommunity: number | null,
+  returnTo: string,
   contentBase: URL | null,
   lang: Lang,
 ) {
@@ -272,7 +279,7 @@ function tabBody(
     case 'links':
       return view.links.length === 0
         ? html`<p class="empty">${t.noLinks}</p>`
-        : html`${view.links.map((link, index) => linkRow(link, index, adminCommunity, contentBase, lang))}`
+        : html`${view.links.map((link, index) => linkRow(link, index, returnTo, contentBase, lang))}`
     case 'slides':
       return view.slides.length === 0
         ? html`<p class="empty">${t.noSlides}</p>`
@@ -307,7 +314,7 @@ export function communityPageBody(
       ${communityHead(input.community, input.reader, lang)}
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
       ${input.view.kind === 'links' && input.reader.admin ? externalAddLink(input.community.id, lang) : ''}
-      ${tabBody(input.view, input.reader.admin ? input.community.id : null, input.contentBase, lang)}
+      ${tabBody(input.view, profilePath(input.community.handle), input.contentBase, lang)}
       ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
     </div>`
 }

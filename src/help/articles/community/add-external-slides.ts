@@ -45,6 +45,10 @@ export default defineArticle({
           URL
           を添えて、各資料の題名を配布元に合わせて直すよう頼めます。発表者名、プレイヤー、掲載順、通報は引き継がれます。題名を確認できない資料があれば、エージェントからお知らせします。
         </p>
+        <h2>掲載を手直しする</h2>
+        <p>
+          回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」で題名や発表者名などを直して保存できます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「リンクページですべて見る」から開けます。
+        </p>
         <h2>回のページで見る</h2>
         <p>
           Docswell の資料では、対応する公開 URL
@@ -93,6 +97,14 @@ export default defineArticle({
           When you save a post URL, readers can open the presenter’s post from
           the slide’s row. To change the link later, edit the slide and replace
           the URL. Clear the field and save to remove the link.
+        </p>
+        <h2>Correct or remove a listed slide</h2>
+        <p>
+          On the gathering page or the community’s Links tab, open the slide’s
+          “⋯” menu. Choose “Edit” to correct its details or “Delete” to review
+          its title and remove the listing. Each gathering shows its first three
+          external slides on the community page. Choose “View all on the
+          gathering page” to see the rest.
         </p>
         <h2>Ask an agent to add slides or correct titles</h2>
         <p>

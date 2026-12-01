@@ -7,7 +7,7 @@ import {
   communityTalkKey,
   visibleStoredTalk,
 } from './external-membership-store'
-import { readableMeetingTalk } from './external-talk-input'
+import { externalHttpUrl, readableMeetingTalk } from './external-talk-input'
 
 /** A row can remain on either public surface as the gathering's key changes. */
 export function publicExternalTalkQuery(
@@ -23,6 +23,9 @@ export function publicExternalTalkQuery(
   return drizzle(database)
     .select({
       id: externalTalks.id,
+      communityId: externalTalks.community_id,
+      presenter: externalTalks.presenter,
+      presenterPostUrl: externalTalks.presenter_post_url,
       title: externalTalks.title,
       url: externalTalks.url,
       meetingUrl: externalTalks.meeting_url,
@@ -57,6 +60,11 @@ export async function readPublicExternalTalk(database: D1Database, id: number) {
   if (page?.kind !== 'address') return null
   const talk = await publicExternalTalkQuery(database, page.url, id).get()
   return talk && readableMeetingTalk(talk)
-    ? { ...talk, pageUrl: page.url }
+    ? {
+        ...talk,
+        presenterPostUrl:
+          talk.presenterPostUrl && externalHttpUrl(talk.presenterPostUrl),
+        pageUrl: page.url,
+      }
     : null
 }
