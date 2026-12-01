@@ -373,9 +373,12 @@ test('F35-AC37: Given an address, When it is used just before and just after its
   vi.setSystemTime(expires)
   const after = await fetchUrl(url)
   expect(after.status).toBe(410)
-  const body = await after.text()
-  expect(body).toContain('get with object "slide_files"')
-  expect(body).not.toContain(url.split('/').at(-1)!)
+  const body = await after.json()
+  expect(body).toMatchObject({
+    error: 'expired',
+    message: expect.stringContaining('get with object "slide_files"'),
+  })
+  expect(JSON.stringify(body)).not.toContain(url.split('/').at(-1)!)
   expect(after.headers.get('Cache-Control')).toContain('no-store')
 })
 
