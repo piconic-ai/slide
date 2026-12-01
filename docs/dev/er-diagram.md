@@ -219,11 +219,12 @@ erDiagram
         TEXT code_challenge
         INTEGER expires_at
         TEXT scope
+        TEXT previous_grant_id
     }
     mcp_grants {
         TEXT id PK
-        TEXT client_id FK
-        TEXT owner_user_id FK
+        TEXT client_id FK, UK "unique: client_id + owner_user_id"
+        TEXT owner_user_id FK, UK "unique: client_id + owner_user_id"
         TEXT access_token_hash UK
         INTEGER access_expires_at
         TEXT refresh_token_hash UK

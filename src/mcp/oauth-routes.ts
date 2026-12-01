@@ -185,10 +185,11 @@ async function grant(
     return null
   const id = crypto.randomUUID()
   const tokens = await newTokens(id, at)
-  await insertGrant(
+  const saved = await insertGrant(
     database,
     {
       id,
+      previousGrantId: code.previousGrantId,
       clientId: code.clientId,
       ownerUserId: code.ownerUserId,
       scopes: code.scopes,
@@ -196,7 +197,7 @@ async function grant(
     tokens.hashes,
     at,
   )
-  return { ...tokens, scopes: code.scopes }
+  return saved ? { ...tokens, scopes: code.scopes } : null
 }
 
 /** The posted form's fields, or null when the body is not a small form. */

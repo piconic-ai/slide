@@ -2,10 +2,15 @@ import { SERVICE_NAME } from '../site/service'
 import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { PLAIN_PAGE_POLICY } from '../site/shell'
-import { fieldsOf, type AuthorizationRequest } from './authorization'
+import {
+  consentScopes,
+  fieldsOf,
+  type AuthorizationRequest,
+} from './authorization'
 import { isLoopback } from './client-registration'
 import { AUTHORIZE_PATH } from './oauth-metadata'
 import { scopeText, type Scope } from './scope'
+import type { PreviousGrant } from './oauth-store'
 import { frameHelpLink } from '../help/frame-links'
 
 /**
@@ -15,6 +20,7 @@ import { frameHelpLink } from '../help/frame-links'
  * what it never listed.
  */
 export const SHOWN_SCOPE_FIELD = 'shown_scope'
+export const PREVIOUS_GRANT_FIELD = 'previous_grant'
 
 const text = messages({
   ja: {
@@ -118,12 +124,13 @@ export const consentPolicy = (redirectUri: string) =>
  */
 export function consentBody(
   request: AuthorizationRequest,
-  previous: readonly Scope[],
+  previous: PreviousGrant | null,
   login: string,
   lang: Lang,
 ) {
   const t = text[lang]
   const target = new URL(request.redirectUri)
+  const previousScopes = previous?.scopes ?? []
   const labels: Record<Scope, string> = {
     'slides:upload': t.mayPut,
     'slides:export': t.mayExport,
@@ -138,13 +145,10 @@ export function consentBody(
       : ''
   return html`<h1>${t.heading}</h1>
     ${group(
-      previous.length ? t.additional : t.can,
-      request.scopes.filter((scope) => !previous.includes(scope)),
+      previous ? t.additional : t.can,
+      request.scopes.filter((scope) => !previousScopes.includes(scope)),
     )}
-    ${group(
-      t.previous,
-      request.scopes.filter((scope) => previous.includes(scope)),
-    )}
+    ${group(t.previous, previousScopes)}
     <p>${t.cannot}</p>
     ${frameHelpLink('agent-consent', lang)}
     <p>
@@ -162,7 +166,12 @@ export function consentBody(
       <input
         type="hidden"
         name="${SHOWN_SCOPE_FIELD}"
-        value="${scopeText(request.scopes)}"
+        value="${scopeText(consentScopes(request, previousScopes))}"
+      />
+      <input
+        type="hidden"
+        name="${PREVIOUS_GRANT_FIELD}"
+        value="${previous?.id ?? ''}"
       />
       ${Object.entries(fieldsOf(request)).map(
         ([name, value]) =>

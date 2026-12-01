@@ -76,6 +76,16 @@ export type AuthorizationRequest = Readonly<{
   state: string | null
 }>
 
+/** The full set the consent screen lists, in the order used for token scopes. */
+export function consentScopes(
+  request: AuthorizationRequest,
+  previous: readonly Scope[],
+) {
+  return SCOPES.filter(
+    (scope) => request.scopes.includes(scope) || previous.includes(scope),
+  )
+}
+
 /** What is wrong with a request whose client and redirect URI are known. */
 export type RequestError =
   | 'invalid_request'

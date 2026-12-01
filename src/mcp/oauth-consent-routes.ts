@@ -10,6 +10,7 @@ import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import {
   answerUrl,
   checkAuthorization,
+  consentScopes,
   CODE_SECONDS,
   fieldsOf,
   hashToken,
@@ -24,10 +25,16 @@ import {
   consentPolicy,
   consentTitle,
   SHOWN_SCOPE_FIELD,
+  PREVIOUS_GRANT_FIELD,
   type ConsentFailure,
 } from './oauth-consent-pages'
 import { AUTHORIZE_PATH, issuerOf, mcpResource } from './oauth-metadata'
-import { insertCode, previouslyGrantedScopes, readClient } from './oauth-store'
+import {
+  insertCode,
+  previousGrant,
+  readClient,
+  type PreviousGrant,
+} from './oauth-store'
 import { scopeText } from './scope'
 
 type C = Context<{ Bindings: Env }>
@@ -123,26 +130,27 @@ oauthConsentRoutes.get(AUTHORIZE_PATH, async (c) => {
   if (decision.kind === 'untrusted') return failed(c, decision.reason)
   const owner = await currentOwner(c)
   if (!owner) return signInFirst(c, decision.request)
-  return consentPage(c, decision.request, owner)
+  const previous = await previousGrant(
+    c.env.DB,
+    decision.request.clientId,
+    owner.userId,
+    now(),
+  )
+  return consentPage(c, decision.request, owner, previous)
 })
 
 /** The page that asks the author, with the permissions it lists. */
-async function consentPage(c: C, request: AuthorizationRequest, owner: Owner) {
+function consentPage(
+  c: C,
+  request: AuthorizationRequest,
+  owner: Owner,
+  previous: PreviousGrant | null,
+) {
   const lang = langOf(c)
   return renderPage(
     c,
     consentTitle(lang),
-    consentBody(
-      request,
-      await previouslyGrantedScopes(
-        c.env.DB,
-        request.clientId,
-        owner.userId,
-        now(),
-      ),
-      owner.login,
-      lang,
-    ),
+    consentBody(request, previous, owner.login, lang),
     200,
     consentPolicy(request.redirectUri),
     'narrow',
@@ -180,16 +188,27 @@ oauthConsentRoutes.post(AUTHORIZE_PATH, csrf(), async (c) => {
     })
   // What the author answered is what their page listed. A page opened
   // before the list changed (or one that never said) asks again.
-  if (fields[SHOWN_SCOPE_FIELD] !== scopeText(request.scopes))
-    return consentPage(c, request, owner)
+  const previous = await previousGrant(
+    c.env.DB,
+    request.clientId,
+    owner.userId,
+    now(),
+  )
+  const scopes = consentScopes(request, previous?.scopes ?? [])
+  if (
+    fields[SHOWN_SCOPE_FIELD] !== scopeText(scopes) ||
+    (fields[PREVIOUS_GRANT_FIELD] ?? '') !== (previous?.id ?? '')
+  )
+    return consentPage(c, request, owner, previous)
   const code = tokenOf(crypto.getRandomValues(new Uint8Array(32)))
   await insertCode(c.env.DB, {
     codeHash: await hashToken(code),
+    previousGrantId: previous?.id ?? null,
     clientId: request.clientId,
     ownerUserId: owner.userId,
     redirectUri: request.redirectUri,
     codeChallenge: request.codeChallenge,
-    scopes: request.scopes,
+    scopes,
     expiresAt: now() + CODE_SECONDS,
   })
   return answer(c, request.redirectUri, request.state, { code })
