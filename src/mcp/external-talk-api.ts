@@ -26,12 +26,12 @@ import { refusalResult, toolResult, type ToolResult } from './tools'
 type ToolContext = Readonly<{ env: Env; ownerUserId: string }>
 
 const reasons = {
-  forbidden: 'You are not an administrator of this community.',
+  not_community_admin: 'You are not an administrator of this community.',
   meetingUrl: 'Enter a gathering URL that matches a link for this community.',
-  url: 'Enter an HTTP or HTTPS slide URL without a username or password.',
+  slideUrl: 'Enter an HTTP or HTTPS slide URL without a username or password.',
   title: 'Enter a title of 1 to 100 characters.',
   presenter: 'Use up to 50 characters for the presenter.',
-  presenterPostUrl:
+  announcementUrl:
     'Enter an HTTP or HTTPS URL for the presenter’s post without a username or password.',
   duplicate: 'This gathering already has that slide URL.',
   full: 'This gathering already has 100 external slides.',
@@ -198,12 +198,17 @@ export async function addTalk(
   })
   if (result.kind === 'duplicate' && args.gatheringUrl !== undefined)
     return toolResult({ alreadyListed: true })
-  return result.kind === 'added'
-    ? toolResult({ listingId: result.id })
-    : refusalResult(
-        result.kind === 'forbidden' ? 'not_community_admin' : result.kind,
-        reasons[result.kind],
-      )
+  if (result.kind === 'added') return toolResult({ listingId: result.id })
+  switch (result.kind) {
+    case 'forbidden':
+      return refusalResult('not_community_admin', reasons.not_community_admin)
+    case 'url':
+      return refusalResult('slideUrl', reasons.slideUrl)
+    case 'presenterPostUrl':
+      return refusalResult('announcementUrl', reasons.announcementUrl)
+    default:
+      return refusalResult(result.kind, reasons[result.kind])
+  }
 }
 
 type ListingRow = Pick<
@@ -296,7 +301,7 @@ function listingMetadata(changes: ListingChanges): MeetingTalkEdit | Refusal {
       : announcement
   if (typeof announcement === 'string' && !presenterPostUrl)
     return {
-      reply: refusalResult('presenterPostUrl', reasons.presenterPostUrl),
+      reply: refusalResult('announcementUrl', reasons.announcementUrl),
     }
   return { title, presenterPostUrl }
 }
@@ -310,7 +315,7 @@ async function correctListedSource(
   const { expectedSlideUrl, changes } = args
   const url = changes.slideUrl && externalHttpUrl(changes.slideUrl)
   if (!url || !expectedSlideUrl || !externalHttpUrl(expectedSlideUrl))
-    return refusalResult('url', reasons.url)
+    return refusalResult('slideUrl', reasons.slideUrl)
   const player =
     changes.playerUrl === undefined
       ? null
