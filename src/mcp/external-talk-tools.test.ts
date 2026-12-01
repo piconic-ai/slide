@@ -34,7 +34,7 @@ const meeting = {
 }
 const slide = {
   ...meeting,
-  url: 'https://speakerdeck.com/speaker/intro',
+  slideUrl: 'https://speakerdeck.com/speaker/intro',
   title: 'Intro',
   presenter: 'A',
   playerUrl: 'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef',
@@ -73,45 +73,67 @@ afterAll(async () => {
 
 const db = drizzle(database)
 const add = async (fields: Record<string, unknown> = {}) =>
-  (await callTool(client, 'add_external_talk', { ...slide, ...fields })).data
+  (
+    await callTool(client, 'save', {
+      object: 'external_talk_listing',
+      ...slide,
+      ...fields,
+    })
+  ).data
 const list = async (fields: Record<string, unknown> = {}) =>
-  (await callTool(client, 'list_external_talks', { ...meeting, ...fields }))
-    .data.talks
-const remove = async (communityId: number, talkId: unknown) =>
-  (await callTool(client, 'remove_external_talk', { communityId, talkId })).data
-const updateUrl = (args: Record<string, unknown>) =>
-  callTool(client, 'update_external_talk_url', args)
+  (
+    await callTool(client, 'get', {
+      object: 'external_talk_listing',
+      ...meeting,
+      ...fields,
+    })
+  ).data.talks
+const remove = async (communityId: number, listingId: unknown) =>
+  (
+    await callTool(client, 'remove', {
+      object: 'external_talk_listing',
+      communityId,
+      listingId,
+    })
+  ).data
+const updateListing = (args: Record<string, unknown>) =>
+  callTool(client, 'save', { object: 'external_talk_listing', ...args })
 
 const byPage = (rest: string, fields: Record<string, unknown> = {}) =>
-  callTool(client, 'add_external_talk', {
+  callTool(client, 'save', {
+    object: 'external_talk_listing',
     gatheringUrl: TEST_ORIGIN + '/link/' + rest,
-    url: slide.url,
+    slideUrl: slide.slideUrl,
     title: slide.title,
     ...fields,
   })
 
 test('F46-AC23 F46-AC15: Given a community admin, When the agent adds, lists and removes an external slide, Then only the originating community can manage it', async () => {
-  const { id } = await add()
+  const { listingId: id } = await add()
   expect(id).toEqual(expect.any(Number))
   expect(await list()).toEqual([
     {
-      id,
-      url: slide.url,
+      listingId: id,
+      slideUrl: slide.slideUrl,
       title: 'Intro',
       presenter: 'A',
       playerUrl: slide.playerUrl,
-      presenterPostUrl: null,
+      announcementUrl: null,
     },
   ])
   expect(await list({ communityId: 2 })).toEqual([])
   expect((await remove(2, id)).error).toBe('unknown_external_talk')
-  expect((await add({ url: slide.url + '#page' })).error).toBe('duplicate')
+  expect((await add({ slideUrl: slide.slideUrl + '#page' })).error).toBe(
+    'duplicate',
+  )
   expect(await remove(1, id)).toEqual({ removed: true })
   expect(await list()).toEqual([])
 })
 
 test('F46-AC23: Given a reported external slide, When its administrator removes it, Then the agent confirms removal', async () => {
-  const { id } = await add({ url: 'https://slides.example/reported' })
+  const { listingId: id } = await add({
+    slideUrl: 'https://slides.example/reported',
+  })
   const target = { id: Number(id), pageUrl: meeting.meetingUrl }
   expect(
     await saveExternalReport(
@@ -140,31 +162,37 @@ test('F46-AC23: Given a hidden external slide, When its administrator resubmits,
     deckId: 'hidden-meeting',
     url: meeting.meetingUrl,
   })
-  const { id } = await add({ url })
+  const { listingId: id } = await add({ slideUrl: url })
   await db
     .update(externalTalks)
     .set({ hidden_at: 100 })
     .where(eq(externalTalks.id, Number(id)))
   expect(await list()).toEqual([])
   expect(
-    (await byPage('connpass.com/event/123/', { url, title: 'New title' })).data,
+    (
+      await byPage('connpass.com/event/123/', {
+        slideUrl: url,
+        title: 'New title',
+      })
+    ).data,
   ).toEqual({ alreadyListed: true })
   expect(
     (
-      await callTool(client, 'update_external_talk_title', {
+      await callTool(client, 'save', {
+        object: 'external_talk_listing',
         gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
-        talkId: id,
-        title: 'Updated',
+        listingId: id,
+        changes: { title: 'Updated' },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
   expect(
     (
-      await updateUrl({
+      await updateListing({
         gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
-        talkId: id,
-        currentUrl: url,
-        url: slide.url,
+        listingId: id,
+        expectedSlideUrl: url,
+        changes: { slideUrl: slide.slideUrl },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
@@ -191,7 +219,7 @@ test.each(['gathering', 'community'])(
     })
     const original = surface === 'gathering' ? www : bare
     const args = { communityId, meetingUrl: bare }
-    const { id } = await add({ communityId, meetingUrl: original })
+    const { listingId: id } = await add({ communityId, meetingUrl: original })
     if (surface === 'community') {
       await seedPublic(database, 'article', 100, 'Community article')
       await seedTalkLink(database, {
@@ -203,7 +231,9 @@ test.each(['gathering', 'community'])(
     await seedPublic(database, surface, 100, 'Gathering')
     await seedTalkLink(database, { deckId: surface, url: bare })
     await db.delete(communityLinks).where(eq(communityLinks.url, original))
-    expect(await list(args)).toEqual([expect.objectContaining({ id })])
+    expect(await list(args)).toEqual([
+      expect.objectContaining({ listingId: id }),
+    ])
     expect((await remove(communityId, id)).removed).toBe(true)
   },
 )
@@ -214,20 +244,20 @@ test('F46-AC26: Given a reader page with one of 18 slides already listed, When a
     { length: 18 },
     (_, i) => 'https://slides.example/series/' + i,
   )
-  await add({ meetingUrl, url: urls[0], title: 'Original' })
+  await add({ meetingUrl, slideUrl: urls[0], title: 'Original' })
   for (const [i, url] of urls.entries()) {
     const reply = await byPage('connpass.com/event/426/', {
-      url: url + '#page',
+      slideUrl: url + '#page',
     })
     expect(reply.isError).toBe(false)
     expect(reply.data).toEqual(
-      i === 0 ? { alreadyListed: true } : { id: expect.any(Number) },
+      i === 0 ? { alreadyListed: true } : { listingId: expect.any(Number) },
     )
   }
   const rows = await list({ meetingUrl })
   expect(rows).toHaveLength(18)
   expect(rows).toContainEqual(
-    expect.objectContaining({ url: urls[0], title: 'Original' }),
+    expect.objectContaining({ slideUrl: urls[0], title: 'Original' }),
   )
 })
 
@@ -239,11 +269,11 @@ test('F46-AC26: Given eligible communities with the same name, When choosing by 
   const previous = await add({
     communityId: 2,
     meetingUrl: second,
-    url: slide.url + '-2',
+    slideUrl: slide.slideUrl + '-2',
   })
-  const extra = { url: slide.url + '-3' }
+  const extra = { slideUrl: slide.slideUrl + '-3' }
   const tool = (await client.listTools()).tools.find(
-    ({ name }) => name === 'add_external_talk',
+    ({ name }) => name === 'get',
   )
   expect(tool?.description).toContain('@handle')
   const choice = await byPage(rest, extra)
@@ -263,43 +293,50 @@ test('F46-AC26: Given eligible communities with the same name, When choosing by 
   expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(1)
   const gatheringUrl = TEST_ORIGIN + '/link/' + rest
   expect(
-    (await callTool(client, 'list_external_talks', { gatheringUrl })).data,
+    (
+      await callTool(client, 'get', {
+        object: 'external_talk_listing',
+        gatheringUrl,
+      })
+    ).data,
   ).toEqual(choice.data)
   expect(
     (
-      await callTool(client, 'list_external_talks', {
+      await callTool(client, 'get', {
+        object: 'external_talk_listing',
         gatheringUrl,
         communityId: 2,
       })
     ).data.talks,
-  ).toEqual([expect.objectContaining({ id: previous.id })])
+  ).toEqual([expect.objectContaining({ listingId: previous.listingId })])
   expect(
     (
-      await callTool(client, 'update_external_talk_title', {
+      await callTool(client, 'save', {
+        object: 'external_talk_listing',
         gatheringUrl,
         communityId: 1,
-        talkId: previous.id,
-        title: 'Wrong community',
+        listingId: previous.listingId,
+        changes: { title: 'Wrong community' },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
   expect(
     (
-      await updateUrl({
+      await updateListing({
         gatheringUrl,
         communityId: 1,
-        talkId: previous.id,
-        currentUrl: slide.url + '-2',
-        url: slide.url,
+        listingId: previous.listingId,
+        expectedSlideUrl: slide.slideUrl + '-2',
+        changes: { slideUrl: slide.slideUrl },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
   const added = await byPage(rest, { communityId: 2, ...extra })
-  expect(added.data.id).toEqual(expect.any(Number))
+  expect(added.data.listingId).toEqual(expect.any(Number))
   expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(2)
   expect(await list({ meetingUrl: first })).toHaveLength(1)
-  await remove(2, previous.id)
-  await remove(2, added.data.id)
+  await remove(2, previous.listingId)
+  await remove(2, added.data.listingId)
   expect((await byPage(rest, { communityId: 2, ...extra })).data.error).toBe(
     'not_community_admin',
   )
@@ -321,8 +358,8 @@ test('F46-AC26: Given a reader page URL, When it is invalid, missing, or has no 
       await byPage('connpass.com/event/426/', {
         meetingUrl: meeting.meetingUrl,
       })
-    ).data.error,
-  ).toBe('invalid_destination')
+    ).isError,
+  ).toBe(true)
   expect((await byPage('missing.example/nothing')).data.error).toBe(
     'gathering_not_found',
   )
@@ -358,11 +395,11 @@ test('F46-AC26: Given a Luma ID linked to a named event, When the agent submits 
   })
   await add({ meetingUrl })
   const added = await byPage('lu.ma/event/evt-AbC123', {
-    url: 'https://slides.example/luma',
+    slideUrl: 'https://slides.example/luma',
   })
-  expect(added.data).toEqual({ id: expect.any(Number) })
+  expect(added.data).toEqual({ listingId: expect.any(Number) })
   expect(await list({ meetingUrl })).toContainEqual(
-    expect.objectContaining({ id: added.data.id }),
+    expect.objectContaining({ listingId: added.data.listingId }),
   )
 })
 
@@ -376,68 +413,72 @@ test('F46-AC26: Given distinct gathered and event pages at bare and www hosts, W
   await add({ communityId: 24, meetingUrl: written })
   await seedPublic(database, 'alias-event', 101, 'Separate event')
   await seedTalkLink(database, { deckId: 'alias-event', url: written })
-  const fields = { url: 'https://slides.example/alias' }
+  const fields = { slideUrl: 'https://slides.example/alias' }
   const gathered = await byPage('alias.example/conf', fields)
   const event = await byPage('www.alias.example/conf', fields)
-  expect(gathered.data.id).toEqual(expect.any(Number))
-  expect(event.data.id).toEqual(expect.any(Number))
-  expect(event.data.id).not.toEqual(gathered.data.id)
+  expect(gathered.data.listingId).toEqual(expect.any(Number))
+  expect(event.data.listingId).toEqual(expect.any(Number))
+  expect(event.data.listingId).not.toEqual(gathered.data.listingId)
   const gatheredUrl = TEST_ORIGIN + '/link/alias.example/conf'
   const eventUrl = TEST_ORIGIN + '/link/www.alias.example/conf'
   expect(
     (
-      await callTool(client, 'list_external_talks', {
+      await callTool(client, 'get', {
+        object: 'external_talk_listing',
         gatheringUrl: gatheredUrl,
       })
     ).data.talks,
   ).toEqual([
-    expect.objectContaining({ url: slide.url }),
-    expect.objectContaining({ id: gathered.data.id }),
+    expect.objectContaining({ slideUrl: slide.slideUrl }),
+    expect.objectContaining({ listingId: gathered.data.listingId }),
   ])
   expect(
-    (await callTool(client, 'list_external_talks', { gatheringUrl: eventUrl }))
-      .data.talks,
-  ).toEqual([expect.objectContaining({ id: event.data.id })])
+    (
+      await callTool(client, 'get', {
+        object: 'external_talk_listing',
+        gatheringUrl: eventUrl,
+      })
+    ).data.talks,
+  ).toEqual([expect.objectContaining({ listingId: event.data.listingId })])
   expect(
     (
-      await callTool(client, 'update_external_talk_title', {
+      await callTool(client, 'save', {
+        object: 'external_talk_listing',
         gatheringUrl: gatheredUrl,
-        talkId: event.data.id,
-        title: 'Wrong page',
+        listingId: event.data.listingId,
+        changes: { title: 'Wrong page' },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
   expect(
     (
-      await updateUrl({
+      await updateListing({
         gatheringUrl: gatheredUrl,
-        talkId: event.data.id,
-        currentUrl: fields.url,
-        url: slide.url,
+        listingId: event.data.listingId,
+        expectedSlideUrl: fields.slideUrl,
+        changes: { slideUrl: slide.slideUrl },
       })
     ).data.error,
   ).toBe('unknown_external_talk')
   expect(
     (
-      await callTool(client, 'update_external_talk_title', {
+      await callTool(client, 'save', {
+        object: 'external_talk_listing',
         gatheringUrl: gatheredUrl,
-        talkId: gathered.data.id,
-        title: 'Gathered title',
+        listingId: gathered.data.listingId,
+        changes: { title: 'Gathered title' },
       })
     ).data,
   ).toEqual({ updated: true })
   expect(await list({ communityId: 24, meetingUrl: written })).toEqual([
-    expect.objectContaining({ id: event.data.id }),
+    expect.objectContaining({ listingId: event.data.listingId }),
   ])
 })
 
 test('F46-AC27: Given the agent handshake and tool list, When preparing an addition or correction, Then both direct it to verify titles at the source and skip unverifiable ones', async () => {
   const { tools } = await client.listTools()
-  const writing = ['add_external_talk', 'update_external_talk_title']
-  const descriptions = writing.map(
-    (name) => tools.find((tool) => tool.name === name)?.description,
-  )
-  for (const text of [client.getInstructions(), ...descriptions]) {
+  const save = tools.find((tool) => tool.name === 'save')
+  for (const text of [client.getInstructions(), save?.description]) {
     expect(text).toMatch(/original distribution page/i)
     expect(text).toMatch(/skip|leave the row unchanged/i)
     expect(text).toMatch(/tell the author|report its URL to the author/i)
@@ -447,16 +488,16 @@ test('F46-AC27: Given the agent handshake and tool list, When preparing an addit
 test('F46-AC28: Given a reported row with a placeholder title, When the agent corrects it from the reader page, Then only its title changes', async () => {
   const meetingUrl = 'https://study.connpass.com/event/481/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/481/'
-  const presenterPostUrl = 'https://speaker.example/posts/481'
+  const announcementUrl = 'https://speaker.example/posts/481'
   expect(
-    (await add({ meetingUrl, presenterPostUrl: 'javascript:alert(1)' })).error,
-  ).toBe('presenterPostUrl')
-  const { id } = await add({
+    (await add({ meetingUrl, announcementUrl: 'javascript:alert(1)' })).error,
+  ).toBe('announcementUrl')
+  const { listingId: id } = await add({
     meetingUrl,
     title: 'Sansan 登壇資料',
-    presenterPostUrl,
+    announcementUrl,
   })
-  await add({ meetingUrl, url: slide.url + '-second' })
+  await add({ meetingUrl, slideUrl: slide.slideUrl + '-second' })
   const title = '意思決定の構造を読み解く コードリーディング技法'
   expect(
     await saveExternalReport(
@@ -480,16 +521,25 @@ test('F46-AC28: Given a reported row with a placeholder title, When the agent co
       .from(externalTalkReports)
       .where(eq(externalTalkReports.talk_id, Number(id)))
   const beforeReports = await reports()
-  const result = await callTool(client, 'list_external_talks', { gatheringUrl })
+  const result = await callTool(client, 'get', {
+    object: 'external_talk_listing',
+    gatheringUrl,
+  })
   expect(result.data.talks).toMatchObject([
-    { id, title: 'Sansan 登壇資料', url: slide.url, presenterPostUrl },
+    {
+      listingId: id,
+      title: 'Sansan 登壇資料',
+      slideUrl: slide.slideUrl,
+      announcementUrl,
+    },
     { title: slide.title },
   ])
   const update = (title: string) =>
-    callTool(client, 'update_external_talk_title', {
+    callTool(client, 'save', {
+      object: 'external_talk_listing',
       gatheringUrl,
-      talkId: id,
-      title,
+      listingId: id,
+      changes: { title },
     })
   for (const invalid of [' ', '😀'.repeat(101)])
     expect((await update(invalid)).data.error).toBe('title')
@@ -501,8 +551,8 @@ test('F46-AC28: Given a reported row with a placeholder title, When the agent co
 test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces or explicitly clears its announcement, Then only the post link changes', async () => {
   const meetingUrl = 'https://study.connpass.com/event/489/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/489'
-  const { id } = await add({ meetingUrl })
-  const other = await add({ meetingUrl, url: slide.url + '-other' })
+  const { listingId: id } = await add({ meetingUrl })
+  const other = await add({ meetingUrl, slideUrl: slide.slideUrl + '-other' })
   const first = 'https://speaker.example/posts/1'
   const next = 'https://speaker.example/posts/2'
   expect(
@@ -527,10 +577,14 @@ test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces
       .where(eq(externalTalkReports.talk_id, Number(id)))
   const before = await rows()
   const originalReports = await reports()
-  const tool = 'update_external_talk_presenter_post_url'
-  const target = { gatheringUrl, talkId: id }
-  const update = (presenterPostUrl: string | null) =>
-    callTool(client, tool, { ...target, presenterPostUrl })
+  const tool = 'save'
+  const target = {
+    object: 'external_talk_listing',
+    gatheringUrl,
+    listingId: id,
+  }
+  const update = (announcementUrl: string | null) =>
+    callTool(client, tool, { ...target, changes: { announcementUrl } })
   expect((await update(first)).data).toEqual({ updated: true })
   expect((await callTool(client, tool, target)).isError).toBe(true)
   for (const invalid of [
@@ -540,7 +594,7 @@ test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces
     'javascript:alert(1)',
     'https://user:password@speaker.example/',
   ])
-    expect((await update(invalid)).data.error).toBe('presenterPostUrl')
+    expect((await update(invalid)).data.error).toBe('announcementUrl')
   expect(await rows()).toEqual([
     { ...before[0], presenter_post_url: first },
     before[1],
@@ -548,11 +602,15 @@ test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces
   for (const post of [next, next, null, null]) {
     expect((await update(post)).data).toEqual({ updated: true })
     expect(
-      (await callTool(client, 'list_external_talks', { gatheringUrl })).data
-        .talks,
+      (
+        await callTool(client, 'get', {
+          object: 'external_talk_listing',
+          gatheringUrl,
+        })
+      ).data.talks,
     ).toMatchObject([
-      { id, presenterPostUrl: post },
-      { id: other.id, presenterPostUrl: null },
+      { listingId: id, announcementUrl: post },
+      { listingId: other.listingId, announcementUrl: null },
     ])
     expect(await rows()).toEqual([
       { ...before[0], presenter_post_url: post },
@@ -570,9 +628,9 @@ test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces
 test('F46-AC34: Given a reported slide, When its source and player are corrected, Then the public row keeps its ID, order and metadata and uses the new source', async () => {
   const meetingUrl = 'https://study.connpass.com/event/490/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/490'
-  const presenterPostUrl = 'https://speaker.example/posts/490'
-  const { id } = await add({ meetingUrl, presenterPostUrl })
-  await add({ meetingUrl, url: 'https://slides.example/second' })
+  const announcementUrl = 'https://speaker.example/posts/490'
+  const { listingId: id } = await add({ meetingUrl, announcementUrl })
+  await add({ meetingUrl, slideUrl: 'https://slides.example/second' })
   expect(
     await saveExternalReport(
       database,
@@ -595,15 +653,28 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
       .where(eq(externalTalkReports.talk_id, Number(id)))
   const before = await rows()
   const originalReports = await reports()
-  const target = { gatheringUrl, talkId: id }
+  const target = { gatheringUrl, listingId: id }
   const url = 'https://speakerdeck.com/speaker/corrected'
   const playerUrl =
     'https://speakerdeck.com/player/abcdef0123456789abcdef0123456789'
   expect(
-    (await updateUrl({ ...target, currentUrl: slide.url, url, playerUrl }))
-      .data,
+    (
+      await updateListing({
+        ...target,
+        expectedSlideUrl: slide.slideUrl,
+        changes: { slideUrl: url, playerUrl },
+      })
+    ).data,
   ).toEqual({ updated: true })
-  expect((await updateUrl({ ...target, currentUrl: url, url })).data).toEqual({
+  expect(
+    (
+      await updateListing({
+        ...target,
+        expectedSlideUrl: url,
+        changes: { slideUrl: url },
+      })
+    ).data,
+  ).toEqual({
     updated: true,
   })
   expect(await rows()).toEqual([
@@ -611,11 +682,15 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
     before[1],
   ])
   expect(
-    (await callTool(client, 'list_external_talks', { gatheringUrl })).data
-      .talks,
+    (
+      await callTool(client, 'get', {
+        object: 'external_talk_listing',
+        gatheringUrl,
+      })
+    ).data.talks,
   ).toMatchObject([
-    { id, url, playerUrl, presenterPostUrl },
-    { id: before[1].id },
+    { listingId: id, slideUrl: url, playerUrl, announcementUrl },
+    { listingId: before[1].id },
   ])
   const readerPage = async () => {
     const response = await server.fetch(new Request(gatheringUrl), env)
@@ -625,12 +700,18 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
   const html = await readerPage()
   expect(html).toContain(`href="${url}"`)
   expect(html).toContain(`data-external-player="${playerUrl}"`)
-  expect(html).not.toContain(`href="${slide.url}"`)
+  expect(html).not.toContain(`href="${slide.slideUrl}"`)
   expect(html).not.toContain(slide.playerUrl)
 
   const next = url + '-third'
   expect(
-    (await updateUrl({ ...target, currentUrl: url, url: next })).data,
+    (
+      await updateListing({
+        ...target,
+        expectedSlideUrl: url,
+        changes: { slideUrl: next },
+      })
+    ).data,
   ).toEqual({ updated: true })
   expect(await rows()).toEqual([
     { ...before[0], url: next, normalized_url: next, player_url: null },
@@ -638,7 +719,13 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
   ])
   const docswell = 'http://docswell.com/s/author/ZPG341-talk'
   expect(
-    (await updateUrl({ ...target, currentUrl: next, url: docswell })).data,
+    (
+      await updateListing({
+        ...target,
+        expectedSlideUrl: next,
+        changes: { slideUrl: docswell },
+      })
+    ).data,
   ).toEqual({ updated: true })
   const docswellPage = await readerPage()
   expect(docswellPage).toContain(`href="${docswell}"`)
@@ -651,90 +738,165 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
 test('F46-AC34: Given a listed slide, When its URL correction is stale, invalid or duplicates another community’s slide, Then both rows keep their URLs and players', async () => {
   const meetingUrl = 'https://study.connpass.com/event/491/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/491'
-  const { id } = await add({ meetingUrl })
+  const { listingId: id } = await add({ meetingUrl })
   const duplicate = 'https://slides.example/taken'
   await add({
     communityId: 2,
     meetingUrl: 'https://second.connpass.com/event/491/',
-    url: duplicate,
+    slideUrl: duplicate,
   })
-  const target = { gatheringUrl, communityId: 1, talkId: id }
+  const target = { gatheringUrl, communityId: 1, listingId: id }
   const url = 'https://slides.example/verified'
-  const fields = { ...target, currentUrl: slide.url, url }
+  const fields = {
+    ...target,
+    expectedSlideUrl: slide.slideUrl,
+    changes: { slideUrl: url },
+  }
   const listed = (communityId: number) =>
-    callTool(client, 'list_external_talks', { gatheringUrl, communityId })
+    callTool(client, 'get', {
+      object: 'external_talk_listing',
+      gatheringUrl,
+      communityId,
+    })
   const original = (await listed(1)).data.talks
   const other = (await listed(2)).data.talks
   for (const missing of [
-    { ...target, url },
-    { ...target, currentUrl: slide.url },
+    { ...target, changes: { slideUrl: url } },
+    { ...target, expectedSlideUrl: slide.slideUrl },
   ])
-    expect((await updateUrl(missing)).isError).toBe(true)
+    expect((await updateListing(missing)).isError).toBe(true)
   for (const invalid of [
-    { url: '' },
-    { url: 'relative.pdf' },
-    { url: 'https://user:password@slides.example/' },
-    { currentUrl: 'javascript:void(0)' },
+    { changes: { slideUrl: '' } },
+    { changes: { slideUrl: 'relative.pdf' } },
+    { changes: { slideUrl: 'https://user:password@slides.example/' } },
+    { expectedSlideUrl: 'javascript:void(0)' },
   ])
-    expect((await updateUrl({ ...fields, ...invalid })).data.error).toBe('url')
+    expect((await updateListing({ ...fields, ...invalid })).data.error).toBe(
+      'slideUrl',
+    )
   for (const invalid of [
     {
-      url: slide.url,
+      slideUrl: slide.slideUrl,
       playerUrl:
         'http://speakerdeck.com/player/0123456789abcdef0123456789abcdef',
     },
-    { url: slide.url, playerUrl: slide.playerUrl + '?page=2' },
+    { slideUrl: slide.slideUrl, playerUrl: slide.playerUrl + '?page=2' },
     {
-      url: slide.url,
+      slideUrl: slide.slideUrl,
       playerUrl: 'https://www.docswell.com/slide/ZPG341/embed',
     },
-    { url, playerUrl: slide.playerUrl },
+    { slideUrl: url, playerUrl: slide.playerUrl },
   ])
-    expect((await updateUrl({ ...fields, ...invalid })).data.error).toBe(
-      'unsupported_player_url',
-    )
+    expect(
+      (await updateListing({ ...fields, changes: invalid })).data.error,
+    ).toBe('unsupported_player_url')
   expect(
     (
-      await updateUrl({
+      await updateListing({
         ...fields,
-        currentUrl: slide.url.replace('speakerdeck.com', 'SPEAKERDECK.COM'),
+        expectedSlideUrl: slide.slideUrl.replace(
+          'speakerdeck.com',
+          'SPEAKERDECK.COM',
+        ),
       })
     ).data.error,
   ).toBe('stale_external_talk')
   expect(
-    (await updateUrl({ ...fields, url: duplicate + '#p2' })).data.error,
+    (
+      await updateListing({
+        ...fields,
+        changes: { slideUrl: duplicate + '#p2' },
+      })
+    ).data.error,
   ).toBe('duplicate')
   expect((await listed(1)).data.talks).toEqual(original)
   expect((await listed(2)).data.talks).toEqual(other)
 })
 
+test('F23-AC57: Given a published listing, When save edits multiple fields, Then all changes succeed together and remove is the only way to detach it', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/493/'
+  const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/493'
+  const { listingId } = await add({ meetingUrl })
+  const target = { object: 'external_talk_listing', gatheringUrl, listingId }
+  const before = await list({ meetingUrl })
+  const slideUrl = 'https://slides.example/corrected'
+  const changes = {
+    title: 'Corrected',
+    slideUrl,
+    announcementUrl: 'https://speaker.example/corrected',
+  }
+  for (const args of [
+    target,
+    { ...target, deleted: true },
+    { ...target, changes: {} },
+    { ...target, changes: { deleted: true } },
+    { ...target, changes: { title: 'Wrong', url: slideUrl } },
+    { ...target, changes },
+    { ...target, expectedSlideUrl: 'https://slides.example/stale', changes },
+    {
+      ...target,
+      expectedSlideUrl: slide.slideUrl,
+      changes: { ...changes, announcementUrl: 'relative' },
+    },
+  ]) {
+    expect((await callTool(client, 'save', args)).isError).toBe(true)
+    expect(await list({ meetingUrl })).toEqual(before)
+  }
+  expect(
+    (
+      await callTool(client, 'save', {
+        ...target,
+        expectedSlideUrl: slide.slideUrl,
+        changes,
+      })
+    ).data,
+  ).toEqual({ updated: true })
+  expect(await list({ meetingUrl })).toMatchObject([
+    { listingId, ...changes, presenter: slide.presenter },
+  ])
+  expect(
+    (
+      await callTool(client, 'save', {
+        ...target,
+        changes: { announcementUrl: null },
+      })
+    ).data,
+  ).toEqual({ updated: true })
+  expect(await list({ meetingUrl })).toMatchObject([
+    { listingId, ...changes, announcementUrl: null },
+  ])
+  expect(
+    (
+      await callTool(client, 'remove', {
+        ...target,
+        changes: { title: 'Wrong' },
+      })
+    ).isError,
+  ).toBe(true)
+  expect((await callTool(client, 'remove', target)).data).toEqual({
+    removed: true,
+  })
+  expect(await list({ meetingUrl })).toEqual([])
+})
+
+const listing = { object: 'external_talk_listing' } as const
+const listed = {
+  ...listing,
+  gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+  listingId: 1,
+}
 const calls = [
-  ['add_external_talk', slide],
-  ['list_external_talks', meeting],
+  ['save', { ...listing, ...slide }],
+  ['get', { ...listing, ...meeting }],
+  ['save', { ...listed, changes: { title: 'Verified' } }],
+  ['save', { ...listed, changes: { announcementUrl: null } }],
+  ['remove', { ...listing, listingId: 1, communityId: 1 }],
   [
-    'update_external_talk_title',
+    'save',
     {
-      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
-      talkId: 1,
-      title: 'Verified',
-    },
-  ],
-  [
-    'update_external_talk_presenter_post_url',
-    {
-      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
-      talkId: 1,
-      presenterPostUrl: null,
-    },
-  ],
-  ['remove_external_talk', { talkId: 1, communityId: 1 }],
-  [
-    'update_external_talk_url',
-    {
-      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
-      talkId: 1,
-      currentUrl: slide.url,
-      url: 'https://slides.example/verified',
+      ...listed,
+      expectedSlideUrl: slide.slideUrl,
+      changes: { slideUrl: 'https://slides.example/verified' },
     },
   ],
 ] as const
@@ -754,5 +916,7 @@ test('F46-AC23 F46-AC24: Given a connection that granted only upload and export,
   )
   for (const [name, args] of calls)
     await expect(callTool(client, name, args)).rejects.toMatchObject(challenge)
-  expect((await callTool(client, 'list_slides')).isError).toBe(false)
+  expect((await callTool(client, 'get', { object: 'slide' })).isError).toBe(
+    false,
+  )
 })

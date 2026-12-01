@@ -51,7 +51,7 @@ describe('prepareTextFiles', () => {
     ])
   })
 
-  it('F23-AC6: Given text of exactly the limit, When it is prepared, Then it is taken; one byte more, Then it is refused toward begin_upload', async () => {
+  it('F23-AC6: Given text of exactly the limit, When it is prepared, Then it is taken; one byte more, Then it is refused toward save with object "slide_upload"', async () => {
     const fits = await prepareTextFiles([
       { path: 'index.html', text: 'a'.repeat(MAX_ARGUMENT_BYTES) },
     ])
@@ -61,7 +61,9 @@ describe('prepareTextFiles', () => {
       { path: 'one.txt', text: 'b' },
     ])
     expect(over).toMatchObject({ ok: false, error: 'too_large_for_arguments' })
-    expect(over.ok ? '' : over.message).toContain('begin_upload')
+    expect(over.ok ? '' : over.message).toContain(
+      'save with object "slide_upload"',
+    )
   })
 
   it('F23-AC6: Given text counted in characters under the limit but in UTF-8 bytes over it, When it is prepared, Then the bytes decide', async () => {

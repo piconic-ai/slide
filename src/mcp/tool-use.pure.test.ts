@@ -26,7 +26,7 @@ describe('the outcome of an answer', () => {
 
   test('Given the counting seam before the usage counts exist, When a call is told to it, Then it does nothing and does not throw', () => {
     expect(
-      recordToolUse({} as Env, { tool: 'export_account', outcome: 'ok' }),
+      recordToolUse({} as Env, { tool: 'get', outcome: 'ok' }),
     ).toBeUndefined()
   })
 })

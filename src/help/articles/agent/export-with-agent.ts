@@ -23,21 +23,21 @@ export default defineArticle({
             のスライドと記事と、アカウントの情報を、すべてこのフォルダに書き出して」と頼みます。
           </li>
           <li>
-            エージェントは、<code>export_account</code>
+            エージェントは、<code>get</code>（対象は <code>account</code>）
             でアカウントの情報とスライドの一覧を受け取り、<code
               >account.json</code
             >
             に書きます。
           </li>
           <li>
-            スライドごとに、<code>get_slide_files</code>
+            スライドごとに、<code>get</code>（対象は <code>slide_files</code>）
             でファイルの一覧を取り、ファイルを 1
             つずつ取り出して書きます。取り出したファイルが、置いたままであることは、SHA-256
             で確かめます。ファイルが多いスライドは、${n.agentFilesPerCall}
             個ずつ続きを取ります。
           </li>
           <li>
-            <code>get_article_draft</code>
+            <code>get</code>（対象は <code>article</code>）
             で記事と関連リンクを取り、記事があるスライドの分を書きます。
           </li>
         </ol>
@@ -70,7 +70,7 @@ export default defineArticle({
           <li>
             ファイルを取り出す URL は、${n.fileUrlMinutes}
             分で使えなくなります。期限が切れたときや、追加の許可で接続の認可を更新したときは、エージェントが
-            <code>get_slide_files</code>
+            <code>get</code>（対象は <code>slide_files</code>）
             をもう一度呼んで取り直します。あなたが URL
             を見たり、控えたりする必要はありません。
           </li>
@@ -101,19 +101,21 @@ export default defineArticle({
             this folder.”
           </li>
           <li>
-            The agent calls <code>export_account</code> to get your account
-            information and the list of your slides, and writes
+            The agent calls <code>get</code> with object <code>account</code> to
+            get your account information and the list of your slides, and writes
             <code>account.json</code>.
           </li>
           <li>
-            For each slide it calls <code>get_slide_files</code> to list the
-            files, then fetches and writes them one by one. It checks each file
-            against its SHA-256 to be sure it is as you put it up. A slide with
-            many files comes ${n.agentFilesPerCall} at a time.
+            For each slide it calls <code>get</code> with object
+            <code>slide_files</code> to list the files, then fetches and writes
+            them one by one. It checks each file against its SHA-256 to be sure
+            it is as you put it up. A slide with many files comes
+            ${n.agentFilesPerCall} at a time.
           </li>
           <li>
-            It calls <code>get_article_draft</code> for the article and the
-            related links of each slide that has an article, and writes them.
+            It calls <code>get</code> with object <code>article</code> for the
+            article and the related links of each slide that has an article, and
+            writes them.
           </li>
         </ol>
         <h2>What you end up with</h2>
@@ -146,8 +148,8 @@ export default defineArticle({
             The addresses the files are fetched from stop working after
             ${n.fileUrlMinutes} minutes. After they expire or you authorize
             additional permissions, the agent calls
-            <code>get_slide_files</code> again for new ones. You do not need to
-            see or keep them.
+            <code>get</code> with object <code>slide_files</code> again for new
+            ones. You do not need to see or keep them.
           </li>
           <li>
             If the agent says a version cannot be written out, only that version

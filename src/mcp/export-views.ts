@@ -1,4 +1,4 @@
-// What export_account answers. Pure: the account file in, the answer out.
+// What get with object "account" answers. Pure: the account file in, the answer out.
 import type { accountInfo } from '../exports/account-info'
 
 type AccountInfo = ReturnType<typeof accountInfo>
@@ -16,10 +16,10 @@ export const exportAccountView = (info: AccountInfo) => ({
     state: slide.state,
     hiddenByOperator: slide.hiddenByOperator,
   })),
-  next: 'Write `account` to a file as account.json. Then, for each slide in `slides`, call get_slide_files (until its nextCursor is null) to save its files, and get_article_draft to save its article and related links.',
+  next: 'Write `account` to a file as account.json. Then, for each slide in `slides`, call get with object "slide_files" (until its nextCursor is null) to save its files, and get with object "article" to save its article and related links.',
 })
 
-/** One file as get_slide_files lists it. */
+/** One file as get with object "slide_files" lists it. */
 export type ListedFile = Readonly<{
   path: string
   size: number
@@ -63,7 +63,7 @@ const REASON_MESSAGES: Readonly<Record<UnavailableReason, string>> = {
 const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString()
 
 /**
- * The answer of get_slide_files: the versions that have files in this answer
+ * The answer of get with object "slide_files": the versions that have files in this answer
  * and, when more follow, the cursor to ask again with. No file's bytes are in
  * it, only where each can be fetched from for the next hour.
  */
@@ -106,13 +106,13 @@ function nextStep(
   }>,
 ): string {
   if (!input.hasVersions)
-    return 'This slide has no version to export yet: nothing was put up. Go on to its article with get_article_draft.'
+    return 'This slide has no version to export yet: nothing was put up. Go on to its article with get with object "article".'
   const fetching =
     'GET each url as it is (no Authorization header), save the bytes under the file’s path in a folder named for this slide and the version, and check them against sha256. Never write a path that has “..” in it or starts with “/”. The urls are secret and stop working at urlsExpireAt: do not show or log them, and call this tool again if one has run out.'
   const unavailable = input.hasUnavailable
     ? ' A version with status unavailable has no files listed (see its message): tell the author, and do not treat the slide as fully saved.'
     : ''
   return input.nextCursor === null
-    ? `That is every file that can be listed. ${fetching}${unavailable} Then read the article with get_article_draft.`
-    : `More files follow: call get_slide_files again with cursor set to nextCursor. ${fetching}${unavailable}`
+    ? `That is every file that can be listed. ${fetching}${unavailable} Then read the article with get with object "article".`
+    : `More files follow: call get with object "slide_files" again with cursor set to nextCursor. ${fetching}${unavailable}`
 }

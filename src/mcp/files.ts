@@ -82,7 +82,7 @@ export async function prepareTextFiles(
       return {
         ok: false,
         error: 'too_large_for_arguments',
-        message: `The files hold more than ${MAX_ARGUMENT_BYTES} bytes of text, the most a call may carry. Call begin_upload instead: it returns where to send each file over HTTP, and finish_upload completes it.`,
+        message: `The files hold more than ${MAX_ARGUMENT_BYTES} bytes of text, the most a call may carry. Use save with object "slide_upload" and the file inventory to get HTTP upload URLs. After sending the files, save the same object with the returned uploadId and credential.`,
       }
     const path = paths[index] ?? ''
     bytes.set(path, encoded)

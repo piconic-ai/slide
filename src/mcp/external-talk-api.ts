@@ -6,7 +6,6 @@ import {
   externalHttpUrl,
   externalMeetingUrl,
   externalTalkTitle,
-  type ExternalTalkFields,
 } from '../communities/external-talk-input'
 import {
   addExternalTalk,
@@ -27,12 +26,12 @@ import { refusalResult, toolResult, type ToolResult } from './tools'
 type ToolContext = Readonly<{ env: Env; ownerUserId: string }>
 
 const reasons = {
-  forbidden: 'You are not an administrator of this community.',
+  not_community_admin: 'You are not an administrator of this community.',
   meetingUrl: 'Enter a gathering URL that matches a link for this community.',
-  url: 'Enter an HTTP or HTTPS slide URL without a username or password.',
+  slideUrl: 'Enter an HTTP or HTTPS slide URL without a username or password.',
   title: 'Enter a title of 1 to 100 characters.',
   presenter: 'Use up to 50 characters for the presenter.',
-  presenterPostUrl:
+  announcementUrl:
     'Enter an HTTP or HTTPS URL for the presenter’s post without a username or password.',
   duplicate: 'This gathering already has that slide URL.',
   full: 'This gathering already has 100 external slides.',
@@ -168,12 +167,13 @@ async function destinationOf(
 
 export async function addTalk(
   session: ToolContext,
-  args: Pick<ExternalTalkFields, 'url' | 'title'> &
-    DestinationArgs & {
-      presenter?: string
-      presenterPostUrl?: string
-      playerUrl?: string
-    },
+  args: DestinationArgs & {
+    slideUrl: string
+    title: string
+    presenter?: string
+    announcementUrl?: string
+    playerUrl?: string
+  },
 ) {
   const destination = await destinationOf(session, args)
   if ('reply' in destination) return destination.reply
@@ -188,58 +188,78 @@ export async function addTalk(
     communityId: destination.communityId,
     meetingUrl: destination.meetingUrl,
     fromGathered: destination.fromGathered,
-    url: args.url,
+    url: args.slideUrl,
     title: args.title,
     presenter: args.presenter ?? '',
-    presenterPostUrl: args.presenterPostUrl,
+    presenterPostUrl: args.announcementUrl,
     playerUrl: player?.url ?? null,
     addedBy: session.ownerUserId,
     now: Math.floor(Date.now() / 1000),
   })
   if (result.kind === 'duplicate' && args.gatheringUrl !== undefined)
     return toolResult({ alreadyListed: true })
-  return result.kind === 'added'
-    ? toolResult({ id: result.id })
-    : refusalResult(
-        result.kind === 'forbidden' ? 'not_community_admin' : result.kind,
-        reasons[result.kind],
-      )
+  if (result.kind === 'added') return toolResult({ listingId: result.id })
+  switch (result.kind) {
+    case 'forbidden':
+      return refusalResult('not_community_admin', reasons.not_community_admin)
+    case 'url':
+      return refusalResult('slideUrl', reasons.slideUrl)
+    case 'presenterPostUrl':
+      return refusalResult('announcementUrl', reasons.announcementUrl)
+    default:
+      return refusalResult(result.kind, reasons[result.kind])
+  }
+}
+
+type ListingRow = Pick<
+  MeetingTalk,
+  'id' | 'url' | 'title' | 'presenter' | 'presenterPostUrl' | 'playerUrl'
+>
+
+function listingResult(communityId: number, rows: ListingRow[]) {
+  return toolResult({
+    communityId,
+    talks: rows.map(
+      ({ id, url, title, presenter, presenterPostUrl, playerUrl }) => ({
+        listingId: id,
+        slideUrl: url,
+        title,
+        presenter,
+        announcementUrl: presenterPostUrl,
+        playerUrl,
+      }),
+    ),
+  })
 }
 
 export async function listTalks(session: ToolContext, args: DestinationArgs) {
   const dest = await destinationOf(session, args)
   if ('reply' in dest) return dest.reply
-  if ('talks' in dest) {
-    const talks = dest.talks.map(
-      ({ id, url, title, presenter, presenterPostUrl, playerUrl }) => ({
-        id,
-        url,
-        title,
-        presenter,
-        presenterPostUrl,
-        playerUrl,
-      }),
-    )
-    return toolResult({ talks })
-  }
+  if ('talks' in dest) return listingResult(dest.communityId, dest.talks)
   const url = externalMeetingUrl(dest.meetingUrl)
   if (!url) return refusalResult('meetingUrl', reasons.meetingUrl)
-  const talks = await listManagedMeetingTalks(
-    session.env.DB,
+  return listingResult(
     dest.communityId,
-    session.ownerUserId,
-    url,
+    await listManagedMeetingTalks(
+      session.env.DB,
+      dest.communityId,
+      session.ownerUserId,
+      url,
+    ),
   )
-  return toolResult({ talks })
 }
 
 const unknownTalk = () =>
   refusalResult(
     'unknown_external_talk',
-    'The community has no visible external slide with that ID in this gathering. Call list_external_talks to see its rows.',
+    'The community has no visible external slide with that ID in this gathering. Call get with object external_talk_listing to see its rows.',
   )
 
-type ListedTalk = { gatheringUrl: string; communityId?: number; talkId: number }
+type ListedTalk = {
+  gatheringUrl: string
+  communityId?: number
+  listingId: number
+}
 
 async function listedTarget(
   session: ToolContext,
@@ -251,47 +271,56 @@ async function listedTarget(
     args.communityId,
   )
   if ('reply' in dest) return dest
-  if (!dest.talks.some((talk) => talk.id === args.talkId))
+  if (!dest.talks.some((talk) => talk.id === args.listingId))
     return { reply: unknownTalk() }
   return {
     target: {
       communityId: dest.communityId,
-      talkId: args.talkId,
+      talkId: args.listingId,
       userId: session.ownerUserId,
     },
     pageMeetingUrl: dest.pageMeetingUrl,
   }
 }
 
-async function editTalk(
-  session: ToolContext,
-  args: ListedTalk,
-  edit: MeetingTalkEdit | Refusal,
-) {
-  const dest = await listedTarget(session, args)
-  if ('reply' in dest) return dest.reply
-  if ('reply' in edit) return edit.reply
-  const updated = await updateMeetingTalk(
-    session.env.DB,
-    dest.target,
-    dest.pageMeetingUrl,
-    edit,
-  )
-  return updated ? toolResult({ updated: true }) : unknownTalk()
+type ListingChanges = {
+  title?: string
+  announcementUrl?: string | null
+  slideUrl?: string
+  playerUrl?: string
 }
 
-export async function updateTalkUrl(
+function listingMetadata(changes: ListingChanges): MeetingTalkEdit | Refusal {
+  const title =
+    changes.title === undefined ? undefined : externalTalkTitle(changes.title)
+  if (title === null) return { reply: refusalResult('title', reasons.title) }
+  const announcement = changes.announcementUrl
+  const presenterPostUrl =
+    typeof announcement === 'string'
+      ? externalHttpUrl(announcement)
+      : announcement
+  if (typeof announcement === 'string' && !presenterPostUrl)
+    return {
+      reply: refusalResult('announcementUrl', reasons.announcementUrl),
+    }
+  return { title, presenterPostUrl }
+}
+
+async function correctListedSource(
   session: ToolContext,
-  args: ListedTalk & { currentUrl: string; url: string; playerUrl?: string },
+  dest: { target: ManagedTalk; pageMeetingUrl: string },
+  args: { expectedSlideUrl?: string; changes: ListingChanges },
+  metadata: MeetingTalkEdit,
 ) {
-  const dest = await listedTarget(session, args)
-  if ('reply' in dest) return dest.reply
-  const url = externalHttpUrl(args.url)
-  if (!url || !externalHttpUrl(args.currentUrl))
-    return refusalResult('url', reasons.url)
+  const { expectedSlideUrl, changes } = args
+  const url = changes.slideUrl && externalHttpUrl(changes.slideUrl)
+  if (!url || !expectedSlideUrl || !externalHttpUrl(expectedSlideUrl))
+    return refusalResult('slideUrl', reasons.slideUrl)
   const player =
-    args.playerUrl === undefined ? null : speakerDeckPlayer(url, args.playerUrl)
-  if (args.playerUrl !== undefined && !player)
+    changes.playerUrl === undefined
+      ? null
+      : speakerDeckPlayer(url, changes.playerUrl)
+  if (changes.playerUrl !== undefined && !player)
     return refusalResult(
       'unsupported_player_url',
       'Only provide a verified Speaker Deck player URL for a Speaker Deck slide.',
@@ -300,9 +329,10 @@ export async function updateTalkUrl(
     session.env.DB,
     dest.target,
     dest.pageMeetingUrl,
-    args.currentUrl,
+    expectedSlideUrl,
     url,
     player,
+    metadata,
   )
   switch (result) {
     case 'updated':
@@ -314,49 +344,50 @@ export async function updateTalkUrl(
     case 'stale':
       return refusalResult(
         'stale_external_talk',
-        'The slide URL has changed. Call list_external_talks again and confirm the intended correction.',
+        'The slide URL changed. Call get with object external_talk_listing again and confirm the intended correction.',
       )
   }
 }
 
-export function updateTalkTitle(
+export async function updateTalk(
   session: ToolContext,
-  args: ListedTalk & { title: string },
+  args: ListedTalk & { expectedSlideUrl?: string; changes: ListingChanges },
 ) {
-  const title = externalTalkTitle(args.title)
-  return editTalk(
-    session,
-    args,
-    title ? { title } : { reply: refusalResult('title', reasons.title) },
+  const dest = await listedTarget(session, args)
+  if ('reply' in dest) return dest.reply
+  const metadata = listingMetadata(args.changes)
+  if ('reply' in metadata) return metadata.reply
+  if (args.changes.slideUrl !== undefined)
+    return correctListedSource(session, dest, args, metadata)
+  const updated = await updateMeetingTalk(
+    session.env.DB,
+    dest.target,
+    dest.pageMeetingUrl,
+    metadata,
   )
-}
-
-export function updatePresenterPostUrl(
-  session: ToolContext,
-  args: ListedTalk & { presenterPostUrl: string | null },
-) {
-  const url = args.presenterPostUrl
-  if (url === null) return editTalk(session, args, { presenter_post_url: null })
-  const checked = externalHttpUrl(url)
-  return editTalk(
-    session,
-    args,
-    checked
-      ? { presenter_post_url: checked }
-      : { reply: refusalResult('presenterPostUrl', reasons.presenterPostUrl) },
-  )
+  return updated ? toolResult({ updated: true }) : unknownTalk()
 }
 
 export async function removeTalk(
-  { env, ownerUserId }: ToolContext,
-  args: { communityId: number; talkId: number },
+  session: ToolContext,
+  args: ListedTalk | { communityId: number; listingId: number },
 ) {
-  const target = { ...args, userId: ownerUserId }
-  const removed = await removeVisibleMeetingTalk(env.DB, target)
-  return removed
-    ? toolResult({ removed: true })
-    : refusalResult(
-        'unknown_external_talk',
-        'The community has no visible external slide with that ID. Call list_external_talks to see its rows.',
-      )
+  const dest =
+    'gatheringUrl' in args
+      ? await listedTarget(session, args)
+      : {
+          target: {
+            communityId: args.communityId,
+            talkId: args.listingId,
+            userId: session.ownerUserId,
+          },
+          pageMeetingUrl: undefined,
+        }
+  if ('reply' in dest) return dest.reply
+  const removed = await removeVisibleMeetingTalk(
+    session.env.DB,
+    dest.target,
+    dest.pageMeetingUrl,
+  )
+  return removed ? toolResult({ removed: true }) : unknownTalk()
 }

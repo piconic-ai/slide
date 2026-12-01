@@ -203,8 +203,12 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
     isAdmin(communityId, userId),
   )
 
+export type MeetingTalkEdit = Partial<
+  Pick<ExternalTalkEdit, 'title' | 'presenterPostUrl'>
+>
+
 type UrlCorrection =
-  | { source: 'gathering'; url: string }
+  | ({ source: 'gathering'; url: string } & MeetingTalkEdit)
   | ({ source: 'community' } & ExternalTalkEdit)
 
 async function correctExternalTalkUrl(
@@ -246,11 +250,9 @@ async function correctExternalTalkUrl(
         url: edit.url,
         normalized_url: normalized,
         player_url: playerUrl ?? (edit.url === target.url ? undefined : null),
-        ...(edit.source === 'community' && {
-          title: edit.title,
-          presenter: edit.presenter,
-          presenter_post_url: edit.presenterPostUrl,
-        }),
+        title: edit.title,
+        presenter: edit.source === 'community' ? edit.presenter : undefined,
+        presenter_post_url: edit.presenterPostUrl,
       })
       .from(meeting.page)
       .where(
@@ -287,20 +289,17 @@ export function updateMeetingTalkUrl(
   currentUrl: string,
   url: string,
   playerUrl: string | null,
+  fields: MeetingTalkEdit = {},
 ) {
   return correctExternalTalkUrl(
     database,
     { ...target, pageUrl: pageMeetingUrl, url: currentUrl },
-    { source: 'gathering', url },
+    { ...fields, source: 'gathering', url },
     playerUrl,
   )
 }
 
-export type MeetingTalkEdit =
-  | { title: string; presenter_post_url?: never }
-  | { presenter_post_url: string | null; title?: never }
-
-/** Recheck the reader page, visibility and admin rights in the single-field write. */
+/** Recheck the reader page, visibility and admin rights in the metadata write. */
 export async function updateMeetingTalk(
   database: D1Database,
   target: ManagedTalk,
@@ -311,7 +310,7 @@ export async function updateMeetingTalk(
   const meeting = externalMeeting(database, pageMeetingUrl)
   const updated = await db
     .update(externalTalks)
-    .set(edit)
+    .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
     .from(meeting.page)
     .where(and(managedRow(target), meeting.visible))
     .returning({ id: externalTalks.id })
@@ -335,8 +334,23 @@ export async function removeExternalTalk(
 export async function removeVisibleMeetingTalk(
   database: D1Database,
   target: ManagedTalk,
+  pageMeetingUrl?: string,
 ) {
   const db = drizzle(database)
+  if (pageMeetingUrl !== undefined) {
+    const meeting = externalMeeting(database, pageMeetingUrl)
+    const visibleRow = db
+      .select({ id: externalTalks.id })
+      .from(meeting.page)
+      .crossJoin(externalTalks)
+      .where(and(managedRow(target), meeting.visible))
+    const removed = await db
+      .delete(externalTalks)
+      .where(inArray(externalTalks.id, visibleRow))
+      .returning({ id: externalTalks.id })
+      .get()
+    return removed !== undefined
+  }
   const stored = await db
     .select({
       key: externalTalks.gather_key,

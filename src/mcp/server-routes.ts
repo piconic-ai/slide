@@ -1,8 +1,10 @@
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import {
+  createMcpHandler,
+  McpServer,
+  type ScopeChallengeHandler,
+} from '@modelcontextprotocol/server'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { z } from 'zod'
-import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { listOwnDecks } from '../decks/own-decks-store'
 import { resolveDeck } from '../decks/store'
 import { withoutHostingConfig } from '../uploads/ignored-files'
@@ -19,24 +21,25 @@ import { hashToken } from './authorization'
 import {
   addRelatedLink,
   getArticleDraft,
+  linksView,
   putArticleDraft,
   removeRelatedLink,
 } from './article-api'
-import {
-  addTalk,
-  listTalks,
-  removeTalk,
-  updateTalkTitle,
-  updateTalkUrl,
-  updatePresenterPostUrl,
-} from './external-talk-api'
+import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
 import { isCommunityAdmin } from '../communities/page-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
-import { MAX_CURSOR_LENGTH } from './files-page'
 import { mayAct } from './may-act-store'
 import { prepareTextFiles, type TextFile } from './files'
-import { LINK_KINDS, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '../links/link'
+import {
+  acceptedScopes,
+  getInput,
+  saveInput,
+  removeInput,
+  type GetPayload,
+  type SavePayload,
+  type RemovePayload,
+} from './object-tools'
 import { MCP_PATH, RESOURCE_METADATA_PATH } from './oauth-metadata'
 import type { Scope } from './scope'
 import { finalizeUpload, sendAndFinalize, startFor } from './receive-api'
@@ -57,13 +60,8 @@ import { outcomeOf, recordToolUse, type ToolName } from './tool-use'
 import { withHelpUrl } from './refusal-help'
 import { record } from '../metrics/record-routes'
 
-/** The article's limit counts characters; the argument allows for UTF-16. */
-const MAX_ARGUMENT_CHARS = MAX_ARTICLE_CHARS * 2 + 1000
-
 const now = () => Math.floor(Date.now() / 1000)
 const NO_STORE = { 'Cache-Control': 'no-store' }
-/** More files than any configuration lets one version hold are not read. */
-const MAX_LISTED_FILES = 500
 
 /** What a tool needs of the request it serves. */
 type Session = Readonly<{
@@ -82,15 +80,28 @@ type Session = Readonly<{
  * is no reason to fail the answer.
  */
 const guarded =
-  <Args>(
+  <Args extends GetPayload | SavePayload | RemovePayload>(
     session: Session,
     tool: ToolName,
     run: (args: Args) => Promise<ToolResult>,
   ) =>
-  async (args: Args): Promise<ToolResult> => {
-    const result = (await session.mayAct())
-      ? await run(args)
-      : toolError('not_allowed')
+  async ({ payload: args }: { payload: Args }): Promise<ToolResult> => {
+    let result: ToolResult
+    if (!(await session.mayAct())) result = toolError('not_allowed')
+    else if (
+      args.object === 'external_talk_listing' &&
+      args.communityId !== undefined &&
+      !(await isCommunityAdmin(
+        session.env.DB,
+        args.communityId,
+        session.ownerUserId,
+      ))
+    )
+      result = refusalResult(
+        'not_community_admin',
+        'You are not an administrator of this community.',
+      )
+    else result = await run(args)
     try {
       recordToolUse(session.env, { tool, outcome: outcomeOf(result) })
     } catch {
@@ -101,28 +112,6 @@ const guarded =
     record(session.env, { name: 'mcp_tool_called', tool })
     return withHelpUrl(result, session.env.PUBLIC_ORIGIN)
   }
-
-/** The consent is per connection; community administration is checked on every call. */
-const guardedCommunity = <Args extends { communityId?: number }>(
-  session: Session,
-  tool: ToolName,
-  run: (session: Session, args: Args) => Promise<ToolResult>,
-) =>
-  guarded(session, tool, async (args: Args) => {
-    if (
-      args.communityId !== undefined &&
-      !(await isCommunityAdmin(
-        session.env.DB,
-        args.communityId,
-        session.ownerUserId,
-      ))
-    )
-      return refusalResult(
-        'not_community_admin',
-        'You are not an administrator of this community.',
-      )
-    return run(session, args)
-  })
 
 async function listSlides({ env, ownerUserId }: Session): Promise<ToolResult> {
   const [handle, decks] = await Promise.all([
@@ -145,11 +134,15 @@ async function getStatus(
     ? await listOwnDecks(env.DB, ownerUserId, found.slug)
     : []
   if (!found || !deck) return toolError('unknown_slide')
-  const [handle, newest] = await Promise.all([
+  const [handle, newest, relatedLinks] = await Promise.all([
     readHandle(env.DB, ownerUserId),
     readNewestUpload(env.DB, found.id),
+    linksView(env, found.id),
   ])
-  return toolResult(statusView(env.PUBLIC_ORIGIN, handle, deck, newest))
+  return toolResult({
+    ...statusView(env.PUBLIC_ORIGIN, handle, deck, newest),
+    relatedLinks,
+  })
 }
 
 /**
@@ -296,381 +289,124 @@ async function finishUpload(
   )
 }
 
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false }
-// Adds a version; never removes or overwrites one, and reaches nothing else.
-const ADDITIVE = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  openWorldHint: false,
+async function getObject(
+  session: Session,
+  args: GetPayload,
+): Promise<ToolResult> {
+  switch (args.object) {
+    case 'slide':
+      return args.slide === undefined
+        ? listSlides(session)
+        : getStatus(session, args.slide)
+    case 'slide_files':
+      return getSlideFiles(session, args.slide, args.cursor)
+    case 'account':
+      return exportAccount(session)
+    case 'article':
+      return getArticleDraft(session, args.slide)
+    case 'external_talk_listing':
+      return listTalks(session, args)
+  }
 }
-const slideName = z
-  .string()
-  .max(100)
-  .describe('The slide’s URL name, as list_slides returns it in `slide`.')
-const textFiles = z
-  .array(
-    z.object({
-      path: z
-        .string()
-        .describe('Relative path, such as index.html or assets/app.css.'),
-      text: z.string().describe('The file’s content, as text.'),
-    }),
-  )
-  .min(1)
-  .describe(
-    'The built static files as text. Must include index.html at the top level. Not a zip.',
-  )
-const listedFiles = z
-  .array(
-    z.object({
-      path: z
-        .string()
-        .describe('Relative path, such as index.html or img/cover.png.'),
-      size: z.number().int().nonnegative().describe('Size in bytes.'),
-      sha256: z
-        .string()
-        .describe('SHA-256 of the bytes to be sent, as lowercase hex.'),
-    }),
-  )
-  .min(1)
-  .max(MAX_LISTED_FILES)
-  .describe(
-    'Every file of the version. Must include index.html at the top level.',
-  )
 
-/**
- * The MCP server for one request. Its tools act for the owner the access
- * token names and for nobody else; none of them publishes, unpublishes or
- * deletes.
- */
+async function saveObject(
+  session: Session,
+  args: SavePayload,
+): Promise<ToolResult> {
+  switch (args.object) {
+    case 'slide':
+      return 'slide' in args
+        ? replaceSlide(session, args.slide, args.files)
+        : putSlide(session, args.title, args.files)
+    case 'slide_upload':
+      return 'uploadId' in args
+        ? finishUpload(session, args.uploadId, args.credential)
+        : beginUpload(session, args)
+    case 'article':
+      return putArticleDraft(session, args.slide, args.body, args.revision)
+    case 'related_link':
+      return addRelatedLink(session, args.slide, args)
+    case 'external_talk_listing':
+      return 'listingId' in args
+        ? updateTalk(session, args)
+        : addTalk(session, args)
+  }
+}
+
+function removeObject(
+  session: Session,
+  args: RemovePayload,
+): Promise<ToolResult> {
+  return args.object === 'related_link'
+    ? removeRelatedLink(session, args.slide, args.linkId)
+    : removeTalk(session, args)
+}
+
+function scopeChallenge(
+  session: Session,
+  tool: ToolName,
+): ScopeChallengeHandler {
+  return async ({ request }) => {
+    const scopes = acceptedScopes(tool, request.params?.arguments)
+    if (
+      !scopes ||
+      scopes.some((scope) => session.scopes.includes(scope)) ||
+      !(await session.mayAct())
+    )
+      return
+    record(session.env, { name: 'mcp_tool_called', tool })
+    return {
+      scopes: [scopes[0], ...session.scopes],
+      errorDescription: `Allow the additional permission from your agent and retry. Help: ${new URL('/help/agent/reconnect', session.env.PUBLIC_ORIGIN).href}`,
+    }
+  }
+}
+
+/** Register only the three user-facing operations. Authorization depends on the selected object. */
 function slideServer(session: Session): McpServer {
   const server = new McpServer(
     { name: SERVICE_NAME, version: '1.0.0' },
     { instructions: SERVER_INSTRUCTIONS },
   )
-  function permissions(
-    tool: ToolName,
-    requested: Scope,
-    ...alternatives: Scope[]
-  ) {
-    const accepted = [requested, ...alternatives]
-    return {
-      description: TOOL_DESCRIPTIONS[tool],
-      scopeChallenge: async () => {
-        if (
-          session.scopes.some((scope) => accepted.includes(scope)) ||
-          !(await session.mayAct())
-        )
-          return
-        record(session.env, { name: 'mcp_tool_called', tool })
-        return {
-          scopes: [requested, ...session.scopes] satisfies [Scope, ...Scope[]],
-          errorDescription: `Allow the additional permission from your agent and retry. Help: ${new URL('/help/agent/reconnect', session.env.PUBLIC_ORIGIN).href}`,
-        }
+  server.registerTool(
+    'get',
+    {
+      description: TOOL_DESCRIPTIONS.get,
+      inputSchema: getInput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      scopeChallenge: scopeChallenge(session, 'get'),
+    },
+    guarded(session, 'get', (args: GetPayload) => getObject(session, args)),
+  )
+  server.registerTool(
+    'save',
+    {
+      description: TOOL_DESCRIPTIONS.save,
+      inputSchema: saveInput,
+      // Saving a draft or a listing can overwrite its previous values.
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
       },
-    }
-  }
-  server.registerTool(
-    'list_slides',
-    {
-      ...permissions('list_slides', 'slides:export', 'slides:upload'),
-      inputSchema: z.object({}),
-      annotations: READ_ONLY,
+      scopeChallenge: scopeChallenge(session, 'save'),
     },
-    guarded(session, 'list_slides', () => listSlides(session)),
+    guarded(session, 'save', (args: SavePayload) => saveObject(session, args)),
   )
   server.registerTool(
-    'get_status',
+    'remove',
     {
-      ...permissions('get_status', 'slides:upload'),
-      inputSchema: z.object({ slide: slideName }),
-      annotations: READ_ONLY,
+      description: TOOL_DESCRIPTIONS.remove,
+      inputSchema: removeInput,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
+      },
+      scopeChallenge: scopeChallenge(session, 'remove'),
     },
-    guarded(session, 'get_status', ({ slide }: { slide: string }) =>
-      getStatus(session, slide),
-    ),
-  )
-  server.registerTool(
-    'put_slide',
-    {
-      ...permissions('put_slide', 'slides:upload'),
-      inputSchema: z.object({
-        files: textFiles,
-        title: z
-          .string()
-          .max(200)
-          .optional()
-          .describe(
-            'The slides’ title, which names their URL. Left out, the <title> of index.html is used.',
-          ),
-      }),
-      annotations: ADDITIVE,
-    },
-    guarded(
-      session,
-      'put_slide',
-      (args: { files: TextFile[]; title?: string }) =>
-        putSlide(session, args.title, args.files),
-    ),
-  )
-  server.registerTool(
-    'replace_slide',
-    {
-      ...permissions('replace_slide', 'slides:upload'),
-      inputSchema: z.object({ slide: slideName, files: textFiles }),
-      annotations: ADDITIVE,
-    },
-    guarded(
-      session,
-      'replace_slide',
-      (args: { slide: string; files: TextFile[] }) =>
-        replaceSlide(session, args.slide, args.files),
-    ),
-  )
-  server.registerTool(
-    'begin_upload',
-    {
-      ...permissions('begin_upload', 'slides:upload'),
-      inputSchema: z.object({
-        slide: slideName
-          .optional()
-          .describe(
-            'The URL name of the slides to put a new version of. Left out, new slides are made.',
-          ),
-        title: z
-          .string()
-          .max(200)
-          .optional()
-          .describe('For new slides: their title, which names their URL.'),
-        files: listedFiles,
-      }),
-      annotations: ADDITIVE,
-    },
-    guarded(session, 'begin_upload', (args: BeginArguments) =>
-      beginUpload(session, args),
-    ),
-  )
-  server.registerTool(
-    'get_article_draft',
-    {
-      ...permissions('get_article_draft', 'slides:export', 'slides:upload'),
-      inputSchema: z.object({ slide: slideName }),
-      annotations: READ_ONLY,
-    },
-    guarded(session, 'get_article_draft', ({ slide }: { slide: string }) =>
-      getArticleDraft(session, slide),
-    ),
-  )
-  server.registerTool(
-    'put_article_draft',
-    {
-      ...permissions('put_article_draft', 'slides:upload'),
-      inputSchema: z.object({
-        slide: slideName,
-        body: z
-          .string()
-          .max(MAX_ARGUMENT_CHARS)
-          .describe(
-            'The whole article as Markdown. A page of slides is a share URL with its page number, alone on a line.',
-          ),
-        revision: z
-          .number()
-          .int()
-          .nonnegative()
-          .optional()
-          .describe(
-            'The revision get_article_draft returned. Required when the slide has an article; left out only to make a new one.',
-          ),
-      }),
-      // Replaces a draft or the author's working draft; never what readers see.
-      annotations: { ...ADDITIVE, destructiveHint: true },
-    },
-    guarded(
-      session,
-      'put_article_draft',
-      (args: { slide: string; body: string; revision?: number }) =>
-        putArticleDraft(session, args.slide, args.body, args.revision),
-    ),
-  )
-  server.registerTool(
-    'add_related_link',
-    {
-      ...permissions('add_related_link', 'slides:upload'),
-      inputSchema: z.object({
-        slide: slideName,
-        kind: z.enum(LINK_KINDS).optional(),
-        url: z.string().max(MAX_URL_LENGTH + 100),
-        title: z
-          .string()
-          .max(MAX_TITLE_LENGTH * 4)
-          .optional(),
-      }),
-      annotations: ADDITIVE,
-    },
-    guarded(
-      session,
-      'add_related_link',
-      (args: { slide: string; kind?: string; url: string; title?: string }) =>
-        addRelatedLink(session, args.slide, args),
-    ),
-  )
-  server.registerTool(
-    'remove_related_link',
-    {
-      ...permissions('remove_related_link', 'slides:upload'),
-      inputSchema: z.object({
-        slide: slideName,
-        linkId: z.string().max(100),
-      }),
-      annotations: { ...ADDITIVE, destructiveHint: true },
-    },
-    guarded(
-      session,
-      'remove_related_link',
-      (args: { slide: string; linkId: string }) =>
-        removeRelatedLink(session, args.slide, args.linkId),
-    ),
-  )
-  const communityId = z.number().int().positive()
-  const gathering = z.object({
-    communityId: communityId.optional(),
-    meetingUrl: z.string().optional(),
-    gatheringUrl: z.string().optional(),
-  })
-  server.registerTool(
-    'add_external_talk',
-    {
-      ...permissions('add_external_talk', 'communities:external-talks'),
-      inputSchema: gathering.extend({
-        url: z.string(),
-        title: z.string(),
-        presenter: z.string().optional(),
-        presenterPostUrl: z.string().optional(),
-        playerUrl: z.string().optional(),
-      }),
-      annotations: ADDITIVE,
-    },
-    guardedCommunity(session, 'add_external_talk', addTalk),
-  )
-  server.registerTool(
-    'list_external_talks',
-    {
-      ...permissions('list_external_talks', 'communities:external-talks'),
-      inputSchema: gathering,
-      annotations: READ_ONLY,
-    },
-    guardedCommunity(session, 'list_external_talks', listTalks),
-  )
-  const listedTalk = z.object({
-    gatheringUrl: z.string(),
-    communityId: communityId.optional(),
-    talkId: z.number().int().positive(),
-  })
-  server.registerTool(
-    'update_external_talk_url',
-    {
-      ...permissions('update_external_talk_url', 'communities:external-talks'),
-      inputSchema: listedTalk.extend({
-        currentUrl: z.string(),
-        url: z.string(),
-        playerUrl: z.string().optional(),
-      }),
-      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
-    },
-    guardedCommunity(session, 'update_external_talk_url', updateTalkUrl),
-  )
-  server.registerTool(
-    'update_external_talk_title',
-    {
-      ...permissions(
-        'update_external_talk_title',
-        'communities:external-talks',
-      ),
-      inputSchema: listedTalk.extend({ title: z.string() }),
-      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
-    },
-    guardedCommunity(session, 'update_external_talk_title', updateTalkTitle),
-  )
-  server.registerTool(
-    'update_external_talk_presenter_post_url',
-    {
-      ...permissions(
-        'update_external_talk_presenter_post_url',
-        'communities:external-talks',
-      ),
-      inputSchema: listedTalk.extend({
-        presenterPostUrl: z.string().nullable(),
-      }),
-      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
-    },
-    guardedCommunity(
-      session,
-      'update_external_talk_presenter_post_url',
-      updatePresenterPostUrl,
-    ),
-  )
-  server.registerTool(
-    'remove_external_talk',
-    {
-      ...permissions('remove_external_talk', 'communities:external-talks'),
-      inputSchema: z.object({
-        communityId,
-        talkId: z.number().int().positive(),
-      }),
-      annotations: { ...ADDITIVE, destructiveHint: true },
-    },
-    guardedCommunity(session, 'remove_external_talk', removeTalk),
-  )
-  server.registerTool(
-    'export_account',
-    {
-      ...permissions('export_account', 'slides:export'),
-      inputSchema: z.object({}),
-      annotations: READ_ONLY,
-    },
-    guarded(session, 'export_account', () => exportAccount(session)),
-  )
-  server.registerTool(
-    'get_slide_files',
-    {
-      ...permissions('get_slide_files', 'slides:export'),
-      inputSchema: z.object({
-        slide: slideName,
-        cursor: z
-          .string()
-          .max(MAX_CURSOR_LENGTH)
-          .optional()
-          .describe(
-            'The nextCursor of the previous answer, to get the files after it. Left out, the list starts at the first file.',
-          ),
-      }),
-      annotations: READ_ONLY,
-    },
-    guarded(
-      session,
-      'get_slide_files',
-      (args: { slide: string; cursor?: string }) =>
-        getSlideFiles(session, args.slide, args.cursor),
-    ),
-  )
-  server.registerTool(
-    'finish_upload',
-    {
-      ...permissions('finish_upload', 'slides:upload'),
-      inputSchema: z.object({
-        uploadId: z.string().max(100).describe('From begin_upload.'),
-        credential: z
-          .string()
-          .regex(/^[A-Za-z0-9._~-]{20,200}$/)
-          .describe('From begin_upload.'),
-      }),
-      annotations: ADDITIVE,
-    },
-    guarded(
-      session,
-      'finish_upload',
-      (args: { uploadId: string; credential: string }) =>
-        finishUpload(session, args.uploadId, args.credential),
+    guarded(session, 'remove', (args: RemovePayload) =>
+      removeObject(session, args),
     ),
   )
   return server

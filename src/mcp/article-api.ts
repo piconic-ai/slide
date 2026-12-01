@@ -96,7 +96,7 @@ export async function putArticleDraft(
   if (!checked.ok)
     return refusalResult(
       'body_too_long',
-      `The text is longer than ${MAX_ARTICLE_CHARS} characters. Shorten it and call put_article_draft again.`,
+      `The text is longer than ${MAX_ARTICLE_CHARS} characters. Shorten it and call save with object "article" again.`,
     )
   const current = await readArticle(env.DB, deck.id)
   const basis = writeBasis(current?.revision ?? null, revision)
@@ -124,7 +124,7 @@ export async function putArticleDraft(
   )
 }
 
-async function linksView(env: Env, deckId: string) {
+export async function linksView(env: Env, deckId: string) {
   return (await listLinks(env.DB, deckId)).map(({ id, kind, url, title }) => ({
     id,
     kind,
@@ -173,7 +173,7 @@ export async function addRelatedLink(
   if (result === 'full')
     return refusalResult(
       'links_full',
-      `The slide already has ${MAX_LINKS} related links, the most it may have. Call remove_related_link to make room.`,
+      `The slide already has ${MAX_LINKS} related links, the most it may have. Call remove with object "related_link" to make room.`,
     )
   return toolResult({
     slide: deck.slug,
@@ -184,7 +184,7 @@ export async function addRelatedLink(
       parsed.link.title === null ? ('none' as const) : ('given' as const),
     editUrl: editUrl(env.PUBLIC_ORIGIN, deck.slug, '#links'),
     nextStep:
-      'The link is on the slide’s manage page and shows under the title in the viewer. Tell the author where to check it (editUrl); they can also remove it there. If titleSource is none, the link shows its site name: pass a title to add_related_link again after remove_related_link if the author wants one.',
+      'The link is on the slide’s manage page and shows under the title in the viewer. Tell the author where to check it (editUrl); they can also remove it there. If titleSource is none, the link shows its site name: pass a title to save with object "related_link" again after remove with object "related_link" if the author wants one.',
   })
 }
 
@@ -204,7 +204,7 @@ export async function removeRelatedLink(
   if (result === 'missing')
     return refusalResult(
       'unknown_link',
-      'The slide has no related link with that id. Its links are listed in the answer of add_related_link.',
+      'The slide has no related link with that id. Read its relatedLinks with get and object "slide".',
     )
   return toolResult({
     slide: deck.slug,

@@ -1,6 +1,6 @@
 # データの書き出しの実装設計
 
-[データを書き出す](../features/f35-data-export.md)のうち、画面から書き出す部分(作業 E)の設計。AI エージェントから書き出す部分(`export_account`、`get_slide_files`、取り出すための URL)は作業 G が、同じ集め方と zip の作り方を使って足す。
+[データを書き出す](../features/f35-data-export.md)のうち、画面から書き出す部分(作業 E)の設計。AI エージェントから書き出す部分(`get(account)`、`get(slide_files)`、取り出すための URL)は作業 G が、同じ集め方と zip の作り方を使って足す。
 
 ## 作るもの
 

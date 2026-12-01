@@ -8,11 +8,11 @@
 
 | 何を | どこから | 形 |
 | --- | --- | --- |
-| `export_account` | MCP の道具 | 入力なし。アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧 |
-| `get_slide_files` | MCP の道具 | 入力 `slide`、`cursor`(省略できる)。公開中の版と準備済みの版のファイルごとの、パス、大きさ、SHA-256、取り出すための URL |
+| `get(account)` | MCP の道具 | 入力なし。アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧 |
+| `get(slide_files)` | MCP の道具 | 入力 `slide`、`cursor`(省略できる)。公開中の版と準備済みの版のファイルごとの、パス、大きさ、SHA-256、取り出すための URL |
 | 取り出すための URL | `GET /mcp/files/<値>` | 1 つのファイルの、置いたままのバイト。認可は URL の値だけ |
 | 許可の範囲 `slides:export` | OAuth | 接続の許可の画面に 1 行。古い接続は持たない |
-| `get_article_draft` の足し | MCP の道具 | 公開中の本文と関連リンクを足す。新しい記事の道具は作らない |
+| `get(article)` の足し | MCP の道具 | 公開中の本文と関連リンクを足す。新しい記事の道具は作らない |
 
 道具は 2 つだけ足す(D-37)。ファイルの中身は、道具の応答に入れない(F35-AC35)。zip を返す道具、他人のスライドを読む道具は作らない(F23-AC51)。
 
@@ -41,7 +41,7 @@
 
 同意画面には、要求された権限を日本語と英語で表示する。すでに同じ作者とクライアントの接続がある場合には、追加する権限と許可済みの権限を分けて示す。
 
-## `export_account`(F35-AC32、F35-AC35)
+## `get(account)`(F35-AC32、F35-AC35)
 
 入力はない。応答は 1 つの JSON(`structuredContent`)。
 
@@ -49,7 +49,7 @@
 | --- | --- |
 | `account` | [アカウントの情報](f35-export.md#アカウントの情報accountjsond-34)(`account.json`)と同じ値。スライドの一覧(`slides`)も含む。メールアドレスは本人のものを平文で含む(D-34) |
 | `slides` | すべてのスライドの短い一覧。1 本につき `slide`(URL の名前)、`title`(題名か `null`)、`state`(`draft`、`public`、`paused`)、`hiddenByOperator`。限定公開、非公開、運営が非表示にしたものを含む |
-| `next` | 次にすることを 1 文で。`get_slide_files` と `get_article_draft` をスライドごとに呼ぶ |
+| `next` | 次にすることを 1 文で。`get(slide_files)` と `get(article)` をスライドごとに呼ぶ |
 
 - 集め方は E の `readAccountInfo` をそのまま呼ぶ(画面と同じ関数。他人のものが混ざらないことは、そこで守っている)。`slides` は `readAccountInfo` の `slides` から作り、2 度引かない。
 - `account` を、そのまま `account.json` として書けば、画面から受け取るものと同じになる。道具の応答の JSON は 2 字下げにしない(`toolResult` の既定は 2 字下げで、E の `jsonText` とは違うので、手元に書くときは `account` を `JSON.stringify` し直す)。
@@ -58,9 +58,9 @@
 - プロフィール画像は入れない。道具の範囲外で、画面の「プロフィール画像」から受け取る。バイナリを返す口を足さないため。
 - 応答は、ログに出さない(下の「ログに残さないもの」)。
 
-## `get_slide_files`(F35-AC33、F35-AC34、F35-AC40)
+## `get(slide_files)`(F35-AC33、F35-AC34、F35-AC40)
 
-入力は `slide`(URL の名前、`list_slides` の `slide`)と、省略できる `cursor`。
+入力は `slide`(URL の名前、`get(slide)` の `slide`)と、省略できる `cursor`。
 
 ```json
 {
@@ -92,7 +92,7 @@
 
 - 書き出す版は、E の `exportVersions`(D-31)で決める。公開中の版(`published`)、それより新しい準備済みの版(`prepared`)。残している過去の版は出さない。どちらもなければ、`versions` は空で、書き出すファイルがないことを `next` で伝える。
 - 版の並びは `published`、`prepared`。ファイルは、版の中でパスの昇順。
-- ファイルの一覧は、E の `readVersionFiles` を呼ぶ。持ち主、スライド、版を 1 つの条件にして引くので、他人のスライドの版は何も返らない。`slide` が無い、他人の、削除待ちのときは、どれも `unknown_slide`(`get_status` などと同じ)。
+- ファイルの一覧は、E の `readVersionFiles` を呼ぶ。持ち主、スライド、版を 1 つの条件にして引くので、他人のスライドの版は何も返らない。`slide` が無い、他人の、削除待ちのときは、どれも `unknown_slide`(`get(slide, slide指定)` などと同じ)。
 - 限定公開、非公開、運営が非表示にしたスライドも取り出せる(F35-AC40、D-30)。本人の接続だからである。
 - 返すのは、置いたときの 3 つ(パス、大きさ、SHA-256)と、置いたときに受け取ったメディアタイプ。R2 のキー、配信のために足すものは出さない。
 - `path` は、そのままエージェントが手元に書く名前になる。保存されたパスはアップロードの検査を通っているが、手元に書くときのために、`next` に「`..` や絶対パスを含むパスは書かない」と添える。E の `zipNameProblem` で調べ、問題があるパスを含む版(または保存されていないファイルを含む版)は、その版だけを、一部のファイルを出さずに外す。応答の `versions` には、その版を `status: "unavailable"`、`reason`(`unsafe_path`、`file_not_stored`)、エージェントが利用者に伝えられる `message` つきで載せ、ファイルも URL も付けない。問題のないもう一方の版は、そのまま返す(版ごとの判定。道具全体は断らない)。
@@ -125,7 +125,7 @@
 
 - `authSecret(env)` が使える秘密を返す(32 文字未満、無いときは `null`)。ログインの session と、保存したログインのコードの鍵に使っている。
 - そのまま HMAC の鍵に使うと、ほかの用途と鍵が同じになる。HKDF-SHA256(`info` は `slide/mcp-export-file-url/v1`)で、この用途だけの HMAC-SHA256 の鍵を導く。ほかの用途で作った値を、この経路の URL として使えない。この `info` を変えれば、出した URL を一斉に無効にできる。
-- `authSecret(env)` が `null` のとき(secret がない環境。D-08)は、`get_slide_files` が理由の区分 `unavailable` と「このサービスでは、いまファイルを取り出す URL を作れません。運営に知らせてください」の文を返す。ほかの道具(`export_account` を含む)は、今までどおり動く。取り出すための経路も、同じときは何も返さない(404)。
+- `authSecret(env)` が `null` のとき(secret がない環境。D-08)は、`get(slide_files)` が理由の区分 `unavailable` と「このサービスでは、いまファイルを取り出す URL を作れません。運営に知らせてください」の文を返す。ほかの道具(`get(account)` を含む)は、今までどおり動く。取り出すための経路も、同じときは何も返さない(404)。
 - 秘密を変えると、出してある URL はすべて無効になる(1 時間以内に出したものだけが対象で、道具をもう一度呼べば足りる)。ログインの session も切れる(これまでと同じ)。
 
 ### 形
@@ -144,7 +144,7 @@
 1. 頻度の上限(`/mcp` と同じ `uploads` の組。1 ファイルにつき 1 要求なので、置くときと同じ大きさの枠を使う。管理 origin の枠(1 分に 120)では、数百のファイルを取り出せない)。
 2. 値の形を調べる(2 つの部分、base64url、長さ)。合わなければ `404`。
 3. 署名を確かめる(`crypto.subtle.verify`。定数時間の比較)。合わなければ `404`。署名が合わない値からは、何も分からせない。値を 1 文字でも書き換えると、ここで止まる(F35-AC39)。
-4. 期限を見る。切れていれば `410` と、もう一度 `get_slide_files` を呼ぶように伝える JSON。署名が合った値だけがここに来るので、期限が切れたことを伝えても、何も漏れない(F35-AC37)。
+4. 期限を見る。切れていれば `410` と、もう一度 `get(slide_files)` を呼ぶように伝える JSON。署名が合った値だけがここに来るので、期限が切れたことを伝えても、何も漏れない(F35-AC37)。
 5. 接続の行を引く(接続の ID で、更新の期限が切れていないもの)。ないとき(取り消された、期限切れ、掃除された)は `404`。範囲に `slides:export` がなければ `404`(接続は、つなぎ直しで範囲が変わらない。署名を作った後で、範囲がなくなることはないが、念のため)。
 6. 持ち主を確かめる(`mayAct`)。登録の取り消し、停止のときは `404`(F23-AC49)。
 7. ファイルを、持ち主、版、ファイルの ID の 1 つの条件で引く(`readVersionFile`)。持ち主は、4 で得た接続の持ち主。別の人の接続の ID で署名した値を作れたとしても、他人のファイルは引けない(F35-AC38)。無い、削除待ち、準備済みでない版は `404`。
@@ -155,11 +155,11 @@
 
 ### 応答のヘッダー
 
-E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream`(置いたときのメディアタイプは `get_slide_files` が伝える。作者が置いた HTML を、サービスの origin で表示させない)、`Content-Disposition: attachment`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`、`Referrer-Policy: no-referrer`。`Vary: Cookie` も付く(cookie は読まないので、あっても害はない)。`Content-Length` は、R2 のオブジェクトの大きさ。
+E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream`(置いたときのメディアタイプは `get(slide_files)` が伝える。作者が置いた HTML を、サービスの origin で表示させない)、`Content-Disposition: attachment`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`、`Referrer-Policy: no-referrer`。`Vary: Cookie` も付く(cookie は読まないので、あっても害はない)。`Content-Length` は、R2 のオブジェクトの大きさ。
 
 ### ログに残さないもの(F35-AC41)
 
-- サービスのコードは、取り出すための URL(値)も、`get_slide_files` の応答も、ログに出さない。応答のログ(`src/alerts/response-log.ts`)は、もともとパスを持たない。
+- サービスのコードは、取り出すための URL(値)も、`get(slide_files)` の応答も、ログに出さない。応答のログ(`src/alerts/response-log.ts`)は、もともとパスを持たない。
 - 経路は、中で起きた例外を自分で受け、`{event: 'export_file_error', name}`(例外の種類だけ)を 1 行ログに出して、本文のない 500 を返す。アプリの共通のエラー処理(`onError`)は、パスをログに出すが、そこへ届く前に止めるため、値は出ない。それでも届いたときのために、`onError` のログのパスは、この経路を `/mcp/files/:value` と書く(`loggedPath`)。
 - テストは、取り出すための経路を、成功、期限切れ、書き換え、接続がない、R2 が失敗する、のすべてで動かし、`console` の全部の呼び出しと、応答の本文を集めて、値が一度も含まれないことを確かめる。
 - Cloudflare の Workers Logs が、呼び出しの記録(invocation logs)に要求の URL を残すかどうかは、公式の文書(2026-11-26 に確認。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/))に書いていない。「要求の URL を含む」と読める。この Worker は `observability.enabled` が真なので、取り出すための URL(値)が、Workers Logs に 7 日ほど残る可能性がある。サービスのコードでは防げない。次の備えをする。
@@ -187,36 +187,36 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | --- | --- |
 | 置いたままの中身で、SHA-256 が一致する(F35-AC36) | 道具が返した URL を取り、`sha256` と比べる。バイナリ(PNG)も |
 | 1 時間を過ぎると使えない(F35-AC37) | 時刻を進めて(期限の値を過去にして)、`410` |
-| 別の人のファイルを返さない(F35-AC38) | 別の人の接続の ID と、持ち主の版で署名した値は、`404`。別の人の接続は、持ち主の `get_slide_files` を `unknown_slide` で断られる |
+| 別の人のファイルを返さない(F35-AC38) | 別の人の接続の ID と、持ち主の版で署名した値は、`404`。別の人の接続は、持ち主の `get(slide_files)` を `unknown_slide` で断られる |
 | 値を変えると何も返さない(F35-AC39) | 本体の 1 文字、署名の 1 文字、署名の欠け、本体だけ、を、それぞれ `404`。ファイルの ID を別の人の版のものに書き換えても署名が合わず `404` |
 | 接続を取り消すと効かない | `revokeConnection` の後で `404` |
 | 利用の停止で効かない(F23-AC49) | 停止の後で `404` |
 
 ## 記事(F35-AC42)
 
-`get_article_draft` は、下書きと、公開中の記事の編集中の下書きを `body` で返している。書き出しに足りないのは、次の 2 つ。
+`get(article)` は、下書きと、公開中の記事の編集中の下書きを `body` で返している。書き出しに足りないのは、次の 2 つ。
 
 - 公開中の本文(`publishedBody`)。公開中の記事に編集中の下書きがあるとき、`body` は下書きで、公開中の本文は返っていない。書き出しは、読者が見ているものも要る。`state` が `published` か `published_with_changes` のとき、公開中の本文を入れる。それ以外は `null`。
-- 関連リンク(`relatedLinks`)。種類、URL、題名。ブラウザの「関連リンク」と同じ並び。`add_related_link` が返す形と合わせ、取り除くための `id` も含める。
+- 関連リンク(`relatedLinks`)。種類、URL、題名。ブラウザの「関連リンク」と同じ並び。`save(related_link)` が返す形と合わせ、取り除くための `id` も含める。
 
 どちらも項目を足すだけで、いまの項目は変えない。新しい道具は作らない。記事の公開の状態と最後の更新は、すでに `state` と `revision` で伝えている。
 
 ## 道具の説明と順番(F23-AC50)
 
-`SERVER_INSTRUCTIONS` と、`export_account`、`get_slide_files` の説明に、全部を書き出すときの順番を書く。
+`SERVER_INSTRUCTIONS` と、`get(account)`、`get(slide_files)` の説明に、全部を書き出すときの順番を書く。
 
-1. `export_account` を呼び、`account` を手元に `account.json` として書く。
-2. `slides` のスライドごとに(`list_slides` でも同じ一覧を取れる)、
-   1. `get_slide_files` を呼ぶ。`nextCursor` があれば、なくなるまで呼ぶ。
+1. `get(account)` を呼び、`account` を手元に `account.json` として書く。
+2. `slides` のスライドごとに(`get(slide)` でも同じ一覧を取れる)、
+   1. `get(slide_files)` を呼ぶ。`nextCursor` があれば、なくなるまで呼ぶ。
    2. 各ファイルの `url` を取り(認証のヘッダーは要らない)、`<スライドの名前>/<role>/<path>` に書く。取ったバイトの SHA-256 が `sha256` と合うかを確かめる。
-   3. `get_article_draft` を呼び、`state` が `none` でなければ `body`(と、あれば `publishedBody`)を `<スライドの名前>/article.md` に、`relatedLinks` を `<スライドの名前>/links.json` に書く。
-3. 取り出すための URL は 発行から 1 時間、または追加の許可で以前の接続を置き換えた時点で失効する。失効したら、`get_slide_files` をもう一度呼ぶ。
+   3. `get(article)` を呼び、`state` が `none` でなければ `body`(と、あれば `publishedBody`)を `<スライドの名前>/article.md` に、`relatedLinks` を `<スライドの名前>/links.json` に書く。
+3. 取り出すための URL は 発行から 1 時間、または追加の許可で以前の接続を置き換えた時点で失効する。失効したら、`get(slide_files)` をもう一度呼ぶ。
 
 これらは、エージェントが説明だけを読んで通しでできるように書く。道具の説明には、URL を取るときに秘密として扱う(利用者に見せない、記録に残さない)ことも書く。
 
 ## 計測の口(8)
 
-道具の呼び出しを、`guarded` の中で 1 行、`recordToolUse` に渡す。渡すのは、道具の名前と、結果の区分(`ok`、または断った理由の区分)だけ。スライドの名前、題名、パス、メールアドレス、利用者の番号は、型の上で渡せない。作業 A の `src/metrics/` はまだ `scope4` にない。`src/mcp/tool-use.ts` の `recordToolUse` は、それまでは何もしない口で、A が中身(Analytics Engine への書き込み)を入れる。取り出すための URL の経路は、何も渡さない(1 ファイルごとの 1 行は、道具の呼び出しの数に足せるものがなく、使われた数は `get_slide_files` の呼び出しで分かる。必要になれば A が決める)。
+道具の呼び出しを、`guarded` の中で 1 行、`recordToolUse` に渡す。渡すのは、道具の名前と、結果の区分(`ok`、または断った理由の区分)だけ。スライドの名前、題名、パス、メールアドレス、利用者の番号は、型の上で渡せない。作業 A の `src/metrics/` はまだ `scope4` にない。`src/mcp/tool-use.ts` の `recordToolUse` は、それまでは何もしない口で、A が中身(Analytics Engine への書き込み)を入れる。取り出すための URL の経路は、何も渡さない(1 ファイルごとの 1 行は、道具の呼び出しの数に足せるものがなく、使われた数は `get(slide_files)` の呼び出しで分かる。必要になれば A が決める)。
 
 ## 他人のデータが出ない作り
 
@@ -225,16 +225,16 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | 他人のスライド、版、ファイル | 持ち主を、接続の行(接続の ID で引く)から得て、すべての問い合わせの条件に含める。`slide` の名前を、別の人の名前に変えても、`unknown_slide` |
 | 他人の R2 のオブジェクト | R2 のキーが、その版の接頭辞の下にあるものだけ読む |
 | 他人のアカウントの情報 | `readAccountInfo` は本人の行から引く(E の設計) |
-| メールアドレス | `export_account` の `account` だけに、本人のアドレスが平文で入る(D-34)。ほかの道具には出ない。`no-email-leak.test.ts` が、本人のものだけが入ることを確かめる |
+| メールアドレス | `get(account)` の `account` だけに、本人のアドレスが平文で入る(D-34)。ほかの道具には出ない。`no-email-leak.test.ts` が、本人のものだけが入ることを確かめる |
 | 取り出すための URL の盗み見 | 値は 1 時間。ログに出さない。取り出すたびに、接続と停止を確かめる。ファイル 1 つにしか使えない |
 | 作者が置いた HTML をサービスの origin で表示 | `application/octet-stream`、`attachment`、`nosniff`、`sandbox` の CSP |
 | 古い接続の使い回し | 範囲を行に持ち、呼ぶたびに見る。つなぎ直しで置き換わる |
 
 ## 人の確認として残るもの
 
-- 実際の AI エージェント(Claude Code、Claude のアプリなど)が、道具の説明だけで、通しの書き出しを終えられること。道具の説明を読ませ、`export_account` から順に呼ばせて確かめる(エージェントごとの登録の手順は F23 の未決事項)。
+- 実際の AI エージェント(Claude Code、Claude のアプリなど)が、道具の説明だけで、通しの書き出しを終えられること。道具の説明を読ませ、`get(account)` から順に呼ばせて確かめる(エージェントごとの登録の手順は F23 の未決事項)。
 - 本番の Workers Logs、traces、zone 側のリクエストの記録に、取り出すための URL が残るか。残るなら、`invocation_logs` と `traces` をどうするか(M の 5xx アラートの条件に使うログの項目に影響しないかを確かめた上で。上の「残るリスク」)。
-- 本番の Worker で、数百ファイルの版を `get_slide_files` で取り出し、取り出すための URL で取れること(subrequest の上限、R2 の応答の遅さ)。
+- 本番の Worker で、数百ファイルの版を `get(slide_files)` で取り出し、取り出すための URL で取れること(subrequest の上限、R2 の応答の遅さ)。
 - 古い接続を持つ利用者が、会話から追加の許可に進めること。
 
 ## ヘルプの記事を書く作業(H2)へ
@@ -245,10 +245,10 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | --- | --- |
 | 前提 | AI エージェントをつないでいること(設定の「AI エージェントから置く」)。書き出し権限のない接続では、会話から追加の許可に進む(許可の画面に「自分のスライドと記事を読み、取り出す」が出る) |
 | 頼み方 | 「slide.community のスライドと記事と、アカウントの情報を、すべてこのフォルダに書き出して」のように頼む |
-| 使われる道具(名前のとおり) | `export_account`、`list_slides`、`get_slide_files`、`get_article_draft` |
+| 使われる道具(名前のとおり) | `get(account)`、`get(slide)`、`get(slide_files)`、`get(article)` |
 | 手順 | 上の「道具の説明と順番」の 1〜3 |
 | 手元に残るもの | `account.json`、スライドごとに `<名前>/published/…`、`<名前>/prepared/…`(あれば)、`<名前>/article.md`、`<名前>/links.json` |
-| 取り出すための URL | 発行から 1 時間、または追加の許可で以前の接続を置き換えた時点で失効する。失効したら、エージェントが `get_slide_files` をもう一度呼ぶ。利用者に見せる必要はない |
+| 取り出すための URL | 発行から 1 時間、または追加の許可で以前の接続を置き換えた時点で失効する。失効したら、エージェントが `get(slide_files)` をもう一度呼ぶ。利用者に見せる必要はない |
 | うまくいかないとき | 追加の許可画面が出たら許可して再試行する。利用を止められている人は、お問い合わせへ(F35 の「作らないこと」) |
 | 画面から書き出す方法 | zip で受け取る(1 本の管理の「ダウンロード」、設定の「データを書き出す」)。エージェントの書き出しは、置いたままのファイルを 1 つずつ書く形で、zip にはならない |
 
@@ -261,8 +261,8 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | PR | 中身 | 受け入れ条件 |
 | --- | --- | --- |
 | 1 | この設計、許可の範囲、migration、許可の画面の 1 行 | F23-AC46 |
-| 2 | `export_account`、記事の足し、古い接続と停止の答え、計測の口 | F35-AC32、F35-AC35(`export_account` の分)、F35-AC42、F23-AC47〜F23-AC49、F23-AC51 |
-| 3 | `get_slide_files`、取り出すための URL、道具の説明の順番 | F35-AC33〜F35-AC41、F35-AC35(`get_slide_files` の分)、F23-AC50 |
+| 2 | `get(account)`、記事の足し、古い接続と停止の答え、計測の口 | F35-AC32、F35-AC35(`get(account)` の分)、F35-AC42、F23-AC47〜F23-AC49、F23-AC51 |
+| 3 | `get(slide_files)`、取り出すための URL、道具の説明の順番 | F35-AC33〜F35-AC41、F35-AC35(`get(slide_files)` の分)、F23-AC50 |
 
 ## 読んだ文書
 

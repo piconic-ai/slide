@@ -61,18 +61,18 @@ export function writeBasis(
 
 export const REVISION_MESSAGES: Readonly<Record<RevisionRefusal, string>> = {
   revision_required:
-    'The slide already has an article, so nothing was written. Call get_article_draft to read its text and revision, make your change to that text, and call put_article_draft again with that revision.',
+    'The slide already has an article, so nothing was written. Call get with object "article" to read its text and revision, make your change to that text, and call save with object "article" again with that revision.',
   revision_mismatch:
-    'The article changed after you read it (the author or another agent saved it), so nothing was written. Call get_article_draft to read the current text and revision, make your change to that text, and call put_article_draft again with the new revision.',
+    'The article changed after you read it (the author or another agent saved it), so nothing was written. Call get with object "article" to read the current text and revision, make your change to that text, and call save with object "article" again with the new revision.',
 }
 
 const READ_STEPS: Readonly<Record<AgentState, string>> = {
   draft:
-    'body is the draft, which only the author sees. To change it, pass the whole new text and this revision to put_article_draft.',
+    'body is the draft, which only the author sees. To change it, pass the whole new text and this revision to save with object "article".',
   published:
-    'body is the published text readers see. To change it, pass the whole new text and this revision to put_article_draft: it goes into the author’s working draft, which readers do not see until the author presses “Update published article” on editUrl.',
+    'body is the published text readers see. To change it, pass the whole new text and this revision to save with object "article": it goes into the author’s working draft, which readers do not see until the author presses “Update published article” on editUrl.',
   published_with_changes:
-    'body is the author’s working draft of the published article: changes readers do not see yet. Build on it rather than on the published text. To change it, pass the whole new text and this revision to put_article_draft; readers see it only once the author presses “Update published article” on editUrl.',
+    'body is the author’s working draft of the published article: changes readers do not see yet. Build on it rather than on the published text. To change it, pass the whole new text and this revision to save with object "article"; readers see it only once the author presses “Update published article” on editUrl.',
 }
 
 const WRITTEN_STEPS: Readonly<Record<AgentState, string>> = {
@@ -85,7 +85,7 @@ const WRITTEN_STEPS: Readonly<Record<AgentState, string>> = {
 }
 
 /**
- * What get_article_draft answers for a slide and its article, if any. It
+ * What get with object "article" answers for a slide and its article, if any. It
  * holds all of an article an export needs: the text being edited (`body`),
  * the text readers see when the article is published (`publishedBody`), and
  * the slide's related links, which belong to the slide, not to the article.
@@ -106,7 +106,7 @@ export function draftView(
       relatedLinks,
       ...urls,
       nextStep:
-        'The slide has no article yet. Call put_article_draft without revision to make one: it becomes a draft that only the author sees.',
+        'The slide has no article yet. Call save with object "article" without revision to make one: it becomes a draft that only the author sees.',
     }
   const state = AGENT_STATES[keptStateOf(article)]
   return {
@@ -123,7 +123,7 @@ export function draftView(
 }
 
 /**
- * What put_article_draft answers once the text is written over `current`:
+ * What save with object "article" answers once the text is written over `current`:
  * the state by the rule of the editing page's autosave (`nextFields`).
  */
 export function writtenView(

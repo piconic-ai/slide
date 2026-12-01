@@ -24,7 +24,7 @@
 
 - **列(14)。** 登録者のメールアドレス 4: `auth_user.email`、`invited_emails.email`、`mail_outbox.to_address`、`auth_verification.identifier`(Better Auth が、ログインのコードの行を `sign-in-otp-` とメールアドレスで名づける。名前に `email` は無いが、アドレスが入るので載せた)。鍵つきのハッシュ 1: `login_code_requests.address_hash`。運営の人のメールアドレス 6: `invited_emails.invited_by`、`decks.hidden_by`、`suspensions.suspended_by`、`picture_removals.removed_by`、`signup_pause_events.changed_by`、`events.named_by`。名前が似ているだけ 3: `auth_user.email_verified`、`auth_session.ip_address`、`alerts.mailed_at`。
 - **読んでよいファイル(18)。** 認証の側 6(`auth-store`、`invites-store`、`login-pages`、`login-routes`、`registered-store`、`signup-store`)、招待の照合の問い合わせ 1(`db/invitation-schema`)、退会 1(`decks/deletion-store`)、書き出し 2(`exports/account-export-store`、`account-info`)、ローカルの送信箱 1(`mail/outbox-store`)、運営の画面 2(`operator/pages`、`routes`)、プロフィールの側 2(`profile/face-routes`、`store`)、設定 3(`site/settings-account-frame`、`settings-pages`、`settings-routes`)。
-- **出てよい場所(6)。** 本人の設定(`GET /settings`)、本人の書き出し(画面は `GET /account/export/account.json`、AI エージェントは `export_account`)、ログインの画面(本人が入れた値の表示。`POST /login`)、ログインのメールの宛先、運営の画面の招待の一覧(運営のホストの `GET /`)。
+- **出てよい場所(6)。** 本人の設定(`GET /settings`)、本人の書き出し(画面は `GET /account/export/account.json`、AI エージェントは `get(account)`)、ログインの画面(本人が入れた値の表示。`POST /login`)、ログインのメールの宛先、運営の画面の招待の一覧(運営のホストの `GET /`)。
 
 ## テストの調べ方
 

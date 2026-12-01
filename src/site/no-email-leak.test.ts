@@ -178,7 +178,9 @@ const PROBES: Record<string, () => Promise<string>> = {
   'export-agent': async () => {
     const { tokens } = await connectAgent(env, owner, 'Exporting agent')
     const client = await mcpClient(env, tokens.access_token)
-    const answer = JSON.stringify(await callTool(client, 'export_account'))
+    const answer = JSON.stringify(
+      await callTool(client, 'get', { object: 'account' }),
+    )
     await client.close()
     return answer
   },
@@ -244,8 +246,8 @@ test('F43-AC7 (F28-AC54): Given a connected agent, When it calls the tools that 
   const client = await mcpClient(env, tokens.access_token)
   const answers = [
     await client.listTools(),
-    await callTool(client, 'list_slides'),
-    await callTool(client, 'get_status', { slide: 'talk' }),
+    await callTool(client, 'get', { object: 'slide' }),
+    await callTool(client, 'get', { object: 'slide', slide: 'talk' }),
     client.getInstructions() ?? '',
   ]
   expectNoSecrets('mcp', JSON.stringify(answers))

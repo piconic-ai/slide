@@ -34,7 +34,7 @@ const examples: readonly MetricEvent[] = [
   { name: 'community_followed', communityId: '12' },
   { name: 'author_followed' },
   { name: 'export_downloaded', what: 'slide' },
-  { name: 'mcp_tool_called', tool: 'put_slide' },
+  { name: 'mcp_tool_called', tool: 'save' },
   { name: 'help_search_empty', term: 'ぜんぜん見つからない語' },
   { name: 'help_article_viewed', article: 'start/first-slide' },
   { name: 'help_to_contact', article: 'start/first-slide' },

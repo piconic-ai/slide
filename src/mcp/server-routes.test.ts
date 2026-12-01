@@ -59,7 +59,7 @@ describe('who may call /mcp', () => {
     expect(response.headers.get('WWW-Authenticate')).toBe(
       `Bearer resource_metadata="${TEST_ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="slides:upload"`,
     )
-    expect(await response.text()).not.toContain('list_slides')
+    expect(await response.text()).not.toContain('inputSchema')
   })
 
   test.each([
@@ -162,7 +162,7 @@ describe('what one request may carry', () => {
     jsonrpc: '2.0',
     id,
     method: 'tools/call',
-    params: { name: 'list_slides', arguments: {} },
+    params: { name: 'get', arguments: { payload: { object: 'slide' } } },
   })
 
   test('Given a valid token, When a request carries an array of two tool calls, Then it is refused with 400 and no tool runs', async () => {
@@ -206,12 +206,30 @@ describe('what one request may carry', () => {
 })
 
 describe.each(ERAS)('a client of the %j era', (era) => {
-  test('F23-AC2: Given the author allowed the agent in the browser, When the official client connects with its token, Then it can list the tools', async () => {
+  test('F23-AC2 F23-AC57: Given the author allowed the agent in the browser, When the official client connects with its token, Then it can list the tools', async () => {
     const client = await mcpClient(env, tokens.access_token, era)
     const { tools } = await client.listTools()
-    expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['list_slides', 'get_status']),
-    )
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'get',
+      'remove',
+      'save',
+    ])
+    for (const { inputSchema } of tools) {
+      expect(inputSchema).toMatchObject({
+        type: 'object',
+        required: ['payload'],
+        additionalProperties: false,
+        properties: { payload: { anyOf: expect.any(Array) } },
+      })
+      for (const union of ['anyOf', 'oneOf', 'allOf'])
+        expect(inputSchema).not.toHaveProperty(union)
+    }
+    expect(
+      tools.find(({ name }) => name === 'get')?.annotations?.readOnlyHint,
+    ).toBe(true)
+    expect(
+      tools.find(({ name }) => name === 'remove')?.annotations,
+    ).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     await client.close()
   })
 
@@ -228,9 +246,9 @@ describe.each(ERAS)('a client of the %j era', (era) => {
     await client.close()
   })
 
-  test('Given an author with a public slide and a draft, When list_slides is called, Then only their own slides come back, with manage and share URLs', async () => {
+  test('Given an author with a public slide and a draft, When the agent lists slides, Then only their own slides come back, with manage and share URLs', async () => {
     const client = await mcpClient(env, tokens.access_token, era)
-    const { isError, data } = await callTool(client, 'list_slides')
+    const { isError, data } = await callTool(client, 'get', { object: 'slide' })
     expect(isError).toBe(false)
     expect(data.slides).toEqual([
       {
@@ -254,15 +272,18 @@ describe.each(ERAS)('a client of the %j era', (era) => {
   })
 })
 
-describe('get_status', () => {
-  test('Given a public slide with a newer version still being received, When get_status is called, Then it says the slide is public and the newest upload is not the public version', async () => {
+describe('get slide status', () => {
+  test('Given a public slide with a newer version still being received, When the agent reads slide status, Then it says the slide is public and the newest upload is not the public version', async () => {
     const receiving = await seedDeployment(database, 'keynote', 'uploading')
     await db
       .update(deployments)
       .set({ created_at: 300 })
       .where(eq(deployments.id, receiving))
     const client = await mcpClient(env, tokens.access_token)
-    const { data } = await callTool(client, 'get_status', { slide: 'keynote' })
+    const { data } = await callTool(client, 'get', {
+      object: 'slide',
+      slide: 'keynote',
+    })
     expect(data).toMatchObject({
       slide: 'keynote',
       visibility: 'public',
@@ -277,9 +298,12 @@ describe('get_status', () => {
     await client.close()
   })
 
-  test('Given a slide nothing was ever sent to, When get_status is called, Then it has no newest upload', async () => {
+  test('Given a slide nothing was ever sent to, When the agent reads slide status, Then it has no newest upload', async () => {
     const client = await mcpClient(env, tokens.access_token)
-    const { data } = await callTool(client, 'get_status', { slide: 'draft' })
+    const { data } = await callTool(client, 'get', {
+      object: 'slide',
+      slide: 'draft',
+    })
     expect(data).toMatchObject({ visibility: 'private', newestUpload: null })
     await client.close()
   })
@@ -290,40 +314,44 @@ describe('get_status', () => {
     ['a name no slide can have', '../keynote'],
     ['an empty name', ''],
   ])(
-    'F23-AC8: Given %s, When get_status names it, Then the answer is the same refusal, which does not say whether it exists',
+    'F23-AC8: Given %s, When get names it, Then the answer is the same refusal, which does not say whether it exists',
     async (_, slide) => {
       const client = await mcpClient(env, tokens.access_token)
-      const { isError, data } = await callTool(client, 'get_status', { slide })
+      const { isError, data } = await callTool(client, 'get', {
+        object: 'slide',
+        slide,
+      })
       expect(isError).toBe(true)
       expect(data).toEqual({
         error: 'unknown_slide',
         message:
-          'The author has no slide with that URL name. Call list_slides to see the names.',
+          'The author has no slide with that URL name. Call get with object "slide" to see the names.',
       })
       await client.close()
     },
   )
 
-  test('Given an author whose slide is being deleted, When get_status names it, Then it is unknown', async () => {
+  test('Given an author whose slide is being deleted, When get names it, Then it is unknown', async () => {
     await seedDeck(database, 'going', OWNER_ID)
     await db.update(decks).set({ deleted_at: 5 }).where(eq(decks.id, 'going'))
     const client = await mcpClient(env, tokens.access_token)
-    const { data } = await callTool(client, 'get_status', { slide: 'going' })
+    const { data } = await callTool(client, 'get', {
+      object: 'slide',
+      slide: 'going',
+    })
     expect(data.error).toBe('unknown_slide')
     await client.close()
   })
 })
 
 describe('an owner who may no longer act', () => {
-  test.each(['list_slides', 'get_status'])(
+  test.each([{ object: 'slide' }, { object: 'slide', slide: 'secret' }])(
     'F23-AC10: Given an author removed from the registered authors after connecting, When their agent calls %s, Then it is refused with the reason',
-    async (tool) => {
+    async (args) => {
       await keepInvited(env.DB, [OWNER_ID])
       const removed = env
       const client = await mcpClient(removed, bobTokens.access_token)
-      const { isError, data } = await callTool(client, tool, {
-        slide: 'secret',
-      })
+      const { isError, data } = await callTool(client, 'get', args)
       expect(isError).toBe(true)
       expect(data.error).toBe('not_allowed')
       expect(data.message).toContain('not registered as an author')
@@ -339,7 +367,7 @@ describe('an owner who may no longer act', () => {
       suspended_by: 'operator',
     })
     const client = await mcpClient(env, tokens.access_token)
-    const { isError, data } = await callTool(client, 'list_slides')
+    const { isError, data } = await callTool(client, 'get', { object: 'slide' })
     expect(isError).toBe(true)
     expect(data.error).toBe('not_allowed')
     await client.close()
