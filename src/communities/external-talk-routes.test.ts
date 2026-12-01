@@ -20,6 +20,7 @@ import {
 } from './external-talk-store'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  OWNER_ID,
   seedDeck,
   seedPublic,
   signIn,
@@ -68,7 +69,6 @@ const post = (
   over: Partial<typeof fields> & {
     fromGathered?: string
     presenterPostUrl?: string
-    embedCode?: string
   } = {},
   cookie = owner,
 ) =>
@@ -242,7 +242,7 @@ test('F46-AC5 F46-AC7 F46-AC9: Given two listed slides, When an edit submits an 
   ).toEqual(rows)
 })
 
-test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the old URL, Then the first correction and its player remain intact', async () => {
+test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the old URL, Then the first correction remains intact', async () => {
   await post()
   const row = (await db.select().from(externalTalks).get())!
   const edit = `/communities/1/external-talks/${row.id}/edit?returnTo=%2F%40team`
@@ -254,17 +254,7 @@ test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the o
   const first = await openForm()
   const second = await openForm()
   const url = 'https://speakerdeck.com/author/corrected'
-  const player =
-    'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
-  expect(
-    (
-      await change(
-        edit,
-        { ...first, url, embedCode: `<iframe src="${player}"></iframe>` },
-        owner,
-      )
-    ).status,
-  ).toBe(303)
+  expect((await change(edit, { ...first, url }, owner)).status).toBe(303)
   const stale = await change(
     edit,
     { ...second, title: 'From an older tab' },
@@ -276,20 +266,21 @@ test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the o
     id: row.id,
     title: fields.title,
     url,
-    player_url: player,
+    player_url: null,
   })
   const legacy = await change(
     edit,
     {
       title: 'Old player',
-      embedCode: `<iframe src="${player.replace('0123', 'abcd')}"></iframe>`,
+      embedCode:
+        '<iframe src="https://speakerdeck.com/player/0123456789abcdef0123456789abcdef"></iframe>',
     },
     owner,
   )
   expect(legacy.status).toBe(409)
   expect(await db.select().from(externalTalks).get()).toMatchObject({
     url,
-    player_url: player,
+    player_url: null,
   })
   const fresh = await openForm()
   expect(fresh.originalUrl).toBe(url)
@@ -301,7 +292,7 @@ test('F46-AC9 F46-AC14: Given two open edit forms, When a second save uses the o
     id: row.id,
     title: 'Corrected title',
     url,
-    player_url: player,
+    player_url: null,
   })
 })
 
@@ -1148,60 +1139,28 @@ test.each(['gathering', 'community'] as const)(
   },
 )
 
-test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds or replaces the iframe code, Then only the validated URL is saved and a text edit keeps it', async () => {
+test('F46-AC14 F46-AC15: Given a saved Speaker Deck player, When the admin edits the listing, Then it stays with the original slide only', async () => {
   const url = 'https://speakerdeck.com/person/talk'
   const player =
     'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
-  const next = player.replace('0123', 'abcd')
-  const code = (src: string) =>
-    `<div><iframe class="speakerdeck-iframe" src="${src}" title="copied title"></iframe></div>`
-  for (const embedCode of [
-    player,
-    `<!--${code(player)}-->`,
-    `<iframe data-src="${player}"></iframe>`,
-    code(player + '?bad'),
-    code('https://www.docswell.com/slide/ZPG341/embed'),
-  ]) {
-    const refused = await post({ url, embedCode })
-    expect(refused.status).toBe(400)
-    expect(await refused.text()).toContain('Copy iframe code')
-  }
-  expect(
-    (await post({ url: fields.url, embedCode: code(player) })).status,
-  ).toBe(400)
-  expect(await db.select().from(externalTalks)).toHaveLength(0)
-  expect((await post({ url, embedCode: code(player) })).status).toBe(303)
-  const saved = (await db.select().from(externalTalks).get())!
-  expect(saved.player_url).toBe(player)
+  const saved = await addExternalTalk(database, {
+    ...fields,
+    url,
+    playerUrl: player,
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 1,
+  })
+  if (saved.kind !== 'added') throw new Error(saved.kind)
   const edit = `/communities/1/external-talks/${saved.id}/edit`
-  expect(await (await get(edit)).text()).toContain('name="embedCode"')
   expect(
-    (await change(edit, { ...fields, url, embedCode: code(next) }, owner))
+    (await change(edit, { title: 'Corrected title', presenter: 'A' }, owner))
       .status,
   ).toBe(303)
-  expect(
-    (
-      await change(
-        edit,
-        { ...fields, url, embedCode: code(next + '#x') },
-        owner,
-      )
-    ).status,
-  ).toBe(400)
-  // A form opened before URL editing was available can still save its text.
-  expect(
-    (
-      await change(
-        edit,
-        { title: fields.title, presenter: fields.presenter },
-        owner,
-      )
-    ).status,
-  ).toBe(303)
-  expect(
-    (await change(edit, { ...fields, url, embedCode: '' }, owner)).status,
-  ).toBe(303)
-  expect((await db.select().from(externalTalks).get())!.player_url).toBe(next)
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    url,
+    player_url: player,
+  })
   const meeting = await get('/link/connpass.com/event/123', '')
   expect(
     meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
@@ -1210,52 +1169,45 @@ test('F46-AC14 F46-AC15: Given a Speaker Deck slide, When an administrator adds 
       TEST_ORIGIN +
       '/embed/external-talk/',
   )
-  expect(await meeting.text()).not.toContain('copied title')
   const community = await get('/@team', '')
   expect(
     community.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
   ).toBe(
     meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
   )
-  expect(await community.text()).toContain(`data-external-player="${next}"`)
+  expect(await community.text()).toContain(`data-external-player="${player}"`)
+  const next = 'https://speakerdeck.com/person/updated'
+  expect(
+    (await change(edit, { ...fields, originalUrl: url, url: next }, owner))
+      .status,
+  ).toBe(303)
+  expect(await db.select().from(externalTalks).get()).toMatchObject({
+    url: next,
+    player_url: null,
+  })
 })
 
 test.each(['add', 'edit'] as const)(
-  'F46-AC14: Given a pasted player on the %s form, When the administrator corrects a rejected title, Then the form keeps the code and saves its URL',
+  'F46-AC14: Given a Speaker Deck URL on the %s form, When the admin corrects an invalid title, Then the listing can be saved without an embed field',
   async (operation) => {
     const url = 'https://speakerdeck.com/person/talk'
-    const player =
-      'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
-    const embedCode = `<iframe src="${player}" title="Questions & answers"></iframe>`
     let form = path
     if (operation === 'edit') {
       await post({ url })
       const row = (await db.select().from(externalTalks).get())!
       form = `/communities/1/external-talks/${row.id}/edit`
     }
-    const refused = await change(
-      form,
-      { ...fields, url, title: 'a'.repeat(101), embedCode },
-      owner,
-    )
+    expect(await (await get(form)).text()).not.toContain('name="embedCode"')
+    const refused = await change(form, { ...fields, url, title: '' }, owner)
     expect(refused.status).toBe(400)
     const body = await refused.text()
-    const escaped = body.match(
-      /<textarea\b[^>]*name="embedCode"[^>]*>\n?([^<]*)<\/textarea>/u,
-    )?.[1]
-    expect(escaped).toBeDefined()
-    const retained = decodeHTML(escaped!)
-    expect(retained).toBe(embedCode)
-    const saved = await change(
-      form,
-      { ...fields, url, embedCode: retained },
-      owner,
-    )
-    expect(saved.status).toBe(303)
-    expect((await db.select().from(externalTalks).get())!.player_url).toBe(
-      player,
-    )
-    expect(await (await get(form)).text()).not.toContain(player)
+    expect(body).toContain(`value="${url}"`)
+    expect(body).not.toContain('name="embedCode"')
+    expect((await change(form, { ...fields, url }, owner)).status).toBe(303)
+    expect(await db.select().from(externalTalks).get()).toMatchObject({
+      url,
+      player_url: null,
+    })
   },
 )
 

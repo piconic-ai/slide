@@ -1,6 +1,3 @@
-import { decodeHTMLAttribute } from 'entities'
-import { elementAttributes } from '../uploads/description'
-
 const DOCSWELL_ORIGIN = 'https://www.docswell.com'
 
 /** Accept only the two verified player shapes, including their written paths. */
@@ -58,16 +55,4 @@ export function playerForTalk(slideUrl: string, stored: string | null) {
     docswellPlayerUrl(slideUrl) ??
     (stored && speakerDeckPlayer(slideUrl, stored))
   )
-}
-
-export function speakerDeckEmbed(slideUrl: string, code: string) {
-  if (!code.trim()) return { ok: true, url: null } as const
-  const attributes = elementAttributes(code, 'iframe').next().value
-  const url = speakerDeckPlayer(
-    slideUrl,
-    decodeHTMLAttribute(attributes?.get('src') ?? ''),
-  )
-  return url
-    ? ({ ok: true, url } as const)
-    : ({ ok: false, reason: 'embedCode' } as const)
 }

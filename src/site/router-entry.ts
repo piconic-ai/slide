@@ -4,7 +4,6 @@
 // "画面の移り方".
 import { startRouter } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
-import { bindExternalTalkForm } from '../communities/external-talk-form'
 import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
 
 /**
@@ -40,8 +39,6 @@ const policyOfPageOnScreen = async () => {
 /** What the pages asked for said about themselves, until one is moved in. */
 const policies = new Map<string, string>()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
-
-bindExternalTalkForm(document)
 
 startRouter({
   // A page moved in runs under the policy of the page before it, so a page
@@ -85,7 +82,6 @@ startRouter({
       const runtime = await import('@barefootjs/client/runtime')
       runtime.rehydrateScope(region)
     }
-    bindExternalTalkForm(region)
     slidePage()?.mount(region)
   },
   dispose: async (region) => {
