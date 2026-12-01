@@ -2,7 +2,6 @@ import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { communityActionPath } from './community'
 import { communityStyle } from './community-style'
-import { speakerDeckSourceUrl } from './external-player'
 import type {
   ExternalTalkFields,
   ExternalTalkEdit,
@@ -20,21 +19,10 @@ const text = messages({
     title: '題名',
     presenter: '発表者名（任意）',
     presenterPostUrl: '発表者本人の告知投稿の URL（任意）',
-    embedCode: 'Speaker Deck の埋め込みコード（任意）',
-    embedHint:
-      'Speaker Deck の「Share」から「Copy iframe code」でコピーしたコードを貼ってください。',
-    embedAfterSave:
-      'Speaker Deck の資料は、URL を保存してからその資料の編集画面で埋め込みコードを追加できます。',
-    keepPlayer:
-      'スライドの URL が同じなら、空欄で保存しても登録済みのプレイヤーを引き継ぎます。',
     stale:
       '最新の掲載内容を表示しました。スライドの URL を確認してから、もう一度編集してください。',
-    otherProvider:
-      'この URL には Speaker Deck の埋め込みコードを設定できません。スライドの URL を確認し、もう一度保存してください。',
     saved: '外部のスライドを追加しました。',
     problems: {
-      embedCode:
-        'Speaker Deck の資料に対応する「Copy iframe code」のコードを貼ってください。',
       meetingUrl:
         'コミュニティの紐づけ用リンクに合う回の URL を入れてください。',
       url: '利用者名やパスワードを含まない HTTP または HTTPS の URL を入れてください。',
@@ -57,21 +45,10 @@ const text = messages({
     title: 'Title',
     presenter: 'Presenter (optional)',
     presenterPostUrl: 'Presenter’s announcement URL (optional)',
-    embedCode: 'Speaker Deck embed code (optional)',
-    embedHint:
-      'On Speaker Deck, choose Share, then Copy iframe code, and paste the code here.',
-    embedAfterSave:
-      'For a Speaker Deck slide, save its URL, then edit the slide to add the embed code.',
-    keepPlayer:
-      'Leave this blank to keep the current player when the slide URL is unchanged.',
     stale:
       'Review the slide URL in the latest listing below before editing again.',
-    otherProvider:
-      'This slide URL cannot use a Speaker Deck embed code. Check the slide URL and save again.',
     saved: 'External slide added.',
     problems: {
-      embedCode:
-        'Paste the code from Copy iframe code for a Speaker Deck slide.',
       meetingUrl:
         'Enter a gathering URL that matches a link for this community.',
       url: 'Enter an HTTP or HTTPS URL without a username or password.',
@@ -135,35 +112,9 @@ const talkField = (
   </div>`
 }
 
-const embedField = (
-  fields: { url: string; embedCode: string },
-  lang: Lang,
-  invalid: boolean,
-  editing = false,
-) => {
-  const t = text[lang]
-  const visible = speakerDeckSourceUrl(fields.url) !== null
-  return html`${!visible && html`<noscript><p>${t.embedAfterSave}</p></noscript>`}
-    ${invalid && !visible && html`<p class="field-error" role="alert">${t.otherProvider}</p>`}
-    <div class="field" id="talk-embed-field" ${!visible && 'hidden'}>
-      <label for="talk-embedCode">${t.embedCode}</label>
-      <textarea
-        id="talk-embedCode"
-        name="embedCode"
-        rows="3"
-        ${!visible && 'disabled'}
-        aria-describedby="talk-embed-help${invalid && visible ? ' talk-embed-error' : ''}"
-        ${invalid && visible && html`aria-invalid="true"`}
-      >
-${visible ? fields.embedCode : ''}</textarea>
-      <p id="talk-embed-help">${t.embedHint} ${editing ? t.keepPlayer : ''}</p>
-      ${invalid && visible && html`<p id="talk-embed-error" class="field-error" role="alert">${t.problems.embedCode}</p>`}
-    </div>`
-}
-
 export function externalAddBody(
   id: number,
-  fields: ExternalTalkFields & { embedCode: string },
+  fields: ExternalTalkFields,
   notice: keyof typeof text.ja.problems | 'saved' | null,
   lang: Lang,
   fromGathered = '',
@@ -185,7 +136,6 @@ export function externalAddBody(
           talkField(field, fields[field], lang, problem),
         )}
         ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
-        ${embedField(fields, lang, notice === 'embedCode')}
         <button type="submit" class="button-primary">${t.add}</button>
       </form>
     </div>`
@@ -235,8 +185,8 @@ export const externalEditTitle = (lang: Lang) => text[lang].editTitle
 export function externalEditBody(
   id: number,
   talk: number,
-  fields: ExternalTalkEdit & { embedCode: string; originalUrl: string },
-  problem: keyof ExternalTalkEdit | 'duplicate' | 'embedCode' | 'stale' | null,
+  fields: ExternalTalkEdit & { originalUrl: string },
+  problem: keyof ExternalTalkEdit | 'duplicate' | 'stale' | null,
   lang: Lang,
   returnTo?: string,
 ) {
@@ -255,7 +205,6 @@ export function externalEditBody(
         ${talkField('title', fields.title, lang, problem)}
         ${talkField('presenter', fields.presenter, lang, problem)}
         ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
-        ${embedField(fields, lang, problem === 'embedCode', true)}
         <button type="submit" class="button-primary">${t.save}</button>
       </form>
       <a href="${talkActionPath(id, talk, 'remove', returnTo)}">${t.remove}</a>

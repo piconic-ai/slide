@@ -337,7 +337,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
   const section = page.getByRole('region', { name: /外部のスライド/ })
   expect(
     await section.getByRole('button', { name: 'ここで見る' }).count(),
-  ).toBe(3)
+  ).toBe(5)
   expect(
     await section
       .getByRole('listitem')

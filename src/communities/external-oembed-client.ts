@@ -1,4 +1,5 @@
 import { resolve4, resolve6 } from 'node:dns/promises'
+import { speakerDeckPlayer } from './external-player'
 import { revealPresentation } from './external-reveal'
 import {
   frameSource,
@@ -71,6 +72,28 @@ async function readText(response: Response, limit: number, prefix: boolean) {
     }
   } finally {
     reader.releaseLock()
+  }
+}
+
+/** Only the fixed provider is contacted. The response contributes a player URL, never markup. */
+export async function resolveSpeakerDeckPlayer(documentUrl: string) {
+  const endpoint = new URL('https://speakerdeck.com/oembed.json')
+  endpoint.searchParams.set('url', documentUrl)
+  try {
+    const response = await fetch(endpoint.href, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      return null
+    }
+    const body = await readText(response, MAX_OEMBED, false)
+    const src = frameSource(JSON.parse(body), endpoint.href)
+    return src && speakerDeckPlayer(documentUrl, src)
+  } catch {
+    return null
   }
 }
 

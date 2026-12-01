@@ -7,7 +7,6 @@ import { readPublicExternalTalk } from './public-external-talk-store'
 import { parseSharePath, profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { adminRequest, communityIdOf } from './edit-routes'
-import { speakerDeckEmbed } from './external-player'
 import { valueOf } from './new-form'
 import {
   externalAddBody,
@@ -54,7 +53,6 @@ externalTalkRoutes.get(path, (c) => {
     url: '',
     title: '',
     presenter: '',
-    embedCode: '',
   }
   const lang = langOf(c)
   return renderPage(
@@ -85,18 +83,14 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     presenterPostUrl: valueOf(body, 'presenterPostUrl'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
-  const embedCode = valueOf(body, 'embedCode')
-  const player = speakerDeckEmbed(fields.url, embedCode)
-  const result = player.ok
-    ? await addExternalTalk(c.env.DB, {
-        ...fields,
-        fromGathered,
-        communityId: community.id,
-        playerUrl: player.url,
-        addedBy: owner.userId,
-        now: Math.floor(Date.now() / 1000),
-      })
-    : { kind: player.reason }
+  const result = await addExternalTalk(c.env.DB, {
+    ...fields,
+    fromGathered,
+    communityId: community.id,
+    playerUrl: null,
+    addedBy: owner.userId,
+    now: Math.floor(Date.now() / 1000),
+  })
   const lang = langOf(c)
   if (result.kind === 'forbidden') return c.notFound()
   const returnTo = gatheringReturnPath(c.req.query('returnTo'))
@@ -114,7 +108,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     externalAddTitle(lang),
     externalAddBody(
       community.id,
-      { ...fields, embedCode },
+      fields,
       result.kind,
       lang,
       fromGathered,
@@ -149,8 +143,8 @@ function rowBack(c: Context<ExternalEnv>) {
 
 function editForm(
   c: Context<ExternalEnv>,
-  fields: ExternalTalkEdit & { embedCode: string; originalUrl: string },
-  problem: keyof ExternalTalkEdit | 'embedCode' | 'duplicate' | 'stale' | null,
+  fields: ExternalTalkEdit & { originalUrl: string },
+  problem: keyof ExternalTalkEdit | 'duplicate' | 'stale' | null,
 ) {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
@@ -182,7 +176,7 @@ function storedEditForm(
   talk: ExternalEnv['Variables']['talk'],
   problem: 'stale' | null,
 ) {
-  return editForm(c, { ...talk, originalUrl: talk.url, embedCode: '' }, problem)
+  return editForm(c, { ...talk, originalUrl: talk.url }, problem)
 }
 
 externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
@@ -192,12 +186,11 @@ externalTalkRoutes.get(`${rowPath}/edit`, (c) =>
 externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
   const body = await c.req.parseBody()
   const talk = c.get('talk')
-  const embedCode = valueOf(body, 'embedCode')
   // Older forms did not identify the slide their pasted player belonged to.
   const unboundPlayer =
     body.originalUrl === undefined &&
     body.url === undefined &&
-    embedCode.trim() !== ''
+    valueOf(body, 'embedCode').trim() !== ''
   if (
     unboundPlayer ||
     (body.originalUrl !== undefined && body.originalUrl !== talk.url)
@@ -212,17 +205,14 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
       typeof body.presenterPostUrl === 'string'
         ? body.presenterPostUrl
         : undefined,
-    embedCode,
   }
   const parsed = parseExternalTalkEdit(fields)
   if (!parsed.ok) return editForm(c, fields, parsed.reason)
-  const player = speakerDeckEmbed(parsed.value.url, fields.embedCode)
-  if (!player.ok) return editForm(c, fields, player.reason)
   const result = await updateExternalTalk(
     c.env.DB,
     { ...c.get('target'), pageUrl: talk.pageUrl, url: talk.url },
     parsed.value,
-    player.url,
+    null,
   )
   if (result === 'notFound') return c.notFound()
   if (result === 'stale') {

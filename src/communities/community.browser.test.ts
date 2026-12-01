@@ -62,14 +62,9 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-async function open(
-  path: string,
-  width: number,
-  javaScriptEnabled = true,
-): Promise<Page> {
+async function open(path: string, width: number): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width, height: 900 },
-    javaScriptEnabled,
     locale: 'ja-JP',
   })
   await page.route('**/*', async (route) => {
@@ -235,7 +230,7 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   await page.close()
 })
 
-test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then only a Speaker Deck source accepts code and another slide starts with an empty field', async () => {
+test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then the admin can enter a Speaker Deck URL without being asked for embed code', async () => {
   const speakerDeck = 'https://speakerdeck.com/author/talk'
   const added = await addExternalTalk(db, {
     meetingUrl: 'https://kanagawapm.connpass.com/event/2/',
@@ -252,40 +247,11 @@ test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then o
   const edit = `/communities/3/external-talks/${added.id}/edit`
 
   for (const path of [add, edit]) {
-    const initial = await open(path, 375, false)
-    const initialCode = initial.getByLabel(
-      'Speaker Deck の埋め込みコード（任意）',
-    )
-    expect(await initialCode.isVisible()).toBe(path === edit)
-    expect(await initialCode.isEnabled()).toBe(path === edit)
-    const instructions = initial.locator('form noscript p')
-    expect(await instructions.isVisible()).toBe(path === add)
-    await initial.close()
-
     const page = await open(path, 375)
     const url = page.getByLabel('スライドの URL')
-    const code = page.getByLabel('Speaker Deck の埋め込みコード（任意）')
     expect(await url.inputValue()).toBe(path === add ? '' : speakerDeck)
-    await url.fill(speakerDeck)
-    expect(await code.isVisible()).toBe(true)
-    await code.fill('first slide')
-    await url.fill('http://speakerdeck.com/author/another')
-    expect(await code.inputValue()).toBe('')
-    await code.fill('second slide')
-    for (const other of [
-      'https://speakerdeck.com.example/slides',
-      'https://speakerdeck.com:9999/author/slides',
-      'https://user@speakerdeck.com/author/slides',
-      'https://www.docswell.com/s/author/ZPG341-talk',
-      '',
-    ]) {
-      await url.fill(other)
-      expect(await code.isVisible(), other).toBe(false)
-      expect(await code.isDisabled(), other).toBe(true)
-    }
-    await url.fill(speakerDeck)
-    expect(await code.isEnabled()).toBe(true)
-    expect(await code.inputValue()).toBe('')
+    await url.fill(speakerDeck + '-updated')
+    expect(await page.getByLabel(/埋め込みコード/).count()).toBe(0)
     await page.close()
   }
 })

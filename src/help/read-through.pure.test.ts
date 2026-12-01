@@ -336,13 +336,9 @@ test.each([
       'community/add-external-slides',
       lang,
     )
-    for (const phrase of [
-      ...phrases,
-      'Speaker Deck',
-      'Copy iframe code',
-      'Docswell',
-    ])
+    for (const phrase of [...phrases, 'Speaker Deck', 'Docswell'])
       expect(body).toContain(phrase)
+    expect(body).not.toContain('Copy iframe code')
     expect(bodyHtml).toContain('href="/contact"')
     for (const article of [
       'community/link-gathering',

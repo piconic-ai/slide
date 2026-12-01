@@ -25,11 +25,6 @@ export default defineArticle({
             URL も入れられます。
           </li>
           <li>
-            Speaker Deck の資料を回のページで見られるようにするには、Speaker
-            Deck の「Share」から「Copy iframe
-            code」を選び、コピーしたコードを埋め込みコードの欄に貼ります。
-          </li>
-          <li>
             「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
           </li>
         </ol>
@@ -58,14 +53,12 @@ export default defineArticle({
         <h2>掲載を手直しする</h2>
         <p>
           回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」でスライドの
-          URL、題名、発表者名を直せます。Speaker Deck の URL
-          を入力すると埋め込みコード欄が表示されます。別の資料に差し替えてその場で再生できるようにするには、新しい資料のコードを貼って保存します。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「リンクページですべて見る」から開けます。
+          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「リンクページですべて見る」から開けます。
         </p>
         <h2>回のページで見る</h2>
         <p>
-          Docswell の資料では、対応する公開 URL
-          から「ここで見る」が使えます。Speaker Deck
-          の資料では、埋め込みコードを登録すると使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。独自
+          Speaker Deck と Docswell の資料は、対応する公開 URL
+          から「ここで見る」が使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。独自
           HTML
           の資料は、配布元の埋め込みプレイヤーがあればそれを使い、なければ簡易ビューアーで開きます。枠の中で資料を操作できます。ページ番号に対応する資料は前後のボタンでもめくれます。表示できないときは「配布元を開く」を選んでください。
         </p>
@@ -96,11 +89,6 @@ export default defineArticle({
             also add a link to the presenter’s own post announcing the talk.
           </li>
           <li>
-            To let readers view Speaker Deck slides on the gathering’s page,
-            open “Share” on Speaker Deck, choose “Copy iframe code”, and paste
-            the code into the embed code field.
-          </li>
-          <li>
             Choose “Add an external slide” to save. If you started on the
             gathering’s page, you return there.
           </li>
@@ -114,12 +102,9 @@ export default defineArticle({
         <p>
           On the gathering page or the community’s Links tab, open the slide’s
           “⋯” menu. Choose “Edit” to correct the slide URL, title, or presenter.
-          Entering a Speaker Deck URL shows the embed code field. If you switch
-          to another Speaker Deck slide, paste its own code to give readers an
-          inline player. Choose “Delete” to review the title and remove the
-          listing. Each gathering shows its first three external slides on the
-          community page. Choose “View all on the gathering page” to see the
-          rest.
+          Choose “Delete” to review the title and remove the listing. Each
+          gathering shows its first three external slides on the community page.
+          Choose “View all on the gathering page” to see the rest.
         </p>
         <h2>Ask an agent to add or correct slides</h2>
         <p>
@@ -142,14 +127,14 @@ export default defineArticle({
         </p>
         <h2>View slides on the gathering’s page</h2>
         <p>
-          A supported public Docswell URL enables “View here”. For Speaker Deck,
-          the button appears when you add the embed code. When a reader chooses
-          “View here”, their browser connects to that service and opens its
-          player below the slide’s title. For custom HTML slides, the gathering
-          uses the provider’s embedded player when available. Otherwise, the
-          simple viewer opens the original slides. Use the controls inside the
-          slides, or the previous and next buttons for decks with numbered page
-          URLs. Choose “Open original” if the site blocks embedding.
+          A public Speaker Deck or supported Docswell slide URL enables “View
+          here”. When a reader chooses “View here”, their browser connects to
+          that service and opens its player below the slide’s title. For custom
+          HTML slides, the gathering uses the provider’s embedded player when
+          available. Otherwise, the simple viewer opens the original slides. Use
+          the controls inside the slides, or the previous and next buttons for
+          decks with numbered page URLs. Choose “Open original” if the site
+          blocks embedding.
         </p>
         <h2>How to request removal of your slides</h2>
         <p>
