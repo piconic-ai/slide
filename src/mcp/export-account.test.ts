@@ -3,12 +3,15 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
+import { z } from 'zod'
+import server from '../app/routes'
 import { autosaveArticle, keepArticle, readArticle } from '../articles/store'
 import { decks, mcpGrants, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   emailOf,
   INVITED_ID,
+  TEST_ORIGIN,
   OWNER_ID,
   seedDeck,
   seedPublic,
@@ -164,18 +167,15 @@ test('F35-AC32: Given a person who has no account, When export_account is run fo
   expect(answer.structuredContent.error).toBe('unknown_account')
 })
 
-test('F23-AC47: Given a connection made before the export scope, When it calls export_account, Then it is told to connect again, in words the agent can pass on, and nothing is read', async () => {
+test('F23-AC47: Given a connection made before the export scope, When it calls export_account, Then it receives the scope challenge and the help URL', async () => {
   await db.update(mcpGrants).set({ scope: 'slides:upload' })
-  const { isError, data } = await callTool(alice, 'export_account')
-  expect(isError).toBe(true)
-  expect(data.error).toBe('reconnect_required')
-  // F36-AC47: the answer holds the address of the article on connecting again.
-  expect(String(data.help)).toMatch(/\/help\/agent\/reconnect$/u)
-  const message = String(data.message)
-  expect(message).toContain('connect it again')
-  expect(message).toContain('Nothing was read')
-  expect(message).toContain('“Put slides up from an AI agent”')
-  expect(JSON.stringify(data)).not.toContain(emailOf('alice'))
+  await expect(callTool(alice, 'export_account')).rejects.toMatchObject({
+    requiredScope: 'slides:export slides:upload',
+    resourceMetadataUrl: {
+      href: TEST_ORIGIN + '/.well-known/oauth-protected-resource/mcp',
+    },
+    errorDescription: `Allow the additional permission from your agent and retry. Help: ${TEST_ORIGIN}/help/agent/reconnect`,
+  })
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
   expect((await callTool(alice, 'export_account')).isError).toBe(false)
 })
@@ -314,4 +314,48 @@ test('F35-AC42: Given another author’s slide, When get_article_draft asks for 
   })
   expect(isError).toBe(true)
   expect(data.error).toBe('unknown_slide')
+})
+
+test('F23-AC56: Given an export-only connection, When it exports a slide, Then it can list slides, download the file and read the article while writing still requires upload', async () => {
+  const slide = 'bobs'
+  const content = '<p>Bob’s slides</p>'
+  const replacement = await callTool(bob, 'replace_slide', {
+    slide,
+    files: [{ path: 'index.html', text: content }],
+  })
+  expect(replacement.isError).toBe(false)
+  const article = { slide, body: 'Bob’s article' }
+  expect((await callTool(bob, 'put_article_draft', article)).isError).toBe(
+    false,
+  )
+  await db
+    .update(mcpGrants)
+    .set({ scope: 'slides:export' })
+    .where(eq(mcpGrants.owner_user_id, INVITED_ID))
+
+  expect((await callTool(bob, 'export_account')).data.slides).toContainEqual(
+    expect.objectContaining({ slide }),
+  )
+  expect((await callTool(bob, 'list_slides')).data.slides).toContainEqual(
+    expect.objectContaining({ slide }),
+  )
+  const listed = await callTool(bob, 'get_slide_files', { slide })
+  const preparedFile = z
+    .array(
+      z.object({
+        role: z.string(),
+        files: z.array(z.object({ url: z.string() })).optional(),
+      }),
+    )
+    .parse(listed.data.versions)
+    .find(({ role }) => role === 'prepared')?.files?.[0]
+  if (!preparedFile) throw new Error('Expected the prepared slide file')
+  const download = await server.fetch(new Request(preparedFile.url), env)
+  expect(await download.text()).toBe(content)
+  expect((await callTool(bob, 'get_article_draft', { slide })).data.body).toBe(
+    article.body,
+  )
+  await expect(
+    callTool(bob, 'put_article_draft', article),
+  ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
 })

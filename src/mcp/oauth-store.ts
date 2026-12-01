@@ -117,6 +117,7 @@ export type NewCode = Readonly<{
   ownerUserId: string
   redirectUri: string
   codeChallenge: string
+  previousGrantId: string | null
   /** What the author was shown and allowed. */
   scopes: readonly Scope[]
   expiresAt: number
@@ -135,6 +136,7 @@ export async function insertCode(
       owner_user_id: code.ownerUserId,
       redirect_uri: code.redirectUri,
       code_challenge: code.codeChallenge,
+      previous_grant_id: code.previousGrantId,
       scope: scopeText(code.scopes),
       expires_at: code.expiresAt,
     })
@@ -161,9 +163,32 @@ export async function takeCode(
         ownerUserId: row.owner_user_id,
         redirectUri: row.redirect_uri,
         codeChallenge: row.code_challenge,
+        previousGrantId: row.previous_grant_id,
         scopes: parseScopes(row.scope),
       }
     : null
+}
+
+export type PreviousGrant = Readonly<{ id: string; scopes: readonly Scope[] }>
+
+export async function previousGrant(
+  database: D1Database,
+  clientId: string,
+  ownerUserId: string,
+  now: number,
+): Promise<PreviousGrant | null> {
+  const row = await drizzle(database)
+    .select({ id: mcpGrants.id, scope: mcpGrants.scope })
+    .from(mcpGrants)
+    .where(
+      and(
+        eq(mcpGrants.client_id, clientId),
+        eq(mcpGrants.owner_user_id, ownerUserId),
+        gt(mcpGrants.refresh_expires_at, now),
+      ),
+    )
+    .get()
+  return row ? { id: row.id, scopes: parseScopes(row.scope) } : null
 }
 
 /** Notes that a grant was made or refreshed through the client now. */
@@ -183,46 +208,60 @@ export type TokenHashes = Readonly<{
 }>
 
 /**
- * Saves a grant: one agent an author connected. An earlier grant of the
- * same client and author is replaced, and codes and grants past their time
- * are removed along the way.
+ * A code can replace only the live connection shown at consent. Two codes
+ * approved against the same connection cannot overwrite each other's grants.
+ * A first connection (including a legacy code) can only take an empty slot.
  */
 export async function insertGrant(
   database: D1Database,
   grant: Readonly<{
     id: string
+    previousGrantId: string | null
     clientId: string
     ownerUserId: string
     scopes: readonly Scope[]
   }>,
   tokens: TokenHashes,
   now: number,
-): Promise<void> {
+): Promise<boolean> {
   const db = drizzle(database)
-  await db.batch([
+  const values = {
+    id: grant.id,
+    client_id: grant.clientId,
+    owner_user_id: grant.ownerUserId,
+    access_token_hash: tokens.accessTokenHash,
+    access_expires_at: tokens.accessExpiresAt,
+    refresh_token_hash: tokens.refreshTokenHash,
+    refresh_expires_at: tokens.refreshExpiresAt,
+    scope: scopeText(grant.scopes),
+    created_at: now,
+    last_used_at: null,
+  }
+  const save =
+    grant.previousGrantId === null
+      ? db
+          .insert(mcpGrants)
+          .values(values)
+          .onConflictDoNothing({
+            target: [mcpGrants.client_id, mcpGrants.owner_user_id],
+          })
+      : db
+          .update(mcpGrants)
+          .set(values)
+          .where(
+            and(
+              eq(mcpGrants.id, grant.previousGrantId),
+              eq(mcpGrants.client_id, grant.clientId),
+              eq(mcpGrants.owner_user_id, grant.ownerUserId),
+            ),
+          )
+  const [, , saved] = await db.batch([
     db.delete(mcpCodes).where(lte(mcpCodes.expires_at, now)),
     db.delete(mcpGrants).where(lte(mcpGrants.refresh_expires_at, now)),
-    db
-      .delete(mcpGrants)
-      .where(
-        and(
-          eq(mcpGrants.client_id, grant.clientId),
-          eq(mcpGrants.owner_user_id, grant.ownerUserId),
-        ),
-      ),
-    db.insert(mcpGrants).values({
-      id: grant.id,
-      client_id: grant.clientId,
-      owner_user_id: grant.ownerUserId,
-      access_token_hash: tokens.accessTokenHash,
-      access_expires_at: tokens.accessExpiresAt,
-      refresh_token_hash: tokens.refreshTokenHash,
-      refresh_expires_at: tokens.refreshExpiresAt,
-      scope: scopeText(grant.scopes),
-      created_at: now,
-    }),
+    save,
     usedNow(db, grant.clientId, now),
   ])
+  return saved.meta.changes > 0
 }
 
 /**

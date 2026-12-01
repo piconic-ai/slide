@@ -7,7 +7,6 @@ import { toolResult, type ToolResult } from './tools'
  * already says what to do. The agent passes the address on to the author.
  */
 const HELP_PATHS: Readonly<Record<string, string>> = {
-  reconnect_required: helpArticlePath('agent', 'reconnect'),
   invalid_cursor: helpArticlePath('agent', 'export-with-agent'),
   stale_cursor: helpArticlePath('agent', 'export-with-agent'),
   not_allowed: helpArticlePath('safety', 'appeal'),

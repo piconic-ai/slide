@@ -562,12 +562,13 @@ test('F46-AC23: Given a connection for a non-admin, When it tries the external t
 })
 test('F46-AC23 F46-AC24: Given a connection that granted only upload and export, When it calls the external tools, Then all require new consent and existing tools still work', async () => {
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
-  expect((await byPage('missing.example/nothing')).data.error).toBe(
-    'reconnect_required',
+  const challenge = {
+    requiredScope: 'communities:external-talks slides:upload slides:export',
+  }
+  await expect(byPage('missing.example/nothing')).rejects.toMatchObject(
+    challenge,
   )
   for (const [name, args] of calls)
-    expect((await callTool(client, name, args)).data.error).toBe(
-      'reconnect_required',
-    )
+    await expect(callTool(client, name, args)).rejects.toMatchObject(challenge)
   expect((await callTool(client, 'list_slides')).isError).toBe(false)
 })

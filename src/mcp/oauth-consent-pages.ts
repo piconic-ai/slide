@@ -2,10 +2,15 @@ import { SERVICE_NAME } from '../site/service'
 import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { PLAIN_PAGE_POLICY } from '../site/shell'
-import { fieldsOf, type AuthorizationRequest } from './authorization'
+import {
+  consentScopes,
+  fieldsOf,
+  type AuthorizationRequest,
+} from './authorization'
 import { isLoopback } from './client-registration'
 import { AUTHORIZE_PATH } from './oauth-metadata'
-import { GRANTED_SCOPES, scopeText } from './scope'
+import { scopeText, type Scope } from './scope'
+import type { PreviousGrant } from './oauth-store'
 import { frameHelpLink } from '../help/frame-links'
 
 /**
@@ -15,7 +20,7 @@ import { frameHelpLink } from '../help/frame-links'
  * what it never listed.
  */
 export const SHOWN_SCOPE_FIELD = 'shown_scope'
-export const SHOWN_SCOPE = scopeText(GRANTED_SCOPES)
+export const PREVIOUS_GRANT_FIELD = 'previous_grant'
 
 const text = messages({
   ja: {
@@ -24,6 +29,8 @@ const text = messages({
     claimedName: 'エージェントが名乗っている名前',
     returnTo: '許可したあとの戻り先',
     can: 'このエージェントは、次のことができます。',
+    additional: '今回、追加で許可する操作',
+    previous: '許可済みの操作',
     mayPut: 'あなたのスライドを置く、差し替える',
     mayExport: '自分のスライドと記事を読み、取り出す',
     mayManageTalks:
@@ -41,6 +48,7 @@ const text = messages({
     failures: {
       missing:
         '接続の要求が見つかりません。エージェントから、もう一度接続を始めてください。',
+      invalid_scope: 'このエージェントが求めた権限には対応していません。',
       unknown_client:
         'このエージェントは登録されていません。エージェントから、もう一度接続を始めてください。',
       redirect_uri:
@@ -59,6 +67,8 @@ const text = messages({
     claimedName: 'The name the agent gives itself',
     returnTo: 'Where allowing takes you back to',
     can: 'This agent can do the following.',
+    additional: 'Additional permissions requested',
+    previous: 'Previously allowed',
     mayPut: 'Put up your slides and replace them',
     mayExport: 'Read your slides and articles, and take them out',
     mayManageTalks:
@@ -76,6 +86,7 @@ const text = messages({
     failures: {
       missing:
         'There is no connection request. Start the connection again from your agent.',
+      invalid_scope: 'This agent did not request a supported permission.',
       unknown_client:
         'This agent is not registered. Start the connection again from your agent.',
       redirect_uri:
@@ -113,18 +124,31 @@ export const consentPolicy = (redirectUri: string) =>
  */
 export function consentBody(
   request: AuthorizationRequest,
+  previous: PreviousGrant | null,
   login: string,
   lang: Lang,
 ) {
   const t = text[lang]
   const target = new URL(request.redirectUri)
+  const previousScopes = previous?.scopes ?? []
+  const labels: Record<Scope, string> = {
+    'slides:upload': t.mayPut,
+    'slides:export': t.mayExport,
+    'communities:external-talks': t.mayManageTalks,
+  }
+  const group = (heading: string, scopes: readonly Scope[]) =>
+    scopes.length
+      ? html`<p>${heading}</p>
+          <ul>
+            ${scopes.map((scope) => html`<li>${labels[scope]}</li>`)}
+          </ul>`
+      : ''
   return html`<h1>${t.heading}</h1>
-    <p>${t.can}</p>
-    <ul>
-      <li>${t.mayPut}</li>
-      <li>${t.mayExport}</li>
-      <li>${t.mayManageTalks}</li>
-    </ul>
+    ${group(
+      previous ? t.additional : t.can,
+      request.scopes.filter((scope) => !previousScopes.includes(scope)),
+    )}
+    ${group(t.previous, previousScopes)}
     <p>${t.cannot}</p>
     ${frameHelpLink('agent-consent', lang)}
     <p>
@@ -139,7 +163,16 @@ export function consentBody(
     ${isLoopback(target) ? html`<p>${t.loopback}</p>` : ''}
     <p class="field-note">${t.signedInAs(login)} ${t.revocable}</p>
     <form method="post" action="${AUTHORIZE_PATH}">
-      <input type="hidden" name="${SHOWN_SCOPE_FIELD}" value="${SHOWN_SCOPE}" />
+      <input
+        type="hidden"
+        name="${SHOWN_SCOPE_FIELD}"
+        value="${scopeText(consentScopes(request, previousScopes))}"
+      />
+      <input
+        type="hidden"
+        name="${PREVIOUS_GRANT_FIELD}"
+        value="${previous?.id ?? ''}"
+      />
       ${Object.entries(fieldsOf(request)).map(
         ([name, value]) =>
           html`<input type="hidden" name="${name}" value="${value}" />`,

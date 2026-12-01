@@ -775,6 +775,8 @@ export const mcpCodes = sqliteTable(
     owner_user_id: mcpOwner(),
     redirect_uri: text().notNull(),
     code_challenge: text().notNull(),
+    /** The live grant seen at consent, or null for an initial connection. */
+    previous_grant_id: text(),
     /** The scope the author was shown and allowed; see migrations/0070. */
     scope: text().notNull().default('slides:upload'),
     expires_at: integer().notNull(),
@@ -803,6 +805,10 @@ export const mcpGrants = sqliteTable(
   },
   (table) => [
     index('mcp_grants_client').on(table.client_id),
+    uniqueIndex('mcp_grants_client_owner').on(
+      table.client_id,
+      table.owner_user_id,
+    ),
     index('mcp_grants_owner').on(table.owner_user_id),
   ],
 )

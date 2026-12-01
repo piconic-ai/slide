@@ -36,8 +36,8 @@ import { MAX_CURSOR_LENGTH } from './files-page'
 import { mayAct } from './may-act-store'
 import { prepareTextFiles, type TextFile } from './files'
 import { LINK_KINDS, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '../links/link'
-import { MCP_PATH } from './oauth-metadata'
-import { canExport, type Scope } from './scope'
+import { MCP_PATH, RESOURCE_METADATA_PATH } from './oauth-metadata'
+import type { Scope } from './scope'
 import { finalizeUpload, sendAndFinalize, startFor } from './receive-api'
 import { readNewestUpload, readUploadSlide } from './slides-store'
 import {
@@ -70,6 +70,7 @@ type Session = Readonly<{
   ownerUserId: string
   /** The connection itself: the addresses of files are made for it alone. */
   grantId: string
+  mayAct: () => Promise<boolean>
   /** What the connection was allowed; see scope.ts. */
   scopes: readonly Scope[]
 }>
@@ -86,7 +87,7 @@ const guarded =
     run: (args: Args) => Promise<ToolResult>,
   ) =>
   async (args: Args): Promise<ToolResult> => {
-    const result = (await mayAct(session.env.DB, session.ownerUserId))
+    const result = (await session.mayAct())
       ? await run(args)
       : toolError('not_allowed')
     try {
@@ -100,21 +101,6 @@ const guarded =
     return withHelpUrl(result, session.env.PUBLIC_ORIGIN)
   }
 
-/**
- * Like `guarded`, for a tool that reads the author's data out: only a
- * connection allowed the export scope may call it. One made before the scope
- * existed is told to connect again (F23-AC47); the suspended are refused
- * first, as for every tool (F23-AC49).
- */
-const guardedExport = <Args>(
-  session: Session,
-  tool: ToolName,
-  run: (args: Args) => Promise<ToolResult>,
-) =>
-  guarded(session, tool, async (args: Args) =>
-    canExport(session.scopes) ? run(args) : toolError('reconnect_required'),
-  )
-
 /** The consent is per connection; community administration is checked on every call. */
 const guardedCommunity = <Args extends { communityId?: number }>(
   session: Session,
@@ -122,11 +108,6 @@ const guardedCommunity = <Args extends { communityId?: number }>(
   run: (session: Session, args: Args) => Promise<ToolResult>,
 ) =>
   guarded(session, tool, async (args: Args) => {
-    if (!session.scopes.includes('communities:external-talks'))
-      return toolError(
-        'reconnect_required',
-        'Reconnect this agent in Settings and allow it to manage external slides for your communities.',
-      )
     if (
       args.communityId !== undefined &&
       !(await isCommunityAdmin(
@@ -366,10 +347,32 @@ function slideServer(session: Session): McpServer {
     { name: SERVICE_NAME, version: '1.0.0' },
     { instructions: SERVER_INSTRUCTIONS },
   )
+  function permissions(
+    tool: ToolName,
+    requested: Scope,
+    ...alternatives: Scope[]
+  ) {
+    const accepted = [requested, ...alternatives]
+    return {
+      description: TOOL_DESCRIPTIONS[tool],
+      scopeChallenge: async () => {
+        if (
+          session.scopes.some((scope) => accepted.includes(scope)) ||
+          !(await session.mayAct())
+        )
+          return
+        record(session.env, { name: 'mcp_tool_called', tool })
+        return {
+          scopes: [requested, ...session.scopes] satisfies [Scope, ...Scope[]],
+          errorDescription: `Allow the additional permission from your agent and retry. Help: ${new URL('/help/agent/reconnect', session.env.PUBLIC_ORIGIN).href}`,
+        }
+      },
+    }
+  }
   server.registerTool(
     'list_slides',
     {
-      description: TOOL_DESCRIPTIONS.list_slides,
+      ...permissions('list_slides', 'slides:export', 'slides:upload'),
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },
@@ -378,7 +381,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'get_status',
     {
-      description: TOOL_DESCRIPTIONS.get_status,
+      ...permissions('get_status', 'slides:upload'),
       inputSchema: z.object({ slide: slideName }),
       annotations: READ_ONLY,
     },
@@ -389,7 +392,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'put_slide',
     {
-      description: TOOL_DESCRIPTIONS.put_slide,
+      ...permissions('put_slide', 'slides:upload'),
       inputSchema: z.object({
         files: textFiles,
         title: z
@@ -412,7 +415,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'replace_slide',
     {
-      description: TOOL_DESCRIPTIONS.replace_slide,
+      ...permissions('replace_slide', 'slides:upload'),
       inputSchema: z.object({ slide: slideName, files: textFiles }),
       annotations: ADDITIVE,
     },
@@ -426,7 +429,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'begin_upload',
     {
-      description: TOOL_DESCRIPTIONS.begin_upload,
+      ...permissions('begin_upload', 'slides:upload'),
       inputSchema: z.object({
         slide: slideName
           .optional()
@@ -449,7 +452,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'get_article_draft',
     {
-      description: TOOL_DESCRIPTIONS.get_article_draft,
+      ...permissions('get_article_draft', 'slides:export', 'slides:upload'),
       inputSchema: z.object({ slide: slideName }),
       annotations: READ_ONLY,
     },
@@ -460,7 +463,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'put_article_draft',
     {
-      description: TOOL_DESCRIPTIONS.put_article_draft,
+      ...permissions('put_article_draft', 'slides:upload'),
       inputSchema: z.object({
         slide: slideName,
         body: z
@@ -491,7 +494,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'add_related_link',
     {
-      description: TOOL_DESCRIPTIONS.add_related_link,
+      ...permissions('add_related_link', 'slides:upload'),
       inputSchema: z.object({
         slide: slideName,
         kind: z.enum(LINK_KINDS).optional(),
@@ -513,7 +516,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'remove_related_link',
     {
-      description: TOOL_DESCRIPTIONS.remove_related_link,
+      ...permissions('remove_related_link', 'slides:upload'),
       inputSchema: z.object({
         slide: slideName,
         linkId: z.string().max(100),
@@ -536,7 +539,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'add_external_talk',
     {
-      description: TOOL_DESCRIPTIONS.add_external_talk,
+      ...permissions('add_external_talk', 'communities:external-talks'),
       inputSchema: gathering.extend({
         url: z.string(),
         title: z.string(),
@@ -551,7 +554,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'list_external_talks',
     {
-      description: TOOL_DESCRIPTIONS.list_external_talks,
+      ...permissions('list_external_talks', 'communities:external-talks'),
       inputSchema: gathering,
       annotations: READ_ONLY,
     },
@@ -565,7 +568,10 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'update_external_talk_title',
     {
-      description: TOOL_DESCRIPTIONS.update_external_talk_title,
+      ...permissions(
+        'update_external_talk_title',
+        'communities:external-talks',
+      ),
       inputSchema: listedTalk.extend({ title: z.string() }),
       annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
     },
@@ -574,7 +580,10 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'update_external_talk_presenter_post_url',
     {
-      description: TOOL_DESCRIPTIONS.update_external_talk_presenter_post_url,
+      ...permissions(
+        'update_external_talk_presenter_post_url',
+        'communities:external-talks',
+      ),
       inputSchema: listedTalk.extend({
         presenterPostUrl: z.string().nullable(),
       }),
@@ -589,7 +598,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'remove_external_talk',
     {
-      description: TOOL_DESCRIPTIONS.remove_external_talk,
+      ...permissions('remove_external_talk', 'communities:external-talks'),
       inputSchema: z.object({
         communityId,
         talkId: z.number().int().positive(),
@@ -601,16 +610,16 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'export_account',
     {
-      description: TOOL_DESCRIPTIONS.export_account,
+      ...permissions('export_account', 'slides:export'),
       inputSchema: z.object({}),
       annotations: READ_ONLY,
     },
-    guardedExport(session, 'export_account', () => exportAccount(session)),
+    guarded(session, 'export_account', () => exportAccount(session)),
   )
   server.registerTool(
     'get_slide_files',
     {
-      description: TOOL_DESCRIPTIONS.get_slide_files,
+      ...permissions('get_slide_files', 'slides:export'),
       inputSchema: z.object({
         slide: slideName,
         cursor: z
@@ -623,7 +632,7 @@ function slideServer(session: Session): McpServer {
       }),
       annotations: READ_ONLY,
     },
-    guardedExport(
+    guarded(
       session,
       'get_slide_files',
       (args: { slide: string; cursor?: string }) =>
@@ -633,7 +642,7 @@ function slideServer(session: Session): McpServer {
   server.registerTool(
     'finish_upload',
     {
-      description: TOOL_DESCRIPTIONS.finish_upload,
+      ...permissions('finish_upload', 'slides:upload'),
       inputSchema: z.object({
         uploadId: z.string().max(100).describe('From begin_upload.'),
         credential: z
@@ -740,7 +749,9 @@ mcpServerRoutes.all(MCP_PATH, async (c) => {
       NO_STORE,
     )
   await touchGrant(c.env.DB, grant.id, at)
+  let eligibility: Promise<boolean> | undefined
   const session = {
+    mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
     env: c.env,
     ownerUserId: grant.ownerUserId,
     grantId: grant.id,
@@ -749,7 +760,12 @@ mcpServerRoutes.all(MCP_PATH, async (c) => {
   const response = await createMcpHandler(() => slideServer(session)).fetch(
     c.req.raw,
     {
-      authInfo: { token, clientId: grant.clientId, scopes: [...grant.scopes] },
+      authInfo: {
+        resourceMetadataUrl: new URL(RESOURCE_METADATA_PATH, origin).href,
+        token,
+        clientId: grant.clientId,
+        scopes: [...grant.scopes],
+      },
       parsedBody: body.message,
     },
   )

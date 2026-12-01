@@ -272,7 +272,7 @@ H1 の枠に、このスコープで増えた機能の記事を足した。URL �
 
 ### AI エージェントの道具が断る答え(F36-AC47)
 
-道具が断るとき、答えに `help`(記事の絶対の URL)を足す。`src/mcp/refusal-help.ts` が、断りの符号から記事を決め(`reconnect_required` は `agent/reconnect`、`not_allowed` は `safety/appeal`、置く量の上限は `slides/limits`、新しい登録者の本数の上限(`new_author_limit`)は `slides/daily-limit`、`get_slide_files` の続きの断りは `agent/export-with-agent`)、`guarded` が答えに足す。断りの文は変えない。記事が無い符号には足さない。
+道具が断るとき、答えに `help`(記事の絶対の URL)を足す。`src/mcp/refusal-help.ts` が、断りの符号から記事を決め(`not_allowed` は `safety/appeal`、置く量の上限は `slides/limits`、新しい登録者の本数の上限(`new_author_limit`)は `slides/daily-limit`、`get_slide_files` の続きの断りは `agent/export-with-agent`)、`guarded` が答えに足す。断りの文は変えない。記事が無い符号には足さない。追加の許可を求める 403 は、ヘッダーの `error_description` に `agent/reconnect` の URL を載せる。
 
 ### 記事の見直しと、検索の目当ての語(作業 H2)
 

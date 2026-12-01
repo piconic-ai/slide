@@ -12,7 +12,7 @@ export default defineArticle({
       エージェントに頼むと、すべてのスライドと記事とアカウントの情報を、会話のまま手元のフォルダに書き出してもらえます。`,
     body: (n) =>
       html`<p>
-          先に、エージェントがつながっていて、接続の許可に「自分のスライドと記事を読み、取り出す」が含まれている必要があります。つなぎ方は<a
+          接続済みのエージェントには、そのまま書き出しを頼めます。初めて接続する場合は、<a
             href="/help/agent/connect"
             >AI エージェントをつなぐ</a
           >を読んでください。
@@ -62,14 +62,14 @@ export default defineArticle({
         <h2>うまくいかないとき</h2>
         <ul>
           <li>
-            エージェントが、この接続は書き出しができるようになる前に作られたので、つなぎ直すように伝えてきたときは、接続をつなぎ直します(<a
+            書き出しの許可を求められたら、会話から許可画面を開いてください(<a
               href="/help/agent/reconnect"
-              >接続をつなぎ直す</a
+              >エージェントに操作を追加で許可する</a
             >)。
           </li>
           <li>
             ファイルを取り出す URL は、${n.fileUrlMinutes}
-            分で使えなくなります。切れたときは、エージェントが
+            分で使えなくなります。期限が切れたときや、追加の許可で接続の認可を更新したときは、エージェントが
             <code>get_slide_files</code>
             をもう一度呼んで取り直します。あなたが URL
             を見たり、控えたりする必要はありません。
@@ -90,9 +90,8 @@ export default defineArticle({
       of the conversation.`,
     body: (n) =>
       html`<p>
-          First the agent must be connected, and its permission must include
-          “Read your slides and articles, and take them out”. To connect one,
-          read
+          Ask your connected agent for an export. To connect an agent for the
+          first time, read
           <a href="/help/agent/connect">Connect an AI agent</a>.
         </p>
         <ol>
@@ -138,14 +137,15 @@ export default defineArticle({
         <h2>When it does not work</h2>
         <ul>
           <li>
-            If the agent says this connection was made before slide.community
-            could export data, connect it again (<a href="/help/agent/reconnect"
-              >Reconnect an AI agent</a
+            If the agent requests permission to export, open the permission
+            screen from the conversation (<a href="/help/agent/reconnect"
+              >Allow an additional agent permission</a
             >).
           </li>
           <li>
             The addresses the files are fetched from stop working after
-            ${n.fileUrlMinutes} minutes. When they run out, the agent calls
+            ${n.fileUrlMinutes} minutes. After they expire or you authorize
+            additional permissions, the agent calls
             <code>get_slide_files</code> again for new ones. You do not need to
             see or keep them.
           </li>

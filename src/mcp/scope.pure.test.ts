@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   canExport,
   EXPORT_SCOPE,
-  GRANTED_SCOPES,
+  SCOPES,
   parseScopes,
   scopeText,
   UPLOAD_SCOPE,
@@ -10,10 +10,10 @@ import {
 
 describe('the scope words of a connection', () => {
   test('F23-AC46: Given what the consent screen grants, When it is written as text and read back, Then the connection can export', () => {
-    expect(scopeText(GRANTED_SCOPES)).toBe(
+    expect(scopeText(SCOPES)).toBe(
       'slides:upload slides:export communities:external-talks',
     )
-    expect(canExport(parseScopes(scopeText(GRANTED_SCOPES)))).toBe(true)
+    expect(canExport(parseScopes(scopeText(SCOPES)))).toBe(true)
   })
 
   test('F23-AC47: Given the scope every connection had before the export tools, When it is read, Then it cannot export', () => {

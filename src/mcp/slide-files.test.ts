@@ -515,15 +515,13 @@ test('F23-AC49: Given an author suspended after an address was made, When it is 
   expect(JSON.stringify(refused.data)).not.toContain('/mcp/files/')
 })
 
-test('F23-AC47: Given a connection made before the export scope, When it calls get_slide_files, Then it is told to connect again and gets no address; and an address made before it lost the scope stops too', async () => {
+test('F23-AC47: Given a connection made before the export scope, When it calls get_slide_files, Then it receives a scope challenge and gets no address; and an address made before it lost the scope stops too', async () => {
   const data = await listed(alice, talk.slug)
   const url = data.versions[0]!.files[0]!.url
   await db.update(mcpGrants).set({ scope: 'slides:upload' })
-  const refused = await slideFiles(alice, talk.slug)
-  expect(refused.isError).toBe(true)
-  expect(refused.data.error).toBe('reconnect_required')
-  expect(String(refused.data.message)).toContain('connect it again')
-  expect(JSON.stringify(refused.data)).not.toContain('/mcp/files/')
+  await expect(slideFiles(alice, talk.slug)).rejects.toMatchObject({
+    requiredScope: 'slides:export slides:upload',
+  })
   expect((await fetchUrl(url)).status).toBe(404)
   await db.update(mcpGrants).set({ scope: 'slides:upload slides:export' })
 })

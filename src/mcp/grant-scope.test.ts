@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { InsufficientScopeError } from '@modelcontextprotocol/client'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, assert, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { mcpCodes, mcpGrants } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -17,6 +17,9 @@ import {
   answerConsent,
   authorizationFields,
   connectAgent,
+  callTool,
+  mcpClient,
+  openConsentForm,
   REDIRECT_URI,
   registerClient,
   requestToken,
@@ -72,7 +75,7 @@ test('F23-AC46: Given an author who allows an agent, When it exchanges the code,
   ])
 })
 
-test('F23-AC46: Given an authorization request that names only the upload scope, When the author allows it, Then the grant still holds what the screen listed', async () => {
+test('F23-AC46: Given an authorization request that names only the upload scope, When the author allows it, Then the grant holds only upload', async () => {
   const clientId = await registerClient(env)
   const allowed = await answerConsent(
     env,
@@ -89,9 +92,7 @@ test('F23-AC46: Given an authorization request that names only the upload scope,
     redirect_uri: REDIRECT_URI,
     code_verifier: VERIFIER,
   })
-  expect(await storedScopes()).toEqual([
-    'slides:upload slides:export communities:external-talks',
-  ])
+  expect(await storedScopes()).toEqual(['slides:upload'])
 })
 
 test('F23-AC47: Given a code allowed before the export scope existed, When it is exchanged afterwards, Then the grant holds the upload scope only', async () => {
@@ -119,9 +120,12 @@ test('F23-AC47: Given a code allowed before the export scope existed, When it is
 test.each(['slides:upload', 'slides:upload slides:export'])(
   'F46-AC24 F23-AC47 F23-AC48: Given a connection with %s, When it refreshes, Then it keeps its previous permissions until the author allows the new ones',
   async (scope) => {
-    const { clientId, tokens } = await connectAgent(env, alice, 'Old agent')
-    // The connection as an older version made it.
-    await db.update(mcpGrants).set({ scope })
+    const { clientId, tokens } = await connectAgent(
+      env,
+      alice,
+      'Old agent',
+      scope,
+    )
     const refreshed = await requestToken(env, {
       grant_type: 'refresh_token',
       refresh_token: tokens.refresh_token,
@@ -152,9 +156,73 @@ test.each(['slides:upload', 'slides:upload slides:export'])(
   },
 )
 
+test('F23-AC54 F23-AC55: Given an upload connection, When the author declines and then approves export, Then the same client keeps upload and gains only export', async () => {
+  const { clientId, tokens } = await connectAgent(
+    env,
+    alice,
+    'Upload agent',
+    'slides:upload',
+  )
+  const agent = await mcpClient(env, tokens.access_token)
+  async function answerExportRequest(decision: 'deny' | 'allow') {
+    const challenge = await callTool(agent, 'export_account').catch(
+      (error: unknown) => error,
+    )
+    assert.instanceOf(challenge, InsufficientScopeError)
+    assert(challenge.requiredScope === 'slides:export slides:upload')
+    const fields = await authorizationFields(clientId, {
+      scope: challenge.requiredScope,
+    })
+    const { html, answer } = await openConsentForm(env, alice, fields)
+    expect(html).toMatch(
+      /今回、追加で許可する操作[\s\S]*?<li>自分のスライドと記事を読み、取り出す<\/li>[\s\S]*?許可済みの操作[\s\S]*?<li>あなたのスライドを置く、差し替える<\/li>/,
+    )
+    expect(html).not.toContain('管理するコミュニティの外部スライド')
+    return answer(decision)
+  }
+  const denied = await answerExportRequest('deny')
+  expect(
+    new URL(denied.headers.get('location')!).searchParams.get('error'),
+  ).toBe('access_denied')
+  expect((await callTool(agent, 'list_slides')).isError).toBe(false)
+  const allowed = await answerExportRequest('allow')
+  const response = await requestToken(env, {
+    grant_type: 'authorization_code',
+    code: new URL(allowed.headers.get('location')!).searchParams.get('code')!,
+    client_id: clientId,
+    redirect_uri: REDIRECT_URI,
+    code_verifier: VERIFIER,
+  })
+  const upgraded = (await response.json()) as Tokens
+  expect(upgraded.scope).toBe('slides:upload slides:export')
+  expect(await storedScopes()).toEqual([upgraded.scope])
+  const after = await mcpClient(env, upgraded.access_token)
+  expect((await callTool(after, 'export_account')).isError).toBe(false)
+  expect((await callTool(after, 'list_slides')).isError).toBe(false)
+  await after.close()
+  await agent.close()
+})
+
+test('Given an export-only grant, When it calls an upload tool, Then the tool asks for upload permission', async () => {
+  const { tokens } = await connectAgent(
+    env,
+    alice,
+    'Export agent',
+    'slides:export',
+  )
+  const agent = await mcpClient(env, tokens.access_token, { pin: '2026-07-28' })
+  await expect(
+    callTool(agent, 'put_slide', {
+      files: [{ path: 'index.html', content: 'test' }],
+    }),
+  ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
+  await agent.close()
+})
+
 test('F23-AC46: Given a code written by a later version with a word this one does not know, When it is exchanged, Then only the known words are granted', async () => {
   const clientId = await registerClient(env)
   await insertCode(database, {
+    previousGrantId: null,
     codeHash: await hashToken('future-code'),
     clientId,
     ownerUserId: OWNER_ID,
@@ -185,7 +253,7 @@ test('F23-AC46: Given the consent page, When it is opened, Then its form carries
       env,
     )
   ).text()
-  expect(page).toContain(
+  expect(page.replace(/\s+/g, ' ')).toContain(
     'name="shown_scope" value="slides:upload slides:export communities:external-talks"',
   )
 })

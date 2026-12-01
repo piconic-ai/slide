@@ -32,6 +32,11 @@ describe('checkAuthorization', () => {
       request: {
         clientId: 'mcp_1',
         clientName: 'Agent',
+        scopes: [
+          'slides:upload',
+          'slides:export',
+          'communities:external-talks',
+        ],
         redirectUri: 'https://agent.example/cb',
         codeChallenge: challenge,
         state: 'abc',
@@ -43,11 +48,14 @@ describe('checkAuthorization', () => {
     const { state: _, ...stateless } = fields
     expect(
       checkAuthorization(
-        { ...stateless, resource: RESOURCE, scope: 'anything at all' },
+        { ...stateless, resource: RESOURCE, scope: 'slides:export' },
         client,
         RESOURCE,
       ),
-    ).toMatchObject({ kind: 'ok', request: { state: null } })
+    ).toMatchObject({
+      kind: 'ok',
+      request: { state: null, scopes: ['slides:export'] },
+    })
   })
 
   it('Given no such client, When it is checked, Then the answer goes nowhere', () => {
@@ -78,6 +86,8 @@ describe('checkAuthorization', () => {
       { response_type: undefined },
       'unsupported_response_type',
     ],
+    ['no supported scope', { scope: 'slides:admin' }, 'invalid_scope'],
+    ['empty scope', { scope: '' }, 'invalid_scope'],
     ['no challenge', { code_challenge: undefined }, 'invalid_request'],
     [
       'a plain challenge',
