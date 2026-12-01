@@ -1022,11 +1022,9 @@ test.each(['gathering', 'community'] as const)(
     expect(full).toContain('https://slides.example/Delta')
     expect(full).toContain(`href="${path}"`)
     const preview = await (await get(tab, bob)).text()
-    if (entry === 'community') {
-      expect(preview).toContain(`href="${gathering}#external-talks"`)
-      expect(preview).toContain(`href="${path}"`)
-      expect(preview).not.toContain('https://slides.example/Delta')
-    } else expect(preview).not.toContain(`href="${path}"`)
+    expect(preview).toContain(`href="${gathering}#external-talks"`)
+    expect(preview).toContain(`href="${path}"`)
+    expect(preview).not.toContain('https://slides.example/Delta')
     expect.soft((await get(path, bob)).status).toBe(200)
     expect
       .soft((await change(path, { reason: 'rights' }, bob)).status)
