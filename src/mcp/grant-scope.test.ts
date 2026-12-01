@@ -222,6 +222,7 @@ test('Given an export-only grant, When it calls an upload tool, Then the tool as
 test('F23-AC46: Given a code written by a later version with a word this one does not know, When it is exchanged, Then only the known words are granted', async () => {
   const clientId = await registerClient(env)
   await insertCode(database, {
+    previousGrantId: null,
     codeHash: await hashToken('future-code'),
     clientId,
     ownerUserId: OWNER_ID,
