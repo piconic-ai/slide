@@ -40,6 +40,12 @@ export default defineArticle({
         </p>
         <h2>エージェントに追加や訂正を頼む</h2>
         <p>
+          掲載した資料のリンクが間違っていたときは、回ページの
+          URL、現在のスライド URL、正しいスライド URL
+          をエージェントに渡して訂正を頼めます。Speaker Deck
+          の資料なら、新しい資料のプレイヤー URL も一緒に渡せます。
+        </p>
+        <p>
           掲載済みの資料にも、回の URL、資料の URL、発表者本人の投稿 URL
           をエージェントに渡すと、告知投稿の追加を頼めます。別の投稿への差し替えや、告知投稿のリンクだけを外すこともできます。
         </p>
@@ -115,7 +121,12 @@ export default defineArticle({
           community page. Choose “View all on the gathering page” to see the
           rest.
         </p>
-        <h2>Ask an agent to add slides or correct titles</h2>
+        <h2>Ask an agent to add or correct slides</h2>
+        <p>
+          To correct a listed slide link, give your agent the gathering page
+          URL, the current slide URL, and the corrected URL. For a Speaker Deck
+          slide, you can also provide the new slide’s player URL.
+        </p>
         <p>
           To add an announcement to an existing listing, give the agent the
           gathering URL, the slide URL, and the presenter’s post URL. You can

@@ -1,4 +1,7 @@
-import { parsePlayerUrl } from '../communities/external-player'
+import {
+  parsePlayerUrl,
+  speakerDeckPlayer,
+} from '../communities/external-player'
 import {
   externalHttpUrl,
   externalMeetingUrl,
@@ -10,6 +13,8 @@ import {
   listManagedMeetingTalks,
   removeVisibleMeetingTalk,
   updateMeetingTalk,
+  updateMeetingTalkUrl,
+  type ManagedTalk,
   type MeetingTalkEdit,
   type MeetingTalk,
 } from '../communities/external-talk-store'
@@ -236,31 +241,82 @@ const unknownTalk = () =>
 
 type ListedTalk = { gatheringUrl: string; communityId?: number; talkId: number }
 
-async function editTalk(
+async function listedTarget(
   session: ToolContext,
   args: ListedTalk,
-  edit: MeetingTalkEdit | Refusal,
-) {
+): Promise<{ target: ManagedTalk; pageMeetingUrl: string } | Refusal> {
   const dest = await pageDestination(
     session,
     args.gatheringUrl,
     args.communityId,
   )
-  if ('reply' in dest) return dest.reply
-  if (!dest.talks.some((talk) => talk.id === args.talkId)) return unknownTalk()
-  if ('reply' in edit) return edit.reply
-  const target = {
-    communityId: dest.communityId,
-    talkId: args.talkId,
-    userId: session.ownerUserId,
+  if ('reply' in dest) return dest
+  if (!dest.talks.some((talk) => talk.id === args.talkId))
+    return { reply: unknownTalk() }
+  return {
+    target: {
+      communityId: dest.communityId,
+      talkId: args.talkId,
+      userId: session.ownerUserId,
+    },
+    pageMeetingUrl: dest.pageMeetingUrl,
   }
+}
+
+async function editTalk(
+  session: ToolContext,
+  args: ListedTalk,
+  edit: MeetingTalkEdit | Refusal,
+) {
+  const dest = await listedTarget(session, args)
+  if ('reply' in dest) return dest.reply
+  if ('reply' in edit) return edit.reply
   const updated = await updateMeetingTalk(
     session.env.DB,
-    target,
+    dest.target,
     dest.pageMeetingUrl,
     edit,
   )
   return updated ? toolResult({ updated: true }) : unknownTalk()
+}
+
+export async function updateTalkUrl(
+  session: ToolContext,
+  args: ListedTalk & { currentUrl: string; url: string; playerUrl?: string },
+) {
+  const dest = await listedTarget(session, args)
+  if ('reply' in dest) return dest.reply
+  const url = externalHttpUrl(args.url)
+  if (!url || !externalHttpUrl(args.currentUrl))
+    return refusalResult('url', reasons.url)
+  const player =
+    args.playerUrl === undefined ? null : speakerDeckPlayer(url, args.playerUrl)
+  if (args.playerUrl !== undefined && !player)
+    return refusalResult(
+      'unsupported_player_url',
+      'Only provide a verified Speaker Deck player URL for a Speaker Deck slide.',
+    )
+  const result = await updateMeetingTalkUrl(
+    session.env.DB,
+    dest.target,
+    dest.pageMeetingUrl,
+    args.currentUrl,
+    url,
+    player,
+  )
+  switch (result) {
+    case 'updated':
+      return toolResult({ updated: true })
+    case 'notFound':
+      return unknownTalk()
+    case 'duplicate':
+      return refusalResult('duplicate', reasons.duplicate)
+    case 'stale':
+      return refusalResult(
+        'stale_external_talk',
+        'The slide URL has changed. Call list_external_talks again and confirm the intended correction.',
+      )
+  }
 }
 
 export function updateTalkTitle(

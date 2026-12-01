@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
+import server from '../app/routes'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import {
   communityLinks,
@@ -78,6 +79,8 @@ const list = async (fields: Record<string, unknown> = {}) =>
     .data.talks
 const remove = async (communityId: number, talkId: unknown) =>
   (await callTool(client, 'remove_external_talk', { communityId, talkId })).data
+const updateUrl = (args: Record<string, unknown>) =>
+  callTool(client, 'update_external_talk_url', args)
 
 const byPage = (rest: string, fields: Record<string, unknown> = {}) =>
   callTool(client, 'add_external_talk', {
@@ -152,6 +155,16 @@ test('F46-AC23: Given a hidden external slide, When its administrator resubmits,
         gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
         talkId: id,
         title: 'Updated',
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
+  expect(
+    (
+      await updateUrl({
+        gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+        talkId: id,
+        currentUrl: url,
+        url: slide.url,
       })
     ).data.error,
   ).toBe('unknown_external_talk')
@@ -270,6 +283,17 @@ test('F46-AC26: Given eligible communities with the same name, When choosing by 
       })
     ).data.error,
   ).toBe('unknown_external_talk')
+  expect(
+    (
+      await updateUrl({
+        gatheringUrl,
+        communityId: 1,
+        talkId: previous.id,
+        currentUrl: slide.url + '-2',
+        url: slide.url,
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
   const added = await byPage(rest, { communityId: 2, ...extra })
   expect(added.data.id).toEqual(expect.any(Number))
   expect(await list({ communityId: 2, meetingUrl: second })).toHaveLength(2)
@@ -380,6 +404,16 @@ test('F46-AC26: Given distinct gathered and event pages at bare and www hosts, W
         gatheringUrl: gatheredUrl,
         talkId: event.data.id,
         title: 'Wrong page',
+      })
+    ).data.error,
+  ).toBe('unknown_external_talk')
+  expect(
+    (
+      await updateUrl({
+        gatheringUrl: gatheredUrl,
+        talkId: event.data.id,
+        currentUrl: fields.url,
+        url: slide.url,
       })
     ).data.error,
   ).toBe('unknown_external_talk')
@@ -533,6 +567,147 @@ test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces
   expect((await update(first)).data.error).toBe('unknown_external_talk')
 })
 
+test('F46-AC34: Given a reported slide, When its source and player are corrected, Then the public row keeps its ID, order and metadata and uses the new source', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/490/'
+  const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/490'
+  const presenterPostUrl = 'https://speaker.example/posts/490'
+  const { id } = await add({ meetingUrl, presenterPostUrl })
+  await add({ meetingUrl, url: 'https://slides.example/second' })
+  expect(
+    await saveExternalReport(
+      database,
+      { id: Number(id), pageUrl: meetingUrl },
+      'bob',
+      { reason: 'other', note: 'Keep the original report' },
+      100,
+    ),
+  ).toBe(true)
+  const rows = () =>
+    db
+      .select()
+      .from(externalTalks)
+      .where(eq(externalTalks.meeting_url, meetingUrl))
+      .orderBy(externalTalks.id)
+  const reports = () =>
+    db
+      .select()
+      .from(externalTalkReports)
+      .where(eq(externalTalkReports.talk_id, Number(id)))
+  const before = await rows()
+  const originalReports = await reports()
+  const target = { gatheringUrl, talkId: id }
+  const url = 'https://speakerdeck.com/speaker/corrected'
+  const playerUrl =
+    'https://speakerdeck.com/player/abcdef0123456789abcdef0123456789'
+  expect(
+    (await updateUrl({ ...target, currentUrl: slide.url, url, playerUrl }))
+      .data,
+  ).toEqual({ updated: true })
+  expect((await updateUrl({ ...target, currentUrl: url, url })).data).toEqual({
+    updated: true,
+  })
+  expect(await rows()).toEqual([
+    { ...before[0], url, normalized_url: url, player_url: playerUrl },
+    before[1],
+  ])
+  expect(
+    (await callTool(client, 'list_external_talks', { gatheringUrl })).data
+      .talks,
+  ).toMatchObject([
+    { id, url, playerUrl, presenterPostUrl },
+    { id: before[1].id },
+  ])
+  const readerPage = async () => {
+    const response = await server.fetch(new Request(gatheringUrl), env)
+    expect(response.status).toBe(200)
+    return response.text()
+  }
+  const html = await readerPage()
+  expect(html).toContain(`href="${url}"`)
+  expect(html).toContain(`data-external-player="${playerUrl}"`)
+  expect(html).not.toContain(`href="${slide.url}"`)
+  expect(html).not.toContain(slide.playerUrl)
+
+  const next = url + '-third'
+  expect(
+    (await updateUrl({ ...target, currentUrl: url, url: next })).data,
+  ).toEqual({ updated: true })
+  expect(await rows()).toEqual([
+    { ...before[0], url: next, normalized_url: next, player_url: null },
+    before[1],
+  ])
+  const docswell = 'http://docswell.com/s/author/ZPG341-talk'
+  expect(
+    (await updateUrl({ ...target, currentUrl: next, url: docswell })).data,
+  ).toEqual({ updated: true })
+  const docswellPage = await readerPage()
+  expect(docswellPage).toContain(`href="${docswell}"`)
+  expect(docswellPage).toContain(
+    'data-external-player="https://www.docswell.com/slide/ZPG341/embed"',
+  )
+  expect(await reports()).toEqual(originalReports)
+})
+
+test('F46-AC34: Given a listed slide, When its URL correction is stale, invalid or duplicates another community’s slide, Then both rows keep their URLs and players', async () => {
+  const meetingUrl = 'https://study.connpass.com/event/491/'
+  const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/491'
+  const { id } = await add({ meetingUrl })
+  const duplicate = 'https://slides.example/taken'
+  await add({
+    communityId: 2,
+    meetingUrl: 'https://second.connpass.com/event/491/',
+    url: duplicate,
+  })
+  const target = { gatheringUrl, communityId: 1, talkId: id }
+  const url = 'https://slides.example/verified'
+  const fields = { ...target, currentUrl: slide.url, url }
+  const listed = (communityId: number) =>
+    callTool(client, 'list_external_talks', { gatheringUrl, communityId })
+  const original = (await listed(1)).data.talks
+  const other = (await listed(2)).data.talks
+  for (const missing of [
+    { ...target, url },
+    { ...target, currentUrl: slide.url },
+  ])
+    expect((await updateUrl(missing)).isError).toBe(true)
+  for (const invalid of [
+    { url: '' },
+    { url: 'relative.pdf' },
+    { url: 'https://user:password@slides.example/' },
+    { currentUrl: 'javascript:void(0)' },
+  ])
+    expect((await updateUrl({ ...fields, ...invalid })).data.error).toBe('url')
+  for (const invalid of [
+    {
+      url: slide.url,
+      playerUrl:
+        'http://speakerdeck.com/player/0123456789abcdef0123456789abcdef',
+    },
+    { url: slide.url, playerUrl: slide.playerUrl + '?page=2' },
+    {
+      url: slide.url,
+      playerUrl: 'https://www.docswell.com/slide/ZPG341/embed',
+    },
+    { url, playerUrl: slide.playerUrl },
+  ])
+    expect((await updateUrl({ ...fields, ...invalid })).data.error).toBe(
+      'unsupported_player_url',
+    )
+  expect(
+    (
+      await updateUrl({
+        ...fields,
+        currentUrl: slide.url.replace('speakerdeck.com', 'SPEAKERDECK.COM'),
+      })
+    ).data.error,
+  ).toBe('stale_external_talk')
+  expect(
+    (await updateUrl({ ...fields, url: duplicate + '#p2' })).data.error,
+  ).toBe('duplicate')
+  expect((await listed(1)).data.talks).toEqual(original)
+  expect((await listed(2)).data.talks).toEqual(other)
+})
+
 const calls = [
   ['add_external_talk', slide],
   ['list_external_talks', meeting],
@@ -553,6 +728,15 @@ const calls = [
     },
   ],
   ['remove_external_talk', { talkId: 1, communityId: 1 }],
+  [
+    'update_external_talk_url',
+    {
+      gatheringUrl: TEST_ORIGIN + '/link/connpass.com/event/123/',
+      talkId: 1,
+      currentUrl: slide.url,
+      url: 'https://slides.example/verified',
+    },
+  ],
 ] as const
 test('F46-AC23: Given a connection for a non-admin, When it tries the external tools, Then each gives an authorization reason', async () => {
   for (const [name, args] of calls)

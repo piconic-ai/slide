@@ -203,56 +203,106 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
     isAdmin(communityId, userId),
   )
 
-export async function updateExternalTalk(
+function visibleManagedRow(
+  database: D1Database,
+  target: ManagedTalk,
+  { page, visible }: ReturnType<typeof externalMeeting>,
+) {
+  const shown = drizzle(database)
+    .select({ id: externalTalks.id })
+    .from(page)
+    .crossJoin(externalTalks)
+    .where(and(eq(externalTalks.id, target.talkId), visible))
+  return and(managedRow(target), inArray(externalTalks.id, shown))
+}
+
+type UrlCorrection =
+  | { source: 'gathering'; url: string }
+  | ({ source: 'community' } & ExternalTalkEdit)
+
+async function correctExternalTalkUrl(
   database: D1Database,
   target: ManagedTalk & { pageUrl: string; url: string },
-  fields: ExternalTalkEdit,
+  edit: UrlCorrection,
   playerUrl: string | null,
 ) {
   const db = drizzle(database)
-  const { page, gathering } = externalMeeting(database, target.pageUrl)
-  const normalized = normalizedUrlOf(fields.url)
-  const current = and(managedRow(target), eq(externalTalks.url, target.url))
+  const meeting = externalMeeting(database, target.pageUrl)
+  const normalized = normalizedUrlOf(edit.url)
+  const row =
+    edit.source === 'gathering'
+      ? visibleManagedRow(database, target, meeting)
+      : managedRow(target)
   const storedKey = db
     .select({ key: externalTalks.gather_key })
     .from(externalTalks)
     .where(eq(externalTalks.id, target.talkId))
   const duplicate = db
     .select({ id: externalTalks.id })
-    .from(page)
+    .from(meeting.page)
     .crossJoin(externalTalks)
     .where(
       and(
         ne(externalTalks.id, target.talkId),
         eq(externalTalks.normalized_url, normalized),
-        or(gathering, inArray(externalTalks.gather_key, storedKey)),
+        or(meeting.gathering, inArray(externalTalks.gather_key, storedKey)),
       ),
     )
   const [existing, updated] = await db.batch([
-    db
-      .select({ url: externalTalks.url })
-      .from(externalTalks)
-      .where(managedRow(target)),
+    db.select({ url: externalTalks.url }).from(externalTalks).where(row),
     db
       .update(externalTalks)
       .set({
-        url: fields.url,
+        url: edit.url,
         normalized_url: normalized,
-        title: fields.title,
-        presenter: fields.presenter,
-        presenter_post_url: fields.presenterPostUrl,
-        player_url: playerUrl ?? (fields.url === target.url ? undefined : null),
+        player_url: playerUrl ?? (edit.url === target.url ? undefined : null),
+        ...(edit.source === 'community' && {
+          title: edit.title,
+          presenter: edit.presenter,
+          presenter_post_url: edit.presenterPostUrl,
+        }),
       })
       .where(
         and(
-          current,
-          fields.url === target.url ? undefined : notExists(duplicate),
+          row,
+          eq(externalTalks.url, target.url),
+          edit.url === target.url ? undefined : notExists(duplicate),
         ),
       ),
   ])
   if (updated.meta.changes === 1) return 'updated'
   if (!existing[0]) return 'notFound'
   return existing[0].url === target.url ? 'duplicate' : 'stale'
+}
+
+export function updateExternalTalk(
+  database: D1Database,
+  target: ManagedTalk & { pageUrl: string; url: string },
+  fields: ExternalTalkEdit,
+  playerUrl: string | null,
+) {
+  return correctExternalTalkUrl(
+    database,
+    target,
+    { ...fields, source: 'community' },
+    playerUrl,
+  )
+}
+
+export function updateMeetingTalkUrl(
+  database: D1Database,
+  target: ManagedTalk,
+  pageMeetingUrl: string,
+  currentUrl: string,
+  url: string,
+  playerUrl: string | null,
+) {
+  return correctExternalTalkUrl(
+    database,
+    { ...target, pageUrl: pageMeetingUrl, url: currentUrl },
+    { source: 'gathering', url },
+    playerUrl,
+  )
 }
 
 export type MeetingTalkEdit =
@@ -267,16 +317,11 @@ export async function updateMeetingTalk(
   edit: MeetingTalkEdit,
 ) {
   const db = drizzle(database)
-  const { page, visible } = externalMeeting(database, pageMeetingUrl)
-  const shown = db
-    .select({ id: externalTalks.id })
-    .from(page)
-    .crossJoin(externalTalks)
-    .where(and(eq(externalTalks.id, target.talkId), visible))
+  const meeting = externalMeeting(database, pageMeetingUrl)
   const updated = await db
     .update(externalTalks)
     .set(edit)
-    .where(and(managedRow(target), inArray(externalTalks.id, shown)))
+    .where(visibleManagedRow(database, target, meeting))
     .returning({ id: externalTalks.id })
     .get()
   return updated !== undefined

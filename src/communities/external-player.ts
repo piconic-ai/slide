@@ -47,7 +47,7 @@ export function speakerDeckSourceUrl(slideUrl: string): string | null {
     : null
 }
 
-function speakerDeckPlayer(slideUrl: string, playerUrl: string) {
+export function speakerDeckPlayer(slideUrl: string, playerUrl: string) {
   if (!speakerDeckSourceUrl(slideUrl)) return null
   const player = parsePlayerUrl(playerUrl)
   return player.ok && player.service === 'speakerdeck' ? player.url : null

@@ -248,6 +248,7 @@ test('F23-AC51: Given the tool list, When its names and descriptions are read, T
     'replace_slide',
     'update_external_talk_presenter_post_url',
     'update_external_talk_title',
+    'update_external_talk_url',
   ])
   // Every tool takes a slide of the connection's own author, by name.
   for (const tool of tools)
