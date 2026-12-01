@@ -30,7 +30,7 @@ export const linkCheckTrigger = () =>
  * viewer until /share.js opens a copy of it. The script writes the link's
  * href, as the page holds it, into the text and into "Open", which is a plain
  * link with the rel of the one pressed: the reader goes where they would have
- * gone without the check, in the same tab.
+ * gone without the check, keeping the link’s choice of tab.
  */
 export const linkCheckPrompt = (lang: Lang) => {
   const t = text[lang]

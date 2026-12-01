@@ -1008,7 +1008,7 @@ document.addEventListener('click', (event) => {
 // shows the whole address it leads to before it is followed (F27-AC53,
 // F26-AC97). The address is the link's href as the page holds it, which the
 // server sanitized; "Open" is a plain link to it with the same rel, so the
-// reader goes where the link would have taken them, in the same tab. Without
+// reader goes where the link would have taken them, including its tab. Without
 // scripts, or with a modifier, the link is followed at once.
 function openLinkCheck(link) {
   const template = document.querySelector('template[data-link-check-prompt]')
@@ -1020,6 +1020,7 @@ function openLinkCheck(link) {
   shown.textContent = href
   open.setAttribute('href', href)
   open.rel = link.rel
+  if (link.target === '_blank') open.target = '_blank'
   // Closed once the press has started the way there; removing the link
   // during its own click would stop it.
   open.addEventListener('click', () => setTimeout(closeModal, 0))

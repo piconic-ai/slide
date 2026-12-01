@@ -222,12 +222,16 @@ export async function updateExternalTalk(
   return result.meta.changes === 1
 }
 
-/** Recheck the reader page, visibility and admin rights in the title-only write. */
-export async function updateMeetingTalkTitle(
+export type MeetingTalkEdit =
+  | { title: string; presenter_post_url?: never }
+  | { presenter_post_url: string | null; title?: never }
+
+/** Recheck the reader page, visibility and admin rights in the single-field write. */
+export async function updateMeetingTalk(
   database: D1Database,
   target: ManagedTalk,
   pageMeetingUrl: string,
-  title: string,
+  edit: MeetingTalkEdit,
 ) {
   const db = drizzle(database)
   const { page, visible } = externalMeeting(database, pageMeetingUrl)
@@ -238,7 +242,7 @@ export async function updateMeetingTalkTitle(
     .where(and(eq(externalTalks.id, target.talkId), visible))
   const updated = await db
     .update(externalTalks)
-    .set({ title })
+    .set(edit)
     .where(and(managedRow(target), inArray(externalTalks.id, shown)))
     .returning({ id: externalTalks.id })
     .get()

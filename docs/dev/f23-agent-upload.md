@@ -107,7 +107,7 @@ origin は `PUBLIC_ORIGIN` から作る。要求の `Host` からは作らない
 2. エージェントが metadata を読み、`POST /oauth/register` で自分を登録する。
 3. エージェントが、作者のブラウザで `GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&resource=…` を開く。
 4. ログインしていなければ、要求を cookie に預けて(下の「ログインをはさむ」)、`/login` へ送る。戻ると、同じ許可の画面になる。
-5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティの外部スライドを追加し、題名を直し、掲載を外す」の 3 行を並べ、本人のスライドと記事の公開はできないことを添える(F23-AC46、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
+5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理するコミュニティの外部スライドを追加し、題名と告知投稿の URL を直し、掲載を外す」の 3 行を並べ、本人のスライドと記事の公開はできないことを添える(F23-AC46、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
 6. 「許可する」を押すと、code を作って、`redirect_uri?code=…&state=…&iss=…` へ 303 で送る。「許可しない」は `error=access_denied` を付けて送る。
 7. エージェントが `POST /oauth/token` で code を token に替える。以後、`Authorization: Bearer <access token>` で `/mcp` を呼ぶ(F23-AC2)。
 
@@ -189,6 +189,7 @@ CIMD(URL の形の `client_id`)は、最初の範囲では受けない。受け�
 | `remove_related_link` | `slide`、`linkId` | 関連リンクを 1 件外す(F23-AC16) |
 | `add_external_talk` | `gatheringUrl`（または `communityId` と `meetingUrl`）、`url`、`title`、任意の `presenter`、`playerUrl`、`presenterPostUrl` | 管理するコミュニティの回に外部資料を足し、行の `id` を返す。資料は読者の一覧に出る |
 | `list_external_talks` | `gatheringUrl`（または `communityId` と `meetingUrl`） | 指定した回で、このコミュニティが足した外部資料を `talks` で返す。行には `id`、`url`、`title`、`presenter`、`playerUrl` があり、登録済みなら `presenterPostUrl` で発表者本人の投稿を参照できる |
+| `update_external_talk_presenter_post_url` | `gatheringUrl`、`talkId`、`presenterPostUrl`、追加先の選択時は `communityId` | 本人の告知投稿の URL を追加・差し替える。`null` でリンクを取り外す。成功時は `updated: true` |
 | `update_external_talk_title` | `gatheringUrl`、`talkId`、`title`、追加先の選択時は `communityId` | 一覧で選んだ行の題名を訂正し、`updated: true` を返す |
 | `remove_external_talk` | `communityId`、`talkId` | 管理するコミュニティの外部資料を一覧から外し、`removed: true` を返す |
 | `export_account` | なし | アカウントの情報(`account.json` と同じ値)と、すべてのスライドの短い一覧(F35-AC32)。範囲 `slides:export` が要る |

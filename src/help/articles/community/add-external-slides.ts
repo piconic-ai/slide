@@ -40,6 +40,10 @@ export default defineArticle({
         </p>
         <h2>エージェントに追加や訂正を頼む</h2>
         <p>
+          掲載済みの資料にも、回の URL、資料の URL、発表者本人の投稿 URL
+          をエージェントに渡すと、告知投稿の追加を頼めます。別の投稿への差し替えや、告知投稿のリンクだけを外すこともできます。
+        </p>
+        <p>
           エージェントに回のページの URL
           と資料の一覧を渡し、配布元の題名で載せるよう頼みます。掲載後も、回の
           URL
@@ -107,6 +111,11 @@ export default defineArticle({
           gathering page” to see the rest.
         </p>
         <h2>Ask an agent to add slides or correct titles</h2>
+        <p>
+          To add an announcement to an existing listing, give the agent the
+          gathering URL, the slide URL, and the presenter’s post URL. You can
+          also ask it to replace the post or remove just that link.
+        </p>
         <p>
           Give your agent the gathering page URL and a list of slide links. Ask
           it to add each slide under the title on its source page. To fix

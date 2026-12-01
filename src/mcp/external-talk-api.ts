@@ -1,5 +1,6 @@
 import { parsePlayerUrl } from '../communities/external-player'
 import {
+  externalHttpUrl,
   externalMeetingUrl,
   externalTalkTitle,
   type ExternalTalkFields,
@@ -8,7 +9,8 @@ import {
   addExternalTalk,
   listManagedMeetingTalks,
   removeVisibleMeetingTalk,
-  updateMeetingTalkTitle,
+  updateMeetingTalk,
+  type MeetingTalkEdit,
   type MeetingTalk,
 } from '../communities/external-talk-store'
 import {
@@ -232,14 +234,12 @@ const unknownTalk = () =>
     'The community has no visible external slide with that ID in this gathering. Call list_external_talks to see its rows.',
   )
 
-export async function updateTalkTitle(
+type ListedTalk = { gatheringUrl: string; communityId?: number; talkId: number }
+
+async function editTalk(
   session: ToolContext,
-  args: {
-    gatheringUrl: string
-    communityId?: number
-    talkId: number
-    title: string
-  },
+  args: ListedTalk,
+  edit: MeetingTalkEdit | Refusal,
 ) {
   const dest = await pageDestination(
     session,
@@ -248,20 +248,47 @@ export async function updateTalkTitle(
   )
   if ('reply' in dest) return dest.reply
   if (!dest.talks.some((talk) => talk.id === args.talkId)) return unknownTalk()
-  const title = externalTalkTitle(args.title)
-  if (!title) return refusalResult('title', reasons.title)
+  if ('reply' in edit) return edit.reply
   const target = {
     communityId: dest.communityId,
     talkId: args.talkId,
     userId: session.ownerUserId,
   }
-  const updated = await updateMeetingTalkTitle(
+  const updated = await updateMeetingTalk(
     session.env.DB,
     target,
     dest.pageMeetingUrl,
-    title,
+    edit,
   )
   return updated ? toolResult({ updated: true }) : unknownTalk()
+}
+
+export function updateTalkTitle(
+  session: ToolContext,
+  args: ListedTalk & { title: string },
+) {
+  const title = externalTalkTitle(args.title)
+  return editTalk(
+    session,
+    args,
+    title ? { title } : { reply: refusalResult('title', reasons.title) },
+  )
+}
+
+export function updatePresenterPostUrl(
+  session: ToolContext,
+  args: ListedTalk & { presenterPostUrl: string | null },
+) {
+  const url = args.presenterPostUrl
+  if (url === null) return editTalk(session, args, { presenter_post_url: null })
+  const checked = externalHttpUrl(url)
+  return editTalk(
+    session,
+    args,
+    checked
+      ? { presenter_post_url: checked }
+      : { reply: refusalResult('presenterPostUrl', reasons.presenterPostUrl) },
+  )
 }
 
 export async function removeTalk(

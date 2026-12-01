@@ -27,6 +27,7 @@ import {
   listTalks,
   removeTalk,
   updateTalkTitle,
+  updatePresenterPostUrl,
 } from './external-talk-api'
 import { isCommunityAdmin } from '../communities/page-store'
 import { exportAccount } from './export-api'
@@ -556,19 +557,34 @@ function slideServer(session: Session): McpServer {
     },
     guardedCommunity(session, 'list_external_talks', listTalks),
   )
+  const listedTalk = z.object({
+    gatheringUrl: z.string(),
+    communityId: communityId.optional(),
+    talkId: z.number().int().positive(),
+  })
   server.registerTool(
     'update_external_talk_title',
     {
       description: TOOL_DESCRIPTIONS.update_external_talk_title,
-      inputSchema: z.object({
-        gatheringUrl: z.string(),
-        communityId: communityId.optional(),
-        talkId: z.number().int().positive(),
-        title: z.string(),
-      }),
+      inputSchema: listedTalk.extend({ title: z.string() }),
       annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
     },
     guardedCommunity(session, 'update_external_talk_title', updateTalkTitle),
+  )
+  server.registerTool(
+    'update_external_talk_presenter_post_url',
+    {
+      description: TOOL_DESCRIPTIONS.update_external_talk_presenter_post_url,
+      inputSchema: listedTalk.extend({
+        presenterPostUrl: z.string().nullable(),
+      }),
+      annotations: { ...ADDITIVE, destructiveHint: true, idempotentHint: true },
+    },
+    guardedCommunity(
+      session,
+      'update_external_talk_presenter_post_url',
+      updatePresenterPostUrl,
+    ),
   )
   server.registerTool(
     'remove_external_talk',
