@@ -1,6 +1,6 @@
 /**
  * The top page's one timeline (F44): how many slides it shows first, where
- * its two carousels stand among them, and where each slide of the "following"
+ * its carousels stand among them, and where each slide of the "following"
  * tab comes from. This file reaches the browser, so it holds no parser and
  * reads nothing; the server reads the same constants.
  */
@@ -9,24 +9,16 @@ import type { CommunityColor } from './cover-pattern'
 /** How many slides the timeline shows first (F44-AC12). */
 export const HOME_TIMELINE_FIRST = 12
 
-/** How many people, and how many communities, a carousel holds (F44-AC17). */
+/** How many cards a discovery carousel holds. */
 export const HOME_CAROUSEL_SHOWN = 12
 
-/** The two carousels the "all" timeline holds. */
-export type CarouselKind = 'people' | 'communities'
-
-/**
- * Where each carousel stands: after this many slides of the first reading
- * (F44-AC15). The people come a little above the communities. Both are even,
- * so at two across a carousel never splits a row of slides.
- */
-export const CAROUSEL_AFTER: Readonly<Record<CarouselKind, number>> = {
-  people: 4,
-  communities: 10,
-}
-
-/** The carousels in the order they stand, which breaks a tie in position. */
-const CAROUSEL_ORDER: readonly CarouselKind[] = ['people', 'communities']
+/** First-page slide positions, in display order when multiple rows fall at the end. */
+const CAROUSELS = [
+  { kind: 'gatherings', after: 2 },
+  { kind: 'people', after: 4 },
+  { kind: 'communities', after: 10 },
+] as const
+export type CarouselKind = (typeof CAROUSELS)[number]['kind']
 
 /** One place of the timeline: a slide, or a carousel between slides. */
 export type TimelineItem<Deck> =
@@ -37,15 +29,15 @@ export type TimelineItem<Deck> =
  * The timeline's items: the slides of the first reading with each carousel
  * that has something to show set in at its place, then the slides "show
  * more" added, which never take a carousel (F44-AC16). A carousel whose
- * place is past the last slide that came stands after that slide, people
- * first, and stands even among no slide at all (F44-AC15).
+ * place is past the last slide that came stands after that slide,
+ * even when there are no slides at all (F44-AC15).
  */
 export const timelineItems = <Deck>(
   first: readonly Deck[],
   added: readonly Deck[],
   present: Readonly<Record<CarouselKind, boolean>>,
 ): readonly TimelineItem<Deck>[] => {
-  const shown = CAROUSEL_ORDER.filter((carousel) => present[carousel])
+  const shown = CAROUSELS.filter(({ kind }) => present[kind])
   const carousel = (kind: CarouselKind): TimelineItem<Deck> => ({
     kind: 'carousel',
     carousel: kind,
@@ -53,12 +45,12 @@ export const timelineItems = <Deck>(
   const items: TimelineItem<Deck>[] = []
   first.forEach((deck, index) => {
     items.push({ kind: 'deck', deck })
-    for (const kind of shown)
-      if (CAROUSEL_AFTER[kind] === index + 1) items.push(carousel(kind))
+    for (const { kind, after } of shown)
+      if (after === index + 1) items.push(carousel(kind))
   })
   // The carousels whose place is past the last slide that came.
-  for (const kind of shown)
-    if (CAROUSEL_AFTER[kind] > first.length) items.push(carousel(kind))
+  for (const { kind, after } of shown)
+    if (after > first.length) items.push(carousel(kind))
   for (const deck of added) items.push({ kind: 'deck', deck })
   return items
 }

@@ -245,6 +245,9 @@ export const timelineStyle = html`<style>
   .carousel-card-community {
     width: 240px;
   }
+  .carousel-card-gathering {
+    width: min(320px, 82%);
+  }
   /* A card a little narrower than the track shows the next one (F44-AC24). */
   @media (max-width: 599px) {
     .carousel-card-community {
@@ -262,6 +265,48 @@ export const timelineStyle = html`<style>
     border: 1px solid var(--border);
     border-radius: var(--radius);
     text-align: center;
+  }
+  .gathering-link {
+    gap: 6px;
+    padding: 16px;
+    align-items: stretch;
+    color: var(--foreground);
+    text-align: start;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .gathering-link:hover,
+  .gathering-link:focus-visible {
+    border-color: var(--foreground);
+  }
+  .gathering-link:focus-visible {
+    outline-offset: -3px;
+  }
+  .gathering-title,
+  .gathering-samples li {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .gathering-title {
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  .gathering-samples {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+  }
+  .gathering-samples li::before {
+    content: '• ';
+  }
+  .gathering-open {
+    margin-top: auto;
+    padding-top: 4px;
+    font-size: 14px;
+    text-decoration: underline;
   }
   .carousel-card-link {
     display: flex;
