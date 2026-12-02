@@ -43,6 +43,18 @@ test('given linked aliases and repeated external spellings, the source is exclud
         title: '',
         linkedDeckId: null,
       },
+      {
+        id: 7,
+        url: 'https://slide.example/@speaker/peer/2',
+        title: '',
+        linkedDeckId: null,
+      },
+      {
+        id: 8,
+        url: 'https://slide.example/@speaker/peer?edition=2',
+        title: '',
+        linkedDeckId: null,
+      },
       external,
       { ...external, id: 5, url: external.url + '?utm_source=meeting' },
       {

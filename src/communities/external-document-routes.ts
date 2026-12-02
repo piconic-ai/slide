@@ -7,7 +7,7 @@ import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
 import { eventPagePath } from '../links/link-address'
 import { externalDocumentKey, DOCUMENT_PREFIX } from './external-document'
-import { externalDocumentListings } from './external-document-store'
+import { readExternalDocument } from './external-document-store'
 import { externalDocumentPage } from './external-document-page'
 import { externalHttpUrl } from './external-talk-input'
 import { playerForTalk } from './external-player'
@@ -59,10 +59,17 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   )
   if (!key) return c.notFound()
   const viewer = (await currentOwner(c))?.userId ?? null
-  const listings = await externalDocumentListings(c.env.DB, key, viewer)
+  const publicOrigin = c.env.PUBLIC_ORIGIN ?? url.origin
+  const document = await readExternalDocument(
+    c.env.DB,
+    key,
+    publicOrigin,
+    viewer,
+  )
+  if (!document) return c.notFound()
+  const { listings, source } = document
   const first = listings[0]
-  if (!first || !listings.some((listing) => !listing.linkedDeckId))
-    return c.notFound()
+  if (!first) return c.notFound()
   const meetings = new Map<string, string>()
   const posts = new Set<string>()
   for (const listing of listings) {
@@ -79,7 +86,8 @@ externalDocumentRoutes.get('/view/*', async (c) => {
       key,
       listings.map((listing) => listing.key),
       viewer,
-      c.env.PUBLIC_ORIGIN ?? url.origin,
+      publicOrigin,
+      source,
     ),
   ])
   for (const { href, label } of related.nativeMeetings) {

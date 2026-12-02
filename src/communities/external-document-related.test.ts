@@ -105,9 +105,12 @@ test('F46-AC45: linked and legacy external listings share a card and source iden
   for (const slug of ['current-linked', 'other-linked', 'native-only-peer'])
     await seedPublic(env.DB, slug, 22, slug)
   for (const [meeting, url, linkedDeckId] of [
-    ['legacy', primary, undefined],
+    ['encoded', TEST_ORIGIN + '/%40ow%6eer/current-linked/03', undefined],
+    ['edition', primary + '?edition=2', undefined],
+    ['similar', primary + '-companion', undefined],
+    ['legacy', primary + '/2', undefined],
     ['native', primary, 'current-linked'],
-    ['legacy', other, undefined],
+    ['legacy', other + '?edition=2', undefined],
     ['native', other, 'other-linked'],
     ['native', last, undefined],
   ] as const) {
@@ -136,28 +139,37 @@ test('F46-AC45: linked and legacy external listings share a card and source iden
       url: 'https://events.openwebconf.org/native-only',
     })
   const response = await server.fetch(
-    new Request(TEST_ORIGIN + externalDocumentPath(primary)),
+    new Request(TEST_ORIGIN + externalDocumentPath(primary + '/2')),
     env,
   )
   expect(response.status).toBe(200)
   const body = await response.text()
   expect(body).toContain('<h1>native material</h1>')
+  expect(body).toContain('href="/link/events.openwebconf.org/encoded"')
+  expect(body).toContain('href="/link/events.openwebconf.org/edition"')
+  expect(body).not.toContain('href="/link/events.openwebconf.org/similar"')
+  expect(body).toContain('href="/link/events.openwebconf.org/native"')
   expect(body).toContain('href="/link/events.openwebconf.org/native-only"')
   expect(body).toContain('href="/@owner/native-only-peer"')
   expect(body.split('href="/@owner/other-linked"')).toHaveLength(2)
   expect(body).toContain('href="' + externalDocumentPath(last) + '"')
-  expect(body).not.toContain('href="' + externalDocumentPath(other) + '"')
+  expect(body).not.toContain(
+    'href="' + externalDocumentPath(other + '?edition=2') + '"',
+  )
   expect(body).not.toContain('href="/@owner/current-linked"')
   await drizzle(env.DB)
     .update(externalTalks)
     .set({ hidden_at: 31 })
     .where(
-      and(eq(externalTalks.url, primary), isNull(externalTalks.linked_deck_id)),
+      and(
+        eq(externalTalks.url, primary + '/2'),
+        isNull(externalTalks.linked_deck_id),
+      ),
     )
   expect(
     (
       await server.fetch(
-        new Request(TEST_ORIGIN + externalDocumentPath(primary)),
+        new Request(TEST_ORIGIN + externalDocumentPath(primary + '/2')),
         env,
       )
     ).status,

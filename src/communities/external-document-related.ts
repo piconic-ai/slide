@@ -1,3 +1,4 @@
+import { localDeckIdentity } from './linked-deck-url'
 import type { EventTalk } from '../links/link-page-store'
 import { normalizedUrlOf } from '../links/normalize'
 import { sharePath } from '../share/path'
@@ -25,20 +26,22 @@ export function uniqueRelatedDocuments({
   const sourcePaths = new Set<string>()
   const nativeUrls = new Set<string>()
   for (const talk of rowsShown) {
-    const key = normalizedUrlOf(talk.url)
+    const path = localDeckIdentity(talk.url, publicOrigin)?.path
+    const urlKey = normalizedUrlOf(talk.url)
+    const key = path ?? urlKey
+    const current = key === sourceKey || urlKey === sourceKey
     const deck = talk.linkedDeckId && linked.get(talk.linkedDeckId)
     if (deck) {
-      if (key === sourceKey) sourcePaths.add(sharePath(deck.handle, deck.slug))
+      if (current) sourcePaths.add(sharePath(deck.handle, deck.slug))
       nativeUrls.add(key)
       decks.set(sharePath(deck.handle, deck.slug), deck)
-    } else if (!talk.linkedDeckId && key !== sourceKey && !listing.has(key)) {
+    } else if (!talk.linkedDeckId && !current && !listing.has(key)) {
       listing.set(key, talk)
     }
   }
   for (const path of decks.keys()) {
-    const key = normalizedUrlOf(new URL(path, publicOrigin).href)
-    nativeUrls.add(key)
-    if (key === sourceKey || sourcePaths.has(path)) decks.delete(path)
+    nativeUrls.add(path)
+    if (path === sourceKey || sourcePaths.has(path)) decks.delete(path)
   }
   for (const key of nativeUrls) listing.delete(key)
   return { decks: [...decks.values()], external: [...listing.values()] }

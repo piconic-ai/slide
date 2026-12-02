@@ -9,43 +9,18 @@ import {
 } from '../db/schema'
 import { gatheredPageKey, linkTargetOf } from '../links/link-address'
 import { listShownLinks } from '../links/link-page-store'
-import { readSharedDeployment } from '../share/store'
 import { uniqueRelatedDocuments } from './external-document-related'
 import {
   communityTalkKey,
   visibleStoredTalk,
 } from './external-membership-store'
 import { readableMeetingTalk } from './external-talk-input'
-import { localDeckPath } from './linked-deck-url'
 import { linkedDecks } from './linked-decks-store'
 import { onPublicDeck } from './store'
 
 /** JSON keeps the statement count and the D1 binding count independent of the number of meetings. */
 const among = (column: SQLWrapper, values: Iterable<string>) =>
   sql`${column} IN (SELECT value FROM json_each(${JSON.stringify([...values])}))`
-
-async function visibleNativeSource(
-  database: D1Database,
-  sourceKey: string,
-  publicOrigin: string,
-  viewer: string | null,
-) {
-  const local = localDeckPath(sourceKey, publicOrigin)
-  if (local?.kind !== 'deck' && local?.kind !== 'page') return null
-  const source = await readSharedDeployment(database, local.handle, local.slug)
-  if (
-    !source ||
-    !(await linkedDecks(database, [source.deckId], viewer)).has(source.deckId)
-  )
-    return null
-  const links = await listShownLinks(database, source.deckId)
-  return {
-    deckId: source.deckId,
-    handle: local.handle,
-    slug: local.slug,
-    meetingPaths: links.map((link) => link.path),
-  }
-}
 
 async function meetingMaterials(
   database: D1Database,
@@ -141,14 +116,10 @@ export async function externalDocumentRelated(
   meetingKeys: readonly string[],
   viewer: string | null,
   publicOrigin: string,
+  source: { deckId: string; path: string } | null,
 ) {
-  const source = await visibleNativeSource(
-    database,
-    sourceKey,
-    publicOrigin,
-    viewer,
-  )
-  const nativeMeetings = (source?.meetingPaths ?? []).map((path) => ({
+  const links = source ? await listShownLinks(database, source.deckId) : []
+  const nativeMeetings = links.map(({ path }) => ({
     href: path,
     label: 'https://' + path.slice('/link/'.length),
   }))
@@ -169,18 +140,9 @@ export async function externalDocumentRelated(
   if (source) linked.delete(source.deckId)
   const related = uniqueRelatedDocuments({
     native: [...linked.values()],
-    rowsShown: source
-      ? rowsShown.filter((row) => {
-          const local = localDeckPath(row.url, publicOrigin)
-          return (
-            (local?.kind !== 'deck' && local?.kind !== 'page') ||
-            local.handle !== source.handle ||
-            local.slug !== source.slug
-          )
-        })
-      : rowsShown,
+    rowsShown,
     linked,
-    sourceKey,
+    sourceKey: source?.path ?? sourceKey,
     publicOrigin,
   })
   return { ...related, nativeMeetings }
