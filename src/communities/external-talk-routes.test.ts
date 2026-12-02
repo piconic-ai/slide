@@ -913,10 +913,10 @@ test('F30-AC75: Given mixed and external-only meetings, When their community ope
   const mixed = await sections()
   expect(mixed).toHaveLength(2)
   expect(mixed[0]).toMatch(
-    /href="\/link\/connpass.com\/event\/456".*スライド 0 本/u,
+    /href="\/link\/connpass.com\/event\/456".*external.example\/2/u,
   )
   expect(mixed[1]).toMatch(
-    /href="\/link\/connpass.com\/event\/123".*スライド 1 本.*Hosted deck/u,
+    /href="\/link\/connpass.com\/event\/123".*Hosted deck/u,
   )
   await db
     .update(externalTalks)
@@ -924,7 +924,9 @@ test('F30-AC75: Given mixed and external-only meetings, When their community ope
     .where(eq(externalTalks.created_at, 100))
   const afterInvalid = (await sections())[0]
   expect(afterInvalid).toContain('href="/link/connpass.com/event/123"')
-  expect(afterInvalid).toContain('外部のスライド 1 本')
+  expect(
+    afterInvalid.match(/src="\/covers\/external-talk\/\d+"/gu),
+  ).toHaveLength(1)
   expect(afterInvalid).not.toContain('bad URL')
   await db
     .update(externalTalks)
@@ -970,11 +972,10 @@ test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-onl
     const sections = html.split('<section class="community-event">').slice(1)
     expect(sections).toHaveLength(2)
     expect(sections[0]).toContain('href="/link/connpass.com/event/456"')
-    expect(sections[0]).toContain('スライド 0 本')
-    expect(sections[0]).toContain('外部のスライド 1 本')
+    expect(sections[0].match(/class="deck-card"/gu)).toHaveLength(1)
     expect(sections[0]).toContain('Only external')
-    expect(sections[1]).toContain('スライド 1 本')
-    expect(sections[1]).toContain('外部のスライド 2 本')
+    expect(sections[1].match(/class="deck-card"/gu)).toHaveLength(3)
+    expect(sections[1].match(/<ul class="deck-grid"/gu)).toHaveLength(1)
     expect(sections[1]).toMatch(/Hosted deck.*First external.*Second external/u)
     expect(fetch).not.toHaveBeenCalled()
   } finally {
@@ -1049,7 +1050,7 @@ test.each(['mute', 'block'])(
     expect(html).toContain('スライド <span class="count">0</span>')
     expect(order(html)).toEqual(expectedOrder)
     expect(html.match(/aria-label="&lt;Talk&gt;"/gu)).toHaveLength(2)
-    expect(html).toContain('スライド 0 本')
+    expect(html).not.toContain('community-event-count')
     await db.delete(externalTalks)
     expect(await (await get('/@second', bob)).text()).toContain(
       'まだリンクはありません。',
@@ -1157,7 +1158,7 @@ test.each(['gathering', 'community'] as const)(
     expect(full).toContain('/view/slides.example/Delta')
     expect(full).toContain(`href="${path}"`)
     const preview = await (await get(tab, bob)).text()
-    expect(preview).toContain(`href="${gathering}#external-talks"`)
+    expect(preview).toContain(`href="${gathering}">ほか 1 本`)
     expect(preview).toContain(`href="${path}"`)
     expect(preview).not.toContain('https://slides.example/Delta')
     expect.soft((await get(path, bob)).status).toBe(200)
@@ -1276,9 +1277,9 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
     .get())!
   const base = `/communities/1/external-talks/${row.id}`
   const preview = await (await get('/@team')).text()
-  expect(preview).toContain('外部のスライド 4 本')
+  expect(preview).toContain('ほか 1 本')
   expect(preview).not.toContain('https://slides.example/Four')
-  expect(preview).toContain(`href="${gathering}#external-talks"`)
+  expect(preview).toContain(`href="${gathering}">ほか 1 本`)
   const all = await (await get(gathering)).text()
   for (const [html, source, size] of [
     [all, gathering, 4],
@@ -1324,7 +1325,7 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
   ).toBe(gathering)
   const refreshed = await (await get('/@team')).text()
   expect(refreshed).toContain('https://slides.example/Four')
-  expect(refreshed).not.toContain('リンクページですべて見る')
+  expect(refreshed).not.toContain('ほか 1 本')
   expect(refreshed).not.toContain('Corrected')
 })
 

@@ -53,17 +53,13 @@ function presenterPost(postUrl: string | null, lang: Lang) {
   >`
 }
 
-export const externalTalkCards = (
-  talks: readonly ShownExternalTalk[],
+export const communityExternalCard = (
+  talk: ShownExternalTalk,
   lang: Lang,
   returnTo: string,
 ) =>
-  html`<ul class="deck-grid">
-    ${talks.map((talk) =>
-      externalDocumentCard(
-        talk,
-        html`${presenterPost(talk.presenterPostUrl, lang)}
-        ${externalTalkMenu(talk, lang, returnTo, talk.url)}`,
-      ),
-    )}
-  </ul>`
+  externalDocumentCard(
+    talk,
+    html`${presenterPost(talk.presenterPostUrl, lang)}
+    ${externalTalkMenu(talk, lang, returnTo, talk.url)}`,
+  )

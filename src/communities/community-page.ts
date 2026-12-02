@@ -1,5 +1,8 @@
 import { html } from 'hono/html'
-import { externalTalkCards, type ShownExternalTalk } from './external-talk-rows'
+import {
+  communityExternalCard,
+  type ShownExternalTalk,
+} from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
 import {
   externalAddLink,
@@ -31,8 +34,7 @@ import { logoOf } from './logo'
 export const COMMUNITY_TABS = ['links', 'slides', 'followers'] as const
 export type CommunityTab = (typeof COMMUNITY_TABS)[number]
 
-/** How many slides one link's row shows before "n more" (F30-AC68). */
-export const CAROUSEL_TALKS = 6
+const HOSTED_PREVIEW_LIMIT = 6
 
 const text = messages({
   ja: {
@@ -42,20 +44,14 @@ const text = messages({
     links: 'リンク',
     slides: 'スライド',
     followers: 'フォロワー',
-    talks: (count: number) => `スライド ${count} 本`,
-    external: (count: number) => `外部のスライド ${count} 本`,
-    allExternal: 'リンクページですべて見る',
     addUnlisted: '一覧にない回にスライドを足す',
     more: (count: number) => `ほか ${count} 本`,
     region: (name: string) => `${name} のスライド`,
-    previous: '前のスライド',
-    next: '次のスライド',
     noLinks: 'まだリンクはありません。',
     noSlides: 'まだスライドはありません。',
     luma: 'Luma のカレンダー',
   },
   en: {
-    allExternal: 'View all on the gathering page',
     addUnlisted: 'Add a slide to an unlisted gathering',
     cover: (name: string) => `Cover image of ${name}`,
     edit: 'Edit community',
@@ -63,12 +59,8 @@ const text = messages({
     links: 'Links',
     slides: 'Slides',
     followers: 'Followers',
-    talks: (count: number) => `${count} ${count === 1 ? 'slide' : 'slides'}`,
-    external: (count: number) => `External slides: ${count}`,
     more: (count: number) => `${count} more`,
     region: (name: string) => `Slides of ${name}`,
-    previous: 'Previous slides',
-    next: 'Next slides',
     noLinks: 'No links yet.',
     noSlides: 'No slides yet.',
     luma: 'Luma calendar',
@@ -190,12 +182,6 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
   )
 }
 
-/**
- * One link of the links tab (F30-AC68, F30-AC20): its heading to its page of
- * links (F45), how many slides, and the slides sent sideways, up to
- * CAROUSEL_TALKS, then "n more" to that page. The buttons that send them
- * stay hidden until the page's script finds the row wider than its frame.
- */
 type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
   talks: readonly (CommunityTalk & {
     removeLink?: { id: number; communityId: number }
@@ -210,7 +196,6 @@ type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
 }
 function linkRow(
   event: ShownMeeting,
-  index: number,
   returnTo: string,
   contentBase: URL | null,
   lang: Lang,
@@ -218,93 +203,49 @@ function linkRow(
   const t = text[lang]
   const name = headingOf(event)
   const href = eventPagePath(event.url)
-  const shown = event.talks.slice(0, CAROUSEL_TALKS)
-  const more = event.talks.length - shown.length
-  const regionId = `community-link-${index + 1}`
+  const shown = event.talks.slice(0, HOSTED_PREVIEW_LIMIT)
+  const more =
+    event.talks.length -
+    shown.length +
+    event.externalTalkCount -
+    event.externalTalks.length
   return html`<section class="community-event">
     <div class="community-event-head">
-      <div>
-        <h2><a href="${href}">${name}</a></h2>
-        <p class="community-event-count">${t.talks(event.talks.length)}</p>
-      </div>
-      <div class="carousel-buttons" data-carousel-buttons="${regionId}" hidden>
-        <button
-          type="button"
-          data-carousel-step="-1"
-          aria-controls="${regionId}"
-          aria-label="${t.previous}"
-        >
-          ‹
-        </button>
-        <button
-          type="button"
-          data-carousel-step="1"
-          aria-controls="${regionId}"
-          aria-label="${t.next}"
-        >
-          ›
-        </button>
-      </div>
+      <h2><a href="${href}">${name}</a></h2>
+      ${
+        event.addTo &&
+        externalAddLink(event.addTo.communityId, lang, {
+          ...event.addTo,
+          returnTo,
+          appearance: 'text',
+        })
+      }
     </div>
-    <div
-      class="carousel"
-      id="${regionId}"
-      role="region"
-      aria-label="${t.region(name)}"
-      tabindex="0"
-      data-carousel
-    >
-      <ul>
-        ${shown.map((talk) =>
-          compactDeckCard(
-            {
-              name: talk.title ?? talk.slug,
-              href: sharePath(talk.handle, talk.slug),
-              coverUrl: contentBase
-                ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-                : null,
-              deploymentId: talk.deploymentId,
-              handle: talk.handle,
-              authorHref: profilePath(talk.handle),
-              avatarUrl: talk.avatarUrl,
-            },
-            talk.removeLink
-              ? html`<a
-                  href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', returnTo)}"
-                  >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
-                >`
-              : '',
-          ),
-        )}
-        ${
-          more > 0
-            ? html`<li class="carousel-more">
-                <a href="${href}">${t.more(more)}</a>
-              </li>`
-            : ''
-        }
-      </ul>
-    </div>
-    ${
-      event.externalTalkCount > 0 || event.addTo !== null
-        ? html`<div class="community-external-heading">
-              <h3 class="community-event-count">
-                ${t.external(event.externalTalkCount)}
-              </h3>
-              ${
-                event.addTo === null
-                  ? ''
-                  : externalAddLink(event.addTo.communityId, lang, {
-                      ...event.addTo,
-                      returnTo,
-                      appearance: 'text',
-                    })
-              }
-            </div>
-            ${event.externalTalks.length > 0 && externalTalkCards(event.externalTalks, lang, returnTo)}
-            ${event.externalTalkCount > event.externalTalks.length && html`<p><a href="${href}#external-talks">${t.allExternal}</a></p>`}`
-        : ''
-    }
+    <ul class="deck-grid" aria-label="${t.region(name)}">
+      ${shown.map((talk) =>
+        compactDeckCard(
+          {
+            name: talk.title ?? talk.slug,
+            href: sharePath(talk.handle, talk.slug),
+            coverUrl: contentBase
+              ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+              : null,
+            deploymentId: talk.deploymentId,
+            handle: talk.handle,
+            authorHref: profilePath(talk.handle),
+            avatarUrl: talk.avatarUrl,
+          },
+          talk.removeLink
+            ? html`<a
+                href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', returnTo)}"
+                >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
+              >`
+            : '',
+        ),
+      )}
+      ${event.externalTalks.map((talk) => communityExternalCard(talk, lang, returnTo))}
+    </ul>
+    ${more > 0 && html`<p class="community-event-more"><a href="${href}">${t.more(more)}</a></p>`}
   </section>`
 }
 
@@ -329,8 +270,8 @@ function tabBody(
         ${
           view.links.length === 0
             ? html`<p class="empty">${t.noLinks}</p>`
-            : view.links.map((link, index) =>
-                linkRow(link, index, returnTo, contentBase, lang),
+            : view.links.map((link) =>
+                linkRow(link, returnTo, contentBase, lang),
               )
         }
         ${

@@ -13,7 +13,7 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            各回の「外部のスライド」見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            回の見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -53,7 +53,8 @@ export default defineArticle({
         <h2>掲載を手直しする</h2>
         <p>
           回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」でスライドの
-          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「リンクページですべて見る」から開けます。
+          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「ほか
+          n 本」から開けます。
         </p>
         <h2>資料を見る</h2>
         <p>
@@ -76,10 +77,10 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            Choose “Add a slide” beside a gathering’s “External slides” heading
-            on your community’s “Links” tab or on the gathering page. For a
-            gathering that is missing from the list, choose “Add a slide to an
-            unlisted gathering” at the bottom of the tab.
+            Choose “Add a slide” beside a gathering’s heading on your
+            community’s “Links” tab or on the gathering page. For a gathering
+            that is missing from the list, choose “Add a slide to an unlisted
+            gathering” at the bottom of the tab.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
@@ -109,7 +110,7 @@ export default defineArticle({
           “⋯” menu. Choose “Edit” to correct the slide URL, title, or presenter.
           Choose “Delete” to review the title and remove the listing. Each
           gathering shows its first three external slides on the community page.
-          Choose “View all on the gathering page” to see the rest.
+          Choose the “n more” link to see the rest.
         </p>
         <h2>Ask an agent to add or correct slides</h2>
         <p>
