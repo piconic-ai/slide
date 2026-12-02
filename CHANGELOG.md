@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.16](https://github.com/piconic-ai/slide/compare/v0.4.15...v0.4.16) - 2026-12-02
+
+- コミュニティのモデレーターに外部スライドの操作を許可する by @kfly8 in https://github.com/piconic-ai/slide/pull/810
+- 任命前にプロフィールを確認できるアカウント選択欄を作る by @kfly8 in https://github.com/piconic-ai/slide/pull/811
+- コミュニティ管理者がモデレーターを任命・解除できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/812
+- リンク集にサイト内スライドを追加し、コンパクトな表紙を共通化する by @kfly8 in https://github.com/piconic-ai/slide/pull/815
+
 ## [v0.4.15](https://github.com/piconic-ai/slide/compare/v0.4.14...v0.4.15) - 2026-12-02
 
 - Speaker Deck の埋め込みコード欄を外し、資料 URL だけで閲覧できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/805
