@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { externalTalks, lumaEventAliases } from '../db/schema'
 import {
@@ -11,10 +11,12 @@ import { readableMeetingTalk } from './external-talk-input'
 export async function externalDocumentListings(
   database: D1Database,
   key: string,
+  viewer: string | null = null,
 ) {
   const rows = await drizzle(database)
     .select({
       id: externalTalks.id,
+      linkedDeckId: externalTalks.linked_deck_id,
       title: externalTalks.title,
       presenter: externalTalks.presenter,
       url: externalTalks.url,
@@ -31,8 +33,7 @@ export async function externalDocumentListings(
     .where(
       and(
         eq(externalTalks.normalized_url, key),
-        isNull(externalTalks.linked_deck_id),
-        visibleStoredTalk(communityTalkKey),
+        visibleStoredTalk(communityTalkKey, viewer),
       ),
     )
     .orderBy(desc(externalTalks.created_at), desc(externalTalks.id))

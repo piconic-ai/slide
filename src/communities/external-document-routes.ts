@@ -59,9 +59,10 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   )
   if (!key) return c.notFound()
   const viewer = (await currentOwner(c))?.userId ?? null
-  const listings = await externalDocumentListings(c.env.DB, key)
+  const listings = await externalDocumentListings(c.env.DB, key, viewer)
   const first = listings[0]
-  if (!first) return c.notFound()
+  if (!first || !listings.some((listing) => !listing.linkedDeckId))
+    return c.notFound()
   const meetings = new Map<string, string>()
   const posts = new Set<string>()
   for (const listing of listings) {
@@ -78,8 +79,12 @@ externalDocumentRoutes.get('/view/*', async (c) => {
       key,
       listings.map((listing) => listing.key),
       viewer,
+      c.env.PUBLIC_ORIGIN ?? url.origin,
     ),
   ])
+  for (const { href, label } of related.nativeMeetings) {
+    if (!meetings.has(href)) meetings.set(href, label)
+  }
   return c.html(
     externalDocumentPage(
       {

@@ -1,7 +1,7 @@
 import { externalDocumentPath } from './external-document'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -98,6 +98,72 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
   expect(mutedBody).toContain(href('other'))
 })
 
+test('F46-AC45: linked and legacy external listings share a card and source identity', async () => {
+  const primary = TEST_ORIGIN + '/@owner/current-linked'
+  const other = TEST_ORIGIN + '/@owner/other-linked'
+  const last = 'https://talks.openwebconf.org/last'
+  for (const slug of ['current-linked', 'other-linked', 'native-only-peer'])
+    await seedPublic(env.DB, slug, 22, slug)
+  for (const [meeting, url, linkedDeckId] of [
+    ['legacy', primary, undefined],
+    ['native', primary, 'current-linked'],
+    ['legacy', other, undefined],
+    ['native', other, 'other-linked'],
+    ['native', last, undefined],
+  ] as const) {
+    const result = await addExternalTalk(env.DB, {
+      communityId: 1,
+      addedBy: OWNER_ID,
+      now: 30,
+      meetingUrl: 'https://events.openwebconf.org/' + meeting,
+      url,
+      linkedDeckId,
+      title: meeting + ' material',
+      presenter: '',
+      playerUrl: null,
+    })
+    expect(result.kind).toBe('added')
+  }
+  await seedTalkLink(env.DB, {
+    deckId: 'current-linked',
+    kind: 'other',
+    url: 'https://events.openwebconf.org/legacy',
+  })
+  for (const deckId of ['current-linked', 'native-only-peer'])
+    await seedTalkLink(env.DB, {
+      deckId,
+      kind: 'other',
+      url: 'https://events.openwebconf.org/native-only',
+    })
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + externalDocumentPath(primary)),
+    env,
+  )
+  expect(response.status).toBe(200)
+  const body = await response.text()
+  expect(body).toContain('<h1>native material</h1>')
+  expect(body).toContain('href="/link/events.openwebconf.org/native-only"')
+  expect(body).toContain('href="/@owner/native-only-peer"')
+  expect(body.split('href="/@owner/other-linked"')).toHaveLength(2)
+  expect(body).toContain('href="' + externalDocumentPath(last) + '"')
+  expect(body).not.toContain('href="' + externalDocumentPath(other) + '"')
+  expect(body).not.toContain('href="/@owner/current-linked"')
+  await drizzle(env.DB)
+    .update(externalTalks)
+    .set({ hidden_at: 31 })
+    .where(
+      and(eq(externalTalks.url, primary), isNull(externalTalks.linked_deck_id)),
+    )
+  expect(
+    (
+      await server.fetch(
+        new Request(TEST_ORIGIN + externalDocumentPath(primary)),
+        env,
+      )
+    ).status,
+  ).toBe(404)
+})
+
 test('F46-AC45: a source in 110 meetings includes material from its last meeting', async () => {
   const source = 'https://talks.openwebconf.org/tour'
   await env.DB.prepare(`WITH RECURSIVE meetings(n) AS (
@@ -127,4 +193,37 @@ test('F46-AC45: a source in 110 meetings includes material from its last meeting
   expect(await response.text()).toContain(
     'href="/view/talks.openwebconf.org/finale"',
   )
+})
+
+test('F46-AC45: a legacy native page or edition URL excludes its resolved deck', async () => {
+  const meetingUrl = 'https://events.openwebconf.org/legacy-native-urls'
+  for (const deckId of ['legacy-source', 'legacy-peer']) {
+    await seedPublic(env.DB, deckId, 100, deckId)
+    await seedTalkLink(env.DB, { deckId, kind: 'other', url: meetingUrl })
+  }
+  for (const suffix of ['/2', '?edition=2']) {
+    const url = TEST_ORIGIN + '/@owner/legacy-source' + suffix
+    expect(
+      (
+        await addExternalTalk(env.DB, {
+          communityId: 1,
+          addedBy: OWNER_ID,
+          now: 100,
+          meetingUrl,
+          url,
+          title: 'Legacy source',
+          presenter: '',
+          playerUrl: null,
+        })
+      ).kind,
+    ).toBe('added')
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + externalDocumentPath(url)),
+      env,
+    )
+    expect(response.status).toBe(200)
+    const body = await response.text()
+    expect(body.includes('href="/@owner/legacy-source"')).toBe(false)
+    expect(body).toContain('href="/@owner/legacy-peer"')
+  }
 })
