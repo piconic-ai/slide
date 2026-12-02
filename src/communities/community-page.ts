@@ -14,7 +14,8 @@ import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf } from '../site/cover-pattern'
-import { compactDeckCard, deckCard } from '../site/deck-card'
+import { compactDeckCard } from '../site/compact-deck-page'
+import { deckCard } from '../site/deck-card'
 import { messages, type Lang } from '../site/i18n'
 import {
   communityCoverOf,

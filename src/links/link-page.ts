@@ -10,7 +10,7 @@ import {
 } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
-import { compactDeckCard } from '../site/deck-card'
+import { compactDeckCard } from '../site/compact-deck-page'
 import { coverUrl } from '../share/cover'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
