@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { Hono } from 'hono'
 import type { Browser, Page } from 'playwright'
 import {
   afterAll,
@@ -9,23 +10,33 @@ import {
   test,
 } from 'vitest'
 import { openTestBrowser } from '../test-open-browser'
-import { accountPicker } from './account-picker'
+import { accountPicker } from './account-picker-page'
 import { pageStyle } from './page-style'
 
 const origin = 'https://slide.example'
+const headers = {
+  'Content-Security-Policy':
+    "default-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
+}
 const accounts = [
   { userId: 'a1', handle: 'haru', name: '春', avatarUrl: '/avatars/a1?v=u1' },
   { userId: 'a2', handle: 'haruka', name: '遥', avatarUrl: null },
 ]
-const picker = accountPicker(
-  {
-    id: 'account',
-    label: 'ハンドル',
-    submitLabel: '任命する',
-    searchPath: '/accounts',
-  },
-  'ja',
-)
+const fixture = new Hono().get('/edit', (c) => {
+  const picker = accountPicker(
+    {
+      id: 'account',
+      label: 'ハンドル',
+      submitLabel: '任命する',
+      searchPath: '/accounts',
+    },
+    'ja',
+    c,
+  )
+  return c.html(
+    `<!doctype html><meta charset="utf-8">${pageStyle}<script type="module" src="/components/assets/router.js"></script><main bf-region="page"><form method="post" action="/appoint">${picker}</form></main>`,
+  )
+})
 let browser: Browser
 let page: Page
 
@@ -37,25 +48,25 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   page = await browser.newPage()
-  await page.route(origin + '/edit', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<!doctype html><meta charset="utf-8">${pageStyle}<main><form method="post" action="/appoint">${picker}</form></main><script defer src="/share.js"></script>`,
-    }),
+  const body = await (await fixture.request('/edit')).text()
+  expect(body).toMatch(/bf-s="AccountPicker_/)
+  expect(body).toMatch(
+    /<script type="module" src="\/components\/assets\/components\/AccountPicker\.tsx-[^"]+\.js"/,
   )
-  for (const file of ['share.js', 'account-picker.js']) {
-    const body = await readFile('public/' + file, 'utf8')
-    await page.route(origin + '/' + file, (route) =>
-      route.fulfill({ contentType: 'text/javascript', body }),
-    )
-  }
+  await page.route(origin + '/edit', (route) =>
+    route.fulfill({ contentType: 'text/html', headers, body }),
+  )
+  await page.route(origin + '/components/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: await readFile('public' + path),
+    })
+  })
   await page.route(origin + '/avatars/**', (route) =>
     route.fulfill({ status: 404 }),
   )
   await page.goto(origin + '/edit')
-  await page.evaluate(() =>
-    customElements.whenDefined('slide-account-picker').then(() => true),
-  )
 })
 afterEach(async () => {
   await page.close()
@@ -220,4 +231,72 @@ test('Given a pending lookup, when the admin edits again, a late result cannot r
   expect(await page.getByRole('button', { name: '任命する' }).isEnabled()).toBe(
     false,
   )
+})
+
+test('Given IME input, searching waits for the composition to finish', async () => {
+  const searches: string[] = []
+  await page.route(origin + '/accounts?*', (route) => {
+    searches.push(new URL(route.request().url()).searchParams.get('q') ?? '')
+    return route.fulfill({ json: accounts })
+  })
+  const input = page.getByRole('combobox')
+  await page.clock.install()
+  await input.focus()
+  await input.evaluate((field: HTMLInputElement) => {
+    field.dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true }),
+    )
+    field.value = 'har'
+    field.dispatchEvent(
+      new InputEvent('input', { bubbles: true, isComposing: true }),
+    )
+  })
+  await page.clock.fastForward(300)
+  expect(searches).toEqual([])
+  await input.dispatchEvent('compositionend')
+  await page.clock.fastForward(300)
+  await page.getByRole('option').first().waitFor()
+  expect(searches).toEqual(['har'])
+})
+
+test('Given a pending lookup, leaving the picker in the page frame aborts its request', async () => {
+  await page.route(origin + '/away', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      headers,
+      body: '<main bf-region="page">Away</main>',
+    }),
+  )
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  await page.route(origin + '/accounts?*', async (route) => {
+    started.resolve()
+    await release.promise
+    await route.fulfill({ json: accounts })
+  })
+  await page.evaluate(() => {
+    const request = window.fetch.bind(window)
+    window.fetch = (input, options) => {
+      if (String(input).includes('/accounts?'))
+        options?.signal?.addEventListener('abort', () => {
+          document.body.dataset.aborted = 'yes'
+        })
+      return request(input, options)
+    }
+  })
+  try {
+    await page.getByRole('combobox').fill('har')
+    await started.promise
+    // Activating without moving focus distinguishes disposal from input blur.
+    await page.evaluate(() => {
+      const link = document.createElement('a')
+      link.href = '/away'
+      document.body.appendChild(link)
+      link.click()
+    })
+    await page.getByText('Away').waitFor()
+    expect(await page.locator('body').getAttribute('data-aborted')).toBe('yes')
+  } finally {
+    release.resolve()
+  }
 })

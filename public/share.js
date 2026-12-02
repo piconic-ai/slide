@@ -1275,10 +1275,6 @@ function bindOffline(root) {
 // Binds the page loaded whole, and each page moved to; see the top of this part.
 // The order is the order the page's own script ran in before.
 for (const bind of [
-  (root) => {
-    if (root.querySelector('slide-account-picker'))
-      void import('/account-picker.js')
-  },
   bindCopyButtons,
   hideBrokenCovers,
   focusDeckFrame,
