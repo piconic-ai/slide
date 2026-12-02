@@ -36,6 +36,7 @@ export const ROUTE_HANDLES: readonly string[] = [
   'start',
   'terms',
   'uploads',
+  'view',
   'welcome',
 ]
 
