@@ -60,7 +60,11 @@ test('Given short handles and longer matches, when an admin searches, then short
       user_id: 'l' + i,
       created_at: 1,
     })),
-    { handle: 'harumail', user_id: 'legacy@example.org', created_at: 1 },
+    ...Array.from({ length: 10 }, (_, i) => ({
+      handle: 'har0' + i,
+      user_id: 'legacy' + i + '@example.org',
+      created_at: 1,
+    })),
   ])
   await db.insert(suspensions).values({
     user_id: 'haruto',
@@ -100,12 +104,17 @@ test('Given a selected account, when an admin appoints it and later revokes it, 
   ])
   const page = await (await request('/@yapc/edit', admin)).text()
   expect(page).toContain(path + '/20/remove')
+  await db
+    .insert(communityModerators)
+    .values({ community_id: 62, user_id: '20', added_at: 1 })
   const remove = await request(path + '/20/remove', admin, {})
   expect(remove.headers.get('Location')).toContain('moderator-removed')
   expect(
     (await request(path + '/20/remove', admin, {})).headers.get('Location'),
   ).toContain('moderator-absent')
-  expect(await grants()).toEqual([])
+  expect(await grants()).toEqual([
+    { community_id: 62, user_id: '20', added_at: 1 },
+  ])
 })
 
 test('Given a moderator who administers another community, when they use its neighbour’s management routes, then neither their session nor a signed-out request can change or search it', async () => {

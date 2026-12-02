@@ -9,7 +9,7 @@ import {
   suspensions,
 } from '../db/schema'
 import { authorFaceFields } from '../profile/author-face-store'
-import { authorAvatarUrl, isUserId } from '../profile/face'
+import { authorAvatarUrl } from '../profile/face'
 import { handleSchema, type Handle } from '../share/handle'
 import type { Person } from '../follows/store'
 
@@ -35,19 +35,21 @@ export async function searchModeratorAccounts(
         query.length < 3
           ? eq(accounts.handle, query)
           : sql`${accounts.handle} GLOB ${query + '*'}`,
+        // Match public profile IDs before applying the result limit.
+        sql`length(CAST(${accounts.user_id} AS BLOB)) = length(${accounts.user_id})
+          AND length(${accounts.user_id}) BETWEEN 1 AND 64
+          AND ${accounts.user_id} NOT GLOB '*[^A-Za-z0-9_-]*'`,
         isNull(suspensions.user_id),
       ),
     )
     .orderBy(asc(accounts.handle))
     .limit(10)
-  return rows
-    .filter((row) => isUserId(row.authorUserId))
-    .map((row) => ({
-      userId: row.authorUserId,
-      handle: handleSchema.parse(row.handle),
-      name: row.name,
-      avatarUrl: authorAvatarUrl(row),
-    }))
+  return rows.map((row) => ({
+    userId: row.authorUserId,
+    handle: handleSchema.parse(row.handle),
+    name: row.name,
+    avatarUrl: authorAvatarUrl(row),
+  }))
 }
 
 export async function listCommunityModerators(
