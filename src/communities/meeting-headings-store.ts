@@ -17,7 +17,10 @@ import {
 } from '../links/link-page-store'
 import type { CommunityLink } from './community'
 
-type MeetingHeading = Omit<CommunityLink, 'talks' | 'externalTalks'>
+type MeetingHeading = Omit<
+  CommunityLink,
+  'talks' | 'externalTalks' | 'firstLinkHost'
+>
 type ResolvedMeeting = Readonly<{
   heading: MeetingHeading
   storedEvent: boolean

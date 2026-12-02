@@ -1,7 +1,10 @@
 import type { Context } from 'hono'
+import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { externalFramePolicy, externalPlayerPath } from './external-viewer'
 import { homePagePolicy, renderPage } from '../decks/pages'
+import { sourceUrlOf } from '../events/event-url'
+import { linkTargetOf } from '../links/link-address'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks } from '../site/i18n'
@@ -34,6 +37,24 @@ import {
   isCommunityAdmin,
   readCommunityTalks,
 } from './page-store'
+
+function communityAddDestination(link: CommunityLink, communityId: number) {
+  const existing = link.externalTalks.find(
+    (talk) => talk.managedCommunityId === communityId,
+  )
+  if (!existing)
+    return {
+      communityId,
+      meetingUrl: sourceUrlOf(link, link.firstLinkHost),
+      fromGathered: false,
+    }
+  const written = linkTargetOf(existing.meetingUrl)
+  return {
+    communityId,
+    meetingUrl: existing.meetingUrl,
+    fromGathered: !written.eventShaped && written.eventKey !== existing.key,
+  }
+}
 
 /** A share path that names a handle: not a redirect, and readable. */
 export type HandlePath = Exclude<SharePath, { kind: 'redirect' | 'invalid' }>
@@ -110,6 +131,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
           kind: 'links',
           links: talks.links.map((link) => ({
             ...link,
+            addTo: admin ? communityAddDestination(link, communityId) : null,
             externalTalkCount: link.externalTalks.length,
             externalTalks: link.externalTalks.slice(0, 3).map((talk) => ({
               ...talk,

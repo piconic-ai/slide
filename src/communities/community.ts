@@ -43,8 +43,11 @@ export type CommunityLink = NamedEvent &
     eventId: number | null
     /** The address its page of links is found by: `events.url`, or the key. */
     url: string
+    firstLinkHost: string | null
     talks: readonly CommunityTalk[]
     externalTalks: readonly (ExternalTalkRow & {
+      key: string
+      meetingUrl: string
       managedCommunityId: number | null
       playerUrl: string | null
     })[]

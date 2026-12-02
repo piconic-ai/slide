@@ -103,6 +103,30 @@ export const communityStyle = html`<style>
     color: var(--muted-foreground);
     font-size: 13px;
   }
+  .community-external-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin: 4px 0 16px;
+  }
+  .community-external-heading .community-event-count {
+    margin: 0;
+    font-weight: 600;
+  }
+  .community-add-external,
+  .community-add-unlisted a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .community-add-unlisted {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    text-align: end;
+  }
   .carousel-buttons {
     display: flex;
     gap: 8px;
