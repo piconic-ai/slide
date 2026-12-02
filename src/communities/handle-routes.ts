@@ -83,6 +83,17 @@ const communityIdOf = (id: string) =>
     ? Number(id)
     : null
 
+function communityPagePolicy(
+  view: CommunityTabView,
+  contentBase: URL | null,
+  origin: string,
+) {
+  const base = homePagePolicy(contentBase)
+  if (view.kind !== 'links') return base
+  const covers = view.links.some((link) => link.externalTalks.length > 0)
+  return `${base}${covers ? ' https:' : ''}; ${externalFramePolicy(origin)}`
+}
+
 /**
  * What `/@handle` and the paths under it show when a community holds the
  * handle (docs/dev/f30-handles.md): the community's page and its tabs.
@@ -229,8 +240,6 @@ export async function showCommunity<E extends { Bindings: Env }>(
       lang,
     ),
     200,
-    view.kind === 'links'
-      ? `${homePagePolicy(contentBase)}${view.links.some((link) => link.externalTalks.length > 0) ? ' https:' : ''}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`
-      : homePagePolicy(contentBase),
+    communityPagePolicy(view, contentBase, c.env.PUBLIC_ORIGIN),
   )
 }
