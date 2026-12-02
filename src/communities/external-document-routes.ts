@@ -76,15 +76,19 @@ externalDocumentRoutes.get('/view', (c) => {
     : c.notFound()
 })
 
-externalDocumentRoutes.get('/view/*', async (c) => {
+externalDocumentRoutes.get('/view/*', (c, next) => {
   const url = new URL(c.req.url)
   const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
   const bare = rest.replace(/^https?:\/\//iu, '')
-  if (bare !== rest) {
-    return externalDocumentKey(bare)
-      ? c.redirect(externalDocumentPath(rest), 301)
-      : c.notFound()
-  }
+  if (bare === rest) return next()
+  return externalDocumentKey(bare)
+    ? c.redirect(externalDocumentPath(rest), 301)
+    : c.notFound()
+})
+
+externalDocumentRoutes.get('/view/*', async (c) => {
+  const url = new URL(c.req.url)
+  const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
   const key = externalDocumentKey(rest)
   if (!key) return c.notFound()
   const viewer = (await currentOwner(c))?.userId ?? null
