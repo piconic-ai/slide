@@ -1,7 +1,7 @@
 import { html } from 'hono/html'
 import { externalTalkRows, type ShownExternalTalk } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
-import { externalAddLink } from './external-talk-page'
+import { externalAddLink, externalAddPath } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -39,6 +39,7 @@ const text = messages({
     talks: (count: number) => `スライド ${count} 本`,
     external: (count: number) => `外部のスライド ${count} 本`,
     allExternal: 'リンクページですべて見る',
+    addUnlisted: '一覧にない回にスライドを足す',
     more: (count: number) => `ほか ${count} 本`,
     region: (name: string) => `${name} のスライド`,
     previous: '前のスライド',
@@ -49,6 +50,7 @@ const text = messages({
   },
   en: {
     allExternal: 'View all on the gathering page',
+    addUnlisted: 'Add a slide to an unlisted gathering',
     cover: (name: string) => `Cover image of ${name}`,
     edit: 'Edit community',
     tabs: 'Community lists',
@@ -189,6 +191,11 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
  * stay hidden until the page's script finds the row wider than its frame.
  */
 type ShownMeeting = Omit<CommunityLink, 'externalTalks'> & {
+  addTo: {
+    communityId: number
+    meetingUrl: string
+    fromGathered: boolean
+  } | null
   externalTalkCount: number
   externalTalks: readonly ShownExternalTalk[]
 }
@@ -250,11 +257,22 @@ function linkRow(
       </ul>
     </div>
     ${
-      event.externalTalks.length
-        ? html`<p class="community-event-count">
-              ${t.external(event.externalTalkCount)}
-            </p>
-            ${externalTalkRows(event.externalTalks, lang, returnTo)}
+      event.externalTalkCount > 0 || event.addTo !== null
+        ? html`<div class="community-external-heading">
+              <h3 class="community-event-count">
+                ${t.external(event.externalTalkCount)}
+              </h3>
+              ${
+                event.addTo === null
+                  ? ''
+                  : externalAddLink(event.addTo.communityId, lang, {
+                      ...event.addTo,
+                      returnTo,
+                      appearance: 'text',
+                    })
+              }
+            </div>
+            ${event.externalTalks.length > 0 && externalTalkRows(event.externalTalks, lang, returnTo)}
             ${event.externalTalkCount > event.externalTalks.length && html`<p><a href="${href}#external-talks">${t.allExternal}</a></p>`}`
         : ''
     }
@@ -270,6 +288,7 @@ export type CommunityTabView =
 
 function tabBody(
   view: CommunityTabView,
+  managedCommunityId: number | null,
   returnTo: string,
   contentBase: URL | null,
   lang: Lang,
@@ -277,9 +296,25 @@ function tabBody(
   const t = text[lang]
   switch (view.kind) {
     case 'links':
-      return view.links.length === 0
-        ? html`<p class="empty">${t.noLinks}</p>`
-        : html`${view.links.map((link, index) => linkRow(link, index, returnTo, contentBase, lang))}`
+      return html`
+        ${
+          view.links.length === 0
+            ? html`<p class="empty">${t.noLinks}</p>`
+            : view.links.map((link, index) =>
+                linkRow(link, index, returnTo, contentBase, lang),
+              )
+        }
+        ${
+          managedCommunityId === null
+            ? ''
+            : html`<p class="community-add-unlisted">
+                <a
+                  href="${externalAddPath(managedCommunityId)}?${new URLSearchParams({ returnTo })}"
+                  >${t.addUnlisted}</a
+                >
+              </p>`
+        }
+      `
     case 'slides':
       return view.slides.length === 0
         ? html`<p class="empty">${t.noSlides}</p>`
@@ -313,8 +348,7 @@ export function communityPageBody(
       ${communityCover(input.community, lang)}
       ${communityHead(input.community, input.reader, lang)}
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
-      ${input.view.kind === 'links' && input.reader.admin ? externalAddLink(input.community.id, lang) : ''}
-      ${tabBody(input.view, profilePath(input.community.handle), input.contentBase, lang)}
+      ${tabBody(input.view, input.reader.admin ? input.community.id : null, profilePath(input.community.handle), input.contentBase, lang)}
       ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
     </div>`
 }
