@@ -36,6 +36,18 @@ async function documentPlayer(
 }
 
 export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
+// The source owns the viewer query, so the footer changes language on /view.
+externalDocumentRoutes.get('/view', (c) => {
+  const to = c.req.query('to')
+  if (!to?.startsWith(DOCUMENT_PREFIX)) return c.notFound()
+  const target = URL.parse(to, c.req.url)
+  if (!target?.pathname.startsWith(DOCUMENT_PREFIX)) return c.notFound()
+  const path = target.pathname + target.search
+  return externalDocumentKey(path.slice(DOCUMENT_PREFIX.length))
+    ? c.redirect(path)
+    : c.notFound()
+})
+
 externalDocumentRoutes.get('/view/*', async (c) => {
   const url = new URL(c.req.url)
   const key = externalDocumentKey(
@@ -65,7 +77,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
         posts: [...posts],
       },
       langOf(c),
-      url,
+      new URL(`/view?to=${encodeURIComponent(url.pathname + url.search)}`, url),
     ),
     200,
     {

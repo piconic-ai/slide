@@ -85,3 +85,39 @@ test('F46-AC44: opening a registered Docswell URL renders the native frame, attr
   expect(body).not.toContain('id="previous"')
   expect((await open('docswell.com/s/person/ABC123-unknown')).status).toBe(404)
 })
+
+test('F46-AC44: a document keeps its own lang query when the reader switches the viewer language', async () => {
+  const path = '/view/talks.openwebconf.org/localized?edition=2&lang=en'
+  await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 11,
+    meetingUrl: 'https://events.openwebconf.org/localized',
+    url: 'https://talks.openwebconf.org/localized?edition=2&lang=en',
+    title: 'Localized document',
+    presenter: '',
+    playerUrl: null,
+  })
+  const open = (path: string, cookie = '') =>
+    server.fetch(
+      new Request(TEST_ORIGIN + path, {
+        headers: { cookie, 'Accept-Language': 'ja' },
+      }),
+      env,
+    )
+  const page = await open(path)
+  const body = await page.text()
+  expect(page.status).toBe(200)
+  expect(body).toContain('<html lang="ja"')
+  expect(page.headers.get('Set-Cookie')).toBeNull()
+  const href = /href="([^"]+)"[^>]*>\s*English/u
+    .exec(body)?.[1]
+    ?.replaceAll('&amp;', '&')
+  expect(href).toBeDefined()
+  const redirect = await open(href!)
+  expect(redirect.status).toBe(302)
+  expect(redirect.headers.get('Location')).toBe(path)
+  const cookie = redirect.headers.get('Set-Cookie')?.split(';')[0]
+  expect(cookie).toBeTruthy()
+  expect(await (await open(path, cookie)).text()).toContain('<html lang="en"')
+})

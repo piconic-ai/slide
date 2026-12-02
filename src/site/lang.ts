@@ -29,11 +29,12 @@ const detectAnywhere = languageDetector({
 })
 
 /**
- * Whether the whole query belongs to another site's address: under `/link/`
+ * Whether the whole query belongs to another site's address: under `/link/` or `/view/`
  * the path and query name a link, so `lang` there is the link's own
  * (F45-AC33). `/link` itself, where the footer's switch lands, is not one.
  */
-const queryIsALink = (c: Context) => c.req.path.startsWith('/link/')
+const queryIsALink = (c: Context) =>
+  c.req.path.startsWith('/link/') || c.req.path.startsWith('/view/')
 
 const detectUnderLink = languageDetector({
   supportedLanguages: [...LANGS],
