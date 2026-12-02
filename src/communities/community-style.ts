@@ -79,16 +79,11 @@ export const communityStyle = html`<style>
   }
   .community-event-head {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-  }
-  .community-event-head > div {
-    flex: 1;
-    min-width: 0;
-  }
-  /* The buttons keep their own width, at the right end of the row. */
-  .community-event-head > .carousel-buttons {
-    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
   }
   .community-event h2 {
     margin: 0;
@@ -97,23 +92,6 @@ export const communityStyle = html`<style>
   }
   .community-event h2 a {
     color: var(--foreground);
-  }
-  .community-event-count {
-    margin: 4px 0 16px;
-    color: var(--muted-foreground);
-    font-size: 13px;
-  }
-  .community-external-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px 16px;
-    margin: 4px 0 16px;
-  }
-  .community-external-heading .community-event-count {
-    margin: 0;
-    font-weight: 600;
   }
   .community-add-external,
   .community-add-unlisted a {
@@ -127,61 +105,8 @@ export const communityStyle = html`<style>
     padding-top: 16px;
     text-align: end;
   }
-  .carousel-buttons {
-    display: flex;
-    gap: 8px;
-  }
-  .carousel-buttons[hidden] {
-    display: none;
-  }
-  .carousel-buttons button {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--input);
-    border-radius: var(--radius-full);
-    background: var(--background);
-    color: var(--foreground);
-    font-size: 20px;
-    cursor: pointer;
-  }
-  .carousel-buttons button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  /* The slides of one event, sent sideways: the page itself never widens. */
-  .carousel {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-  }
-  .carousel:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
-  .carousel > ul {
-    display: flex;
-    gap: 20px;
-    margin: 0;
-    padding: 0 0 8px;
-    list-style: none;
-  }
-  .carousel .deck-card,
-  .carousel-more {
-    flex: 0 0 240px;
-    scroll-snap-align: start;
-  }
-  .carousel-more a {
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    aspect-ratio: 16 / 9;
-    min-height: 44px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--foreground);
-    font-weight: 600;
+  .community-event-more {
+    margin: 16px 0 0;
   }
   /* The forms that make and edit a community. */
   .community-form-page {

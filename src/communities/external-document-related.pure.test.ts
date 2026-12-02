@@ -11,6 +11,7 @@ test('given linked aliases and repeated external spellings, the source is exclud
     deploymentId: slug,
     title: slug,
     coverPath: null,
+    avatarUrl: '/avatars/speaker?v=g',
   })
   const current = deck('current')
   const peer = deck('peer')
@@ -19,6 +20,7 @@ test('given linked aliases and repeated external spellings, the source is exclud
     id: 4,
     url: 'https://talks.example/other',
     title: 'Other',
+    presenter: 'Speaker',
     linkedDeckId: null,
   }
   const result = uniqueRelatedDocuments({
@@ -30,29 +32,39 @@ test('given linked aliases and repeated external spellings, the source is exclud
       ['peer-id', peer],
     ]),
     rowsShown: [
-      { id: 1, url: sourceKey, title: '', linkedDeckId: 'source-id' },
+      {
+        id: 1,
+        url: sourceKey,
+        title: '',
+        presenter: 'Speaker',
+        linkedDeckId: 'source-id',
+      },
       {
         id: 2,
         url: 'https://talks.example/peer',
         title: '',
+        presenter: 'Speaker',
         linkedDeckId: 'peer-id',
       },
       {
         id: 3,
         url: 'https://talks.example/peer',
         title: '',
+        presenter: 'Speaker',
         linkedDeckId: null,
       },
       {
         id: 7,
         url: 'https://slide.example/@speaker/peer/2',
         title: '',
+        presenter: 'Speaker',
         linkedDeckId: null,
       },
       {
         id: 8,
         url: 'https://slide.example/@speaker/peer?edition=2',
         title: '',
+        presenter: 'Speaker',
         linkedDeckId: null,
       },
       external,
@@ -61,6 +73,7 @@ test('given linked aliases and repeated external spellings, the source is exclud
         id: 6,
         url: 'https://talks.example/removed',
         title: '',
+        presenter: 'Speaker',
         linkedDeckId: 'unavailable',
       },
     ],

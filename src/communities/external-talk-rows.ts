@@ -1,4 +1,5 @@
 import { html } from 'hono/html'
+import { externalDocumentCard } from './external-document-card'
 import { talkActionPath } from './external-talk-page'
 import { moreMenu } from '../site/more-menu'
 import { reportTitle } from '../reports/pages'
@@ -13,7 +14,6 @@ export type ExternalTalkRow = Pick<
 > & { id: number; presenterPostUrl: string | null }
 
 export type ShownExternalTalk = ExternalTalkRow & {
-  player: string | null
   managedCommunityId: number | null
 }
 
@@ -21,11 +21,13 @@ export function externalTalkMenu(
   talk: Pick<ShownExternalTalk, 'id' | 'managedCommunityId'>,
   lang: Lang,
   returnTo?: string,
+  source?: string,
 ) {
   const manage = talk.managedCommunityId
   return moreMenu(
     lang,
-    html` ${
+    html`${source && html`<a href="${source}" rel="noopener nofollow ugc" ${linkCheckTrigger()}>${siteNameOf(source)} ↗</a>`}
+      ${
         manage !== null &&
         html`
           <a href="${talkActionPath(manage, talk.id, 'edit', returnTo)}"
@@ -35,63 +37,29 @@ export function externalTalkMenu(
             >${lang === 'ja' ? '削除' : 'Delete'}</a
           >
         `
-      }
-      <a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`,
+      } <a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`,
   )
 }
 
-function playerButton(talk: ShownExternalTalk, lang: Lang) {
-  return talk.player
-    ? html`<button
-        class="button-secondary"
-        type="button"
-        data-external-player="${talk.player}"
-        data-player-title="${talk.title}"
-      >
-        ${lang === 'ja' ? 'ここで見る' : 'View here'}
-      </button>`
-    : ''
+function presenterPost(postUrl: string | null, lang: Lang) {
+  if (!postUrl) return ''
+  return html` <a
+    class="external-presenter-post"
+    href="${postUrl}"
+    target="_blank"
+    rel="noopener nofollow ugc"
+    ${linkCheckTrigger()}
+    >${lang === 'ja' ? '発表者の投稿を見る ↗' : 'View the presenter’s post ↗'}</a
+  >`
 }
 
-function rowActions(
-  action: ReturnType<typeof html> | string | undefined,
-  postUrl: string | null,
+export const communityExternalCard = (
+  talk: ShownExternalTalk,
   lang: Lang,
-) {
-  if (!postUrl) return action
-  return html`<div class="external-talk-actions">
-    ${action}
-    <a
-      href="${postUrl}"
-      target="_blank"
-      rel="noopener nofollow ugc"
-      ${linkCheckTrigger()}
-      >${lang === 'ja' ? '発表者の投稿を見る ↗' : 'View the presenter’s post ↗'}</a
-    >
-  </div>`
-}
-
-export const externalTalkRows = (
-  talks: readonly ShownExternalTalk[],
-  lang: Lang,
-  returnTo?: string,
+  returnTo: string,
 ) =>
-  html`<ul class="link-rows">
-    ${talks.map(
-      (talk) =>
-        html`<li class="link-row external-talk-row">
-          <a
-            class="link-row-body"
-            href="${talk.url}"
-            rel="noopener nofollow ugc"
-            ${linkCheckTrigger()}
-          >
-            <span>${talk.title}</span>
-            ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
-            <span class="link-row-site">${siteNameOf(talk.url)}</span>
-          </a>
-          ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
-          ${externalTalkMenu(talk, lang, returnTo)}
-        </li>`,
-    )}
-  </ul>`
+  externalDocumentCard(
+    talk,
+    html`${presenterPost(talk.presenterPostUrl, lang)}
+    ${externalTalkMenu(talk, lang, returnTo, talk.url)}`,
+  )

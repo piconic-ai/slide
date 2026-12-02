@@ -32,6 +32,7 @@ export type CommunityTalk = Readonly<{
   /** When the slide was first published, in seconds. */
   publishedAt: number
   deploymentId: string
+  avatarUrl: string
   coverPath: string | null
 }>
 
@@ -52,7 +53,6 @@ export type CommunityLink = NamedEvent &
       key: string
       meetingUrl: string
       managedCommunityId: number | null
-      playerUrl: string | null
     })[]
   }>
 

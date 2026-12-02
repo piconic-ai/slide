@@ -1,3 +1,4 @@
+import { faceImage } from '../profile/face'
 import { coverUrl } from '../share/cover'
 import { profilePath, sharePath } from '../share/path'
 import type { EventTalk } from '../links/link-page-store'
@@ -15,6 +16,7 @@ export function compactDeckCard(
     href: string
     coverUrl: string | null
     deploymentId: string
+    avatarUrl: string
     authorHref: string
     handle: string
   }>,
@@ -30,7 +32,12 @@ export function compactDeckCard(
         : undefined,
     })}
     <p class="card-meta">
-      <a href="${deck.authorHref}">@${deck.handle}</a> ${action}
+      <a class="card-author" href="${deck.authorHref}"
+        ><span class="card-author-face" aria-hidden="true"
+          >${deck.handle.charAt(0).toUpperCase()}${faceImage(deck.avatarUrl)}</span
+        >@${deck.handle}</a
+      >
+      ${action}
     </p>
   </li>`
 }
@@ -39,6 +46,7 @@ export const compactDeckOf = (talk: EventTalk, contentBase: URL | null) => ({
   name: talk.title ?? talk.slug,
   href: sharePath(talk.handle, talk.slug),
   handle: talk.handle,
+  avatarUrl: talk.avatarUrl,
   authorHref: profilePath(talk.handle),
   coverUrl: contentBase
     ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)

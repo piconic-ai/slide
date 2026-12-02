@@ -1139,11 +1139,42 @@ export const pageStyle = html`<style>
     line-clamp: 2;
   }
   .deck-card .card-meta {
+    overflow-wrap: anywhere;
     margin: 4px 0 0;
     color: var(--muted-foreground);
     font-size: 13px;
     font-weight: 400;
     line-height: 1.6;
+  }
+  .card-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .card-author-face {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .card-author-face img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .card-author-face img[hidden] {
+    display: none;
   }
   .deck-card .card-meta a {
     color: inherit;
@@ -1806,35 +1837,10 @@ export const pageStyle = html`<style>
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
-  .external-talk-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .external-talk-actions > a[data-link-check] {
+  .external-presenter-post {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  .external-talk-actions:has(.external-talk-player) {
-    display: contents;
-  }
-  .external-talk-player {
-    order: 1;
-    flex: 0 0 100%;
-    grid-column: 1 / -1;
-    grid-row: 3;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    height: auto;
-    border: 0;
-    border-radius: var(--radius);
-  }
-  @media (scripting: none) {
-    button[data-external-player] {
-      display: none;
-    }
   }
   .link-row form {
     margin: 0;
@@ -1879,23 +1885,6 @@ export const pageStyle = html`<style>
     .link-rows .link-row > .link-row-body {
       grid-column: 1 / -1;
       grid-row: 2;
-    }
-  }
-  @media (max-width: 599px) {
-    .link-rows .external-talk-row > .link-row-body {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .external-talk-row > .action-menu {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .external-talk-row > .external-talk-actions,
-    .external-talk-actions:has(.external-talk-player) > a {
-      grid-column: 1 / -1;
-    }
-    .external-talk-row > .button-secondary {
-      justify-self: start;
     }
   }
   /* The default cover of a community or an event (D-46): rounded squares in

@@ -40,13 +40,25 @@ beforeAll(async () => {
       'https://a-very-long-host-name-for-the-community.example/',
     ],
   })
-  // Event 1 has six talks, more than a row holds; event 2 has one.
-  for (let i = 0; i < 6; i++) {
+  // The first gathering exceeds both preview limits.
+  for (let i = 0; i < 8; i++) {
     await seedPublic(db, `many-${i}`, 100 + i, `${LONG} ${i}`)
     await seedTalkLink(db, {
       deckId: `many-${i}`,
       url: 'https://kanagawapm.connpass.com/event/1/',
       title: 'Many',
+    })
+  }
+  for (let index = 1; index <= 4; index++) {
+    await addExternalTalk(db, {
+      communityId: 3,
+      meetingUrl: 'https://kanagawapm.connpass.com/event/1/',
+      url: 'https://example.org/mixed/' + index,
+      title: 'External mixed ' + index,
+      presenter: '',
+      addedBy: OWNER_ID,
+      now: index,
+      playerUrl: null,
     })
   }
   await seedPublic(db, 'single', 50, 'Single')
@@ -87,13 +99,6 @@ async function open(path: string, width: number): Promise<Page> {
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 
-const buttonsOf = (page: Page, name: string) =>
-  page
-    .locator('.community-event', {
-      has: page.getByRole('link', { name, exact: true }),
-    })
-    .locator('.carousel-buttons')
-
 test.each([1280, 375])(
   'F30-AC41, F30-AC72: Given the community page and the page that makes one, When they settle at %ipx, Then nothing runs past the screen, and the link to the help is tall enough to press',
   async (width) => {
@@ -116,52 +121,51 @@ test.each([1280, 375])(
   30000,
 )
 
-test('F30-AC20: Given a row wider than its frame and one that fits, When the page settles at 1280px, Then only the wide one shows the buttons, and they send it', async () => {
-  const page = await open('/@kanagawapm', 1280)
-  await expect.poll(() => buttonsOf(page, 'Many').isVisible()).toBe(true)
-  expect(await buttonsOf(page, 'Single').isVisible()).toBe(false)
-  const region = page.getByRole('region', { name: 'Many のスライド' })
-  expect(await region.evaluate((el) => el.scrollLeft)).toBe(0)
-  await buttonsOf(page, 'Many')
-    .getByRole('button', { name: '次のスライド' })
-    .click()
-  await expect
-    .poll(() => region.evaluate((el) => el.scrollLeft))
-    .toBeGreaterThan(0)
-  await page.close()
-})
-
 test.each([1280, 375])(
-  'F30-AC54: Given a row wider than its frame at %ipx, When the page settles, Then its buttons end where the row of slides ends',
+  'F46-AC46: Given a mixed meeting at %ipx, When the community opens, Then native and external covers share a wrapping grid and the overflow link opens all slides',
   async (width) => {
     const page = await open('/@kanagawapm', width)
-    const buttons = buttonsOf(page, 'Many')
-    await expect.poll(() => buttons.isVisible()).toBe(true)
-    const next = await buttons
-      .getByRole('button', { name: '次のスライド' })
-      .boundingBox()
-    const region = await page
-      .getByRole('region', { name: 'Many のスライド' })
-      .boundingBox()
-    expect(Math.round(next!.x + next!.width)).toBe(
-      Math.round(region!.x + region!.width),
+    const meeting = page
+      .locator('.community-event')
+      .filter({ has: page.getByRole('heading', { name: 'Many', exact: true }) })
+    const cards = meeting.locator('ul.deck-grid > li.deck-card')
+    expect(await meeting.getByRole('list').count()).toBe(1)
+    expect(await cards.count()).toBe(9)
+    expect(
+      await cards
+        .last()
+        .getByRole('link', { name: 'External mixed 3', exact: true })
+        .getAttribute('href'),
+    ).toBe('/view/example.org/mixed/3')
+    expect(
+      await cards
+        .locator('a.compact-slide')
+        .evaluateAll((links) =>
+          links.map((link) => link.getAttribute('href')?.startsWith('/@')),
+        ),
+    ).toEqual([true, true, true, true, true, true, false, false, false])
+    const boxes = await cards.evaluateAll((items) =>
+      items.map((item) => ({
+        top: item.getBoundingClientRect().top,
+        width: item.getBoundingClientRect().width,
+      })),
     )
+    expect(Math.abs(boxes[0].width - boxes[6].width)).toBeLessThan(1)
+    expect(boxes[6].top).toBeGreaterThan(boxes[0].top)
+    expect(await meeting.getByRole('heading').count()).toBe(1)
+    expect(await page.evaluate(overflow)).toBe(0)
+    await cards.last().getByRole('link', { name: 'External mixed 3' }).click()
+    await page.waitForURL(TEST_ORIGIN + '/view/example.org/mixed/3')
+    expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
+      'External mixed 3',
+    )
+    await page.goBack()
+    await meeting.getByRole('link', { name: 'ほか 3 本' }).click()
+    await page.waitForURL(TEST_ORIGIN + '/link/connpass.com/event/1')
+    expect(await page.locator('.deck-grid > .deck-card').count()).toBe(12)
     await page.close()
   },
 )
-
-test('F30-AC20: Given the row of slides, When it is focused and the right arrow is pressed, Then it moves sideways', async () => {
-  const page = await open('/@kanagawapm', 375)
-  const region = page.getByRole('region', { name: 'Many のスライド' })
-  await region.focus()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowRight')
-  await expect
-    .poll(() => region.evaluate((el) => el.scrollLeft))
-    .toBeGreaterThan(0)
-  expect(await page.evaluate(overflow)).toBe(0)
-  await page.close()
-})
 
 test.each([
   [1280, 16],
@@ -217,9 +221,19 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   const page = await open('/@kanagawapm', 375)
   const row = page.getByRole('link', { name: new RegExp(title) })
   expect(await row.count()).toBe(1)
-  expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
+  expect(await row.getAttribute('href')).toBe('/view/docs.example/a')
   expect(await page.evaluate(overflow)).toBe(0)
   await row.click()
+  await page.waitForURL(TEST_ORIGIN + '/view/docs.example/a')
+  expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
+    title,
+  )
+  await page.goto(TEST_ORIGIN + '/@kanagawapm')
+  const card = page.getByRole('listitem').filter({ has: row })
+  await card.getByLabel('そのほかの操作').click()
+  const source = card.getByRole('link', { name: 'docs.example ↗' })
+  expect(await source.getAttribute('rel')).toBe('noopener nofollow ugc')
+  await source.click()
   expect(
     await page.getByRole('dialog').getByRole('link').getAttribute('href'),
   ).toBe(url)
@@ -270,13 +284,9 @@ test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then t
 test('F46-AC36: Given a listed gathering with no external slides, When an admin adds its first one, Then the form preselects the gathering and returns to the community', async () => {
   const page = await open('/@kanagawapm', 375)
   const gathering = page.locator('.community-event', {
-    has: page.getByRole('link', { name: 'Many', exact: true }),
+    has: page.getByRole('heading', { name: 'Single', exact: true }),
   })
-  expect(
-    await gathering
-      .getByRole('heading', { name: '外部のスライド 0 本' })
-      .count(),
-  ).toBe(1)
+  expect(await gathering.getByRole('heading').count()).toBe(1)
   const unlisted = page.getByRole('link', {
     name: '一覧にない回にスライドを足す',
   })
@@ -286,7 +296,7 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
   await page.goBack()
   await gathering.getByRole('link', { name: 'スライドを足す' }).click()
   const meetingUrl = await page.getByLabel('回の URL').inputValue()
-  expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/1/')
+  expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/2/')
   expect(await page.evaluate(overflow)).toBe(0)
 
   const res = await server.fetch(

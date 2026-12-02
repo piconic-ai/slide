@@ -173,6 +173,8 @@ export async function listProfileCommunities(
     }))
 }
 
+export type ProfileCommunityTalk = Omit<CommunityTalk, 'avatarUrl'>
+
 const talkRow = z.object({
   communityId: z.number().int(),
   deckId: z.string(),
@@ -200,8 +202,8 @@ export async function listRecentCommunityTalks(
     viewer: string | null
     each: number
   }>,
-): Promise<ReadonlyMap<number, readonly CommunityTalk[]>> {
-  const talks = new Map<number, CommunityTalk[]>()
+): Promise<ReadonlyMap<number, readonly ProfileCommunityTalk[]>> {
+  const talks = new Map<number, ProfileCommunityTalk[]>()
   if (query.communityIds.length === 0) return talks
   const shown = and(
     inArray(communities.id, [...query.communityIds]),

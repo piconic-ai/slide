@@ -1,7 +1,6 @@
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
-import { externalFramePolicy, externalPlayerPath } from './external-viewer'
 import { homePagePolicy, renderPage } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
 import { sourceUrlOf } from '../events/event-url'
@@ -82,6 +81,13 @@ const communityIdOf = (id: string) =>
   /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id))
     ? Number(id)
     : null
+
+function communityPagePolicy(view: CommunityTabView, contentBase: URL | null) {
+  const base = homePagePolicy(contentBase)
+  if (view.kind !== 'links') return base
+  const covers = view.links.some((link) => link.externalTalks.length > 0)
+  return covers ? base + ' https:' : base
+}
 
 /**
  * What `/@handle` and the paths under it show when a community holds the
@@ -171,14 +177,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
                 talks: [...local.values()],
                 addTo: role ? communityAddDestination(link, communityId) : null,
                 externalTalkCount: external.length,
-                externalTalks: external.slice(0, 3).map((talk) => ({
-                  ...talk,
-                  player: externalPlayerPath(
-                    talk,
-                    c.env.PUBLIC_ORIGIN,
-                    c.env.CONTENT_ORIGIN,
-                  ),
-                })),
+                externalTalks: external.slice(0, 3),
               },
             ]
           }),
@@ -229,8 +228,6 @@ export async function showCommunity<E extends { Bindings: Env }>(
       lang,
     ),
     200,
-    at.tab === 'links'
-      ? `${homePagePolicy(contentBase)}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`
-      : homePagePolicy(contentBase),
+    communityPagePolicy(view, contentBase),
   )
 }

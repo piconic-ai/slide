@@ -60,6 +60,7 @@ async function meetingMaterials(
         id: externalTalks.id,
         url: externalTalks.url,
         title: externalTalks.title,
+        presenter: externalTalks.presenter,
         meetingUrl: externalTalks.meeting_url,
         linkedDeckId: externalTalks.linked_deck_id,
       })

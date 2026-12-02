@@ -13,7 +13,7 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            各回の「外部のスライド」見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            回の見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -53,14 +53,14 @@ export default defineArticle({
         <h2>掲載を手直しする</h2>
         <p>
           回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」でスライドの
-          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「リンクページですべて見る」から開けます。
+          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティでは各回の外部資料を最大3本表示します。残りの資料は、一覧の下にある件数のリンクから開けます。
         </p>
-        <h2>回のページで見る</h2>
+        <h2>資料を見る</h2>
         <p>
-          Speaker Deck と Docswell の資料は、対応する公開 URL
-          から「ここで見る」が使えます。「ここで見る」を押したときに、ブラウザがそのサービスに接続し、資料の下にプレイヤーが開きます。独自
-          HTML
-          の資料は、配布元の埋め込みプレイヤーがあればそれを使い、なければ簡易ビューアーで開きます。枠の中で資料を操作できます。ページ番号に対応する資料は前後のボタンでもめくれます。表示できないときは「配布元を開く」を選んでください。
+          コミュニティや回のページで表紙を押すと、簡易ビューアーが開きます。Speaker
+          Deck や Docswell
+          の資料は、ビューアー内のプレイヤーでページをめくれます。独自 HTML
+          の資料も配信元が埋め込みに対応していれば閲覧できます。配信元で読むには「配信元で開く」を選びます。
         </p>
         <h2>自分の発表資料の掲載を外してほしいとき</h2>
         <p>
@@ -76,10 +76,10 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            Choose “Add a slide” beside a gathering’s “External slides” heading
-            on your community’s “Links” tab or on the gathering page. For a
-            gathering that is missing from the list, choose “Add a slide to an
-            unlisted gathering” at the bottom of the tab.
+            Choose “Add a slide” beside a gathering’s heading on your
+            community’s “Links” tab or on the gathering page. For a gathering
+            that is missing from the list, choose “Add a slide to an unlisted
+            gathering” at the bottom of the tab.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
@@ -109,7 +109,7 @@ export default defineArticle({
           “⋯” menu. Choose “Edit” to correct the slide URL, title, or presenter.
           Choose “Delete” to review the title and remove the listing. Each
           gathering shows its first three external slides on the community page.
-          Choose “View all on the gathering page” to see the rest.
+          Open the link below the cards to see the rest.
         </p>
         <h2>Ask an agent to add or correct slides</h2>
         <p>
@@ -130,16 +130,13 @@ export default defineArticle({
           order, and reports stay with each slide. The agent tells you which
           titles it could not verify.
         </p>
-        <h2>View slides on the gathering’s page</h2>
+        <h2>View slides</h2>
         <p>
-          A public Speaker Deck or supported Docswell slide URL enables “View
-          here”. When a reader chooses “View here”, their browser connects to
-          that service and opens its player below the slide’s title. For custom
-          HTML slides, the gathering uses the provider’s embedded player when
-          available. Otherwise, the simple viewer opens the original slides. Use
-          the controls inside the slides, or the previous and next buttons for
-          decks with numbered page URLs. Choose “Open original” if the site
-          blocks embedding.
+          Select a cover on the community or gathering page to open the slide
+          viewer. Use the player to turn pages in Speaker Deck and Docswell
+          presentations. You can also read custom HTML slides when the provider
+          allows embedding. Choose “Open original” to read them on the
+          provider’s site.
         </p>
         <h2>How to request removal of your slides</h2>
         <p>

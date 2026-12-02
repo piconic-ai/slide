@@ -360,18 +360,16 @@ describe("a community's page", () => {
     expect(body).not.toContain('/@kanagawapm/edit')
   })
 
-  test('F30-AC68: Given links with talks, When the links tab opens, Then the link whose first talk went public last comes first, each shows its heading to its page of links, its count, six slides and "n more" to that page', async () => {
+  test('F30-AC68: Given links with talks, When the links tab opens, Then the link whose first talk went public last comes first, each shows its heading to its page of links, six slides and "n more" to that page', async () => {
     await seedEvents()
     const body = await flat(await open('/@kanagawapm'))
     expect(body.indexOf('Kanagawa.pm #2')).toBeLessThan(
       body.indexOf('Kanagawa.pm #1'),
     )
-    expect(body).toContain('スライド 8 本')
-    expect(body).toContain('スライド 1 本')
     const one = body.slice(body.indexOf('Kanagawa.pm #1'))
     expect(one.match(/class="deck-card"/g)).toHaveLength(6)
     expect(one).toMatch(
-      /<li class="carousel-more"> ?<a href="\/link\/connpass\.com\/event\/1" ?>ほか 2 本<\/a ?> ?<\/li>/,
+      /<p class="community-event-more"> ?<a href="\/link\/connpass\.com\/event\/1" ?>ほか 2 本<\/a ?> ?<\/p>/,
     )
     // The heading leads to the same page of links (F45).
     expect(body).toMatch(
@@ -380,7 +378,7 @@ describe("a community's page", () => {
     expect(one.indexOf('One 7')).toBeLessThan(one.indexOf('One 2'))
     expect(one).not.toContain('One 1<')
     expect(body).toMatch(
-      /role="region" aria-label="Kanagawa.pm #1 のスライド" tabindex="0"/,
+      /class="deck-grid" aria-label="Kanagawa.pm #1 のスライド"/,
     )
   })
 
@@ -389,11 +387,13 @@ describe("a community's page", () => {
     const body = await flat(await open('/@kanagawapm'))
     const one = body.slice(body.indexOf('Kanagawa.pm #1'))
     const href =
-      /<li class="carousel-more"> ?<a href="([^"]+)" ?>ほか (\d+) 本/.exec(one)
+      /<p class="community-event-more"> ?<a href="([^"]+)" ?>ほか (\d+) 本/.exec(
+        one,
+      )
     expect(href).not.toBeNull()
     const [, path, left] = href!
     const shown = one
-      .slice(0, one.indexOf('carousel-more'))
+      .slice(0, one.indexOf('community-event-more'))
       .match(/class="deck-card"/g)?.length
     const page = await flat(await open(path!))
     expect(page.match(/class="deck-card"/g)).toHaveLength(shown! + Number(left))
@@ -432,14 +432,11 @@ describe("a community's page", () => {
       ])
       expect(body).toMatch(/リンク <span class="count">2<\/span>/)
       const post = body.slice(body.indexOf('>The post<'))
-      expect(post).toContain('スライド 7 本')
       expect(post.match(/class="deck-card"/g)).toHaveLength(6)
       expect(post).toMatch(
-        /<li class="carousel-more"> ?<a href="\/link\/example\.com\/post" ?>ほか 1 本<\/a ?> ?<\/li>/,
+        /<p class="community-event-more"> ?<a href="\/link\/example\.com\/post" ?>ほか 1 本<\/a ?> ?<\/p>/,
       )
-      expect(body).toMatch(
-        /id="community-link-2" role="region" aria-label="The post のスライド" tabindex="0"/,
-      )
+      expect(body).toMatch(/class="deck-grid" aria-label="The post のスライド"/)
     }
     // The page the heading leads to is headed by the community (F45-AC17).
     const page = await open('/link/example.com/post')

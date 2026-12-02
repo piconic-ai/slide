@@ -47,7 +47,7 @@ export type LinkPageView = Readonly<{
   source: string
   externalTalks: readonly Pick<
     ShownExternalTalk,
-    'id' | 'url' | 'title' | 'managedCommunityId'
+    'id' | 'url' | 'title' | 'presenter' | 'managedCommunityId'
   >[]
   talks: readonly (EventTalk & {
     removeLink?: { communityId: number; id: number }
