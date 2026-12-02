@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.19](https://github.com/piconic-ai/slide/compare/v0.4.18...v0.4.19) - 2026-12-02
+
+- ビューアーの関連リンクに X・Twitter の個別投稿を埋め込む by @kfly8 in https://github.com/piconic-ai/slide/pull/828
+- 外部資料の完全なURLから正規の簡易ビューアーURLへ転送する by @kfly8 in https://github.com/piconic-ai/slide/pull/831
+
 ## [v0.4.18](https://github.com/piconic-ai/slide/compare/v0.4.17...v0.4.18) - 2026-12-02
 
 - コミュニティトップのスライド表紙とコンパクトカードの作者表示を揃える by @kfly8 in https://github.com/piconic-ai/slide/pull/827
