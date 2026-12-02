@@ -6,15 +6,8 @@ import {
   createQuery,
   createSignal,
   http,
-  onCleanup,
   untrack,
 } from '@barefootjs/client'
-import {
-  focusSlides,
-  frameHoldsSlides,
-  watchLeaving,
-} from '../src/site/flip-frame'
-import { flipFramePath } from '../src/site/home-flip'
 import type { RecentDeck } from '../src/share/recent'
 import type { HomeDiscover } from '../src/site/home-discover'
 import {
@@ -38,6 +31,7 @@ import {
   type DeckSource,
 } from '../src/site/home-timeline'
 import { followListStale, followVersioned } from '../src/site/home-follow'
+import { CompactSlideCover } from './CompactSlideCover'
 import { DeckMeta } from './DeckMeta'
 import { HomeCarousel } from './HomeCarousel'
 
@@ -145,38 +139,6 @@ export function HomeTimeline(props: HomeTimelineProps) {
     setAfter(null)
     setAskedAt(changes)
   })
-  // The one card turned into its slides: its viewer's address, or none
-  // (F44-AC28). The slides are shown once the frame holds them.
-  const [flipped, setFlipped] = createSignal<string | null>(null)
-  const [flipShown, setFlipShown] = createSignal(false)
-  let stopWatching = () => {}
-  const closeFlip = () => {
-    stopWatching()
-    stopWatching = () => {}
-    setFlipShown(false)
-    setFlipped(null)
-  }
-  const openFlip = (href: string) => {
-    if (flipped() === href) return
-    stopWatching()
-    stopWatching = () => {}
-    setFlipShown(false)
-    setFlipped(href)
-  }
-  // A frame that has loaded: show the slides, or, where it is a 404 the
-  // browser would not frame, go back to the cover (F44-AC29).
-  const flipLoaded = (frame: HTMLIFrameElement, href: string) => {
-    if (flipped() !== href) return
-    if (!frameHoldsSlides(frame)) return closeFlip()
-    setFlipShown(true)
-    stopWatching = watchLeaving(frame, closeFlip)
-    focusSlides(frame)
-  }
-  // Leaving the tab sends the card back to its cover.
-  createEffect(() => {
-    if (props.active === false) closeFlip()
-  })
-  onCleanup(() => stopWatching())
   // Set on the client only: the request never runs on the server.
   const [failed, setFailed] = createSignal(false)
   createEffect(() => setFailed(load.error() !== undefined))
@@ -250,48 +212,12 @@ export function HomeTimeline(props: HomeTimelineProps) {
           {items().map((item) =>
             item.kind === 'deck' ? (
               <li key={item.deck.href} className="timeline-card">
-                <div className="card-cover">
-                  <button
-                    type="button"
-                    className="card-cover-play"
-                    aria-label={t.flipOf(item.deck.name)}
-                    disabled={flipped() === item.deck.href && flipShown()}
-                    onClick={() => openFlip(item.deck.href)}
-                  >
-                    <span className="deck-cover">
-                      <span className="deck-cover-name" aria-hidden="true">
-                        {item.deck.name}
-                      </span>
-                      {item.deck.coverUrl ? (
-                        <img
-                          data-cover
-                          src={item.deck.coverUrl}
-                          alt=""
-                          loading="lazy"
-                          referrerpolicy="no-referrer"
-                        />
-                      ) : null}
-                    </span>
-                  </button>
-                  {flipped() === item.deck.href ? (
-                    <iframe
-                      className={
-                        flipShown()
-                          ? 'card-frame card-frame-shown'
-                          : 'card-frame'
-                      }
-                      src={flipFramePath(item.deck.href)}
-                      title={item.deck.name}
-                      allow="fullscreen"
-                      onLoad={(event) =>
-                        flipLoaded(
-                          event.currentTarget as HTMLIFrameElement,
-                          item.deck.href,
-                        )
-                      }
-                    ></iframe>
-                  ) : null}
-                </div>
+                <CompactSlideCover
+                  href={item.deck.href}
+                  name={item.deck.name}
+                  coverUrl={item.deck.coverUrl}
+                  previewPages={item.deck.previewPages}
+                />
                 <div className="timeline-card-head">
                   <DeckMeta
                     lang={props.lang}
@@ -301,26 +227,6 @@ export function HomeTimeline(props: HomeTimelineProps) {
                     source={item.deck.source}
                     citedBy={item.deck.citedBy}
                   />
-                  <a
-                    className="icon-link"
-                    href={item.deck.href}
-                    aria-label={t.openViewerOf(item.deck.name)}
-                  >
-                    <span>
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M7 17 17 7"></path>
-                        <path d="M8 7h9v9"></path>
-                      </svg>
-                    </span>
-                  </a>
                 </div>
                 {item.deck.source?.kind === 'community' ? (
                   <p className="card-source">
@@ -353,19 +259,22 @@ export function HomeTimeline(props: HomeTimelineProps) {
           {t.loading}
         </p>
       ) : null}
-      {message() !== '' ? (
+      {failed() && message() !== '' ? (
         <div className="home-timeline-note" role="status">
           <p>{message()}</p>
-          {failed() ? (
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => load()}
-            >
-              {t.retry}
-            </button>
-          ) : null}
-          {failed() || props.scope === 'all' ? null : (
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => load()}
+          >
+            {t.retry}
+          </button>
+        </div>
+      ) : null}
+      {!failed() && message() !== '' ? (
+        <div className="home-timeline-note" role="status">
+          <p>{message()}</p>
+          {props.scope === 'following' ? (
             <button
               type="button"
               className="button-secondary"
@@ -373,7 +282,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
             >
               {t.showAll}
             </button>
-          )}
+          ) : null}
         </div>
       ) : null}
       {signedOut() ? (

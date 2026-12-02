@@ -1293,3 +1293,93 @@ for (const bind of [
   revealOpenTab,
 ])
   window.slidePage.onMount(bind)
+
+// A compact card uses page images so the cover stays one navigation target.
+let previewCard = null
+let wantedPreview = null
+function clearSlidePreview() {
+  const image = previewCard?.querySelector('[data-preview-image]')
+  if (image) image.hidden = true
+  previewCard = null
+  wantedPreview = null
+}
+document.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') return
+  const card = event.target.closest?.('[data-slide-preview]')
+  if (card !== previewCard) {
+    clearSlidePreview()
+    previewCard = card
+  }
+  if (!card?.dataset.slidePreview) return
+  const image = card.querySelector('[data-preview-image]')
+  if (!image) return
+  const pages = card.dataset.slidePreview.split(' ')
+  const bounds = card.getBoundingClientRect()
+  const index = Math.floor(
+    ((event.clientX - bounds.left) / bounds.width) * (pages.length + 1),
+  )
+  const next = pages[index - 1] ?? null
+  wantedPreview = next
+  image.hidden =
+    !next ||
+    image.getAttribute('src') !== next ||
+    !image.complete ||
+    !image.naturalWidth
+  if (!next || image.getAttribute('src') === next) return
+  image.onload = () => {
+    image.hidden =
+      previewCard !== card || wantedPreview !== image.getAttribute('src')
+  }
+  image.src = next
+})
+document.addEventListener('pointerout', (event) => {
+  if (previewCard && !previewCard.contains(event.relatedTarget))
+    clearSlidePreview()
+})
+window.addEventListener('blur', clearSlidePreview)
+
+const unseenAddSlide = unseen()
+window.slidePage.onMount((root) => {
+  for (const form of root.querySelectorAll('form[data-add-slide]')) {
+    if (!unseenAddSlide(form)) continue
+    const input = form.elements.namedItem('url')
+    const fields = form.querySelector('[data-external-slide-fields]')
+    const help = form.querySelector('[data-local-slide-help]')
+    const preview = form.querySelector('[data-local-slide-preview]')
+    let request
+    let timer
+    const update = () => {
+      clearTimeout(timer)
+      request?.abort()
+      preview.textContent = ''
+      const url = URL.parse(input.value)
+      const local =
+        url?.origin === location.origin ||
+        url?.origin === 'https://slide.community'
+      fields.hidden = local
+      help.hidden = !local
+      for (const field of fields.querySelectorAll('input'))
+        field.disabled = local
+      form.elements.namedItem('title').required = !local
+      if (!local) return
+      timer = setTimeout(async () => {
+        request = new AbortController()
+        const endpoint = new URL(form.action)
+        endpoint.pathname += '/preview'
+        endpoint.search = new URLSearchParams({ url: input.value })
+        try {
+          const signal = request.signal
+          const response = await fetch(endpoint, { signal })
+          if (!response.ok) return
+          const deck = await response.json()
+          if (!signal.aborted)
+            preview.textContent = deck.title + ' · @' + deck.author
+        } catch {
+          // The save operation validates the URL independently.
+        }
+      }, 250)
+    }
+    input.addEventListener('input', update)
+    update()
+  }
+})

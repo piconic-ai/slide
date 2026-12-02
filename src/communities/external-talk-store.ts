@@ -1,8 +1,18 @@
 import { and, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { externalTalks, lumaEventAliases } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  events,
+  externalTalks,
+  lumaEventAliases,
+  relatedLinkEvents,
+  relatedLinks,
+} from '../db/schema'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
+import { notHidden } from '../publication/takedown-store'
 import { normalizedUrlOf } from '../links/normalize'
 import {
   externalHttpUrl,
@@ -24,13 +34,14 @@ type AddResult =
   | { kind: keyof ExternalTalkFields }
   | { kind: 'added'; id: number }
   | { kind: 'duplicate' }
-  | { kind: 'full' }
+  | { kind: 'full' | 'unavailable' }
 
 export async function addExternalTalk(
   database: D1Database,
   fields: ExternalTalkFields &
     Readonly<{
       communityId: number
+      linkedDeckId?: string
       fromGathered?: string
       playerUrl: string | null
       addedBy: string
@@ -60,7 +71,25 @@ export async function addExternalTalk(
         WHERE ${gathering} AND ${externalTalks.community_id} = ${input.communityId}
         AND ${isNull(externalTalks.hidden_at)} AND ${externalTalks.meeting_url} = ${input.meetingUrl}))`
     : direct
-  const duplicate = sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
+  const duplicate = input.linkedDeckId
+    ? sql`(
+      EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${gathering}
+        AND (${externalTalks.linked_deck_id} = ${input.linkedDeckId} OR ${externalTalks.normalized_url} = ${normalized}))
+      OR EXISTS (SELECT 1 FROM ${relatedLinks}
+        LEFT JOIN ${relatedLinkEvents} ON ${relatedLinkEvents.link_id} = ${relatedLinks.id}
+        LEFT JOIN ${events} ON ${events.id} = ${relatedLinkEvents.event_id}
+        WHERE ${relatedLinks.deck_id} = ${input.linkedDeckId}
+          AND coalesce(${events.key}, ${relatedLinks.gather_key}) = ${key})
+      )`
+    : sql`EXISTS (SELECT 1 FROM ${externalTalks} WHERE ${and(gathering, eq(externalTalks.normalized_url, normalized))})`
+
+  const publicDeck = input.linkedDeckId
+    ? sql`EXISTS (SELECT 1 FROM ${decks}
+        JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}
+        JOIN ${deployments} ON ${deployments.id} = ${decks.public_deployment_id}
+          AND ${deployments.deck_id} = ${decks.id} AND ${deployments.state} = 'ready'
+        WHERE ${decks.id} = ${input.linkedDeckId} AND ${accounts.handle} IS NOT NULL AND ${notHidden})`
+    : sql`1`
   const insert = db
     .insert(externalTalks)
     .select(
@@ -81,10 +110,13 @@ export async function addExternalTalk(
           presenter_post_url: sql<
             string | null
           >`${input.presenterPostUrl ?? null}`.as('presenter_post_url'),
+          linked_deck_id: sql<string | null>`${input.linkedDeckId ?? null}`.as(
+            'linked_deck_id',
+          ),
         })
         .from(page)
         .where(
-          sql`${allowed} AND ${matches} AND NOT ${duplicate} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
+          sql`${allowed} AND ${matches} AND ${publicDeck} AND NOT ${duplicate} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
         ),
     )
     .onConflictDoNothing({
@@ -93,9 +125,11 @@ export async function addExternalTalk(
   const [checked, added] = await db.batch([
     db
       .select({
-        reason: sql<'forbidden' | 'meetingUrl' | 'duplicate' | 'full'>`CASE
+        reason: sql<
+          'forbidden' | 'meetingUrl' | 'duplicate' | 'full' | 'unavailable'
+        >`CASE
         WHEN NOT ${allowed} THEN 'forbidden' WHEN NOT ${matches} THEN 'meetingUrl'
-        WHEN ${duplicate} THEN 'duplicate'
+        WHEN NOT ${publicDeck} THEN 'unavailable' WHEN ${duplicate} THEN 'duplicate'
         ELSE 'full' END`.as('reason'),
       })
       .from(page),
@@ -109,12 +143,17 @@ const storedPostUrl = sql`${externalTalks.presenter_post_url}`.mapWith(
   externalHttpUrl,
 )
 
-function meetingRows(database: D1Database, meetingUrl: string) {
-  const { page, key, visible } = externalMeeting(database, meetingUrl)
+function meetingRows(
+  database: D1Database,
+  meetingUrl: string,
+  viewer: string | null = null,
+) {
+  const { page, key, visible } = externalMeeting(database, meetingUrl, viewer)
   return drizzle(database)
     .select({
       key,
       playerUrl: externalTalks.player_url,
+      linkedDeckId: externalTalks.linked_deck_id,
       id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
@@ -143,13 +182,14 @@ export async function listMeetingTalks(
 export async function listMeetingTalksByPage(
   database: D1Database,
   pages: readonly string[],
+  viewer: string | null,
 ) {
   const [first, ...rest] = pages
   const result = new Map<string, MeetingTalk[]>()
   if (!first) return result
   const rows = await drizzle(database).batch([
-    meetingRows(database, first),
-    ...rest.map((page) => meetingRows(database, page)),
+    meetingRows(database, first, viewer),
+    ...rest.map((page) => meetingRows(database, page, viewer)),
   ])
   rows.forEach((talks, i) =>
     result.set(pages[i]!, talks.filter(readableMeetingTalk)),
@@ -183,6 +223,7 @@ function managedMeetingRows(
     .where(
       and(
         gathering,
+        isNull(externalTalks.linked_deck_id),
         eq(externalTalks.community_id, communityId),
         mayManageExternalTalks(communityId, userId),
         or(visibleStoredTalk(communityTalkKey), visibleStoredTalk(key)),
@@ -242,6 +283,7 @@ async function correctExternalTalkUrl(
   const meeting = externalMeeting(database, target.pageUrl)
   const normalized = normalizedUrlOf(edit.url)
   const row = and(
+    isNull(externalTalks.linked_deck_id),
     managedRow(target),
     edit.source === 'gathering' ? meeting.visible : undefined,
   )
@@ -333,7 +375,13 @@ export async function updateMeetingTalk(
     .update(externalTalks)
     .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
     .from(meeting.page)
-    .where(and(managedRow(target), meeting.visible))
+    .where(
+      and(
+        managedRow(target),
+        meeting.visible,
+        isNull(externalTalks.linked_deck_id),
+      ),
+    )
     .returning({ id: externalTalks.id })
     .get()
   return updated !== undefined
@@ -364,7 +412,13 @@ export async function removeVisibleMeetingTalk(
       .select({ id: externalTalks.id })
       .from(meeting.page)
       .crossJoin(externalTalks)
-      .where(and(managedRow(target), meeting.visible))
+      .where(
+        and(
+          managedRow(target),
+          meeting.visible,
+          isNull(externalTalks.linked_deck_id),
+        ),
+      )
     const removed = await db
       .delete(externalTalks)
       .where(inArray(externalTalks.id, visibleRow))

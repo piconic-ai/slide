@@ -859,6 +859,7 @@ export const externalTalks = sqliteTable(
     added_by: text().notNull(),
     created_at: integer().notNull(),
     presenter_post_url: text(),
+    linked_deck_id: text().references(() => decks.id, { onDelete: 'cascade' }),
   },
   (table) => [
     uniqueIndex('external_talks_gather_url').on(
@@ -866,6 +867,7 @@ export const externalTalks = sqliteTable(
       table.normalized_url,
     ),
     index('external_talks_community').on(table.community_id),
+    index('external_talks_linked_deck').on(table.linked_deck_id),
   ],
 )
 

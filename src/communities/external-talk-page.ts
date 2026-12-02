@@ -13,7 +13,9 @@ const text = messages({
     editTitle: '外部のスライドを編集',
     save: '保存する',
     remove: '取り外す',
-    add: '外部のスライドを足す',
+    add: 'スライドを足す',
+    localHelp:
+      '公開中の slide.community の資料を紐づけます。題名と発表者は資料から取得します。',
     meetingUrl: '回の URL',
     url: 'スライドの URL',
     title: '題名',
@@ -30,6 +32,7 @@ const text = messages({
       presenter: '発表者名は 50 文字以内で入れてください。',
       presenterPostUrl:
         '告知投稿には、利用者名やパスワードを含まない HTTP または HTTPS の URL を入れてください。',
+      unavailable: '公開中のスライドの URL を入れてください。',
       duplicate: 'このスライドはこの回にすでにあります。',
       full: '外部のスライドは 1 回に 100 本までです。',
     },
@@ -39,7 +42,9 @@ const text = messages({
     editTitle: 'Edit external slide',
     save: 'Save',
     remove: 'Remove',
-    add: 'Add an external slide',
+    add: 'Add a slide',
+    localHelp:
+      'Link a public slide.community deck. Its title and author come from the deck.',
     meetingUrl: 'Gathering URL',
     url: 'Slide URL',
     title: 'Title',
@@ -56,6 +61,7 @@ const text = messages({
       presenter: 'Use up to 50 characters for the presenter.',
       presenterPostUrl:
         'Enter an HTTP or HTTPS post URL without a username or password.',
+      unavailable: 'Enter the URL of a public slide.',
       duplicate: 'This slide is already in this gathering.',
       full: 'A gathering can have up to 100 external slides.',
     },
@@ -94,9 +100,11 @@ const talkField = (
   value: string,
   lang: Lang,
   problem: keyof typeof text.ja.problems | 'stale' | null = null,
+  titleOptional = false,
 ) => {
   const error =
-    problem === field || (field === 'url' && problem === 'duplicate')
+    problem === field ||
+    (field === 'url' && (problem === 'duplicate' || problem === 'unavailable'))
       ? text[lang].problems[problem]
       : null
   return html`<div class="field">
@@ -106,7 +114,7 @@ const talkField = (
       name="${field}"
       type="${field === 'url' || field.endsWith('Url') ? 'url' : 'text'}"
       value="${value}"
-      ${field === 'presenter' || field === 'presenterPostUrl' ? '' : 'required'}
+      ${field === 'presenter' || field === 'presenterPostUrl' || (field === 'title' && titleOptional) ? '' : 'required'}
       ${error && html`aria-invalid="true" aria-describedby="talk-${field}-error"`}
     />
     ${error && html`<p class="field-error" id="talk-${field}-error" role="alert">${error}</p>`}
@@ -129,14 +137,22 @@ export function externalAddBody(
       ${notice === 'saved' ? html`<p role="status" class="notice-success">${t.saved}</p>` : notice === 'full' ? html`<p role="alert" class="field-error">${t.problems[notice]}</p>` : ''}
       <form
         class="community-form"
+        data-add-slide
         method="post"
         action="${externalAddPath(id)}${returnTo ? '?' + new URLSearchParams({ returnTo }) : ''}"
       >
         ${fromGathered && html`<input type="hidden" name="fromGathered" value="${fromGathered}" />`}
-        ${(['meetingUrl', 'url', 'title', 'presenter'] as const).map((field) =>
-          talkField(field, fields[field], lang, problem),
-        )}
-        ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
+        ${talkField('meetingUrl', fields.meetingUrl, lang, problem)}
+        ${talkField('url', fields.url, lang, problem)}
+        <div data-local-slide-help hidden>
+          <p>${t.localHelp}</p>
+          <p data-local-slide-preview role="status"></p>
+        </div>
+        <div data-external-slide-fields>
+          ${talkField('title', fields.title, lang, problem, true)}
+          ${talkField('presenter', fields.presenter, lang, problem)}
+          ${talkField('presenterPostUrl', fields.presenterPostUrl ?? '', lang, problem)}
+        </div>
         <button type="submit" class="button-primary">${t.add}</button>
       </form>
     </div>`

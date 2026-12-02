@@ -3,6 +3,7 @@ import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { externalFramePolicy, externalPlayerPath } from './external-viewer'
 import { homePagePolicy, renderPage } from '../decks/pages'
+import { linkedDecks } from './linked-decks-store'
 import { sourceUrlOf } from '../events/event-url'
 import { linkTargetOf } from '../links/link-address'
 import { contentBaseOf } from '../preview/config'
@@ -122,23 +123,65 @@ export async function showCommunity<E extends { Bindings: Env }>(
       : [],
   ])
   const lang = langOf(c)
+  const linked =
+    at.tab === 'links'
+      ? await linkedDecks(
+          database,
+          talks.links.flatMap((link) =>
+            link.externalTalks.flatMap((talk) =>
+              talk.linkedDeckId ? [talk.linkedDeckId] : [],
+            ),
+          ),
+          viewer,
+        )
+      : new Map<string, never>()
   const view: CommunityTabView =
     at.tab === 'links'
       ? {
           kind: 'links',
-          links: talks.links.map((link) => ({
-            ...link,
-            addTo: role ? communityAddDestination(link, communityId) : null,
-            externalTalkCount: link.externalTalks.length,
-            externalTalks: link.externalTalks.slice(0, 3).map((talk) => ({
-              ...talk,
-              player: externalPlayerPath(
-                talk,
-                c.env.PUBLIC_ORIGIN,
-                c.env.CONTENT_ORIGIN,
-              ),
-            })),
-          })),
+          links: talks.links.flatMap((link) => {
+            const local = new Map<
+              string,
+              (typeof link.talks)[number] & {
+                removeLink?: { id: number; communityId: number }
+              }
+            >(link.talks.map((talk) => [talk.deckId, talk]))
+            const external = link.externalTalks.filter(
+              (talk) => !talk.linkedDeckId,
+            )
+            for (const row of link.externalTalks) {
+              const deck = row.linkedDeckId && linked.get(row.linkedDeckId)
+              if (!deck) continue
+              const removeLink =
+                row.managedCommunityId === null
+                  ? undefined
+                  : {
+                      id: row.id,
+                      communityId: row.managedCommunityId,
+                    }
+              local.set(deck.deckId, {
+                ...(local.get(deck.deckId) ?? deck),
+                removeLink,
+              })
+            }
+            if (!local.size && !external.length) return []
+            return [
+              {
+                ...link,
+                talks: [...local.values()],
+                addTo: role ? communityAddDestination(link, communityId) : null,
+                externalTalkCount: external.length,
+                externalTalks: external.slice(0, 3).map((talk) => ({
+                  ...talk,
+                  player: externalPlayerPath(
+                    talk,
+                    c.env.PUBLIC_ORIGIN,
+                    c.env.CONTENT_ORIGIN,
+                  ),
+                })),
+              },
+            ]
+          }),
         }
       : at.tab === 'slides'
         ? { kind: 'slides', slides: talks.slides }
@@ -176,7 +219,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
           ),
         },
         counts: {
-          links: talks.links.length,
+          links: view.kind === 'links' ? view.links.length : talks.links.length,
           slides: talks.slides.length,
           followers,
         },

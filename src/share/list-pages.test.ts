@@ -120,6 +120,9 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
       authorAvatarUrl: `/avatars/${OWNER_ID}?v=g`,
       publishedAt: '1970-01-01T00:03:20.000Z',
       coverUrl: expect.stringMatching(/^\/covers\/[0-9a-f-]{36}\.jpg$/),
+      previewPages: [1, 2, 3].map((page) =>
+        expect.stringMatching(new RegExp('/' + page + '\\.jpg$')),
+      ),
       citedBy: 0,
     },
     expect.objectContaining({

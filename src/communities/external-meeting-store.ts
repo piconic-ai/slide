@@ -42,7 +42,11 @@ function meetingKey(
 }
 
 /** Resolve the current page and the keys of its saved talks in the statement that uses them. */
-export function externalMeeting(database: D1Database, url: string) {
+export function externalMeeting(
+  database: D1Database,
+  url: string,
+  viewer: string | null = null,
+) {
   const target = linkTargetOf(url)
   const canonical = linkTargetOf(`https://${target.rest}`).eventKey
   const luma = target.eventShaped && target.rest.startsWith('luma.com/')
@@ -65,7 +69,7 @@ export function externalMeeting(database: D1Database, url: string) {
     )
   }
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
-  const visible = and(gathering, visibleStoredTalk(pageKey))
+  const visible = and(gathering, visibleStoredTalk(pageKey, viewer))
   return { page, key: pageKey, gathering, visible }
 }
 

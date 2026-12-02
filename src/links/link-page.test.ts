@@ -90,9 +90,11 @@ const KANAGAWA = 'https://kanagawapm.connpass.com/event/410635/'
 const KANAGAWA_KEY = 'https://connpass.com/event/410635'
 const KANAGAWA_PAGE = '/link/connpass.com/event/410635'
 const talkNames = (body: string) =>
-  [...body.matchAll(/<span class="deck-name">([^<]*)<\/span>/g)].map(
-    ([, name]) => name,
-  )
+  [
+    ...body.matchAll(
+      /<span class="deck-cover-name" aria-hidden="true">([^<]*)<\/span>/g,
+    ),
+  ].map(([, name]) => name)
 
 test('F45-AC3: F45-AC6: Given public slides of two authors with links to one event, written differently, When its page of links opens, Then both are listed', async () => {
   await seedPublic(db, 'talk', 100, 'Owner talk')

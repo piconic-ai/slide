@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { externalTalks, handles, lumaEventAliases } from '../db/schema'
 import { parseLinkPath } from '../links/link-address'
@@ -14,6 +14,7 @@ export function publicExternalTalkQuery(
   database: D1Database,
   pageUrl: string,
   id: number,
+  includeLinked = false,
 ) {
   const { page, key, visible } = externalMeeting(database, pageUrl)
   const onCommunity = and(
@@ -23,6 +24,7 @@ export function publicExternalTalkQuery(
   return drizzle(database)
     .select({
       id: externalTalks.id,
+      linkedDeckId: externalTalks.linked_deck_id,
       communityId: externalTalks.community_id,
       presenter: externalTalks.presenter,
       presenterPostUrl: externalTalks.presenter_post_url,
@@ -47,10 +49,20 @@ export function publicExternalTalkQuery(
         eq(handles.owner_id, sql`CAST(${externalTalks.community_id} AS TEXT)`),
       ),
     )
-    .where(and(eq(externalTalks.id, id), or(visible, onCommunity)))
+    .where(
+      and(
+        eq(externalTalks.id, id),
+        includeLinked ? undefined : isNull(externalTalks.linked_deck_id),
+        or(visible, onCommunity),
+      ),
+    )
 }
 
-export async function readPublicExternalTalk(database: D1Database, id: number) {
+export async function readPublicExternalTalk(
+  database: D1Database,
+  id: number,
+  includeLinked = false,
+) {
   const stored = await drizzle(database)
     .select({ key: externalTalks.gather_key })
     .from(externalTalks)
@@ -58,8 +70,15 @@ export async function readPublicExternalTalk(database: D1Database, id: number) {
     .get()
   const page = stored && parseLinkPath(stored.key)
   if (page?.kind !== 'address') return null
-  const talk = await publicExternalTalkQuery(database, page.url, id).get()
-  return talk && readableMeetingTalk(talk)
+  const talk = await publicExternalTalkQuery(
+    database,
+    page.url,
+    id,
+    includeLinked,
+  ).get()
+  return talk &&
+    (includeLinked || !talk.linkedDeckId) &&
+    readableMeetingTalk(talk)
     ? {
         ...talk,
         presenterPostUrl:

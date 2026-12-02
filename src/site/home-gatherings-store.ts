@@ -75,7 +75,7 @@ function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
       GROUP BY key
       UNION ALL SELECT ${communityTalkKey}, max(external_talks.created_at), 0, 1 FROM external_talks
         LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
-        WHERE ${visibleStoredTalk(communityTalkKey)} GROUP BY ${communityTalkKey}
+        WHERE ${visibleStoredTalk(communityTalkKey, viewer)} GROUP BY ${communityTalkKey}
     )
     SELECT CASE WHEN instr(substr(key, 9), '/') = 0 AND instr(key, '?') = 0 THEN key || '/' ELSE key END AS pageKey,
       min(at) FILTER (WHERE hosted) AS hostedAt,
@@ -96,6 +96,7 @@ async function readCards(
   const externals = await listMeetingTalksByPage(
     database,
     readable.map(({ key }) => key),
+    viewer,
   )
   const headings = await readMeetingHeadings(
     database,

@@ -1,5 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { linkedDecks } from '../communities/linked-decks-store'
+import { sharePath } from '../share/path'
 import { readViews } from '../communities/event-communities-store'
 import {
   externalFramePolicy,
@@ -19,7 +21,7 @@ import {
   linkMissingStyle,
   linkMissingTitle,
 } from './link-missing-page'
-import { linkPageBody, linkPageTitle } from './link-page'
+import { linkPageBody, linkPageTitle, type LinkPageView } from './link-page'
 import type { LinkPage } from './link-page-store'
 import {
   gatheringDestinations,
@@ -113,23 +115,45 @@ async function shownPage(
   const managed = new Set(addTo.map((community) => community.id))
   const lang = langOf(c)
   const contentBase = contentBaseOf(c.env)
+  const byId = await linkedDecks(
+    c.env.DB,
+    externalTalks.flatMap((talk) =>
+      talk.linkedDeckId ? [talk.linkedDeckId] : [],
+    ),
+    viewer,
+  )
+  const talks = new Map<string, LinkPageView['talks'][number]>(
+    read.talks.map((talk) => [sharePath(talk.handle, talk.slug), talk]),
+  )
+  for (const talk of externalTalks) {
+    const deck = talk.linkedDeckId && byId.get(talk.linkedDeckId)
+    if (!deck) continue
+    const path = sharePath(deck.handle, deck.slug)
+    const removeLink = managed.has(talk.communityId)
+      ? { communityId: talk.communityId, id: talk.id }
+      : undefined
+    talks.set(path, { ...(talks.get(path) ?? deck), removeLink })
+  }
   return show(c, target, {
     title: linkPageTitle(read.event),
     body: linkPageBody(
       {
         ...read,
         path: PREFIX + target.rest,
-        externalTalks: externalTalks.map((talk) => ({
-          ...talk,
-          managedCommunityId: managed.has(talk.communityId)
-            ? talk.communityId
-            : null,
-          player: externalPlayerPath(
-            talk,
-            c.env.PUBLIC_ORIGIN,
-            c.env.CONTENT_ORIGIN,
-          ),
-        })),
+        talks: [...talks.values()],
+        externalTalks: externalTalks
+          .filter((talk) => !talk.linkedDeckId)
+          .map((talk) => ({
+            ...talk,
+            managedCommunityId: managed.has(talk.communityId)
+              ? talk.communityId
+              : null,
+            player: externalPlayerPath(
+              talk,
+              c.env.PUBLIC_ORIGIN,
+              c.env.CONTENT_ORIGIN,
+            ),
+          })),
         addTo,
         community: community
           ? {

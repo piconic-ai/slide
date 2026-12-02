@@ -1,7 +1,11 @@
 import { html } from 'hono/html'
 import { externalTalkRows, type ShownExternalTalk } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
-import { externalAddLink, externalAddPath } from './external-talk-page'
+import {
+  externalAddLink,
+  externalAddPath,
+  talkActionPath,
+} from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -10,6 +14,7 @@ import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf } from '../site/cover-pattern'
+import { compactDeckCard } from '../site/compact-deck-page'
 import { deckCard } from '../site/deck-card'
 import { messages, type Lang } from '../site/i18n'
 import {
@@ -191,7 +196,10 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
  * CAROUSEL_TALKS, then "n more" to that page. The buttons that send them
  * stay hidden until the page's script finds the row wider than its frame.
  */
-type ShownMeeting = Omit<CommunityLink, 'externalTalks'> & {
+type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
+  talks: readonly (CommunityTalk & {
+    removeLink?: { id: number; communityId: number }
+  })[]
   addTo: {
     communityId: number
     meetingUrl: string
@@ -247,7 +255,26 @@ function linkRow(
       data-carousel
     >
       <ul>
-        ${shown.map((talk) => talkCard(talk, contentBase, lang))}
+        ${shown.map((talk) =>
+          compactDeckCard(
+            {
+              name: talk.title ?? talk.slug,
+              href: sharePath(talk.handle, talk.slug),
+              coverUrl: contentBase
+                ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+                : null,
+              deploymentId: talk.deploymentId,
+              handle: talk.handle,
+              authorHref: profilePath(talk.handle),
+            },
+            talk.removeLink
+              ? html`<a
+                  href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', returnTo)}"
+                  >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
+                >`
+              : '',
+          ),
+        )}
         ${
           more > 0
             ? html`<li class="carousel-more">

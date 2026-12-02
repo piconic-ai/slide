@@ -308,7 +308,7 @@ test.each([
   [
     'ja',
     [
-      '外部のスライドを足す',
+      'スライドを足す',
       '回の URL',
       '題名',
       '発表者名',
@@ -320,7 +320,7 @@ test.each([
   [
     'en',
     [
-      'Add an external slide',
+      'Add a slide',
       'Gathering URL',
       'Title',
       'Presenter',

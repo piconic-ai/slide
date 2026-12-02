@@ -84,6 +84,9 @@ test('F21-AC67: Given the visitor follows Bob and not Carol, When Bob publishes,
       authorAvatarUrl: expect.stringMatching(/^\/avatars\/[\w-]+\?v=g$/),
       publishedAt: new Date(500_000).toISOString(),
       coverUrl: expect.stringMatching(/^\/covers\//),
+      previewPages: [1, 2, 3].map((page) =>
+        expect.stringMatching(new RegExp('/' + page + '\\.jpg$')),
+      ),
       citedBy: 0,
     },
   ])

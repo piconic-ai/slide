@@ -431,8 +431,12 @@ test.each([
       ]),
     ).toEqual([[page, 'My notes']])
     const listed = await text(get(page))
-    expect(listed).toContain('<span class="deck-name">Talk</span>')
-    expect(listed).toContain('<span class="deck-name">As event</span>')
+    expect(listed).toContain(
+      '<span class="deck-cover-name" aria-hidden="true">Talk</span>',
+    )
+    expect(listed).toContain(
+      '<span class="deck-cover-name" aria-hidden="true">As event</span>',
+    )
     // Once the event's link is gone, so is the page this slide was on.
     const [link] = await listLinks(db, 'event')
     await form(`/my/slides/event/links/${link?.id}/delete`, other, {})

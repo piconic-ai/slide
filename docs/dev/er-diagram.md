@@ -87,6 +87,7 @@ erDiagram
     deployments |o--o{ decks : "public_deployment_id"
     decks |o--o{ deployments : "deck_id"
     external_talks ||--o{ external_talk_reports : "talk_id"
+    decks |o--o{ external_talks : "linked_deck_id"
     communities ||--o{ external_talks : "community_id"
     accounts ||--o{ mcp_codes : "owner_user_id"
     mcp_clients ||--o{ mcp_codes : "client_id"
@@ -549,14 +550,17 @@ erDiagram
         INTEGER created_at
         INTEGER hidden_at
         TEXT presenter_post_url
+        TEXT linked_deck_id FK
     }
     accounts
+    decks
     communities ||--o{ community_admins : "community_id"
     community_links ||--o{ community_feed_events : "link_id"
     communities ||--o{ community_follows : "community_id"
     communities ||--o{ community_links : "community_id"
     accounts ||--o{ community_moderators : "user_id"
     communities ||--o{ community_moderators : "community_id"
+    decks |o--o{ external_talks : "linked_deck_id"
     communities ||--o{ external_talks : "community_id"
 ```
 

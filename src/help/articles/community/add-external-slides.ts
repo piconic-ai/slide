@@ -13,19 +13,19 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            各回の「外部のスライド」見出しの横で「外部のスライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            各回の「外部のスライド」見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
             を入れます。各回の見出し横から開くと、その URL が入っています。
           </li>
           <li>
-            「スライドの
-            URL」と「題名」を入れます。「発表者名」は任意です。発表者本人がこの発表を告知した投稿があれば、その投稿の
+            「スライドの URL」を入れます。slide.community
+            の公開資料は題名と作者が表示されます。外部資料は「題名」を入れます。「発表者名」は任意です。発表者本人がこの発表を告知した投稿があれば、その投稿の
             URL も入れられます。
           </li>
           <li>
-            「外部のスライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
+            「スライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
           </li>
         </ol>
         <p>
@@ -76,10 +76,10 @@ export default defineArticle({
     body: () =>
       html`<ol>
           <li>
-            Choose “Add an external slide” beside a gathering’s “External
-            slides” heading on your community’s “Links” tab or on the gathering
-            page. For a gathering that is missing from the list, choose “Add a
-            slide to an unlisted gathering” at the bottom of the tab.
+            Choose “Add a slide” beside a gathering’s “External slides” heading
+            on your community’s “Links” tab or on the gathering page. For a
+            gathering that is missing from the list, choose “Add a slide to an
+            unlisted gathering” at the bottom of the tab.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
@@ -88,12 +88,14 @@ export default defineArticle({
             in.
           </li>
           <li>
-            Enter the “Slide URL” and “Title”. “Presenter” is optional. You can
-            also add a link to the presenter’s own post announcing the talk.
+            Enter the “Slide URL”. For a public slide.community deck the form
+            shows its title and author. Enter the “Title” for external slides.
+            “Presenter” is optional. You can also add a link to the presenter’s
+            own post announcing the talk.
           </li>
           <li>
-            Choose “Add an external slide” to save. If you started on the
-            gathering’s page, you return there.
+            Choose “Add a slide” to save. If you started on the gathering’s
+            page, you return there.
           </li>
         </ol>
         <p>

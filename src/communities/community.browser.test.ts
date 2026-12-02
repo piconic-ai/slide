@@ -227,7 +227,7 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   await page.goto(TEST_ORIGIN + '/@kanagawapm')
   const addToExternalOnly = page
     .locator('.community-event', { has: row })
-    .getByRole('link', { name: '外部のスライドを足す' })
+    .getByRole('link', { name: 'スライドを足す' })
   expect(
     (await addToExternalOnly.boundingBox())?.height,
   ).toBeGreaterThanOrEqual(44)
@@ -284,7 +284,7 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
   await unlisted.click()
   expect(await page.getByLabel('回の URL').inputValue()).toBe('')
   await page.goBack()
-  await gathering.getByRole('link', { name: '外部のスライドを足す' }).click()
+  await gathering.getByRole('link', { name: 'スライドを足す' }).click()
   const meetingUrl = await page.getByLabel('回の URL').inputValue()
   expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/1/')
   expect(await page.evaluate(overflow)).toBe(0)

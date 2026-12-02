@@ -136,7 +136,9 @@ test.each([
       env,
     )
     expect(page.status).toBe(200)
-    expect(await page.text()).toContain('<span class="deck-name">Talk</span>')
+    expect(await page.text()).toContain(
+      '<span class="deck-cover-name" aria-hidden="true">Talk</span>',
+    )
   },
 )
 

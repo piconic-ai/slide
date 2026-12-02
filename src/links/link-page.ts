@@ -4,10 +4,13 @@ import {
   externalTalkRows,
   type ShownExternalTalk,
 } from '../communities/external-talk-rows'
-import { externalAddLink } from '../communities/external-talk-page'
+import {
+  externalAddLink,
+  talkActionPath,
+} from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
-import { citationCardGrid, type CitationCard } from '../citations/cards'
+import { compactDeckCard } from '../site/compact-deck-page'
 import { coverUrl } from '../share/cover'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
@@ -48,7 +51,9 @@ export type LinkPageView = Readonly<{
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
   externalTalks: readonly ShownExternalTalk[]
-  talks: readonly EventTalk[]
+  talks: readonly (EventTalk & {
+    removeLink?: { communityId: number; id: number }
+  })[]
   /** The hosts the links of the talks were written with. */
   linkHosts: ReadonlySet<string>
   /** The community the link is in, with its cover; null for none (F45-AC17). */
@@ -63,7 +68,7 @@ export type LinkPageView = Readonly<{
   }[]
 }>
 
-const cardOf = (talk: EventTalk, contentBase: URL | null): CitationCard => ({
+const cardOf = (talk: EventTalk, contentBase: URL | null) => ({
   name: talk.title ?? talk.slug,
   href: sharePath(talk.handle, talk.slug),
   handle: talk.handle,
@@ -72,7 +77,7 @@ const cardOf = (talk: EventTalk, contentBase: URL | null): CitationCard => ({
   coverUrl: contentBase
     ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
     : null,
-  citedBy: 0,
+  deploymentId: talk.deploymentId,
 })
 
 /**
@@ -113,8 +118,8 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
         </p>`
 
 const externalSection = (view: LinkPageView, lang: Lang) => {
-  const { externalTalks: talks, addTo } = view
-  if (talks.length === 0 && addTo.length === 0) return ''
+  const { externalTalks: talks } = view
+  if (talks.length === 0) return ''
   const t = text[lang]
   return html`<section class="event-talks" aria-labelledby="external-talks">
     <header class="external-talks-heading">
@@ -122,14 +127,6 @@ const externalSection = (view: LinkPageView, lang: Lang) => {
         ${t.externalTalks}
         ${talks.length > 0 && html`<span class="event-talks-count">${t.count(talks.length)}</span>`}
       </h2>
-      ${addTo.map((community) =>
-        externalAddLink(community.id, lang, {
-          meetingUrl: community.meetingUrl,
-          fromGathered: community.fromGathered,
-          communityName: addTo.length > 1 ? community.name : undefined,
-          returnTo: view.path,
-        }),
-      )}
     </header>
     ${talks.length > 0 && externalTalkRows(talks, lang, view.path)}
   </section>`
@@ -160,15 +157,33 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
         ${communityPrompt(view, lang)}
       </header>
       <section class="event-talks">
-        <h2 id="event-talks">
-          ${t.talks}
-          <span class="event-talks-count">${t.count(view.talks.length)}</span>
-        </h2>
-        ${citationCardGrid(
-          view.talks.map((talk) => cardOf(talk, view.contentBase)),
-          lang,
-          'event-talks',
-        )}
+        <header class="external-talks-heading">
+          <h2 id="event-talks">
+            ${t.talks}
+            <span class="event-talks-count">${t.count(view.talks.length)}</span>
+          </h2>
+          ${view.addTo.map((community) =>
+            externalAddLink(community.id, lang, {
+              meetingUrl: community.meetingUrl,
+              fromGathered: community.fromGathered,
+              communityName: view.addTo.length > 1 ? community.name : undefined,
+              returnTo: view.path,
+            }),
+          )}
+        </header>
+        <ul class="deck-grid" aria-labelledby="event-talks">
+          ${view.talks.map((talk) =>
+            compactDeckCard(
+              cardOf(talk, view.contentBase),
+              talk.removeLink
+                ? html`<a
+                    href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', view.path)}"
+                    >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
+                  >`
+                : '',
+            ),
+          )}
+        </ul>
       </section>
       ${externalSection(view, lang)}
     </div>
