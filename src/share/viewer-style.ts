@@ -30,6 +30,17 @@ export const viewerStyle = html`<style>
     max-width: 100%;
     min-width: 0;
   }
+  .related-links li:has(.x-post) {
+    width: min(100%, 550px);
+  }
+  .x-post {
+    display: block;
+    width: 100%;
+    border: 0;
+  }
+  .related-links .x-post + .related-link {
+    width: fit-content;
+  }
   .related-link {
     box-sizing: border-box;
     display: flex;

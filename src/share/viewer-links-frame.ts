@@ -1,3 +1,4 @@
+import { xPostFrame } from './x-post-page'
 import { html } from 'hono/html'
 import { linkLabelOf, siteNameOf } from '../links/link'
 import { kindNames, linkIcon } from '../links/link-parts'
@@ -30,6 +31,7 @@ export const viewerLinksFrame = (links: readonly ViewerLink[], lang: Lang) =>
           ${links.map(
             (link) =>
               html`<li>
+                ${xPostFrame(link.href, lang)}
                 <a
                   class="related-link"
                   href="${link.href}"

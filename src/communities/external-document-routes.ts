@@ -1,3 +1,4 @@
+import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { contentBaseOf } from '../preview/config'
@@ -138,7 +139,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
         homePagePolicy(contentBase) +
         (related.external.length ? ' https:' : '') +
         '; frame-src ' +
-        (player?.frameSource ?? "'none'"),
+        relatedFrameSources(player?.frameSource ?? '', posts),
       'Referrer-Policy': 'no-referrer',
     },
   )

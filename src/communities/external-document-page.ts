@@ -1,3 +1,4 @@
+import { xPostFrame } from '../share/x-post-page'
 import { html } from 'hono/html'
 import { pageShell } from '../site/shell'
 import type { Lang } from '../site/i18n'
@@ -81,7 +82,7 @@ export function externalDocumentPage(view: DocumentView, lang: Lang, url: URL) {
             <h2>${lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
             <ul>
               ${view.meetings.map((link) => html`<li><a class="related-link" href="${link.href}">${link.label}</a></li>`)}
-              ${view.posts.map((post) => html`<li>${outbound(post, lang === 'ja' ? '発表者の投稿' : 'Presenter’s post')}</li>`)}
+              ${view.posts.map((post) => html`<li>${xPostFrame(post, lang)}${outbound(post, lang === 'ja' ? '発表者の投稿' : 'Presenter’s post')}</li>`)}
               ${view.player && html`<li>${outbound(view.source, original)}</li>`}
             </ul>
           </section>

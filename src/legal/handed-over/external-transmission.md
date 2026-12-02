@@ -7,3 +7,4 @@
 | --- | --- | --- | --- |
 | Cloudflare, Inc.(米国) | 本サービスで扱うすべての情報 | 本サービスの配信と保存、ログインのコードとお知らせのメールの送信、不正な利用を防ぐための確認 | [プライバシーポリシー](https://www.cloudflare.com/privacypolicy/) |
 | Automattic Inc.(Gravatar、米国) | メールアドレスから作ったハッシュ値 | 顔写真を登録していない登録者の既定の画像の表示 | [プライバシーポリシー](https://automattic.com/privacy/) |
+| X Corp.(米国) | 読者の IP アドレス、ブラウザー情報、表示言語、投稿 ID、ブラウザーの設定に応じた X の Cookie | 関連リンクに添えた X の投稿の表示 | [プライバシーポリシー](https://x.com/ja/privacy) |

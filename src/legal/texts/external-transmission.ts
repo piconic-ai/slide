@@ -35,6 +35,16 @@ export const externalTransmission = {
         url: 'https://automattic.com/privacy/',
       },
     },
+    {
+      destination: 'X Corp.(米国)',
+      information:
+        '読者の IP アドレス、ブラウザー情報、表示言語、投稿 ID、ブラウザーの設定に応じた X の Cookie',
+      purpose: '関連リンクに添えた X の投稿の表示',
+      policy: {
+        label: 'プライバシーポリシー',
+        url: 'https://x.com/ja/privacy',
+      },
+    },
   ],
   // The Markdown copy has no supplementary provisions, and the page needs a
   // date to leave the draft state (F34-AC6, F34-AC7). This line carries the

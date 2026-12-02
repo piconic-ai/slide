@@ -461,3 +461,20 @@ test('F45-AC38: F29-AC30: Given a slide with one address as an event and, writte
   ])
   expect((await get('/link/loom.com/embed/x')).status).toBe(200)
 })
+
+test('F03-AC210: related posts have an official frame and preserve their original links', async () => {
+  await seedPublic(db, 'talk', 100, 'Talk')
+  await add({ url: 'https://x.com/jack', title: 'Profile' })
+  expect(
+    (await get('/@owner/talk')).headers.get('Content-Security-Policy'),
+  ).not.toContain('platform.twitter.com')
+  const href = 'https://twitter.com/jack/status/20'
+  await add({ url: href, title: 'Post' })
+  const page = await get('/@owner/talk')
+  expect(page.headers.get('Content-Security-Policy')).toMatch(
+    /frame-src [^;]*https:\/\/platform\.twitter\.com/,
+  )
+  const body = await page.text()
+  expect(body.match(/data-x-post="20"/g)).toHaveLength(1)
+  expect(body).toContain('href="' + href + '"')
+})

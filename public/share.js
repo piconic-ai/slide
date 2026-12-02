@@ -631,6 +631,20 @@ function refuse(frame) {
   putBack.add(frame)
   restoreDeck(frame)
 }
+// A post reports its own rendered height. Blocked or unavailable posts keep
+// their ordinary link without reserving an empty card.
+addEventListener('message', (event) => {
+  if (event.origin !== 'https://platform.twitter.com') return
+  const message = event.data?.['twttr.embed']
+  if (message?.method !== 'twttr.private.resize') return
+  const height = message.params?.[0]?.height
+  if (!Number.isFinite(height) || height < 1) return
+  const frame = Array.from(
+    document.querySelectorAll('iframe[data-x-post]'),
+  ).find((item) => item.contentWindow === event.source)
+  if (frame) frame.height = String(Math.min(Math.ceil(height), 4096))
+})
+
 addEventListener('message', (event) => {
   if (event.origin !== location.origin || event.data?.type !== 'slide:open')
     return

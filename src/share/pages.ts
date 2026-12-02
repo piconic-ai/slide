@@ -10,6 +10,7 @@ import { viewerActions } from './viewer-actions'
 import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
+import { relatedFrameSources } from './x-post'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
@@ -88,10 +89,14 @@ export const viewerPolicy = (
   launching = false,
   /** The article preview's way back is a form to this origin alone. */
   formsToSelf = false,
+  links: readonly { href: string }[] = [],
 ) =>
   [
     "default-src 'none'",
-    `frame-src ${contentOrigin} 'self'`,
+    `frame-src ${relatedFrameSources(
+      `${contentOrigin} 'self'`,
+      links.map((link) => link.href),
+    )}`,
     "script-src 'self'",
     "connect-src 'self'",
     "style-src 'unsafe-inline'",
