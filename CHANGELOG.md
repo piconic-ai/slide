@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.15](https://github.com/piconic-ai/slide/compare/v0.4.14...v0.4.15) - 2026-12-02
+
+- Speaker Deck の埋め込みコード欄を外し、資料 URL だけで閲覧できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/805
+- コミュニティの各回から外部スライドを追加できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/807
+- トップのスライド2本目の後に新着のリンク集を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/809
+
 ## [v0.4.14](https://github.com/piconic-ai/slide/compare/v0.4.13...v0.4.14) - 2026-12-01
 
 - MCP の追加権限を会話から許可できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/800
