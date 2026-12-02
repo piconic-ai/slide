@@ -1837,35 +1837,10 @@ export const pageStyle = html`<style>
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
-  .external-talk-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .external-talk-actions > a[data-link-check] {
+  .external-presenter-post {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  .external-talk-actions:has(.external-talk-player) {
-    display: contents;
-  }
-  .external-talk-player {
-    order: 1;
-    flex: 0 0 100%;
-    grid-column: 1 / -1;
-    grid-row: 3;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    height: auto;
-    border: 0;
-    border-radius: var(--radius);
-  }
-  @media (scripting: none) {
-    button[data-external-player] {
-      display: none;
-    }
   }
   .link-row form {
     margin: 0;
@@ -1910,23 +1885,6 @@ export const pageStyle = html`<style>
     .link-rows .link-row > .link-row-body {
       grid-column: 1 / -1;
       grid-row: 2;
-    }
-  }
-  @media (max-width: 599px) {
-    .link-rows .external-talk-row > .link-row-body {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .external-talk-row > .action-menu {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .external-talk-row > .external-talk-actions,
-    .external-talk-actions:has(.external-talk-player) > a {
-      grid-column: 1 / -1;
-    }
-    .external-talk-row > .button-secondary {
-      justify-self: start;
     }
   }
   /* The default cover of a community or an event (D-46): rounded squares in

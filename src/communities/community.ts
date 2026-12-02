@@ -53,7 +53,6 @@ export type CommunityLink = NamedEvent &
       key: string
       meetingUrl: string
       managedCommunityId: number | null
-      playerUrl: string | null
     })[]
   }>
 

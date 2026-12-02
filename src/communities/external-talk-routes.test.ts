@@ -1210,10 +1210,12 @@ test('F46-AC14 F46-AC15: Given a saved Speaker Deck player, When the admin edits
     'frame-src',
   )
   const community = await get('/@team', '')
-  expect(community.headers.get('Content-Security-Policy')).toContain(
-    'frame-src https://speakerdeck.com',
+  expect(community.headers.get('Content-Security-Policy')).not.toContain(
+    'frame-src',
   )
-  expect(await community.text()).toContain(`data-external-player="${player}"`)
+  expect(await community.text()).toContain(
+    `href="${externalDocumentPath(url)}"`,
+  )
   const next = 'https://speakerdeck.com/person/updated'
   expect(
     (await change(edit, { ...fields, originalUrl: url, url: next }, owner))
@@ -1282,7 +1284,6 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
     [all, gathering, 4],
     [preview, '/@team', 3],
   ] as const) {
-    const isGathering = source === gathering
     const items = html.split('<li class="deck-card">').slice(1)
     expect(items).toHaveLength(size)
     expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(
@@ -1296,7 +1297,7 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
       expect(menu).toContain(
         `href="${base}/${action}?returnTo=${encodeURIComponent(source)}"`,
       )
-    expect(markup.includes('data-external-player=')).toBe(!isGathering)
+    expect(markup).not.toContain('data-external-player=')
     for (const cookie of ['', bob]) {
       const visitor = await (await get(source, cookie)).text()
       expect(visitor).not.toContain(base + '/edit')
