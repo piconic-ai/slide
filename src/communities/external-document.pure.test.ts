@@ -5,7 +5,7 @@ import { normalizedUrlOf } from '../links/normalize'
 test.each([
   'https://www.www.example.org/talk',
   'http://slides.example:443/talk',
-  'https://speakerdeck.com/nasa9084/yapc-tokyo-2026',
+  'https://speakerdeck.com/kfly8/perlnosheng-kinokori-yapc-fukuoka-2025',
   'https://slides.example/a%2Fb?version=3&lang=en',
   'http://www.slides.example/talk/?utm_source=post#1',
 ])(
