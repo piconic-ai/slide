@@ -41,6 +41,9 @@ export const viewerStyle = html`<style>
   .related-links .x-post + .related-link {
     width: fit-content;
   }
+  .related-links .x-post:not([height="1"]) + a {
+    display: none;
+  }
   .related-link {
     box-sizing: border-box;
     display: flex;

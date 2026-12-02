@@ -569,6 +569,15 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
     playerUrl: null,
   })
   expect(result.kind).toBe('added')
+  const saved = await server.fetch(
+    new Request(TEST_ORIGIN + '/my/slides/talk/links', {
+      method: 'POST',
+      headers: { Cookie: ownerCookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams({ kind: 'other', url: post, title: 'Post' }),
+    }),
+    env,
+  )
+  expect(saved.status).toBe(303)
   await withArticle('', async (page) => {
     await page.route(
       'https://platform.twitter.com/embed/Tweet.html?*',
@@ -580,12 +589,14 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
       </script>`,
         }),
     )
-    await page.goto(TEST_ORIGIN + externalDocumentPath(source))
     const frame = page.locator('iframe[data-x-post]')
-    await frame.scrollIntoViewIfNeeded()
-    await expect.poll(() => frame.getAttribute('height')).toBe('224')
     const original = page.locator('.related-links a[href="' + post + '"]')
-    expect(await original.isVisible()).toBe(true)
+    for (const path of [externalDocumentPath(source), '/@owner/talk']) {
+      await page.goto(TEST_ORIGIN + path)
+      await frame.scrollIntoViewIfNeeded()
+      await expect.poll(() => frame.getAttribute('height')).toBe('224')
+      expect(await original.isVisible()).toBe(false)
+    }
     await page.route(
       'https://platform.twitter.com/embed/Tweet.html?*',
       (route) => route.abort(),
