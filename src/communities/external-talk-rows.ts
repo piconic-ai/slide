@@ -1,3 +1,4 @@
+import { externalDocumentPath } from './external-document'
 import { html } from 'hono/html'
 import { talkActionPath } from './external-talk-page'
 import { moreMenu } from '../site/more-menu'
@@ -67,6 +68,37 @@ function rowActions(
   </div>`
 }
 
+function talkLinks(talk: ShownExternalTalk, lang: Lang, showCover: boolean) {
+  const source = html`<a
+    class="link-row-body"
+    href="${talk.url}"
+    rel="noopener nofollow ugc"
+    ${linkCheckTrigger()}
+  >
+    <span>${talk.title}</span>
+    ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
+    <span class="link-row-site">${siteNameOf(talk.url)}</span>
+  </a>`
+  if (!showCover) return source
+  return html`<div class="link-row-body">
+    <a
+      class="deck-cover external-row-cover"
+      href="${externalDocumentPath(talk.url)}"
+      aria-label="${lang === 'ja' ? '資料を開く' : 'Open slides'} · ${talk.title}"
+    >
+      <span class="deck-cover-name" aria-hidden="true">${talk.title}</span>
+      <img
+        data-cover
+        src="/covers/external-talk/${talk.id}"
+        alt=""
+        loading="lazy"
+        referrerpolicy="no-referrer"
+      />
+    </a>
+    ${source}
+  </div>`
+}
+
 export const externalTalkRows = (
   talks: readonly ShownExternalTalk[],
   lang: Lang,
@@ -77,31 +109,7 @@ export const externalTalkRows = (
     ${talks.map(
       (talk) =>
         html`<li class="link-row external-talk-row">
-          <a
-            class="link-row-body"
-            href="${talk.url}"
-            rel="noopener nofollow ugc"
-            ${linkCheckTrigger()}
-          >
-            ${
-              showCover &&
-              html`<span class="deck-cover external-row-cover">
-                <span class="deck-cover-name" aria-hidden="true"
-                  >${talk.title}</span
-                >
-                <img
-                  data-cover
-                  src="/covers/external-talk/${talk.id}"
-                  alt=""
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                />
-              </span>`
-            }
-            <span>${talk.title}</span>
-            ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
-            <span class="link-row-site">${siteNameOf(talk.url)}</span>
-          </a>
+          ${talkLinks(talk, lang, showCover)}
           ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
           ${rowMenu(talk, lang, returnTo)}
         </li>`,

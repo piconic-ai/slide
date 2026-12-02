@@ -284,7 +284,7 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
   expect(add.height).toBeGreaterThanOrEqual(44)
   const row = page
     .getByRole('region', { name: /外部のスライド/ })
-    .getByRole('link', { name: new RegExp(LONG) })
+    .getByRole('link', { name: new RegExp('^' + LONG) })
   expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
@@ -297,6 +297,11 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
     await dialog.getByRole('link', { name: '開く' }).getAttribute('href'),
   ).toBe(url)
   expect(page.url()).toBe(TEST_ORIGIN + path)
+  await page.keyboard.press('Escape')
+  const cover = page.getByRole('link', { name: '資料を開く · ' + LONG })
+  await cover.click()
+  await page.waitForURL(TEST_ORIGIN + '/view/slides.example/external')
+  expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(LONG)
   await page.close()
 })
 
@@ -390,7 +395,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
     const box = (await frame.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(375)
     expect(box.y).toBeGreaterThan(
-      (await row.locator('.link-row-body').boundingBox())!.y,
+      (await row.locator(':scope > .link-row-body').boundingBox())!.y,
     )
   }
   await postLink.click()
