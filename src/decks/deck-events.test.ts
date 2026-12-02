@@ -310,6 +310,8 @@ test.each([
     )
     const listed = await server.fetch(new Request(`${TEST_ORIGIN}${path}`), env)
     expect(listed.status).toBe(200)
-    expect(await listed.text()).toContain('<span class="deck-name">Talk</span>')
+    expect(await listed.text()).toContain(
+      '<span class="deck-cover-name" aria-hidden="true">Talk</span>',
+    )
   },
 )

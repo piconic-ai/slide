@@ -64,6 +64,7 @@ export const OTHER_PATHS = [
   '/communities/new',
   '/communities/1/logo',
   '/communities/1/external-talks/new',
+  `/communities/1/external-talks/new/preview?url=${encodeURIComponent(TEST_ORIGIN + '/@owner/talk')}`,
   '/communities/1/external-talks/1/edit',
   '/communities/1/external-talks/1/remove',
   '/reports/new',
