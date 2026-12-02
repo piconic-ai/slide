@@ -37,6 +37,7 @@ export function accountPicker(
       }
       slide-account-picker input[role='combobox'] {
         width: 100%;
+        max-width: none;
         box-sizing: border-box;
       }
       slide-account-picker [role='listbox'],
@@ -44,6 +45,10 @@ export function accountPicker(
         border: 1px solid var(--control-border, var(--muted-foreground));
         border-radius: 8px;
         overflow: hidden;
+      }
+      slide-account-picker [role='listbox'] {
+        max-height: min(18rem, 40vh);
+        overflow-y: auto;
       }
       slide-account-picker [role='option'],
       slide-account-picker .account-card {

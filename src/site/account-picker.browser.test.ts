@@ -10,6 +10,7 @@ import {
 } from 'vitest'
 import { openTestBrowser } from '../test-open-browser'
 import { accountPicker } from './account-picker'
+import { pageStyle } from './page-style'
 
 const origin = 'https://slide.example'
 const accounts = [
@@ -39,7 +40,7 @@ beforeEach(async () => {
   await page.route(origin + '/edit', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><meta charset="utf-8"><form method="post" action="/appoint">${picker}</form><script defer src="/share.js"></script>`,
+      body: `<!doctype html><meta charset="utf-8">${pageStyle}<main><form method="post" action="/appoint">${picker}</form></main><script defer src="/share.js"></script>`,
     }),
   )
   for (const file of ['share.js', 'account-picker.js']) {
@@ -60,49 +61,132 @@ afterEach(async () => {
   await page.close()
 })
 
-test('Given matching handles, when the admin confirms one by keyboard or pointer, only its ID and handle may be submitted', async () => {
-  const searches: string[] = []
-  await page.route(origin + '/accounts?*', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q') ?? ''
-    searches.push(q)
-    return route.fulfill({
-      json: accounts.filter((person) => person.handle.startsWith(q)),
+test.each([375, 1280])(
+  'Given a %ipx screen and matching handles, when an admin confirms an account, its card aligns with the field and only its ID and handle may be submitted',
+  async (width) => {
+    await page.setViewportSize({ width, height: 720 })
+    const searches: string[] = []
+    await page.route(origin + '/accounts?*', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? ''
+      searches.push(q)
+      return route.fulfill({
+        json: accounts.filter((person) =>
+          person.handle.startsWith(q.replace(/^@/, '').toLowerCase()),
+        ),
+      })
     })
-  })
-  await page.clock.install()
+    await page.clock.install()
+    const input = page.getByRole('combobox')
+    const submit = page.getByRole('button', { name: '任命する' })
+    await input.fill('@@HAR')
+    await page.clock.fastForward(300)
+    await page.getByText('該当するアカウントが見つかりません。').waitFor()
+    expect(await submit.isEnabled()).toBe(false)
+    await input.fill('ha')
+    await input.fill('@HAR')
+    await page.clock.fastForward(300)
+    await page.getByRole('option', { name: /遥.*@haruka/ }).waitFor()
+    expect(searches).toEqual(['@@HAR', '@HAR'])
+    const fieldWidth = await input.evaluate(
+      (node) => node.getBoundingClientRect().width,
+    )
+    expect(
+      await page
+        .getByRole('listbox')
+        .evaluate((node) => node.getBoundingClientRect().width),
+    ).toBe(fieldWidth)
+    expect(await submit.isEnabled()).toBe(false)
+    expect(
+      await page.getByRole('option').first().locator('img').getAttribute('src'),
+    ).toBe('/avatars/a1?v=u1')
+    await input.press('ArrowDown')
+    await input.press('Enter')
+    expect(await page.getByRole('option').count()).toBe(0)
+    const link = page.getByRole('link')
+    expect(
+      await page
+        .locator('.account-card')
+        .evaluate((node) => node.getBoundingClientRect().width),
+    ).toBe(fieldWidth)
+    expect(await link.getAttribute('href')).toBe('/@haruka')
+    expect(await link.getAttribute('target')).toBe('_blank')
+    expect(await page.locator('input[name=userId]').inputValue()).toBe('a2')
+    await input.fill('haru')
+    expect(await submit.isEnabled()).toBe(false)
+    expect(await link.count()).toBe(0)
+    await page.clock.fastForward(300)
+    await page.getByRole('option', { name: /春.*@haru/ }).click()
+    await page.route(origin + '/appoint', (route) =>
+      route.fulfill({ body: 'OK' }),
+    )
+    const [request] = await Promise.all([
+      page.waitForRequest(origin + '/appoint'),
+      submit.click(),
+    ])
+    expect(new URLSearchParams(request.postData() ?? '')).toEqual(
+      new URLSearchParams({ userId: 'a1', handle: 'haru' }),
+    )
+  },
+)
+
+test('Given a highlighted account, when Enter is held, only activating the appointment button submits the form', async () => {
+  await page.route(origin + '/accounts?*', (route) =>
+    route.fulfill({ json: accounts }),
+  )
+  const form = page.locator('form')
+  await form.evaluate((form) =>
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      form.dataset.submitted = 'yes'
+    }),
+  )
   const input = page.getByRole('combobox')
-  const submit = page.getByRole('button', { name: '任命する' })
-  await input.fill('ha')
-  await input.fill('@HAR')
-  await page.clock.fastForward(300)
-  await page.getByRole('option', { name: /遥.*@haruka/ }).waitFor()
-  expect(searches).toEqual(['har'])
-  expect(await submit.isEnabled()).toBe(false)
-  expect(
-    await page.getByRole('option').first().locator('img').getAttribute('src'),
-  ).toBe('/avatars/a1?v=u1')
-  await input.press('ArrowDown')
-  await input.press('Enter')
-  expect(await page.getByRole('option').count()).toBe(0)
-  const link = page.getByRole('link')
-  expect(await link.getAttribute('href')).toBe('/@haruka')
-  expect(await link.getAttribute('target')).toBe('_blank')
-  expect(await page.locator('input[name=userId]').inputValue()).toBe('a2')
+  await input.fill('har')
+  await page.getByRole('option').first().waitFor()
+  await page.keyboard.down('Enter')
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(await input.inputValue()).toBe('@haru')
+  expect(await form.getAttribute('data-submitted')).toBeNull()
+  await page.getByRole('button', { name: '任命する' }).press('Enter')
+  expect(await form.getAttribute('data-submitted')).toBe('yes')
+})
+
+test('Given ten matches on a short screen, arrow keys scroll the highlighted account into view and preserve input focus', async () => {
+  await page.setViewportSize({ width: 375, height: 400 })
+  const matches = Array.from({ length: 10 }, (_, i) => ({
+    userId: String(i),
+    handle: 'haru-' + i,
+    name: '春 ' + i,
+    avatarUrl: null,
+  }))
+  await page.route(origin + '/accounts?*', (route) =>
+    route.fulfill({ json: matches }),
+  )
+  const input = page.getByRole('combobox')
+  const list = page.getByRole('listbox')
   await input.fill('haru')
-  expect(await submit.isEnabled()).toBe(false)
-  expect(await link.count()).toBe(0)
-  await page.clock.fastForward(300)
-  await page.getByRole('option', { name: /春.*@haru/ }).click()
-  await page.route(origin + '/appoint', (route) =>
-    route.fulfill({ body: 'OK' }),
-  )
-  const [request] = await Promise.all([
-    page.waitForRequest(origin + '/appoint'),
-    submit.click(),
-  ])
-  expect(new URLSearchParams(request.postData() ?? '')).toEqual(
-    new URLSearchParams({ userId: 'a1', handle: 'haru' }),
-  )
+  await list.waitFor()
+  for (const key of ['ArrowDown', 'ArrowUp']) {
+    for (let i = 0; i < 9; i++) await input.press(key)
+    const last = key === 'ArrowDown'
+    const selected = list.getByRole('option', { selected: true })
+    expect(await selected.textContent()).toContain(last ? '@haru-9' : '@haru-0')
+    expect(
+      await selected.evaluate((row) => {
+        const bounds = row.getBoundingClientRect()
+        const listBounds = row.parentElement!.getBoundingClientRect()
+        return (
+          bounds.top >= Math.max(0, listBounds.top) &&
+          bounds.bottom <= Math.min(innerHeight, listBounds.bottom)
+        )
+      }),
+    ).toBe(true)
+    expect(await list.evaluate((node) => node.scrollTop > 0)).toBe(last)
+    expect(
+      await input.evaluate((node) => document.activeElement === node),
+    ).toBe(true)
+  }
 })
 
 test('Given a pending lookup, when the admin edits again, a late result cannot replace a newer empty result', async () => {

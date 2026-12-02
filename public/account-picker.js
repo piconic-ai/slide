@@ -83,8 +83,8 @@ class AccountPicker extends HTMLElement {
     this.status.replaceChildren()
     this.handle.value = this.userId.value = ''
     this.submit.disabled = true
-    const q = this.input.value.trim().replace(/^@/, '').toLowerCase()
-    if (!q || composing) return
+    const q = this.input.value.trim()
+    if (!q || q === '@' || composing) return
     this.timer = setTimeout(() => this.find(q), 300)
   }
 
@@ -142,6 +142,11 @@ class AccountPicker extends HTMLElement {
       this.close()
       return
     }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (!this.list.hidden) this.list.children[this.active].click()
+      return
+    }
     if (this.list.hidden) return
     switch (event.key) {
       case 'ArrowDown':
@@ -152,12 +157,10 @@ class AccountPicker extends HTMLElement {
       case 'ArrowUp':
         this.highlight(Math.max(this.active - 1, 0))
         break
-      case 'Enter':
-        this.list.children[this.active].click()
-        break
       default:
         return
     }
+    this.list.children[this.active].scrollIntoView({ block: 'nearest' })
     event.preventDefault()
   }
 
