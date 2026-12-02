@@ -1,30 +1,42 @@
 import { describe, expect, test } from 'vitest'
-import {
-  CAROUSEL_AFTER,
-  timelineItems,
-  sourceOf,
-  type TimelineItem,
-} from './home-timeline'
+import { timelineItems, sourceOf, type TimelineItem } from './home-timeline'
 
 const decks = (count: number, from = 1) =>
   Array.from({ length: count }, (_, index) => `deck-${from + index}`)
 
-const both = { people: true, communities: true }
-const none = { people: false, communities: false }
+const both = { gatherings: false, people: true, communities: true }
+const none = { gatherings: false, people: false, communities: false }
 
-/** The items as a short line: the deck numbers, `P` and `C` for carousels. */
+/** The items as a short line: the deck numbers and each carousel's initial. */
 const line = (items: readonly TimelineItem<string>[]) =>
   items
     .map((item) =>
       item.kind === 'deck'
         ? item.deck.replace('deck-', '')
-        : item.carousel === 'people'
-          ? 'P'
-          : 'C',
+        : item.carousel.charAt(0).toUpperCase(),
     )
     .join(' ')
 
 describe('timelineItems', () => {
+  test.each([
+    [12, '1 2 G 3 4 P 5 6 7 8 9 10 C 11 12'],
+    [2, '1 2 G P C'],
+    [1, '1 G P C'],
+    [0, 'G P C'],
+  ] as const)(
+    'F44-AC15, F44-AC16: Given %i slides and all three carousels, When more slides arrive, Then the first page keeps its order',
+    (count, expected) => {
+      expect(
+        line(
+          timelineItems(decks(count), decks(1, 100), {
+            ...both,
+            gatherings: true,
+          }),
+        ),
+      ).toBe(expected + ' 100')
+    },
+  )
+
   test('F44-AC15: Given twelve slides, When both carousels have people, Then people stand after the 4th slide and communities after the 10th', () => {
     expect(line(timelineItems(decks(12), [], both))).toBe(
       '1 2 3 4 P 5 6 7 8 9 10 C 11 12',
@@ -32,7 +44,6 @@ describe('timelineItems', () => {
   })
 
   test('F44-AC15: Given exactly four slides, When the carousels are set in, Then people stand at their place and communities after the last slide', () => {
-    expect(CAROUSEL_AFTER).toEqual({ people: 4, communities: 10 })
     expect(line(timelineItems(decks(4), [], both))).toBe('1 2 3 4 P C')
   })
 
@@ -46,7 +57,7 @@ describe('timelineItems', () => {
 
   test('F44-AC15: Given six slides, When only the communities have anything to show, Then they stand after the last slide and the people leave no place', () => {
     expect(
-      line(timelineItems(decks(6), [], { people: false, communities: true })),
+      line(timelineItems(decks(6), [], { ...none, communities: true })),
     ).toBe('1 2 3 4 5 6 C')
   })
 

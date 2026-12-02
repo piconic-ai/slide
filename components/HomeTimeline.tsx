@@ -55,7 +55,7 @@ interface HomeTimelineProps {
    */
   active?: boolean
   /**
-   * The carousels' people and communities, for the "all" timeline: while
+   * The carousel data, for the "all" timeline: while
    * they are on their way the timeline waits, so the slides are drawn once
    * with the carousels among them. Null when they could not be read.
    */
@@ -198,6 +198,8 @@ export function HomeTimeline(props: HomeTimelineProps) {
     ...shown().added.flatMap((added) => added.cards),
   ])
   const present = createMemo(() => ({
+    gatherings:
+      props.scope === 'all' && (props.discover?.gatherings?.length ?? 0) > 0,
     people: props.scope === 'all' && (props.discover?.people.length ?? 0) > 0,
     communities:
       props.scope === 'all' && (props.discover?.communities.length ?? 0) > 0,
@@ -338,9 +340,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
                 <HomeCarousel
                   lang={props.lang}
                   kind={item.carousel}
-                  signedIn={props.discover?.signedIn === true}
-                  people={props.discover?.people}
-                  communities={props.discover?.communities}
+                  discover={props.discover}
                   onFollowChange={props.onFollowChange}
                 />
               </li>

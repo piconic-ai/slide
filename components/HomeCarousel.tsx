@@ -7,10 +7,7 @@ import {
   type FollowKind,
 } from '../src/site/home-follow'
 import { HOME_SIGN_IN_PATH } from '../src/site/home-shape'
-import type {
-  DiscoverCommunity,
-  DiscoverPerson,
-} from '../src/site/home-discover'
+import type { HomeDiscover } from '../src/site/home-discover'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import type { CarouselKind } from '../src/site/home-timeline'
@@ -18,11 +15,7 @@ import type { CarouselKind } from '../src/site/home-timeline'
 interface HomeCarouselProps {
   lang: Lang
   kind: CarouselKind
-  signedIn: boolean
-  /** The people of the "people" carousel. */
-  people?: readonly DiscoverPerson[]
-  /** The communities of the "communities" carousel. */
-  communities?: readonly DiscoverCommunity[]
+  discover?: HomeDiscover | null
   /** Called after a follow or an unfollow was saved (F44-AC26). */
   onFollowChange?: () => void
 }
@@ -38,11 +31,8 @@ const slide = (kind: CarouselKind, by: number) => {
 }
 
 /**
- * One carousel of the timeline (F44-AC15): the people who registered most
- * recently, or the communities made most recently, each with a follow
- * button. A card carries a name and what leads to its page, and nothing that
- * counts (F44-AC19, F44-AC20). The track slides sideways; the arrows are
- * for wider screens (F44-AC23).
+ * The discovery row between slides. Every card opens its page; people
+ * and communities can also be followed in place.
  */
 export function HomeCarousel(props: HomeCarouselProps) {
   // The keys (`kind:handle`) of the cards whose button has followed, and the
@@ -78,8 +68,6 @@ export function HomeCarousel(props: HomeCarouselProps) {
       setPending(null)
     }
   }
-  const heading =
-    props.kind === 'people' ? t.carouselPeople : t.carouselCommunities
   return (
     <section
       className="timeline-carousel-body"
@@ -87,7 +75,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
     >
       <div className="carousel-head">
         <h2 className="carousel-title" id={`${trackId(props.kind)}-title`}>
-          {heading}
+          {t.carouselTitles[props.kind]}
         </h2>
         <button
           type="button"
@@ -130,9 +118,39 @@ export function HomeCarousel(props: HomeCarouselProps) {
           </span>
         </button>
       </div>
-      {props.kind === 'people' ? (
+      {props.kind === 'gatherings' ? (
+        <ul className="carousel-track" id={trackId('gatherings')}>
+          {(props.discover?.gatherings ?? []).map((gathering) => (
+            <li
+              key={gathering.href}
+              className="carousel-card carousel-card-gathering"
+            >
+              <a
+                className="carousel-card-body gathering-link"
+                href={gathering.href}
+              >
+                <strong className="gathering-title">{gathering.title}</strong>
+                <span className="carousel-sub">
+                  {gathering.communityName
+                    ? `${gathering.communityName} · `
+                    : ''}
+                  {t.gatheringSlideCount(gathering.slideCount)}
+                </span>
+                <ul className="gathering-samples">
+                  {gathering.sampleTitles.map((title, index) => (
+                    <li key={index}>{title}</li>
+                  ))}
+                </ul>
+                <span className="gathering-open">
+                  {t.openGathering} <span aria-hidden="true">→</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : props.kind === 'people' ? (
         <ul className="carousel-track" id={trackId('people')}>
-          {(props.people ?? []).map((person) => (
+          {(props.discover?.people ?? []).map((person) => (
             <li key={person.handle} className="carousel-card">
               <div className="carousel-card-body">
                 <a className="carousel-card-link" href={person.href}>
@@ -156,7 +174,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
                     <span className="carousel-sub">@{person.handle}</span>
                   </span>
                 </a>
-                {props.signedIn ? (
+                {props.discover?.signedIn ? (
                   <span className="follow-form">
                     <button
                       type="button"
@@ -202,7 +220,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
         </ul>
       ) : (
         <ul className="carousel-track" id={trackId('communities')}>
-          {(props.communities ?? []).map((community) => (
+          {(props.discover?.communities ?? []).map((community) => (
             <li
               key={community.handle}
               className="carousel-card carousel-card-community"
@@ -230,7 +248,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
                   </span>
                 </a>
                 <p className="carousel-description">{community.description}</p>
-                {props.signedIn ? (
+                {props.discover?.signedIn ? (
                   <span className="follow-form">
                     <button
                       type="button"

@@ -9,6 +9,7 @@ import {
   toFollowingDecks,
   type HomeDiscover,
 } from './home-discover'
+import { listNewGatherings } from './home-gatherings-store'
 import { parseDeckPage } from './home-more-query'
 import { HOME_CAROUSEL_SHOWN, HOME_TIMELINE_FIRST } from './home-timeline'
 import { listFollowingSlides, listNewPeople } from './home-timeline-store'
@@ -57,16 +58,18 @@ homeTimelineRoutes.get('/api/home/discover', async (c) => {
     viewer === null ? 'public, max-age=60' : 'private, no-store',
   )
   c.header('Vary', 'Cookie', { append: true })
-  const [people, communities] = await Promise.all([
+  const [people, communities, gatherings] = await Promise.all([
     listNewPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
     listNewCommunities(c.env.DB, {
       limit: HOME_CAROUSEL_SHOWN,
       offset: 0,
       notFollowedBy: viewer,
     }),
+    listNewGatherings(c.env.DB, viewer, HOME_CAROUSEL_SHOWN),
   ])
   const answer: HomeDiscover = {
     signedIn: viewer !== null,
+    gatherings,
     people: people.map(toDiscoverPerson),
     communities: communities.map(toDiscoverCommunity),
   }

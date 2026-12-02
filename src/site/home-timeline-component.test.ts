@@ -71,6 +71,16 @@ describe('HomeTimeline', () => {
 describe('HomeCarousel', () => {
   const tree = compile('HomeCarousel')
 
+  test('F44-AC34: Given a gathering card, When compiled, Then its title and slide samples share one link to the collection', () => {
+    const link = tree
+      .findAll({ tag: 'a' })
+      .find((node) => node.classes.includes('gathering-link'))
+    expect(link?.props.href).toBeDefined()
+    expect(link?.find({ tag: 'strong' })).toBeDefined()
+    expect(link?.find({ tag: 'ul' })?.find({ tag: 'li' })).toBeDefined()
+    expect(link?.findAll({ tag: 'button' })).toEqual([])
+  })
+
   test('F44-AC21, F44-AC22: Given the carousel, When compiled, Then a card has a follow button pressed by a click, and a link that asks a visitor for the sign-in', () => {
     expect(tree.errors).toEqual([])
     const buttons = tree

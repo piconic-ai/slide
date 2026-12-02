@@ -111,12 +111,9 @@ const storedPostUrl = sql`${externalTalks.presenter_post_url}`.mapWith(
   externalHttpUrl,
 )
 
-export async function listMeetingTalks(
-  database: D1Database,
-  meetingUrl: string,
-) {
+function meetingRows(database: D1Database, meetingUrl: string) {
   const { page, key, visible } = externalMeeting(database, meetingUrl)
-  const rows = await drizzle(database)
+  return drizzle(database)
     .select({
       key,
       playerUrl: externalTalks.player_url,
@@ -127,13 +124,39 @@ export async function listMeetingTalks(
       title: externalTalks.title,
       presenter: externalTalks.presenter,
       presenterPostUrl: storedPostUrl,
+      createdAt: externalTalks.created_at,
     })
     .from(page)
     .crossJoin(externalTalks)
     .where(visible)
     .orderBy(externalTalks.created_at, externalTalks.id)
-    .all()
-  return rows.filter(readableMeetingTalk)
+}
+
+export async function listMeetingTalks(
+  database: D1Database,
+  meetingUrl: string,
+) {
+  return (await meetingRows(database, meetingUrl).all()).filter(
+    readableMeetingTalk,
+  )
+}
+
+/** Read the same visible rows as the gathering pages in a single D1 round trip. */
+export async function listMeetingTalksByPage(
+  database: D1Database,
+  pages: readonly string[],
+) {
+  const [first, ...rest] = pages
+  const result = new Map<string, MeetingTalk[]>()
+  if (!first) return result
+  const rows = await drizzle(database).batch([
+    meetingRows(database, first),
+    ...rest.map((page) => meetingRows(database, page)),
+  ])
+  rows.forEach((talks, i) =>
+    result.set(pages[i]!, talks.filter(readableMeetingTalk)),
+  )
+  return result
 }
 
 function managedMeetingRows(

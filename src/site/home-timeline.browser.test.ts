@@ -237,6 +237,33 @@ test('F44-AC15, F44-AC16: Given twelve slides, people and a community, When the 
   await page.close()
 })
 
+test('F44-AC15, F44-AC34: Given a gathering with two talks, When the reader opens its card after the second slide, Then they reach the page listing both talks', async () => {
+  await seedDecks(3)
+  const url = 'https://yapcjapan.org/2026tokyo'
+  for (const index of [0, 1])
+    await seedTalkLink(database, {
+      deckId: `deck-${OWNER_ID}-${index}`,
+      url,
+      title: 'YAPC::Tokyo 2026',
+    })
+  const page = await openTop({ width: 375 })
+  const card = panel(page).getByRole('link', { name: /YAPC::Tokyo 2026/ })
+  await card.waitFor(POLL)
+  expect((await order(page)).slice(0, 4)).toEqual([
+    'deck',
+    'deck',
+    'home-carousel-gatherings',
+    'deck',
+  ])
+  expect(await card.innerText()).toContain('Talk 0')
+  expect(await card.innerText()).toContain('Talk 1')
+  expect(await card.getAttribute('href')).toBe('/link/yapcjapan.org/2026tokyo')
+  await card.click()
+  await page.getByRole('heading', { name: 'YAPC::Tokyo 2026' }).waitFor(POLL)
+  expect(new URL(page.url()).pathname).toBe('/link/yapcjapan.org/2026tokyo')
+  await page.close()
+})
+
 test('F44-AC15: Given three slides, When the top opens, Then the carousels stand after the last slide, people first', async () => {
   await seedDecks(3)
   const page = await openTop()
@@ -337,7 +364,10 @@ test('F44-AC18, F44-AC20, F44-AC21: Given a community Alice does not follow, Whe
     creator: BOB,
   })
   const page = await openTop({ cookie: owner })
-  const card = panel(page).locator('.carousel-card', { hasText: 'Kanagawa.pm' })
+  const card = panel(page).locator(
+    '#home-carousel-communities .carousel-card',
+    { hasText: 'Kanagawa.pm' },
+  )
   await card.getByRole('button', { name: 'Kanagawa.pm をフォローする' }).click()
   await card
     .getByRole('button', { name: 'Kanagawa.pm のフォローを解除する' })
@@ -466,9 +496,12 @@ test('F44-AC7, F44-AC26: Given Alice follows Bob, whose talk is in a community s
   expect(await card.locator('.card-source').count()).toBe(0)
 
   await page.getByRole('tab', { name: 'すべて' }).click()
-  const community = panel(page).locator('.carousel-card', {
-    hasText: 'Kanagawa.pm',
-  })
+  const community = panel(page).locator(
+    '#home-carousel-communities .carousel-card',
+    {
+      hasText: 'Kanagawa.pm',
+    },
+  )
   await community
     .getByRole('button', { name: 'Kanagawa.pm をフォローする' })
     .click()
@@ -576,7 +609,10 @@ test('F44-AC26: Given Alice follows nobody, When she follows a community in the 
     url: 'https://kanagawapm.connpass.com/event/1/',
   })
   const page = await openTop({ cookie: owner })
-  const card = panel(page).locator('.carousel-card', { hasText: 'Kanagawa.pm' })
+  const card = panel(page).locator(
+    '#home-carousel-communities .carousel-card',
+    { hasText: 'Kanagawa.pm' },
+  )
   await card.getByRole('button', { name: 'Kanagawa.pm をフォローする' }).click()
   await card
     .getByRole('button', { name: 'Kanagawa.pm のフォローを解除する' })
