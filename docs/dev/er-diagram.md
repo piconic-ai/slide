@@ -34,6 +34,7 @@ erDiagram
     community_feed_events
     community_follows
     community_links
+    community_moderators
     content_sessions
     decks
     deployments
@@ -79,6 +80,8 @@ erDiagram
     community_links ||--o{ community_feed_events : "link_id"
     communities ||--o{ community_follows : "community_id"
     communities ||--o{ community_links : "community_id"
+    accounts ||--o{ community_moderators : "user_id"
+    communities ||--o{ community_moderators : "community_id"
     deployments ||--o{ content_sessions : "deployment_id"
     deployments |o--o{ decks : "resume_deployment_id"
     deployments |o--o{ decks : "public_deployment_id"
@@ -488,9 +491,9 @@ erDiagram
 
 ## コミュニティ
 
-コミュニティ、その管理者、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。
+コミュニティ、その管理者とモデレーター、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。
 
-表: `communities`、`community_admins`、`external_talks`、`community_links`、`community_feed_events`、`community_follows`
+表: `communities`、`community_admins`、`community_moderators`、`external_talks`、`community_links`、`community_feed_events`、`community_follows`
 
 ```mermaid
 erDiagram
@@ -527,6 +530,11 @@ erDiagram
         TEXT host "CHECK"
         INTEGER created_at
     }
+    community_moderators {
+        INTEGER community_id PK, FK
+        TEXT user_id PK, FK
+        INTEGER added_at
+    }
     external_talks {
         INTEGER id PK
         INTEGER community_id FK
@@ -542,10 +550,13 @@ erDiagram
         INTEGER hidden_at
         TEXT presenter_post_url
     }
+    accounts
     communities ||--o{ community_admins : "community_id"
     community_links ||--o{ community_feed_events : "link_id"
     communities ||--o{ community_follows : "community_id"
     communities ||--o{ community_links : "community_id"
+    accounts ||--o{ community_moderators : "user_id"
+    communities ||--o{ community_moderators : "community_id"
     communities ||--o{ external_talks : "community_id"
 ```
 

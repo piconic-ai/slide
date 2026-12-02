@@ -840,7 +840,7 @@ export const communities = sqliteTable(
   ],
 )
 
-/** External slides collected by community administrators for a link page. */
+/** External slides curated for a community’s link page. */
 export const externalTalks = sqliteTable(
   'external_talks',
   {
@@ -882,6 +882,24 @@ export const communityAdmins = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.community_id, table.user_id] }),
     index('community_admins_user').on(table.user_id),
+  ],
+)
+
+/** The people appointed to curate a community’s external slides. */
+export const communityModerators = sqliteTable(
+  'community_moderators',
+  {
+    community_id: integer()
+      .notNull()
+      .references(() => communities.id, { onDelete: 'cascade' }),
+    user_id: text()
+      .notNull()
+      .references(() => accounts.user_id, { onDelete: 'cascade' }),
+    added_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.community_id, table.user_id] }),
+    index('community_moderators_user').on(table.user_id),
   ],
 )
 

@@ -80,10 +80,11 @@ export const DOMAINS = [
     id: 'communities',
     title: 'コミュニティ',
     summary:
-      'コミュニティ、その管理者、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。',
+      'コミュニティ、その管理者とモデレーター、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。',
     tables: [
       'communities',
       'community_admins',
+      'community_moderators',
       'external_talks',
       'community_links',
       'community_feed_events',
