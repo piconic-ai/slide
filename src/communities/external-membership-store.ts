@@ -1,5 +1,7 @@
 import { and, isNull, sql, type SQL, type AnyColumn } from 'drizzle-orm'
 import {
+  decks,
+  deployments,
   communityLinks,
   communityFeedEvents,
   relatedLinks,
@@ -8,6 +10,7 @@ import {
   externalTalks,
   lumaEventAliases,
 } from '../db/schema'
+import { notHidden } from '../publication/takedown-store'
 import { inCommunity, onPublicDeck } from './store'
 
 // The stored meeting URL is a serialized HTTP(S) URL without credentials.
@@ -46,6 +49,12 @@ END`
 export const visibleStoredTalk = (key: SQL<string>) =>
   and(
     isNull(externalTalks.hidden_at),
+    sql`(${externalTalks.linked_deck_id} IS NULL OR EXISTS (
+      SELECT 1 FROM ${decks} JOIN ${deployments}
+        ON ${deployments.id} = ${decks.public_deployment_id}
+        AND ${deployments.deck_id} = ${decks.id} AND ${deployments.state} = 'ready'
+      WHERE ${decks.id} = ${externalTalks.linked_deck_id} AND ${notHidden}
+    ))`,
     meetingInCommunity(
       externalTalks.community_id,
       meetingHost,

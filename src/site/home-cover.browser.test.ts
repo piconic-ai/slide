@@ -249,7 +249,7 @@ test('F44-AC11: Given decks with covers, When the top page draws their cards, Th
   for (const [index, name] of ['Talk', 'Pictured'].entries()) {
     const card = cards.nth(index)
     await expect
-      .poll(() => drawnWidth(card.locator('.deck-cover img')), SETTLE)
+      .poll(() => drawnWidth(card.locator('.deck-cover [data-cover]')), SETTLE)
       .toBe(2)
     expect(await card.locator('.deck-cover-name').textContent()).toBe(name)
     // The images of a card, by the element each stands in.

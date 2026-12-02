@@ -131,7 +131,9 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   expect(response.headers.get('X-Robots-Tag')).toBeNull()
   expect(response.headers.get('Link')).toBeNull()
   const body = await flat(response)
-  expect(body).toContain('<span class="deck-name">Owner talk</span>')
+  expect(body).toContain(
+    '<span class="deck-cover-name" aria-hidden="true">Owner talk</span>',
+  )
   expect(body).toContain('href="https://kanagawapm.connpass.com/event/410635/"')
   // F45-AC34: the switch comes back to this page.
   expect(body).toContain(
@@ -149,7 +151,7 @@ test('F45-AC40: Given an event whose only slide is a draft, and an address no on
     const body = await flat(response)
     expect(body).toContain('<h1>この URL の集まりは、まだありません</h1>')
     expect(body).toContain('スライドの関連リンクにこの URL を足すと')
-    expect(body).not.toContain('class="deck-name"')
+    expect(body).not.toContain('class="deck-cover-name"')
   }
   const english = await flat(
     await open('/link/example.com/nobody', { 'Accept-Language': 'en' }),
@@ -296,15 +298,23 @@ test('F45-AC35: Given events of another site kept with and without www., When th
   const withWww = await open('/link/www.example.com/conf')
   expect(withWww.status).toBe(200)
   const withBody = await flat(withWww)
-  expect(withBody).toContain('<span class="deck-name">with-www</span>')
-  expect(withBody).not.toContain('<span class="deck-name">without</span>')
+  expect(withBody).toContain(
+    '<span class="deck-cover-name" aria-hidden="true">with-www</span>',
+  )
+  expect(withBody).not.toContain(
+    '<span class="deck-cover-name" aria-hidden="true">without</span>',
+  )
   // The language switch comes back to this page, not to the other event's.
   expect(withBody).toContain(
     `/link?to=${encodeURIComponent('/link/www.example.com/conf')}`,
   )
   const without = await flat(await open('/link/example.com/conf'))
-  expect(without).toContain('<span class="deck-name">without</span>')
-  expect(without).not.toContain('<span class="deck-name">with-www</span>')
+  expect(without).toContain(
+    '<span class="deck-cover-name" aria-hidden="true">without</span>',
+  )
+  expect(without).not.toContain(
+    '<span class="deck-cover-name" aria-hidden="true">with-www</span>',
+  )
   const written = await open('/link/https://WWW.example.com/conf/?utm_source=x')
   expect(written.status).toBe(301)
   expect(written.headers.get('Location')).toBe('/link/www.example.com/conf')
@@ -341,8 +351,12 @@ test('F45-AC15: Given events of another site kept with and without www. by two a
   expect(hidden.status).toBe(200)
   expect(hidden.headers.get('Location')).toBeNull()
   const hiddenBody = await flat(hidden)
-  expect(hiddenBody).not.toContain('<span class="deck-name">with-www</span>')
-  expect(hiddenBody).not.toContain('<span class="deck-name">without</span>')
+  expect(hiddenBody).not.toContain(
+    '<span class="deck-cover-name" aria-hidden="true">with-www</span>',
+  )
+  expect(hiddenBody).not.toContain(
+    '<span class="deck-cover-name" aria-hidden="true">without</span>',
+  )
   // The language switch goes back to the event's own address.
   expect(hiddenBody).toContain(encodeURIComponent('/link/www.example.com/conf'))
   expect(hiddenBody).not.toContain(encodeURIComponent('/link/example.com/conf'))
@@ -358,7 +372,9 @@ test('F45-AC15: Given events of another site kept with and without www. by two a
   )
   const other = await open('/link/www.example.com/conf')
   expect(other.status).toBe(200)
-  expect(await flat(other)).toContain('<span class="deck-name">with-www</span>')
+  expect(await flat(other)).toContain(
+    '<span class="deck-cover-name" aria-hidden="true">with-www</span>',
+  )
 })
 
 test('F45-AC40: Given an event of another site kept with www. whose only slide is a draft, When the www. path opens, Then it moves like an address no one wrote', async () => {
@@ -400,7 +416,9 @@ test.each([
     await seedEventOfAnotherSite('talk', url)
     const page = await open(path)
     expect(page.status).toBe(200)
-    expect(await flat(page)).toContain('<span class="deck-name">talk</span>')
+    expect(await flat(page)).toContain(
+      '<span class="deck-cover-name" aria-hidden="true">talk</span>',
+    )
     const written = await open(`/link/${url}/`)
     expect(written.status).toBe(301)
     expect(written.headers.get('Location')).toBe(path)

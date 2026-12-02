@@ -33,30 +33,13 @@ describe('HomeTimeline', () => {
     expect(note?.find({ tag: 'button' })?.events).toContain('click')
   })
 
-  test('F44-AC11: Given a slide card, When compiled, Then the link to the viewer is a link with a name and no sentence', () => {
-    const open = tree
+  test('F44-AC27: Given a compact slide card, When compiled, Then its cover is a labelled link to the viewer', () => {
+    const cover = compile('CompactSlideCover')
       .findAll({ tag: 'a' })
-      .find((node) => node.classes.includes('icon-link'))
-    expect(open?.aria.label).toBeDefined()
-    expect(open?.props.href).toBeDefined()
-  })
-
-  test('F44-AC27: Given a slide card, When compiled, Then its cover is a button with a name that is pressed by a click, and the frame of the slides has a title', () => {
-    const cover = tree
-      .findAll({ tag: 'button' })
-      .find((node) => node.classes.includes('card-cover-play'))
-    expect(cover?.props.type).toBe('button')
+      .find((node) => node.classes.includes('compact-slide'))
     expect(cover?.aria.label).toBeDefined()
-    expect(cover?.events).toContain('click')
-    // The viewer is reached by the title and the icon, not by the cover.
-    expect(
-      tree
-        .findAll({ tag: 'a' })
-        .filter((node) => node.classes.includes('card-cover')),
-    ).toEqual([])
-    const frame = tree.findAll({ tag: 'iframe' })
-    expect(frame).toHaveLength(1)
-    expect(frame[0]?.props.title).toBeDefined()
+    expect(cover?.props.href).toBeDefined()
+    expect(tree.findAll({ tag: 'iframe' })).toEqual([])
   })
 
   test('F44-AC25: Given the timeline, When compiled, Then nothing but a press loads more: no scroll or intersection handler stands in it', () => {

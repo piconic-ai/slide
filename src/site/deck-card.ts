@@ -1,3 +1,6 @@
+import { pageShotPath } from '../covers/shot'
+import { CompactSlideCover } from '../../components/CompactSlideCover'
+import { jsx } from 'hono/jsx'
 import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 
@@ -41,3 +44,29 @@ export const deckCard = (
     </a>
     ${meta ? html`<p class="card-meta">${meta}</p>` : ''}
   </li>`
+
+export function compactDeckCard(
+  deck: Readonly<{
+    name: string
+    href: string
+    coverUrl: string | null
+    deploymentId: string
+    authorHref: string
+    handle: string
+  }>,
+  action: Html | string = '',
+) {
+  return html`<li class="deck-card">
+    ${jsx(CompactSlideCover, {
+      href: deck.href,
+      name: deck.name,
+      coverUrl: deck.coverUrl,
+      previewPages: deck.coverUrl
+        ? [2, 3].map((page) => pageShotPath(deck.deploymentId, page))
+        : undefined,
+    })}
+    <p class="card-meta">
+      <a href="${deck.authorHref}">@${deck.handle}</a> ${action}
+    </p>
+  </li>`
+}

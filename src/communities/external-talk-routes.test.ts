@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import {
+  decks,
   externalTalks,
   communityAdmins,
   communityModerators,
@@ -537,7 +538,7 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
   })
   const html = await (await get('/link/connpass.com/event/123')).text()
   const heading = html.match(
-    /<header[^>]*>\s*<h2 id="external-talks">[\s\S]*?<\/header>/u,
+    /<header[^>]*>\s*<h2 id="event-talks">[\s\S]*?<\/header>/u,
   )?.[0]
   expect(heading).toBeDefined()
   for (const [id, name] of [
@@ -547,7 +548,7 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     expect(html).toContain(
       '/communities/' + id + '/external-talks/new?meetingUrl=',
     )
-    expect(heading).toContain('外部のスライドを足す (' + name + ')')
+    expect(heading).toContain('スライドを足す (' + name + ')')
   }
 })
 
@@ -1343,4 +1344,35 @@ test('F46-AC32: Given a gathering containing only one external slide, When the a
   expect(removed.status).toBe(303)
   expect(removed.headers.get('Location')).toBe('/@team')
   expect((await get('/link/connpass.com/event/123')).status).toBe(404)
+})
+
+test('F46-AC41: Given a public deck by another author, When a manager links it by URL, Then both lists show it once and it disappears when unpublished', async () => {
+  await seedPublic(database, 'curated-native', 200, 'Public deck', '2')
+  const url = TEST_ORIGIN + '/@bob/curated-native/2'
+  expect(
+    (await post({ url, title: '', presenterPostUrl: 'invalid' })).status,
+  ).toBe(303)
+  const stored = (await db.select().from(externalTalks).get())!
+  expect(stored.linked_deck_id).toBe('curated-native')
+  expect(stored.presenter_post_url).toBeNull()
+  expect(
+    (await post({ url: TEST_ORIGIN + '/@bob/curated-native', title: '' }))
+      .status,
+  ).toBe(409)
+  for (const surface of ['/@team', '/link/connpass.com/event/123']) {
+    const body = await (await get(surface, '')).text()
+    expect(body).toContain('/@bob/curated-native')
+    expect(body).not.toContain('class="link-row external-talk-row"')
+  }
+  const listing = await (await get('/link/connpass.com/event/123')).text()
+  expect(listing).toContain('/remove?')
+  await db
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'curated-native'))
+  expect((await post({ url, title: '' })).status).toBe(400)
+  expect(await (await get('/@team', '')).text()).not.toContain(
+    '/@bob/curated-native',
+  )
+  expect((await get('/link/connpass.com/event/123', '')).status).toBe(404)
 })

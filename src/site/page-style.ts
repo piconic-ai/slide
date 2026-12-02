@@ -1050,6 +1050,20 @@ export const pageStyle = html`<style>
     border: 0;
     padding: 0;
   }
+  .compact-slide {
+    display: block;
+  }
+  .deck-cover > img[data-preview-image] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--background);
+  }
+  .deck-cover > img[data-preview-image][hidden] {
+    display: none;
+  }
   .deck-cover {
     position: relative;
     display: block;

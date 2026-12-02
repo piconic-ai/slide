@@ -1,3 +1,4 @@
+import { pageShotPath } from '../covers/shot'
 import { coverUrl } from './cover'
 import { deckName } from './list-pages'
 import { profilePath, sharePath } from './path'
@@ -17,6 +18,7 @@ export type RecentDeck = Readonly<{
   publishedAt: string
   /** The cover image; without one the card shows the name alone. */
   coverUrl: string | null
+  previewPages?: readonly string[]
   /** How many decks cite it, as the reader may see them; 0 shows nothing. */
   citedBy: number
 }>
@@ -40,5 +42,12 @@ export const toRecentDeck = (
   coverUrl: contentBase
     ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
     : null,
+  ...(contentBase
+    ? {
+        previewPages: [2, 3].map((page) =>
+          pageShotPath(deck.deploymentId, page),
+        ),
+      }
+    : {}),
   citedBy,
 })

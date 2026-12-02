@@ -14,6 +14,7 @@ const externalRow = z.object({
   id: z.number().int().positive(),
   managedCommunityId: z.number().nullable(),
   playerUrl: z.string().nullable(),
+  linkedDeckId: z.string().nullable(),
   meetingUrl: z.string(),
   url: z.string(),
   title: z.string(),
@@ -45,7 +46,7 @@ export async function communityExternalTalks(
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
     SELECT ${communityTalkKey} AS key, external_talks.id, CASE WHEN ${mayManageExternalTalks(externalTalks.community_id, viewer)} THEN external_talks.community_id END AS managedCommunityId, external_talks.player_url AS playerUrl,
-      external_talks.meeting_url AS meetingUrl, external_talks.url,
+      external_talks.linked_deck_id AS linkedDeckId, external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.presenter_post_url AS presenterPostUrl, external_talks.created_at AS createdAt
     FROM external_talks
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key

@@ -48,6 +48,7 @@ export type CommunityLink = NamedEvent &
     firstLinkHost: string | null
     talks: readonly CommunityTalk[]
     externalTalks: readonly (ExternalTalkRow & {
+      linkedDeckId: string | null
       key: string
       meetingUrl: string
       managedCommunityId: number | null

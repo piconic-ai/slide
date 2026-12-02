@@ -4,7 +4,9 @@ import { renderPage } from '../decks/pages'
 import { gatheringReturnPath } from '../links/link-address'
 import { readLinkPage } from '../links/link-page-resolution-store'
 import { readPublicExternalTalk } from './public-external-talk-store'
-import { parseSharePath, profilePath } from '../share/path'
+import { readSharedDeployment } from '../share/store'
+import { localDeckPath } from './linked-deck-url'
+import { parseSharePath, profilePath, sharePath } from '../share/path'
 import { langOf } from '../site/lang'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
@@ -87,6 +89,15 @@ externalTalkRoutes.get(path, (c) => {
   )
 })
 
+externalTalkRoutes.get(path + '/preview', async (c) => {
+  const local = localDeckPath(c.req.query('url') ?? '', c.env.PUBLIC_ORIGIN)
+  if (local?.kind !== 'deck' && local?.kind !== 'page') return c.notFound()
+  const deck = await readSharedDeployment(c.env.DB, local.handle, local.slug)
+  if (!deck) return c.notFound()
+  c.header('Cache-Control', 'no-store')
+  return c.json({ title: deck.title ?? local.slug, author: local.handle })
+})
+
 externalTalkRoutes.post(path, csrf(), async (c) => {
   const { community, owner } = c.get('editor')
   const body = await c.req.parseBody()
@@ -98,14 +109,36 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     presenterPostUrl: valueOf(body, 'presenterPostUrl'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
-  const result = await addExternalTalk(c.env.DB, {
-    ...fields,
-    fromGathered,
-    communityId: community.id,
-    playerUrl: null,
-    addedBy: owner.userId,
-    now: Math.floor(Date.now() / 1000),
-  })
+  const local = localDeckPath(fields.url, c.env.PUBLIC_ORIGIN)
+  const shared =
+    local?.kind === 'deck' || local?.kind === 'page'
+      ? await readSharedDeployment(c.env.DB, local.handle, local.slug)
+      : null
+  const input =
+    local && shared && (local.kind === 'deck' || local.kind === 'page')
+      ? {
+          ...fields,
+          url: new URL(
+            sharePath(local.handle, local.slug),
+            c.env.PUBLIC_ORIGIN ?? c.req.url,
+          ).href,
+          title: (shared.title || local.slug).slice(0, 100),
+          presenter: '',
+          presenterPostUrl: '',
+        }
+      : fields
+  const result =
+    local && !shared
+      ? { kind: 'unavailable' as const }
+      : await addExternalTalk(c.env.DB, {
+          ...input,
+          linkedDeckId: shared?.deckId,
+          fromGathered,
+          communityId: community.id,
+          playerUrl: null,
+          addedBy: owner.userId,
+          now: Math.floor(Date.now() / 1000),
+        })
   const lang = langOf(c)
   if (result.kind === 'forbidden') return c.notFound()
   const returnTo = addReturnPath(c)
@@ -141,8 +174,9 @@ externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
   if (talkId === null) return c.notFound()
   const { community, owner } = c.get('editor')
   const target = { communityId: community.id, userId: owner.userId, talkId }
-  const talk = await readPublicExternalTalk(c.env.DB, talkId)
+  const talk = await readPublicExternalTalk(c.env.DB, talkId, true)
   if (!talk || talk.communityId !== community.id) return c.notFound()
+  if (talk.linkedDeckId && c.req.path.endsWith('/edit')) return c.notFound()
   c.set('target', target)
   c.set('talk', talk)
   return next()
