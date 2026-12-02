@@ -5,6 +5,7 @@ import {
   frameSource,
   headerEndpoints,
   htmlEndpoints,
+  openGraphImage,
   xmlFrameSource,
   publicAddress,
   publicEmbedUrl,
@@ -158,13 +159,11 @@ async function advertisedPlayer(
   )
 }
 
-async function discover(
-  slideUrl: string,
+function publicResources(
   publicOrigin: string,
   contentOrigin: string,
   network: DiscoveryNetwork,
   signal: AbortSignal,
-  progress: DiscoveryProgress,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
@@ -204,6 +203,68 @@ async function discover(
       if (!location.includes('#')) next += url.href.slice(requestUrl.length)
     }
   }
+  return { destination, get }
+}
+
+export async function discoverExternalCover(
+  slideUrl: string,
+  publicOrigin: string,
+  contentOrigin: string,
+  network: DiscoveryNetwork = internet,
+): Promise<string | null> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS)
+  const { get, destination } = publicResources(
+    publicOrigin,
+    contentOrigin,
+    network,
+    signal,
+  )
+  async function load() {
+    const { url, response } = await get(
+      slideUrl,
+      'text/html, application/xhtml+xml',
+    )
+    const type = response.headers
+      .get('Content-Type')
+      ?.split(';')[0]
+      .trim()
+      .toLowerCase()
+    if (type !== 'text/html' && type !== 'application/xhtml+xml') {
+      await response.body?.cancel()
+      return null
+    }
+    const image = openGraphImage(
+      await readText(response, MAX_HTML, true),
+      url.href,
+    )
+    return image ? (await destination(image)).href : null
+  }
+  try {
+    return await Promise.race([
+      load(),
+      new Promise<null>((resolve) =>
+        signal.addEventListener('abort', () => resolve(null), { once: true }),
+      ),
+    ])
+  } catch {
+    return null
+  }
+}
+
+async function discover(
+  slideUrl: string,
+  publicOrigin: string,
+  contentOrigin: string,
+  network: DiscoveryNetwork,
+  signal: AbortSignal,
+  progress: DiscoveryProgress,
+) {
+  const { destination, get } = publicResources(
+    publicOrigin,
+    contentOrigin,
+    network,
+    signal,
+  )
   const page = await get(slideUrl, 'text/html, application/xhtml+xml')
   const type = page.response.headers
     .get('Content-Type')

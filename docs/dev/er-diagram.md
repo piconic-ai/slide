@@ -551,6 +551,9 @@ erDiagram
         INTEGER hidden_at
         TEXT presenter_post_url
         TEXT linked_deck_id FK
+        TEXT cover_source_url
+        TEXT cover_image_url
+        INTEGER cover_expires_at
     }
     accounts
     decks

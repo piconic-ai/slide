@@ -107,6 +107,9 @@ export async function addExternalTalk(
           hidden_at: sql<null>`NULL`.as('hidden_at'),
           added_by: sql<string>`${input.addedBy}`.as('added_by'),
           created_at: sql<number>`${input.now}`.as('created_at'),
+          cover_source_url: sql<null>`NULL`.as('cover_source_url'),
+          cover_image_url: sql<null>`NULL`.as('cover_image_url'),
+          cover_expires_at: sql<null>`NULL`.as('cover_expires_at'),
           presenter_post_url: sql<
             string | null
           >`${input.presenterPostUrl ?? null}`.as('presenter_post_url'),

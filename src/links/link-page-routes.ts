@@ -167,7 +167,7 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`,
+    policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`,
     width: 'wide',
   })
 }

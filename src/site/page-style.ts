@@ -1935,6 +1935,9 @@ export const pageStyle = html`<style>
   .event-head {
     margin: 0 0 40px;
   }
+  .external-row-cover {
+    width: min(100%, 240px);
+  }
   .event-heading-row {
     display: flex;
     flex-wrap: wrap;

@@ -128,7 +128,7 @@ const externalSection = (view: LinkPageView, lang: Lang) => {
         ${talks.length > 0 && html`<span class="event-talks-count">${t.count(talks.length)}</span>`}
       </h2>
     </header>
-    ${talks.length > 0 && externalTalkRows(talks, lang, view.path)}
+    ${talks.length > 0 && externalTalkRows(talks, lang, view.path, true)}
   </section>`
 }
 

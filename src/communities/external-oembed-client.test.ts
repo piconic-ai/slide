@@ -1,7 +1,10 @@
 import { expect, test, vi } from 'vitest'
 import { resolve4, resolve6 } from 'node:dns/promises'
 vi.mock('node:dns/promises', () => ({ resolve4: vi.fn(), resolve6: vi.fn() }))
-import { discoverExternalPlayer } from './external-oembed-client'
+import {
+  discoverExternalCover,
+  discoverExternalPlayer,
+} from './external-oembed-client'
 
 const publicOrigin = 'https://slide.example'
 const contentOrigin = 'https://content.example'
@@ -450,4 +453,41 @@ test('F46-AC30: Given Reveal markup and a stalled HTTP player, When the deadline
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('F46-AC43: discovery reads the redirected document and returns its cover without downloading the image', async () => {
+  const fetch = vi.fn(async (request: Request) =>
+    request.url === page
+      ? redirect('/new/')
+      : html('<meta property="og:image" content="cover.png">'),
+  )
+  expect(
+    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+      fetch,
+      addresses,
+    }),
+  ).toBe('https://talks.example/new/cover.png')
+  expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
+    page,
+    'https://talks.example/new/',
+  ])
+})
+
+test('F46-AC43: a cover with a non-public destination or a non-HTML document yields no image', async () => {
+  const fetch = async () =>
+    html('<meta property="og:image" content="https://images.example/cover">')
+  const lookup = async (host: string) =>
+    host === 'images.example' ? ['127.0.0.1'] : addresses()
+  expect(
+    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+      fetch,
+      addresses: lookup,
+    }),
+  ).toBeNull()
+  expect(
+    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+      fetch: async () => new Response('text'),
+      addresses,
+    }),
+  ).toBeNull()
 })

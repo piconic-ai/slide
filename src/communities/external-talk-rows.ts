@@ -71,6 +71,7 @@ export const externalTalkRows = (
   talks: readonly ShownExternalTalk[],
   lang: Lang,
   returnTo?: string,
+  showCover = false,
 ) =>
   html`<ul class="link-rows">
     ${talks.map(
@@ -82,6 +83,21 @@ export const externalTalkRows = (
             rel="noopener nofollow ugc"
             ${linkCheckTrigger()}
           >
+            ${
+              showCover &&
+              html`<span class="deck-cover external-row-cover">
+                <span class="deck-cover-name" aria-hidden="true"
+                  >${talk.title}</span
+                >
+                <img
+                  data-cover
+                  src="/covers/external-talk/${talk.id}"
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </span>`
+            }
             <span>${talk.title}</span>
             ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
             <span class="link-row-site">${siteNameOf(talk.url)}</span>

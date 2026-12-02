@@ -496,7 +496,7 @@ test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest
       await get('/link/' + key.slice('https://'.length), '')
     ).text()
     expect(html).toContain('Title for ' + key)
-    expect(html.match(/Title for /gu)).toHaveLength(1)
+    expect(html.match(/class="link-row external-talk-row"/gu)).toHaveLength(1)
   }
   await database.exec(
     "UPDATE decks SET public_deployment_id=NULL WHERE id='event'",
@@ -646,7 +646,8 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       expect(rows).toMatch(/Earlier[\s\S]+First[\s\S]+Second/u)
       expect(rows).toContain('&lt;Presenter&gt;')
       expect(rows).toContain('slides.example</span>')
-      expect(rows).not.toContain('<img')
+      expect(rows.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(3)
+      expect(rows).toContain('referrerpolicy="no-referrer"')
     }
     expect(fetch).not.toHaveBeenCalled()
   } finally {
