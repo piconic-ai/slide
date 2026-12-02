@@ -1935,8 +1935,12 @@ export const pageStyle = html`<style>
   .event-head {
     margin: 0 0 40px;
   }
-  .external-row-cover {
-    width: min(100%, 240px);
+  .deck-card > .more-menu {
+    width: fit-content;
+    margin-inline-start: auto;
+  }
+  .deck-card > .more-menu .menu-items {
+    min-width: min(14em, calc(50vw - 24px));
   }
   .event-heading-row {
     display: flex;

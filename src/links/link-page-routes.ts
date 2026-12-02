@@ -3,10 +3,6 @@ import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
 import { sharePath } from '../share/path'
 import { readViews } from '../communities/event-communities-store'
-import {
-  externalFramePolicy,
-  externalPlayerPath,
-} from '../communities/external-viewer'
 import type { MeetingTalk } from '../communities/external-talk-store'
 import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
@@ -148,11 +144,6 @@ async function shownPage(
             managedCommunityId: managed.has(talk.communityId)
               ? talk.communityId
               : null,
-            player: externalPlayerPath(
-              talk,
-              c.env.PUBLIC_ORIGIN,
-              c.env.CONTENT_ORIGIN,
-            ),
           })),
         addTo,
         community: community
@@ -167,7 +158,7 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`,
+    policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}`,
     width: 'wide',
   })
 }

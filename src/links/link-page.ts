@@ -1,7 +1,8 @@
+import { externalDocumentCard } from '../communities/external-document-card'
 import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
 import {
-  externalTalkRows,
+  externalTalkMenu,
   type ShownExternalTalk,
 } from '../communities/external-talk-rows'
 import {
@@ -10,12 +11,10 @@ import {
 } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
-import { compactDeckCard } from '../site/compact-deck-page'
-import { coverUrl } from '../share/cover'
+import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
 import { linkCheckPrompt, linkCheckTrigger } from '../share/link-check'
-import { profilePath, sharePath } from '../share/path'
 import { coverOf, type Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
 import { headingOf, type NamedEvent } from './link-heading'
@@ -25,16 +24,12 @@ const text = messages({
   ja: {
     cover: (name: string) => `${name} のカバー画像`,
     talks: 'スライド',
-    externalTalks: '外部のスライド',
-    count: (count: number) => `${count} 本`,
     noCommunity: 'このグループのコミュニティはまだありません',
     create: '作る',
   },
   en: {
     cover: (name: string) => `Cover image of ${name}`,
     talks: 'Slides',
-    externalTalks: 'External slides',
-    count: (count: number) => `${count}`,
     noCommunity: 'This group has no community yet',
     create: 'Create',
   },
@@ -50,7 +45,10 @@ export type LinkPageView = Readonly<{
   event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
-  externalTalks: readonly ShownExternalTalk[]
+  externalTalks: readonly Pick<
+    ShownExternalTalk,
+    'id' | 'url' | 'title' | 'managedCommunityId'
+  >[]
   talks: readonly (EventTalk & {
     removeLink?: { communityId: number; id: number }
   })[]
@@ -67,18 +65,6 @@ export type LinkPageView = Readonly<{
     fromGathered: boolean
   }[]
 }>
-
-const cardOf = (talk: EventTalk, contentBase: URL | null) => ({
-  name: talk.title ?? talk.slug,
-  href: sharePath(talk.handle, talk.slug),
-  handle: talk.handle,
-  authorHref: profilePath(talk.handle),
-  publishedAt: talk.publishedAt,
-  coverUrl: contentBase
-    ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-    : null,
-  deploymentId: talk.deploymentId,
-})
 
 /**
  * For an event of a group with no community, the way to make one: only when
@@ -116,21 +102,6 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
           ${logoOf(view.community, 28)}
           <a href="${view.community.href}">${view.community.name}</a>
         </p>`
-
-const externalSection = (view: LinkPageView, lang: Lang) => {
-  const { externalTalks: talks } = view
-  if (talks.length === 0) return ''
-  const t = text[lang]
-  return html`<section class="event-talks" aria-labelledby="external-talks">
-    <header class="external-talks-heading">
-      <h2 id="external-talks">
-        ${t.externalTalks}
-        ${talks.length > 0 && html`<span class="event-talks-count">${t.count(talks.length)}</span>`}
-      </h2>
-    </header>
-    ${talks.length > 0 && externalTalkRows(talks, lang, view.path, true)}
-  </section>`
-}
 
 /**
  * The page of the links to one address: the community it is in, the
@@ -171,7 +142,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
         <ul class="deck-grid" aria-label="${t.talks}">
           ${view.talks.map((talk) =>
             compactDeckCard(
-              cardOf(talk, view.contentBase),
+              compactDeckOf(talk, view.contentBase),
               talk.removeLink
                 ? html`<a
                     href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', view.path)}"
@@ -180,9 +151,15 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
                 : '',
             ),
           )}
+          ${view.externalTalks.map((talk, index) =>
+            externalDocumentCard(
+              talk,
+              externalTalkMenu(talk, lang, view.path),
+              index === 0 ? 'external-talks' : undefined,
+            ),
+          )}
         </ul>
       </section>
-      ${externalSection(view, lang)}
     </div>
     ${linkCheckPrompt(lang)}`
 }

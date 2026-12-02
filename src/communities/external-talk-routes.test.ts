@@ -1,3 +1,4 @@
+import { externalDocumentPath } from './external-document'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
@@ -140,7 +141,7 @@ test('Given a moderator for one community, When curating its listings and then l
 test('F46-AC29: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
   const first = 'https://social.example/@speaker/1'
   const next = 'http://speaker.example/notice'
-  const page = '/link/connpass.com/event/123'
+  const page = externalDocumentPath(fields.url)
   const label = '発表者の投稿を見る ↗'
   expect(
     (await post({ presenterPostUrl: 'https://name:pw@example.org/post' }))
@@ -155,9 +156,9 @@ test('F46-AC29: Given an external slide and its presenter’s post, When an admi
     const link = html.match(
       /<a\b[^>]*href="https:\/\/social\.example\/@speaker\/1"[^>]*>[\s\S]*?<\/a>/u,
     )?.[0]
-    expect(link).toContain(label)
+    expect(link).toContain(surface === page ? '発表者の投稿 ↗' : label)
     expect(link).toContain('data-link-check')
-    expect(link).toContain('rel="noopener nofollow ugc"')
+    expect(link).toContain('nofollow ugc')
   }
   expect((await change(edit, fields, owner)).status).toBe(303)
   expect(
@@ -177,7 +178,7 @@ test('F46-AC29: Given an external slide and its presenter’s post, When an admi
   expect(
     (await change(edit, { ...fields, presenterPostUrl: '' }, owner)).status,
   ).toBe(303)
-  expect(await (await get(page)).text()).not.toContain(label)
+  expect(await (await get(page)).text()).not.toContain(next)
 })
 
 test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, When correcting its URL, title and presenter, Then both listings show the corrections without fetching the slide', async () => {
@@ -245,8 +246,10 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   for (const path of ['/@team', '/link/connpass.com/event/123']) {
     const html = await (await get(path, '')).text()
     expect(html).toContain('&lt;&amp;&gt;')
-    expect(html).toContain('&lt;Speaker&gt;')
-    expect(html).toContain('href="https://other.example/"')
+    if (path === '/@team') {
+      expect(html).toContain('&lt;Speaker&gt;')
+      expect(html).toContain('href="https://other.example/"')
+    } else expect(html).toContain('href="/view/other.example/"')
     expect(html).not.toContain(fields.url)
     expect(html).not.toContain(edit)
   }
@@ -496,7 +499,7 @@ test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest
       await get('/link/' + key.slice('https://'.length), '')
     ).text()
     expect(html).toContain('Title for ' + key)
-    expect(html.match(/class="link-row external-talk-row"/gu)).toHaveLength(1)
+    expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(1)
   }
   await database.exec(
     "UPDATE decks SET public_deployment_id=NULL WHERE id='event'",
@@ -611,12 +614,12 @@ test('F46-AC7 F46-AC8: Given a duplicate URL or a full gathering, When submitted
   ).toContain('100 本')
 })
 
-test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reader opens the page, Then the separate counts and text rows follow the hosted slide in saved order without fetching', async () => {
+test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reader opens the page, Then one grid shows hosted then external covers in saved order without fetching', async () => {
   await seedPublic(database, 'hosted', 100, 'Hosted slide')
   await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
   expect(
     await (await get('/link/connpass.com/event/123', '')).text(),
-  ).not.toContain('id="external-talks"')
+  ).not.toContain('/covers/external-talk/')
   for (const title of ['First', 'Second', 'Earlier']) {
     expect(
       (await post({ title, url: 'https://slides.example/' + title })).status,
@@ -633,19 +636,14 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       const html = await (
         await get('/link/connpass.com/event/123', cookie)
       ).text()
-      expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
-      expect(html).toMatch(
-        /外部のスライド\s*<span class="event-talks-count">3 本/,
+      const rows = html.split('class="deck-grid"')[1].split('</ul>')[0]
+      expect(rows.match(/<li class="deck-card">/g)).toHaveLength(4)
+      expect(rows).toMatch(
+        /Hosted slide[\s\S]+Earlier[\s\S]+First[\s\S]+Second/u,
       )
-      const rows = html
-        .slice(html.indexOf('id="external-talks"'))
-        .split('</section>')[0]!
-      expect(html.indexOf('Hosted slide')).toBeLessThan(
-        html.indexOf('id="external-talks"'),
-      )
-      expect(rows).toMatch(/Earlier[\s\S]+First[\s\S]+Second/u)
-      expect(rows).toContain('&lt;Presenter&gt;')
-      expect(rows).toContain('slides.example</span>')
+      expect(rows).toContain('href="/view/slides.example/First"')
+      expect(rows).not.toContain('&lt;Presenter&gt;')
+      expect(rows).not.toContain('data-external-player=')
       expect(rows.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(3)
       expect(rows).toContain('referrerpolicy="no-referrer"')
     }
@@ -716,9 +714,7 @@ test.each(['unlink', 'delete'])(
       const html = await (await get(page, cookie)).text()
       expect(html).toContain('Hosted slide')
       expect(html).toContain('Other external slide')
-      expect(html).toMatch(
-        /外部のスライド\s*<span class="event-talks-count">1 本/u,
-      )
+      expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(1)
       expect(html).not.toContain('&lt;Talk&gt;')
     }
   },
@@ -759,10 +755,12 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
     expect(res.status).toBe(200)
     const html = (await res.text()).replace(/\s+/gu, ' ')
     expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
-    expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(hosted)
-    expect(html).toContain(
-      '外部のスライド <span class="event-talks-count">' + external + ' 本',
+    expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(
+      hosted + external,
     )
+    expect(
+      html.match(/src="\/covers\/external-talk\/\d+"/gu) ?? [],
+    ).toHaveLength(external)
     return html
   }
   expect(await open(meetingUrl, 0, 2)).toContain('href="/@team"')
@@ -1155,7 +1153,7 @@ test.each(['gathering', 'community'] as const)(
     const gathering = '/link/group.example'
     const tab = '/@team'
     const full = await (await get(gathering, bob)).text()
-    expect(full).toContain('https://slides.example/Delta')
+    expect(full).toContain('/view/slides.example/Delta')
     expect(full).toContain(`href="${path}"`)
     const preview = await (await get(tab, bob)).text()
     expect(preview).toContain(`href="${gathering}#external-talks"`)
@@ -1207,18 +1205,12 @@ test('F46-AC14 F46-AC15: Given a saved Speaker Deck player, When the admin edits
     player_url: player,
   })
   const meeting = await get('/link/connpass.com/event/123', '')
-  expect(
-    meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
-  ).toBe(
-    'https://speakerdeck.com https://www.docswell.com ' +
-      TEST_ORIGIN +
-      '/embed/external-talk/',
+  expect(meeting.headers.get('Content-Security-Policy')).not.toContain(
+    'frame-src',
   )
   const community = await get('/@team', '')
-  expect(
-    community.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
-  ).toBe(
-    meeting.headers.get('Content-Security-Policy')?.split('; frame-src ')[1],
+  expect(community.headers.get('Content-Security-Policy')).toContain(
+    'frame-src https://speakerdeck.com',
   )
   expect(await community.text()).toContain(`data-external-player="${player}"`)
   const next = 'https://speakerdeck.com/person/updated'
@@ -1289,18 +1281,20 @@ test('F46-AC32 F46-AC33: Given four listed slides, When using either list, Then 
     [all, gathering, 4],
     [preview, '/@team', 3],
   ] as const) {
-    expect(html.match(/class="link-row external-talk-row"/gu)).toHaveLength(
-      size,
-    )
-    const markup = html
-      .split('<li class="link-row external-talk-row">')
-      .find((part) => part.includes('href="https://slides.example/Two"'))!
+    const isGathering = source === gathering
+    const cardClass = isGathering ? 'deck-card' : 'link-row external-talk-row'
+    const items = html.split('<li class="' + cardClass + '">').slice(1)
+    expect(items).toHaveLength(size)
+    const href = isGathering
+      ? '/view/slides.example/Two'
+      : 'https://slides.example/Two'
+    const markup = items.find((part) => part.includes('href="' + href + '"'))!
     const menu = markup.split('<details')[1].split('</details>')[0]
     for (const action of ['edit', 'remove'])
       expect(menu).toContain(
         `href="${base}/${action}?returnTo=${encodeURIComponent(source)}"`,
       )
-    expect(markup).toContain('data-external-player=')
+    expect(markup.includes('data-external-player=')).toBe(!isGathering)
     for (const cookie of ['', bob]) {
       const visitor = await (await get(source, cookie)).text()
       expect(visitor).not.toContain(base + '/edit')

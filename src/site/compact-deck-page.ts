@@ -1,3 +1,6 @@
+import { coverUrl } from '../share/cover'
+import { profilePath, sharePath } from '../share/path'
+import type { EventTalk } from '../links/link-page-store'
 import { pageShotPath } from '../covers/shot'
 import { CompactSlideCover } from '../../components/CompactSlideCover'
 import { jsx } from 'hono/jsx'
@@ -31,3 +34,14 @@ export function compactDeckCard(
     </p>
   </li>`
 }
+
+export const compactDeckOf = (talk: EventTalk, contentBase: URL | null) => ({
+  name: talk.title ?? talk.slug,
+  href: sharePath(talk.handle, talk.slug),
+  handle: talk.handle,
+  authorHref: profilePath(talk.handle),
+  coverUrl: contentBase
+    ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+    : null,
+  deploymentId: talk.deploymentId,
+})

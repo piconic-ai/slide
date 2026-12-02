@@ -1,4 +1,3 @@
-import { externalDocumentPath } from './external-document'
 import { html } from 'hono/html'
 import { talkActionPath } from './external-talk-page'
 import { moreMenu } from '../site/more-menu'
@@ -18,7 +17,11 @@ export type ShownExternalTalk = ExternalTalkRow & {
   managedCommunityId: number | null
 }
 
-function rowMenu(talk: ShownExternalTalk, lang: Lang, returnTo?: string) {
+export function externalTalkMenu(
+  talk: Pick<ShownExternalTalk, 'id' | 'managedCommunityId'>,
+  lang: Lang,
+  returnTo?: string,
+) {
   const manage = talk.managedCommunityId
   return moreMenu(
     lang,
@@ -68,50 +71,27 @@ function rowActions(
   </div>`
 }
 
-function talkLinks(talk: ShownExternalTalk, lang: Lang, showCover: boolean) {
-  const source = html`<a
-    class="link-row-body"
-    href="${talk.url}"
-    rel="noopener nofollow ugc"
-    ${linkCheckTrigger()}
-  >
-    <span>${talk.title}</span>
-    ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
-    <span class="link-row-site">${siteNameOf(talk.url)}</span>
-  </a>`
-  if (!showCover) return source
-  return html`<div class="link-row-body">
-    <a
-      class="deck-cover external-row-cover"
-      href="${externalDocumentPath(talk.url)}"
-      aria-label="${lang === 'ja' ? '資料を開く' : 'Open slides'} · ${talk.title}"
-    >
-      <span class="deck-cover-name" aria-hidden="true">${talk.title}</span>
-      <img
-        data-cover
-        src="/covers/external-talk/${talk.id}"
-        alt=""
-        loading="lazy"
-        referrerpolicy="no-referrer"
-      />
-    </a>
-    ${source}
-  </div>`
-}
-
 export const externalTalkRows = (
   talks: readonly ShownExternalTalk[],
   lang: Lang,
   returnTo?: string,
-  showCover = false,
 ) =>
   html`<ul class="link-rows">
     ${talks.map(
       (talk) =>
         html`<li class="link-row external-talk-row">
-          ${talkLinks(talk, lang, showCover)}
+          <a
+            class="link-row-body"
+            href="${talk.url}"
+            rel="noopener nofollow ugc"
+            ${linkCheckTrigger()}
+          >
+            <span>${talk.title}</span>
+            ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
+            <span class="link-row-site">${siteNameOf(talk.url)}</span>
+          </a>
           ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
-          ${rowMenu(talk, lang, returnTo)}
+          ${externalTalkMenu(talk, lang, returnTo)}
         </li>`,
     )}
   </ul>`

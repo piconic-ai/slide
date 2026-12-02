@@ -251,7 +251,7 @@ test.each([1280, 375])(
   20000,
 )
 
-test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When clicked, Then the row fits and the existing confirmation shows its destination', async () => {
+test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its cover is clicked, Then the document opens', async () => {
   const meetingUrl = 'https://group.example/meet'
   const url = 'https://slides.example/external'
   await seedCommunity(env.DB, {
@@ -282,31 +282,20 @@ test('F46-AC17 F46-AC21: Given a long external row on a 375px screen, When click
   expect(add.x).toBeGreaterThanOrEqual(0)
   expect(add.x + add.width).toBeLessThanOrEqual(375)
   expect(add.height).toBeGreaterThanOrEqual(44)
-  const row = page
-    .getByRole('region', { name: /外部のスライド/ })
-    .getByRole('link', { name: new RegExp('^' + LONG) })
-  expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
+  const card = page.locator(
+    '.deck-grid a[href="/view/slides.example/external"]',
+  )
+  expect(await card.getAttribute('aria-label')).toBe(LONG)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   )
-  await row.click()
-  const dialog = page.getByRole('dialog')
-  await expect.poll(() => dialog.isVisible(), SETTLE).toBe(true)
-  expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(url)
-  expect(
-    await dialog.getByRole('link', { name: '開く' }).getAttribute('href'),
-  ).toBe(url)
-  expect(page.url()).toBe(TEST_ORIGIN + path)
-  await page.keyboard.press('Escape')
-  const cover = page.getByRole('link', { name: '資料を開く · ' + LONG })
-  await cover.click()
+  await card.click()
   await page.waitForURL(TEST_ORIGIN + '/view/slides.example/external')
   expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(LONG)
   await page.close()
 })
 
-test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
-  const meetingUrl = 'https://players.connpass.com/event/345/'
+test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given community previews with supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
   const postUrl = 'https://social.example/@speaker/123'
   const docs = 'https://www.docswell.com/slide/ZPG341/embed'
   const speaker =
@@ -316,19 +305,19 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
     handle: 'players',
     links: ['https://players.connpass.com/'],
   })
-  for (const [title, url, playerUrl] of [
-    ['Docswell', 'http://docswell.com/s/person/ZPG341-talk', null],
-    ['Speaker Deck', 'https://speakerdeck.com/person/talk', speaker],
-    ['No player', 'https://speakerdeck.com/person/pending', null],
-    ['Custom HTML', 'https://talks.openwebconf.org/slides/', null],
-    ['Download', 'https://talks.openwebconf.org/slides.pdf', null],
-    ['Invalid stored URL', 'https://speakerdeck.com/person/bad', docs],
-    ['Unknown Docswell URL', 'https://www.docswell.com/about', docs],
+  for (const [meeting, title, url, playerUrl] of [
+    [345, 'Docswell', 'http://docswell.com/s/person/ZPG341-talk', null],
+    [345, 'Speaker Deck', 'https://speakerdeck.com/person/talk', speaker],
+    [346, 'No player', 'https://speakerdeck.com/person/pending', null],
+    [346, 'Custom HTML', 'https://talks.openwebconf.org/slides/', null],
+    [347, 'Download', 'https://talks.openwebconf.org/slides.pdf', null],
+    [347, 'Invalid stored URL', 'https://speakerdeck.com/person/bad', docs],
+    [347, 'Unknown Docswell URL', 'https://www.docswell.com/about', docs],
   ] as const) {
     expect(
       (
         await addExternalTalk(env.DB, {
-          meetingUrl,
+          meetingUrl: `https://players.connpass.com/event/${meeting}/`,
           url,
           title,
           presenter: '',
@@ -341,11 +330,11 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
       ).kind,
     ).toBe('added')
   }
-  const { page, external } = await open('/link/connpass.com/event/345', {
+  const { page, external } = await open('/@players', {
     width: 375,
   })
   await page.waitForLoadState('networkidle')
-  const section = page.getByRole('region', { name: /外部のスライド/ })
+  const section = page.locator('main')
   expect(
     await section.getByRole('button', { name: 'ここで見る' }).count(),
   ).toBe(5)
@@ -395,7 +384,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given supported players and 
     const box = (await frame.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(375)
     expect(box.y).toBeGreaterThan(
-      (await row.locator(':scope > .link-row-body').boundingBox())!.y,
+      (await row.locator('.link-row-body').boundingBox())!.y,
     )
   }
   await postLink.click()
@@ -447,7 +436,7 @@ test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions 
   }
 })
 
-test('F46-AC29: Given a presenter announcement on either listing, When the reader follows it with or without the link check, Then a new tab opens and the listing remains in place', async () => {
+test('F46-AC29: Given a presenter announcement on the community page, When the reader follows it with or without the link check, Then a new tab opens and the listing remains in place', async () => {
   const postUrl = 'https://social.example/announcements/513'
   await seedCommunity(env.DB, {
     id: 44,
@@ -466,40 +455,39 @@ test('F46-AC29: Given a presenter announcement on either listing, When the reade
     now: 1,
   })
   expect(talk.kind).toBe('added')
-  for (const path of ['/link/connpass.com/event/513', '/@announcements']) {
-    for (const javaScriptEnabled of [true, false]) {
-      const { page } = await open(path, { javaScriptEnabled, width: 375 })
-      const context = page.context()
-      try {
-        await context.route(postUrl, (route) =>
-          route.fulfill({ contentType: 'text/html', body: 'Announcement' }),
-        )
-        const link = page.getByRole('link', { name: '発表者の投稿を見る ↗' })
-        let action = link
-        if (javaScriptEnabled) {
-          await link.click()
-          const dialog = page.getByRole('dialog')
-          expect(
-            await dialog.locator('[data-link-check-url]').textContent(),
-          ).toBe(postUrl)
-          expect(context.pages()).toHaveLength(1)
-          action = dialog.getByRole('link', { name: '開く' })
-          // The confirmation ignores presses while it is still appearing.
-          await page.waitForTimeout(600)
-        }
-        const [tab] = await Promise.all([
-          context.waitForEvent('page', { timeout: 3000 }),
-          action.click(),
-        ])
-        await tab.waitForURL(postUrl)
-        expect(await tab.locator('body').textContent()).toBe('Announcement')
-        expect(await tab.evaluate(() => window.opener)).toBe(null)
-        expect(page.url()).toBe(TEST_ORIGIN + path)
-        if (javaScriptEnabled)
-          await page.getByRole('dialog').waitFor({ state: 'hidden' })
-      } finally {
-        await context.close()
+  const path = '/@announcements'
+  for (const javaScriptEnabled of [true, false]) {
+    const { page } = await open(path, { javaScriptEnabled, width: 375 })
+    const context = page.context()
+    try {
+      await context.route(postUrl, (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'Announcement' }),
+      )
+      const link = page.getByRole('link', { name: '発表者の投稿を見る ↗' })
+      let action = link
+      if (javaScriptEnabled) {
+        await link.click()
+        const dialog = page.getByRole('dialog')
+        expect(
+          await dialog.locator('[data-link-check-url]').textContent(),
+        ).toBe(postUrl)
+        expect(context.pages()).toHaveLength(1)
+        action = dialog.getByRole('link', { name: '開く' })
+        // The confirmation ignores presses while it is still appearing.
+        await page.waitForTimeout(600)
       }
+      const [tab] = await Promise.all([
+        context.waitForEvent('page', { timeout: 3000 }),
+        action.click(),
+      ])
+      await tab.waitForURL(postUrl)
+      expect(await tab.locator('body').textContent()).toBe('Announcement')
+      expect(await tab.evaluate(() => window.opener)).toBe(null)
+      expect(page.url()).toBe(TEST_ORIGIN + path)
+      if (javaScriptEnabled)
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    } finally {
+      await context.close()
     }
   }
 })

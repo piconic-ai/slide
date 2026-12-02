@@ -1,3 +1,4 @@
+import { externalDocumentPath } from './external-document'
 import { readCommunityTalks } from './page-store'
 import { count, eq, inArray } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -339,10 +340,8 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   expect(
     links.find((link) => link.url === eventKey)?.externalTalks,
   ).toHaveLength(100)
-  expect(html).toContain('https://slides.example/late/0"')
-  expect(html).toMatch(
-    /外部のスライド\s*<span class="event-talks-count">100 本/u,
-  )
+  expect(html).toContain('/view/slides.example/late/0"')
+  expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(100)
 })
 
 test('F46-AC7 F46-AC8 F46-AC34: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity and a later separate www event can correct its own listing', async () => {
@@ -437,7 +436,7 @@ test('F46-AC7 F46-AC8 F46-AC34: Given a web root that redirects to a public even
     ),
   ).toBe('updated')
   expect(await (await open('/link/www.group.example')).text()).toContain(
-    corrected,
+    externalDocumentPath(corrected),
   )
 })
 
