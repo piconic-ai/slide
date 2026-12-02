@@ -36,6 +36,7 @@ const reasons = {
     'Enter an HTTP or HTTPS URL for the presenter’s post without a username or password.',
   duplicate: 'This gathering already has that slide URL.',
   full: 'This gathering already has 100 external slides.',
+  unavailable: 'The slide is no longer public.',
 }
 
 type DestinationArgs = {
