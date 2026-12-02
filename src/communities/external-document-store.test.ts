@@ -121,3 +121,21 @@ test('F46-AC44: a document keeps its own lang query when the reader switches the
   expect(cookie).toBeTruthy()
   expect(await (await open(path, cookie)).text()).toContain('<html lang="en"')
 })
+
+test('F46-AC44: a full source URL redirects to the canonical viewer', async () => {
+  for (const scheme of ['https', 'http']) {
+    const response = await server.fetch(
+      new Request(
+        TEST_ORIGIN +
+          '/view/' +
+          scheme +
+          '://decks.gosu.ke/yapc-tokyo-2026?part=2',
+      ),
+      env,
+    )
+    expect(response.status).toBe(301)
+    expect(response.headers.get('Location')).toBe(
+      '/view/decks.gosu.ke/yapc-tokyo-2026?part=2',
+    )
+  }
+})

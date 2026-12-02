@@ -6,7 +6,11 @@ import { externalDocumentRelatedSection } from './external-document-related-page
 import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
 import { eventPagePath } from '../links/link-address'
-import { externalDocumentKey, DOCUMENT_PREFIX } from './external-document'
+import {
+  externalDocumentKey,
+  externalDocumentPath,
+  DOCUMENT_PREFIX,
+} from './external-document'
 import { readExternalDocument } from './external-document-store'
 import { externalDocumentPage } from './external-document-page'
 import { externalHttpUrl } from './external-talk-input'
@@ -74,9 +78,14 @@ externalDocumentRoutes.get('/view', (c) => {
 
 externalDocumentRoutes.get('/view/*', async (c) => {
   const url = new URL(c.req.url)
-  const key = externalDocumentKey(
-    url.pathname.slice(DOCUMENT_PREFIX.length) + url.search,
-  )
+  const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
+  const bare = rest.replace(/^https?:\/\//iu, '')
+  if (bare !== rest) {
+    return externalDocumentKey(bare)
+      ? c.redirect(externalDocumentPath(rest), 301)
+      : c.notFound()
+  }
+  const key = externalDocumentKey(rest)
   if (!key) return c.notFound()
   const viewer = (await currentOwner(c))?.userId ?? null
   const publicOrigin = c.env.PUBLIC_ORIGIN ?? url.origin
