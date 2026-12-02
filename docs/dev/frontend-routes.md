@@ -67,6 +67,24 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /communities/:id/external-talks/new | external-talk-routes の掲載先への追加。編集権限と戻り先を維持する |
 | /communities/:id/external-talks/:talk/edit、同 /remove | 同じ掲載を編集・削除するフォーム。他のコミュニティの掲載は対象外 |
 
+## フォーム送信で文書を返す入口
+
+通常のフォーム送信では、入力やセッションの状態によって、送信した URL で HTML 文書を描画する。GET と同じレイアウト・CSS・部品を使う場合も、それぞれのメソッドで確かめる。以下は運営と明記した行を除き管理ホストの POST。
+
+| 経路 | 再表示する文書・確認する状態 | 担当・照合先 |
+| --- | --- | --- |
+| /communities/:id/edit | 編集中のフォームを 200、入力不正を 400、リンク競合を 409 で描画。保存成功は編集画面へ 303 | U01・U02、src/communities/edit-routes.ts |
+| /communities/:id/logo、/cover（同じ ID 配下）、それぞれの /remove、/communities/:id/delete | 画像が不適切な場合と削除を拒んだ場合は編集フォームを再表示。管理権限がない場合は 404 文書 | U01・U12、src/communities/edit-routes.ts |
+| /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/communities/edit-routes.ts |
+| /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/communities/routes.ts、src/communities/external-talk-routes.ts |
+| /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/auth/login-routes.ts |
+| /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/site/settings-routes.ts、src/mcp/connection-routes.ts、src/decks/account-routes.ts |
+| /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/decks/routes.ts、src/publication/routes.ts |
+| /my/slides/:deck/article、同 /article/publication | 下書きの表示、viewer プレビュー、競合や空の記事。/article/render は HTML 断片、/article/autosave は JSON | U12、src/articles/routes.ts |
+| /oauth/authorize | 要求を再検証し、未信頼の要求は失敗文書、セッション切れは 401 の案内を表示 | U12、src/mcp/oauth-consent-routes.ts |
+| /reports、/reports/external/:id、/blocks、/mutes、/follows、/follows/:handle/release | 通報の入力エラー・受付と、未認証で送信した場合の案内。フォームと JSON の応答を区別する | U12、src/reports/routes.ts、src/reports/external-routes.ts、各操作の routes.ts |
+| 運営 /operations/maintenance | 告知の入力が不正なときは入力値を残して operationsPage を 400 で返す。保存成功は 303 | U12、src/maintenance/notice-routes.ts |
+
 ## 作者配信とオフライン
 
 | ホスト・経路 | 応答と移行先 |
@@ -77,6 +95,9 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 作者版ホスト /_preview/evict | 消去用 iframe 文書。Fetch Metadata と nonce 付き CSP。U12、F37 |
 | 作者版ホスト /_preview/sw.js、/_preview/offline.js | 保存済み版に対応する Service Worker とクライアントスクリプト。U12、F37 |
 | 管理ホスト /oembed、/covers/:file、/covers/:deployment/:file、/avatars/:userId | oEmbed データ、公開版の表紙・ページ画像、プロフィール画像。U05・U10 で可視性と配信ヘッダーを確認する |
+| 管理ホスト /@作者/:slug とページ付き URL のオフライン再訪 | 管理側 Service Worker が保存済み viewer 用 HTML を返す。作者版ホストの保存と併せて、回線を切って再訪する。U12、src/offline/viewer-routes.test.ts |
+| 管理ホスト /communities/:id/logo、同 /cover、/covers/external-talk/:id | GET はコミュニティ画像・外部資料の表紙。文書へのスタイル適用と分けて配信を検証する |
+| 管理ホスト /communities/:id/external-talks/new/preview | 編集者が追加する内部資料のタイトルと作者を返す JSON。外部資料追加フォームから利用する |
 
 ## 固定ページ・共通エラー
 
@@ -89,6 +110,8 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 管理 /communities/new | 新規コミュニティの入力とエラー表示。リンク先を持ち込む場合もある | U12、src/communities/routes.test.ts |
 | 管理の未登録経路、例外を返す既存経路 | 404・サーバーエラーは app.notFound・onError が処理し計測。停止中の本人は専用 HTML を 403 で返す。API の停止応答は JSON | U12、F40-AC14、src/share/suspensions.test.ts |
 | 管理の保守対象経路 | 保守ミドルウェアが通常経路の手前で応答。法的文書・問い合わせ・ヘルプは先に登録されており閲覧可能 | U12、F38、src/app/routes.tsx |
+| 運営 /maintenance/entrance、管理 /maintenance/enter | 保守中の運営者用入口。運営側で認可後に管理側へ転送し、管理側では許可された場合にトップへ移動。不正な管理側の要求には保守応答を返す | U12、src/maintenance/entrance.test.ts |
+| 管理 /robots.txt | 保守中にもクローラー向けテキストを返す | U10、src/app/routes.tsx |
 
 ## 設計基準から引き継ぐ判断
 
