@@ -3,6 +3,7 @@ import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { externalFramePolicy, externalPlayerPath } from './external-viewer'
 import { homePagePolicy, renderPage } from '../decks/pages'
+import { sourceUrlOf } from '../events/event-url'
 import { linkTargetOf } from '../links/link-address'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
@@ -42,7 +43,11 @@ function communityAddDestination(link: CommunityLink, communityId: number) {
     (talk) => talk.managedCommunityId === communityId,
   )
   if (!existing)
-    return { communityId, meetingUrl: link.url, fromGathered: false }
+    return {
+      communityId,
+      meetingUrl: sourceUrlOf(link, link.firstLinkHost),
+      fromGathered: false,
+    }
   const written = linkTargetOf(existing.meetingUrl)
   return {
     communityId,

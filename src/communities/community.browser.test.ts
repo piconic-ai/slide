@@ -286,7 +286,7 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
   await page.goBack()
   await gathering.getByRole('link', { name: '外部のスライドを足す' }).click()
   const meetingUrl = await page.getByLabel('回の URL').inputValue()
-  expect(new URL(meetingUrl).pathname.replace(/\/$/, '')).toBe('/event/1')
+  expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/1/')
   expect(await page.evaluate(overflow)).toBe(0)
 
   const res = await server.fetch(
