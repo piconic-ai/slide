@@ -52,7 +52,9 @@ test('F46-AC30 F46-AC31: Given a published external HTML talk, When its player i
     if (talk.kind !== 'added') throw new Error('Could not list fixture')
     const path = EXTERNAL_VIEWER_PATH + talk.id
     const list = await get('/link/events.openwebconf.org/2026')
-    expect(await list.text()).toContain('data-external-player="' + path + '"')
+    expect(await list.text()).toContain(
+      'href="/view/talks.openwebconf.org/presentation"',
+    )
     expect(resolve).not.toHaveBeenCalled()
     const player = await get(path)
     expect(player.status).toBe(200)
@@ -110,7 +112,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   try {
     expect(
       await (await get('/link/events.openwebconf.org/2027')).text(),
-    ).toContain('data-external-player="' + path + '"')
+    ).toContain('href="/view/speakerdeck.com/person/my-talk"')
     expect(provider).not.toHaveBeenCalled()
     const response = await get(path)
     expect(response.status).toBe(302)

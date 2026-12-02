@@ -17,7 +17,11 @@ export type ShownExternalTalk = ExternalTalkRow & {
   managedCommunityId: number | null
 }
 
-function rowMenu(talk: ShownExternalTalk, lang: Lang, returnTo?: string) {
+export function externalTalkMenu(
+  talk: Pick<ShownExternalTalk, 'id' | 'managedCommunityId'>,
+  lang: Lang,
+  returnTo?: string,
+) {
   const manage = talk.managedCommunityId
   return moreMenu(
     lang,
@@ -87,7 +91,7 @@ export const externalTalkRows = (
             <span class="link-row-site">${siteNameOf(talk.url)}</span>
           </a>
           ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
-          ${rowMenu(talk, lang, returnTo)}
+          ${externalTalkMenu(talk, lang, returnTo)}
         </li>`,
     )}
   </ul>`

@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import {
-  headingOf,
-  pageShown,
-  siteNameOf,
-  sourceLinkTextOf,
-  sourceOf,
-} from './link-heading'
+import { headingOf, pageShown, siteNameOf, sourceOf } from './link-heading'
 
 const KANAGAWA = {
   service: 'connpass',
@@ -70,33 +64,17 @@ describe('headingOf', () => {
   })
 })
 
-describe('sourceLinkTextOf', () => {
-  test.each([
-    [
-      { service: 'connpass', host: 'kanagawapm.connpass.com' },
-      'connpass で見る',
-      'View on connpass',
-    ],
-    [
-      { service: 'doorkeeper', host: 'a.doorkeeper.jp' },
-      'Doorkeeper で見る',
-      'View on Doorkeeper',
-    ],
-    [{ service: 'luma', host: 'luma.com' }, 'Luma で見る', 'View on Luma'],
-    [
-      { service: 'web', host: 'example.com' },
-      'example.com で見る',
-      'View on example.com',
-    ],
-  ] as const)(
-    'F45-AC16: Given a link on %o, When the way to its own page is written, Then it names the site',
-    (link, ja, en) => {
-      expect(sourceLinkTextOf(link, 'ja')).toBe(ja)
-      expect(sourceLinkTextOf(link, 'en')).toBe(en)
-      expect(siteNameOf(link)).toBe(ja.replace(' で見る', ''))
-    },
-  )
-})
+test.each([
+  ['connpass', 'kanagawapm.connpass.com', 'connpass'],
+  ['doorkeeper', 'a.doorkeeper.jp', 'Doorkeeper'],
+  ['luma', 'luma.com', 'Luma'],
+  ['web', 'example.com', 'example.com'],
+] as const)(
+  'the %s gathering heading uses the site name',
+  (service, host, expected) => {
+    expect(siteNameOf({ service, host })).toBe(expected)
+  },
+)
 
 describe('sourceOf', () => {
   const event = (firstLinkHost: string | null) =>

@@ -92,6 +92,26 @@ function eachTag(
   }).end(html)
 }
 
+/** Resolve the declared cover against the final document URL and its first base. */
+export function openGraphImage(html: string, address: string): string | null {
+  let head = true
+  let base: string | undefined
+  let image: string | undefined
+  eachTag(html, (name, attrs) => {
+    if (name === 'body') head = false
+    if (!head) return
+    if (name === 'base') base ??= attrs.href
+    if (
+      name === 'meta' &&
+      (attrs.property ?? attrs.name)?.toLowerCase() === 'og:image'
+    )
+      image ??= attrs.content?.trim() || undefined
+  })
+  if (!image) return null
+  const url = URL.parse(image, URL.parse(base ?? '', address)?.href ?? address)
+  return url?.protocol === 'https:' ? url.href : null
+}
+
 export function htmlEndpoints(html: string, address: string): OEmbedEndpoints {
   let head = true
   let base: string | undefined

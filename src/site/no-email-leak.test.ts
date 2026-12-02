@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { saveExternalCover } from '../communities/external-cover-store'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity } from '../communities/test-communities'
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
@@ -67,6 +68,16 @@ beforeAll(async () => {
     playerUrl: null,
   })
   expect(added).toMatchObject({ kind: 'added', id: 1 })
+  await saveExternalCover(
+    env.DB,
+    1,
+    'https://slides.example/talk.html',
+    'https://images.example/cover.jpg',
+    Date.now(),
+  )
+  const cover = await get('/covers/external-talk/1', '')
+  expect(cover.status).toBe(302)
+  expect(cover.headers.get('Location')).toBe('https://images.example/cover.jpg')
   expect((await get('/embed/external-talk/1', '')).status).toBe(200)
 })
 afterAll(() => platform.dispose())

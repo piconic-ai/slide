@@ -177,10 +177,10 @@ test('F45-AC15: F32-AC22: Given a reader who blocked the author of a talk, When 
   const path = EVENT_PAGE
   const mine = await flat(path, owner)
   expect(mine).not.toContain('Bob talk')
-  expect(mine).toContain('<span class="event-talks-count">1 本</span>')
+  expect(mine.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   const theirs = await flat(path)
   expect(theirs).toContain('Bob talk')
-  expect(theirs).toContain('<span class="event-talks-count">2 本</span>')
+  expect(theirs.match(/<li class="deck-card">/g) ?? []).toHaveLength(2)
 })
 
 test('Given the group’s address only on a private deck and a public talk without a group, When the event page opens, Then no community shows', async () => {
