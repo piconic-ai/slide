@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.4.17](https://github.com/piconic-ai/slide/compare/v0.4.16...v0.4.17) - 2026-12-02
+
+- トップの表紙とユーザー名の間に余白を入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/816
+- リンク集の表紙と外部スライドの簡易ビューアーの仕様を定める by @kfly8 in https://github.com/piconic-ai/slide/pull/818
+- リンク集の見出しから元のページを開けるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/819
+- リンク集で外部スライドのOGP表紙を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/820
+- 外部資料を URL から開ける簡易ビューアーを追加 by @kfly8 in https://github.com/piconic-ai/slide/pull/821
+- 回のリンク集に内部・外部の表紙をまとめて表示 by @kfly8 in https://github.com/piconic-ai/slide/pull/822
+- 外部ビューアーに掲載先の関連スライドを表示 by @kfly8 in https://github.com/piconic-ai/slide/pull/823
+- 旧形式の掲載も関連リンク・関連スライドの集計に含める by @kfly8 in https://github.com/piconic-ai/slide/pull/824
+- 簡易ビューアーの内部資料と配信元ボタンの表示を修正 by @kfly8 in https://github.com/piconic-ai/slide/pull/825
+
 ## [v0.4.16](https://github.com/piconic-ai/slide/compare/v0.4.15...v0.4.16) - 2026-12-02
 
 - コミュニティのモデレーターに外部スライドの操作を許可する by @kfly8 in https://github.com/piconic-ai/slide/pull/810
