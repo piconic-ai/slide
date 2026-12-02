@@ -14,6 +14,8 @@ import {
   isNull,
   sql,
 } from 'drizzle-orm'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
@@ -30,6 +32,8 @@ import {
 } from '../communities/event-communities-store'
 import {
   accounts,
+  profiles,
+  profilePictures,
   communityLinks,
   decks,
   deployments,
@@ -138,6 +142,7 @@ export type EventTalk = Readonly<{
   /** When the slide was first published, in seconds. */
   publishedAt: number
   deploymentId: string
+  avatarUrl: string
   coverPath: string | null
 }>
 
@@ -148,6 +153,7 @@ const talkSchema = z.object({
   publishedAt: z.number().int(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
+  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
 })
 
 // When a deck was first published; a deck published before the column was
@@ -185,6 +191,7 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
+      avatarUrl: authorFaceFields,
       linkHost: relatedLinkEvents.host,
       linkTitle: relatedLinks.title,
       gatherKey: relatedLinks.gather_key,
@@ -193,6 +200,8 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .innerJoin(relatedLinks, eq(relatedLinks.id, relatedLinkEvents.link_id))
     .innerJoin(decks, openDeck(viewer))
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .innerJoin(deployments, readyVersion)
 
 /** The order of a list of slides: the most recently published first. */
@@ -370,6 +379,7 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
+      avatarUrl: authorFaceFields,
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,
       linkHost: relatedLinks.link_host,
@@ -378,6 +388,8 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
     .innerJoin(decks, openDeck(viewer))
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .innerJoin(deployments, readyVersion)
 
 const gatheredBy = (keys: readonly string[]) =>

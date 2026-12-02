@@ -1,6 +1,6 @@
 import { html } from 'hono/html'
 import { adminBadge, adminBadgeStyle } from '../communities/admin-badge'
-import type { CommunityTalk } from '../communities/community'
+import type { ProfileCommunityTalk } from './communities-store'
 import { logoOf } from '../communities/logo'
 import { communityStyle } from '../communities/community-style'
 import { communityFollowForm } from '../communities/follow-frames'
@@ -70,7 +70,11 @@ const rowFollowState = (
   return community.followedByViewer ? 'following' : 'can-follow'
 }
 
-const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
+const talkCard = (
+  talk: ProfileCommunityTalk,
+  contentBase: URL | null,
+  lang: Lang,
+) => {
   const at = new Date(talk.publishedAt * 1000)
   return deckCard(
     {
@@ -131,7 +135,7 @@ export type CommunitiesList = Readonly<{
   handle: Handle
   communities: readonly ProfileCommunity[]
   /** The newest slides of each community, by its number. */
-  talks: ReadonlyMap<number, readonly CommunityTalk[]>
+  talks: ReadonlyMap<number, readonly ProfileCommunityTalk[]>
   page: number
   /** How many communities the whole list has, over all its pages. */
   total: number

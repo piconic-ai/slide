@@ -3,7 +3,7 @@ import { deckCover } from '../site/deck-card'
 import { externalDocumentPath } from './external-document'
 
 export function externalDocumentCard(
-  talk: { id: number; title: string; url: string },
+  talk: { id: number; title: string; presenter: string; url: string },
   actions: ReturnType<typeof html> | string = '',
   anchor?: string,
 ) {
@@ -16,6 +16,7 @@ export function externalDocumentCard(
     >
       ${deckCover(talk.title, '/covers/external-talk/' + talk.id)}
     </a>
+    ${talk.presenter && html`<p class="card-meta">${talk.presenter}</p>`}
     ${actions}
   </li>`
 }

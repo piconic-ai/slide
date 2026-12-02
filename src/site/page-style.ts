@@ -1139,11 +1139,42 @@ export const pageStyle = html`<style>
     line-clamp: 2;
   }
   .deck-card .card-meta {
+    overflow-wrap: anywhere;
     margin: 4px 0 0;
     color: var(--muted-foreground);
     font-size: 13px;
     font-weight: 400;
     line-height: 1.6;
+  }
+  .card-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .card-author-face {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .card-author-face img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .card-author-face img[hidden] {
+    display: none;
   }
   .deck-card .card-meta a {
     color: inherit;

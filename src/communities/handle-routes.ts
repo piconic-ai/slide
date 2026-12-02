@@ -229,8 +229,8 @@ export async function showCommunity<E extends { Bindings: Env }>(
       lang,
     ),
     200,
-    at.tab === 'links'
-      ? `${homePagePolicy(contentBase)}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`
+    view.kind === 'links'
+      ? `${homePagePolicy(contentBase)}${view.links.some((link) => link.externalTalks.length > 0) ? ' https:' : ''}; ${externalFramePolicy(c.env.PUBLIC_ORIGIN)}`
       : homePagePolicy(contentBase),
   )
 }

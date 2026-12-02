@@ -1,4 +1,5 @@
 import { html } from 'hono/html'
+import { externalDocumentCard } from './external-document-card'
 import { talkActionPath } from './external-talk-page'
 import { moreMenu } from '../site/more-menu'
 import { reportTitle } from '../reports/pages'
@@ -21,11 +22,13 @@ export function externalTalkMenu(
   talk: Pick<ShownExternalTalk, 'id' | 'managedCommunityId'>,
   lang: Lang,
   returnTo?: string,
+  source?: string,
 ) {
   const manage = talk.managedCommunityId
   return moreMenu(
     lang,
-    html` ${
+    html`${source && html`<a href="${source}" rel="noopener nofollow ugc" ${linkCheckTrigger()}>${siteNameOf(source)} ↗</a>`}
+      ${
         manage !== null &&
         html`
           <a href="${talkActionPath(manage, talk.id, 'edit', returnTo)}"
@@ -35,8 +38,7 @@ export function externalTalkMenu(
             >${lang === 'ja' ? '削除' : 'Delete'}</a
           >
         `
-      }
-      <a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`,
+      } <a href="/reports/external/${talk.id}">${reportTitle(lang)}</a>`,
   )
 }
 
@@ -71,27 +73,19 @@ function rowActions(
   </div>`
 }
 
-export const externalTalkRows = (
+export const externalTalkCards = (
   talks: readonly ShownExternalTalk[],
   lang: Lang,
-  returnTo?: string,
+  returnTo: string,
 ) =>
-  html`<ul class="link-rows">
-    ${talks.map(
-      (talk) =>
-        html`<li class="link-row external-talk-row">
-          <a
-            class="link-row-body"
-            href="${talk.url}"
-            rel="noopener nofollow ugc"
-            ${linkCheckTrigger()}
-          >
-            <span>${talk.title}</span>
-            ${talk.presenter && html`<span class="link-row-site">${talk.presenter}</span>`}
-            <span class="link-row-site">${siteNameOf(talk.url)}</span>
-          </a>
+  html`<ul class="deck-grid">
+    ${talks.map((talk) =>
+      externalDocumentCard(
+        talk,
+        html`
           ${rowActions(playerButton(talk, lang), talk.presenterPostUrl, lang)}
-          ${externalTalkMenu(talk, lang, returnTo)}
-        </li>`,
+          ${externalTalkMenu(talk, lang, returnTo, talk.url)}
+        `,
+      ),
     )}
   </ul>`

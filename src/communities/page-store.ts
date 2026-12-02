@@ -1,8 +1,12 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import {
   accounts,
+  profiles,
+  profilePictures,
   communities,
   communityAdmins,
   decks,
@@ -106,6 +110,7 @@ const slideColumns = {
   linkHost: z.string().nullable(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
+  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
 }
 /**
  * A slide of the community under one of its links in it: an event, or a
@@ -154,9 +159,12 @@ async function listTalkRows(
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
+      avatarUrl: authorFaceFields,
     })
     .from(decks)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .innerJoin(
       deployments,
       and(
@@ -195,6 +203,7 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
   publishedAt: row.publishedAt,
   deploymentId: row.deploymentId,
   coverPath: row.coverPath,
+  avatarUrl: row.avatarUrl,
 })
 
 type Meeting = {

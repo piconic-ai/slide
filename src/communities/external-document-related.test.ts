@@ -5,7 +5,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
-import { externalTalks, mutes } from '../db/schema'
+import { externalTalks, mutes, profilePictures } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
@@ -51,7 +51,7 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
       meetingUrl: 'https://events.openwebconf.org/' + meeting,
       url: source,
       title,
-      presenter: '',
+      presenter: source === other ? 'Other speaker' : '',
       playerUrl: null,
     })
     expect(result.kind).toBe('added')
@@ -61,6 +61,9 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
     .set({ hidden_at: 21 })
     .where(eq(externalTalks.title, 'Removed placement'))
   await seedPublic(env.DB, 'related-native', 22, 'Native material')
+  await drizzle(env.DB)
+    .insert(profilePictures)
+    .values({ user_id: OWNER_ID, uploaded_at: 55 })
   for (const meeting of ['first', 'second']) {
     await seedTalkLink(env.DB, {
       deckId: 'related-native',
@@ -78,6 +81,8 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
     'href="/view/talks.openwebconf.org/' + slug + '"'
   expect(body.split('href="/@owner/related-native"')).toHaveLength(2)
   expect(body.split(href('shared'))).toHaveLength(2)
+  expect(body).toContain('src="/avatars/' + OWNER_ID + '?v=u55"')
+  expect(body).toContain('Other speaker')
   expect(body).toContain(href('other'))
   expect(body).not.toContain(href('hidden-meeting'))
   expect(body).not.toContain(href('current'))
@@ -95,6 +100,7 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
   )
   const mutedBody = await muted.text()
   expect(mutedBody).not.toContain('href="/@owner/related-native"')
+  expect(mutedBody).not.toContain('src="/avatars/' + OWNER_ID + '?v=u55"')
   expect(mutedBody).toContain(href('other'))
 })
 

@@ -295,7 +295,7 @@ test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its
   await page.close()
 })
 
-test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given community previews with supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
+test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29 F46-AC46: Given community previews with supported players and plain links at 375px, When a reader opens each player, Then only its row requests a frame and the player fits', async () => {
   const postUrl = 'https://social.example/@speaker/123'
   const docs = 'https://www.docswell.com/slide/ZPG341/embed'
   const speaker =
@@ -354,14 +354,17 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given community previews wit
   expect(external).toEqual([])
   const postLink = section.getByRole('link', { name: '発表者の投稿を見る ↗' })
   expect(await postLink.count()).toBe(1)
-  const buttonBox = (await section
-    .getByRole('button', { name: 'ここで見る' })
-    .first()
-    .boundingBox())!
   const linkBox = (await postLink.boundingBox())!
   expect(linkBox.height).toBeGreaterThanOrEqual(44)
-  expect(linkBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width)
-  expect(linkBox.y).toBeLessThan(buttonBox.y + buttonBox.height)
+  expect(linkBox.x).toBeGreaterThanOrEqual(0)
+  expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(375)
+  const cover = section.getByRole('link', { name: 'Docswell', exact: true })
+  expect(await cover.getAttribute('href')).toBe(
+    '/view/docswell.com/s/person/ZPG341-talk',
+  )
+  expect(await cover.locator('img[data-cover]').getAttribute('loading')).toBe(
+    'lazy',
+  )
   await postLink.click()
   const dialog = page.getByRole('dialog')
   expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(
@@ -384,7 +387,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29: Given community previews wit
     const box = (await frame.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(375)
     expect(box.y).toBeGreaterThan(
-      (await row.locator('.link-row-body').boundingBox())!.y,
+      (await row.locator('.deck-cover').boundingBox())!.y,
     )
   }
   await postLink.click()

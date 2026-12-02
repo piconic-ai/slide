@@ -1,8 +1,16 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
-import { accounts, decks, deployments } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  profilePictures,
+  profiles,
+} from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -12,6 +20,7 @@ const row = z.object({
   deckId: z.string(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
+  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
   title: z.string().nullable(),
   slug: deckSlugSchema,
   handle: handleSchema,
@@ -29,6 +38,7 @@ export async function linkedDecks(
       deckId: decks.id,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
+      avatarUrl: authorFaceFields,
       title: deployments.title,
       slug: decks.slug,
       handle: accounts.handle,
@@ -36,6 +46,8 @@ export async function linkedDecks(
     })
     .from(decks)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .innerJoin(
       deployments,
       and(

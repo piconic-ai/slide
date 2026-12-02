@@ -642,7 +642,8 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
         /Hosted slide[\s\S]+Earlier[\s\S]+First[\s\S]+Second/u,
       )
       expect(rows).toContain('href="/view/slides.example/First"')
-      expect(rows).not.toContain('&lt;Presenter&gt;')
+      expect(rows).toContain('&lt;Presenter&gt;')
+      expect(rows).toContain('/avatars/722500?v=g')
       expect(rows).not.toContain('data-external-player=')
       expect(rows.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(3)
       expect(rows).toContain('referrerpolicy="no-referrer"')
@@ -1047,7 +1048,7 @@ test.each(['mute', 'block'])(
     expect(html).not.toContain('Hosted slide')
     expect(html).toContain('スライド <span class="count">0</span>')
     expect(order(html)).toEqual(expectedOrder)
-    expect(html.match(/&lt;Talk&gt;/gu)).toHaveLength(2)
+    expect(html.match(/aria-label="&lt;Talk&gt;"/gu)).toHaveLength(2)
     expect(html).toContain('スライド 0 本')
     await db.delete(externalTalks)
     expect(await (await get('/@second', bob)).text()).toContain(
@@ -1260,7 +1261,7 @@ test('F46-AC1: Given a return URL outside the gathering pages, When the slide is
   )
 })
 
-test('F46-AC32 F46-AC33: Given four listed slides, When using either list, Then the preview has three, the gathering has all four, and only the listing admin can edit or delete', async () => {
+test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either list, Then the preview has three, the gathering has all four, and only the listing admin can edit or delete', async () => {
   const gathering = '/link/connpass.com/event/123'
   for (const title of ['One', 'Two', 'Three', 'Four'])
     expect(
@@ -1282,13 +1283,14 @@ test('F46-AC32 F46-AC33: Given four listed slides, When using either list, Then 
     [preview, '/@team', 3],
   ] as const) {
     const isGathering = source === gathering
-    const cardClass = isGathering ? 'deck-card' : 'link-row external-talk-row'
-    const items = html.split('<li class="' + cardClass + '">').slice(1)
+    const items = html.split('<li class="deck-card">').slice(1)
     expect(items).toHaveLength(size)
-    const href = isGathering
-      ? '/view/slides.example/Two'
-      : 'https://slides.example/Two'
-    const markup = items.find((part) => part.includes('href="' + href + '"'))!
+    expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(
+      size,
+    )
+    const markup = items.find((part) =>
+      part.includes('href="/view/slides.example/Two"'),
+    )!
     const menu = markup.split('<details')[1].split('</details>')[0]
     for (const action of ['edit', 'remove'])
       expect(menu).toContain(

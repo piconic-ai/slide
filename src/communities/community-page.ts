@@ -1,5 +1,5 @@
 import { html } from 'hono/html'
-import { externalTalkRows, type ShownExternalTalk } from './external-talk-rows'
+import { externalTalkCards, type ShownExternalTalk } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check'
 import {
   externalAddLink,
@@ -266,6 +266,7 @@ function linkRow(
               deploymentId: talk.deploymentId,
               handle: talk.handle,
               authorHref: profilePath(talk.handle),
+              avatarUrl: talk.avatarUrl,
             },
             talk.removeLink
               ? html`<a
@@ -300,7 +301,7 @@ function linkRow(
                     })
               }
             </div>
-            ${event.externalTalks.length > 0 && externalTalkRows(event.externalTalks, lang, returnTo)}
+            ${event.externalTalks.length > 0 && externalTalkCards(event.externalTalks, lang, returnTo)}
             ${event.externalTalkCount > event.externalTalks.length && html`<p><a href="${href}#external-talks">${t.allExternal}</a></p>`}`
         : ''
     }

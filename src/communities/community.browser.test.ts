@@ -217,9 +217,19 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   const page = await open('/@kanagawapm', 375)
   const row = page.getByRole('link', { name: new RegExp(title) })
   expect(await row.count()).toBe(1)
-  expect(await row.getAttribute('rel')).toBe('noopener nofollow ugc')
+  expect(await row.getAttribute('href')).toBe('/view/docs.example/a')
   expect(await page.evaluate(overflow)).toBe(0)
   await row.click()
+  await page.waitForURL(TEST_ORIGIN + '/view/docs.example/a')
+  expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
+    title,
+  )
+  await page.goto(TEST_ORIGIN + '/@kanagawapm')
+  const card = page.getByRole('listitem').filter({ has: row })
+  await card.getByLabel('そのほかの操作').click()
+  const source = card.getByRole('link', { name: 'docs.example ↗' })
+  expect(await source.getAttribute('rel')).toBe('noopener nofollow ugc')
+  await source.click()
   expect(
     await page.getByRole('dialog').getByRole('link').getAttribute('href'),
   ).toBe(url)

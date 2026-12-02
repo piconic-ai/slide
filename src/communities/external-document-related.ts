@@ -4,7 +4,10 @@ import { normalizedUrlOf } from '../links/normalize'
 import { sharePath } from '../share/path'
 import type { MeetingTalk } from './external-talk-store'
 
-type RelatedListing = Pick<MeetingTalk, 'id' | 'url' | 'title' | 'linkedDeckId'>
+type RelatedListing = Pick<
+  MeetingTalk,
+  'id' | 'url' | 'title' | 'presenter' | 'linkedDeckId'
+>
 
 export function uniqueRelatedDocuments({
   native,
