@@ -131,7 +131,7 @@ export async function showViewerPreview(
   )
   c.header(
     'Content-Security-Policy',
-    viewerPolicy(contentOrigin, base, false, true),
+    viewerPolicy(contentOrigin, base, false, true, parts?.links),
   )
   c.header('Cache-Control', 'private, no-store')
   c.header('X-Robots-Tag', 'noindex')

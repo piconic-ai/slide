@@ -582,13 +582,14 @@ function setViewerHeaders<E extends { Bindings: Env }>(
     contentOrigin: string
     base: URL
     preview: unknown
+    links: readonly { href: string }[]
     url: URL
   }>,
 ) {
   const { contentOrigin, base, preview, url } = facts
   c.header(
     'Content-Security-Policy',
-    viewerPolicy(contentOrigin, base, preview !== null),
+    viewerPolicy(contentOrigin, base, preview !== null, false, facts.links),
   )
   if (preview) {
     // The page holds a one-time token, and shows slides not yet public.
@@ -689,7 +690,7 @@ shareRoutes.get('*', async (c, next) => {
   ])
   const { author, citations, links, events } = parts
   const shownCitations = toViewerCitations(citations, base, citations.counts)
-  setViewerHeaders(c, { contentOrigin, base, preview, url })
+  setViewerHeaders(c, { contentOrigin, base, preview, links, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
   return c.html(
     viewerPage(

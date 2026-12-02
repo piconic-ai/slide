@@ -553,3 +553,56 @@ for (const width of [390, 1280]) {
     })
   })
 }
+
+test('F46-AC48: the post frame sizes itself and its original link survives a blocked widget', async () => {
+  const source = TEST_ORIGIN + '/@owner/talk/2'
+  const post = 'https://x.com/jack/status/20'
+  const result = await addExternalTalk(db, {
+    communityId: 1,
+    addedBy: '722500',
+    now: 9,
+    meetingUrl: 'https://events.example/web-history',
+    url: source,
+    title: 'Web と短文投稿の歴史',
+    presenter: 'デモ発表者',
+    presenterPostUrl: post,
+    playerUrl: null,
+  })
+  expect(result.kind).toBe('added')
+  const saved = await server.fetch(
+    new Request(TEST_ORIGIN + '/my/slides/talk/links', {
+      method: 'POST',
+      headers: { Cookie: ownerCookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams({ kind: 'other', url: post, title: 'Post' }),
+    }),
+    env,
+  )
+  expect(saved.status).toBe(303)
+  await withArticle('', async (page) => {
+    await page.route(
+      'https://platform.twitter.com/embed/Tweet.html?*',
+      (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<p>Post fixture</p><script>
+      parent.postMessage({'twttr.embed':{method:'twttr.private.resize',params:[{height:224}]}},'*')
+      </script>`,
+        }),
+    )
+    const frame = page.locator('iframe[data-x-post]')
+    const original = page.locator('.related-links a[href="' + post + '"]')
+    for (const path of [externalDocumentPath(source), '/@owner/talk']) {
+      await page.goto(TEST_ORIGIN + path)
+      await frame.scrollIntoViewIfNeeded()
+      await expect.poll(() => frame.getAttribute('height')).toBe('224')
+      expect(await original.isVisible()).toBe(false)
+    }
+    await page.route(
+      'https://platform.twitter.com/embed/Tweet.html?*',
+      (route) => route.abort(),
+    )
+    await page.reload()
+    expect(await original.isVisible()).toBe(true)
+    expect(await frame.getAttribute('height')).toBe('1')
+  })
+})

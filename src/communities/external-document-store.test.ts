@@ -59,7 +59,7 @@ test('F46-AC44: the same source in two meetings yields both visible placements a
 
 test('F46-AC44: opening a registered Docswell URL renders the native frame, attribution and links', async () => {
   const source = 'https://www.docswell.com/s/person/ABC123-talk'
-  const post = 'https://example.org/announce'
+  const post = 'https://x.com/jack/status/20'
   const added = await addExternalTalk(env.DB, {
     communityId: 1,
     addedBy: OWNER_ID,
@@ -80,6 +80,10 @@ test('F46-AC44: opening a registered Docswell URL renders the native frame, attr
   expect(body).toContain('src="https://www.docswell.com/slide/ABC123/embed"')
   expect(body).toContain('<h1>Docswell talk</h1>')
   expect(body).toContain('Presenter')
+  expect(body).toContain('data-x-post="20"')
+  expect(response.headers.get('Content-Security-Policy')).toMatch(
+    /frame-src [^;]*https:\/\/platform\.twitter\.com/,
+  )
   for (const href of [source, post, '/link/events.openwebconf.org/2027'])
     expect(body).toContain('href="' + href + '"')
   expect(body).not.toContain('id="previous"')
