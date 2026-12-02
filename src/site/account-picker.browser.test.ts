@@ -11,18 +11,21 @@ import {
 } from 'vitest'
 import { openTestBrowser } from '../test-open-browser'
 import { accountPicker } from './account-picker-page'
-import { pageStyle } from './page-style'
+import { href as stylesheet } from '../../dist/service-css.json'
+import { servicePage } from './service-page'
+import { html } from 'hono/html'
 
 const origin = 'https://slide.example'
 const headers = {
+  'X-Service-Stylesheet': stylesheet,
   'Content-Security-Policy':
-    "default-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'",
 }
 const accounts = [
   { userId: 'a1', handle: 'haru', name: '春', avatarUrl: '/avatars/a1?v=u1' },
   { userId: 'a2', handle: 'haruka', name: '遥', avatarUrl: null },
 ]
-const fixture = new Hono().get('/edit', (c) => {
+const fixture = new Hono().get('/edit', async (c) => {
   const picker = accountPicker(
     {
       id: 'account',
@@ -34,7 +37,12 @@ const fixture = new Hono().get('/edit', (c) => {
     c,
   )
   return c.html(
-    `<!doctype html><meta charset="utf-8">${pageStyle}<script type="module" src="/components/assets/router.js"></script><main bf-region="page"><form method="post" action="/appoint">${picker}</form></main>`,
+    await servicePage(
+      c,
+      '編集',
+      html`<form method="post" action="/appoint">${picker}</form>`,
+      'narrow',
+    ),
   )
 })
 let browser: Browser
@@ -59,7 +67,7 @@ beforeEach(async () => {
   await page.route(origin + '/components/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     await route.fulfill({
-      contentType: 'text/javascript',
+      contentType: path.endsWith('.css') ? 'text/css' : 'text/javascript',
       body: await readFile('public' + path),
     })
   })
@@ -113,7 +121,9 @@ test.each([375, 1280])(
     await input.press('ArrowDown')
     await input.press('Enter')
     expect(await page.getByRole('option').count()).toBe(0)
-    const link = page.getByRole('link')
+    const link = page.getByRole('link', {
+      name: '別のタブでプロフィールを見る',
+    })
     expect(
       await page
         .locator('.account-card')

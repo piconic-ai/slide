@@ -68,6 +68,8 @@ export default defineConfig({
     filesystem: [
       'components/**/*.tsx',
       'dist/components/**/*.tsx',
+      'src/site/**/*.tsx',
+      'src/communities/**/*.tsx',
       'src/app/routes.tsx',
       'src/app/renderer-page.tsx',
     ],
@@ -79,6 +81,8 @@ export default defineConfig({
       patterns: [
         'components/**/*.tsx',
         'dist/components/**/*.tsx',
+        'src/site/**/*.tsx',
+        'src/communities/**/*.tsx',
         'src/app/routes.tsx',
         'src/app/renderer-page.tsx',
       ],

@@ -4,7 +4,13 @@ import { csrf } from 'hono/csrf'
 import { checkHandle } from '../auth/handle-rules'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
-import { deckTitles, notFoundBody, renderPage } from '../decks/pages'
+import { servicePage } from '../site/service-page'
+import {
+  PAGE_POLICY,
+  deckTitles,
+  notFoundBody,
+  renderPage,
+} from '../decks/pages'
 import { FACE_ASKED_AGAIN, FACE_KEPT } from '../profile/face'
 import { cleanPng } from '../profile/picture-png'
 import { profilePath } from '../share/path'
@@ -102,13 +108,23 @@ const editPage = async <E extends AppEnv>(
   )}
   ${moderatorsPanel(input.community.id, moderators, c.req.query('notice'), lang, c)}
   ${deletePanel(input.community, lang)}`
-  return renderPage(
-    c,
-    editPageTitle(lang),
-    editPageBody({ ...input, below }, lang),
+  c.header('Cache-Control', 'private, no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header(
+    'Content-Security-Policy',
+    PAGE_POLICY.replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+    ),
+  )
+  return c.html(
+    await servicePage(
+      c,
+      editPageTitle(lang),
+      editPageBody({ ...input, below }, lang),
+      'narrow',
+    ),
     status,
-    undefined,
-    'narrow',
   )
 }
 

@@ -5,6 +5,9 @@ import { barefoot } from '@barefootjs/hono/vite'
 // @ts-expect-error -- a plain ES module without type declarations
 import { renderHome } from './scripts/home-ssg.mjs'
 
+// @ts-expect-error -- build helpers run as native ES modules
+import { serviceCssInputs, writeServiceCss } from './scripts/service-css.mjs'
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
@@ -50,6 +53,16 @@ export default defineConfig({
       components: ['components'],
       templates: 'dist/components',
     }),
+    {
+      name: 'slide-service-styles',
+      buildStart() {
+        for (const file of serviceCssInputs(HERE)) this.addWatchFile(file)
+      },
+      async handleHotUpdate({ file, server }) {
+        if (serviceCssInputs(HERE).includes(file))
+          await writeServiceCss(HERE, server)
+      },
+    },
     // The static top page names the hashed client chunks, so it is written
     // after every build, `vite build --watch` included.
     {

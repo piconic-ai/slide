@@ -984,3 +984,19 @@ test.each(['/help', '/terms', '/contact'])(
   },
   30000,
 )
+
+test('Given a document with an older service stylesheet, when following a link to a page without it, then the browser replaces the document', async () => {
+  await withPage(null, async (page) => {
+    await page.goto(`${TEST_ORIGIN}/help`)
+    await mark(page)
+    await page.evaluate(() => {
+      const stylesheet = document.createElement('link')
+      stylesheet.dataset.serviceStylesheet = ''
+      stylesheet.href = '/components/assets/app.previous.css'
+      document.head.appendChild(stylesheet)
+    })
+    await follow(page, '.site-footer a[href="/terms"]')
+    await page.waitForURL(`${TEST_ORIGIN}/terms`)
+    expect((await kept(page)).document).toBe(false)
+  })
+})

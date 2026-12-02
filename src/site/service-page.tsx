@@ -1,0 +1,48 @@
+/** @jsxImportSource hono/jsx */
+import type { HtmlEscapedString } from 'hono/utils/html'
+import { BfScripts } from '@barefootjs/hono/scripts'
+import { RequestContext } from 'hono/jsx-renderer'
+import type { Context } from 'hono'
+import { html } from 'hono/html'
+import { href as stylesheet } from '../../dist/service-css.json'
+import { siteFooter } from './footer'
+import { siteHeader } from './header'
+import { langOf } from './lang'
+import { SERVICE_NAME } from './service'
+import { pageScripts, type PageWidth } from './shell'
+
+export async function servicePage(
+  context: Context,
+  title: string,
+  body: HtmlEscapedString | Promise<HtmlEscapedString>,
+  width: PageWidth,
+) {
+  context.set('serviceStylesheet', true)
+  context.header('X-Service-Stylesheet', stylesheet)
+  const lang = langOf(context)
+  const url = new URL(context.req.url)
+  const document = (
+    <RequestContext.Provider value={context}>
+      <html lang={lang}>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>
+            {title} - {SERVICE_NAME}
+          </title>
+          <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
+          {pageScripts}
+        </head>
+        <body>
+          {await siteHeader(lang)}
+          <main bf-region="page">
+            <div class={`page page-${width}`}>{await body}</div>
+          </main>
+          {await siteFooter(lang, url)}
+          <BfScripts />
+        </body>
+      </html>
+    </RequestContext.Provider>
+  )
+  return html`<!doctype html>${document}`
+}

@@ -110,6 +110,24 @@ const fullForm = (over: Record<string, string> = {}) =>
   ] as const
 
 describe('the editing page', () => {
+  test('F30-AC69: Given an admin, When opening the form directly, Then the initial document links its stylesheet and loads the picker once', async () => {
+    const response = await request('/@kanagawapm/edit?lang=en')
+    const body = await response.text()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')?.split(/,\s*/)).toEqual(
+      expect.arrayContaining(['private', 'no-store']),
+    )
+    const head = body.slice(0, body.indexOf('</head>'))
+    expect(head).toMatch(
+      /<link rel="stylesheet" href="\/components\/assets\/app\.[a-f0-9]{20}\.css"/,
+    )
+    expect(body).not.toMatch(/<style[\s>]/i)
+    expect(
+      body.match(/<script[^>]+src="[^"]*AccountPicker\.tsx-[^"]+\.js"/g),
+    ).toHaveLength(1)
+    expect(body).toContain('<html lang="en">')
+  })
+
   test('F30-AC69: Given an admin, When they save the name, description, other links and links, Then the community shows them', async () => {
     const response = await save([
       ['name', 'Kanagawa.pm 2'],
