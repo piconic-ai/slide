@@ -53,8 +53,7 @@ export default defineArticle({
         <h2>掲載を手直しする</h2>
         <p>
           回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」でスライドの
-          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティには各回の先頭3本が表示され、残りは「ほか
-          n 本」から開けます。
+          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティでは各回の外部資料を最大3本表示します。残りの資料は、一覧の下にある件数のリンクから開けます。
         </p>
         <h2>資料を見る</h2>
         <p>
@@ -110,7 +109,7 @@ export default defineArticle({
           “⋯” menu. Choose “Edit” to correct the slide URL, title, or presenter.
           Choose “Delete” to review the title and remove the listing. Each
           gathering shows its first three external slides on the community page.
-          Choose the “n more” link to see the rest.
+          Open the link below the cards to see the rest.
         </p>
         <h2>Ask an agent to add or correct slides</h2>
         <p>
