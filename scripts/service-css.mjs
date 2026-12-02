@@ -1,6 +1,21 @@
+import { execFileSync } from 'node:child_process'
+import { globSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+
+const inputs = [
+  'components/**/*.tsx',
+  'src/{site,communities,app}/**/*.tsx',
+  'src/site/{page-style,cover-pattern,design-tokens}.ts',
+  'src/communities/{community-card,community-style}.ts',
+  'src/maintenance/notice-band.ts',
+  'src/site/account-picker.css',
+  'uno.config.ts',
+]
+
+export const serviceCssInputs = (root) =>
+  globSync(inputs, { cwd: root }).map((file) => resolve(root, file))
 
 function cssText(style) {
   const block = /^<style>([\s\S]+)<\/style>$/u.exec(String(style))
@@ -10,6 +25,10 @@ function cssText(style) {
 
 /** Write the asset first so a manifest never refers to a missing sheet. */
 export async function writeServiceCss(root, server) {
+  execFileSync(resolve(root, 'node_modules/.bin/unocss'), [], {
+    cwd: root,
+    stdio: 'inherit',
+  })
   const [
     { pageStyle },
     { communityStyle },
