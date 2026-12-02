@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.18](https://github.com/piconic-ai/slide/compare/v0.4.17...v0.4.18) - 2026-12-02
+
+- コミュニティトップのスライド表紙とコンパクトカードの作者表示を揃える by @kfly8 in https://github.com/piconic-ai/slide/pull/827
+- コミュニティの表紙から簡易ビューアーへ直接移動する by @kfly8 in https://github.com/piconic-ai/slide/pull/829
+- 各回の内部・外部資料をリンク集と同じグリッドにまとめる by @kfly8 in https://github.com/piconic-ai/slide/pull/830
+
 ## [v0.4.17](https://github.com/piconic-ai/slide/compare/v0.4.16...v0.4.17) - 2026-12-02
 
 - トップの表紙とユーザー名の間に余白を入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/816
