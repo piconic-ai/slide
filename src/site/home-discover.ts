@@ -40,11 +40,20 @@ export type DiscoverCommunity = Readonly<{
   logo: CardLogo
 }>
 
+export type DiscoverGathering = Readonly<{
+  title: string
+  href: string
+  communityName: string | null
+  slideCount: number
+  sampleTitles: readonly string[]
+}>
+
 /**
  * What the top page's carousels read. `signedIn` tells the follow buttons
  * whether a press follows or asks for a sign-in (F44-AC21, F44-AC22).
  */
 export type HomeDiscover = Readonly<{
+  gatherings: readonly DiscoverGathering[]
   signedIn: boolean
   people: readonly DiscoverPerson[]
   communities: readonly DiscoverCommunity[]

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { addExternalTalk } from '../communities/external-talk-store'
 import { followCommunity, unfollowCommunity } from '../communities/follow-store'
 import {
   resetCommunities,
@@ -13,12 +14,16 @@ import {
   accounts,
   blocks,
   decks,
+  externalTalks,
   mutes,
+  relatedLinks,
+  relatedLinkEvents,
   profilePictures,
   profiles,
   suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { addEventAliases } from '../feeds/alias-store'
 import { follow } from '../follows/store'
 import {
   OWNER_ID,
@@ -445,6 +450,151 @@ describe('the carousels', () => {
       signedIn: false,
       people: [],
       communities: [],
+      gatherings: [],
     })
   })
+})
+
+describe('the gathering carousel', () => {
+  test('F44-AC33: Given a shared link, an event, and a single-author link, When a later slide joins the shared link, Then only eligible pages appear in first-eligibility order', async () => {
+    const shared = 'https://docs.example/book'
+    const event = 'https://meet.example/tokyo'
+    for (const [slug, at, owner, url, kind] of [
+      ['early', 110, BOB, shared, 'other'],
+      ['same-author', 140, BOB, shared, 'other'],
+      ['second-author', 220, CAROL, shared, 'other'],
+      ['older-event', 180, BOB, event, 'event'],
+      ['latest', 390, DAVE, event, 'other'],
+      ['lonely', 500, BOB, 'https://docs.example/only', 'other'],
+    ] as const) {
+      await seedPublic(db, slug, at, slug, owner)
+      await seedTalkLink(db, {
+        deckId: slug,
+        owner,
+        url,
+        kind,
+        title: url === event ? 'Tokyo' : 'Book',
+      })
+    }
+    expect((await discover()).gatherings).toEqual([
+      {
+        href: '/link/docs.example/book',
+        title: 'Book',
+        slideCount: 3,
+        communityName: null,
+        sampleTitles: ['second-author', 'same-author'],
+      },
+      {
+        href: '/link/meet.example/tokyo',
+        title: 'Tokyo',
+        slideCount: 2,
+        communityName: null,
+        sampleTitles: ['latest', 'older-event'],
+      },
+    ])
+    await orm
+      .insert(mutes)
+      .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
+    expect(
+      (await discover(alice)).gatherings.map(
+        ({ slideCount, sampleTitles }) => ({ slideCount, sampleTitles }),
+      ),
+    ).toEqual([
+      { slideCount: 1, sampleTitles: ['second-author'] },
+      { slideCount: 1, sampleTitles: ['latest'] },
+    ])
+  })
+
+  test('F44-AC34: Given a gathering with external and hosted slides, When the reader opens its card, Then its title, community, combined count and visible examples agree with the page', async () => {
+    await seedCommunity(db, {
+      id: KANAGAWA,
+      handle: 'organizers',
+      name: 'Organizers',
+      links: ['https://meet.example/'],
+      now: 50,
+    })
+    const meetingUrl = 'https://meet.example/tokyo'
+    const external = {
+      communityId: KANAGAWA,
+      meetingUrl,
+      title: 'External slides',
+      url: 'https://slides.example/one',
+      presenter: 'Speaker',
+      playerUrl: null,
+      addedBy: OWNER_ID,
+      now: 80,
+    }
+    expect((await addExternalTalk(db, external)).kind).toBe('added')
+    const before = (await discover()).gatherings
+    expect(before).toMatchObject([
+      {
+        communityName: 'Organizers',
+        slideCount: 1,
+        sampleTitles: ['External slides'],
+      },
+    ])
+    await seedPublic(db, 'hosted', 110, 'Hosted slides', BOB)
+    await seedTalkLink(db, {
+      deckId: 'hosted',
+      owner: BOB,
+      url: meetingUrl,
+      title: 'Tokyo',
+    })
+    const [card] = (await discover()).gatherings
+    expect(card).toEqual({
+      title: 'Tokyo',
+      href: '/link/meet.example/tokyo',
+      communityName: 'Organizers',
+      slideCount: 2,
+      sampleTitles: ['Hosted slides', 'External slides'],
+    })
+    expect(await (await open(card!.href)).text()).toContain('External slides')
+    await orm.update(externalTalks).set({ hidden_at: 300 })
+    await orm.insert(blocks).values({
+      blocker_user_id: OWNER_ID,
+      blocked_user_id: BOB,
+      created_at: 5,
+    })
+    expect((await discover(alice)).gatherings).toEqual([])
+    expect((await discover()).gatherings[0]?.sampleTitles).toEqual([
+      'Hosted slides',
+    ])
+  })
+})
+
+test('F44-AC33: Given an untied event-shaped URL and a Luma alias, When the reader asks for gatherings, Then only readable canonical paths appear', async () => {
+  const connpass = 'https://connpass.com/event/33'
+  const luma = 'https://luma.com/event/evt-ABC'
+  for (const [deckId, url] of [
+    ['legacy', connpass],
+    ['luma-id', luma],
+  ] as const) {
+    await seedPublic(db, deckId, 200, deckId, BOB)
+    await seedTalkLink(db, { deckId, linkId: deckId, url, owner: BOB })
+  }
+  await orm
+    .delete(relatedLinkEvents)
+    .where(eq(relatedLinkEvents.link_id, 'legacy'))
+  await addEventAliases(
+    db,
+    [{ aliasKey: luma, eventKey: 'https://luma.com/winter' }],
+    300,
+  )
+  const paths = (await discover()).gatherings.map((card) => card.href)
+  expect(paths).toEqual([
+    '/link/connpass.com/event/33',
+    '/link/luma.com/winter',
+  ])
+  for (const path of paths) expect((await open(path)).status).toBe(200)
+  // Before event inference, an untied id could have remained under an alias which now redirects.
+  await orm
+    .delete(relatedLinkEvents)
+    .where(eq(relatedLinkEvents.link_id, 'luma-id'))
+  await orm
+    .update(relatedLinks)
+    .set({ gather_key: luma })
+    .where(eq(relatedLinks.id, 'luma-id'))
+  expect((await discover()).gatherings.map((card) => card.href)).toEqual([
+    '/link/connpass.com/event/33',
+  ])
 })
