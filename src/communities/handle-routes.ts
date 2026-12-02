@@ -27,16 +27,13 @@ import {
   communityFollowState,
 } from './follow-frames'
 import { showCommunityEdit } from './edit-routes'
+import { communityRole } from './role-store'
 import { isFollowingCommunity } from './follow-store'
 import {
   countCommunityFollowers,
   listCommunityFollowers,
 } from './followers-store'
-import {
-  findCommunity,
-  isCommunityAdmin,
-  readCommunityTalks,
-} from './page-store'
+import { findCommunity, readCommunityTalks } from './page-store'
 
 function communityAddDestination(link: CommunityLink, communityId: number) {
   const existing = link.externalTalks.find(
@@ -109,10 +106,10 @@ export async function showCommunity<E extends { Bindings: Env }>(
   if (!community) return unavailable()
   const viewer = (await currentOwner(c))?.userId ?? null
   const followersOf = { communityId, viewer }
-  const [talks, followers, admin, following, people] = await Promise.all([
+  const [talks, followers, role, following, people] = await Promise.all([
     readCommunityTalks(database, communityId, viewer),
     countCommunityFollowers(database, followersOf),
-    viewer === null ? false : isCommunityAdmin(database, communityId, viewer),
+    communityRole(database, communityId, viewer),
     viewer === null
       ? false
       : isFollowingCommunity(database, { userId: viewer, communityId }),
@@ -131,7 +128,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
           kind: 'links',
           links: talks.links.map((link) => ({
             ...link,
-            addTo: admin ? communityAddDestination(link, communityId) : null,
+            addTo: role ? communityAddDestination(link, communityId) : null,
             externalTalkCount: link.externalTalks.length,
             externalTalks: link.externalTalks.slice(0, 3).map((talk) => ({
               ...talk,
@@ -167,7 +164,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
       {
         community,
         reader: {
-          admin,
+          role,
           follow: communityFollowFrame(
             {
               state: communityFollowState(viewer, following),

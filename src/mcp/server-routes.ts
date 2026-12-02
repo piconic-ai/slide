@@ -26,7 +26,7 @@ import {
   removeRelatedLink,
 } from './article-api'
 import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
-import { isCommunityAdmin } from '../communities/page-store'
+import { communityRole } from '../communities/role-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
 import { mayAct } from './may-act-store'
@@ -91,7 +91,7 @@ const guarded =
     else if (
       args.object === 'external_talk_listing' &&
       args.communityId !== undefined &&
-      !(await isCommunityAdmin(
+      !(await communityRole(
         session.env.DB,
         args.communityId,
         session.ownerUserId,
@@ -99,7 +99,7 @@ const guarded =
     )
       result = refusalResult(
         'not_community_admin',
-        'You are not an administrator of this community.',
+        'Only administrators and moderators of this community can manage its external slides.',
       )
     else result = await run(args)
     try {

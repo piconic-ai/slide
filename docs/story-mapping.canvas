@@ -652,7 +652,7 @@
     {
       "id": "story-9-46",
       "type": "text",
-      "text": "### F46\n管理者が、回のページに外部のスライドを足す\n\n[コミュニティに外部のスライドを集める](features/f46-external-talks.md)",
+      "text": "### F46\n管理者や任命されたモデレーターが、回のページに外部のスライドを足す\n\n[コミュニティに外部のスライドを集める](features/f46-external-talks.md)",
       "x": 1700,
       "y": 1680,
       "width": 310,

@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
 import { defineConfig, mergeConfig } from 'vitest/config'
-import viteConfig from './vite.config'
 
 // Coverage is measured with `pnpm test:coverage`. The thresholds are a floor,
 // not a target: they sit just under the measured values, and CI fails when a
@@ -8,7 +7,16 @@ import viteConfig from './vite.config'
 // lower them to make a change pass. The values come from CI (Linux); macOS
 // measures a few branches differently. See docs/dev/development.md.
 export default mergeConfig(
-  viteConfig,
+  // Exercise the SSR templates and hashed client chunks produced by pnpm build.
+  // Starting the BarefootJS dev plugin here would replace these templates
+  // with ones pointing at a Vite development server.
+  {
+    resolve: {
+      alias: {
+        '@/components': resolve(import.meta.dirname, 'dist/components'),
+      },
+    },
+  },
   defineConfig({
     test: {
       // @barefootjs/test 0.41.3's ESM bundle lacks TypeScript's Node host.

@@ -31,7 +31,7 @@ export default defineArticle({
             >は、一般公開中のスライドが 1 本でもあれば、出ます。
           </li>
           <li>
-            一般公開中のスライドは、公開の新しい順に並びます。コミュニティの管理者が<a
+            一般公開中のスライドは、公開の新しい順に並びます。コミュニティの管理者やモデレーターが<a
               href="/help/community/add-external-slides"
               >回に外部のスライドを足す</a
             >と、その資料が後ろに並びます。外部のスライドだけの回も開けます。
@@ -105,7 +105,7 @@ export default defineArticle({
           </li>
           <li>
             Public slides appear in order of publication, newest first. When a
-            community admin
+            community admin or moderator
             <a href="/help/community/add-external-slides"
               >adds external slides to a gathering</a
             >, they appear after the public slides. A gathering with only

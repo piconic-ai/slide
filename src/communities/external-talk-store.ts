@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { communityAdmins, externalTalks, lumaEventAliases } from '../db/schema'
+import { externalTalks, lumaEventAliases } from '../db/schema'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
 import { linkHostOf } from '../links/gather'
 import { normalizedUrlOf } from '../links/normalize'
@@ -11,6 +11,7 @@ import {
   type ExternalTalkFields,
   type ExternalTalkEdit,
 } from './external-talk-input'
+import { mayManageExternalTalks } from './role-store'
 import { externalMeeting } from './external-meeting-store'
 import {
   communityTalkKey,
@@ -24,9 +25,6 @@ type AddResult =
   | { kind: 'added'; id: number }
   | { kind: 'duplicate' }
   | { kind: 'full' }
-
-const isAdmin = (communityId: number, userId: string) =>
-  sql`EXISTS (SELECT 1 FROM ${communityAdmins} WHERE ${communityAdmins.community_id} = ${communityId} AND ${communityAdmins.user_id} = ${userId})`
 
 export async function addExternalTalk(
   database: D1Database,
@@ -51,7 +49,7 @@ export async function addExternalTalk(
     database,
     fromGathered ? linkTargetOf(input.meetingUrl).gatherKey : input.meetingUrl,
   )
-  const admin = isAdmin(input.communityId, input.addedBy)
+  const allowed = mayManageExternalTalks(input.communityId, input.addedBy)
   const direct = meetingInCommunity(
     input.communityId,
     linkHostOf(input.meetingUrl),
@@ -86,7 +84,7 @@ export async function addExternalTalk(
         })
         .from(page)
         .where(
-          sql`${admin} AND ${matches} AND NOT ${duplicate} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
+          sql`${allowed} AND ${matches} AND NOT ${duplicate} AND (SELECT count(*) FROM ${externalTalks} WHERE ${gathering}) < 100`,
         ),
     )
     .onConflictDoNothing({
@@ -96,7 +94,7 @@ export async function addExternalTalk(
     db
       .select({
         reason: sql<'forbidden' | 'meetingUrl' | 'duplicate' | 'full'>`CASE
-        WHEN NOT ${admin} THEN 'forbidden' WHEN NOT ${matches} THEN 'meetingUrl'
+        WHEN NOT ${allowed} THEN 'forbidden' WHEN NOT ${matches} THEN 'meetingUrl'
         WHEN ${duplicate} THEN 'duplicate'
         ELSE 'full' END`.as('reason'),
       })
@@ -186,7 +184,7 @@ function managedMeetingRows(
       and(
         gathering,
         eq(externalTalks.community_id, communityId),
-        isAdmin(communityId, userId),
+        mayManageExternalTalks(communityId, userId),
         or(visibleStoredTalk(communityTalkKey), visibleStoredTalk(key)),
       ),
     )
@@ -223,7 +221,7 @@ const managedRow = ({ communityId, talkId, userId }: ManagedTalk) =>
     eq(externalTalks.id, talkId),
     isNull(externalTalks.hidden_at),
     eq(externalTalks.community_id, communityId),
-    isAdmin(communityId, userId),
+    mayManageExternalTalks(communityId, userId),
   )
 
 export type MeetingTalkEdit = Partial<
@@ -322,7 +320,7 @@ export function updateMeetingTalkUrl(
   )
 }
 
-/** Recheck the reader page, visibility and admin rights in the metadata write. */
+/** Recheck the reader page, visibility and editing rights in the metadata write. */
 export async function updateMeetingTalk(
   database: D1Database,
   target: ManagedTalk,

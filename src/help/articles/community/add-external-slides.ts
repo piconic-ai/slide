@@ -8,12 +8,12 @@ export default defineArticle({
   ja: {
     title: '回に外部のスライドを足す',
     lead: () =>
-      html`コミュニティの管理者は、ほかのサイトで公開されたスライドの URL
-      と題名を登録して、回のページに載せられます。`,
+      html`コミュニティの管理者とモデレーターは、ほかのサイトで公開されたスライドの
+      URL と題名を登録して、回のページに載せられます。`,
     body: () =>
       html`<ol>
           <li>
-            各回の「外部のスライド」見出しの横で「外部のスライドを足す」を押します。管理するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            各回の「外部のスライド」見出しの横で「外部のスライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -71,8 +71,8 @@ export default defineArticle({
   en: {
     title: 'Add an external slide to a gathering',
     lead: () =>
-      html`Community admins can list slides hosted on another site by adding
-      their URL and title to a gathering.`,
+      html`Community admins and moderators can list slides hosted on another
+      site by adding their URL and title to a gathering.`,
     body: () =>
       html`<ol>
           <li>

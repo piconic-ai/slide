@@ -18,6 +18,8 @@ import {
   type EditNotice,
 } from './edit-page'
 import { adminNoticeOf, type AdminNotice } from './admin-notice'
+import { listCommunityModerators } from './moderator-store'
+import { moderatorsPanel } from './moderator-page'
 import { adminsPanel, deletePanel } from './admin-page'
 import {
   addCommunityAdmin,
@@ -90,11 +92,16 @@ const editPage = async <E extends AppEnv>(
   status: 200 | 400 | 409 = 200,
 ) => {
   const lang = langOf(c)
-  const admins = await listCommunityAdmins(c.env.DB, input.community.id)
+  const [admins, moderators] = await Promise.all([
+    listCommunityAdmins(c.env.DB, input.community.id),
+    listCommunityModerators(c.env.DB, input.community.id),
+  ])
   const below = html`${adminsPanel(
     { community: input.community, admins, viewer: input.viewer },
     lang,
-  )}${deletePanel(input.community, lang)}`
+  )}
+  ${moderatorsPanel(input.community.id, moderators, c.req.query('notice'), lang, c)}
+  ${deletePanel(input.community, lang)}`
   return renderPage(
     c,
     editPageTitle(lang),

@@ -28,6 +28,16 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   1 つ実装し、フィードバックを受けて磨く。試作を計画中の全機能へ広げず、
   後に回す作業は明示する。
 
+## UI コンポーネント
+
+- 入力、選択、候補一覧など、利用者の操作で状態が変わる再利用 UI は、
+  `components/` の BarefootJS `'use client'` TSX コンポーネントとして実装する。
+  状態と表示の更新はそのコンポーネントが持つ。Hono はリクエストを処理し、
+  検証した値を props として渡す。ワイヤーフレームの手書き JavaScript は
+  操作の見本に使い、本実装ではこの構成に移す。
+- PR の確認にはコンポーネントのソースと、ビルドした画面で入力・選択などを
+  通した結果を示す。実装例と検証方法は[開発手順](docs/dev/development.md#コンポーネントを調べる)にある。
+
 ## テストとデバッグ
 
 - ドメインの処理を足す、または変えるときは、典型的な入力に加えて、不正な入力、
@@ -110,6 +120,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 | 規則 | 検査 |
 | --- | --- |
 | oxfmt で整形する | CI の `pnpm format:check` |
+| アプリのソースで手書きの Custom Element を登録しない | CI の `scripts/component-boundary.test.mjs`。状態を持つ UI の置き場所と状態の持ち主は、PR のソースと動作確認で見る |
 | 型が合う | CI の `pnpm exec tsc --noEmit` |
 | ファイル名が表す層の外に触れない(既知の例外は減らすだけ) | CI の `pnpm test:coverage`(`scripts/layers.test.mjs`) |
 | 純粋関数のテストを `*.pure.test.*` に分け、実行環境への依存を持ち込まない | CI の `pnpm test:coverage`(`scripts/pure-test-layout.test.mjs`) |

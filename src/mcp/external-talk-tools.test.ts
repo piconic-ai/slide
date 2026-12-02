@@ -7,6 +7,7 @@ import server from '../app/routes'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import {
   communityLinks,
+  communityModerators,
   communityFeedEvents,
   externalTalkReports,
   externalTalks,
@@ -16,6 +17,7 @@ import {
 import { applyMigrations } from '../db/test-migrations'
 import {
   TEST_ORIGIN,
+  OWNER_ID,
   seedPublic,
   signIn,
   testEnv,
@@ -107,6 +109,34 @@ const byPage = (rest: string, fields: Record<string, unknown> = {}) =>
     title: slide.title,
     ...fields,
   })
+
+test('Given a moderator with a connected agent, When adding, finding by reader URL, and removing a listing, Then revoking the role immediately prevents further writes', async () => {
+  const communityId = 99
+  const rest = 'connpass.com/event/456'
+  const meetingUrl = 'https://foreign.connpass.com/event/456/'
+  await db
+    .insert(communityModerators)
+    .values({ community_id: communityId, user_id: OWNER_ID, added_at: 1 })
+  const { listingId } = await add({ communityId, meetingUrl })
+  expect(listingId).toEqual(expect.any(Number))
+  expect(
+    (
+      await updateListing({
+        gatheringUrl: TEST_ORIGIN + '/link/' + rest,
+        listingId,
+        changes: { title: 'Updated' },
+      })
+    ).isError,
+  ).toBeFalsy()
+  expect(await list({ communityId, meetingUrl })).toEqual([
+    expect.objectContaining({ listingId, title: 'Updated' }),
+  ])
+  expect(await remove(communityId, listingId)).toEqual({ removed: true })
+  await db.delete(communityModerators)
+  expect((await add({ communityId, meetingUrl })).error).toBe(
+    'not_community_admin',
+  )
+})
 
 test('F46-AC23 F46-AC15: Given a community admin, When the agent adds, lists and removes an external slide, Then only the originating community can manage it', async () => {
   const { listingId: id } = await add()

@@ -6,7 +6,12 @@ import { readLinkPage } from '../links/link-page-resolution-store'
 import { readPublicExternalTalk } from './public-external-talk-store'
 import { parseSharePath, profilePath } from '../share/path'
 import { langOf } from '../site/lang'
-import { adminRequest, communityIdOf } from './edit-routes'
+import { currentOwner } from '../auth/owner-middleware'
+import type { Owner } from '../auth/owner-session'
+import type { Community } from './community'
+import { communityIdOf } from './edit-routes'
+import { findCommunity } from './page-store'
+import { communityRole } from './role-store'
 import { valueOf } from './new-form'
 import {
   externalAddBody,
@@ -31,7 +36,7 @@ import {
 type ExternalEnv = {
   Bindings: Env
   Variables: {
-    admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>>
+    editor: { owner: Owner; community: Community }
     target: ManagedTalk
     talk: NonNullable<Awaited<ReturnType<typeof readPublicExternalTalk>>>
   }
@@ -41,15 +46,19 @@ const path = '/communities/:id/external-talks/new'
 
 externalTalkRoutes.use('/communities/:id/external-talks/*', async (c, next) => {
   const id = communityIdOf(c.req.param('id'))
-  const admin = await adminRequest(c, id)
-  if (!admin) return c.notFound()
-  c.set('admin', admin)
+  if (id === null) return c.notFound()
+  const owner = await currentOwner(c)
+  if (!owner || !(await communityRole(c.env.DB, id, owner.userId)))
+    return c.notFound()
+  const community = await findCommunity(c.env.DB, id)
+  if (!community) return c.notFound()
+  c.set('editor', { owner, community })
   return next()
 })
 
 function addReturnPath(c: Context<ExternalEnv>) {
   const path = c.req.query('returnTo')
-  const community = profilePath(c.get('admin').community.handle)
+  const community = profilePath(c.get('editor').community.handle)
   return path === community ? community : gatheringReturnPath(path)
 }
 
@@ -65,7 +74,7 @@ externalTalkRoutes.get(path, (c) => {
     c,
     externalAddTitle(lang),
     externalAddBody(
-      c.get('admin').community.id,
+      c.get('editor').community.id,
       fields,
       c.req.query('added') === '1' ? 'saved' : null,
       lang,
@@ -79,7 +88,7 @@ externalTalkRoutes.get(path, (c) => {
 })
 
 externalTalkRoutes.post(path, csrf(), async (c) => {
-  const { community, owner } = c.get('admin')
+  const { community, owner } = c.get('editor')
   const body = await c.req.parseBody()
   const fields = {
     meetingUrl: valueOf(body, 'meetingUrl'),
@@ -130,7 +139,7 @@ const rowPath = '/communities/:id/external-talks/:talk'
 externalTalkRoutes.use(`${rowPath}/*`, async (c, next) => {
   const talkId = communityIdOf(c.req.param('talk'))
   if (talkId === null) return c.notFound()
-  const { community, owner } = c.get('admin')
+  const { community, owner } = c.get('editor')
   const target = { communityId: community.id, userId: owner.userId, talkId }
   const talk = await readPublicExternalTalk(c.env.DB, talkId)
   if (!talk || talk.communityId !== community.id) return c.notFound()
@@ -143,7 +152,7 @@ function rowBack(c: Context<ExternalEnv>) {
   const path = c.req.query('returnTo')
   if (path && parseSharePath(path).kind === 'profile') return path
   return (
-    gatheringReturnPath(path) ?? profilePath(c.get('admin').community.handle)
+    gatheringReturnPath(path) ?? profilePath(c.get('editor').community.handle)
   )
 }
 
@@ -258,10 +267,10 @@ externalTalkRoutes.post(`${rowPath}/remove`, csrf(), async (c) => {
     const page = await readLinkPage(
       c.env.DB,
       back.slice('/link/'.length),
-      async () => c.get('admin').owner.userId,
+      async () => c.get('editor').owner.userId,
     )
     if (page.kind !== 'shown')
-      return c.redirect(profilePath(c.get('admin').community.handle), 303)
+      return c.redirect(profilePath(c.get('editor').community.handle), 303)
   }
   return c.redirect(back, 303)
 })

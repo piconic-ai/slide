@@ -4,7 +4,11 @@ import { defineArticle } from '../../article'
 export default defineArticle({
   order: 100,
   form: 'reference',
-  related: ['community/create-community', 'community/delete-community'],
+  related: [
+    'community/create-community',
+    'community/delete-community',
+    'community/add-external-slides',
+  ],
   ja: {
     title: 'コミュニティを管理する',
     lead: () =>
@@ -20,6 +24,9 @@ export default defineArticle({
         <li>
           管理者は、ハンドルで別の人を管理者に足せます。ほかの管理者を外すことも、自分が外れることもできます。最後の
           1 人は外れられません。
+        </li>
+        <li>
+          外部スライドを整理する人を任命するには、「モデレーター」でハンドルを入力し、候補から相手を選びます。プロフィールを確認して「任命する」を押します。任命を解除しても、その人が掲載した資料は残ります。
         </li>
         <li>
           管理者は、コミュニティに入ったスライドやフォロワーを外せません。
@@ -49,6 +56,12 @@ export default defineArticle({
         <li>
           An admin can add another person as an admin by their handle, remove
           other admins, and stop being one. The last admin cannot leave.
+        </li>
+        <li>
+          To appoint someone to maintain external slide listings, enter their
+          handle under “Moderators” and select their account. You can open their
+          profile before you appoint them. Removing a moderator keeps the slides
+          they listed.
         </li>
         <li>Admins cannot remove slides or followers from the community.</li>
         <li>
