@@ -20,15 +20,14 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
         <span className="deck-cover-name" aria-hidden="true">
           {props.name}
         </span>
-        {props.coverUrl ? (
-          <img
-            data-cover
-            src={props.coverUrl}
-            alt=""
-            loading="lazy"
-            referrerpolicy="no-referrer"
-          />
-        ) : null}
+        <img
+          data-cover
+          src={props.coverUrl ?? undefined}
+          hidden={!props.coverUrl}
+          alt=""
+          loading="lazy"
+          referrerpolicy="no-referrer"
+        />
         <img data-preview-image hidden alt="" />
       </span>
     </a>

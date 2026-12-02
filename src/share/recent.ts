@@ -44,7 +44,7 @@ export const toRecentDeck = (
     : null,
   ...(contentBase
     ? {
-        previewPages: [2, 3].map((page) =>
+        previewPages: [1, 2, 3].map((page) =>
           pageShotPath(deck.deploymentId, page),
         ),
       }

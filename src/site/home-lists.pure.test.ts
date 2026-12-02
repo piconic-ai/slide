@@ -32,7 +32,11 @@ test('Given five slides of followed people read, When the list is made, Then all
     authorAvatarUrl: '/avatars/u1?v=g',
     publishedAt: '1970-01-01T00:01:40.000Z',
     coverUrl: '/covers/d-a.jpg',
-    previewPages: ['/covers/d-a/2.jpg', '/covers/d-a/3.jpg'],
+    previewPages: [
+      '/covers/d-a/1.jpg',
+      '/covers/d-a/2.jpg',
+      '/covers/d-a/3.jpg',
+    ],
     citedBy: 0,
   })
 })

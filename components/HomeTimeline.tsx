@@ -259,19 +259,22 @@ export function HomeTimeline(props: HomeTimelineProps) {
           {t.loading}
         </p>
       ) : null}
-      {message() !== '' ? (
+      {failed() && message() !== '' ? (
         <div className="home-timeline-note" role="status">
           <p>{message()}</p>
-          {failed() ? (
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => load()}
-            >
-              {t.retry}
-            </button>
-          ) : null}
-          {failed() || props.scope === 'all' ? null : (
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => load()}
+          >
+            {t.retry}
+          </button>
+        </div>
+      ) : null}
+      {!failed() && message() !== '' ? (
+        <div className="home-timeline-note" role="status">
+          <p>{message()}</p>
+          {props.scope === 'following' ? (
             <button
               type="button"
               className="button-secondary"
@@ -279,7 +282,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
             >
               {t.showAll}
             </button>
-          )}
+          ) : null}
         </div>
       ) : null}
       {signedOut() ? (

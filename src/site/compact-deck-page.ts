@@ -23,7 +23,7 @@ export function compactDeckCard(
       name: deck.name,
       coverUrl: deck.coverUrl,
       previewPages: deck.coverUrl
-        ? [2, 3].map((page) => pageShotPath(deck.deploymentId, page))
+        ? [1, 2, 3].map((page) => pageShotPath(deck.deploymentId, page))
         : undefined,
     })}
     <p class="card-meta">

@@ -27,6 +27,7 @@ import {
 import {
   parseExternalTalkEdit,
   type ExternalTalkEdit,
+  type ExternalTalkFields,
 } from './external-talk-input'
 import {
   addExternalTalk,
@@ -98,6 +99,28 @@ externalTalkRoutes.get(path + '/preview', async (c) => {
   return c.json({ title: deck.title ?? local.slug, author: local.handle })
 })
 
+async function resolveAddFields(
+  c: Context<ExternalEnv>,
+  fields: ExternalTalkFields,
+) {
+  const local = localDeckPath(fields.url, c.env.PUBLIC_ORIGIN)
+  if (!local) return fields
+  if (local.kind !== 'deck' && local.kind !== 'page') return null
+  const shared = await readSharedDeployment(c.env.DB, local.handle, local.slug)
+  if (!shared) return null
+  return {
+    ...fields,
+    linkedDeckId: shared.deckId,
+    url: new URL(
+      sharePath(local.handle, local.slug),
+      c.env.PUBLIC_ORIGIN ?? c.req.url,
+    ).href,
+    title: (shared.title || local.slug).slice(0, 100),
+    presenter: '',
+    presenterPostUrl: '',
+  }
+}
+
 externalTalkRoutes.post(path, csrf(), async (c) => {
   const { community, owner } = c.get('editor')
   const body = await c.req.parseBody()
@@ -109,30 +132,12 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     presenterPostUrl: valueOf(body, 'presenterPostUrl'),
   }
   const fromGathered = valueOf(body, 'fromGathered')
-  const local = localDeckPath(fields.url, c.env.PUBLIC_ORIGIN)
-  const shared =
-    local?.kind === 'deck' || local?.kind === 'page'
-      ? await readSharedDeployment(c.env.DB, local.handle, local.slug)
-      : null
-  const input =
-    local && shared && (local.kind === 'deck' || local.kind === 'page')
-      ? {
-          ...fields,
-          url: new URL(
-            sharePath(local.handle, local.slug),
-            c.env.PUBLIC_ORIGIN ?? c.req.url,
-          ).href,
-          title: (shared.title || local.slug).slice(0, 100),
-          presenter: '',
-          presenterPostUrl: '',
-        }
-      : fields
+  const input = await resolveAddFields(c, fields)
   const result =
-    local && !shared
+    input === null
       ? { kind: 'unavailable' as const }
       : await addExternalTalk(c.env.DB, {
           ...input,
-          linkedDeckId: shared?.deckId,
           fromGathered,
           communityId: community.id,
           playerUrl: null,
