@@ -31,6 +31,7 @@ export const PAGES = [
   '/embed/@owner/talk',
   '/embed/external-talk/1',
   '/covers/external-talk/1',
+  '/view/slides.example/talk.html',
   `/oembed?url=${encodeURIComponent(`${TEST_ORIGIN}/@owner/talk`)}`,
   '/api/home',
   '/api/session',

@@ -1,0 +1,87 @@
+import server from '../app/routes'
+import { TEST_ORIGIN } from '../publication/test-support'
+import { normalizedUrlOf } from '../links/normalize'
+import { externalDocumentListings } from './external-document-store'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import { externalTalks } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import { OWNER_ID, signIn, testEnv } from '../publication/test-support'
+import { addExternalTalk } from './external-talk-store'
+import { seedCommunity } from './test-communities'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+const url = 'https://talks.openwebconf.org/presentation/'
+
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  await signIn(env)
+  await seedCommunity(env.DB, {
+    id: 1,
+    handle: 'conf',
+    links: ['https://events.openwebconf.org/'],
+  })
+})
+afterAll(() => platform.dispose())
+
+test('F46-AC44: the same source in two meetings yields both visible placements and loses hidden ones', async () => {
+  const key = normalizedUrlOf(url)
+  for (const [year, created] of [
+    ['2026', 2],
+    ['2025', 1],
+  ] as const) {
+    const result = await addExternalTalk(env.DB, {
+      communityId: 1,
+      addedBy: OWNER_ID,
+      now: created,
+      meetingUrl: 'https://events.openwebconf.org/' + year,
+      url,
+      title: year,
+      presenter: '',
+      playerUrl: null,
+    })
+    expect(result.kind).toBe('added')
+  }
+  const list = () => externalDocumentListings(env.DB, key)
+  expect((await list()).map((row) => row.title)).toEqual(['2025', '2026'])
+  await drizzle(env.DB)
+    .update(externalTalks)
+    .set({ hidden_at: 3 })
+    .where(eq(externalTalks.title, '2025'))
+  expect((await list()).map((row) => row.title)).toEqual(['2026'])
+  expect(
+    await externalDocumentListings(env.DB, 'https://unlisted.example/'),
+  ).toEqual([])
+})
+
+test('F46-AC44: opening a registered Docswell URL renders the native frame, attribution and links', async () => {
+  const source = 'https://www.docswell.com/s/person/ABC123-talk'
+  const post = 'https://example.org/announce'
+  const added = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 10,
+    meetingUrl: 'https://events.openwebconf.org/2027',
+    url: source,
+    title: 'Docswell talk',
+    presenter: 'Presenter',
+    playerUrl: null,
+    presenterPostUrl: post,
+  })
+  expect(added.kind).toBe('added')
+  const open = (suffix: string) =>
+    server.fetch(new Request(TEST_ORIGIN + '/view/' + suffix), env)
+  const response = await open('docswell.com/s/person/ABC123-talk')
+  expect(response.status).toBe(200)
+  const body = await response.text()
+  expect(body).toContain('src="https://www.docswell.com/slide/ABC123/embed"')
+  expect(body).toContain('<h1>Docswell talk</h1>')
+  expect(body).toContain('Presenter')
+  for (const href of [source, post, '/link/events.openwebconf.org/2027'])
+    expect(body).toContain('href="' + href + '"')
+  expect(body).not.toContain('id="previous"')
+  expect((await open('docswell.com/s/person/ABC123-unknown')).status).toBe(404)
+})
