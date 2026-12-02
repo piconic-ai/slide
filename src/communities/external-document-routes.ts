@@ -39,6 +39,26 @@ async function documentPlayer(
   return discovered.playerUrl ?? discovered.sourceUrl
 }
 
+async function selectPlayer(
+  document: NonNullable<Awaited<ReturnType<typeof readExternalDocument>>>,
+  env: Env,
+  contentBase: URL | null,
+) {
+  if (document.source) {
+    return contentBase
+      ? {
+          kind: 'native' as const,
+          url: document.source.embedPath,
+          frameSource: "'self'",
+        }
+      : null
+  }
+  const url = await documentPlayer(document.registered, env)
+  return url
+    ? { kind: 'external' as const, url, frameSource: new URL(url).origin }
+    : null
+}
+
 export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
 // The source owns the viewer query, so the footer changes language on /view.
 externalDocumentRoutes.get('/view', (c) => {
@@ -80,7 +100,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   }
   const contentBase = contentBaseOf(c.env)
   const [player, related] = await Promise.all([
-    documentPlayer(first, c.env),
+    selectPlayer(document, c.env, contentBase),
     externalDocumentRelated(
       c.env.DB,
       key,
@@ -98,7 +118,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
       {
         title: first.title,
         presenter: first.presenter,
-        source: first.url,
+        source: document.registered.url,
         player,
         meetings: [...meetings].map(([href, label]) => ({ href, label })),
         posts: [...posts],
@@ -118,7 +138,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
         homePagePolicy(contentBase) +
         (related.external.length ? ' https:' : '') +
         '; frame-src ' +
-        (player ? new URL(player).origin : "'none'"),
+        (player?.frameSource ?? "'none'"),
       'Referrer-Policy': 'no-referrer',
     },
   )

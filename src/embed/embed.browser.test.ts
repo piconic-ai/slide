@@ -1,3 +1,6 @@
+import { addExternalTalk } from '../communities/external-talk-store'
+import { externalDocumentPath } from '../communities/external-document'
+import { seedCommunity } from '../communities/test-communities'
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -93,6 +96,27 @@ let ownerCookie = ''
 beforeAll(async () => {
   await applyMigrations(db)
   ownerCookie = await signIn(env)
+  await seedCommunity(db, {
+    id: 1,
+    handle: 'meetup',
+    links: ['https://events.example/'],
+  })
+  for (const url of [
+    TEST_ORIGIN + '/@owner/talk/2',
+    'https://resources.example/handout',
+  ]) {
+    const saved = await addExternalTalk(db, {
+      communityId: 1,
+      addedBy: '722500',
+      now: 1,
+      meetingUrl: 'https://events.example/annual',
+      url,
+      title: 'Annual meeting',
+      presenter: '',
+      playerUrl: null,
+    })
+    expect(saved.kind).toBe('added')
+  }
   const id = await seedPublic(db, 'talk', 1, TITLE)
   const orm = drizzle(db)
   for (const [index, [path, [type, body]]] of Object.entries(DECK).entries()) {
@@ -496,3 +520,36 @@ test('F25-AC4: Given slides that try to move the page around the compact shape, 
     },
   )
 }, 30000)
+
+for (const width of [390, 1280]) {
+  test(`F46-AC44: a hosted page renders its slides at ${width}px`, async () => {
+    await withArticle('', async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(
+        TEST_ORIGIN + externalDocumentPath(TEST_ORIGIN + '/@owner/talk/2'),
+      )
+      const deck = page.frameLocator('.stage > iframe').frameLocator('iframe')
+      await expect
+        .poll(() => deck.locator('#page').textContent({ timeout: 1000 }))
+        .toBe('2')
+      await deck.getByRole('button', { name: 'next' }).click()
+      await expect.poll(() => deck.locator('#page').textContent()).toBe('3')
+    })
+  })
+  test(`F46-AC44: an unavailable player offers one source action at ${width}px`, async () => {
+    await withArticle('', async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const source = 'https://resources.example/handout'
+      await page.goto(TEST_ORIGIN + externalDocumentPath(source))
+      expect(await page.locator('a[href="' + source + '"]').count()).toBe(1)
+      const panel = page.locator('.stage')
+      expect(await panel.innerText()).toContain(
+        'この資料は配信元でご覧ください。',
+      )
+      const stage = await panel.boundingBox()
+      const action = await panel.getByRole('link').boundingBox()
+      expect(stage!.height).toBeGreaterThan(150)
+      expect(action!.width).toBeLessThan(stage!.width / 2)
+    })
+  })
+}

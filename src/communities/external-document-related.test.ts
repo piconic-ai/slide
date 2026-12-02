@@ -145,6 +145,7 @@ test('F46-AC45: linked and legacy external listings share a card and source iden
   expect(response.status).toBe(200)
   const body = await response.text()
   expect(body).toContain('<h1>native material</h1>')
+  expect(body.includes('href="' + primary + '/2"')).toBe(true)
   expect(body).toContain('href="/link/events.openwebconf.org/encoded"')
   expect(body).toContain('href="/link/events.openwebconf.org/edition"')
   expect(body).not.toContain('href="/link/events.openwebconf.org/similar"')

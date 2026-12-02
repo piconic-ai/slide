@@ -21,6 +21,7 @@ export function localDeckIdentity(url: string, origin: string) {
     ? {
         handle: path.handle,
         slug: path.slug,
+        page: path.kind === 'page' ? path.page : undefined,
         path: sharePath(path.handle, path.slug),
       }
     : null

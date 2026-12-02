@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { embedPath } from '../embed/code'
 import { readSharedDeployment } from '../share/store'
 import { normalizedUrlOf } from '../links/normalize'
 import { localDeckIdentity } from './linked-deck-url'
@@ -68,7 +69,7 @@ export async function readExternalDocument(
     !source ||
     !(await linkedDecks(database, [source.deckId], viewer)).has(source.deckId)
   )
-    return { listings: exact, source: null }
+    return { listings: exact, registered, source: null }
 
   // Older external rows carry no deck ID. Narrow them to this share path and
   // percent-encoded paths on a service origin, then use the share route parser.
@@ -102,5 +103,13 @@ export async function readExternalDocument(
     )
   )
     return null
-  return { listings, source: { deckId: source.deckId, path: local.path } }
+  return {
+    registered,
+    listings,
+    source: {
+      deckId: source.deckId,
+      path: local.path,
+      embedPath: embedPath(local.handle, local.slug, local.page),
+    },
+  }
 }

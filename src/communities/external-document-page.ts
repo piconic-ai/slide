@@ -8,7 +8,7 @@ type DocumentView = {
   title: string
   presenter: string
   source: string
-  player: string | null
+  player: { kind: 'native' | 'external'; url: string } | null
   meetings: readonly { href: string; label: string }[]
   related: ReturnType<typeof html> | string
   posts: readonly string[]
@@ -31,19 +31,45 @@ export function externalDocumentPage(view: DocumentView, lang: Lang, url: URL) {
     lang,
     title: view.title,
     pageClass: 'viewer',
-    style: viewerStyle,
+    style: html`${viewerStyle}
+      <style>
+        .source-fallback {
+          min-height: clamp(180px, 38vw, 360px);
+          display: grid;
+          place-content: center;
+          justify-items: center;
+          gap: 16px;
+          padding: 24px;
+          text-align: center;
+          background: var(--muted);
+        }
+        .source-fallback p {
+          margin: 0;
+          color: var(--muted-foreground);
+        }
+        .source-fallback .related-link {
+          background: var(--primary);
+          border-color: var(--primary);
+          color: var(--primary-foreground);
+        }
+      </style>`,
     body: html`<div class="viewer-layout" data-side="true">
         <div class="stage">
           ${
             view.player
               ? html`<iframe
-                  src="${view.player}"
+                  src="${view.player.url}"
                   title="${view.title}"
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                  ${view.player.kind === 'external' && html`sandbox="allow-scripts allow-same-origin allow-presentation"`}
                   allow="fullscreen"
                   referrerpolicy="no-referrer"
                 ></iframe>`
-              : outbound(view.source, original)
+              : html`<div class="source-fallback">
+                  <p>
+                    ${lang === 'ja' ? 'この資料は配信元でご覧ください。' : 'View these slides on the original site.'}
+                  </p>
+                  ${outbound(view.source, original)}
+                </div>`
           }
         </div>
         <div class="viewer-head">
@@ -56,7 +82,7 @@ export function externalDocumentPage(view: DocumentView, lang: Lang, url: URL) {
             <ul>
               ${view.meetings.map((link) => html`<li><a class="related-link" href="${link.href}">${link.label}</a></li>`)}
               ${view.posts.map((post) => html`<li>${outbound(post, lang === 'ja' ? '発表者の投稿' : 'Presenter’s post')}</li>`)}
-              <li>${outbound(view.source, original)}</li>
+              ${view.player && html`<li>${outbound(view.source, original)}</li>`}
             </ul>
           </section>
         </aside>
