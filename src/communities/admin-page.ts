@@ -19,7 +19,7 @@ const text = messages({
     add: '管理者を足す(ハンドル)',
     addButton: '足す',
     scope:
-      'ここで変えられるのは見た目と説明、紐づけ用リンク、管理者、コミュニティの削除です。スライドやフォロワーを外す権限はありません。もめたときは、お問い合わせを受けてサービスの運営が直します。',
+      'ここで変えられるのは見た目と説明、紐づけ用リンク、管理者、モデレーター、コミュニティの削除です。スライドやフォロワーを外す権限はありません。もめたときは、お問い合わせを受けてサービスの運営が直します。',
     delete: 'コミュニティを削除',
     deleteNote:
       'コミュニティのページとハンドルがなくなります。スライドとイベントのページは残ります。元に戻せません。',
@@ -48,7 +48,7 @@ const text = messages({
     add: 'Add an admin (handle)',
     addButton: 'Add',
     scope:
-      'Here you can change how it looks, its description, its links, its admins, and delete it. Admins cannot remove slides or followers. When there is trouble, the service fixes it on request.',
+      'Here you can change how it looks, its description, its links, its admins and moderators, and delete it. Admins cannot remove slides or followers. When there is trouble, the service fixes it on request.',
     delete: 'Delete community',
     deleteNote:
       'The community’s page and handle go away. Slides and event pages stay. This cannot be undone.',
