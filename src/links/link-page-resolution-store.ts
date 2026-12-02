@@ -1,4 +1,3 @@
-import { listManagedCommunities } from '../communities/admin-store'
 import { externalTalkDestinations } from '../communities/external-meeting-store'
 import {
   listMeetingTalks,
@@ -78,7 +77,7 @@ export async function gatheringDestinations(
   const meetingUrl = read.event.id === null ? read.event.url : read.source
   const [direct, managed] = await Promise.all([
     externalTalkDestinations(db, viewer, meetingUrl),
-    external.length ? listManagedCommunities(db, viewer) : [],
+    external.length ? externalTalkDestinations(db, viewer) : [],
   ])
   const choices = new Map(
     direct.map((community) => [

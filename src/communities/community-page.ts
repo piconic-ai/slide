@@ -16,6 +16,7 @@ import {
   communityCoverOf,
   type Community,
   type CommunityLink,
+  type CommunityRole,
   type CommunityTalk,
 } from './community'
 import { communityStyle } from './community-style'
@@ -100,7 +101,7 @@ function places(community: Community, lang: Lang) {
 
 /** What the reader may do, beside the head. */
 export type CommunityReader = Readonly<{
-  admin: boolean
+  role: CommunityRole | null
   /** The place of "follow", which the work on following fills. */
   follow: ReturnType<typeof html> | string
 }>
@@ -116,7 +117,7 @@ function communityHead(
   lang: Lang,
 ) {
   const actions = [
-    reader.admin
+    reader.role === 'admin'
       ? html`<a
           class="button-secondary"
           href="${communityEditPath(community.handle)}"
@@ -348,7 +349,7 @@ export function communityPageBody(
       ${communityCover(input.community, lang)}
       ${communityHead(input.community, input.reader, lang)}
       ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
-      ${tabBody(input.view, input.reader.admin ? input.community.id : null, profilePath(input.community.handle), input.contentBase, lang)}
+      ${tabBody(input.view, input.reader.role ? input.community.id : null, profilePath(input.community.handle), input.contentBase, lang)}
       ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
     </div>`
 }

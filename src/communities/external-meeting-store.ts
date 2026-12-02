@@ -2,13 +2,13 @@ import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   communities,
-  communityAdmins,
   externalTalks,
   handles,
   lumaEventAliases,
 } from '../db/schema'
 import { linkHostOf } from '../links/gather'
 import { linkTargetOf, type LinkTarget } from '../links/link-address'
+import { mayManageExternalTalks } from './role-store'
 import { shownEventKey } from '../links/link-page-store'
 import {
   visibleStoredTalk,
@@ -72,17 +72,16 @@ export function externalMeeting(database: D1Database, url: string) {
 export const externalTalkDestinations = (
   database: D1Database,
   userId: string,
-  url: string,
+  url?: string,
 ) => {
-  const { page, key } = externalMeeting(database, url)
-  return drizzle(database)
+  const allowed = mayManageExternalTalks(communities.id, userId)
+  const choices = drizzle(database)
     .select({
       id: communities.id,
       name: communities.name,
       handle: handles.handle,
     })
     .from(communities)
-    .crossJoin(page)
     .innerJoin(
       handles,
       and(
@@ -90,15 +89,13 @@ export const externalTalkDestinations = (
         eq(handles.owner_id, sql`CAST(${communities.id} AS TEXT)`),
       ),
     )
-    .innerJoin(
-      communityAdmins,
-      eq(communityAdmins.community_id, communities.id),
-    )
+  if (url === undefined)
+    return choices.where(allowed).orderBy(communities.id).all()
+  const { page, key } = externalMeeting(database, url)
+  return choices
+    .crossJoin(page)
     .where(
-      and(
-        eq(communityAdmins.user_id, userId),
-        meetingInCommunity(communities.id, linkHostOf(url), key),
-      ),
+      and(allowed, meetingInCommunity(communities.id, linkHostOf(url), key)),
     )
     .orderBy(communities.id)
     .all()

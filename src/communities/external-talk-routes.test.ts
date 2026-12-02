@@ -7,6 +7,7 @@ import server from '../app/routes'
 import {
   externalTalks,
   communityAdmins,
+  communityModerators,
   communityFeedEvents,
   communityLinks,
 } from '../db/schema'
@@ -90,6 +91,50 @@ const change = (path: string, fields: Record<string, string>, cookie: string) =>
     }),
     env,
   )
+
+test('Given a moderator for one community, When curating its listings and then losing the role, Then only the assigned community is editable and the slides remain', async () => {
+  await seedCommunity(database, {
+    id: 2,
+    handle: 'other',
+    links: ['https://other.example/'],
+  })
+  await db
+    .insert(communityModerators)
+    .values({ community_id: 1, user_id: '2', added_at: 1 })
+  expect((await get('/@team/edit', bob)).status).toBe(404)
+  expect((await get('/communities/2/external-talks/new', bob)).status).toBe(404)
+  expect((await post({}, owner)).status).toBe(303)
+  const row = (await db.select().from(externalTalks).get())!
+  const edit = `/communities/1/external-talks/${row.id}/edit`
+  for (const surface of ['/@team', '/link/connpass.com/event/123']) {
+    const html = await (await get(surface, bob)).text()
+    expect(html).toContain(path)
+    expect(html).toContain(edit)
+    expect(html).not.toContain('href="/@team/edit"')
+  }
+  expect(
+    (await post({ url: 'https://speaker.example/second' }, bob)).status,
+  ).toBe(303)
+  expect(
+    (await change(edit, { ...fields, title: 'Corrected' }, bob)).status,
+  ).toBe(303)
+  const remove = edit.replace('/edit', '/remove')
+  expect((await change(remove, {}, bob)).status).toBe(303)
+  await db.delete(communityModerators)
+  expect((await post({}, bob)).status).toBe(404)
+  const remaining = (await db.select().from(externalTalks).get())!
+  expect(
+    (
+      await change(
+        `/communities/1/external-talks/${remaining.id}/remove`,
+        {},
+        bob,
+      )
+    ).status,
+  ).toBe(404)
+  expect(await (await get('/@team', bob)).text()).not.toContain(path)
+  expect(remaining.url).toBe('https://speaker.example/second')
+})
 
 test('F46-AC29: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
   const first = 'https://social.example/@speaker/1'

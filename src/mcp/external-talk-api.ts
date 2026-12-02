@@ -26,7 +26,8 @@ import { refusalResult, toolResult, type ToolResult } from './tools'
 type ToolContext = Readonly<{ env: Env; ownerUserId: string }>
 
 const reasons = {
-  not_community_admin: 'You are not an administrator of this community.',
+  not_community_admin:
+    'Only administrators and moderators of this community can manage its external slides.',
   meetingUrl: 'Enter a gathering URL that matches a link for this community.',
   slideUrl: 'Enter an HTTP or HTTPS slide URL without a username or password.',
   title: 'Enter a title of 1 to 100 characters.',
@@ -86,7 +87,7 @@ function chooseDestination(
     : {
         reply: refusalResult(
           'not_community_admin',
-          'There is no matching community you administer for this gathering.',
+          'There is no matching community where you can manage external slides for this gathering.',
         ),
       }
 }

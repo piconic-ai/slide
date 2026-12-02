@@ -142,8 +142,7 @@ export const ADDRESS_COLUMNS: readonly AddressColumn[] = [
     table: 'external_talks',
     column: 'added_by',
     kind: 'not-an-address',
-    reason:
-      'The account user ID of the community administrator who added the slide.',
+    reason: 'The account user ID of the person who added the external slide.',
   },
 ]
 

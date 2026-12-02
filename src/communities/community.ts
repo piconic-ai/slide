@@ -5,6 +5,8 @@ import type { Handle } from '../share/handle'
 import type { CommunityColor, Cover } from '../site/cover-pattern'
 import type { StoredCommunityLink } from './store'
 
+export type CommunityRole = 'admin' | 'moderator'
+
 /** A community as its pages show it. */
 export type Community = Readonly<{
   id: number

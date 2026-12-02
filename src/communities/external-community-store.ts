@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
+import { externalTalks } from '../db/schema'
+import { mayManageExternalTalks } from './role-store'
 import {
   communityTalkKey,
   visibleStoredTalk,
@@ -42,11 +44,10 @@ export async function communityExternalTalks(
       UNION SELECT rtrim(key, '/') FROM local_keys WHERE key LIKE 'https://%/' AND instr(substr(key, 9, length(key) - 9), '/') = 0
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
-    SELECT ${communityTalkKey} AS key, external_talks.id, admins.community_id AS managedCommunityId, external_talks.player_url AS playerUrl,
+    SELECT ${communityTalkKey} AS key, external_talks.id, CASE WHEN ${mayManageExternalTalks(externalTalks.community_id, viewer)} THEN external_talks.community_id END AS managedCommunityId, external_talks.player_url AS playerUrl,
       external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.presenter_post_url AS presenterPostUrl, external_talks.created_at AS createdAt
     FROM external_talks
-    LEFT JOIN community_admins admins ON admins.community_id = external_talks.community_id AND admins.user_id = ${viewer}
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
       AND ${visibleStoredTalk(communityTalkKey)}
