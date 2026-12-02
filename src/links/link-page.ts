@@ -18,7 +18,7 @@ import { linkCheckPrompt, linkCheckTrigger } from '../share/link-check'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf, type Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
-import { headingOf, sourceLinkTextOf, type NamedEvent } from './link-heading'
+import { headingOf, type NamedEvent } from './link-heading'
 import type { EventTalk } from './link-page-store'
 
 const text = messages({
@@ -145,23 +145,20 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
     <div class="event-page">
       ${communityHead(view, lang)}
       <header class="event-head">
-        <h1>${headingOf(view.event)}</h1>
-        <p>
+        <div class="event-heading-row">
+          <h1>${headingOf(view.event)}</h1>
           <a
+            class="button-secondary"
             href="${view.source}"
             rel="noopener nofollow ugc"
             ${linkCheckTrigger()}
-            >${sourceLinkTextOf(view.event, lang)}</a
+            >${lang === 'ja' ? 'リンク先を見る ↗' : 'View source ↗'}</a
           >
-        </p>
+        </div>
         ${communityPrompt(view, lang)}
       </header>
       <section class="event-talks">
         <header class="external-talks-heading">
-          <h2 id="event-talks">
-            ${t.talks}
-            <span class="event-talks-count">${t.count(view.talks.length)}</span>
-          </h2>
           ${view.addTo.map((community) =>
             externalAddLink(community.id, lang, {
               meetingUrl: community.meetingUrl,
@@ -171,7 +168,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             }),
           )}
         </header>
-        <ul class="deck-grid" aria-labelledby="event-talks">
+        <ul class="deck-grid" aria-label="${t.talks}">
           ${view.talks.map((talk) =>
             compactDeckCard(
               cardOf(talk, view.contentBase),

@@ -1935,6 +1935,13 @@ export const pageStyle = html`<style>
   .event-head {
     margin: 0 0 40px;
   }
+  .event-heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
   .event-head h1 {
     margin: 8px 0 16px;
     overflow-wrap: anywhere;

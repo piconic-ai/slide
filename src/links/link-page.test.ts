@@ -125,7 +125,7 @@ test('F45-AC14: Given one deck with two links to the same event, When the page o
   await add('talk', 'https://connpass.com/event/410635/')
   const body = await flat(KANAGAWA_PAGE)
   expect(talkNames(body)).toEqual(['Talk'])
-  expect(body).toContain('<span class="event-talks-count">1 本</span>')
+  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
 })
 
 test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an event, When its page of links and its number open, Then both are not found; once one is public, only that one is listed', async () => {
@@ -149,7 +149,7 @@ test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an ev
   await add('public', KANAGAWA)
   const body = await flat(KANAGAWA_PAGE)
   expect(talkNames(body)).toEqual(['Public'])
-  expect(body).toContain('<span class="event-talks-count">1 本</span>')
+  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
 })
 
 test('F45-AC14: Given an event with slides of a suspended author and another, When its page opens, Then the suspended author’s is neither listed nor counted; with that author alone, there is no page', async () => {
@@ -166,7 +166,7 @@ test('F45-AC14: Given an event with slides of a suspended author and another, Wh
   })
   const body = await flat(KANAGAWA_PAGE)
   expect(talkNames(body)).toEqual(['Owner talk'])
-  expect(body).toContain('<span class="event-talks-count">1 本</span>')
+  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   expect((await get('/link/luma.com/alone')).status).toBe(404)
 })
 
@@ -202,18 +202,18 @@ test('F45-AC41: F45-AC9: Given an event with one talk, When the link is removed,
   expect((await get(`/events/${id}`)).status).toBe(404)
 })
 
-test('F45-AC16: F45-AC30: Given an event, When its page opens, Then the way to its own page names the site, is rel="noopener nofollow ugc" and asks the reader to check the address', async () => {
+test('F45-AC43: F45-AC30: Given an event, When its page opens, Then the source button is rel="noopener nofollow ugc" and asks the reader to check the address', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', `${KANAGAWA}?utm_source=x#top`)
   const body = await flat(KANAGAWA_PAGE)
   expect(body).toContain(
-    `<a href="${KANAGAWA}" rel="noopener nofollow ugc" data-link-check aria-haspopup="dialog" >connpass で見る</a >`,
+    `<a class="button-secondary" href="${KANAGAWA}" rel="noopener nofollow ugc" data-link-check aria-haspopup="dialog" >リンク先を見る ↗</a >`,
   )
   expect(body).toContain('<template data-link-check-prompt>')
-  expect(await flat(KANAGAWA_PAGE, EN)).toContain('>View on connpass</a')
+  expect(await flat(KANAGAWA_PAGE, EN)).toContain('>View source ↗</a')
 })
 
-test('F45-AC16: Given an event of another site, When its page opens, Then the way out names its host', async () => {
+test('F45-AC43: Given an event of another site, When its page opens, Then the source button opens the original address', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const added = await server.fetch(
     new Request(`${TEST_ORIGIN}/my/slides/talk/links`, {
@@ -234,11 +234,13 @@ test('F45-AC16: Given an event of another site, When its page opens, Then the wa
   const body = await flat('/link/example.com/conf')
   expect(body).toContain('<h1>example.com https://example.com/conf</h1>')
   expect(sourceOf(body)).toBe('https://example.com/conf')
-  expect(body).toContain('>example.com で見る</a')
+  expect(body).toContain('>リンク先を見る ↗</a')
 })
 
 const sourceOf = (body: string) =>
-  /<a href="([^"]*)" rel="noopener nofollow ugc"/.exec(body)?.[1]
+  /<a class="button-secondary" href="([^"]*)" rel="noopener nofollow ugc"/.exec(
+    body,
+  )?.[1]
 
 test.each([
   [
@@ -311,15 +313,15 @@ test('F45-AC42: Given three links to one connpass event, When the first saved on
   expect(await page()).toBe(KANAGAWA)
 })
 
-test('F45-AC16: F45-AC17: Given an event of no community, When its page opens, Then the head has its heading, the way to its page and the count of slides, and no cover, community, date or place', async () => {
+test('F45-AC43: F45-AC17: Given an event of no community, When its page opens, Then the head has its heading, the way to its page and the count of slides, and no cover, community, date or place', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', 'https://luma.com/abcd1234', 'Hono Night #5')
   const body = await flat(
     `/events/${await eventIdOf('https://luma.com/abcd1234')}`,
   )
   expect(body).toContain('<h1>Hono Night #5</h1>')
-  expect(body).toContain('>Luma で見る</a')
-  expect(body).toMatch(/スライド <span class="event-talks-count">1 本<\/span>/)
+  expect(body).toContain('>リンク先を見る ↗</a')
+  expect(body).not.toContain('<span class="event-talks-count">')
   expect(body).not.toContain('class="event-community"')
   expect(body).not.toMatch(/class="cover-(pattern|image)"/)
   expect(body).not.toContain('<time datetime="2')
@@ -431,7 +433,7 @@ test("F19-AC2: Given a viewer who muted one author of an event, When they open i
   const id = await eventIdOf(KANAGAWA_KEY)
   const asOwner = await flat(`/events/${id}`, { Cookie: owner })
   expect(talkNames(asOwner)).toEqual(['Owner talk'])
-  expect(asOwner).toContain('<span class="event-talks-count">1 本</span>')
+  expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   expect(talkNames(await flat(`/events/${id}`))).toEqual([
     'Bob talk',
     'Owner talk',
@@ -485,12 +487,12 @@ test("F32-AC22: F45-AC15: Given a viewer who blocked one author, When they open 
 
   const asOwner = await flat(KANAGAWA_PAGE, { Cookie: owner })
   expect(talkNames(asOwner)).toEqual(['Owner talk'])
-  expect(asOwner).toContain('<span class="event-talks-count">1 本</span>')
+  expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   const alone = await get(SOLO_PAGE, { Cookie: owner })
   expect(alone.status).toBe(200)
   const none = (await alone.text()).replace(/\s+/g, ' ')
   expect(talkNames(none)).toEqual([])
-  expect(none).toContain('<span class="event-talks-count">0 本</span>')
+  expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
   // The number of the event leads there for the blocker as for anyone.
   const solo = await eventIdOf('https://connpass.com/event/999')
   const moved = await get(`/events/${solo}`, { Cookie: owner })
@@ -565,11 +567,11 @@ test('F45-AC1: F45-AC2: F45-AC41: Given a link that is no event, When slides of 
   expect(shown.headers.get('x-robots-tag')).toBeNull()
   const body = (await shown.text()).replace(/\s+/g, ' ')
   expect(talkNames(body)).toEqual(['Owner more', 'Bob talk', 'Owner talk'])
-  expect(body).toContain('<span class="event-talks-count">3 本</span>')
+  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(3)
   expect(body).toContain('<h1>A post</h1>')
   expect(sourceOf(body)).toBe(POST)
   expect(body).toContain(
-    'data-link-check aria-haspopup="dialog" >example.com で見る</a',
+    'data-link-check aria-haspopup="dialog" >リンク先を見る ↗</a',
   )
   expect(body).not.toContain('class="event-community')
 
@@ -638,7 +640,7 @@ test.each([
     expect(linkPagePath(theirs)).toBe(page)
     const body = await flat(page)
     expect(talkNames(body)).toEqual(['Bob talk', 'Owner talk'])
-    expect(body).toContain('<span class="event-talks-count">2 本</span>')
+    expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(2)
   },
 )
 
@@ -674,7 +676,7 @@ test('F45-AC14: F45-AC15: Given a link of two authors, When one is suspended, Th
   expect(blocked.status).toBe(200)
   const none = (await blocked.text()).replace(/\s+/g, ' ')
   expect(talkNames(none)).toEqual([])
-  expect(none).toContain('<span class="event-talks-count">0 本</span>')
+  expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
   expect(talkNames(await flat(POST_PAGE))).toHaveLength(2)
 
   await orm.insert(suspensions).values({
@@ -862,7 +864,7 @@ test('F45-AC38: Given one address added as an event on one public slide and unde
     'More 1',
     'As event',
   ])
-  expect(body).toContain('<span class="event-talks-count">8 本</span>')
+  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(8)
   // Blocking an author leaves only that author's slides out.
   await orm
     .insert(blocks)

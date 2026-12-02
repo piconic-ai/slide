@@ -538,7 +538,7 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
   })
   const html = await (await get('/link/connpass.com/event/123')).text()
   const heading = html.match(
-    /<header[^>]*>\s*<h2 id="event-talks">[\s\S]*?<\/header>/u,
+    /<header class="external-talks-heading">[\s\S]*?<\/header>/u,
   )?.[0]
   expect(heading).toBeDefined()
   for (const [id, name] of [
@@ -633,7 +633,7 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       const html = await (
         await get('/link/connpass.com/event/123', cookie)
       ).text()
-      expect(html).toMatch(/スライド\s*<span class="event-talks-count">1 本/)
+      expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
       expect(html).toMatch(
         /外部のスライド\s*<span class="event-talks-count">3 本/,
       )
@@ -758,9 +758,7 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
     expect(res.status).toBe(200)
     const html = (await res.text()).replace(/\s+/gu, ' ')
     expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
-    expect(html).toContain(
-      'スライド <span class="event-talks-count">' + hosted + ' 本',
-    )
+    expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(hosted)
     expect(html).toContain(
       '外部のスライド <span class="event-talks-count">' + external + ' 本',
     )
