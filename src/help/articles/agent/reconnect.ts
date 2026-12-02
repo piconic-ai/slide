@@ -13,7 +13,7 @@ export default defineArticle({
       html`<ol>
           <li>エージェントから許可画面を開き、名前と戻り先を確認します。</li>
           <li>
-            「今回、追加で許可する操作」を確認します。たとえば書き出しなら「自分のスライドと記事を読み、取り出す」、コミュニティの資料を扱うなら「管理するコミュニティの外部スライドを追加し、資料
+            「今回、追加で許可する操作」を確認します。たとえば書き出しなら「自分のスライドと記事を読み、取り出す」、コミュニティの資料を扱うなら「管理者またはモデレーターを務めるコミュニティの外部スライドを追加し、資料
             URL・題名・告知投稿の URL を直し、掲載を外す」と表示されます。
           </li>
           <li>
@@ -40,7 +40,8 @@ export default defineArticle({
             Review “Additional permissions requested”. For an export, look for
             “Read your slides and articles, and take them out”. Community tools
             request “Add external slides, edit their URLs, titles and
-            announcement links, and remove them from communities you manage”.
+            announcement links, and remove them from communities you administer
+            or moderate”.
           </li>
           <li>
             Choose “Allow” and return to the conversation. If the agent does not
