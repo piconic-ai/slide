@@ -25,7 +25,8 @@ externalCoverRoutes.get('/covers/external-talk/:id{[1-9][0-9]*}', async (c) => {
   const image = fresh
     ? talk.coverImage
     : await discoverExternalCover(source.href, PUBLIC_ORIGIN, CONTENT_ORIGIN)
-  if (!fresh) await saveExternalCover(c.env.DB, id, talk.url, image, now)
+  if (!fresh && !(await saveExternalCover(c.env.DB, id, talk.url, image, now)))
+    return c.notFound()
   const destination =
     image && publicEmbedUrl(image, PUBLIC_ORIGIN, CONTENT_ORIGIN)
   return destination ? c.redirect(destination.href, 302) : c.notFound()

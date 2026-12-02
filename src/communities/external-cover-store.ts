@@ -10,7 +10,7 @@ export async function saveExternalCover(
   image: string | null,
   now: number,
 ) {
-  await drizzle(database)
+  const result = await drizzle(database)
     .update(externalTalks)
     .set({
       cover_source_url: source,
@@ -24,4 +24,5 @@ export async function saveExternalCover(
         isNull(externalTalks.hidden_at),
       ),
     )
+  return result.meta.changes === 1
 }
