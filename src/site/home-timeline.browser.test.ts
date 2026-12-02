@@ -287,7 +287,7 @@ test('F44-AC13, F44-AC25: Given 105 slides, When the top opens and "show more" i
   await panel(page).getByRole('button', { name: 'もっと見る' }).click()
   await expect.poll(() => cards().count(), POLL).toBe(105)
   const hrefs = await cards()
-    .locator('a.icon-link')
+    .locator('a.compact-slide')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   expect(new Set(hrefs).size).toBe(105)
   expect(

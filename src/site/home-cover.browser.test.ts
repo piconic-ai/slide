@@ -170,13 +170,13 @@ test('F03-AC10: Given a cover that cannot be read, When the top page opens, Then
       return [style.color, style.fontSize, style.fontWeight, style.textAlign]
     }),
   ).toEqual(['rgb(255, 255, 255)', '13px', '700', 'center'])
-  await card.locator('a.icon-link').click()
+  await card.locator('a.compact-slide').click()
   await page.waitForURL(`${TEST_ORIGIN}/@owner/talk`)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.close()
 }, 20000)
 
-test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on its way and a supplied cover, When both images load, Then they fill their covers, the card keeps its size, and each card’s link opens its viewer (the cover turns the card, F44-AC27)', async () => {
+test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on its way and a supplied cover, When both images load, Then they fill their covers, the card keeps its size, and each card’s link opens its viewer through its cover, F44-AC27', async () => {
   shotFails = false
   let arrive = () => {}
   holdCovers = new Promise<void>((resolve) => (arrive = resolve))
@@ -218,7 +218,7 @@ test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on 
     )
     expect(errors).toEqual([])
 
-    await card.locator('a.icon-link').click()
+    await card.locator('a.compact-slide').click()
     await page.waitForURL(`${TEST_ORIGIN}/@owner/talk`)
     await page.goBack()
     await expect
@@ -227,7 +227,7 @@ test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on 
     await page
       .locator('.timeline-list .timeline-card')
       .nth(1)
-      .locator('a.icon-link')
+      .locator('a.compact-slide')
       .click()
     await page.waitForURL(`${TEST_ORIGIN}/@owner/pictured`)
     await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -255,7 +255,7 @@ test('F44-AC11: Given decks with covers, When the top page draws their cards, Th
     // The images of a card, by the element each stands in.
     expect(
       await card
-        .locator('img')
+        .locator('img[data-cover]')
         .evaluateAll((images) =>
           images.map((image) => image.parentElement?.className),
         ),

@@ -89,7 +89,7 @@ test('Given public decks, When an English reader opens the top page and switches
   expect(await titles(page)).toEqual(['<b>New</b> talk', 'Old talk'])
   expect(
     await page
-      .locator('.timeline-list a.icon-link')
+      .locator('.timeline-list a.compact-slide')
       .first()
       .getAttribute('href'),
   ).toBe('/@owner/new')
