@@ -1,5 +1,9 @@
 import { Hono } from 'hono'
-import { PAGE_POLICY } from '../decks/pages'
+import { currentOwner } from '../auth/owner-middleware'
+import { contentBaseOf } from '../preview/config'
+import { externalDocumentRelated } from './external-document-related-store'
+import { externalDocumentRelatedSection } from './external-document-related-page'
+import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
 import { eventPagePath } from '../links/link-address'
 import { externalDocumentKey, DOCUMENT_PREFIX } from './external-document'
@@ -54,6 +58,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
     url.pathname.slice(DOCUMENT_PREFIX.length) + url.search,
   )
   if (!key) return c.notFound()
+  const viewer = (await currentOwner(c))?.userId ?? null
   const listings = await externalDocumentListings(c.env.DB, key)
   const first = listings[0]
   if (!first) return c.notFound()
@@ -65,7 +70,16 @@ externalDocumentRoutes.get('/view/*', async (c) => {
       listing.presenterPostUrl && externalHttpUrl(listing.presenterPostUrl)
     if (post) posts.add(post)
   }
-  const player = await documentPlayer(first, c.env)
+  const contentBase = contentBaseOf(c.env)
+  const [player, related] = await Promise.all([
+    documentPlayer(first, c.env),
+    externalDocumentRelated(
+      c.env.DB,
+      key,
+      listings.map((listing) => listing.key),
+      viewer,
+    ),
+  ])
   return c.html(
     externalDocumentPage(
       {
@@ -75,6 +89,11 @@ externalDocumentRoutes.get('/view/*', async (c) => {
         player,
         meetings: [...meetings].map(([href, label]) => ({ href, label })),
         posts: [...posts],
+        related: externalDocumentRelatedSection(
+          related,
+          contentBase,
+          langOf(c),
+        ),
       },
       langOf(c),
       new URL(`/view?to=${encodeURIComponent(url.pathname + url.search)}`, url),
@@ -83,7 +102,8 @@ externalDocumentRoutes.get('/view/*', async (c) => {
     {
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        PAGE_POLICY +
+        homePagePolicy(contentBase) +
+        (related.external.length ? ' https:' : '') +
         '; frame-src ' +
         (player ? new URL(player).origin : "'none'"),
       'Referrer-Policy': 'no-referrer',

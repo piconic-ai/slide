@@ -10,6 +10,7 @@ type DocumentView = {
   source: string
   player: string | null
   meetings: readonly { href: string; label: string }[]
+  related: ReturnType<typeof html> | string
   posts: readonly string[]
 }
 
@@ -60,6 +61,6 @@ export function externalDocumentPage(view: DocumentView, lang: Lang, url: URL) {
           </section>
         </aside>
       </div>
-      ${linkCheckPrompt(lang)}`,
+      ${view.related} ${linkCheckPrompt(lang)}`,
   })
 }
