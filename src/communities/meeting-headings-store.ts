@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { EVENT_SERVICES } from '../events/event-url'
 import { gatheredHeading } from '../links/link-heading'
 import {
+  eventPagePath,
+  linkPagePath,
   gatheredPageKey,
   isDistinctEventKey,
   linkTargetOf,
@@ -16,6 +18,12 @@ import {
 import type { CommunityLink } from './community'
 
 type MeetingHeading = Omit<CommunityLink, 'talks' | 'externalTalks'>
+type ResolvedMeeting = Readonly<{
+  heading: MeetingHeading
+  storedEvent: boolean
+  gatherKey: string
+  href: string
+}>
 type MeetingPage = Readonly<{
   page: string
   firstExternalKey: string | undefined
@@ -43,7 +51,7 @@ export async function readMeetingHeadings(
   database: D1Database,
   pages: readonly MeetingPage[],
 ) {
-  const headings = new Map<string, MeetingHeading>()
+  const headings = new Map<string, ResolvedMeeting>()
   if (!pages.length) return headings
   const keys = pages.map(({ page, firstExternalKey }) => {
     const target = linkTargetOf(page)
@@ -53,15 +61,18 @@ export async function readMeetingHeadings(
     return {
       page,
       eventKey: target.eventKey,
-      gatherKey: gatheredPageKey(target, revive),
+      gatherKey: target.gatherKey,
       hasExternal: firstExternalKey !== undefined,
       revive,
+      separate: gatheredPageKey(target, revive) !== target.gatherKey,
     }
   })
   const eventKey = sql<string>`p.value ->> 'eventKey'`
   const result = await drizzle(database).all(sql`
     WITH candidates AS MATERIALIZED (
-      SELECT p.value ->> 'page' AS page, p.value ->> 'gatherKey' AS gatherKey,
+      SELECT p.value ->> 'page' AS page,
+        CASE WHEN events.id IS NOT NULL AND p.value ->> 'separate'
+          THEN p.value ->> 'eventKey' ELSE p.value ->> 'gatherKey' END AS gatherKey,
         p.value ->> 'revive' AS revive, p.value ->> 'hasExternal' AS hasExternal, events.id AS eventId,
         CASE WHEN events.id IS NULL THEN 0 ELSE EXISTS(${shownEventKey(database, eventKey).getSQL()}) END AS publicEvent
       FROM json_each(${JSON.stringify(keys)}) p
@@ -75,14 +86,19 @@ export async function readMeetingHeadings(
     const stored = row.parse(value)
     const event = stored.eventId === null ? undefined : storedEvent.parse(value)
     headings.set(stored.page, {
-      ...gatheredHeading(
-        linkTargetOf(stored.page),
-        stored.gatherKey,
-        stored.firstTitle,
-        !!stored.hasExternal,
-        event,
-      ),
-      eventId: stored.publicEvent ? stored.eventId : null,
+      heading: {
+        ...gatheredHeading(
+          linkTargetOf(stored.page),
+          stored.gatherKey,
+          stored.firstTitle,
+          !!stored.hasExternal,
+          event,
+        ),
+        eventId: stored.publicEvent ? stored.eventId : null,
+      },
+      storedEvent: event !== undefined,
+      gatherKey: stored.gatherKey,
+      href: event ? eventPagePath(event.url) : linkPagePath(stored.page),
     })
   }
   return headings

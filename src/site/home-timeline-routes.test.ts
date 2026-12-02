@@ -34,6 +34,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { listNewGatherings } from './home-gatherings-store'
 import type { FollowingDeck, HomeDiscover } from './home-discover'
 import { deckMoreQuery, type DeckAfter } from './home-more'
 
@@ -596,5 +597,118 @@ test('F44-AC33: Given an untied event-shaped URL and a Luma alias, When the read
     .where(eq(relatedLinks.id, 'luma-id'))
   expect((await discover()).gatherings.map((card) => card.href)).toEqual([
     '/link/connpass.com/event/33',
+  ])
+})
+
+test('F44-AC34: Given an external talk keeps a distinct written event public, When its last hosted slide is withdrawn, Then the card opens the surviving event', async () => {
+  const url = 'https://www.group.example/conf/'
+  const path = '/link/www.group.example/conf'
+  await seedCommunity(db, {
+    id: KANAGAWA,
+    handle: 'organizers',
+    links: ['https://www.group.example/'],
+  })
+  await seedPublic(db, 'hosted', 110, 'Hosted slides', BOB)
+  await seedTalkLink(db, { deckId: 'hosted', owner: BOB, url })
+  expect(
+    (
+      await addExternalTalk(db, {
+        communityId: KANAGAWA,
+        meetingUrl: url,
+        title: 'External slides',
+        url: 'https://slides.example/one',
+        presenter: 'Speaker',
+        playerUrl: null,
+        addedBy: OWNER_ID,
+        now: 200,
+      })
+    ).kind,
+  ).toBe('added')
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'hosted'))
+  expect((await open(path)).status).toBe(200)
+  const [card] = (await discover()).gatherings
+  expect(card).toMatchObject({
+    href: path,
+    slideCount: 1,
+    sampleTitles: ['External slides'],
+  })
+  expect(await (await open(card!.href)).text()).toContain('External slides')
+})
+
+test('F44-AC33: Given a named Luma event and a visible slide carrying its id as an ordinary link, When the reader mutes the event link author, Then the visible slide keeps the named gathering discoverable', async () => {
+  const aliasKey = 'https://luma.com/event/evt-abc'
+  const eventKey = 'https://luma.com/winter'
+  await seedPublic(db, 'talk', 110, 'Bob slides', BOB)
+  await seedTalkLink(db, { deckId: 'talk', owner: BOB, url: aliasKey })
+  await seedPublic(db, 'another', 120, 'Carol slides', CAROL)
+  await seedTalkLink(db, {
+    deckId: 'another',
+    owner: CAROL,
+    url: 'https://www.luma.com/event/evt-abc',
+    kind: 'other',
+  })
+  await addEventAliases(db, [{ aliasKey, eventKey }], 300)
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
+  const path = '/link/luma.com/winter'
+  expect(await (await open(path, alice)).text()).toContain('Carol slides')
+  expect((await discover(alice)).gatherings).toMatchObject([
+    { href: path, slideCount: 1, sampleTitles: ['Carol slides'] },
+  ])
+})
+
+test('F44-AC33: Given an unreadable first external talk, When a gathering has later public material, Then the earliest readable material sets its rank', async () => {
+  await seedCommunity(db, {
+    id: KANAGAWA,
+    handle: 'organizers',
+    links: ['https://group.example/'],
+    now: 50,
+  })
+  const meeting = 'https://group.example/meeting'
+  await seedPublic(db, 'hosted', 300, 'Hosted slides', BOB)
+  await seedTalkLink(db, { deckId: 'hosted', url: meeting, owner: BOB })
+  const external = {
+    communityId: KANAGAWA,
+    title: 'External slides',
+    presenter: 'Speaker',
+    playerUrl: null,
+    addedBy: OWNER_ID,
+  }
+  for (const [meetingUrl, now] of [
+    [meeting, 100],
+    ['https://group.example/second', 200],
+    [meeting, 400],
+  ] as const)
+    expect(
+      (
+        await addExternalTalk(db, {
+          ...external,
+          meetingUrl,
+          now,
+          url: 'https://slides.example/' + now,
+        })
+      ).kind,
+    ).toBe('added')
+  const paths = async () =>
+    (await discover()).gatherings.map((card) => card.href)
+  expect(await paths()).toEqual([
+    '/link/group.example/second',
+    '/link/group.example/meeting',
+  ])
+  // With one slot the provisional front runner must yield to the next batch.
+  expect((await listNewGatherings(db, null, 1))[0]?.href).toBe(
+    '/link/group.example/second',
+  )
+  await orm
+    .update(externalTalks)
+    .set({ url: 'bad URL' })
+    .where(eq(externalTalks.created_at, 100))
+  expect(await paths()).toEqual([
+    '/link/group.example/meeting',
+    '/link/group.example/second',
   ])
 })

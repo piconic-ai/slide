@@ -11,14 +11,7 @@ import {
 } from '../communities/external-membership-store'
 import { readMeetingHeadings } from '../communities/meeting-headings-store'
 import { listMeetingTalksByPage } from '../communities/external-talk-store'
-import {
-  gatheredPageKey,
-  isDistinctEventKey,
-  linkTargetOf,
-  parseLinkPath,
-  eventPagePath,
-  linkPagePath,
-} from '../links/link-address'
+import { linkTargetOf, parseLinkPath } from '../links/link-address'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { headingOf } from '../links/link-heading'
@@ -30,8 +23,8 @@ import type { DiscoverGathering } from './home-discover'
 
 const candidate = z.object({
   key: z.string(),
-  firstAt: z.number(),
-  hosted: z.number(),
+  upperAt: z.number(),
+  hostedAt: z.number().nullable(),
 })
 type Candidate = z.infer<typeof candidate>
 
@@ -50,8 +43,8 @@ async function untiedEventKeys(database: D1Database) {
   })
 }
 
-/** Rank paths by the earliest surviving evidence that qualified them for a public page.
- * A later talk changes the count but does not move that page to the front. */
+/** Find each page's earliest hosted qualification and an upper bound on its
+ * first readable material. External URLs are validated when their cards are read. */
 function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
   return sql`
     WITH local AS MATERIALIZED (
@@ -63,7 +56,6 @@ function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
       LEFT JOIN related_link_events e ON e.link_id = l.id
       LEFT JOIN events ON events.id = e.event_id
       LEFT JOIN community_links c ON c.host = l.link_host
-      WHERE NOT EXISTS (SELECT 1 FROM luma_event_aliases a WHERE a.alias_key = coalesce(events.key,l.gather_key))
     ), authors AS (
       SELECT key, min(linkedAt) AS firstAt,
         row_number() OVER (PARTITION BY key ORDER BY min(linkedAt), author) AS position
@@ -78,13 +70,17 @@ function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
         key IN (SELECT key FROM local WHERE visible
           UNION SELECT key FROM local WHERE eventAt IS NOT NULL AND gatherKey IN
             (SELECT gatherKey FROM local WHERE eventAt IS NULL AND visible)) AS visible
-      FROM qualified GROUP BY key
-      UNION ALL SELECT ${communityTalkKey}, min(external_talks.created_at), 0, 1 FROM external_talks
+      FROM qualified
+      WHERE NOT EXISTS (SELECT 1 FROM luma_event_aliases a WHERE a.alias_key = qualified.key)
+      GROUP BY key
+      UNION ALL SELECT ${communityTalkKey}, max(external_talks.created_at), 0, 1 FROM external_talks
         LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
         WHERE ${visibleStoredTalk(communityTalkKey)} GROUP BY ${communityTalkKey}
     )
     SELECT CASE WHEN instr(substr(key, 9), '/') = 0 AND instr(key, '?') = 0 THEN key || '/' ELSE key END AS pageKey,
-      min(at) AS firstAt, max(hosted) AS hosted FROM sources WHERE key IS NOT NULL GROUP BY pageKey HAVING max(visible)`
+      min(at) FILTER (WHERE hosted) AS hostedAt,
+      coalesce(min(at) FILTER (WHERE hosted), max(at)) AS upperAt
+    FROM sources WHERE key IS NOT NULL GROUP BY pageKey HAVING max(visible)`
 }
 
 /** Resolve the shortlisted keys in batches, using the same headings, meeting
@@ -108,30 +104,29 @@ async function readCards(
       firstExternalKey: externals.get(key)?.[0]?.key,
     })),
   )
-  const pages = readable.flatMap(({ key, hosted }) => {
-    const heading = headings.get(key)
+  const pages = readable.flatMap(({ key, hostedAt }) => {
+    const resolution = headings.get(key)
     const external = externals.get(key) ?? []
-    if (!heading || (!hosted && !external.length)) return []
-    const target = linkTargetOf(key)
-    const revived =
-      !!external[0] &&
-      isDistinctEventKey(target, external[0].key) &&
-      heading.url === target.eventKey
-    const event = heading.eventId !== null || revived
-    // A gathered spelling which normalizes to a different key does not expose its own links.
+    if (!resolution || (hostedAt === null && !external.length)) return []
+    const { heading, storedEvent, gatherKey, href } = resolution
+    // The gathered key must be reachable through its own URL.
     if (
-      !event &&
+      !storedEvent &&
       !external.length &&
-      new URL(target.gatherKey).href !== new URL(key).href
+      new URL(gatherKey).href !== new URL(key).href
     )
       return []
     return [
       {
         key,
         eventId: heading.eventId,
-        gatherKey: gatheredPageKey(target, revived),
+        gatherKey,
         title: headingOf(heading),
-        href: event ? eventPagePath(heading.url) : linkPagePath(key),
+        href,
+        firstAt: Math.min(
+          hostedAt ?? Infinity,
+          external[0]?.createdAt ?? Infinity,
+        ),
         external,
       },
     ]
@@ -158,44 +153,76 @@ async function readCards(
       (id === undefined ? null : communities.get(id))
     return [
       {
-        title: page.title,
-        href: page.href,
-        communityName: community?.name ?? null,
-        slideCount,
-        sampleTitles: [
-          ...local.titles,
-          ...page.external
-            .slice(0, 2 - local.titles.length)
-            .map((t) => t.title),
-        ],
+        key: page.key,
+        firstAt: page.firstAt,
+        card: {
+          title: page.title,
+          href: page.href,
+          communityName: community?.name ?? null,
+          slideCount,
+          sampleTitles: [
+            ...local.titles,
+            ...page.external
+              .slice(0, 2 - local.titles.length)
+              .map((t) => t.title),
+          ],
+        },
       },
     ]
   })
 }
 
+type RankedCard = Awaited<ReturnType<typeof readCards>>[number]
+const byNewest = (a: RankedCard, b: RankedCard) =>
+  b.firstAt - a.firstAt || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+
+/** The earliest valid external talk is known after validating stored URLs. A
+ * gathering cannot be newer than its hosted qualification, or (without one)
+ * its last external addition. Only read candidates that could still make the cut. */
 export async function listNewGatherings(
   database: D1Database,
   viewer: string | null,
   limit: number,
 ): Promise<readonly DiscoverGathering[]> {
   const legacy = await untiedEventKeys(database)
-  const cards = new Map<string, DiscoverGathering>()
+  let top: RankedCard[] = []
   let after: Candidate | undefined
-  while (cards.size < limit) {
+  do {
     const cursor = after
-      ? sql`WHERE firstAt < ${after.firstAt} OR (firstAt = ${after.firstAt} AND pageKey > ${after.key})`
+      ? sql`WHERE upperAt < ${after.upperAt} OR (upperAt = ${after.upperAt} AND pageKey > ${after.key})`
       : sql``
-    const rows = await drizzle(database)
-      .all(sql`SELECT pageKey AS key, firstAt, hosted FROM (${rankedGatherings(viewer, legacy)}) ${cursor}
-      ORDER BY firstAt DESC, pageKey LIMIT ${limit}`)
+    const rows = await drizzle(database).all(
+      sql`SELECT pageKey AS key, upperAt, hostedAt FROM (${rankedGatherings(viewer, legacy)}) ${cursor} ORDER BY upperAt DESC, pageKey LIMIT ${limit}`,
+    )
     const candidates = candidate.array().parse(rows)
     if (!candidates.length) break
-    for (const card of await readCards(database, candidates, viewer)) {
-      cards.set(card.href, card)
-      if (cards.size === limit) break
-    }
+    const ranked = [
+      ...top,
+      ...(await readCards(database, candidates, viewer)),
+    ].sort(byNewest)
+    const seen = new Set<string>()
+    top = ranked
+      .filter(({ card }) => {
+        if (seen.has(card.href)) return false
+        seen.add(card.href)
+        return true
+      })
+      .slice(0, limit)
+    after = candidates.at(-1)!
     if (candidates.length < limit) break
-    after = candidates.at(-1)
-  }
-  return [...cards.values()]
+  } while (!rankingSettled(top, limit, after))
+  return top.map(({ card }) => card)
+}
+
+function rankingSettled(
+  top: readonly RankedCard[],
+  limit: number,
+  after: Candidate,
+) {
+  const last = top[limit - 1]
+  return (
+    last !== undefined &&
+    (last.firstAt > after.upperAt ||
+      (last.firstAt === after.upperAt && last.key <= after.key))
+  )
 }

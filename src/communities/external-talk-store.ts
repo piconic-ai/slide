@@ -124,6 +124,7 @@ function meetingRows(database: D1Database, meetingUrl: string) {
       title: externalTalks.title,
       presenter: externalTalks.presenter,
       presenterPostUrl: storedPostUrl,
+      createdAt: externalTalks.created_at,
     })
     .from(page)
     .crossJoin(externalTalks)

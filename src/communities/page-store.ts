@@ -257,7 +257,7 @@ export async function readCommunityTalks(
     })),
   )
   const links = listed.map(([page, meeting]) => ({
-    ...headings.get(page)!,
+    ...headings.get(page)!.heading,
     ...meeting,
     talks: [...meeting.talks.values()],
   }))
