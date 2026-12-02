@@ -18,6 +18,7 @@ export async function servicePage(
   width: PageWidth,
 ) {
   context.set('serviceStylesheet', true)
+  context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
   const url = new URL(context.req.url)
   const document = (
@@ -29,7 +30,7 @@ export async function servicePage(
           <title>
             {title} - {SERVICE_NAME}
           </title>
-          <link rel="stylesheet" href={stylesheet} />
+          <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
           {pageScripts}
         </head>
         <body>

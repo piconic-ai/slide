@@ -47,6 +47,12 @@ startRouter({
   fetch: async (input, init) => {
     const response = await window.fetch(input, init)
     if (!response.ok) return response
+    const stylesheet =
+      document.head
+        .querySelector('link[data-service-stylesheet]')
+        ?.getAttribute('href') ?? null
+    if (response.headers.get('X-Service-Stylesheet') !== stylesheet)
+      return new Response(null, { status: 409 })
     const incoming = response.headers.get('Content-Security-Policy')
     here ??= await policyOfPageOnScreen()
     const hasForm = regionHasForm(await response.clone().text())

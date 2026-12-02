@@ -11,11 +11,13 @@ import {
 } from 'vitest'
 import { openTestBrowser } from '../test-open-browser'
 import { accountPicker } from './account-picker-page'
+import { href as stylesheet } from '../../dist/service-css.json'
 import { servicePage } from './service-page'
 import { html } from 'hono/html'
 
 const origin = 'https://slide.example'
 const headers = {
+  'X-Service-Stylesheet': stylesheet,
   'Content-Security-Policy':
     "default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'",
 }
