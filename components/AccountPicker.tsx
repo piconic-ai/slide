@@ -26,7 +26,6 @@ type PickerState =
 export function AccountPicker(props: AccountPickerProps) {
   const [state, setState] = createSignal<PickerState>({ kind: 'idle' })
   const [active, setActive] = createSignal(0)
-  const [query, setQuery] = createSignal('')
   const matches = createMemo(() => {
     const current = state()
     return current.kind === 'matches' ? current.accounts : []
@@ -38,6 +37,7 @@ export function AccountPicker(props: AccountPickerProps) {
   const t = pickerText[props.lang]
   const optionId = (account: PickerAccount) =>
     props.id + '-options-' + account.handle
+  let field: HTMLInputElement
   let timer: ReturnType<typeof setTimeout> | undefined
   let lookup: AbortController | undefined
 
@@ -72,7 +72,6 @@ export function AccountPicker(props: AccountPickerProps) {
   const search = (input: HTMLInputElement, composing: boolean) => {
     cancel()
     setState({ kind: 'idle' })
-    setQuery(input.value)
     const handle = input.value.trim()
     if (!handle || handle === '@' || composing) return
     const controller = new AbortController()
@@ -83,7 +82,7 @@ export function AccountPicker(props: AccountPickerProps) {
   const choose = (person: PickerAccount) => {
     cancel()
     setState({ kind: 'chosen', account: person })
-    setQuery('@' + person.handle)
+    field.value = '@' + person.handle
   }
 
   const navigate = (event: KeyboardEvent) => {
@@ -128,7 +127,11 @@ export function AccountPicker(props: AccountPickerProps) {
         maxlength={40}
         placeholder="@handle"
         required
-        value={query()}
+        ref={(input: HTMLInputElement) => {
+          field = input
+          // The server-rendered field can already contain text when this module arrives.
+          if (input.value) search(input, false)
+        }}
         onInput={(event: InputEvent) =>
           search(event.currentTarget as HTMLInputElement, event.isComposing)
         }

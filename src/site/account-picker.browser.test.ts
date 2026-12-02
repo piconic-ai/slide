@@ -300,3 +300,25 @@ test('Given a pending lookup, leaving the picker in the page frame aborts its re
     release.resolve()
   }
 })
+
+test('Given a handle entered before hydration, loading the picker preserves the text and searches for it', async () => {
+  const pending = Promise.withResolvers<void>()
+  await page.route('**/AccountPicker.tsx-*.js', async (route) => {
+    await pending.promise
+    await route.fallback()
+  })
+  await page.route(origin + '/accounts?*', (route) =>
+    route.fulfill({ json: accounts }),
+  )
+  await page.reload({ waitUntil: 'commit' })
+  const input = page.getByRole('combobox')
+  await input.fill('har')
+  const request = page.waitForRequest(origin + '/accounts?q=har')
+  pending.resolve()
+  await request
+  expect(await input.inputValue()).toBe('har')
+  await page.getByRole('option', { name: /遥.*@haruka/ }).waitFor()
+  expect(await page.getByRole('button', { name: '任命する' }).isEnabled()).toBe(
+    false,
+  )
+})
