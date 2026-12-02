@@ -10,6 +10,8 @@ import {
   externalTalks,
   lumaEventAliases,
 } from '../db/schema'
+import { notMutedBy } from '../mutes/store'
+import { notBlockedBy } from '../blocks/store'
 import { notHidden } from '../publication/takedown-store'
 import { inCommunity, onPublicDeck } from './store'
 
@@ -46,14 +48,18 @@ const otherRootKey = (key: SQL<string>) => sql<string>`CASE
 END`
 
 /** The public row must be visible and its originating community must still hold the meeting. */
-export const visibleStoredTalk = (key: SQL<string>) =>
+export const visibleStoredTalk = (
+  key: SQL<string>,
+  viewer: string | null = null,
+) =>
   and(
     isNull(externalTalks.hidden_at),
     sql`(${externalTalks.linked_deck_id} IS NULL OR EXISTS (
       SELECT 1 FROM ${decks} JOIN ${deployments}
         ON ${deployments.id} = ${decks.public_deployment_id}
         AND ${deployments.deck_id} = ${decks.id} AND ${deployments.state} = 'ready'
-      WHERE ${decks.id} = ${externalTalks.linked_deck_id} AND ${notHidden}
+      WHERE ${decks.id} = ${externalTalks.linked_deck_id}
+        AND ${and(notHidden, notMutedBy(viewer), notBlockedBy(viewer))}
     ))`,
     meetingInCommunity(
       externalTalks.community_id,

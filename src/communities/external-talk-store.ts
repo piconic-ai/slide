@@ -143,8 +143,12 @@ const storedPostUrl = sql`${externalTalks.presenter_post_url}`.mapWith(
   externalHttpUrl,
 )
 
-function meetingRows(database: D1Database, meetingUrl: string) {
-  const { page, key, visible } = externalMeeting(database, meetingUrl)
+function meetingRows(
+  database: D1Database,
+  meetingUrl: string,
+  viewer: string | null = null,
+) {
+  const { page, key, visible } = externalMeeting(database, meetingUrl, viewer)
   return drizzle(database)
     .select({
       key,
@@ -178,13 +182,14 @@ export async function listMeetingTalks(
 export async function listMeetingTalksByPage(
   database: D1Database,
   pages: readonly string[],
+  viewer: string | null,
 ) {
   const [first, ...rest] = pages
   const result = new Map<string, MeetingTalk[]>()
   if (!first) return result
   const rows = await drizzle(database).batch([
-    meetingRows(database, first),
-    ...rest.map((page) => meetingRows(database, page)),
+    meetingRows(database, first, viewer),
+    ...rest.map((page) => meetingRows(database, page, viewer)),
   ])
   rows.forEach((talks, i) =>
     result.set(pages[i]!, talks.filter(readableMeetingTalk)),

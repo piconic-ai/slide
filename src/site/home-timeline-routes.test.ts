@@ -712,3 +712,65 @@ test('F44-AC33: Given an unreadable first external talk, When a gathering has la
     '/link/group.example/second',
   ])
 })
+
+test.each(['mute', 'block'] as const)(
+  'F44-AC33: Given a curated site deck, When a reader uses %s on its author, Then discovery omits the deck and its count',
+  async (rule) => {
+    const meetingUrl = 'https://organizers.connpass.com/event/923/'
+    await seedCommunity(db, {
+      id: KANAGAWA,
+      handle: 'organizers',
+      links: ['https://organizers.connpass.com/'],
+    })
+    await seedPublic(db, 'native-talk', 110, 'Native slides', BOB)
+    for (const [url, title, linkedDeckId] of [
+      [
+        'https://slide.community/@bob/native-talk',
+        'Native slides',
+        'native-talk',
+      ],
+      ['https://slides.example/talk', 'External slides', undefined],
+    ] as const) {
+      expect(
+        (
+          await addExternalTalk(db, {
+            communityId: KANAGAWA,
+            meetingUrl,
+            url,
+            title,
+            linkedDeckId,
+            presenter: '',
+            playerUrl: null,
+            addedBy: OWNER_ID,
+            now: 200,
+          })
+        ).kind,
+      ).toBe('added')
+    }
+    expect((await discover(alice)).gatherings[0]).toMatchObject({
+      slideCount: 2,
+      sampleTitles: ['Native slides', 'External slides'],
+    })
+    if (rule === 'mute') {
+      await orm.insert(mutes).values({
+        muter_user_id: OWNER_ID,
+        muted_user_id: BOB,
+        created_at: 300,
+      })
+    } else {
+      await orm.insert(blocks).values({
+        blocker_user_id: OWNER_ID,
+        blocked_user_id: BOB,
+        created_at: 300,
+      })
+    }
+    expect((await discover(alice)).gatherings[0]).toMatchObject({
+      slideCount: 1,
+      sampleTitles: ['External slides'],
+    })
+    await orm
+      .delete(externalTalks)
+      .where(eq(externalTalks.url, 'https://slides.example/talk'))
+    expect((await discover(alice)).gatherings).toEqual([])
+  },
+)

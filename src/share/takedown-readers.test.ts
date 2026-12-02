@@ -139,7 +139,6 @@ test('F17-AC7: Given every source file that reads the public pointer for readers
 test('F19-AC2: Given sources that use notHidden, When their mute conditions are checked, Then only the explicit exceptions omit notMutedBy', async () => {
   const exceptions = [
     'src/articles/embed-store.ts', // An author's own link to a page; the reader's mutes do not apply.
-    'src/communities/external-membership-store.ts', // Checks public eligibility before reader-specific filtering.
     'src/communities/external-talk-store.ts', // Rechecks public eligibility when a manager saves an association.
     'src/notifications/store.ts', // Notifications check whether the recipient muted the actor.
     'src/preview/access-store.ts', // Authorizes access to a deck opened directly.
