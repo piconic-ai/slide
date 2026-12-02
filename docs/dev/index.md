@@ -5,6 +5,7 @@
 | 文書 | 調べたいこと |
 | --- | --- |
 | [開発する](development.md) | 起動・ビルド・デプロイ、コンポーネントの調査、変更の確認 |
+| [フロントエンド移行設計](frontend-migration.md) | [経路台帳](frontend-routes.md)、[CSS と変更前測定](frontend-css.md)、[作業単位](frontend-migration-units.md) |
 | [画面の見た目](../../DESIGN.md) | 色・書体・余白・部品・動き。画面を作る・変えるときに従う |
 | [ブラウザーテストを IR に分割する](browser-test-ir.md) | BarefootJS の構造検証、実ブラウザーに残す動作、並列作業の分担、既存テストの棚卸し |
 | [設計の決まり](architecture.md) | 層とファイル名、依存の向き、状態の表し方、テストの書き方 |
