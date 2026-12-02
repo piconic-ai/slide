@@ -23,7 +23,7 @@ export function uniqueRelatedDocuments({
     native.map((deck) => [sharePath(deck.handle, deck.slug), deck]),
   )
   const listing = new Map<string, RelatedListing>()
-  const sourcePaths = new Set<string>()
+  const sourcePaths = new Set([sourceKey])
   const nativeUrls = new Set<string>()
   for (const talk of rowsShown) {
     const path = localDeckIdentity(talk.url, publicOrigin)?.path
@@ -32,16 +32,17 @@ export function uniqueRelatedDocuments({
     const current = key === sourceKey || urlKey === sourceKey
     const deck = talk.linkedDeckId && linked.get(talk.linkedDeckId)
     if (deck) {
-      if (current) sourcePaths.add(sharePath(deck.handle, deck.slug))
+      const deckPath = sharePath(deck.handle, deck.slug)
+      if (current) sourcePaths.add(deckPath)
       nativeUrls.add(key)
-      decks.set(sharePath(deck.handle, deck.slug), deck)
+      decks.set(deckPath, deck)
     } else if (!talk.linkedDeckId && !current && !listing.has(key)) {
       listing.set(key, talk)
     }
   }
   for (const path of decks.keys()) {
     nativeUrls.add(path)
-    if (path === sourceKey || sourcePaths.has(path)) decks.delete(path)
+    if (sourcePaths.has(path)) decks.delete(path)
   }
   for (const key of nativeUrls) listing.delete(key)
   return { decks: [...decks.values()], external: [...listing.values()] }
