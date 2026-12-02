@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { externalTalks, lumaEventAliases } from '../db/schema'
 import {
@@ -35,6 +35,6 @@ export async function externalDocumentListings(
         visibleStoredTalk(communityTalkKey),
       ),
     )
-    .orderBy(asc(externalTalks.created_at), asc(externalTalks.id))
+    .orderBy(desc(externalTalks.created_at), desc(externalTalks.id))
   return rows.filter(readableMeetingTalk)
 }

@@ -46,12 +46,12 @@ test('F46-AC44: the same source in two meetings yields both visible placements a
     expect(result.kind).toBe('added')
   }
   const list = () => externalDocumentListings(env.DB, key)
-  expect((await list()).map((row) => row.title)).toEqual(['2025', '2026'])
+  expect((await list()).map((row) => row.title)).toEqual(['2026', '2025'])
   await drizzle(env.DB)
     .update(externalTalks)
     .set({ hidden_at: 3 })
-    .where(eq(externalTalks.title, '2025'))
-  expect((await list()).map((row) => row.title)).toEqual(['2026'])
+    .where(eq(externalTalks.title, '2026'))
+  expect((await list()).map((row) => row.title)).toEqual(['2025'])
   expect(
     await externalDocumentListings(env.DB, 'https://unlisted.example/'),
   ).toEqual([])
