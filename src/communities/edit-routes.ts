@@ -100,7 +100,7 @@ const editPage = async <E extends AppEnv>(
     { community: input.community, admins, viewer: input.viewer },
     lang,
   )}
-  ${moderatorsPanel(input.community.id, moderators, c.req.query('notice'), lang)}
+  ${moderatorsPanel(input.community.id, moderators, c.req.query('notice'), lang, c)}
   ${deletePanel(input.community, lang)}`
   return renderPage(
     c,

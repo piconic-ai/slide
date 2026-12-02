@@ -103,6 +103,10 @@ test('Given a selected account, when an admin appoints it and later revokes it, 
     expect.objectContaining({ community_id: 61, user_id: '20' }),
   ])
   const page = await (await request('/@yapc/edit', admin)).text()
+  expect(page).toMatch(/bf-s="AccountPicker_/u)
+  expect(page).toMatch(
+    /src="\/components\/assets\/components\/AccountPicker\.tsx-[^"]+\.js"/u,
+  )
   expect(page).toContain(path + '/20/remove')
   await db
     .insert(communityModerators)

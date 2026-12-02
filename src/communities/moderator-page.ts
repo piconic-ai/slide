@@ -1,6 +1,7 @@
+import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { profilePath } from '../share/path'
-import { accountPicker } from '../site/account-picker'
+import { accountPicker } from '../site/account-picker-page'
 import { messages, type Lang } from '../site/i18n'
 import { communityActionPath } from './community'
 import type { Moderator } from './moderator-store'
@@ -65,6 +66,7 @@ export function moderatorsPanel(
   moderators: readonly Moderator[],
   notice: string | undefined,
   lang: Lang,
+  context: Context,
 ) {
   const t = text[lang]
   const message = noticeSchema.safeParse(notice)
@@ -85,6 +87,7 @@ export function moderatorsPanel(
           searchPath: action + '/accounts',
         },
         lang,
+        context,
       )}
     </form>
     <h3>${t.roster}</h3>
