@@ -1942,6 +1942,9 @@ export const pageStyle = html`<style>
     justify-content: space-between;
     gap: 8px 16px;
   }
+  .event-heading-row > a {
+    margin-inline-start: auto;
+  }
   .event-head h1 {
     margin: 8px 0 16px;
     overflow-wrap: anywhere;

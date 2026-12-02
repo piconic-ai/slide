@@ -1,5 +1,4 @@
 import { eventRefOf, sourceUrlOf, type EventService } from '../events/event-url'
-import type { Lang } from '../site/i18n'
 import type { LinkTarget } from './link-address'
 
 /** The parts of an event its heading and its way out are made of. */
@@ -60,13 +59,6 @@ export const siteNameOf = (link: Pick<NamedEvent, 'service' | 'host'>) =>
 export const headingOf = (
   link: Pick<NamedEvent, 'service' | 'host' | 'url' | 'name' | 'firstTitle'>,
 ): string => link.name ?? link.firstTitle ?? `${siteNameOf(link)} ${link.url}`
-
-/** The words of the link to the address's own page ("connpass で見る"). */
-export const sourceLinkTextOf = (
-  link: Pick<NamedEvent, 'service' | 'host'>,
-  lang: Lang,
-) =>
-  lang === 'ja' ? `${siteNameOf(link)} で見る` : `View on ${siteNameOf(link)}`
 
 /**
  * What is gathered at an address, as far as its way out needs: an event,

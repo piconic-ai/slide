@@ -199,6 +199,16 @@ test('F45-AC21: Given the pages of the long names, When they open, Then they are
   )
 })
 
+test('F45-AC43: the source button stays at the right edge when the heading wraps', async () => {
+  const { page } = await open(PAGES[0]!, { width: 375 })
+  const row = await page.locator('.event-heading-row').boundingBox()
+  const button = await page
+    .getByRole('link', { name: 'リンク先を見る ↗' })
+    .boundingBox()
+  expect(button!.x + button!.width).toBeCloseTo(row!.x + row!.width, 0)
+  await page.close()
+})
+
 test('F45-AC30: Given scripts running, When the way to the address’s own page is pressed, Then the check opens with the address, to open or not, and the page stays', async () => {
   const { page } = await open(PAGES[0]!)
   await page.getByRole('link', { name: 'リンク先を見る ↗' }).click()
