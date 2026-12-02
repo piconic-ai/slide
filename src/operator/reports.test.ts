@@ -331,7 +331,11 @@ test('F46-AC25 F45-AC39 F45-AC41: Given two external slides without a hosted sli
   expect(page).not.toContain('href="https://one.connpass.com/event/321/"')
   expect(page).toContain('href="https://two.connpass.com/event/321/"')
   expect(page).toContain('Second handout')
-  expect(page).toMatch(/外部のスライド\s*<span class="event-talks-count">1 本/u)
+  expect(page.match(/href="\/view\/[^"]+"/gu)).toEqual([
+    'href="/view/slides.example/Second%20handout"',
+  ])
+  expect((await get('/view/slides.example/First%20handout')).status).toBe(404)
+  expect((await get('/view/slides.example/Second%20handout')).status).toBe(200)
   const tab = await (await get('/@takedown')).text()
   expect(tab).not.toContain('First handout')
   expect(tab).toContain('Second handout')

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
+import { externalDocumentPath } from '../communities/external-document'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import {
   communityLinks,
@@ -722,16 +723,21 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
     { listingId: id, slideUrl: url, playerUrl, announcementUrl },
     { listingId: before[1].id },
   ])
-  const readerPage = async () => {
-    const response = await server.fetch(new Request(gatheringUrl), env)
+  const readerPage = async (address: string) => {
+    const response = await server.fetch(
+      new Request(new URL(address, TEST_ORIGIN)),
+      env,
+    )
     expect(response.status).toBe(200)
     return response.text()
   }
-  const html = await readerPage()
-  expect(html).toContain(`href="${url}"`)
-  expect(html).toContain(`data-external-player="${playerUrl}"`)
-  expect(html).not.toContain(`href="${slide.slideUrl}"`)
-  expect(html).not.toContain(slide.playerUrl)
+  const html = await readerPage(gatheringUrl)
+  expect(html).toContain(`href="${externalDocumentPath(url)}"`)
+  expect(html).not.toContain(`href="${externalDocumentPath(slide.slideUrl)}"`)
+  const viewer = await readerPage(externalDocumentPath(url))
+  expect(viewer).toContain(`href="${url}"`)
+  expect(viewer).toContain(`src="${playerUrl}"`)
+  expect(viewer).not.toContain(slide.playerUrl)
 
   const next = url + '-third'
   expect(
@@ -757,10 +763,13 @@ test('F46-AC34: Given a reported slide, When its source and player are corrected
       })
     ).data,
   ).toEqual({ updated: true })
-  const docswellPage = await readerPage()
+  expect(await readerPage(gatheringUrl)).toContain(
+    `href="${externalDocumentPath(docswell)}"`,
+  )
+  const docswellPage = await readerPage(externalDocumentPath(docswell))
   expect(docswellPage).toContain(`href="${docswell}"`)
   expect(docswellPage).toContain(
-    'data-external-player="https://www.docswell.com/slide/ZPG341/embed"',
+    'src="https://www.docswell.com/slide/ZPG341/embed"',
   )
   expect(await reports()).toEqual(originalReports)
 })
