@@ -73,6 +73,7 @@ export const externalAddLink = (
     fromGathered: boolean
     communityName?: string
     returnTo: string
+    appearance?: 'text'
   }>,
 ) => {
   const query = new URLSearchParams()
@@ -82,7 +83,7 @@ export const externalAddLink = (
     query.set('returnTo', entry.returnTo)
   }
   return html`<a
-    class="button-secondary"
+    class="${entry?.appearance === 'text' ? 'community-add-external' : 'button-secondary'}"
     href="${externalAddPath(id)}${entry ? '?' + query : ''}"
     >${text[lang].add}${entry?.communityName ? ` (${entry.communityName})` : ''}</a
   >`

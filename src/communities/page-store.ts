@@ -103,6 +103,7 @@ const slideColumns = {
   slug: deckSlugSchema,
   title: z.string().nullable(),
   publishedAt: z.number().int(),
+  linkHost: z.string().nullable(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
 }
@@ -145,6 +146,7 @@ async function listTalkRows(
       eventId: events.id,
       eventKey: events.key,
       gatherKey: relatedLinks.gather_key,
+      linkHost: relatedLinks.link_host,
       deckId: decks.id,
       handle: accounts.handle,
       slug: decks.slug,
@@ -175,7 +177,12 @@ async function listTalkRows(
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
     .leftJoin(events, eq(events.id, relatedLinkEvents.event_id))
     .where(notHidden)
-    .orderBy(sql`published_at DESC`, asc(decks.slug), asc(events.id))
+    .orderBy(
+      sql`published_at DESC`,
+      asc(decks.slug),
+      asc(events.id),
+      asc(relatedLinks.link_host),
+    )
     .all()
   return talkRow.array().parse(rows)
 }
@@ -194,16 +201,27 @@ type Meeting = {
   externalTalks: Awaited<ReturnType<typeof communityExternalTalks>>
   talks: Map<string, CommunityTalk>
   firstAt: number
+  firstLinkHost: string | null
 }
 
-function meetingAt(meetings: Map<string, Meeting>, key: string, at: number) {
+function meetingAt(
+  meetings: Map<string, Meeting>,
+  key: string,
+  at: number,
+  firstLinkHost: string | null = null,
+) {
   const page = new URL(key).href
   const existing = meetings.get(page)
   if (existing) {
     existing.firstAt = Math.min(existing.firstAt, at)
     return existing
   }
-  const meeting: Meeting = { talks: new Map(), externalTalks: [], firstAt: at }
+  const meeting: Meeting = {
+    talks: new Map(),
+    externalTalks: [],
+    firstAt: at,
+    firstLinkHost,
+  }
   meetings.set(page, meeting)
   return meeting
 }
@@ -234,7 +252,7 @@ export async function readCommunityTalks(
     if (!key) continue
     hostedKeys.add(key)
     if (row.eventId === null && linkTargetOf(key).gatherKey !== key) continue
-    const meeting = meetingAt(meetings, key, row.publishedAt)
+    const meeting = meetingAt(meetings, key, row.publishedAt, row.linkHost)
     if (row.visible) meeting.talks.set(row.deckId, talkOf(row))
   }
   // Public links establish membership even when the reader muted their author.

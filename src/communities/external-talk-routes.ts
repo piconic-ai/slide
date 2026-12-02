@@ -47,6 +47,12 @@ externalTalkRoutes.use('/communities/:id/external-talks/*', async (c, next) => {
   return next()
 })
 
+function addReturnPath(c: Context<ExternalEnv>) {
+  const path = c.req.query('returnTo')
+  const community = profilePath(c.get('admin').community.handle)
+  return path === community ? community : gatheringReturnPath(path)
+}
+
 externalTalkRoutes.get(path, (c) => {
   const fields = {
     meetingUrl: c.req.query('meetingUrl') ?? '',
@@ -64,7 +70,7 @@ externalTalkRoutes.get(path, (c) => {
       c.req.query('added') === '1' ? 'saved' : null,
       lang,
       c.req.query('from') === 'gathered' ? fields.meetingUrl : '',
-      gatheringReturnPath(c.req.query('returnTo')),
+      addReturnPath(c),
     ),
     200,
     undefined,
@@ -93,7 +99,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
   })
   const lang = langOf(c)
   if (result.kind === 'forbidden') return c.notFound()
-  const returnTo = gatheringReturnPath(c.req.query('returnTo'))
+  const returnTo = addReturnPath(c)
   if (result.kind === 'added')
     return c.redirect(
       returnTo ??

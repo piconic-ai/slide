@@ -224,6 +224,17 @@ test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
     await page.getByRole('dialog').getByRole('link').getAttribute('href'),
   ).toBe(url)
   expect(await page.evaluate(overflow)).toBe(0)
+  await page.goto(TEST_ORIGIN + '/@kanagawapm')
+  const addToExternalOnly = page
+    .locator('.community-event', { has: row })
+    .getByRole('link', { name: '外部のスライドを足す' })
+  expect(
+    (await addToExternalOnly.boundingBox())?.height,
+  ).toBeGreaterThanOrEqual(44)
+  await addToExternalOnly.click()
+  expect(await page.getByLabel('回の URL').inputValue()).toBe(
+    'https://kanagawapm.connpass.com/event/8/',
+  )
   await page.goto(TEST_ORIGIN + path)
   expect(await page.getByRole('textbox').count()).toBeGreaterThan(0)
   expect(await page.evaluate(overflow)).toBe(0)
@@ -254,4 +265,47 @@ test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then t
     expect(await page.getByLabel(/埋め込みコード/).count()).toBe(0)
     await page.close()
   }
+})
+
+test('F46-AC36: Given a listed gathering with no external slides, When an admin adds its first one, Then the form preselects the gathering and returns to the community', async () => {
+  const page = await open('/@kanagawapm', 375)
+  const gathering = page.locator('.community-event', {
+    has: page.getByRole('link', { name: 'Many', exact: true }),
+  })
+  expect(
+    await gathering
+      .getByRole('heading', { name: '外部のスライド 0 本' })
+      .count(),
+  ).toBe(1)
+  const unlisted = page.getByRole('link', {
+    name: '一覧にない回にスライドを足す',
+  })
+  expect((await unlisted.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await unlisted.click()
+  expect(await page.getByLabel('回の URL').inputValue()).toBe('')
+  await page.goBack()
+  await gathering.getByRole('link', { name: '外部のスライドを足す' }).click()
+  const meetingUrl = await page.getByLabel('回の URL').inputValue()
+  expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/1/')
+  expect(await page.evaluate(overflow)).toBe(0)
+
+  const res = await server.fetch(
+    new Request(page.url(), {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams({
+        meetingUrl,
+        url: 'https://docs.example/first',
+        title: 'First external slide',
+      }),
+    }),
+    env,
+  )
+  expect(res.status).toBe(303)
+  expect(res.headers.get('location')).toBe('/@kanagawapm')
+  await page.goto(TEST_ORIGIN + '/@kanagawapm')
+  expect(
+    await gathering.getByRole('link', { name: 'First external slide' }).count(),
+  ).toBe(1)
+  await page.close()
 })
