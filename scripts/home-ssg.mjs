@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { writeServiceCss } from './service-css.mjs'
 import { resolve } from 'node:path'
 import { toSSG } from 'hono/ssg'
 import { createServer } from 'vite'
@@ -22,6 +24,11 @@ export async function renderHome(outDir) {
     },
   })
   try {
+    execFileSync(resolve(root, 'node_modules/.bin/unocss'), [], {
+      cwd: root,
+      stdio: 'inherit',
+    })
+    await writeServiceCss(root, server)
     // Drop pages of a language or path that no longer exists.
     await fs.rm(resolve(outDir, '_home'), { recursive: true, force: true })
     const { homeSite } = await server.ssrLoadModule('/src/site/home-page.tsx')

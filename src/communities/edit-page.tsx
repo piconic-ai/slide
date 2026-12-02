@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { profilePath } from '../share/path'
@@ -17,7 +18,6 @@ import {
 import { communityCover } from './community-page'
 import { letterTone, logoOf } from './logo'
 import { COMMUNITY_COLORS, type CommunityColor } from '../site/cover-pattern'
-import { communityStyle } from './community-style'
 import type { EditCommunityForm } from './edit-form'
 import {
   IMAGE_MAX_SIDE,
@@ -342,103 +342,115 @@ export function editPageBody(
   const { community, form } = input
   const path = profilePath(community.handle)
   const action = (name: string) => communityActionPath(community.id, name)
-  return html`${communityStyle}
+  return (
     <div class="community-form-page">
-      <p><a href="${path}">‹ ${community.name}</a></p>
-      <h1>${t.title}</h1>
-      ${frameHelpLink('community-edit', lang)} ${noticeLine(input.notice, lang)}
+      <p>
+        <a href={path}>‹ {community.name}</a>
+      </p>
+      <h1>{t.title}</h1>
+      {frameHelpLink('community-edit', lang)} {noticeLine(input.notice, lang)}
       <form
         id="community-logo-form"
         method="post"
         enctype="multipart/form-data"
-        action="${action('logo')}"
+        action={action('logo')}
       ></form>
       <form
         id="community-cover-form"
         method="post"
         enctype="multipart/form-data"
-        action="${action('cover')}"
+        action={action('cover')}
       ></form>
       <form
         id="community-logo-remove-form"
         method="post"
-        action="${action('logo/remove')}"
+        action={action('logo/remove')}
       ></form>
       <form
         id="community-cover-remove-form"
         method="post"
-        action="${action('cover/remove')}"
+        action={action('cover/remove')}
       ></form>
-      <form class="community-form" method="post" action="${action('edit')}">
-        ${defaultSubmit(t.save)}
+      <form class="community-form" method="post" action={action('edit')}>
+        {defaultSubmit(t.save)}
         <div class="field">
-          <p class="field-label">${t.handle}</p>
-          <p>${SERVICE_NAME}/@${community.handle}</p>
-          <p class="field-note">${t.handleNote}</p>
+          <p class="field-label">{t.handle}</p>
+          <p>
+            {SERVICE_NAME}/@{community.handle}
+          </p>
+          <p class="field-note">{t.handleNote}</p>
         </div>
         <div class="field">
-          <label for="community-name">${t.name}</label>
+          <label for="community-name">{t.name}</label>
           <input
             id="community-name"
             name="name"
             type="text"
             required
-            maxlength="${NAME_MAX * 2}"
-            value="${form.name}"
-            ${invalid('community-name', form.problems.name)}
+            maxlength={NAME_MAX * 2}
+            value={form.name}
+            aria-invalid={form.problems.name ? 'true' : undefined}
+            aria-describedby={
+              form.problems.name ? 'community-name-error' : undefined
+            }
           />
-          ${errorLine(
+          {errorLine(
             'community-name',
             form.problems.name ? t.nameProblem[form.problems.name] : null,
           )}
         </div>
-        ${linkFields(form.links, form.problems.links, lang)}
+        {linkFields(form.links, form.problems.links, lang)}
         <div class="field">
-          <label for="community-description">${t.description}</label>
+          <label for="community-description">{t.description}</label>
           <textarea
             id="community-description"
             name="description"
-            rows="4"
-            maxlength="${DESCRIPTION_MAX * 2}"
-            ${
+            rows={4}
+            maxlength={DESCRIPTION_MAX * 2}
+            aria-invalid={form.problems.description ? 'true' : undefined}
+            aria-describedby={
               form.problems.description
-                ? html`aria-invalid="true"
-                  aria-describedby="community-description-error
-                  community-description-note"`
-                : html`aria-describedby="community-description-note"`
+                ? 'community-description-error community-description-note'
+                : 'community-description-note'
             }
           >
-${form.description}</textarea>
-          ${errorLine(
+            {form.description}
+          </textarea>
+          {errorLine(
             'community-description',
             form.problems.description
               ? t.descriptionProblem[form.problems.description]
               : null,
           )}
           <p class="field-note" id="community-description-note">
-            ${t.descriptionNote}
+            {t.descriptionNote}
           </p>
         </div>
-        ${colorField(form, lang)}
+        {colorField(form, lang)}
         <div class="field">
-          <p class="field-label">${t.logo}</p>
-          ${imageField(community, 'logo', lang)}
+          <p class="field-label">{t.logo}</p>
+          {imageField(community, 'logo', lang)}
         </div>
         <div class="field">
-          <p class="field-label">${t.cover}</p>
+          <p class="field-label">{t.cover}</p>
           <div class="community-cover-preview" data-color-shown>
-            ${communityCover(community, lang)}
+            {communityCover(community, lang)}
           </div>
-          ${imageField(community, 'cover', lang)}
+          {imageField(community, 'cover', lang)}
         </div>
-        ${siteRows(form, lang)}
-        <div class="community-form-buttons">
-          <button class="button-primary" type="submit">${t.save}</button>
-          <a class="button-secondary" href="${path}">${t.cancel}</a>
+        {siteRows(form, lang)}
+        <div class="flex flex-wrap gap-2">
+          <button class="button-primary" type="submit">
+            {t.save}
+          </button>
+          <a class="button-secondary" href={path}>
+            {t.cancel}
+          </a>
         </div>
       </form>
-      ${input.below ?? ''}
-    </div>`
+      {input.below ?? ''}
+    </div>
+  )
 }
 
 export const editPageTitle = (lang: Lang) => text[lang].title

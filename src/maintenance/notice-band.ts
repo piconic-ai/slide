@@ -33,7 +33,7 @@ const text = messages({
  * of pages of every kind, the top page among them. The link is at least 44px
  * tall to press, and there is no button to close it (F38-AC3).
  */
-const style = html`<style>
+export const maintenanceBandStyle = html`<style>
   .maintenance-band {
     display: flex;
     flex-wrap: wrap;
@@ -67,13 +67,14 @@ export const maintenanceBand = (
   notice: MaintenanceNotice,
   lang: Lang,
   helpPath: string,
+  stylesheet: 'inline' | 'shared' = 'inline',
 ) => {
   const t = text[lang]
   const moment = (seconds: number) =>
     html`<time datetime="${formatUntil(seconds)}"
       >${formatJst(seconds, lang)}</time
     >`
-  return html`${style}
+  return html`${stylesheet === 'inline' ? maintenanceBandStyle : ''}
     <div class="maintenance-band" role="status">
       <p>${t.sentence(moment(notice.startsAt), moment(notice.endsAt))}</p>
       <a href="${helpPath}">${t.help}</a>
