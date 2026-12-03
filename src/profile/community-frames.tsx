@@ -1,8 +1,7 @@
-import { html } from 'hono/html'
-import { adminBadge, adminBadgeStyle } from '../communities/admin-badge'
+/** @jsxImportSource hono/jsx */
+import { adminBadge } from '../communities/admin-badge'
 import type { ProfileCommunityTalk } from './communities-store'
 import { logoOf } from '../communities/logo'
-import { communityStyle } from '../communities/community-style'
 import { communityFollowForm } from '../communities/follow-frames'
 import type { FollowState } from '../follows/pages'
 import { neighbourPages, type PeopleReader } from '../follows/people'
@@ -59,10 +58,10 @@ const talkCard = (
         ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
         : null,
     },
-    html`<a href="${profilePath(talk.handle)}">@${talk.handle}</a> ·
-      <time datetime="${at.toISOString()}"
-        >${dayFormats[lang].format(at)}</time
-      >`,
+    <>
+      <a href={profilePath(talk.handle)}>@{talk.handle}</a> ·{' '}
+      <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+    </>,
   )
 }
 
@@ -77,32 +76,31 @@ function communityRow(
   lang: Lang,
 ) {
   const talks = list.talks.get(community.id) ?? []
-  return html`<li class="followed-community">
-    <div class="followed-community-head">
-      ${logoOf(community, 48)}
-      <span class="followed-community-name"
-        ><a href="${profilePath(community.handle)}">${community.name}</a>${
-          community.admin ? html` ${adminBadge(lang)}` : ''
-        }</span
-      >
-      ${communityFollowForm(
-        rowFollowState(community, list.reader),
-        community,
-        communitiesPath(list.handle),
-        lang,
+  return (
+    <li class="followed-community">
+      <div class="followed-community-head">
+        {logoOf(community, 48)}
+        <span class="followed-community-name">
+          <a href={profilePath(community.handle)}>{community.name}</a>
+          {community.admin && <> {adminBadge(lang)}</>}
+        </span>
+        {communityFollowForm(
+          rowFollowState(community, list.reader),
+          community,
+          communitiesPath(list.handle),
+          lang,
+        )}
+      </div>
+      {talks.length > 0 && (
+        <ul
+          class="deck-grid deck-grid-4"
+          aria-label={text[lang].talksOf(community.name)}
+        >
+          {talks.map((talk) => talkCard(talk, list.contentBase, lang))}
+        </ul>
       )}
-    </div>
-    ${
-      talks.length > 0
-        ? html`<ul
-            class="deck-grid deck-grid-4"
-            aria-label="${text[lang].talksOf(community.name)}"
-          >
-            ${talks.map((talk) => talkCard(talk, list.contentBase, lang))}
-          </ul>`
-        : ''
-    }
-  </li>`
+    </li>
+  )
 }
 
 /** What the communities tab lists, one page of it. */
@@ -118,33 +116,6 @@ export type CommunitiesList = Readonly<{
   contentBase: URL | null
 }>
 
-const style = html`<style>
-  .followed-community-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .followed-community {
-    padding: 20px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .followed-community-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .followed-community-name {
-    flex: 1;
-    min-width: 0;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-  .followed-community-name a {
-    color: var(--foreground);
-  }
-</style>`
-
 /**
  * What `/@handle/communities` shows under the tabs: the communities the
  * author follows or runs, each once, the newest follow or admin first, one
@@ -155,33 +126,31 @@ export function communitiesListFrame(list: CommunitiesList, lang: Lang) {
   const t = text[lang]
   const { previous, next } = neighbourPages(list.page, list.total)
   const link = (page: number | null, rel: 'prev' | 'next', label: string) =>
-    page === null
-      ? ''
-      : html`<a rel="${rel}" href="${communitiesPath(list.handle)}?page=${page}"
-          >${label}</a
-        >`
-  return html`${communityStyle}${adminBadgeStyle}${style}${
-      list.reader.kind === 'signed-out'
-        ? loginPrompt('follow-community', communitiesPath(list.handle), lang)
-        : ''
-    }
-    <section class="followed-communities">
-      ${
-        list.communities.length > 0
-          ? html`<ul class="followed-community-list">
-              ${list.communities.map((community) =>
-                communityRow(community, list, lang),
-              )}
-            </ul>`
-          : html`<p class="empty">${list.total === 0 ? t.none : t.pastEnd}</p>`
-      }
-      ${
-        previous === null && next === null
-          ? ''
-          : html`<nav class="people-pages" aria-label="${t.pages}">
-              ${link(previous, 'prev', t.previous)}
-              ${link(next, 'next', t.next)}
-            </nav>`
-      }
-    </section>`
+    page !== null && (
+      <a rel={rel} href={communitiesPath(list.handle) + '?page=' + page}>
+        {label}
+      </a>
+    )
+  return (
+    <>
+      {list.reader.kind === 'signed-out' &&
+        loginPrompt('follow-community', communitiesPath(list.handle), lang)}
+      <section class="followed-communities">
+        {list.communities.length > 0 ? (
+          <ul class="followed-community-list">
+            {list.communities.map((community) =>
+              communityRow(community, list, lang),
+            )}
+          </ul>
+        ) : (
+          <p class="empty">{list.total === 0 ? t.none : t.pastEnd}</p>
+        )}
+        {(previous !== null || next !== null) && (
+          <nav class="people-pages" aria-label={t.pages}>
+            {link(previous, 'prev', t.previous)} {link(next, 'next', t.next)}
+          </nav>
+        )}
+      </section>
+    </>
+  )
 }
