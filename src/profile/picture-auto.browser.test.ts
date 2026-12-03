@@ -76,6 +76,9 @@ const http = createServer(async (incoming, outgoing) => {
   const headers = new Headers()
   for (const [name, value] of Object.entries(incoming.headers))
     if (typeof value === 'string' && name !== 'host') headers.set(name, value)
+  // The browser addresses the local HTTP bridge. Its Origin is not the
+  // Miniflare asset binding's origin when fetching JavaScript modules.
+  headers.delete('origin')
   headers.set('cookie', cookie)
   if (method === 'POST') {
     headers.set('origin', TEST_ORIGIN)
