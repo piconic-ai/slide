@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { startViewer } from './viewer-client'
-import { OFFLINE_MESSAGE, VIEWER_ATTRIBUTE } from './limits'
+import { startEvict, startShell, startViewer } from './viewer-client'
+import { EVICT_PATH, OFFLINE_MESSAGE, VIEWER_ATTRIBUTE } from './limits'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -88,4 +88,77 @@ test('Given the next viewer replaces an open one, when the earlier load or clean
   expect(old.frame.contentWindow.postMessage).toHaveBeenCalledOnce()
   expect(current.frame.contentWindow.postMessage).toHaveBeenCalledTimes(2)
   currentStop?.()
+})
+
+test.each([
+  ['/@alice/deck/7', origin + '/#7'],
+  ['/@alice/deck', origin + '/'],
+  ['/@alice/deck/10000', origin + '/'],
+])(
+  'Given a saved shell opened at %s, its frame starts at the requested slide',
+  (path, expected) => {
+    const { document } = browser()
+    const frame = { dataset: { origin }, src: 'about:blank' }
+    Object.assign(document, { querySelector: () => frame })
+    Object.assign(document.documentElement, { dataset: { contentBase } })
+    vi.stubGlobal('location', new URL(path, 'https://slide.example'))
+    startShell()
+    expect(frame.src).toBe(expected)
+  },
+)
+
+test('Given a saved shell whose version no longer matches the content host, its frame stays unloaded', () => {
+  const { document } = browser()
+  const frame = { dataset: { origin }, src: 'about:blank' }
+  Object.assign(document, { querySelector: () => frame })
+  Object.assign(document.documentElement, {
+    dataset: { contentBase: 'https://another.example' },
+  })
+  startShell()
+  expect(frame.src).toBe('about:blank')
+})
+
+test('Given a pending removal, only the designated version frame can confirm it to the management page', () => {
+  const { events, document } = browser()
+  const frame = { hidden: false, src: '', contentWindow: {} }
+  const appendChild = vi.fn()
+  Object.assign(document, {
+    createElement: () => frame,
+    body: { appendChild },
+  })
+  Object.assign(document.documentElement, { dataset: { contentBase } })
+  const postMessage = vi.fn()
+  vi.stubGlobal('parent', { postMessage })
+  const url = new URL('/_offline/evict', 'https://slide.example')
+  vi.stubGlobal('location', url)
+
+  // A malformed or unrelated saved address must not open a frame.
+  url.hash = '%'
+  startEvict()
+  url.hash = 'https://another.example'
+  startEvict()
+  expect(appendChild).not.toHaveBeenCalled()
+
+  url.hash = encodeURIComponent(origin)
+  startEvict()
+  expect(appendChild).toHaveBeenCalledExactlyOnceWith(frame)
+  expect(frame.src).toBe(origin + EVICT_PATH)
+  expect(frame.hidden).toBe(true)
+  const report = (source: object, origin: string, type: string) =>
+    events.dispatchEvent(
+      Object.assign(new Event('message'), { source, origin, data: { type } }),
+    )
+  report({}, origin, OFFLINE_MESSAGE.evicted)
+  report(
+    frame.contentWindow,
+    'https://another.example',
+    OFFLINE_MESSAGE.evicted,
+  )
+  report(frame.contentWindow, origin, OFFLINE_MESSAGE.stored)
+  expect(postMessage).not.toHaveBeenCalled()
+  report(frame.contentWindow, origin, OFFLINE_MESSAGE.evicted)
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+    { type: OFFLINE_MESSAGE.evicted },
+    url.origin,
+  )
 })
