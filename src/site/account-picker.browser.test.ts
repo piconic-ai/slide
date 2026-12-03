@@ -25,7 +25,11 @@ const accounts = [
   { userId: 'a1', handle: 'haru', name: '春', avatarUrl: '/avatars/a1?v=u1' },
   { userId: 'a2', handle: 'haruka', name: '遥', avatarUrl: null },
 ]
-const fixture = new Hono().get('/edit', async (c) => {
+const fixture = new Hono()
+fixture.get('/away', async (c) =>
+  c.html(await servicePage(c, 'Away', html`<h1>Away</h1>`, 'narrow')),
+)
+fixture.get('/edit', async (c) => {
   const picker = accountPicker(
     {
       id: 'account',
@@ -270,13 +274,11 @@ test('Given IME input, searching waits for the composition to finish', async () 
 })
 
 test('F30-AC77: Given a pending lookup, when the admin leaves and returns, its late response cannot select an account', async () => {
+  const away = await (await fixture.request('/away')).text()
   await page.route(origin + '/away', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      headers,
-      body: '<main bf-region="page">Away</main>',
-    }),
+    route.fulfill({ contentType: 'text/html', headers, body: away }),
   )
+  const opened = await page.evaluate(() => performance.timeOrigin)
   let startedOnce = false
   const started = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
@@ -297,7 +299,8 @@ test('F30-AC77: Given a pending lookup, when the admin leaves and returns, its l
       document.body.appendChild(link)
       link.click()
     })
-    await page.getByText('Away').waitFor()
+    await page.getByRole('heading', { name: 'Away' }).waitFor()
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(opened)
     await page.goBack()
     const input = page.getByRole('combobox')
     await input.waitFor()
