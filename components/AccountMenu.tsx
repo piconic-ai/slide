@@ -7,6 +7,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import { mountCoverFallbacks } from '../src/site/cover-fallback-client'
 import { mountDisclosureMenus } from '../src/site/disclosure-menus-client'
 import type { Lang } from '../src/site/i18n'
 import type { SessionView } from '../src/site/session-view'
@@ -31,16 +32,23 @@ export function AccountMenu(props: { lang: Lang }) {
   let dispose: (() => void) | undefined
   onMount(() => {
     setLoginHref(accountLoginPath(location.pathname))
+    const stopCovers = mountCoverFallbacks(document)
     const stopMenus = mountDisclosureMenus(document, window)
     const stopSession = mountAccountMenu(window, read, setView)
     dispose = () => {
+      stopCovers()
       stopMenus()
       stopSession()
     }
   })
   onCleanup(() => dispose?.())
   return (
-    <span className="account" data-account-menu="" data-service-menus="">
+    <span
+      className="account"
+      data-account-menu=""
+      data-service-menus=""
+      data-cover-fallbacks=""
+    >
       {view() && !member() && (
         <a className="sign-in" href={loginHref()}>
           {t.signIn}

@@ -98,7 +98,11 @@ afterAll(async () => {
 /** The top page, with the requests it makes answered by the Worker. */
 async function openTopPage(
   javaScriptEnabled = true,
-  hold?: { discover: Promise<void>; slides: Promise<void> },
+  hold?: {
+    discover?: Promise<void>
+    slides?: Promise<void>
+    account?: Promise<void>
+  },
 ) {
   const page = await browser.newPage({ javaScriptEnabled })
   const errors: string[] = []
@@ -114,7 +118,12 @@ async function openTopPage(
     if (!served) return route.abort()
     asked.push(`${url.hostname}${url.pathname}`)
     if (hold && url.pathname === '/api/home/discover') await hold.discover
-    if (hold && url.pathname === '/api/public/slides') {
+    if (
+      hold?.account &&
+      /\/components\/AccountMenu\.tsx-[^/]+\.js$/.test(url.pathname)
+    )
+      await hold.account
+    if (hold?.slides && url.pathname === '/api/public/slides') {
       await hold.slides
       return route.fulfill({ status: 503, body: '{}' })
     }
@@ -136,7 +145,9 @@ async function openTopPage(
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}/`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${TEST_ORIGIN}/`, {
+    waitUntil: hold?.account ? 'commit' : 'domcontentloaded',
+  })
   return { page, errors, asked }
 }
 
@@ -253,6 +264,41 @@ test('F03-AC10: Given a cover that cannot be read, When the top page opens, Then
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.close()
 }, 20000)
+
+test('Given a cover fails before hydration, the title remains and the same image can display a later valid source', async () => {
+  shotFails = true
+  const ready = Promise.withResolvers<void>()
+  const { page } = await openTopPage(true, { account: ready.promise })
+  try {
+    await page.locator('[data-cover-fallbacks]').waitFor({ state: 'attached' })
+    const card = page.locator('a.card-cover[href="/@owner/talk"]').first()
+    const image = card.locator('img[data-cover]')
+    await image.scrollIntoViewIfNeeded()
+    await expect
+      .poll(
+        () =>
+          image.evaluate(
+            (img: HTMLImageElement) =>
+              img.complete && img.naturalWidth === 0 && !img.hidden,
+          ),
+        SETTLE,
+      )
+      .toBe(true)
+    ready.resolve()
+    await expect.poll(() => image.isHidden(), SETTLE).toBe(true)
+    expect(await card.locator('.deck-cover-name').textContent()).toBe('Talk')
+    await image.evaluate((img: HTMLImageElement) => {
+      img.loading = 'eager'
+      img.src = '/avatars/recovered'
+    })
+    await expect.poll(() => drawnWidth(image), SETTLE).toBe(2)
+    expect(await image.isVisible()).toBe(true)
+  } finally {
+    ready.resolve()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.close()
+  }
+}, 20_000)
 
 test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on its way and a supplied cover, When both images load, Then they fill their covers, the card keeps its size, and each card’s link opens its viewer through its cover, F44-AC27', async () => {
   shotFails = false

@@ -350,20 +350,20 @@ function bindCopyButtons(root) {
     })
   }
 }
-// A cover is an image over a face that carries the deck's name. An image
-// that cannot be read is hidden, so the name shows and no broken-image mark
-// does. Error events do not bubble, hence the capturing listener; it also
-// covers cards drawn after this script ran.
-document.addEventListener(
-  'error',
-  (event) => {
-    const image = event.target
-    if (image instanceof HTMLImageElement && image.hasAttribute('data-cover'))
-      image.hidden = true
-  },
-  true,
-)
+// Previously served documents have no component to hide failed covers.
+const legacyCovers = !document.querySelector('[data-cover-fallbacks]')
+if (legacyCovers)
+  document.addEventListener(
+    'error',
+    (event) => {
+      const image = event.target
+      if (image instanceof HTMLImageElement && image.hasAttribute('data-cover'))
+        image.hidden = true
+    },
+    true,
+  )
 function hideBrokenCovers(root) {
+  if (!legacyCovers) return
   for (const image of root.querySelectorAll('img[data-cover]'))
     if (image.complete && image.naturalWidth === 0) image.hidden = true
 }

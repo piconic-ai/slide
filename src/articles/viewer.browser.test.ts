@@ -96,6 +96,11 @@ const isServed = (url: URL) =>
 
 async function forwarded(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  if (
+    request.method() === 'GET' &&
+    new URL(request.url()).pathname.startsWith('/components/')
+  )
+    delete headers.origin
   return 'sec-fetch-dest' in headers ||
     !request.isNavigationRequest() ||
     !request.frame().parentFrame()
@@ -177,7 +182,7 @@ test('F26-AC18: Given the article’s own page 3 as an image, When it is pressed
 }, 30_000)
 
 test('F26-AC17, F26-AC20: Given another author’s page 5 with a missing image, When the reader presses its visible fallback, Then that slides’ viewer opens at page 5', async () => {
-  const page = await openViewer()
+  const page = await openViewer('/@owner/talk?lang=ja')
   const link = page.getByRole('link', {
     name: 'Readerさんの『Open deck』5 ページを開く',
   })

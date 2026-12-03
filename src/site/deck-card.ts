@@ -6,7 +6,7 @@ type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 /**
  * A deck's cover in two layers: a face carrying its name, and over it the
  * image. While the image loads, and when it cannot be read, the name shows.
- * /share.js hides an image that fails, so no broken-image mark appears; an
+ * The shared document hides a failed image so no broken-image mark appears; an
  * inline handler would not run under the pages' policy.
  */
 export const deckCover = (name: string, coverUrl: string | null) =>
