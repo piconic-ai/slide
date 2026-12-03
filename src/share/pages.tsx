@@ -25,6 +25,7 @@ import { linkCheckPrompt } from './link-check'
 import { viewerCitations, type ViewerCitations } from './viewer-citations'
 import type { ViewerTalks } from './viewer-talks'
 import { hasSideColumn } from './viewer-side'
+import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 
@@ -349,7 +350,9 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
               ),
             ),
           }}
-        ></div>
+        >
+          <ViewerOffline __instanceId="ViewerOffline_public" />
+        </div>
       ) : (
         ''
       )}

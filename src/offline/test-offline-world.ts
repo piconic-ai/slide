@@ -41,6 +41,7 @@ export async function createWorld() {
   let env = platform.env as Env
   let ownerLogin = ''
   let asAuthor = false
+  let viewerDocument: ((html: string) => string) | undefined
   const http: Server = createServer(async (request, response) => {
     const host = request.headers.host ?? ''
     const id = /^d-([^.]+)\./.exec(host)?.[1] ?? 'management'
@@ -77,7 +78,14 @@ export async function createWorld() {
       env,
     )
     response.writeHead(answer.status, Object.fromEntries(answer.headers))
-    response.end(Buffer.from(await answer.arrayBuffer()))
+    if (
+      viewerDocument &&
+      id === 'management' &&
+      request.url?.startsWith('/@') &&
+      answer.headers.get('Content-Type')?.startsWith('text/html')
+    )
+      response.end(viewerDocument(await answer.text()))
+    else response.end(Buffer.from(await answer.arrayBuffer()))
   })
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
   const address = http.address()
@@ -127,6 +135,10 @@ export async function createWorld() {
       env = { ...env, MAINTENANCE: value } as unknown as Env
     },
     port,
+    /** Serve the markup an already open viewer had while retaining the real HTTP origins. */
+    setViewerDocument(render: ((html: string) => string) | undefined) {
+      viewerDocument = render
+    },
     /** Whether the requests to the management origin are the author's, signed in. */
     setAuthor(on: boolean) {
       asAuthor = on
