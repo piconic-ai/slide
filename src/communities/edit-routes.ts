@@ -1,15 +1,11 @@
+import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { checkHandle } from '../auth/handle-rules'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
 import { servicePage } from '../site/service-page'
-import {
-  PAGE_POLICY,
-  deckTitles,
-  notFoundBody,
-  renderPage,
-} from '../decks/pages'
+import { PAGE_POLICY } from '../decks/pages'
 import { FACE_ASKED_AGAIN, FACE_KEPT } from '../profile/face'
 import { cleanPng } from '../profile/picture-png'
 import { profilePath } from '../share/path'
@@ -77,10 +73,8 @@ export async function adminRequest<E extends AppEnv>(
   return community ? { owner, community } : null
 }
 
-const notFound = <E extends AppEnv>(c: Context<E>) => {
-  const lang = langOf(c)
-  return renderPage(c, deckTitles(lang).notFoundTitle, notFoundBody(lang), 404)
-}
+const notFound = <E extends AppEnv>(c: Context<E>) =>
+  privateAccessPage(c, 'not-found')
 
 const noticeOf = (value: string | undefined): EditNotice | AdminNotice =>
   EDIT_NOTICES.find((notice) => notice === value) ?? adminNoticeOf(value)

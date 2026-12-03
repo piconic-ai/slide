@@ -1,3 +1,4 @@
+import type { JSXNode } from 'hono/jsx'
 import { html, raw } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { siteFooter } from './footer'
@@ -45,7 +46,7 @@ export const pageShell = (
     lang: Lang
     title: string
     url: URL
-    body: Html | string
+    body: Html | string | JSXNode
     /** Extra elements for the head: link previews and other metadata. */
     head?: Html | string
     /**
