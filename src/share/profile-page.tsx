@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import { deckName } from './list-pages'
 import { messages, type Lang } from '../site/i18n'
 import { dayFormats } from './dates'
@@ -60,14 +59,12 @@ const profileDeck = (
       coverUrl:
         contentBase && coverUrl(contentBase, deck.deploymentId, deck.coverPath),
     },
-    html`${(
-      <>
-        <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
-          {dayFormats[lang].format(deck.readyAt * 1000)}
-        </time>
-        {citedNote(citedBy, lang)}
-      </>
-    )}`,
+    <>
+      <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
+        {dayFormats[lang].format(deck.readyAt * 1000)}
+      </time>
+      {citedNote(citedBy, lang)}
+    </>,
   )
 
 /** What a profile shows under its tabs: the slides, or one of its lists. */
