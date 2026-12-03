@@ -6,6 +6,7 @@ import type { Browser } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { accounts, decks, deployments, uploadFiles } from '../db/schema'
+import { authSession } from '../db/auth-schema'
 import { applyMigrations } from '../db/test-migrations'
 import { applyAuthorCommand } from '../publication/author'
 import {
@@ -249,29 +250,74 @@ test('F22-AC38: Given an author taken off the registration while signed in, When
   await page.context().close()
 })
 
-test('F22-AC38: Given an author taken off the registration while the list of their slides is open, When they drop a file there, Then nothing is received and the frame says the service is by invitation', async () => {
-  const session = await signIn(env, 'bob', { id: INVITED_ID })
-  let removed: Env | undefined
-  const { page } = await openPage(browser, env, '/my/slides', {
-    cookie: session,
-    envNow: () => removed,
-  })
-  await expect
-    .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
-    .toBe(true)
-  // Taken off the invitations after the page was drawn.
-  await keepInvited(platform.env.DB, [OWNER_ID])
-  removed = testEnv(platform.env)
+test.each([
+  ['ja', 'upload', '招待制'],
+  ['ja', 'header', '招待制'],
+  ['en', 'upload', 'invitation'],
+  ['en', 'header', 'invitation'],
+])(
+  'F22-AC38: an invitation removed in the open %s slide list is explained when the %s request is first',
+  async (lang, first, message) => {
+    const session = await signIn(env, 'bob', { id: INVITED_ID })
+    let removed: Env | undefined
+    const { page, exchanges } = await openPage(
+      browser,
+      env,
+      '/my/slides?lang=' + lang,
+      {
+        cookie: session,
+        envNow: () => removed,
+      },
+    )
+    try {
+      await expect
+        .poll(
+          () => page.locator(ZONE + ' [data-drop-choose]').isEnabled(),
+          SETTLE,
+        )
+        .toBe(true)
+      await expect
+        .poll(
+          () => exchanges.some(({ path }) => path === '/api/session'),
+          SETTLE,
+        )
+        .toBe(true)
+      await keepInvited(platform.env.DB, [OWNER_ID])
+      removed = testEnv(platform.env)
+      if (first === 'header') {
+        expect(
+          await page.evaluate(async () => (await fetch('/api/session')).json()),
+        ).toMatchObject({ signedIn: false })
+        expect(
+          await db.$count(authSession, eq(authSession.userId, INVITED_ID)),
+        ).toBe(0)
+      }
 
-  await dropFiles(page, ZONE, [html('Not Invited')])
+      await dropFiles(page, ZONE, [html('Not Invited')])
 
-  await expect
-    .poll(() => page.locator(`${ZONE} [role="alert"]`).textContent(), SETTLE)
-    .toContain('招待制')
-  expect(await db.$count(decks)).toBe(0)
-  expect(await db.$count(deployments)).toBe(0)
-  await page.context().close()
-})
+      await expect
+        .poll(
+          () =>
+            exchanges.find(
+              ({ method, path }) => method === 'POST' && path === '/api/slides',
+            )?.status,
+          SETTLE,
+        )
+        .toBe(first === 'header' ? 401 : 403)
+      const alert = page.locator(ZONE + ' [role="alert"]')
+      await expect
+        .poll(() => alert.textContent(), { timeout: 5000 })
+        .toContain(message)
+      expect(
+        await db.$count(authSession, eq(authSession.userId, INVITED_ID)),
+      ).toBe(0)
+      expect(await db.$count(decks)).toBe(0)
+      expect(await db.$count(deployments)).toBe(0)
+    } finally {
+      await page.context().close()
+    }
+  },
+)
 
 test('F42-AC18, F36-AC37: Given a new author at the limit of the day, When they drop a file, Then nothing is received, the frame says why and when they can put up more, and links to the article', async () => {
   await db
