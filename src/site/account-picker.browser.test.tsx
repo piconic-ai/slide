@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 import { readFile } from 'node:fs/promises'
 import { Hono } from 'hono'
 import type { Browser, Page } from 'playwright'
@@ -10,10 +11,9 @@ import {
   test,
 } from 'vitest'
 import { openTestBrowser } from '../test-open-browser'
-import { accountPicker } from './account-picker-page'
+import { AccountPicker } from '@/components/AccountPicker'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { servicePage } from './service-page'
-import { html } from 'hono/html'
 
 const origin = 'https://slide.example'
 const headers = {
@@ -26,21 +26,19 @@ const accounts = [
   { userId: 'a2', handle: 'haruka', name: '遥', avatarUrl: null },
 ]
 const fixture = new Hono().get('/edit', async (c) => {
-  const picker = accountPicker(
-    {
-      id: 'account',
-      label: 'ハンドル',
-      submitLabel: '任命する',
-      searchPath: '/accounts',
-    },
-    'ja',
-    c,
-  )
   return c.html(
     await servicePage(
       c,
       '編集',
-      html`<form method="post" action="/appoint">${picker}</form>`,
+      <form method="post" action="/appoint">
+        <AccountPicker
+          id="account"
+          label="ハンドル"
+          submitLabel="任命する"
+          searchPath="/accounts"
+          lang="ja"
+        />
+      </form>,
       'narrow',
     ),
   )

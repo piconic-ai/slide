@@ -107,6 +107,20 @@ describe('failureMessage', () => {
     },
   )
 
+  it('adds the invitation policy to a signed-out refusal only when the service reports it', () => {
+    for (const [lang, invitation] of [
+      ['ja', '招待制'],
+      ['en', 'invitation'],
+    ] as const) {
+      expect(
+        failureMessage({ reason: 'sign_in', signupMode: 'invitation' }, lang),
+      ).toContain(invitation)
+      expect(failureMessage({ reason: 'sign_in' }, lang)).not.toContain(
+        invitation,
+      )
+    }
+  })
+
   it('F22-AC38: Given a start refused as invitation-only, When worded, Then it says the service is by invitation', () => {
     expect(failureMessage({ reason: 'invitation_only' }, 'ja')).toContain(
       '招待制',

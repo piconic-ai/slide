@@ -643,7 +643,7 @@ shareRoutes.get('*', async (c, next) => {
   const unavailable = (kind?: UnavailableKind) => {
     c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
     c.header('X-Robots-Tag', 'noindex')
-    return c.html(unavailablePage(lang, url, kind), 404)
+    return c.html(unavailablePage(c, kind), 404)
   }
   const parsed = parseSharePath(raw)
   // A chosen language survives the move to the canonical spelling, for

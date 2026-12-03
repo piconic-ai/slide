@@ -99,3 +99,28 @@ test('F22-AC41: Given an upload the author started, When they are removed before
   await keepInvited(both.DB, [OWNER_ID])
   expect((await read(onlyFirst)).status).toBe(403)
 })
+
+test.each([
+  ['off', 'invitation'],
+  ['on', 'open'],
+])(
+  'unauthenticated creation and replacement report the public registration mode %s with 401',
+  async (setting, signupMode) => {
+    for (const path of ['/api/slides', '/api/slides/unknown/uploads']) {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + path, {
+          method: 'POST',
+          headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
+          body: JSON.stringify(inventory),
+        }),
+        { ...onlyFirst, OPEN_SIGNUP: setting },
+      )
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({
+        error: 'Sign in as the owner',
+        signupMode,
+      })
+    }
+    expect(await db.$count(deployments)).toBe(0)
+  },
+)
