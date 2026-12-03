@@ -349,14 +349,15 @@ export async function helpArticlePage(
   entry: CatalogEntry,
   catalog: Catalog,
   numbers: HelpNumbers = helpNumbers(),
+  fixedBody?: string,
 ) {
   const t = text[lang]
   const article = entry.article[lang]
-  const [lead, body, description] = await Promise.all([
+  const [lead, body] = await Promise.all([
     article.lead(numbers),
-    article.body(numbers),
-    leadText(entry, lang, numbers),
+    fixedBody === undefined ? article.body(numbers) : raw(fixedBody),
   ])
+  const description = plainText(String(lead))
   const related = relatedOf(catalog, entry)
   return pageShell({
     lang,

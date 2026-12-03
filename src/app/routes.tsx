@@ -242,7 +242,11 @@ async function managementFetch(
   // page headers; see homeRoutes.
   const { pathname } = new URL(request.url)
   const isHome = isHomeAssetPath(pathname)
-  if (!isHome && (request.method === 'GET' || request.method === 'HEAD')) {
+  if (
+    !isHome &&
+    !pathname.startsWith('/_help/') &&
+    (request.method === 'GET' || request.method === 'HEAD')
+  ) {
     // Browsers ask for /favicon.ico on pages without an icon link; the
     // service's icon is an SVG, sent under its own type.
     if (pathname === '/favicon.ico')

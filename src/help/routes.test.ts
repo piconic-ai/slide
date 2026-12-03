@@ -302,3 +302,18 @@ describe('maintenance', () => {
     expect((await get('/', maintenance)).status).toBe(503)
   })
 })
+
+test('F36-AC6: Given localized built articles, When a reader opens one, Then the public route includes its generated body and the private asset path is unavailable', async () => {
+  const entry = HELP_CATALOG[0]
+  for (const lang of ['ja', 'en'] as const) {
+    const path = '/_help/invitation/' + lang + '/' + entry.key + '.txt'
+    const asset = await env.ASSETS.fetch(new URL(path, TEST_ORIGIN))
+    expect(asset.status).toBe(200)
+    const body = await asset.text()
+    expect(body.trim()).not.toBe('')
+    expect(await (await get(entry.path + '?lang=' + lang)).text()).toContain(
+      body,
+    )
+    expect((await get(path)).status).toBe(404)
+  }
+})

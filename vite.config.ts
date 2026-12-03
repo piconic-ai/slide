@@ -67,6 +67,9 @@ export default defineConfig({
     // after every build, `vite build --watch` included.
     {
       name: 'slide-home-ssg',
+      buildStart() {
+        this.addWatchFile(resolve(HERE, 'src/help'))
+      },
       apply: 'build',
       async closeBundle() {
         await renderHome(resolve(HERE, 'public'))

@@ -24,6 +24,7 @@ export async function renderHome(outDir) {
   })
   try {
     await writeServiceCss(root, server)
+    await writeHelpArticles(outDir, server)
     const { homeSite } = await server.ssrLoadModule('/src/site/home-page.tsx')
     const result = await toSSG(homeSite, fs, { dir: outDir })
     if (!result.success) throw result.error
@@ -36,5 +37,34 @@ export async function renderHome(outDir) {
     return result.files
   } finally {
     await server.close()
+  }
+}
+
+async function writeHelpArticles(outDir, server) {
+  const { HELP_CATALOG } = await server.ssrLoadModule(
+    '/src/help/default-catalog.ts',
+  )
+  const { catalogFor } = await server.ssrLoadModule('/src/help/catalog.ts')
+  const { helpNumbers } = await server.ssrLoadModule('/src/help/numbers.ts')
+  const { LANGS } = await server.ssrLoadModule('/src/site/i18n.ts')
+  const written = new Set()
+  for (const mode of ['invitation', 'open']) {
+    const numbers = helpNumbers(mode)
+    for (const entry of catalogFor(HELP_CATALOG, mode)) {
+      for (const lang of LANGS) {
+        const dir = resolve(outDir, '_help', mode, lang, entry.aim)
+        await fs.mkdir(dir, { recursive: true })
+        const file = resolve(dir, entry.slug + '.txt')
+        written.add(file)
+        await fs.writeFile(
+          file,
+          String(await entry.article[lang].body(numbers)),
+        )
+      }
+    }
+  }
+  for await (const path of fs.glob('_help/**/*.txt', { cwd: outDir })) {
+    const file = resolve(outDir, path)
+    if (!written.has(file)) await fs.unlink(file)
   }
 }
