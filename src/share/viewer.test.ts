@@ -72,6 +72,10 @@ test('Given a public deck, When its share URL is opened, Then the viewer frames 
   expect(response.status).toBe(200)
   const page = await response.text()
   const origin = `https://d-${id}.content.example`
+  expect(page).toContain(
+    `<link rel="canonical" href="${TEST_ORIGIN}/@owner/talk"`,
+  )
+  expect(page).toContain('data-service-stylesheet')
   expect(frameSource(page)).toBe(`${origin}/`)
   expect(page).toContain('sandbox="allow-scripts allow-same-origin"')
   expect(page).toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
@@ -79,7 +83,7 @@ test('Given a public deck, When its share URL is opened, Then the viewer frames 
   expect(response.headers.get('X-Robots-Tag')).toBeNull()
   expect(response.headers.get('X-Frame-Options')).toBe('DENY')
   expect(response.headers.get('Content-Security-Policy')).toBe(
-    `default-src 'none'; frame-src ${origin} 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' https://*.content.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    `default-src 'none'; frame-src ${origin} 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://*.content.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   )
 })
 

@@ -315,8 +315,16 @@ test('F26-AC106: Given the readers’ viewer and the preview of the same slides,
     'viewer-article',
   ])
     for (const page of [readers, shown]) expect(page).toContain(name)
-  // The one stylesheet of the viewer, not a copy of it.
-  const style = (page: string) =>
-    /<style>[\s\S]*?\.viewer-layout[\s\S]*?<\/style>/.exec(page)?.[0]
-  expect(style(shown)).toBe(style(readers))
+  const stylesheet = (page: string) =>
+    /<link rel="stylesheet" href="([^"]+)" data-service-stylesheet/.exec(
+      page,
+    )?.[1]
+  expect(stylesheet(readers)).toMatch(
+    /^\/components\/assets\/app\.[a-f0-9]+\.css$/,
+  )
+  expect(stylesheet(shown)).toBe(stylesheet(readers))
+  for (const page of [readers, shown]) {
+    expect(page).not.toMatch(/<style>[^<]*\.viewer-layout/)
+    expect(page).not.toMatch(/<style>[^<]*\.article-text/)
+  }
 })
