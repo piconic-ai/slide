@@ -5,8 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 const inputs = [
-  'components/**/*.tsx',
-  'src/{site,communities,app}/**/*.tsx',
+  'components/**/!(*.test).tsx',
+  'src/**/!(*.test).tsx',
   'src/site/{page-style,cover-pattern,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band.ts',

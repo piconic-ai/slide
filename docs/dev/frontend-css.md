@@ -19,6 +19,8 @@ CSS 設計の基準は [origin/main の cc30a3bf](https://github.com/piconic-ai/
 
 UnoCSS CLI は現在、開発監視と本番ビルドの両方で動く。Vite のファイル名を確定した後に中身だけ上書きするとハッシュが一致しない。**UnoCSS の抽出 → CSS 合成・参照 URL の解決 → 内容ハッシュ確定 → マニフェスト → SSR／SSG の HTML 出力**を依存順にする。現在の Vite の closeBundle でのトップ生成と、後段の unocss コマンドの順序も見直す。直接書いた CSS／静的 TS／抽出したユーティリティが二重に出ないこと、CSS の layer・詳細度・テーマの順序、画像・フォントの相対 URL を検査する。生成物は手編集しない。
 
+サービス画面の UnoCSS ユーティリティは、`components/` と `src/` 以下の本実装の TSX、および生成したコンポーネントから収集する。機能ごとのディレクトリを新設してもビルド・開発時の再生成の両方に含まれる。`*.test.tsx` の検証用マークアップは配信用 CSS に含めない。抽出対象を変えたときは `scripts/service-css.test.mjs` で、実際の CLI がその機能のクラスを出力することを確認できる。
+
 ## 初回・ページ遷移・再訪
 
 - **初回。** SSR／SSG が head に必要な stylesheet の link を出す。初回のスタイルを JS の取得・実行に依存させない。外部 CSS には初回の取得待ちがあるので、低速回線で最初の表紙が遅くなる場合は、まず共通 CSS のサイズと発見時期を調べる。改善が測れた場合だけ、最小限の初期表示 CSS を同じソースからビルド時に抽出して埋め込む案を比較する。[ブラウザーの描画と CSS](https://web.dev/learn/performance/optimize-resource-loading)
