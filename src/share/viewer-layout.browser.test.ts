@@ -430,7 +430,7 @@ test('F03-AC135: Given slides with only a description, When the viewer opens wid
 test('F03-AC136: Given slides with no links, article or citations, When the viewer is narrow or wide, Then no empty part shows and nothing runs past the screen', async () => {
   const page = await openViewer('/@owner/bare', { width: 375 })
   const emptyParts = page.locator(
-    '.related-links, [data-viewer-article], .citations, main h2',
+    '.related-links, [data-viewer-article], .citations, .viewer-layout h2, main h2:visible',
   )
   for (const width of [375, 1280, 1920]) {
     await page.setViewportSize({ width, height: 800 })
