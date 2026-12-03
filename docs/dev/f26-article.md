@@ -12,7 +12,7 @@
 | `article.ts` | 純粋 | 本文の検査(50,000 文字、公開できる本文か)、改行の正規化、状態の型 |
 | `store.ts` | store | `articles` と `article_citations` の読み書き。保存・公開・取り下げ・読み出し。公開中は引用を同じ batch で書く |
 | `embed-store.ts` | store | 本文のページの URL を、画像と説明を出せる行き先に解く(一般公開中・非表示・停止・存在の条件は SQL に含める) |
-| `edit-page.ts` | pages | 記事の編集ページ。1 本の管理の「記事」の枠 |
+| `edit-page.tsx` | pages | 記事の編集ページ。1 本の管理の「記事」の枠 |
 | `viewer-article.ts` | pages | viewer の記事の節(見出しなし) |
 | `routes.ts` | routes | `/my/slides/:deck/article`(表示、保存、公開、取り下げ) |
 
