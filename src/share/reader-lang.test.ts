@@ -36,7 +36,9 @@ test('Given a public deck, When its viewer opens in English, Then the controls a
   expect(response.status).toBe(200)
   const page = await response.text()
   expect(page).toContain('<html lang="en">')
-  expect(page).toContain('data-copied="Copied"')
+  expect(page.replace(/<!--.*?-->/gs, '')).toMatch(
+    /<span class="copy-done"[^>]*>Copied<\/span>/,
+  )
   expect(page).toContain('href="/@owner/talk?lang=ja"')
   expect(japaneseOutside(page)).toEqual([])
 })
@@ -45,7 +47,9 @@ test('Given a public deck, When its viewer opens in Japanese, Then the controls 
   const page = await (await get('/@owner/talk')).text()
   expect(page).toContain('<html lang="ja">')
   expect(page).toContain('URL をコピー')
-  expect(page).toContain('data-copied="コピーしました"')
+  expect(page.replace(/<!--.*?-->/gs, '')).toMatch(
+    /<span class="copy-done"[^>]*>コピーしました<\/span>/,
+  )
 })
 
 test("F21-AC9: Given an author's profile, When opened in English, Then its tabs and dates are English", async () => {

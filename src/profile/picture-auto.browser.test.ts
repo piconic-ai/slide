@@ -531,7 +531,7 @@ const shownColour = (page: Page, selector: string, [x, y]: number[]) =>
     },
     { selector, x, y },
   )
-const HEADER_FACE = '[data-account] summary.avatar img'
+const HEADER_FACE = '.account summary.avatar img'
 
 test('F28-AC101: Given a picture shown in the header, When another picture is chosen, Then the header shows it under a new address at once, and so does the profile the header menu moves to', async () => {
   await forget()
@@ -559,7 +559,7 @@ test('F28-AC101: Given a picture shown in the header, When another picture is ch
       .poll(() => shownColour(page, HEADER_FACE, [40, 128]), SETTLE)
       .toBe('red')
     await page.evaluate(() => Object.assign(window, { stayed: true }))
-    await page.locator('[data-account] summary.avatar').click()
+    await page.locator('.account summary.avatar').click()
     await page.getByRole('link', { name: 'プロフィール' }).click()
     await expect.poll(() => page.url(), SETTLE).toContain('/@owner')
     expect(await page.evaluate(() => 'stayed' in window)).toBe(true)

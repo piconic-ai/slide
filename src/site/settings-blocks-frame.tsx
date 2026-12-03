@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { messages, type Lang } from './i18n'
 import { peopleList } from './settings-people'
 import { frameHelpLink } from '../help/frame-links'
@@ -36,15 +36,17 @@ export function settingsBlocksFrame(
   lang: Lang,
 ) {
   const t = text[lang]
-  return html`<section class="panel" id="blocks">
-    <h2>${t.blocked}</h2>
-    <p class="field-note">${t.blockedNote}</p>
-    ${frameHelpLink('settings-blocks', lang)}
-    ${peopleList(
-      blocked.map(({ handle }) => handle),
-      '/blocks',
-      t.unblock,
-      t.noneBlocked,
-    )}
-  </section>`
+  return (
+    <section class="panel" id="blocks">
+      <h2>{t.blocked}</h2>
+      <p class="field-note">{t.blockedNote}</p>
+      {frameHelpLink('settings-blocks', lang)}{' '}
+      {peopleList(
+        blocked.map(({ handle }) => handle),
+        '/blocks',
+        t.unblock,
+        t.noneBlocked,
+      )}
+    </section>
+  )
 }
