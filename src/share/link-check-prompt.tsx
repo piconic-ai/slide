@@ -19,6 +19,7 @@ export function linkCheckPrompt(lang: Lang) {
   const t = text[lang]
   return (
     <LinkCheckPrompt
+      __instanceId="LinkCheckPrompt_page"
       title={t.title}
       openLabel={t.open}
       cancelLabel={t.cancel}
