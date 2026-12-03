@@ -1,3 +1,4 @@
+import { componentContent } from '../site/component-content-routes'
 import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
@@ -136,10 +137,8 @@ externalDocumentRoutes.get('/view/*', async (c) => {
         player,
         meetings: [...meetings].map(([href, label]) => ({ href, label })),
         posts: [...posts],
-        related: externalDocumentRelatedSection(
-          related,
-          contentBase,
-          langOf(c),
+        related: componentContent(c, () =>
+          externalDocumentRelatedSection(related, contentBase, langOf(c)),
         ),
       },
       langOf(c),

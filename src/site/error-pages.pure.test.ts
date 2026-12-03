@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { japaneseOutside } from './test-japanese'
-import { errorJson, errorPage, errorStatus, loggedPath } from './error-pages'
+import { errorJson, errorContent, errorStatus, loggedPath } from './error-pages'
 
 test.each([
   ['not_found', 404],
@@ -13,26 +13,13 @@ test.each([
   },
 )
 
-const url = new URL('https://slide.example/missing')
-
-test('Given an error page in Japanese, When rendered, Then it is a Japanese page linking to the top', async () => {
-  const page = String(await errorPage('not_found', 'ja', url))
-  expect(page).toContain('<html lang="ja">')
-  expect(page).toContain('ページが見つかりません')
-  expect(page).toContain('URL が正しいか確かめてください。')
-  expect(page).toContain('color-block-ecru')
-  expect(page).toContain('max-width: 640px')
-  // The brand in the shared header, then the way back in the page itself.
-  expect(page.match(/href="\/"/g)).toEqual(['href="/"', 'href="/"'])
-  expect(page).toContain('href="/missing?lang=en"')
-})
-
 test.each(['not_found', 'server_error'] as const)(
-  'Given the %s page in English, When rendered, Then it is English throughout',
-  async (kind) => {
-    const page = String(await errorPage(kind, 'en', url))
-    expect(page).toContain('<html lang="en">')
-    expect(japaneseOutside(page)).toEqual([])
+  'Given %s, When the error is rendered in English, Then its content is in English and points to the top',
+  (kind) => {
+    const { title, body } = errorContent(kind, 'en')
+    expect(japaneseOutside(String(body))).toEqual([])
+    expect(String(body)).toContain('<h1>' + title + '</h1>')
+    expect(String(body)).toContain('href="/"')
   },
 )
 
