@@ -22,6 +22,12 @@ const STUB = `#!/bin/sh
 echo "$*" >> "$STUB_LOG"
 echo "webhook-in-env=\${DISCORD_WEBHOOK_URL:+yes}" >> "$STUB_LOG"
 echo "token $CLOUDFLARE_API_TOKEN" >&2
+if [ "$CHECK_BUILD_TARGET" = yes ]; then
+  case "$*" in
+    "deploy --config wrangler.assets.jsonc") [ -z "$WRANGLER_CI_OVERRIDE_NAME$WRANGLER_CI_MATCH_TAG" ] || exit 1 ;;
+    "deploy") [ "$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG" = slide/app-tag ] || exit 1 ;;
+  esac
+fi
 case "$STUB_FAIL" in
   "$1 $2"|"$1") exit 1 ;;
 esac
@@ -155,9 +161,19 @@ async function release({ env = {}, args = [] } = {}) {
 test('REL-AC6: Given Workers Builds building the release branch with a healthy site, When the script runs, Then wrangler is called in order, the checks run, nothing is told and it exits 0', async () => {
   const run = await release()
   expect(run.code).toBe(0)
-  expect(run.calls).toEqual([
+  expect(run.calls.slice(0, 2)).toEqual([
     'd1 time-travel info slide --json',
     'd1 migrations apply slide --remote',
+  ])
+  const archived = run.calls.slice(2, -2)
+  expect(archived.length).toBeGreaterThan(1)
+  expect(
+    archived.every((call) =>
+      call.startsWith('r2 object put slide-service-asset-archive/'),
+    ),
+  ).toBe(true)
+  expect(run.calls.slice(-2)).toEqual([
+    'deploy --config wrangler.assets.jsonc',
     'deploy',
   ])
   expect(run.asked.length).toBeGreaterThan(10)
@@ -376,3 +392,14 @@ async function handCheck(args, env = {}) {
   const seen = await readFile(asked, 'utf8').catch(() => '')
   return { ...result, asked: seen.split('\n').filter(Boolean) }
 }
+
+test('Workers Builds target overrides apply only to the connected app deployment', async () => {
+  const result = await release({
+    env: {
+      CHECK_BUILD_TARGET: 'yes',
+      WRANGLER_CI_OVERRIDE_NAME: 'slide',
+      WRANGLER_CI_MATCH_TAG: 'app-tag',
+    },
+  })
+  expect(result.code).toBe(0)
+})

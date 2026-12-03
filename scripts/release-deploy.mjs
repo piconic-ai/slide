@@ -28,6 +28,7 @@ import {
   refusal,
   varsOfWranglerConfig,
 } from './release-options.mjs'
+import { archiveServiceAssets } from './service-assets.mjs'
 import { runRelease } from './release-steps.mjs'
 import { parseRepo, resolveSource } from './release-source.mjs'
 
@@ -38,6 +39,11 @@ const WITHHELD = ['DISCORD_WEBHOOK_URL']
 
 function runWrangler(binary, args, env, secrets) {
   const childEnv = { ...env }
+  // Workers Builds binds these two settings to its connected application.
+  if (args.includes('wrangler.assets.jsonc')) {
+    delete childEnv.WRANGLER_CI_OVERRIDE_NAME
+    delete childEnv.WRANGLER_CI_MATCH_TAG
+  }
   for (const name of WITHHELD) delete childEnv[name]
   return new Promise((resolve) => {
     execFile(
@@ -118,8 +124,10 @@ async function main() {
   const log = (line) => console.log(redacted(line, secrets))
   const binary = options.wrangler ?? DEFAULT_WRANGLER
 
+  const run = (args) => runWrangler(binary, args, process.env, secrets)
   const outcome = await runRelease({
-    run: (args) => runWrangler(binary, args, process.env, secrets),
+    run,
+    archive: () => archiveServiceAssets(run),
     check: () =>
       runPostDeployChecks(origins, limitTime(fetch, CHECK_TIMEOUT_MS)),
     tell: (text) =>

@@ -56,7 +56,15 @@ export const checkFailedNotice = (names, sha) =>
  * `{ code, stdout }`; `check()` resolves to the post-deploy results.
  * Resolves to `{ ok, step }`: `step` is the one that failed, or null.
  */
-export async function runRelease({ run, check, tell, log, database, commit }) {
+export async function runRelease({
+  run,
+  archive,
+  check,
+  tell,
+  log,
+  database,
+  commit,
+}) {
   const stop = async (step) => {
     log(`stopped at: ${step}`)
     await tell(stoppedNotice(step, commit))
@@ -80,6 +88,9 @@ export async function runRelease({ run, check, tell, log, database, commit }) {
   if (migrated.code !== 0) return stop('migrate')
 
   log('step 3/4: deploy')
+  if (!(await archive())) return stop('deploy')
+  const assets = await run(['deploy', '--config', 'wrangler.assets.jsonc'])
+  if (assets.code !== 0) return stop('deploy')
   const deployed = await run(['deploy'])
   if (deployed.code !== 0) return stop('deploy')
 

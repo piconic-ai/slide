@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { stageServiceAssets } from './service-assets.mjs'
 import { writeServiceCss } from './service-css.mjs'
 import { resolve } from 'node:path'
 import { toSSG } from 'hono/ssg'
@@ -51,6 +52,7 @@ export async function renderHome(outDir) {
       const file = resolve(outDir, path)
       if (!current.has(file)) await fs.unlink(file)
     }
+    await stageServiceAssets(root)
     return result.files
   } finally {
     await server.close()
