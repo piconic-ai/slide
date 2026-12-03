@@ -1,14 +1,8 @@
-/** @jsxImportSource hono/jsx */
-import type { Context } from 'hono'
-import { RequestContext } from 'hono/jsx-renderer'
-import { SignupConsent } from '@/components/SignupConsent'
 import { SERVICE_NAME } from '../site/service'
 import { html } from 'hono/html'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
 import type { SignupMode } from './signup-mode'
-import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { messages, type Lang } from '../site/i18n'
-import { prefixedField } from '../site/prefixed-field'
 import { frameHelpLink } from '../help/frame-links'
 
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
@@ -32,7 +26,7 @@ export const loginPolicy = (turnstile: boolean): string => {
   ].join('; ')
 }
 
-const text = messages({
+export const loginText = messages({
   ja: {
     loginTitle: 'ログイン',
     loginIntro:
@@ -156,7 +150,7 @@ const pausedNotice = (words: string, paused: boolean, lang: Lang) =>
 /** What a sign-in carries along to the page it ends on. */
 export type Carry = Readonly<{ to?: string; drop?: string }>
 
-const carried = ({ to, drop }: Carry) =>
+export const carried = ({ to, drop }: Carry) =>
   html`${to ? html`<input type="hidden" name="to" value="${to}" />` : ''}${
     drop ? html`<input type="hidden" name="drop" value="${drop}" />` : ''
   }`
@@ -168,7 +162,7 @@ export type LoginProblem =
   | Readonly<{ kind: 'limited'; retryAt: string }>
 
 const problemText = (lang: Lang, problem: LoginProblem) => {
-  const t = text[lang]
+  const t = loginText[lang]
   switch (problem.kind) {
     case 'invalid_email':
       return t.invalidEmail
@@ -183,7 +177,7 @@ const problemText = (lang: Lang, problem: LoginProblem) => {
   }
 }
 
-const frame = (
+export const loginFrame = (
   title: string,
   body: ReturnType<typeof html>,
   account: 'shown' | 'none' = 'shown',
@@ -231,8 +225,8 @@ export const loginPage = (
     siteKey?: string
   }>,
 ) => {
-  const t = text[lang]
-  return frame(
+  const t = loginText[lang]
+  return loginFrame(
     t.loginTitle,
     html`<h1>${t.loginTitle}</h1>
       <p class="field-note">
@@ -291,8 +285,8 @@ export const codePage = (
     siteKey?: string
   }>,
 ) => {
-  const t = text[lang]
-  return frame(
+  const t = loginText[lang]
+  return loginFrame(
     t.codeTitle,
     html`<h1>${t.codeTitle}</h1>
       <p class="field-note">${t.codeSent(input.email)}</p>
@@ -347,117 +341,4 @@ export function loginQuery({ to, drop }: Carry): string {
   if (drop) query.set('drop', drop)
   const text = query.toString()
   return text ? `?${text}` : ''
-}
-
-export type WelcomeProblem = Readonly<{
-  handle?: HandleProblem
-  name?: 'empty' | 'too_long'
-  /** The box was not ticked. */
-  terms?: true
-  /** New sign-ups are stopped, so no account is made now. */
-  paused?: true
-}>
-
-/** The first sign-in's page: the handle and the display name. */
-export const welcomePage = (
-  context: Context,
-  lang: Lang,
-  input: Readonly<{
-    carry: Carry
-    handle?: string
-    displayName?: string
-    problem?: WelcomeProblem
-  }>,
-) => {
-  const t = text[lang]
-  const { problem } = input
-  const handleError = problem?.handle
-    ? handleRefusalText(lang, problem.handle)
-    : null
-  const nameError = problem?.name
-    ? problem.name === 'empty'
-      ? t.nameEmpty
-      : t.nameTooLong
-    : null
-  return frame(
-    t.welcomeTitle,
-    html`<h1>${t.welcomeTitle}</h1>
-      <p class="field-note">${t.welcomeIntro}</p>
-      ${
-        problem?.paused
-          ? html`<p class="notice-warning" role="alert">${t.pausedWelcome}</p>`
-          : ''
-      }
-      <form method="post" action="/welcome">
-        ${carried(input.carry)}
-        <div class="field">
-          <label for="welcome-handle">${t.handle}</label>
-          ${prefixedField(
-            'slide.community/@',
-            html`<input
-              id="welcome-handle"
-              name="handle"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-              maxlength="39"
-              pattern="[a-z0-9][a-z0-9\\-]{0,38}"
-              title="${t.handleNote}"
-              aria-describedby="welcome-handle-note"
-              value="${input.handle ?? ''}"
-            />`,
-          )}
-          ${
-            handleError
-              ? html`<p class="notice-danger field-error" role="alert">
-                  ${handleError}
-                </p>`
-              : ''
-          }
-          <p class="field-note" id="welcome-handle-note">${t.handleNote}</p>
-        </div>
-        <div class="field">
-          <label for="welcome-name">${t.displayName}</label>
-          <input
-            id="welcome-name"
-            name="name"
-            autocomplete="nickname"
-            required
-            maxlength="50"
-            aria-describedby="welcome-name-note"
-            value="${input.displayName ?? ''}"
-          />
-          ${
-            nameError
-              ? html`<p class="notice-danger field-error" role="alert">
-                  ${nameError}
-                </p>`
-              : ''
-          }
-          <p class="field-note" id="welcome-name-note">${t.displayNameNote}</p>
-        </div>
-        ${(
-          <RequestContext.Provider value={context}>
-            <SignupConsent
-              lang={lang}
-              terms={t.terms}
-              privacy={t.privacy}
-              error={problem?.terms ? t.termsRefused : ''}
-              submit={t.start}
-              note={t.startNote}
-            />
-          </RequestContext.Provider>
-        )}
-      </form>
-      <div class="leave">
-        <form method="post" action="/welcome/leave">
-          <button class="link-button" type="submit">${t.leave}</button>
-        </form>
-        <p class="field-note">${t.leaveNote}</p>
-      </div>`,
-    // The header would say "sign in" to someone who is signed in, so it
-    // shows no account area until they have finished here.
-    'none',
-  )
 }

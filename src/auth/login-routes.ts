@@ -1,3 +1,4 @@
+import { welcomePage } from './welcome-pages'
 import { servicePage } from '../site/service-page'
 import { html as markup } from 'hono/html'
 import { eq } from 'drizzle-orm'
@@ -33,7 +34,6 @@ import {
   loginPage,
   loginQuery,
   loginPolicy,
-  welcomePage,
   type Carry,
 } from './login-pages'
 import { CODE_ATTEMPTS, decideSend, parseLoginCodeLimits } from './login-policy'
