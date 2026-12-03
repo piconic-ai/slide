@@ -389,109 +389,13 @@ function launchOwnerSlides(root) {
     form.submit()
   }
 }
-// The profile picture is shrunk in the browser and sent as soon as a file is
-// chosen: the middle square of the picture, turned the way the browser shows
-// it, drawn at the page's size and written as PNG (WebP cannot be written in
-// Safari, and JPEG turns transparency black). Writing it anew leaves the
-// original's metadata behind. A file that is not a PNG, JPEG or WebP, too
-// large, unreadable, or too wide is not sent: the reason shows under the
-// field, in the page's own words. The service keeps only such a PNG, so the
-// field stays disabled where this script does not run or cannot shrink.
-const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
-const canShrinkPictures = () =>
-  typeof createImageBitmap === 'function' &&
-  typeof DataTransfer === 'function' &&
-  typeof HTMLCanvasElement.prototype.toBlob === 'function'
-// The picture as the browser shows it. A browser that does not know the
-// orientation option applies the picture's own orientation by default.
-async function pictureBitmap(file) {
-  try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error
-    return createImageBitmap(file)
-  }
-}
-// The square PNG, or the name of the reason it cannot be made.
-async function squarePicture(file, limits) {
-  let bitmap
-  try {
-    bitmap = await pictureBitmap(file)
-  } catch {
-    return { refusal: 'unreadable' }
-  }
-  try {
-    const { width, height } = bitmap
-    if (width > limits.maxSide || height > limits.maxSide)
-      return { refusal: 'tooWide' }
-    // The middle of the picture in the shape asked for (width over height).
-    const { aspect } = limits
-    const cropWidth = width / height > aspect ? height * aspect : width
-    const cropHeight = cropWidth / aspect
-    const outWidth = limits.noUpscale
-      ? Math.max(1, Math.min(limits.side, Math.round(cropWidth)))
-      : limits.side
-    const outHeight = Math.max(1, Math.round(outWidth / aspect))
-    const canvas = document.createElement('canvas')
-    canvas.width = outWidth
-    canvas.height = outHeight
-    const context = canvas.getContext('2d')
-    if (!context) return { refusal: 'cannotShrink' }
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(
-      bitmap,
-      (width - cropWidth) / 2,
-      (height - cropHeight) / 2,
-      cropWidth,
-      cropHeight,
-      0,
-      0,
-      outWidth,
-      outHeight,
-    )
-    const blob = await new Promise((resolve) =>
-      canvas.toBlob(resolve, 'image/png'),
-    )
-    return blob?.type === 'image/png'
-      ? { file: new File([blob], 'picture.png', { type: 'image/png' }) }
-      : { refusal: 'cannotShrink' }
-  } finally {
-    bitmap.close()
-  }
-}
-// Why a chosen file is not even read, or '' when it may be.
-const pictureFileRefusal = (file, limits) =>
-  file.type !== '' && !PICTURE_TYPES.includes(file.type)
-    ? 'unsupported'
-    : file.size > limits.maxBytes
-      ? 'tooLarge'
-      : ''
-// Whether the file's first bytes are those of a PNG, a JPEG or a WebP: what
-// it is named and what type it claims are not trusted.
-async function isPictureFile(file) {
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-  const at = (offset, bytes) =>
-    bytes.every((byte, index) => head[offset + index] === byte)
-  return (
-    at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ||
-    at(0, [0xff, 0xd8, 0xff]) ||
-    (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50]))
-  )
-}
-// With data-sniff, the bytes decide the type and the size is checked;
-// without, the type the file claims, as before.
-async function chosenFileRefusal(file, limits) {
-  if (!limits.sniff) return pictureFileRefusal(file, limits)
-  if (file.size > limits.maxBytes) return 'tooLarge'
-  try {
-    return (await isPictureFile(file)) ? '' : 'unsupported'
-  } catch {
-    return 'unreadable'
-  }
-}
 const newPictureInput = unseen()
-function bindPictureUpload(root) {
-  for (const input of root.querySelectorAll('input[data-picture-upload]')) {
+async function bindPictureUpload(root) {
+  const inputs = root.querySelectorAll('input[data-picture-upload]')
+  if (!inputs.length) return
+  const { canShrinkPictures, preparePicture, submitPicture } =
+    await import('/components/assets/picture-client.js')
+  for (const input of inputs) {
     if (!newPictureInput(input)) continue
     const form = document.getElementById(input.getAttribute('form'))
     const notice = document.getElementById(
@@ -524,10 +428,7 @@ function bindPictureUpload(root) {
       if (!chosen || sending) return
       // Once chosen, a second choice waits for the page that answers.
       sending = true
-      const early = await chosenFileRefusal(chosen, limits)
-      const square = early
-        ? { refusal: early }
-        : await squarePicture(chosen, limits)
+      const square = await preparePicture(chosen, limits)
       show(square.refusal)
       if (square.refusal) {
         input.value = ''
@@ -538,11 +439,7 @@ function bindPictureUpload(root) {
       // Safari before 16 has no requestSubmit; a browser that will not take
       // the square into the field says so, and another file can be chosen.
       try {
-        const files = new DataTransfer()
-        files.items.add(square.file)
-        input.files = files.files
-        if (typeof form.requestSubmit === 'function') form.requestSubmit()
-        else form.submit()
+        submitPicture(input, square.file)
       } catch {
         show('cannotShrink')
         input.value = ''
@@ -890,10 +787,8 @@ function bindAuthorToggle(link, field, collection, render) {
       location.assign(link.href)
       return
     }
-    if (field === 'muted' && !(await refreshReaderLists())) {
-      reopenViewer()
-      return
-    }
+    if (field === 'muted')
+      link.closest('.viewer')?.dispatchEvent(new Event('viewer-lists-changed'))
     render(link, wanted, result)
     clearPendingToggle()
   })
@@ -1114,61 +1009,6 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') setWindowFullscreen(false)
 })
 
-const readerListNames = ['cites', 'cited-by', 'same-event', 'same-community']
-function readerLists(page) {
-  const wrappers = page.querySelectorAll('[data-reader-lists]')
-  if (wrappers.length !== readerListNames.length)
-    throw new Error('Unexpected reader lists')
-  return readerListNames.map((name) => {
-    const wrapper = page.querySelector(`[data-reader-lists="${name}"]`)
-    if (!wrapper) throw new Error('Missing reader list')
-    return wrapper
-  })
-}
-
-// Reopen only when the list fetch fails, its status is not 200, or a wrapper
-// is missing. This can lose the deck's position, but recovers the saved lists.
-// Firefox restores frames by position on reload; replace starts each one fresh.
-function reopenViewer() {
-  // With a fragment in the address, going to it again would only scroll.
-  const url = new URL(location.href)
-  url.hash = ''
-  if (location.hash) history.replaceState(history.state, '', url)
-  location.replace(url)
-}
-
-// The viewer shows the decks on either side of a citation, and the other
-// talks of the same event and community, as cover cards. After a mute or a
-// release it fetches the page again, as this reader is answered now, and
-// puts the lists in the places of the ones shown. The
-// slides and the menus stay as they are. The lists hold links and pictures
-// alone; a frame in what was fetched is dropped, never run.
-async function refreshReaderLists() {
-  let current, fresh
-  try {
-    const response = await fetch(location.href, {
-      credentials: 'same-origin',
-      headers: { Accept: 'text/html' },
-      cache: 'no-store',
-    })
-    if (response.status !== 200) return false
-    const page = new DOMParser().parseFromString(
-      await response.text(),
-      'text/html',
-    )
-    current = readerLists(document)
-    fresh = readerLists(page)
-  } catch {
-    return false
-  }
-  for (const wrapper of fresh)
-    for (const frame of wrapper.querySelectorAll('iframe')) frame.remove()
-  fresh.forEach((wrapper, index) =>
-    current[index].replaceWith(document.adoptNode(wrapper)),
-  )
-  return true
-}
-
 // A profile's tabs stay on one row, which slides sideways on a narrow
 // screen; the open tab is brought into the row's view, without moving the
 // page (F21-AC66). Moving along the tabs with the keyboard brings each into
@@ -1183,54 +1023,6 @@ function revealOpenTab(root) {
     const openBox = open.getBoundingClientRect()
     row.scrollLeft +=
       openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
-  }
-}
-
-// Deleting a community: "delete" stays disabled until its handle is typed
-// (F30-AC32). The service checks the handle again.
-const newConfirmField = unseen()
-function bindConfirmMatch(root) {
-  for (const field of root.querySelectorAll('input[data-confirm-match]')) {
-    if (!newConfirmField(field)) continue
-    const button = field.form?.querySelector('[data-confirm-button]')
-    if (!button) continue
-    const update = () => {
-      button.disabled = field.value.trim() !== field.dataset.confirmMatch
-    }
-    field.addEventListener('input', update)
-    update()
-  }
-}
-
-// A community's editing page: choosing a color shows it at once on the
-// logo's initial and the default cover there, before it is saved
-// (F30-AC51). Each part drawn in the color names it in its own style, as
-// --community-<color> with a shade after it; only the color is swapped. An
-// uploaded logo or cover has no such part, so it stays as it is. Without
-// scripts the new color shows once it is saved.
-const COMMUNITY_COLOR = /--community-[a-z]+/u
-const newColorField = unseen()
-function showChosenColor(field) {
-  const chosen = field.querySelector('input[type="radio"]:checked')
-  const form = field.closest('form')
-  if (!chosen || !form) return
-  const parts = form.querySelectorAll(
-    '[data-color-shown] [style*="--community-"]',
-  )
-  for (const part of parts) {
-    part.style.background = part.style.background.replace(
-      COMMUNITY_COLOR,
-      `--community-${chosen.value}`,
-    )
-    if (part.style.color) part.style.color = `var(--${chosen.dataset.tone})`
-  }
-}
-function previewCommunityColor(root) {
-  for (const field of root.querySelectorAll('[data-color-preview]')) {
-    if (!newColorField(field)) continue
-    field.addEventListener('change', () => showChosenColor(field))
-    // A page brought back from the history may keep a color chosen before.
-    showChosenColor(field)
   }
 }
 
@@ -1262,8 +1054,6 @@ for (const bind of [
   bindNativeShare,
   bindAuthorLinks,
   bindFullscreen,
-  bindConfirmMatch,
-  previewCommunityColor,
   revealOpenTab,
 ])
   window.slidePage.onMount(bind)
