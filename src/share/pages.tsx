@@ -325,7 +325,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
           <button
             type="button"
             class="fullscreen-exit"
-            data-fullscreen-exit=""
+            data-viewer-fullscreen-exit=""
             hidden
           >
             {text[lang].exitFullscreen}
