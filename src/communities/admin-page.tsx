@@ -1,7 +1,7 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import { CommunityDeleteForm } from '@/components/CommunityDeleteForm'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
-import { prefixedField } from '../site/prefixed-field'
 import type { AdminNotice } from './admin-notice'
 import type { CommunityAdmin } from './admin-store'
 import { communityActionPath, type Community } from './community'
@@ -92,34 +92,32 @@ function adminRow(
     input.community.id,
     `admins/${encodeURIComponent(admin.userId)}/remove`,
   )
-  return html`<li class="community-admin">
-    <div class="community-admin-line">
-      <a href="${profilePath(admin.handle)}">
-        ${admin.name ?? `@${admin.handle}`}
-        ${admin.name ? html`<span class="card-meta">@${admin.handle}</span>` : ''}
-      </a>
-      <form method="post" action="${path}">
-        <button
-          class="button-secondary"
-          type="submit"
-          ${own ? '' : html`aria-label="${t.removeLabel(admin.handle)}"`}
-          ${stuck ? html`disabled aria-describedby="${LAST_ADMIN_NOTE}"` : ''}
-        >
-          ${own ? t.leave : t.remove}
-        </button>
-      </form>
-    </div>
-    ${
-      stuck
-        ? html`<p
-            class="field-note community-admin-last"
-            id="${LAST_ADMIN_NOTE}"
+  return (
+    <li class="community-admin">
+      <div class="community-admin-line">
+        <a href={profilePath(admin.handle)}>
+          {admin.name ?? '@' + admin.handle}
+          {admin.name ? <span class="card-meta">@{admin.handle}</span> : null}
+        </a>
+        <form method="post" action={path}>
+          <button
+            class="button-secondary"
+            type="submit"
+            aria-label={own ? undefined : t.removeLabel(admin.handle)}
+            disabled={stuck}
+            aria-describedby={stuck ? LAST_ADMIN_NOTE : undefined}
           >
-            ${t.lastAdmin}
-          </p>`
-        : ''
-    }
-  </li>`
+            {own ? t.leave : t.remove}
+          </button>
+        </form>
+      </div>
+      {stuck ? (
+        <p class="field-note community-admin-last" id={LAST_ADMIN_NOTE}>
+          {t.lastAdmin}
+        </p>
+      ) : null}
+    </li>
+  )
 }
 
 /**
@@ -137,46 +135,48 @@ export function adminsPanel(
   const t = text[lang]
   const action = (name: string) => communityActionPath(input.community.id, name)
   const last = input.admins.length === 1
-  return html`<section
-      class="panel community-admins"
-      aria-labelledby="community-admins"
-    >
-      <h2 id="community-admins">${t.admins}</h2>
-      <p class="field-note">${t.adminsNote}</p>
-      <ul class="people-list">
-        ${input.admins.map((admin) =>
-          adminRow(
-            admin,
-            { community: input.community, viewer: input.viewer, last },
-            lang,
-          ),
-        )}
-      </ul>
-      <form
-        class="community-admin-add"
-        method="post"
-        action="${action('admins')}"
+  return (
+    <>
+      <section
+        class="panel community-admins"
+        aria-labelledby="community-admins"
       >
-        <label for="community-admin-handle">${t.add}</label>
-        <div class="community-link-line">
-          ${prefixedField(
-            '@',
-            html`<input
-              id="community-admin-handle"
-              name="handle"
-              type="text"
-              required
-              maxlength="39"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-            />`,
+        <h2 id="community-admins">{t.admins}</h2>
+        <p class="field-note">{t.adminsNote}</p>
+        <ul class="people-list">
+          {input.admins.map((admin) =>
+            adminRow(admin, { ...input, last }, lang),
           )}
-          <button class="button-secondary" type="submit">${t.addButton}</button>
-        </div>
-      </form>
-    </section>
-    <p class="field-note community-scope">${t.scope}</p>`
+        </ul>
+        <form
+          class="community-admin-add"
+          method="post"
+          action={action('admins')}
+        >
+          <label for="community-admin-handle">{t.add}</label>
+          <div class="community-link-line">
+            <div class="prefixed-field">
+              <span aria-hidden="true">@</span>
+              <input
+                id="community-admin-handle"
+                name="handle"
+                type="text"
+                required
+                maxlength={39}
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck={false}
+              />
+            </div>
+            <button class="button-secondary" type="submit">
+              {t.addButton}
+            </button>
+          </div>
+        </form>
+      </section>
+      <p class="field-note community-scope">{t.scope}</p>
+    </>
+  )
 }
 
 /**
@@ -186,29 +186,16 @@ export function adminsPanel(
  */
 export function deletePanel(community: Community, lang: Lang) {
   const t = text[lang]
-  return html`<section
-    class="panel community-delete"
-    aria-labelledby="community-delete"
-  >
-    <h2 id="community-delete">${t.delete}</h2>
-    <p class="field-note">${t.deleteNote}</p>
-    <form method="post" action="${communityActionPath(community.id, 'delete')}">
-      <label for="community-delete-confirm"
-        >${t.deleteConfirm(community.handle)}</label
-      >
-      <input
-        id="community-delete-confirm"
-        name="confirm"
-        type="text"
-        required
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        data-confirm-match="${community.handle}"
+  return (
+    <section class="panel community-delete" aria-labelledby="community-delete">
+      <h2 id="community-delete">{t.delete}</h2>
+      <p class="field-note">{t.deleteNote}</p>
+      <CommunityDeleteForm
+        action={communityActionPath(community.id, 'delete')}
+        handle={community.handle}
+        label={t.deleteConfirm(community.handle)}
+        submit={t.deleteButton}
       />
-      <button class="button-danger" type="submit" disabled data-confirm-button>
-        ${t.deleteButton}
-      </button>
-    </form>
-  </section>`
+    </section>
+  )
 }

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
-import { renderPage } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { readProfile } from '../profile/store'
 import { returnToShare } from '../share/path'
 import { findAuthor, findVisibleAuthor } from '../share/store'
@@ -18,7 +18,7 @@ const backOf = (input: unknown) => returnToShare(input)
 
 function signInPage(c: Context<{ Bindings: Env }>, back: string) {
   const lang = langOf(c)
-  return renderPage(c, blockTitle(lang), blockSignInBody(back, lang), 401)
+  return privatePage(c, blockTitle(lang), blockSignInBody(back, lang), 401)
 }
 
 /**
@@ -34,7 +34,7 @@ blockForms.get('/new', async (c) => {
   if (!owner) return signInPage(c, back)
   const profile = await readProfile(c.env.DB, author.userId)
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     blockTitle(lang),
     blockFormBody(
@@ -47,7 +47,6 @@ blockForms.get('/new', async (c) => {
       lang,
     ),
     200,
-    undefined,
     'narrow',
   )
 })
