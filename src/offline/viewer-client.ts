@@ -1,5 +1,5 @@
 // Runs on the management origin: in the viewer (startViewer, which share.js
-// calls for each viewer page it shows) and in the shell the viewer's worker
+// or the current viewer component calls) and in the shell the viewer's worker
 // gives when there is no connection (startShell). It keeps the list of the
 // versions opened, counts them and their days, clears the ones that go, and
 // shows the band when a stored version is on screen. Nothing here throws: a
@@ -35,62 +35,51 @@ const supported = () => {
   }
 }
 
-/** The one frame of the slides this page is about, and the origin it was given. */
-function slidesFrame() {
-  const frame = document.querySelector<HTMLIFrameElement>(
-    'iframe#deck[data-share]',
-  )
-  const src = frame?.getAttribute('src')
-  return frame && src
-    ? { frame, origin: new URL(src, location.href).origin }
-    : null
-}
-
 /** Puts the band into its live region, once. */
-function showBand() {
-  const slot = document.querySelector(`[${VIEWER_ATTRIBUTE.band}]`)
-  const template = document.querySelector<HTMLTemplateElement>(
+function showBand(root: Pick<ParentNode, 'querySelector'>) {
+  const slot = root.querySelector(`[${VIEWER_ATTRIBUTE.band}]`)
+  const template = root.querySelector<HTMLTemplateElement>(
     `template[${VIEWER_ATTRIBUTE.bandTemplate}]`,
   )
   if (slot && template && slot.childElementCount === 0)
     slot.appendChild(template.content.cloneNode(true))
 }
 
-let listening = false
-let current: {
-  frameOf: () => { frame: HTMLIFrameElement; origin: string } | null
-  onState: (origin: string) => void
-} | null = null
-
-/**
- * Listens once for the frame's words and the band's button. The page they are
- * about, and what is done with them, are those of the latest call: the router
- * mounts the next viewer in the same document, and it must not be heard with
- * the first one's frame and state.
- */
+/** The stored shell and the live viewer each receive messages only from their own frame. */
 function listen(
-  frameOf: () => { frame: HTMLIFrameElement; origin: string } | null,
-  onState: (origin: string) => void,
+  root: Element | Document,
+  frame: HTMLIFrameElement,
+  origin: string,
+  onStored: () => void,
+  signal?: AbortSignal,
 ) {
-  current = { frameOf, onState }
-  if (listening) return
-  listening = true
-  addEventListener('message', (event) => {
-    const slides = current?.frameOf()
-    if (!slides || event.source !== slides.frame.contentWindow) return
-    if (event.origin !== slides.origin) return
-    const data = event.data as { type?: unknown; state?: unknown } | null
-    if (data?.type === OFFLINE_MESSAGE.stored) showBand()
-    else if (data?.type === OFFLINE_MESSAGE.state && data.state === 'stored')
-      current?.onState(slides.origin)
-  })
-  document.addEventListener('click', (event) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest(`[${VIEWER_ATTRIBUTE.reload}]`)
-    )
-      location.reload()
-  })
+  addEventListener(
+    'message',
+    (event) => {
+      if (
+        !frame.isConnected ||
+        event.source !== frame.contentWindow ||
+        event.origin !== origin
+      )
+        return
+      const data = event.data as { type?: unknown; state?: unknown } | null
+      if (data?.type === OFFLINE_MESSAGE.stored) showBand(root)
+      else if (data?.type === OFFLINE_MESSAGE.state && data.state === 'stored')
+        onStored()
+    },
+    { signal },
+  )
+  root.addEventListener(
+    'click',
+    (event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(`[${VIEWER_ATTRIBUTE.reload}]`)
+      )
+        location.reload()
+    },
+    { signal },
+  )
 }
 
 /** Opens a hidden frame of a version's origin on its eviction page and waits for it to say it has cleared. */
@@ -122,7 +111,11 @@ function evictFrame(origin: string): Promise<boolean> {
   })
 }
 
-export function startViewer(root: ParentNode): void {
+let activeViewer: { frame: HTMLIFrameElement; stop: () => void } | undefined
+
+export function startViewer(
+  root: Pick<ParentNode, 'querySelector'>,
+): (() => void) | undefined {
   try {
     if (!supported()) return
     const slides = root.querySelector<HTMLIFrameElement>(
@@ -138,6 +131,14 @@ export function startViewer(root: ParentNode): void {
     if (!slides || !shell || !path || !src) return
     const origin = new URL(src, location.href).origin
     if (!isVersionOrigin(origin, contentBase)) return
+    if (activeViewer?.frame === slides) return activeViewer.stop
+    activeViewer?.stop()
+    const events = new AbortController()
+    const stop = () => {
+      events.abort()
+      if (activeViewer?.frame === slides) activeViewer = undefined
+    }
+    activeViewer = { frame: slides, stop }
     const shells = shellKeeper(
       {
         managementOrigin: location.origin,
@@ -155,6 +156,7 @@ export function startViewer(root: ParentNode): void {
     let pending = 0
     let pruneAsked = false
     const report = () => {
+      if (events.signal.aborted || !slides.isConnected) return
       document.documentElement.setAttribute(
         VIEWER_ATTRIBUTE.listIdle,
         String(pending === 0 && pruneAsked),
@@ -176,11 +178,17 @@ export function startViewer(root: ParentNode): void {
     // so it is written once: a second write, late, would bring back a deck
     // the service withdrew in the meantime (F37-AC7 to AC9).
     let written = false
-    listen(slidesFrame, (from) => {
-      if (from !== origin || written) return
-      written = true
-      void track(shells.keep(shell, path, origin))
-    })
+    listen(
+      slides.closest('.stage') ?? document,
+      slides,
+      origin,
+      () => {
+        if (written) return
+        written = true
+        void track(shells.keep(shell, path, origin))
+      },
+      events.signal,
+    )
     navigator.serviceWorker
       .register(
         `${WORKER_ASSET_PATH}?base=${encodeURIComponent(contentBase)}`,
@@ -192,7 +200,7 @@ export function startViewer(root: ParentNode): void {
         { type: OFFLINE_MESSAGE.register },
         origin,
       )
-    slides.addEventListener('load', ask)
+    slides.addEventListener('load', ask, { signal: events.signal })
     ask()
     // What the service stopped showing is cleared once the page has loaded,
     // and the page's load waits for the slides' frame, so it never competes
@@ -204,7 +212,8 @@ export function startViewer(root: ParentNode): void {
       void track(shells.prune())
     }
     if (document.readyState === 'complete') clear()
-    else addEventListener('load', clear, { once: true })
+    else addEventListener('load', clear, { once: true, signal: events.signal })
+    return stop
   } catch {}
 }
 
@@ -216,10 +225,7 @@ export function startShell(): void {
     const origin = frame?.dataset.origin ?? ''
     const contentBase = document.documentElement.dataset.contentBase ?? ''
     if (!frame || !isVersionOrigin(origin, contentBase)) return
-    listen(
-      () => ({ frame, origin }),
-      () => {},
-    )
+    listen(document, frame, origin, () => {})
     // The page asked for, which the slides open on as a fragment reads it.
     const page = /^\/@[^/]+\/[^/]+\/([1-9][0-9]{0,3})$/.exec(
       location.pathname,

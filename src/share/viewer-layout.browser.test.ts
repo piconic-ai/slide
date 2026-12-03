@@ -144,6 +144,13 @@ const isServed = (url: URL) =>
 
 async function forwarded(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  // Miniflare's local asset binding does not recognize the test service origin on module GETs.
+  if (
+    new URL(request.url()).pathname.startsWith('/components/') &&
+    request.method() === 'GET'
+  )
+    delete headers.origin
+
   return 'sec-fetch-dest' in headers ||
     !request.isNavigationRequest() ||
     !request.frame().parentFrame()
@@ -217,6 +224,10 @@ const description = (page: Page) => page.locator('.viewer-description')
 const links = (page: Page) => page.locator('.related-links')
 const article = (page: Page) => page.locator('[data-viewer-article]')
 const cites = (page: Page) => page.locator('[data-reader-lists="cited-by"]')
+const approachLists = async (page: Page) => {
+  await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
+  await cites(page).locator('.card-title').first().waitFor()
+}
 const NO_HORIZONTAL_SCROLL = () =>
   document.documentElement.scrollWidth - window.innerWidth
 const side = (page: Page) => page.locator('.viewer-side')
@@ -269,6 +280,7 @@ test('F03-AC130: Given widths 761px and 760px, When the viewer opens, Then 761px
   await expect
     .poll(async () => (await box(page.locator('.viewer-author'))).x)
     .toBeLessThan(100)
+  await approachLists(page)
   const tops = []
   for (const part of parts(page)) tops.push(await box(part))
   for (let i = 1; i < tops.length; i++) {
@@ -314,6 +326,7 @@ test('F03-AC131: Given the viewer, When it opens, Then there is no layout button
 test('F03-AC132: Given slides with a description, links and citations, When the article is read down the page, Then the title and article stand on the left, the author, description, links and citations on the right, and the right stays in view', async () => {
   const page = await openViewer('/@owner/talk', { height: 700 })
   expect(await layoutEl(page).getAttribute('data-side')).toBe('true')
+  await approachLists(page)
   const [s, h, a] = [
     await box(slide(page)),
     await box(head(page)),
@@ -353,6 +366,7 @@ const citeColumns = (page: Page) =>
 
 test('F03-AC133: Given the citations of a deck, When the viewer is wide and when it is narrow, Then the cards are one across, as wide as the right column and 16:9, and the narrow layout is as before', async () => {
   const page = await openViewer('/@owner/talk')
+  await approachLists(page)
   expect(await citeColumns(page)).toBe(1)
   const column = await box(side(page))
   const cover = await box(page.locator('.citations .deck-cover').first())
@@ -509,3 +523,64 @@ test('F03-AC139: Given the viewer’s policy, When it is opened, Then no script 
   expect(await page.content()).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
   await close(page)
 }, 30_000)
+
+test('Given a long article on a phone, its lists are read once on approach and never when leaving at the top', async () => {
+  const page = await openViewer('/@owner/talk', { width: 375 })
+  const reads = () =>
+    page.evaluate(
+      () =>
+        performance
+          .getEntriesByType('resource')
+          .filter((entry) =>
+            new URL(entry.name).pathname.startsWith('/api/viewer-lists/'),
+          ).length,
+    )
+  expect(await reads()).toBe(0)
+  await page.goto(TEST_ORIGIN + '/terms')
+  await page.goto(TEST_ORIGIN + '/@owner/talk')
+  expect(await reads()).toBe(0)
+  await approachLists(page)
+  expect(await reads()).toBe(1)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await approachLists(page)
+  expect(await reads()).toBe(1)
+  await close(page)
+}, 30000)
+
+test('Given a failed supplemental read, the article stays visible and the empty columns have no headings', async () => {
+  const page = await openViewer('/@owner/talk', { width: 375 })
+  await page.route('**/api/viewer-lists/**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  )
+  const finished = page.waitForResponse((response) =>
+    response.url().includes('/api/viewer-lists/'),
+  )
+  await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
+  expect((await finished).status()).toBe(503)
+  expect(await article(page).innerText()).toContain('Notes')
+  expect(await page.locator('[data-reader-lists] h2').count()).toBe(0)
+  await close(page)
+}, 30000)
+
+test('Given a restored document, lists hidden while away cannot return from its previous read', async () => {
+  const page = await openViewer('/@owner/talk', { width: 375 })
+  await approachLists(page)
+  await page.route('**/api/viewer-lists/**', (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  )
+  const rechecked = page.waitForResponse((response) =>
+    response.url().includes('/api/viewer-lists/'),
+  )
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent('pagehide', { persisted: true }),
+    )
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    )
+  })
+  expect((await rechecked).status()).toBe(404)
+  expect(await cites(page).locator('.card-title').count()).toBe(0)
+  expect(await article(page).innerText()).toContain('Notes')
+  await close(page)
+}, 30000)

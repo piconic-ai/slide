@@ -1,6 +1,11 @@
+import {
+  externalAddBody,
+  externalEditBody,
+  externalRemoveBody,
+} from './external-talk-form-page'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
-import { renderPage } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { gatheringReturnPath } from '../links/link-address'
 import { readLinkPage } from '../links/link-page-resolution-store'
 import { readPublicExternalTalk } from './public-external-talk-store'
@@ -16,12 +21,9 @@ import { findCommunity } from './page-store'
 import { communityRole } from './role-store'
 import { valueOf } from './new-form'
 import {
-  externalAddBody,
   externalAddPath,
   externalAddTitle,
-  externalEditBody,
   externalEditTitle,
-  externalRemoveBody,
   externalRemoveTitle,
 } from './external-talk-page'
 import {
@@ -73,7 +75,7 @@ externalTalkRoutes.get(path, (c) => {
     presenter: '',
   }
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     externalAddTitle(lang),
     externalAddBody(
@@ -85,7 +87,6 @@ externalTalkRoutes.get(path, (c) => {
       addReturnPath(c),
     ),
     200,
-    undefined,
     'narrow',
   )
 })
@@ -104,20 +105,23 @@ async function resolveAddFields(
   fields: ExternalTalkFields,
 ) {
   const local = localDeckPath(fields.url, c.env.PUBLIC_ORIGIN)
-  if (!local) return fields
+  if (!local) return { fields, preview: '' }
   if (local.kind !== 'deck' && local.kind !== 'page') return null
   const shared = await readSharedDeployment(c.env.DB, local.handle, local.slug)
   if (!shared) return null
   return {
-    ...fields,
-    linkedDeckId: shared.deckId,
-    url: new URL(
-      sharePath(local.handle, local.slug),
-      c.env.PUBLIC_ORIGIN ?? c.req.url,
-    ).href,
-    title: (shared.title || local.slug).slice(0, 100),
-    presenter: '',
-    presenterPostUrl: '',
+    preview: (shared.title ?? local.slug) + ' · @' + local.handle,
+    fields: {
+      ...fields,
+      linkedDeckId: shared.deckId,
+      url: new URL(
+        sharePath(local.handle, local.slug),
+        c.env.PUBLIC_ORIGIN ?? c.req.url,
+      ).href,
+      title: (shared.title || local.slug).slice(0, 100),
+      presenter: '',
+      presenterPostUrl: '',
+    },
   }
 }
 
@@ -137,7 +141,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
     input === null
       ? { kind: 'unavailable' as const }
       : await addExternalTalk(c.env.DB, {
-          ...input,
+          ...input.fields,
           fromGathered,
           communityId: community.id,
           playerUrl: null,
@@ -156,7 +160,7 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
           (fromGathered === fields.meetingUrl ? '&from=gathered' : ''),
       303,
     )
-  return renderPage(
+  return privatePage(
     c,
     externalAddTitle(lang),
     externalAddBody(
@@ -166,9 +170,9 @@ externalTalkRoutes.post(path, csrf(), async (c) => {
       lang,
       fromGathered,
       returnTo,
+      result.kind === 'unavailable' ? '' : (input?.preview ?? ''),
     ),
     result.kind === 'duplicate' || result.kind === 'full' ? 409 : 400,
-    undefined,
     'narrow',
   )
 })
@@ -202,7 +206,7 @@ function editForm(
 ) {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     externalEditTitle(lang),
     externalEditBody(
@@ -220,7 +224,6 @@ function editForm(
       rowBack(c),
     ),
     problem === 'duplicate' || problem === 'stale' ? 409 : problem ? 400 : 200,
-    undefined,
     'narrow',
   )
 }
@@ -282,7 +285,7 @@ externalTalkRoutes.post(`${rowPath}/edit`, csrf(), async (c) => {
 externalTalkRoutes.get(`${rowPath}/remove`, (c) => {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     externalRemoveTitle(lang),
     externalRemoveBody(
@@ -293,7 +296,6 @@ externalTalkRoutes.get(`${rowPath}/remove`, (c) => {
       lang,
     ),
     200,
-    undefined,
     'narrow',
   )
 })

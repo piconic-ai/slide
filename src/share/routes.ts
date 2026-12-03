@@ -17,8 +17,6 @@ import {
 import { readArticle } from '../articles/store'
 import { resolveEmbeds } from '../articles/embed-store'
 import type { ViewerArticle } from '../articles/viewer-article'
-import { toViewerCitations } from '../citations/cards'
-import { toViewerTalks } from './viewer-talks'
 import {
   countPairs,
   listPairs,
@@ -656,7 +654,7 @@ shareRoutes.get('*', async (c, next) => {
   const unavailable = (kind?: UnavailableKind) => {
     c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
     c.header('X-Robots-Tag', 'noindex')
-    return c.html(unavailablePage(lang, url, kind), 404)
+    return c.html(unavailablePage(c, kind), 404)
   }
   const parsed = parseSharePath(raw)
   // A chosen language survives the move to the canonical spelling, for
@@ -688,17 +686,7 @@ shareRoutes.get('*', async (c, next) => {
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
-    readViewerParts(
-      c.env.DB,
-      {
-        deckId: shared.deckId,
-        deploymentId: shared.id,
-        handle: path.handle,
-        slug: path.slug,
-        ownerUserId: shared.ownerUserId,
-      },
-      viewer,
-    ),
+    readViewerParts(c.env.DB, shared),
     articleFor(
       c,
       {
@@ -711,8 +699,7 @@ shareRoutes.get('*', async (c, next) => {
       base,
     ),
   ])
-  const { author, citations, links, events } = parts
-  const shownCitations = toViewerCitations(citations, base, citations.counts)
+  const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
   return c.html(
@@ -741,10 +728,9 @@ shareRoutes.get('*', async (c, next) => {
         editPath:
           viewer === shared.ownerUserId ? `/my/slides/${path.slug}` : null,
         author: authorShown(author),
-        citations: shownCitations,
+        listsVersion: shared.id,
         links,
         events,
-        talks: toViewerTalks(parts.talks, shownCitations, base),
         article,
         articlePreview: null,
         coverFace: null,

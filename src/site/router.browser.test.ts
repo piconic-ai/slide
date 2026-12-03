@@ -495,7 +495,7 @@ test('F03-AC55: Given a visitor who is not signed in, When they press the way in
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help`)
     await mark(page)
-    const link = page.locator('.site-header [data-account] a.sign-in')
+    const link = page.locator('.site-header .account a.sign-in')
     await link.waitFor({ state: 'visible', ...SETTLE })
     const asked = page.waitForRequest((request) =>
       request.url().includes('/login'),
@@ -518,7 +518,7 @@ test('F03-AC55: Given a signed-in author, When they sign out, Then the page is l
       .poll(() => page.evaluate(() => (window as Marked).__page), SETTLE)
       .toBeUndefined()
     await page
-      .locator('.site-header [data-account] a.sign-in')
+      .locator('.site-header .account a.sign-in')
       .waitFor({ state: 'visible', ...SETTLE })
   })
 }, 30000)
@@ -865,7 +865,7 @@ const resetSpy = (page: Page) =>
 async function useViewer(page: Page, slug: string, turn = 3) {
   const frame = page.frameLocator('iframe#deck')
   await frame.locator('#three').waitFor({ state: 'attached', ...SETTLE })
-  await page.locator('#share-page-url').waitFor({ state: 'attached' })
+  await page.locator('#viewer-page-url').waitFor({ state: 'attached' })
   await resetSpy(page)
   const summary = page.locator('details.share-menu > summary')
   const isOpen = () =>
@@ -879,7 +879,7 @@ async function useViewer(page: Page, slug: string, turn = 3) {
   // One press opens it, one closes it: two changes of aria-expanded.
   await expect.poll(async () => (await spied(page)).expanded, SETTLE).toBe(2)
   await summary.click()
-  await page.locator('button[data-copy="share-url"]').click()
+  await page.locator('button[data-viewer-copy="share-url"]').click()
   await expect
     .poll(async () => (await spied(page)).writes, SETTLE)
     .toEqual([`${TEST_ORIGIN}/@owner/${slug}`])
@@ -892,7 +892,7 @@ async function useViewer(page: Page, slug: string, turn = 3) {
     seen.addresses.filter((address) => address === `/@owner/${slug}/${turn}`),
   ).toHaveLength(1)
   expect(seen.writes).toHaveLength(1)
-  expect(await page.locator('#share-page-url').inputValue()).toBe(
+  expect(await page.locator('#viewer-page-url').inputValue()).toBe(
     `${TEST_ORIGIN}/@owner/${slug}/${turn}`,
   )
 }

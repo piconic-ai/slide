@@ -1,10 +1,17 @@
 'use client'
 
-import { createSignal } from '@barefootjs/client'
+import {
+  createMutation,
+  createSignal,
+  http,
+  onCleanup,
+  onMount,
+} from '@barefootjs/client'
 import {
   followPromptKind,
   followRequest,
   type FollowKind,
+  type FollowRequest,
 } from '../src/site/home-follow'
 import { HOME_SIGN_IN_PATH } from '../src/site/home-shape'
 import type { HomeDiscover } from '../src/site/home-discover'
@@ -41,31 +48,52 @@ export function HomeCarousel(props: HomeCarouselProps) {
   const [followed, setFollowed] = createSignal<string[]>([])
   const [pending, setPending] = createSignal<string | null>(null)
   const t = homeText[props.lang]
+  let request: FollowRequest
+  let generation = 0
+  let restorePending = false
+  const [, write] = createMutation(() =>
+    http.post<{ following: boolean }>(
+      request.path,
+      new URLSearchParams(request.fields),
+      {
+        headers: { Accept: 'application/json' },
+      },
+    ),
+  )
+  function leave() {
+    if (pending() !== null) restorePending = true
+    generation++
+  }
+  function restore(event: PageTransitionEvent) {
+    // A frozen page cannot know whether the server accepted its pending form.
+    if (event.persisted && restorePending) window.location.reload()
+  }
+  onMount(() => {
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', restore)
+  })
+  onCleanup(() => {
+    generation++
+    window.removeEventListener('pagehide', leave)
+    window.removeEventListener('pageshow', restore)
+  })
   const press = async (kind: FollowKind, handle: string) => {
-    const key = `${kind}:${handle}`
     if (pending() !== null) return
+    const key = `${kind}:${handle}`
+    const current = generation
+    request = followRequest(kind, handle, followed().includes(key))
     setPending(key)
-    const request = followRequest(kind, handle, followed().includes(key))
     try {
-      const response = await fetch(request.path, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-        },
-        body: new URLSearchParams(request.fields),
-      })
-      if (response.ok) {
-        const result = (await response.json()) as { following?: boolean }
-        setFollowed(
-          result.following === true
-            ? [...followed().filter((k) => k !== key), key]
-            : followed().filter((k) => k !== key),
-        )
-        props.onFollowChange?.()
-      }
+      const result = await write()
+      if (generation !== current || typeof result?.following !== 'boolean')
+        return
+      const other = followed().filter((existing) => existing !== key)
+      setFollowed(result.following ? [...other, key] : other)
+      props.onFollowChange?.()
+    } catch {
+      // The previous label remains available for another attempt.
     } finally {
-      setPending(null)
+      if (generation === current) setPending(null)
     }
   }
   return (
