@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -244,8 +245,15 @@ describe('followers', () => {
     await followCommunity(db, { userId: BOB, communityId: ID, now: 10 })
     await followCommunity(db, { userId: CAROL, communityId: ID, now: 20 })
     const page = await flat(await open('/@kanagawapm/followers', bob))
-    expect(page).toContain(
-      '<a href="/@kanagawapm/followers" aria-current="page" >フォロワー <span class="count">2</span></a >',
+    const activeTab = DomUtils.findOne(
+      (element) =>
+        element.name === 'a' &&
+        element.attribs['aria-current'] === 'page' &&
+        element.attribs.href === '/@kanagawapm/followers',
+      parseDocument(page).children,
+    )
+    expect(activeTab && DomUtils.textContent(activeTab).trim()).toBe(
+      'フォロワー 2',
     )
     expect(page.indexOf('href="/@carol"')).toBeGreaterThan(-1)
     expect(page.indexOf('href="/@carol"')).toBeLessThan(

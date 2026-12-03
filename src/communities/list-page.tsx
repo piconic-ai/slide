@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { neighbourPages } from '../follows/people'
 import { messages, type Lang } from '../site/i18n'
 import { NEW_COMMUNITIES_PATH } from '../site/home-shape'
@@ -44,23 +44,28 @@ export function newCommunitiesBody(
 ) {
   const t = text[lang]
   const { previous, next } = neighbourPages(list.page, list.total)
-  const link = (page: number | null, rel: 'prev' | 'next', label: string) =>
-    page === null
-      ? ''
-      : html`<a rel="${rel}" href="${pagePath(page)}">${label}</a>`
-  return html`<h1>${t.title}</h1>
-    ${
-      list.cards.length > 0
-        ? html`<ul class="community-grid">
-            ${list.cards.map(communityCard)}
-          </ul>`
-        : html`<p class="empty">${list.total === 0 ? t.none : t.pastEnd}</p>`
-    }
-    ${
-      previous === null && next === null
-        ? ''
-        : html`<nav class="people-pages" aria-label="${t.pages}">
-            ${link(previous, 'prev', t.previous)} ${link(next, 'next', t.next)}
-          </nav>`
-    }`
+  return (
+    <>
+      <h1>{t.title}</h1>
+      {list.cards.length ? (
+        <ul class="community-grid">{list.cards.map(communityCard)}</ul>
+      ) : (
+        <p class="empty">{list.total === 0 ? t.none : t.pastEnd}</p>
+      )}
+      {(previous !== null || next !== null) && (
+        <nav class="people-pages" aria-label={t.pages}>
+          {previous !== null && (
+            <a rel="prev" href={pagePath(previous)}>
+              {t.previous}
+            </a>
+          )}
+          {next !== null && (
+            <a rel="next" href={pagePath(next)}>
+              {t.next}
+            </a>
+          )}
+        </nav>
+      )}
+    </>
+  )
 }

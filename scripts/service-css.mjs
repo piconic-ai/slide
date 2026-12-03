@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 const inputs = [
   'components/**/*.tsx',
   'src/{site,communities,app}/**/*.tsx',
-  'src/site/{page-style,cover-pattern,design-tokens}.ts',
+  'src/site/{page-style,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band.ts',
   'src/share/viewer{,-notice}-style.ts',

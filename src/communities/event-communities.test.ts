@@ -76,7 +76,7 @@ test('F45-AC17: Given an event in a community, When its page opens, Then it show
   const body = await flat(EVENT_PAGE)
   expect(body).toContain('<a href="/@kanagawapm">Kanagawa.pm</a>')
   expect(body).toContain('aria-label="Kanagawa.pm のカバー画像"')
-  expect(body).toContain('var(--community-green')
+  expect(body).toContain('class="tone-green')
   expect(body).not.toContain('このグループのコミュニティはまだありません')
 })
 
@@ -103,7 +103,7 @@ test('F45-AC17: Given an event in a community, When its page opens, Then its hea
   )
   const initial = head(page)
   expect(initial).toMatch(
-    /class="community-logo community-logo-28"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
+    /class="community-logo community-logo-28 [^"]*"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
   )
   await orm.update(communities).set({ logo_at: 4321 })
   const uploaded = head(await flat(EVENT_PAGE))

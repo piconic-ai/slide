@@ -112,7 +112,7 @@ test('F30-AC60: Given communities a person made or was added to, When /my/commun
   expect(main).toContain('href="/@yapc/edit"')
   // The logo is the initial on the community's color, hidden from readers.
   expect(main).toContain(
-    '<a class="deck-row-cover" href="/@kanagawapm" tabindex="-1" aria-hidden="true" ><span class="community-logo community-logo-48"',
+    '<a class="deck-row-cover" href="/@kanagawapm" tabindex="-1" aria-hidden="true" ><span class="community-logo community-logo-48 ',
   )
   // One Bob alone runs is not listed.
   expect(main).not.toContain('/@bobs')
