@@ -340,18 +340,19 @@ test('Given every request keeps failing, When the drop is sent, Then it gives up
 })
 
 test.each([
-  ['off', 'sign_in_invitation'],
-  ['on', 'sign_in'],
+  ['off', 'invitation'],
+  ['on', undefined],
 ])(
   'F22-AC17: a signed-out drop reports the current registration policy (OPEN_SIGNUP %s) and saves nothing',
-  async (setting, reason) => {
+  async (setting, signupMode) => {
     const { request } = browser({
       cookie: '',
-      env: { ...base, OPEN_SIGNUP: setting },
+      env: { ...base, OPEN_SIGNUP: setting ?? '' },
     })
-    expect(await sendDrop(await input(request))).toMatchObject({
+    expect(await sendDrop(await input(request))).toEqual({
       ok: false,
-      reason,
+      reason: 'sign_in',
+      ...(signupMode ? { signupMode } : {}),
       resumable: false,
     })
     expect(await db.$count(decks)).toBe(0)

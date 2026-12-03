@@ -2,7 +2,7 @@ import { reasonLabel } from '../decks/history'
 import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { DropRefusal } from './precheck'
-import type { SendFailure } from './send'
+import type { DropFailureReason, SendFailure } from './send'
 
 const MEBIBYTE = 1024 * 1024
 
@@ -81,11 +81,11 @@ const text = messages({
         `zip の中の ${path} は、スライドの外を指す名前なので、受け取れません。`,
       duplicate_path: (path: string) => `zip の中に ${path} が 2 つあります。`,
     },
+    signedOutByInvitation:
+      'ログインが切れています。現在は招待制です。登録済みの方はログインし直してから、もう一度ドロップしてください。',
     failures: {
       sign_in:
         'ログインが切れています。ログインし直してから、もう一度ドロップしてください。',
-      sign_in_invitation:
-        'ログインが切れています。現在は招待制です。登録済みの方はログインし直してから、もう一度ドロップしてください。',
       invitation_only:
         'いまは招待制です。登録された作者だけが、スライドを置けます。',
       not_registered:
@@ -176,11 +176,11 @@ const text = messages({
         `${path} in the zip names a place outside the slides, so it cannot be received.`,
       duplicate_path: (path: string) => `${path} is in the zip twice.`,
     },
+    signedOutByInvitation:
+      'You are signed out. Registration is by invitation. If you are a registered author, sign in again and drop the file once more.',
     failures: {
       sign_in:
         'You are signed out. Sign in again, then drop the file once more.',
-      sign_in_invitation:
-        'You are signed out. Registration is by invitation. If you are a registered author, sign in again and drop the file once more.',
       invitation_only:
         'This is by invitation for now. Only registered authors can put slides here.',
       not_registered:
@@ -261,13 +261,15 @@ export function refusalMessage(refusal: DropRefusal, lang: Lang): string {
 
 /** Why sending did not finish. A limit of the service is named by its reason. */
 export function failureMessage(
-  failure: Readonly<{
-    reason: SendFailure
-    limit?: string | undefined
-    availableAt?: number | undefined
-  }>,
+  failure: DropFailureReason &
+    Readonly<{
+      limit?: string | undefined
+      availableAt?: number | undefined
+    }>,
   lang: Lang,
 ): string {
+  if (failure.reason === 'sign_in' && failure.signupMode === 'invitation')
+    return text[lang].signedOutByInvitation
   if (failure.reason === 'new_author_limit')
     return text[lang].newAuthorLimit(
       failure.availableAt === undefined
