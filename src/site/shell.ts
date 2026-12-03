@@ -17,6 +17,12 @@ export const SHELL_SOURCES = `script-src 'self'; connect-src 'self'; img-src 'se
 /** A page of service markup only: the shared frame and nothing else. */
 export const PLAIN_PAGE_POLICY = `default-src 'none'; ${SHELL_SOURCES}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
 
+/** A plain service document whose styles come from the fixed same-origin asset. */
+export const SERVICE_PAGE_POLICY = PLAIN_PAGE_POLICY.replace(
+  "style-src 'unsafe-inline'",
+  "style-src 'self'",
+)
+
 /**
  * What marks the part of a page that a move to another page replaces: the
  * `main` element. The header and the footer stay outside it, so they are

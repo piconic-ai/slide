@@ -164,6 +164,9 @@ async function expectDrawnCover(cover: Locator, name: string, path: RegExp) {
 test('F44-AC35: Given two public decks and JavaScript disabled, When a reader opens the home page, Then both cards and their authors are visible and Enter opens the viewer', async () => {
   const { page, asked } = await openTopPage(false)
   try {
+    const tabs = page.getByRole('tablist', { includeHidden: true })
+    expect(await tabs.count()).toBe(1)
+    await expect.poll(() => tabs.isVisible(), SETTLE).toBe(false)
     const panel = page.locator('#home-tab-all-panel')
     const cards = panel.locator('.timeline-card')
     expect(await cards.count()).toBe(2)

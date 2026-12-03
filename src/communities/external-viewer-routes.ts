@@ -49,7 +49,7 @@ externalViewerRoutes.get(
         : { sourceUrl, playerUrl: null }
     const view = { ...sources, originalUrl: talk.url, title: talk.title }
     c.set('framedBySelf', true)
-    return c.html(externalViewerPage(view, langOf(c)), 200, {
+    return c.html(externalViewerPage(c, view, langOf(c)), 200, {
       'Content-Security-Policy': externalViewerPolicy(view),
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
