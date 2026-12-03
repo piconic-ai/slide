@@ -385,6 +385,13 @@ test.each(['ja', 'en'])(
       expect(suspended?.status()).toBe(403)
       expect(await page.getByText(reason, { exact: true }).count()).toBe(1)
       expect(await page.getByText(operator).count()).toBe(0)
+      const note = page.locator('#leave-confirm-note')
+      expect(await note.locator('code').textContent()).toBe('owner')
+      expect(await note.innerText()).toBe(
+        lang === 'ja'
+          ? 'あなたのハンドルは owner です。'
+          : 'Your handle is owner.',
+      )
       const confirm = page.locator('input[name="confirm"]')
       await confirm.fill('wrong')
       await confirm.press('Enter')

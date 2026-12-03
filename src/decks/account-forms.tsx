@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import type { Lang } from '../site/i18n'
 import { accountTitles } from './pages'
 
@@ -35,7 +34,15 @@ export const accountDeletion = (
           aria-describedby="leave-confirm-note"
         />
         <p class="field-note" id="leave-confirm-note">
-          {t.deleteAccountLogin(html`<code>${login}</code>`)}
+          {lang === 'ja' ? (
+            <>
+              あなたのハンドルは <code>{login}</code> です。
+            </>
+          ) : (
+            <>
+              Your handle is <code>{login}</code>.
+            </>
+          )}
         </p>
         <button class="button-danger" type="submit">
           {t.deleteAccount}

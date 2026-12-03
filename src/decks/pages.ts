@@ -67,8 +67,6 @@ const accountText = messages({
     exportFirst: '退会の前に、データを書き出せます。',
     exportFirstLink: 'データを書き出す',
     deleteAccountConfirm: '確認のため、ハンドルを入力してください',
-    deleteAccountLogin: (login: Html) =>
-      html`あなたのハンドルは ${login} です。`,
     deleteAccountFailedTitle: '退会できませんでした',
     deleteAccountMismatch:
       '入力したハンドルが一致しません。何も削除していません。',
@@ -84,7 +82,6 @@ const accountText = messages({
     exportFirst: 'Before you leave, you can export your data.',
     exportFirstLink: 'Export your data',
     deleteAccountConfirm: 'To confirm, type your handle',
-    deleteAccountLogin: (login: Html) => html`Your handle is ${login}.`,
     deleteAccountFailedTitle: 'Could not delete your account',
     deleteAccountMismatch:
       'The handle you typed does not match. Nothing was deleted.',
