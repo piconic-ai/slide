@@ -1,4 +1,8 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import {
+  RelationshipForm,
+  RelationshipSignIn,
+} from '../site/relationship-pages'
 import { accountTitles } from '../decks/pages'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
@@ -26,28 +30,29 @@ export const muteTitle = (lang: Lang) => text[lang].title
 
 export function muteFormBody(handle: Handle, slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.heading(handle)}</h1>
-    <p>${t.effect}</p>
-    <form method="post" action="/mutes">
-      <input type="hidden" name="handle" value="${handle}" />
-      <input type="hidden" name="slide" value="${slide}" />
-      <button class="button-primary" type="submit">${t.title}</button>
-    </form>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <RelationshipForm
+      heading={t.heading(handle)}
+      effect={t.effect}
+      action="/mutes"
+      handle={handle}
+      back={slide}
+      submit={t.title}
+      backLabel={t.back}
+    />
+  )
 }
 
 export function muteSignInBody(slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.title}</h1>
-    <p>${t.signIn}</p>
-    <p>
-      <a class="button-primary" href="/login?to=${encodeURIComponent(slide)}"
-        >${accountTitles(lang).signInLink}</a
-      >
-    </p>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <RelationshipSignIn
+      class="narrow"
+      heading={t.title}
+      explanation={t.signIn}
+      back={slide}
+      signIn={accountTitles(lang).signInLink}
+      backLabel={t.back}
+    />
+  )
 }
