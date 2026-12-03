@@ -227,7 +227,7 @@ const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
   return (
     `<div class="article-embed">` +
     `<a class="article-embed-link" href="${escape(href)}" aria-label="${escape(label)}"` +
-    `${own ? ` data-article-page="${ref.page}"` : ''}>` +
+    `${own ? ` data-article-jump="${ref.page}"` : ''}>` +
     `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">${escape(face)}</span>` +
     `<img data-cover src="${escape(embed.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></span>` +
     `</a><p class="article-embed-caption">${escape(caption)}</p></div>\n`
@@ -365,7 +365,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     'rel',
     'class',
     'aria-label',
-    'data-article-page',
+    'data-article-jump',
     'data-link-check',
     'aria-haspopup',
   ],
