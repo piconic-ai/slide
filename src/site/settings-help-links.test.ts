@@ -1,4 +1,3 @@
-import { html } from 'hono/html'
 import { describe, expect, test } from 'vitest'
 import { findArticle } from '../help/catalog'
 import { HELP_CATALOG } from '../help/default-catalog'
@@ -27,7 +26,7 @@ const owner: Owner = {
   },
   blocked: [],
   muted: [],
-  preferences: html``,
+  optOuts: [],
   agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
   dataExport: {
     account: [{ label: 'Account', href: '/account/export/account.json' }],

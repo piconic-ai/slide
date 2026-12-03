@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { raw } from 'hono/html'
+import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
 import { messages, type Lang } from '../site/i18n'
 import type { ArticleStatus } from './article'
 
@@ -42,5 +43,8 @@ export const viewerArticleSection = (
         </div>
       )}
       <div class="article-text">{raw(article.html)}</div>
+      {article.html.includes(' data-article-jump="') && (
+        <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
+      )}
     </section>
   )
