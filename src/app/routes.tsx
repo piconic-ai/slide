@@ -258,7 +258,13 @@ async function managementFetch(
       request = new Request(new URL('/favicon.svg', request.url), request)
     // A failing lookup falls through, so the app's error handling answers.
     const asset = await env.ASSETS.fetch(request).catch(() => null)
-    if (asset && asset.status !== 404) return asset
+    // During a hold an Assets outage must not mask the Worker's 503 or its retry headers.
+    if (
+      asset &&
+      asset.status !== 404 &&
+      (asset.status < 500 || parseSwitch(env.MAINTENANCE).kind === 'off')
+    )
+      return asset
   }
   return app.fetch(request, env, ctx)
 }
