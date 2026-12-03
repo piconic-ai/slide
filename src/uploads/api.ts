@@ -805,7 +805,13 @@ const requireAuthor: MiddlewareHandler<{
             'invitation_only',
           )
     }
-    return c.json({ error: 'Sign in as the owner' }, 401)
+    return c.json(
+      {
+        error: 'Sign in as the owner',
+        signupMode: signupModeOf(c.env.OPEN_SIGNUP),
+      },
+      401,
+    )
   }
   c.set('owner', owner)
   await next()
