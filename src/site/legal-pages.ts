@@ -64,9 +64,11 @@ export async function legalPage(
   assets: Fetcher,
 ) {
   if (!isTextKind(kind)) return contactPage(lang, url)
-  const asset = await assets
+  const body = await assets
     .fetch(new URL('/_legal/' + kind + '-' + lang + '.txt', url))
-    .catch(() => null)
-  const body = asset?.status === 200 ? raw(await asset.text()) : undefined
+    .then(async (asset) =>
+      asset.status === 200 ? raw(await asset.text()) : undefined,
+    )
+    .catch(() => undefined)
   return legalTextPage(LEGAL_TEXTS[kind], lang, url, body)
 }

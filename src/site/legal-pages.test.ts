@@ -283,3 +283,32 @@ test('F34-AC3: Given generated external transmission texts, When English is sele
   )
   expect((await get(path)).status).toBe(404)
 })
+
+test('F34-AC1: Given an interrupted asset body, When the terms are requested, Then the complete terms remain readable', async () => {
+  const broken = {
+    ...env,
+    ASSETS: {
+      fetch: () =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.error(new Error('asset stream interrupted'))
+              },
+            }),
+          ),
+        ),
+    },
+  } as unknown as Env
+  const { legalPage } = await import('./legal-pages')
+  const page = String(
+    await legalPage(
+      'terms',
+      'ja',
+      new URL('/terms', TEST_ORIGIN),
+      broken.ASSETS,
+    ),
+  )
+  expect(page).toContain('<h1>利用規約</h1>')
+  expect(page).toContain('id="supplement"')
+})
