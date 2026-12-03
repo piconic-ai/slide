@@ -14,8 +14,11 @@ const inputs = [
   'src/articles/article-style.ts',
   'src/site/home-timeline-style.ts',
   'src/articles/editor.css',
+  'src/embed/{embed-style,code}.ts',
+  'src/communities/external-viewer-style.ts',
   'src/site/account-picker.css',
   'src/auth/login.css',
+  'src/communities/manage.css',
   'src/operator/operator.css',
   'uno.config.ts',
 ]
@@ -44,6 +47,7 @@ export async function writeServiceCss(root, server) {
     { articleStyle },
     editor,
     login,
+    communityManagement,
     picker,
     utilities,
   ] = await Promise.all([
@@ -55,6 +59,7 @@ export async function writeServiceCss(root, server) {
     server.ssrLoadModule('/src/articles/article-style.ts'),
     readFile(resolve(root, 'src/articles/editor.css'), 'utf8'),
     readFile(resolve(root, 'src/auth/login.css'), 'utf8'),
+    readFile(resolve(root, 'src/communities/manage.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
@@ -76,15 +81,33 @@ export async function writeServiceCss(root, server) {
     cssText(await articleStyle),
     editor,
     login,
+    communityManagement,
     picker,
     utilities,
   ].join('\n')
-  const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
-  const href = `/components/assets/app.${hash}.css`
+  const { externalViewerCss } = await server.ssrLoadModule(
+    '/src/communities/external-viewer-style.ts',
+  )
+  const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
+  await Promise.all([
+    writeHashedSheet(root, 'app', 'service-css', css),
+    writeHashedSheet(root, 'embed', 'embed-css', embedCss),
+    writeHashedSheet(
+      root,
+      'external-viewer',
+      'external-viewer-css',
+      externalViewerCss,
+    ),
+  ])
+}
+
+async function writeHashedSheet(root, asset, manifest, css) {
+  const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
+  const href = `/components/assets/${asset}.${hash}.css`
   await writeFile(resolve(root, 'public' + href), css)
   await writeFile(
-    resolve(root, 'dist/service-css.json'),
+    resolve(root, 'dist', manifest + '.json'),
     JSON.stringify({ href }),
   )
 }

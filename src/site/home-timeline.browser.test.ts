@@ -741,6 +741,81 @@ const countFollowingRequests = (page: Page) => {
   return seen
 }
 
+test('F44-AC21: Given a followed card, when its release response has no boolean or the connection fails, then its button keeps its state and can retry', async () => {
+  await seedDecks(2)
+  await seedPublic(database, 'bobs', 900, 'Bob’s', BOB)
+  const page = await openTop({ cookie: owner })
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const follow = panel(page).getByRole('button', {
+    name: '@bob をフォローする',
+  })
+  const release = panel(page).getByRole('button', {
+    name: '@bob のフォローを解除する',
+  })
+  await follow.click()
+  await release.waitFor(POLL)
+  const endpoint = '**/follows/bob/release'
+  await page.route(endpoint, (route) => route.fulfill({ json: {} }), {
+    times: 1,
+  })
+  await Promise.all([page.waitForResponse(endpoint), release.click()])
+  await expect.poll(() => release.isEnabled({ timeout: 1500 }), POLL).toBe(true)
+  await page.route(endpoint, (route) => route.abort(), { times: 1 })
+  await Promise.all([page.waitForEvent('requestfailed'), release.click()])
+  await expect.poll(() => release.isEnabled(), POLL).toBe(true)
+  await release.click()
+  await follow.waitFor(POLL)
+  expect(errors).toEqual([])
+  await page.close()
+})
+
+test('F44-AC21: Given a pending follow as the document is frozen, a late success cannot change it and restoring it reads the current state', async () => {
+  await seedDecks(2)
+  await seedPublic(database, 'bobs', 900, 'Bob’s', BOB)
+  const page = await openTop({ cookie: owner })
+  const asked = Promise.withResolvers<void>()
+  const held = Promise.withResolvers<void>()
+  let posts = 0
+  await page.route('**/follows', async (route) => {
+    posts++
+    asked.resolve()
+    await held.promise
+    await route.fulfill({ json: { following: true } })
+  })
+  const follow = panel(page).getByRole('button', {
+    name: '@bob をフォローする',
+  })
+  await follow.click()
+  await asked.promise
+  expect(await follow.isDisabled()).toBe(true)
+  const box = await follow.boundingBox()
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pagehide', { persisted: true }),
+    ),
+  )
+  const received = page.waitForResponse('**/follows')
+  held.resolve()
+  await (await received).finished()
+  expect(await follow.isVisible()).toBe(true)
+  expect(posts).toBe(1)
+  const fresh = page.waitForRequest(
+    (request) =>
+      request.isNavigationRequest() && request.url() === TEST_ORIGIN + '/',
+  )
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  )
+  await fresh
+  await follow.waitFor(POLL)
+  await expect.poll(() => follow.isEnabled(), POLL).toBe(true)
+  await page.close()
+})
+
 test('F44-AC26: Given Alice follows nobody, When she follows Bob in the carousel and then chooses "フォロー", Then Bob’s slide stands there, and unfollowing him takes it away again', async () => {
   await seedDecks(2)
   await seedPublic(database, 'bobs', 900, 'Bob’s', BOB)
