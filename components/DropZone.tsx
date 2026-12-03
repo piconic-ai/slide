@@ -275,7 +275,7 @@ export function DropZone(props: DropZoneProps) {
       </div>
       <p
         className="drop-status"
-        role={refusal() ? 'alert' : 'status'}
+        role={refusal() ? 'alert' : progress() ? 'status' : undefined}
         data-refusal={marker(!!refusal())}
         hidden={!refusal() && !progress()}
       >
