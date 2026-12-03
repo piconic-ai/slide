@@ -41,7 +41,10 @@ const get = (path: string, cookie = '') =>
   )
 const responseOf = async (response: Response) => ({
   status: response.status,
-  body: await response.text(),
+  body: (await response.text()).replace(
+    /bf-s="ViewerLists_[a-z0-9]+"/g,
+    'bf-s="ViewerLists"',
+  ),
 })
 const content = (deploymentId: string) =>
   get(`https://d-${deploymentId}.content.example/`)
