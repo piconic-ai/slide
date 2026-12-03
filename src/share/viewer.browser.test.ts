@@ -1297,15 +1297,21 @@ test.skipIf(engineName === 'webkit')(
           .getByRole('link', { name: 'この作者をミュート' })
           .click({ trial: true })
         await menu.locator('summary').click()
-        await byline
-          .getByRole('link', { name: 'フォロー', exact: true })
-          .click()
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname === '/follows',
+          ),
+          byline.getByRole('link', { name: 'フォロー', exact: true }).click(),
+        ])
+        expect(response.ok()).toBe(true)
         // The wider "following" control beside a long handle still fits.
         const following = byline.getByRole('link', {
           name: 'フォローを解除する',
           exact: true,
         })
-        await expect.poll(() => following.isVisible()).toBe(true)
+        await following.waitFor({ state: 'visible', timeout: 10000 })
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(390)
