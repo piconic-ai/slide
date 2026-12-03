@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
 import {
   BIO_MAX,
@@ -155,11 +155,13 @@ export function problemMessage(problem: ProfileProblem, t: Text): string {
 }
 
 const errorOf = (id: string, message: string | undefined) =>
-  message
-    ? html`<p class="notice-danger field-error" role="alert" id="${id}">
-        ${message}
-      </p>`
-    : ''
+  message ? (
+    <p class="notice-danger field-error" role="alert" id={id}>
+      {message}
+    </p>
+  ) : (
+    ''
+  )
 
 /**
  * Where settings let the author write their profile: display name, bio,
@@ -175,182 +177,214 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
   }
   const { picture } = view
   const pictureNotice =
-    picture.result.kind === 'refused'
-      ? html`<p class="notice-danger field-error" role="alert">
-          ${t.pictureRefusal[picture.result.reason]}
-        </p>`
-      : picture.result.kind === 'changed'
-        ? html`<p class="notice-success" role="status">${t.pictureSaved}</p>`
-        : picture.result.kind === 'removed'
-          ? html`<p class="notice-success" role="status">
-              ${t.pictureRemoved}
-            </p>`
-          : ''
+    picture.result.kind === 'refused' ? (
+      <p class="notice-danger field-error" role="alert">
+        {t.pictureRefusal[picture.result.reason]}
+      </p>
+    ) : picture.result.kind === 'changed' ? (
+      <p class="notice-success" role="status">
+        {t.pictureSaved}
+      </p>
+    ) : picture.result.kind === 'removed' ? (
+      <p class="notice-success" role="status">
+        {t.pictureRemoved}
+      </p>
+    ) : (
+      ''
+    )
   const links = Array.from(
     { length: LINKS_MAX },
     (_, i) => fields.links[i] ?? '',
   )
-  return html`<section class="panel" id="profile">
-    <h2>${t.heading}</h2>
-    <p class="field-note">${t.intro}</p>
-    ${frameHelpLink('settings-profile', lang)}
-    ${view.saved ? html`<p class="notice-success" role="status">${t.saved}</p>` : ''}
-    ${problems.length > 0 ? html`<p class="notice-danger" role="alert">${t.failed}</p>` : ''}
-    <form method="post" action="/settings/profile" class="profile-form">
-      <div class="field">
-        <label for="profile-name">${t.name}</label>
-        <input
-          id="profile-name"
-          name="name"
-          autocomplete="nickname"
-          required
-          aria-describedby="profile-name-error"
-          value="${fields.name}"
-        />
-        ${errorOf(
-          'profile-name-error',
-          messageFor((p) => p.field === 'name'),
-        )}
-      </div>
-      <div class="field">
-        <label for="profile-bio">${t.bio}</label>
-        <textarea
-          id="profile-bio"
-          name="bio"
-          rows="3"
-          aria-describedby="profile-bio-error"
-        >
-${fields.bio}</textarea>
-        ${errorOf(
-          'profile-bio-error',
-          messageFor((p) => p.field === 'bio'),
-        )}
-      </div>
-      <div class="field">
-        <label for="profile-location">${t.location}</label>
-        <input
-          id="profile-location"
-          name="location"
-          autocomplete="off"
-          aria-describedby="profile-location-error"
-          value="${fields.location}"
-        />
-        ${errorOf(
-          'profile-location-error',
-          messageFor((p) => p.field === 'location'),
-        )}
-      </div>
-      <div class="field">
-        <label for="profile-website">${t.website}</label>
-        <input
-          id="profile-website"
-          name="website"
-          inputmode="url"
-          autocomplete="url"
-          placeholder="https://"
-          aria-describedby="profile-website-error"
-          value="${fields.website}"
-        />
-        ${errorOf(
-          'profile-website-error',
-          messageFor((p) => p.field === 'website'),
-        )}
-      </div>
-      <div class="field" role="group" aria-labelledby="profile-links-label">
-        <span class="field-label" id="profile-links-label">${t.links}</span>
-        ${links.map(
-          (link, index) =>
-            html`<input
+  return (
+    <section class="panel" id="profile">
+      <h2>{t.heading}</h2>
+      <p class="field-note">{t.intro}</p>
+      {frameHelpLink('settings-profile', lang)}{' '}
+      {view.saved ? (
+        <p class="notice-success" role="status">
+          {t.saved}
+        </p>
+      ) : (
+        ''
+      )}{' '}
+      {problems.length > 0 ? (
+        <p class="notice-danger" role="alert">
+          {t.failed}
+        </p>
+      ) : (
+        ''
+      )}
+      <form method="post" action="/settings/profile" class="profile-form">
+        <div class="field">
+          <label for="profile-name">{t.name}</label>
+          <input
+            id="profile-name"
+            name="name"
+            autocomplete="nickname"
+            required
+            aria-describedby="profile-name-error"
+            value={fields.name}
+          />
+          {errorOf(
+            'profile-name-error',
+            messageFor((p) => p.field === 'name'),
+          )}
+        </div>
+        <div class="field">
+          <label for="profile-bio">{t.bio}</label>
+          <textarea
+            id="profile-bio"
+            name="bio"
+            rows={3}
+            aria-describedby="profile-bio-error"
+          >
+            {'\n'}
+            {fields.bio}
+          </textarea>
+          {errorOf(
+            'profile-bio-error',
+            messageFor((p) => p.field === 'bio'),
+          )}
+        </div>
+        <div class="field">
+          <label for="profile-location">{t.location}</label>
+          <input
+            id="profile-location"
+            name="location"
+            autocomplete="off"
+            aria-describedby="profile-location-error"
+            value={fields.location}
+          />
+          {errorOf(
+            'profile-location-error',
+            messageFor((p) => p.field === 'location'),
+          )}
+        </div>
+        <div class="field">
+          <label for="profile-website">{t.website}</label>
+          <input
+            id="profile-website"
+            name="website"
+            inputmode="url"
+            autocomplete="url"
+            placeholder="https://"
+            aria-describedby="profile-website-error"
+            value={fields.website}
+          />
+          {errorOf(
+            'profile-website-error',
+            messageFor((p) => p.field === 'website'),
+          )}
+        </div>
+        <div class="field" role="group" aria-labelledby="profile-links-label">
+          <span class="field-label" id="profile-links-label">
+            {t.links}
+          </span>
+          {links.map((link, index) => (
+            <>
+              {' '}
+              <input
                 name="link"
                 inputmode="url"
                 placeholder="https://"
-                aria-label="${t.link(index + 1)}"
-                aria-describedby="profile-link-${index}-error"
-                value="${link}"
-              />${errorOf(
+                aria-label={t.link(index + 1)}
+                aria-describedby={`profile-link-${index}-error`}
+                value={link}
+              />
+              {errorOf(
                 `profile-link-${index}-error`,
                 messageFor((p) => p.field === 'link' && p.index === index),
-              )}`,
-        )}
-        ${errorOf(
-          'profile-links-error',
-          messageFor((p) => p.field === 'links'),
-        )}
-      </div>
-      <div class="field" role="group" aria-labelledby="profile-picture-label">
-        <span class="field-label" id="profile-picture-label">${t.picture}</span>
-        <div class="picture-row">
-          <span class="settings-face" aria-hidden="true"
-            >${initialOf(fields.name)}${faceImage(picture.src)}</span
-          >
-          <label class="button-secondary picture-pick">
-            ${t.pickPicture}
-            <input
-              type="file"
-              name="picture"
-              form="picture-upload"
-              accept="image/png,image/jpeg,image/webp"
-              disabled
-              data-picture-upload
-              data-side="${PICTURE_SIDE}"
-              data-max-side="${PICTURE_MAX_SIDE}"
-              data-max-bytes="${PICTURE_MAX_BYTES}"
-              data-too-large="${t.pictureChoice.tooLarge}"
-              data-unsupported="${t.pictureChoice.unsupported}"
-              data-unreadable="${t.pictureChoice.unreadable}"
-              data-too-wide="${t.pictureChoice.tooWide}"
-              data-cannot-shrink="${t.pictureChoice.cannotShrink}"
-              aria-describedby="profile-picture-note picture-client-error picture-no-script"
-            />
-          </label>
-          ${
-            picture.uploaded
-              ? html`<button
-                  class="button-secondary"
-                  type="submit"
-                  form="picture-remove"
-                >
-                  ${t.removePicture}
-                </button>`
-              : ''
-          }
+              )}
+            </>
+          ))}{' '}
+          {errorOf(
+            'profile-links-error',
+            messageFor((p) => p.field === 'links'),
+          )}
         </div>
-        ${pictureNotice}
-        <noscript
-          ><p class="notice-warning" id="picture-no-script">
-            ${t.pictureChoice.noScript}
-          </p></noscript
-        >
-        <p
-          class="notice-danger field-error"
-          role="alert"
-          id="picture-client-error"
-          hidden
-        ></p>
-        <label class="check-row">
-          <input type="hidden" name="gravatar" value="0" />
-          <input
-            type="checkbox"
-            name="gravatar"
-            value="1"
-            ${fields.useGravatar ? 'checked' : ''}
+        <div class="field" role="group" aria-labelledby="profile-picture-label">
+          <span class="field-label" id="profile-picture-label">
+            {t.picture}
+          </span>
+          <div class="picture-row">
+            <span class="settings-face" aria-hidden="true">
+              {initialOf(fields.name)}
+              {faceImage(picture.src)}
+            </span>
+            <label class="button-secondary picture-pick">
+              {t.pickPicture}
+              <input
+                type="file"
+                name="picture"
+                form="picture-upload"
+                accept="image/png,image/jpeg,image/webp"
+                disabled
+                data-picture-upload=""
+                data-side={PICTURE_SIDE}
+                data-max-side={PICTURE_MAX_SIDE}
+                data-max-bytes={PICTURE_MAX_BYTES}
+                data-too-large={t.pictureChoice.tooLarge}
+                data-unsupported={t.pictureChoice.unsupported}
+                data-unreadable={t.pictureChoice.unreadable}
+                data-too-wide={t.pictureChoice.tooWide}
+                data-cannot-shrink={t.pictureChoice.cannotShrink}
+                aria-describedby="profile-picture-note picture-client-error picture-no-script"
+              />
+            </label>
+            {picture.uploaded ? (
+              <button
+                class="button-secondary"
+                type="submit"
+                form="picture-remove"
+              >
+                {t.removePicture}
+              </button>
+            ) : (
+              ''
+            )}
+          </div>
+          {pictureNotice}
+          <noscript>
+            <p class="notice-warning" id="picture-no-script">
+              {t.pictureChoice.noScript}
+            </p>
+          </noscript>
+          <p
+            class="notice-danger field-error"
+            role="alert"
+            id="picture-client-error"
+            hidden
           />
-          ${t.useGravatar}
-        </label>
-        <p class="field-note" id="profile-picture-note">${t.pictureNote}</p>
-      </div>
-      <button class="button-primary" type="submit">${t.save}</button>
-    </form>
-    <form
-      id="picture-upload"
-      method="post"
-      action="/settings/picture"
-      enctype="multipart/form-data"
-    ></form>
-    <form
-      id="picture-remove"
-      method="post"
-      action="/settings/picture/remove"
-    ></form>
-  </section>`
+          <label class="check-row">
+            <input type="hidden" name="gravatar" value="0" />
+            <input
+              type="checkbox"
+              name="gravatar"
+              value="1"
+              checked={fields.useGravatar}
+            />
+            {t.useGravatar}
+          </label>
+          <p class="field-note" id="profile-picture-note">
+            {t.pictureNote}
+          </p>
+        </div>
+        <button class="button-primary" type="submit">
+          {t.save}
+        </button>
+      </form>
+      <form
+        id="picture-upload"
+        method="post"
+        action="/settings/picture"
+        enctype="multipart/form-data"
+      />
+      <form
+        id="picture-remove"
+        method="post"
+        action="/settings/picture/remove"
+      />
+    </section>
+  )
 }

@@ -463,10 +463,9 @@ test('F23-AC32, F26-AC95: Given a public slide with a published article that cit
   const seen = async () =>
     Promise.all(
       readerPages.map(async (path) =>
-        (await (await anonymous(path)).text()).replace(
-          /nonce="[^"]*"/g,
-          'nonce',
-        ),
+        (await (await anonymous(path)).text())
+          .replace(/nonce="[^"]*"/g, 'nonce')
+          .replace(/bf-s="ViewerLists_[a-z0-9]+"/g, 'bf-s="ViewerLists"'),
       ),
     )
   const citationsBefore = await cited()

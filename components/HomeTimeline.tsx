@@ -84,6 +84,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
   // The first slides, or, once "show more" is pressed, the ones after the
   // last shown (src/site/home-more.ts).
   const [after, setAfter] = createSignal<string | null>(null)
+  const initialDecks = createMemo(() => props.initial ?? [])
   // The follow count the list was asked at.
   const [askedAt, setAskedAt] = createSignal(props.followChanges ?? 0)
   const [answer, load] = createQuery<TimelineDeck[] | null | undefined>(
@@ -208,7 +209,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
         aria-labelledby={tabId}
         hidden={items().length === 0}
       >
-        {(props.initial ?? []).map((deck) => (
+        {initialDecks().map((deck) => (
           <li key={deck.href} className="timeline-card">
             <HomeTimelineCard deck={deck} lang={props.lang} eager />
           </li>

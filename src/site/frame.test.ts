@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -70,7 +71,6 @@ test.each(PAGES)(
     expect(header).toBeLessThan(main)
     expect(main).toBeLessThan(end)
     expect(end).toBeLessThan(footer)
-    // The script that fills the header's account area is loaded.
     expect(page).toMatch(/<script src="\/share\.js" defer(="")?><\/script>/)
   },
 )
@@ -79,7 +79,14 @@ test('Given a page as written, When no script has run, Then the header link is e
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
-  expect(page).toMatch(/<span[^>]*data-account[^>]*><\/span>/)
+  const root = parseDocument(page)
+  const account = DomUtils.findOne(
+    (element) => Object.hasOwn(element.attribs, 'data-account-menu'),
+    root.children,
+  )
+  expect(account).toBeTruthy()
+  expect(DomUtils.textContent(account!).trim()).toBe('')
+  expect(DomUtils.findOne(() => true, account!.children)).toBeNull()
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
 })
 

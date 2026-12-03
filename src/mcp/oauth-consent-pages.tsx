@@ -1,5 +1,5 @@
+/** @jsxImportSource hono/jsx */
 import { SERVICE_NAME } from '../site/service'
-import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { PLAIN_PAGE_POLICY } from '../site/shell'
 import {
@@ -137,57 +137,71 @@ export function consentBody(
     'communities:external-talks': t.mayManageTalks,
   }
   const group = (heading: string, scopes: readonly Scope[]) =>
-    scopes.length
-      ? html`<p>${heading}</p>
-          <ul>
-            ${scopes.map((scope) => html`<li>${labels[scope]}</li>`)}
-          </ul>`
-      : ''
-  return html`<h1>${t.heading}</h1>
-    ${group(
-      previous ? t.additional : t.can,
-      request.scopes.filter((scope) => !previousScopes.includes(scope)),
-    )}
-    ${group(t.previous, previousScopes)}
-    <p>${t.cannot}</p>
-    ${frameHelpLink('agent-consent', lang)}
-    <p>
-      ${t.claimedName}<br />
-      <strong>${request.clientName}</strong>
-    </p>
-    <p>
-      ${t.returnTo}<br />
-      <strong>${target.host}</strong>
-    </p>
-    <p>${t.compare}</p>
-    ${isLoopback(target) ? html`<p>${t.loopback}</p>` : ''}
-    <p class="field-note">${t.signedInAs(login)} ${t.revocable}</p>
-    <form method="post" action="${AUTHORIZE_PATH}">
-      <input
-        type="hidden"
-        name="${SHOWN_SCOPE_FIELD}"
-        value="${scopeText(consentScopes(request, previousScopes))}"
-      />
-      <input
-        type="hidden"
-        name="${PREVIOUS_GRANT_FIELD}"
-        value="${previous?.id ?? ''}"
-      />
-      ${Object.entries(fieldsOf(request)).map(
-        ([name, value]) =>
-          html`<input type="hidden" name="${name}" value="${value}" />`,
+    scopes.length ? (
+      <>
+        <p>{heading}</p>
+        <ul>
+          {scopes.map((scope) => (
+            <li>{labels[scope]}</li>
+          ))}
+        </ul>
+      </>
+    ) : null
+  return (
+    <>
+      <h1>{t.heading}</h1>
+      {group(
+        previous ? t.additional : t.can,
+        request.scopes.filter((scope) => !previousScopes.includes(scope)),
       )}
-      <p class="choice-row">
-        <button class="button-primary" name="decision" value="allow">
-          ${t.allow}
-        </button>
-        <button class="button-secondary" name="decision" value="deny">
-          ${t.deny}
-        </button>
+      {group(t.previous, previousScopes)}
+      <p>{t.cannot}</p>
+      {frameHelpLink('agent-consent', lang)}
+      <p>
+        {t.claimedName}
+        <br />
+        <strong>{request.clientName}</strong>
       </p>
-    </form>`
+      <p>
+        {t.returnTo}
+        <br />
+        <strong>{target.host}</strong>
+      </p>
+      <p>{t.compare}</p>
+      {isLoopback(target) && <p>{t.loopback}</p>}
+      <p class="field-note">
+        {t.signedInAs(login)} {t.revocable}
+      </p>
+      <form method="post" action={AUTHORIZE_PATH}>
+        <input
+          type="hidden"
+          name={SHOWN_SCOPE_FIELD}
+          value={scopeText(consentScopes(request, previousScopes))}
+        />
+        <input
+          type="hidden"
+          name={PREVIOUS_GRANT_FIELD}
+          value={previous?.id ?? ''}
+        />
+        {Object.entries(fieldsOf(request)).map(([name, value]) => (
+          <input type="hidden" name={name} value={value} />
+        ))}
+        <p class="choice-row">
+          <button class="button-primary" name="decision" value="allow">
+            {t.allow}
+          </button>
+          <button class="button-secondary" name="decision" value="deny">
+            {t.deny}
+          </button>
+        </p>
+      </form>
+    </>
+  )
 }
 
-export const consentFailureBody = (failure: ConsentFailure, lang: Lang) =>
-  html`<h1>${text[lang].failedTitle}</h1>
-    <p>${text[lang].failures[failure]}</p>`
+export const consentFailureBody = (failure: ConsentFailure, lang: Lang) => (
+  <>
+    <h1>{text[lang].failedTitle}</h1>
+    <p>{text[lang].failures[failure]}</p>
+  </>
+)

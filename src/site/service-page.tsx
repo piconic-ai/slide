@@ -7,7 +7,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
+import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
@@ -23,13 +23,14 @@ export async function servicePage(
     head?: JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
     account?: 'shown' | 'none'
     pageClass?: string
+    languageSwitchUrl?: URL
     fullNavigation?: boolean
   } = {},
 ) {
   context.set('serviceStylesheet', true)
   context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
-  const url = new URL(context.req.url)
+  const url = options.languageSwitchUrl ?? new URL(context.req.url)
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>
@@ -48,7 +49,7 @@ export async function servicePage(
           )}
         </head>
         <body>
-          {await siteHeader(lang, options.account)}
+          {await serviceHeader(lang, options.account)}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]
