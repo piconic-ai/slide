@@ -59,7 +59,7 @@ const DIALOG = 'dialog.login-prompt[open]'
 
 /** A page of the service answered by the Worker; the writes it sends are kept. */
 async function open(path: string, cookie = '') {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ja-JP' })
   const writes: string[] = []
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -68,6 +68,7 @@ async function open(path: string, cookie = '') {
     if (request.method() !== 'GET')
       writes.push(`${request.method()} ${url.pathname}`)
     const { origin: _origin, ...headers } = await request.allHeaders()
+    headers['accept-language'] = 'ja-JP'
     if (cookie) headers.cookie = cookie
     const response = await server.fetch(
       new Request(url, {
