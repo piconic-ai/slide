@@ -1,4 +1,4 @@
-import { componentContent } from '../site/component-content'
+import { componentContent } from '../site/component-content-routes'
 import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'

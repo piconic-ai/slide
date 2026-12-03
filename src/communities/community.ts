@@ -72,6 +72,9 @@ export type EventCommunityView = Readonly<{
   coverAt: number | null
 }>
 
+/** Where a community is made, with the group's page already filled in. */
+export const NEW_COMMUNITY_PATH = '/communities/new'
+
 /** Where a community's page is. */
 export const communityHref = (handle: Handle) => `/@${handle}`
 
