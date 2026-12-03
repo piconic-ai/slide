@@ -5,7 +5,8 @@ import { html } from 'hono/html'
 import type { ViewerAuthorState } from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
-import { pageShell, PLAIN_PAGE_POLICY } from '../site/shell'
+import { langOf } from '../site/lang'
+import { SERVICE_PAGE_POLICY } from '../site/shell'
 import { embedCodeOf } from '../embed/code'
 import { deckCover } from '../site/deck-card'
 import { oembedLink } from '../embed/pages'
@@ -185,7 +186,7 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
 }
 
 /** Shown alike for missing, draft and paused decks. */
-export const UNAVAILABLE_POLICY = PLAIN_PAGE_POLICY
+export const UNAVAILABLE_POLICY = SERVICE_PAGE_POLICY
 
 /** Only the viewer may frame the page that hands it a followed link. */
 export const followedLinkPolicy = (nonce: string) =>
@@ -465,26 +466,16 @@ export type UnavailableKind = 'deck' | 'profile'
  * why, and a profile's page reads the same for a handle nobody holds and
  * for an account an operator suspended.
  */
-export const unavailablePage = (
-  lang: Lang,
-  url: URL,
-  kind: UnavailableKind = 'deck',
-) => {
-  const all = text[lang]
-  const t =
-    kind === 'profile'
-      ? {
-          unavailableTitle: all.profileMissingTitle,
-          unavailableHeading: all.profileMissingHeading,
-          unavailableHint: all.profileMissingHint,
-        }
-      : all
-  return pageShell({
-    lang,
-    title: t.unavailableTitle,
-    url,
-    width: 'narrow',
-    body: html`<h1>${t.unavailableHeading}</h1>
-      <p>${t.unavailableHint}</p>`,
-  })
+export const unavailablePage = (c: Context, kind: UnavailableKind = 'deck') => {
+  const t = text[langOf(c)]
+  const profile = kind === 'profile'
+  return servicePage(
+    c,
+    profile ? t.profileMissingTitle : t.unavailableTitle,
+    <>
+      <h1>{profile ? t.profileMissingHeading : t.unavailableHeading}</h1>
+      <p>{profile ? t.profileMissingHint : t.unavailableHint}</p>
+    </>,
+    'narrow',
+  )
 }
