@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { handleSchema } from '../share/handle'
-import { profileBody, type ProfileView } from '../share/list-pages'
-import { profileTabs, type ProfileTab } from './pages'
+import { profileBody, type ProfileView } from '../share/profile-page'
+import { profileTabs, type ProfileTab } from './profile-tabs'
 
 const handle = handleSchema.parse('kfly8')
 const counts = {
