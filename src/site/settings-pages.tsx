@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
-import { accountDeletion, logoutForm } from '../decks/pages'
+import type { html } from 'hono/html'
+import { accountDeletion } from '../decks/pages'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
@@ -18,7 +18,6 @@ import {
   type ProfileFormView,
 } from './settings-profile-frame'
 import { peopleList } from './settings-people'
-import { SERVICE_NAME } from './service'
 import { frameHelpLink } from '../help/frame-links'
 
 const text = messages({
@@ -126,24 +125,23 @@ const leaveSection = (owner: SettingsOwner, lang: Lang) => (
  * the language, the account, and last the way to leave the service. `url`
  * is the page itself, which the language choice reopens.
  */
-export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) =>
-  html`${(
-    <>
-      <h1>{text[lang].title}</h1>
-      {settingsProfileFrame(owner.profileForm, lang)}
-      {settingsAccountFrame(
-        {
-          handle: owner.handle,
-          email: owner.email,
-          devices: owner.devices,
-          notice: owner.deviceNotice,
-        },
-        lang,
-      )}
-      {settingsExportFrame(owner.dataExport ?? null, lang, url)}
-      {settingsAgentFrame(lang, owner.agents)}
-      {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
-      {owner.preferences} {languageSection(lang, url)}
-      {leaveSection(owner, lang)}
-    </>
-  )}`
+export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) => (
+  <>
+    <h1>{text[lang].title}</h1>
+    {settingsProfileFrame(owner.profileForm, lang)}
+    {settingsAccountFrame(
+      {
+        handle: owner.handle,
+        email: owner.email,
+        devices: owner.devices,
+        notice: owner.deviceNotice,
+      },
+      lang,
+    )}
+    {settingsExportFrame(owner.dataExport ?? null, lang, url)}
+    {settingsAgentFrame(lang, owner.agents)}
+    {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
+    {owner.preferences} {languageSection(lang, url)}
+    {leaveSection(owner, lang)}
+  </>
+)
