@@ -1001,7 +1001,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)
@@ -1030,7 +1030,9 @@ document.addEventListener('keydown', (event) => {
 // view by itself.
 const newTabRow = unseen()
 function revealOpenTab(root) {
-  for (const row of root.querySelectorAll('.profile-tabs')) {
+  for (const row of root.querySelectorAll(
+    '.profile-tabs:not([data-profile-tabs])',
+  )) {
     if (!newTabRow(row)) continue
     const open = row.querySelector('[aria-current="page"]')
     if (!open || row.scrollWidth <= row.clientWidth) continue

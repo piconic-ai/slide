@@ -8,13 +8,8 @@ import {
 } from '../profile/profile-lines'
 import type { UrlRefusal } from '../profile/profile-lines'
 import { initialOf } from '../follows/people'
-import { faceImage } from '../profile/face'
-import {
-  PICTURE_MAX_BYTES,
-  PICTURE_MAX_SIDE,
-  PICTURE_SIDE,
-  type PictureRefusal,
-} from '../profile/picture-policy'
+import { ProfilePictureField } from '@/components/ProfilePictureField'
+import type { PictureRefusal } from '../profile/picture-policy'
 import { messages, type Lang } from './i18n'
 import { frameHelpLink } from '../help/frame-links'
 
@@ -176,22 +171,17 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
     return found ? problemMessage(found, t) : undefined
   }
   const { picture } = view
-  const pictureNotice =
-    picture.result.kind === 'refused' ? (
-      <p class="notice-danger field-error" role="alert">
-        {t.pictureRefusal[picture.result.reason]}
-      </p>
-    ) : picture.result.kind === 'changed' ? (
-      <p class="notice-success" role="status">
-        {t.pictureSaved}
-      </p>
-    ) : picture.result.kind === 'removed' ? (
-      <p class="notice-success" role="status">
-        {t.pictureRemoved}
-      </p>
-    ) : (
-      ''
-    )
+  const result = picture.result
+  const notice =
+    result.kind === 'refused'
+      ? { kind: 'error' as const, message: t.pictureRefusal[result.reason] }
+      : result.kind === 'none'
+        ? null
+        : {
+            kind: 'success' as const,
+            message:
+              result.kind === 'changed' ? t.pictureSaved : t.pictureRemoved,
+          }
   const links = Array.from(
     { length: LINKS_MAX },
     (_, i) => fields.links[i] ?? '',
@@ -303,73 +293,20 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
             messageFor((p) => p.field === 'links'),
           )}
         </div>
-        <div class="field" role="group" aria-labelledby="profile-picture-label">
-          <span class="field-label" id="profile-picture-label">
-            {t.picture}
-          </span>
-          <div class="picture-row">
-            <span class="settings-face" aria-hidden="true">
-              {initialOf(fields.name)}
-              {faceImage(picture.src)}
-            </span>
-            <label class="button-secondary picture-pick">
-              {t.pickPicture}
-              <input
-                type="file"
-                name="picture"
-                form="picture-upload"
-                accept="image/png,image/jpeg,image/webp"
-                disabled
-                data-picture-upload=""
-                data-side={PICTURE_SIDE}
-                data-max-side={PICTURE_MAX_SIDE}
-                data-max-bytes={PICTURE_MAX_BYTES}
-                data-too-large={t.pictureChoice.tooLarge}
-                data-unsupported={t.pictureChoice.unsupported}
-                data-unreadable={t.pictureChoice.unreadable}
-                data-too-wide={t.pictureChoice.tooWide}
-                data-cannot-shrink={t.pictureChoice.cannotShrink}
-                aria-describedby="profile-picture-note picture-client-error picture-no-script"
-              />
-            </label>
-            {picture.uploaded ? (
-              <button
-                class="button-secondary"
-                type="submit"
-                form="picture-remove"
-              >
-                {t.removePicture}
-              </button>
-            ) : (
-              ''
-            )}
-          </div>
-          {pictureNotice}
-          <noscript>
-            <p class="notice-warning" id="picture-no-script">
-              {t.pictureChoice.noScript}
-            </p>
-          </noscript>
-          <p
-            class="notice-danger field-error"
-            role="alert"
-            id="picture-client-error"
-            hidden
-          />
-          <label class="check-row">
-            <input type="hidden" name="gravatar" value="0" />
-            <input
-              type="checkbox"
-              name="gravatar"
-              value="1"
-              checked={fields.useGravatar}
-            />
-            {t.useGravatar}
-          </label>
-          <p class="field-note" id="profile-picture-note">
-            {t.pictureNote}
-          </p>
-        </div>
+        <ProfilePictureField
+          __instanceId="ProfilePictureField_settings"
+          initial={initialOf(fields.name)}
+          imageUrl={picture.src}
+          uploaded={picture.uploaded}
+          useGravatar={fields.useGravatar}
+          heading={t.picture}
+          pick={t.pickPicture}
+          remove={t.removePicture}
+          gravatar={t.useGravatar}
+          note={t.pictureNote}
+          choice={t.pictureChoice}
+          notice={notice}
+        />
         <button class="button-primary" type="submit">
           {t.save}
         </button>

@@ -39,7 +39,7 @@
 
 頭の「フォロー」は、作業 C の置き場所(`communityFollowFrame`、`src/communities/follow-frames.ts`)に入れる。戻り先は、開いているタブのパスである。頭には数を出さない(D-51)。
 
-「フォロワー」のタブ(`/@handle/followers`)は、人のフォロワーの一覧と同じ部品(`peopleListBody`、`src/follows/people-pages.ts`)で、フォローの新しい順に、1 ページ 50 人で並べる(F31-AC10)。行のボタンは、その人をフォローするボタンで、同じタブに戻る。タブの横の数(`countCommunityFollowers`、`src/communities/followers-store.ts`)は、一覧と同じ条件で数える。退会した人と停止中の人は、だれにも出さない。見ている人がミュートした人は、その人に出さない。`?page=` が正規の値でないときは 404 にする。
+「フォロワー」のタブ(`/@handle/followers`)は、人のフォロワーの一覧と同じ部品(`peopleListBody`、`src/follows/people-pages.tsx`)で、フォローの新しい順に、1 ページ 50 人で並べる(F31-AC10)。行のボタンは、その人をフォローするボタンで、同じタブに戻る。タブの横の数(`countCommunityFollowers`、`src/communities/followers-store.ts`)は、一覧と同じ条件で数える。退会した人と停止中の人は、だれにも出さない。見ている人がミュートした人は、その人に出さない。`?page=` が正規の値でないときは 404 にする。
 
 ## トップの新着
 
