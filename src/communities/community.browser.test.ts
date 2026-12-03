@@ -110,6 +110,12 @@ test('Given a reader without JavaScript, when navigating from the community list
     expect(
       await logo.evaluate((el) => getComputedStyle(el).backgroundColor),
     ).not.toBe('rgba(0, 0, 0, 0)')
+    const menu = page.locator('details.more-menu').first()
+    await menu.locator('summary').click()
+    expect(await menu.getAttribute('open')).not.toBeNull()
+    expect(
+      await menu.locator('summary').getAttribute('aria-expanded'),
+    ).not.toBe('false')
     for (const suffix of ['slides', 'followers']) {
       await page
         .locator('.profile-tabs a[href="/@kanagawapm/' + suffix + '"]')

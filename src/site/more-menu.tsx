@@ -11,7 +11,7 @@ export function moreMenu(lang: Lang, items: Child) {
   const label = text[lang].more
   return (
     <details class="action-menu more-menu" data-menu="">
-      <summary class="button-icon" aria-label={label} aria-expanded="false">
+      <summary class="button-icon" aria-label={label}>
         <span aria-hidden="true">⋯</span>
       </summary>
       <div class="menu-items">{items}</div>

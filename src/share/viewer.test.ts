@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy, unstable_readConfig } from 'wrangler'
 import server from '../app/routes'
@@ -105,13 +106,13 @@ test('F17-AC16: Given a public deck, When its viewer is opened, Then reporting t
       page,
     )?.[1]
   expect(menu).toMatch(
-    /<summary class="button-icon" aria-label="そのほかの操作" aria-expanded="false">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
+    /<summary class="button-icon" aria-label="そのほかの操作">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
   )
   expect(menu).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
   expect(menu).toContain('通報する')
   // The share menu holds no way to report.
   const share =
-    /<details class="action-menu share-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu share-menu" data-menu[^>]*>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1]
   expect(share).toContain('URL をコピー')
@@ -236,13 +237,13 @@ test('F22-AC46: Given the deck page, When the deck is a draft or public, Then it
   const id = await seedDeployment(db, 'talk')
   const draft = await deckPage()
   expect(draft).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
-  expect(draft).not.toContain('data-copy="share-url"')
+  expect(draft).not.toContain('data-viewer-copy="share-url"')
   expect(draft).toContain('data-deck-frame="share-url"')
   expect(draft).toMatch(/<details\s+class="url-change"/)
   await act({ action: 'publish', deploymentId: id })
   const page = await deckPage()
   expect(page).not.toContain('data-deck-frame="share-url"')
-  expect(page).not.toContain('data-copy="share-url"')
+  expect(page).not.toContain('data-viewer-copy="share-url"')
   expect(page).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
 })
 
@@ -277,6 +278,22 @@ test('F03-AC7: Given a public deck and a link it makes to itself, When its viewe
   )
 })
 
+test('Given the same published version, when the reader opens its viewer twice, then the deferred lists have identical initial markup', async () => {
+  const deployment = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: deployment })
+  async function listsAnchor() {
+    const response = await view('/@owner/talk')
+    expect(response.status).toBe(200)
+    const element = DomUtils.findOne(
+      (node) => node.attribs['data-viewer-lists-url'] !== undefined,
+      parseDocument(await response.text()).children,
+    )
+    expect(element).toBeTruthy()
+    return DomUtils.getOuterHTML(element!)
+  }
+  expect(await listsAnchor()).toBe(await listsAnchor())
+})
+
 test('F03-AC8: Given a public deck, When its viewer is opened, Then under the slides come the title and the actions, the author, the description and the places for citations, in that order', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
@@ -302,7 +319,7 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   const actions = page.slice(order[2], order[3])
   expect(actions.match(/<button\b[^>]*data-fullscreen="deck"/g)).toHaveLength(1)
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
-  expect(actions).toMatch(
+  expect(actions.replace(/<!--[\s\S]*?-->/gu, '')).toMatch(
     /<summary class="button-primary"[^>]*>共有<\/summary>/,
   )
   expect(actions).toContain('aria-label="そのほかの操作"')

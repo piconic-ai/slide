@@ -18,13 +18,9 @@ import { relatedFrameSources } from './x-post'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
-import {
-  viewerSameCommunityFrame,
-  viewerSameEventFrame,
-} from './viewer-recommendations-frame'
+import { ViewerLists } from '@/components/ViewerLists'
+import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
-import { viewerCitations, type ViewerCitations } from './viewer-citations'
-import type { ViewerTalks } from './viewer-talks'
 import { hasSideColumn } from './viewer-side'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
@@ -162,32 +158,35 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
     newer: t.publishNewer,
   }[notice.kind]
   const { publish } = notice
-  return html`<div class="viewer-notice" role="status">
-      <p>${message}</p>
-      <form method="post" action="${publish.action}">
-        <input type="hidden" name="action" value="publish" />
-        <input
-          type="hidden"
-          name="deploymentId"
-          value="${publish.deploymentId}"
-        />
-        <input
-          type="hidden"
-          name="expectedRevision"
-          value="${publish.revision}"
-        />
-        <input type="hidden" name="next" value="viewer" />
-        <button class="button-primary" type="submit" data-once>${label}</button>
-      </form>
-    </div>
-    <div
-      class="viewer-notice viewer-notice-quiet"
-      data-preview-unavailable
-      hidden
-    >
-      <p data-reason="unsupported" hidden>${t.previewUnavailable}</p>
-      <p data-reason="expired" hidden>${t.previewExpired}</p>
-    </div>`
+  return (
+    <>
+      <div class="viewer-notice" role="status">
+        <p>{message}</p>
+        <form method="post" action={publish.action}>
+          <input type="hidden" name="action" value="publish" />
+          <input
+            type="hidden"
+            name="deploymentId"
+            value={publish.deploymentId}
+          />
+          <input
+            type="hidden"
+            name="expectedRevision"
+            value={publish.revision}
+          />
+          <input type="hidden" name="next" value="viewer" />
+          <button class="button-primary" type="submit" data-once="">
+            {label}
+          </button>
+        </form>
+      </div>
+      <OwnerPreview
+        __instanceId="OwnerPreview_viewer"
+        unsupported={t.previewUnavailable}
+        expired={t.previewExpired}
+      />
+    </>
+  )
 }
 
 /** Shown alike for missing, draft and paused decks. */
@@ -290,13 +289,11 @@ type ViewerPageData = {
   /** The author's own page for these slides, for the author alone. */
   editPath: string | null
   author: Readonly<{ name: string | null; avatarUrl: string | null }>
-  citations: ViewerCitations
+  listsVersion: string | null
   /** The deck's related links, in the order they were added. */
   links: readonly ViewerLink[]
   /** The events the slides were presented at, in the order they were added. */
   events: readonly ViewerEvent[]
-  /** The other talks of the first event and of its community. */
-  talks: ViewerTalks
   /** The article under the slides, as this reader may see it; null for none. */
   article: ViewerArticle | null
 }
@@ -360,7 +357,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
           action={launch.action}
           target="deck-frame"
           rel="noreferrer"
-          data-launch=""
+          data-owner-launch=""
           hidden
         >
           <input type="hidden" name="token" value={launch.token} />
@@ -403,9 +400,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const side = hasSideColumn({
     description: view.description,
     links: view.links.length,
-    citations:
-      view.citations.cites.shown.length + view.citations.citedBy.shown.length,
+    citations: 0,
   })
+  const params = new URLSearchParams({ version: view.listsVersion ?? '', lang })
+  if (view.preview || view.articlePreview) params.set('preview', '1')
+  const listsUrl =
+    '/api/viewer-lists/' + handle + '/' + view.slug + '?' + params
   return servicePage(
     context,
     `${name} - @${handle}`,
@@ -442,7 +442,11 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             ''
           )}
           {viewerLinksFrame(view.links, lang)}
-          {viewerCitations(view.citations, lang)}
+          {view.listsVersion && (
+            <ViewerLists __instanceId="ViewerLists_public" url={listsUrl} />
+          )}
+          <div data-reader-lists="cites"></div>
+          <div data-reader-lists="cited-by"></div>
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
@@ -453,8 +457,8 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           {loginPrompt('report', slide, lang)}
         </>
       )}
-      {viewerSameEventFrame(view.talks, lang)}
-      {viewerSameCommunityFrame(view.talks, lang)}
+      <div data-reader-lists="same-event"></div>
+      <div data-reader-lists="same-community"></div>
       {view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}
     </>,
     'wide',

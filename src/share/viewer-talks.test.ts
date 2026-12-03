@@ -1,3 +1,4 @@
+import { followViewerLists } from './viewer-lists-test-support'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -68,20 +69,20 @@ async function talkOf(
   await seedTalkLink(db, { deckId: deck, url, owner: author })
 }
 
-const viewer = async (cookie = '') =>
-  (
-    await (
-      await server.fetch(
-        new Request(`${TEST_ORIGIN}/@owner/talk`, {
-          headers: cookie ? { Cookie: cookie } : {},
+const viewer = async (cookie = '') => {
+  const get = (path: string) =>
+    Promise.resolve(
+      server.fetch(
+        new Request(new URL(path, TEST_ORIGIN), {
+          headers: { Cookie: cookie },
         }),
         env,
-      )
-    ).text()
-  )
-    .replace(/\s+/g, ' ')
-    .replace(/ >/g, '>')
-    .replace(/ </g, '<')
+      ),
+    )
+  const page = await (await get('/@owner/talk')).text()
+  const lists = await followViewerLists(page, get)
+  return lists.replace(/\s+/g, ' ').replace(/ >/g, '>').replace(/ </g, '<')
+}
 
 /** The decks a section links, in order; null when the section is not drawn. */
 function section(page: string, name: 'same-event' | 'same-community') {
