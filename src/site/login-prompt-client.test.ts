@@ -22,6 +22,8 @@ function mounted() {
   }
   const link = new Link()
   const signIn = { focus: vi.fn() }
+  const cancelButton = { focus: vi.fn() }
+  const ownerDocument = { activeElement: signIn }
   const dialog = Object.assign(new EventTarget(), {
     open: false,
     showModal() {
@@ -30,7 +32,8 @@ function mounted() {
     close() {
       this.open = false
     },
-    querySelector: () => signIn,
+    ownerDocument,
+    querySelector: (name: string) => (name === 'a' ? signIn : cancelButton),
     closest: () => main,
   })
   vi.stubGlobal('Element', Link)
@@ -64,6 +67,7 @@ function mounted() {
     link,
     dialog,
     signIn,
+    cancelButton,
     destination,
     session,
     request,
@@ -134,4 +138,39 @@ test('Given a plain profile link, When restored or unmounted, Then its old dialo
   expect(view.link.focus).toHaveBeenCalledTimes(1)
   expect(view.dialog.open).toBe(false)
   expect(view.request().defaultPrevented).toBe(false)
+})
+
+test('Given a sign-in dialog, when Tab moves between its actions, then focus stays in the dialog and other keys retain their default behavior', () => {
+  const view = mounted()
+  view.request()
+  const key = (value: string) =>
+    Object.assign(new Event('keydown', { cancelable: true }), {
+      key: value,
+    }) as KeyboardEvent
+  const arrow = key('ArrowDown')
+  view.session.cycle(arrow)
+  expect(arrow.defaultPrevented).toBe(false)
+  const tab = key('Tab')
+  view.session.cycle(tab)
+  expect(tab.defaultPrevented).toBe(true)
+  expect(view.cancelButton.focus).toHaveBeenCalledOnce()
+  view.dialog.ownerDocument.activeElement = view.cancelButton
+  view.session.cycle(tab)
+  expect(view.signIn.focus).toHaveBeenCalledTimes(2)
+})
+
+test('Given a sign-in dialog, when a press starts or ends inside the panel, then only a full backdrop press closes and restores focus', () => {
+  const view = mounted()
+  view.request()
+  const panel = new EventTarget()
+  view.session.press(panel)
+  view.session.release(view.dialog)
+  view.session.press(view.dialog)
+  view.session.release(panel)
+  view.session.release(view.dialog)
+  expect(view.dialog.open).toBe(true)
+  view.session.press(view.dialog)
+  view.session.release(view.dialog)
+  expect(view.dialog.open).toBe(false)
+  expect(view.link.focus).toHaveBeenCalledOnce()
 })

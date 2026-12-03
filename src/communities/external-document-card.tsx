@@ -1,11 +1,11 @@
 /** @jsxImportSource hono/jsx */
-import type { html } from 'hono/html'
+import type { Child } from 'hono/jsx'
 import { compactCoverLink } from '../site/deck-card'
 import { externalDocumentPath } from './external-document'
 
 export function externalDocumentCard(
   talk: { id: number; title: string; presenter: string; url: string },
-  actions: ReturnType<typeof html> | string = '',
+  actions: Child = '',
   anchor?: string,
 ) {
   return (
