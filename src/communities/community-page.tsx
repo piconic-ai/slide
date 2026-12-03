@@ -205,6 +205,7 @@ type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
 }
 function linkRow(
   event: ShownMeeting,
+  meetingIndex: number,
   returnTo: string,
   contentBase: URL | null,
   lang: Lang,
@@ -232,7 +233,7 @@ function linkRow(
           })}
       </div>
       <ul class="deck-grid" aria-label={t.region(name)}>
-        {shown.map((talk) =>
+        {shown.map((talk, index) =>
           compactDeckCard(
             {
               name: talk.title ?? talk.slug,
@@ -245,6 +246,7 @@ function linkRow(
               authorHref: profilePath(talk.handle),
               avatarUrl: talk.avatarUrl,
             },
+            `community-${meetingIndex}-${index}`,
             talk.removeLink ? (
               <a
                 href={talkActionPath(
@@ -296,7 +298,9 @@ function tabBody(
           {view.links.length === 0 ? (
             <p class="empty">{t.noLinks}</p>
           ) : (
-            view.links.map((link) => linkRow(link, returnTo, contentBase, lang))
+            view.links.map((link, index) =>
+              linkRow(link, index, returnTo, contentBase, lang),
+            )
           )}
           {managedCommunityId !== null && (
             <p class="community-add-unlisted">

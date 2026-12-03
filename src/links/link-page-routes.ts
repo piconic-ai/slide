@@ -1,4 +1,4 @@
-import { componentContent } from '../site/component-content'
+import { componentContent } from '../site/component-content-routes'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
