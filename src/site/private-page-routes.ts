@@ -8,7 +8,7 @@ export async function privatePage(
   c: Context,
   title: string,
   body: HtmlEscapedString | Promise<HtmlEscapedString>,
-  status: 200 | 400 | 401 = 200,
+  status: 200 | 400 | 401 | 404 = 200,
   width: PageWidth = 'wide',
   policy = PAGE_POLICY,
 ) {
