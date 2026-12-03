@@ -1,0 +1,97 @@
+/* The box is the page: wider than the other pages' column. */
+main:has(.article-edit) {
+  max-width: 1152px;
+}
+.page .article-edit form {
+  max-width: none;
+  margin-top: 0;
+}
+/* The row sits 16px under the header's line, as the first row of the
+   slide's page does. */
+.article-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 16px 0;
+}
+/* A notice after an action sits between the top row and the toolbar,
+   16px from each, never against the button above it. */
+.article-edit > .notice-success,
+.article-edit > .notice-danger {
+  margin: 0 0 16px;
+}
+.article-top .back-link {
+  margin-top: 0;
+}
+/* One row above the box and the article beside it: the state on the
+   left, how the box was kept after it, the guide on the right. */
+.article-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 4px;
+}
+.article-state .status-chip {
+  margin: 0 8px 0 0;
+}
+.article-toolbar [hidden] {
+  display: none;
+}
+.article-saved {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.article-guide {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+  font-size: 13px;
+}
+.article-input {
+  max-width: none;
+  height: clamp(620px, 62dvh, 900px);
+  min-height: 320px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.article-pane {
+  display: none;
+}
+/* Wide enough for both: the box on the left, the article as readers
+   read it on the right, kept in view while the box scrolls. */
+@media (min-width: 1100px) {
+  main:has(.article-edit) {
+    max-width: 1480px;
+  }
+  .article-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .article-pane {
+    display: block;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 0 20px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .article-pane .viewer-article {
+    margin-top: 16px;
+  }
+}
+.article-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}

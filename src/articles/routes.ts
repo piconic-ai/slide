@@ -1,3 +1,4 @@
+import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { raw } from 'hono/html'
@@ -11,7 +12,6 @@ import {
   deckTitles,
   homePagePolicy,
   notFoundBody,
-  renderPage,
   signInPrompt,
 } from '../decks/pages'
 import { resolveDeck } from '../decks/store'
@@ -98,11 +98,12 @@ async function showEditor(
     pane: fits ? raw(await renderArticlePane(c, deck, owner, body)) : null,
     notice: input.notice,
   }
-  return renderPage(
+  return privatePage(
     c,
     editTitle(lang),
     editBody(view, lang),
     input.status,
+    'wide',
     homePagePolicy(contentBase),
   )
 }
@@ -111,7 +112,7 @@ articleForms.get('/:deck/article', async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
@@ -120,7 +121,7 @@ articleForms.get('/:deck/article', async (c) => {
   const deck = await resolveDeck(c.env.DB, owner.userId, c.req.param('deck'))
   // Unknown, foreign and deleted decks look the same.
   if (!deck || deck.deleted)
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -277,7 +278,7 @@ async function ownDeck(c: Context<ArticleEnv>, owner: Owner) {
 }
 
 const notFound = (c: Context<ArticleEnv>) =>
-  renderPage(
+  privatePage(
     c,
     deckTitles(langOf(c)).notFoundTitle,
     notFoundBody(langOf(c)),
@@ -313,7 +314,7 @@ const reply = (
   c: Context<ArticleEnv>,
   status: 200 | 400 | 404 | 409,
   data: object,
-) => c.json(data, status, { 'Cache-Control': 'no-store' })
+) => c.json(data, status, { 'Cache-Control': 'private, no-store' })
 
 /**
  * Saves the text as the author types (see `autosaveArticle`): where readers
@@ -372,7 +373,7 @@ articleForms.post(
     const known = revisionOf(form.revision)
     const current = await readArticle(c.env.DB, deck.id)
     const refuse = (reason: 'stale' | 'empty', status: 400 | 409) =>
-      renderPage(
+      privatePage(
         c,
         editTitle(lang),
         refusalBody(deck.slug, reason, lang),
@@ -439,6 +440,6 @@ articleForms.post('/:deck/article/render', csrf(), requireOwner, async (c) => {
   })
   if (typeof form.body !== 'string') return reply(c, 400, { error: 'invalid' })
   if (!checked.ok) return reply(c, 400, { error: checked.reason })
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-store')
   return c.html(await renderArticlePane(c, deck, owner, checked.body))
 })
