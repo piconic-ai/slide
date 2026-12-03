@@ -379,7 +379,7 @@ test('F45-AC18: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a
   expect(manage.split('リンクのページに並びます。')).toHaveLength(4)
   const frame = /data-deck-frame="placed-pages"[\s\S]*?<\/section>/.exec(manage)
   expect(
-    [...frame![0].matchAll(/href="([^"]*)" >([^<]*)</g)].map((m) => [
+    [...frame![0].matchAll(/href="([^"]*)"\s*>([^<]*)</g)].map((m) => [
       m[1],
       m[2],
     ]),
@@ -425,7 +425,7 @@ test.each([
       manage,
     )
     expect(
-      [...frame![0].matchAll(/href="([^"]*)" >([^<]*)</g)].map((m) => [
+      [...frame![0].matchAll(/href="([^"]*)"\s*>([^<]*)</g)].map((m) => [
         m[1],
         m[2],
       ]),
