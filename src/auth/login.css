@@ -14,7 +14,8 @@
 .login-page .field-note {
   margin-top: 6px;
 }
-.login-page form > button {
+.login-page form > button,
+.login-page .signup-consent > button {
   margin-top: 4px;
 }
 .login-page .button-primary:disabled {

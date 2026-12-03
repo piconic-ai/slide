@@ -57,7 +57,7 @@ const now = () => Math.floor(Date.now() / 1000)
 export const loginRoutes = new Hono<{ Bindings: Env }>()
 const noStore: MiddlewareHandler = async (c, next) => {
   await next()
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-store')
   c.header('Referrer-Policy', 'no-referrer')
 }
 for (const path of ['/login', '/login/code', '/welcome', '/welcome/leave'])
