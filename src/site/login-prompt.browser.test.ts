@@ -1,7 +1,7 @@
 import { seedCommunity } from '../communities/test-communities'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Browser, Page } from 'playwright'
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { drizzle } from 'drizzle-orm/d1'
 import { follows } from '../db/schema'
 import { getPlatformProxy } from 'wrangler'
@@ -44,7 +44,10 @@ beforeAll(async () => {
     links: ['https://kanagawapm.connpass.com/'],
     creator: INVITED_ID,
   })
-  browser = await openTestBrowser()
+  const name = process.env.BROWSER ?? 'chromium'
+  const engine = { chromium, firefox, webkit }[name]
+  if (!engine) throw new Error('Unknown browser: ' + name)
+  browser = await openTestBrowser(engine)
 })
 afterAll(async () => {
   await browser?.close()
@@ -56,7 +59,7 @@ const DIALOG = 'dialog.login-prompt[open]'
 
 /** A page of the service answered by the Worker; the writes it sends are kept. */
 async function open(path: string, cookie = '') {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ja-JP' })
   const writes: string[] = []
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -65,6 +68,7 @@ async function open(path: string, cookie = '') {
     if (request.method() !== 'GET')
       writes.push(`${request.method()} ${url.pathname}`)
     const { origin: _origin, ...headers } = await request.allHeaders()
+    headers['accept-language'] = 'ja-JP'
     if (cookie) headers.cookie = cookie
     const response = await server.fetch(
       new Request(url, {
