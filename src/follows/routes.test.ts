@@ -462,7 +462,7 @@ async function viewers(cookie: string) {
         expect(body).not.toMatch(/action="\/follows/)
         expect(body).toContain('data-login-prompt="follow"')
       }
-      return body
+      return body.replace(/bf-s="ViewerLists_[a-z0-9]+"/g, 'bf-s="ViewerLists"')
     }),
   )
 }
