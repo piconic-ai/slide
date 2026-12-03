@@ -16,7 +16,7 @@
 | `viewer-article.ts` | pages | viewer の記事の節(見出しなし) |
 | `routes.ts` | routes | `/my/slides/:deck/article`(表示、保存、公開、取り下げ) |
 
-viewer の記事は `viewerArticleFrame`(`src/share/viewer-article-frame.ts`)が組み立てる。資料管理の「記事」の枠は `articleFrame`(`src/decks/article-frame.ts`)が状態と公開操作のフォームを描く。
+viewer の記事は `viewerArticleFrame`(`src/share/viewer-article-frame.ts`)が組み立てる。資料管理の「記事」の枠は `articleFrame`(`src/decks/article-frame.tsx`)が状態と公開操作のフォームを描く。
 
 ## 保存
 
