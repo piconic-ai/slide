@@ -14,7 +14,7 @@ U00 の CSS 基準測定には [CSS 配信案](frontend-css.md) の3条件を使
 
 ### U02　任命・解除を query / mutation で完結させる
 依存 U01。実行：AccountPicker と権限付与を分けて再利用する。検索 API は既存の絞り込み・上限を守り、検索語の確定時だけ createQuery を起動。createMutation で明示した ID とハンドルを送信し、成功時だけ一覧を更新する。既存の任命エンドポイント・フォーム・MCP と権限判定を共有。入力欄等の専用スタイルと個別の BfScripts ラッパーは呼び元の移行に合わせて整理する。
-証拠：現行 [設計](frontend-migration.md) の操作、同名候補、古い応答、二重任命、解除と同時の書き込み、他コミュニティ、送信失敗を確認。`src/site/account-picker.browser.test.ts`、`src/communities/moderators.test.ts`、部品 IR。管理者追加への再利用は管理者固有の制約もテストする。
+証拠：現行 [設計](frontend-migration.md) の操作、同名候補、古い応答、二重任命、解除と同時の書き込み、他コミュニティ、送信失敗を確認。`src/site/account-picker.browser.test.tsx`、`src/communities/moderators.test.ts`、部品 IR。管理者追加への再利用は管理者固有の制約もテストする。
 
 ### U03　公開 viewer と記事の初回 HTML を JSX 化する
 依存 U01、U02 の後に着手。実行：`src/share/pages.ts`、`src/share/routes.ts`、`src/articles/viewer-article.ts` の公開経路で、記事・共有リンクの主要情報を共通レイアウトから返す。記事は現行 viewer の同じ URL に載せる。作者 HTML の実行、別オリジン、CSP は維持。版下見、非公開、運営停止、外部資料は各経路の契約に合わせる。

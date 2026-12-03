@@ -273,7 +273,7 @@ test('F26-AC17: Given a paragraph of only the article’s own page 3 URL, When t
   const section = sectionOf(await viewer()) ?? ''
   expect(section).toContain('class="article-embed"')
   expect(section).toContain('href="/@owner/talk/3"')
-  expect(section).toContain('data-article-page="3"')
+  expect(section).toContain('data-article-jump="3"')
   expect(section).toContain(
     'class="deck-cover-name" aria-hidden="true">3</span>',
   )
@@ -292,7 +292,7 @@ test('F26-AC19, F26-AC20: Given the URL of a page of another author’s public s
   expect(section).toContain(
     'class="deck-cover-name" aria-hidden="true">Open deck · 5</span>',
   )
-  expect(section).not.toContain('data-article-page')
+  expect(section).not.toContain('data-article-jump')
   const en = sectionOf(await viewer('/@owner/talk', '', 'en')) ?? ''
   expect(en).toContain('“Open deck” by Reader, page 5')
 })

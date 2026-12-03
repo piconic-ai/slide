@@ -1,0 +1,27 @@
+.community-create {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  margin: 40px 0 0;
+  padding: 24px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-block);
+  text-align: center;
+}
+.community-create p {
+  max-width: 40em;
+  margin: 0;
+}
+.community-row.deck-row {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+/* The logo's initial is a picture of the name, not a link's text. */
+.community-row .deck-row-cover {
+  line-height: 0;
+  text-decoration: none;
+}
+.community-row .card-meta {
+  overflow-wrap: anywhere;
+}

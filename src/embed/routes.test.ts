@@ -100,8 +100,16 @@ test('F25-AC1: Given public slides, When the page to frame is opened, Then it fr
   expect(attribute(frame, 'sandbox')).toBe('allow-scripts allow-same-origin')
   expect(page.match(/<iframe\b/g)).toHaveLength(1)
   expect(response.headers.get('Content-Security-Policy')).toBe(
-    `default-src 'none'; frame-src ${origin}; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *`,
+    `default-src 'none'; frame-src ${origin}; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors *`,
   )
+  expect(page).not.toContain('<style')
+  const href = /<link rel="stylesheet" href="([^"]+)"/.exec(page)?.[1]
+  expect(href).toMatch(/^\/components\/assets\/embed\.[a-f0-9]{20}\.css$/)
+  if (!href) throw new Error('Missing embed stylesheet')
+  const sheet = await open(href)
+  expect(sheet.status).toBe(200)
+  expect(sheet.headers.get('content-type')).toContain('text/css')
+  expect(await sheet.text()).toContain('.embed-line')
   expect(response.headers.get('X-Frame-Options')).toBeNull()
   expect(response.headers.get('Cache-Control')).toBe('no-cache, no-transform')
   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
@@ -238,7 +246,7 @@ test('F25-AC5: Given a signed-in reader, the author and a visitor, When each ope
     expect(page).not.toContain(absent)
   // The only script is the one that lets touches reach the slides.
   expect(page.match(/<script\b[^>]*>/g)).toEqual([
-    '<script src="/embed.js" defer>',
+    expect.stringMatching(/^<script src="\/embed\.js" defer(?:="")?>$/),
   ])
   const policy = visitor.headers.get('Content-Security-Policy') ?? ''
   expect(policy).toContain("default-src 'none'")
@@ -254,9 +262,8 @@ test('F25-AC10: Given public slides, When the page to frame is opened at /3, The
     `https://d-${id}.content.example/#3`,
   )
   expect(page).toContain(`<a href="${TEST_ORIGIN}/@owner/talk/3"`)
-  expect(page).toContain(
-    `<link rel="canonical" href="${TEST_ORIGIN}/@owner/talk/3" />`,
-  )
+  const canonical = page.match(/<link rel="canonical"[^>]*>/)?.[0] ?? ''
+  expect(attribute(canonical, 'href')).toBe(TEST_ORIGIN + '/@owner/talk/3')
 })
 
 test.each(['0', '10000', '03', 'abc', '3/', '9999', '1'])(
@@ -552,7 +559,7 @@ test('F25-AC2, F25-AC4, F25-AC5: Given public slides, When opened with t=compact
   ])
     expect(page).not.toContain(absent)
   expect(page.match(/<script\b[^>]*>/g)).toEqual([
-    '<script src="/embed.js" defer>',
+    expect.stringMatching(/^<script src="\/embed\.js" defer(?:="")?>$/),
   ])
   // A signed-in author gets the same page.
   const own = await open('/embed/@owner/talk?t=compact', { Cookie: owner })
