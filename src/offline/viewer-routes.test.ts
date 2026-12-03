@@ -61,9 +61,8 @@ test('F37-AC2, AC15: Given a public deck, When its viewer is opened, Then an emp
 
 test('Given a public deck, When its viewer is opened, Then the shell in the page is one attribute that holds the whole shell, escaped, naming only the version', async () => {
   const page = await (await get('/@owner/talk')).text()
-  const attribute = /<div\s+hidden\s+[^>]*?data-offline-shell="([^"]*)"/.exec(
-    page,
-  )?.[1]
+  const attribute =
+    /<div\s+hidden(?:="")?\s+[^>]*?data-offline-shell="([^"]*)"/.exec(page)?.[1]
   expect(attribute).toBeTruthy()
   const shell = (attribute ?? '')
     .replaceAll('&lt;', '<')

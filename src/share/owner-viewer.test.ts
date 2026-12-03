@@ -169,7 +169,7 @@ test('F02-AC18: Given the form is posted in the frame, When the token is valid, 
   // Not a redirect: the frame moves itself, so the move is its own.
   expect(launched.status).toBe(200)
   expect(await launched.text()).toContain(
-    '<meta http-equiv="refresh" content="0;url=/" />',
+    '<meta http-equiv="refresh" content="0;url=/"',
   )
   expect(launched.headers.get('Content-Security-Policy')).toContain(
     'frame-ancestors https://slide.example',
@@ -298,11 +298,11 @@ test('F02-AC31: Given the newer version asked for in the address, When the viewe
   const page = await (await view(`/@owner/talk?v=${fresh}`, owner)).text()
   expect(page).not.toContain('share-menu')
   expect(page).toContain(
-    '<meta property="og:url" content="https://slide.example/@owner/talk" />',
+    '<meta property="og:url" content="https://slide.example/@owner/talk"',
   )
   const readers = await (await view(`/@owner/talk?v=${fresh}`)).text()
   expect(readers).toContain(
-    '<meta property="og:url" content="https://slide.example/@owner/talk" />',
+    '<meta property="og:url" content="https://slide.example/@owner/talk"',
   )
   expect(readers).toContain('value="https://slide.example/@owner/talk"')
 })
