@@ -39,20 +39,6 @@ export function ViewerAuthorToggle(props: ViewerAuthorToggleProps) {
     session = connectRelationship(link, initial, setView)
   })
   onCleanup(() => session?.dispose())
-  function activate(event: MouseEvent) {
-    if (
-      !session ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return
-    event.preventDefault()
-    void session.change(props.kind, link, props.handle)
-  }
   return (
     <span
       className={isMute ? 'mute-item' : 'viewer-follow-control'}
@@ -77,7 +63,9 @@ export function ViewerAuthorToggle(props: ViewerAuthorToggleProps) {
         aria-busy={view().pending === props.kind ? 'true' : undefined}
         title={active() ? props.releaseName : props.hint}
         aria-label={active() ? props.releaseName : props.label}
-        onClick={activate}
+        onClick={(event: MouseEvent) =>
+          session?.activate(event, props.kind, props.handle)
+        }
       >
         {active() ? (isMute ? props.release : props.status) : props.label}
       </a>

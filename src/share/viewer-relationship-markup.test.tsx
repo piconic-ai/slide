@@ -16,6 +16,21 @@ import type {
 vi.mock('@barefootjs/client', { spy: true })
 afterEach(() => vi.resetAllMocks())
 
+const labels = {
+  follow: {
+    label: 'Follow',
+    status: 'Following',
+    release: 'Unfollow',
+    releaseName: 'Stop following Bob',
+  },
+  mute: {
+    label: 'Mute',
+    status: 'Muted',
+    release: 'Unmute',
+    releaseName: 'Stop muting Bob',
+  },
+} as const
+
 test.each([
   ['follow', 'can-follow', 'Follow', false],
   ['follow', 'following', 'Following', false],
@@ -44,10 +59,7 @@ test.each([
       state,
       handle: 'bob',
       slide: '/@bob/talk/3',
-      label: mute ? 'Mute' : 'Follow',
-      status: mute ? 'Muted' : 'Following',
-      release: mute ? 'Unmute' : 'Unfollow',
-      releaseName: mute ? 'Stop muting Bob' : 'Stop following Bob',
+      ...labels[kind],
       hint: 'Open confirmation for Bob',
     }
     for (const Component of [ViewerAuthorToggle, BuiltToggle]) {

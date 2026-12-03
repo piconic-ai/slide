@@ -122,5 +122,20 @@ export function connectRelationship(
   if (!viewer) return
   const current = sessions.get(viewer) ?? session(viewer, initial)
   sessions.set(viewer, current)
-  return { change: current.change, dispose: current.subscribe(notify) }
+  return {
+    activate(event: MouseEvent, kind: RelationshipAction, handle: string) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return
+      event.preventDefault()
+      return current.change(kind, link, handle)
+    },
+    dispose: current.subscribe(notify),
+  }
 }

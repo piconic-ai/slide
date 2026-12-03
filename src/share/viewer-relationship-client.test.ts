@@ -10,6 +10,14 @@ import {
 
 afterEach(() => vi.unstubAllGlobals())
 
+function primaryPress(changes: Partial<MouseEvent> = {}): MouseEvent {
+  return Object.assign(
+    new Event('click', { cancelable: true }),
+    { button: 0 },
+    changes,
+  ) as MouseEvent
+}
+
 function viewer(state: Relationship = 'can-follow') {
   const slide = '/@bob/talk/3'
   const root = Object.assign(new EventTarget(), {
@@ -47,7 +55,7 @@ function viewer(state: Relationship = 'can-follow') {
     return {
       link,
       visible: () => visible,
-      press: () => connected.change(kind, link, 'bob'),
+      press: (event = primaryPress()) => connected.activate(event, kind, 'bob'),
       dispose: connected.dispose,
     }
   }
@@ -62,11 +70,32 @@ function viewer(state: Relationship = 'can-follow') {
   }
 }
 
+test.each([
+  { button: 1 },
+  { ctrlKey: true },
+  { metaKey: true },
+  { shiftKey: true },
+  { altKey: true },
+  { alreadyHandled: true },
+])(
+  'Given a modified or already handled activation %j, when the reader presses follow, then the native link remains in control',
+  async (modifiers) => {
+    const v = viewer()
+    const event = primaryPress(modifiers as Partial<MouseEvent>)
+    if ('alreadyHandled' in modifiers) event.preventDefault()
+    await v.follow.press(event)
+    expect(v.post).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe('alreadyHandled' in modifiers)
+  },
+)
+
 test('Given two controls in one viewer, when the reader presses both during a follow, then only one POST is sent and both controls show the stored result', async () => {
   const v = viewer()
   const response = Promise.withResolvers<Response>()
   v.post.mockReturnValue(response.promise)
-  const following = v.follow.press()
+  const click = primaryPress()
+  const following = v.follow.press(click)
+  expect(click.defaultPrevented).toBe(true)
   await v.mute.press()
   expect(v.post).toHaveBeenCalledTimes(1)
   const [path, options] = v.post.mock.calls[0]
