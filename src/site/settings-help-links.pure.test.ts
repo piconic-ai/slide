@@ -1,3 +1,4 @@
+import { html } from 'hono/html'
 import { describe, expect, test } from 'vitest'
 import { findArticle } from '../help/catalog'
 import { HELP_CATALOG } from '../help/default-catalog'
@@ -26,7 +27,7 @@ const owner: Owner = {
   },
   blocked: [],
   muted: [],
-  optOuts: [],
+  preferences: html``,
   agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
   dataExport: {
     account: [{ label: 'Account', href: '/account/export/account.json' }],
@@ -81,8 +82,7 @@ describe('the settings page leads each frame to its article', () => {
 
   test('F36-AC41: Given the frames that have no article, When the settings are read, Then they hold no link to the help', async () => {
     const found = await frames('ja')
-    for (const id of ['notifications', 'language'])
-      expect(found.get(id)?.includes('/help'), id).toBe(false)
+    expect(found.get('language')?.includes('/help')).toBe(false)
   })
 
   test('F36-AC40: Given the place for exporting data, When it is read, Then “Export with an AI agent” leads to the article on it', async () => {

@@ -3,19 +3,17 @@ import { exportRefusalBody } from '../exports/export-pages'
 import { LANGS } from '../site/i18n'
 import { loginPage } from './login-pages'
 
-const url = new URL('https://slide.example/login')
-
 const login = async (
   lang: (typeof LANGS)[number],
-  patch: Partial<Parameters<typeof loginPage>[2]> = {},
+  patch: Partial<Parameters<typeof loginPage>[1]> = {},
 ) =>
   String(
-    await loginPage(lang, url, {
+    await loginPage(lang, {
       carry: {},
       mode: 'invitation',
       paused: false,
       ...patch,
-    }),
+    }).body,
   )
 
 describe('the sign-in page leads a refusal to its article', () => {
