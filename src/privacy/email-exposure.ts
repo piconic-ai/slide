@@ -174,7 +174,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The operator’s invitations are kept and looked up by address; it is the one place that writes them.',
   },
   {
-    file: 'src/auth/login-pages.ts',
+    file: 'src/auth/login-pages.tsx',
     touches: ['.email'],
     reason:
       'The sign-in screens show the address the person typed back to them.',
