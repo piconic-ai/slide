@@ -141,3 +141,35 @@ export function submitPicture(input: HTMLInputElement, file: File) {
   if (typeof form.requestSubmit === 'function') form.requestSubmit()
   else form.submit()
 }
+
+/** Only the current selection in a mounted field may submit or report a refusal. */
+export function pictureSelection(
+  limits: PictureLimits,
+  show: (reason: PictureRefusal | null) => void,
+) {
+  let revision = 0
+  const cancel = () => {
+    revision++
+  }
+  async function choose(input: HTMLInputElement) {
+    const selected = input.files?.[0]
+    const current = ++revision
+    show(null)
+    if (!selected) return
+    const active = () => current === revision && input.isConnected
+    try {
+      const prepared = await preparePicture(selected, limits)
+      if (!active()) return
+      if (prepared.file) {
+        submitPicture(input, prepared.file)
+        return
+      }
+      show(prepared.refusal)
+    } catch {
+      if (!active()) return
+      show('cannotShrink')
+    }
+    input.value = ''
+  }
+  return { choose, cancel }
+}

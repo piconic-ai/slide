@@ -8,8 +8,7 @@ import {
 } from '@barefootjs/client'
 import {
   canShrinkPictures,
-  preparePicture,
-  submitPicture,
+  pictureSelection,
   type PictureLimits,
   type PictureRefusal,
 } from '../src/profile/picture-client'
@@ -37,38 +36,16 @@ export function CommunityPictureField(props: {
     const reason = problem()
     return reason ? props.field.errors[reason] : ''
   })
-  let revision = 0
+  const selection = pictureSelection(props.field.limits, setProblem)
   onMount(() => {
     const available = canShrinkPictures()
     setSupported(available)
     if (!available) setProblem('cannotShrink')
   })
-  onCleanup(() => {
-    revision++
-  })
+  onCleanup(selection.cancel)
   const noticeId = 'community-' + props.field.image + '-error'
   const noteId = 'community-' + props.field.image + '-note'
   const form = 'community-' + props.field.image
-  const choose = async (event: Event) => {
-    const input = event.currentTarget as HTMLInputElement
-    const selected = input.files?.[0]
-    const current = ++revision
-    setProblem(null)
-    if (!selected) return
-    try {
-      const prepared = await preparePicture(selected, props.field.limits)
-      if (current !== revision || !input.isConnected) return
-      if (!prepared.refusal) {
-        submitPicture(input, prepared.file)
-        return
-      }
-      setProblem(prepared.refusal)
-    } catch {
-      if (current !== revision || !input.isConnected) return
-      setProblem('cannotShrink')
-    }
-    input.value = ''
-  }
   return (
     <div className="community-picture-field">
       <div className="community-image-row">
@@ -101,7 +78,9 @@ export function CommunityPictureField(props: {
             accept="image/png,image/jpeg,image/webp"
             disabled={!supported()}
             aria-describedby={noteId + ' ' + noticeId}
-            onChange={choose}
+            onChange={(event: Event) =>
+              selection.choose(event.currentTarget as HTMLInputElement)
+            }
           />
         </label>
         {props.field.reset ? (
