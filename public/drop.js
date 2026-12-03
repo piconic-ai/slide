@@ -1,3 +1,4 @@
+// Compatibility entry for documents served before the DropZone island.
 // Makes each place for dropping slides take a file: one dropped on it, or one
 // chosen with its button. The frame is drawn by the server with its button
 // disabled; this script enables it, so where no script runs nothing looks
