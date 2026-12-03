@@ -7,6 +7,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import { mountDisclosureMenus } from '../src/site/disclosure-menus-client'
 import type { Lang } from '../src/site/i18n'
 import type { SessionView } from '../src/site/session-view'
 import { accountText } from '../src/site/account-text'
@@ -30,11 +31,16 @@ export function AccountMenu(props: { lang: Lang }) {
   let dispose: (() => void) | undefined
   onMount(() => {
     setLoginHref(accountLoginPath(location.pathname))
-    dispose = mountAccountMenu(window, read, setView)
+    const stopMenus = mountDisclosureMenus(document, window)
+    const stopSession = mountAccountMenu(window, read, setView)
+    dispose = () => {
+      stopMenus()
+      stopSession()
+    }
   })
   onCleanup(() => dispose?.())
   return (
-    <span className="account" data-account-menu="">
+    <span className="account" data-account-menu="" data-service-menus="">
       {view() && !member() && (
         <a className="sign-in" href={loginHref()}>
           {t.signIn}

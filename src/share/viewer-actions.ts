@@ -149,7 +149,7 @@ const shareMenu = (view: ViewerActionsView, lang: Lang) => {
   const post = postPrefixes(view.title)
   const copy = html`data-copied="${t.copied}" data-copy-status="share-status"`
   return html`<details class="action-menu share-menu" data-menu>
-    <summary class="button-primary" aria-expanded="false">${t.share}</summary>
+    <summary class="button-primary">${t.share}</summary>
     <div class="menu-items">
       <input
         class="text-input"

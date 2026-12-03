@@ -146,7 +146,7 @@ export function profileBlockMenu(
           >${t.blockPerson}</a
         >`
   return html`<details class="action-menu profile-menu" data-menu>
-    <summary class="button-icon" aria-label="${t.more}" aria-expanded="false">
+    <summary class="button-icon" aria-label="${t.more}">
       <span aria-hidden="true">⋯</span>
     </summary>
     <div class="menu-items">${item}</div>
