@@ -8,13 +8,10 @@ const text = messages({
 })
 
 export function moreMenu(lang: Lang, items: Child) {
+  const label = text[lang].more
   return (
     <details class="action-menu more-menu" data-menu="">
-      <summary
-        class="button-icon"
-        aria-label={text[lang].more}
-        aria-expanded="false"
-      >
+      <summary class="button-icon" aria-label={label} aria-expanded="false">
         <span aria-hidden="true">⋯</span>
       </summary>
       <div class="menu-items">{items}</div>

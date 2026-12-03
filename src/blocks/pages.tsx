@@ -1,3 +1,5 @@
+/** @jsxImportSource hono/jsx */
+import { RelationshipSignIn } from '../site/relationship-pages'
 import { html } from 'hono/html'
 import { accountTitles } from '../decks/pages'
 import { initialOf } from '../follows/people'
@@ -61,22 +63,22 @@ export type BlockTarget = Readonly<{
   avatarUrl: string | null
 }>
 
-const person = (target: BlockTarget) =>
-  html`<div class="block-person">
-    <span class="person-face" aria-hidden="true"
-      >${initialOf(target.name ?? target.handle)}${
-        target.avatarUrl ? faceImage(target.avatarUrl) : ''
-      }</span
-    >
-    <span class="person-names">
-      <strong>${target.name ?? `@${target.handle}`}</strong>
-      ${
-        target.name === null
-          ? ''
-          : html`<span class="person-handle">@${target.handle}</span>`
-      }
-    </span>
-  </div>`
+function Person({ target }: { target: BlockTarget }) {
+  return (
+    <div class="block-person">
+      <span class="person-face" aria-hidden="true">
+        {initialOf(target.name ?? target.handle)}
+        {target.avatarUrl ? faceImage(target.avatarUrl) : ''}
+      </span>
+      <span class="person-names">
+        <strong>{target.name ?? `@${target.handle}`}</strong>
+        {target.name !== null && (
+          <span class="person-handle">@{target.handle}</span>
+        )}
+      </span>
+    </div>
+  )
+}
 
 /**
  * Asks whether to block `target`: what blocking does, then the button and
@@ -85,38 +87,48 @@ const person = (target: BlockTarget) =>
 export function blockFormBody(target: BlockTarget, back: string, lang: Lang) {
   const t = text[lang]
   const name = target.name ?? `@${target.handle}`
-  return html`<div class="block-confirm">
-    <h1>${t.heading(name)}</h1>
-    ${person(target)}
-    <h2>${t.effectsHeading}</h2>
-    <ul>
-      ${t.effects(name).map((effect) => html`<li>${effect}</li>`)}
-    </ul>
-    <div class="block-actions">
-      <form method="post" action="/blocks">
-        <input type="hidden" name="handle" value="${target.handle}" />
-        <input type="hidden" name="slide" value="${back}" />
-        <button class="button-primary" type="submit">${t.submit}</button>
-      </form>
-      <a class="button-secondary" href="${back}">${t.cancel}</a>
+  return (
+    <div class="block-confirm">
+      <h1>{t.heading(name)}</h1>
+      <Person target={target} />
+      <h2>{t.effectsHeading}</h2>
+      <ul>
+        {t.effects(name).map((effect) => (
+          <li>{effect}</li>
+        ))}
+      </ul>
+      <div class="block-actions">
+        <form method="post" action="/blocks">
+          <input type="hidden" name="handle" value={target.handle} />
+          <input type="hidden" name="slide" value={back} />
+          <button class="button-primary" type="submit">
+            {t.submit}
+          </button>
+        </form>
+        <a class="button-secondary" href={back}>
+          {t.cancel}
+        </a>
+      </div>
+      <p class="field-note">{t.note}</p>
+      <p class="field-note">
+        {helpArticleLink('safety', 'block-user', t.help)}
+      </p>
     </div>
-    <p class="field-note">${t.note}</p>
-    <p class="field-note">${helpArticleLink('safety', 'block-user', t.help)}</p>
-  </div>`
+  )
 }
 
 export function blockSignInBody(back: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="block-confirm">
-    <h1>${t.title}</h1>
-    <p>${t.signIn}</p>
-    <p>
-      <a class="button-primary" href="/login?to=${encodeURIComponent(back)}"
-        >${accountTitles(lang).signInLink}</a
-      >
-    </p>
-    <p><a class="button-secondary" href="${back}">${t.back}</a></p>
-  </div>`
+  return (
+    <RelationshipSignIn
+      class="block-confirm"
+      heading={t.title}
+      explanation={t.signIn}
+      back={back}
+      signIn={accountTitles(lang).signInLink}
+      backLabel={t.back}
+    />
+  )
 }
 
 /**
