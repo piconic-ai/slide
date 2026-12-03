@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | `src/help/aims.ts` | 純粋 | 8 つの狙いの順と、名前と 1 行の説明 |
 | `src/help/article.ts` | 純粋 | 記事の型(`Article`)と `defineArticle` |
-| `src/help/articles/<狙い>/<記事>.ts` | 純粋 | 1 記事。日本語と英語 |
+| `src/help/articles/<狙い>/<記事>.tsx` | 純粋 | 1 記事。日本語と英語 |
 | `src/help/registry.generated.ts` | 純粋(生成) | 記事のファイルの一覧。手で編集しない |
 | `src/help/catalog.ts` | 純粋 | 一覧の並び、検索、関係する記事、登録の誤りの検査 |
 | `src/help/default-catalog.ts` | 純粋 | 生成した一覧から作る実際の目録 |
@@ -29,15 +29,16 @@
 
 ## 記事の持ち方
 
-1 記事は `src/help/articles/<狙い>/<記事>.ts` で、`defineArticle` の結果を `export default` する。狙いと記事の名前は、ディレクトリとファイルの名前である。URL は `/help/<狙い>/<記事>` で、どの表にも書かない。
+1 記事は `src/help/articles/<狙い>/<記事>.tsx` で、`defineArticle` の結果を `export default` する。狙いと記事の名前は、ディレクトリとファイルの名前である。URL は `/help/<狙い>/<記事>` で、どの表にも書かない。
 
-```ts
+```tsx
+/** @jsxImportSource hono/jsx */
 export default defineArticle({
   order: 10,                       // 一覧の並び。同じなら記事の名前の順
   form: 'howto',                   // 'howto' は番号つきの手順(<ol>)を持つ。'reference' は一覧や決まりで答える
   related: ['start/code-not-arrived'], // 関係する記事。3 つまで
-  ja: { title: '…', lead: () => html`…`, body: (n) => html`…` },
-  en: { title: '…', lead: () => html`…`, body: (n) => html`…` },
+  ja: { title: '…', lead: () => <>…</>, body: () => <p>…</p> },
+  en: { title: '…', lead: () => <>…</>, body: () => <p>…</p> },
 })
 ```
 
@@ -84,7 +85,7 @@ export default defineArticle({
 
 記事の一覧は、記事のファイルから作る。Worker は wrangler(esbuild 0.25.12)で束ねる。esbuild は Vite の `import.meta.glob` を展開せず、呼び出しをそのまま残すので、実行時に失敗する。2026-11-26 に、`import.meta.glob("./a/*.ts", { eager: true })` をこの esbuild で束ねて、そのまま出力されることを確かめた(Vite の機能: <https://vite.dev/guide/features#glob-import>)。そこで、ディレクトリを数える小さなスクリプトで一覧を書く。
 
-- `scripts/help-registry.mjs` が `src/help/articles/<狙い>/<記事>.ts` を数え、`src/help/registry.generated.ts` を書く。
+- `scripts/help-registry.mjs` が `src/help/articles/<狙い>/<記事>.tsx` を数え、`src/help/registry.generated.ts` を書く。
 - 記事を足す人は、ファイルを置いて `pnpm help:registry` を実行する(または `pnpm build`、`pnpm dev`、`pnpm deploy`。どれも先頭でこのスクリプトを実行する)。表を手で直さない。
 - 一覧がファイルの実際とずれていると、`scripts/help-registry.test.mjs` が落ちる。直し方は `pnpm help:registry` で、メッセージにも書いてある。
 - 一覧は 1 行 1 記事で、並びは名前の順。別々の記事を足す 2 つのブランチは、たいてい衝突せずに取り込める。衝突したら、`pnpm help:registry` で書き直す。
@@ -215,7 +216,7 @@ URL も内容も変えない。`src/site/help-bot-page.ts` はそのままで、
 
 ## 作業 H2 が記事を足すとき
 
-1. `src/help/articles/<狙い>/<記事>.ts` を作る。形は、同じ狙いの記事(たとえば `start/sign-in.ts`)をまねる。
+1. `src/help/articles/<狙い>/<記事>.tsx` を作る。形は、同じ狙いの記事(たとえば `start/sign-in.tsx`)をまねる。
 2. `pnpm help:registry` を実行し、`src/help/registry.generated.ts` の変更を commit に含める。
 3. 日本語と英語の `title`、`lead`、`body` を書く。上限の数字は `helpNumbers()` に足して `n` から差し込む。
 4. `pnpm test:pure src/help/articles.pure.test.ts src/help/catalog.pure.test.ts` を実行する。形の誤り(最初の 1 文が 2 文、`howto` に `<ol>` が無い、関係する記事が存在しない、英語に日本語が混じる、など)が出る。

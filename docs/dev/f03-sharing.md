@@ -299,7 +299,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 - 想定する脅威を特定できない。
 - 見張れるのは、読者より多くを把握できる運営である。
 
-外部と通信できること、通信先に IP アドレスと開いたことが伝わること、枠の中で入力した内容も送れることは、ヘルプの記事「知らない人のスライドを安全に開く」(`/help/safety/external-access`、`src/help/articles/safety/external-access.ts`。ヘルプ全体の作りは[ヘルプ](#ヘルプ)を参照)に書く。問題のあるスライドには、[通報 #134](https://github.com/piconic-ai/slide/issues/134) と [運営による非表示 #135](https://github.com/piconic-ai/slide/issues/135) で対応する。
+外部と通信できること、通信先に IP アドレスと開いたことが伝わること、枠の中で入力した内容も送れることは、ヘルプの記事「知らない人のスライドを安全に開く」(`/help/safety/external-access`、`src/help/articles/safety/external-access.tsx`。ヘルプ全体の作りは[ヘルプ](#ヘルプ)を参照)に書く。問題のあるスライドには、[通報 #134](https://github.com/piconic-ai/slide/issues/134) と [運営による非表示 #135](https://github.com/piconic-ai/slide/issues/135) で対応する。
 
 ## 表紙の画像
 
@@ -407,7 +407,7 @@ viewer(`src/share/routes.ts`)が `og:image` に出す画像は、`src/share/cove
 | イベントの発表 | [イベントの発表の実装設計](f29-event-talks.md) |
 | コミュニティ | [コミュニティの実装設計](f30-communities.md)、`src/communities/` の上限の定数、`src/handles/hold.ts` の `HANDLE_HOLD_SECONDS` |
 | ブロック | [ブロックの実装設計](f32-block.md) |
-| 安全について | 「知らない人のスライドを安全に開く」の記事(`src/help/articles/safety/external-access.ts`)。中身は変えていない |
+| 安全について | 「知らない人のスライドを安全に開く」の記事(`src/help/articles/safety/external-access.tsx`)。中身は変えていない |
 | 規約、プライバシー | `/terms`、`/privacy` へのリンクだけを置く記事。本文は、ここでは持たない |
 
 - 上限と、ページ番号の範囲は、手で書かずに、実装の定数から本文に入れる(`src/help/numbers.ts` の `helpNumbers`)。定数が変わると、ヘルプも変わる。ブラウザが送る前に断る `VERSION_LIMITS` と、サービスの既定の上限が食い違わないことは、`src/help/moved-content.pure.test.ts` が確かめる。
