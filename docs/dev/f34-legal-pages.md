@@ -17,7 +17,7 @@
 | `src/legal/document-pages.ts` | pages | 文面を 1 ページに描く。文面の中身は知らない |
 | `src/site/legal-pages.ts` | pages | 経路ごとに、描くページを選ぶ。お問い合わせ(`/contact`)もここ |
 | `src/site/indexing.ts` | 純粋 | 検索に載せる path の判定。文面の一覧から、施行日の入った文面の path を加える |
-| `src/site/footer.ts` | 純粋 | フッター(運営者の名前は出さない。F34-AC29) |
+| `src/site/footer.tsx` | 純粋 | フッター(運営者の名前は出さない。F34-AC29) |
 | `src/legal/test-texts.ts` | テスト用 | 施行日の有無や決まっていない値を選べる、テスト用の文面 |
 
 ページを描く側は、文面の言葉を持たない。文面を差し替えても、変えるのは `texts/` と `handed-over/` の 2 つのファイルだけである。

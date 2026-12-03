@@ -495,7 +495,7 @@ test('F03-AC55: Given a visitor who is not signed in, When they press the way in
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help`)
     await mark(page)
-    const link = page.locator('.site-header [data-account] a.sign-in')
+    const link = page.locator('.site-header .account a.sign-in')
     await link.waitFor({ state: 'visible', ...SETTLE })
     const asked = page.waitForRequest((request) =>
       request.url().includes('/login'),
@@ -518,7 +518,7 @@ test('F03-AC55: Given a signed-in author, When they sign out, Then the page is l
       .poll(() => page.evaluate(() => (window as Marked).__page), SETTLE)
       .toBeUndefined()
     await page
-      .locator('.site-header [data-account] a.sign-in')
+      .locator('.site-header .account a.sign-in')
       .waitFor({ state: 'visible', ...SETTLE })
   })
 }, 30000)
