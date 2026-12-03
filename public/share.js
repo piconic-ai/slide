@@ -1267,7 +1267,8 @@ for (const bind of [
 ])
   window.slidePage.onMount(bind)
 
-// A compact card uses page images so the cover stays one navigation target.
+// Previously served documents use data-slide-preview. New cards own their
+// pointer handlers in CompactSlideCover and do not emit this attribute.
 let previewCard = null
 let wantedPreview = null
 function clearSlidePreview() {

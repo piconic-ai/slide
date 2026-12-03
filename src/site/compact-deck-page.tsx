@@ -1,11 +1,11 @@
+/** @jsxImportSource hono/jsx */
+import { compactCoverLink } from './deck-card'
 import { faceImage } from '../profile/face'
 import { coverUrl } from '../share/cover'
 import { profilePath, sharePath } from '../share/path'
 import type { EventTalk } from '../links/link-page-store'
 import { pageShotPath } from '../covers/shot'
-import { CompactSlideCover } from '../../components/CompactSlideCover'
-import { jsx } from 'hono/jsx'
-import { html } from 'hono/html'
+import { CompactSlideCover } from '@/components/CompactSlideCover'
 import type { HtmlEscapedString } from 'hono/utils/html'
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>
@@ -22,24 +22,32 @@ export function compactDeckCard(
   }>,
   action: Html | string = '',
 ) {
-  return html`<li class="deck-card">
-    ${jsx(CompactSlideCover, {
-      href: deck.href,
-      name: deck.name,
-      coverUrl: deck.coverUrl,
-      previewPages: deck.coverUrl
-        ? [1, 2, 3].map((page) => pageShotPath(deck.deploymentId, page))
-        : undefined,
-    })}
-    <p class="card-meta">
-      <a class="card-author" href="${deck.authorHref}"
-        ><span class="card-author-face" aria-hidden="true"
-          >${deck.handle.charAt(0).toUpperCase()}${faceImage(deck.avatarUrl)}</span
-        >@${deck.handle}</a
-      >
-      ${action}
-    </p>
-  </li>`
+  return (
+    <li class="deck-card">
+      {deck.coverUrl ? (
+        <CompactSlideCover
+          href={deck.href}
+          name={deck.name}
+          coverUrl={deck.coverUrl}
+          previewPages={[1, 2, 3].map((page) =>
+            pageShotPath(deck.deploymentId, page),
+          )}
+        />
+      ) : (
+        compactCoverLink(deck.name, deck.href, null)
+      )}
+      <p class="card-meta">
+        <a class="card-author" href={deck.authorHref}>
+          <span class="card-author-face" aria-hidden="true">
+            {deck.handle.charAt(0).toUpperCase()}
+            {faceImage(deck.avatarUrl)}
+          </span>
+          @{deck.handle}
+        </a>
+        {action}
+      </p>
+    </li>
+  )
 }
 
 export const compactDeckOf = (talk: EventTalk, contentBase: URL | null) => ({
