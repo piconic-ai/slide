@@ -13,7 +13,7 @@ test('F17-AC19: Given service assets, when their route is installed, only the pu
   ])
   expect(config.workers_dev).toBe(false)
   expect(config.preview_urls).toBe(false)
-  expect(config.main).toMatch(/src\/service-assets\/worker\.ts$/u)
+  expect(config.main).toMatch(/src\/service-assets\/routes\.ts$/u)
   expect(config.r2_buckets).toEqual([
     { binding: 'ARCHIVE', bucket_name: 'slide-service-asset-archive' },
   ])
