@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { dayFormats } from '../share/dates'
-import { copyRow } from './copy-row'
+import { CopyField } from '@/components/CopyField'
 import { messages, type Lang } from './i18n'
 import { frameHelpLink } from '../help/frame-links'
 
@@ -10,6 +10,8 @@ const text = messages({
     intro:
       'MCP に対応した AI エージェントにこの URL を登録すると、会話の中からスライドを置けます。置かれたスライドは、公開するまで自分だけが見られます。',
     url: 'MCP サーバーの URL',
+    copy: 'コピー',
+    copied: 'コピーしました',
     connected: '接続済みのエージェント',
     none: '接続済みのエージェントはありません。',
     connectedOn: (day: string) => `接続した日: ${day}`,
@@ -25,6 +27,8 @@ const text = messages({
     intro:
       'Register this URL with an AI agent that supports MCP, and it can put slides up from your conversation. Slides put up this way are visible only to you until you publish them.',
     url: 'MCP server URL',
+    copy: 'Copy',
+    copied: 'Copied',
     connected: 'Connected agents',
     none: 'No agent is connected.',
     connectedOn: (day: string) => `Connected: ${day}`,
@@ -65,7 +69,13 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
       <p>{t.intro}</p>
       {frameHelpLink('settings-agents', lang)}
       <label for="mcp-url">{t.url}</label>
-      {copyRow({ id: 'mcp-url', value: view.mcpUrl }, lang)}{' '}
+      <CopyField
+        __instanceId="CopyField_mcp"
+        id="mcp-url"
+        value={view.mcpUrl}
+        label={t.copy}
+        copied={t.copied}
+      />
       {view.connections.length === 0 ? (
         <p>{t.none}</p>
       ) : (
