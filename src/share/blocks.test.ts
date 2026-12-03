@@ -1,3 +1,4 @@
+import { followViewerLists } from './viewer-lists-test-support'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -101,7 +102,8 @@ async function following(cookie: string) {
 
 /** The cards and the overflow count of one of the viewer's reader lists. */
 async function readerList(cookie: string, name: 'cites' | 'cited-by') {
-  const page = await (await get('/@alice/main', cookie)).text()
+  const initial = await (await get('/@alice/main', cookie)).text()
+  const page = await followViewerLists(initial, (url) => get(url, cookie))
   const list =
     new RegExp(
       `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div data-reader-lists|</main>)`,

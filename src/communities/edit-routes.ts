@@ -1,5 +1,4 @@
 import { Hono, type Context } from 'hono'
-import { html } from 'hono/html'
 import { csrf } from 'hono/csrf'
 import { checkHandle } from '../auth/handle-rules'
 import { currentOwner } from '../auth/owner-middleware'
@@ -26,7 +25,6 @@ import {
 import { adminNoticeOf, type AdminNotice } from './admin-notice'
 import { listCommunityModerators } from './moderator-store'
 import { moderatorsPanel } from './moderator-page'
-import { adminsPanel, deletePanel } from './admin-page'
 import {
   addCommunityAdmin,
   deleteCommunity,
@@ -102,12 +100,6 @@ const editPage = async <E extends AppEnv>(
     listCommunityAdmins(c.env.DB, input.community.id),
     listCommunityModerators(c.env.DB, input.community.id),
   ])
-  const below = html`${adminsPanel(
-    { community: input.community, admins, viewer: input.viewer },
-    lang,
-  )}
-  ${moderatorsPanel(input.community.id, moderators, c.req.query('notice'), lang, c)}
-  ${deletePanel(input.community, lang)}`
   c.header('Cache-Control', 'private, no-store')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
@@ -121,7 +113,20 @@ const editPage = async <E extends AppEnv>(
     await servicePage(
       c,
       editPageTitle(lang),
-      editPageBody({ ...input, below }, lang),
+      editPageBody(
+        {
+          ...input,
+          admins,
+          moderators: moderatorsPanel(
+            input.community.id,
+            moderators,
+            c.req.query('notice'),
+            lang,
+            c,
+          ),
+        },
+        lang,
+      ),
       'narrow',
     ),
     status,
