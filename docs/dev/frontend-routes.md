@@ -5,7 +5,7 @@
 | 経路 | 利用者・表示条件 | 現在の描画・操作 | 移行先 | 検証 |
 | --- | --- | --- | --- | --- |
 | / | 匿名、会員、保守告知、ja/en。言語別 SSG に閲覧者情報を合成 | home-routes、HomeTabs、HomeTimeline、固定 style を埋め込み | U06〜U09。先頭最大2件を SSR し、匿名 HTML のみ共有 | src/site/home-routes.test.ts、src/site/home-timeline.browser.test.ts |
-| /@コミュニティ/edit | 管理者は編集、その他は 404。保存時には入力エラー・競合も表示 | handle-routes → showCommunityEdit → editPageBody、管理者・モデレーターパネル、AccountPicker | U01・U02。共通 CSS、管理者認可後の JSX、選択・任命・解除 | src/communities/edit.test.ts、src/site/account-picker.browser.test.ts |
+| /@コミュニティ/edit | 管理者は編集、その他は 404。保存時には入力エラー・競合も表示 | handle-routes → showCommunityEdit → editPageBody、管理者・モデレーターパネル、AccountPicker | U01・U02。共通 CSS、管理者認可後の JSX、選択・任命・解除 | src/communities/edit.test.ts、src/site/account-picker.browser.test.tsx |
 | /help | 保守中も利用可能。登録方式と言語で記事集合が変わる | helpEntryPage、検索フォーム | U10・U11。固定部分をビルドし、設定・言語を入口で選択 | src/help/routes.test.ts |
 | /help?q=検索語 | 空の検索は入口、有効な検索語は結果ページ。結果に noindex | helpSearchPage、検索結果と該当なし表示 | U11。検索語と結果に応じて描画 | src/help/help.browser.test.ts |
 | /help/bot | Bot の説明。目的別ページより先に照合 | helpBotPage、専用 CSP | U10・U11。固有 URL とポリシーを維持 | src/help/routes.test.ts |
