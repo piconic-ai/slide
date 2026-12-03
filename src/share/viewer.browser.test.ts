@@ -783,6 +783,10 @@ test('Given a viewer whose script loads late, When the reader turns a page meanw
         })
         return pages
       })
+      const frame = await (await deck.elementHandle())?.contentFrame()
+      await frame?.waitForFunction(
+        () => document.readyState === 'complete' && location.hash === '#2',
+      )
       await deck.contentFrame().locator('#hash').click()
       await expect
         .poll(() => reports.evaluate((pages) => pages.has(3)))
