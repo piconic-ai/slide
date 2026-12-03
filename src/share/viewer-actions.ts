@@ -3,7 +3,7 @@ import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
 import { copyLabel } from '../site/copy-row'
 import { messages, type Lang } from '../site/i18n'
-import { loginPrompt, loginPromptTrigger } from '../site/login-prompt'
+import { loginPromptTrigger } from '../site/login-prompt-text'
 import { postPrefixes, postUrl } from './share-links'
 
 const text = messages({
@@ -264,10 +264,5 @@ export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
       ${t.fullscreen}
     </button>
     ${view.preview ? '' : html`${shareMenu(view, lang)} ${viewerMoreMenu(view, lang)}`}
-    ${
-      view.controls === 'signed-out' && !view.preview
-        ? html`${loginPrompt('mute', view.slide, lang)}${loginPrompt('report', view.slide, lang)}`
-        : ''
-    }
   </div>`
 }

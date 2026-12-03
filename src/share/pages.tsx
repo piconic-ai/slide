@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
 import { html } from 'hono/html'
@@ -445,6 +446,13 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
+      {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
+      {controls === 'signed-out' && launch === null && (
+        <>
+          {loginPrompt('mute', slide, lang)}
+          {loginPrompt('report', slide, lang)}
+        </>
+      )}
       {viewerSameEventFrame(view.talks, lang)}
       {viewerSameCommunityFrame(view.talks, lang)}
       {view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}

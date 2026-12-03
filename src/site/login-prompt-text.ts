@@ -1,10 +1,10 @@
 import { html } from 'hono/html'
-import { messages, type Lang } from './i18n'
+import { messages } from './i18n'
 
 /** The actions that ask a reader who is not signed in to sign in first. */
 export type LoginPromptKind = 'follow' | 'follow-community' | 'mute' | 'report'
 
-const text = messages({
+export const loginPromptText = messages({
   ja: {
     follow: {
       title: 'フォローするには、ログインしてください',
@@ -47,45 +47,6 @@ const text = messages({
   },
 })
 
-/**
- * The attributes that make a link or a button open the prompt of `kind`.
- * /share.js listens for them; without scripts the link it sits on is
- * followed, to the page that asks for the sign-in.
- */
+/** With scripts disabled the trigger follows its ordinary confirmation link. */
 export const loginPromptTrigger = (kind: LoginPromptKind) =>
   html`data-login-prompt="${kind}" aria-haspopup="dialog"`
-
-/**
- * What the prompt of `kind` says and where it leads, kept inert in the page
- * until /share.js opens a copy of it. `to` is the share path the reader
- * returns to after signing in; /login accepts nothing else.
- */
-export const loginPrompt = (kind: LoginPromptKind, to: string, lang: Lang) => {
-  const t = text[lang]
-  const id = `login-prompt-${kind}`
-  return html`<template data-login-prompt-for="${kind}">
-    <div
-      class="login-prompt"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="${id}-title"
-    >
-      <div class="login-prompt-panel">
-        <h2 id="${id}-title">${t[kind].title}</h2>
-        <p>${t[kind].body}</p>
-        <div class="login-prompt-actions">
-          <a class="button-primary" href="/login?to=${encodeURIComponent(to)}"
-            >${t.continue}</a
-          >
-          <button
-            type="button"
-            class="button-secondary"
-            data-login-prompt-close
-          >
-            ${t.close}
-          </button>
-        </div>
-      </div>
-    </div>
-  </template>`
-}
