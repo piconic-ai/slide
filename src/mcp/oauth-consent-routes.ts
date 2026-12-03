@@ -1,9 +1,10 @@
+import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { csrf } from 'hono/csrf'
 import type { Owner } from '../auth/owner-session'
 import { currentOwner } from '../auth/owner-middleware'
-import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
+import { accountTitles, signInPrompt } from '../decks/pages'
 import { langOf } from '../site/lang'
 import { withinLimit } from '../site/rate-limit'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
@@ -57,12 +58,11 @@ const now = () => Math.floor(Date.now() / 1000)
 export const oauthConsentRoutes = new Hono<{ Bindings: Env }>()
 
 const failed = (c: C, failure: ConsentFailure) =>
-  renderPage(
+  privatePage(
     c,
     consentFailedTitle(langOf(c)),
     consentFailureBody(failure, langOf(c)),
     400,
-    undefined,
     'narrow',
   )
 
@@ -147,13 +147,13 @@ function consentPage(
   previous: PreviousGrant | null,
 ) {
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     consentTitle(lang),
     consentBody(request, previous, owner.login, lang),
     200,
-    consentPolicy(request.redirectUri),
     'narrow',
+    consentPolicy(request.redirectUri),
   )
 }
 
@@ -176,7 +176,7 @@ oauthConsentRoutes.post(AUTHORIZE_PATH, csrf(), async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
