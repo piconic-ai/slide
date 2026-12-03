@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { Hono } from 'hono'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import {
   afterAll,
@@ -23,7 +24,6 @@ const marp = await readFile(
   'scripts/fixtures/tools/marp/dist/index.html',
   'utf8',
 )
-const script = await readFile('public/external-viewer.js', 'utf8')
 let browser: Browser
 let page: Page
 
@@ -61,19 +61,25 @@ async function open(
     playerUrl,
   }
   const policy = externalViewerPolicy(view)
-  await page.route(service + '/reader', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      headers: { 'Content-Security-Policy': policy },
-      body: externalViewerPage(view, lang).toString(),
+  const reader = new Hono().get('/reader', (c) =>
+    c.html(externalViewerPage(c, view, lang), 200, {
+      'Content-Security-Policy': policy,
     }),
   )
-  await page.route(service + '/external-viewer.js', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: script,
-    }),
-  )
+  await page.route(service + '/reader', async (route) => {
+    const response = await reader.request(route.request().url())
+    await route.fulfill({
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    })
+  })
+  await page.route(service + '/components/assets/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    await route.fulfill({
+      contentType: path.endsWith('.css') ? 'text/css' : 'text/javascript',
+      body: await readFile('public' + path),
+    })
+  })
   await page.goto(service + '/reader')
 }
 
@@ -346,5 +352,34 @@ test('Given a source whose destination cannot be framed, When opening the viewer
   expect(externalViewerPolicy({ sourceUrl: null, playerUrl: null })).toContain(
     "frame-src 'none'",
   )
-  expect(requests).toEqual([service + '/reader'])
+  expect(requests).toEqual([
+    service + '/reader',
+    expect.stringMatching(
+      /\/components\/assets\/external-viewer\.[a-f0-9]+\.css$/,
+    ),
+  ])
+})
+
+test('F46-AC31: Given scripts are disabled, When a provider player opens, Then its initial frame and the original link work without request buttons', async () => {
+  await page.context().close()
+  page = await browser.newPage({ javaScriptEnabled: false })
+  const fetched: string[] = []
+  await page.route(player, async (route) => {
+    fetched.push(route.request().url())
+    await route.fulfill({
+      contentType: 'text/html',
+      body: '<title>Provider</title><p>Provider slide</p>',
+    })
+  })
+  await open(provider + '/document', player)
+  expect(await page.frameLocator('iframe').locator('p').innerText()).toBe(
+    'Provider slide',
+  )
+  expect(
+    await page
+      .getByRole('link', { name: 'Open original' })
+      .getAttribute('href'),
+  ).toBe(provider + '/document')
+  expect(await page.getByRole('button').count()).toBe(0)
+  expect(fetched).toEqual([player])
 })

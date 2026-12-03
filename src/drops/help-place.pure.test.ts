@@ -36,6 +36,7 @@ describe('the article that explains why files were not put up', () => {
 
   test.each([
     ['sign_in', 'drop-sign-in'],
+    ['sign_in_invitation', 'drop-sign-in'],
     ['deck_limit', 'drop-limit'],
     ['limit', 'drop-limit'],
     ['invalid', 'drop-files'],
