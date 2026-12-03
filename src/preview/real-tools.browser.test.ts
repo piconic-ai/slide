@@ -251,6 +251,9 @@ async function serve(route: Route) {
   const url = new URL(request.url())
   if (!isServed(url)) return route.abort()
   const headers = await request.allHeaders()
+  // Pass built modules through Miniflare's local asset proxy.
+  if (url.origin === TEST_ORIGIN && request.resourceType() === 'script')
+    delete headers.origin
   if (request.isNavigationRequest() && request.frame().parentFrame())
     headers['sec-fetch-dest'] ??= 'iframe'
   const response = await server.fetch(
