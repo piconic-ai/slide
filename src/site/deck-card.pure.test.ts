@@ -9,7 +9,9 @@ test('F03-AC10: Given a deck with a cover image, When its cover is drawn, Then t
   const image = cover.indexOf('<img')
   expect(name).toBeGreaterThan(-1)
   expect(image).toBeGreaterThan(name)
-  expect(cover).toMatch(/<img\s+data-cover\s+src="\/covers\/a\.jpg"\s+alt=""/)
+  expect(cover).toMatch(
+    /<img\s+data-cover(?:="")?\s+src="\/covers\/a\.jpg"\s+alt=""/,
+  )
   // The page policy runs no inline handler; /share.js hides a failed image.
   expect(cover).not.toContain('onerror')
 })
@@ -31,7 +33,10 @@ test.each([
     const card = String(
       await deckCard({ name, href: '/@a/b', coverUrl: '/covers/a.jpg' }),
     )
-    expect(card.split(`>${escaped}</span>`).length).toBe(3)
+    expect(card).toContain(
+      `<span class="deck-cover-name" aria-hidden="true">${escaped}</span>`,
+    )
+    expect(card).toContain(`<span class="deck-name">${escaped}</span>`)
     expect(card).toContain('<a class="card-title" href="/@a/b">')
     expect(card).not.toContain('class="card-meta"')
   },

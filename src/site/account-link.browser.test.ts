@@ -22,12 +22,12 @@ afterAll(async () => {
 // Other browser tests run at the same time.
 const SETTLE = { timeout: 10000 }
 
-const ICON = '.site-header [data-account] summary.avatar'
+const ICON = '.site-header .account summary.avatar'
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
-const ITEMS = '.site-header [data-account] .menu-items'
+const ITEMS = '.site-header .account .menu-items'
 
 /**
  * A page of the service, with its requests answered by the Worker. The
@@ -109,7 +109,7 @@ test.each([
   'F28-AC31 F30-AC63: Given a visitor who is not signed in, When %s opens, Then the header’s way in leads to the login page, with the page to come back to where one is accepted, the communities run are not shown, and the page allows the request',
   async (path, href) => {
     const { page, errors } = await open(path)
-    const link = page.locator('.site-header [data-account] a')
+    const link = page.locator('.site-header .account a')
     await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
     expect(await link.getAttribute('href')).toBe(href)
     expect(
@@ -120,9 +120,31 @@ test.each([
   },
 )
 
+test('Given a fresh top page, when the header and upload area initialize, then both use the same session request', async () => {
+  const { page } = await open('/')
+  try {
+    await expect
+      .poll(() => page.locator('.account .sign-in').count(), SETTLE)
+      .toBe(1)
+    await expect
+      .poll(() => page.locator('[data-drop-choose]').isEnabled(), SETTLE)
+      .toBe(true)
+    const reads = await page.evaluate(
+      () =>
+        performance
+          .getEntriesByType('resource')
+          .filter((entry) => new URL(entry.name).pathname === '/api/session')
+          .length,
+    )
+    expect(reads).toBe(1)
+  } finally {
+    await page.close()
+  }
+})
+
 test('F30-AC62: Given a visitor who is not signed in, When /my/communities opens, Then the header’s way in comes back to it, as the page’s own button does', async () => {
   const { page, errors } = await open('/my/communities')
-  const link = page.locator('.site-header [data-account] a')
+  const link = page.locator('.site-header .account a')
   await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
   expect(await link.getAttribute('href')).toBe('/login?to=%2Fmy%2Fcommunities')
   expect(await page.locator('main a.button-primary').getAttribute('href')).toBe(
@@ -145,7 +167,7 @@ test.each([['/'], ['/my/slides']])(
     expect(await icon.textContent()).toBe('k')
     expect(await icon.getAttribute('aria-label')).toBe('メニュー (kobaken)')
     expect(await icon.getAttribute('aria-expanded')).toBe('false')
-    const area = page.locator('.site-header [data-account]')
+    const area = page.locator('.site-header .account')
     expect(
       await area
         .locator(':scope > a')
@@ -226,15 +248,15 @@ test('Given a signed-in author with the menu open, When signing out is pressed, 
   // It is the top page that was read again, by the script: a form sent as
   // written would have left the browser on the answer of /auth/logout.
   expect(page.url()).toBe(`${TEST_ORIGIN}/`)
-  const area = page.locator('.site-header [data-account]')
+  const area = page.locator('.site-header .account')
   expect(await area.count()).toBe(1)
   // The icon kept from the last visit is forgotten before any answer comes.
-  expect(await area.innerHTML()).toBe('')
+  expect(await area.locator(':scope > *').count()).toBe(0)
   expect(await page.locator(ICON).count()).toBe(0)
   // The same cookie is sent again: the server no longer knows the session.
   options.session = undefined
   await page.goto(`${TEST_ORIGIN}/`)
-  const link = page.locator('.site-header [data-account] a')
+  const link = page.locator('.site-header .account a')
   await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
   expect(await page.locator(ICON).count()).toBe(0)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -243,7 +265,7 @@ test('Given a signed-in author with the menu open, When signing out is pressed, 
 
 test('Given the session cannot be asked, When the top page opens, Then the header falls back to the way in', async () => {
   const { page } = await open('/', { session: 'fails' })
-  const link = page.locator('.site-header [data-account] a')
+  const link = page.locator('.site-header .account a')
   await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
   expect(await link.getAttribute('href')).toBe('/login?to=top')
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -272,7 +294,7 @@ test('Given an author who signed out since their last visit, When the next page 
 
   options.cookie = undefined
   await page.goto(`${TEST_ORIGIN}/`)
-  const link = page.locator('.site-header [data-account] a')
+  const link = page.locator('.site-header .account a')
   await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
   expect(await link.getAttribute('href')).toBe('/login?to=top')
   expect(await icon.count()).toBe(0)
@@ -292,9 +314,7 @@ test('Given an author whose last visit was signed in, When the session refuses t
   await page.goto(`${TEST_ORIGIN}/`)
   await refused
   await expect.poll(() => icon.count(), SETTLE).toBe(1)
-  expect(await page.locator('.site-header [data-account] a.bell').count()).toBe(
-    1,
-  )
+  expect(await page.locator('.site-header .account a.bell').count()).toBe(1)
   await page.close()
 })
 
@@ -303,7 +323,7 @@ test('Given a kept answer naming a picture somewhere else, When the next page op
   // The first page keeps its own answer when it comes, which may be after
   // the page has loaded. It is waited for, so it cannot replace what is
   // kept below.
-  const wayIn = page.locator('.site-header [data-account] a.sign-in')
+  const wayIn = page.locator('.site-header .account a.sign-in')
   await expect.poll(() => wayIn.count(), SETTLE).toBe(1)
   await page.evaluate(() =>
     localStorage.setItem(
@@ -328,7 +348,7 @@ test('Given a kept answer naming a picture somewhere else, When the next page op
 test('F03-AC24: Given a signed-in author with an unread notification, When a page opens, Then the bell carries a dot and its name gives the number', async () => {
   const cookie = await signIn(env, 'kobaken')
   const { page } = await open('/help', { cookie })
-  const bell = page.locator('.site-header [data-account] a.bell')
+  const bell = page.locator('.site-header .account a.bell')
   await expect.poll(() => bell.count(), SETTLE).toBe(1)
   expect(await bell.locator('.unread-dot').count()).toBe(0)
   expect(await bell.getAttribute('aria-label')).toBe('お知らせ')
@@ -377,39 +397,22 @@ test('Given an author who signs out before the page’s own session answer has c
     await held
     await route.fulfill({ json: stale })
   })
-  // Tells when the page has read a session answer and acted on it: the
-  // page's own steps run before the timer set here does.
-  let pageActed = () => {}
-  const acted = new Promise<void>((resolve) => {
-    pageActed = resolve
-  })
-  await page.exposeFunction('sessionAnswerRead', () => pageActed())
-  await page.addInitScript(() => {
-    const json = Response.prototype.json
-    Response.prototype.json = function (this: Response) {
-      const body = json.call(this)
-      if (this.url.endsWith('/api/session'))
-        void body.then(() =>
-          setTimeout(
-            () =>
-              (
-                window as unknown as { sessionAnswerRead: () => void }
-              ).sessionAnswerRead(),
-            0,
-          ),
-        )
-      return body
-    }
-  })
   await page.goto(`${TEST_ORIGIN}/`)
   // Drawn from the last visit, so it can be pressed before the answer.
   await expect.poll(() => icon.count(), SETTLE).toBe(1)
+
+  const acted = page.evaluate(async () => {
+    const result = (window as Window & { slideSession?: Promise<unknown> })
+      .slideSession
+    if (!result) throw new Error('The shared session read is missing')
+    return result
+  })
 
   // The sign-out has been answered once the page asks to be read again.
   // That reading is held until the old page has acted on the stale answer.
   await page.route(`${TEST_ORIGIN}/`, async (route) => {
     answerStale()
-    await acted
+    expect(await acted).toBeNull()
     await route.fallback()
   })
   const readAgain = page.waitForEvent('load')
@@ -418,7 +421,7 @@ test('Given an author who signs out before the page’s own session answer has c
   await readAgain
 
   expect(page.url()).toBe(`${TEST_ORIGIN}/`)
-  expect(asked).toBe(2)
+  await expect.poll(() => asked, SETTLE).toBe(2)
   expect((await sessionOf(cookie)).signedIn).toBe(false)
   expect(
     await page.evaluate(() => localStorage.getItem('slide:session')),
@@ -444,7 +447,7 @@ test.each([['/help'], ['/terms'], ['/no-such-page'], ['/my/slides']])(
     await expect
       .poll(async () => (await sessionOf(cookie)).signedIn, SETTLE)
       .toBe(false)
-    const link = page.locator('.site-header [data-account] a.sign-in')
+    const link = page.locator('.site-header .account a.sign-in')
     await expect.poll(() => link.count(), SETTLE).toBe(1)
     expect(await page.locator(ICON).count()).toBe(0)
     expect(
