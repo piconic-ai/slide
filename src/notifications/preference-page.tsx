@@ -1,7 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { RequestContext } from 'hono/jsx-renderer'
-import type { Context } from 'hono'
-import { html } from 'hono/html'
 import { NotificationPreference } from '@/components/NotificationPreference'
 import { DELIVERED_KINDS, type NotificationKind } from './notification'
 import { notificationsTitle } from './pages'
@@ -48,35 +45,32 @@ const text = messages({
   },
 })
 export function notificationPreferences(
-  c: Context,
   optOuts: readonly NotificationKind[],
   lang: Lang,
 ) {
   const t = text[lang]
-  return html`${(
-    <RequestContext.Provider value={c}>
-      <section class="panel" id="notifications">
-        <h2>{notificationsTitle(lang)}</h2>
-        <ul class="settings-rows" role="list">
-          {DELIVERED_KINDS.map((kind) => {
-            const label = t.notificationKinds[kind]
-            return (
-              <NotificationPreference
-                kind={kind}
-                initial={!optOuts.includes(kind)}
-                label={label}
-                on={t.receiving}
-                off={t.notReceiving}
-                enable={t.enable.label}
-                disable={t.disable.label}
-                enableName={t.enable.name(label)}
-                disableName={t.disable.name(label)}
-                failed={t.failed}
-              />
-            )
-          })}
-        </ul>
-      </section>
-    </RequestContext.Provider>
-  )}`
+  return (
+    <section class="panel" id="notifications">
+      <h2>{notificationsTitle(lang)}</h2>
+      <ul class="settings-rows" role="list">
+        {DELIVERED_KINDS.map((kind) => {
+          const label = t.notificationKinds[kind]
+          return (
+            <NotificationPreference
+              kind={kind}
+              initial={!optOuts.includes(kind)}
+              label={label}
+              on={t.receiving}
+              off={t.notReceiving}
+              enable={t.enable.label}
+              disable={t.disable.label}
+              enableName={t.enable.name(label)}
+              disableName={t.disable.name(label)}
+              failed={t.failed}
+            />
+          )
+        })}
+      </ul>
+    </section>
+  )
 }
