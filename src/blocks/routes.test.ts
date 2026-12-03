@@ -260,3 +260,30 @@ test('Given Bob blocked Alice, When Alice sends an unblock of Bob, Then Bob’s 
     { blocker: INVITED_ID, blocked: OWNER_ID },
   ])
 })
+
+test.each(['follows', 'mutes', 'blocks'])(
+  'Given a reader opening a %s confirmation, When signed in or signed out, Then the personal response uses one external service stylesheet',
+  async (kind) => {
+    const path =
+      '/' + kind + '/new?' + new URLSearchParams({ handle: 'bob', slide })
+    for (const [cookie, status] of [
+      [alice, 200],
+      ['', 401],
+    ] as const) {
+      const response = await get(path, cookie)
+      expect(response.status).toBe(status)
+      expect(response.headers.get('Cache-Control')?.split(/,\s*/)).toEqual(
+        expect.arrayContaining(['private', 'no-store']),
+      )
+      expect(response.headers.get('Content-Security-Policy')).toContain(
+        "form-action 'self'",
+      )
+      const markup = await response.text()
+      expect(markup).not.toMatch(/<style[\s>]/i)
+      expect(markup.match(/data-service-stylesheet=/g)).toHaveLength(1)
+      const css = response.headers.get('X-Service-Stylesheet')
+      expect(css).toMatch(/^\/components\/assets\/app\.[a-f0-9]{20}\.css$/)
+      expect(markup).toContain(`href="${css}"`)
+    }
+  },
+)
