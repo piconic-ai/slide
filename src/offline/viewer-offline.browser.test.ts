@@ -42,15 +42,17 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 })
 const world = await createWorld()
 const { states, orm } = world
 let first = ''
+let other = ''
 beforeAll(async () => {
   first = await world.publish('talk', 'First')
-  await world.publish('other', 'Other')
+  other = await world.publish('other', 'Other')
 })
 afterAll(() => world.close())
 beforeEach(async () => {
   states.clear()
   world.setMaintenance(undefined)
   world.setAuthor(false)
+  world.setViewerDocument(undefined)
   await orm
     .update(decks)
     .set({ public_deployment_id: first, hidden_at: null })
@@ -218,6 +220,47 @@ test('F37-AC1, AC2, AC14, AC15, AC16: Given a viewer opened once, When it is ope
   })
 })
 
+test('F37-AC1, AC6: Given the legacy page script is unavailable, when a public viewer is opened and revisited through browser history, then its component keeps both versions and the saved one opens offline', async () => {
+  await withContext(async (context) => {
+    await context.route('**/share.js', (route) => route.abort())
+    const page = await openKept(context)
+    expect(await page.locator('[data-viewer-offline]').count()).toBe(1)
+    await page.goto(world.viewer('other'))
+    await expect
+      .poll(async () => (await recordsOf(page)).map((record) => record.key), {
+        timeout: 30_000,
+      })
+      .toContain(KEY('other'))
+    await page.goBack()
+    await page.locator('[data-viewer-offline]').waitFor({ state: 'attached' })
+    expect(page.url()).toBe(world.viewer('talk'))
+    await page.goForward()
+    await page.locator('[data-viewer-offline]').waitFor({ state: 'attached' })
+    expect(page.url()).toBe(world.viewer('other'))
+    offline(other)
+    await page.goto(world.viewer('other'))
+    await hasText(shellFrame(page).locator('#title'), 'Other')
+    await hasText(band(page), '保存した版')
+  })
+})
+
+test('F37-AC1: Given a cached document with no offline component, when a reader first opens it and later loses the connection, then share.js still keeps that version', async () => {
+  await withContext(async (context) => {
+    // An old document has the same shell and frame, without the new marker or its module.
+    world.setViewerDocument((html) =>
+      html
+        .replace(/<span\b[^>]*data-viewer-offline[^>]*><\/span>/g, '')
+        .replace(/<script\b[^>]*ViewerOffline\.tsx-[^>]*><\/script>/g, ''),
+    )
+    const page = await openKept(context)
+    expect(await page.locator('[data-viewer-offline]').count()).toBe(0)
+    offline(first)
+    await page.goto(world.viewer('talk'))
+    await hasText(shellFrame(page).locator('#title'), 'First')
+    await hasText(band(page), '保存した版')
+  })
+})
+
 test('F37-AC16: Given a viewer read in English, When it is opened with no connection, Then the band is in English', async () => {
   await withContext(async (context) => {
     const page = await openKept(context, 'talk', '?lang=en')
@@ -340,7 +383,7 @@ async function showsToAuthor(
 ) {
   await hasText(page.locator('main'), expected.notice)
   expect(
-    await page.locator('form[data-launch]').getAttribute('action'),
+    await page.locator('form[data-owner-launch]').getAttribute('action'),
   ).toContain(`${expected.origin}/_preview/launch`)
   if (engineName !== 'webkit')
     await hasText(
