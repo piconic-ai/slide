@@ -97,18 +97,17 @@ export const articleStyle = html`<style>
     line-height: 1.6;
   }
 
-            .viewer-article {
-              margin: 32px 0 0;
-            }
-            .viewer-article-head {
-              display: flex;
-              flex-wrap: wrap;
-              align-items: center;
-              gap: 12px;
-              margin: 0 0 16px;
-            }
-            .viewer-article-head .status-chip {
-              margin: 0;
-            }
-          
+  .viewer-article {
+    margin: 32px 0 0;
+  }
+  .viewer-article-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+  }
+  .viewer-article-head .status-chip {
+    margin: 0;
+  }
 </style>`

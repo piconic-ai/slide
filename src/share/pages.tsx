@@ -246,6 +246,131 @@ const linkPreview = (
   </>
 )
 
+type ViewerPageData = {
+  handle: string
+  slug: string
+  title: string | null
+  description: string | null
+  /** The cover, or the page the URL names, for services that preview it. */
+  imageUrl: string
+  shareUrl: string
+  contentUrl: string
+  /**
+   * Set for slides only their author may open: the frame starts empty and
+   * a form posts the one-time token to the slides' own origin, so the
+   * token is in no URL. `contentUrl` then names where the slides are.
+   */
+  launch: Readonly<{ action: string; token: string }> | null
+  /** The notice above slides only their author sees; null otherwise. */
+  preview: PreviewNotice | null
+  /**
+   * Set when the viewer is the author's preview of an unsaved article: a
+   * band says so, and its form sends the text back to the editing page.
+   */
+  articlePreview: Readonly<{
+    action: string
+    body: string
+    /** The revision the text was written on; the way back carries it. */
+    revision: number | null
+  }> | null
+  /**
+   * Set when the slides are not run in a frame: their cover stands in,
+   * the image or else the name (an article preview of slides readers do
+   * not see makes no session to run them in).
+   */
+  coverFace: Readonly<{ imageUrl: string | null }> | null
+  /**
+   * Set when the viewer is of public slides that run in a frame: the page
+   * carries the band for a stored version and the shell the viewer keeps
+   * for reading them offline (F37). Null for the author's own views.
+   */
+  offline: Readonly<{ contentBase: string }> | null
+  controls: ViewerAuthorState
+  /** The author's own page for these slides, for the author alone. */
+  editPath: string | null
+  author: Readonly<{ name: string | null; avatarUrl: string | null }>
+  citations: ViewerCitations
+  /** The deck's related links, in the order they were added. */
+  links: readonly ViewerLink[]
+  /** The events the slides were presented at, in the order they were added. */
+  events: readonly ViewerEvent[]
+  /** The other talks of the first event and of its community. */
+  talks: ViewerTalks
+  /** The article under the slides, as this reader may see it; null for none. */
+  article: ViewerArticle | null
+}
+
+function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
+  const { handle, launch } = view
+  return (
+    <div class="stage">
+      {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
+      {view.coverFace ? deckCover(name, view.coverFace.imageUrl) : ''}
+      {view.coverFace ? (
+        ''
+      ) : (
+        <>
+          <iframe
+            id="deck"
+            data-deck=""
+            data-share={`/@${handle}/${view.slug}`}
+            name={launch ? 'deck-frame' : undefined}
+            data-origin={launch ? new URL(view.contentUrl).origin : undefined}
+            src={launch ? undefined : view.contentUrl}
+            title={name}
+            sandbox="allow-scripts allow-same-origin"
+            allow="fullscreen"
+            referrerpolicy="no-referrer"
+            data-autofocus=""
+          ></iframe>
+          <button
+            type="button"
+            class="fullscreen-exit"
+            data-fullscreen-exit=""
+            hidden
+          >
+            {text[lang].exitFullscreen}
+          </button>
+        </>
+      )}
+      {view.offline && !view.coverFace && !launch ? (
+        <div
+          hidden
+          {...{
+            [VIEWER_ATTRIBUTE.contentBase]: view.offline.contentBase,
+            [VIEWER_ATTRIBUTE.shell]: String(
+              offlineShell(
+                {
+                  title: name,
+                  contentOrigin: new URL(view.contentUrl).origin,
+                  contentBase: view.offline.contentBase,
+                },
+                lang,
+              ),
+            ),
+          }}
+        ></div>
+      ) : (
+        ''
+      )}
+      {launch ? (
+        <form
+          method="post"
+          action={launch.action}
+          target="deck-frame"
+          rel="noreferrer"
+          data-launch=""
+          hidden
+        >
+          <input type="hidden" name="token" value={launch.token} />
+        </form>
+      ) : (
+        ''
+      )}
+    </div>
+  )
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -266,63 +391,7 @@ const linkPreview = (
  * narrow layout lays them out as if it were not there, and shows the article
  * before the citations.
  */
-export function viewerPage(
-  context: Context,
-  view: {
-    handle: string
-    slug: string
-    title: string | null
-    description: string | null
-    /** The cover, or the page the URL names, for services that preview it. */
-    imageUrl: string
-    shareUrl: string
-    contentUrl: string
-    /**
-     * Set for slides only their author may open: the frame starts empty and
-     * a form posts the one-time token to the slides' own origin, so the
-     * token is in no URL. `contentUrl` then names where the slides are.
-     */
-    launch: Readonly<{ action: string; token: string }> | null
-    /** The notice above slides only their author sees; null otherwise. */
-    preview: PreviewNotice | null
-    /**
-     * Set when the viewer is the author's preview of an unsaved article: a
-     * band says so, and its form sends the text back to the editing page.
-     */
-    articlePreview: Readonly<{
-      action: string
-      body: string
-      /** The revision the text was written on; the way back carries it. */
-      revision: number | null
-    }> | null
-    /**
-     * Set when the slides are not run in a frame: their cover stands in,
-     * the image or else the name (an article preview of slides readers do
-     * not see makes no session to run them in).
-     */
-    coverFace: Readonly<{ imageUrl: string | null }> | null
-    /**
-     * Set when the viewer is of public slides that run in a frame: the page
-     * carries the band for a stored version and the shell the viewer keeps
-     * for reading them offline (F37). Null for the author's own views.
-     */
-    offline: Readonly<{ contentBase: string }> | null
-    controls: ViewerAuthorState
-    /** The author's own page for these slides, for the author alone. */
-    editPath: string | null
-    author: Readonly<{ name: string | null; avatarUrl: string | null }>
-    citations: ViewerCitations
-    /** The deck's related links, in the order they were added. */
-    links: readonly ViewerLink[]
-    /** The events the slides were presented at, in the order they were added. */
-    events: readonly ViewerEvent[]
-    /** The other talks of the first event and of its community. */
-    talks: ViewerTalks
-    /** The article under the slides, as this reader may see it; null for none. */
-    article: ViewerArticle | null
-  },
-  lang: Lang,
-) {
+export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
   const { handle, controls, shareUrl, editPath } = view
@@ -343,73 +412,7 @@ export function viewerPage(
       {view.preview ? previewNotice(view.preview, lang) : ''}
       {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
       <div class="viewer-layout" data-side={String(side)}>
-        <div class="stage">
-          {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
-          {view.coverFace ? deckCover(name, view.coverFace.imageUrl) : ''}
-          {view.coverFace ? (
-            ''
-          ) : (
-            <>
-              <iframe
-                id="deck"
-                data-deck=""
-                data-share={`/@${handle}/${view.slug}`}
-                name={launch ? 'deck-frame' : undefined}
-                data-origin={
-                  launch ? new URL(view.contentUrl).origin : undefined
-                }
-                src={launch ? undefined : view.contentUrl}
-                title={name}
-                sandbox="allow-scripts allow-same-origin"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-                data-autofocus=""
-              ></iframe>
-              <button
-                type="button"
-                class="fullscreen-exit"
-                data-fullscreen-exit=""
-                hidden
-              >
-                {text[lang].exitFullscreen}
-              </button>
-            </>
-          )}
-          {view.offline && !view.coverFace && !launch ? (
-            <div
-              hidden
-              {...{
-                [VIEWER_ATTRIBUTE.contentBase]: view.offline.contentBase,
-                [VIEWER_ATTRIBUTE.shell]: String(
-                  offlineShell(
-                    {
-                      title: name,
-                      contentOrigin: new URL(view.contentUrl).origin,
-                      contentBase: view.offline.contentBase,
-                    },
-                    lang,
-                  ),
-                ),
-              }}
-            ></div>
-          ) : (
-            ''
-          )}
-          {launch ? (
-            <form
-              method="post"
-              action={launch.action}
-              target="deck-frame"
-              rel="noreferrer"
-              data-launch=""
-              hidden
-            >
-              <input type="hidden" name="token" value={launch.token} />
-            </form>
-          ) : (
-            ''
-          )}
-        </div>
+        {viewerStage(view, name, lang)}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{name}</h1>
