@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { externalDocumentCard } from '../communities/external-document-card'
-import type { EventCommunityView } from '../communities/community'
+import { NEW_COMMUNITY_PATH, type EventCommunityView } from '../communities/community'
 import {
   externalTalkMenu,
   type ShownExternalTalk,
@@ -33,9 +33,6 @@ const text = messages({
     create: 'Create',
   },
 })
-
-/** Where a community is made, with the group's page already filled in. */
-export const NEW_COMMUNITY_PATH = '/communities/new'
 
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
@@ -149,9 +146,10 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             )}
           </header>
           <ul class="deck-grid" aria-label={t.talks}>
-            {view.talks.map((talk) =>
+            {view.talks.map((talk, index) =>
               compactDeckCard(
                 compactDeckOf(talk, view.contentBase),
+                `gathering-${index}`,
                 talk.removeLink ? (
                   <a
                     href={talkActionPath(
