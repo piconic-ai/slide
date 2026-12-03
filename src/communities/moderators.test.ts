@@ -103,10 +103,11 @@ test('Given a selected account, when an admin appoints it and later revokes it, 
     expect.objectContaining({ community_id: 61, user_id: '20' }),
   ])
   const page = await (await request('/@yapc/edit', admin)).text()
-  expect(page).toMatch(/bf-s="AccountPicker_/u)
+  expect(page).toMatch(/bf-s="ModeratorPanel_/u)
   expect(page).toMatch(
     /src="\/components\/assets\/components\/AccountPicker\.tsx-[^"]+\.js"/u,
   )
+  expect(page).toContain('id="moderator-account"')
   expect(page).toContain(path + '/20/remove')
   await db
     .insert(communityModerators)
@@ -157,4 +158,28 @@ test('Given a stale card or invalid target, when an admin appoints it, then no a
     'moderator-unknown',
   )
   expect(await grants()).toEqual([])
+})
+
+test('F30-AC78, F30-AC79: Given an admin using the enhanced form, when they appoint and remove a selected account, then both writes return a notice and the roster reflects each change', async () => {
+  for (const [action, notice, count] of [
+    [path, 'moderator-added', 1],
+    [path + '/20/remove', 'moderator-removed', 0],
+  ] as const) {
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + action, {
+        method: 'POST',
+        headers: {
+          Cookie: admin,
+          Origin: TEST_ORIGIN,
+          Accept: 'application/json',
+        },
+        body: new URLSearchParams({ userId: '20', handle: 'haru' }),
+      }),
+      env,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ notice })
+    const roster = await request(path, admin)
+    expect(await roster.json()).toHaveLength(count)
+  }
 })

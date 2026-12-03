@@ -1,0 +1,114 @@
+'use client'
+
+import {
+  createMutation,
+  createQuery,
+  createSignal,
+  http,
+} from '@barefootjs/client'
+import { AccountPicker } from './AccountPicker'
+import {
+  moderatorText,
+  type ModeratorNotice,
+} from '../src/communities/moderator-text'
+import type { Moderator } from '../src/communities/moderator-store'
+import type { Lang } from '../src/site/i18n'
+
+interface ModeratorPanelProps {
+  action: string
+  initial: readonly Moderator[]
+  notice?: ModeratorNotice
+  lang: Lang
+}
+
+export function ModeratorPanel(props: ModeratorPanelProps) {
+  const t = moderatorText[props.lang]
+  const [roster, refresh] = createQuery(
+    () => http.get<readonly Moderator[]>(props.action),
+    { initial: props.initial },
+  )
+  const [message, setMessage] = createSignal(
+    props.notice ? t.notices[props.notice] : '',
+  )
+  const [busy, setBusy] = createSignal(false)
+  let form: HTMLFormElement
+  const [, write] = createMutation(() =>
+    http.post<{ notice: ModeratorNotice }>(form.action, new FormData(form), {
+      headers: { Accept: 'application/json' },
+    }),
+  )
+
+  const submit = async (event: SubmitEvent) => {
+    if (!(event.target instanceof HTMLFormElement)) return
+    event.preventDefault()
+    if (busy()) return
+    form = event.target
+    setBusy(true)
+    try {
+      const result = await write()
+      await refresh()
+      setMessage(t.notices[result.notice])
+    } catch {
+      setMessage(t.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section
+      className="panel community-admins"
+      onSubmit={submit}
+      aria-labelledby="community-moderators"
+    >
+      <h2 id="community-moderators">{t.title}</h2>
+      <p className="field-note">{t.scope}</p>
+      <p role="status">{message()}</p>
+      <form method="post" action={props.action}>
+        <AccountPicker
+          id="moderator-account"
+          label={t.handle}
+          submitLabel={t.appoint}
+          lang={props.lang}
+          searchPath={props.action + '/accounts'}
+        />
+      </form>
+      <h3>{t.roster}</h3>
+      {roster().length ? (
+        <ul className="people-list">
+          {roster().map((person) => (
+            <li key={person.userId} className="community-admin">
+              <div className="community-admin-line">
+                <a href={'/@' + person.handle}>
+                  {person.name ?? '@' + person.handle}
+                  {person.name ? (
+                    <span className="card-meta">@{person.handle}</span>
+                  ) : null}
+                </a>
+                <details>
+                  <summary className="button-secondary">{t.remove}</summary>
+                  <p>{t.removeNote(person.handle)}</p>
+                  <form
+                    method="post"
+                    action={
+                      props.action +
+                      '/' +
+                      encodeURIComponent(person.userId) +
+                      '/remove'
+                    }
+                  >
+                    <button className="button-danger" disabled={busy()}>
+                      {t.confirm}
+                    </button>
+                  </form>
+                </details>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="field-note">{t.empty}</p>
+      )}
+    </section>
+  )
+}

@@ -269,7 +269,7 @@ test('Given IME input, searching waits for the composition to finish', async () 
   expect(searches).toEqual(['har'])
 })
 
-test('Given a pending lookup, leaving the picker in the page frame aborts its request', async () => {
+test('F30-AC77: Given a pending lookup, when the admin leaves and returns, its late response cannot select an account', async () => {
   await page.route(origin + '/away', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -284,16 +284,6 @@ test('Given a pending lookup, leaving the picker in the page frame aborts its re
     await release.promise
     await route.fulfill({ json: accounts })
   })
-  await page.evaluate(() => {
-    const request = window.fetch.bind(window)
-    window.fetch = (input, options) => {
-      if (String(input).includes('/accounts?'))
-        options?.signal?.addEventListener('abort', () => {
-          document.body.dataset.aborted = 'yes'
-        })
-      return request(input, options)
-    }
-  })
   try {
     await page.getByRole('combobox').fill('har')
     await started.promise
@@ -305,7 +295,19 @@ test('Given a pending lookup, leaving the picker in the page frame aborts its re
       link.click()
     })
     await page.getByText('Away').waitFor()
-    expect(await page.locator('body').getAttribute('data-aborted')).toBe('yes')
+    await page.goBack()
+    const input = page.getByRole('combobox')
+    await input.waitFor()
+    const received = page.waitForResponse((response) =>
+      response.url().includes('/accounts?'),
+    )
+    release.resolve()
+    await (await received).finished()
+    expect(await input.inputValue()).toBe('')
+    expect(await page.getByRole('option').count()).toBe(0)
+    expect(
+      await page.getByRole('button', { name: '任命する' }).isDisabled(),
+    ).toBe(true)
   } finally {
     release.resolve()
   }
