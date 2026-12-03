@@ -1,0 +1,62 @@
+import { afterAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { TEST_ORIGIN, testEnv } from '../publication/test-support'
+import { openTestBrowser } from '../test-open-browser'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+afterAll(() => platform.dispose())
+
+test('F38-AC12 F38-AC18 F38-AC28: Given a held service with Assets down, When a reader switches language without JavaScript, Then one styled document opens each time and help is reachable', async () => {
+  const env = {
+    ...testEnv(platform.env),
+    MAINTENANCE: 'on;reason=database',
+    ASSETS: { fetch: async () => new Response(null, { status: 502 }) },
+  } as unknown as Env
+  const browser = await openTestBrowser()
+  try {
+    const page = await browser.newPage({
+      javaScriptEnabled: false,
+      viewport: { width: 390, height: 844 },
+    })
+    const requests: string[] = []
+    await page.route('**/*', async (route) => {
+      const req = route.request()
+      requests.push(req.url())
+      const response = await server.fetch(
+        new Request(req.url(), { headers: await req.allHeaders() }),
+        env,
+      )
+      await route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      })
+    })
+    const path = '/my/slides?tab=all'
+    const url = TEST_ORIGIN + path
+    expect((await page.goto(url))?.status()).toBe(503)
+    expect(await page.locator('h1').textContent()).toBe('メンテナンス中です')
+    const links = page.locator('main a')
+    expect(await links.count()).toBe(4)
+    for (const link of await links.all())
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    expect(
+      await page
+        .locator('main')
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe('rgb(245, 240, 227)')
+    expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(
+      390,
+    )
+    await page.getByRole('link', { name: 'English' }).click()
+    expect(await page.locator('h1').textContent()).toBe('Under maintenance')
+    expect(await page.locator('html').getAttribute('lang')).toBe('en')
+    expect(requests).toEqual([url, url + '&lang=en'])
+    await page.locator('main').getByRole('link', { name: 'Help' }).click()
+    expect(new URL(page.url()).pathname).toBe('/help')
+    expect(await page.locator('h1').textContent()).toMatch(/Help|ヘルプ/)
+  } finally {
+    await browser.close()
+  }
+})
