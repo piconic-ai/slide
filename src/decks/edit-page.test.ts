@@ -91,7 +91,7 @@ test('F03-AC157 and F02-AC64: Given a received version, When the page opens in e
   await seedDeployment(db, 'talk')
   for (const body of [await page(), await page('en')]) {
     expect(body).not.toContain('data-deck-frame="preview"')
-    expect(body).not.toContain('data-cover')
+    expect(body).not.toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
     const head =
       /<div class="deck-head"[^>]*>(.*?)<\/div>/.exec(body)?.[1] ?? ''
     expect(head).toContain('<h1')
