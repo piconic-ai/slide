@@ -66,7 +66,7 @@ async function open(
   await page.goto(`${TEST_ORIGIN}${path}`)
   await page
     .locator(
-      options.signedIn ? '[data-account] .avatar' : '[data-account] .sign-in',
+      options.signedIn ? '.account .avatar' : '.account .sign-in',
     )
     .waitFor()
   if (path === '/') {

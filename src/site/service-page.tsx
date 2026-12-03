@@ -7,7 +7,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
+import { serviceHeader } from './service-header'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
 import { pageScripts, type PageWidth } from './shell'
@@ -46,7 +46,7 @@ export async function servicePage(
           )}
         </head>
         <body>
-          {await siteHeader(lang, options.account)}
+          {await serviceHeader(lang, options.account)}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]

@@ -2,6 +2,8 @@
 
 基準は `30629c44940557593e7224f58bb53f32ceb8cc0f`。ホストの振り分けは `src/app/routes.tsx` の dispatch が行う。以下の経路は管理ホストに属する。テスト欄は移行後にも検証する入口を示す。
 
+共通ヘッダー・フッターは JSX で描画する。トップの静的文書と共通 SSR 文書は AccountMenu を読み込み、セッション確認後にログイン導線または通知・アカウントのメニューを表示する。ログイン、通知、サインアウトと旧文書との互換性は `src/site/account-link.browser.test.ts` で検証する。
+
 | 経路 | 利用者・表示条件 | 現在の描画・操作 | 移行先 | 検証 |
 | --- | --- | --- | --- | --- |
 | / | 匿名、会員、保守告知、ja/en。言語別 SSG に閲覧者情報を合成 | home-routes、HomeTabs、HomeTimeline、固定 style を埋め込み | U06〜U09。先頭最大2件を SSR し、匿名 HTML のみ共有 | src/site/home-routes.test.ts、src/site/home-timeline.browser.test.ts |
