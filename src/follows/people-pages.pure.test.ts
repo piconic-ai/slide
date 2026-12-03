@@ -36,7 +36,7 @@ test('F21-AC8: Given a person with a name and a picture, When their row is drawn
     }),
   ])
   expect(row).toContain(
-    '<a class="person-name" href="/@bob"\n        >Bob &lt;script&gt;alert(1)&lt;/script&gt; &amp; co</a',
+    '<a class="person-name" href="/@bob">Bob &lt;script&gt;alert(1)&lt;/script&gt; &amp; co</a',
   )
   expect(row).not.toContain('<script>')
   expect(row).toMatch(/<span class="person-handle"\s*>@bob\s*<\/span\s*>/)
