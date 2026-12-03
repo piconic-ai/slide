@@ -277,9 +277,12 @@ test('F30-AC77: Given a pending lookup, when the admin leaves and returns, its l
       body: '<main bf-region="page">Away</main>',
     }),
   )
+  let startedOnce = false
   const started = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   await page.route(origin + '/accounts?*', async (route) => {
+    if (startedOnce) return route.fulfill({ json: [] })
+    startedOnce = true
     started.resolve()
     await release.promise
     await route.fulfill({ json: accounts })
@@ -298,12 +301,14 @@ test('F30-AC77: Given a pending lookup, when the admin leaves and returns, its l
     await page.goBack()
     const input = page.getByRole('combobox')
     await input.waitFor()
+    await input.fill('har')
+    await page.getByText('該当するアカウントが見つかりません。').waitFor()
     const received = page.waitForResponse((response) =>
       response.url().includes('/accounts?'),
     )
     release.resolve()
     await (await received).finished()
-    expect(await input.inputValue()).toBe('')
+    expect(await input.inputValue()).toBe('har')
     expect(await page.getByRole('option').count()).toBe(0)
     expect(
       await page.getByRole('button', { name: '任命する' }).isDisabled(),
@@ -325,7 +330,11 @@ test('Given a handle entered before hydration, loading the picker preserves the 
   await page.reload({ waitUntil: 'commit' })
   const input = page.getByRole('combobox')
   await input.fill('har')
-  const request = page.waitForRequest(origin + '/accounts?q=har')
+  const request = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname === '/accounts' &&
+      new URL(request.url()).searchParams.get('q') === 'har',
+  )
   pending.resolve()
   await request
   expect(await input.inputValue()).toBe('har')

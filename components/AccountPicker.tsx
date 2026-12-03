@@ -48,8 +48,13 @@ export function AccountPicker(props: AccountPickerProps) {
   let lookup: AbortController | undefined
 
   let searchHandle = ''
+  let searchId = ''
   const [, loadAccounts] = createQuery(
-    () => http.get<unknown>(props.searchPath, { q: searchHandle }),
+    () =>
+      http.get<unknown>(props.searchPath, {
+        q: searchHandle,
+        request: searchId,
+      }),
     { initial: [] },
   )
 
@@ -67,6 +72,7 @@ export function AccountPicker(props: AccountPickerProps) {
   const find = async (handle: string, signal: AbortSignal) => {
     try {
       searchHandle = handle
+      searchId = crypto.randomUUID()
       const accounts = readPickerAccounts(await loadAccounts())
       if (signal.aborted) return
       setActive(0)

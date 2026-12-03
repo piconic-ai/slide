@@ -5,10 +5,12 @@ import {
   createQuery,
   createSignal,
   http,
+  HttpError,
 } from '@barefootjs/client'
 import { AccountPicker } from './AccountPicker'
 import {
   moderatorText,
+  noticeSchema,
   type ModeratorNotice,
 } from '../src/communities/moderator-text'
 import type { Moderator } from '../src/communities/moderator-store'
@@ -45,7 +47,19 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
     form = event.target
     setBusy(true)
     try {
-      const result = await write()
+      const result = await write().catch((error: unknown) => {
+        if (
+          error instanceof HttpError &&
+          error.status === 409 &&
+          typeof error.body === 'object' &&
+          error.body &&
+          'notice' in error.body
+        ) {
+          const parsed = noticeSchema.safeParse(error.body.notice)
+          if (parsed.success) return { notice: parsed.data }
+        }
+        throw error
+      })
       await refresh()
       setMessage(t.notices[result.notice])
     } catch {
