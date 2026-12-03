@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import type { JSXNode } from 'hono/jsx'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { PAGE_POLICY } from '../decks/pages'
 import { servicePage } from './service-page'
@@ -7,7 +8,7 @@ import type { PageWidth } from './shell'
 export async function privatePage(
   c: Context,
   title: string,
-  body: HtmlEscapedString | Promise<HtmlEscapedString>,
+  body: JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>,
   status: 200 | 400 | 401 = 200,
   width: PageWidth = 'wide',
   policy = PAGE_POLICY,
