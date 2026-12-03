@@ -207,6 +207,11 @@ async function serve(route: Route) {
   const url = new URL(request.url())
   if (!isServed(url)) return route.abort()
   const headers = await request.allHeaders()
+  if (
+    request.method() === 'GET' &&
+    new URL(request.url()).pathname.startsWith('/components/')
+  )
+    delete headers.origin
   // Chromium adds Sec-Fetch-Dest after interception; the frame's
   // navigation is given the value it sends on the network.
   if (request.isNavigationRequest() && request.frame().parentFrame())
@@ -265,7 +270,7 @@ async function openAtThree(page: Page, slug: string) {
   const deck = page.frameLocator('iframe#deck')
   await expect.poll(() => deck.locator('#said').textContent()).toBe('ready')
   await expect
-    .poll(() => page.locator('#share-page-url').inputValue())
+    .poll(() => page.locator('#viewer-page-url').inputValue())
     .toBe(`${TEST_ORIGIN}/@owner/${slug}/3`)
   return { frame, deck }
 }

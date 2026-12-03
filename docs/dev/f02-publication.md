@@ -122,7 +122,7 @@ token と session は hash だけを保存する。失効は行の削除で表�
 2. viewer のページは、枠(`iframe#deck`)に `name` を付け、`src` を付けない。token は、viewer の markup の中の form の hidden field に置く。form は版の origin の `/_preview/launch` を指し、枠を target にする。`rel="noreferrer"`。`/share.js` が form を送る。token は URL にもヘッダーにも出ない。viewer の CSP の `form-action` は、その版の origin だけを許し、`frame-src` も同じ origin だけにする。枠の `sandbox` と `referrerpolicy` は変えない。viewer の応答は `private, no-store` で、`noindex` を付ける。
 3. `/_preview/launch` は、これまでの検査(未使用・期限内・その版宛て・本人・`ready`)に加え、`Sec-Fetch-Dest: iframe` の要求には、`__Host-slide_preview` を `Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=300` で置く。session の行も 5 分で、延長しない。枠でない launch は受けない(404)。
 4. 枠の launch への応答は、**303 ではなく 200 の小さなページ**で、`<meta http-equiv="refresh" content="0;url=/">`(ページ番号があれば `/#<番号>`)を持つ。cookie はこの応答で置く。その後の移動は、版の origin のページ自身が行うので、`Sec-Fetch-Site: same-origin` になり、`ownerSessionApplies` の既存の規則(`same-origin` と、トップレベルの移動に効く)で通る。**`ownerSessionApplies` は変えない。** `cross-site` の枠の移動を効かせる規則は、初版で足したが、取り除いた。
-5. 値が使えなくなる経路は、これまでの session と同じ行(`content_sessions`)である。公開を止める、版を公開する、スライドを削除する、退会する、運営が非表示にするで、行が消えるか、読むときの検査で外れる(「配信の認可と失効」)。viewer は、開いてから 4 分以上たって再び表示されたとき(`visibilitychange`、bfcache の復帰)に、ページを読み直して、新しい token で開き直す。
+5. 値が使えなくなる経路は、これまでの session と同じ行(`content_sessions`)である。公開を止める、版を公開する、スライドを削除する、退会する、運営が非表示にするで、行が消えるか、読むときの検査で外れる(「配信の認可と失効」)。viewer の `OwnerPreview` は、開いてから 4 分を超えて再び表示されたとき(`visibilitychange`、bfcache の復帰)に、ページを読み直して、新しい token で開き直す。
 
 初版の誤り(レビューで見つかった)を、ここに残す。初版は、launch の 303 の移動が `cross-site` の枠の移動になることを前提に、`cross-site` の枠の移動を効かせる規則を足し、「別のスライド T の要求は `same-site` なので当たらない」と書いた。しかし Fetch Metadata は、redirect の連鎖に別の site が 1 つでも入ると、最終の要求を `cross-site` にする。T の枠を別の site の redirect 経由で P へ移すと、`cross-site` の枠の移動になり、cookie が付き、規則が通って、P が T の枠の場所に描画された(読み取りはできない)。この規則を足したことが、既存の守り(`fetch-site.pure.test.ts` の「別の site の枠は効かない」)を弱めていた。上の 4 で、規則を足さずに済ませた。
 
@@ -188,7 +188,7 @@ path は `/` と `/dir/` を `index.html` に解決し、`..`・空の segment�
 
 `/my/slides/:deck` の題名のすぐ下の「スライド」の枠(`slideFrame`、`src/decks/slide-frame.tsx`)に、上から、お知らせ、版の行(2 行まで)、新しい版のドロップ欄を置く([画面の枠](f03-sharing.md#画面の枠)、F02-AC55・F02-AC56)。「公開」の枠と「新しい版」の枠はない。deployment の ID、出どころ、受け取りの状態、ファイルの数、開始の日時は、作者向けの画面に出さない(F02-AC8。運営の画面は変えない)。以前の版へ差し戻す操作は画面にない(F02-AC16。経路と仕組みは残す。決まりは F02 の「決めたこと」)。
 
-- お知らせは `publicationNotices`(`src/publication/panel.ts`)が出す。操作の結果、運営の非表示(理由と日時)、`CONTENT_ORIGIN` が未設定の注意の順で、あるものだけを出す。
+- お知らせは `publicationNotices`(`src/publication/panel.tsx`)が出す。操作の結果、運営の非表示(理由と日時)、`CONTENT_ORIGIN` が未設定の注意の順で、あるものだけを出す。
 - 版の行は、純粋な `versionRows`(`src/publication/version-rows.ts`)が、公開の状態、公開が指す版(公開中の版、または再開先)、最新の受け取り済みの版から決める。最新の受け取り済みの版は `readLatestReady`(`src/publication/store.ts`)が読む。並びは、受け取った秒、次に置いた順(SQLite の `rowid`)で決める。ID はランダムで、秒は粗いので、同じ秒に置いた版の新旧を決められない(F02-AC49)。`versionRows` は、`PointedVersion` の `order` で同じ順に比べる。
 - 1 行目は公開が指す版で、行の種類とボタンは次のとおり(F02-AC57・F02-AC59・F02-AC60)。公開中は `visible`(「読者に見えている版」、`pause` の「公開を止める」)。公開を止めていて再開先があれば `stopped`(「止める前に見えていた版」、`resume` の「もう一度公開する」)。まだ公開していないか、止めていて再開先がなければ、最新の受け取り済みの版が `unpublished`(「まだ公開していない版」、`publish` の「公開する」)。最新の版が 1 行目と違えば、2 行目に `newer`(「まだ公開していない新しい版」、`publish` の「この版を公開する」)を足す(F02-AC10・F02-AC11)。公開すると、公開が指す版が入れ替わり、1 行に戻る(F02-AC13・F02-AC14)。
 - 公開の状態のタグ(「公開中」「まだ公開していません」「公開を止めています」)は、1 行目の版の名前の横にだけ置く(F02-AC58・F02-AC63)。ボタンは各行の右の端に 1 つで、公開するボタンは版の行にしかないので、同じ版を公開するボタンは 2 つ出ない(F02-AC61)。主のボタンは一度に 1 つにする。「公開を止める」は副のボタンで、1 行目が公開する行なら、2 行目の「この版を公開する」も副のボタンにする。幅 600px 未満では、名前・タグ・日付が 1 行を占め、「見る」とボタンはその下に折り返す。
