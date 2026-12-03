@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import type { Browser } from 'playwright'
+import { chromium, firefox, webkit, type Browser } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -40,7 +40,10 @@ beforeAll(async () => {
     links: ['https://kanagawapm.connpass.com/'],
     creator: OWNER_ID,
   })
-  browser = await openTestBrowser()
+  const name = process.env.BROWSER ?? 'chromium'
+  const engine = { chromium, firefox, webkit }[name]
+  if (!engine) throw new Error('Unknown browser: ' + name)
+  browser = await openTestBrowser(engine)
 })
 afterAll(async () => {
   await browser?.close()
@@ -64,6 +67,8 @@ test.each([
         const url = new URL(request.url())
         if (url.origin !== TEST_ORIGIN) return route.abort()
         const headers = await request.allHeaders()
+        // WebKit does not expose its locale header through interception.
+        headers['accept-language'] = 'en-US'
         if (
           url.pathname.startsWith('/components/') &&
           headers.origin === TEST_ORIGIN
