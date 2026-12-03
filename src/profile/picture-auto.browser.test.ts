@@ -99,10 +99,16 @@ async function settingsPage({
   javaScript = true,
   init,
   httpCache = false,
-}: { javaScript?: boolean; init?: string; httpCache?: boolean } = {}) {
+  locale = 'ja-JP',
+}: {
+  javaScript?: boolean
+  init?: string
+  httpCache?: boolean
+  locale?: string
+} = {}) {
   const context = await browser.newContext({
     viewport: { width: 375, height: 800 },
-    locale: 'ja-JP',
+    locale,
     javaScriptEnabled: javaScript,
   })
   if (init) await context.addInitScript(init)
@@ -615,5 +621,149 @@ test('F28-AC90: Given an uploaded profile picture and the notice under it, When 
     }
   } finally {
     await context.close()
+  }
+}, 45000)
+
+test.each(['replacement', 'restored page'] as const)(
+  'F28-AC93: a delayed profile image cannot overwrite the %s',
+  async (after) => {
+    await forget()
+    const { page, context, uploads } = await settingsPage()
+    try {
+      await ready(page)
+      await page.evaluate(() => {
+        const encode = HTMLCanvasElement.prototype.toBlob
+        HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+          encode.call(
+            this,
+            (blob) => {
+              callback(blob)
+              setTimeout(() => {
+                document.body.dataset.oldPicture = 'finished'
+              }, 0)
+            },
+            ...args,
+          )
+        }
+        const decode = window.createImageBitmap.bind(window)
+        Object.defineProperty(window, 'createImageBitmap', {
+          configurable: true,
+          value: async (file: Blob, options?: ImageBitmapOptions) => {
+            if (file instanceof File && file.name === 'old.png') {
+              document.body.dataset.oldPicture = 'waiting'
+              await new Promise<void>((resolve) =>
+                document.addEventListener(
+                  'finish-old-picture',
+                  () => resolve(),
+                  { once: true },
+                ),
+              )
+            }
+            return decode(file, options)
+          },
+        })
+      })
+      await pick(page).setInputFiles(file(png(4, 4), 'old.png', 'image/png'))
+      await page.locator('body[data-old-picture="waiting"]').waitFor()
+      const notice = page.locator('#picture-client-error')
+      if (after === 'restored page') {
+        await page.evaluate(() => {
+          window.dispatchEvent(
+            new PageTransitionEvent('pagehide', { persisted: true }),
+          )
+          window.dispatchEvent(
+            new PageTransitionEvent('pageshow', { persisted: true }),
+          )
+        })
+        expect(await pick(page).inputValue()).toBe('')
+      } else {
+        await pick(page).setInputFiles(
+          file(Buffer.from('GIF89a'), 'latest.gif', 'image/gif'),
+        )
+        await expect
+          .poll(() => notice.textContent(), SETTLE)
+          .toContain('PNG、JPEG、WebP')
+      }
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('finish-old-picture')),
+      )
+      await page.locator('body[data-old-picture="finished"]').waitFor()
+      expect(uploads).toHaveLength(0)
+      expect(await notice.isVisible()).toBe(after === 'replacement')
+      if (after === 'replacement')
+        expect(await notice.textContent()).toContain('PNG、JPEG、WebP')
+      await chooseAndWait(page, file(png(3, 3), 'latest.png', 'image/png'))
+      expect(uploads).toHaveLength(1)
+      expect(await stored()).not.toBeNull()
+    } finally {
+      await context.close()
+    }
+  },
+  20000,
+)
+
+test('Given a refused image, returning to settings through browser history accepts a fresh choice', async () => {
+  await forget()
+  const { page, context, uploads } = await settingsPage()
+  try {
+    await ready(page)
+    await pick(page).setInputFiles(
+      file(Buffer.from('GIF89a'), 'invalid.gif', 'image/gif'),
+    )
+    await expect
+      .poll(() => page.locator('#picture-client-error').isVisible(), SETTLE)
+      .toBe(true)
+    await page.goto(`${origin}/help`)
+    await page.goBack()
+    await ready(page)
+    expect(await page.locator('#picture-client-error').isVisible()).toBe(false)
+    expect(await pick(page).inputValue()).toBe('')
+    await chooseAndWait(page, file(png(6, 6), 'returned.png', 'image/png'))
+    expect(uploads).toHaveLength(1)
+    expect(await stored()).not.toBeNull()
+  } finally {
+    await context.close()
+  }
+}, 30000)
+
+test('Given English settings, choosing an invalid image explains the refusal and the saved image can be removed without JavaScript', async () => {
+  await forget()
+  const { page, context, uploads } = await settingsPage({ locale: 'en-US' })
+  try {
+    const field = page.getByLabel('Choose an image')
+    await expect.poll(() => field.isEnabled(), SETTLE).toBe(true)
+    await field.setInputFiles(
+      file(Buffer.from('GIF89a'), 'bad.gif', 'image/gif'),
+    )
+    await expect
+      .poll(() => page.locator('#picture-client-error').textContent(), SETTLE)
+      .toContain('PNG, JPEG and WebP')
+    expect(uploads).toHaveLength(0)
+    await field.setInputFiles(file(png(20, 20), 'ok.png', 'image/png'))
+    await expect.poll(() => page.url(), SETTLE).toContain('saved=picture')
+    expect(uploads).toHaveLength(1)
+    expect(await stored()).not.toBeNull()
+  } finally {
+    await context.close()
+  }
+  const plain = await settingsPage({ javaScript: false, locale: 'en-US' })
+  try {
+    expect(await plain.page.getByLabel('Choose an image').isDisabled()).toBe(
+      true,
+    )
+    await plain.page
+      .getByRole('button', { name: 'Remove the uploaded profile picture' })
+      .click()
+    await expect
+      .poll(() => plain.page.url(), SETTLE)
+      .toContain('saved=picture-removed')
+    expect(await stored()).toBeNull()
+    expect(
+      await plain.page
+        .getByRole('button', { name: 'Remove the uploaded profile picture' })
+        .count(),
+    ).toBe(0)
+  } finally {
+    await plain.context.close()
   }
 }, 45000)
