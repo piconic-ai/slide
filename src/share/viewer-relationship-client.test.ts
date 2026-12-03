@@ -17,12 +17,11 @@ function viewer(state: Relationship = 'can-follow') {
     isConnected: true,
     contains: vi.fn(() => true),
   })
-  const win = new EventTarget()
+  const post = vi.fn<typeof fetch>()
+  const win = Object.assign(new EventTarget(), { fetch: post })
   const assign = vi.fn()
   vi.stubGlobal('window', win)
   vi.stubGlobal('location', { href: 'https://slide.example' + slide, assign })
-  const post = vi.fn<typeof fetch>()
-  vi.stubGlobal('fetch', post)
   const refresh = vi.fn()
   root.addEventListener('viewer-lists-changed', refresh)
   function control(kind: 'follow' | 'mute') {
@@ -74,7 +73,7 @@ test('Given two controls in one viewer, when the reader presses both during a fo
   expect(path).toBe('/follows')
   expect(options).toMatchObject({
     credentials: 'same-origin',
-    redirect: 'error',
+    redirect: 'manual',
     method: 'POST',
     headers: { Accept: 'application/json' },
   })

@@ -71,10 +71,10 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     let state: Relationship | null = null
     try {
       // Only a non-redirected 200 may confirm a change. See frontend-migration.md.
-      const response = await fetch(path, {
+      const response = await window.fetch(path, {
         method: 'POST',
         credentials: 'same-origin',
-        redirect: 'error',
+        redirect: 'manual',
         headers: { Accept: 'application/json' },
         body: form,
         signal: request.signal,
