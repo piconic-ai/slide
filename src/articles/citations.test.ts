@@ -1,3 +1,4 @@
+import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -62,14 +63,20 @@ const send = async (
     env,
   )
 
+async function listsFor(path: string, cookie: string) {
+  const get = (url: string) =>
+    Promise.resolve(
+      server.fetch(
+        new Request(new URL(url, TEST_ORIGIN), { headers: { Cookie: cookie } }),
+        env,
+      ),
+    )
+  return followViewerLists(await (await get(path)).text(), get)
+}
+
 /** The viewer's list of the slides that cite these, as card links. */
 async function citedBy(path = '/@owner/talk', cookie = '') {
-  const page = await (
-    await server.fetch(
-      new Request(`${TEST_ORIGIN}${path}`, { headers: { Cookie: cookie } }),
-      env,
-    )
-  ).text()
+  const page = await listsFor(path, cookie)
   const part =
     /<div data-reader-lists="cited-by">([\s\S]*?)<\/div>\s*(?:<div data-reader-lists|(?:<\/div>\s*)?<\/main>)/.exec(
       page,
@@ -180,12 +187,7 @@ test('F24-AC19: Given slides that cite by their HTML and by their article, When 
  * count of the ones left out.
  */
 async function cites(path = '/@reader/reply', cookie = '') {
-  const page = await (
-    await server.fetch(
-      new Request(`${TEST_ORIGIN}${path}`, { headers: { Cookie: cookie } }),
-      env,
-    )
-  ).text()
+  const page = await listsFor(path, cookie)
   const part =
     /<div data-reader-lists="cites">([\s\S]*?)<\/div>\s*<div data-reader-lists/.exec(
       page,

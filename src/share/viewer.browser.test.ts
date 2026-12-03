@@ -785,6 +785,10 @@ test('Given a viewer whose script loads late, When the reader turns a page meanw
         })
         return pages
       })
+      const frame = await (await deck.elementHandle())?.contentFrame()
+      await frame?.waitForFunction(
+        () => document.readyState === 'complete' && location.hash === '#2',
+      )
       await deck.contentFrame().locator('#hash').click()
       await expect
         .poll(() => reports.evaluate((pages) => pages.has(3)))
@@ -1117,6 +1121,7 @@ test.skipIf(engineName === 'webkit')(
         ).toBe(true)
         expect(await page.locator('iframe').count()).toBe(1)
       }
+      await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
       await expectBefore()
       await expectSettled()
 
@@ -1149,6 +1154,7 @@ test.skipIf(engineName === 'webkit')(
 
       await release.press('Enter')
       await menu.getByRole('link', { name: 'この作者をミュート' }).waitFor()
+      await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
       await expectBefore()
       await expectSettled()
     })
@@ -1297,15 +1303,21 @@ test.skipIf(engineName === 'webkit')(
           .getByRole('link', { name: 'この作者をミュート' })
           .click({ trial: true })
         await menu.locator('summary').click()
-        await byline
-          .getByRole('link', { name: 'フォロー', exact: true })
-          .click()
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname === '/follows',
+          ),
+          byline.getByRole('link', { name: 'フォロー', exact: true }).click(),
+        ])
+        expect(response.ok()).toBe(true)
         // The wider "following" control beside a long handle still fits.
         const following = byline.getByRole('link', {
           name: 'フォローを解除する',
           exact: true,
         })
-        await expect.poll(() => following.isVisible()).toBe(true)
+        await following.waitFor({ state: 'visible', timeout: 10000 })
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(390)
@@ -1398,6 +1410,16 @@ test.each([
         const before = await measure()
         // When a row moves, say which one and in what state it was measured,
         // so a failure on a loaded machine can be told apart from a real shift.
+        const measureAfterAnimations = async () => {
+          await page.locator('details.share-menu').evaluate(async (element) => {
+            await Promise.allSettled(
+              element
+                .getAnimations({ subtree: true })
+                .map((animation) => animation.finished),
+            )
+          })
+          return measure()
+        }
         const expectStill = async (
           phase: string,
           now: Awaited<ReturnType<typeof measure>>,
@@ -1459,6 +1481,10 @@ test.each([
           ).toEqual(['none', false])
           await page.mouse.move(0, 0)
           await expectStill('pointer left', await measure())
+          await expectStill(
+            'animations finished',
+            await measureAfterAnimations(),
+          )
         }
       },
     )

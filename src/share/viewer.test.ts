@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy, unstable_readConfig } from 'wrangler'
 import server from '../app/routes'
@@ -275,6 +276,22 @@ test('F03-AC7: Given a public deck and a link it makes to itself, When its viewe
   expect(response.headers.get('Content-Security-Policy')).toContain(
     `frame-src https://d-${id}.content.example 'self';`,
   )
+})
+
+test('Given the same published version, when the reader opens its viewer twice, then the deferred lists have identical initial markup', async () => {
+  const deployment = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: deployment })
+  async function listsAnchor() {
+    const response = await view('/@owner/talk')
+    expect(response.status).toBe(200)
+    const element = DomUtils.findOne(
+      (node) => node.attribs['data-viewer-lists-url'] !== undefined,
+      parseDocument(await response.text()).children,
+    )
+    expect(element).toBeTruthy()
+    return DomUtils.getOuterHTML(element!)
+  }
+  expect(await listsAnchor()).toBe(await listsAnchor())
 })
 
 test('F03-AC8: Given a public deck, When its viewer is opened, Then under the slides come the title and the actions, the author, the description and the places for citations, in that order', async () => {
