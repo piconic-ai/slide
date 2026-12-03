@@ -39,6 +39,11 @@ const WITHHELD = ['DISCORD_WEBHOOK_URL']
 
 function runWrangler(binary, args, env, secrets) {
   const childEnv = { ...env }
+  // Workers Builds binds these two settings to its connected application.
+  if (args.includes('wrangler.assets.jsonc')) {
+    delete childEnv.WRANGLER_CI_OVERRIDE_NAME
+    delete childEnv.WRANGLER_CI_MATCH_TAG
+  }
   for (const name of WITHHELD) delete childEnv[name]
   return new Promise((resolve) => {
     execFile(

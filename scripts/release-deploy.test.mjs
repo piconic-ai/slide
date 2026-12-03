@@ -22,6 +22,12 @@ const STUB = `#!/bin/sh
 echo "$*" >> "$STUB_LOG"
 echo "webhook-in-env=\${DISCORD_WEBHOOK_URL:+yes}" >> "$STUB_LOG"
 echo "token $CLOUDFLARE_API_TOKEN" >&2
+if [ "$CHECK_BUILD_TARGET" = yes ]; then
+  case "$*" in
+    "deploy --config wrangler.assets.jsonc") [ -z "$WRANGLER_CI_OVERRIDE_NAME$WRANGLER_CI_MATCH_TAG" ] || exit 1 ;;
+    "deploy") [ "$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG" = slide/app-tag ] || exit 1 ;;
+  esac
+fi
 case "$STUB_FAIL" in
   "$1 $2"|"$1") exit 1 ;;
 esac
@@ -386,3 +392,14 @@ async function handCheck(args, env = {}) {
   const seen = await readFile(asked, 'utf8').catch(() => '')
   return { ...result, asked: seen.split('\n').filter(Boolean) }
 }
+
+test('Workers Builds target overrides apply only to the connected app deployment', async () => {
+  const result = await release({
+    env: {
+      CHECK_BUILD_TARGET: 'yes',
+      WRANGLER_CI_OVERRIDE_NAME: 'slide',
+      WRANGLER_CI_MATCH_TAG: 'app-tag',
+    },
+  })
+  expect(result.code).toBe(0)
+})
