@@ -62,9 +62,7 @@ export function ViewerShareMenu(props: ViewerShareMenuProps) {
         root = element
       }}
     >
-      <summary className="button-primary">
-        {t.share}
-      </summary>
+      <summary className="button-primary">{t.share}</summary>
       <div className="menu-items">
         <input
           className="text-input"
