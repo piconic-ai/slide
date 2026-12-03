@@ -73,7 +73,7 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
   }
   const response = await server.fetch(
     new Request(TEST_ORIGIN + '/view/talks.openwebconf.org/current'),
-    { ...env, CONTENT_ORIGIN: 'https://content.example' },
+    { ...env, CONTENT_ORIGIN: 'https://slideusercontent.com' },
   )
   expect(response.status).toBe(200)
   const body = await response.text()
