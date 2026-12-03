@@ -32,7 +32,9 @@ function view(earlyPage?: string) {
     href: '/settings',
     hasAttribute: (name: string) => name === 'data-mute-href',
   }
+  const languageLink = { hreflang: 'ja', href: '' }
   const viewer = Object.assign(new EventTarget(), {
+    ownerDocument: { querySelectorAll: () => [languageLink] },
     dataset: { currentSlide: '' },
     querySelectorAll: () => [link, muted],
   })
@@ -49,7 +51,18 @@ function view(earlyPage?: string) {
         ...overrides,
       }),
     )
-  return { window, viewer, frame, history, muted, link, stop, report, share }
+  return {
+    window,
+    viewer,
+    frame,
+    history,
+    muted,
+    link,
+    stop,
+    report,
+    share,
+    languageLink,
+  }
 }
 
 test('Given an early page, current sharing, query and ordinary return links agree without leaving the muted settings link', () => {
@@ -69,6 +82,7 @@ test('Given an early page, current sharing, query and ordinary return links agre
       'slide',
     ),
   ).toBe(v.share + '/4')
+  expect(v.languageLink.href).toBe(v.share + '/4?lang=ja')
   expect(v.muted.href).toBe('/settings')
   expect(v.frame.contentWindow.postMessage).toHaveBeenCalledOnce()
   v.report(4)

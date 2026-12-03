@@ -770,6 +770,9 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
     await expect
       .poll(shown)
       .toEqual(['/@owner/paged/3?lang=en', `${TEST_ORIGIN}/@owner/paged/3`])
+    expect(
+      await page.locator('.site-footer a[hreflang="ja"]').getAttribute('href'),
+    ).toBe('/@owner/paged/3?lang=ja')
     await frame.locator('#state').click()
     await expect
       .poll(shown)

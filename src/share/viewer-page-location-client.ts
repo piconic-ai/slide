@@ -1,3 +1,4 @@
+import { isLang, langHref } from '../site/i18n'
 import { MAX_PAGE, parsePage } from './path'
 
 /** Keep a normal confirmation link usable before its own control hydrates. */
@@ -23,6 +24,12 @@ export function trackViewerPage(viewer: HTMLElement, frame: HTMLIFrameElement) {
       'a[data-slide-return]',
     ))
       updateReturn(link, path)
+    const pageUrl = new URL(path + location.search, location.href)
+    for (const link of viewer.ownerDocument.querySelectorAll<HTMLAnchorElement>(
+      '.site-footer a[hreflang]',
+    )) {
+      if (isLang(link.hreflang)) link.href = langHref(pageUrl, link.hreflang)
+    }
     viewer.dispatchEvent(new Event('viewer-page-changed'))
     if (location.pathname === path) return
     try {
