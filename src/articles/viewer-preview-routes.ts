@@ -138,6 +138,7 @@ export async function showViewerPreview(
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
   return c.html(
     viewerPage(
+      c,
       {
         handle: handle.data,
         slug,
@@ -178,7 +179,6 @@ export async function showViewerPreview(
         },
       },
       lang,
-      new URL(c.req.url),
     ),
   )
 }

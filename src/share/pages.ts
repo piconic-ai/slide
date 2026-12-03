@@ -1,3 +1,5 @@
+import type { Context } from 'hono'
+import { servicePage } from '../site/service-page'
 import { html, raw } from 'hono/html'
 import type { ViewerAuthorState } from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
@@ -99,7 +101,7 @@ export const viewerPolicy = (
     )}`,
     "script-src 'self'",
     "connect-src 'self'",
-    "style-src 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
     `img-src 'self' ${contentBase.protocol}//*.${contentBase.host}`,
     "base-uri 'none'",
     // Owner-only slides open by a form to their origin (the launch), and the
@@ -227,7 +229,8 @@ const linkPreview = (
     imageUrl: string
   }>,
 ) =>
-  html`<meta property="og:type" content="article" />
+  html`<link rel="canonical" href="${view.shareUrl}" />
+    <meta property="og:type" content="article" />
     <meta property="og:site_name" content="${SERVICE_NAME}" />
     <meta property="og:title" content="${name}" />
     <meta property="og:url" content="${view.shareUrl}" />
@@ -261,6 +264,7 @@ const linkPreview = (
  * before the citations.
  */
 export function viewerPage(
+  context: Context,
   view: {
     handle: string
     slug: string
@@ -315,7 +319,6 @@ export function viewerPage(
     article: ViewerArticle | null
   },
   lang: Lang,
-  url: URL,
 ) {
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
@@ -330,14 +333,10 @@ export function viewerPage(
     citations:
       view.citations.cites.shown.length + view.citations.citedBy.shown.length,
   })
-  return pageShell({
-    lang,
-    title: `${name} - @${handle}`,
-    url,
-    pageClass: 'viewer',
-    head: html`${linkPreview(name, view)} ${oembedLink(deckUrl, name)}`,
-    style: viewerStyle,
-    body: html`${view.preview ? previewNotice(view.preview, lang) : ''}
+  return servicePage(
+    context,
+    `${name} - @${handle}`,
+    html`${viewerStyle}${view.preview ? previewNotice(view.preview, lang) : ''}
       ${view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
       <div class="viewer-layout" data-side="${String(side)}">
         <div class="stage">
@@ -439,7 +438,12 @@ export function viewerPage(
       ${viewerSameEventFrame(view.talks, lang)}
       ${viewerSameCommunityFrame(view.talks, lang)}
       ${view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}`,
-  })
+    'wide',
+    {
+      pageClass: 'viewer',
+      head: html`${linkPreview(name, view)} ${oembedLink(deckUrl, name)}`,
+    },
+  )
 }
 
 /** Which kind of share path could not be shown. */

@@ -1,4 +1,5 @@
-import { html, raw } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import { raw } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { articleStyle } from './article-style'
 import type { ArticleStatus } from './article'
@@ -28,25 +29,23 @@ export const viewerArticleSection = (
   article: ViewerArticle | null,
   lang: Lang,
 ) =>
-  article === null || article.html.trim() === ''
-    ? ''
-    : html`${articleStyle}
-        <section
-          class="viewer-article"
-          data-viewer-article
-          aria-label="${text[lang].label}"
-        >
-          ${
-            article.status === 'draft'
-              ? html`<div class="viewer-article-head">
-                  <span class="status-chip status-draft"
-                    >${text[lang].draft}</span
-                  >
-                </div>`
-              : ''
-          }
-          <div class="article-text">${raw(article.html)}</div>
-          <style>
+  article === null || article.html.trim() === '' ? (
+    ''
+  ) : (
+    <>
+      {articleStyle}
+      <section
+        class="viewer-article"
+        data-viewer-article=""
+        aria-label={text[lang].label}
+      >
+        {article.status === 'draft' && (
+          <div class="viewer-article-head">
+            <span class="status-chip status-draft">{text[lang].draft}</span>
+          </div>
+        )}
+        <div class="article-text">{raw(article.html)}</div>
+        <style>{`
             .viewer-article {
               margin: 32px 0 0;
             }
@@ -60,5 +59,7 @@ export const viewerArticleSection = (
             .viewer-article-head .status-chip {
               margin: 0;
             }
-          </style>
-        </section>`
+          `}</style>
+      </section>
+    </>
+  )
