@@ -9,6 +9,11 @@ import {
   parseArticle,
   renderArticle,
 } from '../articles/markdown'
+import {
+  keepPublicFragment,
+  publicFragmentKey,
+  readPublicFragment,
+} from '../articles/public-fragments'
 import { readArticle } from '../articles/store'
 import { resolveEmbeds } from '../articles/embed-store'
 import type { ViewerArticle } from '../articles/viewer-article'
@@ -388,17 +393,24 @@ async function articleFor<E extends { Bindings: Env }>(
   const stored = await readArticle(c.env.DB, deck.deckId)
   if (!stored || (stored.status === 'draft' && !deck.seenByAuthor)) return null
   const origin = c.env.PUBLIC_ORIGIN
-  // Parsed once: the pages and the HTML read the same tokens.
+  const lang = langOf(c)
+  const key = deck.seenByAuthor
+    ? null
+    : publicFragmentKey(origin, deck.version.id, stored.revision, lang)
+  const cached = key === null ? undefined : readPublicFragment(key, stored.body)
+  if (cached !== undefined) return { html: cached, status: stored.status }
+  // A missing embedded deck can become public without changing this article.
   const parsed = parseArticle(stored.body)
+  const pages = embeddedPages(parsed, origin)
   const embeds = await resolveEmbeds(c.env.DB, {
-    pages: embeddedPages(parsed, origin),
+    pages,
     own: { handle: deck.handle, slug: deck.slug, version: deck.version },
     contentBase: base,
   })
-  return {
-    html: renderArticle(parsed, { origin, embeds, lang: langOf(c) }),
-    status: stored.status,
-  }
+  const html = renderArticle(parsed, { origin, embeds, lang })
+  if (key !== null && pages.length === 0)
+    keepPublicFragment(key, stored.body, html)
+  return { html, status: stored.status }
 }
 
 type DeckPath = Extract<SharePath, { kind: 'deck' | 'page' }>

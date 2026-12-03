@@ -1,9 +1,9 @@
+/** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
 import { dayFormats } from '../share/dates'
 import { deckName } from '../share/list-pages'
 import { profilePath, sharePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
-import { SERVICE_NAME } from '../site/service'
 import type { Notification } from './notification'
 
 const text = messages({
@@ -79,38 +79,46 @@ function notificationLink(
 function notificationItem(item: Notification, lang: Lang) {
   const date = new Date(item.at * 1000)
   const { href, label } = notificationLink(item, lang)
-  return html`<li${item.unread ? html` class="unread"` : ''}>
-    <a class="notification-item" href="${href}">
-      ${
-        item.unread
-          ? html`<span class="unread-dot" aria-hidden="true"></span>`
-          : ''
-      }
-      <span class="notification-message">${label}</span>
-      <span class="notification-meta">
-        <time datetime="${date.toISOString()}">${dayFormats[lang].format(date)}</time>
-        ${item.unread ? html`<span class="new-badge">${text[lang].new}</span>` : ''}
-      </span>
-    </a>
-  </li>`
+  return (
+    <li class={item.unread ? 'unread' : undefined}>
+      <a class="notification-item" href={href}>
+        {item.unread && <span class="unread-dot" aria-hidden="true"></span>}
+        <span class="notification-message">{label}</span>{' '}
+        <span class="notification-meta">
+          <time datetime={date.toISOString()}>
+            {dayFormats[lang].format(date)}
+          </time>{' '}
+          {item.unread && <span class="new-badge">{text[lang].new}</span>}
+        </span>
+      </a>
+    </li>
+  )
 }
 
 export function notificationsBody(items: readonly Notification[], lang: Lang) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.title}</h1>
-    ${
-      items.length
-        ? html`<ul class="notification-list" role="list">
-              ${items.map((item) => notificationItem(item, lang))}
-            </ul>
-            <p><a href="/settings#notifications">${t.preferences}</a></p>`
-        : html`<div class="empty-state">
-            <p>${t.empty}</p>
-            <p>
-              <a class="cta" href="/settings#notifications">${t.preferences}</a>
-            </p>
-          </div>`
-    }
-  </div>`
+  return html`${(
+    <div class="narrow">
+      <h1>{t.title}</h1>
+      {items.length ? (
+        <>
+          <ul class="notification-list" role="list">
+            {items.map((item) => notificationItem(item, lang))}
+          </ul>
+          <p>
+            <a href="/settings#notifications">{t.preferences}</a>
+          </p>
+        </>
+      ) : (
+        <div class="empty-state">
+          <p>{t.empty}</p>
+          <p>
+            <a class="cta" href="/settings#notifications">
+              {t.preferences}
+            </a>
+          </p>
+        </div>
+      )}
+    </div>
+  )}`
 }

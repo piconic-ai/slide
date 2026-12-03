@@ -424,7 +424,12 @@ async function bobsResponses() {
         path,
         status: response.status,
         headers: Object.fromEntries(response.headers),
-        body: await response.text(),
+        // Instance suffixes are random for each SSR. Compare the complete
+        // component props and markup, including every preference value.
+        body: (await response.text()).replace(
+          /bf-s="NotificationPreference_[a-z0-9]+"/gu,
+          'bf-s="NotificationPreference"',
+        ),
       }
     }),
   )

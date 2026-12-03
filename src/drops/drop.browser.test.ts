@@ -15,6 +15,7 @@ import {
   resetTables,
   seedDeck,
   seedDeployment,
+  seedPublic,
   signIn,
   TEST_ORIGIN,
   testEnv,
@@ -138,6 +139,29 @@ test('F22-AC2: Given a signed-in author using only the keyboard, When they reach
   expect(await db.$count(decks)).toBe(1)
   await page.context().close()
 })
+
+test.each(['ja', 'en'])(
+  'F03-AC37: Given a signed-in author without scripts in %s, When opening the slides list, Then the edit link opens their deck',
+  async (lang) => {
+    await seedPublic(database, 'talk', 1, 'Talk')
+    const context = await browser.newContext({ javaScriptEnabled: false })
+    try {
+      const { page } = await openPage(browser, env, '/my/slides?lang=' + lang, {
+        cookie,
+        context,
+      })
+      expect(await page.locator('html').getAttribute('lang')).toBe(lang)
+      const row = page.locator('.deck-row')
+      expect(await row.locator('.deck-row-cover').getAttribute('href')).toBe(
+        '/@alice/talk',
+      )
+      await row.locator('.deck-row-edit').click()
+      expect(new URL(page.url()).pathname).toBe('/my/slides/talk')
+    } finally {
+      await context.close()
+    }
+  },
+)
 
 test('F22-AC36: Given a signed-in author on the list of their slides, When they drop one HTML file there, Then the page of the new slide opens', async () => {
   const { page, errors, exchanges } = await openPage(
