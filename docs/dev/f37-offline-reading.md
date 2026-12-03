@@ -38,11 +38,13 @@
   読者のブラウザー
   ┌────────────────────────── 管理 origin(slide.community) ─────────────────────────┐
   │ viewer のページ ── 枠 ─→ 版の origin(d-<ID>.slideusercontent.com)               │
-  │  share.js が offline-client.js を読む     ├ 版の Service Worker(/_preview/sw.js) │
+  │  公開 viewer が offline-client.js を読む     ├ 版の Service Worker(/_preview/sw.js) │
   │  管理の Service Worker(/offline-sw.js)    └ 版の Cache Storage(その版だけ)       │
   │  管理の Cache Storage(開いた版の一覧)                                           │
   └──────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+一般公開の viewer は、初回 HTML の殻の横に `ViewerOffline` を置く。部品が表示されたときだけ固定 URL の `/offline-client.js` を読み、表示中の iframe に保存状態を問い合わせる。先に版が読み込みを終えても回答を受け取れるよう、購読の直後と iframe の load で問い合わせる。画面を離れるとその購読を解除する。まだ開いている旧文書は、同じ殻を持ち新しい部品を持たないので、従来の `share.js` が起動する。保存済みの殻と消去専用文書は自身の script で起動する。
 
 Service Worker は 2 つある。同じ `src/offline/sw-entry.ts` から作る 1 つの script で、置かれた URL で役を決める。
 
@@ -159,7 +161,7 @@ Service Worker が出し直した要求は、Chromium、Firefox、WebKit のど�
 | `429`、`5xx`、通信できない | 一覧に件があり、1 日以内なら、殻を返す。無ければ、届いたものを返す(F37-AC12) |
 | それ以外 | 何もしない |
 
-`X-Slide-Content-Origin` は、サービスが、殻を出す一般公開の viewer の応答にだけ付ける(値は、見せている版の origin)。作者の下見には付けない。`Cache-Control` では、下見とログインした読者の応答を見分けられない(どちらも `private, no-store`)ので、ヘッダーで見分ける。判定を viewer の script に置かないのは、作者の下見のページには殻が無く、`share.js` が `offline-client.js` を読み込まないからである。判定は管理の Service Worker に置き、純粋な `isSuperseded`(`src/offline/records.ts`)で食い違いを決める。通信できないときに殻を返す経路は通らないので、通信できないときの表示は消えない。
+`X-Slide-Content-Origin` は、サービスが、殻を出す一般公開の viewer の応答にだけ付ける(値は、見せている版の origin)。作者の下見には付けない。`Cache-Control` では、下見とログインした読者の応答を見分けられない(どちらも `private, no-store`)ので、ヘッダーで見分ける。判定を viewer の script に置かないのは、作者の下見のページには殻と保存開始部品が無く、`offline-client.js` を読み込まないからである。判定は管理の Service Worker に置き、純粋な `isSuperseded`(`src/offline/records.ts`)で食い違いを決める。通信できないときに殻を返す経路は通らないので、通信できないときの表示は消えない。
 
 残る危険が 2 つある。
 
