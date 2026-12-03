@@ -109,7 +109,7 @@ CI は純粋関数のテストを専用ジョブで実行する。残りのテ�
 
 PR の変更がドキュメントだけ(`docs/` の `*.md` と `*.canvas`、ルート直下の `*.md`、`.agents/` の `*.md`。名前を変えたファイルは、元のパスも数える)なら、テスト、ビルド、Firefox・WebKit の確認、Cognitive Complexity の検査を省く(`ci.yml` の `changes`)。`Build, types and tests` は、省いたことを示して成功する。テストが読む `docs/dev/er-diagram.md` と `docs/dev/deploy.md` を変えたときは、省かない。main への push では、いつもすべてを実行する。
 
-PR に新しいコミットを push すると、同じ PR で前のコミットの CI が実行中なら、それを止めて新しいコミットで実行し直す(`ci.yml` の `concurrency`)。main の CI は止めない。本番に反映する前に、main の最新の CI の結果を確かめるためである。
+PR に新しいコミットを push すると、同じ PR で前のコミットの CI が実行中なら、それを止めて新しいコミットで実行し直す(`ci.yml` の `concurrency`)。main への push はコミット SHA ごとに独立したグループで検査する。続けて merge しても待機中の別のコミットの検査が取り消されず、各 merge と、本番に反映するコミットの結果を個別に確かめられる。
 
 ### 遅いテストの警告と時間切れ
 
