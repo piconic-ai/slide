@@ -31,8 +31,11 @@ afterAll(async () => {
 })
 
 /** The operator host in a real browser, its requests answered by the Worker, with the token Cloudflare Access would attach. */
-async function open(width: number) {
-  const page = await browser.newPage({ viewport: { width, height: 800 } })
+async function open(width: number, javaScriptEnabled = true) {
+  const page = await browser.newPage({
+    viewport: { width, height: 800 },
+    javaScriptEnabled,
+  })
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -90,3 +93,30 @@ test('Given the operations page, When it is opened, Then the four frames are hea
   ])
   await page.close()
 }, 30000)
+
+test('F40-AC18, F40-AC20: Given JavaScript is disabled, When the operator follows the metrics link, Then the styled weekly table and the native CSV download are available', async () => {
+  const page = await open(375, false)
+  try {
+    await page.goto(OPERATOR_ORIGIN + '/')
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '計測' })
+      .click()
+    const table = page.getByRole('table', { name: '週ごとの数' })
+    expect(await table.locator('thead th').count()).toBe(13)
+    expect(
+      await page
+        .locator('.table-scroll')
+        .evaluate((el) => getComputedStyle(el).overflowX),
+    ).toBe('auto')
+    const link = page.getByRole('link', { name: 'CSV で書き出す' })
+    expect(await link.getAttribute('download')).toBe('')
+    const downloaded = page.waitForEvent('download')
+    await link.click()
+    expect((await downloaded).suggestedFilename()).toMatch(
+      /^metrics(?:-.+)?\.csv$/,
+    )
+  } finally {
+    await page.close()
+  }
+})

@@ -121,45 +121,25 @@ test('Given public decks, When an English reader opens the top page and switches
 })
 
 test.each([
-  [
-    'ja-JP',
-    'すべて',
-    '読み込めませんでした。',
-    'もう一度読み込む',
-    '公開されたスライドは、まだありません。',
-  ],
-  ['en-US', 'All', 'Could not load.', 'Try again', 'No slide is public yet.'],
+  ['ja-JP', '読み込めませんでした。', 'もう一度読み込む'],
+  ['en-US', 'Could not load.', 'Try again'],
 ])(
-  'F44-AC14: Given a failed list request in %s, When the reader retries, Then the empty list replaces the failure in their language',
-  async (locale, heading, failure, retry, empty) => {
+  'F44-AC14, F44-AC36: Given a failed continuation in %s, When the reader retries, Then the first cards remain and the next one is added',
+  async (locale, failure, retry) => {
+    await seedPublic(db, 'first', 30, 'First')
+    await seedPublic(db, 'second', 20, 'Second')
+    await seedPublic(db, 'third', 10, 'Third')
     const { page } = await openTop({ locale, failFirstList: true })
-    const note = page.locator('[role="tabpanel"]:visible .home-timeline-note')
+    const panel = page.locator('#home-tab-all-panel')
+    const note = panel.getByRole('status')
     await note.getByText(failure).waitFor()
-    expect(
-      await page.getByRole('tab', { name: heading, selected: true }).count(),
-    ).toBe(1)
-    expect(
-      await page.locator('[role="tabpanel"]:visible .timeline-loading').count(),
-    ).toBe(0)
-    if (locale === 'en-US')
-      expect(japaneseOutside(await page.content())).toEqual([])
-    const [response] = await Promise.all([
-      page.waitForResponse(
-        (answer) => new URL(answer.url()).pathname === '/api/public/slides',
-      ),
-      note.getByRole('button', { name: retry }).click(),
-    ])
-    expect(response.status()).toBe(200)
-    await expect.poll(() => note.textContent()).toBe(empty)
-    expect(await note.getByRole('button').count()).toBe(0)
-    expect(
-      await page.getByRole('tab', { name: heading, selected: true }).count(),
-    ).toBe(1)
-    expect(
-      await page.locator('[role="tabpanel"]:visible .timeline-loading').count(),
-    ).toBe(0)
-    // F44-AC9: no slide, so no place is held for one under the note.
-    expect(await page.locator('.timeline-card').count()).toBe(0)
+    const covers = panel.locator('.deck-cover-name')
+    expect(await covers.allTextContents()).toEqual(['First', 'Second'])
+    await note.getByRole('button', { name: retry }).click()
+    await expect
+      .poll(() => covers.allTextContents())
+      .toEqual(['First', 'Second', 'Third'])
+    expect(await panel.getByRole('status').count()).toBe(0)
     if (locale === 'en-US')
       expect(japaneseOutside(await page.content())).toEqual([])
     await page.close()

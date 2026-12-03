@@ -106,7 +106,7 @@ test('F40-AC18, F40-AC19: Given twelve weeks of counts in D1, When the operator 
   expect(response.headers.get('Content-Security-Policy')).toContain(
     "default-src 'none'",
   )
-  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   const page = (await response.text()).replace(/\s+/g, ' ')
   expect(page).toContain('<h2>週ごとの数</h2>')
   // The newest week: 12 sent and 11 accepted, which is 92%.
@@ -183,7 +183,7 @@ test('F40-AC20: Given counts, When the operator asks for the CSV, Then it is the
   expect(response.headers.get('Content-Disposition')).toBe(
     `attachment; filename="metrics-${dayOf(NOW)}.csv"`,
   )
-  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
   const bytes = new Uint8Array(await response.clone().arrayBuffer())
   expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])

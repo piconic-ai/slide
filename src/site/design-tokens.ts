@@ -1,5 +1,12 @@
 import { raw } from 'hono/html'
 
+export const frameColors = {
+  background: '#ffffff',
+  foreground: '#111111',
+  border: '#e6e6e6',
+  ecru: '#f5f0e3',
+} as const
+
 /**
  * Shared design tokens for every service page's inline <style>.
  *
@@ -15,8 +22,8 @@ import { raw } from 'hono/html'
  */
 export const designTokensCss = `:root {
   /* Frame — DESIGN.md colors, under the names in tokens.css. */
-  --background: #ffffff;
-  --foreground: #111111;
+  --background: ${frameColors.background};
+  --foreground: ${frameColors.foreground};
   --card: #ffffff;
   --card-foreground: #111111;
   --primary: #111111;
@@ -29,7 +36,7 @@ export const designTokensCss = `:root {
   --accent-foreground: #111111;
   --destructive: #8a1c1c;
   --destructive-foreground: #ffffff;
-  --border: #e6e6e6;
+  --border: ${frameColors.border};
   --input: #8c8c8c;
   --ring: #111111;
 
@@ -47,7 +54,7 @@ export const designTokensCss = `:root {
   --block-green: #c9f4d7;
   --block-green-deep: #9be5b4;
   --block-green-deeper: #55c483;
-  --block-ecru: #f5f0e3;
+  --block-ecru: ${frameColors.ecru};
   --block-ecru-deep: #eae1c8;
   --block-ecru-deeper: #d6c69b;
   --block-purple: #ecddff;
