@@ -479,7 +479,9 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             ''
           )}
           {viewerLinksFrame(view.links, lang)}
-          {view.listsVersion && <ViewerLists url={listsUrl} />}
+          {view.listsVersion && (
+            <ViewerLists __instanceId="ViewerLists_public" url={listsUrl} />
+          )}
           <div data-reader-lists="cites"></div>
           <div data-reader-lists="cited-by"></div>
         </div>
