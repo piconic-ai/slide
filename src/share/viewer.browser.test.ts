@@ -252,13 +252,15 @@ function isConfirmationPost(request: PlaywrightRequest) {
  */
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
-  // Miniflare's local asset binding does not recognize the test service origin on module GETs.
+  const url = new URL(request.url())
+  // Miniflare's local asset binding doesn't recognize the test origin on module GETs.
   if (
-    new URL(request.url()).pathname.startsWith('/components/') &&
-    request.method() === 'GET'
+    request.method() === 'GET' &&
+    url.origin === TEST_ORIGIN &&
+    url.pathname.startsWith('/components/') &&
+    headers.origin === TEST_ORIGIN
   )
     delete headers.origin
-
   // Chromium also adds Sec-Fetch-Site after interception. For a POST from
   // the service to itself, forward the same value it sends on the network.
   if (
@@ -848,7 +850,11 @@ test.each([
       // A visitor is asked to sign in in a modal, in place (F03-AC91).
       await report.click()
       await expect
-        .poll(() => page.locator('.login-prompt[role="dialog"]').isVisible())
+        .poll(() =>
+          page
+            .getByRole('dialog', { name: '通報するには、ログインしてください' })
+            .isVisible(),
+        )
         .toBe(true)
       expect(new URL(page.url()).pathname).toBe('/@owner/talk')
     })
