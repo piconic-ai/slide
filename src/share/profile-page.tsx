@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import { deckName } from './list-pages'
 import { messages, type Lang } from '../site/i18n'
 import { dayFormats } from './dates'
@@ -14,7 +13,8 @@ import {
   refusedFollowForm,
   type FollowState,
 } from '../follows/pages'
-import { profileBlockMenu, type ProfileBlock } from '../blocks/pages'
+import { ProfileBlockMenu } from '@/components/ProfileBlockMenu'
+import { profileBlockAction, type ProfileBlock } from '../blocks/pages'
 import { peopleListBody } from '../follows/people-pages'
 import { citationListBody } from '../citations/profile-pages'
 import type { PairRow } from '../citations/pair-store'
@@ -60,14 +60,12 @@ const profileDeck = (
       coverUrl:
         contentBase && coverUrl(contentBase, deck.deploymentId, deck.coverPath),
     },
-    html`${(
-      <>
-        <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
-          {dayFormats[lang].format(deck.readyAt * 1000)}
-        </time>
-        {citedNote(citedBy, lang)}
-      </>
-    )}`,
+    <>
+      <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
+        {dayFormats[lang].format(deck.readyAt * 1000)}
+      </time>
+      {citedNote(citedBy, lang)}
+    </>,
   )
 
 /** What a profile shows under its tabs: the slides, or one of its lists. */
@@ -193,7 +191,14 @@ function profileActions(handle: Handle, reader: ProfileReader, lang: Lang) {
       ? refusedFollowForm(lang)
       : profileFollowForm(reader.follow, handle, lang, reader.followsYou)
   const menu =
-    reader.block === 'none' ? '' : profileBlockMenu(handle, reader.block, lang)
+    reader.block === 'none' ? (
+      ''
+    ) : (
+      <ProfileBlockMenu
+        __instanceId="ProfileBlockMenu_profile"
+        {...profileBlockAction(handle, reader.block, lang)}
+      />
+    )
   if (!follow && !menu) return ''
   return (
     <div class="profile-buttons">

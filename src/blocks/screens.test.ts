@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -65,10 +66,21 @@ const viewerMenu = (html: string) =>
     html,
   )?.[1] ?? ''
 
-const profileMenu = (html: string) =>
-  /<details class="action-menu profile-menu" data-menu>([\s\S]*?)<\/details>/.exec(
-    html,
-  )?.[1] ?? ''
+function profileMenu(page: string) {
+  const menu = DomUtils.findOne(
+    (el) =>
+      el.name === 'details' &&
+      (el.attribs.class ?? '').split(' ').includes('profile-menu'),
+    parseDocument(page).children,
+  )
+  return (
+    menu &&
+    DomUtils.getElementsByTagName('a', menu).map((link) => ({
+      href: link.attribs.href,
+      label: DomUtils.textContent(link).trim(),
+    }))
+  )
+}
 
 const hrefOf = (html: string) =>
   /href="(\/blocks\/new\?[^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&')
@@ -89,10 +101,14 @@ test.each([
     )
 
     const profile = profileMenu(await page(`/@bob?lang=${lang}`))
-    expect(profile).toMatch(new RegExp(`>\\s*${onProfile}\\s*</a\\s*>`))
-    expect(hrefOf(profile)).toBe(
-      `/blocks/new?${new URLSearchParams({ handle: 'bob', slide: '/@bob' })}`,
-    )
+    expect(profile).toEqual([
+      {
+        label: onProfile,
+        href:
+          '/blocks/new?' +
+          new URLSearchParams({ handle: 'bob', slide: '/@bob' }),
+      },
+    ])
   },
 )
 
@@ -106,10 +122,7 @@ test.each([
 
     const profile = profileMenu(await page(`/@bob?lang=${lang}`))
 
-    expect(profile).toMatch(
-      new RegExp(`<a href="/settings#blocks">\\s*${blocking}\\s*</a\\s*>`),
-    )
-    expect(profile).not.toContain('/blocks/new')
+    expect(profile).toEqual([{ href: '/settings#blocks', label: blocking }])
   },
 )
 
@@ -118,10 +131,14 @@ test('F32-AC20: Given Alice blocked Bob, When Bob opens Alice’s profile’s �
 
   const profile = profileMenu(await page('/@alice', bob))
 
-  expect(hrefOf(profile)).toBe(
-    `/blocks/new?${new URLSearchParams({ handle: 'alice', slide: '/@alice' })}`,
-  )
-  expect(profile).not.toContain('ブロック中')
+  expect(profile).toEqual([
+    {
+      href:
+        '/blocks/new?' +
+        new URLSearchParams({ handle: 'alice', slide: '/@alice' }),
+      label: 'この人をブロック',
+    },
+  ])
 })
 
 test('F32-AC11: Given Alice on her own slides and profile, When the pages are read, Then neither offers to block', async () => {
