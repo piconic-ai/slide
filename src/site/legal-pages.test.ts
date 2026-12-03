@@ -312,3 +312,22 @@ test('F34-AC1: Given an interrupted asset body, When the terms are requested, Th
   expect(page).toContain('<h1>利用規約</h1>')
   expect(page).toContain('id="supplement"')
 })
+
+test('F34-AC3: Given a generated English fragment, When the external transmission page opens, Then the selected asset supplies its body', async () => {
+  const { legalPage } = await import('./legal-pages')
+  const assets = {
+    async fetch(url: URL) {
+      expect(url.pathname).toBe('/_legal/external-en.txt')
+      return new Response('<p>Generated legal text</p>')
+    },
+  } as unknown as Fetcher
+  const page = String(
+    await legalPage(
+      'external',
+      'en',
+      new URL('/privacy/external', TEST_ORIGIN),
+      assets,
+    ),
+  )
+  expect(page).toContain('<p>Generated legal text</p>')
+})
