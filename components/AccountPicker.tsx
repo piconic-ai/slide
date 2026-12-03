@@ -1,6 +1,12 @@
 'use client'
 
-import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
+import {
+  createMemo,
+  createQuery,
+  createSignal,
+  http,
+  onCleanup,
+} from '@barefootjs/client'
 import { initialOf } from '../src/follows/people'
 import {
   pickerText,
@@ -41,6 +47,17 @@ export function AccountPicker(props: AccountPickerProps) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let lookup: AbortController | undefined
 
+  let searchHandle = ''
+  let searchId = ''
+  const [, loadAccounts] = createQuery(
+    () =>
+      http.get<unknown>(props.searchPath, {
+        q: searchHandle,
+        request: searchId,
+      }),
+    { initial: [] },
+  )
+
   const cancel = () => {
     clearTimeout(timer)
     lookup?.abort()
@@ -54,11 +71,9 @@ export function AccountPicker(props: AccountPickerProps) {
 
   const find = async (handle: string, signal: AbortSignal) => {
     try {
-      const url = new URL(props.searchPath, location.origin)
-      url.searchParams.set('q', handle)
-      const response = await fetch(url, { signal })
-      if (!response.ok) throw new Error('Account search failed')
-      const accounts = readPickerAccounts(await response.json())
+      searchHandle = handle
+      searchId = crypto.randomUUID()
+      const accounts = readPickerAccounts(await loadAccounts())
       if (signal.aborted) return
       setActive(0)
       setState(
