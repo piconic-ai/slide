@@ -157,6 +157,12 @@ const siteRelation = (from: URL | null, target: URL) => {
  */
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  // The built component is same-origin in the browser; the local asset binding uses a different host.
+  if (
+    request.method() === 'GET' &&
+    new URL(request.url()).pathname.startsWith('/components/')
+  )
+    delete headers.origin
   if ('sec-fetch-site' in headers) return headers
   const frame = request.frame()
   const navigation = request.isNavigationRequest()
@@ -299,6 +305,47 @@ test.skipIf(engineName === 'webkit')(
 )
 
 test.skipIf(engineName === 'webkit')(
+  'F02-AC18: Given the owner returns to the same preview, a fresh document is requested only after four minutes and each form is posted once',
+  async () => {
+    await withSignedInContext(async (context, seen) => {
+      const page = await context.newPage()
+      const start = Date.UTC(2026, 0, 18, 8)
+      await page.clock.setFixedTime(start)
+      await page.goto(`${TEST_ORIGIN}/@owner/private`)
+      const opens = () =>
+        seen.filter(
+          (request) => new URL(request.url).pathname === '/_preview/launch',
+        ).length
+      await expect.poll(opens).toBe(1)
+      await page.clock.setFixedTime(start + 240_000)
+      await page.evaluate(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        )
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(opens()).toBe(1)
+      await page.clock.setFixedTime(start + 240_001)
+      await Promise.all([
+        page.waitForNavigation(),
+        page.evaluate(() =>
+          window.dispatchEvent(
+            new PageTransitionEvent('pageshow', { persisted: true }),
+          ),
+        ),
+      ])
+      await expect.poll(opens).toBe(2)
+      await expect
+        .poll(() =>
+          page.frameLocator('iframe#deck').locator('#title').textContent(),
+        )
+        .toBe('Draft')
+    })
+  },
+  30_000,
+)
+
+test.skipIf(engineName === 'webkit')(
   'F02-AC24: Given an owner whose draft is open in the viewer, When another deck in the viewer reaches for the draft by script, fetch, frame and image, Then no request is answered with the draft',
   async () => {
     await withSignedInContext(async (context, seen) => {
@@ -342,7 +389,9 @@ async function launchForm(frameName: string) {
     env,
   )
   const html = await viewer.text()
-  const action = /<form[^>]*?action="([^"]+)"[^>]*?data-launch/.exec(html)?.[1]
+  const action = /<form[^>]*?action="([^"]+)"[^>]*?data-owner-launch/.exec(
+    html,
+  )?.[1]
   const token = /name="token" value="([^"]+)"/.exec(html)?.[1]
   return `<iframe name="${frameName}" width="400" height="200"></iframe>
     <form method="post" action="${(action ?? '').replaceAll('&amp;', '&')}" target="${frameName}">
@@ -475,7 +524,7 @@ test.skipIf(engineName === 'webkit')(
       await withSignedInContext(async (context) => {
         const page = await context.newPage()
         await page.goto(`${TEST_ORIGIN}/@owner/private`)
-        const notice = page.locator('[data-preview-unavailable]')
+        const notice = page.locator('[data-owner-preview]')
         await expect
           .poll(() => notice.isVisible(), { timeout: 15000 })
           .toBe(true)
@@ -551,7 +600,7 @@ test.skipIf(engineName === 'webkit')(
         .frames()
         .find((candidate) => candidate.url().startsWith(originOf(privateId)))
       await frame?.evaluate('location.reload()')
-      const notice = page.locator('[data-preview-unavailable]')
+      const notice = page.locator('[data-owner-preview]')
       await expect.poll(() => notice.isVisible(), { timeout: 15000 }).toBe(true)
       expect(await notice.locator('[data-reason="expired"]').isVisible()).toBe(
         true,

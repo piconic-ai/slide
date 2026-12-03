@@ -364,7 +364,9 @@ export async function viewerLaunch(env: Env, cookie: string, path: string) {
     env,
   )
   const page = await response.text()
-  const action = /<form[^>]*?action="([^"]+)"[^>]*?data-launch/.exec(page)?.[1]
+  const action = /<form[^>]*?action="([^"]+)"[^>]*?data-owner-launch/.exec(
+    page,
+  )?.[1]
   const token = /name="token" value="([^"]+)"/.exec(page)?.[1]
   return {
     status: response.status,
