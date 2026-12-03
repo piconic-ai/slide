@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { citationCardGrid, type CitationCard } from '../citations/cards'
 import { communityHref } from '../communities/community'
 import { headingOf } from '../links/link-heading'
@@ -33,18 +33,19 @@ const section = (
   head: Readonly<{ heading: string; href: string; label: string }> | null,
   cards: readonly CitationCard[],
   lang: Lang,
-) =>
-  head && cards.length
-    ? html`<div data-reader-lists="${name}">
-        <section class="viewer-talks">
-          <div class="viewer-talks-head">
-            <h2 id="${name}">${head.heading}</h2>
-            <a href="${head.href}">${head.label}</a>
-          </div>
-          ${citationCardGrid(cards, lang, name, 4)}
-        </section>
-      </div>`
-    : html`<div data-reader-lists="${name}"></div>`
+) => (
+  <div data-reader-lists={name}>
+    {head && cards.length > 0 && (
+      <section class="viewer-talks">
+        <div class="viewer-talks-head">
+          <h2 id={name}>{head.heading}</h2>
+          <a href={head.href}>{head.label}</a>
+        </div>
+        {citationCardGrid(cards, lang, name, 4)}
+      </section>
+    )}
+  </div>
+)
 
 /**
  * Where the viewer shows, under everything else, the other talks of the

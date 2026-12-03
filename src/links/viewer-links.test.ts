@@ -364,8 +364,8 @@ test('F45-AC18: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a
     'https://luma.com/abc',
     '/link/luma.com/abc',
   ])
-  expect((await viewerLinks()).replace(/\s+/g, ' ')).toContain(
-    `<a class="related-link-page" href="${PAGE}" >このリンクを添えたスライド</a`,
+  expect(await viewerLinks()).toContain(
+    `<a class="related-link-page" href="${PAGE}">このリンクを添えたスライド</a`,
   )
   expect(await viewerLinks('', '/@owner/talk?lang=en')).toContain(
     '>Slides with this link</a',
