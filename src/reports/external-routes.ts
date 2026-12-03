@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
-import { renderPage } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { langOf } from '../site/lang'
 import {
   reportFormBody,
@@ -23,11 +23,23 @@ externalReportForms.on(['GET', 'POST'], path, async (c) => {
   const title = reportTitle(lang)
   const owner = await currentOwner(c)
   if (!owner)
-    return renderPage(c, title, reportSignInBody(c.req.path, lang), 401)
+    return privatePage(
+      c,
+      title,
+      reportSignInBody(c.req.path, lang),
+      401,
+      'narrow',
+    )
   const talk = await readPublicExternalTalk(c.env.DB, id)
   if (!talk) return c.notFound()
   if (c.req.method === 'GET' && c.req.query('result') === 'received')
-    return renderPage(c, title, externalReportReceivedBody(talk, lang))
+    return privatePage(
+      c,
+      title,
+      externalReportReceivedBody(talk, lang),
+      200,
+      'narrow',
+    )
   const form =
     c.req.method === 'POST' ? await c.req.parseBody({ all: true }) : null
   const report = form && parseReport(form)
@@ -43,7 +55,7 @@ externalReportForms.on(['GET', 'POST'], path, async (c) => {
       ? c.redirect(c.req.path + '?result=received', 303)
       : c.notFound()
   }
-  return renderPage(
+  return privatePage(
     c,
     title,
     reportFormBody(
@@ -58,5 +70,6 @@ externalReportForms.on(['GET', 'POST'], path, async (c) => {
       lang,
     ),
     report ? 400 : 200,
+    'narrow',
   )
 })

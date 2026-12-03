@@ -1,4 +1,4 @@
-import { html, raw } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { eventPagePath } from '../links/link-address'
 import { messages, type Lang } from '../site/i18n'
 import { reportReasonSchema, type ParseReportResult } from './report'
@@ -59,26 +59,22 @@ const text = messages({
 
 export const reportTitle = (lang: Lang) => text[lang].title
 
-/** The opening tag stays one string so a formatter cannot insert a newline into the value. */
-const noteInput = (value: string) => {
-  const open = [
-    '<textarea class="text-input" name="note"',
-    ' maxlength="500" rows="5">',
-  ].join('')
-  return html`${raw(open)}${value}</textarea>`
-}
-
 export const reportSignInBody = (slide: string, lang: Lang) => {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.title}</h1>
-    <p>${t.signInNeeded}</p>
-    <p>
-      <a class="button-primary" href="/login?to=${encodeURIComponent(slide)}"
-        >${t.signIn}</a
-      >
-    </p>
-  </div>`
+  return (
+    <>
+      <h1>{t.title}</h1>
+      <p>{t.signInNeeded}</p>
+      <p>
+        <a
+          class="button-primary"
+          href={'/login?to=' + encodeURIComponent(slide)}
+        >
+          {t.signIn}
+        </a>
+      </p>
+    </>
+  )
 }
 
 export const reportReceivedBody = (
@@ -87,11 +83,19 @@ export const reportReceivedBody = (
   back: 'back' | 'backToMeeting' | 'backToCommunity' = 'back',
 ) => {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.title}</h1>
-    <p class="notice-success" role="status">${t.received}</p>
-    <p><a class="button-secondary" href="${slide}">${t[back]}</a></p>
-  </div>`
+  return (
+    <>
+      <h1>{t.title}</h1>
+      <p class="notice-success" role="status">
+        {t.received}
+      </p>
+      <p>
+        <a class="button-secondary" href={slide}>
+          {t[back]}
+        </a>
+      </p>
+    </>
+  )
 }
 
 export const externalReportReceivedBody = (
@@ -120,54 +124,67 @@ export function reportFormBody(
   lang: Lang,
 ) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.title}</h1>
-    ${
-      view.error
-        ? html`<p class="notice-danger" role="alert">
-            ${t.errors[view.error]}
-          </p>`
-        : ''
-    }
-    ${
-      'embed' in view
-        ? html`<div class="report-slide">
-            <iframe
-              src="${view.embed}"
-              title="${t.slideTitle}: ${view.slide}"
-              loading="lazy"
-            ></iframe>
-          </div>`
-        : html`<p>${view.title}<br />${view.url}</p>`
-    }
-    <form
-      method="post"
-      action="${'talkId' in view ? '/reports/external/' + view.talkId : '/reports'}"
-    >
-      ${'slide' in view && html`<input type="hidden" name="slide" value="${view.slide}" />`}
-      <fieldset class="choices">
-        <legend>${t.reasonLegend}</legend>
-        ${reportReasonSchema.options.map(
-          (reason) =>
-            html`<label class="choice">
+  return (
+    <>
+      <h1>{t.title}</h1>
+      {view.error && (
+        <p class="notice-danger" role="alert">
+          {t.errors[view.error]}
+        </p>
+      )}
+      {'embed' in view ? (
+        <div class="report-slide">
+          <iframe
+            src={view.embed}
+            title={t.slideTitle + ': ' + view.slide}
+            loading="lazy"
+          ></iframe>
+        </div>
+      ) : (
+        <p>
+          {view.title}
+          <br />
+          {view.url}
+        </p>
+      )}
+      <form
+        method="post"
+        action={
+          'talkId' in view ? '/reports/external/' + view.talkId : '/reports'
+        }
+      >
+        {'slide' in view && (
+          <input type="hidden" name="slide" value={view.slide} />
+        )}
+        <fieldset class="choices">
+          <legend>{t.reasonLegend}</legend>
+          {reportReasonSchema.options.map((reason) => (
+            <label class="choice" key={reason}>
               <input
                 type="radio"
                 name="reason"
-                value="${reason}"
+                value={reason}
                 required
-                ${view.reason === reason ? html`checked` : ''}
+                checked={view.reason === reason}
               />
-              <span>${t.reasons[reason]}</span>
-            </label>`,
-        )}
-      </fieldset>
-      <p>
-        <label class="field-label">
-          ${t.note}<br />
-          ${noteInput(view.note)}
-        </label>
-      </p>
-      <button class="button-primary" type="submit">${t.title}</button>
-    </form>
-  </div>`
+              <span>{t.reasons[reason]}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p>
+          <label class="field-label">
+            {t.note}
+            <br />
+            <textarea class="text-input" name="note" maxlength={500} rows={5}>
+              {/* HTML parsers discard the first newline after the opening tag. */}
+              {'\n' + view.note}
+            </textarea>
+          </label>
+        </p>
+        <button class="button-primary" type="submit">
+          {t.title}
+        </button>
+      </form>
+    </>
+  )
 }
