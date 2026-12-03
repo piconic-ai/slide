@@ -25,12 +25,22 @@ test.each([true, false])(
   'F20-AC7: Given settings with JavaScript %s, When a reader changes a preference, Then only their selected kind changes in D1',
   async (javaScriptEnabled) => {
     await setReceive(env.DB, OWNER_ID, 'followed', true)
-    const context = await browser.newContext({ javaScriptEnabled })
+    const context = await browser.newContext({
+      javaScriptEnabled,
+      extraHTTPHeaders: { 'Accept-Language': 'en' },
+    })
     try {
-      const { page } = await openPage(browser, env, '/settings?lang=en', {
+      const { page } = await openPage(browser, env, '/notifications?lang=en', {
         cookie,
         context,
       })
+      const module = 'script[type="module"][src*="NotificationPreference"]'
+      expect(await page.locator(module).count()).toBe(0)
+      await page.getByRole('link', { name: 'Choose what you receive' }).click()
+      await page
+        .getByRole('heading', { name: 'Settings', exact: true })
+        .waitFor()
+      expect(await page.locator('#notifications form').count()).toBe(4)
       const form = page
         .locator('form')
         .filter({ has: page.locator('[name="kind"][value="followed"]') })

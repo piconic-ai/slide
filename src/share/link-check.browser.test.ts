@@ -124,10 +124,13 @@ async function open(
       })
     }
     if (url.origin !== TEST_ORIGIN) return route.abort()
+    const headers = new Headers(await request.allHeaders())
+    // Miniflare's asset proxy accepts only its local Origin on module requests.
+    if (request.resourceType() === 'script') headers.delete('Origin')
     const response = await server.fetch(
       new Request(url, {
         method: request.method(),
-        headers: await request.allHeaders(),
+        headers,
         redirect: 'manual',
       }),
       env,

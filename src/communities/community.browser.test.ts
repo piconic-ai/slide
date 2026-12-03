@@ -84,7 +84,12 @@ async function open(path: string, width: number): Promise<Page> {
     if (url.origin !== TEST_ORIGIN) return route.abort()
     const { origin: _origin, ...headers } = await route.request().allHeaders()
     headers.cookie = cookie
-    const response = await server.fetch(new Request(url, { headers }), env)
+    const method = route.request().method()
+    if (method === 'POST') headers.origin = TEST_ORIGIN
+    const response = await server.fetch(
+      new Request(url, { method, headers, body: route.request().postData() }),
+      env,
+    )
     await route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
@@ -319,3 +324,65 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
   ).toBe(1)
   await page.close()
 })
+
+test('F46-AC41: Given a local slide lookup in flight, When the editor switches back to an external URL, Then the old title is discarded and the external fields can be submitted', async () => {
+  const page = await open('/communities/3/external-talks/new', 375)
+  const input = page.getByLabel('スライドの URL')
+  const title = page.getByLabel('題名')
+  await title.fill('External title')
+  const requested = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const previews: string[] = []
+  await page.route('**/external-talks/new/preview?*', async (route) => {
+    previews.push(new URL(route.request().url()).searchParams.get('url')!)
+    requested.resolve()
+    await release.promise
+    await route.fallback()
+  })
+  await input.fill(TEST_ORIGIN + '/@owner/single')
+  await requested.promise
+  try {
+    expect(await title.isDisabled()).toBe(true)
+    await input.fill('https://example.org/external')
+    expect(await title.isEnabled()).toBe(true)
+    expect(await title.inputValue()).toBe('External title')
+  } finally {
+    release.resolve()
+  }
+  await page.waitForLoadState('networkidle')
+  expect(await page.locator('[data-local-slide-preview]').textContent()).toBe(
+    '',
+  )
+  expect(previews).toEqual([TEST_ORIGIN + '/@owner/single'])
+  await input.fill(TEST_ORIGIN + '/@owner/single?from=card#page')
+  await expect
+    .poll(() => page.locator('[data-local-slide-preview]').innerText())
+    .toBe('Single · @owner')
+  expect(previews).toHaveLength(2)
+  await page.close()
+}, 20000)
+
+test('F46-AC41: Given a resolved service slide, When the gathering fails validation, Then the form keeps the title without another lookup', async () => {
+  const page = await open('/communities/3/external-talks/new', 375)
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/new/preview'))
+      requests.push(request.url())
+  })
+  const slide = TEST_ORIGIN + '/@owner/single'
+  const url = page.getByLabel('スライドの URL')
+  const preview = page.locator('[data-local-slide-preview]')
+  await url.fill(slide)
+  await expect.poll(() => preview.textContent()).toBe('Single · @owner')
+  await page.getByLabel('回の URL').fill('https://unrelated.example/event/123/')
+  const posted = page.waitForResponse(
+    (response) => response.request().method() === 'POST',
+  )
+  await page.locator('main button[type=submit]').click()
+  expect((await posted).status()).toBe(400)
+  await page.waitForLoadState('networkidle')
+  expect(await url.inputValue()).toBe(slide)
+  expect(await preview.textContent()).toBe('Single · @owner')
+  expect(requests).toHaveLength(1)
+  await page.close()
+}, 20000)

@@ -24,17 +24,17 @@ describe('the help’s article files', () => {
     execFileSync('node', [SCRIPT, '--check'], { stdio: 'pipe' })
   })
 
-  it('F36-AC12: Given a directory of article files, When the keys are read, Then only <aim>/<slug>.ts files count, sorted', () => {
+  it('F36-AC12: Given a directory of article files, When the keys are read, Then only article modules one directory below the root count, sorted', () => {
     const dir = mkdtempSync(join(tmpdir(), 'help-articles-'))
     made.push(dir)
-    for (const file of ['start/b.ts', 'start/a.ts', 'slides/z.ts']) {
+    for (const file of ['start/b.ts', 'start/a.tsx', 'slides/z.tsx']) {
       mkdirSync(join(dir, dirname(file)), { recursive: true })
       writeFileSync(join(dir, file), '')
     }
     // Not articles: a file at the top, a deeper one, another kind of file.
-    writeFileSync(join(dir, 'top.ts'), '')
+    writeFileSync(join(dir, 'top.tsx'), '')
     mkdirSync(join(dir, 'start/deep'), { recursive: true })
-    writeFileSync(join(dir, 'start/deep/x.ts'), '')
+    writeFileSync(join(dir, 'start/deep/x.tsx'), '')
     writeFileSync(join(dir, 'start/notes.md'), '')
     expect(articleKeys(dir)).toEqual(['slides/z', 'start/a', 'start/b'])
   })

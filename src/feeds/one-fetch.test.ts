@@ -56,7 +56,7 @@ test('F33-AC17: Given the source, When it is searched, Then the Luma client is t
       .map((file) => file.path)
       .sort(),
   ).toEqual([
-    'src/communities/link-fields.ts',
+    'src/communities/link-fields.tsx',
     'src/communities/link-rules.ts',
     'src/feeds/luma-url.ts',
   ])

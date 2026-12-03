@@ -1,4 +1,3 @@
-import { notificationPreferences } from '../notifications/preference-page'
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -148,7 +147,7 @@ async function settingsPage(
         },
         blocked,
         muted,
-        preferences: notificationPreferences(c, optOuts, lang),
+        optOuts,
         agents: { mcpUrl: mcpResource(c.env.PUBLIC_ORIGIN), connections },
         dataExport: {
           account: accountDownloadLinks(
