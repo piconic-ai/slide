@@ -11,7 +11,11 @@ import type { Child } from '../types'
 import type { ArticleState } from '../src/articles/article'
 import type { Lang } from '../src/site/i18n'
 import { editorText } from '../src/articles/editor-text'
-import { editorSave } from '../src/articles/editor-save-client'
+import {
+  articleEditorSession,
+  articleSaveFields,
+  editorControls,
+} from '../src/articles/editor-session-client'
 
 interface ArticleEditorProps {
   lang: Lang
@@ -28,80 +32,25 @@ export function ArticleEditor(props: ArticleEditorProps) {
   const [pending, setPending] = createSignal(props.state === 'pending')
   const [status, setStatus] = createSignal('')
   let root: HTMLElement
-  let revision: HTMLInputElement
-  let box: HTMLTextAreaElement
-  let pane: HTMLElement
-  let wide: MediaQueryList
-  let previewRequest: AbortController | undefined
-  let previewTimer: ReturnType<typeof setTimeout> | undefined
+  let fields: ReturnType<typeof editorControls>
+  let session: ReturnType<typeof articleEditorSession> | undefined
   const [, write] = createMutation(() =>
-    http.post<unknown>(
-      action + '/autosave',
-      new URLSearchParams({ body: box.value, revision: revision.value }),
-      { credentials: 'same-origin' },
-    ),
+    http.post<unknown>(action + '/autosave', articleSaveFields(fields), {
+      credentials: 'same-origin',
+    }),
   )
-  const saves = editorSave({
-    lang: props.lang,
-    initial: () => (props.unsaved ? null : box.defaultValue),
-    stale: props.stale,
-    body: () => box.value,
-    write,
-    say: setStatus,
-    accept(result) {
-      revision.value = String(result.revision)
-      setPending(result.pending)
-    },
-  })
-  const cancelPreview = () => {
-    clearTimeout(previewTimer)
-    previewRequest?.abort()
-    previewRequest = undefined
-  }
-  const render = async () => {
-    const request = new AbortController()
-    previewRequest = request
-    try {
-      // Each draft is private and transient. Keep only the current request.
-      const response = await fetch(action + '/render', {
-        method: 'POST',
-        body: new URLSearchParams({ body: box.value }),
-        signal: request.signal,
-      })
-      if (!response.ok) return
-      const markup = await response.text()
-      if (!request.signal.aborted && wide.matches) pane.innerHTML = markup
-    } catch {
-      /* Preserve the previous preview on cancellation or a transient error. */
-    } finally {
-      if (previewRequest === request) previewRequest = undefined
-    }
-  }
-  const changed = () => {
-    saves.changed()
-    cancelPreview()
-    if (wide.matches) previewTimer = setTimeout(render, 400)
-  }
-  const resized = () => {
-    cancelPreview()
-    if (wide.matches) void render()
-  }
   onMount(() => {
-    box = root.querySelector('textarea[name=body]')!
-    revision = root.querySelector('input[name=revision]')!
-    pane = root.querySelector('[data-article-pane]')!
-    wide = matchMedia('(min-width: 1100px)')
-    saves.start()
-    wide.addEventListener('change', resized)
-    addEventListener('beforeunload', saves.warn)
-    if (box.value !== box.defaultValue) changed()
+    fields = editorControls(root)
+    session = articleEditorSession(fields, action, {
+      lang: props.lang,
+      unsaved: props.unsaved,
+      stale: props.stale,
+      say: setStatus,
+      pending: setPending,
+      write,
+    })
   })
-  onCleanup(() => {
-    cancelPreview()
-    wide?.removeEventListener('change', resized)
-    removeEventListener('beforeunload', saves.warn)
-    saves.dispose()
-  })
+  onCleanup(() => session?.dispose())
   return (
     <div className="article-editor-controls">
       <div className="article-toolbar">
@@ -139,8 +88,8 @@ export function ArticleEditor(props: ArticleEditorProps) {
         ref={(el: HTMLElement) => {
           root = el
         }}
-        onInput={changed}
-        onSubmit={(e: SubmitEvent) => saves.submit(e)}
+        onInput={() => session?.changed()}
+        onSubmit={(e: SubmitEvent) => session?.submit(e)}
         onClick={(e: MouseEvent) => {
           if (
             e.target instanceof Element &&
