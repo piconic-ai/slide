@@ -97,7 +97,7 @@ lifecycle は、元から消されたかどうかを知らないので、30 日�
 
 ## 運営の画面
 
-「運用」ページの「バックアップ」の枠(`src/operator/operations-backups-frame.ts`)に、次を出す(D-70、F39-AC32)。
+「運用」ページの「バックアップ」の枠(`src/operator/operations-backups-frame.tsx`)に、次を出す(D-70、F39-AC32)。
 
 - バケットが無いとき(`UPLOADS_BACKUP` が無い): 「未設定」と、設定の手順の場所(F39-AC30)。
 - あるとき: 最後に写した日時(`backup_objects.copied_at` の最大)、最後の巡回で写した数、バックアップにあるファイルの数、元から消えて保管中の数、巡回の途中か、最後の失敗の日時と件数。
