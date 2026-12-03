@@ -181,6 +181,10 @@ export const communityStyle = html`<style>
   .community-logo-preview {
     display: contents;
   }
+  .community-appearance,
+  .community-picture-field {
+    display: contents;
+  }
   .community-image-row {
     display: flex;
     flex-wrap: wrap;
