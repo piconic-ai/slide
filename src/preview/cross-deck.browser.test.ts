@@ -115,6 +115,7 @@ afterAll(async () => {
 })
 
 type Seen = {
+  method: string
   url: string
   cookie: string | null
   status: number
@@ -205,6 +206,7 @@ async function withOwnerContext(
       const page = staticPages.get(url.href)
       if (page !== undefined) {
         seen.push({
+          method: request.method(),
           url: url.href,
           cookie: null,
           status: 200,
@@ -234,6 +236,7 @@ async function withOwnerContext(
         env,
       )
       seen.push({
+        method: request.method(),
         url: url.href,
         cookie: headers.cookie ?? null,
         status: response.status,
@@ -314,9 +317,16 @@ test.skipIf(engineName === 'webkit')(
       await page.goto(`${TEST_ORIGIN}/@owner/private`)
       const opens = () =>
         seen.filter(
-          (request) => new URL(request.url).pathname === '/_preview/launch',
+          (request) =>
+            request.method === 'POST' &&
+            new URL(request.url).pathname === '/_preview/launch',
         ).length
       await expect.poll(opens).toBe(1)
+      await expect
+        .poll(() =>
+          page.frameLocator('iframe#deck').locator('#title').textContent(),
+        )
+        .toBe('Draft')
       await page.clock.setFixedTime(start + 240_000)
       await page.evaluate(() => {
         window.dispatchEvent(
