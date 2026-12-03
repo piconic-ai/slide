@@ -1,7 +1,5 @@
-import { html } from 'hono/html'
-import type { HtmlEscapedString } from 'hono/utils/html'
-
-type Markup = HtmlEscapedString | Promise<HtmlEscapedString> | string
+/** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
 
 /**
  * A field that goes on from an address: `prefix` is shown in front of it
@@ -10,7 +8,9 @@ type Markup = HtmlEscapedString | Promise<HtmlEscapedString> | string
  * who cannot see it. The one part for the handle of the first sign-in and
  * the URL of a slide.
  */
-export const prefixedField = (prefix: string, control: Markup) =>
-  html`<div class="prefixed-field">
-    <span aria-hidden="true">${prefix}</span>${control}
-  </div>`
+export const prefixedField = (prefix: string, control: Child) => (
+  <div class="prefixed-field">
+    <span aria-hidden="true">{prefix}</span>
+    {control}
+  </div>
+)
