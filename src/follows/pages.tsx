@@ -7,10 +7,7 @@ import { html } from 'hono/html'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
-import {
-  loginPromptTrigger,
-  type LoginPromptKind,
-} from '../site/login-prompt-text'
+import type { LoginPromptKind } from '../site/login-prompt-text'
 
 const text = messages({
   ja: {
@@ -90,14 +87,18 @@ export function viewerFollowLabels(lang: Lang) {
 
 export function signedOutFollowLink(handle: string, slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<a
-    data-slide-return
-    ${loginPromptTrigger('follow')}
-    href="/follows/new?${new URLSearchParams({ handle, slide })}"
-    title="${t.follow}"
-    aria-label="${t.follow}"
-    >${t.follow}</a
-  >`
+  return (
+    <a
+      data-slide-return=""
+      data-login-prompt="follow"
+      aria-haspopup="dialog"
+      href={'/follows/new?' + new URLSearchParams({ handle, slide })}
+      title={t.follow}
+      aria-label={t.follow}
+    >
+      {t.follow}
+    </a>
+  )
 }
 
 /** A form a follow button sends: where, and the hidden fields it carries. */
@@ -152,15 +153,19 @@ export function followButton(
   if (state === 'none') return ''
   const t = text[lang]
   if (state === 'signed-out')
-    return html`<span class="follow-form"
-      ><a
-        class="button-secondary"
-        ${loginPromptTrigger(target.prompt)}
-        href="${target.signIn}"
-        aria-label="${target.followName}"
-        >${t.follow}</a
-      ></span
-    >`
+    return (
+      <span class="follow-form">
+        <a
+          class="button-secondary"
+          data-login-prompt={target.prompt}
+          aria-haspopup="dialog"
+          href={target.signIn}
+          aria-label={target.followName}
+        >
+          {t.follow}
+        </a>
+      </span>
+    )
   if (state === 'following')
     return html`<form
       class="follow-form"

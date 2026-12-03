@@ -58,8 +58,8 @@ const SETTLE = { timeout: 10000 }
 const DIALOG = 'dialog.login-prompt[open]'
 
 /** A page of the service answered by the Worker; the writes it sends are kept. */
-async function open(path: string, cookie = '') {
-  const page = await browser.newPage({ locale: 'ja-JP' })
+async function open(path: string, cookie = '', javaScriptEnabled = true) {
+  const page = await browser.newPage({ locale: 'ja-JP', javaScriptEnabled })
   const writes: string[] = []
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -208,6 +208,38 @@ test('F03-AC90: Given a visitor on Bob’s slides, When they press Mute this aut
   expect(writes).toEqual([])
   await page.close()
 })
+
+test.each([
+  ['follows', 401],
+  ['mutes', 401],
+  ['blocks', 200],
+] as const)(
+  'Given scripts are disabled, when the reader opens the %s link from page 3, then its confirmation keeps the author and page',
+  async (collection, status) => {
+    const where = '/@bob/talk/3'
+    const { page, writes } = await open(
+      where,
+      collection === 'blocks' ? alice : '',
+      false,
+    )
+    try {
+      if (collection !== 'follows')
+        await page.locator('details.more-menu > summary').click()
+      const target = '/' + collection + '/new'
+      const received = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === target,
+      )
+      await page.locator('a[href^="' + target + '?"]').click()
+      expect((await received).status()).toBe(status)
+      const url = new URL(page.url())
+      expect(url.searchParams.get('handle')).toBe('bob')
+      expect(url.searchParams.get('slide')).toBe(where)
+      expect(writes).toEqual([])
+    } finally {
+      await page.close()
+    }
+  },
+)
 
 test('F21-AC45: Given a signed-in reader, When Bob’s profile opens and the follow button is pressed, Then no modal opens and the form is sent', async () => {
   const { page, writes } = await open('/@bob', alice)

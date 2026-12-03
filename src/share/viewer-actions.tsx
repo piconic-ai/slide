@@ -5,7 +5,6 @@ import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
 import { copyLabel } from '../site/copy-row'
 import { messages, type Lang } from '../site/i18n'
-import { loginPromptTrigger } from '../site/login-prompt-text'
 import { postPrefixes, postUrl } from './share-links'
 
 const text = messages({
@@ -88,15 +87,19 @@ export function viewerMuteLabels(handle: string, lang: Lang) {
 
 export function signedOutMuteLink(handle: string, slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="mute-item">
-    <a
-      data-slide-return
-      ${loginPromptTrigger('mute')}
-      href="/mutes/new?${new URLSearchParams({ handle, slide })}"
-      title="${t.muteEffect}"
-      >${t.mute}</a
-    >
-  </div>`
+  return (
+    <div class="mute-item">
+      <a
+        data-slide-return=""
+        data-login-prompt="mute"
+        aria-haspopup="dialog"
+        href={'/mutes/new?' + new URLSearchParams({ handle, slide })}
+        title={t.muteEffect}
+      >
+        {t.mute}
+      </a>
+    </div>
+  )
 }
 
 /**
@@ -106,11 +109,14 @@ export function signedOutMuteLink(handle: string, slide: string, lang: Lang) {
 function blockMenuItem(view: ViewerActionsView, lang: Lang) {
   if (view.controls === 'none' || view.controls === 'signed-out') return ''
   const { handle, slide } = view
-  return html`<a
-    data-slide-return
-    href="/blocks/new?${new URLSearchParams({ handle, slide })}"
-    >${text[lang].block}</a
-  >`
+  return (
+    <a
+      data-slide-return=""
+      href={'/blocks/new?' + new URLSearchParams({ handle, slide })}
+    >
+      {text[lang].block}
+    </a>
+  )
 }
 
 /**
