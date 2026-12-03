@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "slide-service-assets",
-  "main": "src/service-assets/worker.ts",
+  "main": "src/service-assets/routes.ts",
   "r2_buckets": [
     { "binding": "ARCHIVE", "bucket_name": "slide-service-asset-archive" },
   ],

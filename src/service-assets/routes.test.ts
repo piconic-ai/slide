@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
-import worker from './worker'
+import worker from './routes'
 
 const platform = await getPlatformProxy<{ ARCHIVE: R2Bucket }>({
   configPath: 'wrangler.assets.jsonc',
