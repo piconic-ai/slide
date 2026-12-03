@@ -1,6 +1,7 @@
+/** @jsxImportSource hono/jsx */
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
-import { html, raw } from 'hono/html'
+import { html } from 'hono/html'
 import type { ViewerAuthorState } from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
@@ -24,7 +25,6 @@ import { linkCheckPrompt } from './link-check'
 import { viewerCitations, type ViewerCitations } from './viewer-citations'
 import type { ViewerTalks } from './viewer-talks'
 import { hasSideColumn } from './viewer-side'
-import { viewerStyle } from './viewer-style'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 
@@ -228,20 +228,23 @@ const linkPreview = (
     shareUrl: string
     imageUrl: string
   }>,
-) =>
-  html`<link rel="canonical" href="${view.shareUrl}" />
+) => (
+  <>
+    <link rel="canonical" href={view.shareUrl} />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="${SERVICE_NAME}" />
-    <meta property="og:title" content="${name}" />
-    <meta property="og:url" content="${view.shareUrl}" />
-    <meta property="og:image" content="${view.imageUrl}" />
+    <meta property="og:site_name" content={SERVICE_NAME} />
+    <meta property="og:title" content={name} />
+    <meta property="og:url" content={view.shareUrl} />
+    <meta property="og:image" content={view.imageUrl} />
     <meta name="twitter:card" content="summary_large_image" />
-    ${
-      view.description
-        ? html`<meta name="description" content="${view.description}" />
-            <meta property="og:description" content="${view.description}" />`
-        : ''
-    }`
+    {view.description && (
+      <>
+        <meta name="description" content={view.description} />
+        <meta property="og:description" content={view.description} />
+      </>
+    )}
+  </>
+)
 
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
@@ -336,79 +339,83 @@ export function viewerPage(
   return servicePage(
     context,
     `${name} - @${handle}`,
-    html`${viewerStyle}${view.preview ? previewNotice(view.preview, lang) : ''}
-      ${view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
-      <div class="viewer-layout" data-side="${String(side)}">
+    <>
+      {view.preview ? previewNotice(view.preview, lang) : ''}
+      {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
+      <div class="viewer-layout" data-side={String(side)}>
         <div class="stage">
-          ${view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
-          ${view.coverFace ? deckCover(name, view.coverFace.imageUrl) : ''}
-          ${
-            view.coverFace
-              ? ''
-              : html`<iframe
-                    id="deck"
-                    data-deck
-                    data-share="/@${handle}/${view.slug}"
-                    ${
-                      launch
-                        ? html`name="deck-frame"
-                          data-origin="${new URL(view.contentUrl).origin}"`
-                        : html`src="${view.contentUrl}"`
-                    }
-                    title="${name}"
-                    sandbox="allow-scripts allow-same-origin"
-                    allow="fullscreen"
-                    referrerpolicy="no-referrer"
-                    data-autofocus
-                  ></iframe>
-                  <button
-                    type="button"
-                    class="fullscreen-exit"
-                    data-fullscreen-exit
-                    hidden
-                  >
-                    ${text[lang].exitFullscreen}
-                  </button>`
-          }
-          ${
-            view.offline && !view.coverFace && !launch
-              ? html`<div
-                  hidden
-                  ${raw(VIEWER_ATTRIBUTE.contentBase)}="${view.offline.contentBase}"
-                  ${raw(VIEWER_ATTRIBUTE.shell)}="${String(
-                    offlineShell(
-                      {
-                        title: name,
-                        contentOrigin: new URL(view.contentUrl).origin,
-                        contentBase: view.offline.contentBase,
-                      },
-                      lang,
-                    ),
-                  )}"
-                ></div>`
-              : ''
-          }
-          ${
-            launch
-              ? html`<form
-                  method="post"
-                  action="${launch.action}"
-                  target="deck-frame"
-                  rel="noreferrer"
-                  data-launch
-                  hidden
-                >
-                  <input type="hidden" name="token" value="${launch.token}" />
-                </form>`
-              : ''
-          }
+          {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
+          {view.coverFace ? deckCover(name, view.coverFace.imageUrl) : ''}
+          {view.coverFace ? (
+            ''
+          ) : (
+            <>
+              <iframe
+                id="deck"
+                data-deck=""
+                data-share={`/@${handle}/${view.slug}`}
+                name={launch ? 'deck-frame' : undefined}
+                data-origin={
+                  launch ? new URL(view.contentUrl).origin : undefined
+                }
+                src={launch ? undefined : view.contentUrl}
+                title={name}
+                sandbox="allow-scripts allow-same-origin"
+                allow="fullscreen"
+                referrerpolicy="no-referrer"
+                data-autofocus=""
+              ></iframe>
+              <button
+                type="button"
+                class="fullscreen-exit"
+                data-fullscreen-exit=""
+                hidden
+              >
+                {text[lang].exitFullscreen}
+              </button>
+            </>
+          )}
+          {view.offline && !view.coverFace && !launch ? (
+            <div
+              hidden
+              {...{
+                [VIEWER_ATTRIBUTE.contentBase]: view.offline.contentBase,
+                [VIEWER_ATTRIBUTE.shell]: String(
+                  offlineShell(
+                    {
+                      title: name,
+                      contentOrigin: new URL(view.contentUrl).origin,
+                      contentBase: view.offline.contentBase,
+                    },
+                    lang,
+                  ),
+                ),
+              }}
+            ></div>
+          ) : (
+            ''
+          )}
+          {launch ? (
+            <form
+              method="post"
+              action={launch.action}
+              target="deck-frame"
+              rel="noreferrer"
+              data-launch=""
+              hidden
+            >
+              <input type="hidden" name="token" value={launch.token} />
+            </form>
+          ) : (
+            ''
+          )}
         </div>
         <div class="viewer-head">
           <div class="viewer-title">
-            <h1>${name}</h1>
-            ${viewerEventsFrame(view.events, lang)}
+            <h1>{name}</h1>
+            {viewerEventsFrame(view.events, lang)}
           </div>
-          ${viewerActions(
+          {viewerActions(
             {
               handle,
               title: name,
@@ -423,21 +430,22 @@ export function viewerPage(
             lang,
           )}
         </div>
-        <div class="viewer-side" data-viewer-side>
-          ${viewerAuthor({ ...view.author, handle, slide, controls }, lang)}
-          ${
-            view.description
-              ? html`<p class="viewer-description">${view.description}</p>`
-              : ''
-          }
-          ${viewerLinksFrame(view.links, lang)}
-          ${viewerCitations(view.citations, lang)}
+        <div class="viewer-side" data-viewer-side="">
+          {viewerAuthor({ ...view.author, handle, slide, controls }, lang)}
+          {view.description ? (
+            <p class="viewer-description">{view.description}</p>
+          ) : (
+            ''
+          )}
+          {viewerLinksFrame(view.links, lang)}
+          {viewerCitations(view.citations, lang)}
         </div>
-        ${viewerArticleFrame(view.article, lang)}
+        {viewerArticleFrame(view.article, lang)}
       </div>
-      ${viewerSameEventFrame(view.talks, lang)}
-      ${viewerSameCommunityFrame(view.talks, lang)}
-      ${view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}`,
+      {viewerSameEventFrame(view.talks, lang)}
+      {viewerSameCommunityFrame(view.talks, lang)}
+      {view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}
+    </>,
     'wide',
     {
       pageClass: 'viewer',
