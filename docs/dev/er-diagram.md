@@ -63,6 +63,7 @@ erDiagram
     profile_links
     profile_pictures
     profiles
+    public_home_generation
     purged_prefixes
     related_link_events
     related_links
@@ -248,7 +249,7 @@ erDiagram
 
 スライド(decks)、置かれた版(deployments)、受け取り中のセッションとファイル、プレビュー。
 
-表: `decks`、`deployments`、`content_sessions`、`upload_files`、`preview_launches`、`purged_prefixes`
+表: `public_home_generation`、`decks`、`deployments`、`content_sessions`、`upload_files`、`preview_launches`、`purged_prefixes`
 
 ```mermaid
 erDiagram
@@ -306,6 +307,11 @@ erDiagram
         INTEGER expires_at "CHECK"
         INTEGER consumed_at "CHECK"
         TEXT session_hash "CHECK"
+    }
+    public_home_generation {
+        INTEGER id PK "CHECK"
+        INTEGER sequence "CHECK"
+        TEXT token "CHECK"
     }
     purged_prefixes {
         TEXT deployment_id PK

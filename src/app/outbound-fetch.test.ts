@@ -26,8 +26,7 @@ const withoutComments = (text: string) =>
 // `override fetch(`) stays inside the Worker and is not one.
 const GLOBAL_FETCH = /(?:\bawait|=>|=)\s*fetch\b/u
 
-// Where each one goes (D-02). The upload status page's is a script in the
-// author's browser that asks the same origin.
+// The server-side destinations (D-02).
 const OUTBOUND: Readonly<Record<string, string>> = {
   'src/alerts/discord-client.ts':
     'discord.com (the alert webhook, D-58; no personal data in the body)',
@@ -41,7 +40,6 @@ const OUTBOUND: Readonly<Record<string, string>> = {
   'src/metrics/analytics-client.ts':
     'api.cloudflare.com (Analytics Engine SQL API: reads the counts of the day, F40; it sends a query that holds no personal data)',
   'src/profile/gravatar-client.ts': 'gravatar.com (second scope)',
-  'src/uploads/status-page.ts': 'the same origin, from the browser',
 }
 
 test('D-02: Given the source, When the global fetch is searched for, Then it is used only by the listed clients, the Luma client the one the third scope added', async () => {

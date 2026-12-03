@@ -4,10 +4,33 @@
  * tab comes from. This file reaches the browser, so it holds no parser and
  * reads nothing; the server reads the same constants.
  */
+import { deckAfterOf, deckMoreQuery, firstQuery } from './home-more'
 import type { CommunityColor } from './cover-pattern'
 
 /** How many slides the timeline shows first (F44-AC12). */
 export const HOME_TIMELINE_FIRST = 12
+
+export const HOME_SSR_CARDS = 2
+
+/** The first client request continues after the last card already in the HTML. */
+export function timelineInitialQuery(
+  initial:
+    | readonly { publishedAt: string; handle: string; slug: string }[]
+    | undefined,
+) {
+  if (!initial?.length) return firstQuery(HOME_TIMELINE_FIRST)
+  const last = initial[initial.length - 1]!
+  return deckMoreQuery(deckAfterOf(last), HOME_TIMELINE_FIRST - initial.length)
+}
+
+/** An incomplete SSR row means the public list has already ended. */
+export function initialTimelineReply<T>(
+  initial: readonly T[] | undefined,
+  signedOut: boolean,
+): T[] | null | undefined {
+  if (signedOut) return null
+  return initial && initial.length < HOME_SSR_CARDS ? [] : undefined
+}
 
 /** How many cards a discovery carousel holds. */
 export const HOME_CAROUSEL_SHOWN = 12

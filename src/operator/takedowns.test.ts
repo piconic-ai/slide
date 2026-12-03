@@ -197,7 +197,7 @@ test.each([
       options,
     )
     expect(denied.status).toBe(403)
-    expect(denied.headers.get('Cache-Control')).toBe('no-store')
+    expect(denied.headers.get('Cache-Control')).toBe('private, no-store')
     expect(await readTakedown(db, 'talk')).toBeNull()
     await hide()
     const release = await post('/takedowns/talk/release', {}, options)

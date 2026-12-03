@@ -2667,4 +2667,16 @@ export const pageStyle = html`<style>
       line-height: 1.6;
     }
   }
+  .upload-receipt pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .upload-receipt button {
+    margin: 12px 8px 0 0;
+  }
+  .upload-receipt iframe {
+    width: 100%;
+    height: 65vh;
+    border: 1px solid var(--input-strong);
+  }
 </style>`

@@ -21,6 +21,7 @@ export async function servicePage(
     head?: HtmlEscapedString | Promise<HtmlEscapedString>
     account?: 'shown' | 'none'
     pageClass?: string
+    fullNavigation?: boolean
   } = {},
 ) {
   context.set('serviceStylesheet', true)
@@ -38,11 +39,15 @@ export async function servicePage(
           </title>
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
           {await options.head}
-          {pageScripts}
+          {options.fullNavigation ? (
+            <script src="/share.js" defer></script>
+          ) : (
+            pageScripts
+          )}
         </head>
         <body>
           {await siteHeader(lang, options.account)}
-          <main bf-region="page">
+          <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]
                 .filter(Boolean)
