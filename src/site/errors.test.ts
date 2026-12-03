@@ -27,7 +27,21 @@ test('Given an unknown page, When requested, Then a strict, uncached 404 page is
   expect(response.headers.get('Content-Security-Policy')).toContain(
     "default-src 'none'",
   )
-  expect(await response.text()).toContain('ページが見つかりません')
+  const page = await response.text()
+  expect(page).toContain('<html lang="ja">')
+  expect(page).toContain('ページが見つかりません')
+  expect(page).toContain('URL が正しいか確かめてください。')
+  expect(page).toContain('color-block-ecru')
+  expect(page).toContain('page-narrow')
+  expect(page).toContain('href="/no-such-page?lang=en"')
+  expect(page.match(/href="\/"/g)).toHaveLength(2)
+  expect(page).not.toContain('<style')
+  const stylesheet = response.headers.get('X-Service-Stylesheet')
+  expect(stylesheet).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+  expect(page).toContain('href="' + stylesheet + '"')
+  expect(response.headers.get('Content-Security-Policy')).toContain(
+    "style-src 'self'",
+  )
 })
 
 test('Given an unknown API path, When requested, Then the 404 is JSON', async () => {
