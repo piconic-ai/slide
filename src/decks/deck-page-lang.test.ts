@@ -204,4 +204,5 @@ test('Given a mistyped deck name, When deleting in English, Then the refusal is 
   const page = await response.text()
   expectEnglish(page)
   expect(page).toContain('Nothing was deleted')
+  expect(page).toContain('href="/my/slides/talk"')
 })

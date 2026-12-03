@@ -4,6 +4,16 @@
 // at once on the next page, so the area does not blink in on every visit; the
 // fresh answer then corrects it. When no answer comes, what is drawn stays,
 // and a first visit gets the way in.
+// Drops may mount before the new header. Both consume the same request.
+if (document.querySelector('[data-account-menu]') && !window.slideSession) {
+  window.slideSession = new Promise((resolve) =>
+    window.addEventListener(
+      'slide-session-read',
+      (event) => resolve(event.detail),
+      { once: true },
+    ),
+  )
+}
 const account = document.querySelector('[data-account]')
 if (account) {
   const KEPT = 'slide:session'

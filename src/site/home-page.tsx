@@ -4,7 +4,7 @@ import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { HomeTabs } from '@/components/HomeTabs'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
+import { serviceHeader } from './service-header'
 import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
 import { HomeDropFrame } from './home-drop-frame'
 import { homeText } from './home-text'
@@ -35,7 +35,7 @@ const homePage = (lang: Lang) => (
       <style>{'.home-tab-row, .timeline-loading { display: none; }'}</style>
     </noscript>
     <body>
-      {siteHeader(lang)}
+      {serviceHeader(lang)}
       {/* The follow buttons of the carousels open these for a visitor who is
           not signed in; they stay inert until /share.js opens a copy. */}
       {raw(String(loginPrompt('follow', 'top', lang)))}
@@ -48,7 +48,7 @@ const homePage = (lang: Lang) => (
           {raw(HOME_TABS_END)}
         </div>
       </main>
-      {raw(siteFooter(lang, topUrl))}
+      {siteFooter(lang, topUrl)}
       <BfScripts />
     </body>
   </html>
