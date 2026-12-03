@@ -36,14 +36,19 @@ export default defineConfig({
     outDir: 'public/components',
     emptyOutDir: true,
     rollupOptions: {
+      // The legacy profile script imports the image module by its public names.
+      preserveEntrySignatures: 'exports-only',
       // The client of every page, which moves between pages inside the
       // frame. It is built here, with the components, so it shares their
       // runtime; pageScripts names it by a path that does not change.
-      input: { router: resolve(HERE, 'src/site/router-entry.ts') },
+      input: {
+        router: resolve(HERE, 'src/site/router-entry.ts'),
+        'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
+      },
       output: {
         entryFileNames: (chunk) =>
-          chunk.name === 'router'
-            ? 'assets/router.js'
+          chunk.name === 'router' || chunk.name === 'picture-client'
+            ? 'assets/[name].js'
             : 'assets/[name]-[hash].js',
       },
     },

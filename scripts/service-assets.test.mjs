@@ -39,9 +39,12 @@ test('Given the service asset package, when the files are staged, then every cli
       await readFile(source + '/' + file),
     )
   const headers = await readFile(stage + '/_headers', 'utf8')
-  expect(headers).toContain(
-    '/components/assets/router.js\n  Cache-Control: public, max-age=0, must-revalidate',
-  )
+  for (const file of ['router.js', 'picture-client.js'])
+    expect(headers).toContain(
+      '/components/assets/' +
+        file +
+        '\n  Cache-Control: public, max-age=0, must-revalidate',
+    )
   const { href } = JSON.parse(await readFile('dist/service-css.json', 'utf8'))
   expect(headers).toContain(
     href + '\n  Cache-Control: public, max-age=31536000, immutable',
