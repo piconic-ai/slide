@@ -7,9 +7,10 @@ import { Hono, type Context } from 'hono'
 import { readArticle } from '../articles/store'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
-import { deckTitles, notFoundBody, renderPage } from '../decks/pages'
+import { deckTitles, notFoundBody } from '../decks/pages'
 import { waitUntilOf } from '../feeds/reader-routes'
 import { langOf } from '../site/lang'
+import { privatePage } from '../site/private-page-routes'
 import { readAccountInfo } from './account-export-store'
 import { articleMarkdown } from './article-text'
 import {
@@ -71,7 +72,7 @@ async function ownerOf(c: ExportContext): Promise<Owner | Response> {
 /** The page that stands for a slide that is not there, whoever's it is. */
 const slideNotFound = (c: ExportContext) => {
   const lang = langOf(c)
-  return renderPage(c, deckTitles(lang).notFoundTitle, notFoundBody(lang), 404)
+  return privatePage(c, deckTitles(lang).notFoundTitle, notFoundBody(lang), 404)
 }
 
 const REFUSAL_STATUS = { busy: 429, too_large: 413, unavailable: 503 } as const
@@ -84,7 +85,7 @@ function refusal(
 ) {
   const lang = langOf(c)
   if (retryAfter !== undefined) c.header('Retry-After', String(retryAfter))
-  return renderPage(
+  return privatePage(
     c,
     exportRefusalTitle(lang, kind),
     exportRefusalBody(lang, kind, back),
