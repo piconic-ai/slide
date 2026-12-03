@@ -432,7 +432,15 @@ test('F22-AC8: Given slides dropped without the page script that turn pages by `
   ).toBe('applied')
 
   await page.goto(`${TEST_ORIGIN}/@alice/paged-talk`)
-  await page.frameLocator('iframe#deck').locator('#third').click(SETTLE)
+  const third = page.frameLocator('iframe#deck').locator('#third')
+  // A cross-origin frame can have layout before Chromium routes pointer input to it.
+  await expect
+    .poll(async () => {
+      await third.hover(SETTLE)
+      return third.evaluate((button) => button.matches(':hover'))
+    }, SETTLE)
+    .toBe(true)
+  await third.click(SETTLE)
 
   await expect
     .poll(() => new URL(page.url()).pathname, SETTLE)

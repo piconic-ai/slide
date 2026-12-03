@@ -24,16 +24,7 @@ vi.mock('../share/viewer-events-frame', async () => {
   const events = await mark('viewer-events')
   return { viewerEventsFrame: () => events }
 })
-vi.mock('../share/viewer-recommendations-frame', async () => {
-  const [event, community] = [
-    await mark('same-event'),
-    await mark('same-community'),
-  ]
-  return {
-    viewerSameEventFrame: () => event,
-    viewerSameCommunityFrame: () => community,
-  }
-})
+
 vi.mock('./settings-blocks-frame', async () => {
   const frame = await mark('settings-blocks')
   return { settingsBlocksFrame: () => frame }
@@ -90,8 +81,8 @@ test('Given the viewer, When it is drawn, Then the events stand under the title 
     '<h1>Alice’s keynote</h1>',
     marker('viewer-events'),
     'data-viewer-side',
-    marker('same-event'),
-    marker('same-community'),
+    'data-reader-lists="same-event"',
+    'data-reader-lists="same-community"',
     '</main>',
   )
 })

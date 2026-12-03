@@ -39,6 +39,7 @@ export const PAGES = [
   '/communities/1/moderators',
   '/communities/1/moderators/accounts?q=bob',
   '/api/public/slides',
+  '/api/viewer-lists/owner/talk',
   '/api/slides',
   '/avatars/722500',
   '/avatars/1234',

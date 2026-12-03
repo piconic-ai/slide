@@ -268,7 +268,7 @@ test('F26-AC41: Given public slides, When previewed, Then they run in a frame of
   const open = await preview('x')
   expect(open).toContain('<iframe')
   expect(open).toContain('src="https://d-')
-  expect(open).not.toContain('data-launch')
+  expect(open).not.toContain('data-owner-launch')
 
   await orm
     .update(decks)
@@ -277,7 +277,7 @@ test('F26-AC41: Given public slides, When previewed, Then they run in a frame of
   await seedDeployment(db, 'talk')
   const closed = await preview('x')
   expect(closed).not.toContain('<iframe')
-  expect(closed).not.toContain('data-launch')
+  expect(closed).not.toContain('data-owner-launch')
   expect(closed).toContain('class="deck-cover"')
   expect(closed).toContain(
     '<h1>Talk</h1>'.replace('Talk', 'talk').length ? '<h1>' : '',

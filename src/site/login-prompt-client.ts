@@ -7,6 +7,7 @@ export function loginPromptSession(
   defaultReturn: string,
   setReturn: (path: string) => void,
 ) {
+  let pressedBackdrop = false
   let opener: HTMLElement | null = null
   const events = new AbortController()
   function close() {
@@ -64,6 +65,22 @@ export function loginPromptSession(
   )
   return {
     close,
+    // WebKit may omit links from sequential navigation. Keep both actions reachable.
+    cycle(event: KeyboardEvent) {
+      if (event.key !== 'Tab') return
+      event.preventDefault()
+      const signIn = dialog.querySelector('a')
+      if (dialog.ownerDocument.activeElement === signIn)
+        dialog.querySelector('button')?.focus()
+      else signIn?.focus()
+    },
+    press(target: EventTarget | null) {
+      pressedBackdrop = target === dialog
+    },
+    release(target: EventTarget | null) {
+      if (pressedBackdrop && target === dialog) close()
+      pressedBackdrop = false
+    },
     dispose() {
       events.abort()
       close()

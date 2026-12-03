@@ -1,3 +1,4 @@
+import { followViewerLists } from './viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -102,7 +103,8 @@ async function expectRecommendations(
   links: string[],
   more: number,
 ) {
-  const page = await (await get('/@alice/main', cookie)).text()
+  const initial = await (await get('/@alice/main', cookie)).text()
+  const page = await followViewerLists(initial, (url) => get(url, cookie))
   for (const name of READER_LISTS) {
     const list =
       new RegExp(

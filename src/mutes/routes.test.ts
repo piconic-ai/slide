@@ -96,7 +96,7 @@ const aliceMutedBob = { muter: OWNER_ID, muted: INVITED_ID }
 
 function menuOf(html: string) {
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       html,
     )?.[1]
   expect(menu).toBeDefined()
@@ -427,8 +427,8 @@ async function bobsResponses() {
         // Instance suffixes are random for each SSR. Compare the complete
         // component props and markup, including every preference value.
         body: (await response.text()).replace(
-          /bf-s="NotificationPreference_[a-z0-9]+"/gu,
-          'bf-s="NotificationPreference"',
+          /bf-s="(NotificationPreference|ViewerLists)_[a-z0-9]+"/gu,
+          'bf-s="$1"',
         ),
       }
     }),

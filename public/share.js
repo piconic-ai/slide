@@ -4,6 +4,16 @@
 // at once on the next page, so the area does not blink in on every visit; the
 // fresh answer then corrects it. When no answer comes, what is drawn stays,
 // and a first visit gets the way in.
+// Drops may mount before the new header. Both consume the same request.
+if (document.querySelector('[data-account-menu]') && !window.slideSession) {
+  window.slideSession = new Promise((resolve) =>
+    window.addEventListener(
+      'slide-session-read',
+      (event) => resolve(event.detail),
+      { once: true },
+    ),
+  )
+}
 const account = document.querySelector('[data-account]')
 if (account) {
   const KEPT = 'slide:session'
@@ -582,7 +592,10 @@ addEventListener('message', (event) => {
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
-  sharePage(path)
+  const shareMenu = document.querySelector('[data-viewer-share-menu]')
+  // Keep a verified report that arrived before the share controls hydrated.
+  if (shareMenu) shareMenu.dataset.reportedPage = String(page)
+  else sharePage(path)
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
@@ -672,6 +685,7 @@ addEventListener('message', (event) => {
 // What the slides told before this script was listening is asked again.
 const newSlidesFrame = unseen()
 function askSlidesPage(root) {
+  if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
   if (main && newSlidesFrame(main))
     main.contentWindow?.postMessage(
@@ -787,10 +801,8 @@ function bindAuthorToggle(link, field, collection, render) {
       location.assign(link.href)
       return
     }
-    if (field === 'muted' && !(await refreshReaderLists())) {
-      reopenViewer()
-      return
-    }
+    if (field === 'muted')
+      link.closest('.viewer')?.dispatchEvent(new Event('viewer-lists-changed'))
     render(link, wanted, result)
     clearPendingToggle()
   })
@@ -1009,61 +1021,6 @@ function bindWindowFullscreen(button) {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') setWindowFullscreen(false)
 })
-
-const readerListNames = ['cites', 'cited-by', 'same-event', 'same-community']
-function readerLists(page) {
-  const wrappers = page.querySelectorAll('[data-reader-lists]')
-  if (wrappers.length !== readerListNames.length)
-    throw new Error('Unexpected reader lists')
-  return readerListNames.map((name) => {
-    const wrapper = page.querySelector(`[data-reader-lists="${name}"]`)
-    if (!wrapper) throw new Error('Missing reader list')
-    return wrapper
-  })
-}
-
-// Reopen only when the list fetch fails, its status is not 200, or a wrapper
-// is missing. This can lose the deck's position, but recovers the saved lists.
-// Firefox restores frames by position on reload; replace starts each one fresh.
-function reopenViewer() {
-  // With a fragment in the address, going to it again would only scroll.
-  const url = new URL(location.href)
-  url.hash = ''
-  if (location.hash) history.replaceState(history.state, '', url)
-  location.replace(url)
-}
-
-// The viewer shows the decks on either side of a citation, and the other
-// talks of the same event and community, as cover cards. After a mute or a
-// release it fetches the page again, as this reader is answered now, and
-// puts the lists in the places of the ones shown. The
-// slides and the menus stay as they are. The lists hold links and pictures
-// alone; a frame in what was fetched is dropped, never run.
-async function refreshReaderLists() {
-  let current, fresh
-  try {
-    const response = await fetch(location.href, {
-      credentials: 'same-origin',
-      headers: { Accept: 'text/html' },
-      cache: 'no-store',
-    })
-    if (response.status !== 200) return false
-    const page = new DOMParser().parseFromString(
-      await response.text(),
-      'text/html',
-    )
-    current = readerLists(document)
-    fresh = readerLists(page)
-  } catch {
-    return false
-  }
-  for (const wrapper of fresh)
-    for (const frame of wrapper.querySelectorAll('iframe')) frame.remove()
-  fresh.forEach((wrapper, index) =>
-    current[index].replaceWith(document.adoptNode(wrapper)),
-  )
-  return true
-}
 
 // A profile's tabs stay on one row, which slides sideways on a narrow
 // screen; the open tab is brought into the row's view, without moving the
