@@ -1,4 +1,3 @@
-import { html } from 'hono/html'
 import { expect, test } from 'vitest'
 import { deckPageBody, type DeckPageView } from '../decks/deck-page'
 import type { DeckSlug } from '../decks/deck-id'
@@ -31,7 +30,7 @@ const owner = (patch: Partial<Owner> = {}): Owner => ({
   },
   blocked: [],
   muted: [],
-  preferences: html``,
+  optOuts: [],
   agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
   ...patch,
 })

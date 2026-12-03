@@ -50,7 +50,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |
 | /link、/link/* | リンク先を正規化し、読者から見える内部資料と掲載中の外部資料を合成 | U11。src/links/link-page.browser.test.ts |
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
-| /embed/external-talk/:id | 外部資料を埋め込む独立文書。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
+| /embed/external-talk/:id | 外部資料を埋め込む独立文書。初回の iframe と出典リンクは JSX、簡易表示と前後操作は ExternalPlayerControls。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
 
 ### 資料カードの操作
 
@@ -106,6 +106,13 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 管理ホスト /@作者/:slug とページ付き URL のオフライン再訪 | 管理側 Service Worker が保存済み viewer 用 HTML を返す。作者版ホストの保存と併せて、回線を切って再訪する。U12、src/offline/viewer-routes.test.ts |
 | 管理ホスト /communities/:id/logo、同 /cover、/covers/external-talk/:id | GET はコミュニティ画像・外部資料の表紙。文書へのスタイル適用と分けて配信を検証する |
 | 管理ホスト /communities/:id/external-talks/new/preview | 編集者が追加する内部資料のタイトルと作者を返す JSON。外部資料追加フォームから利用する |
+
+### 隔離された文書と保存済み版
+
+- ブログ用の埋め込み文書は、標準・コンパクトとも、管理ホストの専用 CSS とスライドの iframe を使う。ヘッダー、ログイン照会、フォームは持たない。投稿ファイルは版 origin に置き、標準表示だけに題名・作者と viewer へのリンクを出す。埋め込み先、CSP、キーボードとタッチ操作は `src/embed/embed.browser.test.ts` で確認する。
+- 期限切れの作者プレビューは版 origin で開き直し先を案内する。そのホストのファイル名は投稿者のものなので、案内の CSS は文書自身に含める。`/_preview/launch` の成功応答は版への移動だけを持ち、利用できないフレームは nonce 付きスクリプトで親の viewer に理由を伝える。公開可否とセッション期限は `src/preview/launch.test.ts`、`src/preview/host.test.ts` が検証する。
+- オフラインの viewer は読者ごとのオンライン本文を保存せず、資料の iframe、保存版の案内、再読込ボタンを含む専用文書を保存する。CSS をその文書に含めてあるため、再訪時にネットワークや新しいハッシュ資産を必要としない。管理側と版側の Service Worker は、自分の origin の Cache API を扱う。消去用 iframe は、必要な origin のストレージを消すために Fetch Metadata と許可した親を確かめる。`src/offline/viewer-offline.browser.test.ts` と `src/offline/version-offline.browser.test.ts` が、通信遮断、公開停止後の消去、期限切れと直アクセスを検証する。
+
 
 ## 固定ページ・共通エラー
 
