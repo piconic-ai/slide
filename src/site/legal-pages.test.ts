@@ -271,3 +271,63 @@ test.each(['/terms', '/privacy', '/privacy/external'])(
     expect(await (await get(path)).text()).not.toContain(CONTACT_ADDRESS)
   },
 )
+
+test('F34-AC3: Given generated external transmission texts, When English is selected, Then the page uses the English fragment and its asset URL stays internal', async () => {
+  const path = '/_legal/external-en.txt'
+  const asset = await env.ASSETS.fetch(new URL(path, TEST_ORIGIN))
+  expect(asset.status).toBe(200)
+  const fragment = await asset.text()
+  expect(fragment).toContain('Back to the Privacy Policy')
+  expect(await (await get('/privacy/external?lang=en')).text()).toContain(
+    fragment,
+  )
+  expect((await get(path)).status).toBe(404)
+})
+
+test('F34-AC1: Given an interrupted asset body, When the terms are requested, Then the complete terms remain readable', async () => {
+  const broken = {
+    ...env,
+    ASSETS: {
+      fetch: () =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.error(new Error('asset stream interrupted'))
+              },
+            }),
+          ),
+        ),
+    },
+  } as unknown as Env
+  const { legalPage } = await import('./legal-pages')
+  const page = String(
+    await legalPage(
+      'terms',
+      'ja',
+      new URL('/terms', TEST_ORIGIN),
+      broken.ASSETS,
+    ),
+  )
+  expect(page).toContain('<h1>利用規約</h1>')
+  expect(page).toContain('id="supplement"')
+})
+
+test('F34-AC3: Given a generated English fragment, When the external transmission page opens, Then the selected asset supplies its body', async () => {
+  const { legalPage } = await import('./legal-pages')
+  const assets = {
+    async fetch(url: URL) {
+      expect(url.pathname).toBe('/_legal/external-en.txt')
+      return new Response('<p>Generated legal text</p>')
+    },
+  } as unknown as Fetcher
+  const page = String(
+    await legalPage(
+      'external',
+      'en',
+      new URL('/privacy/external', TEST_ORIGIN),
+      assets,
+    ),
+  )
+  expect(page).toContain('<p>Generated legal text</p>')
+})

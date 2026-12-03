@@ -25,6 +25,23 @@ export async function renderHome(outDir) {
   })
   try {
     await writeServiceCss(root, server)
+    const { legalBody } = await server.ssrLoadModule(
+      '/src/legal/document-pages.tsx',
+    )
+    const { LEGAL_TEXTS } = await server.ssrLoadModule(
+      '/src/legal/documents.ts',
+    )
+    const { LANGS } = await server.ssrLoadModule('/src/site/i18n.ts')
+    const legalDir = resolve(outDir, '_legal')
+    await fs.mkdir(legalDir, { recursive: true })
+    for (const [kind, document] of Object.entries(LEGAL_TEXTS)) {
+      for (const lang of LANGS) {
+        await fs.writeFile(
+          resolve(legalDir, kind + '-' + lang + '.txt'),
+          String(legalBody(document, lang)),
+        )
+      }
+    }
     const { homeSite } = await server.ssrLoadModule('/src/site/home-page.tsx')
     const result = await toSSG(homeSite, fs, { dir: outDir })
     if (!result.success) throw result.error
