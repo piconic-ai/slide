@@ -340,3 +340,26 @@ test('F36-AC6: Given an open-signup English article, When its public route answe
     '<p>Prepared English article</p>',
   )
 })
+
+test('F36-AC6: Given unavailable article assets during maintenance, When the sign-in article opens, Then the reader gets its full local body', async () => {
+  const unavailable = {
+    ...maintenance,
+    ASSETS: {
+      fetch: async () => {
+        throw new Error('Assets unavailable')
+      },
+    },
+  } as unknown as Env
+  const response = await get('/help/start/sign-in', unavailable)
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Content-Security-Policy')).toBe(HELP_PAGE_POLICY)
+  const page = await response.text()
+  expect(page).toContain('<h1>ログインする</h1>')
+  expect(page).toContain('パスワードは使いません。')
+})
+
+test('F36-AC17: Given an English search with no matches, When a reader opens its URL, Then the result names the missing query and offers the help entrance', async () => {
+  const page = await (await get('/help?lang=en&q=unknownxyzquery')).text()
+  expect(page).toContain('No article matches “unknownxyzquery”.')
+  expect(page).toContain('href="/help"')
+})
