@@ -103,8 +103,8 @@ async function open(path: string, opening: Opening = {}) {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}${path}`)
-  return { page, asked, external }
+  const response = await page.goto(`${TEST_ORIGIN}${path}`)
+  return { page, asked, external, response }
 }
 
 test('F45-AC31: Given an address pasted whole after /link/, When a browser opens it, Then the `//` arrives as written and the browser ends at the one path', async () => {
@@ -250,6 +250,33 @@ test.each([1280, 375])(
   },
   20000,
 )
+
+test('F45-AC17: Given a community event, When its link page opens without JavaScript, Then the logo and cover use the community color under the external-only style policy', async () => {
+  const meeting = 'https://tones.connpass.com/event/541/'
+  await seedCommunity(env.DB, {
+    id: 45,
+    handle: 'tones',
+    links: ['https://tones.connpass.com/'],
+  })
+  await seedTalkLink(env.DB, { deckId: 'talk-1', url: meeting })
+  const { page, response } = await open('/link/connpass.com/event/541', {
+    width: 375,
+    javaScriptEnabled: false,
+  })
+  const policy = await response!.headerValue('Content-Security-Policy')
+  expect(policy).toContain("style-src 'self'")
+  expect(policy).not.toContain('unsafe-inline')
+  expect(await page.locator('main [style]').count()).toBe(0)
+  const background = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor)
+  const logo = await background('.community-logo.tone-red')
+  expect(logo).not.toBe('rgba(0, 0, 0, 0)')
+  expect(await background('.cover-pattern .tone-red')).toBe(logo)
+  await page.close()
+})
 
 test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its cover is clicked, Then the document opens', async () => {
   const meetingUrl = 'https://group.example/meet'
