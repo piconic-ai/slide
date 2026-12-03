@@ -12,13 +12,14 @@ export function withInitialSlides(
   c: Context,
   lang: Lang,
   decks: readonly RecentDeck[],
+  signedIn: boolean,
 ) {
   const first = shell.indexOf(HOME_TABS_START)
   const last = shell.indexOf(HOME_TABS_END, first + HOME_TABS_START.length)
   if (first < 0 || last < 0) throw new Error('Home asset has no timeline slot')
   const tabs = (
     <RequestContext.Provider value={c}>
-      <HomeTabs lang={lang} initial={decks} />
+      <HomeTabs lang={lang} initial={decks} signedIn={signedIn} />
     </RequestContext.Provider>
   )
   return (
