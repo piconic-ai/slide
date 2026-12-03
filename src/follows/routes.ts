@@ -2,7 +2,8 @@ import { recordFrom } from '../metrics/record-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
-import { accountTitles, renderPage } from '../decks/pages'
+import { accountTitles } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { hasMuted } from '../mutes/store'
 import { blockedBetween } from '../blocks/store'
 import { returnToShare } from '../share/path'
@@ -23,7 +24,7 @@ export const followForms = new Hono<{ Bindings: Env }>()
 
 function signInPage(c: Context<{ Bindings: Env }>, slide: string) {
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     followTitle(lang),
     followSignInBody(slide, accountTitles(lang).signInLink, lang),
@@ -45,19 +46,19 @@ followForms.get('/new', async (c) => {
     muted: author.userId,
   })
   if (muted)
-    return renderPage(
+    return privatePage(
       c,
       followTitle(lang),
       mutedFollowBody(author.handle, slide, lang),
     )
   // Only that following is not possible; never who blocked whom.
   if (await blockedBetween(c.env.DB, owner.userId, author.userId))
-    return renderPage(c, followTitle(lang), refusedFollowBody(slide, lang))
+    return privatePage(c, followTitle(lang), refusedFollowBody(slide, lang))
   const following = await isFollowing(c.env.DB, {
     follower: owner.userId,
     followee: author.userId,
   })
-  return renderPage(
+  return privatePage(
     c,
     followTitle(lang, following),
     followFormBody(author.handle, slide, following, lang),

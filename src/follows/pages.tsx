@@ -1,3 +1,8 @@
+/** @jsxImportSource hono/jsx */
+import {
+  RelationshipForm,
+  RelationshipSignIn,
+} from '../site/relationship-pages'
 import { html } from 'hono/html'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
@@ -252,11 +257,17 @@ export function refusedFollowForm(lang: Lang) {
 /** The page /follows/new shows a reader whose follow would not be kept. */
 export function refusedFollowBody(slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.follow}</h1>
-    <p>${t.refused}</p>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <div class="narrow">
+      <h1>{t.follow}</h1>
+      <p>{t.refused}</p>
+      <p>
+        <a class="button-secondary" href={slide}>
+          {t.back}
+        </a>
+      </p>
+    </div>
+  )
 }
 
 /** The follow button beside an author's name on their profile. */
@@ -275,28 +286,37 @@ export function followFormBody(
 ) {
   const t = text[lang]
   const action = following ? `/follows/${handle}/release` : '/follows'
-  return html`<div class="narrow">
-    <h1>${following ? t.confirmRelease(handle) : t.confirm(handle)}</h1>
-    <p>${following ? t.releaseEffect(handle) : t.effect(handle)}</p>
-    <form method="post" action="${action}">
-      ${following ? '' : html`<input type="hidden" name="handle" value="${handle}" />`}
-      <input type="hidden" name="slide" value="${slide}" />
-      <button class="button-primary" type="submit">
-        ${following ? t.release : t.submit}
-      </button>
-    </form>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <RelationshipForm
+      heading={following ? t.confirmRelease(handle) : t.confirm(handle)}
+      effect={following ? t.releaseEffect(handle) : t.effect(handle)}
+      action={action}
+      handle={following ? undefined : handle}
+      back={slide}
+      submit={following ? t.release : t.submit}
+      backLabel={t.back}
+    />
+  )
 }
 
 export function mutedFollowBody(handle: Handle, slide: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.follow}</h1>
-    <p>${t.muted(handle)}</p>
-    <p><a class="button-primary" href="/settings#mutes">${t.settings}</a></p>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <div class="narrow">
+      <h1>{t.follow}</h1>
+      <p>{t.muted(handle)}</p>
+      <p>
+        <a class="button-primary" href="/settings#mutes">
+          {t.settings}
+        </a>
+      </p>
+      <p>
+        <a class="button-secondary" href={slide}>
+          {t.back}
+        </a>
+      </p>
+    </div>
+  )
 }
 
 export function followSignInBody(
@@ -305,14 +325,14 @@ export function followSignInBody(
   lang: Lang,
 ) {
   const t = text[lang]
-  return html`<div class="narrow">
-    <h1>${t.follow}</h1>
-    <p>${t.signIn}</p>
-    <p>
-      <a class="button-primary" href="/login?to=${encodeURIComponent(slide)}"
-        >${signInLink}</a
-      >
-    </p>
-    <p><a class="button-secondary" href="${slide}">${t.back}</a></p>
-  </div>`
+  return (
+    <RelationshipSignIn
+      class="narrow"
+      heading={t.follow}
+      explanation={t.signIn}
+      back={slide}
+      signIn={signInLink}
+      backLabel={t.back}
+    />
+  )
 }
