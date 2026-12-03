@@ -212,6 +212,11 @@ describe('opening a slide', () => {
       measured[`view-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`),
@@ -222,8 +227,8 @@ describe('opening a slide', () => {
         await drain(await get(`${origin}${PAGE_SCRIPT_PATH}`))
       })
       const view = measured[`view-${size}`]!
-      // The page, the session, each file, the page script.
-      expect(view.workerRequests).toBe(SIZES[size] + 3)
+      // The page, session, supplemental lists, files and page script.
+      expect(view.workerRequests).toBe(SIZES[size] + 4)
       // Each file goes through the cached entrypoint.
       expect(view.internalRequests).toBe(SIZES[size])
       expect(view.r2ClassB).toBe(SIZES[size])
@@ -235,6 +240,11 @@ describe('opening a slide', () => {
       measured[`revisit-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`, {
@@ -253,6 +263,20 @@ describe('opening a slide', () => {
       expect(revisit.d1Queries).toBeGreaterThan(0)
       expectDefaults(`revisit-${size}`, PER_USE[size].revisit)
     }, 120_000)
+
+  it('counts the supplemental reads only when the reader approaches the lists', async () => {
+    const { id, slug } = deployments.normal
+    measured.viewerLists = await measure(async () => {
+      const response = await get(
+        TEST_ORIGIN + '/api/viewer-lists/alice/' + slug + '?version=' + id,
+      )
+      expect(response.status).toBe(200)
+      await drain(response)
+    })
+    expect(measured.viewerLists.workerRequests).toBe(1)
+    expect(measured.viewerLists.d1RowsWritten).toBe(0)
+    expect(measured.viewerLists.r2ClassB).toBe(0)
+  })
 
   it('COST-AC9: Given a public slide, When its cover is asked for, Then one request, one internal call and one D1 query are counted', async () => {
     const { id } = deployments.normal
