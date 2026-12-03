@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { HOME_TIMELINE_FIRST } from './home-timeline'
+import type { HomeDiscover } from './home-discover'
 import { followCommunity, unfollowCommunity } from '../communities/follow-store'
 import {
   resetCommunities,
@@ -115,11 +117,28 @@ async function openTop(options: Options = {}) {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
+  const firstSlides = page
+    .waitForResponse('**/api/public/slides?**')
+    .then((response) => response.json() as Promise<unknown[]>)
+  const discovery = page
+    .waitForResponse('**/api/home/discover')
+    .then((response) => response.json() as Promise<HomeDiscover>)
   await page.goto(`${TEST_ORIGIN}/`)
-  await page
-    .locator('.timeline-list:not(.timeline-loading), .home-timeline-note')
-    .first()
-    .waitFor()
+  const [slides, discover] = await Promise.all([firstSlides, discovery])
+  const root = page.locator('#home-tab-all-panel')
+  // These scenarios exercise the expanded timeline. The first two linked
+  // cards are visible before either of these responses reaches the screen.
+  await expect
+    .poll(() => root.locator('.timeline-card').count(), POLL)
+    .toBe(Math.min(slides.length, HOME_TIMELINE_FIRST))
+  const carousels = [
+    discover.people,
+    discover.communities,
+    discover.gatherings ?? [],
+  ].filter((list) => list.length > 0)
+  await expect
+    .poll(() => root.locator('.timeline-carousel').count(), POLL)
+    .toBe(carousels.length)
   return page
 }
 

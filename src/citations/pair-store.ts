@@ -69,7 +69,12 @@ export type PairRow = Readonly<z.infer<typeof rowSchema>>
  * ready. A published article's links join as a second source of the same
  * pairs; the pair is then the earliest of its days.
  */
-function pairs(database: D1Database, viewer: string | null, side: PairSide) {
+function pairs(
+  database: D1Database,
+  viewer: string | null,
+  side: PairSide,
+  handles?: readonly string[],
+) {
   const citing = alias(decks, 'citing_deck')
   const citingVersion = alias(deployments, 'citing_version')
   const citingAuthor = alias(accounts, 'citing_author')
@@ -85,14 +90,28 @@ function pairs(database: D1Database, viewer: string | null, side: PairSide) {
   // Where a deck links to another: its versions' HTML, and its article while
   // that is published. Which deck counts as citing, and through which
   // version, is decided below, once, for both.
+  // Both sources index target_handle. Filtering before UNION avoids reading
+  // unrelated citations when only the counts for listed authors are needed.
+  const targets = handles
+    ? sql`WITH targets(handle) AS (VALUES ${sql.join(
+        handles.map((handle) => sql`(${handle})`),
+        sql`,`,
+      )})`
+    : sql.empty()
+  const targetFilter = handles
+    ? sql`WHERE target_handle IN (SELECT handle FROM targets)`
+    : sql.empty()
   const links = sql`(
+    ${targets}
     SELECT v.deck_id, c.deployment_id AS version_id, c.target_handle, c.target_slug
     FROM ${citations} c
     INNER JOIN ${deployments} v ON v.id = c.deployment_id
+    ${targetFilter}
     UNION
     SELECT ac.deck_id, NULL, ac.target_handle, ac.target_slug
     FROM ${articleCitations} ac
     INNER JOIN ${articles} a ON a.deck_id = ac.deck_id AND a.status = 'published'
+    ${targetFilter}
   ) AS pair_links`
   const base = db
     .select({
@@ -237,15 +256,15 @@ export async function readCitedCounts(
   return new Map(found.flatMap((counts) => [...counts]))
 }
 
-/** How many authors one query names; the rest of its 100 bindings are the reader's. */
-const HANDLES_PER_QUERY = 50
+/** Each handle is bound for the indexed sources and the outer join; leave room for the reader. */
+const HANDLES_PER_QUERY = 40
 
 async function readCitedCountsOf(
   database: D1Database,
   handles: readonly string[],
   viewer: string | null,
 ): Promise<ReadonlyMap<string, number>> {
-  const p = pairs(database, viewer, 'cited')
+  const p = pairs(database, viewer, 'cited', handles)
   const rows = await p.base
     .where(and(p.visible, inArray(p.citedAuthor.handle, [...handles])))
     .groupBy(p.citedAuthor.handle, p.cited.slug)

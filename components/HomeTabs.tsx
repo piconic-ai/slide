@@ -1,11 +1,7 @@
 'use client'
 
-import {
-  createEffect,
-  createQuery,
-  createSignal,
-  http,
-} from '@barefootjs/client'
+import { createQuery, createSignal, http } from '@barefootjs/client'
+import type { RecentDeck } from '../src/share/recent'
 import type { HomeDiscover } from '../src/site/home-discover'
 import { HOME_TABS, homeTabId, type HomeTab } from '../src/site/home-shape'
 import { homeText } from '../src/site/home-text'
@@ -15,6 +11,7 @@ import { HomeTimeline } from './HomeTimeline'
 interface HomeTabsProps {
   /** The page's language, for the tab names and the lists. */
   lang: Lang
+  initial?: readonly RecentDeck[]
 }
 
 /** The tab after `from`, `by` steps on, going round at either end. */
@@ -38,21 +35,18 @@ const tabForKey = (key: string, from: HomeTab): HomeTab | null => {
  * opens on "all", whoever visits, and the tab is kept nowhere: not in the
  * URL, not across visits (F44-AC2).
  *
- * Both panels are there from the start and fetch their list after the page
- * loads; the tabs only show one of them. The tabs follow the WAI-ARIA
+ * Both panels are there from the start. The public list begins with its
+ * server-rendered cards and expands after the page loads. The tabs follow the WAI-ARIA
  * pattern (F44-AC3): one of them takes the focus, and the arrow keys, Home
  * and End move it and choose. The carousels of "all" are asked for here, so
  * that timeline is drawn once with them among its slides (F44-AC15).
  */
 export function HomeTabs(props: HomeTabsProps) {
   const [tab, setTab] = createSignal<HomeTab>('all')
-  const [discover, loadDiscover] = createQuery(
+  const [discover] = createQuery(
     () => http.get<HomeDiscover>('/api/home/discover'),
     {},
   )
-  // Set on the client only: the request never runs on the server.
-  const [discoverFailed, setDiscoverFailed] = createSignal(false)
-  createEffect(() => setDiscoverFailed(loadDiscover.error() !== undefined))
   // How many follows and unfollows the carousels saved (F44-AC26).
   const [followChanges, setFollowChanges] = createSignal(0)
   const t = homeText[props.lang]
@@ -107,9 +101,9 @@ export function HomeTabs(props: HomeTabsProps) {
         <HomeTimeline
           lang={props.lang}
           scope="all"
+          initial={props.initial}
           active={tab() === 'all'}
           discover={discover() ?? null}
-          discovering={discover() === undefined && !discoverFailed()}
           onFollowChange={() => setFollowChanges(followChanges() + 1)}
         />
       </div>
