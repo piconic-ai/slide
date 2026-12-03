@@ -1,0 +1,182 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { observeViewerLists } from './viewer-lists-client'
+import { viewerListVisibility } from './viewer-list-visibility'
+
+afterEach(() => vi.unstubAllGlobals())
+function section() {
+  let children: string[] = []
+  return {
+    get firstElementChild() {
+      return children[0]
+    },
+    get childNodes() {
+      return children
+    },
+    replaceChildren(...nodes: string[]) {
+      children = nodes
+    },
+  }
+}
+// Use controlled DOM boundaries for races. viewer-layout.browser.test.ts reads real response HTML.
+function setup(hasSide = false, missing?: 'page' | 'layout' | 'slot') {
+  const slots = Array.from({ length: 4 }, section)
+  const names = ['cites', 'cited-by', 'same-event', 'same-community']
+  const index = (selector: string) =>
+    names.findIndex((name) => selector === '[data-reader-lists="' + name + '"]')
+  const page = Object.assign(new EventTarget(), {
+    querySelector: (selector: string) =>
+      missing === 'slot' && index(selector) === 2
+        ? null
+        : slots[index(selector)],
+  })
+  const layout = { dataset: { side: String(hasSide) } }
+  const anchor = {
+    isConnected: true,
+    closest: (selector: string) =>
+      selector === '.viewer'
+        ? missing === 'page'
+          ? null
+          : page
+        : missing === 'layout'
+          ? null
+          : layout,
+  }
+  const win = new EventTarget()
+  vi.stubGlobal('window', win)
+  let intersect: ((entries: { isIntersecting: boolean }[]) => void) | undefined
+  const disconnect = vi.fn()
+  const observe = vi.fn()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe = observe
+      disconnect = disconnect
+      constructor(callback: typeof intersect) {
+        intersect = callback
+      }
+    },
+  )
+  vi.stubGlobal('document', {
+    createElement: () => {
+      let values: string[]
+      return {
+        set innerHTML(value: string) {
+          values = value.split('|')
+        },
+        content: {
+          querySelector: (selector: string) => {
+            const value = values[index(selector)]
+            return value === undefined
+              ? null
+              : { childNodes: value ? [value] : [] }
+          },
+        },
+      }
+    },
+  })
+  const load = vi.fn<() => Promise<{ html: string }>>()
+  const stop = observeViewerLists(
+    anchor as unknown as HTMLElement,
+    viewerListVisibility(),
+    load,
+  )
+  return {
+    anchor,
+    page,
+    layout,
+    slots,
+    load,
+    stop,
+    observe,
+    disconnect,
+    approach: (near: boolean) => intersect?.([{ isIntersecting: near }]),
+    hide: () => win.dispatchEvent(new Event('pagehide')),
+    show: (persisted: boolean) =>
+      win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted })),
+    changed: () => page.dispatchEvent(new Event('viewer-lists-changed')),
+  }
+}
+
+test('Given the reader approaches the four placeholders, then one response fills every slot and recalculates whether citations use the sidebar', async () => {
+  const v = setup()
+  expect(v.observe).toHaveBeenCalledExactlyOnceWith(v.anchor)
+  expect(v.load).not.toHaveBeenCalled()
+  v.load
+    .mockResolvedValueOnce({ html: 'source|reply|talk|group' })
+    .mockResolvedValueOnce({ html: '||later|other' })
+  v.approach(false)
+  expect(v.load).not.toHaveBeenCalled()
+  v.approach(true)
+  await Promise.resolve()
+  expect(v.slots.map((slot) => slot.firstElementChild)).toEqual([
+    'source',
+    'reply',
+    'talk',
+    'group',
+  ])
+  expect(v.layout.dataset.side).toBe('true')
+  v.changed()
+  expect(v.slots.every((slot) => !slot.firstElementChild)).toBe(true)
+  await Promise.resolve()
+  expect(v.slots.map((slot) => slot.firstElementChild)).toEqual([
+    undefined,
+    undefined,
+    'later',
+    'other',
+  ])
+  expect(v.layout.dataset.side).toBe('false')
+  v.stop?.()
+})
+
+test('Given a pending request at pagehide, when the page comes back from history, then only the restored response updates the screen', async () => {
+  const v = setup(true)
+  const first = Promise.withResolvers<{ html: string }>()
+  v.load
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ html: '||new|' })
+  v.approach(true)
+  v.hide()
+  v.changed()
+  v.show(false)
+  expect(v.load).toHaveBeenCalledTimes(1)
+  v.show(true)
+  await Promise.resolve()
+  first.resolve({ html: 'old|old|old|old' })
+  await Promise.resolve()
+  expect(v.slots.map((slot) => slot.firstElementChild)).toEqual([
+    undefined,
+    undefined,
+    'new',
+    undefined,
+  ])
+  expect(v.layout.dataset.side).toBe('true')
+  v.stop?.()
+  expect(v.disconnect).toHaveBeenCalledOnce()
+  v.changed()
+  v.show(true)
+  expect(v.load).toHaveBeenCalledTimes(2)
+})
+
+test.each(['page', 'layout', 'slot'] as const)(
+  'Given no %s for this anchor, when the component mounts, then it never loads a partial list',
+  (missing) => {
+    const v = setup(false, missing)
+    expect(v.stop).toBeUndefined()
+    expect(v.observe).not.toHaveBeenCalled()
+  },
+)
+
+test('Given incomplete fragments or a detached anchor, when the response settles, then it cannot update any destination', async () => {
+  const v = setup()
+  v.load
+    .mockResolvedValueOnce({ html: 'one|two' })
+    .mockResolvedValueOnce({ html: 'one|two|three|four' })
+  v.approach(true)
+  await Promise.resolve()
+  expect(v.slots.every((s) => !s.firstElementChild)).toBe(true)
+  v.changed()
+  v.anchor.isConnected = false
+  await Promise.resolve()
+  expect(v.slots.every((s) => !s.firstElementChild)).toBe(true)
+  v.stop?.()
+})
