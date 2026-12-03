@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
-import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
+import { accountTitles, signInPrompt } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { langOf } from '../site/lang'
 import { listManagedCommunities } from './admin-store'
 import { communityManageBody, communityManageTitle } from './manage-page'
@@ -18,14 +19,14 @@ communityManageRoutes.get(COMMUNITY_MANAGE_PATH, async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang, COMMUNITY_MANAGE_PATH),
       401,
     )
   const managed = await listManagedCommunities(c.env.DB, owner.userId)
-  return renderPage(
+  return privatePage(
     c,
     communityManageTitle(lang),
     communityManageBody(managed, lang),
