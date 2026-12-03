@@ -15,6 +15,7 @@ import {
   oembedSize,
   parseOEmbedUrl,
 } from './oembed'
+import { href as embedStylesheet } from '../../dist/embed-css.json'
 import { embedPage, embedPolicy } from './pages'
 import { embedShapeOf, embedViaOf } from './shape'
 
@@ -80,6 +81,7 @@ embedRoutes.get(`${EMBED_PREFIX}/*`, async (c) => {
         shape,
       },
       lang,
+      embedStylesheet,
     ),
   )
 })
