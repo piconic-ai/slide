@@ -131,7 +131,9 @@ test('Given a text, When it is drawn, Then the text is in a column at most 40em 
   const page = await render(sampleText('(施行日)'))
   expect(css).toMatch(/\.legal-note\s*\{[^}]*max-width:\s*40em/u)
   expect(page).toContain(stylesheet)
-  expect(css).toMatch(/\.legal \.legal-article\s*>\s*p\s*\{[^}]*max-width:\s*40em/u)
+  expect(css).toMatch(
+    /\.legal \.legal-article\s*>\s*p\s*\{[^}]*max-width:\s*40em/u,
+  )
 })
 
 test('F34-AC3: Given the table of destinations, When it is drawn, Then each row has its four cells, the policy link and the heading labels the narrow screen uses', async () => {
