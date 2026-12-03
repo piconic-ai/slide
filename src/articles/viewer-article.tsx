@@ -44,7 +44,7 @@ export const viewerArticleSection = (
       )}
       <div class="article-text">{raw(article.html)}</div>
       {article.html.includes(' data-article-jump="') && (
-        <ArticlePageNavigation />
+        <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
       )}
     </section>
   )
