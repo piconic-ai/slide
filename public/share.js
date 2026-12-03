@@ -4,6 +4,16 @@
 // at once on the next page, so the area does not blink in on every visit; the
 // fresh answer then corrects it. When no answer comes, what is drawn stays,
 // and a first visit gets the way in.
+// Drops may mount before the new header. Both consume the same request.
+if (document.querySelector('[data-account-menu]') && !window.slideSession) {
+  window.slideSession = new Promise((resolve) =>
+    window.addEventListener(
+      'slide-session-read',
+      (event) => resolve(event.detail),
+      { once: true },
+    ),
+  )
+}
 const account = document.querySelector('[data-account]')
 if (account) {
   const KEPT = 'slide:session'
@@ -1057,7 +1067,8 @@ for (const bind of [
 ])
   window.slidePage.onMount(bind)
 
-// A compact card uses page images so the cover stays one navigation target.
+// Previously served documents use data-slide-preview. New cards own their
+// pointer handlers in CompactSlideCover and do not emit this attribute.
 let previewCard = null
 let wantedPreview = null
 function clearSlidePreview() {

@@ -1,3 +1,4 @@
+import { compactCardNames } from '../site/test-compact-cards'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -310,8 +311,6 @@ test.each([
     )
     const listed = await server.fetch(new Request(`${TEST_ORIGIN}${path}`), env)
     expect(listed.status).toBe(200)
-    expect(await listed.text()).toContain(
-      '<span class="deck-cover-name" aria-hidden="true">Talk</span>',
-    )
+    expect(compactCardNames(await listed.text())).toContain('Talk')
   },
 )

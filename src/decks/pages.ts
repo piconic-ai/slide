@@ -175,8 +175,3 @@ const deckText = messages({
 export const deckTitles = (lang: Lang) => deckText[lang]
 
 export const notFoundBody = (lang: Lang) => missingDeckContent(deckText[lang])
-
-export const deletionMismatchBody = (deck: string, lang: Lang) =>
-  html`<h1>${deckText[lang].deleteFailedTitle}</h1>
-    <p class="notice-danger">${deckText[lang].deleteMismatch}</p>
-    <p><a href="/my/slides/${deck}">${deckText[lang].backToDeck}</a></p>`

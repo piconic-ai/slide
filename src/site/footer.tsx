@@ -1,4 +1,5 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import { raw } from 'hono/html'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 
 const text = messages({
@@ -39,48 +40,54 @@ const GITHUB_MARK_PATH =
  */
 export function siteFooter(lang: Lang, url: URL) {
   const t = text[lang]
-  return html`<footer class="site-footer">
-    <nav>
-      <a href="/help">${t.help}</a>
-      <a href="/terms">${t.terms}</a>
-      <a href="/privacy">${t.privacy}</a>
-      <a href="/contact">${t.contact}</a>
-      <a
-        class="github-link"
-        href="${REPOSITORY_URL}"
-        rel="noopener noreferrer"
-        aria-label="${t.repository}"
-        ><svg
-          viewBox="0 0 16 16"
-          width="20"
-          height="20"
-          fill="currentColor"
-          aria-hidden="true"
-          focusable="false"
+  return (
+    <footer class="site-footer">
+      <nav>
+        <a href="/help">{t.help}</a>
+        <a href="/terms">{t.terms}</a>
+        <a href="/privacy">{t.privacy}</a>
+        <a href="/contact">{t.contact}</a>
+        <a
+          class="github-link"
+          href={REPOSITORY_URL}
+          rel="noopener noreferrer"
+          aria-label={t.repository}
         >
-          <!-- Octicons mark-github, Copyright (c) GitHub, Inc., MIT License.
-            https://github.com/primer/octicons/blob/main/LICENSE -->
-          <path d="${GITHUB_MARK_PATH}" />
-        </svg>
-      </a>
-    </nav>
-    <p role="group" aria-label="${t.language}">${langChoices(lang, url)}</p>
-  </footer>`
+          <svg
+            viewBox="0 0 16 16"
+            width="20"
+            height="20"
+            fill="currentColor"
+            aria-hidden="true"
+            focusable="false"
+          >
+            {raw(
+              '<!-- Octicons mark-github, Copyright (c) GitHub, Inc., MIT License. https://github.com/primer/octicons/blob/main/LICENSE -->',
+            )}
+            <path d={GITHUB_MARK_PATH} />
+          </svg>
+        </a>
+      </nav>
+      <p role="group" aria-label={t.language}>
+        {langChoices(lang, url)}
+      </p>
+    </footer>
+  )
 }
 
-/** 日本語 / English, the current one as text and the other as a link. */
 export function langChoices(lang: Lang, url: URL) {
-  const choices = LANGS.map((choice) =>
-    choice === lang
-      ? html`<strong lang="${choice}" aria-current="true"
-          >${LANG_NAMES[choice]}</strong
-        >`
-      : html`<a
-          href="${langHref(url, choice)}"
-          lang="${choice}"
-          hreflang="${choice}"
-          >${LANG_NAMES[choice]}</a
-        >`,
-  )
-  return choices.flatMap((choice, i) => (i ? [' / ', choice] : [choice]))
+  return LANGS.map((choice, i) => (
+    <>
+      {i > 0 && ' / '}
+      {choice === lang ? (
+        <strong lang={choice} aria-current="true">
+          {LANG_NAMES[choice]}
+        </strong>
+      ) : (
+        <a href={langHref(url, choice)} lang={choice} hreflang={choice}>
+          {LANG_NAMES[choice]}
+        </a>
+      )}
+    </>
+  ))
 }
