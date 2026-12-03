@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest'
 import type { DeckSlug } from '../decks/deck-id'
-import { operatorHome, type OperatorHomeView } from './pages'
+import {
+  operatorHome,
+  parseOperatorResult,
+  type OperatorHomeView,
+} from './pages'
 
 const view = (patch: Partial<OperatorHomeView> = {}): OperatorHomeView => ({
   operator: { email: 'op@example.com' },
@@ -82,4 +86,9 @@ test('Given an operator error result, When rendered, Then the sentence stays a s
   expect(page).toContain('class="notice-danger"')
   expect(page).not.toContain('role="alert"')
   expect(page).toContain('理由を 1〜')
+})
+
+test('Given result values that do not name an operator decision, When the home parses the query, Then it shows no notice', () => {
+  expect(parseOperatorResult('unknown')).toBeNull()
+  expect(parseOperatorResult('toString')).toBeNull()
 })

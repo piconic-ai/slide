@@ -96,6 +96,11 @@ const isServed = (url: URL) =>
 
 async function forwarded(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  if (
+    request.method() === 'GET' &&
+    new URL(request.url()).pathname.startsWith('/components/')
+  )
+    delete headers.origin
   return 'sec-fetch-dest' in headers ||
     !request.isNavigationRequest() ||
     !request.frame().parentFrame()
