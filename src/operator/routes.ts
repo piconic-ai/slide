@@ -1,3 +1,5 @@
+import { css as operatorCss } from '../../dist/operator-css.json'
+import { OPERATOR_STYLESHEET } from './operator-document'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { JWTVerifyGetKey } from 'jose'
 import { addInvite, listInvites, removeInvite } from '../auth/invites-store'
@@ -128,7 +130,7 @@ export function operatorApp(
     await next()
     // Nothing here may be listed by a search engine or kept by a cache.
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow')
-    c.res.headers.set('Cache-Control', 'no-store')
+    c.res.headers.set('Cache-Control', 'private, no-store')
     // The baseline policy sends no referrer at all, and a browser then
     // posts a form with `Origin: null`, which the origin check below would
     // refuse. Within this origin the origin is sent. Nothing leaves it.
@@ -161,6 +163,9 @@ export function operatorApp(
     c.set('operator', result.operator)
     await next()
   })
+  app.get(OPERATOR_STYLESHEET, (c) =>
+    c.body(operatorCss, 200, { 'Content-Type': 'text/css; charset=utf-8' }),
+  )
   app.get('/', async (c) =>
     c.html(
       operatorHome({
