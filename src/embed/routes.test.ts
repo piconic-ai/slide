@@ -476,6 +476,8 @@ test('F03-AC17: Given slides that were stopped, When their share URL is opened, 
   const page = await (await open('/@owner/talk')).text()
   expect(page).not.toContain('embed-code')
   expect(page).not.toContain('埋め込みコード')
+  expect(page).not.toContain('application/json+oembed')
+  expect(page).not.toContain('property="og:')
 })
 
 test('F25-AC12: Given public slides, When the page is opened with t=compact, Then the line under the slides is left out and the slides are the only thing in the page', async () => {

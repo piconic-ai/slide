@@ -8,7 +8,7 @@ import { SERVICE_NAME } from '../site/service'
 import { pageShell, PLAIN_PAGE_POLICY } from '../site/shell'
 import { embedCodeOf } from '../embed/code'
 import { deckCover } from '../site/deck-card'
-import { oembedLink } from '../embed/pages'
+import { oembedUrl } from '../embed/oembed'
 import { viewerActions } from './viewer-actions'
 import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
@@ -221,8 +221,9 @@ export const followedLinkPage = (nonce: string) =>
  * title and description, as its author gave them in the deck, and an image:
  * its cover, or the page the URL names.
  */
-const linkPreview = (
+const viewerHead = (
   name: string,
+  deckUrl: string,
   view: Readonly<{
     description: string | null
     shareUrl: string
@@ -243,6 +244,12 @@ const linkPreview = (
         <meta property="og:description" content={view.description} />
       </>
     )}
+    <link
+      rel="alternate"
+      type="application/json+oembed"
+      href={oembedUrl(deckUrl)}
+      title={name}
+    />
   </>
 )
 
@@ -452,7 +459,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     'wide',
     {
       pageClass: 'viewer',
-      head: html`${linkPreview(name, view)} ${oembedLink(deckUrl, name)}`,
+      head: viewerHead(name, deckUrl, view),
     },
   )
 }
