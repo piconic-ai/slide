@@ -792,8 +792,15 @@ function bindAuthorToggle(link, field, collection, render) {
       location.assign(link.href)
       return
     }
-    if (field === 'muted')
-      link.closest('.viewer')?.dispatchEvent(new Event('viewer-lists-changed'))
+    if (field === 'muted') {
+      const viewer = link.closest('.viewer')
+      // Older documents rendered these lists on the server, before ViewerLists.
+      if (viewer && !viewer.querySelector('[data-viewer-lists-url]')) {
+        location.reload()
+        return
+      }
+      viewer?.dispatchEvent(new Event('viewer-lists-changed'))
+    }
     render(link, wanted, result)
     clearPendingToggle()
   })

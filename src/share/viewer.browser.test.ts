@@ -965,6 +965,73 @@ test('Given a cached viewer and a new viewer without the relationship module, wh
   })
 }, 30000)
 
+test('Given a cached viewer with inline reader lists, when muting its author, then the old cards and count are replaced with the current reader’s lists', async () => {
+  await withReaderOnPageThree('2981', 'archived', async (page, slide) => {
+    const version = await seedPublic(
+      db,
+      'archived-citation',
+      60,
+      'Related title',
+      '2981',
+      'related',
+    )
+    await orm.insert(citations).values({
+      deployment_id: version,
+      target_handle: 'archived',
+      target_slug: 'workshop',
+      target_page: 3,
+    })
+    const cached = slide + '?cached=1'
+    const target =
+      '/mutes/new?' +
+      new URLSearchParams({
+        handle: 'archived',
+        slide: new URL(slide).pathname,
+      })
+    // Only the first navigation returns the document from before deferred lists.
+    await page.route(
+      cached,
+      (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html><html lang="en"><script src="/share.js" defer></script>
+        <main class="viewer"><div><span data-mute-status hidden>Muted</span>
+        <a data-mute-handle="archived" data-muted="false" data-mute-href="${target}" data-release-href="/settings#mutes"
+        data-release-label="Release" data-release-name="Release" href="${target}">Mute</a></div>
+        <div data-reader-lists="cited-by"><a href="/@archived/related">Related title</a><span class="citations-more">1 more</span></div></main></html>`,
+        }),
+      { times: 1 },
+    )
+    await page.goto(cached)
+    const citedBy = page.locator('[data-reader-lists="cited-by"]')
+    expect(
+      await citedBy.getByRole('link', { name: 'Related title' }).isVisible(),
+    ).toBe(true)
+    expect(await citedBy.locator('.citations-more').innerText()).toBe('1 more')
+    const refreshedLists = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/viewer-lists/') &&
+        response.status() === 200,
+    )
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url() === TEST_ORIGIN + '/mutes' && response.status() === 200,
+    )
+    await page.getByRole('link', { name: 'Mute', exact: true }).click()
+    await saved
+    await expect
+      .poll(() => citedBy.locator('a,.citations-more').count(), {
+        timeout: 5000,
+      })
+      .toBe(0)
+    await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
+    const { html } = await (await refreshedLists).json()
+    expect(html).not.toContain('/@archived/related')
+    expect(await citedBy.locator('a,.citations-more').count()).toBe(0)
+    expect(new URL(page.url()).pathname).toBe(new URL(slide).pathname)
+  })
+}, 30000)
+
 async function expectHiddenFollow(page: Page) {
   const byline = page.locator('.viewer-author')
   expect(
