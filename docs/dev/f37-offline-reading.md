@@ -38,11 +38,13 @@
   読者のブラウザー
   ┌────────────────────────── 管理 origin(slide.community) ─────────────────────────┐
   │ viewer のページ ── 枠 ─→ 版の origin(d-<ID>.slideusercontent.com)               │
-  │  share.js が offline-client.js を読む     ├ 版の Service Worker(/_preview/sw.js) │
+  │  公開 viewer が offline-client.js を読む     ├ 版の Service Worker(/_preview/sw.js) │
   │  管理の Service Worker(/offline-sw.js)    └ 版の Cache Storage(その版だけ)       │
   │  管理の Cache Storage(開いた版の一覧)                                           │
   └──────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+一般公開の viewer は、初回 HTML の殻の横に `ViewerOffline` を置く。部品が表示されたときだけ固定 URL の `/offline-client.js` を読み、表示中の iframe に保存状態を問い合わせる。先に版が読み込みを終えても回答を受け取れるよう、購読の直後と iframe の load で問い合わせる。画面を離れるとその購読を解除する。まだ開いている旧文書は、同じ殻を持ち新しい部品を持たないので、従来の `share.js` が起動する。保存済みの殻と消去専用文書は自身の script で起動する。
 
 Service Worker は 2 つある。同じ `src/offline/sw-entry.ts` から作る 1 つの script で、置かれた URL で役を決める。
 
@@ -108,9 +110,10 @@ sandbox allow-scripts allow-same-origin; worker-src <版の origin>/_preview/sw.
 枠の中の script(`pageScript`)は、自分では何も登録しない。viewer の script が、枠に頼んだときだけ登録する。ほかのサイトに埋め込まれた枠は、頼まれないので、登録しない。
 
 1. viewer のページ(`share.js` から `offline-client.js` を読む)が、一般公開の版の viewer で、`navigator.serviceWorker` と `caches` があるときだけ動く。枠が読み込めたら、枠に `slide:offline-register` を送る。
-2. 枠の `pageScript` が、`event.source` が親で、`event.origin` が viewer の origin のときだけ、`/_preview/offline.js` を読み込む。その script が、版の Service Worker を登録し、有効になるまで待つ。まだ枠を管理していない(初めて開いた)ときは、`performance.getEntriesByType('resource')` の同じ origin の URL と、枠自身の URL を、Service Worker に渡して保存させる。次からは、Service Worker が、取りに行くたびに保存する。
-3. 保存できたら、枠が viewer に `slide:offline-state`(`stored`)を送る。枠の最初のページに印が無いなど、保存できなかったときは `unsupported` を送る。登録が拒否された、`serviceWorker` が無い、などでは、何も送らない(エラーも出さない。F37-AC17)。
-4. viewer の script は、`stored` を受けたときだけ、管理の Service Worker を登録し、開いた版の一覧に書く(次の節)。
+2. 枠の `pageScript` が、`event.source` が親で、`event.origin` が viewer の origin のときだけ、`/_preview/offline.js` を読み込む。その script が、版の Service Worker を登録し、有効になるまで待つ。枠自身の URL と `performance.getEntriesByType('resource')` から同じ版のファイルを集め、まだ保存されていないものを Worker に渡す。初回と枠の読み込み完了で依頼が重なれば進行中の保存を共有し、その間に見つかったファイルも保存する。
+3. 回線が遅くても、Worker が保存した件数と、付随ファイルに対してサービスが返した404の件数の合計を依頼件数と照合し、保存時刻の付いた本文が残ることを確かめる。画面の離脱、Worker の終了、部分的な失敗ではこの依頼を終了する。再試行では不足ファイルを再取得する。
+4. 保存できたら、枠が viewer に `slide:offline-state`(`stored`)を送る。枠の最初のページに印が無いなど、保存できなかったときは `unsupported` を送る。登録が拒否された、`serviceWorker` が無い、などでは、何も送らない(エラーも出さない。F37-AC17)。
+5. viewer の script は、`stored` を受けたときだけ、管理の Service Worker を登録し、開いた版の一覧に書く(次の節)。
 
 **ページを移らずにスライドを移ることは起きない。** `startViewer` は、ページ(文書)ごとに 1 回だけ動き、最初のスライドの `onState` だけを持つ。同じ文書の中で別のスライドへ移ると、あとのスライドが保存されない。これが起きないのは、`src/site/router-policy.ts` の `VIEWER_PATH`(`/@handle/slug` とそのページ)が、viewer への移動も viewer からの移動も、いつもブラウザーのページ全体の読み込みにするからである(`isWholePagePath`。`movesInFrame` は、移動先と移動元のどちらかが viewer なら、枠の中の移動にしない)。viewer から別の viewer への移動は、新しい文書になり、`startViewer` がもう一度動く。試験は `src/site/router-policy.pure.test.ts`(F03-AC72)。この前提を変える(viewer を枠の中の移動にする)ときは、`listen` が持つ `onState` を、最後のスライドに差し替える形にする必要がある。
 
@@ -159,7 +162,7 @@ Service Worker が出し直した要求は、Chromium、Firefox、WebKit のど�
 | `429`、`5xx`、通信できない | 一覧に件があり、1 日以内なら、殻を返す。無ければ、届いたものを返す(F37-AC12) |
 | それ以外 | 何もしない |
 
-`X-Slide-Content-Origin` は、サービスが、殻を出す一般公開の viewer の応答にだけ付ける(値は、見せている版の origin)。作者の下見には付けない。`Cache-Control` では、下見とログインした読者の応答を見分けられない(どちらも `private, no-store`)ので、ヘッダーで見分ける。判定を viewer の script に置かないのは、作者の下見のページには殻が無く、`share.js` が `offline-client.js` を読み込まないからである。判定は管理の Service Worker に置き、純粋な `isSuperseded`(`src/offline/records.ts`)で食い違いを決める。通信できないときに殻を返す経路は通らないので、通信できないときの表示は消えない。
+`X-Slide-Content-Origin` は、サービスが、殻を出す一般公開の viewer の応答にだけ付ける(値は、見せている版の origin)。作者の下見には付けない。`Cache-Control` では、下見とログインした読者の応答を見分けられない(どちらも `private, no-store`)ので、ヘッダーで見分ける。判定を viewer の script に置かないのは、作者の下見のページには殻と保存開始部品が無く、`offline-client.js` を読み込まないからである。判定は管理の Service Worker に置き、純粋な `isSuperseded`(`src/offline/records.ts`)で食い違いを決める。通信できないときに殻を返す経路は通らないので、通信できないときの表示は消えない。
 
 残る危険が 2 つある。
 

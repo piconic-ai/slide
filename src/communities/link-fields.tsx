@@ -1,4 +1,5 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import type { HtmlEscapedString } from 'hono/utils/html'
 import { profilePath } from '../share/path'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
@@ -43,7 +44,9 @@ const text = messages({
       luma_calendar:
         'Luma は、カレンダーの「iCal で購読」の URL を入れてください。',
     } satisfies Record<LinkRefusal, string>,
-    taken: (link: unknown) => html`このリンクは ${link} がすでに使っています。`,
+    taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
+      <>このリンクは {link} がすでに使っています。</>
+    ),
     list: {
       none: '紐づけ用リンクを 1 つ以上入れてください。',
       too_many: `紐づけ用リンクは ${MAX_COMMUNITY_LINKS} 個までです。`,
@@ -72,7 +75,9 @@ const text = messages({
       luma_calendar:
         'For Luma, enter the calendar’s “Subscribe with iCal” address.',
     } satisfies Record<LinkRefusal, string>,
-    taken: (link: unknown) => html`${link} already uses this link.`,
+    taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
+      <>{link} already uses this link.</>
+    ),
     list: {
       none: 'Enter at least one link.',
       too_many: `A community can have ${MAX_COMMUNITY_LINKS} links at most.`,
@@ -84,9 +89,9 @@ const problemText = (problem: LinkProblem, lang: Lang) => {
   const t = text[lang]
   if (problem.kind === 'refused') return t.refused[problem.reason]
   return t.taken(
-    html`<a href="${profilePath(problem.handle)}"
-      >${SERVICE_NAME}/@${problem.handle}</a
-    >`,
+    <a href={profilePath(problem.handle)}>
+      {SERVICE_NAME}/@{problem.handle}
+    </a>,
   )
 }
 
@@ -94,43 +99,40 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
   const t = text[lang]
   const id = `community-link-${index}`
   const errorId = `${id}-error`
-  return html`<div class="community-link-row">
-    <div class="community-link-line">
-      <input
-        id="${id}"
-        name="link"
-        type="url"
-        inputmode="url"
-        autocomplete="off"
-        spellcheck="false"
-        maxlength="2000"
-        value="${field.value}"
-        aria-label="${t.field(index + 1)}"
-        ${
-          field.problem
-            ? html`aria-invalid="true" aria-describedby="${errorId}"`
-            : ''
-        }
-      />
-      <button
-        class="button-secondary"
-        type="submit"
-        name="remove"
-        value="${index}"
-        formnovalidate
-        aria-label="${t.removeLabel(index + 1)}"
-      >
-        ${t.remove}
-      </button>
+  return (
+    <div class="community-link-row" key={id}>
+      <div class="community-link-line">
+        <input
+          id={id}
+          name="link"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck={false}
+          maxlength={2000}
+          value={field.value}
+          aria-label={t.field(index + 1)}
+          aria-invalid={field.problem ? 'true' : undefined}
+          aria-describedby={field.problem ? errorId : undefined}
+        />
+        <button
+          class="button-secondary"
+          type="submit"
+          name="remove"
+          value={index}
+          formnovalidate
+          aria-label={t.removeLabel(index + 1)}
+        >
+          {t.remove}
+        </button>
+      </div>
+      {field.problem && (
+        <p class="field-error" id={errorId}>
+          {problemText(field.problem, lang)}
+        </p>
+      )}
     </div>
-    ${
-      field.problem
-        ? html`<p class="field-error" id="${errorId}">
-            ${problemText(field.problem, lang)}
-          </p>`
-        : ''
-    }
-  </div>`
+  )
 }
 
 /**
@@ -147,41 +149,47 @@ export function linkFields(
 ) {
   const t = text[lang]
   const rows = fields.length === 0 ? [{ value: '', problem: null }] : fields
-  return html`<fieldset class="community-links">
-    <legend class="field-label">${t.label}</legend>
-    <p class="field-note">${t.intro}</p>
-    <dl class="community-link-forms" aria-label="${t.forms}">
-      <dt>connpass</dt>
-      <dd><code>${t.connpass}</code></dd>
-      <dt>Luma</dt>
-      <dd><code>${t.luma}</code></dd>
-      <dt>Doorkeeper</dt>
-      <dd><code>${t.doorkeeper}</code></dd>
-      <dt>${t.own}</dt>
-      <dd><code>${t.ownForm}</code></dd>
-    </dl>
-    ${rows.map((field, index) => linkRow(field, index, lang))}
-    ${
-      listProblem
-        ? html`<p class="field-error" id="community-links-error" role="alert">
-            ${t.list[listProblem]}
-          </p>`
-        : ''
-    }
-    ${
-      rows.length < MAX_COMMUNITY_LINKS
-        ? html`<button
-            class="button-secondary"
-            type="submit"
-            name="add"
-            value="link"
-            formnovalidate
-          >
-            ${t.add}
-          </button>`
-        : ''
-    }
-  </fieldset>`
+  return (
+    <fieldset class="community-links">
+      <legend class="field-label">{t.label}</legend>
+      <p class="field-note">{t.intro}</p>
+      <dl class="community-link-forms" aria-label={t.forms}>
+        <dt>connpass</dt>
+        <dd>
+          <code>{t.connpass}</code>
+        </dd>
+        <dt>Luma</dt>
+        <dd>
+          <code>{t.luma}</code>
+        </dd>
+        <dt>Doorkeeper</dt>
+        <dd>
+          <code>{t.doorkeeper}</code>
+        </dd>
+        <dt>{t.own}</dt>
+        <dd>
+          <code>{t.ownForm}</code>
+        </dd>
+      </dl>
+      {rows.map((field, index) => linkRow(field, index, lang))}
+      {listProblem && (
+        <p class="field-error" id="community-links-error" role="alert">
+          {t.list[listProblem]}
+        </p>
+      )}
+      {rows.length < MAX_COMMUNITY_LINKS && (
+        <button
+          class="button-secondary"
+          type="submit"
+          name="add"
+          value="link"
+          formnovalidate
+        >
+          {t.add}
+        </button>
+      )}
+    </fieldset>
+  )
 }
 
 /**
