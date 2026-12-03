@@ -707,6 +707,8 @@ addEventListener('message', (event) => {
   clearTimeout(waiting.get(event.data.id))
   waiting.delete(event.data.id)
 })
+// Already-open article documents use data-article-page; new documents use
+// data-article-jump so old and new assets never handle the same press.
 // A page of these slides shown as an image in the article: pressing it asks
 // the slides above to move to that page, then brings them into view. The
 // request is a message the slides' page script answers (it knows how the tool

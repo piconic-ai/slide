@@ -80,7 +80,7 @@ HTML は本文から取らない。次の 3 重の守りを重ねる。
 2. **描画の規則**。出す要素は、規則が書く。リンクは `<a href rel="noopener nofollow ugc">` の 2 つの属性だけで、`title` と `target` は書かない(F26-AC14)。このサービスの外への `https:`・`http:` のリンクの href は、関連リンクと同じ `sanitizedUrlOf`(`src/links/sanitize.ts`)で整えた URL で、`URL.href` の形にする(F26-AC100)。追跡用のクエリ、Luma の `tk`、Medium の `source` を除き、見えない文字は `%` の形になる。外かどうかは、URL の origin が viewer の origin(`ArticleView.origin`)と同じかで決める。同じ origin のリンク(共有 URL など)と `mailto:` は、書いたままにする。表のセルの配置は `style` になるので書かない。コードの info line は `class` にしない。見出しは `#` を `h3`、`##` を `h4` にして、`h6` で止める(viewer の記事の節に見出しはなく、本文の見出しが最初の見出しになる)。
 3. **出力の検査**(`onlyAllowed`)。描画の結果を、許可の一覧(要素ごとの属性)と照らし、`<` が 1 つでも一覧の外にあれば、変換の結果を捨てて、本文全体を文字として出す。規則の書き間違いや、依存の更新で出力が変わったときのための 2 つ目の鍵であり、1 つ目ではない。
 
-許可する要素は `p`、`h3`〜`h6`、`ul`、`ol`(`start` だけ)、`li`、`blockquote`、`pre`、`code`、`em`、`strong`、`s`、`br`、`hr`、`table`、`thead`、`tbody`、`tr`、`th`、`td`、`a`(`href`、`rel`)に、ページの埋め込みの `div`、`span`、`img`、`a`(`class`、`aria-label`、`data-article-page`)である。`script`、`style`、`iframe`、`form`、`svg`、イベント属性、`style` 属性は、一覧になく、入らない(F26-AC12)。
+許可する要素は `p`、`h3`〜`h6`、`ul`、`ol`(`start` だけ)、`li`、`blockquote`、`pre`、`code`、`em`、`strong`、`s`、`br`、`hr`、`table`、`thead`、`tbody`、`tr`、`th`、`td`、`a`(`href`、`rel`)に、ページの埋め込みの `div`、`span`、`img`、`a`(`class`、`aria-label`、`data-article-jump`)である。`script`、`style`、`iframe`、`form`、`svg`、イベント属性、`style` 属性は、一覧になく、入らない(F26-AC12)。
 
 `markdown-it` の入れ子の上限(100)を超えた入れ子は、文字として出る。入力が 50,000 文字までなので、`[` や `>` や `*` を並べた本文でも、変換は 3 秒に収まる(テストで確かめる)。
 
@@ -113,7 +113,7 @@ HTML は本文から取らない。次の 3 重の守りを重ねる。
 
 画像の `<img>` には `data-cover` を付ける。壊れた画像の印を出さないための、`/share.js` の `hideBrokenCovers` に乗せる。画像の下の面には、題名とページ番号を出す(`deckCover` と同じ 2 層)。
 
-押したときの移動は、`/share.js` が行う。`a[data-article-page]` を押すと、`#deck` の枠の `src` を、版の origin の `/#<ページ>` にして、枠の位置までスクロールする。枠はスライドの origin で動くので、中の文書には触れない。`src` の断片だけを変えるので、枠の中の文書は読み込み直されず、`hashchange` で動くスライド(Marp など)がそのページに移る。script が動かない環境では、`href` の `/@handle/slug/3` が、そのページの viewer を開く。
+自分の資料のページ画像を含む記事には `ArticlePageNavigation` を置く。部品が `a[data-article-jump]` からページ番号を読み、表示中の iframe の版の origin に `slide:open` を送り、枠の位置までスクロールする。最後の要求に対して同じ iframe・origin から `slide:opened` が届けば、その位置を保つ。500ms以内に応答しない場合だけ、版の `/#<ページ>` に移る。次の画像を選んだ時・ページを離れた時に以前の待ち時間を破棄する。JS が動かない時と修飾キーで押した時は、通常の `href` がそのページの viewer を開く。旧版文書の `data-article-page` は旧資産との互換のため `/share.js` で扱う。
 
 ## 記事からの引用
 
@@ -162,7 +162,7 @@ HTML は本文から取らない。次の 3 重の守りを重ねる。
 - **記事の見え方**: 読者が見るものと同じにするので、公開中でも下書きでも状態のタグは付けない。スライドの版がなければ、題名はスライドの名前、表紙は題名の面になる。
 - **帯と CSP**: 上に「プレビューです。まだ保存していません。」の帯と「編集に戻る」(本文を持ち回るフォーム)を置く。帯のフォームのため、この画面だけ `form-action 'self'` を足す(`viewerPolicy` の引数)。viewer の CSP は、それ以外広げない。script は足さない。
 - **長さ**: 上限(50,000 文字)を超える本文は、画面を開かず、編集ページに理由を出す(F26-AC40)。
-- **viewer との差**: 作者の操作(フォロー、編集する、公開の帯)は出さない。ページの埋め込みのリンクは、押すとその viewer の画面へ移る(プレビューでは、画面の中のスライドを動かす `/share.js` の処理は動くが、スライドが表紙のときは動かすものがない)。
+- **viewer との差**: 作者の操作(フォロー、編集する、公開の帯)は出さない。ページの埋め込みのリンクは、押すとその viewer の画面へ移る(プレビューでは、画面の中のスライドを動かす部品は動くが、スライドが表紙のときは動かすものがない)。
 
 ## 確かめ方
 

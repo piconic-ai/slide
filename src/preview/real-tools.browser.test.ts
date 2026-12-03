@@ -251,6 +251,9 @@ async function serve(route: Route) {
   const url = new URL(request.url())
   if (!isServed(url)) return route.abort()
   const headers = await request.allHeaders()
+  // Pass built modules through Miniflare's local asset proxy.
+  if (url.origin === TEST_ORIGIN && request.resourceType() === 'script')
+    delete headers.origin
   if (request.isNavigationRequest() && request.frame().parentFrame())
     headers['sec-fetch-dest'] ??= 'iframe'
   const response = await server.fetch(
@@ -518,7 +521,7 @@ test('F03-AC193: Given the article’s images of pages 3 and 5 pressed within ha
     await page.evaluate(() => {
       for (const n of [3, 5])
         document
-          .querySelector<HTMLElement>(`a[data-article-page="${n}"]`)!
+          .querySelector<HTMLElement>(`a[data-article-jump="${n}"]`)!
           .click()
     })
     await expect
@@ -529,6 +532,45 @@ test('F03-AC193: Given the article’s images of pages 3 and 5 pressed within ha
     expect(new URL(frameAt(page), 'https://x').hash).toBe('')
   })
 }, 60000)
+
+test('F03-AC193: the last page image alone can fall back and removing its iframe cancels the move', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/piece')
+    await page
+      .frameLocator('#deck')
+      .getByRole('heading', { name: 'piece' })
+      .waitFor()
+    await page.waitForLoadState('networkidle')
+    const refs = await page.evaluateHandle(() => {
+      const frame = document.querySelector<HTMLIFrameElement>('iframe#deck')!
+      const link = document.querySelector<HTMLAnchorElement>(
+        'a[data-article-jump="3"]',
+      )!
+      link.click()
+      frame.remove()
+      return { frame, before: frame.src }
+    })
+    await page.waitForTimeout(650)
+    expect(
+      await refs.evaluate(({ frame, before }) => frame.src === before),
+    ).toBe(true)
+  })
+})
+
+test('F26-AC17: the article image remains an ordinary page link without JavaScript', async () => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    await context.route('**/*', serve)
+    const page = await context.newPage()
+    await page.goto(TEST_ORIGIN + '/@owner/piece')
+    const link = page.locator('a[data-article-jump="3"]')
+    expect(await link.getAttribute('href')).toBe('/@owner/piece/3')
+    await link.click()
+    await page.waitForURL(TEST_ORIGIN + '/@owner/piece/3')
+  } finally {
+    await context.close()
+  }
+})
 
 test('F03-AC193: Given a piece of HTML the service serves without its page script, When the reader presses the article’s images of pages 3 and 5, Then the slides are moved to /#3 and /#5 as they always were', async () => {
   await withPage(async (page) => {
