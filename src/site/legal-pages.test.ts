@@ -271,3 +271,15 @@ test.each(['/terms', '/privacy', '/privacy/external'])(
     expect(await (await get(path)).text()).not.toContain(CONTACT_ADDRESS)
   },
 )
+
+test('F34-AC3: Given generated external transmission texts, When English is selected, Then the page uses the English fragment and its asset URL stays internal', async () => {
+  const path = '/_legal/external-en.txt'
+  const asset = await env.ASSETS.fetch(new URL(path, TEST_ORIGIN))
+  expect(asset.status).toBe(200)
+  const fragment = await asset.text()
+  expect(fragment).toContain('Back to the Privacy Policy')
+  expect(await (await get('/privacy/external?lang=en')).text()).toContain(
+    fragment,
+  )
+  expect((await get(path)).status).toBe(404)
+})

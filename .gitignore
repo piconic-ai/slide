@@ -49,3 +49,5 @@ yarn-error.log*
 .private/
 slide-receipt.json
 slide-private-receipt.json
+
+/public/_legal/

@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
 import { legalTextPage } from '../legal/document-pages'
 import {
   LEGAL_TEXT_KINDS,
@@ -57,7 +57,16 @@ const contactPage = (lang: Lang, url: URL) => {
   })
 }
 
-export const legalPage = (kind: LegalKind, lang: Lang, url: URL) =>
-  isTextKind(kind)
-    ? legalTextPage(LEGAL_TEXTS[kind], lang, url)
-    : contactPage(lang, url)
+export async function legalPage(
+  kind: LegalKind,
+  lang: Lang,
+  url: URL,
+  assets: Fetcher,
+) {
+  if (!isTextKind(kind)) return contactPage(lang, url)
+  const asset = await assets
+    .fetch(new URL('/_legal/' + kind + '-' + lang + '.txt', url))
+    .catch(() => null)
+  const body = asset?.status === 200 ? raw(await asset.text()) : undefined
+  return legalTextPage(LEGAL_TEXTS[kind], lang, url, body)
+}
