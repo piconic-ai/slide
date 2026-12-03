@@ -20,6 +20,8 @@ export type DropTarget =
 export type SendFailure =
   /** Nobody is signed in. */
   | 'sign_in'
+  /** Nobody is signed in and registration currently requires an invitation. */
+  | 'sign_in_invitation'
   /** Signed in, but not registered as an author. */
   | 'invitation_only'
   /** Signed in, but the account may not put slides here while sign-up is open. */
@@ -151,14 +153,18 @@ const CLOSED: ReadonlySet<unknown> = new Set([
 
 /** Why a start that did not answer 201 was refused. */
 function startFailure({ status, body }: Answer): SendResult {
-  const code = text(json(body).code)
+  const payload = json(body)
+  if (status === 401 && payload.signupMode === 'invitation') {
+    return { ok: false, reason: 'sign_in_invitation', resumable: false }
+  }
+  const code = text(payload.code)
   const reason = codes[code] ?? refusals[status] ?? 'failed'
   const limit = text(json(body).reason)
   // Only an upload that merely did not get through can be picked up again.
   const resumable =
     reason === 'busy' || (reason === 'failed' && !CLOSED.has(code))
   if (reason === 'new_author_limit') {
-    const availableAt = Number(json(body).availableAt)
+    const availableAt = Number(payload.availableAt)
     if (Number.isSafeInteger(availableAt) && availableAt > 0)
       return { ok: false, reason, availableAt, resumable }
   }

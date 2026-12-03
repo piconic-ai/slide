@@ -87,6 +87,7 @@ describe('refusalMessage', () => {
 describe('failureMessage', () => {
   const failures: readonly SendFailure[] = [
     'sign_in',
+    'sign_in_invitation',
     'invitation_only',
     'not_registered',
     'new_author_limit',

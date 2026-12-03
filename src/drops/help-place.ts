@@ -34,6 +34,7 @@ export function refusalPlace(refusal: DropRefusal): FramePlace {
 export function failurePlace(reason: SendFailure): FramePlace | null {
   switch (reason) {
     case 'sign_in':
+    case 'sign_in_invitation':
       return 'drop-sign-in'
     case 'deck_limit':
     case 'limit':

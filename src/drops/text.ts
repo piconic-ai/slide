@@ -84,6 +84,8 @@ const text = messages({
     failures: {
       sign_in:
         'ログインが切れています。ログインし直してから、もう一度ドロップしてください。',
+      sign_in_invitation:
+        'ログインが切れています。現在は招待制です。登録済みの方はログインし直してから、もう一度ドロップしてください。',
       invitation_only:
         'いまは招待制です。登録された作者だけが、スライドを置けます。',
       not_registered:
@@ -177,6 +179,8 @@ const text = messages({
     failures: {
       sign_in:
         'You are signed out. Sign in again, then drop the file once more.',
+      sign_in_invitation:
+        'You are signed out. Registration is by invitation. If you are a registered author, sign in again and drop the file once more.',
       invitation_only:
         'This is by invitation for now. Only registered authors can put slides here.',
       not_registered:

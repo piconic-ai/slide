@@ -339,15 +339,24 @@ test('Given every request keeps failing, When the drop is sent, Then it gives up
   expect((await versions()).map(({ state }) => state)).toEqual(['uploading'])
 })
 
-test('F22-AC17: Given nobody is signed in, When a drop is sent, Then it is refused as signed out and nothing is made', async () => {
-  const { request } = browser({ cookie: '' })
-
-  expect(await sendDrop(await input(request))).toMatchObject({
-    ok: false,
-    reason: 'sign_in',
-  })
-  expect(await db.$count(decks)).toBe(0)
-})
+test.each([
+  ['off', 'sign_in_invitation'],
+  ['on', 'sign_in'],
+])(
+  'F22-AC17: a signed-out drop reports the current registration policy (OPEN_SIGNUP %s) and saves nothing',
+  async (setting, reason) => {
+    const { request } = browser({
+      cookie: '',
+      env: { ...base, OPEN_SIGNUP: setting },
+    })
+    expect(await sendDrop(await input(request))).toMatchObject({
+      ok: false,
+      reason,
+      resumable: false,
+    })
+    expect(await db.$count(decks)).toBe(0)
+  },
+)
 
 test('F22-AC38: Given an author taken off the registration while signed in, When they send a drop, Then it is refused as invitation-only and nothing is received', async () => {
   const removed = await signIn(base, 'bob', { id: INVITED_ID })
