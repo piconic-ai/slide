@@ -306,7 +306,7 @@ async function showsToAuthor(
 ) {
   await hasText(page.locator('main'), expected.notice)
   expect(
-    await page.locator('form[data-launch]').getAttribute('action'),
+    await page.locator('form[data-owner-launch]').getAttribute('action'),
   ).toContain(`${expected.origin}/_preview/launch`)
   if (engineName !== 'webkit')
     await hasText(

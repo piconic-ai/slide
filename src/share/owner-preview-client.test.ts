@@ -1,0 +1,103 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { mountOwnerPreview } from './owner-preview-client'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function preview() {
+  const window = new EventTarget()
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+  })
+  const reload = vi.fn()
+  vi.stubGlobal('window', window)
+  vi.stubGlobal('document', document)
+  vi.stubGlobal('location', { reload })
+  const origin = 'https://version.example'
+  const frame = {
+    isConnected: true,
+    contentWindow: {},
+    name: 'deck-frame',
+    dataset: { origin },
+  }
+  const form = {
+    isConnected: true,
+    target: frame.name,
+    submit: vi.fn(),
+    closest: () => ({ querySelector: () => frame }),
+  }
+  const notice = {
+    isConnected: true,
+    closest: () => ({ querySelector: () => form }),
+  }
+  const show = vi.fn()
+  const mount = () => mountOwnerPreview(notice as unknown as HTMLElement, show)
+  const message = (changes = {}) =>
+    window.dispatchEvent(
+      Object.assign(new Event('message'), {
+        origin,
+        source: frame.contentWindow,
+        data: { type: 'slide:preview-unavailable' },
+        ...changes,
+      }),
+    )
+  return { window, document, reload, frame, form, notice, show, mount, message }
+}
+
+test('Given the same form mounts twice, it submits once and only its active matching frame may update the notice', () => {
+  const view = preview()
+  const first = view.mount()
+  first?.()
+  view.message()
+  expect(view.show).not.toHaveBeenCalled()
+  view.mount()
+  expect(view.form.submit).toHaveBeenCalledTimes(1)
+  view.message({ source: {} })
+  view.message({ origin: 'https://another-version.example' })
+  view.message({ data: { type: 'slide:page' } })
+  expect(view.show).not.toHaveBeenCalled()
+  view.message()
+  view.message({
+    data: { type: 'slide:preview-unavailable', reason: 'expired' },
+  })
+  expect(view.show.mock.calls).toEqual([['unsupported'], ['expired']])
+  view.window.dispatchEvent(new Event('pagehide'))
+  view.message()
+  view.window.dispatchEvent(
+    Object.assign(new Event('pageshow'), { persisted: false }),
+  )
+  view.frame.isConnected = false
+  view.message()
+  expect(view.show).toHaveBeenCalledTimes(2)
+})
+
+test('Given a previously launched form, it reloads once on a visible return after four minutes, including across a remount', () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(5000)
+  const view = preview()
+  view.mount()?.()
+  clock.mockReturnValue(245000)
+  view.mount()
+  view.document.dispatchEvent(new Event('visibilitychange'))
+  expect(view.reload).not.toHaveBeenCalled()
+  clock.mockReturnValue(305001)
+  view.message()
+  expect(view.show).toHaveBeenCalledWith('expired')
+  view.document.visibilityState = 'hidden'
+  view.document.dispatchEvent(new Event('visibilitychange'))
+  expect(view.reload).not.toHaveBeenCalled()
+  view.document.visibilityState = 'visible'
+  view.window.dispatchEvent(
+    Object.assign(new Event('pageshow'), { persisted: true }),
+  )
+  view.document.dispatchEvent(new Event('visibilitychange'))
+  expect(view.reload).toHaveBeenCalledTimes(1)
+})
+
+test('Given a form that does not target its own frame, it never starts the preview', () => {
+  const view = preview()
+  view.form.target = 'other-frame'
+  expect(view.mount()).toBeUndefined()
+  expect(view.form.submit).not.toHaveBeenCalled()
+})
