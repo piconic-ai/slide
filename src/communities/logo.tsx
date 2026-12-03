@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { CommunityColor } from '../site/cover-pattern'
 import { designTokensCss } from '../site/design-tokens'
 import { logoPath, type Community } from './community'
@@ -78,19 +78,23 @@ export function communityLogo(
   }>,
 ) {
   if (input.logoUrl !== null)
-    return html`<img
-      class="community-logo community-logo-${input.size}"
-      src="${input.logoUrl}"
-      alt=""
-      width="${input.size}"
-      height="${input.size}"
-    />`
-  return html`<span
-    class="community-logo community-logo-${input.size}"
-    style="background: var(--community-${input.color}); color: var(--${letterTone(input.color)})"
-    aria-hidden="true"
-    >${initialOf(input.name)}</span
-  >`
+    return (
+      <img
+        class={`community-logo community-logo-${input.size}`}
+        src={input.logoUrl}
+        alt=""
+        width={input.size}
+        height={input.size}
+      />
+    )
+  return (
+    <span
+      class={`community-logo community-logo-${input.size} tone-${input.color} tone-text-${letterTone(input.color)}`}
+      aria-hidden="true"
+    >
+      {initialOf(input.name)}
+    </span>
+  )
 }
 
 /** A community's logo at a size: its uploaded one, or its initial. */

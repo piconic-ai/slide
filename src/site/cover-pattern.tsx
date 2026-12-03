@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 
 /** The five colors of a community (D-45), named as their tokens are. */
 export const COMMUNITY_COLORS = [
@@ -47,15 +47,13 @@ export const coverShades = (seed: number): readonly number[] => {
  */
 export const coverPattern = (
   input: Readonly<{ color: CommunityColor; seed: number; label: string }>,
-) =>
-  html`<div class="cover-pattern" role="img" aria-label="${input.label}">
-    ${coverShades(input.seed).map(
-      (shade) =>
-        html`<span
-          style="background: var(--community-${input.color}${SHADES[shade] ?? ''})"
-        ></span>`,
-    )}
-  </div>`
+) => (
+  <div class="cover-pattern" role="img" aria-label={input.label}>
+    {coverShades(input.seed).map((shade) => (
+      <span class={`tone-${input.color}${SHADES[shade] ?? ''}`}></span>
+    ))}
+  </div>
+)
 
 /**
  * A cover as a page shows it: the default pattern of a color and a seed, or
@@ -67,11 +65,13 @@ export type Cover =
 
 /** Draws a cover, the whole named by `label`. */
 export const coverOf = (cover: Cover, label: string) =>
-  cover.kind === 'pattern'
-    ? coverPattern({ ...cover, label })
-    : html`<img
-        class="cover-image"
-        src="${cover.url}"
-        alt="${label}"
-        referrerpolicy="no-referrer"
-      />`
+  cover.kind === 'pattern' ? (
+    coverPattern({ ...cover, label })
+  ) : (
+    <img
+      class="cover-image"
+      src={cover.url}
+      alt={label}
+      referrerpolicy="no-referrer"
+    />
+  )

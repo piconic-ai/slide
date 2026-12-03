@@ -13,9 +13,9 @@
 | /help/:aim/:slug | 現在のカタログに記事がなければ 404 | helpArticlePage、閲覧計測 | U10・U11。記事と計測を維持 | src/help/help.browser.test.ts |
 | /notifications | 会員の直近50件、匿名は 401 | notificationsBody と renderPage。開くと既読処理 | U12。認証後に個人用 HTML を返す | src/notifications/routes.test.ts |
 | /events/:id | 公開中の発表がある回はリンクページへ 301、それ以外は 404 | events/routes の旧 URL。成功時の文書は遷移先で描画 | U11。F45-AC9 の互換経路 | リンクページへの Location と不存在時の応答 |
-| /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | U11。共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
-| /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | U11。共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
-| /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | U11。ページ付き URL と件数を維持 | src/communities/routes.test.ts |
+| /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | 共通 JSX 文書・ProfileTabs・共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
+| /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | 共通 JSX 文書・ProfileTabs・共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
+| /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | 共通 JSX 文書・ProfileTabs・ページ付き URL と件数を維持 | src/communities/routes.test.ts |
 | /login | 未ログインは登録方式・受付状態に応じた入口。登録途中は /welcome、登録済みは復帰先に 303 | loginPage、メール・Turnstile | U12。認証サービスへの送信、戻り先と下書きの引継ぎ | src/auth/login-routes.ts |
 | /welcome | 初回認証後に登録を完了。ログイン前と登録済みはそれぞれ 303 | welcomePage、登録停止とフォームエラー | U12。通常フォームと同意の検証 | src/auth/login-routes.ts |
 | /settings | 本人のみ。匿名は 401 | settingsPage、プロフィール・画像・端末の更新結果 | U12。入力エラー時に入力値を保持 | src/site/settings-routes.ts |
@@ -49,6 +49,12 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /link、/link/* | リンク先を正規化し、読者から見える内部資料と掲載中の外部資料を合成 | U11。src/links/link-page.browser.test.ts |
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
 | /embed/external-talk/:id | 外部資料を埋め込む独立文書。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
+
+### 資料カードの操作
+
+トップ、コミュニティの各回、リンク集、外部資料の関連欄の内部カードは `CompactSlideCover` を使う。マウスの位置に応じ、指しているページ画像だけを読み、離脱・ウィンドウのフォーカス喪失・部品の破棄で表紙に戻る。タッチ・Enter・JavaScript 無効時の行き先は初回 HTML の通常リンクである。外部カードは掲載元が指定した題名・発表者と遅延読込の表紙を表示し、ページ画像を要求しない。`src/site/home-flip.browser.test.ts` と `src/site/home-cover.browser.test.ts` で確認する。
+
+個人プロフィール・コミュニティの「スライド」タブと引用先の一覧には通常サイズの表紙がある。既存の題名、代替表示、作者・公開状態を維持する。旧 HTML の `data-slide-preview` は固定配布の `/share.js` が引き続き処理する。新しい表紙はこの印を出さない。
 
 ## 作者・読者の操作
 

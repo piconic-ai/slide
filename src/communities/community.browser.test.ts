@@ -74,8 +74,13 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-async function open(path: string, width: number): Promise<Page> {
+async function open(
+  path: string,
+  width: number,
+  javaScriptEnabled = true,
+): Promise<Page> {
   const page = await browser.newPage({
+    javaScriptEnabled,
     viewport: { width, height: 900 },
     locale: 'ja-JP',
   })
@@ -95,6 +100,34 @@ async function open(path: string, width: number): Promise<Page> {
   await page.waitForLoadState('networkidle')
   return page
 }
+
+test('Given a reader without JavaScript, when navigating from the community list across all tabs, then links, the current tab and the community colors work with only the external stylesheet', async () => {
+  const page = await open('/communities', 375, false)
+  try {
+    await page.locator('.community-grid a[href="/@kanagawapm"]').click()
+    expect(await page.locator('style, [style]').count()).toBe(0)
+    const logo = page.locator('.community-head .community-logo')
+    expect(
+      await logo.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).not.toBe('rgba(0, 0, 0, 0)')
+    for (const suffix of ['slides', 'followers']) {
+      await page
+        .locator('.profile-tabs a[href="/@kanagawapm/' + suffix + '"]')
+        .click()
+      expect(
+        await page
+          .locator('.profile-tabs a[aria-current="page"]')
+          .getAttribute('href'),
+      ).toBe('/@kanagawapm/' + suffix)
+      expect(await page.locator('link[data-service-stylesheet]').count()).toBe(
+        1,
+      )
+      expect(await page.locator('style, [style]').count()).toBe(0)
+    }
+  } finally {
+    await page.close()
+  }
+})
 
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth

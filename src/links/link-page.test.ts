@@ -1,3 +1,4 @@
+import { compactCardNames } from '../site/test-compact-cards'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -89,12 +90,6 @@ const eventIdOf = async (key: string) =>
 const KANAGAWA = 'https://kanagawapm.connpass.com/event/410635/'
 const KANAGAWA_KEY = 'https://connpass.com/event/410635'
 const KANAGAWA_PAGE = '/link/connpass.com/event/410635'
-const talkNames = (body: string) =>
-  [
-    ...body.matchAll(
-      /<span class="deck-cover-name" aria-hidden="true">([^<]*)<\/span>/g,
-    ),
-  ].map(([, name]) => name)
 
 test('F45-AC3: F45-AC6: Given public slides of two authors with links to one event, written differently, When its page of links opens, Then both are listed', async () => {
   await seedPublic(db, 'talk', 100, 'Owner talk')
@@ -104,7 +99,7 @@ test('F45-AC3: F45-AC6: Given public slides of two authors with links to one eve
   const response = await get(KANAGAWA_PAGE)
   expect(response.status).toBe(200)
   const body = (await response.text()).replace(/\s+/g, ' ')
-  expect(talkNames(body)).toEqual(['Bob talk', 'Owner talk'])
+  expect(compactCardNames(body)).toEqual(['Bob talk', 'Owner talk'])
   expect(body).toContain('href="/@owner/talk"')
   expect(body).toContain('href="/@bob/reply"')
   expect(await orm.select().from(events).all()).toHaveLength(1)
@@ -116,7 +111,11 @@ test('F45-AC1: F45-AC14: Given slides of two authors published at different time
   await seedPublic(db, 'mid', 200, 'Mid', '2')
   for (const deck of ['old', 'new']) await add(deck, KANAGAWA)
   await add('mid', KANAGAWA, '', bob)
-  expect(talkNames(await flat(KANAGAWA_PAGE))).toEqual(['New', 'Mid', 'Old'])
+  expect(compactCardNames(await flat(KANAGAWA_PAGE))).toEqual([
+    'New',
+    'Mid',
+    'Old',
+  ])
 })
 
 test('F45-AC14: Given one deck with two links to the same event, When the page opens, Then it is listed once and counted once', async () => {
@@ -124,7 +123,7 @@ test('F45-AC14: Given one deck with two links to the same event, When the page o
   await add('talk', KANAGAWA)
   await add('talk', 'https://connpass.com/event/410635/')
   const body = await flat(KANAGAWA_PAGE)
-  expect(talkNames(body)).toEqual(['Talk'])
+  expect(compactCardNames(body)).toEqual(['Talk'])
   expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
 })
 
@@ -148,7 +147,7 @@ test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an ev
   await seedPublic(db, 'public', 100, 'Public')
   await add('public', KANAGAWA)
   const body = await flat(KANAGAWA_PAGE)
-  expect(talkNames(body)).toEqual(['Public'])
+  expect(compactCardNames(body)).toEqual(['Public'])
   expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
 })
 
@@ -165,7 +164,7 @@ test('F45-AC14: Given an event with slides of a suspended author and another, Wh
     suspended_by: 'operator',
   })
   const body = await flat(KANAGAWA_PAGE)
-  expect(talkNames(body)).toEqual(['Owner talk'])
+  expect(compactCardNames(body)).toEqual(['Owner talk'])
   expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   expect((await get('/link/luma.com/alone')).status).toBe(404)
 })
@@ -432,9 +431,9 @@ test("F19-AC2: Given a viewer who muted one author of an event, When they open i
     .values({ muter_user_id: '722500', muted_user_id: '2', created_at: 1 })
   const id = await eventIdOf(KANAGAWA_KEY)
   const asOwner = await flat(`/events/${id}`, { Cookie: owner })
-  expect(talkNames(asOwner)).toEqual(['Owner talk'])
+  expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
   expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
-  expect(talkNames(await flat(`/events/${id}`))).toEqual([
+  expect(compactCardNames(await flat(`/events/${id}`))).toEqual([
     'Bob talk',
     'Owner talk',
   ])
@@ -486,12 +485,12 @@ test("F32-AC22: F45-AC15: Given a viewer who blocked one author, When they open 
     .values({ blocker_user_id: '722500', blocked_user_id: '2', created_at: 1 })
 
   const asOwner = await flat(KANAGAWA_PAGE, { Cookie: owner })
-  expect(talkNames(asOwner)).toEqual(['Owner talk'])
+  expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
   expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
   const alone = await get(SOLO_PAGE, { Cookie: owner })
   expect(alone.status).toBe(200)
   const none = (await alone.text()).replace(/\s+/g, ' ')
-  expect(talkNames(none)).toEqual([])
+  expect(compactCardNames(none)).toEqual([])
   expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
   // The number of the event leads there for the blocker as for anyone.
   const solo = await eventIdOf('https://connpass.com/event/999')
@@ -501,11 +500,11 @@ test("F32-AC22: F45-AC15: Given a viewer who blocked one author, When they open 
     SOLO_PAGE,
   ])
 
-  expect(talkNames(await flat(KANAGAWA_PAGE))).toEqual([
+  expect(compactCardNames(await flat(KANAGAWA_PAGE))).toEqual([
     'Bob talk',
     'Owner talk',
   ])
-  expect(talkNames(await flat(SOLO_PAGE, { Cookie: bob }))).toEqual([
+  expect(compactCardNames(await flat(SOLO_PAGE, { Cookie: bob }))).toEqual([
     'Bob solo',
   ])
 })
@@ -527,7 +526,7 @@ test.each([
     const moved = await get(`/events/${await eventIdOf(key)}?lang=en`)
     expect(moved.status).toBe(301)
     expect(moved.headers.get('location')).toBe(page)
-    expect(talkNames(await flat(page))).toEqual(['Talk'])
+    expect(compactCardNames(await flat(page))).toEqual(['Talk'])
   },
 )
 
@@ -566,7 +565,11 @@ test('F45-AC1: F45-AC2: F45-AC41: Given a link that is no event, When slides of 
   expect(shown.status).toBe(200)
   expect(shown.headers.get('x-robots-tag')).toBeNull()
   const body = (await shown.text()).replace(/\s+/g, ' ')
-  expect(talkNames(body)).toEqual(['Owner more', 'Bob talk', 'Owner talk'])
+  expect(compactCardNames(body)).toEqual([
+    'Owner more',
+    'Bob talk',
+    'Owner talk',
+  ])
   expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(3)
   expect(body).toContain('<h1>A post</h1>')
   expect(sourceOf(body)).toBe(POST)
@@ -639,7 +642,7 @@ test.each([
     await add('reply', theirs, '', bob)
     expect(linkPagePath(theirs)).toBe(page)
     const body = await flat(page)
-    expect(talkNames(body)).toEqual(['Bob talk', 'Owner talk'])
+    expect(compactCardNames(body)).toEqual(['Bob talk', 'Owner talk'])
     expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(2)
   },
 )
@@ -675,9 +678,9 @@ test('F45-AC14: F45-AC15: Given a link of two authors, When one is suspended, Th
   const blocked = await get(POST_PAGE, { Cookie: carol })
   expect(blocked.status).toBe(200)
   const none = (await blocked.text()).replace(/\s+/g, ' ')
-  expect(talkNames(none)).toEqual([])
+  expect(compactCardNames(none)).toEqual([])
   expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
-  expect(talkNames(await flat(POST_PAGE))).toHaveLength(2)
+  expect(compactCardNames(await flat(POST_PAGE))).toHaveLength(2)
 
   await orm.insert(suspensions).values({
     user_id: '2',
@@ -700,28 +703,25 @@ test('F45-AC35: F45-AC38: F27-AC90: Given one address made an event by one autho
   await add('third', PEATIX, '', carol, 'other')
   // The event is looked up as written, www. and all; the slides that carry
   // the same address under another kind are listed with it.
-  expect(talkNames(await flat('/link/www.peatix.com/event/123'))).toEqual([
-    'Carol talk',
-    'Bob talk',
-    'Owner talk',
-  ])
+  expect(
+    compactCardNames(await flat('/link/www.peatix.com/event/123')),
+  ).toEqual(['Carol talk', 'Bob talk', 'Owner talk'])
   // No event was written without www.: there the other links are gathered.
-  expect(talkNames(await flat('/link/peatix.com/event/123'))).toEqual([
+  expect(compactCardNames(await flat('/link/peatix.com/event/123'))).toEqual([
     'Carol talk',
     'Bob talk',
   ])
   await add('reply', `${PEATIX}?day=2`, '', bob, 'video')
   await add('third', `${PEATIX}/?day=2`, '', carol, 'other')
-  expect(talkNames(await flat('/link/peatix.com/event/123?day=2'))).toEqual([
-    'Carol talk',
-    'Bob talk',
-  ])
+  expect(
+    compactCardNames(await flat('/link/peatix.com/event/123?day=2')),
+  ).toEqual(['Carol talk', 'Bob talk'])
   // Without the event, its path moves to the one of the links of the two.
   await removeLink('talk', owner)
   const moved = await get('/link/www.peatix.com/event/123')
   expect(moved.status).toBe(301)
   expect(moved.headers.get('location')).toBe('/link/peatix.com/event/123')
-  expect(talkNames(await flat('/link/peatix.com/event/123'))).toEqual([
+  expect(compactCardNames(await flat('/link/peatix.com/event/123'))).toEqual([
     'Carol talk',
     'Bob talk',
   ])
@@ -735,7 +735,7 @@ test('F45-AC37: Given connpass addresses added with another kind, with a query a
   expect(
     (await orm.select().from(events).all()).map((event) => event.key),
   ).toEqual(['https://connpass.com/event/7', 'https://connpass.com/event/8'])
-  expect(talkNames(await flat('/link/connpass.com/event/7'))).toEqual([
+  expect(compactCardNames(await flat('/link/connpass.com/event/7'))).toEqual([
     'Owner talk',
   ])
   const written = await get('/link/connpass.com/event/7/?foo=1')
@@ -743,7 +743,7 @@ test('F45-AC37: Given connpass addresses added with another kind, with a query a
   expect(linkPagePath('https://connpass.com/event/008/')).toBe(
     '/link/connpass.com/event/8',
   )
-  expect(talkNames(await flat('/link/connpass.com/event/8'))).toEqual([
+  expect(compactCardNames(await flat('/link/connpass.com/event/8'))).toEqual([
     'Bob talk',
     'Owner talk',
   ])
@@ -761,7 +761,7 @@ test('F45-AC38: Given a connpass address kept as another kind without its event,
     kinding: { kind: 'other' },
     now: 1,
   })
-  expect(talkNames(await flat('/link/connpass.com/event/7'))).toEqual([
+  expect(compactCardNames(await flat('/link/connpass.com/event/7'))).toEqual([
     'Bob talk',
     'Owner talk',
   ])
@@ -798,9 +798,9 @@ test('F45-AC9: Given two events of another site that differ only by www., each w
     expect(moved.headers.get('location')).toBe(page)
     const landed = await get(page)
     expect(landed.status).toBe(200)
-    expect(talkNames((await landed.text()).replace(/\s+/g, ' '))).toEqual([
-      name,
-    ])
+    expect(
+      compactCardNames((await landed.text()).replace(/\s+/g, ' ')),
+    ).toEqual([name])
   }
 })
 
@@ -813,7 +813,7 @@ test.each([
     await seedEventOfAnotherSite('talk', 'Talk', url)
     const moved = await get(`/events/${await eventIdOf(url)}`)
     expect(moved.headers.get('location')).toBe(page)
-    expect(talkNames(await flat(page))).toEqual(['Talk'])
+    expect(compactCardNames(await flat(page))).toEqual(['Talk'])
   },
 )
 
@@ -827,9 +827,9 @@ test('F45-AC38: Given an event whose public links were written with 101 differen
   }
   const response = await get('/link/connpass.com/event/9')
   expect(response.status).toBe(200)
-  expect(talkNames((await response.text()).replace(/\s+/g, ' '))).toHaveLength(
-    101,
-  )
+  expect(
+    compactCardNames((await response.text()).replace(/\s+/g, ' ')),
+  ).toHaveLength(101)
 })
 
 test('F45-AC38: Given one address added as an event on one public slide and under other kinds on seven more, When its page of links opens, Then all eight are listed newest first and counted once each', async () => {
@@ -854,7 +854,7 @@ test('F45-AC38: Given one address added as an event on one public slide and unde
   const response = await get('/link/peatix.com/event/123')
   expect(response.status).toBe(200)
   const body = (await response.text()).replace(/\s+/g, ' ')
-  expect(talkNames(body)).toEqual([
+  expect(compactCardNames(body)).toEqual([
     'More 7',
     'More 6',
     'More 5',
@@ -870,7 +870,7 @@ test('F45-AC38: Given one address added as an event on one public slide and unde
     .insert(blocks)
     .values({ blocker_user_id: '2', blocked_user_id: OWNER_ID, created_at: 1 })
   expect(
-    talkNames(await flat('/link/peatix.com/event/123', { Cookie: bob })),
+    compactCardNames(await flat('/link/peatix.com/event/123', { Cookie: bob })),
   ).toEqual(['More 6', 'More 4', 'More 2'])
 })
 
@@ -880,11 +880,12 @@ test('F45-AC38: Given one slide with the address as an event and, written with a
   await seedPublic(db, 'video', 200, 'Video', '2')
   await add('video', 'https://youtube.com/watch?v=abc&t=5', '', bob)
   // The video is no event: its page gathers both slides, the event's only one.
-  expect(talkNames(await flat('/link/youtube.com/watch?v=abc'))).toEqual([
-    'Video',
+  expect(compactCardNames(await flat('/link/youtube.com/watch?v=abc'))).toEqual(
+    ['Video', 'Both'],
+  )
+  expect(compactCardNames(await flat('/link/peatix.com/event/123'))).toEqual([
     'Both',
   ])
-  expect(talkNames(await flat('/link/peatix.com/event/123'))).toEqual(['Both'])
 })
 
 test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one author’s slide, When a community holds the host it was written with, Then its page shows with the community at its head, the slide’s own pages lead to it, and without the community it is gone again', async () => {
@@ -905,7 +906,7 @@ test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one author�
   const shown = await get(POST_PAGE)
   expect(shown.status).toBe(200)
   const body = (await shown.text()).replace(/\s+/g, ' ')
-  expect(talkNames(body)).toEqual(['Owner talk'])
+  expect(compactCardNames(body)).toEqual(['Owner talk'])
   expect(body).toMatch(
     /<p class="event-community">.*?<a href="\/@example">Example<\/a>/,
   )
