@@ -742,6 +742,10 @@ test('F03-AC49, F03-AC53: Given a visitor on the help search results, When they 
         heading: document.querySelector('main h1, main h2')?.textContent,
       })),
     ).toEqual({ tag: 'H1', text: 'ヘルプ', inMain: true, heading: 'ヘルプ' })
+    // Copying or opening the link in another tab uses its href without a primary click.
+    expect(
+      await page.locator('.site-footer a[hreflang="en"]').getAttribute('href'),
+    ).toBe('/help?lang=en')
     const asked = page.waitForRequest((request) =>
       request.url().endsWith('/help?lang=en'),
     )

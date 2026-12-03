@@ -103,7 +103,7 @@ export const maintenancePage = (
             </li>
           </ul>
         </main>
-        {siteFooter(lang, url)}
+        {siteFooter(lang, url, false)}
       </body>
     </html>
   )

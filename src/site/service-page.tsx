@@ -56,7 +56,7 @@ export async function servicePage(
               {await body}
             </div>
           </main>
-          {await siteFooter(lang, url)}
+          {await siteFooter(lang, url, !options.fullNavigation)}
           <BfScripts />
         </body>
       </html>

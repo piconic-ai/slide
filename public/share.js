@@ -291,7 +291,12 @@ document.addEventListener(
   'click',
   (event) => {
     const link = event.target.closest?.('a[hreflang]')
-    if (!link || !link.closest('.site-footer')) return
+    if (
+      !link ||
+      !link.closest('.site-footer') ||
+      link.closest('[data-language-links]')
+    )
+      return
     const url = new URL(location.href)
     const lang = link.getAttribute('hreflang')
     // Under /link/ the whole query is the link's own, `lang` included, so
