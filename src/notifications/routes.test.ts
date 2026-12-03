@@ -83,7 +83,14 @@ test.each(['/settings', '/notifications'])(
       expect(result.headers.get('Cache-Control')).toContain('private, no-store')
       const css = result.headers.get('X-Service-Stylesheet')
       expect(css).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/u)
-      expect(await result.text()).toContain(`href="${css}"`)
+      const html = await result.text()
+      expect(html).toContain(`href="${css}"`)
+      const preferenceModules =
+        html.match(/<script\b[^>]*src="[^"]*NotificationPreference[^"]*"/g) ??
+        []
+      expect(preferenceModules).toHaveLength(
+        path === '/settings' && status === 200 ? 1 : 0,
+      )
     }
   },
 )

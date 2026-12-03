@@ -1,5 +1,5 @@
 // Writes src/help/registry.generated.ts: the list of the help's article files.
-// The help's articles are the files src/help/articles/<aim>/<slug>.ts. The
+// The help's articles are the files src/help/articles/<aim>/<slug>.tsx. The
 // Worker is bundled without a way to list a directory, so this script lists
 // it. Run `pnpm help:registry` after adding or removing an article file;
 // `pnpm build` runs it too, and a test fails when the written file is stale.
@@ -17,8 +17,8 @@ export const REGISTRY_FILE = join(ROOT, 'src/help/registry.generated.ts')
 export function articleKeys(directory = ARTICLES_DIR) {
   return readdirSync(directory, { recursive: true })
     .map((file) => String(file).replaceAll('\\', '/'))
-    .filter((file) => /^[^/]+\/[^/]+\.ts$/.test(file))
-    .map((file) => file.replace(/\.ts$/, ''))
+    .filter((file) => /^[^/]+\/[^/]+\.tsx?$/.test(file))
+    .map((file) => file.replace(/\.tsx?$/, ''))
     .toSorted()
 }
 
