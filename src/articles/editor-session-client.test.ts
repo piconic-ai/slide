@@ -12,12 +12,12 @@ afterEach(() => {
 })
 function setup(value = 'original', wide = true) {
   const display = Object.assign(new EventTarget(), { matches: wide })
+  const fetch = vi.fn<typeof globalThis.fetch>()
   const win = Object.assign(new EventTarget(), {
+    fetch,
     matchMedia: vi.fn(() => display),
   })
   vi.stubGlobal('window', win)
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  vi.stubGlobal('fetch', fetch)
   const fields = {
     box: { value, defaultValue: 'original' },
     revision: { value: '1' },

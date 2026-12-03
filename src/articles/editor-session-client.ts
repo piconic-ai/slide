@@ -51,7 +51,7 @@ export function articleEditorSession(
     const current = new AbortController()
     request = current
     try {
-      const response = await fetch(action + '/render', {
+      const response = await window.fetch(action + '/render', {
         method: 'POST',
         body: new URLSearchParams({ body: box.value }),
         signal: current.signal,
