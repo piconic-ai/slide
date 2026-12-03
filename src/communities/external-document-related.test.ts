@@ -73,10 +73,16 @@ test('F46-AC45: a direct visit collects distinct slides from all visible placeme
   }
   const response = await server.fetch(
     new Request(TEST_ORIGIN + '/view/talks.openwebconf.org/current'),
-    env,
+    { ...env, CONTENT_ORIGIN: 'https://content.example' },
   )
   expect(response.status).toBe(200)
   const body = await response.text()
+  expect(body).toContain('bf-s="CompactSlideCover_related-0"')
+  expect([
+    ...body.matchAll(
+      /<script[^>]+src="[^"]*\/CompactSlideCover\.tsx-[^"]+\.js"/g,
+    ),
+  ]).toHaveLength(1)
   const href = (slug: string) =>
     'href="/view/talks.openwebconf.org/' + slug + '"'
   expect(body.split('href="/@owner/related-native"')).toHaveLength(2)
