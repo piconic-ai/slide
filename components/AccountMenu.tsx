@@ -1,0 +1,109 @@
+'use client'
+import {
+  createMemo,
+  createQuery,
+  createSignal,
+  http,
+  onMount,
+  onCleanup,
+} from '@barefootjs/client'
+import type { Lang } from '../src/site/i18n'
+import type { SessionView } from '../src/site/session-view'
+import { accountText } from '../src/site/account-text'
+import {
+  accountLoginPath,
+  mountAccountMenu,
+} from '../src/site/account-menu-client'
+
+export function AccountMenu(props: { lang: Lang }) {
+  const t = accountText[props.lang]
+  const [view, setView] = createSignal<SessionView | null>(null)
+  const [loginHref, setLoginHref] = createSignal('/login')
+  const member = createMemo(() => {
+    const current = view()
+    return current?.signedIn ? current : null
+  })
+  const [, read] = createQuery(
+    () => http.get<unknown>('/api/session', {}, { credentials: 'same-origin' }),
+    { initial: null, ttl: 0 },
+  )
+  let dispose: (() => void) | undefined
+  onMount(() => {
+    setLoginHref(accountLoginPath(location.pathname))
+    dispose = mountAccountMenu(window, read, setView)
+  })
+  onCleanup(() => dispose?.())
+  return (
+    <span className="account" data-account-menu="">
+      {view() && !member() && (
+        <a className="sign-in" href={loginHref()}>
+          {t.signIn}
+        </a>
+      )}
+      {member() && (
+        <>
+          <a
+            className="bell"
+            href="/notifications"
+            aria-label={
+              member()?.unread
+                ? t.unread.replace('{count}', String(member()?.unread))
+                : t.notifications
+            }
+          >
+            <span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" />
+                <path d="M10 20a2 2 0 0 0 4 0" />
+              </svg>
+              {Boolean(member()?.unread) && (
+                <span className="unread-dot"></span>
+              )}
+            </span>
+          </a>
+          <details className="menu" data-menu="">
+            <summary
+              className="avatar"
+              title={member()?.login}
+              aria-label={t.menu + ' (' + member()?.login + ')'}
+              aria-expanded="false"
+            >
+              <span>
+                {member()?.login.slice(0, 1)}
+                {member()?.avatarUrl && (
+                  <img
+                    src={member()?.avatarUrl ?? undefined}
+                    alt=""
+                    referrerpolicy="no-referrer"
+                    onError={(event: Event) =>
+                      (event.currentTarget as HTMLImageElement).remove()
+                    }
+                  />
+                )}
+              </span>
+            </summary>
+            <div className="menu-items">
+              {member()?.handle && (
+                <a href={'/@' + member()?.handle}>{t.profile}</a>
+              )}
+              <a href="/my/slides">{t.decks}</a>
+              <a href="/my/communities">{t.communities}</a>
+              <a href="/settings">{t.settings}</a>
+              <form method="post" action="/auth/logout">
+                <button type="submit">{t.logout}</button>
+              </form>
+            </div>
+          </details>
+        </>
+      )}
+    </span>
+  )
+}
