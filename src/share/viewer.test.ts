@@ -1,3 +1,4 @@
+import { parseDocument, DomUtils } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy, unstable_readConfig } from 'wrangler'
 import server from '../app/routes'
@@ -101,7 +102,7 @@ test('F17-AC16: Given a public deck, When its viewer is opened, Then reporting t
   await act({ action: 'publish', deploymentId: id })
   const page = await (await view('/@owner/talk')).text()
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1]
   expect(menu).toMatch(
@@ -328,14 +329,20 @@ test('F03-AC8: Given a reader signed in as someone else, When the viewer is open
   ).text()
 
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1] ?? ''
   expect(menu).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
   expect(menu).toContain(
     'href="/mutes/new?handle=owner&amp;slide=%2F%40owner%2Ftalk"',
   )
-  expect(menu).toMatch(/>\s*この作者をミュート\s*<\/a/)
+  const mute = DomUtils.findOne(
+    (element) =>
+      element.name === 'a' &&
+      element.attribs['data-viewer-relation'] === 'mute',
+    parseDocument(menu).children,
+  )
+  expect(mute && DomUtils.textContent(mute).trim()).toBe('この作者をミュート')
 })
 
 const viewerAs = async (

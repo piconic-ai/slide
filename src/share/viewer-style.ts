@@ -250,7 +250,7 @@ export const viewerStyle = html`<style>
     object-fit: cover;
   }
   /* A secondary pill. Following is the quieter form. */
-  .viewer-author a[data-follow-handle],
+  .viewer-author a:is([data-viewer-relation='follow'], [data-follow-handle]),
   .viewer-author a[data-login-prompt='follow'] {
     display: inline-flex;
     align-items: center;
@@ -264,14 +264,20 @@ export const viewerStyle = html`<style>
     font: 600 15px/1.2 var(--font-sans);
     text-decoration: none;
   }
-  .viewer-author a[data-follow-handle][data-following='true'] {
+  .viewer-author
+    a:is(
+      [data-viewer-relation='follow'],
+      [data-follow-handle]
+    )[data-following='true'] {
     background: var(--secondary);
     color: var(--muted-foreground);
   }
-  .viewer-author a[data-follow-handle][hidden] {
+  .viewer-author
+    a:is([data-viewer-relation='follow'], [data-follow-handle])[hidden] {
     display: none;
   }
-  .viewer-author a[data-follow-handle][aria-busy] {
+  .viewer-author
+    a:is([data-viewer-relation='follow'], [data-follow-handle])[aria-busy] {
     opacity: 0.6;
   }
   .viewer-description {

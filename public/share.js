@@ -583,6 +583,11 @@ addEventListener('message', (event) => {
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   sharePage(path)
+  const viewer = main.closest('.viewer')
+  if (viewer) {
+    viewer.dataset.currentSlide = path
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+  }
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)

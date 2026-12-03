@@ -900,7 +900,7 @@ async function expectHiddenFollow(page: Page) {
       .locator('a:visible')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
   ).toEqual(['/@speaker'])
-  const follow = byline.locator('a[data-follow-handle]')
+  const follow = byline.locator('a[data-viewer-relation="follow"]')
   expect(await follow.isVisible()).toBe(false)
   expect(
     await follow.evaluate((link) => {

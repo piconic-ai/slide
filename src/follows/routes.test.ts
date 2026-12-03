@@ -1,4 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
+import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -127,12 +128,13 @@ async function pageAt(path: string, cookie = alice) {
 }
 
 function confirmLink(html: string, label: string) {
-  const link =
-    /<a\b[^>]*\bhref="(\/follows\/new\?[^"]+)"[^>]*>\s*([^<]+?)\s*<\/a\s*>/.exec(
-      html,
-    )
-  expect(link?.[2]).toBe(label)
-  return decodeHTML(link?.[1] ?? '')
+  const link = DomUtils.findOne(
+    (element) =>
+      element.name === 'a' && element.attribs.href?.startsWith('/follows/new?'),
+    parseDocument(html).children,
+  )
+  expect(link && DomUtils.textContent(link).trim()).toBe(label)
+  return link?.attribs.href ?? ''
 }
 
 function submittedForm(html: string, action: string, label: string) {
@@ -489,7 +491,9 @@ test('F21-AC5: Given Alice muted Bob, When she visits his profile and deck, Then
   expect(await pageAt(profile)).not.toMatch(followControl)
   const viewer = await pageAt(slide)
   expect(viewer).toContain('<a class="author-link" href="/@bob">')
-  const follow = /<a\b[^>]*\bdata-follow-handle="bob"[^>]*>/.exec(viewer)?.[0]
+  const follow = /<a\b[^>]*\bdata-viewer-relation="follow"[^>]*>/.exec(
+    viewer,
+  )?.[0]
   expect(follow).toMatch(/\shidden(?:[\s=>])/)
   expect(follow).toContain('data-following="false"')
   const confirm = await pageAt(confirmPath('bob', slide))
@@ -656,7 +660,7 @@ test('F21-AC44: Given a visitor, When Bob’s slides open, Then the author row h
   expect(promptLink.exec(page)?.[0]).toContain(
     'href="/follows/new?handle=bob&amp;slide=%2F%40bob%2Ftalk%2F3"',
   )
-  expect(page).not.toMatch(/<a\b[^>]*data-follow-handle/)
+  expect(page).not.toMatch(/<a\b[^>]*data-viewer-relation="follow"/)
   expect(promptOf(page)).toContain('href="/login?to=%2F%40bob%2Ftalk%2F3"')
 })
 

@@ -18,7 +18,7 @@ const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
 /** The share menu's markup, without the rest of the actions. */
 const shareMenu = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
   /<details class="action-menu share-menu" data-menu>([\s\S]*?)<\/details>/.exec(
-    String(viewerActions(view(over), lang)),
+    String(viewerActions(view(over), lang, null)),
   )?.[1] ?? ''
 
 /** The opening tag of the one element that has the attribute. */
@@ -147,7 +147,7 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
 })
 
 const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
-  String(viewerActions(view(over), lang))
+  String(viewerActions(view(over), lang, null))
 
 test('F03-AC29: Given the author’s own page for the slides, When the actions are drawn, Then “edit” leads them, before full screen and share', () => {
   const actions = actionsOf({ editPath: '/my/slides/talk' })

@@ -1,0 +1,171 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import {
+  connectRelationship,
+  type Relationship,
+  type RelationshipView,
+} from './viewer-relationship-client'
+
+afterEach(() => vi.unstubAllGlobals())
+
+function viewer(state: Relationship = 'can-follow') {
+  const slide = '/@bob/talk/3'
+  const root = Object.assign(new EventTarget(), {
+    dataset: { currentSlide: slide },
+    isConnected: true,
+    contains: vi.fn(() => true),
+  })
+  const win = new EventTarget()
+  const assign = vi.fn()
+  vi.stubGlobal('window', win)
+  vi.stubGlobal('location', { href: 'https://slide.example' + slide, assign })
+  const post = vi.fn<typeof fetch>()
+  vi.stubGlobal('fetch', post)
+  const refresh = vi.fn()
+  root.addEventListener('viewer-lists-changed', refresh)
+  function control(kind: 'follow' | 'mute') {
+    const href =
+      'https://slide.example/' +
+      kind +
+      's/new?' +
+      new URLSearchParams({ handle: 'bob', slide })
+    const link = {
+      href,
+      dataset: {},
+      focus: vi.fn(),
+      closest: () => root,
+    } as unknown as HTMLAnchorElement
+    let visible: RelationshipView
+    const connected = connectRelationship(
+      link,
+      { state, slide: '/outdated', pending: null },
+      (next) => {
+        visible = next
+      },
+    )!
+    return {
+      link,
+      visible: () => visible,
+      press: () => connected.change(kind, link, 'bob'),
+      dispose: connected.dispose,
+    }
+  }
+  return {
+    root,
+    win,
+    assign,
+    post,
+    refresh,
+    follow: control('follow'),
+    mute: control('mute'),
+  }
+}
+
+test('Given two controls in one viewer, when the reader presses both during a follow, then only one POST is sent and both controls show the stored result', async () => {
+  const v = viewer()
+  const response = Promise.withResolvers<Response>()
+  v.post.mockReturnValue(response.promise)
+  const following = v.follow.press()
+  await v.mute.press()
+  expect(v.post).toHaveBeenCalledTimes(1)
+  const [path, options] = v.post.mock.calls[0]
+  expect(path).toBe('/follows')
+  expect(options).toMatchObject({
+    credentials: 'same-origin',
+    redirect: 'error',
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  })
+  expect(String(options?.body)).toBe('handle=bob&slide=%2F%40bob%2Ftalk%2F3')
+  expect(v.mute.visible().pending).toBe('follow')
+  v.root.dataset.currentSlide = '/@bob/talk/4'
+  v.root.dispatchEvent(new Event('viewer-page-changed'))
+  response.resolve(Response.json({ following: true }))
+  await following
+  expect(v.mute.visible()).toEqual({
+    state: 'following',
+    slide: '/@bob/talk/4',
+    pending: null,
+  })
+  v.post.mockResolvedValue(Response.json({ following: false }))
+  await v.follow.press()
+  expect(v.post.mock.lastCall?.[0]).toBe('/follows/bob/release')
+  expect(v.refresh).not.toHaveBeenCalled()
+})
+
+test('Given the reader follows an author, when they mute and unmute, then both controls track the server state and refresh the four reader lists after each change', async () => {
+  const v = viewer('following')
+  v.post
+    .mockResolvedValueOnce(Response.json({ muted: true, following: false }))
+    .mockResolvedValueOnce(Response.json({ muted: false, following: true }))
+  await v.mute.press()
+  expect(v.follow.visible().state).toBe('muted')
+  await v.mute.press()
+  expect(v.post.mock.lastCall?.[0]).toBe('/mutes/bob/release')
+  expect(v.follow.visible().state).toBe('following')
+  expect(v.refresh).toHaveBeenCalledTimes(2)
+})
+
+test.each([
+  [
+    'HTTP 201',
+    () => Response.json({ muted: true, following: false }, { status: 201 }),
+  ],
+  ['missing follow', () => Response.json({ muted: true })],
+  ['opposite mute', () => Response.json({ muted: false, following: false })],
+  [
+    'contradictory follow',
+    () => Response.json({ muted: true, following: true }),
+  ],
+  ['non-object', () => Response.json(false)],
+  ['malformed JSON', () => new Response('invalid')],
+])(
+  'Given %s, when the reader mutes the author, then the current confirmation link opens and no state is committed',
+  async (_, response) => {
+    const v = viewer()
+    v.post.mockResolvedValue(response())
+    await v.mute.press()
+    expect(v.assign).toHaveBeenCalledExactlyOnceWith(v.mute.link.href)
+    await v.follow.press()
+    expect(v.post).toHaveBeenCalledTimes(1)
+    expect(v.follow.visible().state).toBe('can-follow')
+    expect(v.refresh).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['pagehide', 'dispose', 'detach'] as const)(
+  'Given a pending request, when %s occurs before the old response arrives, then the response cannot navigate or change the viewer',
+  async (how) => {
+    const v = viewer()
+    const first = Promise.withResolvers<Response>()
+    v.post.mockReturnValueOnce(first.promise)
+    const pending = v.mute.press()
+    const signal = v.post.mock.calls[0][1]?.signal
+    if (how === 'pagehide') v.win.dispatchEvent(new Event('pagehide'))
+    if (how === 'dispose') {
+      v.follow.dispose()
+      v.mute.dispose()
+    }
+    if (how === 'detach') v.root.contains.mockReturnValue(false)
+    if (how !== 'detach') expect(signal?.aborted).toBe(true)
+    first.resolve(new Response(null, { status: 500 }))
+    await pending
+    expect(v.assign).not.toHaveBeenCalled()
+    expect(v.refresh).not.toHaveBeenCalled()
+    if (how === 'pagehide') {
+      v.post.mockResolvedValue(Response.json({ following: true }))
+      await v.follow.press()
+      expect(v.follow.visible().state).toBe('following')
+    }
+  },
+)
+
+test('Given the control is outside a viewer, when it renders, then its native confirmation remains available', () => {
+  const orphan = { closest: () => null } as unknown as HTMLAnchorElement
+  expect(
+    connectRelationship(
+      orphan,
+      { state: 'following', slide: '/talk', pending: null },
+      vi.fn(),
+    ),
+  ).toBeUndefined()
+})

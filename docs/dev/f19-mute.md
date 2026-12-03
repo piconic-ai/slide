@@ -60,7 +60,7 @@
 | `POST /mutes/:handle/release` | 自分がしたミュートを消す。通常のフォーム送信では 303 で `/settings` へ戻る |
 | 設定のページ(`/settings`) | ミュートしている人の一覧と、解除のボタン |
 
-viewer の `/share.js` は、フォローと同じように、リンクを押すと同じ origin にフォーム形式で POST する。サーバーは `Accept` に `application/json` があれば、操作後の保存状態を 200 と `{"muted":true}` または `{"muted":false}` で返す。ミュート先が停止中・不明・自分自身なら `false`、未ログインなら 401 と `{"error":"sign_in"}` を返す。これらの JSON 応答には `Cache-Control: no-store` を付ける。
+viewer の `ViewerAuthorToggle` は、フォローと同じように、リンクを押すと同じ origin にフォーム形式で POST する。サーバーは `Accept` に `application/json` があれば、操作後の保存状態を 200 と `muted` と `following` の真偽値 で返す。ミュート先が停止中・不明・自分自身なら `false`、未ログインなら 401 と `{"error":"sign_in"}` を返す。これらの JSON 応答には `Cache-Control: no-store` を付ける。
 
 要求した状態が応答で確認できたら、ページ番号、開いたメニュー、操作したリンクのフォーカスを保ったまま表示を切り替える。ミュート中は作者名の横のフォロー操作を隠し、解除したら「フォロー」を再表示する。再読み込み時は、サーバーが保存状態から同じ表示を作る。
 
