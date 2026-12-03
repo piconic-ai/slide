@@ -21,6 +21,7 @@ import { ViewerLists } from '@/components/ViewerLists'
 import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
 import { hasSideColumn } from './viewer-side'
+import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 
@@ -346,7 +347,9 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
               ),
             ),
           }}
-        ></div>
+        >
+          <ViewerOffline __instanceId="ViewerOffline_public" />
+        </div>
       ) : (
         ''
       )}
