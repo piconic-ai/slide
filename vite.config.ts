@@ -68,7 +68,8 @@ export default defineConfig({
     {
       name: 'slide-home-ssg',
       buildStart() {
-        this.addWatchFile(resolve(HERE, 'src/help'))
+        // Article text also quotes limits and policy constants from other features.
+        this.addWatchFile(resolve(HERE, 'src'))
       },
       apply: 'build',
       async closeBundle() {

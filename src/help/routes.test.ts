@@ -317,3 +317,26 @@ test('F36-AC6: Given localized built articles, When a reader opens one, Then the
     expect((await get(path)).status).toBe(404)
   }
 })
+
+test('F36-AC6: Given an open-signup English article, When its public route answers, Then it renders the asset selected for that mode and language', async () => {
+  const entry = HELP_CATALOG.find(
+    (item) => item.article.onlyWhile !== 'invitation',
+  )!
+  const expected = '/_help/open/en/' + entry.key + '.txt'
+  const selected = {
+    ...env,
+    OPEN_SIGNUP: 'on',
+    ASSETS: {
+      async fetch(input: URL | Request) {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname
+        return path === expected
+          ? new Response('<p>Prepared English article</p>')
+          : new Response(null, { status: 404 })
+      },
+    },
+  } as unknown as Env
+  expect(await (await get(entry.path + '?lang=en', selected)).text()).toContain(
+    '<p>Prepared English article</p>',
+  )
+})
