@@ -1451,15 +1451,20 @@ test.each([
         const before = await measure()
         // When a row moves, say which one and in what state it was measured,
         // so a failure on a loaded machine can be told apart from a real shift.
-        const expectStill = async () => {
-          // The press animation scales the row without changing its layout.
+        const measureAfterAnimations = async () => {
           await page.locator('details.share-menu').evaluate(async (element) => {
-            const animations = element.getAnimations({ subtree: true })
             await Promise.allSettled(
-              animations.map((animation) => animation.finished),
+              element
+                .getAnimations({ subtree: true })
+                .map((animation) => animation.finished),
             )
           })
-          const now = await measure()
+          return measure()
+        }
+        const expectStill = async (
+          phase: string,
+          now: Awaited<ReturnType<typeof measure>>,
+        ) => {
           if (JSON.stringify(now) === JSON.stringify(before)) return
           const state = await page.evaluate(() => ({
             scroll: [scrollX, scrollY],
@@ -1478,17 +1483,32 @@ test.each([
             })),
           }))
           throw new Error(
-            `The share menu moved: ${JSON.stringify({ before, now, ...state })}`,
+            `The share menu moved: ${JSON.stringify({ phase, before, now, ...state })}`,
           )
         }
         const buttons = page.locator('.share-menu [data-viewer-copy]:visible')
         expect(await buttons.count()).toBe(3)
         for (let index = 0; index < 3; index++) {
-          await buttons.nth(index).click()
+          const button = buttons.nth(index)
+          await button.hover()
+          await page.mouse.down()
+          // Force a style read under :active, then let any press transition
+          // finish while the mouse is still down.
+          await button.evaluate(async (row) => {
+            row.getBoundingClientRect()
+            await Promise.all(
+              row.getAnimations().map((animation) => animation.finished),
+            )
+          })
+          const pressed = await measure()
+          await page.mouse.up()
+          const released = await measure()
+          await expectStill('pressed', pressed)
+          await expectStill('released', released)
           await expect
             .poll(() => page.locator('#share-status').textContent())
             .not.toBe('')
-          await expectStill()
+          await expectStill('copied', await measure())
           // The pressed button keeps no frame of its own while it says so:
           // a press with the mouse leaves no outline, as only the keyboard
           // draws one.
@@ -1501,7 +1521,11 @@ test.each([
               ]),
           ).toEqual(['none', false])
           await page.mouse.move(0, 0)
-          await expectStill()
+          await expectStill('pointer left', await measure())
+          await expectStill(
+            'animations finished',
+            await measureAfterAnimations(),
+          )
         }
       },
     )
