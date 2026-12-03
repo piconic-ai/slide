@@ -614,7 +614,10 @@ test('F22-AC40: Given a file kept by someone whose address is not invited, When 
 
 test('Given an author whose session ended while the top page was open, When they drop a file, Then it is kept for the next sign-in instead of being lost', async () => {
   const cookie = await signIn(env, 'alice')
-  const { page } = await openPage(browser, env, '/', { cookie })
+  const { page } = await openPage(browser, env, '/', {
+    cookie,
+    signIn: () => signIn(env, 'alice'),
+  })
   await ready(page)
   // The session ends on the service; the page still thinks it is signed in.
   await resetTables(database)
@@ -626,5 +629,15 @@ test('Given an author whose session ended while the top page was open, When they
     .toBe('')
   expect(await kept(page)).toMatchObject({ name: 'Kept Talk.html' })
   expect(await db.$count(decks)).toBe(0)
+  const stored = await kept(page)
+  await continueLink(page).click()
+  await page.waitForURL(TEST_ORIGIN + '/@alice/kept-talk', SETTLE)
+  expect(await db.$count(decks)).toBe(1)
+  expect(
+    await db
+      .select({ state: deployments.state, key: deployments.idempotency_key })
+      .from(deployments),
+  ).toEqual([{ state: 'ready', key: `new:${OWNER_ID}:${stored?.attempt}` }])
+  expect(await kept(page)).toBeNull()
   await page.context().close()
 })
