@@ -71,19 +71,59 @@ async function pageAt(path: string, cookie = alice) {
   return result.text()
 }
 
+test.each(['/settings', '/notifications'])(
+  'Given private page %s, When a member or a signed-out visitor opens it, Then its styles are shared and the response is private',
+  async (path) => {
+    for (const [cookie, status] of [
+      [alice, 200],
+      ['', 401],
+    ] as const) {
+      const result = await get(path, cookie)
+      expect(result.status).toBe(status)
+      expect(result.headers.get('Cache-Control')).toContain('private, no-store')
+      const css = result.headers.get('X-Service-Stylesheet')
+      expect(css).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/u)
+      expect(await result.text()).toContain(`href="${css}"`)
+    }
+  },
+)
+
 const postPreference = (
   fields: Record<string, string>,
   cookie = alice,
   origin = TEST_ORIGIN,
+  accept = 'text/html',
 ) =>
   server.fetch(
     new Request(new URL('/notifications/preferences', TEST_ORIGIN), {
       method: 'POST',
-      headers: { Cookie: cookie, Origin: origin },
+      headers: { Cookie: cookie, Origin: origin, Accept: accept },
       body: new URLSearchParams(fields),
     }),
     env,
   )
+
+test('F20-AC7, F20-AC9: Given a JSON response is requested, When applying a preference twice, Then the result belongs to the signed-in user and invalid requests leave it alone', async () => {
+  const apply = (cookie: string, receive: string, origin = TEST_ORIGIN) =>
+    postPreference(
+      { kind: 'followed', receive },
+      cookie,
+      origin,
+      'application/json',
+    )
+  expect((await apply('', '0')).status).toBe(401)
+  expect((await apply(alice, 'bad')).status).toBe(400)
+  expect((await apply(alice, '0', 'https://other.example')).status).toBe(403)
+  expect(await db.$count(notificationOptOuts)).toBe(0)
+  for (let i = 0; i < 2; i++) {
+    const changed = await apply(bob, '0')
+    expect(changed.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(await changed.json()).toEqual({ receive: false })
+  }
+  expect(await db.select().from(notificationOptOuts)).toEqual([
+    { user_id: INVITED_ID, kind: 'followed' },
+  ])
+})
 
 function expectRedirect(result: Response, path: string) {
   expect(result.status).toBe(303)
@@ -394,6 +434,7 @@ test('F20-AC7: Given all four kinds are received by default, When Alice turns ci
   const citationLabel = '自分のスライドが引用された'
   const defaults = await preferenceRows()
   expect(defaults).toHaveLength(4)
+  expect(defaults.join('')).not.toContain('/help')
   expectPreference(defaults, 'cited', citationLabel, true)
   expectPreference(
     defaults,

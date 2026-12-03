@@ -254,7 +254,18 @@ async function waitForHeader(page: Page) {
     .toBe(1)
 }
 
-test('F03-AC49, F03-AC50: Given a signed-in author, When they move between the profile, the slides, a slide, settings and help by links, Then only a move to the top page loads a page whole (F44-AC31), and the header is the same element throughout the others', async () => {
+/** Different stylesheet builds require the destination's complete document. */
+const sharesStylesheet = (page: Page, target: string) =>
+  page.evaluate(async (href) => {
+    const current =
+      document.head
+        .querySelector('link[data-service-stylesheet]')
+        ?.getAttribute('href') ?? null
+    const response = await fetch(href, { method: 'HEAD' })
+    return response.headers.get('X-Service-Stylesheet') === current
+  }, target)
+
+test('F03-AC49, F03-AC50: Given a signed-in author, When they move between the profile, the slides, a slide, settings and help by links, Then compatible moves keep the header and a change of policy or stylesheet loads the destination document', async () => {
   await withPage(ownerSession, async (page, _context, errors) => {
     await page.goto(`${TEST_ORIGIN}/`)
     await waitForHeader(page)
@@ -268,11 +279,11 @@ test('F03-AC49, F03-AC50: Given a signed-in author, When they move between the p
       ['/help', () => follow(page, '.site-footer a[href="/help"]')],
     ]
     for (const [expected, move] of walk) {
+      const sameSheet = await sharesStylesheet(page, expected)
       await move()
       await expect.poll(() => path(page), SETTLE).toBe(expected)
-      if (expected === '/') {
-        // The top page alone may frame the embed pages, so it is loaded
-        // whole, under its own policy (F44-AC31); then the walk goes on.
+      if (expected === '/' || !sameSheet) {
+        // The top page also needs its own frame policy (F44-AC31).
         await waitForHeader(page)
         expect((await kept(page)).document).toBe(false)
         await mark(page)
@@ -624,10 +635,11 @@ test('F03-AC51, F03-AC67: Given help and terms reached by the router, When compa
       await fromSettings.goto(`${TEST_ORIGIN}/settings`)
       await waitForHeader(fromSettings)
       await mark(fromSettings)
+      const sameSheet = await sharesStylesheet(fromSettings, target)
       await follow(fromSettings, link)
       await expect.poll(() => path(fromSettings), SETTLE).toBe(target)
       const moved = await drawn(fromSettings, selectors)
-      expect((await kept(fromSettings)).document).toBe(true)
+      expect((await kept(fromSettings)).document).toBe(sameSheet)
 
       await fromSettings.reload()
       await waitForHeader(fromSettings)
@@ -659,6 +671,7 @@ test.each([
       )
       await waitForHeader(page)
       await mark(page)
+      const sameSheet = await sharesStylesheet(page, target)
       const href = target
       await page.evaluate((to: string) => {
         document
@@ -667,7 +680,7 @@ test.each([
       }, href)
       await follow(page, '#go')
       await expect.poll(() => path(page), SETTLE).toBe(target)
-      expect((await kept(page)).document).toBe(true)
+      expect((await kept(page)).document).toBe(sameSheet)
       const moved = await drawn(page, selectors)
       const other = await context.newPage()
       await other.goto(`${TEST_ORIGIN}${target}`)
