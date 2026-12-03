@@ -40,7 +40,7 @@ const html = async (path: string) => {
 const covers = (page: string) =>
   [
     ...page.matchAll(
-      /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>([^<]*)<\/span>\s*<img\s+data-cover\s+src="([^"]+)"/g,
+      /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>([^<]*)<\/span>\s*<img\s+data-cover(?:="")?\s+src="([^"]+)"/g,
     ),
   ].map(([, name, src]) => ({ name, src }))
 

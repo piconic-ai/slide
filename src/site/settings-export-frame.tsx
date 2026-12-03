@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { downloadLinks, type DownloadLink } from './download-links'
 import { messages, type Lang } from './i18n'
 import { panelText } from '../publication/panel'
@@ -57,33 +57,36 @@ export type DataExportView = Readonly<{
 const stateLabel = (row: ExportSlideRow, lang: Lang) =>
   row.hiddenByOperator ? text[lang].hidden : panelText[lang].states[row.state]
 
-const slideRow = (row: ExportSlideRow, lang: Lang) =>
-  html`<li class="export-slide">
-    <p class="export-slide-name">${row.name}</p>
-    <p class="export-slide-state">${stateLabel(row, lang)}</p>
-    ${downloadLinks(row.links)}
-  </li>`
+const slideRow = (row: ExportSlideRow, lang: Lang) => (
+  <li class="export-slide">
+    <p class="export-slide-name">{row.name}</p>
+    <p class="export-slide-state">{stateLabel(row, lang)}</p>
+    {downloadLinks(row.links)}
+  </li>
+)
 
 const pager = (view: DataExportView, lang: Lang, url: URL) => {
   if (view.lastPage <= 1) return ''
   const t = text[lang]
-  return html`<nav class="export-pages" aria-label="${t.pages}">
-    ${
-      view.page > 1
-        ? html`<a href="${exportPageHref(url, view.page - 1)}" rel="prev"
-            >${t.previous}</a
-          >`
-        : ''
-    }
-    <span aria-current="page">${t.page(view.page, view.lastPage)}</span>
-    ${
-      view.page < view.lastPage
-        ? html`<a href="${exportPageHref(url, view.page + 1)}" rel="next"
-            >${t.next}</a
-          >`
-        : ''
-    }
-  </nav>`
+  return (
+    <nav class="export-pages" aria-label={t.pages}>
+      {view.page > 1 ? (
+        <a href={exportPageHref(url, view.page - 1)} rel="prev">
+          {t.previous}
+        </a>
+      ) : (
+        ''
+      )}
+      <span aria-current="page">{t.page(view.page, view.lastPage)}</span>
+      {view.page < view.lastPage ? (
+        <a href={exportPageHref(url, view.page + 1)} rel="next">
+          {t.next}
+        </a>
+      ) : (
+        ''
+      )}
+    </nav>
+  )
 }
 
 /**
@@ -98,25 +101,30 @@ export const settingsExportFrame = (
   lang: Lang,
   url: URL,
 ) =>
-  view === null
-    ? ''
-    : html`<section class="panel" id="export">
-        <h2>${headings[lang].heading}</h2>
-        <p>${text[lang].note}</p>
-        <h3>${text[lang].account}</h3>
-        ${downloadLinks(view.account)}
-        <h3>${text[lang].slides}</h3>
-        ${
-          view.slides.length === 0
-            ? html`<p class="field-note">${text[lang].none}</p>`
-            : html`<ul class="export-slides" role="list">
-                  ${view.slides.map((row) => slideRow(row, lang))}
-                </ul>
-                ${pager(view, lang, url)}`
-        }
-        <p>
-          <a class="export-help" href="${EXPORT_AGENT_HELP_PATH}"
-            >${text[lang].agent}</a
-          >
-        </p>
-      </section>`
+  view === null ? (
+    ''
+  ) : (
+    <section class="panel" id="export">
+      <h2>{headings[lang].heading}</h2>
+      <p>{text[lang].note}</p>
+      <h3>{text[lang].account}</h3>
+      {downloadLinks(view.account)}
+      <h3>{text[lang].slides}</h3>
+      {view.slides.length === 0 ? (
+        <p class="field-note">{text[lang].none}</p>
+      ) : (
+        <>
+          {' '}
+          <ul class="export-slides" role="list">
+            {view.slides.map((row) => slideRow(row, lang))}
+          </ul>
+          {pager(view, lang, url)}
+        </>
+      )}
+      <p>
+        <a class="export-help" href={EXPORT_AGENT_HELP_PATH}>
+          {text[lang].agent}
+        </a>
+      </p>
+    </section>
+  )

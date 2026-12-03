@@ -49,7 +49,9 @@ const page = async (path: string, cookie = alice, lang = 'ja') => {
 }
 const hrefs = (html: string, within: string) =>
   [
-    ...html.slice(html.indexOf(within)).matchAll(/href="([^"]+)" download/g),
+    ...html
+      .slice(html.indexOf(within))
+      .matchAll(/href="([^"]+)" data-bf-router="false"/g),
   ].map((m) => m[1])
 
 describe('1 本の管理の「ダウンロード」', () => {

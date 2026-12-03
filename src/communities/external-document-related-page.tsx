@@ -16,8 +16,8 @@ export function externalDocumentRelatedSection(
         <h2>{lang === 'ja' ? '関連スライド' : 'Related slides'}</h2>
       </div>
       <ul class="deck-grid deck-grid-4">
-        {related.decks.map((talk) =>
-          compactDeckCard(compactDeckOf(talk, contentBase)),
+        {related.decks.map((talk, index) =>
+          compactDeckCard(compactDeckOf(talk, contentBase), `related-${index}`),
         )}
         {related.external.map((talk) => externalDocumentCard(talk))}
       </ul>
