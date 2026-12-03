@@ -159,7 +159,7 @@ function communityTabs(
 ) {
   const t = text[lang]
   return (
-    <ProfileTabs label={t.tabs}>
+    <ProfileTabs __instanceId="ProfileTabs_community" label={t.tabs}>
       {COMMUNITY_TABS.map((tab) => (
         <a
           href={communityTabPath(handle, tab)}
