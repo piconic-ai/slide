@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { deckTitles } from './pages'
 import { html } from 'hono/html'
 import type { PanelView } from '../publication/panel'
 import { messages, type Lang } from '../site/i18n'
@@ -106,3 +107,16 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) =>
       {deletionFrame(view.slug, lang)}
     </div>
   )}`
+
+export function deletionMismatchBody(deck: string, lang: Lang) {
+  const t = deckTitles(lang)
+  return (
+    <>
+      <h1>{t.deleteFailedTitle}</h1>
+      <p class="notice-danger">{t.deleteMismatch}</p>
+      <p>
+        <a href={`/my/slides/${deck}`}>{t.backToDeck}</a>
+      </p>
+    </>
+  )
+}

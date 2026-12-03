@@ -14,7 +14,8 @@ test('Given no links, When the list is drawn, Then nothing is drawn', () => {
 test('Given links, When drawn, Then each is a download link in a list, in order', async () => {
   const out = String(await downloadLinks([zip, info]))
   expect(out.match(/<a /g)).toHaveLength(2)
-  expect(out.match(/ download>/g)).toHaveLength(2)
+  expect(out.match(/ data-bf-router="false"/g)).toHaveLength(2)
+  expect(out).not.toMatch(/ download(?:=|>)/)
   expect(out.indexOf(zip.href)).toBeLessThan(out.indexOf(info.href))
   expect(out).toContain('class="download-links"')
 })

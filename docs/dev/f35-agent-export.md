@@ -239,7 +239,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 
 ## ヘルプの記事を書く作業(H2)へ
 
-設定の「データを書き出す」の枠(`src/site/settings-export-frame.ts`)の `EXPORT_AGENT_HELP_PATH`(いまは `/help/agent`)を、ヘルプの記事「AI エージェントで書き出す方法」の URL に差し替える。記事に書けること:
+設定の「データを書き出す」の枠(`src/site/settings-export-frame.tsx`)の `EXPORT_AGENT_HELP_PATH`(いまは `/help/agent`)を、ヘルプの記事「AI エージェントで書き出す方法」の URL に差し替える。記事に書けること:
 
 | 項目 | 内容 |
 | --- | --- |

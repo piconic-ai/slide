@@ -599,7 +599,10 @@ addEventListener('message', (event) => {
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
-  sharePage(path)
+  const shareMenu = document.querySelector('[data-viewer-share-menu]')
+  // Keep a verified report that arrived before the share controls hydrated.
+  if (shareMenu) shareMenu.dataset.reportedPage = String(page)
+  else sharePage(path)
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
@@ -692,6 +695,7 @@ addEventListener('message', (event) => {
 // What the slides told before this script was listening is asked again.
 const newSlidesFrame = unseen()
 function askSlidesPage(root) {
+  if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
   if (main && newSlidesFrame(main))
     main.contentWindow?.postMessage(
@@ -1077,7 +1081,8 @@ for (const bind of [
 ])
   window.slidePage.onMount(bind)
 
-// A compact card uses page images so the cover stays one navigation target.
+// Previously served documents use data-slide-preview. New cards own their
+// pointer handlers in CompactSlideCover and do not emit this attribute.
 let previewCard = null
 let wantedPreview = null
 function clearSlidePreview() {

@@ -1,3 +1,4 @@
+import { NEW_COMMUNITY_PATH } from '../communities/community'
 import { externalDocumentCard } from '../communities/external-document-card'
 import { html } from 'hono/html'
 import type { EventCommunityView } from '../communities/community'
@@ -34,9 +35,6 @@ const text = messages({
     create: 'Create',
   },
 })
-
-/** Where a community is made, with the group's page already filled in. */
-export const NEW_COMMUNITY_PATH = '/communities/new'
 
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
@@ -140,9 +138,10 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           )}
         </header>
         <ul class="deck-grid" aria-label="${t.talks}">
-          ${view.talks.map((talk) =>
+          ${view.talks.map((talk, index) =>
             compactDeckCard(
               compactDeckOf(talk, view.contentBase),
+              `gathering-${index}`,
               talk.removeLink
                 ? html`<a
                     href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', view.path)}"
