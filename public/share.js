@@ -614,6 +614,8 @@ addEventListener('message', (event) => {
   clearTimeout(waiting.get(event.data.id))
   waiting.delete(event.data.id)
 })
+// Already-open article documents use data-article-page; new documents use
+// data-article-jump so old and new assets never handle the same press.
 // A page of these slides shown as an image in the article: pressing it asks
 // the slides above to move to that page, then brings them into view. The
 // request is a message the slides' page script answers (it knows how the tool
@@ -996,7 +998,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)
@@ -1043,6 +1045,8 @@ const newOfflineFrame = unseen()
 function bindOffline(root) {
   const frame = root.querySelector('iframe#deck[data-share]')
   if (!frame || !root.querySelector('[data-offline-shell]')) return
+  // Older viewer documents rely on this entry. The component starts new ones.
+  if (frame.closest('.stage')?.querySelector('[data-viewer-offline]')) return
   if (!newOfflineFrame(frame)) return
   import('/offline-client.js')
     .then((offline) => offline.startViewer(root))
