@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import server from './routes'
+import { anonymousHome } from '../site/home-cache-routes'
 import { takeCoverShot } from '../covers/serve-routes'
 import { serveFacePicture } from '../profile/face-picture-store'
 import { serveStoredFile } from '../preview/stored-file-store'
@@ -32,6 +33,13 @@ export class CoverShots extends WorkerEntrypoint<Env> {
 export class FacePictures extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
     return serveFacePicture(this.env.UPLOADS, request)
+  }
+}
+
+/** Anonymous top HTML is accessible only after the public gateway selects its generation. */
+export class AnonymousHome extends WorkerEntrypoint<Env> {
+  override fetch(request: Request) {
+    return anonymousHome.fetch(request, this.env)
   }
 }
 
