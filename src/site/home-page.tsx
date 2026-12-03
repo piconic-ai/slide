@@ -4,7 +4,7 @@ import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { HomeTabs } from '@/components/HomeTabs'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
+import { serviceHeader } from './service-header'
 import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
 import { HomeDropFrame } from './home-drop-frame'
 import { homeText } from './home-text'
@@ -30,12 +30,8 @@ const homePage = (lang: Lang) => (
     <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     {pageScripts}
-    {/* Without scripts only the initial public cards are interactive. */}
-    <noscript>
-      <style>{'.home-tab-row, .timeline-loading { display: none; }'}</style>
-    </noscript>
     <body>
-      {siteHeader(lang)}
+      {serviceHeader(lang)}
       <main bf-region="page">
         {loginPrompt('follow', 'top', lang)}
         {loginPrompt('follow-community', 'top', lang)}
@@ -46,7 +42,7 @@ const homePage = (lang: Lang) => (
           {raw(HOME_TABS_END)}
         </div>
       </main>
-      {raw(siteFooter(lang, topUrl))}
+      {siteFooter(lang, topUrl)}
       <BfScripts />
     </body>
   </html>

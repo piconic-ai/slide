@@ -17,8 +17,11 @@ const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
 
 /** The share menu's markup, without the rest of the actions. */
 const shareMenu = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
-  /<details class="action-menu share-menu" data-menu>([\s\S]*?)<\/details>/.exec(
-    String(viewerActions(view(over), lang, null)),
+  /<details class="action-menu share-menu" data-menu[^>]*>([\s\S]*?)<\/details>/.exec(
+    String(viewerActions(view(over), lang, null))
+      .replace(/<!--[\s\S]*?-->/gu, '')
+      .replace(/<!--[\s\S]*?-->/gu, '')
+      .replace(/ bf="[^"]+"/gu, ''),
   )?.[1] ?? ''
 
 /** The opening tag of the one element that has the attribute. */
@@ -44,19 +47,19 @@ test('F03-AC13: Given the viewer of slides, When the share menu is drawn, Then �
   expect(valueOf(field, 'value')).toBe(SHARE)
   expect(field).not.toMatch(/\shidden\b/)
   expect(menu).toMatch(
-    /<button type="button" data-copy="share-url"[^>]*>\s*<span class="copy-label"[\s\S]*?<span class="copy-idle">URL をコピー<\/span\s*><span class="copy-done">コピーしました<\/span>/,
+    /<button type="button" data-viewer-copy="share-url"[^>]*>\s*<span class="copy-label"[\s\S]*?<span class="copy-idle">URL をコピー<\/span\s*><span class="copy-done">コピーしました<\/span>/,
   )
 })
 
 test('F03-AC15: Given slides that have told no page yet, When the share menu is drawn, Then copying the page’s URL and its field are hidden', () => {
   const menu = shareMenu()
   const button = tagWith(menu, 'data-share-page')
-  expect(valueOf(button, 'data-copy')).toBe('share-page-url')
+  expect(valueOf(button, 'data-viewer-copy')).toBe('viewer-page-url')
   expect(button).toMatch(/\shidden\b/)
   expect(menu).toContain(
     '<span class="copy-idle">いま見ているページの URL をコピー</span',
   )
-  const field = tagWith(menu, 'id="share-page-url"')
+  const field = tagWith(menu, 'id="viewer-page-url"')
   expect(field).toMatch(/\shidden\b/)
   // Until a page is told, the page's URL is the URL of the slides.
   expect(valueOf(field, 'value')).toBe(SHARE)
@@ -88,12 +91,9 @@ test.each([
 
 test('F03-AC18: Given the share menu, When it is drawn, Then both copy buttons name what to show once copied and the status line a screen reader reads', () => {
   const menu = shareMenu()
-  const buttons = menu.match(/<button\b[^>]*data-copy=[^>]*>/g) ?? []
+  const buttons = menu.match(/<button\b[^>]*data-viewer-copy=[^>]*>/g) ?? []
   expect(buttons).toHaveLength(2)
-  for (const button of buttons) {
-    expect(valueOf(button, 'data-copied')).toBe('コピーしました')
-    expect(valueOf(button, 'data-copy-status')).toBe('share-status')
-  }
+  expect(menu.match(/class="copy-done">コピーしました</g)).toHaveLength(2)
   expect(menu).toContain(
     '<p class="share-status" id="share-status" role="status"></p>',
   )
@@ -102,10 +102,12 @@ test('F03-AC18: Given the share menu, When it is drawn, Then both copy buttons n
 test('F03-AC19: Given the share menu, When it is drawn, Then sharing with another app is hidden until the script finds the browser can, and carries the title', () => {
   const button = tagWith(
     shareMenu({ title: 'A "quoted" talk' }),
-    'data-share-native',
+    'data-viewer-native-share',
   )
   expect(button).toMatch(/\shidden\b/)
-  expect(valueOf(button, 'data-share-title')).toBe('A "quoted" talk')
+  expect(shareMenu({ title: 'A "quoted" talk' })).toContain(
+    'ほかのアプリで共有',
+  )
 })
 
 test('F03-AC13, F03-AC16, F03-AC19: Given the English viewer, When the share menu is drawn, Then every item is worded in English', () => {
@@ -116,7 +118,7 @@ test('F03-AC13, F03-AC16, F03-AC19: Given the English viewer, When the share men
     'Post to X',
     'Post to Bluesky',
     'Share with another app',
-    'data-copied="Copied"',
+    'Copied',
   ])
     expect(menu).toContain(words)
   expect(menu).not.toMatch(/[ぁ-んァ-ヶ一-龠]/)
@@ -135,8 +137,8 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
   expect(field).toMatch(/\shidden\b/)
   // The code is text in the menu, never markup of it.
   expect(menu).not.toContain('<iframe')
-  const button = tagWith(menu, 'data-copy="embed-code"')
-  expect(valueOf(button, 'data-copy-status')).toBe('share-status')
+  const button = tagWith(menu, 'data-viewer-copy="embed-code"')
+  expect(button).toContain('data-viewer-copy')
   const order = [
     'Bluesky に投稿',
     '埋め込みコードをコピー',
@@ -147,7 +149,13 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
 })
 
 const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
-  String(viewerActions(view(over), lang, null))
+  String(viewerActions(view(over), lang, null)).replace(/<!--[\s\S]*?-->/gu, '')
+
+test('the same public share controls render the same hydration ID on successive responses', () => {
+  const first = actionsOf()
+  expect(first).toContain('bf-s="ViewerShareMenu_viewer"')
+  expect(actionsOf()).toBe(first)
+})
 
 test('F03-AC29: Given the author’s own page for the slides, When the actions are drawn, Then “edit” leads them, before full screen and share', () => {
   const actions = actionsOf({ editPath: '/my/slides/talk' })

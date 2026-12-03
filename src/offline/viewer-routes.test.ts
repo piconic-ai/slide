@@ -80,7 +80,9 @@ test('Given a public deck, When its viewer is opened, Then the shell in the page
   expect(shell).toContain('&lt;Talk&gt; &amp; &quot;friends&quot;')
   expect(shell).not.toContain('<Talk>')
   // Nothing of the reader: no cookie, no session, no sign-in.
-  expect(shell).not.toMatch(/slide_owner|csrf|bearer|data-launch|name="token"/i)
+  expect(shell).not.toMatch(
+    /slide_owner|csrf|bearer|data-owner-launch|name="token"/i,
+  )
 })
 
 test('F37-AC14: Given the viewer of a deck that is not public, When it is opened, Then there is no band and no shell', async () => {

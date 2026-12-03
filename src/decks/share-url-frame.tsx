@@ -1,4 +1,6 @@
+/** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
+import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
 import { prefixedField } from '../site/prefixed-field'
 import type { SlugNotice } from './slug-name'
@@ -74,19 +76,19 @@ export const shareUrlFrame = (
   const t = text[lang]
   if (!view.renamable && !view.notice) return ''
   const prefix = urlPrefixOf(view.shareUrl, view.slug)
-  return html`<section class="panel panel-compact" data-deck-frame="share-url">
-    ${
-      view.notice
-        ? html`<p
-            class="${view.notice === 'renamed' ? 'notice-success' : 'notice-danger'}"
-            role="${view.notice === 'renamed' ? 'status' : 'alert'}"
-          >
-            ${t.notices[view.notice]}
-          </p>`
-        : ''
-    }
-    ${view.renamable ? changeForm(view, prefix, t) : ''}
-  </section>`
+  return (
+    <section class="panel panel-compact" data-deck-frame="share-url">
+      {view.notice ? (
+        <p
+          class={view.notice === 'renamed' ? 'notice-success' : 'notice-danger'}
+          role={view.notice === 'renamed' ? 'status' : 'alert'}
+        >
+          {t.notices[view.notice]}
+        </p>
+      ) : null}
+      {view.renamable ? changeForm(view, prefix, t) : null}
+    </section>
+  )
 }
 
 /**
@@ -99,42 +101,47 @@ const changeForm = (
   view: Readonly<{ slug: string; notice: SlugNotice | null }>,
   prefix: string | null,
   t: (typeof text)[Lang],
-) =>
-  html`<details
+) => (
+  <details
     class="url-change"
-    ${view.notice && view.notice !== 'renamed' ? 'open' : ''}
+    open={Boolean(view.notice && view.notice !== 'renamed')}
   >
-    <summary>${t.changeUrl}</summary>
+    <summary>{t.changeUrl}</summary>
     <form
       method="post"
-      action="/my/slides/${view.slug}/slug"
+      action={`/my/slides/${view.slug}/slug`}
       data-url-name-form
     >
       <div class="field">
-        <label for="url-name">${t.urlName}</label>
-        ${nameField(
+        <label for="url-name">{t.urlName}</label>
+        {nameField(
           prefix,
-          html`<input
+          <input
             id="url-name"
             name="slug"
             required
-            maxlength="64"
-            pattern="${SLUG_PATTERN}"
+            maxlength={64}
+            pattern={SLUG_PATTERN}
             autocapitalize="none"
             autocomplete="off"
-            spellcheck="false"
+            spellcheck={false}
             aria-describedby="url-name-note"
-            value="${view.slug}"
-          />`,
+            value={view.slug}
+          />,
         )}
-        <p class="field-note" id="url-name-note">${t.renamableNote}</p>
+        <p class="field-note" id="url-name-note">
+          {t.renamableNote}
+        </p>
       </div>
-      <button class="button-secondary">${t.change}</button>
+      <button class="button-secondary">{t.change}</button>
     </form>
-  </details>`
+  </details>
+)
 
 /** The input of the name, after the start of the URL when that is known. */
-const nameField = (prefix: string | null, control: ReturnType<typeof html>) =>
-  prefix === null
-    ? html`<div class="prefixed-field">${control}</div>`
-    : prefixedField(prefix, control)
+const nameField = (prefix: string | null, control: JSX.Element) =>
+  prefix === null ? (
+    <div class="prefixed-field">{control}</div>
+  ) : (
+    prefixedField(prefix, html`${control}`)
+  )

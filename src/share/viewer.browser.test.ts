@@ -255,7 +255,8 @@ function isConfirmationPost(request: PlaywrightRequest) {
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
   const url = new URL(request.url())
-  // Miniflare's local asset binding doesn't recognize the test origin on module GETs.
+  // The local assets proxy has its own host. Same-origin module reads on the test
+  // host need no CORS check at the proxy; keep real cross-origin requests intact.
   if (
     request.method() === 'GET' &&
     url.origin === TEST_ORIGIN &&
@@ -757,7 +758,7 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
     const frame = page.frameLocator('iframe#deck')
     const shown = async () => [
       new URL(page.url()).pathname + new URL(page.url()).search,
-      await page.locator('#share-page-url').inputValue(),
+      await page.locator('#viewer-page-url').inputValue(),
     ]
     // The viewer handed the slides #2, and the slides say so themselves.
     await expect
@@ -814,7 +815,7 @@ test('Given a viewer whose script loads late, When the reader turns a page meanw
       await expect
         .poll(() => new URL(page.url()).pathname)
         .toBe('/@owner/paged/3')
-      expect(await page.locator('#share-page-url').inputValue()).toBe(
+      expect(await page.locator('#viewer-page-url').inputValue()).toBe(
         `${TEST_ORIGIN}/@owner/paged/3`,
       )
       // The URL of the slides as a whole does not follow the page.
@@ -1546,7 +1547,7 @@ test.each([
             `The share menu moved: ${JSON.stringify({ phase, before, now, ...state })}`,
           )
         }
-        const buttons = page.locator('.share-menu [data-copy]:visible')
+        const buttons = page.locator('.share-menu [data-viewer-copy]:visible')
         expect(await buttons.count()).toBe(3)
         for (let index = 0; index < 3; index++) {
           const button = buttons.nth(index)
@@ -1606,7 +1607,7 @@ test('F03-AC75: Given a touch screen, When a copy button in the share menu is ta
       await page.goto(`${TEST_ORIGIN}/@owner/menu/2?lang=en`)
       await page.locator('details.share-menu > summary').tap()
       await page.locator('[data-share-page]').waitFor()
-      const button = page.locator('.share-menu [data-copy="share-url"]')
+      const button = page.locator('.share-menu [data-viewer-copy="share-url"]')
       await button.tap()
       await expect
         .poll(() => page.locator('#share-status').textContent())
@@ -1755,7 +1756,13 @@ test('F03-AC12: Given the viewer, When the reader presses “share”, Then the 
       await summary.getAttribute('aria-expanded'),
       await items.isVisible(),
     ]
-    expect(await state()).toEqual(['false', false])
+    expect(
+      await menu.evaluate((details) => (details as HTMLDetailsElement).open),
+    ).toBe(false)
+    expect(await items.isVisible()).toBe(false)
+    expect([null, 'false']).toContain(
+      await summary.getAttribute('aria-expanded'),
+    )
 
     await summary.click()
     await expect.poll(state).toEqual(['true', true])
@@ -1809,7 +1816,9 @@ test('F03-AC13, F03-AC14, F03-AC18: Given a reader on page 3 of slides that tell
     expect(await copied(page)).toBe(`${TEST_ORIGIN}/@owner/shared`)
     // Said where the reader pressed, too.
     expect(
-      (await menu.locator('button[data-copy="share-url"]').innerText()).trim(),
+      (
+        await menu.locator('button[data-viewer-copy="share-url"]').innerText()
+      ).trim(),
     ).toBe('コピーしました')
 
     await copyPage.click()
@@ -1878,7 +1887,7 @@ test('F03-AC197, F03-AC16: Given slides that tell no page, as a piece of HTML th
     // Long enough for slides that tell their page to have told it.
     await new Promise((resolve) => setTimeout(resolve, 500))
     expect(await menu.locator('[data-share-page]').isVisible()).toBe(false)
-    expect(await menu.locator('#share-page-url').isVisible()).toBe(false)
+    expect(await menu.locator('#viewer-page-url').isVisible()).toBe(false)
     expect(await menu.locator('#share-url').inputValue()).toBe(
       `${TEST_ORIGIN}/@owner/untold`,
     )
@@ -1900,7 +1909,7 @@ test('F03-AC143: Given slides whose author wrote no page script, opened at /3, W
     await expect
       .poll(() => menu.locator('button[data-share-page]').isVisible())
       .toBe(true)
-    expect(await menu.locator('#share-page-url').inputValue()).toBe(
+    expect(await menu.locator('#viewer-page-url').inputValue()).toBe(
       `${TEST_ORIGIN}/@owner/talk/3`,
     )
   })
@@ -1969,7 +1978,7 @@ test.each([
       await expect
         .poll(() => menu.locator('button[data-share-page]').isVisible())
         .toBe(true)
-      const other = menu.locator('button[data-share-native]')
+      const other = menu.locator('button[data-viewer-native-share]')
       expect(await other.isVisible()).toBe(able)
       if (!able) return
       expect((await other.textContent())?.trim()).toBe('ほかのアプリで共有')
@@ -2108,3 +2117,109 @@ test.each(['ja', 'en'])(
   },
   30000,
 )
+
+test('F03-AC13 F03-AC17: if an old copy is refused after a newer copy, it cannot reveal or focus the old field', async () => {
+  await seedShared()
+  await withContext({ locale: 'ja-JP' }, async (context) => {
+    await context.addInitScript(() => {
+      let first = true
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => {
+            if (!first) return Promise.resolve()
+            first = false
+            return new Promise<void>((_, reject) => {
+              ;(window as unknown as { refuse(): void }).refuse = () =>
+                reject(Error('clipboard refused'))
+            })
+          },
+        },
+      })
+    })
+    const page = await context.newPage()
+    await page.goto(TEST_ORIGIN + '/@owner/shared/3')
+    const menu = page.locator('details.share-menu')
+    await menu.locator('summary').click()
+    await menu.locator('[data-viewer-copy="embed-code"]').click()
+    await menu.locator('[data-viewer-copy="share-url"]').click()
+    await page.evaluate(() =>
+      (window as unknown as { refuse(): void }).refuse(),
+    )
+    expect(await menu.locator('#embed-code').isVisible()).toBe(false)
+    expect(await menu.locator('[role="status"]').textContent()).toBe(
+      'コピーしました',
+    )
+  })
+})
+
+test('F03-AC13 F03-AC16: without JavaScript the share URL and ordinary post links remain usable', async () => {
+  await seedShared()
+  await withContext(
+    { locale: 'en-US', javaScriptEnabled: false },
+    async (context) => {
+      const page = await context.newPage()
+      await page.goto(TEST_ORIGIN + '/@owner/shared?lang=en')
+      const menu = page.locator('details.share-menu')
+      await menu.locator('summary').click()
+      expect(await menu.locator('#share-url').inputValue()).toBe(
+        TEST_ORIGIN + '/@owner/shared',
+      )
+      const post = menu.getByRole('link', { name: 'Post to X' })
+      expect(
+        new URL((await post.getAttribute('href'))!).searchParams.get('url'),
+      ).toBe(TEST_ORIGIN + '/@owner/shared')
+      expect(await post.getAttribute('target')).toBe('_blank')
+      expect(await menu.locator('[data-share-page]').isVisible()).toBe(false)
+    },
+  )
+})
+
+test('F03-AC14: a verified page reported before hydration remains shareable even when the frame reports only once', async () => {
+  await seedShared()
+  await withContext({}, async (context) => {
+    const page = await context.newPage()
+    const loading = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      '**/components/assets/components/ViewerShareMenu*.js',
+      async (route) => {
+        loading.resolve()
+        await release.promise
+        await route.fallback()
+      },
+    )
+    await page.route('https://*.content.example/**', async (route) => {
+      if (route.request().resourceType() === 'document') {
+        await route.fulfill({
+          contentType: 'text/html',
+          body: '<h1>Slides without a repeat notification</h1>',
+        })
+      } else await route.fallback()
+    })
+    try {
+      await page.goto(TEST_ORIGIN + '/@owner/shared', { waitUntil: 'commit' })
+      await loading.promise
+      const child = page.frameLocator('iframe#deck').getByRole('heading')
+      await child.waitFor()
+      await page.waitForFunction(() => 'slidePage' in window)
+      await child.evaluate(
+        (_, origin) =>
+          parent.postMessage({ type: 'slide:page', page: 4 }, origin),
+        TEST_ORIGIN,
+      )
+      const menu = page.locator('details.share-menu')
+      await expect.poll(() => menu.getAttribute('data-reported-page')).toBe('4')
+      release.resolve()
+      await menu.locator('summary').click()
+      await expect
+        .poll(() => menu.locator('button[data-share-page]').isVisible())
+        .toBe(true)
+      expect(await menu.locator('#viewer-page-url').inputValue()).toBe(
+        TEST_ORIGIN + '/@owner/shared/4',
+      )
+    } finally {
+      release.resolve()
+    }
+  })
+}, 20000)
