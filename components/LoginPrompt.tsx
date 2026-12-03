@@ -2,18 +2,20 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { loginPromptSession } from '../src/site/login-prompt-client'
-import type { LoginPromptKind } from '../src/site/login-prompt-text'
+import {
+  loginPromptText,
+  type LoginPromptKind,
+} from '../src/site/login-prompt-text'
+import type { Lang } from '../src/site/i18n'
 
 interface LoginPromptProps {
   kind: LoginPromptKind
   to: string
-  title: string
-  body: string
-  signIn: string
-  closeLabel: string
+  lang: Lang
 }
 
 export function LoginPrompt(props: LoginPromptProps) {
+  const t = loginPromptText[props.lang]
   const [returnTo, setReturn] = createSignal(props.to)
   let dialog: HTMLDialogElement
   let signIn: HTMLAnchorElement
@@ -50,8 +52,10 @@ export function LoginPrompt(props: LoginPromptProps) {
       }}
     >
       <div className="login-prompt-panel">
-        <h2 id={'login-prompt-' + props.kind + '-title'}>{props.title}</h2>
-        <p>{props.body}</p>
+        <h2 id={'login-prompt-' + props.kind + '-title'}>
+          {t[props.kind].title}
+        </h2>
+        <p>{t[props.kind].body}</p>
         <div className="login-prompt-actions">
           <a
             ref={(el: HTMLAnchorElement) => {
@@ -60,7 +64,7 @@ export function LoginPrompt(props: LoginPromptProps) {
             className="button-primary"
             href={'/login?to=' + encodeURIComponent(returnTo())}
           >
-            {props.signIn}
+            {t.continue}
           </a>
           <button
             ref={(el: HTMLButtonElement) => {
@@ -71,7 +75,7 @@ export function LoginPrompt(props: LoginPromptProps) {
             data-login-prompt-close=""
             onClick={() => session?.close()}
           >
-            {props.closeLabel}
+            {t.close}
           </button>
         </div>
       </div>

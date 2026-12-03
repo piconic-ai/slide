@@ -279,3 +279,33 @@ test('F31-AC2: Given a reader returning to the community from a personal profile
     await page.close()
   }
 })
+
+test.each([375, 1280])(
+  'F21-AC46: Given a %ipx profile, When the dialog opens and its module is later unavailable, Then the actions fit and the ordinary follow link still reaches sign-in',
+  async (width) => {
+    const { page, writes } = await open('/@bob')
+    try {
+      await page.setViewportSize({ width, height: 780 })
+      await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+      const panel = page.locator(`${DIALOG} .login-prompt-panel`)
+      await panel.waitFor()
+      const box = await panel.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      await page.route(
+        '**/components/assets/components/LoginPrompt*.js',
+        (route) => route.abort(),
+      )
+      await page.reload()
+      await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+      await expect
+        .poll(() => new URL(page.url()).pathname, SETTLE)
+        .toBe('/follows/new')
+      expect(new URL(page.url()).searchParams.get('slide')).toBe('/@bob')
+      expect(writes).toEqual([])
+    } finally {
+      await page.close()
+    }
+  },
+)
