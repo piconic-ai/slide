@@ -1,4 +1,4 @@
-import { welcomePage } from './welcome-pages'
+import { welcomePage, type WelcomeProblem } from './welcome-pages'
 import { servicePage } from '../site/service-page'
 import { html as markup } from 'hono/html'
 import { eq } from 'drizzle-orm'
@@ -386,7 +386,7 @@ loginRoutes.get('/welcome', async (c) => {
   const paused = (await readSignupPause(c.env.DB)).kind === 'paused'
   return html(
     c,
-    welcomePage(c, langOf(c), {
+    welcomePage(langOf(c), {
       carry,
       ...(paused ? { problem: { paused: true as const } } : {}),
     }),
@@ -414,13 +414,10 @@ loginRoutes.post('/welcome', csrf(), async (c) => {
     ...(checked.kind === 'refused' ? { handle: checked.reason } : {}),
     ...(name.kind === 'refused' ? { name: name.reason } : {}),
   }
-  const show = (
-    shown: Parameters<typeof welcomePage>[2]['problem'],
-    status: number,
-  ) =>
+  const show = (shown: WelcomeProblem, status: number) =>
     html(
       c,
-      welcomePage(c, lang, {
+      welcomePage(lang, {
         carry,
         handle: handleText.slice(0, 80),
         displayName: typedName.slice(0, 200),
