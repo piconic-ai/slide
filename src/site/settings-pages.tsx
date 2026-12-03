@@ -1,10 +1,6 @@
+/** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
 import { accountDeletion, logoutForm } from '../decks/pages'
-import {
-  DELIVERED_KINDS,
-  type NotificationKind,
-} from '../notifications/notification'
-import { notificationsTitle } from '../notifications/pages'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
@@ -34,23 +30,6 @@ const text = messages({
       label: '解除',
       name: (handle: string) => `@${handle} のミュートを解除`,
     },
-    notificationKinds: {
-      cited: '自分のスライドが引用された',
-      followee_published: 'フォローしている人が、スライドを公開した',
-      followed: 'フォローされた',
-      community_published:
-        'フォローしているコミュニティに、新しいスライドが入った',
-    },
-    receiving: '受け取る',
-    notReceiving: '受け取らない',
-    enable: {
-      label: '受け取るようにする',
-      name: (kind: string) => `「${kind}」を受け取るようにする`,
-    },
-    disable: {
-      label: '受け取りを止める',
-      name: (kind: string) => `「${kind}」の受け取りを止める`,
-    },
     language: '言語',
     leave: '退会',
   },
@@ -61,22 +40,6 @@ const text = messages({
     release: {
       label: 'Unmute',
       name: (handle: string) => `Unmute @${handle}`,
-    },
-    notificationKinds: {
-      cited: 'Your slides were cited',
-      followee_published: 'Someone you follow published slides',
-      followed: 'Someone followed you',
-      community_published: 'New slides in communities you follow',
-    },
-    receiving: 'Receiving',
-    notReceiving: 'Not receiving',
-    enable: {
-      label: 'Start receiving',
-      name: (kind: string) => `Start receiving “${kind}” notifications`,
-    },
-    disable: {
-      label: 'Stop receiving',
-      name: (kind: string) => `Stop receiving “${kind}” notifications`,
     },
     language: 'Language',
     leave: 'Leave the service',
@@ -96,7 +59,7 @@ type SettingsOwner = Readonly<{
   profileForm: ProfileFormView
   blocked: readonly { handle: string }[]
   muted: readonly { handle: string }[]
-  optOuts: readonly NotificationKind[]
+  preferences: ReturnType<typeof html>
   agents: AgentSettings
   /** What the person can take out of the service; none shows no such place. */
   dataExport?: DataExportView
@@ -113,41 +76,6 @@ const mutesSection = (owner: SettingsOwner, lang: Lang) => {
       t.release,
       t.noneMuted,
     )}
-  </section>`
-}
-
-const notificationsSection = (owner: SettingsOwner, lang: Lang) => {
-  const t = text[lang]
-  return html`<section class="panel" id="notifications">
-    <h2>${notificationsTitle(lang)}</h2>
-    <ul class="settings-rows" role="list">
-      ${DELIVERED_KINDS.map((kind) => {
-        const optedOut = owner.optOuts.includes(kind)
-        const label = t.notificationKinds[kind]
-        const action = optedOut ? t.enable : t.disable
-        return html`<li>
-          <form method="post" action="/notifications/preferences">
-            <span class="preference-kind">${label}</span>
-            <span class="preference-state">
-              ${optedOut ? t.notReceiving : t.receiving}
-            </span>
-            <input type="hidden" name="kind" value="${kind}" />
-            <input
-              type="hidden"
-              name="receive"
-              value="${optedOut ? '1' : '0'}"
-            />
-            <button
-              class="button-secondary"
-              type="submit"
-              aria-label="${action.name(label)}"
-            >
-              ${action.label}
-            </button>
-          </form>
-        </li>`
-      })}
-    </ul>
   </section>`
 }
 
@@ -191,19 +119,23 @@ const leaveSection = (owner: SettingsOwner, lang: Lang) =>
  * is the page itself, which the language choice reopens.
  */
 export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) =>
-  html`<h1>${text[lang].title}</h1>
-    ${settingsProfileFrame(owner.profileForm, lang)}
-    ${settingsAccountFrame(
-      {
-        handle: owner.handle,
-        email: owner.email,
-        devices: owner.devices,
-        notice: owner.deviceNotice,
-      },
-      lang,
-    )}
-    ${settingsExportFrame(owner.dataExport ?? null, lang, url)}
-    ${settingsAgentFrame(lang, owner.agents)}
-    ${settingsBlocksFrame(owner.blocked, lang)} ${mutesSection(owner, lang)}
-    ${notificationsSection(owner, lang)} ${languageSection(lang, url)}
-    ${leaveSection(owner, lang)}`
+  html`${(
+    <>
+      <h1>{text[lang].title}</h1>
+      {settingsProfileFrame(owner.profileForm, lang)}
+      {settingsAccountFrame(
+        {
+          handle: owner.handle,
+          email: owner.email,
+          devices: owner.devices,
+          notice: owner.deviceNotice,
+        },
+        lang,
+      )}
+      {settingsExportFrame(owner.dataExport ?? null, lang, url)}
+      {settingsAgentFrame(lang, owner.agents)}
+      {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
+      {owner.preferences} {languageSection(lang, url)}
+      {leaveSection(owner, lang)}
+    </>
+  )}`

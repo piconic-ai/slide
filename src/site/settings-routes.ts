@@ -1,10 +1,12 @@
+import { notificationPreferences } from '../notifications/preference-page'
+import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
 import { ownerSession, type Owner } from '../auth/owner-session'
 import { listDeviceSessions } from '../auth/sessions-store'
 import type { DeviceNotice } from './settings-account-frame'
-import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
+import { accountTitles, signInPrompt } from '../decks/pages'
 import { listConnections } from '../mcp/connections-store'
 import { mcpResource } from '../mcp/oauth-metadata'
 import { readHandle } from '../share/store'
@@ -113,7 +115,7 @@ async function settingsPage(
     owner.userId,
     exportWindow(exportPage),
   )
-  return renderPage(
+  return privatePage(
     c,
     settingsTitle(lang),
     settingsBody(
@@ -146,7 +148,7 @@ async function settingsPage(
         },
         blocked,
         muted,
-        optOuts,
+        preferences: notificationPreferences(c, optOuts, lang),
         agents: { mcpUrl: mcpResource(c.env.PUBLIC_ORIGIN), connections },
         dataExport: {
           account: accountDownloadLinks(
@@ -162,14 +164,18 @@ async function settingsPage(
       new URL(c.req.url),
     ),
     status,
-    undefined,
     'narrow',
   )
 }
 
 const signedOutPage = (c: Context<{ Bindings: Env }>) => {
   const lang = langOf(c)
-  return renderPage(c, accountTitles(lang).signInTitle, signInPrompt(lang), 401)
+  return privatePage(
+    c,
+    accountTitles(lang).signInTitle,
+    signInPrompt(lang),
+    401,
+  )
 }
 
 settingsRoutes.get('/settings', async (c) => {
