@@ -97,9 +97,9 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | スライドの管理 | 一覧とドロップ枠 | `deckListBody`・`deckListDropFrame`(`src/decks/deck-list-page.ts`) |
 | 設定 | 全体の並び、プロフィール、ミュート、お知らせ、言語、アカウント、退会 | `settingsBody`(`src/site/settings-pages.tsx`) |
 | 設定 | AI エージェントから置く | `settingsAgentFrame`(`src/site/settings-agent-frame.ts`) |
-| プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/list-pages.ts`) |
-| プロフィール | 切り替え「スライド / フォロー中 / フォロワー」 | `profileTabs`(`src/profile/pages.ts`) |
-| プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.ts`) |
+| プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/profile-page.tsx`) |
+| プロフィール | 切り替え「スライド / コミュニティ / フォロー中 / フォロワー / 引用した / 引用された」 | `profileTabs`(`src/profile/profile-tabs.tsx`) |
+| プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.tsx`) |
 | トップ | ドロップ枠 | `HomeDropFrame`(`src/site/home-drop-frame.tsx`) |
 | トップ | 2 つのタブ(F44。[トップを、1 本のタイムラインにする](../features/f44-home-timeline.md)) | `HomeTabs`(`components/HomeTabs.tsx`)。タブの中身は `HomeTimeline`。「すべて」は最初の HTML の先頭 2 件を残し、2 件目の次から `/api/public/slides` で補う。「フォロー」は初めて選んだとき、ログイン済みなら `/api/home/following-slides` を取得し、訪問者ならログインの案内を出す。「すべて」の途中に `HomeCarousel`(`/api/home/discover`)が入る。API は `src/site/home-timeline-routes.ts`、SQL は `home-timeline-store.ts`、位置と出どころの判断は `home-timeline.ts`(純粋)。カードの切り替え(F44-AC27〜AC30)は、表紙の `<button>` と、同じ場所に重ねる `/embed/@handle/slug?t=compact` の `<iframe>`(`src/site/home-flip.ts` が枠の行き先と、枠に入ったものがスライドかを判断し、`flip-frame.ts` が読み込み後の確認、フォーカス、画面の外に出たことの検知(`IntersectionObserver`)を行う)。開くのは同時に 1 枚で、枠は読み込み後に `#deck` を持つとき(公開されていて、枠に入れられたとき)だけ見せる |
 

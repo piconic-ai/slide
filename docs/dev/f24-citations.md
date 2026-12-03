@@ -105,7 +105,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 | --- | --- |
 | 組、日の順、ページ、ミュート、非表示、停止、公開の停止、カードの数(ローカルの D1) | `src/citations/pair-store.test.ts` |
 | 一覧のページ、タブの数、404、`-2`、ページ、言語、カードの数(ローカルの HTTP・D1) | `src/citations/profile-routes.test.ts` |
-| タブの並びと数、リンク(頭に数を出さないこと) | `src/profile/profile-tabs.pure.test.ts` |
+| タブの並びと数、リンク(頭に数を出さないこと) | `src/profile/profile-tabs.test.ts` |
 | 経路の読み方 | `src/share/profile-path.pure.test.ts` |
 | 予約した名前 | `src/decks/slug-name.pure.test.ts`、`src/decks/slug-rename.test.ts`、`src/uploads/new-slide.test.ts` |
 

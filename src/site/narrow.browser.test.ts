@@ -808,6 +808,103 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
   await page.close()
 }, 20000)
 
+test.each([375, 1280])(
+  'F21-AC9, F21-AC66: Given a direct profile at %ipx, When a reader leaves and returns through the people tabs, Then the styled header, current link and cover fallback remain usable',
+  async (width) => {
+    const page = await settled('/@owner', width, false)
+    try {
+      const tabs = page.getByRole('navigation', {
+        name: 'プロフィールの切り替え',
+      })
+      const css = page.locator('link[data-service-stylesheet]')
+      const stylesheet = await css.getAttribute('href')
+      expect(stylesheet).toMatch(/\/components\/assets\/app\.[a-f\d]+\.css$/)
+      const initial = page.locator('.portrait-initial')
+      await expect.poll(() => initial.innerText()).toMatch(/\S/)
+      await page.route('**/covers/*.jpg', (route) =>
+        route.fulfill({ status: 404, body: '' }),
+      )
+      await page.reload()
+      const firstCover = page.locator('.deck-cover').first()
+      await firstCover.scrollIntoViewIfNeeded()
+      await expect
+        .poll(() =>
+          firstCover
+            .locator('img[data-cover]')
+            .evaluate((image) => image.hasAttribute('hidden')),
+        )
+        .toBe(true)
+      expect(await firstCover.locator('.deck-cover-name').isVisible()).toBe(
+        true,
+      )
+      for (const path of [
+        '/@owner/followers',
+        '/@owner/following',
+        '/@owner',
+      ]) {
+        await tabs.locator(`a[href="${path}"]`).click()
+        await expect
+          .poll(() =>
+            tabs.locator('[aria-current="page"]').getAttribute('href'),
+          )
+          .toBe(path)
+        expect(await css.count()).toBe(1)
+        expect(await css.getAttribute('href')).toBe(stylesheet)
+        expect(
+          await tabs.evaluate((nav) => getComputedStyle(nav).display),
+        ).toBe('flex')
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width)
+        if (path !== '/@owner')
+          expect(await page.locator('.people').isVisible()).toBe(true)
+      }
+      expect(await page.locator('.published .deck-card').count()).toBe(6)
+    } finally {
+      await page.close()
+    }
+  },
+)
+
+test('F21-AC66: Given an older profile document, When the current shared script starts, Then its selected tab remains visible without a component module', async () => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 800 } })
+  try {
+    await page.route(`${TEST_ORIGIN}/legacy-profile`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><style>.profile-tabs{display:flex;width:220px;overflow-x:auto}.profile-tabs a{flex:0 0 160px}</style><nav class="profile-tabs"><a href="#first">First</a><a href="#second">Second</a><a href="#last" aria-current="page">Last</a></nav><script defer src="/share.js"></script>`,
+      }),
+    )
+    await page.route(`${TEST_ORIGIN}/share.js`, async (route) => {
+      const response = await server.fetch(
+        new Request(route.request().url()),
+        env,
+      )
+      await route.fulfill({
+        status: response.status,
+        contentType: 'text/javascript',
+        body: await response.text(),
+      })
+    })
+    await page.goto(`${TEST_ORIGIN}/legacy-profile`)
+    await expect
+      .poll(() =>
+        page.locator('.profile-tabs').evaluate((row) => row.scrollLeft),
+      )
+      .toBeGreaterThan(0)
+    const tab = page.locator('[aria-current="page"]')
+    expect(
+      await tab.evaluate(
+        (link) =>
+          link.getBoundingClientRect().right <=
+          link.parentElement!.getBoundingClientRect().right,
+      ),
+    ).toBe(true)
+  } finally {
+    await page.close()
+  }
+})
+
 test('F31-AC14: Given the communities tab on a 375px screen, When it settles, Then the recent slides of a community stand two by two in two rows, and the page does not run past the screen', async () => {
   const tab = await settled('/@owner/communities', 375, false)
   const cards = await tab.evaluate(() =>
