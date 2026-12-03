@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+export { faceImage } from './face-image'
 import { z } from 'zod'
 import { GRAVATAR_KEEP_SECONDS } from './gravatar'
 
@@ -126,22 +126,6 @@ export function faceCacheControl(
     ? `public, max-age=${Math.min(left, GRAVATAR_KEEP_SECONDS.image)}`
     : FACE_ASKED_AGAIN
 }
-
-/**
- * The picture laid over a person's initial, which every place that shows a
- * face draws the same way. While it loads, and when it cannot be read (a
- * person with no picture answers 404), the initial under it shows:
- * /share.js hides an image that fails, so no broken-image mark appears.
- */
-export const faceImage = (src: string, className = '') =>
-  html`<img
-    data-cover
-    ${className ? html`class="${className}"` : ''}
-    src="${src}"
-    alt=""
-    loading="lazy"
-    referrerpolicy="no-referrer"
-  />`
 
 /**
  * What a list's query reads beside each author to decide their face: the

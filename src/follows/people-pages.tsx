@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { faceImage } from '../profile/face'
 import type { Handle } from '../share/handle'
 import { peoplePath, profilePath, type PeopleList } from '../share/path'
@@ -40,12 +40,12 @@ const text = messages({
  * none. The letter stays under the picture, so it also shows when the
  * picture cannot be read: /share.js hides an image that fails.
  */
-const face = (person: Person) =>
-  html`<span class="person-face" aria-hidden="true"
-    >${initialOf(person.name ?? person.handle)}${
-      person.avatarUrl ? faceImage(person.avatarUrl) : ''
-    }</span
-  >`
+const face = (person: Person) => (
+  <span class="person-face" aria-hidden="true">
+    {initialOf(person.name ?? person.handle)}
+    {person.avatarUrl && faceImage(person.avatarUrl)}
+  </span>
+)
 
 /**
  * One person: the whole row leads to their profile, but for the button
@@ -61,24 +61,25 @@ const personRow = (
   // Only a reader who may follow them is told they follow the reader.
   const followsYou =
     person.followsViewer && (state === 'can-follow' || state === 'following')
-  return html`<li>
-    ${face(person)}
-    <span class="person-names">
-      <a class="person-name" href="${profilePath(person.handle)}"
-        >${person.name ?? `@${person.handle}`}</a
-      >
-      ${
-        // Without a name the handle already stands as one.
-        person.name === null
-          ? ''
-          : html`<span class="person-handle"
-              >@${person.handle}${followsYou ? followsYouBadge(lang) : ''}</span
-            >`
-      }
-      ${person.name === null && followsYou ? followsYouBadge(lang) : ''}
-    </span>
-    ${followForm(state, person.handle, back, lang, true, followsYou)}
-  </li>`
+  return (
+    <li>
+      {face(person)}
+      <span class="person-names">
+        <a class="person-name" href={profilePath(person.handle)}>
+          {person.name ?? `@${person.handle}`}
+        </a>
+        {person.name !== null ? (
+          <span class="person-handle">
+            @{person.handle}
+            {followsYou && followsYouBadge(lang)}
+          </span>
+        ) : (
+          followsYou && followsYouBadge(lang)
+        )}
+      </span>
+      {followForm(state, person.handle, back, lang, true, followsYou)}
+    </li>
+  )
 }
 
 /**
@@ -103,27 +104,29 @@ export function peopleListBody(
   // After a press the reader comes back to the list's first page.
   const back = peoplePath(list.handle, list.list)
   const link = (page: number | null, rel: 'prev' | 'next', label: string) =>
-    page === null
-      ? ''
-      : html`<a rel="${rel}" href="${peoplePath(list.handle, list.list, page)}"
-          >${label}</a
-        >`
-  return html`${
-    list.people.length
-      ? html`<ul class="people-list">
-          ${list.people.map((person) =>
+    page !== null && (
+      <a rel={rel} href={peoplePath(list.handle, list.list, page)}>
+        {label}
+      </a>
+    )
+  return (
+    <>
+      {list.people.length ? (
+        <ul class="people-list">
+          {list.people.map((person) =>
             personRow(person, list.reader, back, lang),
           )}
-        </ul>`
-      : html`<p class="people-none">
-          ${list.total === 0 ? t.none[list.list] : t.pastEnd}
-        </p>`
-  }
-  ${
-    previous === null && next === null
-      ? ''
-      : html`<nav class="people-pages" aria-label="${t.pages}">
-          ${link(previous, 'prev', t.previous)} ${link(next, 'next', t.next)}
-        </nav>`
-  }`
+        </ul>
+      ) : (
+        <p class="people-none">
+          {list.total === 0 ? t.none[list.list] : t.pastEnd}
+        </p>
+      )}
+      {(previous !== null || next !== null) && (
+        <nav class="people-pages" aria-label={t.pages}>
+          {link(previous, 'prev', t.previous)} {link(next, 'next', t.next)}
+        </nav>
+      )}
+    </>
+  )
 }
