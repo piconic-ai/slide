@@ -52,6 +52,12 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
 | /embed/external-talk/:id | 外部資料を埋め込む独立文書。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
 
+### 資料カードの操作
+
+トップ、コミュニティの各回、リンク集、外部資料の関連欄の内部カードは `CompactSlideCover` を使う。マウスの位置に応じ、指しているページ画像だけを読み、離脱・ウィンドウのフォーカス喪失・部品の破棄で表紙に戻る。タッチ・Enter・JavaScript 無効時の行き先は初回 HTML の通常リンクである。外部カードは掲載元が指定した題名・発表者と遅延読込の表紙を表示し、ページ画像を要求しない。`src/site/home-flip.browser.test.ts` と `src/site/home-cover.browser.test.ts` で確認する。
+
+個人プロフィール・コミュニティの「スライド」タブと引用先の一覧には通常サイズの表紙がある。既存の題名、代替表示、作者・公開状態を維持する。旧 HTML の `data-slide-preview` は固定配布の `/share.js` が引き続き処理する。新しい表紙はこの印を出さない。
+
 ## 作者・読者の操作
 
 以下は管理ホストの経路。U12 でフォーム送信・権限エラー・入力値の再表示を、各操作の単位で共通レイアウトに移す。

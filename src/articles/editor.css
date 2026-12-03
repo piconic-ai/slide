@@ -95,3 +95,32 @@ main:has(.article-edit) {
   gap: 12px;
   margin: 16px 0;
 }
+
+/* One row where it fits: the heading, the state and what was saved on the
+   left, the buttons at the right end; the buttons go under on a narrow
+   screen. */
+.article-frame-head {
+  padding-right: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.article-frame-head h2,
+.article-frame-head .status-chip {
+  margin: 0;
+}
+.article-frame-info {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.article-frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+.article-frame-actions form {
+  margin: 0;
+}

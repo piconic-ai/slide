@@ -56,10 +56,7 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(main).toMatch(/<div class="home-list home-tabs"/)
   expect(main).not.toContain('自分のスライド')
   expect(main).toMatch(/<div class="page page-wide home" data-member="no"/)
-  // The initial list stays visible without scripts.
-  expect(page).toMatch(
-    /<noscript>\s*<style>\.home-tab-row, \.timeline-loading \{ display: none; \}<\/style>\s*<\/noscript>/,
-  )
+  expect(page).not.toMatch(/<style[\s>]/)
   // The first scope uses no colour block and no cut-paper shape.
   expect(page).not.toMatch(/class="[^"]*(color-block|block-shape)/)
   for (const gone of ['id="touch"', 'id="learn"', 'id="gather"', 'mock-slide'])

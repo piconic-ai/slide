@@ -1,3 +1,4 @@
+import { componentContent } from '../site/component-content-routes'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
@@ -8,7 +9,7 @@ import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
 import { recordFrom } from '../metrics/record-routes'
 import { contentBaseOf } from '../preview/config'
-import { ERROR_PAGE_POLICY, errorPage } from '../site/error-pages'
+import { errorResponse } from '../site/errors'
 import { langOf } from '../site/lang'
 import { pageShell } from '../site/shell'
 import { gatheringReturnPath, type LinkTarget } from './link-address'
@@ -55,10 +56,7 @@ const countNotFound = (c: C) =>
  */
 function refused(c: C) {
   countNotFound(c)
-  return c.html(errorPage('not_found', langOf(c), switchUrlOf(c, null)), 404, {
-    'Cache-Control': 'no-store',
-    'Content-Security-Policy': ERROR_PAGE_POLICY,
-  })
+  return errorResponse(c, 'not_found', switchUrlOf(c, null))
 }
 
 /** What follows `/link/` as it was sent: `c.req.path` would decode it. */
@@ -132,30 +130,32 @@ async function shownPage(
   }
   return show(c, target, {
     title: linkPageTitle(read.event),
-    body: linkPageBody(
-      {
-        ...read,
-        path: PREFIX + target.rest,
-        talks: [...talks.values()],
-        externalTalks: externalTalks
-          .filter((talk) => !talk.linkedDeckId)
-          .map((talk) => ({
-            ...talk,
-            managedCommunityId: managed.has(talk.communityId)
-              ? talk.communityId
-              : null,
-          })),
-        addTo,
-        community: community
-          ? {
-              ...community,
-              href: communityHref(community.handle),
-              cover: communityCoverOf(community),
-            }
-          : null,
-        contentBase,
-      },
-      lang,
+    body: componentContent(c, () =>
+      linkPageBody(
+        {
+          ...read,
+          path: PREFIX + target.rest,
+          talks: [...talks.values()],
+          externalTalks: externalTalks
+            .filter((talk) => !talk.linkedDeckId)
+            .map((talk) => ({
+              ...talk,
+              managedCommunityId: managed.has(talk.communityId)
+                ? talk.communityId
+                : null,
+            })),
+          addTo,
+          community: community
+            ? {
+                ...community,
+                href: communityHref(community.handle),
+                cover: communityCoverOf(community),
+              }
+            : null,
+          contentBase,
+        },
+        lang,
+      ),
     ),
     status: 200,
     policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}`,
