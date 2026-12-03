@@ -1,7 +1,7 @@
 import type { Lang } from '../site/i18n'
 
 // Changing the renderer also starts a fresh Worker isolate.
-const RENDER_VERSION = 1
+const RENDER_VERSION = 2
 const MAX_ENTRIES = 32
 const MAX_ENTRY_CHARS = 32 * 1024
 const fragments = new Map<string, { body: string; html: string }>()

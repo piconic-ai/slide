@@ -51,7 +51,7 @@ pnpm test src/site/home-timeline-component.test.ts
 | `src/site/narrow` | 44 | 各画面の375px・1280pxでの折り返し、横あふれ、タッチ領域は実寸で確認する。 |
 | `src/site/router` | 24 | Barefoot のカードを待つ箇所は、遷移後の計測を始める条件。履歴、フォーカス、DOM の再利用、CLS はブラウザーで確認する。 |
 | `src/auth/login-layout` | 1 | Hono のアラート表示後、入力欄との位置や余白を測る。 |
-| `src/auth/signup-consent` | 2 | Hono のフォームと `welcome.js` の連携。選択後の有効化、登録中止の遷移と D1 の状態を確認する。 |
+| `src/auth/signup-consent` | 2 | `SignupConsent` の同意チェックで送信ボタンの状態が変わることと、登録中止後の遷移と D1 の状態を確認する。JavaScript 無効時は通常の POST で、未同意時の 400 と入力の再表示、同意後の登録を日本語・英語で確認する。 |
 | `src/profile/profile` | 1 | Hono のフォローフォーム。hover 前後の表示と押せる領域、スクリプト無効時の遷移を確認する。 |
 | `src/profile/picture-auto` | 15 | 初期 HTML はルートテストにもある。画像の縮小・回転、canvas、送信後の実データは実行時に確認する。 |
 | `scripts/preview` | 1 | 固定の HTML と CSP を返し、フレーム内のボタン操作と Chromium による隔離を確認する。実際の配信ルートが返すヘッダーは別途確認する。 |

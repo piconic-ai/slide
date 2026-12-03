@@ -46,11 +46,11 @@ export const deckListDropFrame = (lang: Lang) => (
 
 /** The tag saying whether readers can open a slide now. */
 export const visibilityChip = (isPublic: boolean, lang: Lang) =>
-  isPublic
-    ? html`<span class="status-chip status-public">${text[lang].public}</span>`
-    : html`<span class="status-chip status-draft"
-        >${text[lang].authorOnly}</span
-      >`
+  isPublic ? (
+    <span class="status-chip status-public">{text[lang].public}</span>
+  ) : (
+    <span class="status-chip status-draft">{text[lang].authorOnly}</span>
+  )
 
 /**
  * Where a row's cover and name lead: the slide's viewer, which the author

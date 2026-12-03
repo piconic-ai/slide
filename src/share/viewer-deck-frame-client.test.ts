@@ -1,0 +1,93 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { watchViewerDeck } from './viewer-deck-frame-client'
+
+afterEach(() => vi.unstubAllGlobals())
+
+function viewer(
+  started = true,
+  src = 'https://version.example/',
+  focused = false,
+) {
+  const service = 'https://slide.example'
+  const window = new EventTarget()
+  const body = {}
+  vi.stubGlobal('window', window)
+  vi.stubGlobal('document', { body, activeElement: focused ? {} : body })
+  const assign = vi.fn()
+  vi.stubGlobal('location', { origin: service, assign })
+  let stage: 'deck' | 'service' | 'empty' = started ? 'deck' : 'empty'
+  const replace = vi.fn()
+  const target = {
+    get location() {
+      if (stage === 'deck')
+        throw new DOMException('Cross-origin', 'SecurityError')
+      return {
+        href: stage === 'service' ? service + '/@reader/next' : 'about:blank',
+        replace,
+      }
+    },
+  }
+  const frame = Object.assign(new EventTarget(), {
+    src,
+    isConnected: true,
+    contentWindow: target,
+    focus: vi.fn(),
+    hasAttribute: (key: string) => key === 'src' && Boolean(src),
+  })
+  const stop = watchViewerDeck(frame as unknown as HTMLIFrameElement)
+  const message = (overrides = {}) =>
+    window.dispatchEvent(
+      Object.assign(new Event('message'), {
+        origin: service,
+        source: target,
+        data: { type: 'slide:open', path: '/@reader/next/4' },
+        ...overrides,
+      }),
+    )
+  const place = (next: typeof stage) => {
+    stage = next
+    frame.dispatchEvent(new Event('load'))
+  }
+  return { window, frame, assign, replace, message, place, stop }
+}
+
+test('Given two frames and a reader who focused another control, only the displayed deck can forward its share link', () => {
+  const v = viewer(true, undefined, true)
+  expect(v.frame.focus).not.toHaveBeenCalled()
+  v.place('service')
+  v.message({ source: {} })
+  v.message({ origin: 'https://version.example' })
+  v.message({ data: { type: 'slide:open', path: '/help' } })
+  expect(v.assign).not.toHaveBeenCalled()
+  v.message()
+  expect(v.assign.mock.calls).toEqual([['/@reader/next/4']])
+  v.message()
+  v.message()
+  expect(v.assign).toHaveBeenCalledOnce()
+  expect(v.replace).toHaveBeenCalledOnce()
+})
+
+test('Given the iframe loads after mount, leaving or disposing the viewer prevents the old frame from navigating it', () => {
+  const v = viewer(false)
+  expect(v.frame.focus).toHaveBeenCalledOnce()
+  v.place('deck')
+  v.window.dispatchEvent(new Event('pagehide'))
+  v.place('service')
+  v.message()
+  expect(v.assign).not.toHaveBeenCalled()
+  v.window.dispatchEvent(new Event('pageshow'))
+  expect(v.replace).toHaveBeenCalledWith(v.frame.src)
+  v.place('deck')
+  v.stop()
+  v.message()
+  expect(v.assign).not.toHaveBeenCalled()
+})
+
+test('Given a private frame launched by POST, restoring the view never reuses its form or substitutes a source', () => {
+  const v = viewer(false, '')
+  v.place('service')
+  v.window.dispatchEvent(new Event('pageshow'))
+  v.message()
+  expect(v.replace).not.toHaveBeenCalled()
+  expect(v.assign).not.toHaveBeenCalled()
+})
