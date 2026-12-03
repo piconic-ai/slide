@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { eq } from 'drizzle-orm'
-import { deployments, uploadFiles } from '../db/schema'
+import { decks, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   resetTables,
@@ -347,3 +347,42 @@ test('F44-AC11: Given decks with covers, When the top page draws their cards, Th
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.close()
 }, 20000)
+
+test('F44-AC35: Given one or no public deck and JavaScript disabled, When a reader opens the page, Then only the visible cover is linked and the last unpublication removes it', async () => {
+  const orm = drizzle(db)
+  const original = await orm
+    .select({ id: decks.id, version: decks.public_deployment_id })
+    .from(decks)
+  try {
+    for (const id of ['talk', 'pictured']) {
+      await orm
+        .update(decks)
+        .set({ public_deployment_id: null })
+        .where(eq(decks.id, id))
+      const { page } = await openTopPage(false)
+      try {
+        const covers = page.locator('#home-tab-all-panel a.compact-slide')
+        if (id === 'talk') {
+          expect(await covers.count()).toBe(1)
+          await covers.click()
+          await page.waitForURL(`${TEST_ORIGIN}/@owner/pictured`)
+        } else {
+          expect(await covers.count()).toBe(0)
+          expect(
+            await page
+              .getByText('公開されたスライドは、まだありません。')
+              .isVisible(),
+          ).toBe(true)
+        }
+      } finally {
+        await page.close()
+      }
+    }
+  } finally {
+    for (const row of original)
+      await orm
+        .update(decks)
+        .set({ public_deployment_id: row.version })
+        .where(eq(decks.id, row.id))
+  }
+})

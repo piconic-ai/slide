@@ -101,11 +101,10 @@ export function HomeTimeline(props: HomeTimelineProps) {
       ),
     {},
   )
-  const [shown, setShown] = createSignal<MoreList<TimelineDeck>>(
-    props.initial
-      ? { first: props.initial, added: [], more: false }
-      : NOTHING_YET,
-  )
+  const [shown, setShown] = createSignal<MoreList<TimelineDeck>>({
+    ...NOTHING_YET,
+    first: props.initial,
+  })
   createEffect(() => {
     const came = answer()
     if (came === undefined) return
