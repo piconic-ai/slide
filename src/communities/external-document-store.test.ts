@@ -1,6 +1,7 @@
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { normalizedUrlOf } from '../links/normalize'
+import { externalDocumentPath } from './external-document'
 import { externalDocumentListings } from './external-document-store'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -52,6 +53,14 @@ test('F46-AC44: the same source in two meetings yields both visible placements a
     .set({ hidden_at: 3 })
     .where(eq(externalTalks.title, '2026'))
   expect((await list()).map((row) => row.title)).toEqual(['2025'])
+  const page = () =>
+    server.fetch(new Request(TEST_ORIGIN + externalDocumentPath(url)), env)
+  expect(await (await page()).text()).toContain('<h1>2025</h1>')
+  await drizzle(env.DB)
+    .update(externalTalks)
+    .set({ hidden_at: 4 })
+    .where(eq(externalTalks.title, '2025'))
+  expect((await page()).status).toBe(404)
   expect(
     await externalDocumentListings(env.DB, 'https://unlisted.example/'),
   ).toEqual([])
@@ -79,6 +88,14 @@ test('F46-AC44: opening a registered Docswell URL renders the native frame, attr
   const body = await response.text()
   expect(body).toContain('src="https://www.docswell.com/slide/ABC123/embed"')
   expect(body).toContain('<h1>Docswell talk</h1>')
+  const stylesheet = response.headers.get('X-Service-Stylesheet')
+  expect(stylesheet).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/u)
+  expect(body).toContain('href="' + stylesheet + '"')
+  expect(body).not.toContain('<style')
+  expect(response.headers.get('Cache-Control')).toBe('no-store, no-transform')
+  expect(response.headers.get('Content-Security-Policy')).toContain(
+    "style-src 'self';",
+  )
   expect(body).toContain('Presenter')
   expect(body).toContain('data-x-post="20"')
   expect(response.headers.get('Content-Security-Policy')).toMatch(
