@@ -246,7 +246,7 @@ test('F26-AC17, F26-AC19, F26-AC22: Given pages of the slides, of other public s
     ),
   )
   expect(section.match(/class="article-embed"/g)).toHaveLength(2)
-  expect(section).toContain('data-article-page="3"')
+  expect(section).toContain('data-article-jump="3"')
   expect(section).toContain('Readerさんの『Open deck』5 ページ')
   expect(section).not.toContain('Closed')
 })
