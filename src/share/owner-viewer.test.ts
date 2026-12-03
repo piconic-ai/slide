@@ -70,7 +70,7 @@ async function launchOf(response: Response) {
   return {
     page,
     action: (
-      /<form[^>]*?action="([^"]+)"[^>]*?data-launch/.exec(page)?.[1] ?? ''
+      /<form[^>]*?action="([^"]+)"[^>]*?data-owner-launch/.exec(page)?.[1] ?? ''
     ).replaceAll('&amp;', '&'),
     token: /name="token" value="([^"]+)"/.exec(page)?.[1] ?? '',
   }
@@ -289,7 +289,7 @@ test('F02-AC29: Given a public deck and a newer version, When its author asks fo
   expect(await plain.text()).toContain(`src="${originOf(publicId)}/"`)
   const reader = await (await view(`/@owner/talk?v=${fresh}`)).text()
   expect(reader).toContain(`src="${originOf(publicId)}/"`)
-  expect(reader).not.toContain('data-launch')
+  expect(reader).not.toContain('data-owner-launch')
 })
 
 test('F02-AC31: Given the newer version asked for in the address, When the viewer is made, Then the share URL and the embed code do not carry it', async () => {

@@ -14,7 +14,7 @@
 | `src/links/sanitize.ts` | 純粋 | リンク先と確認の画面に使う、整えた URL(`sanitizedUrlOf`)を作る。記事の中のリンクも使う |
 | `src/links/link-parts.tsx` | 純粋 | 種類の名前(日本語と英語)と、種類のアイコン |
 | `src/links/store.ts` | store | 一覧、追加、外す。上限と持ち主の確認は SQL に含める |
-| `src/decks/links-frame.ts` | 純粋(HTML の部品) | 1 本の管理の「関連リンク」の枠 |
+| `src/decks/links-frame.tsx` | 純粋(HTML の部品) | 1 本の管理の「関連リンク」の枠 |
 | `src/share/viewer-links-frame.tsx` | 純粋(HTML の部品) | viewer の「関連リンク」の節 |
 | `src/share/link-check.ts` | 純粋(HTML の部品) | 押したときに URL を確かめる画面の template と、リンクに付ける印(`data-link-check`)。記事の中のリンクも使う |
 | `src/decks/routes.ts` | routes | `POST /my/slides/:deck/links`、`POST /my/slides/:deck/links/:link/delete` |
