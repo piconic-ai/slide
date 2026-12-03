@@ -21,7 +21,7 @@
 | `src/help/default-catalog.ts` | 純粋 | 生成した一覧から作る実際の目録 |
 | `src/help/numbers.ts` | 純粋 | コードの定数を本文へ差し込む(`helpNumbers`) |
 | `src/help/search.ts` | 純粋 | 語の読み取り、索引、順位、抜き出し |
-| `src/help/links.ts` | 純粋 | 画面から記事へ単独で置くリンク(`helpArticleLink`) |
+| `src/help/links.tsx` | 純粋 | 画面から記事へ単独で置くリンク(`helpArticleLink`) |
 | `src/help/paths.ts` | 純粋 | URL の組み立てと `HELP_BOT_PATH` |
 | `src/help/pages.ts` | pages | 入口、一覧、記事、検索の結果の HTML |
 | `src/help/routes.ts` | routes | 経路と、索引を 1 度だけ作ること |

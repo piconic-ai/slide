@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import {
   frameHelpTarget,
   frameMarkTarget,
@@ -13,9 +13,13 @@ import type { Lang } from '../site/i18n'
  */
 export const frameHelpLink = (place: FramePlace, lang: Lang) => {
   const { href, label } = frameHelpTarget(place, lang)
-  return html`<p class="field-note">
-    <a class="help-link" href="${href}">${label}</a>
-  </p>`
+  return (
+    <p class="field-note">
+      <a class="help-link" href={href}>
+        {label}
+      </a>
+    </p>
+  )
 }
 
 /**
@@ -25,11 +29,9 @@ export const frameHelpLink = (place: FramePlace, lang: Lang) => {
  */
 export const frameHelpMark = (mark: FrameMark, lang: Lang) => {
   const { href, label } = frameMarkTarget(mark, lang)
-  return html`<a
-    class="help-mark"
-    href="${href}"
-    aria-label="${label}"
-    title="${label}"
-    ><span aria-hidden="true">?</span></a
-  >`
+  return (
+    <a class="help-mark" href={href} aria-label={label} title={label}>
+      <span aria-hidden="true">?</span>
+    </a>
+  )
 }
