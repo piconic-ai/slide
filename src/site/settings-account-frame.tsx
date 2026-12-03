@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { DeviceSession } from '../auth/sessions-store'
 import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from './i18n'
@@ -56,51 +56,53 @@ export type AccountView = Readonly<{
   notice: DeviceNotice
 }>
 
-const at = (time: Date, lang: Lang) =>
-  html`<time datetime="${time.toISOString()}"
-    >${dayTimeFormats[lang].format(time)}</time
-  >`
+const at = (time: Date, lang: Lang) => (
+  <time datetime={time.toISOString()}>{dayTimeFormats[lang].format(time)}</time>
+)
 
 const deviceRow = (row: DeviceRow, lang: Lang) => {
   const t = text[lang]
   const name = row.device ?? t.unknownDevice
-  return html`<li class="device-row">
-    <div class="device-row-text">
-      <span class="device-name"
-        >${name}${
-          row.current
-            ? html` <span class="device-current">${t.thisDevice}</span>`
-            : ''
-        }</span
-      >
-      <span class="device-times"
-        >${t.signedInAt} ${at(row.signedInAt, lang)}</span
-      >
-      <span class="device-times"
-        >${t.lastUsedAt} ${at(row.lastUsedAt, lang)}</span
-      >
-    </div>
-    ${
-      row.current
-        ? html`<form method="post" action="/auth/logout">
-            <button
-              class="button-secondary"
-              aria-label="${t.signOutThisDevice}"
-            >
-              ${t.signOutDevice}
-            </button>
-          </form>`
-        : html`<form method="post" action="/auth/logout-device">
-            <input type="hidden" name="session" value="${row.id}" />
-            <button
-              class="button-secondary"
-              aria-label="${t.signOutDeviceName(name)}"
-            >
-              ${t.signOutDevice}
-            </button>
-          </form>`
-    }
-  </li>`
+  return (
+    <li class="device-row">
+      <div class="device-row-text">
+        <span class="device-name">
+          {name}
+          {row.current ? (
+            <>
+              {' '}
+              <span class="device-current">{t.thisDevice}</span>
+            </>
+          ) : (
+            ''
+          )}
+        </span>
+        <span class="device-times">
+          {t.signedInAt} {at(row.signedInAt, lang)}
+        </span>
+        <span class="device-times">
+          {t.lastUsedAt} {at(row.lastUsedAt, lang)}
+        </span>
+      </div>
+      {row.current ? (
+        <form method="post" action="/auth/logout">
+          <button class="button-secondary" aria-label={t.signOutThisDevice}>
+            {t.signOutDevice}
+          </button>
+        </form>
+      ) : (
+        <form method="post" action="/auth/logout-device">
+          <input type="hidden" name="session" value={row.id} />
+          <button
+            class="button-secondary"
+            aria-label={t.signOutDeviceName(name)}
+          >
+            {t.signOutDevice}
+          </button>
+        </form>
+      )}
+    </li>
+  )
 }
 
 const noticeText = (notice: DeviceNotice, lang: Lang) =>
@@ -109,15 +111,23 @@ const noticeText = (notice: DeviceNotice, lang: Lang) =>
 const devicesFact = (account: AccountView, lang: Lang) => {
   const t = text[lang]
   const notice = noticeText(account.notice, lang)
-  return html`<div class="account-devices">
-    <dt>${t.devices}</dt>
-    ${notice ? html`<dd class="field-note" role="status">${notice}</dd>` : ''}
-    <dd>
-      <ul class="device-list" role="list">
-        ${account.devices.map((row) => deviceRow(row, lang))}
-      </ul>
-    </dd>
-  </div>`
+  return (
+    <div class="account-devices">
+      <dt>{t.devices}</dt>
+      {notice ? (
+        <dd class="field-note" role="status">
+          {notice}
+        </dd>
+      ) : (
+        ''
+      )}
+      <dd>
+        <ul class="device-list" role="list">
+          {account.devices.map((row) => deviceRow(row, lang))}
+        </ul>
+      </dd>
+    </div>
+  )
 }
 
 /**
@@ -128,21 +138,23 @@ const devicesFact = (account: AccountView, lang: Lang) => {
  */
 export const settingsAccountFrame = (account: AccountView, lang: Lang) => {
   const t = text[lang]
-  return html`<section class="panel" id="account">
-    <h2>${t.heading}</h2>
-    ${frameHelpLink('settings-account', lang)}
-    <dl class="account-facts">
-      <div>
-        <dt>${t.handle}</dt>
-        <dd>@${account.handle}</dd>
-        <dd class="field-note">${t.handleNote}</dd>
-      </div>
-      <div>
-        <dt>${t.email}</dt>
-        <dd>${account.email}</dd>
-        <dd class="field-note">${t.emailNote}</dd>
-      </div>
-      ${devicesFact(account, lang)}
-    </dl>
-  </section>`
+  return (
+    <section class="panel" id="account">
+      <h2>{t.heading}</h2>
+      {frameHelpLink('settings-account', lang)}
+      <dl class="account-facts">
+        <div>
+          <dt>{t.handle}</dt>
+          <dd>@{account.handle}</dd>
+          <dd class="field-note">{t.handleNote}</dd>
+        </div>
+        <div>
+          <dt>{t.email}</dt>
+          <dd>{account.email}</dd>
+          <dd class="field-note">{t.emailNote}</dd>
+        </div>
+        {devicesFact(account, lang)}
+      </dl>
+    </section>
+  )
 }

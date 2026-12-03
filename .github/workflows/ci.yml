@@ -9,10 +9,10 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the run still going for its older
-# commit. Runs on main are never cancelled: deploys check main's latest run.
+# Supersede older runs of a PR. Each main commit gets its own group so
+# another push cannot displace its pending verification.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
