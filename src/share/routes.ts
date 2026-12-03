@@ -48,14 +48,15 @@ import {
 } from './pages'
 import { currentOwner } from '../auth/owner-middleware'
 import { randomToken } from '../auth/owner-session'
-import { homePagePolicy, renderPage } from '../decks/pages'
+import { homePagePolicy } from '../decks/pages'
+import { servicePage } from '../site/service-page'
+import { PROFILE_DECKS_SHOWN } from './list-pages'
 import {
-  PROFILE_DECKS_SHOWN,
   profileBody,
   profileTitle,
   type ProfileReader,
   type ProfileView,
-} from './list-pages'
+} from './profile-page'
 import {
   countPublicDecks,
   findVisibleAuthor,
@@ -321,25 +322,35 @@ async function showProfile<E extends { Bindings: Env }>(
           : { kind: 'slides', decks, contentBase: base, citedBy: cited.onCards }
   const lang = langOf(c)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
-  return renderPage(
-    c,
-    profileTitle(path.handle, view, lang),
-    profileBody(
-      {
-        handle: path.handle,
-        profile,
-        counts: {
-          slides,
-          ...counts,
-          ...cited.counts,
-        },
-      },
-      view,
-      reader,
-      lang,
+  c.header('Cache-Control', 'no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header(
+    'Content-Security-Policy',
+    homePagePolicy(base).replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
     ),
-    200,
-    homePagePolicy(base),
+  )
+  return c.html(
+    await servicePage(
+      c,
+      profileTitle(path.handle, view, lang),
+      profileBody(
+        {
+          handle: path.handle,
+          profile,
+          counts: {
+            slides,
+            ...counts,
+            ...cited.counts,
+          },
+        },
+        view,
+        reader,
+        lang,
+      ),
+      'wide',
+    ),
   )
 }
 

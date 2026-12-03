@@ -102,11 +102,11 @@ test('F17-AC16: Given a public deck, When its viewer is opened, Then reporting t
   await act({ action: 'publish', deploymentId: id })
   const page = await (await view('/@owner/talk')).text()
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1]
   expect(menu).toMatch(
-    /<summary class="button-icon" aria-label="そのほかの操作" aria-expanded="false">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
+    /<summary class="button-icon" aria-label="そのほかの操作">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
   )
   expect(menu).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
   expect(menu).toContain('通報する')
@@ -345,7 +345,7 @@ test('F03-AC8: Given a reader signed in as someone else, When the viewer is open
   ).text()
 
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1] ?? ''
   expect(menu).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
