@@ -1,4 +1,9 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
+import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
+import { href as stylesheet } from '../../dist/service-css.json'
+import { withInitialSlides } from './home-initial-page'
+import type { ListPage } from './home-more-query'
+import type { DeckAfter } from './home-more'
 import { getCookie } from 'hono/cookie'
 import { OWNER_COOKIE } from '../auth/config'
 import { currentOwner } from '../auth/owner-middleware'
@@ -26,9 +31,6 @@ import type { NoticeVariables } from '../maintenance/notice-middleware'
 import { alternateLinks } from './i18n'
 import { langOf } from './lang'
 
-/** Request headers that let Static Assets answer 304 for the top page. */
-const CONDITIONAL_HEADERS = ['If-None-Match', 'If-Modified-Since'] as const
-
 type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
 
 export const homeRoutes = new Hono<HomeEnv>()
@@ -36,77 +38,90 @@ export const homeRoutes = new Hono<HomeEnv>()
 const VISITOR: HomeViewer = { kind: 'visitor' }
 const MEMBER: HomeViewer = { kind: 'member' }
 
-/**
- * The top page is built ahead of time, one file per language. It is served
- * here rather than straight from Static Assets so it carries the page
- * headers. A visitor who has a session cookie gets it marked as theirs (see
- * home-viewer.ts). Each file has its own ETag, so a page seen in one
- * language is not revalidated as the other.
- */
-homeRoutes.get('/', async (c) => {
-  // A visitor with a session cookie gets the page marked for them, so a body
-  // kept for someone else is never revalidated into theirs.
-  const member = Boolean(getCookie(c, OWNER_COOKIE))
-  const viewer = member ? MEMBER : VISITOR
-  const headers = new Headers()
-  // The band goes into the page on its way out, so a copy the browser kept,
-  // with or without it, must not be revalidated into a 304.
-  if (!member && c.get('noticeShown') !== true)
-    for (const name of CONDITIONAL_HEADERS) {
-      const value = c.req.header(name)
-      if (value) headers.set(name, value)
-    }
-  const asset = await c.env.ASSETS.fetch(
-    new Request(new URL(HOME_ASSET_PATHS[langOf(c)], c.req.url), { headers }),
+async function recentCards(
+  c: Context<HomeEnv>,
+  viewer: string | null,
+  page: ListPage<DeckAfter>,
+) {
+  const decks = await listPublicDecks(c.env.DB, { ...page, viewer })
+  const cited = await readCitedCounts(
+    c.env.DB,
+    decks.map((deck) => deck.handle),
+    viewer,
   )
-  if (asset.status !== 200 && asset.status !== 304)
+  const base = contentBaseOf(c.env)
+  return decks.map((deck) =>
+    toRecentDeck(deck, base, cited.get(citedKey(deck.handle, deck.slug))),
+  )
+}
+
+/** A validator identifies the built shell and the cards visible to this visitor. */
+async function homeValidator(
+  asset: string,
+  cards: Awaited<ReturnType<typeof recentCards>>,
+) {
+  const bytes = new TextEncoder().encode(JSON.stringify([asset, cards]))
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+homeRoutes.get('/', async (c) => {
+  const member = Boolean(getCookie(c, OWNER_COOKIE))
+  const lang = langOf(c)
+  const [asset, owner] = await Promise.all([
+    c.env.ASSETS.fetch(new Request(new URL(HOME_ASSET_PATHS[lang], c.req.url))),
+    member ? currentOwner(c, { allowSuspended: true }) : null,
+  ])
+  if (asset.status !== 200)
     throw new Error(`top page asset answered ${asset.status}`)
-  const response = member
-    ? new Response(markViewer(await asset.text(), viewer), asset)
-    : new Response(asset.body, asset)
-  if (member)
-    for (const name of ['Content-Length', 'Content-Encoding', 'ETag'])
-      response.headers.delete(name)
-  response.headers.set(
+  const [shell, cards] = await Promise.all([
+    asset.text(),
+    recentCards(c, owner?.userId ?? null, { limit: 2, after: null }),
+  ])
+  const headers = new Headers(asset.headers)
+  for (const name of [
+    'Content-Length',
+    'Content-Encoding',
+    'Last-Modified',
+    'ETag',
+  ])
+    headers.delete(name)
+  headers.set(
     'Content-Security-Policy',
     topPagePolicy(contentBaseOf(c.env), new URL(c.req.url).origin),
   )
-  // A page marked for a visitor is for that visitor alone.
-  response.headers.set(
-    'Cache-Control',
-    member ? 'private, no-cache' : 'no-cache',
+  headers.set('Cache-Control', member ? 'private, no-store' : 'no-cache')
+  headers.set('Referrer-Policy', 'no-referrer')
+  headers.set('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
+  headers.set('X-Service-Stylesheet', stylesheet)
+  c.set('serviceStylesheet', true)
+  if (!member && c.get('noticeShown') !== true) {
+    const tag = await homeValidator(asset.headers.get('ETag') ?? shell, cards)
+    headers.set('ETag', weakEtag(tag))
+    if (matchesIfNoneMatch(c.req.header('If-None-Match'), tag))
+      return new Response(null, { status: 304, headers })
+  }
+  return new Response(
+    withInitialSlides(
+      markViewer(shell, member ? MEMBER : VISITOR),
+      c,
+      lang,
+      cards,
+    ),
+    { headers },
   )
-  response.headers.set('Referrer-Policy', 'no-referrer')
-  response.headers.set(
-    'Link',
-    alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)),
-  )
-  return response
 })
 
-/** The recent public decks the top page fetches after it loads. */
+/** The recent public slides requested by the hydrated timeline. */
 homeRoutes.get('/api/public/slides', async (c) => {
   const page = parseDeckPage(c.req.query(), RECENT_DECKS_SHOWN)
   if (!page) return c.json({ error: 'bad page' }, 400)
   const owner = await currentOwner(c, { allowSuspended: true })
-  const decks = await listPublicDecks(c.env.DB, {
-    limit: page.limit,
-    viewer: owner?.userId ?? null,
-    after: page.after,
-  })
   c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
-  const base = contentBaseOf(c.env)
-  const citedBy = await readCitedCounts(
-    c.env.DB,
-    decks.map((deck) => deck.handle),
-    owner?.userId ?? null,
-  )
-  return c.json(
-    decks.map((deck) =>
-      toRecentDeck(deck, base, citedBy.get(citedKey(deck.handle, deck.slug))),
-    ),
-  )
+  return c.json(await recentCards(c, owner?.userId ?? null, page))
 })
 
 /**
@@ -128,8 +143,7 @@ homeRoutes.get('/api/public/communities', async (c) => {
 
 /**
  * What the top page shows a signed-in visitor: the new slides of the people
- * they follow. The page is a static file, so it
- * asks after it loads. The answer is one person's, and no cache keeps it;
+ * they follow. It asks after the page loads. The answer is personal;
  * a request without a session is answered with nothing.
  */
 homeRoutes.get('/api/home', async (c) => {

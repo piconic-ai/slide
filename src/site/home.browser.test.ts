@@ -176,6 +176,9 @@ test('F44-AC10: Given ten public decks, When the list is viewed at desktop and p
     )
   const { page } = await openTop()
   await page.locator('.timeline-list:not(.timeline-loading)').waitFor()
+  await expect
+    .poll(() => page.locator('#home-tab-all-panel .timeline-card').count())
+    .toBe(10)
   for (const { width, columns } of [
     { width: 1280, columns: 2 },
     // F44-AC10: one across on a narrow screen.
