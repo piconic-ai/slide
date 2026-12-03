@@ -55,6 +55,8 @@ async function openEdit(): Promise<Page> {
       ...(await request.allHeaders()),
       cookie,
     }
+    // Miniflare's asset binding rejects the synthetic origin on module GETs.
+    delete headers.origin
     if (request.method() === 'POST') headers.origin = TEST_ORIGIN
     const body = request.postDataBuffer()
     const response = await server.fetch(
@@ -126,6 +128,62 @@ test('F30-AC30: Given a picture chosen as the logo, When the page sends it, Then
   await page.close()
 }, 20000)
 
+test('F30-AC29, F30-AC30: Given an image still being decoded, When a different file is chosen and refused, Then the earlier file is not uploaded', async () => {
+  const page = await openEdit()
+  await page.evaluate(() => {
+    window.createImageBitmap = new Proxy(window.createImageBitmap, {
+      async apply(decode, receiver, args) {
+        document.documentElement.dataset.decode = 'waiting'
+        await new Promise<void>((done) =>
+          window.addEventListener('release-decode', () => done(), {
+            once: true,
+          }),
+        )
+        return Reflect.apply(decode, receiver, args)
+      },
+    })
+    const encode = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      encode.call(
+        this,
+        (blob) => {
+          callback(blob)
+          setTimeout(() => {
+            document.documentElement.dataset.decode = 'finished'
+          }, 0)
+        },
+        type,
+        quality,
+      )
+    }
+    document.addEventListener('submit', (event) => {
+      if ((event.target as HTMLFormElement).id === 'community-logo-form') {
+        document.documentElement.dataset.upload = 'sent'
+        event.preventDefault()
+      }
+    })
+  })
+  await pick(page, 'logo').setInputFiles({
+    name: 'earlier.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png(10, 10)),
+  })
+  await page.locator('html[data-decode="waiting"]').waitFor()
+  await pick(page, 'logo').setInputFiles({
+    name: 'later.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not a picture'),
+  })
+  await page.locator('#community-logo-error:visible').waitFor()
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('release-decode'))
+  })
+  await page.locator('html[data-decode="finished"]').waitFor()
+  expect(await page.locator('html').getAttribute('data-upload')).toBeNull()
+  expect((await stored())?.logo_at).toBeNull()
+  await page.close()
+})
+
 test.each([
   [
     'text named .png that says it is a PNG',
@@ -182,29 +240,42 @@ test('F30-AC32: Given the deletion at the bottom of the editing page, When the h
   await page.close()
 }, 20000)
 
-/** The colors the logo's initial and the default cover are drawn in now. */
-const shownColors = (page: Page) =>
-  page.evaluate(() => {
-    const logo = document.querySelector<HTMLElement>(
-      '[data-color-shown] .community-logo',
-    )
-    const squares = [
-      ...document.querySelectorAll<HTMLElement>(
-        '.community-cover-preview .cover-pattern span',
-      ),
-    ]
-    return {
-      logo: logo?.style.background,
-      letter: logo?.style.color,
-      squares: [
-        ...new Set(
-          squares.map((square) =>
-            square.style.background.replace(/-(light|dark)\)$/u, ')'),
-          ),
-        ),
-      ],
-    }
-  })
+/** Compare computed paint with the design tokens, including all three cover shades. */
+const paintsWith = (page: Page, color: string, tone: string) =>
+  page.evaluate(
+    ({ color, tone }) => {
+      const section = document.querySelector('.community-appearance')!
+      const logo = section.querySelector('.community-logo')!
+      const tiles = [...section.querySelectorAll('.cover-pattern span')]
+      const tokens = getComputedStyle(document.documentElement)
+      const canvas = document.createElement('canvas').getContext('2d')!
+      const hex = (css: string) => {
+        canvas.fillStyle = css
+        return canvas.fillStyle
+      }
+      const token = (name: string) =>
+        hex(tokens.getPropertyValue('--' + name).trim())
+      const expectedShades = ['', '-light', '-dark'].map((suffix) =>
+        token('community-' + color + suffix),
+      )
+      return {
+        logo:
+          hex(getComputedStyle(logo).backgroundColor) ===
+          token('community-' + color),
+        letter: hex(getComputedStyle(logo).color) === token(tone),
+        shades:
+          [
+            ...new Set(
+              tiles.map((tile) => hex(getComputedStyle(tile).backgroundColor)),
+            ),
+          ]
+            .sort()
+            .join() === expectedShades.sort().join(),
+        inline: section.querySelectorAll('[style]').length,
+      }
+    },
+    { color, tone },
+  )
 
 test('F30-AC51: F30-AC45: Given the color swatches, When an arrow key moves from red, Then the logo and the default cover turn orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
   const page = await openEdit()
@@ -215,21 +286,50 @@ test('F30-AC51: F30-AC45: Given the color swatches, When an arrow key moves from
     expect(box?.width, name).toBeGreaterThanOrEqual(44)
     expect(box?.height, name).toBeGreaterThanOrEqual(44)
   }
-  expect(await shownColors(page)).toEqual({
-    logo: 'var(--community-red)',
-    letter: 'var(--background)',
-    squares: ['var(--community-red)'],
+  expect(await paintsWith(page, 'red', 'background')).toEqual({
+    logo: true,
+    letter: true,
+    shades: true,
+    inline: 0,
   })
   await red.focus()
   await page.keyboard.press('ArrowRight')
   expect(await page.getByRole('radio', { name: '橙' }).isChecked()).toBe(true)
-  expect(await shownColors(page)).toEqual({
-    logo: 'var(--community-orange)',
-    letter: 'var(--foreground)',
-    squares: ['var(--community-orange)'],
+  expect(await paintsWith(page, 'orange', 'foreground')).toEqual({
+    logo: true,
+    letter: true,
+    shades: true,
+    inline: 0,
   })
   expect((await stored())?.color).toBe('red')
   await page.getByRole('button', { name: '保存する' }).last().click()
   await expect.poll(async () => (await stored())?.color).toBe('orange')
   await page.close()
 }, 20000)
+
+test.each([1280, 375])(
+  'F30-AC69: Given the edit page at %ipx, When the admin leaves and reopens it, Then the controls work and the layout fits',
+  async (width) => {
+    const page = await openEdit()
+    await page.setViewportSize({ width, height: 900 })
+    await page.getByRole('radio', { name: '橙' }).check()
+    await page.locator('fieldset.community-colors').scrollIntoViewIfNeeded()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true)
+    await page.locator('a[href="/@kanagawapm"]').first().click()
+    await page.waitForURL('**/@kanagawapm')
+    await page.locator('a[href="/@kanagawapm/edit"]').first().click()
+    await page.waitForURL('**/@kanagawapm/edit')
+    const field = page.locator('#community-delete-confirm')
+    const button = page.locator('.community-delete button')
+    await field.fill('wrong')
+    expect(await button.isDisabled()).toBe(true)
+    await field.fill('kanagawapm')
+    await expect.poll(() => button.isEnabled()).toBe(true)
+    expect(await page.getByRole('radio').count()).toBe(5)
+    await page.close()
+  },
+)

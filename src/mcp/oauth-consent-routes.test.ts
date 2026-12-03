@@ -1,3 +1,6 @@
+import { once } from 'node:events'
+import { createServer, type Server } from 'node:http'
+import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
@@ -72,7 +75,7 @@ test('F23-AC46: Given a signed-in author, When an agent’s authorization reques
   const shown = decodeHTML(page)
   expect(shown).toContain('<h1>エージェントとの接続を許可しますか</h1>')
   expect(shown).toMatch(
-    /エージェントが名乗っている名前<br \/>\s*<strong><b>Agent<\/b> & co<\/strong>/,
+    /エージェントが名乗っている名前\s*<br\s*\/?>(?:\s*)<strong><b>Agent<\/b> & co<\/strong>/,
   )
   expect(shown).toContain('slide.community は確かめていません')
   expect(page).not.toContain('<b>Agent</b>')
@@ -82,7 +85,7 @@ test('F23-AC46: Given a signed-in author, When an agent’s authorization reques
   // F36-AC44: the page leads to the article on what an agent can do.
   expect(page).toContain('href="/help/agent/capabilities"')
   expect(shown).toMatch(
-    /許可したあとの戻り先<br \/>\s*<strong>127\.0\.0\.1:3334<\/strong>/,
+    /許可したあとの戻り先\s*<br\s*\/?>(?:\s*)<strong>127\.0\.0\.1:3334<\/strong>/,
   )
   expect(shown).toContain('このコンピューターで動いているアプリ')
   expect(shown).toContain('@alice としてログイン中です。')
@@ -404,4 +407,87 @@ test.each([
     )
     expect((await guide.text()).replace(/\s+/gu, ' ')).toContain(permission)
   },
+)
+
+async function listenOnLoopback(http: Server) {
+  http.listen(0, '127.0.0.1')
+  await once(http, 'listening')
+  const address = http.address()
+  if (!address || typeof address === 'string')
+    throw new Error('Missing TCP address')
+  return 'http://127.0.0.1:' + address.port
+}
+
+test.each([
+  ['ja', 'deny'],
+  ['en', 'allow'],
+] as const)(
+  'Given the %s consent form without JavaScript, a native %s response reaches the registered callback',
+  async (lang, decision) => {
+    const http = createServer(async (incoming, outgoing) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of incoming) chunks.push(chunk as Buffer)
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(incoming.headers))
+        if (typeof value === 'string' && name !== 'host')
+          headers.set(name, value)
+      headers.set('cookie', alice)
+      const response = await server.fetch(
+        new Request(new URL(incoming.url ?? '/', TEST_ORIGIN), {
+          method: incoming.method,
+          headers,
+          body: incoming.method === 'POST' ? Buffer.concat(chunks) : undefined,
+          redirect: 'manual',
+        }),
+        env,
+      )
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers))
+      outgoing.end(Buffer.from(await response.arrayBuffer()))
+    })
+    const callback = createServer((_incoming, outgoing) =>
+      outgoing.end('Callback'),
+    )
+    const browser = await openTestBrowser()
+    try {
+      const origin = await listenOnLoopback(http)
+      const callbackOrigin = await listenOnLoopback(callback)
+      const redirectUri = callbackOrigin + '/callback'
+      const id = await registerClient(env, 'Local browser test agent', [
+        redirectUri,
+      ])
+      const query = await authorizationFields(id, {
+        redirect_uri: redirectUri,
+        lang,
+      })
+      const page = await browser.newPage({
+        javaScriptEnabled: false,
+        locale: lang,
+      })
+      await page.goto(origin + '/oauth/authorize?' + new URLSearchParams(query))
+      const posted = page.waitForResponse(
+        (response) => response.request().method() === 'POST',
+      )
+      await page.locator('button[value="' + decision + '"]').click()
+      const response = await posted
+      expect(response.status()).toBe(303)
+      await page.waitForURL((url) => url.origin === callbackOrigin)
+      const answer = new URL(page.url())
+      expect(answer.pathname).toBe('/callback')
+      expect(answer.searchParams.get('state')).toBe(fields.state)
+      expect(answer.searchParams.has('code')).toBe(decision === 'allow')
+      expect(answer.searchParams.get('error')).toBe(
+        decision === 'deny' ? 'access_denied' : null,
+      )
+      expect(await db.select().from(mcpCodes)).toHaveLength(
+        decision === 'allow' ? 1 : 0,
+      )
+    } finally {
+      await browser.close()
+      for (const listener of [callback, http]) {
+        listener.closeAllConnections()
+        await new Promise<void>((resolve) => listener.close(() => resolve()))
+      }
+    }
+  },
+  30000,
 )
