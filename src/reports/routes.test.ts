@@ -69,6 +69,30 @@ const post = (
     env,
   )
 
+test('Given a reader opening or posting a report, When the page, error or receipt is returned, Then each uses the private styled form layout', async () => {
+  for (const [response, status, frames] of [
+    [await open(formPath), 200, true],
+    [await post({ slide, reason: 'other' }), 400, true],
+    [await open(formPath, ''), 401, false],
+    [await open(receivedPath), 200, false],
+  ] as const) {
+    expect(response.status).toBe(status)
+    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(
+      response.headers
+        .get('Content-Security-Policy')
+        ?.includes("frame-src 'self'"),
+    ).toBe(frames)
+    const page = await response.text()
+    expect(page).toContain('data-service-stylesheet')
+    expect(page).toContain('page-narrow')
+    expect(page).not.toContain('<style>')
+  }
+  const redirect = await post({ slide, reason: 'rights' })
+  expect(redirect.status).toBe(303)
+  expect(redirect.headers.get('Cache-Control')).toContain('private, no-store')
+})
+
 test.each(['nuisance', 'rights', 'other'])(
   'F17-AC16: Given a public deck and reason %s, When a reader reports it, Then its current deployment and share path are saved',
   async (reason) => {
@@ -163,7 +187,7 @@ test('F17-AC16: Given markup in invalid form details, When the form is shown aga
   const page = await response.text()
   expect(page).not.toContain(note)
   expect(page).toContain(
-    '<textarea class="text-input" name="note" maxlength="500" rows="5">&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>',
+    '<textarea class="text-input" name="note" maxlength="500" rows="5">\n&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>',
   )
   expect(await db.select().from(reports)).toEqual([])
 })

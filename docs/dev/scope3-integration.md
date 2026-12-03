@@ -61,7 +61,7 @@
 | `src/mail/mail-client.ts` | `api.cloudflare.com`(Email Sending) | 既存 |
 | `src/profile/gravatar-client.ts` | Gravatar(プロフィール画像) | 第二スコープ |
 | `src/feeds/luma-client.ts` | `api.luma.com/ics/get` だけ(D-67) | 第三スコープ(作業 L) |
-| `src/uploads/status-page.ts` | 同じ origin の `/api/uploads/...`(作者のブラウザで動く script) | 既存 |
+| `components/UploadReceipt.tsx` | 同じ origin の `/api/uploads/...`(作者のブラウザで動く script) | 既存 |
 
 関連リンク、紐づけ用リンク、OGP、connpass への通信はない。指示書の想定(Turnstile、メール、Luma)のほかに、第二スコープからの Gravatar がある。
 
@@ -86,7 +86,7 @@
 
 ## 文言
 
-第三スコープで足した画面の文言は、どれも `messages()` で日本語と英語を持つ(英語の辞書のキーの欠けは型検査で落ちる)。辞書を使わないのは、`lang` で分ける `src/links/link-heading.ts`(点検のときは `src/events/event-name.ts`)と、運営の画面(`src/communities/operator-page.ts`、`src/feeds/operator-page.ts`、`src/operator/pages.ts`)である。運営の画面は第二スコープから日本語だけで、それに合わせている。
+第三スコープで足した画面の文言は、どれも `messages()` で日本語と英語を持つ(英語の辞書のキーの欠けは型検査で落ちる)。辞書を使わないのは、`lang` で分ける `src/links/link-heading.ts`(点検のときは `src/events/event-name.ts`)と、運営の画面(`src/communities/operator-page.tsx`、`src/feeds/operator-page.tsx`、`src/operator/pages.ts`)である。運営の画面は第二スコープから日本語だけで、それに合わせている。
 
 新しい画面と変わった画面(コミュニティを作る・見る・編集する、イベントのページ、ブロックの確認、プロフィールの「コミュニティ」のタブ、イベントの行のある viewer、フォローしているコミュニティの新着、設定、`/help/bot`)を英語で開いて日本語が残らないこと、日本語で開いて日本語で出ることを、`src/app/scope3-routes.test.ts` で確かめる。
 

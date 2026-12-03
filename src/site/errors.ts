@@ -1,27 +1,36 @@
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import {
-  ERROR_PAGE_POLICY,
   errorJson,
-  errorPage,
+  errorContent,
   errorStatus,
   loggedPath,
   type ErrorKind,
 } from './error-pages'
 import { langOf } from './lang'
+import { servicePage } from './service-page'
+import { SERVICE_PAGE_POLICY } from './shell'
 
-function respond(c: Context, kind: ErrorKind) {
+export async function errorResponse(
+  c: Context,
+  kind: ErrorKind,
+  languageSwitchUrl?: URL,
+) {
   const status = errorStatus(kind)
   const common = { 'Cache-Control': 'no-store' }
   if (c.req.path.startsWith('/api/'))
     return c.json(errorJson(kind), status, common)
-  return c.html(errorPage(kind, langOf(c), new URL(c.req.url)), status, {
+  const { title, body } = errorContent(kind, langOf(c))
+  const page = await servicePage(c, title, body, 'narrow', {
+    languageSwitchUrl,
+  })
+  return c.html(page, status, {
     ...common,
-    'Content-Security-Policy': ERROR_PAGE_POLICY,
+    'Content-Security-Policy': SERVICE_PAGE_POLICY,
   })
 }
 
-export const notFound: NotFoundHandler = (c) => respond(c, 'not_found')
+export const notFound: NotFoundHandler = (c) => errorResponse(c, 'not_found')
 
 /**
  * Deliberate HTTP errors keep their own response, with headers set before the
@@ -45,5 +54,5 @@ export const onError: ErrorHandler = (error, c) => {
         : {}),
     }),
   )
-  return respond(c, 'server_error')
+  return errorResponse(c, 'server_error')
 }

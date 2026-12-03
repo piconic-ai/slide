@@ -289,6 +289,10 @@ export const viewerStyle = html`<style>
   .viewer-actions button[hidden] {
     display: none;
   }
+  /* The copy label changes in place. Pressing its row keeps the same bounds. */
+  .share-menu button:is([data-copy], [data-viewer-copy]):active {
+    transform: none;
+  }
   /* Read out, not shown: the pressed button already says it. */
   .action-menu .share-status {
     position: absolute;
@@ -314,6 +318,13 @@ export const viewerStyle = html`<style>
     margin-left: auto;
     font-weight: 600;
     text-decoration: underline;
+  }
+  .viewer-lists-anchor {
+    display: block;
+    grid-area: cites;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
   }
   [data-reader-lists]:empty {
     display: none;
@@ -485,6 +496,10 @@ export const viewerStyle = html`<style>
      * No side: the same left column, with the author under the title. The
      * title row spans both columns, so the actions sit at the right edge.
      */
+    .viewer-layout[data-side='false'] .viewer-lists-anchor {
+      grid-area: author;
+      align-self: end;
+    }
     .viewer-layout[data-side='false'] {
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
       grid-template-areas:

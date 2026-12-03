@@ -17,7 +17,7 @@ import { routeOfHost } from '../preview/origin'
 import { privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
 import { deckUploadsApi, uploadsApi } from '../uploads/api'
-import { statusPage } from '../uploads/status-page'
+import { uploadReceiptPage } from '../uploads/status-page'
 import { helpRoutes } from '../help/routes'
 import {
   LEGAL_PAGE_POLICY,
@@ -32,6 +32,7 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
+import { viewerListsRoutes } from '../share/viewer-lists-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
 import { eventRoutes } from '../events/routes'
@@ -69,9 +70,6 @@ import {
   robotsTxt,
   siteHeaders,
 } from '../site/middleware'
-import { siteFooter } from '../site/footer'
-import { siteHeader } from '../site/header'
-import { pageStyle } from '../site/page-style'
 import { langMiddleware, langOf } from '../site/lang'
 import { rateLimit, withinLimit } from '../site/rate-limit'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
@@ -187,6 +185,7 @@ app.route('/mutes', muteForms)
 app.route('/blocks', blockForms)
 app.route('/follows', followForms)
 app.route('/notifications', notificationRoutes)
+app.route('/api/viewer-lists', viewerListsRoutes)
 app.route('/api/slides', deckApi)
 app.route('/api/slides', deckUploadsApi)
 app.route('/api/slides', publicationApi)
@@ -214,23 +213,7 @@ app.route('/', exportRoutes)
 app.route('/', embedRoutes)
 app.route('/', mcpRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
-app.get('/uploads/:id', async (c) => {
-  c.header('Cache-Control', 'no-store')
-  c.header('Referrer-Policy', 'no-referrer')
-  const lang = langOf(c)
-  const [style, header, footer] = await Promise.all([
-    pageStyle,
-    siteHeader(lang),
-    siteFooter(lang, new URL(c.req.url)),
-  ])
-  return c.html(
-    statusPage(lang, {
-      style: String(style),
-      header: `<script src="/share.js" defer></script>${header}`,
-      footer: String(footer),
-    }),
-  )
-})
+app.get('/uploads/:id', (c) => uploadReceiptPage(c, c.req.param('id')))
 
 /**
  * The service's own static files exist on the management host only. The
@@ -258,7 +241,13 @@ async function managementFetch(
       request = new Request(new URL('/favicon.svg', request.url), request)
     // A failing lookup falls through, so the app's error handling answers.
     const asset = await env.ASSETS.fetch(request).catch(() => null)
-    if (asset && asset.status !== 404) return asset
+    // During a hold an Assets outage must not mask the Worker's 503 or its retry headers.
+    if (
+      asset &&
+      asset.status !== 404 &&
+      (asset.status < 500 || parseSwitch(env.MAINTENANCE).kind === 'off')
+    )
+      return asset
   }
   return app.fetch(request, env, ctx)
 }

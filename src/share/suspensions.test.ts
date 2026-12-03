@@ -41,7 +41,10 @@ const get = (path: string, cookie = '') =>
   )
 const responseOf = async (response: Response) => ({
   status: response.status,
-  body: await response.text(),
+  body: (await response.text()).replace(
+    /bf-s="ViewerLists_[a-z0-9]+"/g,
+    'bf-s="ViewerLists"',
+  ),
 })
 const content = (deploymentId: string) =>
   get(`https://d-${deploymentId}.content.example/`)
@@ -118,6 +121,12 @@ test('F17-AC15: Given two authors with public decks, When one owner is suspended
   const hiddenShare = await responseOf(await get('/@alice/talk'))
   const hiddenContent = await responseOf(await content(aliceDeployment))
   expect(hiddenShare.status).toBe(404)
+  for (const privateValue of [
+    'Alice talk',
+    'fake sign-in page',
+    aliceDeployment,
+  ])
+    expect(hiddenShare.body).not.toContain(privateValue)
   expect(hiddenContent.status).toBe(404)
   await applyOperatorCommand(database, {
     deckId: 'alice-talk',

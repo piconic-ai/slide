@@ -4,14 +4,13 @@ import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { HomeTabs } from '@/components/HomeTabs'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
-import { HOME_ASSET_PATHS } from './home-assets'
+import { serviceHeader } from './service-header'
+import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
 import { HomeDropFrame } from './home-drop-frame'
 import { homeText } from './home-text'
-import { timelineStyle } from './home-timeline-style'
+import { href as stylesheet } from '../../dist/service-css.json'
 import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
-import { pageStyle } from './page-style'
 import { pageScripts } from './shell'
 import { SERVICE_NAME } from './service'
 
@@ -29,16 +28,10 @@ const homePage = (lang: Lang) => (
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
-    {pageStyle}
-    {timelineStyle}
+    <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     {pageScripts}
-    {/* The lists are fetched by script. Where none runs, the tabs and their
-        placeholders would stay for lists that never come. */}
-    <noscript>
-      <style>{'.home-list { display: none; }'}</style>
-    </noscript>
     <body>
-      {siteHeader(lang)}
+      {serviceHeader(lang)}
       {/* The follow buttons of the carousels open these for a visitor who is
           not signed in; they stay inert until /share.js opens a copy. */}
       {raw(String(loginPrompt('follow', 'top', lang)))}
@@ -46,19 +39,20 @@ const homePage = (lang: Lang) => (
       <main bf-region="page">
         <div className="page page-wide home" data-member="no">
           <HomeDropFrame lang={lang} />
+          {raw(HOME_TABS_START)}
           <HomeTabs lang={lang} />
+          {raw(HOME_TABS_END)}
         </div>
       </main>
-      {raw(siteFooter(lang, topUrl))}
+      {siteFooter(lang, topUrl)}
       <BfScripts />
     </body>
   </html>
 )
 
 /**
- * The top page in every language, generated once at build time. Everything
- * but the lists is fixed, so readers get a static file and only the lists
- * are fetched. The renderer gives BfScripts the context it collects into.
+ * Build one shell per language. The Worker replaces its timeline slot
+ * using the same components and their compiled script manifest.
  */
 export const homeSite = new Hono().use(
   jsxRenderer(({ children }) => <>{children}</>, { docType: true }),

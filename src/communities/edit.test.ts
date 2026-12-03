@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -190,7 +191,7 @@ describe('the editing page', () => {
     )
     expect(response.status).toBe(409)
     expect(await flat(response)).toContain(
-      'slide.community/@hono</a > がすでに使っています。',
+      'slide.community/@hono</a> がすでに使っています。',
     )
     expect(
       (await orm.select().from(communities).where(eq(communities.id, ID)).get())
@@ -204,8 +205,18 @@ describe('the editing page', () => {
     expect(await (await request('/@kanagawapm/edit')).text()).toContain(
       'href="/help/community/community-admins"',
     )
-    expect((await request('/@kanagawapm/edit', {}, bob)).status).toBe(404)
-    expect((await request('/@kanagawapm/edit', {}, '')).status).toBe(404)
+    for (const reader of [bob, '']) {
+      const denied = await request('/@kanagawapm/edit?lang=en', {}, reader)
+      expect(denied.status).toBe(404)
+      expect(denied.headers.get('X-Robots-Tag')).toBe('noindex')
+      expect(denied.headers.get('Content-Security-Policy')).toContain(
+        "style-src 'self'",
+      )
+      const body = await denied.text()
+      expect(body).toContain('<h1>These slides are not available</h1>')
+      expect(body).toContain('data-service-stylesheet')
+      expect(body).not.toMatch(/<style\b|Kanagawa\.pm|name="description"/)
+    }
     expect(await flat(await request('/@kanagawapm', {}, bob))).not.toContain(
       'コミュニティを編集',
     )
@@ -254,21 +265,42 @@ describe('the color', () => {
     'F30-AC45: Given a red community, When its editing page opens in %s, Then five color radios are named by their colors and red is checked',
     async (lang, legend, names) => {
       const body = await flat(await request(`/@kanagawapm/edit?lang=${lang}`))
-      expect(body).toContain(`<legend class="field-label">${legend}</legend>`)
-      const radios = [
-        ...body.matchAll(
-          /<input type="radio" name="color" value="([a-z]+)"( checked)? required data-tone="[a-z]+" \/> <span class="community-swatch" style="background: var\(--community-\1\)[^"]*" aria-hidden="true" ><\/span> <span class="community-color-name">([^<]+)<\/span>/g,
+      const root = parseDocument(body)
+      const field = DomUtils.findOne(
+        (el) => el.attribs.class === 'community-colors',
+        root.children,
+      )!
+      expect(
+        DomUtils.textContent(
+          DomUtils.findOne((el) => el.name === 'legend', field.children)!,
         ),
-      ]
-      expect(radios.map((m) => m[1])).toEqual([
+      ).toBe(legend)
+      const labels = DomUtils.findAll(
+        (el) => el.name === 'label',
+        field.children,
+      )
+      expect(labels.map((label) => DomUtils.textContent(label).trim())).toEqual(
+        names,
+      )
+      const radios = DomUtils.findAll(
+        (el) =>
+          el.name === 'input' &&
+          el.attribs.type === 'radio' &&
+          el.attribs.name === 'color',
+        field.children,
+      )
+      expect(radios.map((radio) => radio.attribs.value)).toEqual([
         'red',
         'orange',
         'yellow',
         'green',
         'navy',
       ])
-      expect(radios.map((m) => m[3])).toEqual(names)
-      expect(radios.filter((m) => m[2]).map((m) => m[1])).toEqual(['red'])
+      expect(
+        radios
+          .filter((radio) => 'checked' in radio.attribs)
+          .map((radio) => radio.attribs.value),
+      ).toEqual(['red'])
     },
   )
 
@@ -418,14 +450,28 @@ describe('the logo and the cover', () => {
     expect((await request(`/communities/${ID}/cover`)).status).toBe(404)
   })
 
-  test('F30-AC29: Given the editing page, When it is drawn, Then each file field checks the bytes and the size before shrinking', async () => {
-    const body = await flat(await request('/@kanagawapm/edit'))
-    expect(body).toMatch(
-      /form="community-logo-form"[^>]*data-sniff[^>]*data-max-bytes="1048576"/,
+  test('F30-AC29: Given the editing page, When it is drawn, Then each image field is disabled before hydration and belongs to its own upload form', async () => {
+    const root = parseDocument(await flat(await request('/@kanagawapm/edit')))
+    const fields = DomUtils.findAll(
+      (el) => el.name === 'input' && el.attribs.type === 'file',
+      root.children,
     )
-    expect(body).toMatch(
-      /form="community-cover-form"[^>]*data-aspect="4" data-no-upscale[^>]*data-max-bytes="2097152"/,
-    )
+    expect(
+      fields.map((field) => [
+        field.attribs.name,
+        field.attribs.form,
+        field.attribs.accept,
+        'disabled' in field.attribs,
+      ]),
+    ).toEqual([
+      ['image', 'community-logo-form', 'image/png,image/jpeg,image/webp', true],
+      [
+        'image',
+        'community-cover-form',
+        'image/png,image/jpeg,image/webp',
+        true,
+      ],
+    ])
   })
 })
 

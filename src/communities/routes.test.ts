@@ -214,7 +214,7 @@ describe('making a community', () => {
     expect(response.status).toBe(409)
     const body = await flat(response)
     expect(body).toMatch(
-      /このリンクは <a href="\/@hono" >slide.community\/@hono<\/a > がすでに使っています。/,
+      /このリンクは <a href="\/@hono">slide.community\/@hono<\/a> がすでに使っています。/,
     )
     expect(body).toContain('aria-describedby="community-link-1-error"')
     expect(
@@ -320,6 +320,22 @@ describe("a community's page", () => {
       title: 'Kanagawa.pm #2',
     })
   }
+
+  test('repeat visits give distinct stable card IDs to a slide listed in two meetings', async () => {
+    await seedEvents()
+    await seedTalkLink(db, {
+      deckId: 'one-7',
+      url: KANAGAWA + '2/',
+      title: 'Kanagawa.pm #2',
+    })
+    const first = await flat(await open('/@kanagawapm'))
+    const ids = [...first.matchAll(/bf-s="(CompactSlideCover_[^"]+)"/gu)].map(
+      (match) => match[1],
+    )
+    expect(ids).toHaveLength(8)
+    expect(new Set(ids).size).toBe(8)
+    expect(await flat(await open('/@kanagawapm'))).toBe(first)
+  })
 
   test('F30-AC67: Given a community, When its page opens, Then the cover, the head and the tabs "Links", "Slides", "Followers" come in order, and no count stands in the head', async () => {
     await seedEvents()

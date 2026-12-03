@@ -2,10 +2,12 @@
 
 基準は `30629c44940557593e7224f58bb53f32ceb8cc0f`。ホストの振り分けは `src/app/routes.tsx` の dispatch が行う。以下の経路は管理ホストに属する。テスト欄は移行後にも検証する入口を示す。
 
+共通ヘッダー・フッターは JSX で描画する。トップの静的文書と共通 SSR 文書は AccountMenu を読み込み、セッション確認後にログイン導線または通知・アカウントのメニューを表示する。ログイン、通知、サインアウトと旧文書との互換性は `src/site/account-link.browser.test.ts` で検証する。
+
 | 経路 | 利用者・表示条件 | 現在の描画・操作 | 移行先 | 検証 |
 | --- | --- | --- | --- | --- |
 | / | 匿名、会員、保守告知、ja/en。言語別 SSG に閲覧者情報を合成 | home-routes、HomeTabs、HomeTimeline、固定 style を埋め込み | U06〜U09。先頭最大2件を SSR し、匿名 HTML のみ共有 | src/site/home-routes.test.ts、src/site/home-timeline.browser.test.ts |
-| /@コミュニティ/edit | 管理者は編集、その他は 404。保存時には入力エラー・競合も表示 | handle-routes → showCommunityEdit → editPageBody、管理者・モデレーターパネル、AccountPicker | U01・U02。共通 CSS、管理者認可後の JSX、選択・任命・解除 | src/communities/edit.test.ts、src/site/account-picker.browser.test.ts |
+| /@コミュニティ/edit | 管理者は編集、その他は 404。保存時には入力エラー・競合も表示 | handle-routes → showCommunityEdit → editPageBody、管理者・モデレーターパネル、AccountPicker | U01・U02。共通 CSS、管理者認可後の JSX、選択・任命・解除 | src/communities/edit.test.ts、src/site/account-picker.browser.test.tsx |
 | /help | 保守中も利用可能。登録方式と言語で記事集合が変わる | helpEntryPage、検索フォーム | U10・U11。固定部分をビルドし、設定・言語を入口で選択 | src/help/routes.test.ts |
 | /help?q=検索語 | 空の検索は入口、有効な検索語は結果ページ。結果に noindex | helpSearchPage、検索結果と該当なし表示 | U11。検索語と結果に応じて描画 | src/help/help.browser.test.ts |
 | /help/bot | Bot の説明。目的別ページより先に照合 | helpBotPage、専用 CSP | U10・U11。固有 URL とポリシーを維持 | src/help/routes.test.ts |
@@ -48,7 +50,13 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |
 | /link、/link/* | リンク先を正規化し、読者から見える内部資料と掲載中の外部資料を合成 | U11。src/links/link-page.browser.test.ts |
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
-| /embed/external-talk/:id | 外部資料を埋め込む独立文書。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
+| /embed/external-talk/:id | 外部資料を埋め込む独立文書。初回の iframe と出典リンクは JSX、簡易表示と前後操作は ExternalPlayerControls。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
+
+### 資料カードの操作
+
+トップ、コミュニティの各回、リンク集、外部資料の関連欄の内部カードは `CompactSlideCover` を使う。マウスの位置に応じ、指しているページ画像だけを読み、離脱・ウィンドウのフォーカス喪失・部品の破棄で表紙に戻る。タッチ・Enter・JavaScript 無効時の行き先は初回 HTML の通常リンクである。外部カードは掲載元が指定した題名・発表者と遅延読込の表紙を表示し、ページ画像を要求しない。`src/site/home-flip.browser.test.ts` と `src/site/home-cover.browser.test.ts` で確認する。
+
+個人プロフィール・コミュニティの「スライド」タブと引用先の一覧には通常サイズの表紙がある。既存の題名、代替表示、作者・公開状態を維持する。旧 HTML の `data-slide-preview` は固定配布の `/share.js` が引き続き処理する。新しい表紙はこの印を出さない。
 
 ## 作者・読者の操作
 
@@ -98,6 +106,13 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 管理ホスト /@作者/:slug とページ付き URL のオフライン再訪 | 管理側 Service Worker が保存済み viewer 用 HTML を返す。作者版ホストの保存と併せて、回線を切って再訪する。U12、src/offline/viewer-routes.test.ts |
 | 管理ホスト /communities/:id/logo、同 /cover、/covers/external-talk/:id | GET はコミュニティ画像・外部資料の表紙。文書へのスタイル適用と分けて配信を検証する |
 | 管理ホスト /communities/:id/external-talks/new/preview | 編集者が追加する内部資料のタイトルと作者を返す JSON。外部資料追加フォームから利用する |
+
+### 隔離された文書と保存済み版
+
+- ブログ用の埋め込み文書は、標準・コンパクトとも、管理ホストの専用 CSS とスライドの iframe を使う。ヘッダー、ログイン照会、フォームは持たない。投稿ファイルは版 origin に置き、標準表示だけに題名・作者と viewer へのリンクを出す。埋め込み先、CSP、キーボードとタッチ操作は `src/embed/embed.browser.test.ts` で確認する。
+- 期限切れの作者プレビューは版 origin で開き直し先を案内する。そのホストのファイル名は投稿者のものなので、案内の CSS は文書自身に含める。`/_preview/launch` の成功応答は版への移動だけを持ち、利用できないフレームは nonce 付きスクリプトで親の viewer に理由を伝える。公開可否とセッション期限は `src/preview/launch.test.ts`、`src/preview/host.test.ts` が検証する。
+- オフラインの viewer は読者ごとのオンライン本文を保存せず、資料の iframe、保存版の案内、再読込ボタンを含む専用文書を保存する。CSS をその文書に含めてあるため、再訪時にネットワークや新しいハッシュ資産を必要としない。管理側と版側の Service Worker は、自分の origin の Cache API を扱う。消去用 iframe は、必要な origin のストレージを消すために Fetch Metadata と許可した親を確かめる。`src/offline/viewer-offline.browser.test.ts` と `src/offline/version-offline.browser.test.ts` が、通信遮断、公開停止後の消去、期限切れと直アクセスを検証する。
+
 
 ## 固定ページ・共通エラー
 

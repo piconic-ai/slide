@@ -499,7 +499,7 @@ test('F26-AC45, F26-AC74: Given the editing page in each language, When it opens
     ])
       expect(page).not.toContain(gone)
     expect(page.match(/href="\/help\/articles\/markdown"/g)).toHaveLength(1)
-    expect(page).toContain(`>${link}</a`)
+    expect(page.replace(/<!--.*?-->/g, '')).toContain(`>${link}</a`)
   }
 })
 

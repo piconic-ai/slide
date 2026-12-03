@@ -1,11 +1,19 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
-import type { HtmlEscapedString } from 'hono/utils/html'
+import { CommunityAppearance } from '@/components/CommunityAppearance'
+import type { CommunityPicture } from '../../components/CommunityPictureField'
+import { ModeratorPanel } from '@/components/ModeratorPanel'
+import type { Moderator } from './moderator-store'
+import type { ModeratorNotice } from './moderator-text'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
-import { communityActionPath, type Community } from './community'
-import { adminNoticeText } from './admin-page'
+import {
+  communityActionPath,
+  communityCoverOf,
+  logoPath,
+  type Community,
+} from './community'
+import { adminNoticeText, adminsPanel, deletePanel } from './admin-page'
 import { isRefusal, type AdminNotice } from './admin-notice'
 import {
   DESCRIPTION_MAX,
@@ -15,9 +23,13 @@ import {
   type NameRefusal,
   type SiteRefusal,
 } from './community-input'
-import { communityCover } from './community-page'
-import { letterTone, logoOf } from './logo'
-import { COMMUNITY_COLORS, type CommunityColor } from '../site/cover-pattern'
+import type { CommunityAdmin } from './admin-store'
+import { initialOf, letterTone } from './logo'
+import {
+  COMMUNITY_COLORS,
+  coverShades,
+  type CommunityColor,
+} from '../site/cover-pattern'
 import type { EditCommunityForm } from './edit-form'
 import {
   IMAGE_MAX_SIDE,
@@ -27,8 +39,6 @@ import {
 import { linkFields } from './link-fields'
 import { defaultSubmit } from './new-page'
 import { frameHelpLink } from '../help/frame-links'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 
 /** What the last action on the editing page left to say. */
 export type EditNotice =
@@ -180,146 +190,79 @@ function noticeLine(notice: EditNotice | AdminNotice, lang: Lang) {
   const refused = edit
     ? edit.endsWith('refused')
     : isRefusal(notice as AdminNotice)
-  return html`<p
-    class="${refused ? 'notice-danger' : 'notice-success'}"
-    role="status"
-  >
-    ${edit ? text[lang].notices[edit] : adminNoticeText(notice as AdminNotice, lang)}
-  </p>`
+  return (
+    <p class={refused ? 'notice-danger' : 'notice-success'} role="status">
+      {edit
+        ? text[lang].notices[edit]
+        : adminNoticeText(notice as AdminNotice, lang)}
+    </p>
+  )
 }
-
-const invalid = (id: string, problem: unknown) =>
-  problem ? html`aria-invalid="true" aria-describedby="${id}-error"` : ''
 
 const errorLine = (id: string, words: string | null) =>
-  words ? html`<p class="field-error" id="${id}-error">${words}</p>` : ''
-
-/**
- * The file field that puts up a logo or a cover. It is part of its own form
- * (the browser shrinks the picture and sends it at once), so it stands
- * inside the editing form without being sent with it. Disabled until the
- * page's script finds it can shrink pictures.
- */
-function imageField(community: Community, image: CommunityImage, lang: Lang) {
-  const t = text[lang]
-  const rule = IMAGE_RULES[image]
-  const has = (image === 'logo' ? community.logoAt : community.coverAt) !== null
-  const noticeId = `community-${image}-error`
-  return html`<div class="community-image-row">
-      ${
-        image === 'logo'
-          ? html`<span class="community-logo-preview" data-color-shown
-              >${logoOf(community, 48)}</span
-            >`
-          : ''
-      }
-      <label class="button-secondary picture-pick">
-        ${t.upload}
-        <input
-          type="file"
-          name="image"
-          form="community-${image}-form"
-          accept="image/png,image/jpeg,image/webp"
-          disabled
-          data-picture-upload
-          data-sniff
-          data-notice="${noticeId}"
-          data-side="${rule.side}"
-          data-aspect="${rule.aspect}"
-          ${rule.noUpscale ? html`data-no-upscale` : ''}
-          data-max-side="${IMAGE_MAX_SIDE}"
-          data-max-bytes="${rule.maxBytes}"
-          data-too-large="${t.choice.tooLarge(rule.maxBytes / 1024 / 1024)}"
-          data-unsupported="${t.choice.unsupported}"
-          data-unreadable="${t.choice.unreadable}"
-          data-too-wide="${t.choice.tooWide}"
-          data-cannot-shrink="${t.choice.cannotShrink}"
-          aria-describedby="community-${image}-note ${noticeId}"
-        />
-      </label>
-      ${
-        has
-          ? html`<button
-              class="button-secondary"
-              type="submit"
-              form="community-${image}-remove-form"
-            >
-              ${image === 'logo' ? t.resetLogo : t.resetCover}
-            </button>`
-          : ''
-      }
-    </div>
-    <p class="field-error" id="${noticeId}" role="alert" hidden></p>
-    <p class="field-note" id="community-${image}-note">
-      ${image === 'logo' ? t.logoNote : t.coverNote}
+  words ? (
+    <p class="field-error" id={id + '-error'}>
+      {words}
     </p>
-    <noscript><p class="field-note">${t.noScript}</p></noscript>`
-}
+  ) : null
 
-/**
- * The five colors as swatches to choose from (F30-AC45): radios named by
- * their colors, the one the community has checked. The color fills the
- * swatch alone (D-13). The page's script shows the chosen color at once on
- * the logo's initial and the default cover above (F30-AC51); each radio
- * names the tone its initial is written in.
- */
-function colorField(form: EditCommunityForm, lang: Lang) {
+function pictureField(
+  community: Community,
+  image: CommunityImage,
+  lang: Lang,
+): CommunityPicture {
   const t = text[lang]
-  const problem = form.problems.color
-  return html`<fieldset
-    class="community-colors"
-    data-color-preview
-    aria-describedby="community-color-note${problem ? ' community-color-error' : ''}"
-  >
-    <legend class="field-label">${t.color}</legend>
-    <div class="community-color-row">
-      ${COMMUNITY_COLORS.map(
-        (color) =>
-          html`<label class="community-color">
-            <input
-              type="radio"
-              name="color"
-              value="${color}"
-              ${form.color === color ? html`checked` : ''}
-              required
-              data-tone="${letterTone(color)}"
-            />
-            <span
-              class="community-swatch"
-              style="background: var(--community-${color}); color: var(--${letterTone(color)})"
-              aria-hidden="true"
-            ></span>
-            <span class="community-color-name">${t.colorNames[color]}</span>
-          </label>`,
-      )}
-    </div>
-    ${errorLine('community-color', problem ? t.colorProblem : null)}
-    <p class="field-note" id="community-color-note">${t.colorNote}</p>
-  </fieldset>`
+  const { side, aspect, noUpscale, maxBytes } = IMAGE_RULES[image]
+  const logo = image === 'logo'
+  const hasImage = (logo ? community.logoAt : community.coverAt) !== null
+  return {
+    image,
+    limits: {
+      side,
+      aspect,
+      noUpscale,
+      maxBytes,
+      maxSide: IMAGE_MAX_SIDE,
+      sniff: true,
+    },
+    label: t.upload,
+    reset: hasImage ? (logo ? t.resetLogo : t.resetCover) : null,
+    note: logo ? t.logoNote : t.coverNote,
+    noScript: t.noScript,
+    errors: {
+      ...t.choice,
+      tooLarge: t.choice.tooLarge(maxBytes / 1024 / 1024),
+    },
+  }
 }
 
 function siteRows(form: EditCommunityForm, lang: Lang) {
   const t = text[lang]
-  return html`<fieldset class="community-links">
-    <legend class="field-label">${t.sites}</legend>
-    ${form.sites.map((field, index) => {
-      const id = `community-site-${index}`
-      return html`<div class="community-link-row">
-        <input
-          id="${id}"
-          name="site"
-          type="url"
-          inputmode="url"
-          maxlength="300"
-          value="${field.value}"
-          placeholder="https://"
-          aria-label="${t.site(index + 1)}"
-          ${invalid(id, field.problem)}
-        />
-        ${errorLine(id, field.problem ? t.siteProblem[field.problem] : null)}
-      </div>`
-    })}
-  </fieldset>`
+  return (
+    <fieldset class="community-links">
+      <legend class="field-label">{t.sites}</legend>
+      {form.sites.map((field, index) => {
+        const id = 'community-site-' + index
+        return (
+          <div class="community-link-row" key={id}>
+            <input
+              id={id}
+              name="site"
+              type="url"
+              inputmode="url"
+              maxlength={300}
+              value={field.value}
+              placeholder="https://"
+              aria-label={t.site(index + 1)}
+              aria-invalid={field.problem ? 'true' : undefined}
+              aria-describedby={field.problem ? id + '-error' : undefined}
+            />
+            {errorLine(id, field.problem ? t.siteProblem[field.problem] : null)}
+          </div>
+        )
+      })}
+    </fieldset>
+  )
 }
 
 /**
@@ -334,12 +277,16 @@ export function editPageBody(
     form: EditCommunityForm
     notice: EditNotice | AdminNotice
     /** The admins and the deletion, drawn by their own parts. */
-    below?: Html | string
+    admins: readonly CommunityAdmin[]
+    viewer: string
+    moderators: readonly Moderator[]
+    moderatorNotice: ModeratorNotice | undefined
   }>,
   lang: Lang,
 ) {
   const t = text[lang]
   const { community, form } = input
+  const cover = communityCoverOf(community)
   const path = profilePath(community.handle)
   const action = (name: string) => communityActionPath(community.id, name)
   return (
@@ -426,18 +373,41 @@ export function editPageBody(
             {t.descriptionNote}
           </p>
         </div>
-        {colorField(form, lang)}
-        <div class="field">
-          <p class="field-label">{t.logo}</p>
-          {imageField(community, 'logo', lang)}
-        </div>
-        <div class="field">
-          <p class="field-label">{t.cover}</p>
-          <div class="community-cover-preview" data-color-shown>
-            {communityCover(community, lang)}
-          </div>
-          {imageField(community, 'cover', lang)}
-        </div>
+        <CommunityAppearance
+          selected={form.color}
+          saved={community.color}
+          options={COMMUNITY_COLORS.map((value) => ({
+            value,
+            label: t.colorNames[value],
+            tone: letterTone(value),
+          }))}
+          colorsLabel={t.color}
+          colorsNote={t.colorNote}
+          colorsError={form.problems.color ? t.colorProblem : null}
+          logoLabel={t.logo}
+          logoUrl={
+            community.logoAt === null
+              ? null
+              : logoPath(community.id, community.logoAt)
+          }
+          initial={initialOf(community.name)}
+          logo={pictureField(community, 'logo', lang)}
+          coverLabel={t.cover}
+          coverAlt={
+            lang === 'ja'
+              ? community.name + ' のカバー画像'
+              : 'Cover image of ' + community.name
+          }
+          coverUrl={cover.kind === 'image' ? cover.url : null}
+          shades={
+            cover.kind === 'pattern'
+              ? coverShades(cover.seed).map(
+                  (shade) => ['-light', '', '-dark'][shade]!,
+                )
+              : []
+          }
+          cover={pictureField(community, 'cover', lang)}
+        />
         {siteRows(form, lang)}
         <div class="flex flex-wrap gap-2">
           <button class="button-primary" type="submit">
@@ -448,7 +418,14 @@ export function editPageBody(
           </a>
         </div>
       </form>
-      {input.below ?? ''}
+      {adminsPanel(input, lang)}
+      <ModeratorPanel
+        action={communityActionPath(community.id, 'moderators')}
+        initial={input.moderators}
+        notice={input.moderatorNotice}
+        lang={lang}
+      />
+      {deletePanel(community, lang)}
     </div>
   )
 }

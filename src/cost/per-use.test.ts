@@ -6,6 +6,9 @@ import server from '../app/routes'
 import { follows, communityFollows } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish, type TestFiles } from '../exports/test-upload'
+import { listPublicDecks } from '../share/store'
+import { toRecentDeck } from '../share/recent'
+import { HOME_SSR_CARDS, timelineInitialQuery } from '../site/home-timeline'
 import { PAGE_SCRIPT_PATH } from '../pages/script'
 import { serveStoredFile } from '../preview/stored-file-store'
 import {
@@ -209,6 +212,11 @@ describe('opening a slide', () => {
       measured[`view-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`),
@@ -219,8 +227,8 @@ describe('opening a slide', () => {
         await drain(await get(`${origin}${PAGE_SCRIPT_PATH}`))
       })
       const view = measured[`view-${size}`]!
-      // The page, the session, each file, the page script.
-      expect(view.workerRequests).toBe(SIZES[size] + 3)
+      // The page, session, supplemental lists, files and page script.
+      expect(view.workerRequests).toBe(SIZES[size] + 4)
       // Each file goes through the cached entrypoint.
       expect(view.internalRequests).toBe(SIZES[size])
       expect(view.r2ClassB).toBe(SIZES[size])
@@ -232,6 +240,11 @@ describe('opening a slide', () => {
       measured[`revisit-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`, {
@@ -251,6 +264,20 @@ describe('opening a slide', () => {
       expectDefaults(`revisit-${size}`, PER_USE[size].revisit)
     }, 120_000)
 
+  it('counts the supplemental reads only when the reader approaches the lists', async () => {
+    const { id, slug } = deployments.normal
+    measured.viewerLists = await measure(async () => {
+      const response = await get(
+        TEST_ORIGIN + '/api/viewer-lists/alice/' + slug + '?version=' + id,
+      )
+      expect(response.status).toBe(200)
+      await drain(response)
+    })
+    expect(measured.viewerLists.workerRequests).toBe(1)
+    expect(measured.viewerLists.d1RowsWritten).toBe(0)
+    expect(measured.viewerLists.r2ClassB).toBe(0)
+  })
+
   it('COST-AC9: Given a public slide, When its cover is asked for, Then one request, one internal call and one D1 query are counted', async () => {
     const { id } = deployments.normal
     measured.cover = await measure(async () => {
@@ -264,28 +291,41 @@ describe('opening a slide', () => {
   }, 120_000)
 })
 
+async function measureTopPage(cookie?: string) {
+  // Establish the cursor from the same seeded public list before counting
+  // requests. The page's SSR query is counted by its real GET below.
+  const initial = await listPublicDecks(platform.env.DB, {
+    limit: HOME_SSR_CARDS,
+    viewer: cookie ? OWNER_ID : null,
+  })
+  const query = timelineInitialQuery(
+    initial.map((deck) => toRecentDeck(deck, null)),
+  )
+  return measure(async () => {
+    for (const path of [
+      '/',
+      '/api/session',
+      '/api/home/discover',
+      '/api/public/slides' + query,
+    ]) {
+      const response = await drain(
+        await get(TEST_ORIGIN + path, cookie ? { Cookie: cookie } : {}),
+      )
+      expect(response.status).toBe(200)
+    }
+  })
+}
+
 describe('listing slides', () => {
   it('COST-AC10: Given 10,000 slides, When a visitor opens the top page, Then its requests and D1 rows are counted', async () => {
-    measured['list-top-visitor'] = await measure(async () => {
-      for (const path of ['/', '/api/session', '/api/public/slides'])
-        await drain(await get(`${TEST_ORIGIN}${path}`))
-    })
-    expect(measured['list-top-visitor'].workerRequests).toBe(3)
+    measured['list-top-visitor'] = await measureTopPage()
+    expect(measured['list-top-visitor'].workerRequests).toBe(4)
     expectDefaults('list-top-visitor', PER_USE.list.topVisitor)
   }, 120_000)
 
-  it('COST-AC10: Given 10,000 slides, When a member opens the top page, Then its requests and D1 rows are counted', async () => {
-    measured['list-top-member'] = await measure(async () => {
-      for (const path of [
-        '/',
-        '/api/session',
-        '/api/public/slides',
-        '/api/home',
-        '/api/home/communities',
-      ])
-        await drain(await get(`${TEST_ORIGIN}${path}`, { Cookie: member }))
-    })
-    expect(measured['list-top-member'].workerRequests).toBe(5)
+  it('COST-AC10: Given 10,000 slides, When a member opens the top page without choosing the following tab, Then its requests and D1 rows are counted', async () => {
+    measured['list-top-member'] = await measureTopPage(member)
+    expect(measured['list-top-member'].workerRequests).toBe(4)
     expectDefaults('list-top-member', PER_USE.list.topMember)
   }, 120_000)
 

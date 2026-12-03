@@ -73,6 +73,8 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 ページは、画面の言語(日本語と英語)で出る。時刻は、日本時間と UTC の両方で出し、`<time datetime>` に UTC を入れる(F38-AC9、AC28)。時刻の文字列は `formatJst`、`formatUtc`(`src/maintenance/maintenance-text.ts`)が、日付の部品から手で作る。マシンの locale に左右されない。
 
+保守中の管理画面は `src/maintenance/maintenance-page.tsx` の独立した JSX 文書を 1 回の応答で返す。D1・R2 の復旧中や静的 Assets の障害時にも、読めるページと言語の切替を開けるよう、共通 JS や CSS の追加取得は行わない。この画面用の固定 CSS だけを HTML に含め、CSP はその内容の SHA-256 のみを許可する。静的ファイルの取得が失敗した場合も、保守中は Worker が本文と再試行のヘッダーを返す。運営・配信 origin のテキスト応答と運営入口の署名・リダイレクトにはこの文書を使わない。
+
 ## 読めるページ
 
 止まっているあいだも読めるのは、次のページである(D-119、F38-AC17)。
@@ -143,7 +145,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 トップページは、作っておいた静的なファイルで、ブラウザが `If-None-Match` で確かめに来ると `304` を返す。`304` は、帯の入っていない写しを使い続けさせてしまう。予告が出ているあいだは、トップページの経路が確かめの条件を渡さず(`c.get('noticeShown')`)、`200` で全体を返す。`ETag` は、本文が変わるので外す。
 
-帯の中身は `src/maintenance/notice-band.ts` が作る。
+帯の中身は `src/maintenance/notice-band.tsx` が JSX で描画する。共通 CSS を使う文書では、固定の見た目も同じ CSS から読む。旧文書に帯を加えるときだけ、同じ規則を帯と一緒に返す。
 
 | 要素 | 内容 |
 | --- | --- |

@@ -309,7 +309,7 @@ migration `0031` で、表を 3 つ足す。既存の表は変えない。
 
 ## 設定ページ
 
-`settingsAgentFrame`(`src/site/settings-agent-frame.ts`)に、次を出す(D-65)。
+`settingsAgentFrame`(`src/site/settings-agent-frame.tsx`)に、次を出す(D-65)。
 
 - 説明の 1 段落と、「MCP サーバーの URL」(`<PUBLIC_ORIGIN>/mcp`)、「コピー」のボタン。コピーは `public/share.js` の既存の処理(`data-copy`)を使う。
 - 接続済みのエージェントの一覧。名前、接続した日、最後に使った日(`src/share/dates.ts` の書式。使う前は「まだ使っていません」)、「接続を取り消す」のボタン。1 件もなければ、その旨の 1 文。refresh token の期限が切れた接続は出さない。幅が狭いときは、名前と日付の下にボタンを置く。

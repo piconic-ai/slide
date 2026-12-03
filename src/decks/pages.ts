@@ -35,7 +35,7 @@ export const homePagePolicy = (contentBase: URL | null) =>
  * frames nothing; this one is not theirs to share.
  */
 export const topPagePolicy = (contentBase: URL | null, origin: string) =>
-  `${homePagePolicy(contentBase)}; frame-src ${origin}/embed/`
+  `${homePagePolicy(contentBase).replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")}; frame-src ${origin}/embed/`
 
 export function renderPage<E extends { Bindings: Env }>(
   c: Context<E>,
@@ -184,8 +184,3 @@ export const deckTitles = (lang: Lang) => deckText[lang]
 export const notFoundBody = (lang: Lang) =>
   html`<h1>${deckText[lang].notFound}</h1>
     <p><a href="/my/slides">${deckText[lang].decks}</a></p>`
-
-export const deletionMismatchBody = (deck: string, lang: Lang) =>
-  html`<h1>${deckText[lang].deleteFailedTitle}</h1>
-    <p class="notice-danger">${deckText[lang].deleteMismatch}</p>
-    <p><a href="/my/slides/${deck}">${deckText[lang].backToDeck}</a></p>`

@@ -18,6 +18,21 @@ import { COMMUNITY_LINK_KINDS } from '../communities/link-rules'
 import { COMMUNITY_COLORS } from '../site/cover-pattern'
 import { FEED_FAILURES } from '../feeds/feed-answer'
 
+/** A singleton advanced by the triggers in migration 0080. */
+export const publicHomeGeneration = sqliteTable(
+  'public_home_generation',
+  {
+    id: integer().primaryKey(),
+    sequence: integer().notNull(),
+    token: text().notNull(),
+  },
+  (table) => [
+    check('public_home_singleton', sql`${table.id} = 1`),
+    check('public_home_sequence', sql`${table.sequence} >= 0`),
+    check('public_home_token', sql`length(${table.token}) = 32`),
+  ],
+)
+
 export const decks = sqliteTable(
   'decks',
   {

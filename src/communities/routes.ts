@@ -2,10 +2,11 @@ import { recordFrom } from '../metrics/record-routes'
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
-import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
-import { NEW_COMMUNITY_PATH } from '../links/link-page'
+import { accountTitles, signInPrompt } from '../decks/pages'
+import { NEW_COMMUNITY_PATH } from './community'
 import { profilePath } from '../share/path'
 import { COMMUNITY_COLORS } from '../site/cover-pattern'
+import { privatePage } from '../site/private-page-routes'
 import { langOf } from '../site/lang'
 import {
   readNewCommunityForm,
@@ -24,6 +25,11 @@ import { readNewCalendarsSoon, waitUntilOf } from '../feeds/reader-routes'
 
 /** The forms that make communities. */
 export const communityForms = new Hono<{ Bindings: Env }>()
+
+communityForms.use(NEW_COMMUNITY_PATH, async (c, next) => {
+  c.header('Cache-Control', 'private, no-store')
+  await next()
+})
 
 /** A community's number: a random positive integer that fits a double. */
 function randomCommunityId(): number {
@@ -54,12 +60,11 @@ communityForms.get(NEW_COMMUNITY_PATH, async (c) => {
       303,
     )
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     newCommunityTitle(lang),
     newCommunityBody(emptyNewCommunityForm(link ?? ''), lang),
     200,
-    undefined,
     'narrow',
   )
 })
@@ -73,19 +78,18 @@ communityForms.post(NEW_COMMUNITY_PATH, csrf(), async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
       401,
     )
   const show = (form: NewCommunityForm, status: 200 | 400 | 409) =>
-    renderPage(
+    privatePage(
       c,
       newCommunityTitle(lang),
       newCommunityBody(form, lang),
       status,
-      undefined,
       'narrow',
     )
   const read = readNewCommunityForm(

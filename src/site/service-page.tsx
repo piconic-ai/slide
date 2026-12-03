@@ -7,7 +7,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { siteFooter } from './footer'
-import { siteHeader } from './header'
+import { serviceHeader } from './service-header'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
 import { pageScripts, type PageWidth } from './shell'
@@ -21,12 +21,14 @@ export async function servicePage(
     head?: HtmlEscapedString | Promise<HtmlEscapedString>
     account?: 'shown' | 'none'
     pageClass?: string
+    languageSwitchUrl?: URL
+    fullNavigation?: boolean
   } = {},
 ) {
   context.set('serviceStylesheet', true)
   context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
-  const url = new URL(context.req.url)
+  const url = options.languageSwitchUrl ?? new URL(context.req.url)
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>
@@ -38,11 +40,15 @@ export async function servicePage(
           </title>
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
           {await options.head}
-          {pageScripts}
+          {options.fullNavigation ? (
+            <script src="/share.js" defer></script>
+          ) : (
+            pageScripts
+          )}
         </head>
         <body>
-          {await siteHeader(lang, options.account)}
-          <main bf-region="page">
+          {await serviceHeader(lang, options.account)}
+          <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]
                 .filter(Boolean)
