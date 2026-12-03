@@ -321,6 +321,43 @@ test('F03-AC73: Given a page that allows no form, When the reader moves to a pag
   })
 }, 60000)
 
+test('F03-AC73: Given a page with forms, When the reader moves to a page that allows no form with the same stylesheet, Then the document stays', async () => {
+  await withPage(ownerSession, async (page) => {
+    // Hold the stylesheet constant to exercise the direction of the CSP check.
+    const fixture = TEST_ORIGIN + '/privacy?form-fixture'
+    await page.route(fixture, async (route) => {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/privacy'),
+        env,
+      )
+      const headers = Object.fromEntries(response.headers)
+      headers['content-security-policy'] = headers[
+        'content-security-policy'
+      ].replace("form-action 'none'", "form-action 'self'")
+      const body = (await response.text()).replace(
+        '</main>',
+        '<form method="post"></form></main>',
+      )
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: route.request().method() === 'HEAD' ? undefined : body,
+      })
+    })
+    const source = await page.goto(fixture)
+    expect(source?.headers()['content-security-policy']).toContain(
+      "form-action 'self'",
+    )
+    await page.locator('main form').waitFor({ state: 'attached' })
+    await waitForHeader(page)
+    expect(await sharesStylesheet(page, '/terms')).toBe(true)
+    await mark(page)
+    await follow(page, '.site-footer a[href="/terms"]')
+    await expect.poll(() => path(page), SETTLE).toBe('/terms')
+    expect((await kept(page)).document).toBe(true)
+  })
+}, 30000)
+
 test.each(['/help?q=zip', '/mutes/new?handle=reader'])(
   'F03-AC73: Given a form at %s, when moving to the terms, then compatible stylesheets keep the document',
   async (from) => {

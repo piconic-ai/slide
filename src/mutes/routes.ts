@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
-import { renderPage } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { parseSharePath } from '../share/path'
 import { isFollowing } from '../follows/store'
 import { findAuthor, findVisibleAuthor } from '../share/store'
@@ -21,7 +21,7 @@ function returnToSlide(input: unknown) {
 
 function signInPage(c: Context<{ Bindings: Env }>, slide: string) {
   const lang = langOf(c)
-  return renderPage(c, muteTitle(lang), muteSignInBody(slide, lang), 401)
+  return privatePage(c, muteTitle(lang), muteSignInBody(slide, lang), 401)
 }
 
 /**
@@ -54,7 +54,7 @@ muteForms.get('/new', async (c) => {
   const slide = returnToSlide(c.req.query('slide'))
   if (!owner) return signInPage(c, slide)
   const lang = langOf(c)
-  return renderPage(
+  return privatePage(
     c,
     muteTitle(lang),
     muteFormBody(author.handle, slide, lang),

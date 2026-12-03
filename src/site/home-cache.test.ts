@@ -1,0 +1,317 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { counting } from '../cost/test-counting'
+import { applyMigrations } from '../db/test-migrations'
+import { noticeCache } from '../maintenance/notice-middleware'
+import { clearNotice, saveNotice } from '../maintenance/notice-store'
+import {
+  OWNER_ID,
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import { anonymousHome } from './home-cache-routes'
+import { readHomeGeneration } from './home-generation-store'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = {
+  ...testEnv(platform.env),
+  WORKER_VERSION: { id: 'build-one', tag: '', timestamp: '' },
+}
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  await signIn(env)
+  await seedPublic(env.DB, 'first', 10, 'First deck')
+})
+afterAll(() => platform.dispose())
+
+// The named entrypoint handler uses real local D1 and Assets. This local transport models the
+// HTTP cache between the gateway and the entrypoint and records every MISS.
+function transport(bindings: Env = env) {
+  const kept = new Map<string, { body: string; headers: Headers }>()
+  const requests: Request[] = []
+  let misses = 0
+  const fetch = async (request: Request) => {
+    requests.push(request)
+    let cached = kept.get(request.url)
+    const hit = Boolean(cached)
+    if (!cached) {
+      misses++
+      const response = await anonymousHome.fetch(request, bindings)
+      if (response.status !== 200) return response
+      expect(response.headers.get('Cache-Control')).toContain('public')
+      expect(response.headers.has('Set-Cookie')).toBe(false)
+      cached = { body: await response.text(), headers: response.headers }
+      kept.set(request.url, cached)
+    }
+    const headers = new Headers(cached.headers)
+    headers.set('Cf-Cache-Status', hit ? 'HIT' : 'MISS')
+    return new Response(cached.body, { headers })
+  }
+  const ctx = {
+    exports: { AnonymousHome: { fetch } },
+    waitUntil() {},
+  } as unknown as ExecutionContext
+  function get(
+    path = '/',
+    init: RequestInit = {},
+    overrides: Partial<Env> = {},
+  ) {
+    return server.fetch(
+      new Request(TEST_ORIGIN + path, init),
+      { ...bindings, ...overrides },
+      ctx,
+    )
+  }
+  return {
+    get,
+    requests,
+    get misses() {
+      return misses
+    },
+  }
+}
+
+test('Given a shared visitor home, when another visitor requests its language or validates with HEAD, then only the current generation is read on a hit', async () => {
+  const counted = counting(env)
+  try {
+    const cache = transport(counted.env)
+    const first = await cache.get()
+    expect(first.headers.get('X-Home-Cache')).toBe('MISS')
+    expect(await first.text()).toContain('/@owner/first')
+    const missQueries = counted.usage.d1Queries
+    counted.reset()
+    const second = await cache.get('/', { headers: { Cookie: 'language=ja' } })
+    expect(second.headers.get('X-Home-Cache')).toBe('HIT')
+    expect(await second.text()).toContain('/@owner/first')
+    expect(counted.log).toHaveLength(1)
+    expect(counted.log[0]?.sql).toContain('public_home_generation')
+    expect(missQueries).toBeGreaterThan(counted.usage.d1Queries)
+    expect(cache.misses).toBe(1)
+    expect(
+      cache.requests.every(
+        (req) => req.method === 'GET' && [...req.headers].length === 0,
+      ),
+    ).toBe(true)
+    const tag = first.headers.get('ETag')!
+    for (const method of ['GET', 'HEAD']) {
+      const response = await cache.get('/', {
+        method,
+        headers: { 'If-None-Match': tag },
+      })
+      expect(response.status).toBe(304)
+      expect(await response.text()).toBe('')
+      expect(response.headers.get('Vary')).toContain('Cookie')
+      expect(response.headers.get('Cache-Control')).toContain('no-cache')
+    }
+    const head = await cache.get('/', { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(await head.text()).toBe('')
+    const en = await cache.get('/', {
+      headers: { 'Accept-Language': 'en', 'If-None-Match': tag },
+    })
+    expect(en.status).toBe(200)
+    expect(en.headers.get('ETag')).not.toBe(tag)
+    expect(await en.text()).toContain('<html lang="en">')
+    expect(cache.misses).toBe(2)
+    expect(
+      (await cache.get(new URL(cache.requests[0]!.url).pathname)).status,
+    ).toBe(404)
+  } finally {
+    counted.restore()
+  }
+})
+
+test('Given a deployment with a fresh build ID, when the visitor sends the previous validator, then the new HTML uses a different key and validator', async () => {
+  const previous = transport()
+  const first = await previous.get()
+  const updated = transport({
+    ...env,
+    WORKER_VERSION: { ...env.WORKER_VERSION, id: 'build-two' },
+  })
+  const response = await updated.get('/', {
+    headers: { 'If-None-Match': first.headers.get('ETag')! },
+  })
+  expect(response.status).toBe(200)
+  expect(response.headers.get('ETag')).not.toBe(first.headers.get('ETag'))
+  expect(updated.requests[0]!.url).not.toBe(previous.requests[0]!.url)
+  expect(await response.text()).toContain('/@owner/first')
+})
+
+test('Given anonymous HTML, when a request carries session or authorization data, a language switch, or a preview query, then the gateway bypasses sharing and rejects its old validator', async () => {
+  const cache = transport()
+  const tag = (await cache.get()).headers.get('ETag')!
+  for (const [path, headers] of [
+    ['/', { Cookie: await signIn(env) }],
+    ['/', { Cookie: 'preview=1' }],
+    ['/', { Authorization: 'Bearer private' }],
+    ['/?lang=en', {}],
+    ['/?preview=1', {}],
+  ] as [string, Record<string, string>][]) {
+    const response = await cache.get(path, {
+      headers: { ...headers, 'If-None-Match': tag },
+    })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.has('ETag')).toBe(false)
+    if (path.includes('lang=en'))
+      expect(response.headers.has('Set-Cookie')).toBe(true)
+  }
+  expect(cache.requests).toHaveLength(1)
+  const logout = await cache.get()
+  expect(logout.headers.get('X-Home-Cache')).toBe('HIT')
+})
+
+test('Given a shared visitor page, when two readers with different mute settings sign in and leave, then only anonymous requests reuse that page', async () => {
+  const cache = transport()
+  const visitor = await cache.get()
+  const tag = visitor.headers.get('ETag')!
+  const quiet = await signIn(env, 'quiet-reader', { id: 'u09-quiet' })
+  const other = await signIn(env, 'other-reader', { id: 'u09-other' })
+  await env.DB.prepare(
+    'INSERT INTO mutes(muter_user_id, muted_user_id, created_at) VALUES(?,?,1)',
+  )
+    .bind('u09-quiet', OWNER_ID)
+    .run()
+  for (const [cookie, visible] of [
+    [quiet, false],
+    [other, true],
+  ] as const) {
+    const response = await cache.get('/', {
+      headers: { Cookie: cookie, 'If-None-Match': tag },
+    })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.has('ETag')).toBe(false)
+    expect((await response.text()).includes('/@owner/first')).toBe(visible)
+  }
+  expect(cache.requests).toHaveLength(1)
+  const logout = await cache.get()
+  expect(logout.headers.get('X-Home-Cache')).toBe('HIT')
+  expect(await logout.text()).toContain('/@owner/first')
+})
+
+test('Given a cached deck, when its publication is withdrawn, then an old ETag and a stale internal request cannot return the deck', async () => {
+  const cache = transport()
+  await seedPublic(env.DB, 'removed', 30, 'Removed deck')
+  const before = await cache.get()
+  const tag = before.headers.get('ETag')!
+  expect(await before.text()).toContain('/@owner/removed')
+  const old = cache.requests[0]!
+  await env.DB.prepare("UPDATE decks SET hidden_at=10 WHERE id='removed'").run()
+  const stale = await anonymousHome.fetch(old, env)
+  expect(stale.status).toBe(409)
+  expect(stale.headers.get('Cache-Control')).toBe('no-store')
+  const response = await cache.get('/', { headers: { 'If-None-Match': tag } })
+  expect(response.status).toBe(200)
+  expect(response.headers.get('ETag')).not.toBe(tag)
+  expect(await response.text()).not.toContain('/@owner/removed')
+})
+
+test('Given a public page kept in the cache, when maintenance or an announcement starts and ends, then those responses are never read from the shared cache', async () => {
+  const cache = transport()
+  const tag = (await cache.get()).headers.get('ETag')!
+  const now = Math.floor(Date.now() / 1000)
+  await saveNotice(
+    env.DB,
+    { startsAt: now + 100, endsAt: now + 200, reason: 'update' },
+    now,
+  )
+  noticeCache.forget()
+  try {
+    const band = await cache.get('/', { headers: { 'If-None-Match': tag } })
+    expect(band.status).toBe(200)
+    expect(band.headers.has('ETag')).toBe(false)
+    expect(await band.text()).toContain('maintenance-band')
+    const held = await cache.get('/', {}, { MAINTENANCE: 'on' })
+    expect(held.status).toBe(503)
+    expect(cache.requests).toHaveLength(1)
+  } finally {
+    await clearNotice(env.DB)
+    noticeCache.forget()
+  }
+  expect((await cache.get()).headers.get('X-Home-Cache')).toBe('HIT')
+})
+
+test('Given a missing generation or a response from the wrong build, when opening the public home, then only fresh public cards are used', async () => {
+  const generation = await readHomeGeneration(env.DB)
+  const cache = transport()
+  const wrong = await cache.get(
+    '/',
+    {},
+    { WORKER_VERSION: { ...env.WORKER_VERSION, id: 'build-two' } },
+  )
+  expect(wrong.headers.has('X-Home-Cache')).toBe(false)
+  expect(await wrong.text()).toContain('/@owner/first')
+  const saved = await env.DB.prepare(
+    'SELECT * FROM public_home_generation WHERE id=1',
+  ).first<{ sequence: number; token: string }>()
+  await env.DB.prepare('DELETE FROM public_home_generation WHERE id=1').run()
+  try {
+    const response = await cache.get()
+    expect(response.status).toBe(200)
+    expect(response.headers.has('X-Home-Cache')).toBe(false)
+    expect(cache.requests).toHaveLength(1)
+  } finally {
+    await env.DB.prepare(
+      'INSERT INTO public_home_generation(id,sequence,token) VALUES(1,?,?)',
+    )
+      .bind(saved!.sequence, saved!.token)
+      .run()
+  }
+  expect(await readHomeGeneration(env.DB)).toBe(generation)
+})
+
+test('Given a withdrawal after the card query but before rendering completes, when the cache misses, then the contested response is discarded and the gateway reads the new list', async () => {
+  await seedPublic(env.DB, 'concurrent', 50, 'Concurrent withdrawal')
+  let changed = false
+  const assets = {
+    async fetch(request: Request) {
+      const response = await env.ASSETS.fetch(request)
+      if (changed || new URL(request.url).pathname !== '/') return response
+      const text = response.text.bind(response)
+      response.text = async () => {
+        const shell = await text()
+        if (!changed) {
+          changed = true
+          await env.DB.prepare(
+            "UPDATE decks SET hidden_at=50 WHERE id='concurrent'",
+          ).run()
+        }
+        return shell
+      }
+      return response
+    },
+  } as Fetcher
+  const cache = transport({ ...env, ASSETS: assets })
+  const fresh = await cache.get()
+  expect(changed).toBe(true)
+  expect(fresh.headers.has('X-Home-Cache')).toBe(false)
+  expect(await fresh.text()).not.toContain('/@owner/concurrent')
+  expect((await cache.get()).headers.get('X-Home-Cache')).toBe('MISS')
+  expect((await cache.get()).headers.get('X-Home-Cache')).toBe('HIT')
+})
+
+test('Given a shell that sets a cookie, when the anonymous home is requested, then only the private response carries the cookie and the entry is never stored', async () => {
+  const assets = {
+    async fetch(request: Request) {
+      const response = await env.ASSETS.fetch(request)
+      const headers = new Headers(response.headers)
+      headers.set('Set-Cookie', 'example=local; Path=/')
+      headers.set('Cf-Cache-Status', 'HIT')
+      return new Response(response.body, { headers })
+    },
+  } as Fetcher
+  const cache = transport({ ...env, ASSETS: assets })
+  for (let i = 0; i < 2; i++) {
+    const response = await cache.get()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.has('Set-Cookie')).toBe(true)
+    expect(response.headers.has('Cf-Cache-Status')).toBe(false)
+    expect(response.headers.has('X-Home-Cache')).toBe(false)
+  }
+  expect(cache.misses).toBe(2)
+})
