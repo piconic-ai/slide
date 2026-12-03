@@ -52,9 +52,9 @@ const SETTLE = { timeout: 10000 }
  * browser's own. A redirect is answered by the page it leads to, because
  * the browser would fetch that page without asking the route.
  */
-async function open() {
+async function open(javaScriptEnabled: boolean) {
   const posts: { origin: string | undefined; status: number }[] = []
-  const page = await browser.newPage()
+  const page = await browser.newPage({ javaScriptEnabled })
   const answer = async (url: URL, init: RequestInit) =>
     server.fetch(new Request(url, { ...init, redirect: 'manual' }), env)
   await page.route('**/*', async (route) => {
@@ -87,31 +87,37 @@ async function open() {
   return { page, posts }
 }
 
-test('F17-AC14: Given the operator page in a browser, When the hide form is submitted and then the release button is pressed, Then the browser sends its own origin, both are accepted, and the deck is hidden and released', async () => {
-  const { page, posts } = await open()
+test.each([true, false])(
+  'F17-AC14: Given the operator page with JavaScript %s, When the hide form is submitted and then the release button is pressed, Then the browser sends its own origin, both are accepted, and the deck is hidden and released',
+  async (javaScriptEnabled) => {
+    const { page, posts } = await open(javaScriptEnabled)
 
-  await page.getByLabel('共有 URL、または @handle/slug').fill('@owner/talk')
-  await page
-    .getByLabel('理由（作者に見えます）', { exact: true })
-    .fill('fake sign-in page')
-  await page.getByRole('button', { name: '非表示にする', exact: true }).click()
-  const status = page.getByRole('status')
-  await status.filter({ hasText: '非表示にしました。' }).waitFor(SETTLE)
-  expect(posts).toEqual([{ origin: OPERATOR_ORIGIN, status: 303 }])
-  expect(await readTakedown(db, 'talk')).toMatchObject({
-    reason: 'fake sign-in page',
-    operator: 'op@example.com',
-  })
-  // The page also lists reported decks; the hidden ones have the operator column.
-  const hidden = page
-    .getByRole('table')
-    .filter({ hasText: '操作者' })
-    .getByRole('row')
-    .filter({ hasText: '@owner/talk' })
-  await hidden.getByRole('button', { name: '解除する', exact: true }).click()
-  await status.filter({ hasText: '非表示を解除しました。' }).waitFor(SETTLE)
-  expect(await hidden.count()).toBe(0)
-  expect(posts.at(-1)).toEqual({ origin: OPERATOR_ORIGIN, status: 303 })
-  expect(await readTakedown(db, 'talk')).toBeNull()
-  await page.close()
-}, 30000)
+    await page.getByLabel('共有 URL、または @handle/slug').fill('@owner/talk')
+    await page
+      .getByLabel('理由（作者に見えます）', { exact: true })
+      .fill('fake sign-in page')
+    await page
+      .getByRole('button', { name: '非表示にする', exact: true })
+      .click()
+    const status = page.getByRole('status')
+    await status.filter({ hasText: '非表示にしました。' }).waitFor(SETTLE)
+    expect(posts).toEqual([{ origin: OPERATOR_ORIGIN, status: 303 }])
+    expect(await readTakedown(db, 'talk')).toMatchObject({
+      reason: 'fake sign-in page',
+      operator: 'op@example.com',
+    })
+    // The page also lists reported decks; the hidden ones have the operator column.
+    const hidden = page
+      .getByRole('table')
+      .filter({ hasText: '操作者' })
+      .getByRole('row')
+      .filter({ hasText: '@owner/talk' })
+    await hidden.getByRole('button', { name: '解除する', exact: true }).click()
+    await status.filter({ hasText: '非表示を解除しました。' }).waitFor(SETTLE)
+    expect(await hidden.count()).toBe(0)
+    expect(posts.at(-1)).toEqual({ origin: OPERATOR_ORIGIN, status: 303 })
+    expect(await readTakedown(db, 'talk')).toBeNull()
+    await page.close()
+  },
+  30000,
+)
