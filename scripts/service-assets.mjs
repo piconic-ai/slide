@@ -38,9 +38,11 @@ export async function stageServiceAssets(root) {
     const revalidate = '  Cache-Control: public, max-age=0, must-revalidate'
     const rules = [
       "/*\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
-      ...['components/assets/router.js', ...fixedServiceFiles].map(
-        (name) => '/' + name + '\n' + revalidate,
-      ),
+      ...[
+        'components/assets/router.js',
+        'components/assets/picture-client.js',
+        ...fixedServiceFiles,
+      ].map((name) => '/' + name + '\n' + revalidate),
     ]
     for await (const path of glob('**/*', { cwd: source })) {
       if (!archivedAsset(path)) continue

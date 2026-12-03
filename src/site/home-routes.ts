@@ -1,20 +1,12 @@
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
-import { href as stylesheet } from '../../dist/service-css.json'
-import { withInitialSlides } from './home-initial-page'
-import type { ListPage } from './home-more-query'
-import type { DeckAfter } from './home-more'
 import { getCookie } from 'hono/cookie'
 import { OWNER_COOKIE } from '../auth/config'
 import { currentOwner } from '../auth/owner-middleware'
-import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import { RECENT_DECKS_SHOWN } from '../share/list-pages'
-import { citedKey } from '../citations/cited-count'
 import { readCitedCounts } from '../citations/pair-store'
-import { toRecentDeck } from '../share/recent'
 import { listPublicDecks } from '../share/store'
-import { HOME_ASSET_PATHS } from './home-assets'
 import { parseCommunityPage, parseDeckPage } from './home-more-query'
 import { toHomeCommunityCard } from '../communities/community-card'
 import { listFollowedCommunityTalks } from '../communities/feed-store'
@@ -26,97 +18,53 @@ import {
   HOME_FOLLOWING_SHOWN,
   HOME_NEW_COMMUNITIES_SHOWN,
 } from './home-shape'
-import { HOME_SSR_CARDS } from './home-timeline'
-import { markViewer, type HomeViewer } from './home-viewer'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
-import { alternateLinks } from './i18n'
+import { canShareHome } from './home-cache'
+import { sharedHomeResponse } from './home-cache-routes'
+import { renderHome, recentCards } from './home-render-routes'
+import { isMaintenance } from '../maintenance/switch'
 import { langOf } from './lang'
 
 type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
 
 export const homeRoutes = new Hono<HomeEnv>()
 
-const VISITOR: HomeViewer = { kind: 'visitor' }
-const MEMBER: HomeViewer = { kind: 'member' }
-
-async function recentCards(
-  c: Context<HomeEnv>,
-  viewer: string | null,
-  page: ListPage<DeckAfter>,
-) {
-  const decks = await listPublicDecks(c.env.DB, { ...page, viewer })
-  const cited = await readCitedCounts(
-    c.env.DB,
-    decks.map((deck) => deck.handle),
-    viewer,
-  )
-  const base = contentBaseOf(c.env)
-  return decks.map((deck) =>
-    toRecentDeck(deck, base, cited.get(citedKey(deck.handle, deck.slug))),
-  )
-}
-
-/** A validator identifies the built shell and the cards visible to this visitor. */
-async function homeValidator(
-  asset: string,
-  cards: Awaited<ReturnType<typeof recentCards>>,
-) {
-  const bytes = new TextEncoder().encode(JSON.stringify([asset, cards]))
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('')
-}
-
 homeRoutes.get('/', async (c) => {
-  const member = Boolean(getCookie(c, OWNER_COOKIE))
-  const lang = langOf(c)
-  const [asset, owner] = await Promise.all([
-    c.env.ASSETS.fetch(new Request(new URL(HOME_ASSET_PATHS[lang], c.req.url))),
-    member ? currentOwner(c, { allowSuspended: true }) : null,
-  ])
-  if (asset.status !== 200)
-    throw new Error(`top page asset answered ${asset.status}`)
-  const [shell, cards] = await Promise.all([
-    asset.text(),
-    recentCards(c, owner?.userId ?? null, {
-      limit: HOME_SSR_CARDS,
-      after: null,
-    }),
-  ])
-  const headers = new Headers(asset.headers)
-  for (const name of [
-    'Content-Length',
-    'Content-Encoding',
-    'Last-Modified',
-    'ETag',
-  ])
-    headers.delete(name)
-  headers.set(
-    'Content-Security-Policy',
-    topPagePolicy(contentBaseOf(c.env), new URL(c.req.url).origin),
-  )
-  headers.set('Cache-Control', member ? 'private, no-store' : 'no-cache')
-  headers.set('Referrer-Policy', 'no-referrer')
-  headers.set('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
-  headers.set('X-Service-Stylesheet', stylesheet)
   c.set('serviceStylesheet', true)
-  if (!member && c.get('noticeShown') !== true) {
-    const tag = await homeValidator(asset.headers.get('ETag') ?? shell, cards)
+  const lang = langOf(c)
+  const url = new URL(c.req.url)
+  const eligible =
+    !c.get('noticeShown') &&
+    !isMaintenance(c.env.MAINTENANCE) &&
+    canShareHome(c.req.raw, c.env.PUBLIC_ORIGIN)
+  if (eligible) {
+    const cached = await sharedHomeResponse(c, lang)
+    if (cached) return cached
+  }
+  const member = Boolean(getCookie(c, OWNER_COOKIE))
+  const owner = member ? await currentOwner(c, { allowSuspended: true }) : null
+  const { body, headers, validatorInput } = await renderHome(
+    c,
+    lang,
+    url,
+    member,
+    owner?.userId ?? null,
+  )
+  const revalidate = eligible && !headers.has('Set-Cookie')
+  headers.set('Cache-Control', revalidate ? 'no-cache' : 'private, no-store')
+  if (revalidate) {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(validatorInput()),
+    )
+    const tag = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('')
     headers.set('ETag', weakEtag(tag))
     if (matchesIfNoneMatch(c.req.header('If-None-Match'), tag))
       return new Response(null, { status: 304, headers })
   }
-  return new Response(
-    withInitialSlides(
-      markViewer(shell, member ? MEMBER : VISITOR),
-      c,
-      lang,
-      cards,
-      Boolean(owner),
-    ),
-    { headers },
-  )
+  return new Response(body(), { headers })
 })
 
 /** The recent public slides requested by the hydrated timeline. */
@@ -126,7 +74,7 @@ homeRoutes.get('/api/public/slides', async (c) => {
   const owner = await currentOwner(c, { allowSuspended: true })
   c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
-  return c.json(await recentCards(c, owner?.userId ?? null, page))
+  return c.json(await recentCards(c.env, owner?.userId ?? null, page))
 })
 
 /**
