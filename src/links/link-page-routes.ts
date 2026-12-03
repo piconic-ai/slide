@@ -8,15 +8,11 @@ import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
 import { recordFrom } from '../metrics/record-routes'
 import { contentBaseOf } from '../preview/config'
-import { ERROR_PAGE_POLICY, errorPage } from '../site/error-pages'
+import { errorResponse } from '../site/errors'
 import { langOf } from '../site/lang'
-import { pageShell } from '../site/shell'
+import { servicePage } from '../site/service-page'
 import { gatheringReturnPath, type LinkTarget } from './link-address'
-import {
-  linkMissingBody,
-  linkMissingStyle,
-  linkMissingTitle,
-} from './link-missing-page'
+import { linkMissingBody, linkMissingTitle } from './link-missing-page'
 import { linkPageBody, linkPageTitle, type LinkPageView } from './link-page'
 import type { LinkPage } from './link-page-store'
 import {
@@ -55,10 +51,7 @@ const countNotFound = (c: C) =>
  */
 function refused(c: C) {
   countNotFound(c)
-  return c.html(errorPage('not_found', langOf(c), switchUrlOf(c, null)), 404, {
-    'Cache-Control': 'no-store',
-    'Content-Security-Policy': ERROR_PAGE_POLICY,
-  })
+  return errorResponse(c, 'not_found', switchUrlOf(c, null))
 }
 
 /** What follows `/link/` as it was sent: `c.req.path` would decode it. */
@@ -69,26 +62,22 @@ function sentRestOf(c: C): string {
 
 type Shown = Readonly<{
   title: string
-  body: Parameters<typeof pageShell>[0]['body']
-  style?: Parameters<typeof pageShell>[0]['style']
+  body: Parameters<typeof servicePage>[2]
   status: 200 | 404
   policy: string
   width: 'wide' | 'narrow'
 }>
 
 /** A page under `/link/`, with no `Link` header: `?lang=` names no page here. */
-function show(c: C, target: LinkTarget, page: Shown) {
-  const { status, policy, ...rest } = page
-  c.header('Content-Security-Policy', policy)
+async function show(c: C, target: LinkTarget, page: Shown) {
+  c.header('Content-Security-Policy', page.policy)
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   return c.html(
-    pageShell({
-      ...rest,
-      lang: langOf(c),
-      url: switchUrlOf(c, target.rest),
+    await servicePage(c, page.title, page.body, page.width, {
+      languageSwitchUrl: switchUrlOf(c, target.rest),
     }),
-    status,
+    page.status,
   )
 }
 
@@ -158,7 +147,13 @@ async function shownPage(
       lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}`,
+    policy:
+      homePagePolicy(contentBase).replace(
+        "style-src 'unsafe-inline'",
+        "style-src 'self'",
+      ) +
+      (externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : '') +
+      (community ? "; style-src-attr 'unsafe-inline'" : ''),
     width: 'wide',
   })
 }
@@ -170,9 +165,11 @@ function missing(c: C, target: LinkTarget) {
   return show(c, target, {
     title: linkMissingTitle(lang),
     body: linkMissingBody(`https://${target.rest}`, lang),
-    style: linkMissingStyle,
     status: 404,
-    policy: PAGE_POLICY,
+    policy: PAGE_POLICY.replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'self'",
+    ),
     width: 'narrow',
   })
 }

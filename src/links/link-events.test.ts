@@ -1,3 +1,4 @@
+import { compactCardNames } from '../site/test-compact-cards'
 import { asc } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -136,9 +137,7 @@ test.each([
       env,
     )
     expect(page.status).toBe(200)
-    expect(await page.text()).toContain(
-      '<span class="deck-cover-name" aria-hidden="true">Talk</span>',
-    )
+    expect(compactCardNames(await page.text())).toContain('Talk')
   },
 )
 

@@ -1916,6 +1916,9 @@ export const pageStyle = html`<style>
     margin: 0 0 32px;
     border-radius: var(--radius);
   }
+  .link-missing-address {
+    overflow-wrap: anywhere;
+  }
   /* The page of the links to one address: its community's cover, or with
      none its heading, starts 40px below the site header. */
   .event-page {
