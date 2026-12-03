@@ -876,10 +876,16 @@ test('F28-AC59: Given a first sign-in, When /welcome is opened, Then it has an a
   const page = await (await visit('/welcome', cookie)).text()
   expect(page).toContain('name="terms"')
   expect(page).toContain('type="checkbox"')
-  expect(page).toContain(
-    '<a class="terms-link" href="/terms">利用規約</a>と<a class="terms-link" href="/privacy">プライバシーポリシー</a>に同意します。',
+  const agreement =
+    /<label[^>]*for="welcome-terms"[^>]*>([\s\S]*?)<\/label>/u.exec(
+      page,
+    )?.[1] ?? ''
+  expect(agreement.replace(/<[^>]+>/gu, '')).toBe(
+    '利用規約とプライバシーポリシーに同意します。',
   )
-  expect(page).toContain('src="/welcome.js"')
+  expect(agreement).toContain('href="/terms"')
+  expect(agreement).toContain('href="/privacy"')
+  expect(page).toMatch(/src="[^"]*SignupConsent\.tsx-[^"]+\.js"/)
 })
 
 test('F28-AC60: Given a newcomer who ticked the box, When they press start, Then the account is made and the time they agreed is on its row', async () => {

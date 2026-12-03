@@ -1,3 +1,6 @@
+import { welcomePage } from './welcome-pages'
+import { servicePage } from '../site/service-page'
+import { html as markup } from 'hono/html'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
@@ -31,7 +34,6 @@ import {
   loginPage,
   loginQuery,
   loginPolicy,
-  welcomePage,
   type Carry,
 } from './login-pages'
 import { CODE_ATTEMPTS, decideSend, parseLoginCodeLimits } from './login-policy'
@@ -55,7 +57,7 @@ const now = () => Math.floor(Date.now() / 1000)
 export const loginRoutes = new Hono<{ Bindings: Env }>()
 const noStore: MiddlewareHandler = async (c, next) => {
   await next()
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-store')
   c.header('Referrer-Policy', 'no-referrer')
 }
 for (const path of ['/login', '/login/code', '/welcome', '/welcome/leave'])
@@ -71,11 +73,17 @@ const carryOf = (fields: Readonly<Record<string, unknown>>): Carry => {
   }
 }
 
-const html = (c: C, body: string | Promise<string>, status = 200) =>
-  Promise.resolve(body).then((page) =>
-    c.html(page, status as 200, {
-      'Content-Security-Policy': loginPolicy(Boolean(c.env.TURNSTILE_SITE_KEY)),
+const html = async (c: C, page: ReturnType<typeof loginPage>, status = 200) =>
+  c.html(
+    await servicePage(c, page.title, page.body, 'narrow', {
+      pageClass: 'login-page',
+      account: page.account,
+      head: markup`<meta name="robots" content="noindex" />`,
     }),
+    status as 200,
+    {
+      'Content-Security-Policy': loginPolicy(Boolean(c.env.TURNSTILE_SITE_KEY)),
+    },
   )
 
 const waitUntilOf = (c: C) => {
@@ -97,14 +105,12 @@ loginRoutes.get('/login', async (c) => {
     return c.redirect(`/welcome${loginQuery(carry)}`, 303)
   return html(
     c,
-    String(
-      await loginPage(langOf(c), new URL(c.req.url), {
-        carry,
-        mode: signupModeOf(c.env.OPEN_SIGNUP),
-        paused: (await readSignupPause(c.env.DB)).kind === 'paused',
-        siteKey: c.env.TURNSTILE_SITE_KEY,
-      }),
-    ),
+    loginPage(langOf(c), {
+      carry,
+      mode: signupModeOf(c.env.OPEN_SIGNUP),
+      paused: (await readSignupPause(c.env.DB)).kind === 'paused',
+      siteKey: c.env.TURNSTILE_SITE_KEY,
+    }),
   )
 })
 
@@ -150,7 +156,6 @@ const timeOf = (seconds: number, lang: Lang) =>
  */
 loginRoutes.post('/login', csrf(), async (c) => {
   const lang = langOf(c)
-  const url = new URL(c.req.url)
   const form = await c.req.parseBody()
   const carry = carryOf(form)
   const typed = typeof form.email === 'string' ? form.email : ''
@@ -160,21 +165,19 @@ loginRoutes.post('/login', csrf(), async (c) => {
   // request says the same to everyone (F42-AC14).
   const paused = (await readSignupPause(c.env.DB)).kind === 'paused'
   const again = (
-    problem: Parameters<typeof loginPage>[2]['problem'],
+    problem: Parameters<typeof loginPage>[1]['problem'],
     status: number,
   ) =>
     html(
       c,
-      String(
-        loginPage(lang, url, {
-          carry,
-          email: typed.slice(0, 254),
-          problem,
-          mode,
-          paused,
-          siteKey: c.env.TURNSTILE_SITE_KEY,
-        }),
-      ),
+      loginPage(lang, {
+        carry,
+        email: typed.slice(0, 254),
+        problem,
+        mode,
+        paused,
+        siteKey: c.env.TURNSTILE_SITE_KEY,
+      }),
       status,
     )
   if (!email) return again({ kind: 'invalid_email' }, 400)
@@ -256,14 +259,12 @@ loginRoutes.post('/login', csrf(), async (c) => {
   await auth?.api.sendVerificationOTP({ body: { email, type: 'sign-in' } })
   return html(
     c,
-    String(
-      codePage(lang, url, {
-        carry,
-        email,
-        paused,
-        siteKey: c.env.TURNSTILE_SITE_KEY,
-      }),
-    ),
+    codePage(lang, {
+      carry,
+      email,
+      paused,
+      siteKey: c.env.TURNSTILE_SITE_KEY,
+    }),
   )
 })
 
@@ -283,7 +284,6 @@ async function triesLeft(database: D1Database, email: string) {
 
 loginRoutes.post('/login/code', csrf(), async (c) => {
   const lang = langOf(c)
-  const url = new URL(c.req.url)
   const form = await c.req.parseBody()
   const carry = carryOf(form)
   const email = normalizeAddress(form.email)
@@ -302,15 +302,13 @@ loginRoutes.post('/login/code', csrf(), async (c) => {
         : ({ kind: 'wrong', left } as const)
     return html(
       c,
-      String(
-        codePage(lang, url, {
-          carry,
-          email,
-          problem,
-          paused,
-          siteKey: c.env.TURNSTILE_SITE_KEY,
-        }),
-      ),
+      codePage(lang, {
+        carry,
+        email,
+        problem,
+        paused,
+        siteKey: c.env.TURNSTILE_SITE_KEY,
+      }),
       status,
     )
   }
@@ -388,12 +386,10 @@ loginRoutes.get('/welcome', async (c) => {
   const paused = (await readSignupPause(c.env.DB)).kind === 'paused'
   return html(
     c,
-    String(
-      await welcomePage(langOf(c), new URL(c.req.url), {
-        carry,
-        ...(paused ? { problem: { paused: true as const } } : {}),
-      }),
-    ),
+    welcomePage(c, langOf(c), {
+      carry,
+      ...(paused ? { problem: { paused: true as const } } : {}),
+    }),
   )
 })
 
@@ -406,7 +402,6 @@ loginRoutes.post('/welcome', csrf(), async (c) => {
   if (state.kind !== 'needs_welcome')
     return c.redirect(`/login${loginQuery(carry)}`, 303)
   const lang = langOf(c)
-  const url = new URL(c.req.url)
   const handleText = typeof form.handle === 'string' ? form.handle.trim() : ''
   const typedName = typeof form.name === 'string' ? form.name : ''
   const name = checkDisplayName(form.name)
@@ -425,14 +420,12 @@ loginRoutes.post('/welcome', csrf(), async (c) => {
   ) =>
     html(
       c,
-      String(
-        welcomePage(lang, url, {
-          carry,
-          handle: handleText.slice(0, 80),
-          displayName: typedName.slice(0, 200),
-          problem: shown,
-        }),
-      ),
+      welcomePage(c, lang, {
+        carry,
+        handle: handleText.slice(0, 80),
+        displayName: typedName.slice(0, 200),
+        problem: shown,
+      }),
       status,
     )
   // An account is a new sign-up: while they are stopped, none is made, however
