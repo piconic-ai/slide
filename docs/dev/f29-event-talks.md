@@ -103,7 +103,7 @@ migration 0054 で、2 つの表を足す。既存の表は作り直さない(�
 
 ## 1 本の管理
 
-「関連リンク」の枠に、種類の選択は無い(F27-AC87)。関連リンクの行の下に、どこに並ぶかを 1 文で出し(F29-AC29。`linkPlacesOf`、`src/decks/links-frame.ts`)、「このスライドが並ぶページ」の枠に、ページの出ているリンクを並べる(F29-AC30。`src/decks/placed-pages-frame.ts`)。条件と文は、[リンクによる集約の実装設計](f45-link-gathering.md)の「画面の言葉」にある。
+「関連リンク」の枠に、種類の選択は無い(F27-AC87)。関連リンクの行の下に、どこに並ぶかを 1 文で出し(F29-AC29。`linkPlacesOf`、`src/decks/links-frame.tsx`)、「このスライドが並ぶページ」の枠に、ページの出ているリンクを並べる(F29-AC30。`src/decks/placed-pages-frame.tsx`)。条件と文は、[リンクによる集約の実装設計](f45-link-gathering.md)の「画面の言葉」にある。
 
 ## 外へ取りに行かない
 
