@@ -105,7 +105,7 @@ test('F17-AC16: Given a public deck, When its viewer is opened, Then reporting t
       page,
     )?.[1]
   expect(menu).toMatch(
-    /<summary class="button-icon" aria-label="そのほかの操作" aria-expanded="false">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
+    /<summary class="button-icon" aria-label="そのほかの操作">\s*<span aria-hidden="true">⋯<\/span>\s*<\/summary>/,
   )
   expect(menu).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
   expect(menu).toContain('通報する')
