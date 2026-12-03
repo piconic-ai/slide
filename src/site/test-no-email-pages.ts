@@ -104,4 +104,5 @@ export const OPERATOR_PAGES = [
   '/operations',
   '/metrics',
   '/metrics.csv',
+  '/operator.css',
 ]
