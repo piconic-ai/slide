@@ -322,8 +322,10 @@ test('F03-AC73: Given a page that allows no form, When the reader moves to a pag
 }, 60000)
 
 test('F03-AC73: Given a page with forms, When the reader moves to a page that allows no form, Then it is moved in the frame', async () => {
+  await newReaderSession()
   await withPage(ownerSession, async (page) => {
-    await page.goto(`${TEST_ORIGIN}/my/slides`)
+    await page.goto(`${TEST_ORIGIN}/mutes/new?handle=reader`)
+    await page.locator('main form').first().waitFor()
     await waitForHeader(page)
     await mark(page)
     await follow(page, '.site-footer a[href="/terms"]')

@@ -49,7 +49,9 @@ test.each([
     expect(response.headers.get('content-security-policy')).toContain(
       "default-src 'none'",
     )
-    expect(response.headers.get('cache-control')).toBe('no-store, no-transform')
+    expect(response.headers.get('cache-control')).toBe(
+      'private, no-store, no-transform',
+    )
   },
 )
 

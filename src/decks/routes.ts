@@ -1,3 +1,4 @@
+import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
 import { bodyLength } from '../articles/article'
 import { readArticle } from '../articles/store'
@@ -67,7 +68,7 @@ deckForms.get('/', async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
@@ -78,11 +79,12 @@ deckForms.get('/', async (c) => {
     listOwnDecks(c.env.DB, owner.userId),
     readHandle(c.env.DB, owner.userId),
   ])
-  return renderPage(
+  return privatePage(
     c,
     deckListTitle(lang),
     deckListBody(decks, lang, contentBase, handle),
     200,
+    'wide',
     homePagePolicy(contentBase),
   )
 })
@@ -97,7 +99,7 @@ deckForms.get('/:deck', async (c) => {
   const owner = await currentOwner(c)
   if (!owner) {
     const lang = langOf(c)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
@@ -111,7 +113,7 @@ deckForms.get('/:deck', async (c) => {
   const t = deckTitles(lang)
   // Unknown and foreign decks look the same.
   if (!deck || !publication)
-    return renderPage(c, t.notFoundTitle, notFoundBody(lang), 404)
+    return privatePage(c, t.notFoundTitle, notFoundBody(lang), 404)
   const pointedDeployment = pointedId(publication)
   const contentBase = contentBaseOf(c.env)
   const [
@@ -140,7 +142,7 @@ deckForms.get('/:deck', async (c) => {
     listShownLinks(c.env.DB, deck.id),
   ])
   const name = summary ? ownDeckName(summary) : deck.slug
-  return renderPage(
+  return privatePage(
     c,
     deckPageTitle(lang),
     deckPageBody(
@@ -176,6 +178,7 @@ deckForms.get('/:deck', async (c) => {
       lang,
     ),
     200,
+    'wide',
     homePagePolicy(contentBase),
   )
 })
@@ -190,7 +193,7 @@ deckForms.post('/:deck/slug', csrf(), requireOwner, async (c) => {
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   // Unknown and foreign decks look the same.
   if (!deck || deck.deleted)
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -208,7 +211,7 @@ deckForms.post('/:deck/slug', csrf(), requireOwner, async (c) => {
     slug: chosen.slug,
   })
   if (result === 'missing')
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -229,7 +232,7 @@ deckForms.post('/:deck/links', csrf(), requireOwner, async (c) => {
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   // Unknown and foreign decks look the same.
   if (!deck || deck.deleted)
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -268,7 +271,7 @@ deckForms.post('/:deck/links', csrf(), requireOwner, async (c) => {
   if (result === 'added' && parsed.link.kind === 'event')
     await readCalendarsForEventSoon(c.env, waitUntilOf(c), parsed.link.event)
   if (result === 'missing')
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -286,7 +289,7 @@ deckForms.post('/:deck/links/kinds', csrf(), requireOwner, async (c) => {
   const ownerUserId = c.get('owner').userId
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   if (!deck || deck.deleted)
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -332,7 +335,7 @@ deckForms.post('/:deck/links/:link/delete', csrf(), requireOwner, async (c) => {
   const ownerUserId = c.get('owner').userId
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   if (!deck || deck.deleted)
-    return renderPage(
+    return privatePage(
       c,
       deckTitles(lang).notFoundTitle,
       notFoundBody(lang),
@@ -352,10 +355,10 @@ deckForms.post('/:deck/delete', csrf(), requireOwner, async (c) => {
   const ownerUserId = c.get('owner').userId
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   // Unknown and foreign decks look the same.
-  if (!deck) return renderPage(c, t.notFoundTitle, notFoundBody(lang), 404)
+  if (!deck) return privatePage(c, t.notFoundTitle, notFoundBody(lang), 404)
   const form = await c.req.parseBody()
   if (String(form.confirm ?? '').trim() !== deck.slug)
-    return renderPage(
+    return privatePage(
       c,
       t.deleteFailedTitle,
       deletionMismatchBody(deck.slug, lang),
@@ -368,7 +371,7 @@ deckForms.post('/:deck/delete', csrf(), requireOwner, async (c) => {
   })
   // Unknown and foreign decks look the same.
   if (result === 'not_found')
-    return renderPage(c, t.notFoundTitle, notFoundBody(lang), 404)
+    return privatePage(c, t.notFoundTitle, notFoundBody(lang), 404)
   return c.redirect('/my/slides', 303)
 })
 

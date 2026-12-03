@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
@@ -76,31 +77,37 @@ const deckRow = (
       ? coverUrl(contentBase, deck.shown.deploymentId, deck.shown.coverPath)
       : null
   const viewHref = deckViewHref(deck, handle)
-  return html`<li class="deck-row">
-    <a
-      class="deck-row-cover"
-      href="${viewHref}"
-      tabindex="-1"
-      aria-hidden="true"
-      >${deckCover(name, cover)}</a
-    >
-    <div class="deck-row-text">
-      <p class="deck-row-name"><a href="${viewHref}">${name}</a></p>
-      <p class="card-meta">
-        ${t.updated}
-        <time datetime="${updated.toISOString()}"
-          >${dayFormats[lang].format(updated)}</time
-        >
-      </p>
-    </div>
-    ${visibilityChip(deck.isPublic, lang)}
-    <a
-      class="deck-row-edit"
-      href="/my/slides/${deck.slug}"
-      aria-label="${t.editNamed(name)}"
-      >${t.edit}</a
-    >
-  </li>`
+  return (
+    <li class="deck-row">
+      <a
+        class="deck-row-cover"
+        href={viewHref}
+        tabindex={-1}
+        aria-hidden="true"
+      >
+        {deckCover(name, cover)}
+      </a>
+      <div class="deck-row-text">
+        <p class="deck-row-name">
+          <a href={viewHref}>{name}</a>
+        </p>
+        <p class="card-meta">
+          {t.updated}{' '}
+          <time datetime={updated.toISOString()}>
+            {dayFormats[lang].format(updated)}
+          </time>
+        </p>
+      </div>
+      {visibilityChip(deck.isPublic, lang)}
+      <a
+        class="deck-row-edit"
+        href={`/my/slides/${deck.slug}`}
+        aria-label={t.editNamed(name)}
+      >
+        {t.edit}
+      </a>
+    </li>
+  )
 }
 
 /**
@@ -116,13 +123,15 @@ export function deckListBody(
   handle: string | null,
 ) {
   const t = text[lang]
-  return html`<h1>${t.title}</h1>
-    ${deckListDropFrame(lang)}
-    ${
-      decks.length
-        ? html`<ul class="deck-rows" aria-label="${t.list}">
-            ${decks.map((deck) => deckRow(deck, lang, contentBase, handle))}
-          </ul>`
-        : ''
-    }`
+  return html`${(
+    <>
+      <h1>{t.title}</h1>
+      {deckListDropFrame(lang)}
+      {decks.length > 0 && (
+        <ul class="deck-rows" aria-label={t.list}>
+          {decks.map((deck) => deckRow(deck, lang, contentBase, handle))}
+        </ul>
+      )}
+    </>
+  )}`
 }
