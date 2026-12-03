@@ -14,6 +14,7 @@ const inputs = [
   'src/articles/article-style.ts',
   'src/site/home-timeline-style.ts',
   'src/articles/editor.css',
+  'src/embed/{embed-style,code}.ts',
   'src/site/account-picker.css',
   'src/auth/login.css',
   'src/operator/operator.css',
@@ -79,12 +80,20 @@ export async function writeServiceCss(root, server) {
     picker,
     utilities,
   ].join('\n')
-  const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
-  const href = `/components/assets/app.${hash}.css`
+  const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
+  await Promise.all([
+    writeHashedSheet(root, 'app', 'service-css', css),
+    writeHashedSheet(root, 'embed', 'embed-css', embedCss),
+  ])
+}
+
+async function writeHashedSheet(root, asset, manifest, css) {
+  const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
+  const href = `/components/assets/${asset}.${hash}.css`
   await writeFile(resolve(root, 'public' + href), css)
   await writeFile(
-    resolve(root, 'dist/service-css.json'),
+    resolve(root, 'dist', manifest + '.json'),
     JSON.stringify({ href }),
   )
 }

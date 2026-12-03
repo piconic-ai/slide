@@ -4,7 +4,7 @@
 
 ## 埋め込みのページ
 
-`GET /embed/@handle/slug`(ページ番号つきは `/embed/@handle/slug/3`)は、管理 origin で、ほかのサイトの `<iframe>` に入れるための最小のページを返す(`src/embed/routes.ts`、`src/embed/pages.ts`)。
+`GET /embed/@handle/slug`(ページ番号つきは `/embed/@handle/slug/3`)は、管理 origin で、ほかのサイトの `<iframe>` に入れるための最小のページを返す(`src/embed/routes.ts`、`src/embed/pages.tsx`)。
 
 - 中身は、スライドの枠と、下端の 1 行(題名、作者の名前、「Slide で開く」のリンク)だけである。共通のヘッダーとフッターは付けない。作者のプロフィール画像も出さない。
 - `/embed` の後ろは、共有 URL と同じ規則(`parseSharePath`)で読む。大文字、`%40`、末尾の `/` の表記は、`/embed` の下の正しい表記へ 301 で送る。ページ番号の扱いは共有 URL と同じで、スライドの URL に `#3` を付けて渡す。
@@ -19,7 +19,7 @@
 
 | ヘッダー | 値 | viewer との違い |
 | --- | --- | --- |
-| `Content-Security-Policy` | `default-src 'none'; frame-src <deployment の origin>; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *` | `frame-ancestors` が `*`。`connect-src` と `img-src` がない。`frame-src` に `'self'` がない |
+| `Content-Security-Policy` | `default-src 'none'; frame-src <deployment の origin>; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors *` | `frame-ancestors` が `*`。`connect-src` と `img-src` がない。`frame-src` に `'self'` がない |
 | `X-Frame-Options` | 付けない | viewer とほかの画面は `DENY`。handler が `framedByAnyone` を立てた応答だけ、`siteHeaders`(`src/site/middleware.ts`)が外す |
 | スライドの枠の属性 | `sandbox="allow-scripts allow-same-origin"`、`allow="fullscreen"`、`referrerpolicy="no-referrer"` | 同じ |
 
