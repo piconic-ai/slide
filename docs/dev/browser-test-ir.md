@@ -58,7 +58,7 @@ pnpm test src/site/home-timeline-component.test.ts
 | `src/articles/article` | 27 | 編集画面の文言は Hono。保存競合、タブ、プレビュー、読み上げ名や操作領域は実際の文書で確認する。 |
 | `src/articles/viewer` | 3 | 記事内の画像とリンクは Markdown の変換結果。画像の読込失敗、同一ページ内の移動、他記事への遷移を確認する。 |
 | `src/drops/drop` | 30 | 入力とボタンの初期構造は Hono で検証済み。ファイル選択、通知・再送、D1・R2 への反映を確認する。 |
-| `src/drops/stash` | 22 | 保留中の表示は `drop.js` が作る。別タブ、IndexedDB、戻る操作、ログイン後の再開を確認する。トークン引き継ぎの HTTP 検査にも IR は使わない。 |
+| `src/drops/stash` | 22 | 保留中の表示は `DropZone` が作る。別タブ、IndexedDB、戻る操作、ログイン後の再開を確認する。トークン引き継ぎの HTTP 検査にも IR は使わない。 |
 | `src/embed/embed` | 7 | 埋め込みコードの属性は文字列生成のテストにある。別オリジンへの埋め込み、実寸、キー操作はブラウザー。 |
 | `src/operator/takedowns` | 1 | 運営フォームは Hono。実送信、リダイレクト、画面上の通知、D1 の更新を確認する。 |
 | `src/preview/cross-deck` | 9 | 配信されたフレームと Cookie、リクエスト、画面に現れる通知を確認する。 |

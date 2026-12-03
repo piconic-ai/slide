@@ -30,7 +30,7 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(response.headers.get('Cache-Control')).toBe('no-cache, no-transform')
   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
   expect(response.headers.get('X-Frame-Options')).toBe('DENY')
-  const page = await response.text()
+  const page = (await response.text()).replace(/<!--[^>]*-->/g, '')
   // No explanation: the page begins with the place to drop slides, whose
   // title is the page's one h1, then the row of tabs, then the panel of
   // all slides.

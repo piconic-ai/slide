@@ -186,7 +186,7 @@ path は `/` と `/dir/` を `index.html` に解決し、`..`・空の segment�
 
 ## 管理画面
 
-`/my/slides/:deck` の題名のすぐ下の「スライド」の枠(`slideFrame`、`src/decks/slide-frame.ts`)に、上から、お知らせ、版の行(2 行まで)、新しい版のドロップ欄を置く([画面の枠](f03-sharing.md#画面の枠)、F02-AC55・F02-AC56)。「公開」の枠と「新しい版」の枠はない。deployment の ID、出どころ、受け取りの状態、ファイルの数、開始の日時は、作者向けの画面に出さない(F02-AC8。運営の画面は変えない)。以前の版へ差し戻す操作は画面にない(F02-AC16。経路と仕組みは残す。決まりは F02 の「決めたこと」)。
+`/my/slides/:deck` の題名のすぐ下の「スライド」の枠(`slideFrame`、`src/decks/slide-frame.tsx`)に、上から、お知らせ、版の行(2 行まで)、新しい版のドロップ欄を置く([画面の枠](f03-sharing.md#画面の枠)、F02-AC55・F02-AC56)。「公開」の枠と「新しい版」の枠はない。deployment の ID、出どころ、受け取りの状態、ファイルの数、開始の日時は、作者向けの画面に出さない(F02-AC8。運営の画面は変えない)。以前の版へ差し戻す操作は画面にない(F02-AC16。経路と仕組みは残す。決まりは F02 の「決めたこと」)。
 
 - お知らせは `publicationNotices`(`src/publication/panel.ts`)が出す。操作の結果、運営の非表示(理由と日時)、`CONTENT_ORIGIN` が未設定の注意の順で、あるものだけを出す。
 - 版の行は、純粋な `versionRows`(`src/publication/version-rows.ts`)が、公開の状態、公開が指す版(公開中の版、または再開先)、最新の受け取り済みの版から決める。最新の受け取り済みの版は `readLatestReady`(`src/publication/store.ts`)が読む。並びは、受け取った秒、次に置いた順(SQLite の `rowid`)で決める。ID はランダムで、秒は粗いので、同じ秒に置いた版の新旧を決められない(F02-AC49)。`versionRows` は、`PointedVersion` の `order` で同じ順に比べる。
@@ -194,7 +194,7 @@ path は `/` と `/dir/` を `index.html` に解決し、`..`・空の segment�
 - 公開の状態のタグ(「公開中」「まだ公開していません」「公開を止めています」)は、1 行目の版の名前の横にだけ置く(F02-AC58・F02-AC63)。ボタンは各行の右の端に 1 つで、公開するボタンは版の行にしかないので、同じ版を公開するボタンは 2 つ出ない(F02-AC61)。主のボタンは一度に 1 つにする。「公開を止める」は副のボタンで、1 行目が公開する行なら、2 行目の「この版を公開する」も副のボタンにする。幅 600px 未満では、名前・タグ・日付が 1 行を占め、「見る」とボタンはその下に折り返す。
 - 運営の非表示の間は、どの操作も断られるので、版の行もタグも出さない(F02-AC68)。受け取り済みの版がないとき(初めてのアップロードが途中で止まった)は、版の行の代わりに大きいドロップ欄(`drop-zone-first`、高さ 160px 以上)を出す(F02-AC67)。版があるときは低いドロップ欄(`drop-zone-low`、幅 1280px で高さ 96px 以下)にする(F02-AC66)。
 - 行の「見る」は、作者の viewer へのリンクである(`ownerViewerPath`)。読者に見えている版の行は、読者と同じ `/@handle/slug`、ほかの版の行は `?v=<版>` を付ける(F02-AC40〜F02-AC42)。題名の横の「ビューアーで見る」はない(F02-AC64)。ハンドルがまだない作者は viewer を持てないので、リンクを出さない(編集の画面だけが残る)。
-- 置いた直後(ブラウザのドロップ、MCP)の行き先と、スライドの管理の行の表紙と題名は、作者の viewer である(F22-AC33〜F22-AC37、F23-AC4)。受け取りの応答の `viewUrl`(`src/uploads/api.ts`)が行き先を決め、`public/drop.js` の `getDropDestination` が使う。MCP の `previewUrl` は `/@handle/slug?v=<版>`(ハンドルがない作者は `manageUrl` と同じ)。
+- 置いた直後(ブラウザのドロップ、MCP)の行き先と、スライドの管理の行の表紙と題名は、作者の viewer である(F22-AC33〜F22-AC37、F23-AC4)。受け取りの応答の `viewUrl`(`src/uploads/api.ts`)が行き先を決め、`components/DropZone.tsx` の `getDropDestination` が使う。MCP の `previewUrl` は `/@handle/slug?v=<版>`(ハンドルがない作者は `manageUrl` と同じ)。
 - owner session が切れた後の form 送信はログイン画面を返す。
 - `CONTENT_ORIGIN` が未設定または不正な間は、「見る」を出さず、配信ドメインが未設定で読者も開けないことを表示する。公開状態の切り替えは記録できる。
 - form は `POST /my/slides/:deck/publication` に表示時の revision を送り、結果を `?result=` 付きで同じ画面に戻して表示する。競合したときは現在の状態を表示し直し、選び直せる。
