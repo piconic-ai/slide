@@ -565,6 +565,9 @@ test('F26-AC17: the article image remains an ordinary page link without JavaScri
     await page.goto(TEST_ORIGIN + '/@owner/piece')
     const link = page.locator('a[data-article-jump="3"]')
     expect(await link.getAttribute('href')).toBe('/@owner/piece/3')
+    await link.evaluate((element) =>
+      element.scrollIntoView({ behavior: 'instant', block: 'center' }),
+    )
     await link.click()
     await page.waitForURL(TEST_ORIGIN + '/@owner/piece/3')
   } finally {
