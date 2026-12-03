@@ -40,82 +40,100 @@ export const welcomePage = (
     : null
   return loginFrame(
     t.welcomeTitle,
-    html`<h1>${t.welcomeTitle}</h1>
-      <p class="field-note">${t.welcomeIntro}</p>
-      ${
-        problem?.paused
-          ? html`<p class="notice-warning" role="alert">${t.pausedWelcome}</p>`
-          : ''
-      }
-      <form method="post" action="/welcome">
-        ${carried(input.carry)}
-        <div class="field">
-          <label for="welcome-handle">${t.handle}</label>
-          ${prefixedField(
-            'slide.community/@',
-            html`<input
-              id="welcome-handle"
-              name="handle"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-              maxlength="39"
-              pattern="[a-z0-9][a-z0-9\\-]{0,38}"
-              title="${t.handleNote}"
-              aria-describedby="welcome-handle-note"
-              value="${input.handle ?? ''}"
-            />`,
-          )}
-          ${
-            handleError
-              ? html`<p class="notice-danger field-error" role="alert">
-                  ${handleError}
-                </p>`
-              : ''
-          }
-          <p class="field-note" id="welcome-handle-note">${t.handleNote}</p>
-        </div>
-        <div class="field">
-          <label for="welcome-name">${t.displayName}</label>
-          <input
-            id="welcome-name"
-            name="name"
-            autocomplete="nickname"
-            required
-            maxlength="50"
-            aria-describedby="welcome-name-note"
-            value="${input.displayName ?? ''}"
-          />
-          ${
-            nameError
-              ? html`<p class="notice-danger field-error" role="alert">
-                  ${nameError}
-                </p>`
-              : ''
-          }
-          <p class="field-note" id="welcome-name-note">${t.displayNameNote}</p>
-        </div>
-        ${(
-          <RequestContext.Provider value={context}>
-            <SignupConsent
-              lang={lang}
-              terms={t.terms}
-              privacy={t.privacy}
-              error={problem?.terms ? t.termsRefused : ''}
-              submit={t.start}
-              note={t.startNote}
-            />
-          </RequestContext.Provider>
+    html`${(
+      <>
+        {' '}
+        <h1>{t.welcomeTitle}</h1>
+        <p class="field-note">{t.welcomeIntro}</p>
+        {problem?.paused ? (
+          <>
+            <p class="notice-warning" role="alert">
+              {t.pausedWelcome}
+            </p>
+          </>
+        ) : (
+          ''
         )}
-      </form>
-      <div class="leave">
-        <form method="post" action="/welcome/leave">
-          <button class="link-button" type="submit">${t.leave}</button>
+        <form method="post" action="/welcome">
+          {carried(input.carry)}
+          <div class="field">
+            <label for="welcome-handle">{t.handle}</label>
+            {prefixedField(
+              'slide.community/@',
+              html`<input
+                id="welcome-handle"
+                name="handle"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                maxlength="39"
+                pattern="[a-z0-9][a-z0-9\\-]{0,38}"
+                title="${t.handleNote}"
+                aria-describedby="welcome-handle-note"
+                value="${input.handle ?? ''}"
+              />`,
+            )}
+            {handleError ? (
+              <>
+                <p class="notice-danger field-error" role="alert">
+                  {handleError}
+                </p>
+              </>
+            ) : (
+              ''
+            )}
+            <p class="field-note" id="welcome-handle-note">
+              {t.handleNote}
+            </p>
+          </div>
+          <div class="field">
+            <label for="welcome-name">{t.displayName}</label>
+            <input
+              id="welcome-name"
+              name="name"
+              autocomplete="nickname"
+              required
+              maxlength={50}
+              aria-describedby="welcome-name-note"
+              value={input.displayName ?? ''}
+            />
+            {nameError ? (
+              <>
+                <p class="notice-danger field-error" role="alert">
+                  {nameError}
+                </p>
+              </>
+            ) : (
+              ''
+            )}
+            <p class="field-note" id="welcome-name-note">
+              {t.displayNameNote}
+            </p>
+          </div>
+          {
+            <RequestContext.Provider value={context}>
+              <SignupConsent
+                lang={lang}
+                terms={t.terms}
+                privacy={t.privacy}
+                error={problem?.terms ? t.termsRefused : ''}
+                submit={t.start}
+                note={t.startNote}
+              />
+            </RequestContext.Provider>
+          }
         </form>
-        <p class="field-note">${t.leaveNote}</p>
-      </div>`,
-    // The header would say "sign in" to someone who is signed in, so it
+        <div class="leave">
+          <form method="post" action="/welcome/leave">
+            <button class="link-button" type="submit">
+              {t.leave}
+            </button>
+          </form>
+          <p class="field-note">{t.leaveNote}</p>
+        </div>
+      </>
+    )}`, // The header would say "sign in" to someone who is signed in, so it
     // shows no account area until they have finished here.
     'none',
   )

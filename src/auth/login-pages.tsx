@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 import { SERVICE_NAME } from '../site/service'
 import { html } from 'hono/html'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
@@ -228,43 +229,49 @@ export const loginPage = (
   const t = loginText[lang]
   return loginFrame(
     t.loginTitle,
-    html`<h1>${t.loginTitle}</h1>
-      <p class="field-note">
-        ${input.mode === 'open' ? t.loginIntroOpen : t.loginIntro}
-      </p>
-      ${pausedNotice(t.paused, input.paused, lang)}
-      ${
-        input.problem
-          ? html`<p class="notice-danger" role="alert">
-                ${problemText(lang, input.problem)}
-              </p>
-              ${
-                input.problem.kind === 'busy' ||
-                input.problem.kind === 'limited'
-                  ? frameHelpLink('sign-in-refused', lang)
-                  : ''
-              }`
-          : ''
-      }
-      <form method="post" action="/login">
-        ${carried(input.carry)}
-        <div class="field">
-          <label for="login-email">${t.email}</label>
-          <input
-            id="login-email"
-            name="email"
-            type="email"
-            autocomplete="email"
-            required
-            maxlength="254"
-            value="${input.email ?? ''}"
-          />
-        </div>
-        ${turnstileWidget(input.siteKey, t.botCheck)}
-        <button class="button-primary" type="submit">${t.sendCode}</button>
-      </form>
-      <p class="field-note">${t.loginNote}</p>
-      <p class="field-note terms-note">${termsLinks(t.readFirst, t)}</p>`,
+    html`${(
+      <>
+        {' '}
+        <h1>{t.loginTitle}</h1>
+        <p class="field-note">
+          {input.mode === 'open' ? t.loginIntroOpen : t.loginIntro}
+        </p>
+        {pausedNotice(t.paused, input.paused, lang)}
+        {input.problem ? (
+          <>
+            <p class="notice-danger" role="alert">
+              {problemText(lang, input.problem)}
+            </p>
+            {input.problem.kind === 'busy' || input.problem.kind === 'limited'
+              ? frameHelpLink('sign-in-refused', lang)
+              : ''}
+          </>
+        ) : (
+          ''
+        )}
+        <form method="post" action="/login">
+          {carried(input.carry)}
+          <div class="field">
+            <label for="login-email">{t.email}</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength={254}
+              value={input.email ?? ''}
+            />
+          </div>
+          {turnstileWidget(input.siteKey, t.botCheck)}
+          <button class="button-primary" type="submit">
+            {t.sendCode}
+          </button>
+        </form>
+        <p class="field-note">{t.loginNote}</p>
+        <p class="field-note terms-note">{termsLinks(t.readFirst, t)}</p>
+      </>
+    )}`,
   )
 }
 
@@ -288,49 +295,58 @@ export const codePage = (
   const t = loginText[lang]
   return loginFrame(
     t.codeTitle,
-    html`<h1>${t.codeTitle}</h1>
-      <p class="field-note">${t.codeSent(input.email)}</p>
-      ${pausedNotice(t.paused, input.paused, lang)}
-      ${
-        input.problem
-          ? html`<p class="notice-danger" role="alert">
-              ${
-                input.problem.kind === 'wrong'
-                  ? t.wrongCode(input.problem.left)
-                  : t.deadCode
-              }
-            </p>`
-          : ''
-      }
-      <form method="post" action="/login/code">
-        ${carried(input.carry)}
-        <input type="hidden" name="email" value="${input.email}" />
-        <div class="field">
-          <label for="login-code">${t.code}</label>
-          <input
-            id="login-code"
-            name="code"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            required
-            pattern="[0-9]{${CODE_LENGTH}}"
-            maxlength="${CODE_LENGTH}"
-          />
-        </div>
-        <button class="button-primary" type="submit">${t.login}</button>
-      </form>
-      <div class="secondary-actions">
-        <form method="post" action="/login">
-          ${carried(input.carry)}
-          <input type="hidden" name="email" value="${input.email}" />
-          ${turnstileWidget(input.siteKey, t.botCheck)}
-          <button class="link-button" type="submit">${t.resend}</button>
+    html`${(
+      <>
+        {' '}
+        <h1>{t.codeTitle}</h1>
+        <p class="field-note">{t.codeSent(input.email)}</p>
+        {pausedNotice(t.paused, input.paused, lang)}
+        {input.problem ? (
+          <>
+            <p class="notice-danger" role="alert">
+              {input.problem.kind === 'wrong'
+                ? t.wrongCode(input.problem.left)
+                : t.deadCode}
+            </p>
+          </>
+        ) : (
+          ''
+        )}
+        <form method="post" action="/login/code">
+          {carried(input.carry)}
+          <input type="hidden" name="email" value={input.email} />
+          <div class="field">
+            <label for="login-code">{t.code}</label>
+            <input
+              id="login-code"
+              name="code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              required
+              pattern={`[0-9]{${CODE_LENGTH}}`}
+              maxlength={CODE_LENGTH}
+            />
+          </div>
+          <button class="button-primary" type="submit">
+            {t.login}
+          </button>
         </form>
-        <a class="tap-area" href="/login${loginQuery(input.carry)}"
-          >${t.changeEmail}</a
-        >
-      </div>
-      <p class="field-note">${t.codeNote}</p>`,
+        <div class="secondary-actions">
+          <form method="post" action="/login">
+            {carried(input.carry)}
+            <input type="hidden" name="email" value={input.email} />
+            {turnstileWidget(input.siteKey, t.botCheck)}
+            <button class="link-button" type="submit">
+              {t.resend}
+            </button>
+          </form>
+          <a class="tap-area" href={'/login' + loginQuery(input.carry)}>
+            {t.changeEmail}
+          </a>
+        </div>
+        <p class="field-note">{t.codeNote}</p>
+      </>
+    )}`,
   )
 }
 
