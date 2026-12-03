@@ -26,6 +26,7 @@ import {
   HOME_FOLLOWING_SHOWN,
   HOME_NEW_COMMUNITIES_SHOWN,
 } from './home-shape'
+import { HOME_SSR_CARDS } from './home-timeline'
 import { markViewer, type HomeViewer } from './home-viewer'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
 import { alternateLinks } from './i18n'
@@ -78,7 +79,10 @@ homeRoutes.get('/', async (c) => {
     throw new Error(`top page asset answered ${asset.status}`)
   const [shell, cards] = await Promise.all([
     asset.text(),
-    recentCards(c, owner?.userId ?? null, { limit: 2, after: null }),
+    recentCards(c, owner?.userId ?? null, {
+      limit: HOME_SSR_CARDS,
+      after: null,
+    }),
   ])
   const headers = new Headers(asset.headers)
   for (const name of [
@@ -109,6 +113,7 @@ homeRoutes.get('/', async (c) => {
       c,
       lang,
       cards,
+      Boolean(owner),
     ),
     { headers },
   )

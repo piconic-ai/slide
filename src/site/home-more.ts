@@ -115,11 +115,15 @@ export const receive = <T>(
   list: MoreList<T>,
   came: readonly T[],
   asked: Readonly<
-    { kind: 'first'; shown: number } | { kind: 'more'; query: string }
+    | { kind: 'first'; shown: number; initial?: readonly T[] }
+    | { kind: 'more'; query: string }
   >,
 ): MoreList<T> => {
   if (asked.kind === 'first') {
-    const { cards, more } = takeShown(came, asked.shown)
+    const { cards, more } = takeShown(
+      [...(asked.initial ?? []), ...came],
+      asked.shown,
+    )
     return { first: cards, added: [], more }
   }
   const { cards, more } = takeShown(came, HOME_MORE_STEP)

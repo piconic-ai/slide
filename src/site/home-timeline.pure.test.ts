@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { timelineItems, sourceOf, type TimelineItem } from './home-timeline'
+import {
+  timelineItems,
+  sourceOf,
+  timelineInitialQuery,
+  initialTimelineReply,
+  type TimelineItem,
+} from './home-timeline'
 
 const decks = (count: number, from = 1) =>
   Array.from({ length: count }, (_, index) => `deck-${from + index}`)
@@ -16,6 +22,28 @@ const line = (items: readonly TimelineItem<string>[]) =>
         : item.carousel.charAt(0).toUpperCase(),
     )
     .join(' ')
+
+describe('the first timeline request', () => {
+  test('F44-AC36: Given two initial slides from the same second, When asking for the rest of the twelve, Then the last handle and slug mark the cursor and an eleventh row detects more', () => {
+    const rows = ['aa', 'zz'].map((slug) => ({
+      publishedAt: '1970-01-01T00:00:09Z',
+      handle: 'alice',
+      slug,
+    }))
+    expect(timelineInitialQuery(rows)).toBe(
+      '?at=9&handle=alice&slug=zz&limit=11',
+    )
+    expect(initialTimelineReply(rows, false)).toBeUndefined()
+  })
+
+  test('F44-AC36: Given an empty or incomplete server page, When deciding whether to fetch, Then only an unseeded tab needs its first request', () => {
+    expect(initialTimelineReply([], false)).toEqual([])
+    expect(initialTimelineReply(['only'], false)).toEqual([])
+    expect(initialTimelineReply(undefined, true)).toBeNull()
+    expect(initialTimelineReply(undefined, false)).toBeUndefined()
+    expect(timelineInitialQuery(undefined)).toBe('?limit=13')
+  })
+})
 
 describe('timelineItems', () => {
   test.each([
