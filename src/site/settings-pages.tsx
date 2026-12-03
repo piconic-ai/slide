@@ -67,48 +67,56 @@ type SettingsOwner = Readonly<{
 
 const mutesSection = (owner: SettingsOwner, lang: Lang) => {
   const t = text[lang]
-  return html`<section class="panel" id="mutes">
-    <h2>${t.muted}</h2>
-    ${frameHelpLink('settings-mutes', lang)}
-    ${peopleList(
-      owner.muted.map(({ handle }) => handle),
-      '/mutes',
-      t.release,
-      t.noneMuted,
-    )}
-  </section>`
+  return (
+    <section class="panel" id="mutes">
+      <h2>{t.muted}</h2>
+      {frameHelpLink('settings-mutes', lang)}{' '}
+      {peopleList(
+        owner.muted.map(({ handle }) => handle),
+        '/mutes',
+        t.release,
+        t.noneMuted,
+      )}
+    </section>
+  )
 }
 
 /** The screen language: the current one pressed, the other a link. */
-const languageSection = (lang: Lang, url: URL) =>
-  html`<section class="panel" id="language">
-    <h2>${text[lang].language}</h2>
+const languageSection = (lang: Lang, url: URL) => (
+  <section class="panel" id="language">
+    <h2>{text[lang].language}</h2>
     <p class="choice-row">
-      ${LANGS.map((choice) =>
-        choice === lang
-          ? html`<span
-              class="button-primary"
-              lang="${choice}"
-              aria-current="true"
-              >${LANG_NAMES[choice]}</span
-            >`
-          : html`<a
-              class="button-secondary"
-              href="${langHref(url, choice)}"
-              lang="${choice}"
-              hreflang="${choice}"
-              >${LANG_NAMES[choice]}</a
-            >`,
+      {LANGS.map((choice) =>
+        choice === lang ? (
+          <span class="button-primary" lang={choice} aria-current="true">
+            {LANG_NAMES[choice]}
+          </span>
+        ) : (
+          <a
+            class="button-secondary"
+            href={langHref(url, choice)}
+            lang={choice}
+            hreflang={choice}
+          >
+            {LANG_NAMES[choice]}
+          </a>
+        ),
       )}
     </p>
-  </section>`
+  </section>
+)
 
-const leaveSection = (owner: SettingsOwner, lang: Lang) =>
-  html`<section class="panel" id="leave">
-    <h2>${text[lang].leave}</h2>
-    ${frameHelpLink('settings-leave', lang)}
-    ${accountDeletion(owner.login, lang, owner.dataExport ? { exportHref: '/settings#export' } : {})}
-  </section>`
+const leaveSection = (owner: SettingsOwner, lang: Lang) => (
+  <section class="panel" id="leave">
+    <h2>{text[lang].leave}</h2>
+    {frameHelpLink('settings-leave', lang)}{' '}
+    {accountDeletion(
+      owner.login,
+      lang,
+      owner.dataExport ? { exportHref: '/settings#export' } : {},
+    )}
+  </section>
+)
 
 /**
  * The author's settings, each part a frame of its own: the profile, the

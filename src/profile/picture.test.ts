@@ -492,7 +492,7 @@ test('F28-AC46: Given no uploaded picture, When settings are opened, Then there 
 test('F28-AC99: Given the settings page as served, When it is read before any script runs, Then the file field is disabled, no button sends the form, and the reason for scripts shows only without them', async () => {
   const page = await (await get('/settings')).text()
   const field = page.match(/<input\s[^>]*data-picture-upload[^>]*>/)?.[0] ?? ''
-  expect(field).toMatch(/\sdisabled(\s|>)/)
+  expect(field).toMatch(/\sdisabled(?:="")?(?=[\s/>])/)
   expect(field).toContain('data-side="256"')
   expect(field).toContain('data-max-side="8192"')
   expect(page).not.toContain('画像をアップロード')

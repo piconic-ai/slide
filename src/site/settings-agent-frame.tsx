@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { dayFormats } from '../share/dates'
 import { copyRow } from './copy-row'
 import { messages, type Lang } from './i18n'
@@ -59,49 +59,45 @@ const dayOf = (seconds: number, lang: Lang) =>
  */
 export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
   const t = text[lang]
-  return html`<section class="panel" id="agents" data-settings-frame="agents">
-    <h2>${t.heading}</h2>
-    <p>${t.intro}</p>
-    ${frameHelpLink('settings-agents', lang)}
-    <label for="mcp-url">${t.url}</label>
-    ${copyRow({ id: 'mcp-url', value: view.mcpUrl }, lang)}
-    ${
-      view.connections.length === 0
-        ? html`<p>${t.none}</p>`
-        : html`<ul
-            class="settings-rows"
-            role="list"
-            aria-label="${t.connected}"
-          >
-            ${view.connections.map(
-              (agent) =>
-                html`<li>
-                  <form
-                    method="post"
-                    action="/settings/agents/${encodeURIComponent(agent.id)}/revoke"
-                  >
-                    <span class="agent-name">
-                      <strong>${agent.name}</strong><br />
-                      <span class="card-meta"
-                        >${t.connectedOn(dayOf(agent.connectedAt, lang))} /
-                        ${
-                          agent.lastUsedAt === null
-                            ? t.neverUsed
-                            : t.lastUsedOn(dayOf(agent.lastUsedAt, lang))
-                        }</span
-                      >
-                    </span>
-                    <button
-                      class="button-secondary"
-                      type="submit"
-                      aria-label="${t.revoke.name(agent.name)}"
-                    >
-                      ${t.revoke.label}
-                    </button>
-                  </form>
-                </li>`,
-            )}
-          </ul>`
-    }
-  </section>`
+  return (
+    <section class="panel" id="agents" data-settings-frame="agents">
+      <h2>{t.heading}</h2>
+      <p>{t.intro}</p>
+      {frameHelpLink('settings-agents', lang)}
+      <label for="mcp-url">{t.url}</label>
+      {copyRow({ id: 'mcp-url', value: view.mcpUrl }, lang)}{' '}
+      {view.connections.length === 0 ? (
+        <p>{t.none}</p>
+      ) : (
+        <ul class="settings-rows" role="list" aria-label={t.connected}>
+          {view.connections.map((agent) => (
+            <li>
+              <form
+                method="post"
+                action={`/settings/agents/${encodeURIComponent(agent.id)}/revoke`}
+              >
+                <span class="agent-name">
+                  <strong>{agent.name}</strong>
+                  <br />
+                  <span class="card-meta">
+                    {t.connectedOn(dayOf(agent.connectedAt, lang))} /{' '}
+                    {agent.lastUsedAt === null
+                      ? t.neverUsed
+                      : t.lastUsedOn(dayOf(agent.lastUsedAt, lang))}
+                  </span>
+                </span>
+                <button
+                  class="button-secondary"
+                  type="submit"
+                  aria-label={t.revoke.name(agent.name)}
+                >
+                  {t.revoke.label}
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
