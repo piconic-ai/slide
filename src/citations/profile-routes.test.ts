@@ -1,3 +1,4 @@
+import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -375,8 +376,14 @@ test('F24-AC33: Given Alice muted Bob, When she and a visitor open her profile, 
 test('F24-AC33, F24-AC34: Given Bob’s deck cites Alice’s, When the viewers of both and the top page’s recent slides are read, Then every card of a cited deck carries its count and the others none', async () => {
   await cite('reply', 'alice', 'keynote')
 
-  const citedBy = await (await get('/@alice/keynote')).text()
-  const cites = await (await get('/@bob/reply')).text()
+  const citedBy = await followViewerLists(
+    await (await get('/@alice/keynote')).text(),
+    get,
+  )
+  const cites = await followViewerLists(
+    await (await get('/@bob/reply')).text(),
+    get,
+  )
   const recent = (await (await get('/api/public/slides')).json()) as {
     href: string
     citedBy: number
@@ -406,7 +413,7 @@ test('F24-AC33: Given a deck citing 100 authors’ decks, When its viewer is ope
   const response = await get('/@alice/keynote')
 
   expect(response.status).toBe(200)
-  const page = await response.text()
+  const page = await followViewerLists(await response.text(), get)
   // Four cards on each side, each of a deck cited by one deck.
   expect(page.match(/card-cited">引用された 1 件/g)).toHaveLength(8)
 }, 120_000)

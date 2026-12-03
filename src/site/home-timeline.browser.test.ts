@@ -1,8 +1,13 @@
+import { createServer } from 'node:http'
+import { buffer } from 'node:stream/consumers'
+import type { AddressInfo } from 'node:net'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { HOME_TIMELINE_FIRST } from './home-timeline'
+import type { HomeDiscover } from './home-discover'
 import { followCommunity, unfollowCommunity } from '../communities/follow-store'
 import {
   resetCommunities,
@@ -14,8 +19,11 @@ import { drizzle } from 'drizzle-orm/d1'
 import { applyMigrations } from '../db/test-migrations'
 import { follow } from '../follows/store'
 import {
+  emailOf,
+  lastCode,
   OWNER_ID,
   resetTables,
+  seedPerson,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -60,6 +68,10 @@ type Options = {
    * this promise settles, so a follow can be saved while it is on its way.
    */
   holdFollowing?: Promise<void>
+  followingHeld?: () => void
+  beforeNavigation?: (page: Page) => Promise<void>
+  beforeContinuation?: () => Promise<void>
+  requests?: string[]
 }
 
 /** Opens the top page, answering its requests with the Worker. */
@@ -69,10 +81,26 @@ async function openTop(options: Options = {}) {
   })
   let failures = options.failMore ?? 0
   let held = options.holdFollowing
+  let firstContinuation = options.beforeContinuation
+  let gotSlides: (cards: unknown[]) => void = () => {}
+  const firstSlides = new Promise<unknown[]>((resolve) => {
+    gotSlides = resolve
+  })
+  page.on('response', async (response) => {
+    const url = new URL(response.url())
+    if (url.pathname === '/api/public/slides' && response.ok())
+      gotSlides(await response.json())
+  })
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== TEST_ORIGIN) return route.abort()
-    if (url.searchParams.has('at') && failures > 0) {
+    options.requests?.push(url.pathname + url.search)
+    if (url.pathname === '/api/public/slides' && firstContinuation) {
+      const first = firstContinuation
+      firstContinuation = undefined
+      await first()
+    }
+    if (url.searchParams.get('limit') === '101' && failures > 0) {
       failures--
       return route.fulfill({ status: 500, body: '{}' })
     }
@@ -90,6 +118,7 @@ async function openTop(options: Options = {}) {
         env,
       )
       const body = Buffer.from(await response.arrayBuffer())
+      options.followingHeld?.()
       await release
       return route.fulfill({
         status: response.status,
@@ -115,11 +144,32 @@ async function openTop(options: Options = {}) {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}/`)
-  await page
-    .locator('.timeline-list:not(.timeline-loading), .home-timeline-note')
-    .first()
-    .waitFor()
+  const discovery = page
+    .waitForResponse('**/api/home/discover')
+    .then((response) => response.json() as Promise<HomeDiscover>)
+  await options.beforeNavigation?.(page)
+  const response = await page.goto(`${TEST_ORIGIN}/`)
+  const initial =
+    (await response!.text()).match(/class="card-cover compact-slide"/g)
+      ?.length ?? 0
+  const [slides, discover] = await Promise.all([
+    initial === 2 ? firstSlides : [],
+    discovery,
+  ])
+  const root = page.locator('#home-tab-all-panel')
+  // These scenarios exercise the expanded timeline. The first two linked
+  // cards are visible before either of these responses reaches the screen.
+  await expect
+    .poll(() => root.locator('.timeline-card').count(), POLL)
+    .toBe(Math.min(initial + slides.length, HOME_TIMELINE_FIRST))
+  const carousels = [
+    discover.people,
+    discover.communities,
+    discover.gatherings ?? [],
+  ].filter((list) => list.length > 0)
+  await expect
+    .poll(() => root.locator('.timeline-carousel').count(), POLL)
+    .toBe(carousels.length)
   return page
 }
 
@@ -148,6 +198,169 @@ const order = (page: Page) =>
           : 'deck',
       ),
     )
+
+test('F44-AC36: Given a focused initial cover and a newer publication during hydration, When the continuation arrives, Then it requests only the next slides and preserves the focused link', async () => {
+  await seedDecks(14)
+  const requests: string[] = []
+  const page = await openTop({
+    cookie: owner,
+    requests,
+    beforeNavigation: async (page) => {
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const first = document.querySelector<HTMLAnchorElement>(
+            '#home-tab-all-panel a.compact-slide',
+          )
+          if (!first) return
+          first.focus()
+          first.dataset.initialFocus = 'yes'
+          observer.disconnect()
+        })
+        observer.observe(document, { childList: true, subtree: true })
+      })
+    },
+    beforeContinuation: () =>
+      seedPublic(database, 'new-since-render', 10000, 'New since render').then(
+        () => {},
+      ),
+  })
+  const covers = page.locator('#home-tab-all-panel a.compact-slide')
+  expect(await covers.count()).toBe(12)
+  const hrefs = await covers.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('href')),
+  )
+  expect(new Set(hrefs).size).toBe(12)
+  expect(hrefs).not.toContain('/@owner/new-since-render')
+  expect(
+    await covers
+      .first()
+      .evaluate(
+        (node) =>
+          node === document.activeElement &&
+          node.getAttribute('data-initial-focus') === 'yes',
+      ),
+  ).toBe(true)
+  const publicRequests = requests.filter((path) =>
+    path.startsWith('/api/public/slides?'),
+  )
+  expect(publicRequests).toHaveLength(1)
+  const cursor = new URL(publicRequests[0]!, TEST_ORIGIN).searchParams
+  expect(cursor.get('limit')).toBe('11')
+  expect(hrefs[1]).toBe('/@' + cursor.get('handle') + '/' + cursor.get('slug'))
+  expect(
+    requests.filter((path) => path.startsWith('/api/home/following-slides')),
+  ).toHaveLength(0)
+  await page.getByRole('tab', { name: 'フォロー' }).click()
+  await expect
+    .poll(
+      () =>
+        requests.filter((path) => path.startsWith('/api/home/following-slides'))
+          .length,
+    )
+    .toBe(1)
+  await page.close()
+})
+
+test('F44-AC36: Given zero, one or two public cards, When the timeline hydrates, Then no places are held and only a full initial row checks for a continuation', async () => {
+  for (const count of [0, 1, 2]) {
+    if (count === 1) await seedPublic(database, 'one', 100, 'One')
+    if (count === 2) await seedPublic(database, 'two', 101, 'Two')
+    const requests: string[] = []
+    const page = await openTop({ requests })
+    expect(
+      await page.locator('#home-tab-all-panel a.compact-slide').count(),
+    ).toBe(count)
+    expect(
+      requests.filter((path) => path.startsWith('/api/public/slides')),
+    ).toHaveLength(count === 2 ? 1 : 0)
+    expect(
+      requests.filter((path) => path.startsWith('/api/home/following-slides')),
+    ).toEqual([])
+    expect(
+      await panel(page).getByRole('button', { name: 'もっと見る' }).count(),
+    ).toBe(0)
+    await page.getByRole('tab', { name: 'フォロー' }).click()
+    await panel(page).locator('.home-prompt').waitFor(POLL)
+    expect(
+      requests.filter((path) => path.startsWith('/api/home/following-slides')),
+    ).toEqual([])
+    await page.close()
+  }
+})
+
+test('F44-AC8, F44-AC36: Given a visitor who opened the signed-out following tab, When they sign in through the header and return home, Then the tab fetches their followed decks', async ({
+  onTestFinished,
+}) => {
+  const login = 'reader-login'
+  const id = 'reader-through-header'
+  await seedPerson(database, id, login)
+  await drizzle(database)
+    .insert(accounts)
+    .values({ user_id: id, handle: login, created_at: 5 })
+  await follow(database, { follower: id, followee: BOB, now: 1 })
+  await seedPublic(database, 'bobs-talk', 100, 'Bob’s talk', BOB)
+  const requests: string[] = []
+  // A real HTTP origin lets the browser store the session cookie and follow
+  // both redirects from the code form back to the home document.
+  const http = createServer(async (incoming, outgoing) => {
+    const url = new URL(incoming.url ?? '/', TEST_ORIGIN)
+    requests.push(url.pathname)
+    const headers = new Headers()
+    for (const [name, value] of Object.entries(incoming.headers))
+      if (typeof value === 'string' && name !== 'host') headers.set(name, value)
+    headers.delete('origin')
+    if (incoming.method === 'POST') headers.set('origin', TEST_ORIGIN)
+    const response = await server.fetch(
+      new Request(url, {
+        method: incoming.method,
+        headers,
+        body: incoming.method === 'POST' ? await buffer(incoming) : undefined,
+      }),
+      env,
+    )
+    outgoing.writeHead(response.status, {
+      ...Object.fromEntries(response.headers),
+      'set-cookie': response.headers.getSetCookie(),
+    })
+    outgoing.end(Buffer.from(await response.arrayBuffer()))
+  })
+  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
+  const origin = 'http://localhost:' + (http.address() as AddressInfo).port
+  const page = await browser.newPage()
+  onTestFinished(async () => {
+    await page.close()
+    http.closeAllConnections()
+    await new Promise<void>((resolve) => http.close(() => resolve()))
+  })
+  await page.route(
+    (url) => url.origin !== origin,
+    (route) => route.abort(),
+  )
+  await page.goto(origin)
+  await page.getByRole('tab', { name: 'フォロー' }).click()
+  await panel(page).locator('.home-prompt').waitFor(POLL)
+  await page.locator('.site-header a.sign-in').click()
+  await page
+    .locator('form[action="/login"] input[name="email"]')
+    .fill(emailOf(login))
+  await page.locator('form[action="/login"] button[type="submit"]').click()
+  const codeField = page.locator(
+    'form[action="/login/code"] input[name="code"]',
+  )
+  await codeField.waitFor(POLL)
+  const code = await lastCode(database, emailOf(login))
+  expect(code).toBeTruthy()
+  await codeField.fill(code!)
+  await page.locator('form[action="/login/code"] button[type="submit"]').click()
+  await page.waitForURL(origin + '/')
+  await page.getByRole('tab', { name: 'フォロー' }).click()
+  await expect
+    .poll(() => panel(page).locator('.deck-cover-name').allTextContents(), POLL)
+    .toEqual(['Bob’s talk'])
+  expect(
+    requests.filter((path) => path.startsWith('/api/home/following-slides')),
+  ).toHaveLength(1)
+})
 
 test('F44-AC1, F44-AC2, F44-AC3: Given the top page, When it opens, Then two tabs stand under the drop frame, "すべて" is chosen, and the arrow keys move between them without changing the URL', async () => {
   const page = await openTop()
@@ -562,10 +775,18 @@ test('F44-AC26: Given the "following" list is still on its way, When Alice follo
   await seedDecks(2)
   await seedPublic(database, 'bobs', 900, 'Bob’s', BOB)
   let release = () => {}
+  let held = () => {}
+  const oldRead = new Promise<void>((resolve) => {
+    held = resolve
+  })
   const page = await openTop({
     cookie: owner,
     holdFollowing: new Promise<void>((resolve) => (release = resolve)),
+    followingHeld: () => held(),
   })
+  await page.getByRole('tab', { name: 'フォロー' }).click()
+  await oldRead
+  await page.getByRole('tab', { name: 'すべて' }).click()
   const card = panel(page).locator('.carousel-card', { hasText: '@bob' })
   await card.getByRole('button', { name: '@bob をフォローする' }).click()
   await card

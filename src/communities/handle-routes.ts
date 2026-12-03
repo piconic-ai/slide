@@ -1,3 +1,4 @@
+import { componentContent } from '../site/component-content-routes'
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
@@ -202,30 +203,33 @@ export async function showCommunity<E extends { Bindings: Env }>(
   return renderPage(
     c,
     communityPageTitle(community),
-    communityPageBody(
-      {
-        community,
-        reader: {
-          role,
-          follow: communityFollowFrame(
-            {
-              state: communityFollowState(viewer, following),
-              handle: community.handle,
-              name: community.name,
-              back: communityTabPath(community.handle, at.tab),
-            },
-            lang,
-          ),
+    componentContent(c, () =>
+      communityPageBody(
+        {
+          community,
+          reader: {
+            role,
+            follow: communityFollowFrame(
+              {
+                state: communityFollowState(viewer, following),
+                handle: community.handle,
+                name: community.name,
+                back: communityTabPath(community.handle, at.tab),
+              },
+              lang,
+            ),
+          },
+          counts: {
+            links:
+              view.kind === 'links' ? view.links.length : talks.links.length,
+            slides: talks.slides.length,
+            followers,
+          },
+          view,
+          contentBase,
         },
-        counts: {
-          links: view.kind === 'links' ? view.links.length : talks.links.length,
-          slides: talks.slides.length,
-          followers,
-        },
-        view,
-        contentBase,
-      },
-      lang,
+        lang,
+      ),
     ),
     200,
     communityPagePolicy(view, contentBase),

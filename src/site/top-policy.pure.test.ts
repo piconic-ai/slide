@@ -17,12 +17,21 @@ test('F44-AC27: Given the origin of the service, When the top policy is made, Th
   expect(policy.match(/frame-src/g)).toHaveLength(1)
 })
 
-test('F44-AC27: Given the shared home policy, When the top policy is made, Then it keeps every other directive of it', () => {
+test('F44-AC27: Given the shared home policy, When the top policy is made, Then only the stylesheet and embed directives add sources', () => {
   for (const content of [CONTENT, null]) {
     const shared = homePagePolicy(content)
     const top = topPagePolicy(content, ORIGIN)
-    expect(top.startsWith(`${shared}; `)).toBe(true)
-    expect(top.replace(/; frame-src [^;]*$/, '')).toBe(shared)
+    expect(directive(top, 'style-src')).toEqual(["'self'", "'unsafe-inline'"])
+    expect(
+      top
+        .split('; ')
+        .filter(
+          (part) =>
+            !part.startsWith('style-src ') && !part.startsWith('frame-src '),
+        ),
+    ).toEqual(
+      shared.split('; ').filter((part) => !part.startsWith('style-src ')),
+    )
   }
 })
 

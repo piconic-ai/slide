@@ -12,9 +12,11 @@ const inputs = [
   'src/maintenance/notice-band.ts',
   'src/share/viewer{,-notice}-style.ts',
   'src/articles/article-style.ts',
+  'src/site/home-timeline-style.ts',
   'src/articles/editor.css',
   'src/site/account-picker.css',
   'src/auth/login.css',
+  'src/operator/operator.css',
   'uno.config.ts',
 ]
 
@@ -37,6 +39,7 @@ export async function writeServiceCss(root, server) {
     { pageStyle },
     { communityStyle },
     { maintenanceBandStyle },
+    { timelineStyle },
     { viewerStyle },
     { articleStyle },
     editor,
@@ -47,6 +50,7 @@ export async function writeServiceCss(root, server) {
     server.ssrLoadModule('/src/site/page-style.ts'),
     server.ssrLoadModule('/src/communities/community-style.ts'),
     server.ssrLoadModule('/src/maintenance/notice-band.ts'),
+    server.ssrLoadModule('/src/site/home-timeline-style.ts'),
     server.ssrLoadModule('/src/share/viewer-style.ts'),
     server.ssrLoadModule('/src/articles/article-style.ts'),
     readFile(resolve(root, 'src/articles/editor.css'), 'utf8'),
@@ -54,10 +58,20 @@ export async function writeServiceCss(root, server) {
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
+  const [{ designTokensCss }, operatorRules] = await Promise.all([
+    server.ssrLoadModule('/src/site/design-tokens.ts'),
+    readFile(resolve(root, 'src/operator/operator.css'), 'utf8'),
+  ])
+  const operatorCss = designTokensCss + '\n' + operatorRules
+  await writeFile(
+    resolve(root, 'dist/operator-css.json'),
+    JSON.stringify({ css: operatorCss }),
+  )
   const css = [
     cssText(await pageStyle),
     cssText(await communityStyle),
     cssText(await maintenanceBandStyle),
+    cssText(await timelineStyle),
     cssText(await viewerStyle),
     cssText(await articleStyle),
     editor,

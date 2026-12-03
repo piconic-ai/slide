@@ -1,15 +1,12 @@
 import { Hono } from 'hono'
+import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { getCookie } from 'hono/cookie'
 import { OWNER_COOKIE } from '../auth/config'
 import { currentOwner } from '../auth/owner-middleware'
-import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import { RECENT_DECKS_SHOWN } from '../share/list-pages'
-import { citedKey } from '../citations/cited-count'
 import { readCitedCounts } from '../citations/pair-store'
-import { toRecentDeck } from '../share/recent'
 import { listPublicDecks } from '../share/store'
-import { HOME_ASSET_PATHS } from './home-assets'
 import { parseCommunityPage, parseDeckPage } from './home-more-query'
 import { toHomeCommunityCard } from '../communities/community-card'
 import { listFollowedCommunityTalks } from '../communities/feed-store'
@@ -21,92 +18,63 @@ import {
   HOME_FOLLOWING_SHOWN,
   HOME_NEW_COMMUNITIES_SHOWN,
 } from './home-shape'
-import { markViewer, type HomeViewer } from './home-viewer'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
-import { alternateLinks } from './i18n'
+import { canShareHome } from './home-cache'
+import { sharedHomeResponse } from './home-cache-routes'
+import { renderHome, recentCards } from './home-render-routes'
+import { isMaintenance } from '../maintenance/switch'
 import { langOf } from './lang'
-
-/** Request headers that let Static Assets answer 304 for the top page. */
-const CONDITIONAL_HEADERS = ['If-None-Match', 'If-Modified-Since'] as const
 
 type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
 
 export const homeRoutes = new Hono<HomeEnv>()
 
-const VISITOR: HomeViewer = { kind: 'visitor' }
-const MEMBER: HomeViewer = { kind: 'member' }
-
-/**
- * The top page is built ahead of time, one file per language. It is served
- * here rather than straight from Static Assets so it carries the page
- * headers. A visitor who has a session cookie gets it marked as theirs (see
- * home-viewer.ts). Each file has its own ETag, so a page seen in one
- * language is not revalidated as the other.
- */
 homeRoutes.get('/', async (c) => {
-  // A visitor with a session cookie gets the page marked for them, so a body
-  // kept for someone else is never revalidated into theirs.
+  c.set('serviceStylesheet', true)
+  const lang = langOf(c)
+  const url = new URL(c.req.url)
+  const eligible =
+    !c.get('noticeShown') &&
+    !isMaintenance(c.env.MAINTENANCE) &&
+    canShareHome(c.req.raw, c.env.PUBLIC_ORIGIN)
+  if (eligible) {
+    const cached = await sharedHomeResponse(c, lang)
+    if (cached) return cached
+  }
   const member = Boolean(getCookie(c, OWNER_COOKIE))
-  const viewer = member ? MEMBER : VISITOR
-  const headers = new Headers()
-  // The band goes into the page on its way out, so a copy the browser kept,
-  // with or without it, must not be revalidated into a 304.
-  if (!member && c.get('noticeShown') !== true)
-    for (const name of CONDITIONAL_HEADERS) {
-      const value = c.req.header(name)
-      if (value) headers.set(name, value)
-    }
-  const asset = await c.env.ASSETS.fetch(
-    new Request(new URL(HOME_ASSET_PATHS[langOf(c)], c.req.url), { headers }),
+  const owner = member ? await currentOwner(c, { allowSuspended: true }) : null
+  const { body, headers, validatorInput } = await renderHome(
+    c,
+    lang,
+    url,
+    member,
+    owner?.userId ?? null,
   )
-  if (asset.status !== 200 && asset.status !== 304)
-    throw new Error(`top page asset answered ${asset.status}`)
-  const response = member
-    ? new Response(markViewer(await asset.text(), viewer), asset)
-    : new Response(asset.body, asset)
-  if (member)
-    for (const name of ['Content-Length', 'Content-Encoding', 'ETag'])
-      response.headers.delete(name)
-  response.headers.set(
-    'Content-Security-Policy',
-    topPagePolicy(contentBaseOf(c.env), new URL(c.req.url).origin),
-  )
-  // A page marked for a visitor is for that visitor alone.
-  response.headers.set(
-    'Cache-Control',
-    member ? 'private, no-cache' : 'no-cache',
-  )
-  response.headers.set('Referrer-Policy', 'no-referrer')
-  response.headers.set(
-    'Link',
-    alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)),
-  )
-  return response
+  const revalidate = eligible && !headers.has('Set-Cookie')
+  headers.set('Cache-Control', revalidate ? 'no-cache' : 'private, no-store')
+  if (revalidate) {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(validatorInput()),
+    )
+    const tag = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('')
+    headers.set('ETag', weakEtag(tag))
+    if (matchesIfNoneMatch(c.req.header('If-None-Match'), tag))
+      return new Response(null, { status: 304, headers })
+  }
+  return new Response(body(), { headers })
 })
 
-/** The recent public decks the top page fetches after it loads. */
+/** The recent public slides requested by the hydrated timeline. */
 homeRoutes.get('/api/public/slides', async (c) => {
   const page = parseDeckPage(c.req.query(), RECENT_DECKS_SHOWN)
   if (!page) return c.json({ error: 'bad page' }, 400)
   const owner = await currentOwner(c, { allowSuspended: true })
-  const decks = await listPublicDecks(c.env.DB, {
-    limit: page.limit,
-    viewer: owner?.userId ?? null,
-    after: page.after,
-  })
   c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
-  const base = contentBaseOf(c.env)
-  const citedBy = await readCitedCounts(
-    c.env.DB,
-    decks.map((deck) => deck.handle),
-    owner?.userId ?? null,
-  )
-  return c.json(
-    decks.map((deck) =>
-      toRecentDeck(deck, base, citedBy.get(citedKey(deck.handle, deck.slug))),
-    ),
-  )
+  return c.json(await recentCards(c.env, owner?.userId ?? null, page))
 })
 
 /**
@@ -128,8 +96,7 @@ homeRoutes.get('/api/public/communities', async (c) => {
 
 /**
  * What the top page shows a signed-in visitor: the new slides of the people
- * they follow. The page is a static file, so it
- * asks after it loads. The answer is one person's, and no cache keeps it;
+ * they follow. It asks after the page loads. The answer is personal;
  * a request without a session is answered with nothing.
  */
 homeRoutes.get('/api/home', async (c) => {
