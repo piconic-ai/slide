@@ -38,7 +38,7 @@ embedRoutes.get(`${EMBED_PREFIX}/*`, async (c) => {
   const unavailable = () => {
     c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
     c.header('X-Robots-Tag', 'noindex')
-    return c.html(unavailablePage(lang, url), 404)
+    return c.html(unavailablePage(c), 404)
   }
   // The raw path, read as the share path it ends in.
   const path = parseSharePath(url.pathname.slice(EMBED_PREFIX.length))
