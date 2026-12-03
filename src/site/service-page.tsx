@@ -19,6 +19,7 @@ export async function servicePage(
   width: PageWidth,
   options: {
     head?: HtmlEscapedString | Promise<HtmlEscapedString>
+    account?: 'shown' | 'none'
     pageClass?: string
   } = {},
 ) {
@@ -40,7 +41,7 @@ export async function servicePage(
           {pageScripts}
         </head>
         <body>
-          {await siteHeader(lang)}
+          {await siteHeader(lang, options.account)}
           <main bf-region="page">
             <div
               class={['page', `page-${width}`, options.pageClass]

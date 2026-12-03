@@ -5,7 +5,7 @@ import type { Browser } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import { openPage } from '../drops/test-browser'
 import { authSession, authUser } from '../db/auth-schema'
-import { invitedEmails } from '../db/schema'
+import { accounts, invitedEmails } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { resetTables, signIn, testEnv } from '../publication/test-support'
 
@@ -68,4 +68,30 @@ test('F28-AC63: Given the welcome page, When "Leave without signing up" is press
   // The operator's invitation is not part of what the person made.
   expect(await orm.$count(invitedEmails)).toBe(1)
   await page.context().close()
+})
+
+test('F28-AC59, F28-AC60: Given scripts are disabled, When a newcomer submits without agreement and retries with it, Then the form retains the inputs and registers them', async () => {
+  const cookie = await signIn(env, 'newbie', { welcomed: false })
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    locale: 'ja-JP',
+  })
+  try {
+    const { page } = await openPage(browser, env, '/welcome', {
+      cookie,
+      context,
+    })
+    await page.locator('[name="handle"]').fill('newbie')
+    await page.locator('[name="name"]').fill('Newbie')
+    await page.locator('[data-start]').click()
+    await page.getByRole('alert').waitFor()
+    expect(await page.locator('[name="handle"]').inputValue()).toBe('newbie')
+    expect(await page.locator('[name="name"]').inputValue()).toBe('Newbie')
+    await page.locator('[data-terms]').check()
+    await page.locator('[data-start]').click()
+    await page.waitForURL((url) => url.pathname !== '/welcome', SETTLE)
+    expect(await orm.$count(accounts)).toBe(1)
+  } finally {
+    await context.close()
+  }
 })
