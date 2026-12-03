@@ -9,13 +9,12 @@ import { formatCursor, parseCursor, type HistoryEntry } from './history'
 import { HISTORY_PAGE_SIZE, listDeckHistory } from './history-store'
 import { markDeckDeleted } from './deletion-store'
 import { deckListBody, deckListTitle } from './deck-list-page'
-import { deckPageBody, deckPageTitle } from './deck-page'
+import { deckPageBody, deckPageTitle, deletionMismatchBody } from './deck-page'
 import { ownDeckName } from './own-decks'
 import { listOwnDecks } from './own-decks-store'
 import {
   accountTitles,
   deckTitles,
-  deletionMismatchBody,
   homePagePolicy,
   notFoundBody,
   renderPage,

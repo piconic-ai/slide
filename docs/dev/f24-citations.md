@@ -63,9 +63,9 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 
 スライドは sandbox の中で動き、viewer を移動できない。読者がスライドの中の共有 URL へのリンクを押すと、スライドの枠がその URL を要求する。
 
-1. サービスは、枠からの要求(`Sec-Fetch-Dest: iframe`)で共有 URL の path のものに、viewer へ移動を頼むだけのページを返す(`followedLinkPage`、`src/share/pages.ts`)。このページは自分の origin からだけ枠に入れられる。
+1. サービスは、枠からの要求(`Sec-Fetch-Dest: iframe`)で共有 URL の path のものに、viewer へ移動を頼むだけのページを返す(`followedLinkPage`、`src/share/pages.tsx`)。このページは自分の origin からだけ枠に入れられる。
 2. そのページが、viewer に `{ type: 'slide:open', path }` を `postMessage` で送る。
-3. viewer(`/share.js`)は、読んでいるスライドの枠の、自分の origin からの依頼で、path が共有 URL の形のときだけ移動する。ページ番号つきなら、そのページから開く。
+3. viewer の `ViewerDeckFrame` は、読んでいるスライドの枠の、自分の origin からの依頼で、path が共有 URL の形のときだけ移動する。ページ番号つきなら、そのページから開く。
 
 スライド自身が `slide:open` を送っても、origin が違うので移動しない。共有 URL でないサービスのページ(プロフィール、管理画面)と、ほかのサイトへのリンクでは、viewer は動かない。戻る操作で枠がサービスのページに戻ったときは、移動をやり直さずにスライドを読み込み直す。
 

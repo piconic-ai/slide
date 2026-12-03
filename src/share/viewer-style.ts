@@ -309,7 +309,7 @@ export const viewerStyle = html`<style>
     display: none;
   }
   /* The copy label changes in place. Pressing its row keeps the same bounds. */
-  .share-menu button[data-copy]:active {
+  .share-menu button:is([data-copy], [data-viewer-copy]):active {
     transform: none;
   }
   /* Read out, not shown: the pressed button already says it. */

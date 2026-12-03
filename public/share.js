@@ -4,6 +4,16 @@
 // at once on the next page, so the area does not blink in on every visit; the
 // fresh answer then corrects it. When no answer comes, what is drawn stays,
 // and a first visit gets the way in.
+// Drops may mount before the new header. Both consume the same request.
+if (document.querySelector('[data-account-menu]') && !window.slideSession) {
+  window.slideSession = new Promise((resolve) =>
+    window.addEventListener(
+      'slide-session-read',
+      (event) => resolve(event.detail),
+      { once: true },
+    ),
+  )
+}
 const account = document.querySelector('[data-account]')
 if (account) {
   const KEPT = 'slide:session'
@@ -582,7 +592,10 @@ addEventListener('message', (event) => {
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
-  sharePage(path)
+  const shareMenu = document.querySelector('[data-viewer-share-menu]')
+  // Keep a verified report that arrived before the share controls hydrated.
+  if (shareMenu) shareMenu.dataset.reportedPage = String(page)
+  else sharePage(path)
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
@@ -604,6 +617,8 @@ addEventListener('message', (event) => {
   clearTimeout(waiting.get(event.data.id))
   waiting.delete(event.data.id)
 })
+// Already-open article documents use data-article-page; new documents use
+// data-article-jump so old and new assets never handle the same press.
 // A page of these slides shown as an image in the article: pressing it asks
 // the slides above to move to that page, then brings them into view. The
 // request is a message the slides' page script answers (it knows how the tool
@@ -672,6 +687,7 @@ addEventListener('message', (event) => {
 // What the slides told before this script was listening is asked again.
 const newSlidesFrame = unseen()
 function askSlidesPage(root) {
+  if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
   if (main && newSlidesFrame(main))
     main.contentWindow?.postMessage(
@@ -986,7 +1002,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)
@@ -1035,6 +1051,8 @@ const newOfflineFrame = unseen()
 function bindOffline(root) {
   const frame = root.querySelector('iframe#deck[data-share]')
   if (!frame || !root.querySelector('[data-offline-shell]')) return
+  // Older viewer documents rely on this entry. The component starts new ones.
+  if (frame.closest('.stage')?.querySelector('[data-viewer-offline]')) return
   if (!newOfflineFrame(frame)) return
   import('/offline-client.js')
     .then((offline) => offline.startViewer(root))
