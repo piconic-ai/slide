@@ -1,6 +1,5 @@
 /** @jsxImportSource hono/jsx */
 import { SERVICE_NAME } from './service'
-import { html } from 'hono/html'
 import { messages } from './i18n'
 import { PLAIN_PAGE_POLICY } from './shell'
 import type { Context } from 'hono'
@@ -43,6 +42,6 @@ export const goodbyePage = (c: Context) => {
       </p>
     </>,
     'narrow',
-    { head: html`<meta name="robots" content="noindex" />` },
+    { head: <meta name="robots" content="noindex" /> },
   )
 }
