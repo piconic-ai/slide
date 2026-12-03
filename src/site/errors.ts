@@ -9,12 +9,7 @@ import {
 } from './error-pages'
 import { langOf } from './lang'
 import { servicePage } from './service-page'
-import { PLAIN_PAGE_POLICY } from './shell'
-
-const policy = PLAIN_PAGE_POLICY.replace(
-  "style-src 'unsafe-inline'",
-  "style-src 'self'",
-)
+import { SERVICE_PAGE_POLICY } from './shell'
 
 export async function errorResponse(
   c: Context,
@@ -31,7 +26,7 @@ export async function errorResponse(
   })
   return c.html(page, status, {
     ...common,
-    'Content-Security-Policy': policy,
+    'Content-Security-Policy': SERVICE_PAGE_POLICY,
   })
 }
 
