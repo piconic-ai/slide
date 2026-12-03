@@ -33,7 +33,7 @@ export type ArticleText = Readonly<{
 export type ArticleForm = 'howto' | 'reference'
 
 /**
- * One article, in the file `src/help/articles/<aim>/<slug>.ts` that default
+ * One article, in the file `src/help/articles/<aim>/<slug>.tsx` that default
  * exports it. The aim and the slug are the file's directory and name, so the
  * article's URL is `/help/<aim>/<slug>` and no table names it.
  */
