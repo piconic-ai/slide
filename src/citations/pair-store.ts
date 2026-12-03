@@ -1,13 +1,4 @@
-import {
-  and,
-  countDistinct,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  sql,
-} from 'drizzle-orm'
+import { and, countDistinct, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
@@ -113,7 +104,7 @@ function pairs(
     INNER JOIN ${articles} a ON a.deck_id = ac.deck_id AND a.status = 'published'
     ${targetFilter}
   ) AS pair_links`
-  const base = db
+  const linkRows = db
     .select({
       handle: farAuthor.handle,
       slug: far.slug,
@@ -131,7 +122,11 @@ function pairs(
       citingDecks: countDistinct(citing.id),
     })
     .from(links)
-    .innerJoin(citing, eq(citing.id, sql`pair_links.deck_id`))
+  const linkedSource = eq(citing.id, sql`pair_links.deck_id`)
+  const withCiting = handles
+    ? linkRows.crossJoin(citing)
+    : linkRows.innerJoin(citing, linkedSource)
+  const fromLinks = withCiting
     .innerJoin(
       citingVersion,
       and(
@@ -148,13 +143,16 @@ function pairs(
       citedAuthor,
       eq(citedAuthor.handle, sql`pair_links.target_handle`),
     )
-    .innerJoin(
-      cited,
-      and(
-        eq(cited.owner_user_id, citedAuthor.user_id),
-        eq(cited.slug, sql`pair_links.target_slug`),
-      ),
-    )
+  const linkedTarget = and(
+    eq(cited.owner_user_id, citedAuthor.user_id),
+    eq(cited.slug, sql`pair_links.target_slug`),
+  )
+  // For bounded card counts, resolve only the decks that the indexed links
+  // target. An unconstrained join can instead scan every non-deleted deck.
+  const withCited = handles
+    ? fromLinks.crossJoin(cited)
+    : fromLinks.innerJoin(cited, linkedTarget)
+  const base = withCited
     .innerJoin(
       citedVersion,
       and(
@@ -165,6 +163,7 @@ function pairs(
     )
     .leftJoin(profiles, eq(profiles.user_id, farAuthor.user_id))
   const visible = and(
+    handles ? and(linkedSource, linkedTarget) : undefined,
     isNull(citing.deleted_at),
     isNull(cited.deleted_at),
     ne(citing.owner_user_id, cited.owner_user_id),
@@ -256,7 +255,7 @@ export async function readCitedCounts(
   return new Map(found.flatMap((counts) => [...counts]))
 }
 
-/** Each handle is bound for the indexed sources and the outer join; leave room for the reader. */
+/** Leave room for the viewer and the visibility predicates in the same statement. */
 const HANDLES_PER_QUERY = 40
 
 async function readCitedCountsOf(
@@ -266,7 +265,7 @@ async function readCitedCountsOf(
 ): Promise<ReadonlyMap<string, number>> {
   const p = pairs(database, viewer, 'cited', handles)
   const rows = await p.base
-    .where(and(p.visible, inArray(p.citedAuthor.handle, [...handles])))
+    .where(p.visible)
     .groupBy(p.citedAuthor.handle, p.cited.slug)
   return new Map(
     countedSchema

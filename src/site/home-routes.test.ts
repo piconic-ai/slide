@@ -66,7 +66,7 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
 test('Given the built top page, When it is opened, Then the tabs load their component script', async () => {
   const page = await (await get()).text()
   expect(page).toMatch(/bf-s="HomeTabs_[^"]+"/)
-  expect(page).toContain('class="timeline-list timeline-loading"')
+  expect(page).not.toContain('class="timeline-list timeline-loading"')
   expect(page).toMatch(
     /<script type="module" src="\/components\/assets\/components\/HomeTabs\.tsx-[^"]+\.js">/,
   )

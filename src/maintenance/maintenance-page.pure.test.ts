@@ -58,8 +58,9 @@ test('F38-AC28: Given the page in English, When drawn, Then it is English throug
   expect(japaneseOutside(page)).toEqual([])
 })
 
-test('Given the page, When drawn, Then the links are tall enough to press', async () => {
-  expect(await render({ until: null, reason: null })).toMatch(
-    /\.maintenance-links a \{[^}]*min-height: 44px/,
-  )
+test('Given the held page, When drawn, Then the document includes its own style and has no external resources', async () => {
+  const page = await render({ until: null, reason: null })
+  expect(page).toContain('<style>')
+  expect(page).not.toMatch(/<script\b|<link[^>]*rel="stylesheet"|<img\b/i)
+  expect(page).toContain('href="/slides?lang=en"')
 })

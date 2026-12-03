@@ -12,6 +12,7 @@ interface HomeTabsProps {
   /** The page's language, for the tab names and the lists. */
   lang: Lang
   initial?: readonly RecentDeck[]
+  signedIn?: boolean
 }
 
 /** The tab after `from`, `by` steps on, going round at either end. */
@@ -43,6 +44,7 @@ const tabForKey = (key: string, from: HomeTab): HomeTab | null => {
  */
 export function HomeTabs(props: HomeTabsProps) {
   const [tab, setTab] = createSignal<HomeTab>('all')
+  const [openedFollowing, setOpenedFollowing] = createSignal(false)
   const [discover] = createQuery(
     () => http.get<HomeDiscover>('/api/home/discover'),
     {},
@@ -57,6 +59,7 @@ export function HomeTabs(props: HomeTabsProps) {
 
   /** Choose a tab, and bring its button into the row's view. */
   const choose = (next: HomeTab, focus: boolean) => {
+    if (next === 'following') setOpenedFollowing(true)
     setTab(next)
     const button = document.getElementById(homeTabId(next))
     if (!button) return
@@ -113,13 +116,16 @@ export function HomeTabs(props: HomeTabsProps) {
         aria-labelledby={homeTabId('following')}
         hidden={tab() !== 'following'}
       >
-        <HomeTimeline
-          lang={props.lang}
-          scope="following"
-          active={tab() === 'following'}
-          followChanges={followChanges()}
-          onShow={(next: HomeTab) => choose(next, true)}
-        />
+        {openedFollowing() ? (
+          <HomeTimeline
+            lang={props.lang}
+            scope="following"
+            signedOut={props.signedIn === false}
+            active={tab() === 'following'}
+            followChanges={followChanges()}
+            onShow={(next: HomeTab) => choose(next, true)}
+          />
+        ) : null}
       </div>
     </div>
   )
