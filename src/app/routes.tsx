@@ -147,7 +147,7 @@ app.get('/robots.txt', robotsTxt)
 // The terms, the privacy policy, its page of destinations, the contact point and
 // the help stay readable during maintenance.
 for (const kind of legalKinds)
-  app.get(legalPath(kind), (c) => {
+  app.get(legalPath(kind), async (c) => {
     // Someone who came to the contact page from a help article did not find
     // the answer there (F40-AC13).
     const article =
@@ -155,9 +155,13 @@ for (const kind of legalKinds)
         ? helpArticleOfReferrer(c.req.header('Referer'), c.env.PUBLIC_ORIGIN)
         : null
     if (article) recordFrom(c, { name: 'help_to_contact', article })
-    return c.html(legalPage(kind, langOf(c), new URL(c.req.url)), 200, {
-      'Content-Security-Policy': LEGAL_PAGE_POLICY,
-    })
+    return c.html(
+      await legalPage(kind, langOf(c), new URL(c.req.url), c.env.ASSETS),
+      200,
+      {
+        'Content-Security-Policy': LEGAL_PAGE_POLICY,
+      },
+    )
   })
 // The page after leaving the service; it reads nothing and changes nothing.
 app.get(GOODBYE_PATH, (c) =>
@@ -242,7 +246,11 @@ async function managementFetch(
   // page headers; see homeRoutes.
   const { pathname } = new URL(request.url)
   const isHome = isHomeAssetPath(pathname)
-  if (!isHome && (request.method === 'GET' || request.method === 'HEAD')) {
+  if (
+    !isHome &&
+    !pathname.startsWith('/_legal/') &&
+    (request.method === 'GET' || request.method === 'HEAD')
+  ) {
     // Browsers ask for /favicon.ico on pages without an icon link; the
     // service's icon is an SVG, sent under its own type.
     if (pathname === '/favicon.ico')
