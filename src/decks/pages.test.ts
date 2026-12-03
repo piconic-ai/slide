@@ -50,9 +50,7 @@ test.each([
       "default-src 'none'",
     )
     expect(response.headers.get('cache-control')).toBe(
-      path === '/my/slides'
-        ? 'no-store, no-transform'
-        : 'private, no-store, no-transform',
+      'private, no-store, no-transform',
     )
   },
 )

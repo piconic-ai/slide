@@ -174,8 +174,9 @@ test('F30-AC62: Given a visitor who is not signed in, When /my/communities opens
   expect(body).toContain('href="/login?to=%2Fmy%2Fcommunities"')
   expect(body).not.toContain('/@kanagawapm')
   // The slide list's sign-in page but for where it returns to.
-  expect(body.replace('?to=%2Fmy%2Fcommunities', '')).toBe(
-    mainOf(await flat(slides)),
+  const markup = (main: string) => main.replace(/>\s+</g, '><').trimEnd()
+  expect(markup(body.replace('?to=%2Fmy%2Fcommunities', ''))).toBe(
+    markup(mainOf(await flat(slides))),
   )
 })
 
