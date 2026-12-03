@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
-import { renderPage } from '../decks/pages'
+import { PAGE_POLICY } from '../decks/pages'
+import { servicePage } from '../site/service-page'
 import { parsePeoplePage, PEOPLE_PER_PAGE } from '../follows/people'
 import { NEW_COMMUNITIES_PATH } from '../site/home-shape'
 import { langOf } from '../site/lang'
@@ -25,12 +26,21 @@ communityListRoutes.get(NEW_COMMUNITIES_PATH, async (c) => {
     countCommunities(c.env.DB),
   ])
   const lang = langOf(c)
-  return renderPage(
-    c,
-    newCommunitiesTitle(lang),
-    newCommunitiesBody(
-      { cards: shown.map(toCommunityCard), page, total },
-      lang,
+  c.header('Cache-Control', 'no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header(
+    'Content-Security-Policy',
+    PAGE_POLICY.replace("style-src 'unsafe-inline'", "style-src 'self'"),
+  )
+  return c.html(
+    await servicePage(
+      c,
+      newCommunitiesTitle(lang),
+      newCommunitiesBody(
+        { cards: shown.map(toCommunityCard), page, total },
+        lang,
+      ),
+      'wide',
     ),
   )
 })

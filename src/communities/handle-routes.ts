@@ -1,8 +1,8 @@
-import { componentContent } from '../site/component-content'
+import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
-import { homePagePolicy, renderPage } from '../decks/pages'
+import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
 import { sourceUrlOf } from '../events/event-url'
 import { linkTargetOf } from '../links/link-address'
@@ -200,10 +200,19 @@ export async function showCommunity<E extends { Bindings: Env }>(
           }
   const contentBase = contentBaseOf(c.env)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
-  return renderPage(
-    c,
-    communityPageTitle(community),
-    componentContent(c, () =>
+  c.header('Cache-Control', 'private, no-store')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header(
+    'Content-Security-Policy',
+    communityPagePolicy(view, contentBase).replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'self'",
+    ),
+  )
+  return c.html(
+    await servicePage(
+      c,
+      communityPageTitle(community),
       communityPageBody(
         {
           community,
@@ -230,8 +239,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
         },
         lang,
       ),
+      'wide',
     ),
-    200,
-    communityPagePolicy(view, contentBase),
   )
 }

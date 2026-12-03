@@ -1,7 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import type { HtmlEscapedString } from 'hono/utils/html'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
+import type { Child } from 'hono/jsx'
 
 /**
  * A deck's cover in two layers: a face carrying its name, and over it the
@@ -47,7 +45,7 @@ export function compactCoverLink(
  */
 export const deckCard = (
   deck: Readonly<{ name: string; href: string; coverUrl: string | null }>,
-  meta: Html | string = '',
+  meta: Child = '',
 ) => (
   <li class="deck-card">
     <a class="card-title" href={deck.href}>
