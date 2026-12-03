@@ -16,6 +16,11 @@ export async function servicePage(
   title: string,
   body: HtmlEscapedString | Promise<HtmlEscapedString>,
   width: PageWidth,
+  options: {
+    pageClass?: string
+    account?: 'shown' | 'none'
+    head?: HtmlEscapedString | Promise<HtmlEscapedString>
+  } = {},
 ) {
   context.set('serviceStylesheet', true)
   context.header('X-Service-Stylesheet', stylesheet)
@@ -31,12 +36,19 @@ export async function servicePage(
             {title} - {SERVICE_NAME}
           </title>
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
+          {await options.head}
           {pageScripts}
         </head>
         <body>
-          {await siteHeader(lang)}
+          {await siteHeader(lang, options.account)}
           <main bf-region="page">
-            <div class={`page page-${width}`}>{await body}</div>
+            <div
+              class={['page', `page-${width}`, options.pageClass]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {await body}
+            </div>
           </main>
           {await siteFooter(lang, url)}
           <BfScripts />

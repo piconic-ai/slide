@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { welcomePage } from '../auth/login-pages'
+import { applyMigrations } from '../db/test-migrations'
+import { signIn } from '../publication/test-support'
 import { isDraft } from '../legal/document'
 import {
   DRAFT_NOTICE,
@@ -197,11 +198,16 @@ test.each(['/terms', '/privacy', '/privacy/external'])(
 )
 
 test('F34-AC25: Given the welcome page, When its agreement words are followed, Then /terms and /privacy are the pages of the texts', async () => {
-  const welcome = String(
-    welcomePage('ja', new URL(`${TEST_ORIGIN}/welcome`), { carry: {} }),
-  )
+  await applyMigrations(platform.env.DB)
+  const cookie = await signIn(env, 'newbie', { welcomed: false })
+  const welcome = await (
+    await server.fetch(
+      new Request(`${TEST_ORIGIN}/welcome`, { headers: { Cookie: cookie } }),
+      env,
+    )
+  ).text()
   const hrefs = [
-    ...welcome.matchAll(/<a class="terms-link" href="([^"]+)">/gu),
+    ...welcome.matchAll(/<a class="terms-link" href="([^"]+)"[^>]*>/gu),
   ].map((match) => match[1])
   expect(hrefs).toEqual(['/terms', '/privacy'])
   const titles = await Promise.all(

@@ -1,3 +1,7 @@
+/** @jsxImportSource hono/jsx */
+import type { Context } from 'hono'
+import { RequestContext } from 'hono/jsx-renderer'
+import { SignupConsent } from '@/components/SignupConsent'
 import { SERVICE_NAME } from '../site/service'
 import { html } from 'hono/html'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
@@ -5,7 +9,6 @@ import type { SignupMode } from './signup-mode'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { messages, type Lang } from '../site/i18n'
 import { prefixedField } from '../site/prefixed-field'
-import { pageShell } from '../site/shell'
 import { frameHelpLink } from '../help/frame-links'
 
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
@@ -22,7 +25,7 @@ export const loginPolicy = (turnstile: boolean): string => {
     `connect-src 'self'${extra}`,
     `img-src 'self'`,
     `frame-src ${turnstile ? TURNSTILE_ORIGIN : `'none'`}`,
-    `style-src 'unsafe-inline'`,
+    `style-src 'self' 'unsafe-inline'`,
     `base-uri 'none'`,
     `form-action 'self'`,
     `frame-ancestors 'none'`,
@@ -78,8 +81,6 @@ const text = messages({
     privacy: 'プライバシーポリシー',
     readFirst: (terms: Html, privacy: Html) =>
       html`ご利用の前に、${terms}と${privacy}をご確認ください。`,
-    agree: (terms: Html, privacy: Html) =>
-      html`${terms}と${privacy}に同意します。`,
     startNote: '同意すると、「はじめる」を押せます。',
     termsRefused: '利用規約とプライバシーポリシーに同意してください。',
     leave: '登録せずに終了する',
@@ -135,8 +136,6 @@ const text = messages({
     readFirst: (terms: Html, privacy: Html) =>
       html`Before you use ${SERVICE_NAME}, please read the ${terms} and the
       ${privacy}.`,
-    agree: (terms: Html, privacy: Html) =>
-      html`I agree to the ${terms} and the ${privacy}.`,
     startNote: 'Once you agree, you can press "Get started".',
     termsRefused:
       'Please agree to the Terms of Service and the Privacy Policy.',
@@ -146,103 +145,6 @@ const text = messages({
     nameTooLong: 'A display name is 50 characters at most.',
   },
 })
-
-const pageStyleOf = html`<style>
-  .login-page {
-    max-width: 480px;
-    margin: 0 auto;
-  }
-  .login-page h1 {
-    margin-bottom: 8px;
-  }
-  .login-page .field {
-    margin: 0 0 20px;
-  }
-  .login-page .field label {
-    margin: 0 0 6px;
-  }
-  .login-page .field-note {
-    margin-top: 6px;
-  }
-  .login-page form > button {
-    margin-top: 4px;
-  }
-  .login-page .button-primary:disabled {
-    border-color: var(--border);
-    background: var(--secondary);
-    color: var(--muted-foreground);
-    cursor: not-allowed;
-  }
-  .login-page .terms-link {
-    font-weight: 700;
-    text-decoration: underline;
-  }
-  .login-page .terms-note {
-    margin-top: 12px;
-  }
-  .login-page .agree {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 0 0 8px;
-    font-weight: 400;
-  }
-  .login-page .agree input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    min-height: 0;
-    margin: 4px 0 0;
-  }
-  .login-page .leave {
-    margin-top: 24px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-  }
-  .login-page .leave form {
-    margin: 0 0 4px;
-  }
-  .login-page .field-error {
-    margin: 8px 0 0;
-  }
-  /* The notice above the form is as wide as the fields under it, and sits
-     the same distance from the text above as from the form below. */
-  .login-page > .notice-danger,
-  .login-page > .notice-warning {
-    box-sizing: border-box;
-    max-width: 28em;
-    margin: 16px 0 20px;
-  }
-  .login-page .secondary-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 24px;
-    margin: 0 0 16px;
-  }
-  .login-page .secondary-actions .tap-area,
-  .login-page .link-button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 16px;
-  }
-  .login-page .secondary-actions form {
-    margin: 0;
-  }
-  .login-page .cf-turnstile {
-    margin: 0 0 20px;
-  }
-  .login-page .link-button {
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-</style>`
 
 /** The notice that new sign-ups are stopped, or nothing. */
 const pausedNotice = (words: string, paused: boolean, lang: Lang) =>
@@ -282,23 +184,10 @@ const problemText = (lang: Lang, problem: LoginProblem) => {
 }
 
 const frame = (
-  lang: Lang,
-  url: URL,
   title: string,
   body: ReturnType<typeof html>,
   account: 'shown' | 'none' = 'shown',
-) =>
-  pageShell({
-    lang,
-    title,
-    url,
-    account,
-    width: 'narrow',
-    pageClass: 'login-page',
-    style: pageStyleOf,
-    head: html`<meta name="robots" content="noindex" />`,
-    body,
-  })
+) => ({ title, body, account })
 
 type Html = ReturnType<typeof html>
 
@@ -330,7 +219,6 @@ const turnstileWidget = (siteKey: string | undefined, label: string) =>
 /** The first step: the address to send the code to. */
 export const loginPage = (
   lang: Lang,
-  url: URL,
   input: Readonly<{
     carry: Carry
     email?: string
@@ -345,8 +233,6 @@ export const loginPage = (
 ) => {
   const t = text[lang]
   return frame(
-    lang,
-    url,
     t.loginTitle,
     html`<h1>${t.loginTitle}</h1>
       <p class="field-note">
@@ -395,7 +281,6 @@ export type CodeProblem =
 /** The second step: the code that was sent, "sent" whoever the address is. */
 export const codePage = (
   lang: Lang,
-  url: URL,
   input: Readonly<{
     carry: Carry
     email: string
@@ -408,8 +293,6 @@ export const codePage = (
 ) => {
   const t = text[lang]
   return frame(
-    lang,
-    url,
     t.codeTitle,
     html`<h1>${t.codeTitle}</h1>
       <p class="field-note">${t.codeSent(input.email)}</p>
@@ -477,8 +360,8 @@ export type WelcomeProblem = Readonly<{
 
 /** The first sign-in's page: the handle and the display name. */
 export const welcomePage = (
+  context: Context,
   lang: Lang,
-  url: URL,
   input: Readonly<{
     carry: Carry
     handle?: string
@@ -497,8 +380,6 @@ export const welcomePage = (
       : t.nameTooLong
     : null
   return frame(
-    lang,
-    url,
     t.welcomeTitle,
     html`<h1>${t.welcomeTitle}</h1>
       <p class="field-note">${t.welcomeIntro}</p>
@@ -556,41 +437,25 @@ export const welcomePage = (
           }
           <p class="field-note" id="welcome-name-note">${t.displayNameNote}</p>
         </div>
-        <div class="field">
-          <label class="agree" for="welcome-terms">
-            <input
-              id="welcome-terms"
-              name="terms"
-              type="checkbox"
-              value="on"
-              data-terms
+        ${(
+          <RequestContext.Provider value={context}>
+            <SignupConsent
+              lang={lang}
+              terms={t.terms}
+              privacy={t.privacy}
+              error={problem?.terms ? t.termsRefused : ''}
+              submit={t.start}
+              note={t.startNote}
             />
-            <span>${termsLinks(t.agree, t)}</span>
-          </label>
-          ${
-            problem?.terms
-              ? html`<p class="notice-danger field-error" role="alert">
-                  ${t.termsRefused}
-                </p>`
-              : ''
-          }
-        </div>
-        <button
-          class="button-primary"
-          type="submit"
-          data-start
-          data-start-note="${t.startNote}"
-        >
-          ${t.start}
-        </button>
+          </RequestContext.Provider>
+        )}
       </form>
       <div class="leave">
         <form method="post" action="/welcome/leave">
           <button class="link-button" type="submit">${t.leave}</button>
         </form>
         <p class="field-note">${t.leaveNote}</p>
-      </div>
-      <script src="/welcome.js" defer></script>`,
+      </div>`,
     // The header would say "sign in" to someone who is signed in, so it
     // shows no account area until they have finished here.
     'none',
