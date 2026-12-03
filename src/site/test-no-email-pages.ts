@@ -36,6 +36,7 @@ export const PAGES = [
   `/oembed?url=${encodeURIComponent(`${TEST_ORIGIN}/@owner/talk`)}`,
   '/api/home',
   '/api/session',
+  '/communities/1/moderators',
   '/communities/1/moderators/accounts?q=bob',
   '/api/public/slides',
   '/api/slides',
