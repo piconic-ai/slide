@@ -20,12 +20,14 @@ export function compactDeckCard(
     authorHref: string
     handle: string
   }>,
+  position: string,
   action: Html | string = '',
 ) {
   return (
     <li class="deck-card">
       {deck.coverUrl ? (
         <CompactSlideCover
+          __instanceId={`CompactSlideCover_${position}`}
           href={deck.href}
           name={deck.name}
           coverUrl={deck.coverUrl}

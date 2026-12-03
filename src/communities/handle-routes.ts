@@ -1,4 +1,4 @@
-import { componentContent } from '../site/component-content'
+import { componentContent } from '../site/component-content-routes'
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
