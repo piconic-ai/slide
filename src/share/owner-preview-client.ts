@@ -12,7 +12,7 @@ export function mountOwnerPreview(
     ?.querySelector<HTMLFormElement>('form[data-owner-launch]')
   const frame = form
     ?.closest('.stage')
-    ?.querySelector<HTMLIFrameElement>('iframe[data-deck]')
+    ?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]')
   const origin = frame?.dataset.origin
   if (!form || !frame || !origin || form.target !== frame.name) return
 
