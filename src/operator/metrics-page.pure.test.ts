@@ -114,7 +114,7 @@ test('F40-AC20: Given the page, When drawn, Then it links to the CSV as a downlo
   const page = await draw(frame())
   expect(METRICS_CSV_PATH).toBe('/metrics.csv')
   expect(page).toMatch(
-    /<a href="\/metrics\.csv"\s+download\s*>CSV で書き出す<\/a>/,
+    /<a href="\/metrics\.csv"\s+download(?:="")?\s*>\s*CSV で書き出す\s*<\/a>/,
   )
   expect(
     /<a [^>]*class=/.test(

@@ -15,6 +15,7 @@ const inputs = [
   'src/articles/editor.css',
   'src/site/account-picker.css',
   'src/auth/login.css',
+  'src/operator/operator.css',
   'uno.config.ts',
 ]
 
@@ -54,6 +55,15 @@ export async function writeServiceCss(root, server) {
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
+  const [{ designTokensCss }, operatorRules] = await Promise.all([
+    server.ssrLoadModule('/src/site/design-tokens.ts'),
+    readFile(resolve(root, 'src/operator/operator.css'), 'utf8'),
+  ])
+  const operatorCss = designTokensCss + '\n' + operatorRules
+  await writeFile(
+    resolve(root, 'dist/operator-css.json'),
+    JSON.stringify({ css: operatorCss }),
+  )
   const css = [
     cssText(await pageStyle),
     cssText(await communityStyle),
