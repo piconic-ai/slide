@@ -1,7 +1,10 @@
+import { Hono } from 'hono'
+import { servicePage } from '../site/service-page'
+import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 import { handleSchema } from '../share/handle'
-import { profileBody, type ProfileView } from '../share/list-pages'
-import { profileTabs, type ProfileTab } from './pages'
+import { profileBody, type ProfileView } from '../share/profile-page'
+import { profileTabs, type ProfileTab } from './profile-tabs'
 
 const handle = handleSchema.parse('kfly8')
 const counts = {
@@ -149,4 +152,28 @@ test('F21-AC65: Given the list of communities is open, When the profile is rende
   expect(page.indexOf('</nav>')).toBeLessThan(
     page.indexOf('class="followed-communities"'),
   )
+})
+
+test('Given the built profile strip, When its page registers the hydration module, Then it links to a shipped profile script', async () => {
+  const app = new Hono().get('/', async (c) =>
+    c.html(
+      await servicePage(
+        c,
+        'Profile',
+        profileTabs(handle, counts, 'followers', 'en'),
+        'wide',
+      ),
+    ),
+  )
+  const markup = await (await app.request('/')).text()
+  const asset =
+    /<script[^>]*src="(\/components\/assets\/components\/ProfileTabs[^"/]+\.js)"/.exec(
+      markup,
+    )?.[1]
+  expect(asset).toBeDefined()
+  const script = await readFile(
+    new URL(`../../public${asset}`, import.meta.url),
+    'utf8',
+  )
+  expect(script).toContain('scrollLeft')
 })
