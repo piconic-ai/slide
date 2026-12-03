@@ -6,6 +6,7 @@ import type { PageWidth } from './shell'
 export async function privatePage(
   c: Context,
   title: string,
+  body: Parameters<typeof servicePage>[2],
   status: 200 | 400 | 401 | 404 | 409 = 200,
   width: PageWidth = 'wide',
   policy = PAGE_POLICY,
