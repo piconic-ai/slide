@@ -50,7 +50,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |
 | /link、/link/* | リンク先を正規化し、読者から見える内部資料と掲載中の外部資料を合成 | U11。src/links/link-page.browser.test.ts |
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
-| /embed/external-talk/:id | 外部資料を埋め込む独立文書。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
+| /embed/external-talk/:id | 外部資料を埋め込む独立文書。初回の iframe と出典リンクは JSX、簡易表示と前後操作は ExternalPlayerControls。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
 
 ### 資料カードの操作
 

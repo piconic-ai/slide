@@ -15,6 +15,7 @@ const inputs = [
   'src/site/home-timeline-style.ts',
   'src/articles/editor.css',
   'src/embed/{embed-style,code}.ts',
+  'src/communities/external-viewer-style.ts',
   'src/site/account-picker.css',
   'src/auth/login.css',
   'src/operator/operator.css',
@@ -80,11 +81,20 @@ export async function writeServiceCss(root, server) {
     picker,
     utilities,
   ].join('\n')
+  const { externalViewerCss } = await server.ssrLoadModule(
+    '/src/communities/external-viewer-style.ts',
+  )
   const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
   await Promise.all([
     writeHashedSheet(root, 'app', 'service-css', css),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),
+    writeHashedSheet(
+      root,
+      'external-viewer',
+      'external-viewer-css',
+      externalViewerCss,
+    ),
   ])
 }
 
