@@ -149,7 +149,7 @@ async function open(path: string, width: number, signedIn: boolean) {
 async function settled(path: string, width: number, signedIn: boolean) {
   const page = await open(path, width, signedIn)
   await page
-    .locator(signedIn ? '[data-account] .avatar' : '[data-account] .sign-in')
+    .locator(signedIn ? '.account .avatar' : '.account .sign-in')
     .waitFor()
   if (path === '/') {
     await page.locator('.timeline-card a.compact-slide').first().waitFor()
@@ -244,10 +244,10 @@ test.each([
         return {
           scrollWidth: document.documentElement.scrollWidth,
           header: Math.round(box('.site-header')?.height ?? 0),
-          account: box('[data-account]'),
+          account: box('.account'),
           brandRight: Math.ceil(box('.site-header .brand')?.right ?? 0),
           // The way in, when signed out: its text must not wrap.
-          signInHeight: Math.round(box('[data-account] .sign-in')?.height ?? 0),
+          signInHeight: Math.round(box('.account .sign-in')?.height ?? 0),
         }
       })
       expect(measured.scrollWidth).toBe(320)

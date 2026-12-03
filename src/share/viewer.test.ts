@@ -58,13 +58,38 @@ async function act(body: Record<string, unknown>) {
 const frameSource = (page: string) =>
   /<iframe\s[^>]*src="([^"]+)"/.exec(page)?.[1] ?? null
 
-async function expectUnavailable(response: Response) {
+async function expectUnavailable(
+  response: Response,
+  heading = 'この資料は公開されていません',
+) {
   expect(response.status).toBe(404)
-  const body = await response.text()
-  expect(body).toContain('この資料は公開されていません')
-  expect(frameSource(body)).toBeNull()
   expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
+  expect(response.headers.get('Cache-Control')).toBe('no-cache, no-transform')
+  const policy = response.headers.get('Content-Security-Policy')
+  expect(policy).toContain("style-src 'self'")
+  expect(policy).toContain("frame-ancestors 'none'")
+  const stylesheet = response.headers.get('X-Service-Stylesheet')
+  expect(stylesheet).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+  const body = await response.text()
+  expect(body).toContain(`<h1>${heading}</h1>`)
+  expect(body).toContain(`href="${stylesheet}"`)
+  expect(body).not.toMatch(/<style\b|<iframe\b|property="og:/)
+  return body
 }
+
+test('F03-AC6: Given a missing profile or one of its lists, When opened in English, Then the reader sees the profile-specific 404', async () => {
+  for (const path of [
+    '',
+    '/following',
+    '/followers',
+    '/citing',
+    '/cited',
+    '/communities',
+  ]) {
+    const response = await view(`/@missing${path}?lang=en`)
+    await expectUnavailable(response, 'This page was not found')
+  }
+})
 
 test('Given a public deck, When its share URL is opened, Then the viewer frames that deployment in a sandbox', async () => {
   const id = await seedDeployment(db, 'talk')
@@ -112,7 +137,7 @@ test('F17-AC16: Given a public deck, When its viewer is opened, Then reporting t
   expect(menu).toContain('通報する')
   // The share menu holds no way to report.
   const share =
-    /<details class="action-menu share-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu share-menu" data-menu[^>]*>([\s\S]*?)<\/details>/.exec(
       page,
     )?.[1]
   expect(share).toContain('URL をコピー')
@@ -146,7 +171,11 @@ test('Given a paused deck, When its share URL is opened, Then it is unavailable'
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await act({ action: 'pause' })
-  await expectUnavailable(await view('/@owner/talk'))
+  const body = await expectUnavailable(
+    await view('/@owner/talk?lang=en'),
+    'These slides are not available',
+  )
+  expect(body).not.toContain(id)
 })
 
 test.each(['/@owner/missing', '/@someone/talk', '/@owner/-x', '/@a_b/talk'])(
@@ -237,13 +266,13 @@ test('F22-AC46: Given the deck page, When the deck is a draft or public, Then it
   const id = await seedDeployment(db, 'talk')
   const draft = await deckPage()
   expect(draft).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
-  expect(draft).not.toContain('data-copy="share-url"')
+  expect(draft).not.toContain('data-viewer-copy="share-url"')
   expect(draft).toContain('data-deck-frame="share-url"')
   expect(draft).toMatch(/<details\s+class="url-change"/)
   await act({ action: 'publish', deploymentId: id })
   const page = await deckPage()
   expect(page).not.toContain('data-deck-frame="share-url"')
-  expect(page).not.toContain('data-copy="share-url"')
+  expect(page).not.toContain('data-viewer-copy="share-url"')
   expect(page).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
 })
 
@@ -319,7 +348,7 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   const actions = page.slice(order[2], order[3])
   expect(actions.match(/<button\b[^>]*data-fullscreen="deck"/g)).toHaveLength(1)
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
-  expect(actions).toMatch(
+  expect(actions.replace(/<!--[\s\S]*?-->/gu, '')).toMatch(
     /<summary class="button-primary"[^>]*>共有<\/summary>/,
   )
   expect(actions).toContain('aria-label="そのほかの操作"')

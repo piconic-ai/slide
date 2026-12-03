@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
-import { accountDeletion, logoutForm } from '../decks/pages'
+import { notificationPreferences } from '../notifications/preference-page'
+import type { NotificationKind } from '../notifications/notification'
+import { accountDeletion } from '../decks/pages'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
@@ -18,7 +19,6 @@ import {
   type ProfileFormView,
 } from './settings-profile-frame'
 import { peopleList } from './settings-people'
-import { SERVICE_NAME } from './service'
 import { frameHelpLink } from '../help/frame-links'
 
 const text = messages({
@@ -59,7 +59,7 @@ type SettingsOwner = Readonly<{
   profileForm: ProfileFormView
   blocked: readonly { handle: string }[]
   muted: readonly { handle: string }[]
-  preferences: ReturnType<typeof html>
+  optOuts: readonly NotificationKind[]
   agents: AgentSettings
   /** What the person can take out of the service; none shows no such place. */
   dataExport?: DataExportView
@@ -67,48 +67,56 @@ type SettingsOwner = Readonly<{
 
 const mutesSection = (owner: SettingsOwner, lang: Lang) => {
   const t = text[lang]
-  return html`<section class="panel" id="mutes">
-    <h2>${t.muted}</h2>
-    ${frameHelpLink('settings-mutes', lang)}
-    ${peopleList(
-      owner.muted.map(({ handle }) => handle),
-      '/mutes',
-      t.release,
-      t.noneMuted,
-    )}
-  </section>`
+  return (
+    <section class="panel" id="mutes">
+      <h2>{t.muted}</h2>
+      {frameHelpLink('settings-mutes', lang)}{' '}
+      {peopleList(
+        owner.muted.map(({ handle }) => handle),
+        '/mutes',
+        t.release,
+        t.noneMuted,
+      )}
+    </section>
+  )
 }
 
 /** The screen language: the current one pressed, the other a link. */
-const languageSection = (lang: Lang, url: URL) =>
-  html`<section class="panel" id="language">
-    <h2>${text[lang].language}</h2>
+const languageSection = (lang: Lang, url: URL) => (
+  <section class="panel" id="language">
+    <h2>{text[lang].language}</h2>
     <p class="choice-row">
-      ${LANGS.map((choice) =>
-        choice === lang
-          ? html`<span
-              class="button-primary"
-              lang="${choice}"
-              aria-current="true"
-              >${LANG_NAMES[choice]}</span
-            >`
-          : html`<a
-              class="button-secondary"
-              href="${langHref(url, choice)}"
-              lang="${choice}"
-              hreflang="${choice}"
-              >${LANG_NAMES[choice]}</a
-            >`,
+      {LANGS.map((choice) =>
+        choice === lang ? (
+          <span class="button-primary" lang={choice} aria-current="true">
+            {LANG_NAMES[choice]}
+          </span>
+        ) : (
+          <a
+            class="button-secondary"
+            href={langHref(url, choice)}
+            lang={choice}
+            hreflang={choice}
+          >
+            {LANG_NAMES[choice]}
+          </a>
+        ),
       )}
     </p>
-  </section>`
+  </section>
+)
 
-const leaveSection = (owner: SettingsOwner, lang: Lang) =>
-  html`<section class="panel" id="leave">
-    <h2>${text[lang].leave}</h2>
-    ${frameHelpLink('settings-leave', lang)}
-    ${accountDeletion(owner.login, lang, owner.dataExport ? { exportHref: '/settings#export' } : {})}
-  </section>`
+const leaveSection = (owner: SettingsOwner, lang: Lang) => (
+  <section class="panel" id="leave">
+    <h2>{text[lang].leave}</h2>
+    {frameHelpLink('settings-leave', lang)}{' '}
+    {accountDeletion(
+      owner.login,
+      lang,
+      owner.dataExport ? { exportHref: '/settings#export' } : {},
+    )}
+  </section>
+)
 
 /**
  * The author's settings, each part a frame of its own: the profile, the
@@ -118,24 +126,23 @@ const leaveSection = (owner: SettingsOwner, lang: Lang) =>
  * the language, the account, and last the way to leave the service. `url`
  * is the page itself, which the language choice reopens.
  */
-export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) =>
-  html`${(
-    <>
-      <h1>{text[lang].title}</h1>
-      {settingsProfileFrame(owner.profileForm, lang)}
-      {settingsAccountFrame(
-        {
-          handle: owner.handle,
-          email: owner.email,
-          devices: owner.devices,
-          notice: owner.deviceNotice,
-        },
-        lang,
-      )}
-      {settingsExportFrame(owner.dataExport ?? null, lang, url)}
-      {settingsAgentFrame(lang, owner.agents)}
-      {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
-      {owner.preferences} {languageSection(lang, url)}
-      {leaveSection(owner, lang)}
-    </>
-  )}`
+export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) => (
+  <>
+    <h1>{text[lang].title}</h1>
+    {settingsProfileFrame(owner.profileForm, lang)}
+    {settingsAccountFrame(
+      {
+        handle: owner.handle,
+        email: owner.email,
+        devices: owner.devices,
+        notice: owner.deviceNotice,
+      },
+      lang,
+    )}
+    {settingsExportFrame(owner.dataExport ?? null, lang, url)}
+    {settingsAgentFrame(lang, owner.agents)}
+    {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
+    {notificationPreferences(owner.optOuts, lang)} {languageSection(lang, url)}
+    {leaveSection(owner, lang)}
+  </>
+)

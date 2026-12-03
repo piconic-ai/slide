@@ -232,7 +232,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The local stand-in for mail: writes the message to the table and reads it back for the tests, and drops rows after a day.',
   },
   {
-    file: 'src/operator/pages.ts',
+    file: 'src/operator/home-body.tsx',
     touches: ['.email'],
     reason:
       'The operator’s list of invitations shows each address, by design (F43 leaves it as it is).',
@@ -255,7 +255,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The one function that reads a person’s address by their id, for their settings, their export and their picture.',
   },
   {
-    file: 'src/site/settings-account-frame.ts',
+    file: 'src/site/settings-account-frame.tsx',
     touches: ['.email'],
     reason: 'Shows a person their own address in their settings.',
   },
