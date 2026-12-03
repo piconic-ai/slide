@@ -1,0 +1,95 @@
+.login-page {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.login-page h1 {
+  margin-bottom: 8px;
+}
+.login-page .field {
+  margin: 0 0 20px;
+}
+.login-page .field label {
+  margin: 0 0 6px;
+}
+.login-page .field-note {
+  margin-top: 6px;
+}
+.login-page form > button,
+.login-page .signup-consent > button {
+  margin-top: 4px;
+}
+.login-page .button-primary:disabled {
+  border-color: var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}
+.login-page .terms-link {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.login-page .terms-note {
+  margin-top: 12px;
+}
+.login-page .agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-weight: 400;
+}
+.login-page .agree input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 4px 0 0;
+}
+.login-page .leave {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.login-page .leave form {
+  margin: 0 0 4px;
+}
+.login-page .field-error {
+  margin: 8px 0 0;
+}
+/* The notice above the form is as wide as the fields under it, and sits
+     the same distance from the text above as from the form below. */
+.login-page > .notice-danger,
+.login-page > .notice-warning {
+  box-sizing: border-box;
+  max-width: 28em;
+  margin: 16px 0 20px;
+}
+.login-page .secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  margin: 0 0 16px;
+}
+.login-page .secondary-actions .tap-area,
+.login-page .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+}
+.login-page .secondary-actions form {
+  margin: 0;
+}
+.login-page .cf-turnstile {
+  margin: 0 0 20px;
+}
+.login-page .link-button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
