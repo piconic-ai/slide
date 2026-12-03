@@ -251,6 +251,20 @@ describe('opening a slide', () => {
       expectDefaults(`revisit-${size}`, PER_USE[size].revisit)
     }, 120_000)
 
+  it('counts the supplemental reads only when the reader approaches the lists', async () => {
+    const { id, slug } = deployments.normal
+    measured.viewerLists = await measure(async () => {
+      const response = await get(
+        TEST_ORIGIN + '/api/viewer-lists/alice/' + slug + '?version=' + id,
+      )
+      expect(response.status).toBe(200)
+      await drain(response)
+    })
+    expect(measured.viewerLists.workerRequests).toBe(1)
+    expect(measured.viewerLists.d1RowsWritten).toBe(0)
+    expect(measured.viewerLists.r2ClassB).toBe(0)
+  })
+
   it('COST-AC9: Given a public slide, When its cover is asked for, Then one request, one internal call and one D1 query are counted', async () => {
     const { id } = deployments.normal
     measured.cover = await measure(async () => {

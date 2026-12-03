@@ -5,8 +5,6 @@ import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { readNewestVersion, resolveEmbeds } from './embed-store'
 import { viewerArticleSection } from './viewer-article'
 import { embeddedPages, parseArticle, renderArticle } from './markdown'
-import { toViewerCitations } from '../citations/cards'
-import { toViewerTalks } from '../share/viewer-talks'
 import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
 import { readVersionCard } from '../preview/owner-view-store'
@@ -39,7 +37,6 @@ type PreviewEnv = { Bindings: Env; Variables: { owner: Owner } }
  * run only for their author through a one-time session that is a row in D1,
  * which a preview does not make; there the cover stands in for the frame.
  */
-const EMPTY_CITATIONS = { cites: [], citedBy: { decks: [], total: 0 } } as const
 
 /**
  * The version the preview shows: the one readers see when there is one (it
@@ -111,25 +108,13 @@ export async function showViewerPreview(
       contentBase: base,
     }),
     version
-      ? readViewerParts(
-          c.env.DB,
-          {
-            deckId: deck.id,
-            deploymentId: version.id,
-            handle: handle.data,
-            slug,
-            ownerUserId: owner.userId,
-          },
-          owner.userId,
-        )
+      ? readViewerParts(c.env.DB, {
+          deckId: deck.id,
+          ownerUserId: owner.userId,
+        })
       : null,
   ])
   const contentOrigin = deploymentOrigin(base, version?.id ?? deck.id)
-  const citations = toViewerCitations(
-    parts?.citations ?? EMPTY_CITATIONS,
-    base,
-    parts?.citations.counts,
-  )
   c.header(
     'Content-Security-Policy',
     viewerPolicy(contentOrigin, base, false, true, parts?.links),
@@ -165,10 +150,9 @@ export async function showViewerPreview(
           name: parts?.author?.name ?? null,
           avatarUrl: parts?.author?.avatarUrl ?? null,
         },
-        citations,
+        listsVersion: version?.id ?? null,
         links: parts?.links ?? [],
         events: parts?.events ?? [],
-        talks: toViewerTalks(parts?.talks ?? null, citations, base),
         // What readers will see: published, so no tag for a draft.
         article: {
           html: renderArticle(parsed, {

@@ -252,6 +252,13 @@ function isConfirmationPost(request: PlaywrightRequest) {
  */
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  // Miniflare's local asset binding does not recognize the test service origin on module GETs.
+  if (
+    new URL(request.url()).pathname.startsWith('/components/') &&
+    request.method() === 'GET'
+  )
+    delete headers.origin
+
   // Chromium also adds Sec-Fetch-Site after interception. For a POST from
   // the service to itself, forward the same value it sends on the network.
   if (
@@ -1104,6 +1111,7 @@ test.skipIf(engineName === 'webkit')(
         ).toBe(true)
         expect(await page.locator('iframe').count()).toBe(1)
       }
+      await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
       await expectBefore()
       await expectSettled()
 
@@ -1136,6 +1144,7 @@ test.skipIf(engineName === 'webkit')(
 
       await release.press('Enter')
       await menu.getByRole('link', { name: 'この作者をミュート' }).waitFor()
+      await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
       await expectBefore()
       await expectSettled()
     })
