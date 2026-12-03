@@ -1,6 +1,9 @@
 /** @jsxImportSource hono/jsx */
 import { externalDocumentCard } from '../communities/external-document-card'
-import { NEW_COMMUNITY_PATH, type EventCommunityView } from '../communities/community'
+import {
+  NEW_COMMUNITY_PATH,
+  type EventCommunityView,
+} from '../communities/community'
 import {
   externalTalkMenu,
   type ShownExternalTalk,
