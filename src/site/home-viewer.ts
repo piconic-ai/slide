@@ -1,5 +1,5 @@
 /**
- * The top page is one static file for everybody, yet a signed-in visitor's
+ * The home shell is shared across visitors. A signed-in visitor's
  * place to drop slides starts small, and a visitor who is not signed in
  * gets the large one. The Worker tells which it is when it serves the file,
  * from whether the request carries a session cookie at all (the cookie is

@@ -96,12 +96,16 @@ afterAll(async () => {
 })
 
 /** The top page, with the requests it makes answered by the Worker. */
-async function openTopPage() {
-  const page = await browser.newPage()
+async function openTopPage(
+  javaScriptEnabled = true,
+  hold?: { discover: Promise<void>; slides: Promise<void> },
+) {
+  const page = await browser.newPage({ javaScriptEnabled })
   const errors: string[] = []
   const asked: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text())
+    if (message.type() === 'error')
+      errors.push(`${message.text()} ${message.location().url}`)
   })
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
@@ -109,6 +113,11 @@ async function openTopPage() {
       url.origin === TEST_ORIGIN || url.hostname.endsWith('.content.example')
     if (!served) return route.abort()
     asked.push(`${url.hostname}${url.pathname}`)
+    if (hold && url.pathname === '/api/home/discover') await hold.discover
+    if (hold && url.pathname === '/api/public/slides') {
+      await hold.slides
+      return route.fulfill({ status: 503, body: '{}' })
+    }
     // The carousel's faces are not what this test looks at; a face the
     // service cannot fetch from Gravatar here would log a console error.
     if (url.pathname.startsWith('/avatars/'))
@@ -127,7 +136,7 @@ async function openTopPage() {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}/`)
+  await page.goto(`${TEST_ORIGIN}/`, { waitUntil: 'domcontentloaded' })
   return { page, errors, asked }
 }
 
@@ -151,6 +160,75 @@ async function expectDrawnCover(cover: Locator, name: string, path: RegExp) {
   expect(Math.round(drawn?.width ?? 0)).toBe(Math.round(box?.width ?? -1))
   expect(Math.round(drawn?.height ?? 0)).toBe(Math.round(box?.height ?? -1))
 }
+
+test('F44-AC35: Given two public decks and JavaScript disabled, When a reader opens the home page, Then both cards and their authors are visible and Enter opens the viewer', async () => {
+  const { page, asked } = await openTopPage(false)
+  try {
+    const panel = page.locator('#home-tab-all-panel')
+    const cards = panel.locator('.timeline-card')
+    expect(await cards.count()).toBe(2)
+    expect(await cards.first().isVisible()).toBe(true)
+    expect(await cards.last().isVisible()).toBe(true)
+    expect(await panel.locator('img[data-cover][loading=eager]').count()).toBe(
+      2,
+    )
+    const cover = cards.first().locator('a').first()
+    const href = await cover.getAttribute('href')
+    expect(
+      await cards.first().locator('a[href="/@owner"]').count(),
+    ).toBeGreaterThan(0)
+    await cover.focus()
+    await cover.press('Enter')
+    expect(new URL(page.url()).pathname).toBe(href)
+    expect(asked.some((path) => path.includes('/api/public/slides'))).toBe(
+      false,
+    )
+  } finally {
+    await page.close()
+  }
+})
+
+test('F44-AC35: Given two initial cards, When discovery is delayed and the next slide request fails, Then both covers remain visible and clickable', async () => {
+  let discoverArrives = () => {}
+  let slidesFail = () => {}
+  const discover = new Promise<void>((resolve) => {
+    discoverArrives = resolve
+  })
+  const slides = new Promise<void>((resolve) => {
+    slidesFail = resolve
+  })
+  const { page, asked } = await openTopPage(true, { discover, slides })
+  try {
+    const cards = page.locator('#home-tab-all-panel a.compact-slide')
+    await expect
+      .poll(() => asked.some((path) => path.endsWith('/api/home/discover')))
+      .toBe(true)
+    await expect
+      .poll(() => asked.some((path) => path.endsWith('/api/public/slides')))
+      .toBe(true)
+    const names = () =>
+      cards.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('aria-label')),
+      )
+    expect(await names()).toEqual(['Talk', 'Pictured'])
+    expect(await cards.first().isVisible()).toBe(true)
+    const replies = Promise.all([
+      page.waitForResponse('**/api/home/discover'),
+      page.waitForResponse('**/api/public/slides?**'),
+    ])
+    slidesFail()
+    discoverArrives()
+    expect((await replies).map((response) => response.status())).toEqual([
+      200, 503,
+    ])
+    await cards.last().click()
+    await page.waitForURL(`${TEST_ORIGIN}/@owner/pictured`)
+  } finally {
+    slidesFail()
+    discoverArrives()
+    await page.close()
+  }
+})
 
 test('F03-AC10: Given a cover that cannot be read, When the top page opens, Then the face with the deck’s name shows, no broken image does, and the card still links to its viewer', async () => {
   shotFails = true

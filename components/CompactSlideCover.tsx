@@ -1,6 +1,7 @@
 'use client'
 
 interface CompactSlideCoverProps {
+  eager?: boolean
   href: string
   name: string
   coverUrl: string | null
@@ -25,7 +26,7 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           src={props.coverUrl ?? undefined}
           hidden={!props.coverUrl}
           alt=""
-          loading="lazy"
+          loading={props.eager ? 'eager' : 'lazy'}
           referrerpolicy="no-referrer"
         />
         <img data-preview-image hidden alt="" />

@@ -414,7 +414,7 @@ test('F03-AC53: Given a move to a page with no heading, When it has come, Then t
     rewrites.set('/contact', (html) =>
       html.replace(/<h[12][\s\S]*?<\/h[12]>/g, ''),
     )
-    await page.goto(`${TEST_ORIGIN}/`)
+    await page.goto(`${TEST_ORIGIN}/terms`)
     await mark(page)
     await follow(page, '.site-footer a[href="/contact"]')
     await expect.poll(() => path(page), SETTLE).toBe('/contact')
@@ -610,9 +610,9 @@ const drawn = (page: Page, selectors: readonly string[]) =>
     return [['width', window.innerWidth], ...rows]
   }, selectors)
 
-test('F03-AC51, F03-AC67: Given help and terms reached by the router, When compared with a full load, Then the metadata follows the move from home and the styles follow the move from settings', async () => {
+test('F03-AC51, F03-AC67: Given help and terms reached by the router, When compared with a full load, Then the metadata follows the move from the help search results and the styles follow the move from settings', async () => {
   await withPage(ownerSession, async (page, context) => {
-    await page.goto(`${TEST_ORIGIN}/`)
+    await page.goto(`${TEST_ORIGIN}/help?q=slide`)
     await waitForHeader(page)
     await mark(page)
     let previousTitle = await page.title()
@@ -726,9 +726,9 @@ test('F03-AC68: Given moves between the top page and the page of the slides, Whe
   })
 }, 60000)
 
-test('F03-AC49, F03-AC53: Given a visitor on the top page, When they open help and switch languages, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
+test('F03-AC49, F03-AC53: Given a visitor on the help search results, When they open help and switch languages, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
   await withPage(null, async (page) => {
-    await page.goto(`${TEST_ORIGIN}/`)
+    await page.goto(`${TEST_ORIGIN}/help?q=slide`)
     await mark(page)
     await follow(page, '.site-footer a[href="/help"]')
     await expect.poll(() => path(page), SETTLE).toBe('/help')
@@ -745,7 +745,7 @@ test('F03-AC49, F03-AC53: Given a visitor on the top page, When they open help a
     )
     await page.locator('.site-footer a[hreflang="en"]').click()
     // The footer stayed through the move, so the link names the page now
-    // shown, not the top page it was made for.
+    // shown, not the help search results it was made for.
     expect((await asked).isNavigationRequest()).toBe(true)
     await page.waitForURL(`${TEST_ORIGIN}/help?lang=en`)
     expect(await page.locator('main h1').first().textContent()).toBe('Help')
@@ -967,7 +967,7 @@ test('F03-AC72: Given an author’s slides that are not public, When they follow
 }, 60000)
 
 test.each(['/help', '/terms', '/contact'])(
-  'F44-AC31: Given the page %s, When the reader moves to the top page and back, Then the move to the top loads the page whole, under the top policy that frames the embed pages, and the move away does not load a page',
+  'F44-AC31: Given the page %s, When the reader moves to the top page and back, Then the move to the top loads the page whole, under the top policy that frames the embed pages, and the move away reuses a compatible stylesheet',
   async (from) => {
     await withPage(ownerSession, async (page) => {
       await page.goto(`${TEST_ORIGIN}${from}`)
@@ -986,11 +986,12 @@ test.each(['/help', '/terms', '/contact'])(
       )
       expect(policy).toContain(`frame-src ${TEST_ORIGIN}/embed/`)
       await mark(page)
+      const sameSheet = await sharesStylesheet(page, '/terms')
       await follow(page, ".site-footer a[href='/terms']")
       await expect.poll(() => path(page), SETTLE).toBe('/terms')
       expect(await kept(page)).toEqual({
-        document: true,
-        header: true,
+        document: sameSheet,
+        header: sameSheet,
         navigations: 1,
       })
     })

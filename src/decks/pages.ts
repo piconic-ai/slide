@@ -35,7 +35,7 @@ export const homePagePolicy = (contentBase: URL | null) =>
  * frames nothing; this one is not theirs to share.
  */
 export const topPagePolicy = (contentBase: URL | null, origin: string) =>
-  `${homePagePolicy(contentBase)}; frame-src ${origin}/embed/`
+  `${homePagePolicy(contentBase).replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")}; frame-src ${origin}/embed/`
 
 export function renderPage<E extends { Bindings: Env }>(
   c: Context<E>,
