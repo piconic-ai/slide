@@ -8,13 +8,11 @@ import {
   http,
   untrack,
 } from '@barefootjs/client'
-import type { RecentDeck } from '../src/share/recent'
 import type { HomeDiscover } from '../src/site/home-discover'
 import {
   NOTHING_YET,
   deckAfterOf,
   deckMoreQuery,
-  firstQuery,
   receive,
   type MoreList,
 } from '../src/site/home-more'
@@ -28,21 +26,20 @@ import type { Lang } from '../src/site/i18n'
 import {
   HOME_TIMELINE_FIRST,
   timelineItems,
-  type DeckSource,
+  timelineInitialQuery,
+  initialTimelineReply,
 } from '../src/site/home-timeline'
 import { followListStale, followVersioned } from '../src/site/home-follow'
-import { CompactSlideCover } from './CompactSlideCover'
-import { DeckMeta } from './DeckMeta'
+import { HomeTimelineCard, type TimelineDeck } from './HomeTimelineCard'
 import { HomeCarousel } from './HomeCarousel'
-
-/** A slide of the timeline; the "following" tab's carry their source. */
-type TimelineDeck = RecentDeck & Readonly<{ source?: DeckSource }>
 
 interface HomeTimelineProps {
   /** The page's language, for the messages and the dates. */
   lang: Lang
   /** Which tab's list this is: every public slide, or the followed ones. */
   scope: 'all' | 'following'
+  initial?: readonly TimelineDeck[]
+  signedOut?: boolean
   /**
    * Whether its tab is the chosen one. Leaving the tab drops the cards "show
    * more" added, so coming back starts from the first (F44-AC16).
@@ -50,12 +47,9 @@ interface HomeTimelineProps {
   active?: boolean
   /**
    * The carousel data, for the "all" timeline: while
-   * they are on their way the timeline waits, so the slides are drawn once
-   * with the carousels among them. Null when they could not be read.
+   * these arrive independently of the slides. Null when unavailable.
    */
   discover?: HomeDiscover | null
-  /** Whether the carousels are still on their way. */
-  discovering?: boolean
   /**
    * How many follows and unfollows were saved on the page. The "following"
    * timeline asks for its list again, once, when its tab is in view with a
@@ -77,9 +71,8 @@ const PLACES = Array.from({ length: HOME_TIMELINE_FIRST }, (_, index) => index)
  * slides of the people and communities the visitor follows, as one list.
  * The "all" timeline has its carousels set among the first slides
  * (src/site/home-timeline.ts); what "show more" adds has none (F44-AC16).
- * The page is a static file that does not know its visitor, so the list is
- * fetched after it loads, and a list that came is kept only while its tab is
- * chosen.
+ * The first public cards come with the page and remain visible while the
+ * client requests more cards and the discovery carousels.
  *
  * No place is held for slides that did not come: the list is as long as
  * what came (F44-AC9). A visitor who is not signed in, for whom the
@@ -92,18 +85,21 @@ export function HomeTimeline(props: HomeTimelineProps) {
   // last shown (src/site/home-more.ts).
   const [after, setAfter] = createSignal<string | null>(null)
   // The follow count the list was asked at.
-  const [askedAt, setAskedAt] = createSignal(0)
-  const [answer, load] = createQuery(
+  const [askedAt, setAskedAt] = createSignal(props.followChanges ?? 0)
+  const [answer, load] = createQuery<TimelineDeck[] | null | undefined>(
     () =>
       http.get<TimelineDeck[] | null>(
         followVersioned(
-          `${props.scope === 'all' ? '/api/public/slides' : '/api/home/following-slides'}${after() ?? firstQuery(HOME_TIMELINE_FIRST)}`,
+          `${props.scope === 'all' ? '/api/public/slides' : '/api/home/following-slides'}${after() ?? timelineInitialQuery(props.initial)}`,
           askedAt(),
         ),
       ),
-    {},
+    { initial: initialTimelineReply(props.initial, props.signedOut === true) },
   )
-  const [shown, setShown] = createSignal<MoreList<TimelineDeck>>(NOTHING_YET)
+  const [shown, setShown] = createSignal<MoreList<TimelineDeck>>({
+    ...NOTHING_YET,
+    first: props.initial,
+  })
   createEffect(() => {
     const came = answer()
     if (came === undefined) return
@@ -120,14 +116,18 @@ export function HomeTimeline(props: HomeTimelineProps) {
         (() => {
           const query = untrack(() => after())
           return query === null
-            ? { kind: 'first' as const, shown: HOME_TIMELINE_FIRST }
+            ? {
+                kind: 'first' as const,
+                shown: HOME_TIMELINE_FIRST,
+                initial: props.initial,
+              }
             : { kind: 'more' as const, query }
         })(),
       ),
     )
   })
   createEffect(() => {
-    if (props.active === false) setAfter(null)
+    if (props.active === true) setAfter(null)
   })
   // A follow saved while this list was out of view: start again from the
   // first page once it is in view (F44-AC26).
@@ -145,12 +145,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
   const firstCame = createMemo(() => shown().first !== undefined)
   const signedOut = createMemo(() => answer() === null)
   // A failure ends the wait, so the note stands alone and not over placeholders.
-  const waiting = createMemo(
-    () =>
-      !signedOut() &&
-      !failed() &&
-      (!firstCame() || (props.scope === 'all' && props.discovering === true)),
-  )
+  const waiting = createMemo(() => !signedOut() && !failed() && !firstCame())
   // A failure to read more, not of the first cards read again behind them.
   const moreFailed = createMemo(
     () => firstCame() && failed() && after() !== null,
@@ -174,7 +169,7 @@ export function HomeTimeline(props: HomeTimelineProps) {
     ),
   )
   const message = createMemo(() =>
-    !firstCame() && failed()
+    failed() && after() === null
       ? homeText[props.lang].failed
       : firstCame() && decks().length === 0
         ? props.scope === 'all'
@@ -207,53 +202,39 @@ export function HomeTimeline(props: HomeTimelineProps) {
             </li>
           ))}
         </ul>
-      ) : signedOut() || items().length === 0 ? null : (
-        <ul className="timeline-list" aria-labelledby={tabId}>
-          {items().map((item) =>
-            item.kind === 'deck' ? (
-              <li key={item.deck.href} className="timeline-card">
-                <CompactSlideCover
-                  href={item.deck.href}
-                  name={item.deck.name}
-                  coverUrl={item.deck.coverUrl}
-                  previewPages={item.deck.previewPages}
-                />
-                <div className="timeline-card-head">
-                  <DeckMeta
-                    lang={props.lang}
-                    authorHref={item.deck.authorHref}
-                    handle={item.deck.handle}
-                    authorAvatarUrl={item.deck.authorAvatarUrl}
-                    source={item.deck.source}
-                    citedBy={item.deck.citedBy}
-                  />
-                </div>
-                {item.deck.source?.kind === 'community' ? (
-                  <p className="card-source">
-                    <span
-                      className={`community-mark community-mark-${item.deck.source.color}`}
-                      aria-hidden="true"
-                    ></span>
-                    <a href={item.deck.source.href}>{item.deck.source.name}</a>
-                  </p>
-                ) : null}
-              </li>
-            ) : (
-              <li
-                key={`carousel-${item.carousel}`}
-                className="timeline-carousel"
-              >
+      ) : null}
+      <ul
+        className="timeline-list"
+        aria-labelledby={tabId}
+        hidden={items().length === 0}
+      >
+        {(props.initial ?? []).map((deck) => (
+          <li key={deck.href} className="timeline-card">
+            <HomeTimelineCard deck={deck} lang={props.lang} eager />
+          </li>
+        ))}
+        {items()
+          .slice(props.initial?.length ?? 0)
+          .map((item) => (
+            <li
+              key={item.kind === 'deck' ? item.deck.href : item.carousel}
+              className={
+                item.kind === 'deck' ? 'timeline-card' : 'timeline-carousel'
+              }
+            >
+              {item.kind === 'deck' ? (
+                <HomeTimelineCard deck={item.deck} lang={props.lang} />
+              ) : (
                 <HomeCarousel
                   lang={props.lang}
                   kind={item.carousel}
                   discover={props.discover}
                   onFollowChange={props.onFollowChange}
                 />
-              </li>
-            ),
-          )}
-        </ul>
-      )}
+              )}
+            </li>
+          ))}
+      </ul>
       {waiting() ? (
         <p className="visually-hidden" role="status">
           {t.loading}

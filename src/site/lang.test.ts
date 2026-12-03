@@ -1,11 +1,13 @@
-import { afterAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
+import { applyMigrations } from '../db/test-migrations'
 import server from '../app/routes'
 import { testEnv, TEST_ORIGIN } from '../publication/test-support'
 import { japaneseOutside } from './test-japanese'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
+beforeAll(() => applyMigrations(env.DB))
 afterAll(() => platform.dispose())
 
 const get = (path: string, headers: Record<string, string> = {}) =>

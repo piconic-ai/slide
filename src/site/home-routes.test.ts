@@ -2,7 +2,14 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
-import { TEST_ORIGIN, testEnv } from '../publication/test-support'
+import { mute } from '../mutes/store'
+import {
+  OWNER_ID,
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
 
 // The page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -14,7 +21,7 @@ afterAll(() => platform.dispose())
 const get = (headers: Record<string, string> = {}) =>
   server.fetch(new Request(`${TEST_ORIGIN}/`, { headers }), env)
 
-test('Given the built top page, When it is requested, Then the static file is served with the page headers', async () => {
+test('Given the built top page, When it is requested, Then the initial HTML is served with the page headers', async () => {
   const response = await get()
   expect(response.status).toBe(200)
   const policy = response.headers.get('Content-Security-Policy') ?? ''
@@ -49,10 +56,9 @@ test('Given the built top page, When it is requested, Then the static file is se
   expect(main).toMatch(/<div class="home-list home-tabs"/)
   expect(main).not.toContain('自分のスライド')
   expect(main).toMatch(/<div class="page page-wide home" data-member="no"/)
-  // Without scripts the lists never come, so the tabs and their
-  // placeholders are hidden.
+  // The initial list stays visible without scripts.
   expect(page).toMatch(
-    /<noscript>\s*<style>\.home-list \{ display: none; \}<\/style>\s*<\/noscript>/,
+    /<noscript>\s*<style>\.home-tab-row, \.timeline-loading \{ display: none; \}<\/style>\s*<\/noscript>/,
   )
   // The first scope uses no colour block and no cut-paper shape.
   expect(page).not.toMatch(/class="[^"]*(color-block|block-shape)/)
@@ -60,10 +66,10 @@ test('Given the built top page, When it is requested, Then the static file is se
     expect(page).not.toContain(gone)
 })
 
-test('Given the built top page, When it is opened, Then the list is a placeholder that its component script replaces', async () => {
+test('Given the built top page, When it is opened, Then the tabs load their component script', async () => {
   const page = await (await get()).text()
   expect(page).toMatch(/bf-s="HomeTabs_[^"]+"/)
-  expect(page).toContain('class="timeline-list timeline-loading"')
+  expect(page).not.toContain('class="timeline-list timeline-loading"')
   expect(page).toMatch(
     /<script type="module" src="\/components\/assets\/components\/HomeTabs\.tsx-[^"]+\.js">/,
   )
@@ -103,9 +109,46 @@ test('Given a visitor with a session cookie, When the top page is requested, The
   expect(page).toContain('data-member="yes"')
   expect(page).not.toContain('data-member="no"')
   expect(response.headers.get('ETag')).toBeNull()
-  expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
+  expect(response.headers.get('Cache-Control')).toContain('private, no-store')
   expect(response.headers.get('Vary')).toContain('Cookie')
   expect(response.headers.get('Content-Security-Policy')).toContain(
     "connect-src 'self'",
   )
+})
+
+test('F44-AC35: Given a changing public list and a muted author, When readers open the home page, Then the raw HTML contains the newest zero to two visible decks and its validator follows those cards', async () => {
+  const db = env.DB
+  await signIn(env)
+  const reader = await signIn(env, 'reader', { id: 'reader' })
+  async function cards(headers: Record<string, string> = {}) {
+    const response = await get(headers)
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    return {
+      hrefs: Array.from(
+        html.matchAll(/class="card-cover compact-slide" href="([^"]+)"/g),
+        (match) => match[1],
+      ),
+      etag: response.headers.get('ETag') ?? '',
+      html,
+    }
+  }
+  const empty = await cards()
+  expect(empty.hrefs).toEqual([])
+  await seedPublic(db, 'first', 10, 'First')
+  const one = await cards({ 'If-None-Match': empty.etag })
+  expect(one.hrefs).toEqual(['/@owner/first'])
+  expect(one.etag).not.toBe(empty.etag)
+  await seedPublic(db, 'second', 20, 'Second')
+  await seedPublic(db, 'third', 30, 'Third', 'reader')
+  const two = await cards({ 'If-None-Match': one.etag })
+  expect(two.hrefs).toEqual(['/@reader/third', '/@owner/second'])
+  expect(two.html).not.toContain('/@owner/first')
+  expect(await mute(db, { muter: 'reader', muted: OWNER_ID, now: 40 })).toBe(
+    true,
+  )
+  const filtered = await cards({ Cookie: reader, 'If-None-Match': two.etag })
+  expect(filtered.hrefs).toEqual(['/@reader/third'])
+  expect(filtered.html).not.toContain('/@owner/second')
+  expect(filtered.etag).toBe('')
 })
