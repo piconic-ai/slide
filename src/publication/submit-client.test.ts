@@ -1,5 +1,13 @@
+import * as client from '@barefootjs/client'
+import { isValidElement } from 'hono/jsx'
+import { PublicationSubmit } from '../../components/PublicationSubmit'
 import { afterEach, expect, test, vi } from 'vitest'
 import { guardPublicationSubmit } from './submit-client'
+
+vi.mock('@barefootjs/client', async (original) => {
+  const runtime = await original<typeof client>()
+  return { ...runtime, onMount: vi.fn(runtime.onMount) }
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -59,3 +67,40 @@ test('Given an interrupted submission or a disposed form, when another action ru
   expect(view.submit()).toBe(true)
   expect(view.disabled).not.toHaveBeenCalled()
 })
+
+test.each([undefined, 'publish', 'unpublish'] as const)(
+  'the %s publication button keeps its original submitter and guards only its own form until disposal',
+  (action) => {
+    vi.useFakeTimers()
+    const window = new EventTarget()
+    vi.stubGlobal('window', window)
+    let mounted: (() => void) | undefined
+    vi.mocked(client.onMount).mockImplementationOnce((callback) => {
+      mounted = callback
+    })
+    const actual = new EventTarget()
+    const other = new EventTarget()
+    const submit = (form: EventTarget) =>
+      form.dispatchEvent(new Event('submit', { cancelable: true }))
+    const { tree, dispose } = client.createRoot((dispose) => ({
+      tree: PublicationSubmit({
+        label: 'Submit',
+        className: 'button-primary',
+        ...(action ? { articleAction: action } : {}),
+      }),
+      dispose,
+    }))
+    if (!isValidElement(tree) || !mounted)
+      throw new Error('Missing publication button')
+    expect(tree.props.type).toBe('submit')
+    expect(tree.props.name).toBe(action ? 'action' : undefined)
+    expect(tree.props.value).toBe(action)
+    tree.props.ref({ form: actual })
+    mounted()
+    expect([submit(actual), submit(actual)]).toEqual([true, false])
+    expect([submit(other), submit(other)]).toEqual([true, true])
+    dispose()
+    expect([submit(actual), submit(actual)]).toEqual([true, true])
+    expect(vi.getTimerCount()).toBe(0)
+  },
+)
