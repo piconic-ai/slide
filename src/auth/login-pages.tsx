@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { SERVICE_NAME } from '../site/service'
+import type { servicePage } from '../site/service-page'
 import { html } from 'hono/html'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
 import type { SignupMode } from './signup-mode'
@@ -180,7 +181,7 @@ const problemText = (lang: Lang, problem: LoginProblem) => {
 
 export const loginFrame = (
   title: string,
-  body: ReturnType<typeof html>,
+  body: Parameters<typeof servicePage>[2],
   account: 'shown' | 'none' = 'shown',
 ) => ({ title, body, account })
 

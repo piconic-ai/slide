@@ -70,28 +70,46 @@ test('F28-AC63: Given the welcome page, When "Leave without signing up" is press
   await page.context().close()
 })
 
-test('F28-AC59, F28-AC60: Given scripts are disabled, When a newcomer submits without agreement and retries with it, Then the form retains the inputs and registers them', async () => {
-  const cookie = await signIn(env, 'newbie', { welcomed: false })
-  const context = await browser.newContext({
-    javaScriptEnabled: false,
-    locale: 'ja-JP',
-  })
-  try {
-    const { page } = await openPage(browser, env, '/welcome', {
-      cookie,
-      context,
+test.each(['ja', 'en'] as const)(
+  'F28-AC59, F28-AC60: Given %s and scripts disabled, When a newcomer submits without agreement and retries with it, Then the form retains the inputs and registers them',
+  async (lang) => {
+    const cookie = await signIn(env, 'newbie', { welcomed: false })
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      extraHTTPHeaders: { 'Accept-Language': lang },
     })
-    await page.locator('[name="handle"]').fill('newbie')
-    await page.locator('[name="name"]').fill('Newbie')
-    await page.locator('[data-start]').click()
-    await page.getByRole('alert').waitFor()
-    expect(await page.locator('[name="handle"]').inputValue()).toBe('newbie')
-    expect(await page.locator('[name="name"]').inputValue()).toBe('Newbie')
-    await page.locator('[data-terms]').check()
-    await page.locator('[data-start]').click()
-    await page.waitForURL((url) => url.pathname !== '/welcome', SETTLE)
-    expect(await orm.$count(accounts)).toBe(1)
-  } finally {
-    await context.close()
-  }
-})
+    try {
+      const { page } = await openPage(
+        browser,
+        env,
+        '/welcome?to=%2Fmy%2Fslides',
+        {
+          cookie,
+          context,
+        },
+      )
+      await page.locator('[name="handle"]').fill('newbie')
+      await page.locator('[name="name"]').fill('Newbie')
+      await page.locator('[data-start]').click()
+      await page.getByRole('alert').waitFor()
+      expect(await page.locator('html').getAttribute('lang')).toBe(lang)
+      expect(await page.locator('input[name="to"]').inputValue()).toBe(
+        '/my/slides',
+      )
+      expect(
+        await page
+          .locator('script[type="module"][src*="SignupConsent"]')
+          .count(),
+      ).toBe(1)
+      expect(await orm.$count(accounts)).toBe(0)
+      expect(await page.locator('[name="handle"]').inputValue()).toBe('newbie')
+      expect(await page.locator('[name="name"]').inputValue()).toBe('Newbie')
+      await page.locator('[data-terms]').check()
+      await page.locator('[data-start]').click()
+      await page.waitForURL((url) => url.pathname !== '/welcome', SETTLE)
+      expect(await orm.$count(accounts)).toBe(1)
+    } finally {
+      await context.close()
+    }
+  },
+)
