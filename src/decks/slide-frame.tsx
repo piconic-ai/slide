@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import {
   hiddenRevision,
   panelText,
@@ -79,22 +79,22 @@ function rowForm(
   primary: boolean,
   label: string,
 ) {
-  return html`<form method="post" action="${publicationAction(deck)}">
-    ${hiddenRevision(view.state)}
-    <input type="hidden" name="action" value="${row.action}" />
-    ${
-      row.action === 'publish'
-        ? html`<input
-            type="hidden"
-            name="deploymentId"
-            value="${row.version.deploymentId}"
-          />`
-        : ''
-    }
-    <button class="${primary ? 'button-primary' : 'button-secondary'}">
-      ${label}
-    </button>
-  </form>`
+  return (
+    <form method="post" action={publicationAction(deck)}>
+      {hiddenRevision(view.state)}
+      <input type="hidden" name="action" value={row.action} />
+      {row.action === 'publish' ? (
+        <input
+          type="hidden"
+          name="deploymentId"
+          value={row.version.deploymentId}
+        />
+      ) : null}
+      <button class={primary ? 'button-primary' : 'button-secondary'}>
+        {label}
+      </button>
+    </form>
+  )
 }
 
 /**
@@ -128,26 +128,27 @@ function versionItem(
   const at = new Date(row.version.readyAt * 1000)
   const primary =
     row.action === 'pause' ? false : index === 0 || rows[0]?.action === 'pause'
-  return html`<li class="version-row" data-version-row="${row.kind}">
-    <div class="version-row-text">
-      <span class="version-row-name"
-        ><span class="version-row-kind">${t.kinds[row.kind]}</span> ${
-          index === 0
-            ? html`<span class="status-chip status-${kind}"
-                >${panelText[lang].states[kind]}</span
-              >`
-            : ''
-        }</span
-      >
-      <span class="version-row-date"
-        ><time datetime="${at.toISOString()}"
-          >${t.received(dayFormats[lang].format(at))}</time
-        ></span
-      >
-    </div>
-    ${viewControl(deck, handle, view, row, t.view)}
-    ${rowForm(deck, view, row, primary, t.buttons[row.kind])}
-  </li>`
+  return (
+    <li class="version-row" data-version-row={row.kind}>
+      <div class="version-row-text">
+        <span class="version-row-name">
+          <span class="version-row-kind">{t.kinds[row.kind]}</span>{' '}
+          {index === 0 ? (
+            <span class={`status-chip status-${kind}`}>
+              {panelText[lang].states[kind]}
+            </span>
+          ) : null}
+        </span>
+        <span class="version-row-date">
+          <time datetime={at.toISOString()}>
+            {t.received(dayFormats[lang].format(at))}
+          </time>
+        </span>
+      </div>
+      {viewControl(deck, handle, view, row, t.view)}
+      {rowForm(deck, view, row, primary, t.buttons[row.kind])}
+    </li>
+  )
 }
 
 /**
@@ -162,13 +163,15 @@ function dropZone(slug: string, first: boolean, lang: Lang) {
   const words = first
     ? { title: t.firstDropTitle, note: t.firstDropNote }
     : { title: t.dropTitle, note: t.dropNote }
-  return html`<div
-    class="drop-zone ${first ? 'drop-zone-first' : 'drop-zone-low'}"
-    data-drop-zone="replace"
-    data-deck="${slug}"
-  >
-    ${dropZoneBody(lang, words)}
-  </div>`
+  return (
+    <div
+      class={`drop-zone ${first ? 'drop-zone-first' : 'drop-zone-low'}`}
+      data-drop-zone="replace"
+      data-deck={slug}
+    >
+      {dropZoneBody(lang, words)}
+    </div>
+  )
 }
 
 /**
@@ -194,22 +197,22 @@ export function slideFrame(
   const rows = versionRows(view.state.publication, view.pointed, view.latest)
   const received = view.latest !== null || view.pointed !== null
   const shown = view.takedown ? [] : rows
-  return html`<section
-    class="panel panel-with-help"
-    data-deck-frame="slide"
-    aria-labelledby="slide-heading"
-  >
-    <h2 id="slide-heading">${text[lang].heading}</h2>
-    ${frameHelpMark('deck-slide', lang)} ${publicationNotices(view, lang)}
-    ${
-      shown.length
-        ? html`<ul class="version-rows">
-            ${shown.map((_, index) =>
-              versionItem(deck, handle, view, shown, index, lang),
-            )}
-          </ul>`
-        : ''
-    }
-    ${dropZone(deck, !received, lang)}
-  </section>`
+  return (
+    <section
+      class="panel panel-with-help"
+      data-deck-frame="slide"
+      aria-labelledby="slide-heading"
+    >
+      <h2 id="slide-heading">{text[lang].heading}</h2>
+      {frameHelpMark('deck-slide', lang)} {publicationNotices(view, lang)}
+      {shown.length ? (
+        <ul class="version-rows">
+          {shown.map((_, index) =>
+            versionItem(deck, handle, view, shown, index, lang),
+          )}
+        </ul>
+      ) : null}
+      {dropZone(deck, !received, lang)}
+    </section>
+  )
 }
