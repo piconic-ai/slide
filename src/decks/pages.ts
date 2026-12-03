@@ -110,54 +110,6 @@ export const signInPrompt = (lang: Lang, to?: string) =>
       >
     </p>`
 
-export const logoutForm = (lang: Lang) =>
-  html`<form method="post" action="/auth/logout">
-    <button class="button-secondary">${accountText[lang].logout}</button>
-  </form>`
-
-/**
- * Leaving the service, laid out top to bottom: what happens, the way to
- * export one's data first (when the caller has a place for it), a labelled
- * field to type the username into, then the button. The caller gives the
- * heading.
- */
-export const accountDeletion = (
-  login: string,
-  lang: Lang,
-  options: Readonly<{ exportHref?: string }> = {},
-) => {
-  const t = accountText[lang]
-  return html`<p>${t.deleteAccountNote}</p>
-    ${
-      options.exportHref === undefined
-        ? ''
-        : html`<p>
-            ${t.exportFirst}
-            <a href="${options.exportHref}">${t.exportFirstLink}</a>
-          </p>`
-    }
-    <form method="post" action="/account/delete">
-      <label for="leave-confirm">${t.deleteAccountConfirm}</label>
-      <input
-        class="text-input"
-        id="leave-confirm"
-        name="confirm"
-        autocomplete="off"
-        required
-        aria-describedby="leave-confirm-note"
-      />
-      <p class="field-note" id="leave-confirm-note">
-        ${t.deleteAccountLogin(html`<code>${login}</code>`)}
-      </p>
-      <button class="button-danger" type="submit">${t.deleteAccount}</button>
-    </form>`
-}
-
-export const accountMismatchBody = (lang: Lang) =>
-  html`<h1>${accountText[lang].deleteAccountFailedTitle}</h1>
-    <p class="notice-danger">${accountText[lang].deleteAccountMismatch}</p>
-    <p><a href="/settings">${accountText[lang].backToSettings}</a></p>`
-
 const deckText = messages({
   ja: {
     decks: 'スライド一覧',

@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
-import { accountDeletion, logoutForm } from '../decks/pages'
+import { accountDeletion, logoutForm } from '../decks/account-forms'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
