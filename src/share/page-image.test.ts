@@ -57,7 +57,7 @@ async function imageOf(path: string, headers: HeadersInit = {}) {
   )
   expect(response.status).toBe(200)
   const page = await response.text()
-  const image = /<meta property="og:image" content="([^"]*)" \/>/.exec(page)
+  const image = /<meta property="og:image" content="([^"]*)"/.exec(page)
   return { image: image?.[1], page }
 }
 const COVER = () => `${TEST_ORIGIN}/covers/${talk}.jpg`
@@ -68,10 +68,10 @@ test('F05-AC23: Given a public deck, When /@handle/slug/6 is opened, Then og:ima
 
   expect(image).toBe(`${TEST_ORIGIN}/covers/${talk}/6.jpg`)
   expect(page).toContain(
-    `<meta property="og:url" content="${TEST_ORIGIN}/@owner/talk/6" />`,
+    `<meta property="og:url" content="${TEST_ORIGIN}/@owner/talk/6"`,
   )
   expect(page).toContain(
-    '<meta name="twitter:card" content="summary_large_image" />',
+    '<meta name="twitter:card" content="summary_large_image"',
   )
   // Offering the image takes none; a service that follows it gets a JPEG.
   expect(shots).toBe(0)

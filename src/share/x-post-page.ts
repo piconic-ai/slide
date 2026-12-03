@@ -9,7 +9,7 @@ export function xPostFrame(href: string, lang: Lang) {
     class="x-post"
     data-x-post="${id}"
     title="${lang === 'ja' ? 'X の投稿' : 'Post on X'}"
-    src="${X_POST_ORIGIN}/embed/Tweet.html?id=${id}&amp;lang=${lang}&amp;dnt=true"
+    data-x-post-src="${X_POST_ORIGIN}/embed/Tweet.html?id=${id}&amp;lang=${lang}&amp;dnt=true"
     height="1"
     loading="lazy"
     referrerpolicy="no-referrer"

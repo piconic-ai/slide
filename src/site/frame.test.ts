@@ -160,7 +160,6 @@ test('F03-AC49: Given the receipt page of an upload, When it is opened, Then it 
 test.each([
   ['the help', '/help', '.help-aims'],
   ['the contact page', '/contact', '.address'],
-  ['the viewer', '/@owner/talk', '.viewer-notice'],
 ])(
   'F03-AC67: Given %s, When it is opened, Then its own styles are in the region a move replaces, and not in the head, which a move leaves as it is',
   async (_name, path, rule) => {
@@ -177,6 +176,15 @@ test.each([
     expect(region).toContain(rule)
   },
 )
+
+test('F03-AC67: Given the viewer, When opened, Then its fixed styles load from the shared stylesheet', async () => {
+  const res = await server.fetch(new Request(`${TEST_ORIGIN}/@owner/talk`), env)
+  const href = res.headers.get('X-Service-Stylesheet')
+  expect(href).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+  const page = await res.text()
+  expect(page.slice(0, page.indexOf('</head>'))).toContain(`href="${href}"`)
+  expect(page).not.toContain('.viewer-layout {')
+})
 
 test('F03-AC67: Given the shared styles, When a page is opened, Then they stay in the head, so a move does not bring them again', async () => {
   const page = await (

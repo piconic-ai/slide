@@ -65,7 +65,7 @@ test('F26-AC78: Given a published article, When a signed-out reader opens the vi
   const section = sectionOf(page)
   expect(section).not.toContain('<h2')
   expect(page).not.toContain('id="article"')
-  expect(page).toMatch(/data-viewer-article\s+aria-label="記事"/)
+  expect(page).toMatch(/data-viewer-article(?:="")?\s+aria-label="記事"/)
   expect(section).toContain('<h3>話したこと</h3>')
   expect(section).toContain('<p>本文です。</p>')
   expect(section).not.toContain('下書き')
@@ -81,7 +81,7 @@ test('F26-AC78: Given a published article, When a signed-out reader opens the vi
 test('F26-AC78: Given English, When a reader opens the viewer, Then the section is named Article and has no heading', async () => {
   await write('hello')
   const page = await viewer('/@owner/talk', '', 'en')
-  expect(page).toMatch(/data-viewer-article\s+aria-label="Article"/)
+  expect(page).toMatch(/data-viewer-article(?:="")?\s+aria-label="Article"/)
   expect(sectionOf(page)).not.toContain('<h2')
 })
 

@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { faceImage } from '../profile/face'
 import { followLink, type ViewerAuthorState } from '../follows/pages'
 import type { Lang } from '../site/i18n'
@@ -19,16 +19,16 @@ export type ViewerAuthorView = Readonly<{
  * The author's row: their picture, or their initial where they have none,
  * their name as a link to their profile, and the way to follow them.
  */
-export const viewerAuthor = (view: ViewerAuthorView, lang: Lang) =>
-  html`<p class="viewer-author">
-    <a class="author-link" href="/@${view.handle}">
-      <span class="author-face" aria-hidden="true"
-        >${view.handle.slice(0, 1)}${
-          view.avatarUrl ? faceImage(view.avatarUrl) : ''
-        }</span
-      >
-      <span>${view.name ?? `@${view.handle}`}</span>
+export const viewerAuthor = (view: ViewerAuthorView, lang: Lang) => (
+  <p class="viewer-author">
+    <a class="author-link" href={`/@${view.handle}`}>
+      <span class="author-face" aria-hidden="true">
+        {view.handle.slice(0, 1)}
+        {view.avatarUrl && faceImage(view.avatarUrl)}
+      </span>
+      <span>{view.name ?? `@${view.handle}`}</span>
     </a>
-    ${followLink(view.controls, view.handle, view.slide, lang)}
-    ${view.controls === 'signed-out' ? loginPrompt('follow', view.slide, lang) : ''}
-  </p>`
+    {followLink(view.controls, view.handle, view.slide, lang)}
+    {view.controls === 'signed-out' && loginPrompt('follow', view.slide, lang)}
+  </p>
+)

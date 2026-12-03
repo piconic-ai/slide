@@ -58,21 +58,21 @@ test('Given a public deck that states a description, When opened, Then the descr
     '<p class="viewer-description">Six &quot;techniques&quot; &lt;b&gt;</p>',
   )
   expect(page).toContain(
-    '<meta name="description" content="Six &quot;techniques&quot; &lt;b&gt;" />',
+    '<meta name="description" content="Six &quot;techniques&quot; &lt;b&gt;"',
   )
   expect(page).toContain(
-    '<meta property="og:description" content="Six &quot;techniques&quot; &lt;b&gt;" />',
+    '<meta property="og:description" content="Six &quot;techniques&quot; &lt;b&gt;"',
   )
-  expect(page).toContain('<meta property="og:title" content="Talk" />')
+  expect(page).toContain('<meta property="og:title" content="Talk"')
   expect(page).toContain(
-    '<meta property="og:url" content="https://slide.example/@owner/talk/6" />',
+    '<meta property="og:url" content="https://slide.example/@owner/talk/6"',
   )
 })
 
 test('Given a public deck that states no description, When opened, Then the preview names the deck and nothing stands in for a description', async () => {
   const page = await (await view('/@owner/talk')).text()
 
-  expect(page).toContain('<meta property="og:title" content="Talk" />')
+  expect(page).toContain('<meta property="og:title" content="Talk"')
   expect(page).not.toContain('class="viewer-description"')
   expect(page).not.toContain('og:description')
 })
@@ -86,10 +86,10 @@ test('Given a public deck that names a cover image, When opened, Then the image 
   const page = await (await view('/@owner/talk')).text()
 
   expect(page).toContain(
-    `<meta property="og:image" content="https://d-${talk}.content.example/images/og%20%221%22.png" />`,
+    `<meta property="og:image" content="https://d-${talk}.content.example/images/og%20%221%22.png"`,
   )
   expect(page).toContain(
-    '<meta name="twitter:card" content="summary_large_image" />',
+    '<meta name="twitter:card" content="summary_large_image"',
   )
 })
 
@@ -97,10 +97,10 @@ test('Given a public deck that names no cover image, When opened, Then the cover
   const page = await (await view('/@owner/talk')).text()
 
   expect(page).toContain(
-    `<meta property="og:image" content="https://slide.example/covers/${talk}.jpg" />`,
+    `<meta property="og:image" content="https://slide.example/covers/${talk}.jpg"`,
   )
   expect(page).toContain(
-    '<meta name="twitter:card" content="summary_large_image" />',
+    '<meta name="twitter:card" content="summary_large_image"',
   )
 })
 

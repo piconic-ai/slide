@@ -645,6 +645,15 @@ addEventListener('message', (event) => {
   if (frame) frame.height = String(Math.min(Math.ceil(height), 4096))
 })
 
+// A cached widget may report its size before a deferred script runs.
+// Start it only after its receiver exists, including on router entry.
+window.slidePage.onMount((root) => {
+  for (const frame of root.querySelectorAll(
+    'iframe[data-x-post-src]:not([src])',
+  ))
+    frame.src = frame.dataset.xPostSrc
+})
+
 addEventListener('message', (event) => {
   if (event.origin !== location.origin || event.data?.type !== 'slide:open')
     return

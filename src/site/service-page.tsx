@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import type { JSXNode } from 'hono/jsx'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { RequestContext } from 'hono/jsx-renderer'
@@ -14,12 +15,12 @@ import { pageScripts, type PageWidth } from './shell'
 export async function servicePage(
   context: Context,
   title: string,
-  body: HtmlEscapedString | Promise<HtmlEscapedString>,
+  body: JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>,
   width: PageWidth,
   options: {
-    pageClass?: string
-    account?: 'shown' | 'none'
     head?: HtmlEscapedString | Promise<HtmlEscapedString>
+    account?: 'shown' | 'none'
+    pageClass?: string
   } = {},
 ) {
   context.set('serviceStylesheet', true)
