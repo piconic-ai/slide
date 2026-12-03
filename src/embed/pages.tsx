@@ -2,7 +2,6 @@
 import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
-import { oembedUrl } from './oembed'
 import type { EmbedShape } from './shape'
 
 const text = messages({
@@ -88,15 +87,3 @@ export const embedPage = (view: EmbedView, lang: Lang, stylesheet: string) =>
         </body>
       </html>
     )}`
-
-/**
- * Tells a site that was given the share URL where to ask how to embed it.
- * `shareUrl` is the URL of the slides as a whole.
- */
-export const oembedLink = (shareUrl: string, title: string) =>
-  html`<link
-    rel="alternate"
-    type="application/json+oembed"
-    href="${oembedUrl(shareUrl)}"
-    title="${title}"
-  />`
