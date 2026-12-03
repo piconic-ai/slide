@@ -13,6 +13,24 @@
       "pattern": "slide.community/components/assets/*",
       "zone_name": "slide.community",
     },
+    {
+      "pattern": "slide.community/article-edit.js",
+      "zone_name": "slide.community",
+    },
+    { "pattern": "slide.community/embed.js", "zone_name": "slide.community" },
+    {
+      "pattern": "slide.community/external-viewer.js",
+      "zone_name": "slide.community",
+    },
+    {
+      "pattern": "slide.community/favicon.svg",
+      "zone_name": "slide.community",
+    },
+    { "pattern": "slide.community/share.js", "zone_name": "slide.community" },
+    { "pattern": "slide.community/styles.css", "zone_name": "slide.community" },
+    { "pattern": "slide.community/tokens.css", "zone_name": "slide.community" },
+    { "pattern": "slide.community/uno.css", "zone_name": "slide.community" },
+    { "pattern": "slide.community/welcome.js", "zone_name": "slide.community" },
   ],
   "assets": {
     "directory": "./dist/service-assets",

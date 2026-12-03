@@ -784,6 +784,12 @@ pnpm exec wrangler rollback <pre-Better-Auth-version-ID>
 
 ### サービスの静的資産
 
+管理ホストの固定 URL も、`wrangler.assets.jsonc` に列挙した CSS・JS・SVG は同じ専用 Worker の Static Assets から配り、ETag で再検証する。旧ページのために main のビルドにも同じファイルを残す。完全一致の経路に含まれないクエリ付き URL は main が同じ内容を配る。資産 Worker の deploy から main の deploy まで、前の HTML と新しい固定名の JS・CSS が共存する。開いたままのタブも同じ URL を読む。特に share.js の投稿・router・オフラインの初期化を変更するときは、前の HTML の属性と呼び出しを維持する。互換性を保てない変更には新しいハッシュ URL を割り当てる。main の deploy が失敗し旧画面で不具合を確認した場合は、旧 main に合う資産 Worker の版へ戻す。
+
+対象は静的ファイルのパスに限定し、ヘルプ・規約・トップは main が言語と告知を選ぶ。
+
+`/favicon.ico` は main が SVG の MIME と ETag を保って `/favicon.svg` に対応付ける。`/drop.js` と生成される `/drop-core.js` は同じアプリの版で配る。`/offline-sw.js` と `/offline-client.js` は root スコープの登録・更新と保存済み viewer の契約を持つため、main が同じ固定 URL で配る。
+
 管理ホストの `/components/assets/*` は `slide-service-assets` が配る。通常の CSS と JavaScript は Static Assets が応答し、古いページが現行のビルドにないハッシュを求めたときだけ、専用の非公開 R2 バケット `slide-service-asset-archive` から読む。作者ファイルのバケットと運営ホストへの経路は持たない。
 
 初回はリリース担当が同名の非公開バケットを用意し、現在本番にあるリリースのビルドから `public/components/assets` のハッシュ付き CSS・JS を同じ相対パスのキーで格納する。現行の HTML が参照する CSS と、JS がさらに読み込むチャンクも含める。バケットに公開ドメインや削除期限を設定しない。
