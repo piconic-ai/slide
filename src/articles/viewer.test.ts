@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { articles, decks, suspensions } from '../db/schema'
@@ -15,6 +15,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import * as markdown from './markdown'
 import { keepArticle } from './store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -76,6 +77,39 @@ test('F26-AC78: Given a published article, When a signed-out reader opens the vi
   expect(page.indexOf('data-viewer-article')).toBeGreaterThan(
     page.indexOf('class="viewer-side"'),
   )
+})
+
+test('Given a warm published article, When readers change pages, language or version and the author previews, Then only matching public fragments skip rendering', async () => {
+  await write('Stable public text.')
+  using render = vi.spyOn(markdown, 'renderArticle')
+  for (const [path, cookie] of [
+    ['/@owner/talk', ''],
+    ['/@owner/talk/6', reader],
+  ]) {
+    expect(sectionOf(await viewer(path, cookie))).toContain(
+      'Stable public text.',
+    )
+  }
+  expect(render).toHaveBeenCalledTimes(1)
+  await viewer('/@owner/talk', '', 'en')
+  await viewer('/@owner/talk', '', 'en')
+  expect(render).toHaveBeenCalledTimes(2)
+  const next = await seedDeployment(db, 'talk')
+  expect(sectionOf(await viewer(`/@owner/talk?v=${next}`, owner))).toContain(
+    'Stable public text.',
+  )
+  expect(render).toHaveBeenCalledTimes(3)
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: next })
+    .where(eq(decks.id, 'talk'))
+  const page = await viewer('/@owner/talk/6')
+  expect(render).toHaveBeenCalledTimes(4)
+  expect(page).toContain(
+    `<meta property="og:image" content="${TEST_ORIGIN}/covers/${next}/6.jpg"`,
+  )
+  expect(page).toContain(`d-${next}.content.example`)
+  expect((await open(`/covers/${talk}/6.jpg`)).status).toBe(404)
 })
 
 test('F26-AC78: Given English, When a reader opens the viewer, Then the section is named Article and has no heading', async () => {
@@ -261,6 +295,20 @@ test('F26-AC19, F26-AC20: Given the URL of a page of another author’s public s
   expect(section).not.toContain('data-article-page')
   const en = sectionOf(await viewer('/@owner/talk', '', 'en')) ?? ''
   expect(en).toContain('“Open deck” by Reader, page 5')
+})
+
+test('F26-AC22: Given an article linking a missing page, When the target is published and then withdrawn, Then each visit shows the current availability', async () => {
+  await write(`${TEST_ORIGIN}/@reader/open/5`)
+  expect(sectionOf(await viewer())).not.toContain('article-embed')
+  await seedPublic(db, 'open', 2, 'Open deck', INVITED_ID)
+  expect(sectionOf(await viewer())).toContain('Open deck')
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'open'))
+  const section = sectionOf(await viewer())
+  expect(section).not.toContain('Open deck')
+  expect(section).not.toContain('article-embed')
 })
 
 test('F26-AC21: Given a share URL in a sentence, When the viewer shows it, Then it is a plain link, not an image', async () => {
