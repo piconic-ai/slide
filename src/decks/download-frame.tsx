@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { messages, type Lang } from '../site/i18n'
 import { downloadLinks, type DownloadLink } from '../site/download-links'
 import { frameHelpMark } from '../help/frame-links'
@@ -21,10 +21,10 @@ const text = messages({
  * none, the page shows nothing here.
  */
 export const downloadFrame = (links: readonly DownloadLink[], lang: Lang) =>
-  links.length === 0
-    ? ''
-    : html`<section class="panel panel-with-help" data-deck-frame="downloads">
-        <h2>${text[lang].heading}</h2>
-        <p>${text[lang].note}</p>
-        ${frameHelpMark('deck-download', lang)} ${downloadLinks(links)}
-      </section>`
+  links.length === 0 ? null : (
+    <section class="panel panel-with-help" data-deck-frame="downloads">
+      <h2>{text[lang].heading}</h2>
+      <p>{text[lang].note}</p>
+      {frameHelpMark('deck-download', lang)} {downloadLinks(links)}
+    </section>
+  )
