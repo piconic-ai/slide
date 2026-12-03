@@ -316,7 +316,7 @@ test('F27-AC53: Given a deck with a link, When the viewer opens, Then every rela
     expect(tag).toContain('aria-haspopup="dialog"')
   }
   const page = await (await get('/@owner/talk')).text()
-  expect(page).toContain('<template data-link-check-prompt>')
+  expect(page).toContain('aria-labelledby="link-check-title"')
   expect(page).toContain('このリンクを開きますか')
 })
 

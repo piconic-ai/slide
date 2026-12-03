@@ -208,7 +208,7 @@ test('F45-AC43: F45-AC30: Given an event, When its page opens, Then the source b
   expect(body).toContain(
     `<a class="button-secondary" href="${KANAGAWA}" rel="noopener nofollow ugc" data-link-check="" aria-haspopup="dialog">リンク先を見る ↗</a>`,
   )
-  expect(body).toContain('<template data-link-check-prompt>')
+  expect(body).toContain('aria-labelledby="link-check-title"')
   expect(await flat(KANAGAWA_PAGE, EN)).toContain('>View source ↗</a')
 })
 

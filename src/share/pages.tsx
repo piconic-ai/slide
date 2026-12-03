@@ -21,7 +21,7 @@ import {
   viewerSameCommunityFrame,
   viewerSameEventFrame,
 } from './viewer-recommendations-frame'
-import { linkCheckPrompt } from './link-check'
+import { linkCheckPrompt } from './link-check-prompt'
 import { viewerCitations, type ViewerCitations } from './viewer-citations'
 import type { ViewerTalks } from './viewer-talks'
 import { hasSideColumn } from './viewer-side'

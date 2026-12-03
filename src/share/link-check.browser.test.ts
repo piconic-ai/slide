@@ -124,10 +124,13 @@ async function open(
       })
     }
     if (url.origin !== TEST_ORIGIN) return route.abort()
+    const headers = new Headers(await request.allHeaders())
+    // Miniflare's asset proxy accepts only its local Origin on module requests.
+    if (request.resourceType() === 'script') headers.delete('Origin')
     const response = await server.fetch(
       new Request(url, {
         method: request.method(),
-        headers: await request.allHeaders(),
+        headers,
         redirect: 'manual',
       }),
       env,
@@ -152,7 +155,7 @@ async function open(
   }
 }
 
-const DIALOG = '.link-check[role="dialog"]'
+const DIALOG = 'dialog.link-check[open]'
 const relatedLink = (page: Page, index = 0) =>
   page.locator('a.related-link').nth(index)
 const articleLink = (page: Page, name: string) =>
@@ -225,7 +228,7 @@ test(
 
     const without = await open({ javaScriptEnabled: false })
     expect(
-      await without.page.locator('template[data-link-check-prompt]').count(),
+      await without.page.locator('dialog.link-check:not([open])').count(),
     ).toBe(1)
     // Brought into view first: without scripts the page is still laid out
     // when the press would land.
@@ -417,6 +420,36 @@ test(
         .getByRole('button', { name: 'Cancel', exact: true })
         .isVisible(),
     ).toBe(true)
+    await page.context().close()
+  },
+  TIMEOUT,
+)
+
+test(
+  'F27-AC53 F27-AC58: returning to the viewer presents a single check and restores focus when dismissed',
+  async () => {
+    const { page, away } = await open()
+    const path = page.url()
+    await articleLink(page, '共有 URL').click()
+    await page.waitForURL(TEST_ORIGIN + '/@owner/other')
+    await page.goBack()
+    await page.waitForURL(path)
+    const link = relatedLink(page)
+    await link.click()
+    const check = page.getByRole('dialog', { name: 'このリンクを開きますか' })
+    await check.waitFor()
+    expect(await page.locator('dialog:modal').count()).toBe(1)
+    expect(
+      await link.evaluate((node) => {
+        node.focus()
+        return document.activeElement === node
+      }),
+    ).toBe(false)
+    await page.keyboard.press('Escape')
+    expect(await link.evaluate((node) => document.activeElement === node)).toBe(
+      true,
+    )
+    expect(away).toEqual([])
     await page.context().close()
   },
   TIMEOUT,

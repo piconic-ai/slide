@@ -656,6 +656,23 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     background: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
+  dialog.link-check {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+  }
+  dialog.link-check:not([open]) {
+    display: none;
+  }
+  dialog.link-check::backdrop {
+    background: transparent;
+  }
+  body:has(dialog.link-check[open]) {
+    overflow: hidden;
+  }
   .login-prompt-panel,
   .link-check-panel {
     box-sizing: border-box;

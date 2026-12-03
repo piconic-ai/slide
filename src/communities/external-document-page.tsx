@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
-import { linkCheckPrompt } from '../share/link-check'
+import { linkCheckPrompt } from '../share/link-check-prompt'
 import { xPostFrame } from '../share/x-post-page'
 
 type DocumentView = {
