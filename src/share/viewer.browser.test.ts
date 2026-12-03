@@ -1399,6 +1399,13 @@ test.each([
         // When a row moves, say which one and in what state it was measured,
         // so a failure on a loaded machine can be told apart from a real shift.
         const expectStill = async () => {
+          // The press animation scales the row without changing its layout.
+          await page.locator('details.share-menu').evaluate(async (element) => {
+            const animations = element.getAnimations({ subtree: true })
+            await Promise.allSettled(
+              animations.map((animation) => animation.finished),
+            )
+          })
           const now = await measure()
           if (JSON.stringify(now) === JSON.stringify(before)) return
           const state = await page.evaluate(() => ({
