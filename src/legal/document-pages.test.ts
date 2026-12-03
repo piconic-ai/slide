@@ -30,7 +30,7 @@ test('F34-AC7: Given a draft, When it is drawn, Then the title carries (下書�
   expect(squash(page)).toContain(
     `</h1><p class="legal-note" role="note">${DRAFT_NOTICE}</p>`,
   )
-  expect(css).toMatch(/\.legal-note\s*\{[^}]*border: 1px solid/u)
+  expect(css).toMatch(/\.legal-note\s*\{[^}]*border:\s*1px solid/u)
   expect(css).not.toMatch(/\.legal-note\s*\{[^}]*background/u)
 })
 
@@ -129,9 +129,9 @@ test('F34-AC6: Given a text, When it is drawn, Then the supplement and its histo
 
 test('Given a text, When it is drawn, Then the text is in a column at most 40em wide', async () => {
   const page = await render(sampleText('(施行日)'))
-  expect(css).toMatch(/\.legal-note\s*\{[^}]*max-width: 40em/u)
+  expect(css).toMatch(/\.legal-note\s*\{[^}]*max-width:\s*40em/u)
   expect(page).toContain(stylesheet)
-  expect(css).toMatch(/\.legal \.legal-article > p\s*\{[^}]*max-width: 40em/u)
+  expect(css).toMatch(/\.legal \.legal-article\s*>\s*p\s*\{[^}]*max-width:\s*40em/u)
 })
 
 test('F34-AC3: Given the table of destinations, When it is drawn, Then each row has its four cells, the policy link and the heading labels the narrow screen uses', async () => {
