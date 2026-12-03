@@ -121,21 +121,18 @@ const articlePreviewBand = (
     revision: number | null
   }>,
   lang: Lang,
-) =>
-  html`<div class="viewer-notice" role="status" data-article-preview>
-    <p>${text[lang].articlePreview}</p>
-    <form method="post" action="${preview.action}">
-      <input type="hidden" name="body" value="${preview.body}" />
-      <input
-        type="hidden"
-        name="revision"
-        value="${preview.revision === null ? '' : String(preview.revision)}"
-      />
+) => (
+  <div class="viewer-notice" role="status" data-article-preview="">
+    <p>{text[lang].articlePreview}</p>
+    <form method="post" action={preview.action}>
+      <input type="hidden" name="body" value={preview.body} />
+      <input type="hidden" name="revision" value={preview.revision ?? ''} />
       <button class="button-primary" type="submit" name="action" value="write">
-        ${text[lang].backToEditing}
+        {text[lang].backToEditing}
       </button>
     </form>
-  </div>`
+  </div>
+)
 
 /** What the author is told above slides readers cannot see. */
 export type PreviewNotice = Readonly<{

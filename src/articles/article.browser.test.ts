@@ -196,6 +196,18 @@ test('F26-AC37, F26-AC51: Given text typed and then previewed, When the author g
   expect(dialogs).toEqual([])
 })
 
+test('F26-AC35, F26-AC37: Given scripts are disabled, when the author previews unsaved text and goes back, then the exact draft returns without a write', async () => {
+  const { page } = await openEditor({ javaScriptEnabled: false })
+  const draft = 'A & "B" <example>\n日本語'
+  await box(page).fill(draft)
+  await page.locator('button[value="preview"]').click()
+  const band = page.locator('[data-article-preview]')
+  expect(await band.locator('input[name="body"]').inputValue()).toBe(draft)
+  await band.getByRole('button', { name: '編集に戻る' }).click()
+  expect(await box(page).inputValue()).toBe(draft)
+  expect(await stored()).toBeFalsy()
+})
+
 /** Opens the preview of the text with the window as wide as asked. */
 async function openPreview(width: number) {
   const { page } = await openEditor({ width })
