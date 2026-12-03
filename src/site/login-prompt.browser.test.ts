@@ -1,7 +1,7 @@
 import { seedCommunity } from '../communities/test-communities'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Browser, Page } from 'playwright'
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { drizzle } from 'drizzle-orm/d1'
 import { follows } from '../db/schema'
 import { getPlatformProxy } from 'wrangler'
@@ -44,7 +44,10 @@ beforeAll(async () => {
     links: ['https://kanagawapm.connpass.com/'],
     creator: INVITED_ID,
   })
-  browser = await openTestBrowser()
+  const name = process.env.BROWSER ?? 'chromium'
+  const engine = { chromium, firefox, webkit }[name]
+  if (!engine) throw new Error('Unknown browser: ' + name)
+  browser = await openTestBrowser(engine)
 })
 afterAll(async () => {
   await browser?.close()
