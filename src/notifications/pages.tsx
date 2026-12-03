@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import { dayFormats } from '../share/dates'
 import { deckName } from '../share/list-pages'
 import { profilePath, sharePath } from '../share/path'
@@ -97,7 +96,7 @@ function notificationItem(item: Notification, lang: Lang) {
 
 export function notificationsBody(items: readonly Notification[], lang: Lang) {
   const t = text[lang]
-  return html`${(
+  return (
     <div class="narrow">
       <h1>{t.title}</h1>
       {items.length ? (
@@ -120,5 +119,5 @@ export function notificationsBody(items: readonly Notification[], lang: Lang) {
         </div>
       )}
     </div>
-  )}`
+  )
 }
