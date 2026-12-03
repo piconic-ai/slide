@@ -255,7 +255,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The one function that reads a person’s address by their id, for their settings, their export and their picture.',
   },
   {
-    file: 'src/site/settings-account-frame.ts',
+    file: 'src/site/settings-account-frame.tsx',
     touches: ['.email'],
     reason: 'Shows a person their own address in their settings.',
   },

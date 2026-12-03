@@ -60,19 +60,19 @@ export const welcomePage = (
             <label for="welcome-handle">{t.handle}</label>
             {prefixedField(
               'slide.community/@',
-              html`<input
+              <input
                 id="welcome-handle"
                 name="handle"
                 autocomplete="off"
                 autocapitalize="none"
-                spellcheck="false"
+                spellcheck={false}
                 required
-                maxlength="39"
-                pattern="[a-z0-9][a-z0-9\\-]{0,38}"
-                title="${t.handleNote}"
+                maxlength={39}
+                pattern={'[a-z0-9][a-z0-9\\-]{0,38}'}
+                title={t.handleNote}
                 aria-describedby="welcome-handle-note"
-                value="${input.handle ?? ''}"
-              />`,
+                value={input.handle ?? ''}
+              />,
             )}
             {handleError ? (
               <>
