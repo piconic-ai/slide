@@ -2,17 +2,19 @@
 
 import { createQuery, http, onCleanup } from '@barefootjs/client'
 
+import { viewerListVisibility } from '../src/share/viewer-list-visibility'
+
 const names = ['cites', 'cited-by', 'same-event', 'same-community'] as const
 
 /** The four lists share a read so a recommendation cannot repeat a citation. */
 export function ViewerLists(props: { url: string }) {
-  let generation = 0
-  let near = false
-  let started = false
+  const visibility = viewerListVisibility()
   let dispose: (() => void) | undefined
   const [, load] = createQuery(
     () =>
-      http.get<{ html: string }>(props.url, { generation: String(generation) }),
+      http.get<{ html: string }>(props.url, {
+        generation: String(visibility.generation()),
+      }),
     { initial: { html: '' } },
   )
   onCleanup(() => dispose?.())
@@ -29,13 +31,9 @@ export function ViewerLists(props: { url: string }) {
       for (const place of places) place?.replaceChildren()
       layout.dataset.side = String(hasSide)
     }
-    const read = async () => {
-      if (!near || started) return
-      started = true
-      const requested = generation
-      try {
-        const fresh = await load()
-        if (requested !== generation || !anchor.isConnected) return
+    const read = () =>
+      visibility.read(load, (fresh) => {
+        if (!anchor.isConnected) return
         const fragment = document.createElement('template')
         fragment.innerHTML = fresh.html
         const lists = names.map((name) =>
@@ -49,35 +47,35 @@ export function ViewerLists(props: { url: string }) {
           hasSide ||
             places.slice(0, 2).some((place) => place?.firstElementChild),
         )
-      } catch {
-        // The article remains available if its optional lists fail.
-      }
-    }
+      })
     const observer = new IntersectionObserver(
       ([entry]) => {
-        near = Boolean(entry?.isIntersecting)
+        visibility.approach(Boolean(entry?.isIntersecting))
         void read()
       },
       { rootMargin: '120px' },
     )
     const forget = () => {
-      generation++
-      started = false
+      visibility.leave()
       clear()
     }
     const invalidate = () => {
-      forget()
+      visibility.invalidate()
+      clear()
       void read()
     }
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) void read()
+      if (event.persisted) {
+        visibility.restore()
+        void read()
+      }
     }
     window.addEventListener('pagehide', forget)
     window.addEventListener('pageshow', restore)
     observer.observe(anchor)
     page.addEventListener('viewer-lists-changed', invalidate)
     dispose = () => {
-      generation++
+      visibility.leave()
       observer.disconnect()
       window.removeEventListener('pagehide', forget)
       window.removeEventListener('pageshow', restore)

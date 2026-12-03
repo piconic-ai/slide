@@ -1,0 +1,58 @@
+import { expect, test, vi } from 'vitest'
+import { viewerListVisibility } from './viewer-list-visibility'
+
+test('Given lists below the viewport, when the reader approaches repeatedly, then only the first approach reads', async () => {
+  const state = viewerListVisibility()
+  const load = vi.fn(async () => 'cards')
+  const display = vi.fn()
+  await state.read(load, display)
+  expect(load).not.toHaveBeenCalled()
+  state.approach(true)
+  await state.read(load, display)
+  state.approach(false)
+  state.approach(true)
+  await state.read(load, display)
+  expect(load).toHaveBeenCalledTimes(1)
+  expect(display).toHaveBeenCalledExactlyOnceWith('cards')
+})
+
+test('Given a read in flight at pagehide, when notifications arrive before restoration, then only the restored page displays fresh cards', async () => {
+  const state = viewerListVisibility()
+  const pending = Promise.withResolvers<string>()
+  const display = vi.fn()
+  state.approach(true)
+  const before = state.generation()
+  const late = state.read(() => pending.promise, display)
+  state.leave()
+  state.approach(true)
+  state.invalidate()
+  const load = vi.fn(async () => 'fresh')
+  await state.read(load, display)
+  expect(load).not.toHaveBeenCalled()
+  state.restore()
+  await state.read(load, display)
+  expect(state.generation()).toBeGreaterThan(before)
+  pending.resolve('old')
+  await late
+  expect(display).toHaveBeenCalledExactlyOnceWith('fresh')
+})
+
+test('Given a failed response, when the reader mutes someone while far away, then retry waits for the next approach', async () => {
+  const state = viewerListVisibility()
+  const display = vi.fn()
+  const load = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValue('filtered')
+  state.approach(true)
+  await state.read(load, display)
+  await state.read(load, display)
+  expect(display).not.toHaveBeenCalled()
+  state.approach(false)
+  state.invalidate()
+  await state.read(load, display)
+  expect(load).toHaveBeenCalledTimes(1)
+  state.approach(true)
+  await state.read(load, display)
+  expect(display).toHaveBeenCalledExactlyOnceWith('filtered')
+})
