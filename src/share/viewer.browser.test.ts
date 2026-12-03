@@ -252,6 +252,16 @@ function isConfirmationPost(request: PlaywrightRequest) {
  */
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  const url = new URL(request.url())
+  // The local assets proxy has its own host. Same-origin module reads on the test
+  // host need no CORS check at the proxy; keep real cross-origin requests intact.
+  if (
+    request.method() === 'GET' &&
+    url.origin === TEST_ORIGIN &&
+    url.pathname.startsWith('/components/') &&
+    headers.origin === TEST_ORIGIN
+  )
+    delete headers.origin
   // Chromium also adds Sec-Fetch-Site after interception. For a POST from
   // the service to itself, forward the same value it sends on the network.
   if (
