@@ -1,6 +1,6 @@
+/** @jsxImportSource hono/jsx */
 // What a person reads when an export is refused. The refusals of a link they
 // pressed show a page (a download that failed would only say "failed").
-import { html } from 'hono/html'
 import { messages, type Lang } from '../site/i18n'
 import { frameHelpLink } from '../help/frame-links'
 
@@ -47,8 +47,13 @@ export const exportRefusalBody = (
   lang: Lang,
   refusal: ExportRefusal,
   back: string,
-) =>
-  html`<h1>${text[lang][refusal].title}</h1>
-    <p>${text[lang][refusal].note}</p>
-    ${frameHelpLink('export-refused', lang)}
-    <p><a href="${back}">${text[lang].back}</a></p>`
+) => (
+  <>
+    <h1>{text[lang][refusal].title}</h1>
+    <p>{text[lang][refusal].note}</p>
+    {frameHelpLink('export-refused', lang)}
+    <p>
+      <a href={back}>{text[lang].back}</a>
+    </p>
+  </>
+)

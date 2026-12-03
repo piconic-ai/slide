@@ -14,6 +14,8 @@
 
 どれも `GET` で、ログインしている本人の Cookie だけで答える。`/my/slides/` と `/account/` の下にあるので、管理 origin の頻度の上限(`MANAGEMENT_RATE_LIMITER`、IP ごとに 1 分に 120 回)がそのままかかる(F35-AC28)。新しい binding は足していない。
 
+書き出しリンクはブラウザーの通常の遷移を使う。成功応答は `Content-Disposition: attachment` で保存される。書き出しを断ったときは案内ページが開き、理由を読んで資料の管理へ戻れる。
+
 ## ファイルの分担
 
 `src/exports/` に置く。作業 G は、集め方(`*-store.ts`)と zip(`zip-*.ts`)をここから使う。
@@ -28,7 +30,7 @@
 | `zip-plan.ts` | 純粋 | 全体の配置と長さ、上限(`planZip`) |
 | `zip-format.ts`、`crc32.ts` | 純粋 | zip の各記録をバイトにする。CRC-32 を少しずつ足す |
 | `zip-stream.ts` | 純粋(読み方は引数) | 計画した zip を、1 ファイルずつ流す `ReadableStream`(`zipStream`) |
-| `download-headers.ts`、`export-pages.ts` | 純粋、pages | 応答のヘッダー。断ったときの画面 |
+| `download-headers.ts`、`export-pages.tsx` | 純粋、pages | 応答のヘッダー。断ったときの画面 |
 | `deck-export-store.ts` | store | 1 本のスライドを持ち主の条件つきで読む。版のファイルの一覧。スライドの情報 |
 | `account-export-store.ts` | store | アカウントの情報 |
 | `slide-rows-store.ts` | store | 設定の一覧のための行 |
