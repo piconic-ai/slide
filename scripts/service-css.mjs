@@ -9,7 +9,7 @@ const inputs = [
   'src/{site,communities,app}/**/*.tsx',
   'src/site/{page-style,cover-pattern,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
-  'src/maintenance/notice-band.ts',
+  'src/maintenance/notice-band-style.ts',
   'src/share/viewer{,-notice}-style.ts',
   'src/articles/article-style.ts',
   'src/site/home-timeline-style.ts',
@@ -38,7 +38,7 @@ export async function writeServiceCss(root, server) {
   const [
     { pageStyle },
     { communityStyle },
-    { maintenanceBandStyle },
+    { maintenanceBandCss },
     { timelineStyle },
     { viewerStyle },
     { articleStyle },
@@ -49,7 +49,7 @@ export async function writeServiceCss(root, server) {
   ] = await Promise.all([
     server.ssrLoadModule('/src/site/page-style.ts'),
     server.ssrLoadModule('/src/communities/community-style.ts'),
-    server.ssrLoadModule('/src/maintenance/notice-band.ts'),
+    server.ssrLoadModule('/src/maintenance/notice-band-style.ts'),
     server.ssrLoadModule('/src/site/home-timeline-style.ts'),
     server.ssrLoadModule('/src/share/viewer-style.ts'),
     server.ssrLoadModule('/src/articles/article-style.ts'),
@@ -70,7 +70,7 @@ export async function writeServiceCss(root, server) {
   const css = [
     cssText(await pageStyle),
     cssText(await communityStyle),
-    cssText(await maintenanceBandStyle),
+    maintenanceBandCss,
     cssText(await timelineStyle),
     cssText(await viewerStyle),
     cssText(await articleStyle),
