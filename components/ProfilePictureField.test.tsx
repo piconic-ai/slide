@@ -54,8 +54,11 @@ test('Given a submitted native form, only a canceled submit or a restored page a
   const field = pictureInput(node)!
   field.props.ref(input)
   const choose = () => field.props.onChange({ currentTarget: input })
-  const submit = () =>
-    form.dispatchEvent(new Event('submit', { cancelable: true }))
+  const submit = () => {
+    if (form.dispatchEvent(new Event('submit', { cancelable: true }))) {
+      form.dispatchEvent(new Event('formdata'))
+    }
+  }
   const restore = (persisted: boolean) =>
     host.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
 

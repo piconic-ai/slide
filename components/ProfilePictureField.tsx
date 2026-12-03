@@ -49,11 +49,9 @@ export function ProfilePictureField(props: {
   }
   const bind = (input: HTMLInputElement) => {
     const form = input.form
-    const submitted = (event: SubmitEvent) => {
+    // Both requestSubmit() and submit() construct the multipart data; a canceled submit does not.
+    const submitted = () => {
       sending = true
-      queueMicrotask(() => {
-        if (event.defaultPrevented) sending = false
-      })
     }
     const configure = () => {
       sending = false
@@ -69,12 +67,12 @@ export function ProfilePictureField(props: {
       if (event.persisted) configure()
     }
     configure()
-    form?.addEventListener('submit', submitted)
+    form?.addEventListener('formdata', submitted)
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', restore)
     dispose = () => {
       selection.cancel()
-      form?.removeEventListener('submit', submitted)
+      form?.removeEventListener('formdata', submitted)
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', restore)
     }

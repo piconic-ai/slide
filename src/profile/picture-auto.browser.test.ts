@@ -57,6 +57,7 @@ const SETTLE = { timeout: 15000 }
 
 /** The body of each upload the browser sent, since the page was opened. */
 const uploads: Buffer[] = []
+let holdPictureResponse: Promise<void> | undefined
 
 /**
  * The Worker, answering the browser over real HTTP on this machine. Requests
@@ -89,6 +90,8 @@ const http = createServer(async (incoming, outgoing) => {
     }),
     env,
   )
+  if (method === 'POST' && url.pathname === '/settings/picture')
+    await holdPictureResponse
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
   outgoing.end(Buffer.from(await response.arrayBuffer()))
 })
@@ -767,3 +770,39 @@ test('Given English settings, choosing an invalid image explains the refusal and
     await plain.context.close()
   }
 }, 45000)
+
+test.each(['requestSubmit', 'submit'] as const)(
+  'F28-AC87: choosing again while %s awaits its server response leaves the first upload alone',
+  async (method) => {
+    const { page, context, uploads } = await settingsPage(
+      method === 'requestSubmit'
+        ? {}
+        : { init: 'HTMLFormElement.prototype.requestSubmit = undefined' },
+    )
+    let finish: (() => void) | undefined
+    try {
+      await ready(page)
+      // Keep the original settings controls available while this real navigation awaits its response.
+      await pick(page).evaluate((input: HTMLInputElement) => {
+        input.form!.target = '_blank'
+      })
+      holdPictureResponse = new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      await pick(page).setInputFiles(file(png(8, 8), 'first.png', 'image/png'))
+      await expect.poll(() => uploads.length, SETTLE).toBe(1)
+      await pick(page).setInputFiles(
+        file(Buffer.from('GIF89a'), 'later.gif', 'image/gif'),
+      )
+      expect(await page.locator('#picture-client-error').isVisible()).toBe(
+        false,
+      )
+      expect(uploads).toHaveLength(1)
+    } finally {
+      finish?.()
+      holdPictureResponse = undefined
+      await context.close()
+    }
+  },
+  30000,
+)
