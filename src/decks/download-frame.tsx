@@ -21,7 +21,9 @@ const text = messages({
  * none, the page shows nothing here.
  */
 export const downloadFrame = (links: readonly DownloadLink[], lang: Lang) =>
-  links.length === 0 ? null : (
+  links.length === 0 ? (
+    ''
+  ) : (
     <section class="panel panel-with-help" data-deck-frame="downloads">
       <h2>{text[lang].heading}</h2>
       <p>{text[lang].note}</p>
