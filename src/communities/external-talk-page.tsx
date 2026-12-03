@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { Lang } from '../site/i18n'
 import { communityActionPath } from './community'
 import { talkText as text } from './external-talk-text'
@@ -23,11 +23,19 @@ export const externalAddLink = (
     if (entry.fromGathered) query.set('from', 'gathered')
     query.set('returnTo', entry.returnTo)
   }
-  return html`<a
-    class="${entry?.appearance === 'text' ? 'community-add-external' : 'button-secondary'}"
-    href="${externalAddPath(id)}${entry ? '?' + query : ''}"
-    >${text[lang].add}${entry?.communityName ? ` (${entry.communityName})` : ''}</a
-  >`
+  return (
+    <a
+      class={
+        entry?.appearance === 'text'
+          ? 'community-add-external'
+          : 'button-secondary'
+      }
+      href={externalAddPath(id) + (entry ? '?' + query : '')}
+    >
+      {externalAddTitle(lang)}
+      {entry?.communityName ? ` (${entry.communityName})` : ''}
+    </a>
+  )
 }
 
 export function talkActionPath(
