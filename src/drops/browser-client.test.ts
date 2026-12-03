@@ -126,3 +126,18 @@ test('when private storage is inaccessible, a saved file is not offered and the 
   ).rejects.toBe(denied)
   await expect(stash.clear()).resolves.toBeUndefined()
 })
+
+test('when a browser refuses tab storage and history changes, a sign-in return cannot resume a file', () => {
+  const denied = () => {
+    throw new DOMException('Blocked', 'SecurityError')
+  }
+  vi.stubGlobal('sessionStorage', { getItem: denied, setItem: denied })
+  vi.stubGlobal(
+    'location',
+    new URL('https://slide.example/?drop=returned-token'),
+  )
+  vi.stubGlobal('history', { state: {}, replaceState: denied })
+  mark.leave('saved-attempt', 'returned-token')
+  expect(mark.take()).toBeNull()
+  expect(returned()).toBeNull()
+})

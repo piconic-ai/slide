@@ -218,3 +218,41 @@ test('unmounting or a second drop during file preparation cannot start a second 
   expect(navigate).not.toHaveBeenCalled()
   expect(views).toEqual([{ kind: 'receiving', file: oldFile }])
 })
+
+test('a retry after a temporarily unavailable service keeps the selected file when the author session has expired', async () => {
+  const { client, views, navigate } = mount(true)
+  const clear = vi.spyOn(stash, 'clear').mockResolvedValue()
+  const write = vi.spyOn(stash, 'write').mockResolvedValue()
+  const replies = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockImplementation((path: string, options: RequestInit) =>
+      server.fetch(
+        new Request(new URL(path, TEST_ORIGIN), {
+          ...options,
+          headers: {
+            ...Object.fromEntries(new Headers(options.headers)),
+            Origin: TEST_ORIGIN,
+          },
+        }),
+        env,
+      ),
+    )
+  vi.stubGlobal('fetch', replies)
+  await client.send(latestFile, saved.attempt)
+  expect(replies).toHaveBeenCalledTimes(2)
+  expect(replies.mock.calls.map(([path]) => path)).toEqual([
+    '/api/slides',
+    '/api/slides',
+  ])
+  expect(clear).toHaveBeenCalledOnce()
+  expect(write).toHaveBeenCalledWith(
+    expect.objectContaining({ file: latestFile, attempt: saved.attempt }),
+  )
+  expect(views.at(-1)).toMatchObject({
+    kind: 'picked',
+    file: latestFile,
+    attempt: saved.attempt,
+  })
+  expect(navigate).not.toHaveBeenCalled()
+})
