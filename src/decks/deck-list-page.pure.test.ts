@@ -46,3 +46,16 @@ test('F03-AC36: Given the list in English, When it is drawn, Then the title is Y
   expect(html).toContain('>Edit</a')
   expect(html).not.toContain('Manage')
 })
+
+test.each([
+  ['ja', true, 'status-public', '公開中'],
+  ['ja', false, 'status-draft', '作者のみ'],
+  ['en', true, 'status-public', 'Public'],
+  ['en', false, 'status-draft', 'Only you'],
+] as const)(
+  'F03-AC37: Given the %s list and public=%s, When its row is drawn, Then it shows %s with the label %s',
+  (lang, isPublic, state, label) => {
+    const row = String(deckListBody([deck({ isPublic })], lang, null, 'owner'))
+    expect(row).toContain(`<span class="status-chip ${state}">${label}</span>`)
+  },
+)
