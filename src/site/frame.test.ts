@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -70,7 +71,6 @@ test.each(PAGES)(
     expect(header).toBeLessThan(main)
     expect(main).toBeLessThan(end)
     expect(end).toBeLessThan(footer)
-    // The script that fills the header's account area is loaded.
     expect(page).toMatch(/<script src="\/share\.js" defer(="")?><\/script>/)
   },
 )
@@ -79,7 +79,14 @@ test('Given a page as written, When no script has run, Then the header link is e
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
-  expect(page).toMatch(/<span[^>]*data-account[^>]*><\/span>/)
+  const root = parseDocument(page)
+  const account = DomUtils.findOne(
+    (element) => Object.hasOwn(element.attribs, 'data-account-menu'),
+    root.children,
+  )
+  expect(account).toBeTruthy()
+  expect(DomUtils.textContent(account!).trim()).toBe('')
+  expect(DomUtils.findOne(() => true, account!.children)).toBeNull()
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
 })
 
@@ -158,43 +165,31 @@ test('F03-AC49: Given the receipt page of an upload, When it is opened, Then it 
 })
 
 test.each([
-  ['the help', '/help', '.help-aims'],
-  ['the contact page', '/contact', '.address'],
+  ['help', '/help', '.help-aims'],
+  ['contact', '/contact', '.address'],
+  ['the viewer', '/@owner/talk', '.viewer-layout'],
 ])(
-  'F03-AC67: Given %s, When it is opened, Then its own styles are in the region a move replaces, and not in the head, which a move leaves as it is',
+  'F03-AC67: Given %s, When opened, Then the shared head stylesheet supplies the header and page rules across region changes',
   async (_name, path, rule) => {
-    const page = await (
-      await server.fetch(new Request(`${TEST_ORIGIN}${path}`), env)
-    ).text()
-    const head = page.slice(page.indexOf('<head>'), page.indexOf('</head>'))
+    const response = await server.fetch(
+      new Request(`${TEST_ORIGIN}${path}`),
+      env,
+    )
+    const href = response.headers.get('X-Service-Stylesheet')
+    expect(href).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+    const page = await response.text()
+    const head = page.slice(0, page.indexOf('</head>'))
+    expect(head).toContain(`href="${href}"`)
     const region = page.slice(
       page.search(/<main bf-region/),
       page.indexOf('</main>'),
     )
-    expect(head).not.toContain(rule)
-    expect(region).toContain(`<style>`)
-    expect(region).toContain(rule)
+    expect(region).not.toContain('rel="stylesheet"')
+    expect(region).not.toContain('<style>')
+    const asset = await env.ASSETS.fetch(new URL(href!, TEST_ORIGIN))
+    expect(asset.status).toBe(200)
+    const css = await asset.text()
+    expect(css).toContain('.site-header')
+    expect(css).toContain(rule)
   },
 )
-
-test('F03-AC67: Given the viewer, When opened, Then its fixed styles load from the shared stylesheet', async () => {
-  const res = await server.fetch(new Request(`${TEST_ORIGIN}/@owner/talk`), env)
-  const href = res.headers.get('X-Service-Stylesheet')
-  expect(href).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
-  const page = await res.text()
-  expect(page.slice(0, page.indexOf('</head>'))).toContain(`href="${href}"`)
-  expect(page).not.toContain('.viewer-layout {')
-})
-
-test('F03-AC67: Given the shared styles, When a page is opened, Then they stay in the head, so a move does not bring them again', async () => {
-  const page = await (
-    await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
-  ).text()
-  const head = page.slice(page.indexOf('<head>'), page.indexOf('</head>'))
-  expect(head).toContain('.site-header')
-  const region = page.slice(
-    page.search(/<main bf-region/),
-    page.indexOf('</main>'),
-  )
-  expect(region).not.toContain('.site-header')
-})

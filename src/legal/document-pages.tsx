@@ -1,8 +1,6 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { messages, type Lang } from '../site/i18n'
-import { pageShell } from '../site/shell'
 import {
   articleHeading,
   articleId,
@@ -15,8 +13,6 @@ import {
   type TextLink,
 } from './document'
 import { LEGAL_TEXT_PATHS } from './documents'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 
 /** The marks of a draft. The text is Japanese only (D-25), so these are too. */
 export const DRAFT_SUFFIX = '(下書き)'
@@ -35,38 +31,6 @@ const frame = messages({
 /** The title of a text, with the mark of a draft while it is one. */
 export const pageTitle = (text: LegalText): string =>
   isDraft(text) ? `${text.title}${DRAFT_SUFFIX}` : text.title
-
-const style = html`<style>
-  /* The text is set in numbered lists as written: the browser numbers them. */
-  .legal > p,
-  .legal .legal-article > p {
-    max-width: 40em;
-  }
-  .legal ol,
-  .legal ul {
-    max-width: 40em;
-    padding-inline-start: 1.75em;
-  }
-  .legal-note {
-    box-sizing: border-box;
-    max-width: 40em;
-    margin: 0 0 16px;
-    padding: 12px 16px;
-    border: 1px solid var(--input);
-    border-radius: var(--radius);
-  }
-  /* The name of a policy stays on one line when the table is a table. */
-  @media (min-width: 600px) {
-    .legal .legal-table td:last-child {
-      white-space: nowrap;
-    }
-  }
-  .legal .legal-table a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-</style>`
 
 const sentence = (text: string, links: readonly TextLink[]) =>
   splitLinks(text, links).map((part) =>
@@ -172,34 +136,23 @@ export function legalBody(text: LegalText, lang: Lang) {
  * its first date is not a date, the page says so and is not listed (the
  * route and `indexableLegalPaths` read the same `isDraft`).
  */
-export const legalTextPage = (
+export const legalTextContent = (
   text: LegalText,
   lang: Lang,
-  url: URL,
-  fixedBody: Html = html`${legalBody(text, lang)}`,
-) => {
-  const draft = isDraft(text)
-  const title = pageTitle(text)
-  return pageShell({
-    lang,
-    title,
-    titleLang: 'ja',
-    url,
-    width: 'reading',
-    style,
-    body: html`<div class="legal" lang="ja">
-      <h1>${title}</h1>
-      ${
-        draft ? html`<p class="legal-note" role="note">${DRAFT_NOTICE}</p>` : ''
-      }
-      ${
-        lang === 'en'
-          ? html`<p class="legal-note" role="note" lang="en">
-              ${JAPANESE_ONLY_NOTICE}
-            </p>`
-          : ''
-      }
-      ${fixedBody}
-    </div>`,
-  })
-}
+  fixedBody?: HtmlEscapedString,
+) => (
+  <div class="legal" lang="ja">
+    <h1>{pageTitle(text)}</h1>
+    {isDraft(text) && (
+      <p class="legal-note" role="note">
+        {DRAFT_NOTICE}
+      </p>
+    )}
+    {lang === 'en' && (
+      <p class="legal-note" role="note" lang="en">
+        {JAPANESE_ONLY_NOTICE}
+      </p>
+    )}
+    {fixedBody ?? legalBody(text, lang)}
+  </div>
+)
