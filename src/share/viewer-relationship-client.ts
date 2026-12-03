@@ -70,6 +70,7 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     link.focus()
     let state: Relationship | null = null
     try {
+      // Only a non-redirected 200 may confirm a change. See frontend-migration.md.
       const response = await fetch(path, {
         method: 'POST',
         credentials: 'same-origin',

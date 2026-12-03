@@ -54,6 +54,7 @@
 - ルートが公開状態・データ・HTTP を所有し、ページが Hono JSX で合成する。DOM が操作で変わる再利用部品は `components/` の BarefootJS TSX。コンパイル済み SSR と BfScripts をリクエスト単位で同じレイアウトから出し、必要な部品だけを hydrate する。UnoCSS は source と CLI の抽出対象を揃え、同一のトークン・生成 CSS を SSR と SSG で使う。CSS を配る同一サイトの必要な経路だけ CSP に許し、ページごとの既存制約を比較する。
 - Router は実 href とブラウザー履歴を使い、本文交換・破棄・再接続は既存の仕組みに統合する。直リンク、戻る、修飾キー、別タブ、ファイル取得、外部リンク、CSP が違う画面の文書遷移を守る。
 - createQuery は読み取り、createMutation は利用者による明示的な更新を担当する。SSR のデータは初期値に渡す。debounce 前や未選択タブに空クエリを送らない。入力変更・離脱後の古い応答を捨てる。mutation の成功で該当 Query を更新し、サーバーで CSRF・認可・競合・再試行を扱う。フォーム POST/303 が必要な既存経路には JSON 応答との共通処理を持たせる。クライアントの invalidation と Workers Cache の世代更新は別の仕組み。
+- 公開 viewer の作者フォロー・ミュートだけは、[閲覧画面の送信処理](../../src/share/viewer-relationship-client.ts)で Fetch API を使う。`@barefootjs/client` 0.41.3 の `createMutation` は HTTP descriptor を受け、`HttpInit` に指定できるのは headers と credentials である。`sendRequest` は `response.ok` を成功として本文を返し、`createMutation` の破棄は書き戻しを止めるが通信には AbortSignal を渡さない。この viewer は POST のリダイレクトを拒否し、200 の JSON で保存状態が要求と一致したときだけ二つの操作を更新する。画面離脱で通信も中止する。[送信・競合の検証](../../src/share/viewer-relationship-client.test.ts)はリダイレクト、201、不正な値、画面離脱・破棄後の応答を扱い、[閲覧画面の実操作](../../src/share/viewer.browser.test.ts)は確認画面への移動先と読者別一覧を確かめる。
 - PageShell／PageHeader、Avatar、FormField、選択カード、送信ボタン、CompactSlideCover を実際の利用箇所から共通化。同じ「取得失敗」でも、引用のような任意の情報は省き、任命のような利用者の操作は失敗と次の操作を伝える。
 - AccountPicker は 300ms debounce、先頭 @ を許容、1〜2文字は完全一致、3文字以上は前方一致、最大10人。候補のアイコン・氏名・ハンドル、矢印／Enter・クリック、明示選択、別タブでプロフィール、入力変更時の選択解除、任命前後の権限を維持。IME と hydration 前の文字も保持する。
 

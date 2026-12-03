@@ -1,3 +1,6 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   connectRelationship,
@@ -168,4 +171,35 @@ test('Given the control is outside a viewer, when it renders, then its native co
       vi.fn(),
     ),
   ).toBeUndefined()
+})
+
+test('Given the follow endpoint answers with a redirect, when the reader follows, then the body never reaches the redirect destination and the native confirmation opens', async () => {
+  const network = globalThis.fetch
+  const received: string[] = []
+  const server = createServer((req, res) => {
+    received.push(req.url ?? '')
+    if (req.url === '/follows') res.writeHead(307, { Location: '/elsewhere' })
+    else res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end('{"following":true}')
+  })
+  server.listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    const address = server.address() as AddressInfo
+    const v = viewer()
+    v.post.mockImplementation((path, options) =>
+      network(
+        new URL(String(path), 'http://127.0.0.1:' + address.port),
+        options,
+      ),
+    )
+    await v.follow.press()
+    expect(received).toEqual(['/follows'])
+    expect(v.assign).toHaveBeenCalledExactlyOnceWith(v.follow.link.href)
+    expect(v.follow.visible().state).toBe('can-follow')
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    )
+  }
 })
