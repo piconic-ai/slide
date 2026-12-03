@@ -18,6 +18,7 @@ import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerLists } from '@/components/ViewerLists'
+import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
 import { hasSideColumn } from './viewer-side'
@@ -174,9 +175,11 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
             value={publish.revision}
           />
           <input type="hidden" name="next" value="viewer" />
-          <button class="button-primary" type="submit" data-once="">
-            {label}
-          </button>
+          <PublicationSubmit
+            __instanceId="PublicationSubmit_viewer"
+            label={label}
+            className="button-primary"
+          />
         </form>
       </div>
       <OwnerPreview
