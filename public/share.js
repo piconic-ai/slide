@@ -592,7 +592,10 @@ addEventListener('message', (event) => {
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
-  sharePage(path)
+  const shareMenu = document.querySelector('[data-viewer-share-menu]')
+  // Keep a verified report that arrived before the share controls hydrated.
+  if (shareMenu) shareMenu.dataset.reportedPage = String(page)
+  else sharePage(path)
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
@@ -682,6 +685,7 @@ addEventListener('message', (event) => {
 // What the slides told before this script was listening is asked again.
 const newSlidesFrame = unseen()
 function askSlidesPage(root) {
+  if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
   if (main && newSlidesFrame(main))
     main.contentWindow?.postMessage(
@@ -1042,6 +1046,8 @@ const newOfflineFrame = unseen()
 function bindOffline(root) {
   const frame = root.querySelector('iframe#deck[data-share]')
   if (!frame || !root.querySelector('[data-offline-shell]')) return
+  // Older viewer documents rely on this entry. The component starts new ones.
+  if (frame.closest('.stage')?.querySelector('[data-viewer-offline]')) return
   if (!newOfflineFrame(frame)) return
   import('/offline-client.js')
     .then((offline) => offline.startViewer(root))

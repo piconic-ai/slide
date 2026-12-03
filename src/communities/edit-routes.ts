@@ -20,7 +20,7 @@ import {
 } from './edit-page'
 import { adminNoticeOf, type AdminNotice } from './admin-notice'
 import { listCommunityModerators } from './moderator-store'
-import { moderatorsPanel } from './moderator-page'
+import { noticeSchema } from './moderator-text'
 import {
   addCommunityAdmin,
   deleteCommunity,
@@ -111,13 +111,8 @@ const editPage = async <E extends AppEnv>(
         {
           ...input,
           admins,
-          moderators: moderatorsPanel(
-            input.community.id,
-            moderators,
-            c.req.query('notice'),
-            lang,
-            c,
-          ),
+          moderators,
+          moderatorNotice: noticeSchema.safeParse(c.req.query('notice')).data,
         },
         lang,
       ),

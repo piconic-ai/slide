@@ -7,6 +7,12 @@ import { html } from 'hono/html'
  * carousel that spans both, and the small marks of a card's source.
  */
 export const timelineStyle = html`<style>
+  @media (scripting: none) {
+    .home .home-tab-row,
+    .home .timeline-loading {
+      display: none;
+    }
+  }
   .timeline-list {
     list-style: none;
     margin: 0;

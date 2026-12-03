@@ -1,7 +1,9 @@
 /** @jsxImportSource hono/jsx */
 import { CommunityAppearance } from '@/components/CommunityAppearance'
 import type { CommunityPicture } from '../../components/CommunityPictureField'
-import type { HtmlEscapedString } from 'hono/utils/html'
+import { ModeratorPanel } from '@/components/ModeratorPanel'
+import type { Moderator } from './moderator-store'
+import type { ModeratorNotice } from './moderator-text'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
@@ -37,8 +39,6 @@ import {
 import { linkFields } from './link-fields'
 import { defaultSubmit } from './new-page'
 import { frameHelpLink } from '../help/frame-links'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 
 /** What the last action on the editing page left to say. */
 export type EditNotice =
@@ -279,7 +279,8 @@ export function editPageBody(
     /** The admins and the deletion, drawn by their own parts. */
     admins: readonly CommunityAdmin[]
     viewer: string
-    moderators: Html
+    moderators: readonly Moderator[]
+    moderatorNotice: ModeratorNotice | undefined
   }>,
   lang: Lang,
 ) {
@@ -418,7 +419,12 @@ export function editPageBody(
         </div>
       </form>
       {adminsPanel(input, lang)}
-      {input.moderators}
+      <ModeratorPanel
+        action={communityActionPath(community.id, 'moderators')}
+        initial={input.moderators}
+        notice={input.moderatorNotice}
+        lang={lang}
+      />
       {deletePanel(community, lang)}
     </div>
   )

@@ -1,57 +1,70 @@
-import { html } from 'hono/html'
-import { designTokensCssRaw } from '../site/design-tokens'
+/** @jsxImportSource hono/jsx */
+import { html, raw } from 'hono/html'
+import { designTokensCss } from '../site/design-tokens'
 import { messages, type Lang } from '../site/i18n'
 
 const text = messages({
   ja: {
     reopenTitle: '開き直してください',
-    reopen: (dashboard: string) =>
-      html`この確認は期限切れか使用済みです。<a href="${dashboard}"
-          >スライドの管理</a
-        >から viewer を開き直してください。`,
+    reopen: (dashboard: string) => (
+      <>
+        この確認は期限切れか使用済みです。<a href={dashboard}>スライドの管理</a>
+        から viewer を開き直してください。
+      </>
+    ),
   },
   en: {
     reopenTitle: 'Open it again',
-    reopen: (dashboard: string) =>
-      html`This check has expired or was already used. Open the viewer again
-        from <a href="${dashboard}">your slides</a>.`,
+    reopen: (dashboard: string) => (
+      <>
+        This check has expired or was already used. Open the viewer again from{' '}
+        <a href={dashboard}>your slides</a>.
+      </>
+    ),
   },
 })
 
 export const PREVIEW_COOKIE = '__Host-slide_preview'
 
+/** The author origin serves author files; its notice has no external dependencies. */
+const reopenStyle = raw(`${designTokensCss}
+  body {
+    font: 16px/1.8 var(--font-sans);
+    max-width: 640px;
+    margin: 12vh auto;
+    padding: 0 16px;
+    color: var(--foreground);
+    background: var(--background);
+  }
+  h1 {
+    margin: 0 0 16px;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  a {
+    color: var(--foreground);
+  }`)
+
 /** Shown on the content origin when a launch or session is not usable. */
 export const reopenPage = (decksUrl: string, lang: Lang) =>
-  html`<!doctype html>
-    <html lang="${lang}">
-      <meta charset="utf-8" />
-      <meta name="viewport" content="width=device-width" />
-      <meta name="robots" content="noindex" />
-      <title>${text[lang].reopenTitle}</title>
-      <style>
-        ${designTokensCssRaw} body {
-          font: 16px/1.8 var(--font-sans);
-          max-width: 640px;
-          margin: 12vh auto;
-          padding: 0 16px;
-          color: var(--foreground);
-          background: var(--background);
-        }
-        h1 {
-          margin: 0 0 16px;
-          font-size: 32px;
-          font-weight: 700;
-          line-height: 1.35;
-        }
-        a {
-          color: var(--foreground);
-        }
-      </style>
-      <main>
-        <h1>${text[lang].reopenTitle}</h1>
-        <p>${text[lang].reopen(decksUrl)}</p>
-      </main>
-    </html>`
+  html`<!doctype html>${(
+      <html lang={lang}>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width" />
+          <meta name="robots" content="noindex" />
+          <title>{text[lang].reopenTitle}</title>
+          <style>{reopenStyle}</style>
+        </head>
+        <body>
+          <main>
+            <h1>{text[lang].reopenTitle}</h1>
+            <p>{text[lang].reopen(decksUrl)}</p>
+          </main>
+        </body>
+      </html>
+    )}`
 
 /** Headers for every owner-only response. */
 export const privateHeaders: Readonly<Record<string, string>> = {
