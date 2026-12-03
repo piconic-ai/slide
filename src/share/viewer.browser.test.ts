@@ -685,8 +685,8 @@ test.each([
       })
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/talk`)
-      const button = page.locator('[data-fullscreen]')
-      const exit = page.locator('[data-fullscreen-exit]')
+      const button = page.locator('[data-viewer-fullscreen]')
+      const exit = page.locator('[data-viewer-fullscreen-exit]')
       await expect.poll(() => button.isVisible()).toBe(true)
       expect(await exit.isVisible()).toBe(false)
       const fills = () =>
@@ -709,10 +709,57 @@ test.each([
       expect(await fills()).toBe(true)
       await page.keyboard.press('Escape')
       expect(await fills()).toBe(false)
+      expect(
+        await button.evaluate((input) => document.activeElement === input),
+      ).toBe(true)
+      await page.evaluate(() => {
+        document.documentElement.style.overflow = 'auto'
+      })
+      await button.click()
+      await page.evaluate(() =>
+        window.dispatchEvent(
+          new PageTransitionEvent('pagehide', { persisted: true }),
+        ),
+      )
+      expect(await fills()).toBe(false)
+      expect(await exit.isVisible()).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.style.overflow),
+      ).toBe('auto')
     })
   },
   20000,
 )
+
+test('F03-AC183: native fullscreen uses the current iframe and exits with the browser', async () => {
+  await withContext({}, async (context) => {
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/talk`)
+    const usable = await page.evaluate(
+      () =>
+        document.fullscreenEnabled &&
+        typeof HTMLIFrameElement.prototype.requestFullscreen === 'function',
+    )
+    if (!usable) return
+    await page.locator('[data-viewer-fullscreen]').click()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.fullscreenElement ===
+            document.querySelector('iframe#deck'),
+        ),
+      )
+      .toBe(true)
+    expect(
+      await page.locator('[data-viewer-fullscreen-exit]').isVisible(),
+    ).toBe(false)
+    await page.evaluate(() => document.exitFullscreen())
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement === null))
+      .toBe(true)
+  })
+})
 
 let pagedDeck: Promise<string> | undefined
 const seedPaged = () =>
