@@ -8,7 +8,7 @@ import { communityCoverOf, communityHref } from '../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../decks/pages'
 import { recordFrom } from '../metrics/record-routes'
 import { contentBaseOf } from '../preview/config'
-import { ERROR_PAGE_POLICY, errorPage } from '../site/error-pages'
+import { errorResponse } from '../site/errors'
 import { langOf } from '../site/lang'
 import { pageShell } from '../site/shell'
 import { gatheringReturnPath, type LinkTarget } from './link-address'
@@ -55,10 +55,7 @@ const countNotFound = (c: C) =>
  */
 function refused(c: C) {
   countNotFound(c)
-  return c.html(errorPage('not_found', langOf(c), switchUrlOf(c, null)), 404, {
-    'Cache-Control': 'no-store',
-    'Content-Security-Policy': ERROR_PAGE_POLICY,
-  })
+  return errorResponse(c, 'not_found', switchUrlOf(c, null))
 }
 
 /** What follows `/link/` as it was sent: `c.req.path` would decode it. */

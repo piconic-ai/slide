@@ -21,12 +21,13 @@ export async function servicePage(
     head?: HtmlEscapedString | Promise<HtmlEscapedString>
     account?: 'shown' | 'none'
     pageClass?: string
+    languageSwitchUrl?: URL
   } = {},
 ) {
   context.set('serviceStylesheet', true)
   context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
-  const url = new URL(context.req.url)
+  const url = options.languageSwitchUrl ?? new URL(context.req.url)
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>
