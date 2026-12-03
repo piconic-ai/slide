@@ -667,3 +667,50 @@ test('Given an author whose session ended while the top page was open, When they
   expect(await db.$count(decks)).toBe(0)
   await page.context().close()
 })
+
+test.each(['expired', 'unrelated sign-in'] as const)(
+  'F22-AC11: cleaning a saved file (%s) preserves a newer selection written while the old record is read',
+  async (reason) => {
+    const first = await pickSignedOut({ controlTime: true })
+    if (reason === 'expired')
+      await first.page.clock.fastForward(25 * 60 * 60 * 1000)
+    const context = first.page.context()
+    await context.addInitScript(() => {
+      const get = IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get = function (key) {
+        const request = get.call(this, key)
+        if (this.name !== 'pending' || key !== 'drop') return request
+        IDBObjectStore.prototype.get = get
+        // Queue another writer at the point when this visit has read the old file.
+        request.addEventListener('success', () => {
+          const write = this.transaction.db.transaction(this.name, 'readwrite')
+          write.objectStore(this.name).put(
+            {
+              file: new File(['<title>New</title>'], 'new.html'),
+              attempt: crypto.randomUUID(),
+              storedAt: Date.now(),
+            },
+            key,
+          )
+          write.oncomplete = () => {
+            document.body.dataset.laterFileSaved = ''
+          }
+        })
+        return request
+      }
+    })
+    const { page, exchanges } =
+      reason === 'expired'
+        ? first
+        : await openPage(browser, env, '/', {
+            context,
+            cookie: await signIn(env, 'alice'),
+          })
+    if (reason === 'expired') await page.reload()
+    await ready(page)
+    await page.locator('body[data-later-file-saved]').waitFor(SETTLE)
+    expect(await kept(page)).toMatchObject({ name: 'new.html' })
+    expect(writes(exchanges)).toEqual([])
+    await page.context().close()
+  },
+)

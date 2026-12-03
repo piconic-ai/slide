@@ -88,14 +88,14 @@ const settled = <T>(request: IDBRequest<T>) =>
     request.onerror = () => reject(request.error)
   })
 export const stash = {
-  /** The kept file, or null: none, one too old, or one that is no file. */
-  async read() {
+  /** Read and, when this visit consumes it, remove the same saved record. */
+  async read(consume?: () => boolean) {
     try {
-      const record = await settled(
-        (await stashStore('readonly')).get(STASH.key),
-      )
+      const store = await stashStore('readwrite')
+      const record = await settled(store.get(STASH.key))
       const kept = freshStash<File>(record, Date.now())
-      if (record !== undefined && !kept) await stash.clear()
+      if (record !== undefined && (!kept || consume?.()))
+        await settled(store.delete(STASH.key))
       return kept
     } catch {
       return null

@@ -73,7 +73,7 @@ export function receiveDrops(
       show({ kind: 'retry', file, attempt: given, refusal })
     else show({ kind: 'idle', refusal })
   }
-  async function send(file: File, given?: string) {
+  async function send(file: File, given?: string, clearKept = keeps) {
     if (busy || signal.aborted) return
     busy = true
     show({ kind: 'receiving', file })
@@ -98,7 +98,7 @@ export function receiveDrops(
       signal.throwIfAborted()
       if (visiting === null) return refuse(words.visitorUnknown)
       if (!visiting) return await hold(file, attempt)
-      if (keeps) await stash.clear()
+      if (clearKept) await stash.clear()
       signal.throwIfAborted()
       const index = plan.files.find(({ path }) => path === 'index.html')
       const onProgress = (received: number, total: number) =>
@@ -152,7 +152,9 @@ export function receiveDrops(
       const answer = await visitor
       if (signal.aborted) return
       if (answer !== null) onVisitor(answer)
-      const kept = await stash.read()
+      const kept = await stash.read(
+        () => answer === true && selection === 0 && !signal.aborted,
+      )
       if (signal.aborted) return
       if (answer === null) {
         if (kept && selection === 0) refuse(words.keptUnknown)
@@ -163,9 +165,8 @@ export function receiveDrops(
       // A new selection belongs to this visit and supersedes any pending restore.
       if (!kept || selection !== 0) return
       if (!answer) return picked(kept.file, kept.attempt)
-      await stash.clear()
-      if (selection === 0 && isContinuing(left, kept, back, Date.now()))
-        await send(kept.file, kept.attempt)
+      if (isContinuing(left, kept, back, Date.now()))
+        await send(kept.file, kept.attempt, false)
     },
   }
 }

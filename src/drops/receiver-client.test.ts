@@ -83,11 +83,12 @@ test.each(['list', 'login return'] as const)(
       vi.stubGlobal('history', { state: {}, replaceState: vi.fn() })
       location.href = TEST_ORIGIN + '/?drop=' + token
       vi.spyOn(stash, 'read').mockResolvedValue({ ...saved, file: latestFile })
-      vi.spyOn(stash, 'clear').mockResolvedValue()
+      const clear = vi.spyOn(stash, 'clear').mockResolvedValue()
       vi.spyOn(mark, 'take').mockReturnValue(
         continueMark(saved.attempt, token, Date.now()),
       )
       await client.restore(vi.fn())
+      expect(clear).not.toHaveBeenCalled()
     } else {
       await client.files([latestFile])
     }
@@ -128,8 +129,12 @@ test('selecting a new file while storage is being read keeps only the new file',
 })
 
 test('restoring a signed-out account offers the kept file, while an unrelated sign-in clears it', async () => {
-  vi.spyOn(stash, 'read').mockResolvedValue(saved)
-  const clear = vi.spyOn(stash, 'clear').mockResolvedValue()
+  let stored: typeof saved | null = saved
+  vi.spyOn(stash, 'read').mockImplementation(async (consume) => {
+    const record = stored
+    if (consume?.()) stored = null
+    return record
+  })
   vi.spyOn(mark, 'take').mockReturnValue(
     continueMark(saved.attempt, 'other-visit-token-12345', Date.now()),
   )
@@ -140,9 +145,10 @@ test('restoring a signed-out account offers the kept file, while an unrelated si
     file: oldFile,
     attempt: saved.attempt,
   })
+  expect(stored).toBe(saved)
   const unrelated = mount(true, true)
   await unrelated.client.restore(vi.fn())
-  expect(clear).toHaveBeenCalledOnce()
+  expect(stored).toBeNull()
   expect(unrelated.views).toEqual([])
   expect(unrelated.navigate).not.toHaveBeenCalled()
 })
