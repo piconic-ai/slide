@@ -113,7 +113,9 @@ test('F40-AC18, F40-AC20: Given JavaScript is disabled, When the operator follow
     expect(await link.getAttribute('download')).toBe('')
     const downloaded = page.waitForEvent('download')
     await link.click()
-    expect((await downloaded).suggestedFilename()).toMatch(/^metrics(?:-.+)?\.csv$/)
+    expect((await downloaded).suggestedFilename()).toMatch(
+      /^metrics(?:-.+)?\.csv$/,
+    )
   } finally {
     await page.close()
   }
