@@ -62,7 +62,7 @@ export function profileTabs(
   lang: Lang,
 ) {
   return (
-    <ProfileTabs label={labels[lang].tabs}>
+    <ProfileTabs __instanceId="ProfileTabs_profile" label={labels[lang].tabs}>
       {sections.map((tab) => (
         <a
           href={profileTabPath(handle, tab)}
