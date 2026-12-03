@@ -226,6 +226,8 @@ type Observed = {
 }
 
 type Serving = Readonly<{
+  /** Use the browser cookie jar for first-party reader requests hidden by WebKit's interceptor. */
+  firstPartyReader?: boolean
   /** Holds the viewer script while the slides load or turn a page. */
   viewerScript?: Promise<void>
   /** Drops the CSP sandbox from author files, leaving the iframe's alone. */
@@ -309,11 +311,24 @@ function serve(observed: Observed, serving: Serving) {
     if (!isServed(url)) return route.abort()
     if (url.href === `${TEST_ORIGIN}/share.js`) await serving.viewerScript
     const body = request.postDataBuffer()
+    const headersIn = await forwardedHeaders(request)
+    if (
+      serving.firstPartyReader &&
+      engineName === 'webkit' &&
+      url.origin === TEST_ORIGIN &&
+      !headersIn.cookie &&
+      !request.frame().parentFrame()
+    ) {
+      const cookies = await request.frame().page().context().cookies(url.href)
+      headersIn.cookie = cookies
+        .map((cookie) => cookie.name + '=' + cookie.value)
+        .join('; ')
+    }
     const response = await server.fetch(
       new Request(url, {
         method: request.method(),
         headers: {
-          ...(await forwardedHeaders(request)),
+          ...headersIn,
           // On the network a body comes with its size; Playwright's list
           // of headers leaves it out.
           ...(body ? { 'content-length': String(body.length) } : {}),
@@ -885,7 +900,11 @@ async function withReaderOnPageThree(
   })
   const deck = `${TEST_ORIGIN}/@${handle}/workshop`
   await withContext(
-    { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
+    {
+      viewport: { width: 390, height: 844 },
+      locale: 'ja-JP',
+      serving: { firstPartyReader: true },
+    },
     async (context) => {
       const page = await context.newPage()
       await page.goto(deck)
@@ -898,6 +917,53 @@ async function withReaderOnPageThree(
     },
   )
 }
+
+test('Given a cached viewer and a new viewer without the relationship module, when a signed-in reader follows, then the old control updates in place and the new link opens its real page', async () => {
+  await withReaderOnPageThree('2917', 'archivist', async (page, slide) => {
+    const target =
+      '/follows/new?' +
+      new URLSearchParams({
+        handle: 'archivist',
+        slide: new URL(slide).pathname,
+      })
+    const old = await page.context().newPage()
+    const cached = slide + '?cached=1'
+    await old.route(cached, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html lang="en"><script src="/share.js" defer></script>
+        <main class="viewer"><a data-slide-return data-follow-handle="archivist" data-following="false"
+        data-follow-label="Follow" data-following-label="Following" data-release-label="Unfollow"
+        href="${target}">Follow</a></main></html>`,
+      }),
+    )
+    await old.goto(cached)
+    await old.getByRole('link', { name: 'Follow', exact: true }).click()
+    await old.getByRole('link', { name: 'Unfollow', exact: true }).waitFor()
+    expect(
+      await old
+        .getByRole('link', { name: 'Unfollow', exact: true })
+        .textContent(),
+    ).toBe('Following')
+    expect(old.url()).toBe(cached)
+    await old.close()
+
+    await page.route('**/ViewerAuthorToggle*.js', (route) => route.abort())
+    await page.reload()
+    const link = page.getByRole('link', {
+      name: 'フォローを解除する',
+      exact: true,
+    })
+    expect(await link.getAttribute('href')).toBe(target)
+    await link.click()
+    await page.waitForURL(TEST_ORIGIN + target)
+    expect(
+      await page
+        .getByRole('button', { name: 'フォローを解除する' })
+        .isVisible(),
+    ).toBe(true)
+  })
+}, 30000)
 
 async function expectHiddenFollow(page: Page) {
   const byline = page.locator('.viewer-author')
@@ -916,101 +982,93 @@ async function expectHiddenFollow(page: Page) {
   ).toBe(false)
 }
 
-// WebKit is left out: Playwright does not show its interceptor the cookies
-// WebKit attaches, so the Worker here never sees the reader as signed in.
-test.skipIf(engineName === 'webkit')(
-  'F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again',
-  async () => {
-    await withReaderOnPageThree(INVITED_ID, 'speaker', async (page, slide) => {
-      const viewer = await page.evaluateHandle(() => document)
-      const menu = page.locator('details.more-menu')
-      const mute = menu.getByRole('link', { name: 'この作者をミュート' })
-      const release = menu.getByRole('link', {
-        name: '@speaker のミュートを解除',
-      })
-      const follow = page.getByRole('link', { name: 'フォロー', exact: true })
-      const expectFits = async () => {
-        const box = await menu.locator('.menu-items').boundingBox()
-        expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-        ).toBeLessThanOrEqual(390)
-      }
-      const expectSameViewer = async () => {
-        expect(page.url()).toBe(slide)
-        expect(await viewer.evaluate((original) => original === document)).toBe(
-          true,
-        )
-      }
-
-      const emptyLists = page.locator('[data-reader-lists]')
-      // The two sides of the citations and the two sections of other talks.
-      expect(await emptyLists.count()).toBe(4)
-      expect(
-        await emptyLists.evaluateAll((lists) =>
-          lists.every((list) => list.getClientRects().length === 0),
-        ),
-      ).toBe(true)
-      await follow.click()
-      await page.getByRole('link', { name: 'フォローを解除する' }).waitFor()
-      await menu.locator('summary').click()
-      await expectFits()
-      expect(
-        await menu.getByRole('link', { name: '通報する' }).getAttribute('href'),
-      ).toBe(
-        `/reports/new?slide=${encodeURIComponent(new URL(slide).pathname)}`,
-      )
-      const fallback = await mute.getAttribute('href')
-      expect(await mute.getAttribute('title')).toBe(
-        'この作者のスライドが、あなたに表示される一覧から外れます',
-      )
-      await mute.press('Enter')
-      await release.waitFor()
-      await expectSameViewer()
-      expect(
-        await menu.getByText('ミュート中', { exact: true }).isVisible(),
-      ).toBe(true)
-      expect((await release.textContent())?.trim()).toBe('解除')
-      expect(await release.getAttribute('href')).toBe('/settings#mutes')
-      expect(
-        await release.evaluate((link) => link === document.activeElement),
-      ).toBe(true)
-      await expectHiddenFollow(page)
-      await expectFits()
-
-      const reopened = await page.context().newPage()
-      await reopened.goto(slide)
-      await expectHiddenFollow(reopened)
-      await reopened.locator('details.more-menu > summary').click()
-      expect(
-        await reopened
-          .getByRole('link', { name: '@speaker のミュートを解除' })
-          .isVisible(),
-      ).toBe(true)
-      await reopened.close()
-
-      await release.press('Enter')
-      await mute.waitFor()
-      await expectSameViewer()
-      expect(
-        await mute.evaluate((link) => link === document.activeElement),
-      ).toBe(true)
-      expect(await mute.getAttribute('href')).toBe(fallback)
-      expect(
-        await menu.getByText('ミュート中', { exact: true }).isVisible(),
-      ).toBe(false)
-      expect(await follow.isVisible()).toBe(true)
-      expect((await follow.textContent())?.trim()).toBe('フォロー')
-
-      await page.reload()
-      expect(await follow.isVisible()).toBe(true)
-      await menu.locator('summary').click()
-      expect(await mute.isVisible()).toBe(true)
-      expect(await mute.getAttribute('href')).toBe(fallback)
+test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again', async () => {
+  await withReaderOnPageThree(INVITED_ID, 'speaker', async (page, slide) => {
+    const viewer = await page.evaluateHandle(() => document)
+    const menu = page.locator('details.more-menu')
+    const mute = menu.getByRole('link', { name: 'この作者をミュート' })
+    const release = menu.getByRole('link', {
+      name: '@speaker のミュートを解除',
     })
-  },
-  30000,
-)
+    const follow = page.getByRole('link', { name: 'フォロー', exact: true })
+    const expectFits = async () => {
+      const box = await menu.locator('.menu-items').boundingBox()
+      expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390)
+    }
+    const expectSameViewer = async () => {
+      expect(page.url()).toBe(slide)
+      expect(await viewer.evaluate((original) => original === document)).toBe(
+        true,
+      )
+    }
+
+    const emptyLists = page.locator('[data-reader-lists]')
+    // The two sides of the citations and the two sections of other talks.
+    expect(await emptyLists.count()).toBe(4)
+    expect(
+      await emptyLists.evaluateAll((lists) =>
+        lists.every((list) => list.getClientRects().length === 0),
+      ),
+    ).toBe(true)
+    await follow.click()
+    await page.getByRole('link', { name: 'フォローを解除する' }).waitFor()
+    await menu.locator('summary').click()
+    await expectFits()
+    expect(
+      await menu.getByRole('link', { name: '通報する' }).getAttribute('href'),
+    ).toBe(`/reports/new?slide=${encodeURIComponent(new URL(slide).pathname)}`)
+    const fallback = await mute.getAttribute('href')
+    expect(await mute.getAttribute('title')).toBe(
+      'この作者のスライドが、あなたに表示される一覧から外れます',
+    )
+    await mute.press('Enter')
+    await release.waitFor()
+    await expectSameViewer()
+    expect(
+      await menu.getByText('ミュート中', { exact: true }).isVisible(),
+    ).toBe(true)
+    expect((await release.textContent())?.trim()).toBe('解除')
+    expect(await release.getAttribute('href')).toBe('/settings#mutes')
+    expect(
+      await release.evaluate((link) => link === document.activeElement),
+    ).toBe(true)
+    await expectHiddenFollow(page)
+    await expectFits()
+
+    const reopened = await page.context().newPage()
+    await reopened.goto(slide)
+    await expectHiddenFollow(reopened)
+    await reopened.locator('details.more-menu > summary').click()
+    expect(
+      await reopened
+        .getByRole('link', { name: '@speaker のミュートを解除' })
+        .isVisible(),
+    ).toBe(true)
+    await reopened.close()
+
+    await release.press('Enter')
+    await mute.waitFor()
+    await expectSameViewer()
+    expect(await mute.evaluate((link) => link === document.activeElement)).toBe(
+      true,
+    )
+    expect(await mute.getAttribute('href')).toBe(fallback)
+    expect(
+      await menu.getByText('ミュート中', { exact: true }).isVisible(),
+    ).toBe(false)
+    expect(await follow.isVisible()).toBe(true)
+    expect((await follow.textContent())?.trim()).toBe('フォロー')
+
+    await page.reload()
+    expect(await follow.isVisible()).toBe(true)
+    await menu.locator('summary').click()
+    expect(await mute.isVisible()).toBe(true)
+    expect(await mute.getAttribute('href')).toBe(fallback)
+  })
+}, 30000)
 
 /** What one place of the viewer's citations shows to the reader now. */
 const readerList = (page: Page, name: 'cites' | 'cited-by') =>
@@ -1034,56 +1092,55 @@ const readerList = (page: Page, name: 'cites' | 'cited-by') =>
       .map((image) => image.closest('a')?.getAttribute('href')),
   }))
 
-// WebKit is left out as above: its cookies do not reach the interceptor.
-test.skipIf(engineName === 'webkit')(
-  'F24-AC8, F19-AC2: Given a viewer listing decks on both sides of its citations, When the reader mutes the author of some of them and releases, Then the cards and the count follow each time while the page and the slides stay as they are',
-  async () => {
-    await orm
-      .insert(accounts)
-      .values({ user_id: '2350', handle: 'curator', created_at: 1 })
-    const anthology = await seedPage('anthology', 50, '<h1 id="title">A</h1>')
-    const sequel = await seedPage('sequel', 60, '<h1 id="title">S</h1>')
-    await db
-      .prepare("UPDATE decks SET owner_user_id = '2350' WHERE id IN (?, ?)")
-      .bind('anthology', 'sequel')
-      .run()
-    const extra = await seedPage('extra', 3, '<h1 id="title">E</h1>')
-    // A cover that cannot be read, on a card that stays through the mute.
-    await db
-      .prepare('UPDATE deployments SET cover_path = ? WHERE id = ?')
-      .bind('missing.png', extra)
-      .run()
-    await orm.insert(citations).values([
-      ...[
-        ['curator', 'sequel'],
-        ['owner', 'extra'],
-        ['owner', 'pushing'],
-        ['owner', 'cited'],
-        ['owner', 'talk'],
-      ].map(([target_handle, target_slug]) => ({
-        deployment_id: anthology,
-        target_handle,
-        target_slug,
-        target_page: 0,
-      })),
-      {
-        deployment_id: sequel,
-        target_handle: 'curator',
-        target_slug: 'anthology',
-        target_page: 2,
-      },
-    ])
-    const before = {
-      cites: [
-        '/@curator/sequel',
-        '/@owner/extra',
-        '/@owner/pushing',
-        '/@owner/cited',
-      ],
-      more: 'ほか 1 件',
-      citedBy: ['/@curator/sequel'],
-    }
-    await withContext({ locale: 'ja-JP' }, async (context) => {
+test('F24-AC8, F19-AC2: Given a viewer listing decks on both sides of its citations, When the reader mutes the author of some of them and releases, Then the cards and the count follow each time while the page and the slides stay as they are', async () => {
+  await orm
+    .insert(accounts)
+    .values({ user_id: '2350', handle: 'curator', created_at: 1 })
+  const anthology = await seedPage('anthology', 50, '<h1 id="title">A</h1>')
+  const sequel = await seedPage('sequel', 60, '<h1 id="title">S</h1>')
+  await db
+    .prepare("UPDATE decks SET owner_user_id = '2350' WHERE id IN (?, ?)")
+    .bind('anthology', 'sequel')
+    .run()
+  const extra = await seedPage('extra', 3, '<h1 id="title">E</h1>')
+  // A cover that cannot be read, on a card that stays through the mute.
+  await db
+    .prepare('UPDATE deployments SET cover_path = ? WHERE id = ?')
+    .bind('missing.png', extra)
+    .run()
+  await orm.insert(citations).values([
+    ...[
+      ['curator', 'sequel'],
+      ['owner', 'extra'],
+      ['owner', 'pushing'],
+      ['owner', 'cited'],
+      ['owner', 'talk'],
+    ].map(([target_handle, target_slug]) => ({
+      deployment_id: anthology,
+      target_handle,
+      target_slug,
+      target_page: 0,
+    })),
+    {
+      deployment_id: sequel,
+      target_handle: 'curator',
+      target_slug: 'anthology',
+      target_page: 2,
+    },
+  ])
+  const before = {
+    cites: [
+      '/@curator/sequel',
+      '/@owner/extra',
+      '/@owner/pushing',
+      '/@owner/cited',
+    ],
+    more: 'ほか 1 件',
+    citedBy: ['/@curator/sequel'],
+  }
+  await withContext(
+    { locale: 'ja-JP', serving: { firstPartyReader: true } },
+    async (context) => {
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@curator/anthology`)
       const viewer = await page.evaluateHandle(() => document)
@@ -1157,197 +1214,174 @@ test.skipIf(engineName === 'webkit')(
       await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
       await expectBefore()
       await expectSettled()
-    })
-  },
-  40000,
-)
+    },
+  )
+}, 40000)
 
-test.skipIf(engineName === 'webkit')(
-  'F19-AC9: Given a reader on page three, When muting fails or release is refused, Then the links lead to mute confirmation and mute settings respectively',
-  async () => {
-    await withReaderOnPageThree('2349', 'panelist', async (page, slide) => {
-      const path = new URL(slide).pathname
-      const endpoint = `${TEST_ORIGIN}/mutes`
-      await page.route(endpoint, (route) =>
-        route.request().isNavigationRequest()
-          ? route.fallback()
-          : route.fulfill({ status: 500 }),
-      )
-      await page.locator('details.more-menu > summary').click()
-      const mute = page.getByRole('link', { name: 'この作者をミュート' })
-      const [request] = await Promise.all([
-        page.waitForRequest(endpoint),
-        mute.click(),
-      ])
-      expect(request.method()).toBe('POST')
-      expect(
-        Object.fromEntries(new URLSearchParams(request.postData() ?? '')),
-      ).toEqual({ handle: 'panelist', slide: path })
-      await page.waitForURL(
-        `${endpoint}/new?${new URLSearchParams({ handle: 'panelist', slide: path })}`,
-      )
-      expect(
-        await page
-          .getByRole('link', { name: 'スライドに戻る' })
-          .getAttribute('href'),
-      ).toBe(path)
-      await page.getByRole('button', { name: 'この作者をミュート' }).click()
-      await page.waitForURL(slide)
-
-      await page.route(`${endpoint}/panelist/release`, (route) =>
-        route.fulfill({ json: { muted: true } }),
-      )
-      await page.locator('details.more-menu > summary').click()
+test('F19-AC9: Given a reader on page three, When muting fails or release is refused, Then the links lead to mute confirmation and mute settings respectively', async () => {
+  await withReaderOnPageThree('2349', 'panelist', async (page, slide) => {
+    const path = new URL(slide).pathname
+    const endpoint = `${TEST_ORIGIN}/mutes`
+    await page.route(endpoint, (route) =>
+      route.request().isNavigationRequest()
+        ? route.fallback()
+        : route.fulfill({ status: 500 }),
+    )
+    await page.locator('details.more-menu > summary').click()
+    const mute = page.getByRole('link', { name: 'この作者をミュート' })
+    const [request] = await Promise.all([
+      page.waitForRequest(endpoint),
+      mute.click(),
+    ])
+    expect(request.method()).toBe('POST')
+    expect(
+      Object.fromEntries(new URLSearchParams(request.postData() ?? '')),
+    ).toEqual({ handle: 'panelist', slide: path })
+    await page.waitForURL(
+      `${endpoint}/new?${new URLSearchParams({ handle: 'panelist', slide: path })}`,
+    )
+    expect(
       await page
-        .getByRole('link', { name: '@panelist のミュートを解除' })
-        .click()
-      await page.waitForURL(`${TEST_ORIGIN}/settings#mutes`)
-    })
-  },
-  30000,
-)
+        .getByRole('link', { name: 'スライドに戻る' })
+        .getAttribute('href'),
+    ).toBe(path)
+    await page.getByRole('button', { name: 'この作者をミュート' }).click()
+    await page.waitForURL(slide)
 
-test.skipIf(engineName === 'webkit')(
-  'F21-AC7: Given a signed-in reader on page three at 390px, When they follow and unfollow the author, Then the viewer stays open and reloading shows the saved state',
-  async () => {
-    await withReaderOnPageThree('2345', 'presenter', async (page, slide) => {
-      const viewer = await page.evaluateHandle(() => document)
+    await page.route(`${endpoint}/panelist/release`, (route) =>
+      route.fulfill({ json: { muted: true } }),
+    )
+    await page.locator('details.more-menu > summary').click()
+    await page.getByRole('link', { name: '@panelist のミュートを解除' }).click()
+    await page.waitForURL(`${TEST_ORIGIN}/settings#mutes`)
+  })
+}, 30000)
+
+test('F21-AC7: Given a signed-in reader on page three at 390px, When they follow and unfollow the author, Then the viewer stays open and reloading shows the saved state', async () => {
+  await withReaderOnPageThree('2345', 'presenter', async (page, slide) => {
+    const viewer = await page.evaluateHandle(() => document)
+    const byline = page.locator('.viewer-author')
+    const follow = byline.getByRole('link', { name: 'フォロー', exact: true })
+    const release = byline.getByRole('link', {
+      name: 'フォローを解除する',
+      exact: true,
+    })
+    const href = await follow.getAttribute('href')
+    await follow.click()
+    await expect.poll(() => release.isVisible()).toBe(true)
+    expect((await release.textContent())?.trim()).toBe('フォロー中')
+    expect(await release.getAttribute('title')).toBe('フォローを解除する')
+    expect(await release.getAttribute('href')).toBe(href)
+    expect(page.url()).toBe(slide)
+    expect(await viewer.evaluate((original) => original === document)).toBe(
+      true,
+    )
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390)
+
+    await release.click()
+    await expect.poll(() => follow.isVisible()).toBe(true)
+    expect((await follow.textContent())?.trim()).toBe('フォロー')
+    expect(page.url()).toBe(slide)
+    expect(await viewer.evaluate((original) => original === document)).toBe(
+      true,
+    )
+    await page.reload()
+    expect(await follow.isVisible()).toBe(true)
+  })
+}, 30000)
+
+test('F21-AC7: Given a signed-in reader on page three, When the follow POST fails, Then the confirmation page offers a return to page three', async () => {
+  await withReaderOnPageThree('2346', 'lecturer', async (page, slide) => {
+    const path = new URL(slide).pathname
+    const endpoint = `${TEST_ORIGIN}/follows`
+    await page.route(endpoint, (route) => route.fulfill({ status: 500 }))
+    const [request] = await Promise.all([
+      page.waitForRequest(endpoint),
+      page.getByRole('link', { name: 'フォロー', exact: true }).click(),
+    ])
+    expect(request.method()).toBe('POST')
+    expect(
+      Object.fromEntries(new URLSearchParams(request.postData() ?? '')),
+    ).toEqual({
+      handle: 'lecturer',
+      slide: path,
+    })
+    await page.waitForURL(
+      `${endpoint}/new?${new URLSearchParams({ handle: 'lecturer', slide: path })}`,
+    )
+    expect(
+      await page.getByRole('link', { name: '戻る' }).getAttribute('href'),
+    ).toBe(path)
+  })
+}, 30000)
+
+test('Given a signed-in reader at 390px and an author with a long handle, When they open the menu and then follow, Then both menu items can be pressed and the page does not overflow while following', async () => {
+  const author = '2347'
+  const handle = 'presenter-with-a-long-github-handle'
+  await orm.insert(accounts).values({
+    user_id: author,
+    handle,
+    created_at: 1,
+  })
+  const id = await seedPublic(db, 'workshop', 4, 'Workshop', author)
+  await putFiles(id, { 'index.html': ['text/html; charset=utf-8', 'Talk'] })
+  await withContext(
+    {
+      viewport: { width: 390, height: 844 },
+      locale: 'ja-JP',
+      serving: { firstPartyReader: true },
+    },
+    async (context) => {
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@${handle}/workshop`)
       const byline = page.locator('.viewer-author')
-      const follow = byline.getByRole('link', { name: 'フォロー', exact: true })
-      const release = byline.getByRole('link', {
+      const menu = page.locator('details.more-menu')
+      await menu.locator('summary').click()
+      // `trial` runs the checks a real press needs: visible, not covered.
+      await menu.getByRole('link', { name: '通報する' }).click({ trial: true })
+      await menu
+        .getByRole('link', { name: 'この作者をミュート' })
+        .click({ trial: true })
+      await menu.locator('summary').click()
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/follows',
+        ),
+        byline.getByRole('link', { name: 'フォロー', exact: true }).click(),
+      ])
+      expect(response.ok()).toBe(true)
+      // The wider "following" control beside a long handle still fits.
+      const following = byline.getByRole('link', {
         name: 'フォローを解除する',
         exact: true,
       })
-      const href = await follow.getAttribute('href')
-      await follow.click()
-      await expect.poll(() => release.isVisible()).toBe(true)
-      expect((await release.textContent())?.trim()).toBe('フォロー中')
-      expect(await release.getAttribute('title')).toBe('フォローを解除する')
-      expect(await release.getAttribute('href')).toBe(href)
-      expect(page.url()).toBe(slide)
-      expect(await viewer.evaluate((original) => original === document)).toBe(
-        true,
-      )
+      await following.waitFor({ state: 'visible', timeout: 10000 })
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(390)
+    },
+  )
+}, 30000)
 
-      await release.click()
-      await expect.poll(() => follow.isVisible()).toBe(true)
-      expect((await follow.textContent())?.trim()).toBe('フォロー')
-      expect(page.url()).toBe(slide)
-      expect(await viewer.evaluate((original) => original === document)).toBe(
-        true,
-      )
-      await page.reload()
-      expect(await follow.isVisible()).toBe(true)
+test('F21-AC5: Given a reader who muted the author after opening the deck, When they press Follow, Then the confirmation page explains the mute instead of nothing happening', async () => {
+  await withReaderOnPageThree('2348', 'speaker-two', async (page, slide) => {
+    await orm.insert(mutes).values({
+      muter_user_id: OWNER_ID,
+      muted_user_id: '2348',
+      created_at: 2,
     })
-  },
-  30000,
-)
-
-test.skipIf(engineName === 'webkit')(
-  'F21-AC7: Given a signed-in reader on page three, When the follow POST fails, Then the confirmation page offers a return to page three',
-  async () => {
-    await withReaderOnPageThree('2346', 'lecturer', async (page, slide) => {
-      const path = new URL(slide).pathname
-      const endpoint = `${TEST_ORIGIN}/follows`
-      await page.route(endpoint, (route) => route.fulfill({ status: 500 }))
-      const [request] = await Promise.all([
-        page.waitForRequest(endpoint),
-        page.getByRole('link', { name: 'フォロー', exact: true }).click(),
-      ])
-      expect(request.method()).toBe('POST')
-      expect(
-        Object.fromEntries(new URLSearchParams(request.postData() ?? '')),
-      ).toEqual({
-        handle: 'lecturer',
-        slide: path,
-      })
-      await page.waitForURL(
-        `${endpoint}/new?${new URLSearchParams({ handle: 'lecturer', slide: path })}`,
-      )
-      expect(
-        await page.getByRole('link', { name: '戻る' }).getAttribute('href'),
-      ).toBe(path)
-    })
-  },
-  30000,
-)
-
-test.skipIf(engineName === 'webkit')(
-  'Given a signed-in reader at 390px and an author with a long handle, When they open the menu and then follow, Then both menu items can be pressed and the page does not overflow while following',
-  async () => {
-    const author = '2347'
-    const handle = 'presenter-with-a-long-github-handle'
-    await orm.insert(accounts).values({
-      user_id: author,
-      handle,
-      created_at: 1,
-    })
-    const id = await seedPublic(db, 'workshop', 4, 'Workshop', author)
-    await putFiles(id, { 'index.html': ['text/html; charset=utf-8', 'Talk'] })
-    await withContext(
-      { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
-      async (context) => {
-        const page = await context.newPage()
-        await page.goto(`${TEST_ORIGIN}/@${handle}/workshop`)
-        const byline = page.locator('.viewer-author')
-        const menu = page.locator('details.more-menu')
-        await menu.locator('summary').click()
-        // `trial` runs the checks a real press needs: visible, not covered.
-        await menu
-          .getByRole('link', { name: '通報する' })
-          .click({ trial: true })
-        await menu
-          .getByRole('link', { name: 'この作者をミュート' })
-          .click({ trial: true })
-        await menu.locator('summary').click()
-        const [response] = await Promise.all([
-          page.waitForResponse(
-            (response) =>
-              response.request().method() === 'POST' &&
-              new URL(response.url()).pathname === '/follows',
-          ),
-          byline.getByRole('link', { name: 'フォロー', exact: true }).click(),
-        ])
-        expect(response.ok()).toBe(true)
-        // The wider "following" control beside a long handle still fits.
-        const following = byline.getByRole('link', {
-          name: 'フォローを解除する',
-          exact: true,
-        })
-        await following.waitFor({ state: 'visible', timeout: 10000 })
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-        ).toBeLessThanOrEqual(390)
-      },
-    )
-  },
-  30000,
-)
-
-test.skipIf(engineName === 'webkit')(
-  'F21-AC5: Given a reader who muted the author after opening the deck, When they press Follow, Then the confirmation page explains the mute instead of nothing happening',
-  async () => {
-    await withReaderOnPageThree('2348', 'speaker-two', async (page, slide) => {
-      await orm.insert(mutes).values({
-        muter_user_id: OWNER_ID,
-        muted_user_id: '2348',
-        created_at: 2,
-      })
-      await page.getByRole('link', { name: 'フォロー', exact: true }).click()
-      await page.waitForURL(/\/follows\/new\?/)
-      expect(await page.content()).toContain(
-        '設定でミュートを解除してください。',
-      )
-      expect(
-        await page.getByRole('link', { name: '戻る' }).getAttribute('href'),
-      ).toBe(new URL(slide).pathname)
-    })
-  },
-  30000,
-)
+    await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+    await page.waitForURL(/\/follows\/new\?/)
+    expect(await page.content()).toContain('設定でミュートを解除してください。')
+    expect(
+      await page.getByRole('link', { name: '戻る' }).getAttribute('href'),
+    ).toBe(new URL(slide).pathname)
+  })
+}, 30000)
 
 /**
  * A clipboard that takes every copy, so that the pressed button says it
