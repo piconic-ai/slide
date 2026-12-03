@@ -64,13 +64,18 @@ async function openEditor({
   width = 1280,
   path = '/my/slides/talk/article',
   controlTime = false,
+  javaScriptEnabled = true,
 }: {
   session?: string
   width?: number
   path?: string
   controlTime?: boolean
+  javaScriptEnabled?: boolean
 } = {}) {
-  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  const page = await browser.newPage({
+    viewport: { width, height: 900 },
+    javaScriptEnabled,
+  })
   opened.push(page)
   if (controlTime) await page.clock.install()
   const dialogs: string[] = []
@@ -110,7 +115,7 @@ async function openEditor({
     })
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
-  await page.waitForFunction(() => 'slidePage' in window)
+  if (javaScriptEnabled) await page.waitForFunction(() => 'slidePage' in window)
   return { page, dialogs }
 }
 
@@ -699,4 +704,15 @@ test('F26-AC94: Given a notice after an action, When the editing page shows it a
     }
     await page.close()
   }
+})
+
+test('F26-AC83: Given scripts are disabled, When the author submits an edit after another save, Then the stale form keeps the text and the newer publication stays unchanged', async () => {
+  await seedPublishedArticle('first')
+  const { page } = await openEditor({ javaScriptEnabled: false })
+  await box(page).fill('unsent text')
+  await seedPublishedArticle('updated in another tab')
+  await page.locator('button[value="update"]').click()
+  await page.getByRole('alert').waitFor()
+  expect(await box(page).inputValue()).toBe('unsent text')
+  expect((await stored())?.body).toBe('updated in another tab')
 })

@@ -12,6 +12,7 @@ const inputs = [
   'src/maintenance/notice-band.ts',
   'src/share/viewer{,-notice}-style.ts',
   'src/articles/article-style.ts',
+  'src/articles/editor.css',
   'src/site/account-picker.css',
   'uno.config.ts',
 ]
@@ -37,6 +38,7 @@ export async function writeServiceCss(root, server) {
     { maintenanceBandStyle },
     { viewerStyle },
     { articleStyle },
+    editor,
     picker,
     utilities,
   ] = await Promise.all([
@@ -45,6 +47,7 @@ export async function writeServiceCss(root, server) {
     server.ssrLoadModule('/src/maintenance/notice-band.ts'),
     server.ssrLoadModule('/src/share/viewer-style.ts'),
     server.ssrLoadModule('/src/articles/article-style.ts'),
+    readFile(resolve(root, 'src/articles/editor.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
@@ -54,6 +57,7 @@ export async function writeServiceCss(root, server) {
     cssText(await maintenanceBandStyle),
     cssText(await viewerStyle),
     cssText(await articleStyle),
+    editor,
     picker,
     utilities,
   ].join('\n')
