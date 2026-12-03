@@ -209,6 +209,11 @@ describe('opening a slide', () => {
       measured[`view-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`),
@@ -219,8 +224,8 @@ describe('opening a slide', () => {
         await drain(await get(`${origin}${PAGE_SCRIPT_PATH}`))
       })
       const view = measured[`view-${size}`]!
-      // The page, the session, each file, the page script.
-      expect(view.workerRequests).toBe(SIZES[size] + 3)
+      // The page, session, supplemental lists, files and page script.
+      expect(view.workerRequests).toBe(SIZES[size] + 4)
       // Each file goes through the cached entrypoint.
       expect(view.internalRequests).toBe(SIZES[size])
       expect(view.r2ClassB).toBe(SIZES[size])
@@ -232,6 +237,11 @@ describe('opening a slide', () => {
       measured[`revisit-${size}`] = await measure(async () => {
         await drain(await get(`${TEST_ORIGIN}/@alice/${slug}`))
         await drain(await get(`${TEST_ORIGIN}/api/session`))
+        await drain(
+          await get(
+            `${TEST_ORIGIN}/api/viewer-lists/alice/${slug}?version=${id}`,
+          ),
+        )
         for (const path of paths) {
           const response = await drain(
             await get(`${origin}/${path === 'index.html' ? '' : path}`, {
