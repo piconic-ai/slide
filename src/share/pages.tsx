@@ -19,6 +19,7 @@ import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerLists } from '@/components/ViewerLists'
+import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
 import { hasSideColumn } from './viewer-side'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
@@ -157,32 +158,35 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
     newer: t.publishNewer,
   }[notice.kind]
   const { publish } = notice
-  return html`<div class="viewer-notice" role="status">
-      <p>${message}</p>
-      <form method="post" action="${publish.action}">
-        <input type="hidden" name="action" value="publish" />
-        <input
-          type="hidden"
-          name="deploymentId"
-          value="${publish.deploymentId}"
-        />
-        <input
-          type="hidden"
-          name="expectedRevision"
-          value="${publish.revision}"
-        />
-        <input type="hidden" name="next" value="viewer" />
-        <button class="button-primary" type="submit" data-once>${label}</button>
-      </form>
-    </div>
-    <div
-      class="viewer-notice viewer-notice-quiet"
-      data-preview-unavailable
-      hidden
-    >
-      <p data-reason="unsupported" hidden>${t.previewUnavailable}</p>
-      <p data-reason="expired" hidden>${t.previewExpired}</p>
-    </div>`
+  return (
+    <>
+      <div class="viewer-notice" role="status">
+        <p>{message}</p>
+        <form method="post" action={publish.action}>
+          <input type="hidden" name="action" value="publish" />
+          <input
+            type="hidden"
+            name="deploymentId"
+            value={publish.deploymentId}
+          />
+          <input
+            type="hidden"
+            name="expectedRevision"
+            value={publish.revision}
+          />
+          <input type="hidden" name="next" value="viewer" />
+          <button class="button-primary" type="submit" data-once="">
+            {label}
+          </button>
+        </form>
+      </div>
+      <OwnerPreview
+        __instanceId="OwnerPreview_viewer"
+        unsupported={t.previewUnavailable}
+        expired={t.previewExpired}
+      />
+    </>
+  )
 }
 
 /** Shown alike for missing, draft and paused decks. */
@@ -353,7 +357,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
           action={launch.action}
           target="deck-frame"
           rel="noreferrer"
-          data-launch=""
+          data-owner-launch=""
           hidden
         >
           <input type="hidden" name="token" value={launch.token} />
