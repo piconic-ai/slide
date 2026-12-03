@@ -248,6 +248,7 @@ async function managementFetch(
   const isHome = isHomeAssetPath(pathname)
   if (
     !isHome &&
+    !pathname.startsWith('/_help/') &&
     !pathname.startsWith('/_legal/') &&
     (request.method === 'GET' || request.method === 'HEAD')
   ) {

@@ -302,3 +302,41 @@ describe('maintenance', () => {
     expect((await get('/', maintenance)).status).toBe(503)
   })
 })
+
+test('F36-AC6: Given localized built articles, When a reader opens one, Then the public route includes its generated body and the private asset path is unavailable', async () => {
+  const entry = HELP_CATALOG[0]
+  for (const lang of ['ja', 'en'] as const) {
+    const path = '/_help/invitation/' + lang + '/' + entry.key + '.txt'
+    const asset = await env.ASSETS.fetch(new URL(path, TEST_ORIGIN))
+    expect(asset.status).toBe(200)
+    const body = await asset.text()
+    expect(body.trim()).not.toBe('')
+    expect(await (await get(entry.path + '?lang=' + lang)).text()).toContain(
+      body,
+    )
+    expect((await get(path)).status).toBe(404)
+  }
+})
+
+test('F36-AC6: Given an open-signup English article, When its public route answers, Then it renders the asset selected for that mode and language', async () => {
+  const entry = HELP_CATALOG.find(
+    (item) => item.article.onlyWhile !== 'invitation',
+  )!
+  const expected = '/_help/open/en/' + entry.key + '.txt'
+  const selected = {
+    ...env,
+    OPEN_SIGNUP: 'on',
+    ASSETS: {
+      async fetch(input: URL | Request) {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname
+        return path === expected
+          ? new Response('<p>Prepared English article</p>')
+          : new Response(null, { status: 404 })
+      },
+    },
+  } as unknown as Env
+  expect(await (await get(entry.path + '?lang=en', selected)).text()).toContain(
+    '<p>Prepared English article</p>',
+  )
+})

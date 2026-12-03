@@ -120,8 +120,15 @@ helpRoutes.get(`${HELP_PATH}/:aim/:slug`, async (c) => {
     article: `${c.req.param('aim')}/${c.req.param('slug')}`,
   })
   const url = new URL(c.req.url)
+  const lang = langOf(c)
+  const mode = signupModeOf(c.env.OPEN_SIGNUP)
+  const body = await c.env.ASSETS.fetch(
+    new URL('/_help/' + mode + '/' + lang + '/' + entry.key + '.txt', url),
+  )
+    .then((asset) => (asset.status === 200 ? asset.text() : undefined))
+    .catch(() => undefined)
   return c.html(
-    await helpArticlePage(langOf(c), url, entry, view.catalog, view.numbers),
+    await helpArticlePage(lang, url, entry, view.catalog, view.numbers, body),
     200,
     pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
   )
