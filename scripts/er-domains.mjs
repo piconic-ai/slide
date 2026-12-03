@@ -38,6 +38,7 @@ export const DOMAINS = [
     summary:
       'スライド(decks)、置かれた版(deployments)、受け取り中のセッションとファイル、プレビュー。',
     tables: [
+      'public_home_generation',
       'decks',
       'deployments',
       'content_sessions',
