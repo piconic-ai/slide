@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { SERVICE_NAME } from '../site/service'
-import { html } from 'hono/html'
+import type { Child } from 'hono/jsx'
+import type { servicePage } from '../site/service-page'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
 import type { SignupMode } from './signup-mode'
 import { messages, type Lang } from '../site/i18n'
@@ -74,8 +75,11 @@ export const loginText = messages({
     start: 'はじめる',
     terms: '利用規約',
     privacy: 'プライバシーポリシー',
-    readFirst: (terms: Html, privacy: Html) =>
-      html`ご利用の前に、${terms}と${privacy}をご確認ください。`,
+    readFirst: (terms: Child, privacy: Child) => (
+      <>
+        ご利用の前に、{terms}と{privacy}をご確認ください。
+      </>
+    ),
     startNote: '同意すると、「はじめる」を押せます。',
     termsRefused: '利用規約とプライバシーポリシーに同意してください。',
     leave: '登録せずに終了する',
@@ -128,9 +132,12 @@ export const loginText = messages({
     start: 'Get started',
     terms: 'Terms of Service',
     privacy: 'Privacy Policy',
-    readFirst: (terms: Html, privacy: Html) =>
-      html`Before you use ${SERVICE_NAME}, please read the ${terms} and the
-      ${privacy}.`,
+    readFirst: (terms: Child, privacy: Child) => (
+      <>
+        Before you use {SERVICE_NAME}, please read the {terms} and the {privacy}
+        .
+      </>
+    ),
     startNote: 'Once you agree, you can press "Get started".',
     termsRefused:
       'Please agree to the Terms of Service and the Privacy Policy.',
@@ -143,18 +150,24 @@ export const loginText = messages({
 
 /** The notice that new sign-ups are stopped, or nothing. */
 const pausedNotice = (words: string, paused: boolean, lang: Lang) =>
-  paused
-    ? html`<p class="notice-warning" role="status">${words}</p>
-        ${frameHelpLink('sign-up-refused', lang)}`
-    : ''
+  paused && (
+    <>
+      <p class="notice-warning" role="status">
+        {words}
+      </p>
+      {frameHelpLink('sign-up-refused', lang)}
+    </>
+  )
 
 /** What a sign-in carries along to the page it ends on. */
 export type Carry = Readonly<{ to?: string; drop?: string }>
 
-export const carried = ({ to, drop }: Carry) =>
-  html`${to ? html`<input type="hidden" name="to" value="${to}" />` : ''}${
-    drop ? html`<input type="hidden" name="drop" value="${drop}" />` : ''
-  }`
+export const carried = ({ to, drop }: Carry) => (
+  <>
+    {to && <input type="hidden" name="to" value={to} />}
+    {drop && <input type="hidden" name="drop" value={drop} />}
+  </>
+)
 
 export type LoginProblem =
   | Readonly<{
@@ -180,36 +193,36 @@ const problemText = (lang: Lang, problem: LoginProblem) => {
 
 export const loginFrame = (
   title: string,
-  body: ReturnType<typeof html>,
+  body: Parameters<typeof servicePage>[2],
   account: 'shown' | 'none' = 'shown',
 ) => ({ title, body, account })
 
-type Html = ReturnType<typeof html>
-
 /** The sentence that names the terms and the privacy policy, as two links. */
 const termsLinks = (
-  sentence: (terms: Html, privacy: Html) => Html,
+  sentence: (terms: Child, privacy: Child) => Child,
   t: { terms: string; privacy: string },
 ) =>
   sentence(
-    html`<a class="terms-link" href="/terms">${t.terms}</a>`,
-    html`<a class="terms-link" href="/privacy">${t.privacy}</a>`,
+    <a class="terms-link" href="/terms">
+      {t.terms}
+    </a>,
+    <a class="terms-link" href="/privacy">
+      {t.privacy}
+    </a>,
   )
 
 /** Turnstile's widget and script, or nothing where no site key is set. */
 const turnstileWidget = (siteKey: string | undefined, label: string) =>
-  siteKey
-    ? html`<div
-          class="cf-turnstile"
-          data-sitekey="${siteKey}"
-          aria-label="${label}"
-        ></div>
-        <script
-          src="${TURNSTILE_ORIGIN}/turnstile/v0/api.js"
-          async
-          defer
-        ></script>`
-    : ''
+  siteKey && (
+    <>
+      <div class="cf-turnstile" data-sitekey={siteKey} aria-label={label}></div>
+      <script
+        src={TURNSTILE_ORIGIN + '/turnstile/v0/api.js'}
+        async
+        defer
+      ></script>
+    </>
+  )
 
 /** The first step: the address to send the code to. */
 export const loginPage = (
@@ -229,49 +242,47 @@ export const loginPage = (
   const t = loginText[lang]
   return loginFrame(
     t.loginTitle,
-    html`${(
-      <>
-        {' '}
-        <h1>{t.loginTitle}</h1>
-        <p class="field-note">
-          {input.mode === 'open' ? t.loginIntroOpen : t.loginIntro}
-        </p>
-        {pausedNotice(t.paused, input.paused, lang)}
-        {input.problem ? (
-          <>
-            <p class="notice-danger" role="alert">
-              {problemText(lang, input.problem)}
-            </p>
-            {input.problem.kind === 'busy' || input.problem.kind === 'limited'
-              ? frameHelpLink('sign-in-refused', lang)
-              : ''}
-          </>
-        ) : (
-          ''
-        )}
-        <form method="post" action="/login">
-          {carried(input.carry)}
-          <div class="field">
-            <label for="login-email">{t.email}</label>
-            <input
-              id="login-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              required
-              maxlength={254}
-              value={input.email ?? ''}
-            />
-          </div>
-          {turnstileWidget(input.siteKey, t.botCheck)}
-          <button class="button-primary" type="submit">
-            {t.sendCode}
-          </button>
-        </form>
-        <p class="field-note">{t.loginNote}</p>
-        <p class="field-note terms-note">{termsLinks(t.readFirst, t)}</p>
-      </>
-    )}`,
+    <>
+      {' '}
+      <h1>{t.loginTitle}</h1>
+      <p class="field-note">
+        {input.mode === 'open' ? t.loginIntroOpen : t.loginIntro}
+      </p>
+      {pausedNotice(t.paused, input.paused, lang)}
+      {input.problem ? (
+        <>
+          <p class="notice-danger" role="alert">
+            {problemText(lang, input.problem)}
+          </p>
+          {input.problem.kind === 'busy' || input.problem.kind === 'limited'
+            ? frameHelpLink('sign-in-refused', lang)
+            : ''}
+        </>
+      ) : (
+        ''
+      )}
+      <form method="post" action="/login">
+        {carried(input.carry)}
+        <div class="field">
+          <label for="login-email">{t.email}</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+            maxlength={254}
+            value={input.email ?? ''}
+          />
+        </div>
+        {turnstileWidget(input.siteKey, t.botCheck)}
+        <button class="button-primary" type="submit">
+          {t.sendCode}
+        </button>
+      </form>
+      <p class="field-note">{t.loginNote}</p>
+      <p class="field-note terms-note">{termsLinks(t.readFirst, t)}</p>
+    </>,
   )
 }
 
@@ -295,58 +306,56 @@ export const codePage = (
   const t = loginText[lang]
   return loginFrame(
     t.codeTitle,
-    html`${(
-      <>
-        {' '}
-        <h1>{t.codeTitle}</h1>
-        <p class="field-note">{t.codeSent(input.email)}</p>
-        {pausedNotice(t.paused, input.paused, lang)}
-        {input.problem ? (
-          <>
-            <p class="notice-danger" role="alert">
-              {input.problem.kind === 'wrong'
-                ? t.wrongCode(input.problem.left)
-                : t.deadCode}
-            </p>
-          </>
-        ) : (
-          ''
-        )}
-        <form method="post" action="/login/code">
+    <>
+      {' '}
+      <h1>{t.codeTitle}</h1>
+      <p class="field-note">{t.codeSent(input.email)}</p>
+      {pausedNotice(t.paused, input.paused, lang)}
+      {input.problem ? (
+        <>
+          <p class="notice-danger" role="alert">
+            {input.problem.kind === 'wrong'
+              ? t.wrongCode(input.problem.left)
+              : t.deadCode}
+          </p>
+        </>
+      ) : (
+        ''
+      )}
+      <form method="post" action="/login/code">
+        {carried(input.carry)}
+        <input type="hidden" name="email" value={input.email} />
+        <div class="field">
+          <label for="login-code">{t.code}</label>
+          <input
+            id="login-code"
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            required
+            pattern={`[0-9]{${CODE_LENGTH}}`}
+            maxlength={CODE_LENGTH}
+          />
+        </div>
+        <button class="button-primary" type="submit">
+          {t.login}
+        </button>
+      </form>
+      <div class="secondary-actions">
+        <form method="post" action="/login">
           {carried(input.carry)}
           <input type="hidden" name="email" value={input.email} />
-          <div class="field">
-            <label for="login-code">{t.code}</label>
-            <input
-              id="login-code"
-              name="code"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              required
-              pattern={`[0-9]{${CODE_LENGTH}}`}
-              maxlength={CODE_LENGTH}
-            />
-          </div>
-          <button class="button-primary" type="submit">
-            {t.login}
+          {turnstileWidget(input.siteKey, t.botCheck)}
+          <button class="link-button" type="submit">
+            {t.resend}
           </button>
         </form>
-        <div class="secondary-actions">
-          <form method="post" action="/login">
-            {carried(input.carry)}
-            <input type="hidden" name="email" value={input.email} />
-            {turnstileWidget(input.siteKey, t.botCheck)}
-            <button class="link-button" type="submit">
-              {t.resend}
-            </button>
-          </form>
-          <a class="tap-area" href={'/login' + loginQuery(input.carry)}>
-            {t.changeEmail}
-          </a>
-        </div>
-        <p class="field-note">{t.codeNote}</p>
-      </>
-    )}`,
+        <a class="tap-area" href={'/login' + loginQuery(input.carry)}>
+          {t.changeEmail}
+        </a>
+      </div>
+      <p class="field-note">{t.codeNote}</p>
+    </>,
   )
 }
 
