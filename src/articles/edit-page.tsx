@@ -1,5 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { html, raw } from 'hono/html'
+import { ArticleEditor } from '@/components/ArticleEditor'
+import { editorText as text } from './editor-text'
+import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { dayFormats } from '../share/dates'
 import { frameHelpMark } from '../help/frame-links'
@@ -9,91 +11,6 @@ import { MAX_ARTICLE_CHARS } from './markdown'
 import type { StoredArticle } from './store'
 
 type Markup = HtmlEscapedString | Promise<HtmlEscapedString>
-
-const text = messages({
-  ja: {
-    title: '記事の編集',
-    back: (name: string) => `‹ 『${name}』の管理`,
-    heading: '記事',
-    draft: '下書き',
-    published: '公開中',
-    pending: '未反映の変更あり',
-    body: '記事の本文(Markdown)',
-    placeholder: '発表で話したことを書きます。Markdown が使えます。',
-    guide: 'Markdown ガイド',
-    preview: 'ビューアーで見る',
-    publish: '記事を公開する',
-    update: '公開記事を更新',
-    discard: '変更を取り消す',
-    unpublish: '記事の公開を止める',
-    updated: '公開記事を更新しました。',
-    discarded: '変更を取り消しました。公開中の本文に戻りました。',
-    stale:
-      '別のタブで更新されています。再読み込みすると、最新の本文になります。いまの入力はコピーしてから再読み込みしてください。この画面では、自動では保存しません。',
-    tooLong: (shown: string) =>
-      `本文は ${shown} 文字までです。保存していません。短くしてください。`,
-    empty: '本文が空です。公開するには、本文を書いてください。',
-    length: (count: string, max: string) => `${count} / ${max} 文字`,
-    lastSaved: (day: string) => `最後に保存した日: ${day}`,
-    saving: '保存中…',
-    savedAt: '保存しました({time})',
-    failed: '保存できませんでした。もう一度試します',
-    conflict:
-      '別のタブで更新されています。再読み込みすると、最新の本文になります。いまの入力はコピーしてから再読み込みしてください',
-    invalid: '保存できませんでした。再読み込みしてください',
-    signedOut: 'ログインが切れました。再読み込みしてログインしてください',
-    gone: 'このスライドは見つかりません',
-    tooLongLive: '本文が長すぎるため、保存できません',
-  },
-  en: {
-    title: 'Edit the article',
-    back: (name: string) => `‹ Manage “${name}”`,
-    heading: 'Article',
-    draft: 'Draft',
-    published: 'Published',
-    pending: 'Changes not shown yet',
-    body: 'Article text (Markdown)',
-    placeholder: 'Write what you said in the talk. Markdown works.',
-    guide: 'Markdown guide',
-    preview: 'View in viewer',
-    publish: 'Publish the article',
-    update: 'Update published article',
-    discard: 'Undo changes',
-    unpublish: 'Stop publishing the article',
-    updated: 'The published article is updated.',
-    discarded: 'Changes undone. The published text is back.',
-    stale:
-      'It was updated in another tab. Reloading brings the latest text. Copy what you typed before you reload. This page does not save by itself now.',
-    tooLong: (shown: string) =>
-      `The text can have at most ${shown} characters. It was not saved. Shorten it.`,
-    empty: 'The text is empty. Write something to publish it.',
-    length: (count: string, max: string) => `${count} / ${max} characters`,
-    lastSaved: (day: string) => `Last saved: ${day}`,
-    saving: 'Saving…',
-    savedAt: 'Saved ({time})',
-    failed: 'Could not save. Trying again',
-    conflict:
-      'It was updated in another tab. Reloading brings the latest text. Copy what you typed before you reload',
-    invalid: 'Could not save. Reload this page',
-    signedOut: 'You were signed out. Reload this page and sign in',
-    gone: 'These slides were not found',
-    tooLongLive: 'The text is too long to save',
-  },
-})
-
-/**
- * The box for the text. Its first line break is not part of the text, so one
- * is put in front: a text that starts with a blank line keeps it. Built as a
- * plain string so that no formatter puts another line break there.
- */
-const articleInput = (body: string, lang: Lang) =>
-  raw(
-    '<textarea class="article-input" id="article-body" name="body" rows="24" ' +
-      `spellcheck="false" aria-label="${String(html`${text[lang].body}`)}" ` +
-      `placeholder="${String(html`${text[lang].placeholder}`)}">\n` +
-      String(html`${body}`) +
-      '</textarea>',
-  )
 
 /** What the editing page tells the author about what they just did. */
 export type EditNotice =
@@ -161,42 +78,7 @@ function notice(view: EditView, lang: Lang) {
   </p>`
 }
 
-/** One button of the form; the text of the box and the revision go with it. */
-const button = (value: string, label: string, kind: 'primary' | 'secondary') =>
-  html`<button
-    class="button-${kind}"
-    type="submit"
-    name="action"
-    value="${value}"
-  >
-    ${label}
-  </button>`
-
-/**
- * The buttons under the box: for a publication, update it with the text in
- * the box, or undo the changes; for a draft, none, as the box is kept by
- * itself (publishing and stopping are on the slide's page). Both work
- * without the page's script, from the text in the box.
- */
-function actions(state: ArticleState, lang: Lang) {
-  const t = text[lang]
-  if (state !== 'published' && state !== 'pending') return ''
-  return html`<div class="article-actions">
-    ${button('update', t.update, 'primary')}
-    ${button('discard', t.discard, 'secondary')}
-  </div>`
-}
-
-/**
- * The editing page of one slide's article. One box for the Markdown, always
- * there, kept by the page's script (`/article-edit.js`) as the author types:
- * a draft in its own text, a published article in an edit of its own that
- * readers do not see until the publication is updated. On a wide screen the
- * article as the viewer draws it stands beside the box; the script asks the
- * server for it and puts in only the HTML the server made. The buttons all
- * send the form, so the text is never lost: not on the preview, not when it
- * was too long.
- */
+/** The server provides the form and initial preview before the editor hydrates. */
 export function editBody(view: EditView, lang: Lang) {
   const t = text[lang]
   const state = stateOf(view.article)
@@ -207,15 +89,6 @@ export function editBody(view: EditView, lang: Lang) {
       class="article-edit"
       data-article-edit=""
       data-deck={view.slug}
-      data-lang={lang}
-      data-text-saving={t.saving}
-      data-text-saved={t.savedAt}
-      data-text-failed={t.failed}
-      data-text-conflict={t.conflict}
-      data-text-too-long={t.tooLongLive}
-      data-text-invalid={t.invalid}
-      data-text-signed-out={t.signedOut}
-      data-text-gone={t.gone}
       data-stopped={view.notice === 'stale' ? 'true' : 'false'}
     >
       <div class="article-top">
@@ -234,38 +107,66 @@ export function editBody(view: EditView, lang: Lang) {
       </div>
       <h1 class="visually-hidden">{t.title}</h1>
       {notice(view, lang)}
-      <div class="article-toolbar">
-        <span class="article-state" data-state-chips="">
-          {stateChips(state, lang)}
-        </span>
-        <span
-          class="article-saved"
-          data-autosave-status=""
-          role="status"
-        ></span>
-        <a class="article-guide" href="/help/articles/markdown">
-          {t.guide}
-        </a>
-      </div>
-      <div class="article-split">
-        <form
-          id="article-form"
-          method="post"
-          action={`/my/slides/${view.slug}/article`}
-          data-unsaved={unsaved ? 'true' : 'false'}
-        >
-          <input
-            type="hidden"
-            name="revision"
-            value={view.revision === null ? '' : String(view.revision)}
-          />
-          {articleInput(view.body, lang)} {actions(state, lang)}
-        </form>
-        <aside class="article-pane" data-article-pane="" aria-label={t.preview}>
-          {view.pane ?? ''}
-        </aside>
-      </div>
-      <script src="/article-edit.js" defer></script>
+      <ArticleEditor
+        lang={lang}
+        slug={view.slug}
+        state={state}
+        unsaved={unsaved}
+        stale={view.notice === 'stale'}
+      >
+        <>
+          <form
+            id="article-form"
+            method="post"
+            action={`/my/slides/${view.slug}/article`}
+            data-unsaved={String(unsaved)}
+          >
+            <input
+              type="hidden"
+              name="revision"
+              value={String(view.revision ?? '')}
+            />
+            <textarea
+              class="article-input"
+              id="article-body"
+              name="body"
+              rows={24}
+              spellcheck={false}
+              aria-label={t.body}
+              placeholder={t.placeholder}
+            >
+              {'\n' + view.body}
+            </textarea>
+            {(state === 'published' || state === 'pending') && (
+              <div class="article-actions">
+                <button
+                  class="button-primary"
+                  type="submit"
+                  name="action"
+                  value="update"
+                >
+                  {t.update}
+                </button>
+                <button
+                  class="button-secondary"
+                  type="submit"
+                  name="action"
+                  value="discard"
+                >
+                  {t.discard}
+                </button>
+              </div>
+            )}
+          </form>
+          <aside
+            class="article-pane"
+            data-article-pane=""
+            aria-label={t.preview}
+          >
+            {view.pane ?? ''}
+          </aside>
+        </>
+      </ArticleEditor>
     </div>
   )
 }

@@ -522,8 +522,12 @@ test('F26-AC86: Given a button pressed twice, When it is “discard” or “pub
   expect((await stored())?.body).toBe('SECOND')
 })
 
-test('F26-AC87: Given an autosave on its way and more typed after it, When update is pressed, Then the button waits for them, and the published text holds all that was typed', async () => {
+test('F26-AC87: Given an autosave on its way and more typed after it, When update is pressed twice, Then one submission waits for both writes, and the published text holds all that was typed', async () => {
   const { page } = await publishedPage('PUBLISHED')
+  let submissions = 0
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/article')) submissions++
+  })
   const saving = Promise.withResolvers<void>()
   const resume = Promise.withResolvers<void>()
   await page.route('**/article/autosave', async (route) => {
@@ -535,7 +539,8 @@ test('F26-AC87: Given an autosave on its way and more typed after it, When updat
   await saving.promise
   try {
     await type(page, ' second')
-    await page.getByRole('button', { name: '公開記事を更新' }).click()
+    await page.getByRole('button', { name: '公開記事を更新' }).dblclick()
+    expect(submissions).toBe(0)
   } finally {
     resume.resolve()
   }
@@ -544,6 +549,7 @@ test('F26-AC87: Given an autosave on its way and more typed after it, When updat
     status: 'published',
     draft_body: null,
   })
+  expect(submissions).toBe(1)
   expect((await stored())?.body).toBe('PUBLISHED first second')
 })
 
@@ -709,10 +715,47 @@ test('F26-AC94: Given a notice after an action, When the editing page shows it a
 test('F26-AC83: Given scripts are disabled, When the author submits an edit after another save, Then the stale form keeps the text and the newer publication stays unchanged', async () => {
   await seedPublishedArticle('first')
   const { page } = await openEditor({ javaScriptEnabled: false })
-  await box(page).fill('unsent text')
+  const unsent = '\n\nunsent <text> & punctuation\n'
+  await box(page).fill(unsent)
   await seedPublishedArticle('updated in another tab')
   await page.locator('button[value="update"]').click()
   await page.getByRole('alert').waitFor()
-  expect(await box(page).inputValue()).toBe('unsent text')
+  expect(await box(page).inputValue()).toBe(unsent)
   expect((await stored())?.body).toBe('updated in another tab')
+})
+
+test('Given a preview request in flight, When the writer changes the text before its response arrives, Then the superseded preview is never drawn', async () => {
+  const { page } = await openEditor({ controlTime: true })
+  const pending = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  await page.route('**/article/render', async (route) => {
+    pending.resolve()
+    await gate.promise
+    await route.fallback()
+  })
+  await box(page).fill('superseded preview')
+  await page.clock.fastForward(450)
+  await pending.promise
+  const first = new Promise<void>((resolve) => {
+    page.on('requestfailed', (req) => {
+      if (req.url().endsWith('/article/render')) resolve()
+    })
+    page.on('requestfinished', (req) => {
+      if (req.url().endsWith('/article/render')) resolve()
+    })
+  })
+  await box(page).fill('current text')
+  gate.resolve()
+  await first
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  )
+  expect(await page.locator('[data-article-pane]').innerText()).not.toContain(
+    'superseded preview',
+  )
+  await page.clock.fastForward(450)
+  await expect
+    .poll(() => page.locator('[data-article-pane]').innerText())
+    .toContain('current text')
 })
