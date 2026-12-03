@@ -30,10 +30,6 @@ const homePage = (lang: Lang) => (
     <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     {pageScripts}
-    {/* Without scripts only the initial public cards are interactive. */}
-    <noscript>
-      <style>{'.home-tab-row, .timeline-loading { display: none; }'}</style>
-    </noscript>
     <body>
       {siteHeader(lang)}
       {/* The follow buttons of the carousels open these for a visitor who is
