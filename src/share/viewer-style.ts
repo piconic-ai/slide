@@ -295,6 +295,10 @@ export const viewerStyle = html`<style>
   .viewer-actions button[hidden] {
     display: none;
   }
+  /* The copy label changes in place. Pressing its row keeps the same bounds. */
+  .share-menu button[data-copy]:active {
+    transform: none;
+  }
   /* Read out, not shown: the pressed button already says it. */
   .action-menu .share-status {
     position: absolute;

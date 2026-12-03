@@ -1,7 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { ArticleEditor } from '@/components/ArticleEditor'
 import { editorText as text } from './editor-text'
-import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { messages, type Lang } from '../site/i18n'
 import { stateOf } from './article'
@@ -53,12 +52,14 @@ function notice(view: EditView, lang: Lang) {
     view.notice === 'too_long' ||
     view.notice === 'empty' ||
     view.notice === 'stale'
-  return html`<p
-    class="${bad ? 'notice-danger' : 'notice-success'}"
-    role="${bad ? 'alert' : 'status'}"
-  >
-    ${words}
-  </p>`
+  return (
+    <p
+      class={bad ? 'notice-danger' : 'notice-success'}
+      role={bad ? 'alert' : 'status'}
+    >
+      {words}
+    </p>
+  )
 }
 
 /** The server provides the form and initial preview before the editor hydrates. */
