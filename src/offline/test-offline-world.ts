@@ -31,6 +31,22 @@ export const FILES = (heading: string): Record<string, [string, string]> => ({
   'sw.js': ['text/javascript', 'self.addEventListener("fetch", () => {})'],
 })
 
+async function responseBody(
+  answer: Response,
+  host: string,
+  path: string,
+  viewerDocument?: (html: string) => string,
+) {
+  if (
+    viewerDocument &&
+    host === 'management' &&
+    path.startsWith('/@') &&
+    answer.headers.get('Content-Type')?.startsWith('text/html')
+  )
+    return viewerDocument(await answer.text())
+  return Buffer.from(await answer.arrayBuffer())
+}
+
 export async function createWorld() {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const db = platform.env.DB
@@ -78,14 +94,9 @@ export async function createWorld() {
       env,
     )
     response.writeHead(answer.status, Object.fromEntries(answer.headers))
-    if (
-      viewerDocument &&
-      id === 'management' &&
-      request.url?.startsWith('/@') &&
-      answer.headers.get('Content-Type')?.startsWith('text/html')
+    response.end(
+      await responseBody(answer, id, request.url ?? '', viewerDocument),
     )
-      response.end(viewerDocument(await answer.text()))
-    else response.end(Buffer.from(await answer.arrayBuffer()))
   })
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
   const address = http.address()
