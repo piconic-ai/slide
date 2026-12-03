@@ -41,6 +41,26 @@ test('F17-AC12: Given a verified Access token, When the operator host is opened,
   expect(await response.text()).toContain('op@example.com')
 })
 
+test('F17-AC12, F17-AC21: Given the operator stylesheet, When a verified operator opens it, Then the fixed rules are served privately on this host only', async () => {
+  const token = await team.sign()
+  const page = await admin('/metrics', token)
+  expect(page.headers.get('Content-Security-Policy')).toContain(
+    "style-src 'self'",
+  )
+  const html = await page.text()
+  expect(html).toContain('<link rel="stylesheet" href="/operator.css"')
+  expect(html).not.toContain('<style')
+  const sheet = await admin('/operator.css', token)
+  expect(sheet.status).toBe(200)
+  expect(sheet.headers.get('Content-Type')).toContain('text/css')
+  expect(sheet.headers.get('Cache-Control')).toBe('private, no-store')
+  const css = await sheet.text()
+  expect(css).toContain('--background:')
+  expect(css).toContain('.metrics-table')
+  expect((await admin('/operator.css')).status).toBe(404)
+  expect((await get(TEST_ORIGIN + '/operator.css', token)).status).toBe(404)
+})
+
 test('F17-AC12: Given no token, a forged token, or an expired one, When the operator host is opened, Then the answer is the one a missing page gets', async () => {
   const token = await team.sign()
   const missing = await answer(await admin('/no-such-page', token))
@@ -103,7 +123,7 @@ test('F17-AC21: Given any answer of the operator host, When its headers are read
   ]
   for (const response of responses) {
     expect(response.headers.get('X-Robots-Tag')).toContain('noindex')
-    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     // A form posted from these pages must carry their origin.
     expect(response.headers.get('Referrer-Policy')).toBe('same-origin')
     expect(response.headers.get('X-Frame-Options')).toBe('DENY')

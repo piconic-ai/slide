@@ -42,7 +42,7 @@ test.each(PAGES)(
       "default-src 'none'",
     )
     expect(response.headers.get('X-Robots-Tag')).toContain('noindex')
-    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const body = await response.text()
     expect(body).toContain('op@example.com')
     expect(body.match(/<h1>/g)).toHaveLength(1)
