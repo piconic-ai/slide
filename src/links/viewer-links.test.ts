@@ -475,6 +475,6 @@ test('F03-AC210: related posts have an official frame and preserve their origina
     /frame-src [^;]*https:\/\/platform\.twitter\.com/,
   )
   const body = await page.text()
-  expect(body.match(/data-x-post="20"/g)).toHaveLength(1)
+  expect(body.match(/data-viewer-post="20"/g)).toHaveLength(1)
   expect(body).toContain('href="' + href + '"')
 })

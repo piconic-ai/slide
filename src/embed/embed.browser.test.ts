@@ -166,6 +166,11 @@ type Observed = {
  */
 async function forwardedHeaders(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
+  if (
+    request.method() === 'GET' &&
+    new URL(request.url()).pathname.startsWith('/components/')
+  )
+    delete headers.origin
   return 'sec-fetch-dest' in headers ||
     !request.isNavigationRequest() ||
     !request.frame().parentFrame()
@@ -215,8 +220,12 @@ async function withArticle(
     observed: Observed,
     context: BrowserContext,
   ) => Promise<void>,
+  javaScriptEnabled = true,
 ) {
-  const context = await browser.newContext({ locale: 'ja-JP' })
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    javaScriptEnabled,
+  })
   try {
     await context.addCookies([
       {
@@ -569,15 +578,17 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
     playerUrl: null,
   })
   expect(result.kind).toBe('added')
-  const saved = await server.fetch(
-    new Request(TEST_ORIGIN + '/my/slides/talk/links', {
-      method: 'POST',
-      headers: { Cookie: ownerCookie, Origin: TEST_ORIGIN },
-      body: new URLSearchParams({ kind: 'other', url: post, title: 'Post' }),
-    }),
-    env,
-  )
-  expect(saved.status).toBe(303)
+  for (const url of [post, 'https://x.com/reader/status/21']) {
+    const saved = await server.fetch(
+      new Request(TEST_ORIGIN + '/my/slides/talk/links', {
+        method: 'POST',
+        headers: { Cookie: ownerCookie, Origin: TEST_ORIGIN },
+        body: new URLSearchParams({ kind: 'other', url, title: 'Post' }),
+      }),
+      env,
+    )
+    expect(saved.status).toBe(303)
+  }
   await withArticle('', async (page) => {
     // A fast widget can finish before the viewer's deferred script.
     await page.route('**/share.js', async (route) => {
@@ -590,17 +601,23 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
         route.fulfill({
           contentType: 'text/html',
           body: `<p>Post fixture</p><script>
-      parent.postMessage({'twttr.embed':{method:'twttr.private.resize',params:[{height:224}]}},'*')
+      parent.postMessage({'twttr.embed':{method:'twttr.private.resize',params:[{height:${new URL(route.request().url()).searchParams.get('id') === '20' ? 224 : 340}}]}},'*')
       </script>`,
         }),
     )
-    const frame = page.locator('iframe[data-x-post]')
+    const frame = page.locator('iframe[data-viewer-post="20"]')
     const original = page.locator('.related-links a[href="' + post + '"]')
     for (const path of [externalDocumentPath(source), '/@owner/talk']) {
       await page.goto(TEST_ORIGIN + path)
       await frame.scrollIntoViewIfNeeded()
       await expect.poll(() => frame.getAttribute('height')).toBe('224')
       expect(await original.isVisible()).toBe(false)
+      if (path === '/@owner/talk') {
+        const other = page.locator('iframe[data-viewer-post="21"]')
+        await other.scrollIntoViewIfNeeded()
+        await expect.poll(() => other.getAttribute('height')).toBe('340')
+        expect(await frame.getAttribute('height')).toBe('224')
+      }
     }
     await page.route(
       'https://platform.twitter.com/embed/Tweet.html?*',
@@ -612,4 +629,25 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
       expect(await frame.getAttribute('height')).toBe('1')
     }
   })
+  await withArticle(
+    '',
+    async (page, seen) => {
+      for (const path of [externalDocumentPath(source), '/@owner/talk']) {
+        await page.goto(TEST_ORIGIN + path)
+        const frame = page.locator('iframe[data-viewer-post="20"]')
+        expect(await frame.getAttribute('src')).toBeNull()
+        expect(
+          await page
+            .locator('.related-links a[href="' + post + '"]')
+            .isVisible(),
+        ).toBe(true)
+      }
+      expect(
+        seen.requests.some((url) =>
+          url.startsWith('https://platform.twitter.com/'),
+        ),
+      ).toBe(false)
+    },
+    false,
+  )
 })
