@@ -144,7 +144,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 設定のファイル欄は、「画像を選ぶ」のピルのボタン(`label.picture-pick`)で包んだ `input[type=file]` で、input 自体は見えないが、キーボードと読み上げには残る。サーバーが描く HTML では、input は `disabled` で、ファイルを送るボタンはない。`<noscript>` の中に「スクリプトが動かないため、プロフィール画像を変えられません。…」の理由を置く。
 
-`/share.js` の `bindPictureUpload` が、次のことをする。
+設定の画像欄は `components/ProfilePictureField.tsx` が描画し、コミュニティの画像欄と同じ `src/profile/picture-client.ts` で画像を変換する。
 
 1. ブラウザに `createImageBitmap`、`DataTransfer`、`canvas.toBlob` があれば、input の `disabled` を外す。なければ、欄の下に「このブラウザでは画像を縮められないため、…」を出し、欄は使えないままにする。
 2. `change` で、種類(PNG、JPEG、WebP。ブラウザが種類を言わないときは読んでみる)と大きさ(1 MB)を先に確かめる。
@@ -152,7 +152,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 4. 中央の正方形(短い辺の長さ)を、256×256 の canvas に描き(`imageSmoothingQuality = 'high'`)、`toBlob(…, 'image/png')` で書き出す。PNG にするのは、Safari が WebP を書き出せず、JPEG は透明が黒くなるため。書き出し直すので、元のメタデータは残らない。
 5. 書き出した PNG を `DataTransfer` で input の中身と入れ替え、フォームを `requestSubmit()` で送る。元のファイルは送られない。
 
-問題があれば送らず、欄を空にして、理由を欄の下(`#picture-client-error`)に出す。文言は、`data-` 属性で渡された、ページの言語のもの。上限(256、8192、1 MB)も、`src/profile/picture-policy.ts` の値を `data-` 属性で渡す。読んで縮めて送っている間は、2 回目の選択を送らない(F28-AC87)。
+問題があれば送らず、欄を空にして、理由を欄の下(`#picture-client-error`)に出す。理由は設定ページの言語で表示する。寸法とバイト数の上限は `src/profile/picture-policy.ts` を参照する。変換中に別の画像を選んだり画面を離れたりすると、元の変換結果は破棄する。フォームを送信した後は、応答を待つ間に別の画像を選んでも二重送信しない(F28-AC87)。
 
 ブラウザでの動作は、`src/profile/picture-auto.browser.test.ts` が、Chromium(`pnpm test`)と、CI の Firefox・WebKit の job で確かめる。PNG・JPEG・WebP が 256×256 の PNG になって送られ、保存され、画像が切り替わること、EXIF の向き、送った PNG と保存した PNG にメタデータが残らないこと(スマートフォンの写真の、撮った場所(緯度・経度)、機種、撮った時刻、`Exif` の印を含む。fixture は `src/profile/fixtures/phone.jpg`)、断る理由、スクリプトが動かないとき。
 

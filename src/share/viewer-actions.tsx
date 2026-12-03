@@ -2,6 +2,7 @@
 import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
+import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
 
@@ -136,14 +137,10 @@ export const viewerActions = (
           {t.edit}
         </a>
       )}
-      <button
-        type="button"
-        class="button-secondary"
-        data-fullscreen="deck"
-        hidden
-      >
-        {t.fullscreen}
-      </button>
+      <ViewerFullscreen
+        __instanceId="ViewerFullscreen_viewer"
+        label={t.fullscreen}
+      />
       {!view.preview && (
         <>
           <ViewerShareMenu

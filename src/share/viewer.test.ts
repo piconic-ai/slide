@@ -346,7 +346,9 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   expect(order).toEqual([...order].sort((a, b) => a - b))
   // Exactly three actions: full screen, share, and the rest.
   const actions = page.slice(order[2], order[3])
-  expect(actions.match(/<button\b[^>]*data-fullscreen="deck"/g)).toHaveLength(1)
+  expect(
+    actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
+  ).toHaveLength(1)
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
   expect(actions.replace(/<!--[\s\S]*?-->/gu, '')).toMatch(
     /<summary class="button-primary"[^>]*>共有<\/summary>/,
@@ -418,7 +420,7 @@ test('F03-AC29 F03-AC30: Given the author opens the viewer of their own public s
     /<a class="button-secondary" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
   expect(actions.indexOf('編集する')).toBeLessThan(
-    actions.indexOf('data-fullscreen'),
+    actions.indexOf('data-viewer-fullscreen'),
   )
 })
 
