@@ -16,6 +16,7 @@ import {
   withPngText,
 } from './test-picture'
 import {
+  INVITED_ID,
   OWNER_ID,
   signIn,
   TEST_ORIGIN,
@@ -547,9 +548,10 @@ test('F28-AC101: Given a picture shown in the header, When another picture is ch
       .poll(() => shownColour(page, HEADER_FACE, [40, 128]), SETTLE)
       .toBe('red')
     // The profile, reached from the header's menu without loading the page:
-    // the router moves it in, and the header drawn before stays. Settings
-    // run under a policy of their own, so the move starts from the slides.
-    await page.goto(`${origin}/my/slides`)
+    // the router moves it in, and the header drawn before stays. Start on
+    // another profile so both pages use the same stylesheet and CSP.
+    await signIn(env, 'reader', { id: INVITED_ID })
+    await page.goto(`${origin}/@reader`)
     await expect
       .poll(() => shownColour(page, HEADER_FACE, [40, 128]), SETTLE)
       .toBe('red')
