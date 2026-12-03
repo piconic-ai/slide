@@ -684,6 +684,12 @@ addEventListener('message', (event) => {
   if (event.data?.type !== 'slide:page') return
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
+  // New viewers consume a single verified early report when their frame hydrates.
+  if (main.hasAttribute('data-viewer-page-source')) {
+    if (!main.hasAttribute('data-viewer-page-listening'))
+      main.dataset.earlyPage = String(page)
+    return
+  }
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
@@ -780,7 +786,11 @@ const newSlidesFrame = unseen()
 function askSlidesPage(root) {
   if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
-  if (main && newSlidesFrame(main))
+  if (
+    main &&
+    !main.hasAttribute('data-viewer-page-source') &&
+    newSlidesFrame(main)
+  )
     main.contentWindow?.postMessage(
       { type: 'slide:page-request' },
       slidesOrigin(main),
@@ -1092,7 +1102,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)

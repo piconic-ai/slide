@@ -215,6 +215,7 @@ afterAll(async () => {
 type Observed = {
   /** Every request any page or frame of the context made. */
   requests: string[]
+  confirmationPosts: { path: string; status: number; location: string | null }[]
   /** Files any page of the context started to download. */
   downloads: string[]
   /** Management API requests made from author content, with the answers. */
@@ -241,7 +242,9 @@ function isConfirmationPost(request: PlaywrightRequest) {
   return (
     request.method() === 'POST' &&
     request.isNavigationRequest() &&
-    [`${TEST_ORIGIN}/mutes`, `${TEST_ORIGIN}/follows`].includes(request.url())
+    ['/mutes', '/follows', '/blocks'].some(
+      (path) => request.url() === `${TEST_ORIGIN}${path}`,
+    )
   )
 }
 
@@ -322,6 +325,12 @@ function serve(observed: Observed, serving: Serving) {
       }),
       env,
     )
+    if (isConfirmationPost(request))
+      observed.confirmationPosts.push({
+        path: url.pathname,
+        status: response.status,
+        location: response.headers.get('location'),
+      })
     const headers = Object.fromEntries(response.headers)
     const policy = headers['content-security-policy']
     if (serving.withoutContentSandbox && policy)
@@ -367,7 +376,12 @@ async function withContext(
         sameSite: 'Lax',
       },
     ])
-    const observed: Observed = { requests: [], downloads: [], apiCalls: [] }
+    const observed: Observed = {
+      requests: [],
+      downloads: [],
+      apiCalls: [],
+      confirmationPosts: [],
+    }
     context.on('request', (request) => observed.requests.push(request.url()))
     context.on('page', (page) =>
       page.on('download', (download) =>
@@ -859,7 +873,7 @@ test.each([
 async function withReaderOnPageThree(
   userId: string,
   handle: string,
-  use: (page: Page, slide: string) => Promise<void>,
+  use: (page: Page, slide: string, observed: Observed) => Promise<void>,
 ) {
   await orm.insert(accounts).values({ user_id: userId, handle, created_at: 1 })
   const id = await seedPublic(
@@ -880,7 +894,7 @@ async function withReaderOnPageThree(
   const deck = `${TEST_ORIGIN}/@${handle}/workshop`
   await withContext(
     { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
-    async (context) => {
+    async (context, observed) => {
       const page = await context.newPage()
       await page.goto(deck)
       await page
@@ -888,7 +902,7 @@ async function withReaderOnPageThree(
         .getByRole('link', { name: '3' })
         .click()
       await page.waitForURL(`${deck}/3`)
-      await use(page, `${deck}/3`)
+      await use(page, `${deck}/3`, observed)
     },
   )
 }
@@ -912,6 +926,31 @@ async function expectHiddenFollow(page: Page) {
 
 // WebKit is left out: Playwright does not show its interceptor the cookies
 // WebKit attaches, so the Worker here never sees the reader as signed in.
+test.skipIf(engineName === 'webkit')(
+  'Given a reader turns to page three, confirming the ordinary block form sends and returns to that page',
+  async () => {
+    await withReaderOnPageThree(
+      '2356',
+      'return-speaker',
+      async (page, slide, observed) => {
+        await page.locator('details.more-menu > summary').click()
+        await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
+        const path = new URL(slide).pathname
+        const form = page.locator('form[action="/blocks"]')
+        expect(await form.locator('input[name="slide"]').inputValue()).toBe(
+          path,
+        )
+        await form.locator('button[type="submit"]').click()
+        await expect
+          .poll(() => observed.confirmationPosts)
+          .toEqual([{ path: '/blocks', status: 303, location: path }])
+        await page.waitForURL(slide)
+      },
+    )
+  },
+  20_000,
+)
+
 test.skipIf(engineName === 'webkit')(
   'F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again',
   async () => {
@@ -2068,7 +2107,7 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
     const loading = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
     await page.route(
-      '**/components/assets/components/ViewerShareMenu*.js',
+      /\/components\/assets\/components\/Viewer(?:DeckFrame|ShareMenu)[^/]*\.js$/,
       async (route) => {
         loading.resolve()
         await release.promise
@@ -2095,7 +2134,12 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
         TEST_ORIGIN,
       )
       const menu = page.locator('details.share-menu')
-      await expect.poll(() => menu.getAttribute('data-reported-page')).toBe('4')
+      await expect
+        .poll(() => page.locator('iframe#deck').getAttribute('data-early-page'))
+        .toBe('4')
+      expect(
+        await page.locator('.viewer').getAttribute('data-current-slide'),
+      ).toBeNull()
       release.resolve()
       await menu.locator('summary').click()
       await expect
