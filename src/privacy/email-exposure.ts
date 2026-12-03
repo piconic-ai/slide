@@ -260,7 +260,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
     reason: 'Shows a person their own address in their settings.',
   },
   {
-    file: 'src/site/settings-pages.ts',
+    file: 'src/site/settings-pages.tsx',
     touches: ['.email'],
     reason:
       'Hands the person’s own address to the settings page’s account frame.',
