@@ -232,7 +232,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The local stand-in for mail: writes the message to the table and reads it back for the tests, and drops rows after a day.',
   },
   {
-    file: 'src/operator/pages.ts',
+    file: 'src/operator/home-body.tsx',
     touches: ['.email'],
     reason:
       'The operator’s list of invitations shows each address, by design (F43 leaves it as it is).',
