@@ -1,6 +1,5 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { messages, type Lang } from './i18n'
-import { pageShell, PLAIN_PAGE_POLICY } from './shell'
 
 /**
  * The path as an error log may name it. The address that returns an agent a
@@ -10,9 +9,6 @@ import { pageShell, PLAIN_PAGE_POLICY } from './shell'
  */
 export const loggedPath = (path: string): string =>
   path.startsWith('/mcp/files/') ? '/mcp/files/:value' : path
-
-/** Error pages carry only service markup and the shared frame. */
-export const ERROR_PAGE_POLICY = PLAIN_PAGE_POLICY
 
 export type ErrorKind = 'not_found' | 'server_error'
 
@@ -68,19 +64,21 @@ export const errorJson = (kind: ErrorKind) => ({
   code: kind,
 })
 
-/** `url` is the page that failed; the language switcher reopens it. */
-export const errorPage = (kind: ErrorKind, lang: Lang, url: URL) => {
+export function errorContent(kind: ErrorKind, lang: Lang) {
   const t = text[lang]
   const { title, message } = t.pages[kind]
-  return pageShell({
-    lang,
+  return {
     title,
-    url,
-    width: 'narrow',
-    body: html`<div class="color-block color-block-ecru error-block">
-      <h1>${title}</h1>
-      <p>${message}</p>
-      <p><a class="button-primary" href="/">${t.top}</a></p>
-    </div>`,
-  })
+    body: (
+      <div class="color-block color-block-ecru error-block">
+        <h1>{title}</h1>
+        <p>{message}</p>
+        <p>
+          <a class="button-primary" href="/">
+            {t.top}
+          </a>
+        </p>
+      </div>
+    ),
+  }
 }
