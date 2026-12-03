@@ -252,14 +252,18 @@ test('F22-AC38: Given an author taken off the registration while signed in, When
 test('F22-AC38: Given an author taken off the registration while the list of their slides is open, When they drop a file there, Then nothing is received and the frame says the service is by invitation', async () => {
   const session = await signIn(env, 'bob', { id: INVITED_ID })
   let removed: Env | undefined
-  const { page } = await openPage(browser, env, '/my/slides', {
+  const { page, exchanges } = await openPage(browser, env, '/my/slides', {
     cookie: session,
     envNow: () => removed,
   })
   await expect
     .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
     .toBe(true)
-  // Taken off the invitations after the page was drawn.
+  // The next authenticated request revokes the session. Finish opening the
+  // signed-in page so that the author's drop is that request.
+  await expect
+    .poll(() => exchanges.some(({ path }) => path === '/api/session'), SETTLE)
+    .toBe(true)
   await keepInvited(platform.env.DB, [OWNER_ID])
   removed = testEnv(platform.env)
 
