@@ -209,7 +209,15 @@ test('F46-AC19: Given a visible external slide, When a reader selects a reason, 
   expect(
     (await submit('rights', '', cookie, 'https://wrong.example')).status,
   ).toBe(403)
-  const form = await (await get(path)).text()
+  const responseForm = await get(path)
+  expect(responseForm.headers.get('Cache-Control')).toContain(
+    'private, no-store',
+  )
+  expect(responseForm.headers.get('Content-Security-Policy')).not.toContain(
+    'frame-src',
+  )
+  const form = await responseForm.text()
+  expect(form).toContain('data-service-stylesheet')
   expect(form).toContain('&lt;Talk&gt;')
   expect(form).toContain('value="rights"')
   expect(form).not.toContain('<iframe')

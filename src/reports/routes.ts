@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../auth/owner-middleware'
 import { embedPath } from '../embed/code'
-import { PAGE_POLICY, renderPage } from '../decks/pages'
+import { PAGE_POLICY } from '../decks/pages'
+import { privatePage } from '../site/private-page-routes'
 import { parseSharePath, sharePath } from '../share/path'
 import { readSharedDeployment } from '../share/store'
 import { langOf } from '../site/lang'
@@ -18,6 +19,10 @@ import { saveReport } from './store'
 
 export const reportForms = new Hono<{ Bindings: Env }>()
 
+reportForms.use('*', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store')
+  await next()
+})
 reportForms.route('/', externalReportForms)
 
 const targetOf = (input: unknown) => {
@@ -47,7 +52,13 @@ reportForms.get('/new', async (c) => {
   const title = reportTitle(lang)
   const owner = await currentOwner(c)
   if (!owner)
-    return renderPage(c, title, reportSignInBody(target.slide, lang), 401)
+    return privatePage(
+      c,
+      title,
+      reportSignInBody(target.slide, lang),
+      401,
+      'narrow',
+    )
   const shared = await readSharedDeployment(
     c.env.DB,
     target.handle,
@@ -67,11 +78,12 @@ reportForms.get('/new', async (c) => {
         },
         lang,
       )
-  return renderPage(
+  return privatePage(
     c,
     title,
     body,
     200,
+    'narrow',
     received ? PAGE_POLICY : REPORT_PAGE_POLICY,
   )
 })
@@ -84,7 +96,13 @@ reportForms.post('/', csrf(), async (c) => {
   const title = reportTitle(lang)
   const owner = await currentOwner(c)
   if (!owner)
-    return renderPage(c, title, reportSignInBody(target.slide, lang), 401)
+    return privatePage(
+      c,
+      title,
+      reportSignInBody(target.slide, lang),
+      401,
+      'narrow',
+    )
   const shared = await readSharedDeployment(
     c.env.DB,
     target.handle,
@@ -93,7 +111,7 @@ reportForms.post('/', csrf(), async (c) => {
   if (!shared) return c.notFound()
   const parsed = parseReport({ reason: form.reason, note: form.note })
   if (parsed.kind !== 'valid')
-    return renderPage(
+    return privatePage(
       c,
       title,
       reportFormBody(
@@ -107,6 +125,7 @@ reportForms.post('/', csrf(), async (c) => {
         lang,
       ),
       400,
+      'narrow',
       REPORT_PAGE_POLICY,
     )
   await saveReport(c.env.DB, {
