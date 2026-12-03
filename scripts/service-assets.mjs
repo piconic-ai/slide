@@ -9,6 +9,19 @@ import {
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+// Pages from older releases can still refer to these stable URLs.
+export const fixedServiceFiles = [
+  'article-edit.js',
+  'embed.js',
+  'external-viewer.js',
+  'favicon.svg',
+  'share.js',
+  'styles.css',
+  'tokens.css',
+  'uno.css',
+  'welcome.js',
+]
+
 export const archivedAsset = (path) =>
   /(?:-[A-Za-z0-9_-]{8}\.js|\.[a-f0-9]{20}\.css)$/u.test(path)
 
@@ -20,9 +33,14 @@ export async function stageServiceAssets(root) {
   const stage = await mkdtemp(join(dirname(destination), 'service-assets-'))
   try {
     await cp(source, join(stage, 'components/assets'), { recursive: true })
+    for (const name of fixedServiceFiles)
+      await cp(join(root, 'public', name), join(stage, name))
+    const revalidate = '  Cache-Control: public, max-age=0, must-revalidate'
     const rules = [
       "/*\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
-      '/components/assets/router.js\n  Cache-Control: public, max-age=0, must-revalidate',
+      ...['components/assets/router.js', ...fixedServiceFiles].map(
+        (name) => '/' + name + '\n' + revalidate,
+      ),
     ]
     for await (const path of glob('**/*', { cwd: source })) {
       if (!archivedAsset(path)) continue
