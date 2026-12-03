@@ -334,7 +334,7 @@ describe('F26-AC17, F26-AC19, F26-AC21, F26-AC22: which paragraphs show a page',
     const html = renderArticle(ref(3), view(new Map([['kfly8/talk/3', own]])))
     expect(html).toContain('class="article-embed-link"')
     expect(html).toContain('href="/@kfly8/talk/3"')
-    expect(html).toContain('data-article-page="3"')
+    expect(html).toContain('data-article-jump="3"')
     expect(html).toContain('src="/covers/d/3.jpg"')
     expect(html).toContain('3 ページ · 押すとスライドがこのページに移る')
     expect(html).toContain('aria-label="スライドの 3 ページへ移る"')
@@ -348,7 +348,7 @@ describe('F26-AC17, F26-AC19, F26-AC21, F26-AC22: which paragraphs show a page',
       'Ann &lt;script&gt;さんの『Talk &quot;A&quot; &lt;b&gt;』5 ページ',
     )
     expect(ja).toContain('href="/@kfly8/talk/5"')
-    expect(ja).not.toContain('data-article-page')
+    expect(ja).not.toContain('data-article-jump')
     expect(onlyAllowed(ja)).toBe(true)
     const en = renderArticle(ref(5), view(embeds, 'en'))
     expect(en).toContain(
