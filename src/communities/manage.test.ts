@@ -84,7 +84,10 @@ test('F30-AC60: Given communities a person made or was added to, When /my/commun
   await seedThree()
   const response = await open('/my/communities', owner)
   expect(response.status).toBe(200)
+  expect(response.headers.get('Cache-Control')).toContain('private, no-store')
   const body = await flat(response)
+  expect(body).toContain('data-service-stylesheet')
+  expect(body).not.toContain('<style>')
   expect(body).toContain('<title>コミュニティの管理')
   const main = mainOf(body)
   const order = [
@@ -107,12 +110,12 @@ test('F30-AC60: Given communities a person made or was added to, When /my/commun
   ])
   expect(main).toContain('<p class="card-meta">@kanagawapm</p>')
   expect(main).toContain(
-    'href="/@kanagawapm/edit" aria-label="Kanagawa.pm を編集する" >編集する</a >',
+    'href="/@kanagawapm/edit" aria-label="Kanagawa.pm を編集する">編集する</a>',
   )
   expect(main).toContain('href="/@yapc/edit"')
   // The logo is the initial on the community's color, hidden from readers.
   expect(main).toContain(
-    '<a class="deck-row-cover" href="/@kanagawapm" tabindex="-1" aria-hidden="true" ><span class="community-logo community-logo-48"',
+    '<a class="deck-row-cover" href="/@kanagawapm" tabindex="-1" aria-hidden="true"><span class="community-logo community-logo-48"',
   )
   // One Bob alone runs is not listed.
   expect(main).not.toContain('/@bobs')
@@ -123,7 +126,7 @@ test('F30-AC60: Given the page in English, When it opens, Then it is "Your commu
   const body = await flat(await open('/my/communities?lang=en', owner))
   expect(body).toContain('<h1>Your communities</h1>')
   expect(body).toContain('href="/communities/new">Create a community</a>')
-  expect(body).toContain('aria-label="Edit Kanagawa.pm" >Edit</a >')
+  expect(body).toContain('aria-label="Edit Kanagawa.pm">Edit</a>')
 })
 
 test.each([
