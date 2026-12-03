@@ -17,7 +17,7 @@
 | `store.ts` | store | `citations` の読み書き。公開の状態、非表示、停止、ミュートの条件は SQL に含める |
 | `citation-store.ts` | store | 版の HTML を R2 から読み、引用を保存する(`recordCitations`) |
 
-画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.ts`)だけで、`cards.ts` の格子と、共通の表紙のカード(`src/site/deck-card.ts`)を使う。
+画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.ts`)だけで、`cards.ts` の格子と、共通の表紙のカード(`src/site/deck-card.tsx`)を使う。
 
 ## 検出
 
