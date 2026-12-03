@@ -18,6 +18,7 @@ import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerLists } from '@/components/ViewerLists'
+import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
 import { hasSideColumn } from './viewer-side'
@@ -309,7 +310,6 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
         <>
           <iframe
             id="deck"
-            data-deck=""
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}
@@ -318,8 +318,8 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
             sandbox="allow-scripts allow-same-origin"
             allow="fullscreen"
             referrerpolicy="no-referrer"
-            data-autofocus=""
           ></iframe>
+          <ViewerDeckFrame __instanceId="ViewerDeckFrame_viewer" />
           <button
             type="button"
             class="fullscreen-exit"
