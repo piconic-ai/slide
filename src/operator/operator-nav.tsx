@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 
 /** The operator pages, in the order the navigation lists them. */
 export const OPERATOR_PAGES = [
@@ -12,15 +12,19 @@ export type OperatorPagePath = (typeof OPERATOR_PAGES)[number]['path']
  * The way between the operator pages. `current` is the page being shown; its
  * link says so with `aria-current` and the rest are plain links.
  */
-export const operatorNav = (current: OperatorPagePath) =>
-  html`<nav class="operator-nav" aria-label="運営の画面">
+export const operatorNav = (current: OperatorPagePath) => (
+  <nav class="operator-nav" aria-label="運営の画面">
     <ul>
-      ${OPERATOR_PAGES.map((page) =>
-        page.path === current
-          ? html`<li>
-              <a href="${page.path}" aria-current="page">${page.label}</a>
-            </li>`
-          : html`<li><a href="${page.path}">${page.label}</a></li>`,
-      )}
+      {OPERATOR_PAGES.map((page) => (
+        <li>
+          <a
+            href={page.path}
+            aria-current={page.path === current ? 'page' : undefined}
+          >
+            {page.label}
+          </a>
+        </li>
+      ))}
     </ul>
-  </nav>`
+  </nav>
+)

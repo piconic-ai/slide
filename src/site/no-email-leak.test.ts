@@ -46,12 +46,13 @@ const env = {
   ACCESS_AUD: AUDIENCE,
   ANALYTICS: { writeDataPoint: (point: unknown) => written.push(point) },
 } as unknown as Env
+let talk = ''
 let owner = ''
 let bob = ''
 
 beforeAll(async () => {
   await applyMigrations(platform.env.DB)
-  ;({ owner, bob } = await seedIntegration(env))
+  ;({ owner, bob, talk } = await seedIntegration(env))
   await seedCommunity(env.DB, {
     id: 1,
     handle: 'gathering',
@@ -128,9 +129,17 @@ function expectNoSecrets(
 
 const get = (path: string, cookie: string) =>
   server.fetch(
-    new Request(new URL(path, TEST_ORIGIN), {
-      headers: cookie ? { Cookie: cookie } : {},
-    }),
+    new Request(
+      new URL(
+        path === '/api/viewer-lists/owner/talk'
+          ? path + '?version=' + talk
+          : path,
+        TEST_ORIGIN,
+      ),
+      {
+        headers: cookie ? { Cookie: cookie } : {},
+      },
+    ),
     env,
   )
 

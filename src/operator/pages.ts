@@ -16,7 +16,7 @@ import { stoppedFeedsSection } from '../feeds/operator-page'
 
 /** No script, no image, and no framing: the pages are plain forms. */
 export const OPERATOR_PAGE_POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+  "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 const resultText = {
   hidden: '非表示にしました。',

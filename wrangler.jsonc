@@ -3,12 +3,14 @@
   "name": "slide",
   "account_id": "e680616185a3b617a32987a6571991b7",
   "main": "src/app/worker-routes.ts",
-  // Only the stored bytes are cached, behind the gateway's authorization.
+  // Stored files and generation-keyed anonymous HTML sit behind the gateway.
   // The default entrypoint runs on every request so each one is authorized.
   // Cache keys name immutable bytes and a revision, so cached entries may
   // outlive a Worker version; this applies only where caching is enabled.
   "cache": { "enabled": false, "cross_version_cache": true },
+  "version_metadata": { "binding": "WORKER_VERSION" },
   "exports": {
+    "AnonymousHome": { "type": "worker", "cache": { "enabled": true } },
     "default": { "type": "worker", "cache": { "enabled": false } },
     "ContentFiles": { "type": "worker", "cache": { "enabled": true } },
     // Screenshots of public decks' first slides; see src/covers.
