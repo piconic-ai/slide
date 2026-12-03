@@ -35,6 +35,10 @@ function release({ fails = [], results = [ok], bookmark = 'bk-1' } = {}) {
   const logs = []
   const done = runRelease({
     run,
+    archive: async () => {
+      calls.push('archive')
+      return true
+    },
     check,
     tell,
     log: (line) => logs.push(line),
@@ -50,6 +54,8 @@ test('REL-AC6: Given every step succeeds, When the release runs, Then it records
   expect(calls).toEqual([
     'wrangler d1 time-travel info slide --json',
     'wrangler d1 migrations apply slide --remote',
+    'archive',
+    'wrangler deploy --config wrangler.assets.jsonc',
     'wrangler deploy',
     'check',
   ])
@@ -81,7 +87,8 @@ test.each([
     [
       'wrangler d1 time-travel info slide --json',
       'wrangler d1 migrations apply slide --remote',
-      'wrangler deploy',
+      'archive',
+      'wrangler deploy --config wrangler.assets.jsonc',
     ],
   ],
 ])(

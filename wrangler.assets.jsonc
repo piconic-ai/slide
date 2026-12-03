@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "slide-service-assets",
+  "main": "src/service-assets/worker.ts",
+  "r2_buckets": [
+    { "binding": "ARCHIVE", "bucket_name": "slide-service-asset-archive" },
+  ],
+  "compatibility_date": "2026-11-05",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "slide.community/components/assets/*",
+      "zone_name": "slide.community",
+    },
+  ],
+  "assets": {
+    "directory": "./dist/service-assets",
+    "html_handling": "none",
+    "not_found_handling": "none",
+  },
+}

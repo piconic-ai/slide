@@ -155,9 +155,19 @@ async function release({ env = {}, args = [] } = {}) {
 test('REL-AC6: Given Workers Builds building the release branch with a healthy site, When the script runs, Then wrangler is called in order, the checks run, nothing is told and it exits 0', async () => {
   const run = await release()
   expect(run.code).toBe(0)
-  expect(run.calls).toEqual([
+  expect(run.calls.slice(0, 2)).toEqual([
     'd1 time-travel info slide --json',
     'd1 migrations apply slide --remote',
+  ])
+  const archived = run.calls.slice(2, -2)
+  expect(archived.length).toBeGreaterThan(1)
+  expect(
+    archived.every((call) =>
+      call.startsWith('r2 object put slide-service-asset-archive/'),
+    ),
+  ).toBe(true)
+  expect(run.calls.slice(-2)).toEqual([
+    'deploy --config wrangler.assets.jsonc',
     'deploy',
   ])
   expect(run.asked.length).toBeGreaterThan(10)
