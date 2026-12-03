@@ -284,6 +284,18 @@ window.slidePage = {
     for (const bind of bindings) bind(region)
   },
 }
+function pointLanguageLink(link, url) {
+  const lang = link.getAttribute('hreflang')
+  // Under /link/ the whole query is the link's own, `lang` included, so
+  // the switch goes through /link, which keeps the choice and comes back.
+  if (url.pathname.startsWith('/link/')) {
+    const to = url.pathname + url.search
+    link.href = `/link?${new URLSearchParams({ to, lang })}`
+    return
+  }
+  url.searchParams.set('lang', lang)
+  link.href = url.pathname + url.search
+}
 // The language switcher in the footer stays through a move between pages,
 // so it is pointed at the page now on screen when it is used. Without
 // scripts its links already name the page they were drawn for.
@@ -297,17 +309,7 @@ document.addEventListener(
       link.closest('[data-language-links]')
     )
       return
-    const url = new URL(location.href)
-    const lang = link.getAttribute('hreflang')
-    // Under /link/ the whole query is the link's own, `lang` included, so
-    // the switch goes through /link, which keeps the choice and comes back.
-    if (url.pathname.startsWith('/link/')) {
-      const to = url.pathname + url.search
-      link.href = `/link?${new URLSearchParams({ to, lang })}`
-      return
-    }
-    url.searchParams.set('lang', lang)
-    link.href = url.pathname + url.search
+    pointLanguageLink(link, new URL(location.href))
   },
   true,
 )
@@ -601,6 +603,9 @@ addEventListener('message', (event) => {
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
+  const current = new URL(path + location.search, location.href)
+  for (const link of document.querySelectorAll('.site-footer a[hreflang]'))
+    pointLanguageLink(link, current)
   // Some browsers refuse when slides turn pages faster than they allow.
   try {
     history.replaceState(history.state, '', path + location.search)
