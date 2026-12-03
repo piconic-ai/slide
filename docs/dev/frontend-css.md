@@ -2,6 +2,9 @@
 
 **サービス UI の静的なスタイルはビルド時にファイルにし、初回 HTML の head から直接読み込む。** TS にトークンや UnoCSS のルールを書いてよい。ブラウザーがその TS を実行したり、Worker が要求ごとに大きな CSS 文字列を HTML に展開したりする必要はない。
 
+
+共通 CSS は Vite の CSS パーサーで空白と通常のコメントを取り除いてから、その内容のハッシュで配信する。検証用の全画面ビルドでは、同じ規則の gzip サイズが 24,036 バイトから 15,640 バイトに減った。ブラウザーで観測する転送量は、HTTP の圧縮とキャッシュ状態にも依存する。
+
 ## どこを変えるか
 
 CSS 設計の基準は [origin/main の cc30a3bf](https://github.com/piconic-ai/slide/tree/cc30a3bf0e221f2dbf6ae0511624c3901bb1085f)。トップのカード表紙と作者の間を 8px 空ける [#816](https://github.com/piconic-ai/slide/pull/816) を移行後にも保つ。
