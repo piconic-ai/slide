@@ -319,6 +319,13 @@ export const viewerStyle = html`<style>
     font-weight: 600;
     text-decoration: underline;
   }
+  .viewer-lists-anchor {
+    display: block;
+    grid-area: cites;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
   [data-reader-lists]:empty {
     display: none;
   }
@@ -489,6 +496,10 @@ export const viewerStyle = html`<style>
      * No side: the same left column, with the author under the title. The
      * title row spans both columns, so the actions sit at the right edge.
      */
+    .viewer-layout[data-side='false'] .viewer-lists-anchor {
+      grid-area: author;
+      align-self: end;
+    }
     .viewer-layout[data-side='false'] {
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
       grid-template-areas:
