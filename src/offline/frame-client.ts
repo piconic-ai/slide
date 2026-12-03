@@ -61,8 +61,20 @@ function keep(
     worker.addEventListener('statechange', changed)
     channel.port1.onmessageerror = stop
     channel.port1.onmessage = (event: MessageEvent) => {
-      const result = event.data as { failed?: unknown; kept?: unknown } | null
-      finish(result?.failed === 0 && result.kept === urls.length)
+      const result = event.data as {
+        failed?: unknown
+        kept?: unknown
+        notFound?: unknown
+      } | null
+      const absent = result?.notFound ?? 0
+      finish(
+        result?.failed === 0 &&
+          typeof absent === 'number' &&
+          Number.isSafeInteger(absent) &&
+          absent >= 0 &&
+          absent <= urls.length &&
+          result.kept === urls.length - absent,
+      )
     }
     try {
       worker.postMessage({ type: KEEP_MESSAGE, urls }, [channel.port2])

@@ -131,3 +131,59 @@ test.each(['pagehide', 'redundant'])(
     port.close()
   },
 )
+
+test('F37-AC17: Given no service worker support, When a frame is asked to store its version, Then no batch is sent', async () => {
+  vi.stubGlobal('navigator', {})
+  expect(await startFrame()).toBe('unsupported')
+  expect(worker.postMessage).not.toHaveBeenCalled()
+})
+
+test('F37-AC17: Given registration never becomes ready, When the frame gives up waiting for activation, Then no save is reported', async () => {
+  vi.stubGlobal('navigator', {
+    serviceWorker: { register: async () => {}, ready: new Promise(() => {}) },
+  })
+  const result = startFrame()
+  await vi.advanceTimersByTimeAsync(15_000)
+  expect(await result).toBe('unsupported')
+  expect(worker.postMessage).not.toHaveBeenCalled()
+})
+
+test('F37-AC17: Given a worker that refuses the message, When the frame requests a write, Then the version is unsupported', async () => {
+  worker.postMessage.mockImplementationOnce(() => {
+    throw new DOMException('The worker stopped', 'InvalidStateError')
+  })
+  expect(await startFrame()).toBe('unsupported')
+})
+
+test('F37-AC17: Given a successful acknowledgement, When the top page is missing from the cache, Then the frame does not report a saved version', async () => {
+  const result = startFrame()
+  await vi.advanceTimersByTimeAsync(0)
+  const port = worker.postMessage.mock.calls[0]![1][0]!
+  port.postMessage({ kept: 2, failed: 0 })
+  expect(await result).toBe('unsupported')
+  port.close()
+})
+
+test('F37-AC1: Given a stored page and a missing subresource, When the worker reports its 404, Then the page can still be reopened', async () => {
+  top = new Response('', { headers: { [STORED_AT_HEADER]: '1000' } })
+  const result = startFrame()
+  await vi.advanceTimersByTimeAsync(0)
+  const [request, ports] = worker.postMessage.mock.calls[0]!
+  expect(request).toMatchObject({ urls: [image] })
+  ports[0]!.postMessage({ kept: 0, failed: 0, notFound: 1 })
+  expect(await result).toBe('stored')
+  ports[0]!.close()
+})
+
+test.each([-1, 1.5, 3, '1'])(
+  'F37-AC17: Given an invalid number of 404 responses (%s), When the worker acknowledges a batch, Then it cannot confirm the version',
+  async (notFound) => {
+    const result = startFrame()
+    await vi.advanceTimersByTimeAsync(0)
+    top = new Response('', { headers: { [STORED_AT_HEADER]: '1000' } })
+    const port = worker.postMessage.mock.calls[0]![1][0]!
+    port.postMessage({ kept: 2 - Number(notFound), failed: 0, notFound })
+    expect(await result).toBe('unsupported')
+    port.close()
+  },
+)
