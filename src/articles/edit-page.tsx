@@ -33,7 +33,7 @@ export type EditView = Readonly<{
   notice: EditNotice | null
 }>
 
-/** The page title of the editing page, for renderPage. */
+/** The page title of the editing page. */
 export const editTitle = (lang: Lang) => text[lang].title
 
 const numbers = new Intl.NumberFormat('en-US')

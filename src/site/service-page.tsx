@@ -11,7 +11,8 @@ import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
-import { pageScripts, type PageWidth } from './shell'
+import type { PageWidth } from './shell'
+import { PageScripts } from './page-scripts'
 
 type PageContent = JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
 
@@ -47,7 +48,7 @@ export async function servicePage(
           {options.fullNavigation ? (
             <script src="/share.js" defer></script>
           ) : (
-            pageScripts
+            <PageScripts />
           )}
         </head>
         <body>

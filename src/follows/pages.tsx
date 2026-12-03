@@ -3,7 +3,6 @@ import {
   RelationshipForm,
   RelationshipSignIn,
 } from '../site/relationship-pages'
-import { html } from 'hono/html'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'

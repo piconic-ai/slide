@@ -1,6 +1,6 @@
 // The client of every service page: moves between pages inside the frame.
 // Built with the components (vite.config.ts) as /components/assets/router.js,
-// loaded by pageScripts after /share.js. See docs/dev/f03-sharing.md,
+// loaded by PageScripts after /share.js. See docs/dev/f03-sharing.md,
 // "画面の移り方".
 import { startRouter } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'

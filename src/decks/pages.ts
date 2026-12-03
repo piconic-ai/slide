@@ -1,13 +1,5 @@
-import type { Context } from 'hono'
-import { html } from 'hono/html'
-import { pageShell, type PageWidth } from '../site/shell'
 import { messages, type Lang } from '../site/i18n'
-import { langOf } from '../site/lang'
 import { loginContent, missingDeckContent } from './access-content'
-import type { JSXNode } from 'hono/jsx'
-import type { HtmlEscapedString } from 'hono/utils/html'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 
 // Owner pages render only service markup and the service's own scripts;
 // uploaded HTML is never served here.
@@ -37,25 +29,6 @@ export const homePagePolicy = (contentBase: URL | null) =>
  */
 export const topPagePolicy = (contentBase: URL | null, origin: string) =>
   `${homePagePolicy(contentBase).replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")}; frame-src ${origin}/embed/`
-
-export function renderPage<E extends { Bindings: Env }>(
-  c: Context<E>,
-  title: string,
-  body: Html | JSXNode,
-  status: 200 | 400 | 401 | 404 | 409 | 413 | 429 | 503 = 200,
-  /** Profile covers need the same img hosts as the top page. */
-  policy: string = PAGE_POLICY,
-  width: PageWidth = 'wide',
-) {
-  const lang = langOf(c)
-  c.header('Content-Security-Policy', policy)
-  c.header('Cache-Control', 'no-store')
-  c.header('Referrer-Policy', 'no-referrer')
-  return c.html(
-    pageShell({ lang, title, body, width, url: new URL(c.req.url) }),
-    status,
-  )
-}
 
 const accountText = messages({
   ja: {
@@ -90,7 +63,7 @@ const accountText = messages({
   },
 })
 
-/** Page titles of the account pages, for renderPage. */
+/** Page titles of the account pages. */
 export const accountTitles = (lang: Lang) => accountText[lang]
 
 /**
@@ -120,7 +93,7 @@ const deckText = messages({
   },
 })
 
-/** Page titles of the deck pages, for renderPage. */
+/** Page titles of the deck pages. */
 export const deckTitles = (lang: Lang) => deckText[lang]
 
 export const notFoundBody = (lang: Lang) => missingDeckContent(deckText[lang])
