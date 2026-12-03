@@ -329,8 +329,8 @@ test('F27-AC44: Given a deck with a link, When the author adds the same address 
   )
   expect((await rows()).map((row) => row.title)).toEqual(['The recording'])
   const page = await text(get('/my/slides/talk?links=duplicate', owner))
-  expect(page).toContain(
-    '<p class="notice-danger" role="alert"> すでに足してあります。 </p>',
+  expect(page).toMatch(
+    /<p class="notice-danger" role="alert">\s*すでに足してあります。\s*<\/p>/,
   )
   expect(
     await text(get('/my/slides/talk?links=duplicate&lang=en', owner)),
