@@ -91,7 +91,7 @@ export async function showViewerPreview(
   const slug = deckSlugSchema.parse(deck.slug)
   if (!base || !handle.success) {
     c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
-    return c.html(unavailablePage(lang, new URL(c.req.url)), 404)
+    return c.html(unavailablePage(c), 404)
   }
   const { version, public: isPublic } = await versionOf(
     c.env.DB,

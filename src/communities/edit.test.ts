@@ -205,8 +205,18 @@ describe('the editing page', () => {
     expect(await (await request('/@kanagawapm/edit')).text()).toContain(
       'href="/help/community/community-admins"',
     )
-    expect((await request('/@kanagawapm/edit', {}, bob)).status).toBe(404)
-    expect((await request('/@kanagawapm/edit', {}, '')).status).toBe(404)
+    for (const reader of [bob, '']) {
+      const denied = await request('/@kanagawapm/edit?lang=en', {}, reader)
+      expect(denied.status).toBe(404)
+      expect(denied.headers.get('X-Robots-Tag')).toBe('noindex')
+      expect(denied.headers.get('Content-Security-Policy')).toContain(
+        "style-src 'self'",
+      )
+      const body = await denied.text()
+      expect(body).toContain('<h1>These slides are not available</h1>')
+      expect(body).toContain('data-service-stylesheet')
+      expect(body).not.toMatch(/<style\b|Kanagawa\.pm|name="description"/)
+    }
     expect(await flat(await request('/@kanagawapm', {}, bob))).not.toContain(
       'コミュニティを編集',
     )
