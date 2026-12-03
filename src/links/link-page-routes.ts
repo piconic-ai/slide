@@ -1,3 +1,4 @@
+import { componentContent } from '../site/component-content-routes'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
@@ -129,30 +130,32 @@ async function shownPage(
   }
   return show(c, target, {
     title: linkPageTitle(read.event),
-    body: linkPageBody(
-      {
-        ...read,
-        path: PREFIX + target.rest,
-        talks: [...talks.values()],
-        externalTalks: externalTalks
-          .filter((talk) => !talk.linkedDeckId)
-          .map((talk) => ({
-            ...talk,
-            managedCommunityId: managed.has(talk.communityId)
-              ? talk.communityId
-              : null,
-          })),
-        addTo,
-        community: community
-          ? {
-              ...community,
-              href: communityHref(community.handle),
-              cover: communityCoverOf(community),
-            }
-          : null,
-        contentBase,
-      },
-      lang,
+    body: componentContent(c, () =>
+      linkPageBody(
+        {
+          ...read,
+          path: PREFIX + target.rest,
+          talks: [...talks.values()],
+          externalTalks: externalTalks
+            .filter((talk) => !talk.linkedDeckId)
+            .map((talk) => ({
+              ...talk,
+              managedCommunityId: managed.has(talk.communityId)
+                ? talk.communityId
+                : null,
+            })),
+          addTo,
+          community: community
+            ? {
+                ...community,
+                href: communityHref(community.handle),
+                cover: communityCoverOf(community),
+              }
+            : null,
+          contentBase,
+        },
+        lang,
+      ),
     ),
     status: 200,
     policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}`,
