@@ -1695,7 +1695,13 @@ test('F03-AC12: Given the viewer, When the reader presses “share”, Then the 
       await summary.getAttribute('aria-expanded'),
       await items.isVisible(),
     ]
-    expect(await state()).toEqual(['false', false])
+    expect(
+      await menu.evaluate((details) => (details as HTMLDetailsElement).open),
+    ).toBe(false)
+    expect(await items.isVisible()).toBe(false)
+    expect([null, 'false']).toContain(
+      await summary.getAttribute('aria-expanded'),
+    )
 
     await summary.click()
     await expect.poll(state).toEqual(['true', true])
