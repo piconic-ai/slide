@@ -161,7 +161,7 @@ test('F03-AC29: Given the author’s own page for the slides, When the actions a
   const actions = actionsOf({ editPath: '/my/slides/talk' })
   const edit = actions.indexOf('>編集する</a')
   expect(edit).toBeGreaterThan(-1)
-  expect(edit).toBeLessThan(actions.indexOf('data-fullscreen'))
+  expect(edit).toBeLessThan(actions.indexOf('data-viewer-fullscreen'))
   expect(edit).toBeLessThan(actions.indexOf('共有</summary>'))
 })
 
@@ -179,9 +179,9 @@ test.each(['none', 'can-follow', 'following', 'muted'] as const)(
   (controls) => {
     const actions = actionsOf({ controls, editPath: null })
     expect(actions).not.toContain('編集する')
-    expect(actions.match(/<button\b[^>]*data-fullscreen="deck"/g)).toHaveLength(
-      1,
-    )
+    expect(
+      actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
+    ).toHaveLength(1)
     expect(actions.match(/<summary\b/g)).toHaveLength(2)
   },
 )

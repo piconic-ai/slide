@@ -14,7 +14,7 @@ import { langOf } from '../site/lang'
 import { SERVICE_PAGE_POLICY } from '../site/shell'
 import { embedCodeOf } from '../embed/code'
 import { deckCover } from '../site/deck-card'
-import { oembedLink } from '../embed/pages'
+import { oembedUrl } from '../embed/oembed'
 import {
   viewerActions,
   viewerMuteLabels,
@@ -130,21 +130,18 @@ const articlePreviewBand = (
     revision: number | null
   }>,
   lang: Lang,
-) =>
-  html`<div class="viewer-notice" role="status" data-article-preview>
-    <p>${text[lang].articlePreview}</p>
-    <form method="post" action="${preview.action}">
-      <input type="hidden" name="body" value="${preview.body}" />
-      <input
-        type="hidden"
-        name="revision"
-        value="${preview.revision === null ? '' : String(preview.revision)}"
-      />
+) => (
+  <div class="viewer-notice" role="status" data-article-preview="">
+    <p>{text[lang].articlePreview}</p>
+    <form method="post" action={preview.action}>
+      <input type="hidden" name="body" value={preview.body} />
+      <input type="hidden" name="revision" value={preview.revision ?? ''} />
       <button class="button-primary" type="submit" name="action" value="write">
-        ${text[lang].backToEditing}
+        {text[lang].backToEditing}
       </button>
     </form>
-  </div>`
+  </div>
+)
 
 /** What the author is told above slides readers cannot see. */
 export type PreviewNotice = Readonly<{
@@ -233,8 +230,9 @@ export const followedLinkPage = (nonce: string) =>
  * title and description, as its author gave them in the deck, and an image:
  * its cover, or the page the URL names.
  */
-const linkPreview = (
+const viewerHead = (
   name: string,
+  deckUrl: string,
   view: Readonly<{
     description: string | null
     shareUrl: string
@@ -255,6 +253,12 @@ const linkPreview = (
         <meta property="og:description" content={view.description} />
       </>
     )}
+    <link
+      rel="alternate"
+      type="application/json+oembed"
+      href={oembedUrl(deckUrl)}
+      title={name}
+    />
   </>
 )
 
@@ -335,7 +339,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
           <button
             type="button"
             class="fullscreen-exit"
-            data-fullscreen-exit=""
+            data-viewer-fullscreen-exit=""
             hidden
           >
             {text[lang].exitFullscreen}
@@ -509,7 +513,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     'wide',
     {
       pageClass: 'viewer',
-      head: html`${linkPreview(name, view)} ${oembedLink(deckUrl, name)}`,
+      head: viewerHead(name, deckUrl, view),
     },
   )
 }
