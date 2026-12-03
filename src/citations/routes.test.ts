@@ -1,3 +1,4 @@
+import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -89,7 +90,7 @@ test('F24-AC18: Given public slides cite the author’s slides, When the author 
     expect(page).not.toContain('Slides citing these slides')
     expect(page).not.toContain('/@reader/reply')
   }
-  const viewer = await (await open('/@owner/talk')).text()
+  const viewer = await viewerOf('/@owner/talk')
   expect(cardLinks(viewer)).toContain('/@reader/reply')
 })
 
@@ -100,7 +101,9 @@ const listOf = (page: string, name: 'cites' | 'cited-by') =>
   ).exec(page)?.[1] ?? null
 
 const viewerOf = async (path: string, cookie = '', lang = 'ja') =>
-  (await open(path, cookie, lang)).text()
+  followViewerLists(await (await open(path, cookie, lang)).text(), (url) =>
+    open(url, cookie, lang),
+  )
 
 const point = (deck: string, deploymentId: string | null) =>
   orm
@@ -321,8 +324,9 @@ test('F24-AC14, F03-AC45: Given decks on both sides of the citations, When the v
     ),
   )
   expect(page).not.toContain('data-mini')
-  expect(page.match(/<img\s[^>]*data-cover/g)).toHaveLength(2)
-  expect(page).toContain(`src="https://d-${reply}.content.example/og.png"`)
+  const lists = await followViewerLists(page, open)
+  expect(lists.match(/<img\s[^>]*data-cover/g)).toHaveLength(2)
+  expect(lists).toContain(`src="https://d-${reply}.content.example/og.png"`)
   const policy = response.headers.get('Content-Security-Policy') ?? ''
   expect(policy).toContain(
     `frame-src https://d-${talk}.content.example 'self';`,
@@ -393,6 +397,37 @@ test.each([
       expect(response.headers.get('location')).toBeNull()
     }
     expect((await open('/my/slides/talk', owner)).status).toBe(200)
-    expect(await viewerOf('/my/slides/talk', owner)).not.toContain('/reactions')
+    expect(await (await open('/my/slides/talk', owner)).text()).not.toContain(
+      '/reactions',
+    )
   },
 )
+
+test('Given a viewer already open, its list URL follows the current public pointer and owner-only versions stay private', async () => {
+  const path = '/api/viewer-lists/owner/talk?version=' + talk
+  const preview = path + '&preview=1'
+  await cite(reply, 'talk', 0)
+  const initial = await (await open('/@owner/talk')).text()
+  expect(initial).not.toContain('/@reader/reply')
+  expect(await followViewerLists(initial, open)).toContain('/@reader/reply')
+  await point('talk', null)
+  expect((await open(path)).status).toBe(404)
+  expect((await open(path, owner)).status).toBe(404)
+  expect((await open(preview)).status).toBe(404)
+  expect((await open(preview, owner)).status).toBe(200)
+  expect(
+    (await open(preview.replace('owner/talk', 'reader/talk'), owner)).status,
+  ).toBe(404)
+  const newer = await seedDeployment(db, 'talk')
+  await point('talk', newer)
+  expect((await open(path)).status).toBe(404)
+  const current = path.replace(talk, newer)
+  expect((await open(current)).status).toBe(200)
+  await applyOperatorCommand(db, {
+    deckId: 'talk',
+    command: { kind: 'hide', reason: 'phishing', operator: 'op' },
+    now: 8,
+  })
+  expect((await open(current)).status).toBe(404)
+  expect((await open(preview, owner)).status).toBe(404)
+})
