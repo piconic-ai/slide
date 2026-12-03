@@ -35,22 +35,20 @@ test('Given the upload receipt page in English, When opened, Then the page and i
   )
   const page = await response.text()
   expect(page).toContain('<html lang="en">')
-  expect(page).toContain('<title>slide.community upload receipt</title>')
+  expect(page).toContain('<title>Upload receipt - slide.community</title>')
   expect(japaneseOutside(page)).toEqual([])
-  // Script text is skipped by japaneseOutside; its messages are checked here.
-  const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? ''
-  expect(script).toContain('"checking":"Checking…"')
-  expect(script).not.toMatch(
-    /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
-  )
+  expect(page).toContain('Load the private receipt JSON')
+  expect(page).toMatch(/bf-s="UploadReceipt_/)
+  expect(page).toContain('data-service-stylesheet')
 })
 
-test('Given the upload receipt page in Japanese, When opened, Then its script messages are Japanese', async () => {
+test('Given the upload receipt page in Japanese, When opened, Then it shows the Japanese prompt and requested deployment', async () => {
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/uploads/x`), env)
   ).text()
-  expect(page).toContain('<title>slide.community アップロード受領票</title>')
-  expect(page).toContain('"checking":"確認しています…"')
+  expect(page).toContain('<title>アップロード受領票 - slide.community</title>')
+  expect(page).toContain('非公開の受領票 JSON を読み込む')
+  expect(page).toMatch(/id="deployment"[^>]*value="x"/)
 })
 
 test.each([
