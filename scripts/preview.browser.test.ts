@@ -156,6 +156,15 @@ test('preview runs inline slides while blocking resource requests and parent acc
         .evaluate((button) => getComputedStyle(button).color),
     ).toBe('rgb(1, 2, 3)')
     expect(await page.locator('body').getAttribute('data-touched')).toBeNull()
+    await page.locator('#credential').fill('')
+    expect(await page.locator('#slide-preview').isHidden()).toBe(true)
+    expect(
+      await page.locator('#slide-preview').getAttribute('srcdoc'),
+    ).toBeNull()
+    await page.locator('#preview').click()
+    expect(await page.locator('#result').textContent()).toContain(
+      'Enter the deployment ID',
+    )
     expect(requests).toEqual([])
   } finally {
     await browser.close()
