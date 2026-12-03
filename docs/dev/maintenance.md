@@ -79,7 +79,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 | ページ | 置き場 |
 | --- | --- |
-| `/terms`、`/privacy`、`/privacy/external`、`/contact` | `src/site/legal-pages.ts`(作業 T) |
+| `/terms`、`/privacy`、`/privacy/external`、`/contact` | `src/site/legal-pages.tsx`(作業 T) |
 | `/help` と、ヘルプのすべてのページ(`/help/bot`、`/help/<狙い>`、`/help/<狙い>/<記事>`、`/help?q=<語>`) | `src/help/routes.ts`(作業 H1)。`app.route('/', helpRoutes)` が `maintenance` より前にある |
 | `/robots.txt` | `src/site/middleware.ts` |
 | 静的なファイル(`/styles.css`、`/favicon.svg`、`/contact` の元など) | Static Assets。Worker の前に答える |

@@ -19,12 +19,8 @@ import { contentApp } from '../preview/content-routes'
 import { deckUploadsApi, uploadsApi } from '../uploads/api'
 import { uploadReceiptPage } from '../uploads/status-page'
 import { helpRoutes } from '../help/routes'
-import {
-  LEGAL_PAGE_POLICY,
-  legalKinds,
-  legalPage,
-  legalPath,
-} from '../site/legal-pages'
+import { LEGAL_PAGE_POLICY, legalPage, contactPage } from '../site/legal-pages'
+import { legalKinds, legalPath } from '../site/legal-paths'
 import {
   GOODBYE_PAGE_POLICY,
   GOODBYE_PATH,
@@ -153,7 +149,9 @@ for (const kind of legalKinds)
         : null
     if (article) recordFrom(c, { name: 'help_to_contact', article })
     return c.html(
-      await legalPage(kind, langOf(c), new URL(c.req.url), c.env.ASSETS),
+      kind === 'contact'
+        ? await contactPage(c)
+        : await legalPage(c, kind, c.env.ASSETS),
       200,
       {
         'Content-Security-Policy': LEGAL_PAGE_POLICY,

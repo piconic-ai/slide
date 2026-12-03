@@ -1,7 +1,7 @@
 import { html } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { HELP_PATH } from '../help/paths'
-import { legalPath } from '../site/legal-pages'
+import { legalPath } from '../site/legal-paths'
 import { messages, type Lang } from '../site/i18n'
 import { pageShell } from '../site/shell'
 import { formatJst, formatUtc, reasonSentence } from './maintenance-text'

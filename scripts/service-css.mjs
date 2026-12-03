@@ -16,6 +16,7 @@ const inputs = [
   'src/articles/editor.css',
   'src/site/account-picker.css',
   'src/auth/login.css',
+  'src/help/help.css',
   'src/operator/operator.css',
   'uno.config.ts',
 ]
@@ -44,6 +45,7 @@ export async function writeServiceCss(root, server) {
     { articleStyle },
     editor,
     login,
+    help,
     picker,
     utilities,
   ] = await Promise.all([
@@ -55,6 +57,7 @@ export async function writeServiceCss(root, server) {
     server.ssrLoadModule('/src/articles/article-style.ts'),
     readFile(resolve(root, 'src/articles/editor.css'), 'utf8'),
     readFile(resolve(root, 'src/auth/login.css'), 'utf8'),
+    readFile(resolve(root, 'src/help/help.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
@@ -76,6 +79,7 @@ export async function writeServiceCss(root, server) {
     cssText(await articleStyle),
     editor,
     login,
+    help,
     picker,
     utilities,
   ].join('\n')

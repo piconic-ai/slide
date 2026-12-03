@@ -321,18 +321,24 @@ test('F03-AC73: Given a page that allows no form, When the reader moves to a pag
   })
 }, 60000)
 
-test('F03-AC73: Given a page with forms, When the reader moves to a page that allows no form, Then it is moved in the frame', async () => {
-  await newReaderSession()
-  await withPage(ownerSession, async (page) => {
-    await page.goto(`${TEST_ORIGIN}/mutes/new?handle=reader`)
-    await page.locator('main form').first().waitFor()
-    await waitForHeader(page)
-    await mark(page)
-    await follow(page, '.site-footer a[href="/terms"]')
-    await expect.poll(() => path(page), SETTLE).toBe('/terms')
-    expect((await kept(page)).document).toBe(true)
-  })
-}, 30000)
+test.each(['/help?q=zip', '/mutes/new?handle=reader'])(
+  'F03-AC73: Given a form at %s, when moving to the terms, then compatible stylesheets keep the document',
+  async (from) => {
+    await newReaderSession()
+    await withPage(ownerSession, async (page) => {
+      await page.goto(TEST_ORIGIN + from)
+      await page.locator('main form').first().waitFor()
+      await waitForHeader(page)
+      const sameSheet = await sharesStylesheet(page, '/terms')
+      if (from.startsWith('/help')) expect(sameSheet).toBe(true)
+      await mark(page)
+      await follow(page, '.site-footer a[href="/terms"]')
+      await expect.poll(() => path(page), SETTLE).toBe('/terms')
+      expect((await kept(page)).document).toBe(sameSheet)
+    })
+  },
+  30000,
+)
 
 test('F03-AC71: Given the viewer of slides that send their own frame to the origin of another deck, When they do, Then the policy refuses it before a request is made', async () => {
   await withPage(ownerSession, async (page) => {
@@ -697,13 +703,15 @@ test('F03-AC67: Given a move from the help to a page, When the page has come, Th
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help`)
     await mark(page)
-    const styles = () => page.locator('main style').count()
-    expect(await styles()).toBeGreaterThan(0)
+    const sheet = page.locator('link[data-service-stylesheet]')
+    const href = await sheet.getAttribute('href')
+    expect(href).toMatch(/\.css$/)
+    expect(await page.locator('main style').count()).toBe(0)
     await follow(page, '.site-footer a[href="/terms"]')
     await expect.poll(() => path(page), SETTLE).toBe('/terms')
-    expect(
-      await page.locator('main style:has-text(".help-aims")').count(),
-    ).toBe(0)
+    expect(await sheet.getAttribute('href')).toBe(href)
+    expect((await kept(page)).document).toBe(true)
+    expect(await page.locator('main .help-aims, main style').count()).toBe(0)
   })
 }, 30000)
 
@@ -1001,15 +1009,14 @@ test.each(['/help', '/terms', '/contact'])(
   30000,
 )
 
-test('Given a document with an older service stylesheet, when following a link to a page without it, then the browser replaces the document', async () => {
+test('Given a document with an older service stylesheet, when following a link to a page with the new stylesheet, then the browser replaces the document', async () => {
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help`)
     await mark(page)
     await page.evaluate(() => {
-      const stylesheet = document.createElement('link')
-      stylesheet.dataset.serviceStylesheet = ''
-      stylesheet.href = '/components/assets/app.previous.css'
-      document.head.appendChild(stylesheet)
+      document.querySelector<HTMLLinkElement>(
+        'link[data-service-stylesheet]',
+      )!.href = '/components/assets/app.previous.css'
     })
     await follow(page, '.site-footer a[href="/terms"]')
     await page.waitForURL(`${TEST_ORIGIN}/terms`)

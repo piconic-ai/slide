@@ -2,7 +2,7 @@ import { html } from 'hono/html'
 import { accountDeletion, logoutForm } from '../decks/pages'
 import type { Suspension } from '../publication/suspension'
 import { messages, type Lang } from '../site/i18n'
-import { CONTACT_ADDRESS } from '../site/legal-pages'
+import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { pageShell, SHELL_SOURCES } from '../site/shell'
 import { frameHelpLink } from '../help/frame-links'
 

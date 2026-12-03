@@ -15,7 +15,7 @@
 | `src/legal/document.ts` | 純粋 | 文面の型。下書きかどうかの判定、決まっていない値の検出、本文の中のリンクの切り分け |
 | `src/legal/documents.ts` | 純粋 | 3 つの文面の一覧、URL、検索に載せてよい path |
 | `src/legal/document-pages.ts` | pages | 文面を 1 ページに描く。文面の中身は知らない |
-| `src/site/legal-pages.ts` | pages | 経路ごとに、描くページを選ぶ。お問い合わせ(`/contact`)もここ |
+| `src/site/legal-pages.tsx` | pages | 経路ごとに、描くページを選ぶ。お問い合わせ(`/contact`)もここ |
 | `src/site/indexing.ts` | 純粋 | 検索に載せる path の判定。文面の一覧から、施行日の入った文面の path を加える |
 | `src/site/footer.ts` | 純粋 | フッター(運営者の名前は出さない。F34-AC29) |
 | `src/legal/test-texts.ts` | テスト用 | 施行日の有無や決まっていない値を選べる、テスト用の文面 |

@@ -128,7 +128,7 @@ describe('what the help is, to search engines', () => {
       expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
       expect(response.headers.get('Link')).toBeNull()
       expect(await response.text()).toContain(
-        '<meta name="robots" content="noindex" />',
+        '<meta name="robots" content="noindex"/>',
       )
     },
   )
