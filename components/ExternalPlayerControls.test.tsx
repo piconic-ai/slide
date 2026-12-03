@@ -81,12 +81,20 @@ test('Given a provider player, When the reader asks for the simple view, Then th
 })
 
 test.each([
-  ['query', 'https://slides.example/deck?slide=3'],
-  ['hash', 'https://slides.example/deck#3'],
-  ['reveal', 'https://slides.example/deck#/2'],
+  [
+    'query',
+    'https://slides.example/deck?slide=3',
+    'https://slides.example/deck?slide=1',
+  ],
+  ['hash', 'https://slides.example/deck#3', 'https://slides.example/deck#1'],
+  [
+    'reveal',
+    'https://slides.example/deck#/2',
+    'https://slides.example/deck#/0',
+  ],
 ] as const)(
   'Given a %s page number, When the reader moves forward and back, Then the frame requests each page by URL and stops at the first',
-  (kind, third) => {
+  (kind, third, first) => {
     const { click, dispose, frame } = mountControls({
       playerUrl: null,
       number: { kind, page: 2 },
@@ -96,7 +104,7 @@ test.each([
       expect(frame.src).toBe(third)
       click('previous')
       click('previous')
-      const first = frame.src
+      expect(frame.src).toBe(first)
       click('previous')
       expect(frame.src).toBe(first)
     } finally {

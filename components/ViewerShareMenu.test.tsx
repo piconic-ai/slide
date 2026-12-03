@@ -33,7 +33,9 @@ function mountMenu(options: {
   vi.stubGlobal('window', {
     addEventListener: (type: string, listener: EventListener) =>
       listeners.set(type, listener),
-    removeEventListener: (type: string) => listeners.delete(type),
+    removeEventListener: (type: string, listener: EventListener) => {
+      if (listeners.get(type) === listener) listeners.delete(type)
+    },
   })
   const writeText = vi.fn<(value: string) => Promise<void>>()
   vi.stubGlobal('navigator', {
