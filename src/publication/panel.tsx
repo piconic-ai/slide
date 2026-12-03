@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { dayFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckPublication } from './state'
@@ -114,26 +114,26 @@ const resultClass = (result: ResultMessage) =>
 
 function takedownNotice(t: PanelText, takedown: Takedown, lang: Lang) {
   const at = new Date(takedown.hiddenAt * 1000)
-  return html`<div class="notice-danger" role="alert">
-    <p>
-      <strong class="status-chip status-hidden">${t.takedown.title}</strong>
-    </p>
-    <p>${t.takedown.body}</p>
-    ${frameHelpLink('deck-hidden', lang)}
-    <p>${t.takedown.reason}: ${takedown.reason}</p>
-    <p>
-      ${t.takedown.at}:
-      <time datetime="${at.toISOString()}">${dayFormats[lang].format(at)}</time>
-    </p>
-  </div>`
+  return (
+    <div class="notice-danger" role="alert">
+      <p>
+        <strong class="status-chip status-hidden">{t.takedown.title}</strong>
+      </p>
+      <p>{t.takedown.body}</p>
+      {frameHelpLink('deck-hidden', lang)}
+      <p>
+        {t.takedown.reason}: {takedown.reason}
+      </p>
+      <p>
+        {t.takedown.at}:
+        <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+      </p>
+    </div>
+  )
 }
 
 export function hiddenRevision(deck: DeckPublication) {
-  return html`<input
-    type="hidden"
-    name="expectedRevision"
-    value="${deck.revision}"
-  />`
+  return <input type="hidden" name="expectedRevision" value={deck.revision} />
 }
 
 /**
@@ -144,21 +144,28 @@ export function hiddenRevision(deck: DeckPublication) {
  */
 export function publicationNotices(view: PanelView, lang: Lang) {
   const t = panelText[lang]
-  return html`${
-    view.result
-      ? html`<p class="${resultClass(view.result)}" role="status">
-          ${t.results[view.result]}
-        </p>`
-      : ''
-  }
-  ${view.takedown ? takedownNotice(t, view.takedown, lang) : ''}
-  ${
-    view.delivery
-      ? ''
-      : html`<p class="notice-warning" role="note">${t.noDelivery}</p>`
-  }`
+  return (
+    <>
+      {view.result ? (
+        <p class={resultClass(view.result)} role="status">
+          {t.results[view.result]}
+        </p>
+      ) : null}
+      {view.takedown ? takedownNotice(t, view.takedown, lang) : null}
+      {view.delivery ? (
+        ''
+      ) : (
+        <p class="notice-warning" role="note">
+          {t.noDelivery}
+        </p>
+      )}
+    </>
+  )
 }
 
 /** A link to the viewer, styled as a button. */
-export const viewerLink = (href: string, label: string) =>
-  html`<a class="button-secondary" href="${href}">${label}</a>`
+export const viewerLink = (href: string, label: string) => (
+  <a class="button-secondary" href={href}>
+    {label}
+  </a>
+)

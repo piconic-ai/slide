@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import {
   linkLabelOf,
   MAX_LINKS,
@@ -104,11 +104,11 @@ export const linkPlacesOf = (
 
 /** Under a link that is listed somewhere, where. */
 const placeOf = (place: LinkPlace | undefined, lang: Lang) =>
-  place
-    ? html`<span class="link-row-place"
-        >${text[lang].placedIn(place.community)}</span
-      >`
-    : ''
+  place ? (
+    <span class="link-row-place">{text[lang].placedIn(place.community)}</span>
+  ) : (
+    ''
+  )
 
 /**
  * Where the editing page of one slide lists its related links, and the form
@@ -127,87 +127,82 @@ export const linksFrame = (
   lang: Lang,
 ) => {
   const t = text[lang]
-  return html`<section
-    class="panel panel-with-help"
-    data-deck-frame="links"
-    id="links"
-  >
-    <h2>${t.heading}</h2>
-    ${frameHelpMark('deck-links', lang)}
-    <p class="field-note">${t.note}</p>
-    ${
-      view.links.length
-        ? html`<ul class="link-rows">
-            ${view.links.map(
-              (link) =>
-                html`<li class="link-row">
-                  <span class="link-row-kind"
-                    >${linkIcon(link.kind)} ${kindNames[lang][link.kind]}</span
-                  >
-                  <span class="link-row-body">
-                    <span class="link-row-title">${linkLabelOf(link)}</span>
-                    ${
-                      link.title === null
-                        ? ''
-                        : html`<span class="link-row-site"
-                            >${siteNameOf(link.href)}</span
-                          >`
-                    }
-                    ${placeOf(view.places?.get(link.id), lang)}
-                  </span>
-                  <form
-                    method="post"
-                    action="/my/slides/${view.slug}/links/${link.id}/delete"
-                  >
-                    <button
-                      class="button-secondary"
-                      type="submit"
-                      aria-label="${t.removeLabel(linkLabelOf(link))}"
-                    >
-                      ${t.remove}
-                    </button>
-                  </form>
-                </li>`,
-            )}
-          </ul>`
-        : ''
-    }
-    ${
-      view.notice
-        ? html`<p class="notice-danger" role="alert">
-            ${t.notices[view.notice]}
-          </p>`
-        : ''
-    }
-    <form
-      method="post"
-      action="/my/slides/${view.slug}/links"
-      class="link-form"
-    >
-      <div class="field">
-        <label for="link-url">${t.url}</label>
-        <input
-          class="text-input"
-          id="link-url"
-          name="url"
-          type="url"
-          required
-          placeholder="https://"
-          autocomplete="off"
-        />
-      </div>
-      <div class="field">
-        <label for="link-title">${t.title}</label>
-        <input
-          class="text-input"
-          id="link-title"
-          name="title"
-          autocomplete="off"
-          aria-describedby="link-title-note"
-        />
-        <p class="field-note" id="link-title-note">${t.titleNote}</p>
-      </div>
-      <button class="button-secondary" type="submit">${t.add}</button>
-    </form>
-  </section>`
+  return (
+    <section class="panel panel-with-help" data-deck-frame="links" id="links">
+      <h2>{t.heading}</h2>
+      {frameHelpMark('deck-links', lang)}
+      <p class="field-note">{t.note}</p>
+      {view.links.length ? (
+        <ul class="link-rows">
+          {view.links.map((link) => (
+            <li class="link-row">
+              <span class="link-row-kind">
+                {linkIcon(link.kind)} {kindNames[lang][link.kind]}
+              </span>
+              <span class="link-row-body">
+                <span class="link-row-title">{linkLabelOf(link)}</span>
+                {link.title === null ? (
+                  ''
+                ) : (
+                  <span class="link-row-site">{siteNameOf(link.href)}</span>
+                )}
+                {placeOf(view.places?.get(link.id), lang)}
+              </span>
+              <form
+                method="post"
+                action={`/my/slides/${view.slug}/links/${link.id}/delete`}
+              >
+                <button
+                  class="button-secondary"
+                  type="submit"
+                  aria-label={t.removeLabel(linkLabelOf(link))}
+                >
+                  {t.remove}
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {view.notice ? (
+        <p class="notice-danger" role="alert">
+          {t.notices[view.notice]}
+        </p>
+      ) : null}
+      <form
+        method="post"
+        action={`/my/slides/${view.slug}/links`}
+        class="link-form"
+      >
+        <div class="field">
+          <label for="link-url">{t.url}</label>
+          <input
+            class="text-input"
+            id="link-url"
+            name="url"
+            type="url"
+            required
+            placeholder="https://"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field">
+          <label for="link-title">{t.title}</label>
+          <input
+            class="text-input"
+            id="link-title"
+            name="title"
+            autocomplete="off"
+            aria-describedby="link-title-note"
+          />
+          <p class="field-note" id="link-title-note">
+            {t.titleNote}
+          </p>
+        </div>
+        <button class="button-secondary" type="submit">
+          {t.add}
+        </button>
+      </form>
+    </section>
+  )
 }

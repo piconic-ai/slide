@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { DeckEvent } from '../events/deck-event'
 import { linkPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
@@ -84,35 +84,32 @@ export const placedPagesOf = (
  */
 export const placedPagesFrame = (pages: readonly PlacedPage[], lang: Lang) => {
   const t = text[lang]
-  return html`<section
-    class="panel"
-    data-deck-frame="placed-pages"
-    id="placed-pages"
-  >
-    <h2>${t.heading}</h2>
-    ${
-      pages.length === 0
-        ? html`<p class="field-note">${t.none}</p>`
-        : html`<ul class="link-rows">
-              ${pages.map(
-                (page) =>
-                  html`<li class="link-row">
-                    <span class="link-row-body">
-                      <a class="link-row-title" href="${page.href}"
-                        >${page.heading}</a
-                      >
-                      ${
-                        page.community
-                          ? html`<span class="link-row-site"
-                              >${page.community}</span
-                            >`
-                          : ''
-                      }
-                    </span>
-                  </li>`,
-              )}
-            </ul>
-            <p class="field-note">${t.note}</p>`
-    }
-  </section>`
+  return (
+    <section class="panel" data-deck-frame="placed-pages" id="placed-pages">
+      <h2>{t.heading}</h2>
+      {pages.length === 0 ? (
+        <p class="field-note">{t.none}</p>
+      ) : (
+        <>
+          <ul class="link-rows">
+            {pages.map((page) => (
+              <li class="link-row">
+                <span class="link-row-body">
+                  <a class="link-row-title" href={page.href}>
+                    {page.heading}
+                  </a>
+                  {page.community ? (
+                    <span class="link-row-site">{page.community}</span>
+                  ) : (
+                    ''
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="field-note">{t.note}</p>
+        </>
+      )}
+    </section>
+  )
 }
