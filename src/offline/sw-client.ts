@@ -5,6 +5,7 @@
 import {
   isHandledRequest,
   KEEP_MESSAGE,
+  KEEP_URL_LIMIT,
   VERSION_CACHE,
   VERSION_WORKER_PATH,
   WORKER_ASSET_PATH,
@@ -49,8 +50,6 @@ const versionDeps = (event: Extendable): VersionWorkerDeps => ({
   waitUntil: (work) => event.waitUntil(work),
 })
 
-const URL_LIMIT = 2000
-
 /** The addresses of a keep message, or none when it is not one. */
 function urlsOf(data: unknown): string[] {
   if (typeof data !== 'object' || data === null) return []
@@ -58,7 +57,7 @@ function urlsOf(data: unknown): string[] {
   if (message.type !== KEEP_MESSAGE || !Array.isArray(message.urls)) return []
   return message.urls
     .filter((url): url is string => typeof url === 'string')
-    .slice(0, URL_LIMIT)
+    .slice(0, KEEP_URL_LIMIT)
 }
 
 function startVersionWorker() {

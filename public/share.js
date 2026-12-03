@@ -1047,6 +1047,8 @@ const newOfflineFrame = unseen()
 function bindOffline(root) {
   const frame = root.querySelector('iframe#deck[data-share]')
   if (!frame || !root.querySelector('[data-offline-shell]')) return
+  // Older viewer documents rely on this entry. The component starts new ones.
+  if (frame.closest('.stage')?.querySelector('[data-viewer-offline]')) return
   if (!newOfflineFrame(frame)) return
   import('/offline-client.js')
     .then((offline) => offline.startViewer(root))
