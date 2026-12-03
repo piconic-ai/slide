@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 import { unstable_readConfig } from 'wrangler'
 import { globSync } from 'node:fs'
+import { fixedServiceFiles } from './service-assets.mjs'
 
 test('F17-AC19: Given service assets, when their route is installed, only the public service host can reach the asset Worker', () => {
   const config = unstable_readConfig({ config: 'wrangler.assets.jsonc' })
@@ -10,6 +11,10 @@ test('F17-AC19: Given service assets, when their route is installed, only the pu
       pattern: 'slide.community/components/assets/*',
       zone_name: 'slide.community',
     },
+    ...fixedServiceFiles.map((file) => ({
+      pattern: 'slide.community/' + file,
+      zone_name: 'slide.community',
+    })),
   ])
   expect(config.workers_dev).toBe(false)
   expect(config.preview_urls).toBe(false)
@@ -25,7 +30,9 @@ test('Given the service asset package, when the files are staged, then every cli
   const stage = 'dist/service-assets'
   const files = globSync('**/*.{js,css}', { cwd: source }).sort()
   expect(files.length).toBeGreaterThan(1)
-  const staged = globSync('**/*.{js,css}', { cwd: stage }).sort()
+  const staged = globSync('components/assets/**/*.{js,css}', {
+    cwd: stage,
+  }).sort()
   expect(staged).toEqual(files.map((file) => 'components/assets/' + file))
   for (const file of files)
     expect(await readFile(stage + '/components/assets/' + file)).toEqual(
@@ -39,4 +46,21 @@ test('Given the service asset package, when the files are staged, then every cli
   expect(headers).toContain(
     href + '\n  Cache-Control: public, max-age=31536000, immutable',
   )
+})
+
+test('the direct root routes serve the same fixed files as the main app and revalidate on reuse', async () => {
+  const stage = 'dist/service-assets'
+  const headers = await readFile(stage + '/_headers', 'utf8')
+  const rootFiles = globSync('*', { cwd: stage, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== '_headers')
+    .map((entry) => entry.name)
+  expect(rootFiles.sort()).toEqual([...fixedServiceFiles].sort())
+  for (const file of rootFiles) {
+    expect(await readFile(stage + '/' + file)).toEqual(
+      await readFile('public/' + file),
+    )
+    expect(headers).toContain(
+      '/' + file + '\n  Cache-Control: public, max-age=0, must-revalidate',
+    )
+  }
 })

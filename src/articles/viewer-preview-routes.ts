@@ -1,3 +1,4 @@
+import { articleStyle } from './article-style'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
@@ -138,6 +139,7 @@ export async function showViewerPreview(
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
   return c.html(
     viewerPage(
+      c,
       {
         handle: handle.data,
         slug,
@@ -178,7 +180,6 @@ export async function showViewerPreview(
         },
       },
       lang,
-      new URL(c.req.url),
     ),
   )
 }
@@ -222,17 +223,20 @@ export async function renderArticlePane(
           contentBase: base,
         })
       : new Map()
-  return String(
-    viewerArticleSection(
-      {
-        html: renderArticle(parsed, {
-          origin: c.env.PUBLIC_ORIGIN,
-          embeds,
-          lang,
-        }),
-        status: 'published',
-      },
-      lang,
-    ),
+  return (
+    String(articleStyle) +
+    String(
+      viewerArticleSection(
+        {
+          html: renderArticle(parsed, {
+            origin: c.env.PUBLIC_ORIGIN,
+            embeds,
+            lang,
+          }),
+          status: 'published',
+        },
+        lang,
+      ),
+    )
   )
 }

@@ -7,6 +7,7 @@ import {
   webkit,
   type Browser,
   type Page,
+  type BrowserContextOptions,
   type Request as PlaywrightRequest,
 } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
@@ -103,8 +104,14 @@ async function forwarded(request: PlaywrightRequest) {
 }
 
 /** The viewer, answered by the Worker, in a window short enough to need scrolling. */
-async function openViewer(path = '/@owner/talk'): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1000, height: 500 } })
+async function openViewer(
+  path = '/@owner/talk',
+  options: BrowserContextOptions = {},
+): Promise<Page> {
+  const page = await browser.newPage({
+    viewport: { width: 1000, height: 500 },
+    ...options,
+  })
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -186,3 +193,42 @@ test('F26-AC17, F26-AC20: Given another author’s page 5 with a missing image, 
   expect(await page.title()).toContain('Open deck')
   await page.close()
 }, 30_000)
+
+test.each(['ja', 'en'])(
+  'Given a reader without scripts in %s, When opening a numbered viewer, Then the first document has the article, share metadata and viewer layout',
+  async (lang) => {
+    const page = await openViewer('/@owner/talk/3?lang=' + lang, {
+      javaScriptEnabled: false,
+    })
+    try {
+      expect(await page.locator('html').getAttribute('lang')).toBe(lang)
+      expect(
+        await page
+          .getByRole('heading', { name: 'Talk', exact: true })
+          .isVisible(),
+      ).toBe(true)
+      expect(
+        await page
+          .getByText('Paragraph 1 of the article.', { exact: true })
+          .isVisible(),
+      ).toBe(true)
+      const canonical = TEST_ORIGIN + '/@owner/talk/3'
+      expect(
+        await page.locator('link[rel=canonical]').getAttribute('href'),
+      ).toBe(canonical)
+      expect(
+        await page.locator('meta[property="og:url"]').getAttribute('content'),
+      ).toBe(canonical)
+      expect(
+        await page
+          .locator('.viewer-layout')
+          .evaluate((el) => getComputedStyle(el).display),
+      ).toBe('grid')
+      expect(await page.locator('#deck').getAttribute('src')).toBe(
+        deckOrigin + '/#3',
+      )
+    } finally {
+      await page.close()
+    }
+  },
+)

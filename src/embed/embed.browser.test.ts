@@ -579,6 +579,11 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
   )
   expect(saved.status).toBe(303)
   await withArticle('', async (page) => {
+    // A fast widget can finish before the viewer's deferred script.
+    await page.route('**/share.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      await route.fallback()
+    })
     await page.route(
       'https://platform.twitter.com/embed/Tweet.html?*',
       (route) =>

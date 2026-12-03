@@ -694,6 +694,7 @@ shareRoutes.get('*', async (c, next) => {
   recordReaderOpen(c, shared, viewer, preview !== null)
   return c.html(
     viewerPage(
+      c,
       {
         handle: path.handle,
         slug: path.slug,
@@ -727,7 +728,6 @@ shareRoutes.get('*', async (c, next) => {
         offline: offlineOf(preview, base),
       },
       lang,
-      url,
     ),
   )
 })
