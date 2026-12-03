@@ -190,7 +190,7 @@ describe('the editing page', () => {
     )
     expect(response.status).toBe(409)
     expect(await flat(response)).toContain(
-      'slide.community/@hono</a > がすでに使っています。',
+      'slide.community/@hono</a> がすでに使っています。',
     )
     expect(
       (await orm.select().from(communities).where(eq(communities.id, ID)).get())

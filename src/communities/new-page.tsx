@@ -1,11 +1,10 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { NEW_COMMUNITY_PATH } from '../links/link-page'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { helpArticleLink } from '../help/links'
 import { messages, type Lang } from '../site/i18n'
 import { prefixedField } from '../site/prefixed-field'
 import { SERVICE_NAME } from '../site/service'
-import { communityStyle } from './community-style'
 import { NAME_MAX, type NameRefusal } from './community-input'
 import {
   linkFields,
@@ -70,90 +69,82 @@ const text = messages({
  * A hidden first button: pressing Enter in a field sends the form as this
  * one does, not as the first "remove" would.
  */
-export const defaultSubmit = (label: string) =>
-  html`<button
-    class="default-submit"
-    type="submit"
-    tabindex="-1"
-    aria-hidden="true"
-  >
-    ${label}
-  </button>`
+export const defaultSubmit = (label: string) => (
+  <button class="default-submit" type="submit" tabindex={-1} aria-hidden="true">
+    {label}
+  </button>
+)
 
-const describedBy = (id: string, problem: unknown, note = '') =>
-  problem
-    ? html`aria-invalid="true"
-      aria-describedby="${id}-error${note ? ` ${note}` : ''}"`
-    : note
-      ? html`aria-describedby="${note}"`
-      : ''
-
-/**
- * The page that makes a community (F30-AC9): its handle after the service's
- * address, its name and its links, then "create". A field with a problem
- * says what to do under it, and keeps what was typed.
- */
 export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
   const t = text[lang]
   const { problems } = form
-  return html`${communityStyle}
+  return (
     <div class="community-form-page">
-      <h1>${t.title}</h1>
-      <p class="field-note">${t.lead}</p>
+      <h1>{t.title}</h1>
+      <p class="field-note">{t.lead}</p>
       <p class="field-note">
-        ${helpArticleLink('community', 'create-community', t.help)}
+        {helpArticleLink('community', 'create-community', t.help)}
       </p>
-      <form class="community-form" method="post" action="${NEW_COMMUNITY_PATH}">
-        ${defaultSubmit(t.create)}
+      <form class="community-form" method="post" action={NEW_COMMUNITY_PATH}>
+        {defaultSubmit(t.create)}
         <div class="field">
-          <label for="community-handle">${t.handle}</label>
-          ${prefixedField(
+          <label for="community-handle">{t.handle}</label>
+          {prefixedField(
             `${SERVICE_NAME}/@`,
-            html`<input
+            <input
               id="community-handle"
               name="handle"
               type="text"
               required
-              maxlength="39"
+              maxlength={39}
               autocomplete="off"
               autocapitalize="none"
-              spellcheck="false"
-              value="${form.handle}"
-              ${describedBy('community-handle', problems.handle, 'community-handle-note')}
-            />`,
+              spellcheck={false}
+              value={form.handle}
+              aria-invalid={problems.handle ? 'true' : undefined}
+              aria-describedby={
+                problems.handle
+                  ? 'community-handle-error community-handle-note'
+                  : 'community-handle-note'
+              }
+            />,
           )}
-          ${
-            problems.handle
-              ? html`<p class="field-error" id="community-handle-error">
-                  ${handleRefusalText(lang, problems.handle)}
-                </p>`
-              : ''
-          }
-          <p class="field-note" id="community-handle-note">${t.handleNote}</p>
+          {problems.handle && (
+            <p class="field-error" id="community-handle-error">
+              {handleRefusalText(lang, problems.handle)}
+            </p>
+          )}
+          <p class="field-note" id="community-handle-note">
+            {t.handleNote}
+          </p>
         </div>
         <div class="field">
-          <label for="community-name">${t.name}</label>
+          <label for="community-name">{t.name}</label>
           <input
             id="community-name"
             name="name"
             type="text"
             required
-            maxlength="${NAME_MAX * 2}"
-            value="${form.name}"
-            ${describedBy('community-name', problems.name)}
+            maxlength={NAME_MAX * 2}
+            value={form.name}
+            aria-invalid={problems.name ? 'true' : undefined}
+            aria-describedby={
+              problems.name ? 'community-name-error' : undefined
+            }
           />
-          ${
-            problems.name
-              ? html`<p class="field-error" id="community-name-error">
-                  ${t.nameProblem[problems.name]}
-                </p>`
-              : ''
-          }
+          {problems.name && (
+            <p class="field-error" id="community-name-error">
+              {t.nameProblem[problems.name]}
+            </p>
+          )}
         </div>
-        ${linkFields(form.links, problems.links, lang)}
-        <button class="button-primary" type="submit">${t.create}</button>
+        {linkFields(form.links, problems.links, lang)}
+        <button class="button-primary" type="submit">
+          {t.create}
+        </button>
       </form>
-    </div>`
+    </div>
+  )
 }
 
 export const newCommunityTitle = (lang: Lang) => text[lang].title
