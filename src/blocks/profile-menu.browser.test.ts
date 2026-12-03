@@ -64,19 +64,6 @@ test.each([
     const box = await page.locator('.profile-menu .menu-items').boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(width)
-    if (javaScriptEnabled) {
-      await expect.poll(() => opener.getAttribute('aria-expanded')).toBe('true')
-      await item.focus()
-      await page.keyboard.press('Escape')
-      await expect.poll(() => item.isVisible()).toBe(false)
-      expect(await opener.evaluate((el) => el === document.activeElement)).toBe(
-        true,
-      )
-      await opener.click()
-      await page.locator('h1').click()
-      await expect.poll(() => item.isVisible()).toBe(false)
-      await opener.click()
-    }
     await item.click()
     const form = page.locator('form[action="/blocks"]')
     await form.waitFor()

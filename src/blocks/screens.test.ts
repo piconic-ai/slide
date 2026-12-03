@@ -70,6 +70,7 @@ function profileMenu(page: string) {
   const menu = DomUtils.findOne(
     (el) =>
       el.name === 'details' &&
+      Object.hasOwn(el.attribs, 'data-menu') &&
       (el.attribs.class ?? '').split(' ').includes('profile-menu'),
     parseDocument(page).children,
   )
