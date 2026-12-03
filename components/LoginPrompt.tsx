@@ -18,21 +18,11 @@ export function LoginPrompt(props: LoginPromptProps) {
   const t = loginPromptText[props.lang]
   const [returnTo, setReturn] = createSignal(props.to)
   let dialog: HTMLDialogElement
-  let signIn: HTMLAnchorElement
-  let closeButton: HTMLButtonElement
-  let pressedBackdrop = false
   let session: ReturnType<typeof loginPromptSession> | undefined
   onMount(() => {
     session = loginPromptSession(dialog, props.kind, props.to, setReturn)
   })
   onCleanup(() => session?.dispose())
-  // Keep both actions in the tab order, including WebKit with link tabbing off.
-  function cycle(event: KeyboardEvent) {
-    if (event.key !== 'Tab') return
-    event.preventDefault()
-    if (document.activeElement === signIn) closeButton.focus()
-    else signIn.focus()
-  }
   return (
     <dialog
       ref={(element: HTMLElement) => {
@@ -42,14 +32,9 @@ export function LoginPrompt(props: LoginPromptProps) {
       aria-modal="true"
       aria-labelledby={'login-prompt-' + props.kind + '-title'}
       data-login-prompt-for={props.kind}
-      onKeyDown={cycle}
-      onPointerDown={(event: PointerEvent) => {
-        pressedBackdrop = event.target === dialog
-      }}
-      onClick={(event: MouseEvent) => {
-        if (pressedBackdrop && event.target === dialog) session?.close()
-        pressedBackdrop = false
-      }}
+      onKeyDown={(event: KeyboardEvent) => session?.cycle(event)}
+      onPointerDown={(event: PointerEvent) => session?.press(event.target)}
+      onClick={(event: MouseEvent) => session?.release(event.target)}
     >
       <div className="login-prompt-panel">
         <h2 id={'login-prompt-' + props.kind + '-title'}>
@@ -58,18 +43,12 @@ export function LoginPrompt(props: LoginPromptProps) {
         <p>{t[props.kind].body}</p>
         <div className="login-prompt-actions">
           <a
-            ref={(el: HTMLAnchorElement) => {
-              signIn = el
-            }}
             className="button-primary"
             href={'/login?to=' + encodeURIComponent(returnTo())}
           >
             {t.continue}
           </a>
           <button
-            ref={(el: HTMLButtonElement) => {
-              closeButton = el
-            }}
             type="button"
             className="button-secondary"
             data-login-prompt-close=""
