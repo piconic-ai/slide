@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { FeedFailure } from './feed-answer'
 import type { StoppedFeed } from './store'
 
@@ -18,34 +18,38 @@ export const FAILURE_TEXT: Readonly<Record<FeedFailure, string>> = {
   interrupted: '読み取りが途中で終わりました(打ち切りかエラー)。',
 }
 
-const row = (feed: StoppedFeed) =>
-  html`<tr>
-    <td><code>${feed.url}</code></td>
+const row = (feed: StoppedFeed) => (
+  <tr>
     <td>
-      ${
-        feed.community === null
-          ? 'なし(紐づけ用リンクが外れています)'
-          : html`<code>@${feed.community}</code>`
-      }
+      <code>{feed.url}</code>
     </td>
-    <td>${date(feed.stoppedAt)}</td>
-    <td>${FAILURE_TEXT[feed.reason]}</td>
-    <td>${feed.failures} 回</td>
+    <td>
+      {feed.community === null ? (
+        'なし(紐づけ用リンクが外れています)'
+      ) : (
+        <code>@{feed.community}</code>
+      )}
+    </td>
+    <td>{date(feed.stoppedAt)}</td>
+    <td>{FAILURE_TEXT[feed.reason]}</td>
+    <td>{feed.failures} 回</td>
     <td>
       <form method="post" action="/feeds/resume">
-        <input type="hidden" name="url" value="${feed.url}" />
+        <input type="hidden" name="url" value={feed.url} />
         <button class="button-secondary">再開する</button>
       </form>
     </td>
-  </tr>`
+  </tr>
+)
 
 /**
  * The stopped feeds on the operator's page (F33-AC9): each with the
  * community that holds it, when and why it stopped, and "resume". Nothing
  * of what a feed lists is shown (D-60).
  */
-export const stoppedFeedsSection = (feeds: readonly StoppedFeed[]) =>
-  html`<h2>止まった配信</h2>
+export const stoppedFeedsSection = (feeds: readonly StoppedFeed[]) => (
+  <>
+    <h2>止まった配信</h2>
     <p>
       Luma のカレンダーの配信のうち、5
       回続けて読めなかったものです。読むのを止めています。原因が解けたら「再開する」を押します。再開すると、Luma
@@ -61,11 +65,13 @@ export const stoppedFeedsSection = (feeds: readonly StoppedFeed[]) =>
         <th>続けて失敗した回数</th>
         <th></th>
       </tr>
-      ${
-        feeds.length === 0
-          ? html`<tr>
-              <td colspan="6">止まった配信はありません。</td>
-            </tr>`
-          : feeds.map(row)
-      }
-    </table>`
+      {feeds.length === 0 ? (
+        <tr>
+          <td colspan={6}>止まった配信はありません。</td>
+        </tr>
+      ) : (
+        feeds.map(row)
+      )}
+    </table>
+  </>
+)
