@@ -1,4 +1,3 @@
-import { articleStyle } from './article-style'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
@@ -223,20 +222,17 @@ export async function renderArticlePane(
           contentBase: base,
         })
       : new Map()
-  return (
-    String(articleStyle) +
-    String(
-      viewerArticleSection(
-        {
-          html: renderArticle(parsed, {
-            origin: c.env.PUBLIC_ORIGIN,
-            embeds,
-            lang,
-          }),
-          status: 'published',
-        },
-        lang,
-      ),
-    )
+  return String(
+    viewerArticleSection(
+      {
+        html: renderArticle(parsed, {
+          origin: c.env.PUBLIC_ORIGIN,
+          embeds,
+          lang,
+        }),
+        status: 'published',
+      },
+      lang,
+    ),
   )
 }

@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 import { html, raw } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { dayFormats } from '../share/dates'
@@ -201,163 +202,72 @@ export function editBody(view: EditView, lang: Lang) {
   const state = stateOf(view.article)
   const unsaved =
     view.body !== (view.article?.draftBody ?? view.article?.body ?? '')
-  return html`<div
-    class="article-edit"
-    data-article-edit
-    data-deck="${view.slug}"
-    data-lang="${lang}"
-    data-text-saving="${t.saving}"
-    data-text-saved="${t.savedAt}"
-    data-text-failed="${t.failed}"
-    data-text-conflict="${t.conflict}"
-    data-text-too-long="${t.tooLongLive}"
-    data-text-invalid="${t.invalid}"
-    data-text-signed-out="${t.signedOut}"
-    data-text-gone="${t.gone}"
-    data-stopped="${view.notice === 'stale' ? 'true' : 'false'}"
-  >
-    <div class="article-top">
-      <a class="back-link" href="/my/slides/${view.slug}"
-        >${t.back(view.deckName)}</a
-      >
-      <button
-        class="button-secondary"
-        type="submit"
-        form="article-form"
-        name="action"
-        value="preview"
-      >
-        ${t.preview}
-      </button>
+  return (
+    <div
+      class="article-edit"
+      data-article-edit=""
+      data-deck={view.slug}
+      data-lang={lang}
+      data-text-saving={t.saving}
+      data-text-saved={t.savedAt}
+      data-text-failed={t.failed}
+      data-text-conflict={t.conflict}
+      data-text-too-long={t.tooLongLive}
+      data-text-invalid={t.invalid}
+      data-text-signed-out={t.signedOut}
+      data-text-gone={t.gone}
+      data-stopped={view.notice === 'stale' ? 'true' : 'false'}
+    >
+      <div class="article-top">
+        <a class="back-link" href={`/my/slides/${view.slug}`}>
+          {t.back(view.deckName)}
+        </a>
+        <button
+          class="button-secondary"
+          type="submit"
+          form="article-form"
+          name="action"
+          value="preview"
+        >
+          {t.preview}
+        </button>
+      </div>
+      <h1 class="visually-hidden">{t.title}</h1>
+      {notice(view, lang)}
+      <div class="article-toolbar">
+        <span class="article-state" data-state-chips="">
+          {stateChips(state, lang)}
+        </span>
+        <span
+          class="article-saved"
+          data-autosave-status=""
+          role="status"
+        ></span>
+        <a class="article-guide" href="/help/articles/markdown">
+          {t.guide}
+        </a>
+      </div>
+      <div class="article-split">
+        <form
+          id="article-form"
+          method="post"
+          action={`/my/slides/${view.slug}/article`}
+          data-unsaved={unsaved ? 'true' : 'false'}
+        >
+          <input
+            type="hidden"
+            name="revision"
+            value={view.revision === null ? '' : String(view.revision)}
+          />
+          {articleInput(view.body, lang)} {actions(state, lang)}
+        </form>
+        <aside class="article-pane" data-article-pane="" aria-label={t.preview}>
+          {view.pane ?? ''}
+        </aside>
+      </div>
+      <script src="/article-edit.js" defer></script>
     </div>
-    <h1 class="visually-hidden">${t.title}</h1>
-    ${notice(view, lang)}
-    <div class="article-toolbar">
-      <span class="article-state" data-state-chips
-        >${stateChips(state, lang)}</span
-      >
-      <span class="article-saved" data-autosave-status role="status"></span>
-      <a class="article-guide" href="/help/articles/markdown">${t.guide}</a>
-    </div>
-    <div class="article-split">
-      <form
-        id="article-form"
-        method="post"
-        action="/my/slides/${view.slug}/article"
-        data-unsaved="${unsaved ? 'true' : 'false'}"
-      >
-        <input
-          type="hidden"
-          name="revision"
-          value="${view.revision === null ? '' : String(view.revision)}"
-        />
-        ${articleInput(view.body, lang)} ${actions(state, lang)}
-      </form>
-      <aside class="article-pane" data-article-pane aria-label="${t.preview}">
-        ${view.pane ?? ''}
-      </aside>
-    </div>
-    <script src="/article-edit.js" defer></script>
-    <style>
-      /* The box is the page: wider than the other pages' column. */
-      main:has(.article-edit) {
-        max-width: 1152px;
-      }
-      .page .article-edit form {
-        max-width: none;
-        margin-top: 0;
-      }
-      /* The row sits 16px under the header's line, as the first row of the
-         slide's page does. */
-      .article-top {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px 16px;
-        margin: 16px 0;
-      }
-      /* A notice after an action sits between the top row and the toolbar,
-         16px from each, never against the button above it. */
-      .article-edit > .notice-success,
-      .article-edit > .notice-danger {
-        margin: 0 0 16px;
-      }
-      .article-top .back-link {
-        margin-top: 0;
-      }
-      /* One row above the box and the article beside it: the state on the
-         left, how the box was kept after it, the guide on the right. */
-      .article-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 12px;
-        margin: 0 0 4px;
-      }
-      .article-state .status-chip {
-        margin: 0 8px 0 0;
-      }
-      .article-toolbar [hidden] {
-        display: none;
-      }
-      .article-saved {
-        color: var(--muted-foreground);
-        font-size: 13px;
-      }
-      .article-guide {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        margin-left: auto;
-        font-size: 13px;
-      }
-      .article-input {
-        max-width: none;
-        height: clamp(620px, 62dvh, 900px);
-        min-height: 320px;
-        font-family: var(--font-mono);
-        font-size: 14px;
-        line-height: 1.7;
-        resize: vertical;
-      }
-      .article-pane {
-        display: none;
-      }
-      /* Wide enough for both: the box on the left, the article as readers
-         read it on the right, kept in view while the box scrolls. */
-      @media (min-width: 1100px) {
-        main:has(.article-edit) {
-          max-width: 1480px;
-        }
-        .article-split {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          gap: 24px;
-          align-items: start;
-        }
-        .article-pane {
-          display: block;
-          position: sticky;
-          top: 16px;
-          max-height: calc(100dvh - 32px);
-          overflow: auto;
-          padding: 0 20px 16px;
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-        }
-        .article-pane .viewer-article {
-          margin-top: 16px;
-        }
-      }
-      .article-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin: 16px 0;
-      }
-    </style>
-  </div>`
+  )
 }
 
 /**
@@ -484,10 +394,17 @@ export const refusalBody = (
   slug: string,
   reason: 'stale' | 'empty',
   lang: Lang,
-) =>
-  html`<h1>${refusalText[lang].title}</h1>
-    <p class="notice-danger" role="alert">${refusalText[lang][reason]}</p>
-    <p><a href="/my/slides/${slug}">${refusalText[lang].back}</a></p>`
+) => (
+  <>
+    <h1>{refusalText[lang].title}</h1>
+    <p class="notice-danger" role="alert">
+      {refusalText[lang][reason]}
+    </p>
+    <p>
+      <a href={`/my/slides/${slug}`}>{refusalText[lang].back}</a>
+    </p>
+  </>
+)
 
 const frameText = messages({
   ja: {

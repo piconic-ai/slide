@@ -12,7 +12,7 @@ export type ArticleSummary = Readonly<{
 /**
  * Where the editing page of one slide shows its article: the state, when it
  * was saved, how long it is, and the way to edit it. The words and markup
- * are the article work's (`src/articles/edit-page.ts`).
+ * are the article work's (`src/articles/edit-page.tsx`).
  */
 export const articleFrame = (
   slug: string,
