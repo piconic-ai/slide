@@ -1,6 +1,5 @@
 /** @jsxImportSource hono/jsx */
 import { deckTitles } from './pages'
-import { html } from 'hono/html'
 import type { PanelView } from '../publication/panel'
 import { messages, type Lang } from '../site/i18n'
 import type { Handle } from '../share/handle'
@@ -69,44 +68,43 @@ export type DeckPageView = Readonly<{
  * The page shows no preview of the slides: a version row's "view" opens the
  * viewer, where they are seen.
  */
-export const deckPageBody = (view: DeckPageView, lang: Lang) =>
-  html`${(
-    <div class="deck-page">
-      <p>
-        <a class="back-link" href="/my/slides">
-          {text[lang].back}
-        </a>
-      </p>
-      <div class="deck-head" data-deck-frame="title">
-        <h1>{view.name}</h1>
-      </div>
-      {slideFrame(view.slug, view.handle, view.publication, lang)}
-      {shareUrlFrame(
-        {
-          slug: view.slug,
-          shareUrl: view.shareUrl,
-          ...view.urlName,
-        },
-        lang,
-      )}
-      {articleFrame(view.slug, view.article, lang)}
-      {linksFrame(
-        {
-          slug: view.slug,
-          links: view.links.list,
-          places: linkPlacesOf(view.links.list, view.events, view.shown),
-          notice: view.links.notice,
-        },
-        lang,
-      )}
-      {placedPagesFrame(
-        placedPagesOf(view.links.list, view.events, view.shown),
-        lang,
-      )}
-      {downloadFrame(view.downloads ?? [], lang)}
-      {deletionFrame(view.slug, lang)}
+export const deckPageBody = (view: DeckPageView, lang: Lang) => (
+  <div class="deck-page">
+    <p>
+      <a class="back-link" href="/my/slides">
+        {text[lang].back}
+      </a>
+    </p>
+    <div class="deck-head" data-deck-frame="title">
+      <h1>{view.name}</h1>
     </div>
-  )}`
+    {slideFrame(view.slug, view.handle, view.publication, lang)}
+    {shareUrlFrame(
+      {
+        slug: view.slug,
+        shareUrl: view.shareUrl,
+        ...view.urlName,
+      },
+      lang,
+    )}
+    {articleFrame(view.slug, view.article, lang)}
+    {linksFrame(
+      {
+        slug: view.slug,
+        links: view.links.list,
+        places: linkPlacesOf(view.links.list, view.events, view.shown),
+        notice: view.links.notice,
+      },
+      lang,
+    )}
+    {placedPagesFrame(
+      placedPagesOf(view.links.list, view.events, view.shown),
+      lang,
+    )}
+    {downloadFrame(view.downloads ?? [], lang)}
+    {deletionFrame(view.slug, lang)}
+  </div>
+)
 
 export function deletionMismatchBody(deck: string, lang: Lang) {
   const t = deckTitles(lang)
