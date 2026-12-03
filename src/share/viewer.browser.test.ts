@@ -308,7 +308,13 @@ function serve(observed: Observed, serving: Serving) {
     const request = route.request()
     const url = new URL(request.url())
     if (!isServed(url)) return route.abort()
-    if (url.href === `${TEST_ORIGIN}/share.js`) await serving.viewerScript
+    if (
+      url.href === `${TEST_ORIGIN}/share.js` ||
+      /\/components\/assets\/components\/Viewer(?:DeckFrame|ShareMenu)[^/]*\.js$/.test(
+        url.pathname,
+      )
+    )
+      await serving.viewerScript
     const body = request.postDataBuffer()
     const response = await server.fetch(
       new Request(url, {
@@ -801,7 +807,7 @@ test('Given a viewer whose script loads late, When the reader turns a page meanw
       await frame?.waitForFunction(
         () => document.readyState === 'complete' && location.hash === '#2',
       )
-      await deck.contentFrame().locator('#hash').click()
+      await deck.contentFrame().locator('#hash').press('Enter')
       await expect
         .poll(() => reports.evaluate((pages) => pages.has(3)))
         .toBe(true)
@@ -900,7 +906,7 @@ async function withReaderOnPageThree(
       await page
         .frameLocator('iframe#deck')
         .getByRole('link', { name: '3' })
-        .click()
+        .press('Enter')
       await page.waitForURL(`${deck}/3`)
       await use(page, `${deck}/3`, observed)
     },
