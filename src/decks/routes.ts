@@ -1,3 +1,4 @@
+import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
 import { bodyLength } from '../articles/article'
 import { readArticle } from '../articles/store'
@@ -67,7 +68,7 @@ deckForms.get('/', async (c) => {
   const owner = await currentOwner(c)
   const lang = langOf(c)
   if (!owner)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
@@ -78,11 +79,12 @@ deckForms.get('/', async (c) => {
     listOwnDecks(c.env.DB, owner.userId),
     readHandle(c.env.DB, owner.userId),
   ])
-  return renderPage(
+  return privatePage(
     c,
     deckListTitle(lang),
     deckListBody(decks, lang, contentBase, handle),
     200,
+    'wide',
     homePagePolicy(contentBase),
   )
 })
