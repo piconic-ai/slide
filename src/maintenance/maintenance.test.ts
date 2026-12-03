@@ -54,12 +54,55 @@ test('F38-AC9 F38-AC13: Given an end two hours ahead, When a page is asked for, 
     "default-src 'none'",
   )
   const page = await response.text()
+  const css = /<style>([\s\S]+?)<\/style>/.exec(page)?.[1]
+  expect(css).toBeDefined()
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(css),
+  )
+  expect(response.headers.get('Content-Security-Policy')).toContain(
+    `style-src 'sha256-${Buffer.from(digest).toString('base64')}'`,
+  )
   expect(page).toContain('メンテナンス中です')
   expect(page).toContain('2026年12月1日 12:00')
   expect(page).toContain('2026-12-01 03:00 UTC')
   expect(page).toContain('データベースの保守のため')
   for (const href of ['/help', '/terms', '/privacy', '/contact'])
     expect(page).toContain(`href="${href}"`)
+})
+
+test.each(['rejection', 'upstream error'] as const)(
+  'F38-AC18: Given a static asset %s during maintenance, When a reader asks for a held page, Then the Worker still explains the stop',
+  async (failure) => {
+    const env = {
+      ...withoutData({ MAINTENANCE: HELD }),
+      ASSETS: {
+        async fetch() {
+          if (failure === 'rejection') throw new Error('Assets unavailable')
+          return new Response('Assets unavailable', { status: 502 })
+        },
+      },
+    } as unknown as Env
+    const response = await get('/my/slides?lang=en', env)
+    expect(response.status).toBe(503)
+    expect(response.headers.get('X-Slide-Intended')).toBe('maintenance')
+    expect(response.headers.get('Retry-After')).toBe('7200')
+    expect(await response.text()).toContain('Under maintenance')
+  },
+)
+
+test('Given the service is open, When Assets answers an upstream error, Then the service preserves that response', async () => {
+  const target = {
+    ...env,
+    MAINTENANCE: 'off',
+    ASSETS: {
+      fetch: async () => new Response('Assets unavailable', { status: 502 }),
+    },
+  } as unknown as Env
+  const response = await get('/styles.css', target)
+  expect(response.status).toBe(502)
+  expect(response.headers.has('X-Slide-Intended')).toBe(false)
+  expect(await response.text()).toBe('Assets unavailable')
 })
 
 test('F38-AC15: Given the value on, When a page is asked for, Then it answers as it did before: 503, 300 seconds, no time', async () => {

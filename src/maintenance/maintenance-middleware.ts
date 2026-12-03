@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { privateHeaders } from '../preview/pages'
-import { PLAIN_PAGE_POLICY } from '../site/shell'
+import { MAINTENANCE_PAGE_POLICY } from './maintenance-style'
 import { langOf } from '../site/lang'
 import { hasPass } from './pass-routes'
 import { maintenancePage } from './maintenance-page'
@@ -47,7 +47,7 @@ export function maintenanceResponse(
       new URL(c.req.url),
     ),
     503,
-    { ...headers, 'Content-Security-Policy': PLAIN_PAGE_POLICY },
+    { ...headers, 'Content-Security-Policy': MAINTENANCE_PAGE_POLICY },
   )
 }
 

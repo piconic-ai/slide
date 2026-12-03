@@ -1,4 +1,5 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
 
 /**
  * One frame of an operator page: a section with its own heading, so that a
@@ -6,9 +7,10 @@ import { html } from 'hono/html'
  */
 export const operatorFrame = (
   frame: Readonly<{ id: string; heading: string }>,
-  body: ReturnType<typeof html>,
-) =>
-  html`<section id="${frame.id}">
-    <h2>${frame.heading}</h2>
-    ${body}
-  </section>`
+  body: Child,
+) => (
+  <section id={frame.id}>
+    <h2>{frame.heading}</h2>
+    {body}
+  </section>
+)
