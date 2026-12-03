@@ -1088,7 +1088,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)
