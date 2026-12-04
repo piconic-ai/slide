@@ -138,6 +138,28 @@ export const timelineStyle = html`<style>
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
   }
+  /*
+   * Each carousel's place is as tall as the carousel at its tallest, before
+   * and after its cards come, so no slide below it moves (F44-AC36). The
+   * cards' texts are clamped, so that height does not depend on them: 98px
+   * is the padding, the borders and the head; the rest is the card.
+   */
+  .timeline-carousel-gatherings {
+    --carousel-card: 257px;
+  }
+  .timeline-carousel-people {
+    --carousel-card: 191px;
+  }
+  .timeline-carousel-communities {
+    --carousel-card: 224px;
+  }
+  .timeline-carousel {
+    box-sizing: border-box;
+    min-height: calc(98px + var(--carousel-card, 0px));
+  }
+  .timeline-carousel .carousel-track {
+    min-height: var(--carousel-card, 0px);
+  }
   .carousel-head {
     display: flex;
     align-items: center;

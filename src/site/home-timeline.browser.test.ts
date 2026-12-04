@@ -1039,6 +1039,63 @@ async function seedFullTop() {
     })
 }
 
+test.each([
+  [1350, 940],
+  [375, 2400],
+])(
+  'F44-AC36: Given twelve slides and all three carousels arriving after the first paint, When the top opens at %ipx, Then no layout shift is recorded while it loads',
+  async (width, height) => {
+    await seedFullTop()
+    const page = await openTop({
+      width,
+      beforeNavigation: async (page) => {
+        await page.setViewportSize({ width, height })
+        await page.addInitScript(() => {
+          const shifts: { value: number; sources: string[] }[] = []
+          Object.assign(window, { shifts })
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+              value: number
+              sources: { node?: Node | null }[]
+            })[])
+              shifts.push({
+                value: entry.value,
+                sources: entry.sources.map(
+                  (source) =>
+                    `${source.node?.nodeName}.${(source.node as Element | null)?.className ?? ''}`,
+                ),
+              })
+          }).observe({ type: 'layout-shift', buffered: true })
+        })
+        // The carousels come after the slides have been drawn.
+        await page.route('**/api/home/discover', async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          await route.fallback()
+        })
+      },
+    })
+    expect(await order(page)).toEqual([
+      'deck',
+      'deck',
+      'home-carousel-gatherings',
+      'deck',
+      'deck',
+      'home-carousel-people',
+      ...Array<string>(6).fill('deck'),
+      'home-carousel-communities',
+      'deck',
+      'deck',
+    ])
+    await panel(page).getByRole('button', { name: 'もっと見る' }).waitFor(POLL)
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { shifts: unknown[] }).shifts,
+      ),
+    ).toEqual([])
+    await page.close()
+  },
+)
+
 /** Opens the top page with JavaScript disabled, answered by the Worker. */
 async function openWithoutScript() {
   const page = await browser.newPage({ javaScriptEnabled: false })
