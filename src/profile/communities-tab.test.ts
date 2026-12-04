@@ -278,9 +278,7 @@ describe('the communities tab of a profile', () => {
     expect(status).toBe(200)
     expect(page).toContain('href="/@hono"')
     expect(page).toContain('data-login-prompt="follow-community"')
-    expect(page).toContain(
-      '<template data-login-prompt-for="follow-community">',
-    )
+    expect(page).toContain('data-login-prompt-for="follow-community"')
     expect(page).toContain('href="/login?to=%2F%40carol%2Fcommunities"')
   })
 

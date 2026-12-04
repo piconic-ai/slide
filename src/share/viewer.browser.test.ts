@@ -921,7 +921,11 @@ test.each([
       // A visitor is asked to sign in in a modal, in place (F03-AC91).
       await report.click()
       await expect
-        .poll(() => page.locator('.login-prompt[role="dialog"]').isVisible())
+        .poll(() =>
+          page
+            .getByRole('dialog', { name: '通報するには、ログインしてください' })
+            .isVisible(),
+        )
         .toBe(true)
       expect(new URL(page.url()).pathname).toBe('/@owner/talk')
     })

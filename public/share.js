@@ -932,7 +932,7 @@ function openLoginPrompt(trigger) {
 }
 document.addEventListener('click', (event) => {
   const trigger = event.target.closest?.('a[data-login-prompt]')
-  if (!trigger || !isPlainPress(event)) return
+  if (event.defaultPrevented || !trigger || !isPlainPress(event)) return
   if (openLoginPrompt(trigger)) event.preventDefault()
 })
 // A related link or a link of the article out of the service (data-link-check)
