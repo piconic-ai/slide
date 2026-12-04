@@ -65,7 +65,8 @@ const fromKept = (kept: CachedGravatar): Served | null =>
  * and nothing else, and what it said is kept, with the time it was asked
  * noted in D1 for the picture's address: one time for both copies, so the
  * version in the address names either. When it cannot be reached, a picture
- * kept earlier is used rather than none.
+ * kept earlier is used rather than none, the large one where no small one
+ * was kept.
  */
 async function gravatarFace(
   env: Env,
@@ -76,8 +77,10 @@ async function gravatarFace(
   const now = Math.floor(Date.now() / 1000)
   const kept = await readCachedGravatar(env.UPLOADS, userId, size)
   if (kept && isFresh(kept.kept, now)) {
-    // A time D1 missed (an answer kept before it noted times) is noted now.
-    if (kept.kept.at !== notedAt)
+    // A time D1 missed (an answer kept before it noted times) is noted now,
+    // from the large copy only: two copies kept a second apart (two requests
+    // that asked Gravatar at once) would otherwise move it back and forth.
+    if (size === 'large' && kept.kept.at !== notedAt)
       await markGravatarAsked(env.DB, userId, kept.kept.at)
     return fromKept(kept)
   }
@@ -88,8 +91,16 @@ async function gravatarFace(
     fetchGravatar(hash, fetch, 'large'),
     fetchGravatar(hash, fetch, 'small'),
   ])
-  if (large.kind === 'unreachable' || small.kind === 'unreachable')
-    return kept ? fromKept(kept) : null
+  if (large.kind === 'unreachable' || small.kind === 'unreachable') {
+    if (kept) return fromKept(kept)
+    // No small copy kept yet (kept before small copies were): the large one
+    // shows the face rather than none.
+    const stand =
+      size === 'small'
+        ? await readCachedGravatar(env.UPLOADS, userId, 'large')
+        : null
+    return stand ? fromKept(stand) : null
+  }
   await keepGravatar(env.UPLOADS, userId, large, now, 'large')
   await keepGravatar(env.UPLOADS, userId, small, now, 'small')
   await markGravatarAsked(env.DB, userId, now)

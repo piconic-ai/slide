@@ -486,3 +486,33 @@ test('F28-AC89: Given both Gravatar sizes kept, When Gravatar is turned off, The
   const listed = await platform.env.UPLOADS.list({ prefix: 'gravatar' })
   expect(listed.objects).toEqual([])
 })
+
+test('F28-AC125 F28-AC50: Given only the large Gravatar picture was kept, When the small address is asked for while Gravatar does not answer, Then the kept large picture is served rather than none', async () => {
+  const at = Math.floor(Date.now() / 1000) - 60
+  await platform.env.UPLOADS.put(`gravatar/${OWNER_ID}`, PICTURE, {
+    httpMetadata: { contentType: 'image/png' },
+    customMetadata: { kind: 'image', at: String(at) },
+  })
+  gravatar.mockImplementation(async () => new Response('', { status: 503 }))
+  const small = await get(`/avatars/${OWNER_ID}?v=g${at}&s=96`)
+  expect(small.status).toBe(200)
+  expect(new Uint8Array(await small.arrayBuffer())).toEqual(PICTURE)
+})
+
+test('F28-AC101 F28-AC125: Given the two Gravatar copies were kept a second apart, When each is asked for, Then only the large one notes its time, so the version the pages show stays put', async () => {
+  const at = Math.floor(Date.now() / 1000) - 60
+  for (const [key, when] of [
+    [`gravatar/${OWNER_ID}`, at + 1],
+    [`gravatar-small/${OWNER_ID}`, at],
+  ] as const)
+    await platform.env.UPLOADS.put(key, PICTURE, {
+      httpMetadata: { contentType: 'image/png' },
+      customMetadata: { kind: 'image', at: String(when) },
+    })
+  await get(`/avatars/${OWNER_ID}`)
+  const path = await sessionFace()
+  expect(path).toBe(`/avatars/${OWNER_ID}?v=g${at + 1}`)
+  await get(`${path}&s=96`)
+  expect(await sessionFace()).toBe(path)
+  expect(asks()).toBe(0)
+})
