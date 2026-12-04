@@ -1,4 +1,3 @@
-import { componentContent } from '../site/component-content-routes'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
@@ -11,13 +10,9 @@ import { recordFrom } from '../metrics/record-routes'
 import { contentBaseOf } from '../preview/config'
 import { errorResponse } from '../site/errors'
 import { langOf } from '../site/lang'
-import { pageShell } from '../site/shell'
+import { servicePage } from '../site/service-page'
 import { gatheringReturnPath, type LinkTarget } from './link-address'
-import {
-  linkMissingBody,
-  linkMissingStyle,
-  linkMissingTitle,
-} from './link-missing-page'
+import { linkMissingBody, linkMissingTitle } from './link-missing-page'
 import { linkPageBody, linkPageTitle, type LinkPageView } from './link-page'
 import type { LinkPage } from './link-page-store'
 import {
@@ -67,26 +62,22 @@ function sentRestOf(c: C): string {
 
 type Shown = Readonly<{
   title: string
-  body: Parameters<typeof pageShell>[0]['body']
-  style?: Parameters<typeof pageShell>[0]['style']
+  body: Parameters<typeof servicePage>[2]
   status: 200 | 404
   policy: string
   width: 'wide' | 'narrow'
 }>
 
 /** A page under `/link/`, with no `Link` header: `?lang=` names no page here. */
-function show(c: C, target: LinkTarget, page: Shown) {
-  const { status, policy, ...rest } = page
-  c.header('Content-Security-Policy', policy)
+async function show(c: C, target: LinkTarget, page: Shown) {
+  c.header('Content-Security-Policy', page.policy)
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   return c.html(
-    pageShell({
-      ...rest,
-      lang: langOf(c),
-      url: switchUrlOf(c, target.rest),
+    await servicePage(c, page.title, page.body, page.width, {
+      languageSwitchUrl: switchUrlOf(c, target.rest),
     }),
-    status,
+    page.status,
   )
 }
 
@@ -130,35 +121,37 @@ async function shownPage(
   }
   return show(c, target, {
     title: linkPageTitle(read.event),
-    body: componentContent(c, () =>
-      linkPageBody(
-        {
-          ...read,
-          path: PREFIX + target.rest,
-          talks: [...talks.values()],
-          externalTalks: externalTalks
-            .filter((talk) => !talk.linkedDeckId)
-            .map((talk) => ({
-              ...talk,
-              managedCommunityId: managed.has(talk.communityId)
-                ? talk.communityId
-                : null,
-            })),
-          addTo,
-          community: community
-            ? {
-                ...community,
-                href: communityHref(community.handle),
-                cover: communityCoverOf(community),
-              }
-            : null,
-          contentBase,
-        },
-        lang,
-      ),
+    body: linkPageBody(
+      {
+        ...read,
+        path: PREFIX + target.rest,
+        talks: [...talks.values()],
+        externalTalks: externalTalks
+          .filter((talk) => !talk.linkedDeckId)
+          .map((talk) => ({
+            ...talk,
+            managedCommunityId: managed.has(talk.communityId)
+              ? talk.communityId
+              : null,
+          })),
+        addTo,
+        community: community
+          ? {
+              ...community,
+              href: communityHref(community.handle),
+              cover: communityCoverOf(community),
+            }
+          : null,
+        contentBase,
+      },
+      lang,
     ),
     status: 200,
-    policy: `${homePagePolicy(contentBase)}${externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''}`,
+    policy:
+      homePagePolicy(contentBase).replace(
+        "style-src 'unsafe-inline'",
+        "style-src 'self'",
+      ) + (externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''),
     width: 'wide',
   })
 }
@@ -170,9 +163,11 @@ function missing(c: C, target: LinkTarget) {
   return show(c, target, {
     title: linkMissingTitle(lang),
     body: linkMissingBody(`https://${target.rest}`, lang),
-    style: linkMissingStyle,
     status: 404,
-    policy: PAGE_POLICY,
+    policy: PAGE_POLICY.replace(
+      "style-src 'unsafe-inline'",
+      "style-src 'self'",
+    ),
     width: 'narrow',
   })
 }
