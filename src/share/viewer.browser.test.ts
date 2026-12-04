@@ -307,6 +307,31 @@ async function fulfill(
   return route.fulfill({ status, headers, body })
 }
 
+/**
+ * The request's headers, with the reader's cookie from the browser's jar when
+ * WebKit's interceptor hides it from a first-party request.
+ */
+async function readerHeaders(
+  request: PlaywrightRequest,
+  url: URL,
+  serving: Serving,
+) {
+  const headers = await forwardedHeaders(request)
+  if (
+    serving.firstPartyReader &&
+    engineName === 'webkit' &&
+    url.origin === TEST_ORIGIN &&
+    !headers.cookie &&
+    !request.frame().parentFrame()
+  ) {
+    const cookies = await request.frame().page().context().cookies(url.href)
+    headers.cookie = cookies
+      .map((cookie) => cookie.name + '=' + cookie.value)
+      .join('; ')
+  }
+  return headers
+}
+
 /** Answers browser requests with the Worker, as Cloudflare would. */
 function serve(observed: Observed, serving: Serving) {
   return async (route: Route) => {
@@ -321,19 +346,7 @@ function serve(observed: Observed, serving: Serving) {
     )
       await serving.viewerScript
     const body = request.postDataBuffer()
-    const headersIn = await forwardedHeaders(request)
-    if (
-      serving.firstPartyReader &&
-      engineName === 'webkit' &&
-      url.origin === TEST_ORIGIN &&
-      !headersIn.cookie &&
-      !request.frame().parentFrame()
-    ) {
-      const cookies = await request.frame().page().context().cookies(url.href)
-      headersIn.cookie = cookies
-        .map((cookie) => cookie.name + '=' + cookie.value)
-        .join('; ')
-    }
+    const headersIn = await readerHeaders(request, url, serving)
     const response = await server.fetch(
       new Request(url, {
         method: request.method(),
