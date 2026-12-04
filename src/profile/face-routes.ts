@@ -59,6 +59,23 @@ const fromKept = (kept: CachedGravatar): Served | null =>
     : null
 
 /**
+ * What stands in while Gravatar does not answer: the answer kept for the
+ * size asked for, however old, or for the small size with none kept yet
+ * (kept before small copies were), the large one rather than none.
+ */
+async function keptInOutage(
+  bucket: R2Bucket,
+  userId: string,
+  kept: CachedGravatar | null,
+  size: FaceSize,
+): Promise<Served | null> {
+  if (kept) return fromKept(kept)
+  if (size !== 'small') return null
+  const large = await readCachedGravatar(bucket, userId, 'large')
+  return large ? fromKept(large) : null
+}
+
+/**
  * The person's Gravatar picture at the size asked for, or null where there
  * is none. An answer kept within its time is used as it is. Otherwise
  * Gravatar is asked for both sizes at once, with the hash of the address
@@ -91,16 +108,8 @@ async function gravatarFace(
     fetchGravatar(hash, fetch, 'large'),
     fetchGravatar(hash, fetch, 'small'),
   ])
-  if (large.kind === 'unreachable' || small.kind === 'unreachable') {
-    if (kept) return fromKept(kept)
-    // No small copy kept yet (kept before small copies were): the large one
-    // shows the face rather than none.
-    const stand =
-      size === 'small'
-        ? await readCachedGravatar(env.UPLOADS, userId, 'large')
-        : null
-    return stand ? fromKept(stand) : null
-  }
+  if (large.kind === 'unreachable' || small.kind === 'unreachable')
+    return keptInOutage(env.UPLOADS, userId, kept, size)
   await keepGravatar(env.UPLOADS, userId, large, now, 'large')
   await keepGravatar(env.UPLOADS, userId, small, now, 'small')
   await markGravatarAsked(env.DB, userId, now)

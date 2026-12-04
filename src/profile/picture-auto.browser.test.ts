@@ -599,7 +599,9 @@ test('F28-AC123: Given an uploaded picture, When another page is opened in a fre
         .locator(HEADER_FACE)
         .evaluate((img: HTMLImageElement) => img.currentSrc),
     ).toMatch(/\/avatars\/\w+\?v=u\d+&s=96$/)
-    expect(asked).toEqual([expect.stringMatching(/^\?v=u\d+&s=96$/)])
+    // Some engines ask for the same address twice; every one is the copy.
+    expect(asked.length).toBeGreaterThan(0)
+    for (const search of asked) expect(search).toMatch(/^\?v=u\d+&s=96$/)
     await page.goto(`${origin}/@owner`)
     await expect
       .poll(() => shownColour(page, 'img.portrait-image', [128, 128]), SETTLE)
