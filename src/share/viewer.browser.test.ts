@@ -1143,30 +1143,24 @@ async function expectHiddenFollow(page: Page) {
   ).toBe(false)
 }
 
-test(
-  'Given a reader turns to page three, confirming the ordinary block form sends and returns to that page',
-  async () => {
-    await withReaderOnPageThree(
-      '2356',
-      'return-speaker',
-      async (page, slide, observed) => {
-        await page.locator('details.more-menu > summary').click()
-        await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
-        const path = new URL(slide).pathname
-        const form = page.locator('form[action="/blocks"]')
-        expect(await form.locator('input[name="slide"]').inputValue()).toBe(
-          path,
-        )
-        await form.locator('button[type="submit"]').click()
-        await expect
-          .poll(() => observed.confirmationPosts)
-          .toEqual([{ path: '/blocks', status: 303, location: path }])
-        await page.waitForURL(slide)
-      },
-    )
-  },
-  20_000,
-)
+test('Given a reader turns to page three, confirming the ordinary block form sends and returns to that page', async () => {
+  await withReaderOnPageThree(
+    '2356',
+    'return-speaker',
+    async (page, slide, observed) => {
+      await page.locator('details.more-menu > summary').click()
+      await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
+      const path = new URL(slide).pathname
+      const form = page.locator('form[action="/blocks"]')
+      expect(await form.locator('input[name="slide"]').inputValue()).toBe(path)
+      await form.locator('button[type="submit"]').click()
+      await expect
+        .poll(() => observed.confirmationPosts)
+        .toEqual([{ path: '/blocks', status: 303, location: path }])
+      await page.waitForURL(slide)
+    },
+  )
+}, 20_000)
 
 test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again', async () => {
   await withReaderOnPageThree(INVITED_ID, 'speaker', async (page, slide) => {
