@@ -788,7 +788,7 @@ pnpm exec wrangler rollback <pre-Better-Auth-version-ID>
 
 対象は静的ファイルのパスに限定し、ヘルプ・規約・トップは main が言語と告知を選ぶ。
 
-`/favicon.ico` は main が SVG の MIME と ETag を保って `/favicon.svg` に対応付ける。`/drop.js` と生成される `/drop-core.js` は同じアプリの版で配る。`/offline-sw.js` と `/offline-client.js` は root スコープの登録・更新と保存済み viewer の契約を持つため、main が同じ固定 URL で配る。
+`/favicon.ico` は main が SVG の MIME と ETag を保って `/favicon.svg` に対応付ける。ドロップ枠のクライアントはコンポーネント用のハッシュ付き資産として配る。固定 URL の `/drop.js`・`/drop-core.js` は以前の HTML と読み込み途中の module の互換用に main が両方を配る。`/offline-sw.js` と `/offline-client.js` は root スコープの登録・更新と保存済み viewer の契約を持つため、main が同じ固定 URL で配る。
 
 管理ホストの `/components/assets/*` は `slide-service-assets` が配る。通常の CSS と JavaScript は Static Assets が応答し、古いページが現行のビルドにないハッシュを求めたときだけ、専用の非公開 R2 バケット `slide-service-asset-archive` から読む。作者ファイルのバケットと運営ホストへの経路は持たない。
 

@@ -1510,7 +1510,7 @@ export const pageStyle = html`<style>
   }
   /*
    * A signed-in visitor's frame is the small one from the first paint, as
-   * /drop.js makes it once it knows who is here (F03-AC80): the page does
+   * The drop component makes it once it knows who is here (F03-AC80): the page does
    * not shrink under their eyes.
    */
   .home[data-member='yes'] .drop-zone-large {
