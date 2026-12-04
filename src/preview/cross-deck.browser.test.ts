@@ -633,7 +633,7 @@ test.skipIf(engineName === 'webkit')(
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/pressed`)
       // The page speaks the browser's language: find the button by its mark.
-      await page.locator('.viewer-notice button[data-once]').click()
+      await page.locator('.viewer-notice form button[type=submit]').click()
       await expect
         .poll(
           () =>

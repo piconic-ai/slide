@@ -3,7 +3,8 @@ import { html } from 'hono/html'
 import { pageShell, type PageWidth } from '../site/shell'
 import { messages, type Lang } from '../site/i18n'
 import { langOf } from '../site/lang'
-import { SERVICE_NAME } from '../site/service'
+import { loginContent, missingDeckContent } from './access-content'
+import type { JSXNode } from 'hono/jsx'
 import type { HtmlEscapedString } from 'hono/utils/html'
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>
@@ -40,7 +41,7 @@ export const topPagePolicy = (contentBase: URL | null, origin: string) =>
 export function renderPage<E extends { Bindings: Env }>(
   c: Context<E>,
   title: string,
-  body: Html,
+  body: Html | JSXNode,
   status: 200 | 400 | 401 | 404 | 409 | 413 | 429 | 503 = 200,
   /** Profile covers need the same img hosts as the top page. */
   policy: string = PAGE_POLICY,
@@ -67,8 +68,6 @@ const accountText = messages({
     exportFirst: '退会の前に、データを書き出せます。',
     exportFirstLink: 'データを書き出す',
     deleteAccountConfirm: '確認のため、ハンドルを入力してください',
-    deleteAccountLogin: (login: Html) =>
-      html`あなたのハンドルは ${login} です。`,
     deleteAccountFailedTitle: '退会できませんでした',
     deleteAccountMismatch:
       '入力したハンドルが一致しません。何も削除していません。',
@@ -84,7 +83,6 @@ const accountText = messages({
     exportFirst: 'Before you leave, you can export your data.',
     exportFirstLink: 'Export your data',
     deleteAccountConfirm: 'To confirm, type your handle',
-    deleteAccountLogin: (login: Html) => html`Your handle is ${login}.`,
     deleteAccountFailedTitle: 'Could not delete your account',
     deleteAccountMismatch:
       'The handle you typed does not match. Nothing was deleted.',
@@ -100,63 +98,7 @@ export const accountTitles = (lang: Lang) => accountText[lang]
  * for a page the login accepts as one (see landingOf).
  */
 export const signInPrompt = (lang: Lang, to?: string) =>
-  html`<h1>${SERVICE_NAME}</h1>
-    <p>${accountText[lang].signIn}</p>
-    <p>
-      <a
-        class="button-primary"
-        href="/login${to ? `?to=${encodeURIComponent(to)}` : ''}"
-        >${accountText[lang].signInLink}</a
-      >
-    </p>`
-
-export const logoutForm = (lang: Lang) =>
-  html`<form method="post" action="/auth/logout">
-    <button class="button-secondary">${accountText[lang].logout}</button>
-  </form>`
-
-/**
- * Leaving the service, laid out top to bottom: what happens, the way to
- * export one's data first (when the caller has a place for it), a labelled
- * field to type the username into, then the button. The caller gives the
- * heading.
- */
-export const accountDeletion = (
-  login: string,
-  lang: Lang,
-  options: Readonly<{ exportHref?: string }> = {},
-) => {
-  const t = accountText[lang]
-  return html`<p>${t.deleteAccountNote}</p>
-    ${
-      options.exportHref === undefined
-        ? ''
-        : html`<p>
-            ${t.exportFirst}
-            <a href="${options.exportHref}">${t.exportFirstLink}</a>
-          </p>`
-    }
-    <form method="post" action="/account/delete">
-      <label for="leave-confirm">${t.deleteAccountConfirm}</label>
-      <input
-        class="text-input"
-        id="leave-confirm"
-        name="confirm"
-        autocomplete="off"
-        required
-        aria-describedby="leave-confirm-note"
-      />
-      <p class="field-note" id="leave-confirm-note">
-        ${t.deleteAccountLogin(html`<code>${login}</code>`)}
-      </p>
-      <button class="button-danger" type="submit">${t.deleteAccount}</button>
-    </form>`
-}
-
-export const accountMismatchBody = (lang: Lang) =>
-  html`<h1>${accountText[lang].deleteAccountFailedTitle}</h1>
-    <p class="notice-danger">${accountText[lang].deleteAccountMismatch}</p>
-    <p><a href="/settings">${accountText[lang].backToSettings}</a></p>`
+  loginContent(accountText[lang], to)
 
 const deckText = messages({
   ja: {
@@ -181,6 +123,4 @@ const deckText = messages({
 /** Page titles of the deck pages, for renderPage. */
 export const deckTitles = (lang: Lang) => deckText[lang]
 
-export const notFoundBody = (lang: Lang) =>
-  html`<h1>${deckText[lang].notFound}</h1>
-    <p><a href="/my/slides">${deckText[lang].decks}</a></p>`
+export const notFoundBody = (lang: Lang) => missingDeckContent(deckText[lang])

@@ -110,7 +110,7 @@ app.notFound((c) => {
   })
   return notFound(c)
 })
-app.onError((error, c) => {
+app.onError(async (error, c) => {
   if (!(error instanceof SuspendedOwnerError)) {
     // A deliberate HTTP error keeps its own answer and is no fault.
     if (!(error instanceof HTTPException))
@@ -121,18 +121,13 @@ app.onError((error, c) => {
       })
     return onError(error, c)
   }
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-store')
   c.header('Referrer-Policy', 'no-referrer')
   if (c.req.path.startsWith('/api/'))
     return c.json({ error: 'Account suspended' }, 403)
   c.header('Content-Security-Policy', SUSPENSION_PAGE_POLICY)
   return c.html(
-    suspensionPage(
-      error.owner.login,
-      error.suspension,
-      langOf(c),
-      new URL(c.req.url),
-    ),
+    await suspensionPage(c, error.owner.login, error.suspension),
     403,
   )
 })
@@ -160,8 +155,8 @@ for (const kind of legalKinds)
     )
   })
 // The page after leaving the service; it reads nothing and changes nothing.
-app.get(GOODBYE_PATH, (c) =>
-  c.html(goodbyePage(langOf(c), new URL(c.req.url)), 200, {
+app.get(GOODBYE_PATH, async (c) =>
+  c.html(await goodbyePage(c), 200, {
     'Content-Security-Policy': GOODBYE_PAGE_POLICY,
   }),
 )

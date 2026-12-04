@@ -656,6 +656,24 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     background: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
+  dialog.login-prompt:not([open]) {
+    display: none;
+  }
+  dialog.login-prompt:modal {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    color: inherit;
+  }
+  dialog.login-prompt::backdrop {
+    background: transparent;
+  }
+  body:has(dialog.login-prompt[open]) {
+    overflow: hidden;
+  }
   .login-prompt-panel,
   .link-check-panel {
     box-sizing: border-box;
@@ -1492,7 +1510,7 @@ export const pageStyle = html`<style>
   }
   /*
    * A signed-in visitor's frame is the small one from the first paint, as
-   * /drop.js makes it once it knows who is here (F03-AC80): the page does
+   * The drop component makes it once it knows who is here (F03-AC80): the page does
    * not shrink under their eyes.
    */
   .home[data-member='yes'] .drop-zone-large {

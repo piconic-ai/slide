@@ -96,7 +96,7 @@ const aliceMutedBob = { muter: OWNER_ID, muted: INVITED_ID }
 
 function menuOf(html: string) {
   const menu =
-    /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
       html,
     )?.[1]
   expect(menu).toBeDefined()
@@ -427,7 +427,7 @@ async function bobsResponses() {
         // Instance suffixes are random for each SSR. Compare the complete
         // component props and markup, including every preference value.
         body: (await response.text()).replace(
-          /bf-s="(NotificationPreference|ViewerLists)_[a-z0-9]+"/gu,
+          /bf-s="(NotificationPreference|DropZone|ViewerLists)_[a-z0-9]+"/gu,
           'bf-s="$1"',
         ),
       }
@@ -519,7 +519,7 @@ test('F19-AC10: Given Alice muted Bob in one tab and released and followed him a
 })
 
 const promptTemplate = (page: string, kind: string) =>
-  new RegExp(`<template data-login-prompt-for="${kind}">`).test(page)
+  new RegExp(`<dialog[^>]*data-login-prompt-for="${kind}"`).test(page)
 
 test.each(['ja', 'en'])(
   'F03-AC90: Given a visitor, When Bob’s slides open in %s, Then the menu’s mute item opens the mute prompt, which returns to the slides, and no form posts',

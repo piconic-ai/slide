@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { dayFormats } from '../share/dates'
 import { frameHelpMark } from '../help/frame-links'
 import { messages, type Lang } from '../site/i18n'
@@ -98,15 +99,12 @@ function publicationForm(
   return (
     <form method="post" action={`/my/slides/${slug}/article/publication`}>
       <input type="hidden" name="revision" value={String(article.revision)} />
-      <button
-        class={draft ? 'button-primary' : 'button-secondary'}
-        type="submit"
-        name="action"
-        value={draft ? 'publish' : 'unpublish'}
-        data-once
-      >
-        {draft ? t.publish : t.unpublish}
-      </button>
+      <PublicationSubmit
+        __instanceId="PublicationSubmit_article"
+        label={draft ? t.publish : t.unpublish}
+        className={draft ? 'button-primary' : 'button-secondary'}
+        articleAction={draft ? 'publish' : 'unpublish'}
+      />
     </form>
   )
 }

@@ -7,7 +7,10 @@ import { html } from 'hono/html'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
-import { loginPromptTrigger, type LoginPromptKind } from '../site/login-prompt'
+import {
+  loginPromptTrigger,
+  type LoginPromptKind,
+} from '../site/login-prompt-text'
 
 const text = messages({
   ja: {

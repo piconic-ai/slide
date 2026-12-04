@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { notificationPreferences } from '../notifications/preference-page'
 import type { NotificationKind } from '../notifications/notification'
-import { accountDeletion } from '../decks/pages'
+import { accountDeletion } from '../decks/account-forms'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
 import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
