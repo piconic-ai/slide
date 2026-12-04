@@ -124,18 +124,18 @@ export type FollowTarget = Readonly<{
 }>
 
 const hiddenFields = (fields: Readonly<Record<string, string>>) =>
-  Object.entries(fields).map(
-    ([name, value]) =>
-      html`<input type="hidden" name="${name}" value="${value}" />`,
-  )
+  Object.entries(fields).map(([name, value]) => (
+    <input type="hidden" name={name} value={value} />
+  ))
 
 /**
  * The mark beside a person who follows the reader. It is drawn only for a
  * reader who may follow them, so it never tells a blocked or muted reader
  * anything.
  */
-export const followsYouBadge = (lang: Lang) =>
-  html`<span class="follows-you">${text[lang].followsYou}</span>`
+export const followsYouBadge = (lang: Lang) => (
+  <span class="follows-you">{text[lang].followsYou}</span>
+)
 
 /**
  * The button that follows or unfollows at once, without a page between,
@@ -152,43 +152,46 @@ export function followButton(
   if (state === 'none') return ''
   const t = text[lang]
   if (state === 'signed-out')
-    return html`<span class="follow-form"
-      ><a
-        class="button-secondary"
-        ${loginPromptTrigger(target.prompt)}
-        href="${target.signIn}"
-        aria-label="${target.followName}"
-        >${t.follow}</a
-      ></span
-    >`
+    return (
+      <span class="follow-form">
+        <a
+          class="button-secondary"
+          data-login-prompt={target.prompt}
+          aria-haspopup="dialog"
+          href={target.signIn}
+          aria-label={target.followName}
+        >
+          {t.follow}
+        </a>
+      </span>
+    )
   if (state === 'following')
-    return html`<form
-      class="follow-form"
-      method="post"
-      action="${target.release.action}"
-    >
-      ${hiddenFields(target.release.fields)}
+    return (
+      <form class="follow-form" method="post" action={target.release.action}>
+        {hiddenFields(target.release.fields)}
+        <button
+          type="submit"
+          class="button-secondary following"
+          aria-label={target.releaseName}
+          title={t.release}
+        >
+          <span class="state">{t.following}</span>
+          <span class="act">{t.unfollowShort}</span>
+        </button>
+      </form>
+    )
+  return (
+    <form class="follow-form" method="post" action={target.follow.action}>
+      {hiddenFields(target.follow.fields)}
       <button
+        class="button-secondary"
         type="submit"
-        class="button-secondary following"
-        aria-label="${target.releaseName}"
-        title="${t.release}"
+        aria-label={(followsYou && target.followBackName) || target.followName}
       >
-        <span class="state">${t.following}</span
-        ><span class="act">${t.unfollowShort}</span>
+        {followsYou ? t.followBack : t.follow}
       </button>
-    </form>`
-  const { action, fields } = target.follow
-  return html`<form class="follow-form" method="post" action="${action}">
-    ${hiddenFields(fields)}
-    <button
-      class="button-secondary"
-      type="submit"
-      aria-label="${(followsYou && target.followBackName) || target.followName}"
-    >
-      ${followsYou ? t.followBack : t.follow}
-    </button>
-  </form>`
+    </form>
+  )
 }
 
 /**
@@ -232,17 +235,21 @@ export function followForm(
  */
 export function refusedFollowForm(lang: Lang) {
   const t = text[lang]
-  return html`<div class="follow-refused">
-    <button
-      class="button-secondary"
-      type="button"
-      disabled
-      aria-describedby="follow-refused"
-    >
-      ${t.follow}
-    </button>
-    <p class="field-note" id="follow-refused">${t.refused}</p>
-  </div>`
+  return (
+    <div class="follow-refused">
+      <button
+        class="button-secondary"
+        type="button"
+        disabled
+        aria-describedby="follow-refused"
+      >
+        {t.follow}
+      </button>
+      <p class="field-note" id="follow-refused">
+        {t.refused}
+      </p>
+    </div>
+  )
 }
 
 /** The page /follows/new shows a reader whose follow would not be kept. */

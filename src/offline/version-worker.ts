@@ -170,8 +170,12 @@ export async function respond(
 /** How many files are fetched at the same time when the viewer asks to keep a version. */
 const PARALLEL = 6
 
-/** What came of asking to keep the files: how many were kept, how many could not be. */
-export type KeepResult = Readonly<{ kept: number; failed: number }>
+/** A missing subresource has no public file to store. Older workers report only kept and failed. */
+export type KeepResult = Readonly<{
+  kept: number
+  failed: number
+  notFound?: number
+}>
 
 /**
  * Keeps the files a frame has loaded, which were not seen by this worker
@@ -188,6 +192,7 @@ export async function keepFiles(
     isHandledRequest({ method: 'GET', url }, deps.origin),
   )
   const result = { kept: 0, failed: 0 }
+  let notFound = 0
   const fetchOne = async (url: string) => {
     const seen = drops
     try {
@@ -198,11 +203,12 @@ export async function keepFiles(
       if (outcome === 'store') {
         if (await keep(deps, request, answer, seen)) result.kept += 1
       } else if (outcome === 'purge') await drop(deps)
+      else if (!top && answer.status === 404) notFound += 1
     } catch {
       result.failed += 1
     }
   }
   for (let at = 0; at < wanted.length; at += PARALLEL)
     await Promise.all(wanted.slice(at, at + PARALLEL).map(fetchOne))
-  return result
+  return notFound ? { ...result, notFound } : result
 }

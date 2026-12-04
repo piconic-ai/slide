@@ -220,48 +220,45 @@ if (account) {
     if (action === '/account/delete') forget()
   })
 }
-// Menus are <details data-menu>: the account menu in the header, and the
-// share and "more" menus under the slides. Each says whether it is open in
-// aria-expanded on its summary. An open one closes on a click outside it and
-// on Escape, which hands the focus back to its summary; opening one closes
-// the others. The toggle event does not bubble, hence the capturing listener,
-// which also covers the header's menu, drawn after this script ran.
-document.addEventListener(
-  'toggle',
-  (event) => {
-    const menu = event.target
-    if (!(menu instanceof HTMLDetailsElement) || !menu.matches('[data-menu]'))
-      return
-    menu.querySelector('summary')?.setAttribute('aria-expanded', menu.open)
-    if (!menu.open) return
-    for (const other of document.querySelectorAll('details[data-menu][open]'))
-      if (other !== menu) other.open = false
-  },
-  true,
-)
-document.addEventListener('click', (event) => {
-  for (const menu of document.querySelectorAll('details[data-menu][open]'))
-    if (!menu.contains(event.target)) menu.open = false
-})
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return
-  for (const menu of document.querySelectorAll('details[data-menu][open]')) {
-    menu.open = false
-    menu.querySelector('summary')?.focus()
-  }
-})
-// A press inside the slides never reaches this page: the frame is another
-// origin's. The window loses focus to the frame instead, which is taken as
-// the press outside that closes an open menu. Losing focus to another window
-// leaves the frame unfocused and the menus as they are. Firefox names the
-// frame as the active element only after the event, hence the next task.
-addEventListener('blur', () => {
-  setTimeout(() => {
-    if (!(document.activeElement instanceof HTMLIFrameElement)) return
+// Previously served documents use this script without the service menu component.
+if (!document.querySelector('[data-service-menus]')) {
+  document.addEventListener(
+    'toggle',
+    (event) => {
+      const menu = event.target
+      if (!(menu instanceof HTMLDetailsElement) || !menu.matches('[data-menu]'))
+        return
+      menu.querySelector('summary')?.setAttribute('aria-expanded', menu.open)
+      if (!menu.open) return
+      for (const other of document.querySelectorAll('details[data-menu][open]'))
+        if (other !== menu) other.open = false
+    },
+    true,
+  )
+  document.addEventListener('click', (event) => {
     for (const menu of document.querySelectorAll('details[data-menu][open]'))
+      if (!menu.contains(event.target)) menu.open = false
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    for (const menu of document.querySelectorAll('details[data-menu][open]')) {
       menu.open = false
-  }, 0)
-})
+      menu.querySelector('summary')?.focus()
+    }
+  })
+  // A press inside the slides never reaches this page: the frame is another
+  // origin's. The window loses focus to the frame instead, which is taken as
+  // the press outside that closes an open menu. Losing focus to another window
+  // leaves the frame unfocused and the menus as they are. Firefox names the
+  // frame as the active element only after the event, hence the next task.
+  addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!(document.activeElement instanceof HTMLIFrameElement)) return
+      for (const menu of document.querySelectorAll('details[data-menu][open]'))
+        menu.open = false
+    }, 0)
+  })
+}
 // What binds to a page's own markup is bound by a function given a root:
 // the document, for a page loaded whole, and again, by the router
 // (/components/assets/router.js), for the markup a move between pages puts
@@ -284,6 +281,18 @@ window.slidePage = {
     for (const bind of bindings) bind(region)
   },
 }
+function pointLanguageLink(link, url) {
+  const lang = link.getAttribute('hreflang')
+  // Under /link/ the whole query is the link's own, `lang` included, so
+  // the switch goes through /link, which keeps the choice and comes back.
+  if (url.pathname.startsWith('/link/')) {
+    const to = url.pathname + url.search
+    link.href = `/link?${new URLSearchParams({ to, lang })}`
+    return
+  }
+  url.searchParams.set('lang', lang)
+  link.href = url.pathname + url.search
+}
 // The language switcher in the footer stays through a move between pages,
 // so it is pointed at the page now on screen when it is used. Without
 // scripts its links already name the page they were drawn for.
@@ -291,18 +300,13 @@ document.addEventListener(
   'click',
   (event) => {
     const link = event.target.closest?.('a[hreflang]')
-    if (!link || !link.closest('.site-footer')) return
-    const url = new URL(location.href)
-    const lang = link.getAttribute('hreflang')
-    // Under /link/ the whole query is the link's own, `lang` included, so
-    // the switch goes through /link, which keeps the choice and comes back.
-    if (url.pathname.startsWith('/link/')) {
-      const to = url.pathname + url.search
-      link.href = `/link?${new URLSearchParams({ to, lang })}`
+    if (
+      !link ||
+      !link.closest('.site-footer') ||
+      link.closest('[data-language-links]')
+    )
       return
-    }
-    url.searchParams.set('lang', lang)
-    link.href = url.pathname + url.search
+    pointLanguageLink(link, new URL(location.href))
   },
   true,
 )
@@ -591,6 +595,12 @@ addEventListener('message', (event) => {
   if (event.data?.type !== 'slide:page') return
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
+  // New viewers consume a single verified early report when their frame hydrates.
+  if (main.hasAttribute('data-viewer-page-source')) {
+    if (!main.hasAttribute('data-viewer-page-listening'))
+      main.dataset.earlyPage = String(page)
+    return
+  }
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
@@ -604,6 +614,9 @@ addEventListener('message', (event) => {
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
+  const current = new URL(path + location.search, location.href)
+  for (const link of document.querySelectorAll('.site-footer a[hreflang]'))
+    pointLanguageLink(link, current)
   // Some browsers refuse when slides turn pages faster than they allow.
   try {
     history.replaceState(history.state, '', path + location.search)
@@ -694,7 +707,11 @@ const newSlidesFrame = unseen()
 function askSlidesPage(root) {
   if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
-  if (main && newSlidesFrame(main))
+  if (
+    main &&
+    !main.hasAttribute('data-viewer-page-source') &&
+    newSlidesFrame(main)
+  )
     main.contentWindow?.postMessage(
       { type: 'slide:page-request' },
       slidesOrigin(main),

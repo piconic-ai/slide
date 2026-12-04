@@ -30,6 +30,7 @@ import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
+import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check'
 import { hasSideColumn } from './viewer-side'
@@ -184,9 +185,11 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
             value={publish.revision}
           />
           <input type="hidden" name="next" value="viewer" />
-          <button class="button-primary" type="submit" data-once="">
-            {label}
-          </button>
+          <PublicationSubmit
+            __instanceId="PublicationSubmit_viewer"
+            label={label}
+            className="button-primary"
+          />
         </form>
       </div>
       <OwnerPreview
@@ -326,6 +329,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
         <>
           <iframe
             id="deck"
+            data-viewer-page-source=""
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}

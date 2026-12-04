@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 import { unstable_readConfig } from 'wrangler'
@@ -46,6 +47,9 @@ test('Given the service asset package, when the files are staged, then every cli
         '\n  Cache-Control: public, max-age=0, must-revalidate',
     )
   const { href } = JSON.parse(await readFile('dist/service-css.json', 'utf8'))
+  const css = await readFile(stage + href)
+  const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
+  expect(href).toBe(`/components/assets/app.${hash}.css`)
   expect(headers).toContain(
     href + '\n  Cache-Control: public, max-age=31536000, immutable',
   )

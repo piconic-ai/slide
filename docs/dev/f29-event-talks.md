@@ -11,7 +11,7 @@
 | `src/links/kind.ts` | 純粋 | 種類の既定。イベントの形なら「イベント」、その後に動画と記事のホスト名 |
 | `src/links/store.ts` | store | 関連リンクの追加、外す、種類の変更。イベントとの対応も同じ batch で作り直す |
 | `src/events/store.ts` | store | 1 本のスライドの入っているイベント(`listDeckEvents`) |
-| `src/links/link-page-store.ts`、`src/links/link-page.ts`、`src/links/link-heading.ts` | store、pages、純粋 | イベントのリンクのページの読み出し(`readEventPage`)、描画、見出し(`headingOf`) |
+| `src/links/link-page-store.ts`、`src/links/link-page.tsx`、`src/links/link-heading.ts` | store、pages、純粋 | イベントのリンクのページの読み出し(`readEventPage`)、描画、見出し(`headingOf`) |
 | `src/events/routes.ts` | routes | `GET /events/:id`。リンクのページへの 301 だけ(F45-AC9) |
 
 ## URL の形の判定

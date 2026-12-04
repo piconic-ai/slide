@@ -982,6 +982,39 @@ export const pageStyle = html`<style>
     min-height: 44px;
   }
   /* A profile's citations: the cover, then who and what, then the day. */
+
+  .followed-community-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .followed-community {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .followed-community-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .followed-community-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .followed-community-name a {
+    color: var(--foreground);
+  }
+
+  .admin-badge {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: -2px;
+    color: var(--muted-foreground);
+  }
+
   .citation-list {
     list-style: none;
     margin: 0;
@@ -1933,6 +1966,9 @@ export const pageStyle = html`<style>
     object-fit: cover;
     margin: 0 0 32px;
     border-radius: var(--radius);
+  }
+  .link-missing-address {
+    overflow-wrap: anywhere;
   }
   /* The page of the links to one address: its community's cover, or with
      none its heading, starts 40px below the site header. */
