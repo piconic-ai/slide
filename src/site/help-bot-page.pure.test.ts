@@ -13,8 +13,8 @@ import { HELP_CATALOG } from '../help/default-catalog'
 import { findArticle } from '../help/catalog'
 import { helpNumbers } from '../help/numbers'
 import { HELP_BOT_PATH } from '../help/paths'
-import { helpBotBody } from './help-bot-page'
-import { CONTACT_ADDRESS } from './legal-pages'
+import { helpBotBody } from './help-bot-body'
+import { CONTACT_ADDRESS } from './legal-paths'
 import type { Lang } from './i18n'
 
 const squash = (text: string) => text.replace(/\s+/g, '')

@@ -8,6 +8,7 @@ import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { siteFooter } from './footer'
 import { serviceHeader } from './service-header'
+import type { Lang } from './i18n'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
 import { pageScripts, type PageWidth } from './shell'
@@ -20,6 +21,7 @@ export async function servicePage(
   body: PageContent,
   width: PageWidth,
   options: {
+    titleLang?: Lang
     head?: PageContent
     account?: 'shown' | 'none'
     pageClass?: string
@@ -37,7 +39,7 @@ export async function servicePage(
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>
+          <title lang={options.titleLang}>
             {title} - {SERVICE_NAME}
           </title>
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
