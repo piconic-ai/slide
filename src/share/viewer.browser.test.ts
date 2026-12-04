@@ -215,6 +215,7 @@ afterAll(async () => {
 type Observed = {
   /** Every request any page or frame of the context made. */
   requests: string[]
+  confirmationPosts: { path: string; status: number; location: string | null }[]
   /** Files any page of the context started to download. */
   downloads: string[]
   /** Management API requests made from author content, with the answers. */
@@ -241,7 +242,9 @@ function isConfirmationPost(request: PlaywrightRequest) {
   return (
     request.method() === 'POST' &&
     request.isNavigationRequest() &&
-    [`${TEST_ORIGIN}/mutes`, `${TEST_ORIGIN}/follows`].includes(request.url())
+    ['/mutes', '/follows', '/blocks'].some(
+      (path) => request.url() === `${TEST_ORIGIN}${path}`,
+    )
   )
 }
 
@@ -308,7 +311,13 @@ function serve(observed: Observed, serving: Serving) {
     const request = route.request()
     const url = new URL(request.url())
     if (!isServed(url)) return route.abort()
-    if (url.href === `${TEST_ORIGIN}/share.js`) await serving.viewerScript
+    if (
+      url.href === `${TEST_ORIGIN}/share.js` ||
+      /\/components\/assets\/components\/Viewer(?:DeckFrame|ShareMenu)[^/]*\.js$/.test(
+        url.pathname,
+      )
+    )
+      await serving.viewerScript
     const body = request.postDataBuffer()
     const response = await server.fetch(
       new Request(url, {
@@ -325,6 +334,12 @@ function serve(observed: Observed, serving: Serving) {
       }),
       env,
     )
+    if (isConfirmationPost(request))
+      observed.confirmationPosts.push({
+        path: url.pathname,
+        status: response.status,
+        location: response.headers.get('location'),
+      })
     const headers = Object.fromEntries(response.headers)
     const policy = headers['content-security-policy']
     if (serving.withoutContentSandbox && policy)
@@ -370,7 +385,12 @@ async function withContext(
         sameSite: 'Lax',
       },
     ])
-    const observed: Observed = { requests: [], downloads: [], apiCalls: [] }
+    const observed: Observed = {
+      requests: [],
+      downloads: [],
+      apiCalls: [],
+      confirmationPosts: [],
+    }
     context.on('request', (request) => observed.requests.push(request.url()))
     context.on('page', (page) =>
       page.on('download', (download) =>
@@ -800,6 +820,9 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
     await expect
       .poll(shown)
       .toEqual(['/@owner/paged/3?lang=en', `${TEST_ORIGIN}/@owner/paged/3`])
+    expect(
+      await page.locator('.site-footer a[hreflang="ja"]').getAttribute('href'),
+    ).toBe('/@owner/paged/3?lang=ja')
     await frame.locator('#state').click()
     await expect
       .poll(shown)
@@ -816,6 +839,29 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
     await expect
       .poll(shown)
       .toEqual(['/@owner/paged?lang=en', `${TEST_ORIGIN}/@owner/paged`])
+  })
+}, 30000)
+
+test('Given the viewer starts on page two, when slides move to page five, the language link opens page five in either tab', async () => {
+  await seedPaged()
+  await withContext({}, async (context) => {
+    const page = await context.newPage()
+    await page.goto(TEST_ORIGIN + '/@owner/paged/2?ref=slides&lang=en')
+    await page.frameLocator('iframe#deck').locator('#state').click()
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/@owner/paged/5')
+    const link = page.locator('.site-footer a[hreflang="ja"]')
+    const expected = TEST_ORIGIN + '/@owner/paged/5?ref=slides&lang=ja'
+    const href = await link.evaluate((a: HTMLAnchorElement) => a.href)
+    expect(href).toBe(expected)
+    const tab = await context.newPage()
+    await tab.goto(href)
+    expect(tab.url()).toBe(expected)
+    expect(await tab.locator('html').getAttribute('lang')).toBe('ja')
+    await link.click()
+    await page.waitForURL(expected)
+    expect(await page.locator('html').getAttribute('lang')).toBe('ja')
   })
 }, 30000)
 
@@ -837,7 +883,7 @@ test('Given a viewer whose script loads late, When the reader turns a page meanw
       await frame?.waitForFunction(
         () => document.readyState === 'complete' && location.hash === '#2',
       )
-      await deck.contentFrame().locator('#hash').click()
+      await deck.contentFrame().locator('#hash').press('Enter')
       await expect
         .poll(() => reports.evaluate((pages) => pages.has(3)))
         .toBe(true)
@@ -898,7 +944,11 @@ test.each([
       // A visitor is asked to sign in in a modal, in place (F03-AC91).
       await report.click()
       await expect
-        .poll(() => page.locator('.login-prompt[role="dialog"]').isVisible())
+        .poll(() =>
+          page
+            .getByRole('dialog', { name: '通報するには、ログインしてください' })
+            .isVisible(),
+        )
         .toBe(true)
       expect(new URL(page.url()).pathname).toBe('/@owner/talk')
     })
@@ -909,7 +959,7 @@ test.each([
 async function withReaderOnPageThree(
   userId: string,
   handle: string,
-  use: (page: Page, slide: string) => Promise<void>,
+  use: (page: Page, slide: string, observed: Observed) => Promise<void>,
 ) {
   await orm.insert(accounts).values({ user_id: userId, handle, created_at: 1 })
   const id = await seedPublic(
@@ -930,15 +980,15 @@ async function withReaderOnPageThree(
   const deck = `${TEST_ORIGIN}/@${handle}/workshop`
   await withContext(
     { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
-    async (context) => {
+    async (context, observed) => {
       const page = await context.newPage()
       await page.goto(deck)
       await page
         .frameLocator('iframe#deck')
         .getByRole('link', { name: '3' })
-        .click()
+        .press('Enter')
       await page.waitForURL(`${deck}/3`)
-      await use(page, `${deck}/3`)
+      await use(page, `${deck}/3`, observed)
     },
   )
 }
@@ -962,6 +1012,31 @@ async function expectHiddenFollow(page: Page) {
 
 // WebKit is left out: Playwright does not show its interceptor the cookies
 // WebKit attaches, so the Worker here never sees the reader as signed in.
+test.skipIf(engineName === 'webkit')(
+  'Given a reader turns to page three, confirming the ordinary block form sends and returns to that page',
+  async () => {
+    await withReaderOnPageThree(
+      '2356',
+      'return-speaker',
+      async (page, slide, observed) => {
+        await page.locator('details.more-menu > summary').click()
+        await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
+        const path = new URL(slide).pathname
+        const form = page.locator('form[action="/blocks"]')
+        expect(await form.locator('input[name="slide"]').inputValue()).toBe(
+          path,
+        )
+        await form.locator('button[type="submit"]').click()
+        await expect
+          .poll(() => observed.confirmationPosts)
+          .toEqual([{ path: '/blocks', status: 303, location: path }])
+        await page.waitForURL(slide)
+      },
+    )
+  },
+  20_000,
+)
+
 test.skipIf(engineName === 'webkit')(
   'F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again',
   async () => {
@@ -2172,7 +2247,7 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
     const loading = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
     await page.route(
-      '**/components/assets/components/ViewerShareMenu*.js',
+      /\/components\/assets\/components\/Viewer(?:DeckFrame|ShareMenu)[^/]*\.js$/,
       async (route) => {
         loading.resolve()
         await release.promise
@@ -2199,7 +2274,12 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
         TEST_ORIGIN,
       )
       const menu = page.locator('details.share-menu')
-      await expect.poll(() => menu.getAttribute('data-reported-page')).toBe('4')
+      await expect
+        .poll(() => page.locator('iframe#deck').getAttribute('data-early-page'))
+        .toBe('4')
+      expect(
+        await page.locator('.viewer').getAttribute('data-current-slide'),
+      ).toBeNull()
       release.resolve()
       await menu.locator('summary').click()
       await expect

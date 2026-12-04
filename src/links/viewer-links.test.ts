@@ -316,7 +316,7 @@ test('F27-AC53: Given a deck with a link, When the viewer opens, Then every rela
     expect(tag).toContain('aria-haspopup="dialog"')
   }
   const page = await (await get('/@owner/talk')).text()
-  expect(page).toContain('<template data-link-check-prompt>')
+  expect(page).toContain('aria-labelledby="link-check-title"')
   expect(page).toContain('このリンクを開きますか')
 })
 
@@ -365,8 +365,8 @@ test('F45-AC18: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a
     'https://luma.com/abc',
     '/link/luma.com/abc',
   ])
-  expect((await viewerLinks()).replace(/\s+/g, ' ')).toContain(
-    `<a class="related-link-page" href="${PAGE}" >このリンクを添えたスライド</a`,
+  expect(await viewerLinks()).toContain(
+    `<a class="related-link-page" href="${PAGE}">このリンクを添えたスライド</a`,
   )
   expect(await viewerLinks('', '/@owner/talk?lang=en')).toContain(
     '>Slides with this link</a',

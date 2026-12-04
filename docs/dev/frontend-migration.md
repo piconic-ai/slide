@@ -14,7 +14,7 @@
 | `src/share/routes.ts`、`src/share/viewer-parts-store.ts`、`src/articles/viewer-article.ts` | 公開 viewer は記事・引用・同じ回の資料などを合成。引用カードと他の発表の重複排除には依存関係がある | 本文は SSR。引用と重複排除に必要な後続欄を読者の近くで取得 |
 | `scripts/home-ssg.mjs`、`src/site/home-routes.ts`、`components/HomeTabs.tsx`・`HomeTimeline.tsx` | 言語別 SSG の枠と後読み。/ は利用者マーク、保守表示、CSP、言語、ETag を扱う。現行の匿名一覧 API は短い public キャッシュ | トップを例外とし、先頭最大2件を SSR。匿名 HTML を共有、ログイン中は閲覧者用に合成 |
 | `components/CompactSlideCover.tsx`、`src/site/compact-deck-page.ts`、`public/share.js` | #815 でトップとリンク集のサイト内資料が表紙を共用。クリック・Enter で viewer、マウスで先頭3ページをプレビュー | この部品を再利用し、手書きの UI イベントを BarefootJS に寄せる。旧ワイヤーのカード内 iframe に戻さない |
-| `src/communities/community-page.ts`、`src/links/link-page.ts`、`src/communities/external-document-routes.ts` | 回の資料は内部・外部の順に同じグリッドに並ぶ。外部資料は公開中の掲載から簡易 viewer を開く | グリッド、表紙の代替表示、掲載単位の編集権限、外部 viewer の正規 URL を維持する（F46-AC37〜38・42〜47） |
+| `src/communities/community-page.tsx`、`src/links/link-page.ts`、`src/communities/external-document-routes.ts` | 回の資料は内部・外部の順に同じグリッドに並ぶ。外部資料は公開中の掲載から簡易 viewer を開く | グリッド、表紙の代替表示、掲載単位の編集権限、外部 viewer の正規 URL を維持する（F46-AC37〜38・42〜47） |
 | `wrangler.jsonc`、`src/site/static-assets.test.ts`、`src/covers/routes.ts` | 管理・運営・作者のホストを分離するため Worker-first。ContentFiles、CoverShots、FacePictures は内部 Workers Cache 対応 | 認可の外に作者のファイルを出さず、サービス固有の静的経路だけを Assets 直配信へ |
 
 内部カードの作者アイコンと、内部・外部 viewer の関連リンクにある X 投稿の埋め込み・表示失敗時の元リンクも引き継ぐ（F03-AC209〜210、F46-AC48）。
@@ -56,6 +56,15 @@
 - createQuery は読み取り、createMutation は利用者による明示的な更新を担当する。SSR のデータは初期値に渡す。debounce 前や未選択タブに空クエリを送らない。入力変更・離脱後の古い応答を捨てる。mutation の成功で該当 Query を更新し、サーバーで CSRF・認可・競合・再試行を扱う。フォーム POST/303 が必要な既存経路には JSON 応答との共通処理を持たせる。クライアントの invalidation と Workers Cache の世代更新は別の仕組み。
 - PageShell／PageHeader、Avatar、FormField、選択カード、送信ボタン、CompactSlideCover を実際の利用箇所から共通化。同じ「取得失敗」でも、引用のような任意の情報は省き、任命のような利用者の操作は失敗と次の操作を伝える。
 - AccountPicker は 300ms debounce、先頭 @ を許容、1〜2文字は完全一致、3文字以上は前方一致、最大10人。候補のアイコン・氏名・ハンドル、矢印／Enter・クリック、明示選択、別タブでプロフィール、入力変更時の選択解除、任命前後の権限を維持。IME と hydration 前の文字も保持する。
+
+### 画面を追加するときの確認箇所
+
+| 変更する操作 | 実装と確認方法 |
+| --- | --- |
+| 管理ホストに新しい画面、入力エラー、認証拒否を追加する | `src/site/service-page.tsx` に言語・タイトル・本文を渡す。HTTP のステータス、キャッシュ方針、CSP はルートで決める。`src/site/frame.test.ts` の初回 HTML の検査に対象の URL と権限を加え、CSS が本文より先に指定されていることを確かめる。 |
+| 入力して候補を選び、保存する | `components/ModeratorPanel.tsx` と `src/communities/moderator-routes.ts` が実装例。入力中に前の応答を遅らせ、画面を離れる場合も試す。保存後は同じ画面で現在の値を読み、通常のフォームでもサーバーが同じ権限・競合を検査することを確かめる。 |
+| 匿名トップの初回表示に使う値を変更する | `src/site/home-render-routes.ts` で生成する本文と、`src/site/home-cache-routes.ts` の共有条件を調べる。D1 の書き込み経路と世代を進めるタイミングは[匿名トップの世代管理](home-generation.md)に従う。 |
+| 作者の HTML、埋め込み、保存済み資料を表示する | 配信元と CSP、iframe と Service Worker が交換するメッセージ、切断時に必要なファイルを経路ごとに確認する。[オフライン閲覧](f37-offline-reading.md)と[サービスの静的資産の配信と切り戻し](deploy.md#サービスの静的資産)に、既に開いた画面と旧版の扱いがある。 |
 
 ## 性能・検証・終了判断
 

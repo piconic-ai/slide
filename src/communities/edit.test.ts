@@ -217,6 +217,25 @@ describe('the editing page', () => {
       expect(body).toContain('data-service-stylesheet')
       expect(body).not.toMatch(/<style\b|Kanagawa\.pm|name="description"/)
     }
+    for (const [credential, lang, heading] of [
+      [bob, 'en', 'Slides not found'],
+      ['', 'ja', 'スライドが見つかりません'],
+    ]) {
+      const response = await postForm(
+        `/communities/${ID}/edit?lang=${lang}`,
+        [],
+        credential,
+      )
+      expect(response.status).toBe(404)
+      expect(response.headers.get('Cache-Control')).toContain(
+        'private, no-store',
+      )
+      const page = await response.text()
+      expect(page).toContain(heading)
+      expect(page).toContain('data-service-stylesheet')
+      expect(page).not.toContain('<style')
+      expect(page).not.toContain('community-moderators')
+    }
     expect(await flat(await request('/@kanagawapm', {}, bob))).not.toContain(
       'コミュニティを編集',
     )
@@ -311,11 +330,11 @@ describe('the color', () => {
     for (const visit of [1, 2]) {
       const page = await flat(await request('/@kanagawapm', {}, ''))
       expect(page, `visit ${visit}`).toMatch(
-        /class="community-logo community-logo-96" style="background: var\(--community-navy\)/,
+        /class="community-logo community-logo-96 tone-navy tone-text-background"/,
       )
       const squares = [
         ...page.matchAll(
-          /background: var\(--community-([a-z]+)(?:-light|-dark)?\)"/g,
+          /<span class="tone-([a-z]+)(?:-light|-dark)?"><\/span>/g,
         ),
       ].map((m) => m[1])
       expect(squares.length).toBeGreaterThan(0)
@@ -444,7 +463,7 @@ describe('the logo and the cover', () => {
     const page = await flat(await request('/@kanagawapm'))
     expect(page).toContain('class="cover-pattern"')
     expect(page).toMatch(
-      /class="community-logo community-logo-96"[^>]*aria-hidden="true" >K</,
+      /class="community-logo community-logo-96 [^"]*"[^>]*aria-hidden="true">K</,
     )
     expect(await bucket.get(imageKey(ID, 'logo'))).toBeNull()
     expect((await request(`/communities/${ID}/cover`)).status).toBe(404)

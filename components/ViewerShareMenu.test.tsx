@@ -27,7 +27,7 @@ function elements(node: unknown): JSXNode[] {
 function mountMenu(options: {
   embedCode?: string | null
   share?: (data: ShareData) => Promise<void>
-  reportedPage?: string
+  currentSlide?: string
 }) {
   const listeners = new Map<string, EventListener>()
   vi.stubGlobal('window', {
@@ -42,10 +42,16 @@ function mountMenu(options: {
     clipboard: { writeText },
     ...(options.share ? { share: options.share } : {}),
   })
-  const frame = {
-    dataset: { share: '/@alice/deck', origin: 'https://deck.example' },
-    src: 'https://deck.example/frame',
-    contentWindow: { postMessage: vi.fn() },
+  const pageListeners = new Map<string, () => void>()
+  const viewer = {
+    dataset: { currentSlide: options.currentSlide } as {
+      currentSlide?: string
+    },
+    addEventListener: (type: string, listener: () => void) =>
+      pageListeners.set(type, listener),
+    removeEventListener: (type: string, listener: () => void) => {
+      if (pageListeners.get(type) === listener) pageListeners.delete(type)
+    },
   }
   const inputs = new Map(
     ['share-url', 'viewer-page-url'].map((id) => [
@@ -59,8 +65,7 @@ function mountMenu(options: {
     ]),
   )
   const root = {
-    dataset: { reportedPage: options.reportedPage ?? '' },
-    closest: () => ({ querySelector: () => frame }),
+    closest: (selector: string) => (selector === '.viewer' ? viewer : null),
     querySelector: (selector: string) => inputs.get(selector.slice(1)),
   }
   const { tree, dispose } = createRoot((dispose) => ({
@@ -77,17 +82,25 @@ function mountMenu(options: {
   for (const mount of mounts) mount()
   const press = (attribute: string, value = '') =>
     nodes.find((node) => node.props[attribute] === value)!.props.onClick()
-  return { dispose, frame, inputs, listeners, nodes, press, writeText }
+  return {
+    dispose,
+    inputs,
+    listeners,
+    nodes,
+    pageListeners,
+    press,
+    viewer,
+    writeText,
+  }
 }
 
-test('Given a reported page, When the reader shares through another app, Then the page URL is offered and a dismissed sheet is ignored', async () => {
+test('Given the viewer shows page 3, When the reader shares through another app, Then the page URL is offered and a dismissed sheet is ignored', async () => {
   const share = vi.fn(() => Promise.reject(new Error('AbortError')))
-  const { dispose, frame, press } = mountMenu({ share, reportedPage: '3' })
+  const { dispose, press } = mountMenu({
+    share,
+    currentSlide: '/@alice/deck/3',
+  })
   try {
-    expect(frame.contentWindow.postMessage).toHaveBeenCalledWith(
-      { type: 'slide:page-request' },
-      'https://deck.example',
-    )
     press('data-viewer-native-share')
     await Promise.resolve()
     expect(share).toHaveBeenCalledWith({
@@ -97,6 +110,23 @@ test('Given a reported page, When the reader shares through another app, Then th
   } finally {
     dispose()
   }
+})
+
+test('Given the viewer moves to page 5, When the reader shares, Then page 5 is offered, and leaving stops following the viewer', () => {
+  const share = vi.fn(() => Promise.resolve())
+  const { dispose, pageListeners, press, viewer } = mountMenu({ share })
+  try {
+    viewer.dataset.currentSlide = '/@alice/deck/5'
+    pageListeners.get('viewer-page-changed')!()
+    press('data-viewer-native-share')
+    expect(share).toHaveBeenCalledWith({
+      title: 'Deck',
+      url: 'https://slide.example/@alice/deck/5',
+    })
+  } finally {
+    dispose()
+  }
+  expect(pageListeners.has('viewer-page-changed')).toBe(false)
 })
 
 test('Given no reported page, When the reader shares, Then the deck URL is offered', () => {
