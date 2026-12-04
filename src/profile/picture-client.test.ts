@@ -147,6 +147,54 @@ test('Given an unavailable canvas or unsuccessful PNG encoding, When preparing a
   expect(bitmap.close).toHaveBeenCalledTimes(3)
 })
 
+test('F28-AC120: Given limits that ask for a small copy, When a picture is prepared, Then the same centred crop is also drawn at the small size and both are PNGs', async () => {
+  const { bitmap, context, canvas } = imagePlatform(160, 80)
+  const sizes: number[][] = []
+  canvas.toBlob.mockImplementation((done: BlobCallback) => {
+    sizes.push([canvas.width, canvas.height])
+    done(new Blob([`${canvas.width}`], { type: 'image/png' }))
+  })
+  const result = await preparePicture(picture(), {
+    ...limits,
+    small: { side: 24, field: 'picture_small' },
+  })
+  expect(sizes).toEqual([
+    [64, 64],
+    [24, 24],
+  ])
+  expect(context.drawImage.mock.calls).toEqual([
+    [bitmap, 40, 0, 80, 80, 0, 0, 64, 64],
+    [bitmap, 40, 0, 80, 80, 0, 0, 24, 24],
+  ])
+  expect(await result.file?.text()).toBe('64')
+  expect(await result.small?.text()).toBe('24')
+  expect(result.small?.type).toBe('image/png')
+  expect(bitmap.close).toHaveBeenCalledOnce()
+})
+
+test('F28-AC120: Given limits without a small copy, When a picture is prepared, Then one PNG is drawn and there is no small copy', async () => {
+  const { canvas } = imagePlatform()
+  const result = await preparePicture(picture(), limits)
+  expect(result.small).toBeNull()
+  expect(canvas.toBlob).toHaveBeenCalledOnce()
+})
+
+test('F28-AC120: Given the small copy cannot be written, When a picture is prepared, Then neither is sent and the reason is that the browser cannot shrink', async () => {
+  const { canvas, bitmap } = imagePlatform()
+  canvas.toBlob
+    .mockImplementationOnce((done: BlobCallback) =>
+      done(new Blob(['x'], { type: 'image/png' })),
+    )
+    .mockImplementationOnce((done: BlobCallback) => done(null))
+  expect(
+    await preparePicture(picture(), {
+      ...limits,
+      small: { side: 24, field: 'picture_small' },
+    }),
+  ).toEqual({ refusal: 'cannotShrink' })
+  expect(bitmap.close).toHaveBeenCalledOnce()
+})
+
 class Transfer {
   files: File[] = []
   items = { add: (file: File) => this.files.push(file) }
@@ -188,6 +236,28 @@ test('Given a prepared image, When submitting it, Then only the replacement file
   expect(() => submitPicture({ form: null } as HTMLInputElement, file)).toThrow(
     'no form',
   )
+})
+
+test('F28-AC120: Given a prepared picture and its small copy, When submitting them, Then the copy is in the form’s small file field and the form is sent once', () => {
+  vi.stubGlobal('DataTransfer', Transfer)
+  const file = picture()
+  const small = picture(jpeg)
+  const smallField = { type: 'file', files: [] as File[] }
+  const form = {
+    requestSubmit: vi.fn(),
+    elements: {
+      namedItem: (name: string) =>
+        name === 'picture_small' ? smallField : null,
+    },
+  }
+  const input = { files: [], form } as unknown as HTMLInputElement
+  submitPicture(input, file, { field: 'picture_small', file: small })
+  expect(Array.from(input.files ?? [])).toEqual([file])
+  expect(smallField.files).toEqual([small])
+  expect(form.requestSubmit).toHaveBeenCalledOnce()
+  expect(() =>
+    submitPicture(input, file, { field: 'missing', file: small }),
+  ).toThrow('no file field missing')
 })
 
 function imageField() {

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { pictureRemovals, profilePictures } from '../db/schema'
-import { pictureKey, readPictureTime } from './picture-store'
+import { pictureKeys, readPictureTime } from './picture-store'
 
 export type PictureRemoval = 'removed' | 'no_picture'
 
@@ -22,7 +22,7 @@ export async function removePictureAsOperator(
 ): Promise<PictureRemoval> {
   if ((await readPictureTime(stores.database, input.userId)) === null) {
     // No row, but an object left by an earlier failure goes all the same.
-    await stores.bucket.delete(pictureKey(input.userId))
+    await stores.bucket.delete(pictureKeys(input.userId))
     return 'no_picture'
   }
   const db = drizzle(stores.database)
@@ -36,6 +36,6 @@ export async function removePictureAsOperator(
     db.delete(profilePictures).where(eq(profilePictures.user_id, input.userId)),
   ])
   // The object goes after the row: nothing reads an object the row denies.
-  await stores.bucket.delete(pictureKey(input.userId))
+  await stores.bucket.delete(pictureKeys(input.userId))
   return 'removed'
 }

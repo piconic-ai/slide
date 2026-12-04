@@ -5,6 +5,15 @@ import { profilePictures } from '../db/schema'
 /** Where an author's uploaded picture lives in R2. */
 export const pictureKey = (userId: string) => `avatars/${userId}`
 
+/** Where the small copy of an author's uploaded picture lives in R2. */
+export const smallPictureKey = (userId: string) => `avatars-small/${userId}`
+
+/** Every object an author's uploaded picture is kept in. */
+export const pictureKeys = (userId: string) => [
+  pictureKey(userId),
+  smallPictureKey(userId),
+]
+
 /**
  * When the author's uploaded picture was put up, or null without one. In
  * milliseconds since 0048 (seconds in rows written before): the time is the
@@ -24,17 +33,21 @@ export async function readPictureTime(
 }
 
 /**
- * Keeps the author's picture, replacing the one before it. The object goes
- * first, so a row never names a picture that was not written. When the row
- * then cannot be written, a picture that nobody had before is taken away
- * again, so no object is left that no row names. `now` is in milliseconds,
- * the picture's version in its address (`facePath`).
+ * Keeps the author's picture and its small copy, replacing the ones before
+ * them. Without a small copy, the one before is taken away, so it never
+ * stands for the new picture (the large one is served in its place). The
+ * objects go first, so a row never names a picture that was not written.
+ * When the row then cannot be written, a picture that nobody had before is
+ * taken away again, so no object is left that no row names. `now` is in
+ * milliseconds, the picture's version in its address (`facePath`).
  */
 export async function savePicture(
   stores: Readonly<{ database: D1Database; bucket: R2Bucket }>,
   input: Readonly<{
     userId: string
     bytes: Uint8Array
+    /** The 96 by 96 copy, or null when none was sent. */
+    small: Uint8Array | null
     contentType: string
     now: number
   }>,
@@ -44,6 +57,12 @@ export async function savePicture(
   await stores.bucket.put(pictureKey(input.userId), input.bytes, {
     httpMetadata: { contentType: input.contentType },
   })
+  const small = smallPictureKey(input.userId)
+  if (input.small)
+    await stores.bucket.put(small, input.small, {
+      httpMetadata: { contentType: input.contentType },
+    })
+  else await stores.bucket.delete(small)
   try {
     await drizzle(stores.database)
       .insert(profilePictures)
@@ -54,7 +73,7 @@ export async function savePicture(
       })
   } catch (error) {
     if (!hadPicture)
-      await stores.bucket.delete(pictureKey(input.userId)).catch(() => {})
+      await stores.bucket.delete(pictureKeys(input.userId)).catch(() => {})
     throw error
   }
 }
@@ -72,7 +91,7 @@ export async function removePicture(
     .delete(profilePictures)
     .where(eq(profilePictures.user_id, userId))
     .returning({ id: profilePictures.user_id })
-  await stores.bucket.delete(pictureKey(userId))
+  await stores.bucket.delete(pictureKeys(userId))
   return removed.length > 0
 }
 
@@ -80,9 +99,13 @@ export async function removePicture(
 export const readPictureObject = (bucket: R2Bucket, userId: string) =>
   bucket.get(pictureKey(userId))
 
+/** The stored small copy's bytes, or null when there is none. */
+export const readSmallPictureObject = (bucket: R2Bucket, userId: string) =>
+  bucket.get(smallPictureKey(userId))
+
 /**
- * Erases everything R2 holds for a person's face: the picture they uploaded
- * and the Gravatar picture kept for them (F28-AC52).
+ * Erases everything R2 holds for a person's face: the picture they uploaded,
+ * its small copy and the Gravatar picture kept for them (F28-AC52).
  */
 export const deleteFaces = (bucket: R2Bucket, userId: string) =>
-  bucket.delete([pictureKey(userId), `gravatar/${userId}`])
+  bucket.delete([...pictureKeys(userId), `gravatar/${userId}`])

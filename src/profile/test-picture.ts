@@ -52,6 +52,9 @@ export function png(width: number, height: number): Uint8Array {
 /** The picture the settings page sends: a 256 by 256 PNG. */
 export const squarePng = () => png(256, 256)
 
+/** The small copy the settings page sends beside it: a 96 by 96 PNG. */
+export const smallPng = () => png(96, 96)
+
 /** The chunk types of a PNG, in order, read without checking anything. */
 export function chunkTypes(bytes: Uint8Array): string[] {
   const view = Buffer.from(bytes)

@@ -10,6 +10,7 @@ import {
   PICTURE_MAX_BYTES,
   PICTURE_MAX_SIDE,
   PICTURE_SIDE,
+  PICTURE_SMALL_SIDE,
 } from '../src/profile/picture-policy'
 
 export function ProfilePictureField(props: {
@@ -39,6 +40,7 @@ export function ProfilePictureField(props: {
       aspect: 1,
       noUpscale: false,
       sniff: false,
+      small: { side: PICTURE_SMALL_SIDE, field: 'picture_small' },
     },
     setProblem,
   )

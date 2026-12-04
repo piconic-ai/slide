@@ -19,7 +19,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { squarePng } from './test-picture'
+import { smallPng, squarePng } from './test-picture'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -56,11 +56,13 @@ const post = (path: string, body?: BodyInit) =>
 const keys = async () =>
   (await bucket.list()).objects
     .map(({ key }) => key)
-    .filter((key) => /^(avatars|gravatar)\//.test(key))
+    .filter((key) => /^(avatars|avatars-small|gravatar)\//.test(key))
+    .sort()
 
-test('F28-AC52: Given an uploaded picture, a kept Gravatar picture, links and a profile, When the author leaves, Then every one of them is gone from R2 and D1', async () => {
+test('F28-AC52 F28-AC126: Given an uploaded picture with its small copy, a kept Gravatar picture, links and a profile, When the author leaves, Then every one of them is gone from R2 and D1', async () => {
   const form = new FormData()
   form.set('picture', new File([squarePng() as BlobPart], 'face.png'))
+  form.set('picture_small', new File([smallPng() as BlobPart], 'small.png'))
   expect((await post('/settings/picture', form)).status).toBe(303)
   await post(
     '/settings/profile',
@@ -77,7 +79,11 @@ test('F28-AC52: Given an uploaded picture, a kept Gravatar picture, links and a 
     env,
   )
   await post('/settings/picture', form)
-  expect(await keys()).toEqual([`avatars/${OWNER_ID}`, `gravatar/${OWNER_ID}`])
+  expect(await keys()).toEqual([
+    `avatars-small/${OWNER_ID}`,
+    `avatars/${OWNER_ID}`,
+    `gravatar/${OWNER_ID}`,
+  ])
   expect(await db.select().from(profileLinks)).toHaveLength(1)
 
   const left = await post(
@@ -102,6 +108,7 @@ test('F28-AC52: Given another author’s picture, When one author leaves, Then t
   const form = () => {
     const f = new FormData()
     f.set('picture', new File([squarePng() as BlobPart], 'face.png'))
+    f.set('picture_small', new File([smallPng() as BlobPart], 'small.png'))
     return f
   }
   await post('/settings/picture', form())
@@ -114,7 +121,7 @@ test('F28-AC52: Given another author’s picture, When one author leaves, Then t
     env,
   )
   await post('/account/delete', new URLSearchParams({ confirm: 'owner' }))
-  expect(await keys()).toEqual(['avatars/555'])
+  expect(await keys()).toEqual(['avatars-small/555', 'avatars/555'])
 })
 
 test('F28-AC52: Given an author with no picture, When they leave, Then leaving works', async () => {

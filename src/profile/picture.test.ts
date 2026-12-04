@@ -15,7 +15,10 @@ import {
 } from '../publication/test-support'
 import { FACE_CACHE_REVISION } from './face'
 import { serveFacePicture } from './face-picture-store'
-import { PICTURE_PNG_MAX_BYTES } from './picture-policy'
+import {
+  PICTURE_PNG_MAX_BYTES,
+  PICTURE_SMALL_PNG_MAX_BYTES,
+} from './picture-policy'
 import { cleanPicturePng } from './picture-png'
 import {
   chunkTypes,
@@ -24,6 +27,7 @@ import {
   pngHeader,
   pngOf,
   pngPixels,
+  smallPng,
   squarePng,
 } from './test-picture'
 
@@ -40,18 +44,26 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   await db.delete(profilePictures)
-  const listed = await platform.env.UPLOADS.list({ prefix: 'avatars/' })
-  await platform.env.UPLOADS.delete(listed.objects.map(({ key }) => key))
+  for (const prefix of ['avatars/', 'avatars-small/']) {
+    const listed = await platform.env.UPLOADS.list({ prefix })
+    await platform.env.UPLOADS.delete(listed.objects.map(({ key }) => key))
+  }
 })
 afterAll(() => platform.dispose())
 
 const upload = (
   data: Uint8Array | string,
-  { name = 'face.png', headers = {} as Record<string, string> } = {},
+  {
+    name = 'face.png',
+    headers = {} as Record<string, string>,
+    small = null as Uint8Array | string | null,
+  } = {},
   who = cookie,
 ) => {
   const form = new FormData()
   form.set('picture', new File([data as BlobPart], name))
+  if (small !== null)
+    form.set('picture_small', new File([small as BlobPart], 'small.png'))
   return server.fetch(
     new Request(new URL('/settings/picture', TEST_ORIGIN), {
       method: 'POST',
@@ -73,10 +85,14 @@ const stored = async () =>
     ({ key }) => key,
   )
 
-const storedBytes = async () => {
-  const object = await platform.env.UPLOADS.get(`avatars/${OWNER_ID}`)
+const storedBytes = async (key = `avatars/${OWNER_ID}`) => {
+  const object = await platform.env.UPLOADS.get(key)
   return object ? new Uint8Array(await object.arrayBuffer()) : null
 }
+const storedSmall = async () =>
+  (await platform.env.UPLOADS.list({ prefix: 'avatars-small/' })).objects.map(
+    ({ key }) => key,
+  )
 const ascii = (text: string) => new TextEncoder().encode(text)
 const NOT_ACCEPTED = 'この画像は受け付けられませんでした。'
 
@@ -285,6 +301,71 @@ test('F28-AC97: Given a 256 by 256 PNG one byte over 512 KB, When it is posted, 
   expect(response.status).toBe(400)
   expect(await response.text()).toContain(NOT_ACCEPTED)
   expect(await stored()).toEqual([])
+})
+
+test('F28-AC120 F28-AC121: Given the 256 by 256 PNG and its 96 by 96 copy, When they are uploaded, Then both are stored as PNGs, the copy beside the picture, stripped of what it is not shown with', async () => {
+  const small = pngOf(
+    pngChunk('IHDR', pngHeader(96, 96)),
+    pngChunk('tEXt', ascii('Comment\0secret')),
+    pngChunk('IDAT', pngPixels(96, 96)),
+    pngChunk('IEND'),
+  )
+  expect((await upload(squarePng(), { small })).status).toBe(303)
+  expect(await stored()).toEqual([`avatars/${OWNER_ID}`])
+  expect(await storedSmall()).toEqual([`avatars-small/${OWNER_ID}`])
+  const object = await platform.env.UPLOADS.get(`avatars-small/${OWNER_ID}`)
+  expect(object?.httpMetadata?.contentType).toBe('image/png')
+  expect(chunkTypes((await storedBytes(`avatars-small/${OWNER_ID}`))!)).toEqual(
+    ['IHDR', 'IDAT', 'IEND'],
+  )
+})
+
+test.each([
+  ['the large picture again', () => squarePng()],
+  ['a 95 by 96 PNG', () => png(95, 96)],
+  ['a JPEG', () => Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])],
+  ['HTML named small.png', () => '<svg onload=alert(1)>'],
+  [
+    'a broken PNG',
+    () => {
+      const bytes = smallPng()
+      bytes[bytes.length - 1]! ^= 0xff
+      return bytes
+    },
+  ],
+  [
+    'a 96 by 96 PNG one byte over 64 KB',
+    () => {
+      const base = smallPng().length
+      return pngOf(
+        pngChunk('IHDR', pngHeader(96, 96)),
+        pngChunk(
+          'zzZz',
+          new Uint8Array(PICTURE_SMALL_PNG_MAX_BYTES - base - 11),
+        ),
+        pngChunk('IDAT', pngPixels(96, 96)),
+        pngChunk('IEND'),
+      )
+    },
+  ],
+])(
+  'F28-AC121: Given a good picture sent with %s as its small copy, When it is posted, Then it is refused and neither is stored',
+  async (_, small) => {
+    const response = await upload(squarePng(), { small: small() })
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain(NOT_ACCEPTED)
+    expect(await stored()).toEqual([])
+    expect(await storedSmall()).toEqual([])
+    expect(await db.select().from(profilePictures)).toEqual([])
+  },
+)
+
+test('F28-AC122: Given a picture sent with an empty small copy or none, When it is posted, Then the picture alone is stored', async () => {
+  expect((await upload(squarePng(), { small: '' })).status).toBe(303)
+  expect(await stored()).toEqual([`avatars/${OWNER_ID}`])
+  expect(await storedSmall()).toEqual([])
+  expect((await upload(squarePng())).status).toBe(303)
+  expect(await storedSmall()).toEqual([])
 })
 
 test('F28-AC97: Given a body that declares itself far over the limit, When it is posted, Then it is refused without being read', async () => {

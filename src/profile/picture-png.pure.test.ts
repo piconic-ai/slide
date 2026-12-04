@@ -1,12 +1,22 @@
 import { describe, expect, test } from 'vitest'
-import { PICTURE_PNG_MAX_BYTES } from './picture-policy'
-import { cleanPicturePng, crc32, PNG_MAX_CHUNKS } from './picture-png'
+import {
+  PICTURE_PNG_MAX_BYTES,
+  PICTURE_SMALL_PNG_MAX_BYTES,
+} from './picture-policy'
+import {
+  cleanPicturePng,
+  cleanSmallPicturePng,
+  crc32,
+  PNG_MAX_CHUNKS,
+} from './picture-png'
 import {
   chunkTypes,
   pngChunk,
   pngHeader,
   pngOf,
   pngPixels,
+  png,
+  smallPng,
   squarePng,
 } from './test-picture'
 
@@ -372,5 +382,107 @@ describe('F28-AC98: only the chunks a picture is shown with are kept', () => {
       END,
     )
     expect(keptTypes(bytes)).toEqual(['IHDR', 'IDAT', 'IDAT', 'IEND'])
+  })
+})
+
+describe('F28-AC121: only a whole 96 by 96 PNG is kept as the small copy', () => {
+  const smallRefusal = (bytes: Uint8Array) => {
+    const result = cleanSmallPicturePng(bytes)
+    return result.kind === 'refused' ? result.reason : 'ok'
+  }
+  const SMALL_HEADER = pngChunk('IHDR', pngHeader(96, 96))
+  const SMALL_DATA = pngChunk('IDAT', pngPixels(96, 96))
+
+  test('Given the 96 by 96 PNG a browser would send, When it is checked, Then it is kept byte for byte', () => {
+    const result = cleanSmallPicturePng(smallPng())
+    expect(result.kind).toBe('ok')
+    if (result.kind === 'ok')
+      expect(Buffer.from(result.bytes).equals(Buffer.from(smallPng()))).toBe(
+        true,
+      )
+  })
+
+  test.each([
+    ['the large picture', () => squarePng()],
+    ['one pixel too wide', () => png(97, 96)],
+    ['one pixel too short', () => png(96, 95)],
+    ['a single pixel', () => png(1, 1)],
+  ])(
+    'Given %s, When it is checked as the small copy, Then it is refused for its size',
+    (_, make) => {
+      expect(smallRefusal(make())).toBe('wrong_size')
+    },
+  )
+
+  test('Given the small copy, When it is checked as the large picture, Then it is refused for its size', () => {
+    expect(refusalOf(smallPng())).toBe('wrong_size')
+  })
+
+  test.each([
+    ['nothing', new Uint8Array(0)],
+    ['a JPEG', Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])],
+    ['HTML', ascii('<svg onload=alert(1)>')],
+  ])(
+    'Given %s, When it is checked as the small copy, Then it is refused as not a PNG',
+    (_, bytes) => {
+      expect(smallRefusal(bytes)).toBe('not_png')
+    },
+  )
+
+  test('Given a small copy whose CRC does not match, When it is checked, Then it is refused', () => {
+    const bytes = smallPng()
+    bytes[bytes.length - 1]! ^= 0xff
+    expect(smallRefusal(bytes)).toBe('bad_crc')
+  })
+
+  test('Given a small copy cut in the middle, When it is checked, Then it is refused', () => {
+    const bytes = smallPng()
+    expect(smallRefusal(bytes.subarray(0, bytes.length - 6))).toBe('truncated')
+  })
+
+  test('Given a small copy of exactly the largest size, When it is checked, Then the size alone does not refuse it, and the filler is left out', () => {
+    const base = pngOf(SMALL_HEADER, SMALL_DATA, END).length
+    const filler = PICTURE_SMALL_PNG_MAX_BYTES - base - 12
+    const bytes = pngOf(
+      SMALL_HEADER,
+      pngChunk('zzZz', new Uint8Array(filler)),
+      SMALL_DATA,
+      END,
+    )
+    expect(bytes.length).toBe(PICTURE_SMALL_PNG_MAX_BYTES)
+    const result = cleanSmallPicturePng(bytes)
+    expect(result.kind === 'ok' && chunkTypes(result.bytes)).toEqual([
+      'IHDR',
+      'IDAT',
+      'IEND',
+    ])
+  })
+
+  test('Given a small copy one byte over the largest size, When it is checked, Then it is refused as too large', () => {
+    const base = pngOf(SMALL_HEADER, SMALL_DATA, END).length
+    const filler = PICTURE_SMALL_PNG_MAX_BYTES - base - 11
+    const bytes = pngOf(
+      SMALL_HEADER,
+      pngChunk('zzZz', new Uint8Array(filler)),
+      SMALL_DATA,
+      END,
+    )
+    expect(smallRefusal(bytes)).toBe('too_large')
+  })
+
+  test('Given a small copy carrying text and EXIF, When it is cleaned, Then neither is kept', () => {
+    const bytes = pngOf(
+      SMALL_HEADER,
+      pngChunk('tEXt', ascii('Comment\0secret')),
+      pngChunk('eXIf', ascii('MM\0*secret')),
+      SMALL_DATA,
+      END,
+    )
+    const result = cleanSmallPicturePng(bytes)
+    expect(result.kind === 'ok' && chunkTypes(result.bytes)).toEqual([
+      'IHDR',
+      'IDAT',
+      'IEND',
+    ])
   })
 })

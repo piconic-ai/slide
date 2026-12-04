@@ -316,7 +316,10 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         method="post"
         action="/settings/picture"
         enctype="multipart/form-data"
-      />
+      >
+        {/* The script puts the small copy of the chosen picture here. */}
+        <input type="file" name="picture_small" hidden />
+      </form>
       <form
         id="picture-remove"
         method="post"
