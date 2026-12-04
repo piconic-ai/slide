@@ -30,7 +30,6 @@ type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
 export const homeRoutes = new Hono<HomeEnv>()
 
 homeRoutes.get('/', async (c) => {
-  c.set('serviceStylesheet', true)
   const lang = langOf(c)
   const url = new URL(c.req.url)
   const eligible =
