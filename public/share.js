@@ -1027,7 +1027,9 @@ document.addEventListener('keydown', (event) => {
 // view by itself.
 const newTabRow = unseen()
 function revealOpenTab(root) {
-  for (const row of root.querySelectorAll('.profile-tabs')) {
+  for (const row of root.querySelectorAll(
+    '.profile-tabs:not([data-profile-tabs])',
+  )) {
     if (!newTabRow(row)) continue
     const open = row.querySelector('[aria-current="page"]')
     if (!open || row.scrollWidth <= row.clientWidth) continue
