@@ -319,6 +319,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
         <>
           <iframe
             id="deck"
+            data-viewer-page-source=""
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}
