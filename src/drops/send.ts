@@ -41,21 +41,25 @@ export type SendFailure =
   /** It did not finish; trying again may work. */
   | 'failed'
 
+export type DropFailureReason =
+  | Readonly<{ reason: 'sign_in'; signupMode?: 'invitation' }>
+  | Readonly<{ reason: Exclude<SendFailure, 'sign_in'> }>
+
 export type SendResult =
   | Readonly<{ ok: true; manageUrl: string; viewUrl: string; slug: string }>
-  | Readonly<{
-      ok: false
-      reason: SendFailure
-      limit?: string
-      /** When the next new slide may be put up (seconds), for `new_author_limit`. */
-      availableAt?: number
-      /**
-       * Whether sending the same files under the same attempt may still
-       * finish this upload. False once the service refused the start for a
-       * reason of its own, or closed the upload.
-       */
-      resumable: boolean
-    }>
+  | (DropFailureReason &
+      Readonly<{
+        ok: false
+        limit?: string
+        /** When the next new slide may be put up (seconds), for `new_author_limit`. */
+        availableAt?: number
+        /**
+         * Whether sending the same files under the same attempt may still
+         * finish this upload. False once the service refused the start for a
+         * reason of its own, or closed the upload.
+         */
+        resumable: boolean
+      }>)
 
 export type SendInput = Readonly<{
   request: SendRequest
@@ -151,14 +155,23 @@ const CLOSED: ReadonlySet<unknown> = new Set([
 
 /** Why a start that did not answer 201 was refused. */
 function startFailure({ status, body }: Answer): SendResult {
-  const code = text(json(body).code)
+  const payload = json(body)
+  if (status === 401 && payload.signupMode === 'invitation') {
+    return {
+      ok: false,
+      reason: 'sign_in',
+      signupMode: 'invitation',
+      resumable: false,
+    }
+  }
+  const code = text(payload.code)
   const reason = codes[code] ?? refusals[status] ?? 'failed'
-  const limit = text(json(body).reason)
+  const limit = text(payload.reason)
   // Only an upload that merely did not get through can be picked up again.
   const resumable =
     reason === 'busy' || (reason === 'failed' && !CLOSED.has(code))
   if (reason === 'new_author_limit') {
-    const availableAt = Number(json(body).availableAt)
+    const availableAt = Number(payload.availableAt)
     if (Number.isSafeInteger(availableAt) && availableAt > 0)
       return { ok: false, reason, availableAt, resumable }
   }

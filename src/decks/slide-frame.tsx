@@ -16,7 +16,7 @@ import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { ownerViewerPath } from '../share/path'
 import { frameHelpMark } from '../help/frame-links'
-import { dropZoneBody } from '../site/drop-zone-body'
+import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckSlug } from './deck-id'
 
@@ -152,29 +152,6 @@ function versionItem(
 }
 
 /**
- * Where the slides are dropped: low under the rows, and large while no
- * version was received yet. The button starts disabled and /drop.js enables
- * it; the script sends the file as a new version of this slide and opens the
- * page again. What readers see does not change until the author publishes
- * the new version from its row.
- */
-function dropZone(slug: string, first: boolean, lang: Lang) {
-  const t = text[lang]
-  const words = first
-    ? { title: t.firstDropTitle, note: t.firstDropNote }
-    : { title: t.dropTitle, note: t.dropNote }
-  return (
-    <div
-      class={`drop-zone ${first ? 'drop-zone-first' : 'drop-zone-low'}`}
-      data-drop-zone="replace"
-      data-deck={slug}
-    >
-      {dropZoneBody(lang, words)}
-    </div>
-  )
-}
-
-/**
  * The slide frame of a slide's page, right under the title: what readers
  * see and what can change it, in one place. From the top:
  *
@@ -196,6 +173,7 @@ export function slideFrame(
 ) {
   const rows = versionRows(view.state.publication, view.pointed, view.latest)
   const received = view.latest !== null || view.pointed !== null
+  const t = text[lang]
   const shown = view.takedown ? [] : rows
   return (
     <section
@@ -203,7 +181,7 @@ export function slideFrame(
       data-deck-frame="slide"
       aria-labelledby="slide-heading"
     >
-      <h2 id="slide-heading">{text[lang].heading}</h2>
+      <h2 id="slide-heading">{t.heading}</h2>
       {frameHelpMark('deck-slide', lang)} {publicationNotices(view, lang)}
       {shown.length ? (
         <ul class="version-rows">
@@ -212,7 +190,13 @@ export function slideFrame(
           )}
         </ul>
       ) : null}
-      {dropZone(deck, !received, lang)}
+      <DropZone
+        lang={lang}
+        placement={received ? 'replace' : 'first'}
+        slug={deck}
+        title={received ? t.dropTitle : t.firstDropTitle}
+        note={received ? t.dropNote : t.firstDropNote}
+      />
     </section>
   )
 }
