@@ -322,9 +322,14 @@ test.skipIf(engineName === 'webkit')(
             new URL(request.url).pathname === '/_preview/launch',
         ).length
       await expect.poll(opens).toBe(1)
+      // A short timeout per read lets the poll retry when the frame is being
+      // replaced by a navigation (Firefox otherwise never settles the read).
       await expect
         .poll(() =>
-          page.frameLocator('iframe#deck').locator('#title').textContent(),
+          page
+            .frameLocator('iframe#deck')
+            .locator('#title')
+            .textContent({ timeout: 1000 }),
         )
         .toBe('Draft')
       await page.clock.setFixedTime(start + 240_000)
@@ -347,7 +352,10 @@ test.skipIf(engineName === 'webkit')(
       await expect.poll(opens).toBe(2)
       await expect
         .poll(() =>
-          page.frameLocator('iframe#deck').locator('#title').textContent(),
+          page
+            .frameLocator('iframe#deck')
+            .locator('#title')
+            .textContent({ timeout: 1000 }),
         )
         .toBe('Draft')
     })

@@ -533,17 +533,21 @@ test('F24-AC9: Given a deck linking to a page of a share URL, When a reader foll
     await page.goto(`${TEST_ORIGIN}/@owner/talk`)
     await page.frameLocator('iframe').locator('#cite').click()
     await page.waitForURL(`${TEST_ORIGIN}/@owner/talk/3`)
-    await expect
-      .poll(() => page.frameLocator('iframe').locator('#title').textContent())
-      .toBe('Deck')
+    // Each read gets its own short timeout: right after a navigation the
+    // locator can wait on the frame being replaced, and Firefox never settles
+    // that read, so without it the poll could not try again.
+    const title = () =>
+      page
+        .frameLocator('iframe')
+        .locator('#title')
+        .textContent({ timeout: 1000 })
+    await expect.poll(title).toBe('Deck')
     // The slides are told the page the link named.
     expect(await page.locator('iframe#deck').getAttribute('src')).toMatch(
       /\.content\.example\/#3$/,
     )
     await page.goBack()
-    await expect
-      .poll(() => page.frameLocator('iframe').locator('#title').textContent())
-      .toBe('Deck')
+    await expect.poll(title).toBe('Deck')
     // Returning must not follow the link again.
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(page.url()).toBe(`${TEST_ORIGIN}/@owner/talk`)
