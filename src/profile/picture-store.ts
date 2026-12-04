@@ -110,6 +110,10 @@ export const readPictureObject = (bucket: R2Bucket, userId: string) =>
 export const readSmallPictureObject = (bucket: R2Bucket, userId: string) =>
   bucket.get(smallPictureKey(userId))
 
+/** Whether the small copy of a person's picture is kept. */
+export const hasSmallPicture = async (bucket: R2Bucket, userId: string) =>
+  (await bucket.head(smallPictureKey(userId))) !== null
+
 /**
  * Erases everything R2 holds for a person's face: the picture they uploaded,
  * its small copy and the Gravatar pictures kept for them (F28-AC52).

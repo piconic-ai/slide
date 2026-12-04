@@ -30,6 +30,7 @@ import {
 } from '../profile/picture-policy'
 import { cleanPicturePng, cleanSmallPicturePng } from '../profile/picture-png'
 import {
+  hasSmallPicture,
   readPictureTime,
   removePicture,
   savePicture,
@@ -152,7 +153,14 @@ async function settingsPage(
         agents: { mcpUrl: mcpResource(c.env.PUBLIC_ORIGIN), connections },
         dataExport: {
           account: accountDownloadLinks(
-            { hasPicture: pictureTime !== null },
+            {
+              picture:
+                pictureTime === null
+                  ? 'none'
+                  : (await hasSmallPicture(c.env.UPLOADS, owner.userId))
+                    ? 'pictureAndSmall'
+                    : 'picture',
+            },
             lang,
           ),
           slides: exportSlideRows(exportedSlides, lang),

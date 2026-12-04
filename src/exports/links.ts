@@ -11,6 +11,7 @@ export const slideExportPath = (
 
 export const ACCOUNT_EXPORT_PATH = '/account/export/account.json'
 export const PICTURE_EXPORT_PATH = '/account/export/picture'
+export const SMALL_PICTURE_EXPORT_PATH = '/account/export/picture-small'
 
 const text = messages({
   ja: {
@@ -20,6 +21,7 @@ const text = messages({
     info: 'スライドの情報(JSON)',
     account: 'アカウントの情報(JSON)',
     picture: 'プロフィール画像',
+    smallPicture: 'プロフィール画像の縮小版(96×96)',
   },
   en: {
     published: 'Published version (zip)',
@@ -28,6 +30,7 @@ const text = messages({
     info: 'Slide information (JSON)',
     account: 'Account information (JSON)',
     picture: 'Profile picture',
+    smallPicture: 'Small copy of the profile picture (96×96)',
   },
 })
 
@@ -60,16 +63,29 @@ export function slideDownloadLinks(
   ]
 }
 
-/** What the account offers: its information, and the picture when there is one. */
+/**
+ * Which copies of an uploaded picture are kept: none, the picture alone
+ * (uploaded before small copies were made), or the picture and its small
+ * copy.
+ */
+export type KeptPicture = 'none' | 'picture' | 'pictureAndSmall'
+
+/**
+ * What the account offers: its information, the picture when there is one,
+ * and its small copy when that was kept too.
+ */
 export function accountDownloadLinks(
-  input: Readonly<{ hasPicture: boolean }>,
+  input: Readonly<{ picture: KeptPicture }>,
   lang: Lang,
 ): readonly DownloadLink[] {
   const t = text[lang]
   return [
     { label: t.account, href: ACCOUNT_EXPORT_PATH },
-    ...(input.hasPicture
+    ...(input.picture !== 'none'
       ? [{ label: t.picture, href: PICTURE_EXPORT_PATH }]
+      : []),
+    ...(input.picture === 'pictureAndSmall'
+      ? [{ label: t.smallPicture, href: SMALL_PICTURE_EXPORT_PATH }]
       : []),
   ]
 }

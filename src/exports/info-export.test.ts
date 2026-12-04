@@ -380,6 +380,37 @@ describe('the information of the account', () => {
     expect(await theirs.text()).toBe('BOB-PNG')
   })
 
+  it("F35-AC44: Given an uploaded picture with its small copy, When the small copy is taken, Then it is the person's own small copy, named for them; and another person's is never returned", async () => {
+    await platform.env.UPLOADS.put(`avatars-small/${OWNER_ID}`, 'ALICE-96', {
+      httpMetadata: { contentType: 'image/png' },
+    })
+    await platform.env.UPLOADS.put(`avatars-small/${INVITED_ID}`, 'BOB-96', {
+      httpMetadata: { contentType: 'image/png' },
+    })
+
+    const mine = await get('/account/export/picture-small')
+    const theirs = await get('/account/export/picture-small', bob)
+
+    expect(await mine.text()).toBe('ALICE-96')
+    expect(mine.headers.get('Content-Type')).toBe('image/png')
+    expect(mine.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="alice-96.png"',
+    )
+    expect(await theirs.text()).toBe('BOB-96')
+  })
+
+  it('F35-AC44: Given no small copy (a picture uploaded before them), When it is asked for, Then there is none; and a suspended person gets nothing', async () => {
+    await platform.env.UPLOADS.delete(`avatars-small/${OWNER_ID}`)
+    expect((await get('/account/export/picture-small')).status).toBe(404)
+    await orm.insert(suspensions).values({
+      user_id: OWNER_ID,
+      reason: 'test',
+      suspended_at: 1,
+      suspended_by: 'operator',
+    })
+    expect((await get('/account/export/picture-small')).status).toBe(403)
+  })
+
   it('F35-AC17: Given no uploaded picture, When it is asked for, Then there is none', async () => {
     await platform.env.UPLOADS.delete(`avatars/${OWNER_ID}`)
 
