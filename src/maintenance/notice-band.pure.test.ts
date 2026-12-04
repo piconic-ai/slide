@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { japaneseOutside } from '../site/test-japanese'
 import { HEADER_MARKER, maintenanceBand } from './notice-band'
+import { maintenanceBandCss } from './notice-band-style'
 
 const notice = {
   startsAt: Date.UTC(2026, 11, 1, 3, 0) / 1000,
@@ -45,11 +46,16 @@ test('F38-AC2: Given the path of the help, When the band is drawn, Then it links
   expect(band).toContain('href="/help/safety/maintenance"')
 })
 
-test('F38-AC27: Given the band, When drawn, Then its link is at least 44px tall and it uses the color blocks of the design, not a raw color', async () => {
-  const band = await draw()
-  expect(band).toMatch(/\.maintenance-band a \{[^}]*min-height: 44px/)
-  expect(band).toContain('var(--block-yellow)')
-  expect(band).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+test('F38-AC27: Given the band, When its rules are read, Then its link is at least 44px tall and it uses the color blocks of the design, not a raw color', () => {
+  expect(maintenanceBandCss).toMatch(
+    /\.maintenance-band a \{[^}]*min-height: 44px/,
+  )
+  expect(maintenanceBandCss).toContain('var(--block-yellow)')
+  expect(maintenanceBandCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+})
+
+test('Given the band, When drawn, Then it carries no style element: its rules come from the shared stylesheet', async () => {
+  expect(await draw()).not.toContain('<style')
 })
 
 test('F38-AC28: Given the English screen, When the band is drawn, Then it is English throughout, with the moments in JST', async () => {

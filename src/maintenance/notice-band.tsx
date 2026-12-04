@@ -2,24 +2,25 @@
 import type { Lang } from '../site/i18n'
 import { formatJst } from './maintenance-text'
 import type { MaintenanceNotice } from './notice'
-import { maintenanceBandCss } from './notice-band-style'
 import { formatUntil } from './switch'
 
-/** The response middleware inserts the notice before the shared header. */
+/**
+ * The response middleware inserts the notice before the shared header. Its
+ * rules are in the shared stylesheet (scripts/service-css.mjs), which every
+ * page with that header links.
+ */
 export const HEADER_MARKER = '<header class="site-header">'
 
 export function maintenanceBand(
   notice: MaintenanceNotice,
   lang: Lang,
   helpPath: string,
-  stylesheet: 'inline' | 'shared' = 'inline',
 ) {
   const moment = (seconds: number) => (
     <time datetime={formatUntil(seconds)}>{formatJst(seconds, lang)}</time>
   )
   return (
     <>
-      {stylesheet === 'inline' && <style>{maintenanceBandCss}</style>}
       <div class="maintenance-band" role="status">
         <p>
           {lang === 'ja' ? (

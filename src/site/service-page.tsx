@@ -30,7 +30,6 @@ export async function servicePage(
     fullNavigation?: boolean
   } = {},
 ) {
-  context.set('serviceStylesheet', true)
   context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
   const url = options.languageSwitchUrl ?? new URL(context.req.url)

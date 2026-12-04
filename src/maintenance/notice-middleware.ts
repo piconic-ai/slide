@@ -111,7 +111,6 @@ export const noticeCache = createNoticeCache(
 /** What the middleware tells the handlers behind it. */
 export type NoticeVariables = {
   noticeShown?: boolean
-  serviceStylesheet?: true
 }
 
 /** Headers the band makes stale: the body is longer, and no longer the file it was. */
@@ -158,7 +157,6 @@ export const noticeBand =
         notice,
         langOf(c),
         maintenanceHelpPath(HELP_CATALOG),
-        c.get('serviceStylesheet') ? 'shared' : 'inline',
       ),
     )
     try {
