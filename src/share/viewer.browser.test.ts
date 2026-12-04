@@ -1901,10 +1901,11 @@ test('Given a previously served document without a menu component, its existing 
     await page.route('**/legacy-menu-document', (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<script defer src="/share.js"></script><details data-menu><summary>Menu</summary><a href="/help">Help</a></details>',
+        body: '<script defer src="/share.js"></script><img data-cover src="/missing-cover.png" alt=""><details data-menu><summary>Menu</summary><a href="/help">Help</a></details>',
       }),
     )
     await page.goto(`${TEST_ORIGIN}/legacy-menu-document`)
+    await page.locator('img[data-cover][hidden]').waitFor({ state: 'attached' })
     const summary = page.locator('summary')
     await summary.click()
     await expect.poll(() => summary.getAttribute('aria-expanded')).toBe('true')

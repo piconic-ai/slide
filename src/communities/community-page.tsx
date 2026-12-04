@@ -5,7 +5,7 @@ import {
   communityExternalCard,
   type ShownExternalTalk,
 } from './external-talk-rows'
-import { linkCheckPrompt } from '../share/link-check'
+import { linkCheckPrompt } from '../share/link-check-prompt'
 import {
   externalAddLink,
   externalAddPath,

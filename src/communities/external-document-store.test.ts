@@ -97,7 +97,7 @@ test('F46-AC44: opening a registered Docswell URL renders the native frame, attr
     "style-src 'self';",
   )
   expect(body).toContain('Presenter')
-  expect(body).toContain('data-x-post="20"')
+  expect(body).toContain('data-viewer-post="20"')
   expect(response.headers.get('Content-Security-Policy')).toMatch(
     /frame-src [^;]*https:\/\/platform\.twitter\.com/,
   )
