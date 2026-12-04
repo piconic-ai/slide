@@ -1,5 +1,6 @@
 export { faceImage } from './face-image'
 import { z } from 'zod'
+import type { FaceSize } from './face-size'
 import { GRAVATAR_KEEP_SECONDS } from './gravatar'
 
 /** The user-id shape the service issues; anything else names nobody. */
@@ -68,25 +69,36 @@ export const FACE_CACHE_REVISION = 'v1'
 const FACE_INTERNAL_HOST = 'https://face-pictures.internal'
 
 /**
- * The internal URL of one uploaded picture. Its path is the cache key: it
- * names the person and the upload time (the picture's version), never the
- * request host or the `v` a reader asked for. The caller builds it from the
- * version D1 gives now, so a replaced picture is a new key.
+ * The internal URL of one uploaded picture, or of its small copy. Its path
+ * is the cache key: it names the person, the upload time (the picture's
+ * version) and the copy, never the request host or the `v` a reader asked
+ * for. The caller builds it from the version D1 gives now, so a replaced
+ * picture is a new key.
  */
-export const facePictureUrl = (userId: string, uploadedAt: number) =>
-  `${FACE_INTERNAL_HOST}/${FACE_CACHE_REVISION}/${userId}/${uploadedAt}`
+export const facePictureUrl = (
+  userId: string,
+  uploadedAt: number,
+  size: FaceSize = 'large',
+) =>
+  `${FACE_INTERNAL_HOST}/${FACE_CACHE_REVISION}/${userId}/${uploadedAt}${size === 'small' ? '/small' : ''}`
 
-/** The upload an internal URL names, or null for any other URL. */
+/** The upload and copy an internal URL names, or null for any other URL. */
 export function parseFacePictureUrl(
   url: string,
-): Readonly<{ userId: string; uploadedAt: number }> | null {
+): Readonly<{ userId: string; uploadedAt: number; size: FaceSize }> | null {
   const { origin, pathname } = new URL(url)
   if (origin !== FACE_INTERNAL_HOST) return null
   const parts = pathname.slice(1).split('/')
-  const [revision, userId, at] = parts
-  if (parts.length !== 3 || revision !== FACE_CACHE_REVISION) return null
-  if (!isUserId(userId) || !/^(0|[1-9]\d{0,15})$/.test(at)) return null
-  return { userId, uploadedAt: Number(at) }
+  const [revision, userId, at, copy] = parts
+  if (parts.length > 4 || revision !== FACE_CACHE_REVISION) return null
+  if (parts.length === 4 && copy !== 'small') return null
+  if (!isUserId(userId ?? '') || !/^(0|[1-9]\d{0,15})$/.test(at ?? ''))
+    return null
+  return {
+    userId: userId!,
+    uploadedAt: Number(at),
+    size: copy === 'small' ? 'small' : 'large',
+  }
 }
 
 /**

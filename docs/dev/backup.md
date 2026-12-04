@@ -18,8 +18,9 @@ R2 の `slide-uploads` に置いているものは、次のとおりです(2026-
 | --- | --- | --- | --- |
 | `<deployment ID>/<file ID>/<lease>` | スライドのファイル(版ごと) | `src/uploads/api.ts` | 写す |
 | `avatars/<user ID>` | 作者が置いたプロフィール画像 | `src/profile/picture-store.ts` | 写す |
+| `avatars-small/<user ID>` | プロフィール画像の縮小版(96×96) | `src/profile/picture-store.ts` | 写す |
 | `communities/<ID>/<logo か cover>` | コミュニティのロゴと表紙 | `src/communities/image-store.ts` | 写す |
-| `gravatar/<user ID>` | Gravatar の画像の控え | `src/profile/gravatar-store.ts` | 写さない。他のサービスの画像の控えで、無ければ取り直す |
+| `gravatar/<user ID>`、`gravatar-small/<user ID>` | Gravatar の画像の控え(256 と 96) | `src/profile/gravatar-store.ts` | 写さない。他のサービスの画像の控えで、無ければ取り直す |
 | `exports/leases/<user ID>` | 書き出しを 1 人 1 つにする鍵 | `src/exports/lease-store.ts` | 写さない。数分で失効する鍵で、中身は乱数 |
 
 写さないものを列挙し(`src/backups/keys.ts`)、それ以外は写します。あとから別の接頭辞でファイルを置くようになっても、バックアップから漏れません。写さない接頭辞を足すときは、この表も直します。

@@ -724,3 +724,81 @@ test('F28-AC49: Given a row whose object is missing, When it is asked for and th
   })
   expect((await getVia(cache, `/avatars/${OWNER_ID}`)).status).toBe(200)
 })
+
+const bytesOf = async (response: Response) =>
+  Buffer.from(await response.arrayBuffer())
+/** The address of the owner's face, with its version, as pages give it. */
+const facePathNow = async () =>
+  (
+    (await (await get('/api/session')).json()) as {
+      avatarUrl: string
+    }
+  ).avatarUrl
+
+test('F28-AC123: Given a picture uploaded with its small copy, When the small address and the address are asked for, Then each serves its own PNG, kept as long, under keys of their own', async () => {
+  await upload(squarePng(), { small: smallPng() })
+  const path = await facePathNow()
+  const cache = new FakeWorkersCache()
+  const small = await getVia(cache, `${path}&s=96`)
+  const large = await getVia(cache, path)
+  expect(small.status).toBe(200)
+  expect((await bytesOf(small)).equals(Buffer.from(smallPng()))).toBe(true)
+  expect((await bytesOf(large)).equals(Buffer.from(squarePng()))).toBe(true)
+  for (const response of [small, large]) {
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable',
+    )
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  }
+  expect(cache.misses).toEqual([
+    expect.stringMatching(new RegExp(`/${OWNER_ID}/\\d+/small$`)),
+    expect.stringMatching(new RegExp(`/${OWNER_ID}/\\d+$`)),
+  ])
+  // Another size than 96 is the picture as kept.
+  const other = await get(`${path}&s=48`, null)
+  expect((await bytesOf(other)).equals(Buffer.from(squarePng()))).toBe(true)
+})
+
+test('F28-AC124: Given a picture uploaded before small copies were made, When its small address is asked for, Then the picture itself is served, kept as long as it', async () => {
+  await upload(squarePng())
+  expect(await storedSmall()).toEqual([])
+  const path = await facePathNow()
+  const cache = new FakeWorkersCache()
+  const small = await getVia(cache, `${path}&s=96`)
+  expect(small.status).toBe(200)
+  expect(small.headers.get('content-type')).toBe('image/png')
+  expect(small.headers.get('cache-control')).toBe(
+    'public, max-age=31536000, immutable',
+  )
+  expect((await bytesOf(small)).equals(Buffer.from(squarePng()))).toBe(true)
+})
+
+test('F28-AC124 F28-AC100: Given a WebP picture stored before the browser shrank them, When its small address is asked for, Then the WebP is served as it is', async () => {
+  const webp = ascii('RIFF\x10\x00\x00\x00WEBPVP8 old picture')
+  await platform.env.UPLOADS.put(`avatars/${OWNER_ID}`, webp, {
+    httpMetadata: { contentType: 'image/webp' },
+  })
+  await db.insert(profilePictures).values({ user_id: OWNER_ID, uploaded_at: 1 })
+  const response = await get(`/avatars/${OWNER_ID}?v=u1&s=96`, null)
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-type')).toBe('image/webp')
+  expect((await bytesOf(response)).equals(Buffer.from(webp))).toBe(true)
+})
+
+test('F28-AC123: Given an uploaded picture, When the viewer, the profile and settings are drawn, Then the viewer’s author offers the small copy for 36px, and the profile and settings show the picture itself', async () => {
+  await upload(squarePng(), { small: smallPng() })
+  await seedPublic(database, 'small-talk', 1, 'A talk')
+  const path = (await facePathNow()).replace('?', '\\?')
+  const viewer = await (await get('/@owner/small-talk', null)).text()
+  expect(viewer).toMatch(
+    new RegExp(
+      `src="${path}"\\s+srcset="${path}&amp;s=96 96w, ${path} 256w"\\s+sizes="36px"`,
+    ),
+  )
+  for (const page of ['/@owner', '/settings']) {
+    const html = await (await get(page)).text()
+    expect(html, page).toMatch(new RegExp(`src="${path}"`))
+    expect(html, page).not.toContain('&amp;s=96')
+  }
+})

@@ -1,5 +1,6 @@
 'use client'
 
+import { FACE_SHOWN, faceSizes, faceSrcset } from '../src/profile/face-size'
 import { citedCountText } from '../src/citations/cited-count'
 import type { Lang } from '../src/site/i18n'
 import type { DeckSource } from '../src/site/home-timeline'
@@ -37,6 +38,8 @@ export function DeckMeta(props: DeckMetaProps) {
           <img
             data-cover
             src={props.authorAvatarUrl}
+            srcset={faceSrcset(props.authorAvatarUrl)}
+            sizes={faceSizes(FACE_SHOWN.card)}
             alt=""
             loading="lazy"
             referrerpolicy="no-referrer"

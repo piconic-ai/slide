@@ -1,4 +1,5 @@
 'use client'
+import { FACE_SHOWN, faceSizes, faceSrcsetOf } from '../src/profile/face-size'
 import {
   createMemo,
   createMutation,
@@ -103,6 +104,8 @@ export function AccountMenu(props: { lang: Lang }) {
                 {member()?.avatarUrl && (
                   <img
                     src={member()?.avatarUrl ?? undefined}
+                    srcset={faceSrcsetOf(member()?.avatarUrl)}
+                    sizes={faceSizes(FACE_SHOWN.header)}
                     alt=""
                     referrerpolicy="no-referrer"
                     onError={(event: Event) =>

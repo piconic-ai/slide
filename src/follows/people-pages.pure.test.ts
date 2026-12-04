@@ -63,6 +63,19 @@ test('F21-AC8: Given a person with a name and a picture, When their row is drawn
   })
 })
 
+test('F28-AC123: Given a person with a picture, When their row is drawn, Then the picture offers its small copy for the 48px it is shown at', () => {
+  const row = draw([person('bob', { avatarUrl: '/avatars/2?v=u5' })])
+  const photo = DomUtils.findOne(
+    (el) => el.name === 'img',
+    parseDocument(row).children,
+  )
+  expect(photo?.attribs).toMatchObject({
+    src: '/avatars/2?v=u5',
+    srcset: '/avatars/2?v=u5&s=96 96w, /avatars/2?v=u5 256w',
+    sizes: '48px',
+  })
+})
+
 test('F21-AC8: Given a person without a name or a picture, When their row is drawn, Then the handle names them once and its first letter stands for the picture', () => {
   const row = draw([person('carol')])
   expect(row).toMatch(/<a class="person-name" href="\/@carol"\s*>@carol<\/a/)

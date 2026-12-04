@@ -56,7 +56,9 @@ const post = (path: string, body?: BodyInit) =>
 const keys = async () =>
   (await bucket.list()).objects
     .map(({ key }) => key)
-    .filter((key) => /^(avatars|avatars-small|gravatar)\//.test(key))
+    .filter((key) =>
+      /^(avatars|avatars-small|gravatar|gravatar-small)\//.test(key),
+    )
     .sort()
 
 test('F28-AC52 F28-AC126: Given an uploaded picture with its small copy, a kept Gravatar picture, links and a profile, When the author leaves, Then every one of them is gone from R2 and D1', async () => {
@@ -82,6 +84,7 @@ test('F28-AC52 F28-AC126: Given an uploaded picture with its small copy, a kept 
   expect(await keys()).toEqual([
     `avatars-small/${OWNER_ID}`,
     `avatars/${OWNER_ID}`,
+    `gravatar-small/${OWNER_ID}`,
     `gravatar/${OWNER_ID}`,
   ])
   expect(await db.select().from(profileLinks)).toHaveLength(1)

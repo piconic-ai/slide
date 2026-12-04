@@ -1,4 +1,5 @@
 import { PICTURE_MAX_BYTES } from './picture-policy'
+import type { FaceSize } from './face-size'
 import { gravatarUrl } from './gravatar'
 
 /** What Gravatar said about an address. */
@@ -28,9 +29,10 @@ const IMAGE_TYPES = new Set([
 export async function fetchGravatar(
   hash: string,
   fetcher: typeof fetch = fetch,
+  size: FaceSize = 'large',
 ): Promise<GravatarAnswer> {
   try {
-    const response = await fetcher(gravatarUrl(hash), {
+    const response = await fetcher(gravatarUrl(hash, size), {
       signal: AbortSignal.timeout(WAIT_MILLISECONDS),
       // The service's own address is never sent: no referrer, no cookies.
       referrerPolicy: 'no-referrer',

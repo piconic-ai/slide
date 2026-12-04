@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { compactCoverLink } from './deck-card'
 import { faceImage } from '../profile/face'
+import { FACE_SHOWN } from '../profile/face-size'
 import { coverUrl } from '../share/cover'
 import { profilePath, sharePath } from '../share/path'
 import type { EventTalk } from '../links/link-page-store'
@@ -40,7 +41,7 @@ export function compactDeckCard(
         <a class="card-author" href={deck.authorHref}>
           <span class="card-author-face" aria-hidden="true">
             {deck.handle.charAt(0).toUpperCase()}
-            {faceImage(deck.avatarUrl)}
+            {faceImage(deck.avatarUrl, { shown: FACE_SHOWN.card })}
           </span>
           @{deck.handle}
         </a>

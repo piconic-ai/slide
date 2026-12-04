@@ -123,12 +123,12 @@ test.each([
       new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]), {
         headers: { 'Content-Type': 'image/png' },
       }),
-    [`gravatar/${OWNER_ID}`],
+    [`gravatar-small/${OWNER_ID}`, `gravatar/${OWNER_ID}`],
   ],
   [
     'has none',
     () => new Response('', { status: 404 }),
-    [`gravatar/${OWNER_ID}`],
+    [`gravatar-small/${OWNER_ID}`, `gravatar/${OWNER_ID}`],
   ],
   ['does not answer', () => new Response('x', { status: 503 }), []],
 ] as const)(
@@ -145,8 +145,9 @@ test.each([
     await (await send(`/avatars/${OWNER_ID}`)).arrayBuffer()
 
     const hash = await gravatarHash(email)
-    expect(asked).toHaveLength(1)
-    expect(asked[0]).toContain(hash)
+    // Asked once for each size a face is kept at (F28-AC125).
+    expect(asked).toHaveLength(2)
+    for (const url of asked) expect(url).toContain(hash)
     const objects = await everyObject()
     // What Gravatar answered is kept under the person's id, never the hash.
     expect(objects.keys).toEqual(kept)

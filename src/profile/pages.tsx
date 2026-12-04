@@ -43,7 +43,8 @@ export function profileCard(
     <div class="profile-head">
       <span class="portrait portrait-initial" aria-hidden="true">
         {initialOf(profile?.name ?? handle)}
-        {profile?.avatarUrl && faceImage(profile.avatarUrl, 'portrait-image')}
+        {profile?.avatarUrl &&
+          faceImage(profile.avatarUrl, { className: 'portrait-image' })}
       </span>
       <div class="profile-body">
         <h1>{name}</h1>

@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { faceImage } from '../profile/face'
+import { FACE_SHOWN } from '../profile/face-size'
 import type { Child } from 'hono/jsx'
 
 /** Who made the slides, as the viewer shows them under the title. */
@@ -19,7 +20,8 @@ export const viewerAuthor = (view: ViewerAuthorView, control: Child) => (
     <a class="author-link" href={`/@${view.handle}`}>
       <span class="author-face" aria-hidden="true">
         {view.handle.slice(0, 1)}
-        {view.avatarUrl && faceImage(view.avatarUrl)}
+        {view.avatarUrl &&
+          faceImage(view.avatarUrl, { shown: FACE_SHOWN.viewerAuthor })}
       </span>
       <span>{view.name ?? `@${view.handle}`}</span>
     </a>
