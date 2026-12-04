@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { citationCardGrid, type CitationCard } from '../citations/cards'
 import type { Shortened } from '../citations/citing'
 import { messages, type Lang } from '../site/i18n'
@@ -31,22 +31,19 @@ const side = (
   heading: string,
   list: Shortened<CitationCard>,
   lang: Lang,
-) =>
-  list.shown.length
-    ? html`<div data-reader-lists="${name}">
-        <section class="citations">
-          <h2 id="${name}">${heading}</h2>
-          ${citationCardGrid(list.shown, lang, name, 4)}
-          ${
-            list.more > 0
-              ? html`<p class="citations-more">
-                  ${text[lang].more(list.more)}
-                </p>`
-              : ''
-          }
-        </section>
-      </div>`
-    : html`<div data-reader-lists="${name}"></div>`
+) => (
+  <div data-reader-lists={name}>
+    {list.shown.length > 0 && (
+      <section class="citations">
+        <h2 id={name}>{heading}</h2>
+        {citationCardGrid(list.shown, lang, name, 4)}
+        {list.more > 0 && (
+          <p class="citations-more">{text[lang].more(list.more)}</p>
+        )}
+      </section>
+    )}
+  </div>
+)
 
 /**
  * Where the viewer lists the slides these slides cite, and the slides that
@@ -55,6 +52,9 @@ const side = (
  * places by these names after a reader mutes or releases the author, so the
  * places are always there.
  */
-export const viewerCitations = (view: ViewerCitations, lang: Lang) =>
-  html`${side('cites', text[lang].cites, view.cites, lang)}
-  ${side('cited-by', text[lang].citedBy, view.citedBy, lang)}`
+export const viewerCitations = (view: ViewerCitations, lang: Lang) => (
+  <>
+    {side('cites', text[lang].cites, view.cites, lang)}
+    {side('cited-by', text[lang].citedBy, view.citedBy, lang)}
+  </>
+)
