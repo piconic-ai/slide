@@ -1,5 +1,13 @@
+import * as client from '@barefootjs/client'
+import { isValidElement } from 'hono/jsx'
+import { OwnerPreview } from '../../components/OwnerPreview'
 import { afterEach, expect, test, vi } from 'vitest'
 import { mountOwnerPreview } from './owner-preview-client'
+
+vi.mock('@barefootjs/client', async (original) => {
+  const runtime = await original<typeof client>()
+  return { ...runtime, onMount: vi.fn(runtime.onMount) }
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -100,4 +108,34 @@ test('Given a form that does not target its own frame, it never starts the previ
   view.form.target = 'other-frame'
   expect(view.mount()).toBeUndefined()
   expect(view.form.submit).not.toHaveBeenCalled()
+})
+
+test('disposing the owner notice releases its navigation listeners without submitting the one-time form again', () => {
+  const view = preview()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  let afterRef: (() => void) | undefined
+  vi.mocked(client.onMount).mockImplementationOnce((mount) => {
+    afterRef = mount
+  })
+  const { tree, dispose } = client.createRoot((dispose) => ({
+    tree: OwnerPreview({
+      expired: 'Preview expired',
+      unsupported: 'Preview unsupported',
+    }),
+    dispose,
+  }))
+  if (!isValidElement(tree) || !afterRef)
+    throw new Error('Missing owner preview')
+  tree.props.ref(view.notice)
+  afterRef()
+  expect(view.form.submit).toHaveBeenCalledOnce()
+  const restore = () =>
+    view.window.dispatchEvent(
+      Object.assign(new Event('pageshow'), { persisted: true }),
+    )
+  clock.mockReturnValue(250000)
+  dispose()
+  restore()
+  expect(view.reload).not.toHaveBeenCalled()
+  expect(view.form.submit).toHaveBeenCalledOnce()
 })
