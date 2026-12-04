@@ -17,7 +17,6 @@ import {
   deckTitles,
   homePagePolicy,
   notFoundBody,
-  renderPage,
   signInPrompt,
 } from './pages'
 import { chosenSlug, parseSlugNotice, type SlugNotice } from './slug-name'

@@ -1,6 +1,5 @@
 /** @jsxImportSource hono/jsx */
 import { RelationshipSignIn } from '../site/relationship-pages'
-import { html } from 'hono/html'
 import { accountTitles } from '../decks/pages'
 import { initialOf } from '../follows/people'
 import { faceImage } from '../profile/face'

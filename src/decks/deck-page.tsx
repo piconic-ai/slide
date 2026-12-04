@@ -23,7 +23,7 @@ const text = messages({
   en: { back: '‹ Your slides', title: 'Edit slide' },
 })
 
-/** The page title of the editing page of one slide, for renderPage. */
+/** The page title of the editing page of one slide. */
 export const deckPageTitle = (lang: Lang) => text[lang].title
 
 /** What the page of one of the author's slides shows. */

@@ -11,7 +11,7 @@ import { homeText } from './home-text'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
-import { pageScripts } from './shell'
+import { PageScripts } from './page-scripts'
 import { SERVICE_NAME } from './service'
 
 // Only the path matters: the switcher links back to the top page.
@@ -29,7 +29,7 @@ const homePage = (lang: Lang) => (
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
-    {pageScripts}
+    <PageScripts />
     <body>
       {serviceHeader(lang)}
       <main bf-region="page">

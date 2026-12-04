@@ -66,7 +66,7 @@ import {
   robotsTxt,
   siteHeaders,
 } from '../site/middleware'
-import { langMiddleware, langOf } from '../site/lang'
+import { langMiddleware } from '../site/lang'
 import { rateLimit, withinLimit } from '../site/rate-limit'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import { notFound, onError } from '../site/errors'

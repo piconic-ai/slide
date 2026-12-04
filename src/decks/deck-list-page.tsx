@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
@@ -32,7 +31,7 @@ const text = messages({
   },
 })
 
-/** The page title of the list of slides, for renderPage. */
+/** The page title of the list of slides. */
 export const deckListTitle = (lang: Lang) => text[lang].title
 
 export const deckListDropFrame = (lang: Lang) => (
