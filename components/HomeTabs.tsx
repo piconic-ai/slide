@@ -1,6 +1,11 @@
 'use client'
 
-import { createQuery, createSignal, http } from '@barefootjs/client'
+import {
+  createEffect,
+  createQuery,
+  createSignal,
+  http,
+} from '@barefootjs/client'
 import type { RecentDeck } from '../src/share/recent'
 import type { HomeDiscover } from '../src/site/home-discover'
 import { HOME_TABS, homeTabId, type HomeTab } from '../src/site/home-shape'
@@ -45,10 +50,13 @@ const tabForKey = (key: string, from: HomeTab): HomeTab | null => {
 export function HomeTabs(props: HomeTabsProps) {
   const [tab, setTab] = createSignal<HomeTab>('all')
   const [openedFollowing, setOpenedFollowing] = createSignal(false)
-  const [discover] = createQuery(
+  const [discover, discoverQuery] = createQuery(
     () => http.get<HomeDiscover>('/api/home/discover'),
     {},
   )
+  // Set on the client only: the request never runs on the server.
+  const [discoverFailed, setDiscoverFailed] = createSignal(false)
+  createEffect(() => setDiscoverFailed(discoverQuery.error() !== undefined))
   // How many follows and unfollows the carousels saved (F44-AC26).
   const [followChanges, setFollowChanges] = createSignal(0)
   const t = homeText[props.lang]
@@ -106,7 +114,8 @@ export function HomeTabs(props: HomeTabsProps) {
           scope="all"
           initial={props.initial}
           active={tab() === 'all'}
-          discover={discover() ?? null}
+          discover={discover()}
+          discoverFailed={discoverFailed()}
           onFollowChange={() => setFollowChanges(followChanges() + 1)}
         />
       </div>

@@ -113,7 +113,7 @@ test('Given a visitor with a session cookie, When the top page is requested, The
   )
 })
 
-test('F44-AC35: Given a changing public list and a muted author, When readers open the home page, Then the raw HTML contains the newest zero to two visible decks and its validator follows those cards', async () => {
+test('F44-AC35: Given a changing public list and a muted author, When readers open the home page, Then the raw HTML contains the newest zero to twelve visible decks and its validator follows those cards', async () => {
   const db = env.DB
   await signIn(env)
   const reader = await signIn(env, 'reader', { id: 'reader' })
@@ -136,11 +136,16 @@ test('F44-AC35: Given a changing public list and a muted author, When readers op
   const one = await cards({ 'If-None-Match': empty.etag })
   expect(one.hrefs).toEqual(['/@owner/first'])
   expect(one.etag).not.toBe(empty.etag)
-  await seedPublic(db, 'second', 20, 'Second')
-  await seedPublic(db, 'third', 30, 'Third', 'reader')
+  const newer = Array.from({ length: 11 }, (_, index) => `second-${index}`)
+  for (const [index, id] of newer.entries())
+    await seedPublic(db, id, 20 + index, `Second ${index}`)
+  await seedPublic(db, 'third', 100, 'Third', 'reader')
   const two = await cards({ 'If-None-Match': one.etag })
-  expect(two.hrefs).toEqual(['/@reader/third', '/@owner/second'])
-  expect(two.html).not.toContain('/@owner/first')
+  expect(two.hrefs).toEqual([
+    '/@reader/third',
+    ...newer.toReversed().map((id) => `/@owner/${id}`),
+  ])
+  expect(two.html).not.toContain('/@owner/first"')
   expect(await mute(db, { muter: 'reader', muted: OWNER_ID, now: 40 })).toBe(
     true,
   )

@@ -10,7 +10,24 @@ import type { CommunityColor } from './cover-pattern'
 /** How many slides the timeline shows first (F44-AC12). */
 export const HOME_TIMELINE_FIRST = 12
 
-export const HOME_SSR_CARDS = 2
+/**
+ * How many slides the first HTML of "all" carries (F44-AC35): the whole
+ * first display, so the client only asks whether more stand after them.
+ */
+export const HOME_SSR_CARDS = HOME_TIMELINE_FIRST
+
+/** How many covers of a list load at once, before they are scrolled near. */
+const EAGER_COVERS = 2
+
+/**
+ * How a slide's cover is read, by its place in the list: the first, which
+ * is the largest image the page shows first, ahead of the scripts; the next
+ * at once; the rest when they come near the screen.
+ */
+export type CoverLoading = 'first' | 'eager' | 'lazy'
+
+export const coverLoading = (index: number): CoverLoading =>
+  index === 0 ? 'first' : index < EAGER_COVERS ? 'eager' : 'lazy'
 
 /** The first client request continues after the last card already in the HTML. */
 export function timelineInitialQuery(
@@ -102,4 +119,66 @@ export const sourceOf = (
 ): DeckSource | null => {
   if (via.community !== null) return { kind: 'community', ...via.community }
   return via.person ? { kind: 'person' } : null
+}
+
+/**
+ * What a carousel's place shows: its carousel, an empty place of its height
+ * while the carousel data is on its way, or nothing.
+ */
+export type CarouselPlace = 'shown' | 'held' | 'none'
+
+/**
+ * The place of a carousel of "all": held from the first HTML until the
+ * carousel data comes (F44-AC36), then its carousel, or nothing when it
+ * has no card to show (F44-AC23) or the data could not be read. Only the
+ * "all" timeline that came with its first slides has carousels.
+ */
+export const carouselPlace = (
+  kind: CarouselKind,
+  timeline: Readonly<{ carousels: boolean; failed: boolean }>,
+  discover:
+    | Readonly<
+        Record<'people' | 'communities', readonly unknown[]> & {
+          gatherings?: readonly unknown[]
+        }
+      >
+    | undefined,
+): CarouselPlace => {
+  if (!timeline.carousels) return 'none'
+  if (discover === undefined) return timeline.failed ? 'none' : 'held'
+  return (discover[kind] ?? []).length > 0 ? 'shown' : 'none'
+}
+
+const EVERY_CAROUSEL: Readonly<Record<CarouselKind, true>> = {
+  gatherings: true,
+  people: true,
+  communities: true,
+}
+
+/** A slide of the first display, with how its cover is read. */
+export type TimelineEntry<Deck> = Readonly<{ deck: Deck; cover: CoverLoading }>
+
+/**
+ * The first slides cut where the carousels stand, in their order
+ * (gatherings, people, communities): the slides before each carousel, then
+ * those after the last. Every carousel has its place here, so the page can
+ * hold it before the carousels' contents come (F44-AC15); one that comes
+ * with nothing gives its place up (F44-AC23).
+ */
+export const timelineSegments = <Deck>(
+  first: readonly Deck[],
+): readonly [
+  readonly TimelineEntry<Deck>[],
+  readonly TimelineEntry<Deck>[],
+  readonly TimelineEntry<Deck>[],
+  readonly TimelineEntry<Deck>[],
+] => {
+  const groups: TimelineEntry<Deck>[][] = [[]]
+  let index = 0
+  for (const item of timelineItems(first, [], EVERY_CAROUSEL)) {
+    if (item.kind === 'carousel') groups.push([])
+    else groups.at(-1)!.push({ deck: item.deck, cover: coverLoading(index++) })
+  }
+  const [gatherings = [], people = [], communities = [], rest = []] = groups
+  return [gatherings, people, communities, rest]
 }

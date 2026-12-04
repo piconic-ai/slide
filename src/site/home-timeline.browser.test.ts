@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { HOME_TIMELINE_FIRST } from './home-timeline'
+import { HOME_SSR_CARDS, HOME_TIMELINE_FIRST } from './home-timeline'
 import type { HomeDiscover } from './home-discover'
 import { followCommunity, unfollowCommunity } from '../communities/follow-store'
 import {
@@ -153,12 +153,12 @@ async function openTop(options: Options = {}) {
     (await response!.text()).match(/class="card-cover compact-slide"/g)
       ?.length ?? 0
   const [slides, discover] = await Promise.all([
-    initial === 2 ? firstSlides : [],
+    initial === HOME_SSR_CARDS ? firstSlides : [],
     discovery,
   ])
   const root = page.locator('#home-tab-all-panel')
-  // These scenarios exercise the expanded timeline. The first two linked
-  // cards are visible before either of these responses reaches the screen.
+  // These scenarios exercise the expanded timeline. The linked cards of the
+  // first HTML are visible before either of these responses reaches the screen.
   await expect
     .poll(() => root.locator('.timeline-card').count(), POLL)
     .toBe(Math.min(initial + slides.length, HOME_TIMELINE_FIRST))
@@ -245,8 +245,9 @@ test('F44-AC36: Given a focused initial cover and a newer publication during hyd
   )
   expect(publicRequests).toHaveLength(1)
   const cursor = new URL(publicRequests[0]!, TEST_ORIGIN).searchParams
-  expect(cursor.get('limit')).toBe('11')
-  expect(hrefs[1]).toBe('/@' + cursor.get('handle') + '/' + cursor.get('slug'))
+  // Twelve came with the page: the client only asks whether more stand after.
+  expect(cursor.get('limit')).toBe('1')
+  expect(hrefs[11]).toBe('/@' + cursor.get('handle') + '/' + cursor.get('slug'))
   expect(
     requests.filter((path) => path.startsWith('/api/home/following-slides')),
   ).toHaveLength(0)
@@ -261,10 +262,16 @@ test('F44-AC36: Given a focused initial cover and a newer publication during hyd
   await page.close()
 })
 
-test('F44-AC36: Given zero, one or two public cards, When the timeline hydrates, Then no places are held and only a full initial row checks for a continuation', async () => {
-  for (const count of [0, 1, 2]) {
-    if (count === 1) await seedPublic(database, 'one', 100, 'One')
-    if (count === 2) await seedPublic(database, 'two', 101, 'Two')
+test('F44-AC36: Given zero, one, eleven or twelve public cards, When the timeline hydrates, Then no places are held and only a full initial row checks for a continuation', async () => {
+  let seeded = 0
+  for (const count of [0, 1, 11, HOME_SSR_CARDS]) {
+    for (; seeded < count; seeded++)
+      await seedPublic(
+        database,
+        `deck-${seeded}`,
+        100 + seeded,
+        `Talk ${seeded}`,
+      )
     const requests: string[] = []
     const page = await openTop({ requests })
     expect(
@@ -272,7 +279,7 @@ test('F44-AC36: Given zero, one or two public cards, When the timeline hydrates,
     ).toBe(count)
     expect(
       requests.filter((path) => path.startsWith('/api/public/slides')),
-    ).toHaveLength(count === 2 ? 1 : 0)
+    ).toHaveLength(count === HOME_SSR_CARDS ? 1 : 0)
     expect(
       requests.filter((path) => path.startsWith('/api/home/following-slides')),
     ).toEqual([])
@@ -1010,5 +1017,142 @@ test('F44-AC23: Given a carousel with many people, When it is wider than its pla
         document.documentElement.clientWidth,
     ),
   ).toBe(true)
+  await page.close()
+})
+
+/** The slides of every carousel: thirteen slides, a gathering, people and a community. */
+async function seedFullTop() {
+  await seedDecks(10)
+  await seedCommunity(database, {
+    id: 62,
+    handle: 'yokohamapm',
+    links: ['https://yokohamapm.connpass.com/'],
+    creator: BOB,
+  })
+  await seedDecks(3, BOB, 500)
+  for (const owner of [OWNER_ID, BOB])
+    await seedTalkLink(database, {
+      deckId: `deck-${owner}-0`,
+      owner,
+      url: 'https://yapcjapan.org/2026tokyo',
+      title: 'YAPC::Tokyo 2026',
+    })
+}
+
+test.each([
+  [1350, 940],
+  [375, 2400],
+])(
+  'F44-AC36: Given twelve slides and all three carousels arriving after the first paint, When the top opens at %ipx, Then no layout shift is recorded while it loads',
+  async (width, height) => {
+    await seedFullTop()
+    const page = await openTop({
+      width,
+      beforeNavigation: async (page) => {
+        await page.setViewportSize({ width, height })
+        await page.addInitScript(() => {
+          const shifts: { value: number; sources: string[] }[] = []
+          Object.assign(window, { shifts })
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+              value: number
+              sources: { node?: Node | null }[]
+            })[])
+              shifts.push({
+                value: entry.value,
+                sources: entry.sources.map(
+                  (source) =>
+                    `${source.node?.nodeName}.${(source.node as Element | null)?.className ?? ''}`,
+                ),
+              })
+          }).observe({ type: 'layout-shift', buffered: true })
+        })
+        // The carousels come after the slides have been drawn.
+        await page.route('**/api/home/discover', async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          await route.fallback()
+        })
+      },
+    })
+    expect(await order(page)).toEqual([
+      'deck',
+      'deck',
+      'home-carousel-gatherings',
+      'deck',
+      'deck',
+      'home-carousel-people',
+      ...Array<string>(6).fill('deck'),
+      'home-carousel-communities',
+      'deck',
+      'deck',
+    ])
+    await panel(page).getByRole('button', { name: 'もっと見る' }).waitFor(POLL)
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { shifts: unknown[] }).shifts,
+      ),
+    ).toEqual([])
+    await page.close()
+  },
+)
+
+/** Opens the top page with JavaScript disabled, answered by the Worker. */
+async function openWithoutScript() {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin !== TEST_ORIGIN) return route.abort()
+    const { origin: _origin, ...headers } = await route.request().allHeaders()
+    const response = await server.fetch(new Request(url, { headers }), env)
+    await route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: Buffer.from(await response.arrayBuffer()),
+    })
+  })
+  await page.goto(`${TEST_ORIGIN}/`)
+  return page
+}
+
+test('F44-AC35, F44-AC12: Given thirteen public slides and JavaScript disabled, When a reader opens the top, Then twelve covers stand, each opens its slide, and no empty carousel place shows', async () => {
+  await seedFullTop()
+  const page = await openWithoutScript()
+  const covers = page.locator('#home-tab-all-panel a.compact-slide')
+  expect(await covers.count()).toBe(HOME_SSR_CARDS)
+  for (const index of [0, HOME_SSR_CARDS - 1])
+    expect(await covers.nth(index).isVisible()).toBe(true)
+  expect(
+    await page.locator('#home-tab-all-panel .timeline-carousel').count(),
+  ).toBe(3)
+  expect(
+    await page
+      .locator('#home-tab-all-panel .timeline-carousel:visible')
+      .count(),
+  ).toBe(0)
+  const last = covers.last()
+  const href = await last.getAttribute('href')
+  await last.focus()
+  await last.press('Enter')
+  await page.waitForURL(TEST_ORIGIN + href)
+  await page.close()
+})
+
+test('F44-AC35: Given twelve covers in the first HTML, When it is read, Then only the first cover is fetched with high priority, the first two at once and the rest lazily', async () => {
+  await seedFullTop()
+  const page = await openWithoutScript()
+  const covers = await page
+    .locator('#home-tab-all-panel a.compact-slide img[data-cover]')
+    .evaluateAll((images) =>
+      images.map((image) => [
+        image.getAttribute('loading'),
+        image.getAttribute('fetchpriority'),
+      ]),
+    )
+  expect(covers).toEqual([
+    ['eager', 'high'],
+    ['eager', null],
+    ...Array.from({ length: HOME_SSR_CARDS - 2 }, () => ['lazy', null]),
+  ])
+  expect(await page.locator('img[fetchpriority]').count()).toBe(1)
   await page.close()
 })

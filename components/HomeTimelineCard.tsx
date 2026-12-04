@@ -2,7 +2,7 @@
 
 import type { RecentDeck } from '../src/share/recent'
 import type { Lang } from '../src/site/i18n'
-import type { DeckSource } from '../src/site/home-timeline'
+import type { CoverLoading, DeckSource } from '../src/site/home-timeline'
 import { CompactSlideCover } from './CompactSlideCover'
 import { DeckMeta } from './DeckMeta'
 
@@ -12,7 +12,7 @@ export type TimelineDeck = RecentDeck & Readonly<{ source?: DeckSource }>
 export function HomeTimelineCard(props: {
   deck: TimelineDeck
   lang: Lang
-  eager?: boolean
+  cover?: CoverLoading
 }) {
   return (
     <div className="timeline-card-body">
@@ -21,7 +21,7 @@ export function HomeTimelineCard(props: {
         name={props.deck.name}
         coverUrl={props.deck.coverUrl}
         previewPages={props.deck.previewPages}
-        eager={props.eager}
+        loading={props.cover}
       />
       <div className="timeline-card-head">
         <DeckMeta

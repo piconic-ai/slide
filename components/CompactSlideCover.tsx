@@ -1,9 +1,11 @@
 'use client'
 
 import { createSignal, onCleanup } from '@barefootjs/client'
+import type { CoverLoading } from '../src/site/home-timeline'
 
 interface CompactSlideCoverProps {
-  eager?: boolean
+  /** How the cover is read; lazily unless told otherwise. */
+  loading?: CoverLoading
   href: string
   name: string
   coverUrl: string | null
@@ -64,7 +66,13 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           src={props.coverUrl ?? undefined}
           hidden={!props.coverUrl}
           alt=""
-          loading={props.eager ? 'eager' : 'lazy'}
+          loading={
+            props.loading === 'first' || props.loading === 'eager'
+              ? 'eager'
+              : 'lazy'
+          }
+          // The JSX types lack fetchpriority; the attribute reaches the HTML.
+          {...{ fetchpriority: props.loading === 'first' ? 'high' : undefined }}
           referrerpolicy="no-referrer"
         />
         <img
