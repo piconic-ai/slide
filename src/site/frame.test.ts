@@ -129,7 +129,7 @@ test.each(PAGES)(
 const MOVING_PAGES = PAGES.filter(([, path]) => !path.startsWith('/uploads/'))
 
 test.each(MOVING_PAGES)(
-  'F03-AC49: Given %s, When it is opened, Then one main is the region a move replaces, the page sits inside it, and the header and the footer are outside it',
+  'F03-AC49: Given %s, When it is opened, Then only the page and the footer language links are replaced, with the header and footer around the main',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -138,7 +138,14 @@ test.each(MOVING_PAGES)(
       env,
     )
     const page = await response.text()
-    expect(count(page, /bf-region/g)).toBe(1)
+    expect(
+      [...page.matchAll(/bf-region="([^"]+)"/g)].map((match) => match[1]),
+    ).toEqual(['page', 'language'])
+    const footer = page.slice(
+      page.indexOf('<footer'),
+      page.indexOf('</footer>'),
+    )
+    expect(footer).toMatch(/<p [^>]*bf-region="language"[^>]*>/)
     expect(count(page, /<main bf-region="page">/g)).toBe(1)
     const region = page.slice(
       page.search(/<main bf-region/),

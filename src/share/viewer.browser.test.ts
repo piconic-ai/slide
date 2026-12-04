@@ -842,6 +842,29 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
   })
 }, 30000)
 
+test('Given the viewer starts on page two, when slides move to page five, the language link opens page five in either tab', async () => {
+  await seedPaged()
+  await withContext({}, async (context) => {
+    const page = await context.newPage()
+    await page.goto(TEST_ORIGIN + '/@owner/paged/2?ref=slides&lang=en')
+    await page.frameLocator('iframe#deck').locator('#state').click()
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/@owner/paged/5')
+    const link = page.locator('.site-footer a[hreflang="ja"]')
+    const expected = TEST_ORIGIN + '/@owner/paged/5?ref=slides&lang=ja'
+    const href = await link.evaluate((a: HTMLAnchorElement) => a.href)
+    expect(href).toBe(expected)
+    const tab = await context.newPage()
+    await tab.goto(href)
+    expect(tab.url()).toBe(expected)
+    expect(await tab.locator('html').getAttribute('lang')).toBe('ja')
+    await link.click()
+    await page.waitForURL(expected)
+    expect(await page.locator('html').getAttribute('lang')).toBe('ja')
+  })
+}, 30000)
+
 test('Given a viewer whose script loads late, When the reader turns a page meanwhile, Then the address follows once the script is listening', async () => {
   await seedPaged()
   await withLateViewerScript(

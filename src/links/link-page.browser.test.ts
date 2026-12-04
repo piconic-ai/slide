@@ -138,6 +138,31 @@ test("F45-AC34: Given a /link/ page whose address has its own lang, When the foo
   )
 })
 
+test('F45-AC34: Without JavaScript, the language link keeps the complete gathering address and omits a refused address', async () => {
+  const path = '/link/example.com/a?b=%E3%81%82&lang=ja'
+  const { page } = await open(path, { javaScriptEnabled: false })
+  const english = page.locator('.site-footer a[hreflang="en"]')
+  expect(await english.getAttribute('href')).toBe(
+    `/link?${new URLSearchParams({ to: path, lang: 'en' })}`,
+  )
+  await english.click()
+  await expect
+    .poll(() => page.locator('html').getAttribute('lang'), SETTLE)
+    .toBe('en')
+  expect(page.url()).toBe(`${TEST_ORIGIN}${path}`)
+  await page.context().close()
+
+  const refused = await open('/link/ftp://example.com/refused', {
+    javaScriptEnabled: false,
+  })
+  expect(
+    await refused.page
+      .locator('.site-footer a[hreflang="en"]')
+      .getAttribute('href'),
+  ).toBe('/link?lang=en')
+  await refused.page.context().close()
+})
+
 test.each(
   [1280, 375].flatMap((width) =>
     [
