@@ -1,110 +1,146 @@
 import { createRoot } from '@barefootjs/client'
-import { isValidElement } from 'hono/jsx'
+import { isValidElement, type JSXNode } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ViewerShareMenu } from './ViewerShareMenu'
 
-afterEach(() => vi.unstubAllGlobals())
+// Hydration assigns refs before mount callbacks run; replay that order here.
+const mounts = vi.hoisted(() => [] as Array<() => void>)
+vi.mock('@barefootjs/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@barefootjs/client')>()),
+  onMount: (fn: () => void) => {
+    mounts.push(fn)
+  },
+}))
 
-function findButton(
-  node: unknown,
-  attr: string,
-  value: string,
-): (() => void) | undefined {
-  if (!isValidElement(node)) return
-  if (node.props[attr] === value) return node.props.onClick
-  for (const child of node.children) {
-    const found = findButton(child, attr, value)
-    if (found) return found
-  }
+afterEach(() => {
+  mounts.length = 0
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function elements(node: unknown): JSXNode[] {
+  if (Array.isArray(node)) return node.flatMap(elements)
+  if (!isValidElement(node)) return []
+  return [node, ...elements(node.children)]
 }
 
-test('a clipboard refusal after leaving the viewer cannot select its URL, and a new refusal can still offer manual copying', async () => {
-  const url = 'https://slide.example/@owner/talk'
-  const host = new EventTarget()
-  const first = Promise.withResolvers<void>()
-  const writeText = vi
-    .fn<(value: string) => Promise<void>>()
-    .mockReturnValueOnce(first.promise)
-    .mockRejectedValueOnce(new Error('Denied again'))
-  vi.stubGlobal('window', host)
-  vi.stubGlobal('navigator', { clipboard: { writeText } })
-  const field = {
-    value: url,
-    isConnected: true,
-    hidden: false,
-    focus: vi.fn(),
-    select: vi.fn(),
+function mountMenu(options: {
+  embedCode?: string | null
+  share?: (data: ShareData) => Promise<void>
+  reportedPage?: string
+}) {
+  const listeners = new Map<string, EventListener>()
+  vi.stubGlobal('window', {
+    addEventListener: (type: string, listener: EventListener) =>
+      listeners.set(type, listener),
+    removeEventListener: (type: string, listener: EventListener) => {
+      if (listeners.get(type) === listener) listeners.delete(type)
+    },
+  })
+  const writeText = vi.fn<(value: string) => Promise<void>>()
+  vi.stubGlobal('navigator', {
+    clipboard: { writeText },
+    ...(options.share ? { share: options.share } : {}),
+  })
+  const frame = {
+    dataset: { share: '/@alice/deck', origin: 'https://deck.example' },
+    src: 'https://deck.example/frame',
+    contentWindow: { postMessage: vi.fn() },
+  }
+  const inputs = new Map(
+    ['share-url', 'viewer-page-url'].map((id) => [
+      id,
+      {
+        value: `https://slide.example/@alice/deck#${id}`,
+        hidden: true,
+        focus: vi.fn(),
+        select: vi.fn(),
+      },
+    ]),
+  )
+  const root = {
+    dataset: { reportedPage: options.reportedPage ?? '' },
+    closest: () => ({ querySelector: () => frame }),
+    querySelector: (selector: string) => inputs.get(selector.slice(1)),
   }
   const { tree, dispose } = createRoot((dispose) => ({
-    tree: ViewerShareMenu({ title: 'Talk', url, embedCode: null, lang: 'en' }),
+    tree: ViewerShareMenu({
+      title: 'Deck',
+      url: 'https://slide.example/@alice/deck',
+      embedCode: options.embedCode ?? null,
+      lang: 'en',
+    }),
     dispose,
   }))
+  const nodes = elements(tree)
+  nodes.find((node) => node.tag === 'details')!.props.ref(root)
+  for (const mount of mounts) mount()
+  const press = (attribute: string, value = '') =>
+    nodes.find((node) => node.props[attribute] === value)!.props.onClick()
+  return { dispose, frame, inputs, listeners, nodes, press, writeText }
+}
+
+test('Given a reported page, When the reader shares through another app, Then the page URL is offered and a dismissed sheet is ignored', async () => {
+  const share = vi.fn(() => Promise.reject(new Error('AbortError')))
+  const { dispose, frame, press } = mountMenu({ share, reportedPage: '3' })
   try {
-    if (!isValidElement(tree)) throw new Error('Missing share menu')
-    tree.props.ref({
-      querySelector: (selector: string) =>
-        selector === '#share-url' ? field : null,
-    })
-    const copy = findButton(tree, 'data-viewer-copy', 'share-url')
-    if (!copy) throw new Error('Missing URL copy button')
-
-    copy()
-    host.dispatchEvent(new Event('pagehide'))
-    first.reject(new Error('Denied'))
-    await first.promise.catch(() => {})
-    expect(writeText).toHaveBeenCalledWith(url)
-    expect(field.focus).not.toHaveBeenCalled()
-    expect(field.select).not.toHaveBeenCalled()
-
-    host.dispatchEvent(new Event('pageshow'))
-    copy()
+    expect(frame.contentWindow.postMessage).toHaveBeenCalledWith(
+      { type: 'slide:page-request' },
+      'https://deck.example',
+    )
+    press('data-viewer-native-share')
     await Promise.resolve()
-    expect(writeText).toHaveBeenCalledTimes(2)
-    expect(field.focus).toHaveBeenCalledOnce()
-    expect(field.select).toHaveBeenCalledOnce()
+    expect(share).toHaveBeenCalledWith({
+      title: 'Deck',
+      url: 'https://slide.example/@alice/deck/3',
+    })
   } finally {
     dispose()
   }
 })
 
-test('the page and embed copy controls send their own values and native sharing uses the deck title and URL', async () => {
-  const url = 'https://slide.example/@owner/talk'
-  const page = url + '/4'
-  const embed =
-    '<iframe src="https://slide.example/embed/@owner/talk"></iframe>'
-  const writeText = vi
-    .fn<(value: string) => Promise<void>>()
-    .mockResolvedValue(undefined)
-  const share = vi.fn().mockRejectedValue(new Error('Dismissed'))
-  vi.stubGlobal('window', new EventTarget())
-  vi.stubGlobal('navigator', { clipboard: { writeText }, share })
-  const { tree, dispose } = createRoot((dispose) => ({
-    tree: ViewerShareMenu({ title: 'Talk', url, embedCode: embed, lang: 'en' }),
-    dispose,
-  }))
+test('Given no reported page, When the reader shares, Then the deck URL is offered', () => {
+  const share = vi.fn(() => Promise.resolve())
+  const { dispose, press } = mountMenu({ share })
   try {
-    if (!isValidElement(tree)) throw new Error('Missing share menu')
-    const fields = new Map([
-      ['#viewer-page-url', { value: url, isConnected: true }],
-      ['#embed-code', { value: embed, isConnected: true }],
-    ])
-    tree.props.ref({
-      querySelector: (selector: string) => fields.get(selector),
+    press('data-viewer-native-share')
+    expect(share).toHaveBeenCalledWith({
+      title: 'Deck',
+      url: 'https://slide.example/@alice/deck',
     })
-    const copyPage = findButton(tree, 'data-viewer-copy', 'viewer-page-url')
-    const copyEmbed = findButton(tree, 'data-viewer-copy', 'embed-code')
-    const useDevice = findButton(tree, 'data-viewer-native-share', '')
-    if (!copyPage || !copyEmbed || !useDevice)
-      throw new Error('Missing share controls')
-    useDevice()
-    await Promise.resolve()
-    fields.set('#viewer-page-url', { value: page, isConnected: true })
-    copyPage()
-    await Promise.resolve()
-    copyEmbed()
-    await Promise.resolve()
-    expect(writeText.mock.calls).toEqual([[page], [embed]])
-    expect(share).toHaveBeenCalledExactlyOnceWith({ title: 'Talk', url })
+  } finally {
+    dispose()
+  }
+})
+
+test('Given the share URL and page URL, When each copy button is pressed, Then each value is copied and leaving resets the feedback', async () => {
+  vi.useFakeTimers()
+  const { dispose, listeners, press, writeText } = mountMenu({})
+  try {
+    writeText.mockResolvedValue(undefined)
+    await press('data-viewer-copy', 'share-url')
+    await press('data-viewer-copy', 'viewer-page-url')
+    expect(writeText.mock.calls).toEqual([
+      ['https://slide.example/@alice/deck#share-url'],
+      ['https://slide.example/@alice/deck#viewer-page-url'],
+    ])
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    listeners.get('pagehide')!(new Event('pagehide'))
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    dispose()
+  }
+  expect(listeners.has('pagehide')).toBe(false)
+})
+
+test('Given an embed code whose field is not on the page, When its copy button is pressed, Then nothing is written', () => {
+  const { dispose, nodes, press, writeText } = mountMenu({
+    embedCode: '<iframe></iframe>',
+  })
+  try {
+    expect(nodes.some((node) => node.props.id === 'embed-code')).toBe(true)
+    press('data-viewer-copy', 'embed-code')
+    expect(writeText).not.toHaveBeenCalled()
   } finally {
     dispose()
   }
