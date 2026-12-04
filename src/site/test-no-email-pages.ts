@@ -92,6 +92,7 @@ export const OTHER_PATHS = [
   '/api/home/following-slides',
   '/api/home/discover',
   '/account/export/picture',
+  '/account/export/picture-small',
   '/_offline/evict',
   '/oauth/authorize',
   '/.well-known/oauth-protected-resource',

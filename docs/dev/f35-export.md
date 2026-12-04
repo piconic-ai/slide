@@ -11,6 +11,7 @@
 | スライドの情報 | 同上 | `GET /my/slides/:deck/export/slide.json` |
 | アカウントの情報 | 設定の「データを書き出す」 | `GET /account/export/account.json` |
 | プロフィール画像 | 同上(アップロードがあるときだけ) | `GET /account/export/picture` |
+| プロフィール画像の縮小版(96×96) | 同上(縮小版があるときだけ。設定を開くたびに R2 の `head` で確かめる) | `GET /account/export/picture-small` |
 
 どれも `GET` で、ログインしている本人の Cookie だけで答える。`/my/slides/` と `/account/` の下にあるので、管理 origin の頻度の上限(`MANAGEMENT_RATE_LIMITER`、IP ごとに 1 分に 120 回)がそのままかかる(F35-AC28)。新しい binding は足していない。
 

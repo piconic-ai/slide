@@ -26,7 +26,10 @@ import {
   type ExportRefusal,
 } from './export-pages'
 import { acquireZipLease } from './lease-store'
-import { readPictureObject } from '../profile/picture-store'
+import {
+  readPictureObject,
+  readSmallPictureObject,
+} from '../profile/picture-store'
 import { jsonText } from './slide-info'
 import { versionZip } from './zip-source-store'
 import { zipFileName } from './zip-name'
@@ -218,18 +221,34 @@ exportRoutes.get('/account/export/account.json', async (c) => {
   })
 })
 
-exportRoutes.get('/account/export/picture', async (c) => {
+/**
+ * One kept copy of the person's own picture, as a download: the picture, or
+ * its small copy (F28-AC120), named after them with the given ending.
+ */
+async function pictureDownload(
+  c: ExportContext,
+  read: (bucket: R2Bucket, userId: string) => Promise<R2ObjectBody | null>,
+  ending: string,
+) {
   const owner = await ownerOf(c)
   if (owner instanceof Response) return owner
-  const picture = await readPictureObject(c.env.UPLOADS, owner.userId)
+  const picture = await read(c.env.UPLOADS, owner.userId)
   if (!picture) return slideNotFound(c)
   recordFrom(c, { name: 'export_downloaded', what: 'picture' })
   return new Response(picture.body, {
     headers: downloadHeaders({
       // The service keeps only PNGs it made itself (F28-AC93).
       contentType: 'image/png',
-      fileName: `${owner.login}.png`,
+      fileName: `${owner.login}${ending}.png`,
       length: picture.size,
     }),
   })
-})
+}
+
+exportRoutes.get('/account/export/picture', (c) =>
+  pictureDownload(c, readPictureObject, ''),
+)
+
+exportRoutes.get('/account/export/picture-small', (c) =>
+  pictureDownload(c, readSmallPictureObject, '-96'),
+)

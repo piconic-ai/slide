@@ -168,6 +168,29 @@ describe('設定の「データを書き出す」', () => {
     expect(html).toContain('プロフィール画像')
   })
 
+  it('F35-AC44: Given a picture and its small copy, When settings open, Then the small copy is offered after the picture; without the copy, it is not', async () => {
+    await orm
+      .insert(profilePictures)
+      .values({ user_id: OWNER_ID, uploaded_at: 5 })
+    await platform.env.UPLOADS.put(`avatars-small/${OWNER_ID}`, 'small')
+    try {
+      const { html } = await page('/settings')
+      expect(hrefs(html, 'id="export"').slice(0, 3)).toEqual([
+        '/account/export/account.json',
+        '/account/export/picture',
+        '/account/export/picture-small',
+      ])
+      expect(html).toContain('プロフィール画像の縮小版(96×96)')
+    } finally {
+      await platform.env.UPLOADS.delete(`avatars-small/${OWNER_ID}`)
+    }
+    const { html } = await page('/settings')
+    expect(hrefs(html, 'id="export"')).toContain('/account/export/picture')
+    expect(hrefs(html, 'id="export"')).not.toContain(
+      '/account/export/picture-small',
+    )
+  })
+
   it('F35-AC17: Given no uploaded picture, When settings open, Then there is no picture link', async () => {
     const { html } = await page('/settings')
 

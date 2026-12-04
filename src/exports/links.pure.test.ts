@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   ACCOUNT_EXPORT_PATH,
   accountDownloadLinks,
+  PICTURE_EXPORT_PATH,
+  SMALL_PICTURE_EXPORT_PATH,
   slideDownloadLinks,
   slideExportPath,
 } from './links'
@@ -83,14 +85,25 @@ describe('slideDownloadLinks', () => {
 
 describe('accountDownloadLinks', () => {
   it('F35-AC17: Given no uploaded picture, When links are made, Then only the account information is offered', () => {
-    expect(accountDownloadLinks({ hasPicture: false }, 'ja')).toEqual([
+    expect(accountDownloadLinks({ picture: 'none' }, 'ja')).toEqual([
       { label: 'アカウントの情報(JSON)', href: ACCOUNT_EXPORT_PATH },
     ])
   })
 
   it('F35-AC17: Given an uploaded picture, When links are made, Then the picture follows', () => {
     expect(
-      accountDownloadLinks({ hasPicture: true }, 'en').map((l) => l.label),
+      accountDownloadLinks({ picture: 'picture' }, 'en').map((l) => l.label),
     ).toEqual(['Account information (JSON)', 'Profile picture'])
+  })
+
+  it('F35-AC44: Given an uploaded picture with its small copy, When links are made, Then the small copy follows the picture', () => {
+    expect(accountDownloadLinks({ picture: 'pictureAndSmall' }, 'ja')).toEqual([
+      { label: 'アカウントの情報(JSON)', href: ACCOUNT_EXPORT_PATH },
+      { label: 'プロフィール画像', href: PICTURE_EXPORT_PATH },
+      {
+        label: 'プロフィール画像の縮小版(96×96)',
+        href: SMALL_PICTURE_EXPORT_PATH,
+      },
+    ])
   })
 })
