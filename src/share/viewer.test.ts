@@ -58,13 +58,38 @@ async function act(body: Record<string, unknown>) {
 const frameSource = (page: string) =>
   /<iframe\s[^>]*src="([^"]+)"/.exec(page)?.[1] ?? null
 
-async function expectUnavailable(response: Response) {
+async function expectUnavailable(
+  response: Response,
+  heading = 'この資料は公開されていません',
+) {
   expect(response.status).toBe(404)
-  const body = await response.text()
-  expect(body).toContain('この資料は公開されていません')
-  expect(frameSource(body)).toBeNull()
   expect(response.headers.get('X-Robots-Tag')).toBe('noindex')
+  expect(response.headers.get('Cache-Control')).toBe('no-cache, no-transform')
+  const policy = response.headers.get('Content-Security-Policy')
+  expect(policy).toContain("style-src 'self'")
+  expect(policy).toContain("frame-ancestors 'none'")
+  const stylesheet = response.headers.get('X-Service-Stylesheet')
+  expect(stylesheet).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+  const body = await response.text()
+  expect(body).toContain(`<h1>${heading}</h1>`)
+  expect(body).toContain(`href="${stylesheet}"`)
+  expect(body).not.toMatch(/<style\b|<iframe\b|property="og:/)
+  return body
 }
+
+test('F03-AC6: Given a missing profile or one of its lists, When opened in English, Then the reader sees the profile-specific 404', async () => {
+  for (const path of [
+    '',
+    '/following',
+    '/followers',
+    '/citing',
+    '/cited',
+    '/communities',
+  ]) {
+    const response = await view(`/@missing${path}?lang=en`)
+    await expectUnavailable(response, 'This page was not found')
+  }
+})
 
 test('Given a public deck, When its share URL is opened, Then the viewer frames that deployment in a sandbox', async () => {
   const id = await seedDeployment(db, 'talk')
@@ -146,7 +171,11 @@ test('Given a paused deck, When its share URL is opened, Then it is unavailable'
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await act({ action: 'pause' })
-  await expectUnavailable(await view('/@owner/talk'))
+  const body = await expectUnavailable(
+    await view('/@owner/talk?lang=en'),
+    'These slides are not available',
+  )
+  expect(body).not.toContain(id)
 })
 
 test.each(['/@owner/missing', '/@someone/talk', '/@owner/-x', '/@a_b/talk'])(
@@ -317,7 +346,9 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   expect(order).toEqual([...order].sort((a, b) => a - b))
   // Exactly three actions: full screen, share, and the rest.
   const actions = page.slice(order[2], order[3])
-  expect(actions.match(/<button\b[^>]*data-fullscreen="deck"/g)).toHaveLength(1)
+  expect(
+    actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
+  ).toHaveLength(1)
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
   expect(actions.replace(/<!--[\s\S]*?-->/gu, '')).toMatch(
     /<summary class="button-primary"[^>]*>共有<\/summary>/,
@@ -383,7 +414,7 @@ test('F03-AC29 F03-AC30: Given the author opens the viewer of their own public s
     /<a class="button-secondary" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
   expect(actions.indexOf('編集する')).toBeLessThan(
-    actions.indexOf('data-fullscreen'),
+    actions.indexOf('data-viewer-fullscreen'),
   )
 })
 
