@@ -5,15 +5,26 @@ import { ExternalSlidePreview } from './ExternalSlidePreview'
 
 // Hydration assigns refs before mount callbacks run; replay that order here.
 const mounts = vi.hoisted(() => [] as Array<() => void>)
-vi.mock('@barefootjs/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@barefootjs/client')>()),
-  onMount: (fn: () => void) => {
-    mounts.push(fn)
-  },
-}))
+// The test renders once, so the preview text is read from its signal.
+const signals = vi.hoisted(() => [] as Array<[unknown, () => unknown]>)
+vi.mock('@barefootjs/client', async (importOriginal) => {
+  const client = await importOriginal<typeof import('@barefootjs/client')>()
+  return {
+    ...client,
+    onMount: (fn: () => void) => {
+      mounts.push(fn)
+    },
+    createSignal: <T,>(value: T) => {
+      const signal = client.createSignal(value)
+      signals.push([value, signal[0]])
+      return signal
+    },
+  }
+})
 
 afterEach(() => {
   mounts.length = 0
+  signals.length = 0
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -48,7 +59,10 @@ function mountPreview(value: string, defaultValue = '') {
     input.value = next
     tree.props.onInput({ target })
   }
-  return { dispose, fetch, fields, input, title, type, year }
+  const label = signals.find(
+    ([initial]) => initial === 'Saved deck · @alice',
+  )![1]
+  return { dispose, fetch, fields, input, label, title, type, year }
 }
 
 test('Given a saved hosted slide, When the form hydrates unchanged, Then the external fields are disabled without asking for a new preview', async () => {
@@ -89,26 +103,72 @@ test('Given a typed hosted slide URL, When typing pauses, Then only the latest U
   }
 })
 
-test('Given a pending lookup, When the URL becomes external, Then the request is aborted and the external fields come back required', async () => {
-  const { dispose, fetch, fields, title, type } = mountPreview('')
+test('Given a hosted slide URL, When its lookup answers, Then the preview names the deck and its author', async () => {
+  const { dispose, fetch, label, type } = mountPreview('')
   try {
-    let signal: AbortSignal | undefined
-    fetch.mockImplementation((_url, init) => {
-      signal = init.signal ?? undefined
-      return new Promise<Response>(() => {})
-    })
+    fetch.mockResolvedValue(Response.json({ title: 'Deck', author: 'alice' }))
+    type('https://slide.example/@alice/deck')
+    await vi.advanceTimersByTimeAsync(249)
+    expect(fetch).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(label()).toBe('Deck · @alice')
+  } finally {
+    dispose()
+  }
+})
+
+test('Given a pending lookup, When the URL changes, Then its late answer is dropped and the external fields come back required', async () => {
+  const { dispose, fetch, fields, label, title, type } = mountPreview('')
+  try {
+    const late = Promise.withResolvers<Response>()
+    fetch.mockReturnValueOnce(late.promise)
     type('https://slide.example/@alice/deck')
     await vi.advanceTimersByTimeAsync(250)
     expect(fields.hidden).toBe(true)
     type('https://speakerdeck.com/alice/deck')
-    expect(signal?.aborted).toBe(true)
     expect(fields.hidden).toBe(false)
     expect([title.disabled, title.required]).toEqual([false, true])
+    late.resolve(Response.json({ title: 'Old', author: 'alice' }))
     await vi.advanceTimersByTimeAsync(1000)
     expect(fetch).toHaveBeenCalledOnce()
+    expect(label()).toBe('')
   } finally {
     dispose()
   }
+})
+
+test('Given a pending lookup, When another hosted URL is typed, Then only the newer answer is shown', async () => {
+  const { dispose, fetch, label, type } = mountPreview('')
+  try {
+    const first = Promise.withResolvers<Response>()
+    fetch
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(Response.json({ title: 'New', author: 'bob' }))
+    type('https://slide.example/@alice/old')
+    await vi.advanceTimersByTimeAsync(250)
+    type('https://slide.example/@bob/new')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(label()).toBe('New · @bob')
+    first.resolve(Response.json({ title: 'Old', author: 'alice' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(label()).toBe('New · @bob')
+  } finally {
+    dispose()
+  }
+})
+
+test('Given a pending lookup, When the form is removed, Then its answer changes nothing', async () => {
+  const { dispose, fetch, label, type } = mountPreview('')
+  const late = Promise.withResolvers<Response>()
+  fetch.mockReturnValueOnce(late.promise)
+  type('https://slide.example/@alice/deck')
+  await vi.advanceTimersByTimeAsync(250)
+  dispose()
+  late.resolve(Response.json({ title: 'Deck', author: 'alice' }))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(label()).toBe('')
 })
 
 test.each([
