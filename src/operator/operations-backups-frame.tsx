@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { notConfigured } from './not-configured'
 import { operatorFrame } from './operator-frame'
 import { timeTag } from './operator-time'
@@ -31,52 +31,60 @@ export type BackupsFrameView =
       lastRunFailed: number
     }>
 
-const time = (seconds: number | null) => timeTag(seconds)
-
 type Ready = Extract<BackupsFrameView, { kind: 'ready' }>
 
 const failure = (view: Ready) => {
-  if (view.lastFailedAt === null) return html`ありません`
-  return view.lastRunFailed > 0
-    ? html`直近の実行で ${view.lastRunFailed} 件(${time(view.lastFailedAt)})`
-    : html`直近の実行は成功(最後の失敗は ${time(view.lastFailedAt)})`
+  if (view.lastFailedAt === null) return 'ありません'
+  return view.lastRunFailed > 0 ? (
+    <>
+      直近の実行で {view.lastRunFailed} 件({timeTag(view.lastFailedAt)})
+    </>
+  ) : (
+    <>直近の実行は成功(最後の失敗は {timeTag(view.lastFailedAt)})</>
+  )
 }
 
 const rows = (view: Ready) => [
-  ['最後に写した日時', time(view.lastCopiedAt)],
-  ['最後の巡回で写した数', html`${view.copiedInLastPass} 件`],
+  ['最後に写した日時', timeTag(view.lastCopiedAt)],
+  ['最後の巡回で写した数', <>{view.copiedInLastPass} 件</>],
   [
     '巡回',
-    view.passInProgress
-      ? html`途中です(次の実行で続きから進みます)`
-      : html`最後に終えたのは ${time(view.lastCompletedAt)}`,
+    view.passInProgress ? (
+      '途中です(次の実行で続きから進みます)'
+    ) : (
+      <>最後に終えたのは {timeTag(view.lastCompletedAt)}</>
+    ),
   ],
-  ['最後の実行', time(view.lastRunAt)],
+  ['最後の実行', timeTag(view.lastRunAt)],
   ['失敗', failure(view)],
-  ['バックアップにあるファイル', html`${view.kept} 件`],
+  ['バックアップにあるファイル', <>{view.kept} 件</>],
   [
     '元から消えて保管中のファイル',
-    html`${view.keptAfterDeletion} 件(消えたと分かってから 30 日で消えます)`,
+    <>{view.keptAfterDeletion} 件(消えたと分かってから 30 日で消えます)</>,
   ],
 ]
 
 /** The frame "バックアップ" of the operations page (02-PAGES 16.4). */
-export const backupsFrame = (view: BackupsFrameView): ReturnType<typeof html> =>
+export const backupsFrame = (view: BackupsFrameView) =>
   operatorFrame(
     { id: 'backups', heading: 'バックアップ' },
-    view.kind === 'not_configured'
-      ? notConfigured(['UPLOADS_BACKUP'], BACKUP_STEPS)
-      : html`<div class="table-scroll">
-          <table class="data-table" aria-label="バックアップの状態">
-            <tbody>
-              ${rows(view).map(
-                ([label, value]) =>
-                  html`<tr>
-                    <th scope="row">${label}</th>
-                    <td><span class="cell-label">${label}</span>${value}</td>
-                  </tr>`,
-              )}
-            </tbody>
-          </table>
-        </div>`,
+    view.kind === 'not_configured' ? (
+      notConfigured(['UPLOADS_BACKUP'], BACKUP_STEPS)
+    ) : (
+      <div class="table-scroll">
+        <table class="data-table" aria-label="バックアップの状態">
+          <tbody>
+            {rows(view).map(([label, value]) => (
+              <tr>
+                <th scope="row">{label}</th>
+                <td>
+                  <span class="cell-label">{label}</span>
+                  {value}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ),
   )

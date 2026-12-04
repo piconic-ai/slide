@@ -3,7 +3,8 @@ import { html } from 'hono/html'
 import { pageShell, type PageWidth } from '../site/shell'
 import { messages, type Lang } from '../site/i18n'
 import { langOf } from '../site/lang'
-import { SERVICE_NAME } from '../site/service'
+import { loginContent, missingDeckContent } from './access-content'
+import type { JSXNode } from 'hono/jsx'
 import type { HtmlEscapedString } from 'hono/utils/html'
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>
@@ -40,7 +41,7 @@ export const topPagePolicy = (contentBase: URL | null, origin: string) =>
 export function renderPage<E extends { Bindings: Env }>(
   c: Context<E>,
   title: string,
-  body: Html,
+  body: Html | JSXNode,
   status: 200 | 400 | 401 | 404 | 409 | 413 | 429 | 503 = 200,
   /** Profile covers need the same img hosts as the top page. */
   policy: string = PAGE_POLICY,
@@ -97,15 +98,7 @@ export const accountTitles = (lang: Lang) => accountText[lang]
  * for a page the login accepts as one (see landingOf).
  */
 export const signInPrompt = (lang: Lang, to?: string) =>
-  html`<h1>${SERVICE_NAME}</h1>
-    <p>${accountText[lang].signIn}</p>
-    <p>
-      <a
-        class="button-primary"
-        href="/login${to ? `?to=${encodeURIComponent(to)}` : ''}"
-        >${accountText[lang].signInLink}</a
-      >
-    </p>`
+  loginContent(accountText[lang], to)
 
 const deckText = messages({
   ja: {
@@ -130,6 +123,4 @@ const deckText = messages({
 /** Page titles of the deck pages, for renderPage. */
 export const deckTitles = (lang: Lang) => deckText[lang]
 
-export const notFoundBody = (lang: Lang) =>
-  html`<h1>${deckText[lang].notFound}</h1>
-    <p><a href="/my/slides">${deckText[lang].decks}</a></p>`
+export const notFoundBody = (lang: Lang) => missingDeckContent(deckText[lang])

@@ -3,10 +3,11 @@ import { globSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { transformWithEsbuild } from 'vite'
 
 const inputs = [
-  'components/**/*.tsx',
-  'src/{site,communities,app}/**/*.tsx',
+  'components/**/!(*.test).tsx',
+  'src/**/!(*.test).tsx',
   'src/site/{page-style,cover-pattern,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
@@ -85,13 +86,19 @@ export async function writeServiceCss(root, server) {
     picker,
     utilities,
   ].join('\n')
+  const compact = await transformWithEsbuild(css, 'service.css', {
+    loader: 'css',
+    minifyWhitespace: true,
+    sourcemap: false,
+    target: 'esnext',
+  })
   const { externalViewerCss } = await server.ssrLoadModule(
     '/src/communities/external-viewer-style.ts',
   )
   const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
   await Promise.all([
-    writeHashedSheet(root, 'app', 'service-css', css),
+    writeHashedSheet(root, 'app', 'service-css', compact.code),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),
     writeHashedSheet(
       root,

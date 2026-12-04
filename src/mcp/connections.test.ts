@@ -232,9 +232,17 @@ test.each([
   async (_, cookie, origin, status) => {
     await connectAgent(env, alice)
     const grant = await grantOf(OWNER_ID)
-    expect((await revoke(grant?.id ?? '', cookie(), origin)).status).toBe(
-      status,
-    )
+    const response = await revoke(grant?.id ?? '', cookie(), origin)
+    expect(response.status).toBe(status)
+    if (status === 401) {
+      const page = await response.text()
+      expect(page).toContain('href="/login"')
+      expect(page).toContain('data-service-stylesheet')
+      expect(page).not.toContain('<style')
+      expect(response.headers.get('Cache-Control')).toContain(
+        'private, no-store',
+      )
+    }
     expect(await grantOf(OWNER_ID)).toBeDefined()
   },
 )
