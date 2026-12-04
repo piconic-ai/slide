@@ -110,9 +110,9 @@ viewer は、追加・解除のどちらも `handle` と `slide` を URL エン�
 
 ログインしていない読者に、フォロー、viewer の「この作者をミュート」と「通報する」を見せる(F21-AC42〜F21-AC50、F03-AC90・F03-AC91)。押すと、その操作でログインするとできることを伝えるモーダルを開く。
 
-- サーバーが、`FollowState` と `ViewerAuthorState` の `signed-out` で markup を出し分ける(`profileReader`、`peopleReaderOf`、`deckControls`)。ログインしている人のページには、リンクもモーダルの `<template>` も入らない。ログインしていない人の応答は、これまでどおり、見る人によらず同じである。
-- 見せる操作は、`data-login-prompt="follow|mute|report"` を持つリンクである。`href` は、これまでの確認のページ(`/follows/new`、`/mutes/new`、`/reports/new`)で、script が動かないときは 401 のログインの案内が開く。押しても `POST` は送らない。
-- 文言と、ログインのリンク(`/login?to=<いまの画面>`)は、`src/site/login-prompt.ts` が、ページに不活性な `<template data-login-prompt-for>` として 1 つずつ置く。`to` は、`returnToShare` が受ける共有 URL の path だけ(プロフィール、一覧、スライド)。
-- `/share.js` が、document の 1 つの listener で、リンクを押したときにテンプレートの写しを `body` に置く。開いている間は、ほかの要素を `inert` にし、`body` のスクロールを止め、焦点をモーダルの中へ移す。Esc、「閉じる」、背景の押下で閉じ、焦点を押した要素(「⋯」の中のリンクなら、その button)へ戻す。Tab は、モーダルの中で循環する。修飾キー付きの押下は、リンクをそのまま開く。
+- サーバーが `FollowState` と `ViewerAuthorState` の `signed-out` に応じて、対象を示す通常リンクと用途ごとに 1 つの `<dialog>` を描画する。トップは利用者共通のシェル内に人物・コミュニティの案内を持ち、カルーセルで読者に応じたボタンを表示する。
+- `data-login-prompt="follow|follow-community|mute|report"` のリンクは JavaScript が動かない場合や修飾キー付きの押下でも、元の確認画面に移動できる。案内の表示では `POST` を送らない。
+- `LoginPrompt` は現在の `main` 内の対象リンクを受け持ち、`showModal()` で案内を開く。ログイン先には押した時点の viewer のページ番号、一覧では元のタブを渡す。文言は `src/site/login-prompt-text.ts` にある。
+- ダイアログの表示中は背景をスクロールできず、Tab の焦点は 2 つの操作の間を巡る。Esc・閉じる・背景だけの押下で閉じ、元のリンクかメニューの見出しに焦点を戻す。ページ離脱時はリスナーを解除する。配信済みの旧 HTML の `<template>` 用の処理は `/share.js` に残す。
 - モーダルは同じページの DOM で、外部の script や frame を足さない。CSP は変えない。
 - ログインのあとは、元の画面へ戻るだけで、操作の続きはしない。

@@ -6,9 +6,7 @@ import { profilePath, sharePath } from '../share/path'
 import type { EventTalk } from '../links/link-page-store'
 import { pageShotPath } from '../covers/shot'
 import { CompactSlideCover } from '@/components/CompactSlideCover'
-import type { HtmlEscapedString } from 'hono/utils/html'
-
-type Html = HtmlEscapedString | Promise<HtmlEscapedString>
+import type { Child } from 'hono/jsx'
 
 export function compactDeckCard(
   deck: Readonly<{
@@ -21,7 +19,7 @@ export function compactDeckCard(
     handle: string
   }>,
   position: string,
-  action: Html | string = '',
+  action: Child = '',
 ) {
   return (
     <li class="deck-card">
