@@ -15,7 +15,7 @@ import {
   suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
-import { CONTACT_ADDRESS } from '../site/legal-pages'
+import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { applySuspensionCommand } from '../publication/suspension-store'
 import {
   INVITED_ID,

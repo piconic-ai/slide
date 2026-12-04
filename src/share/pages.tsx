@@ -23,7 +23,8 @@ import {
 import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
-import { relatedFrameSources } from './x-post'
+import { relatedFrameSources, xPostId } from './x-post'
+import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
@@ -32,7 +33,7 @@ import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
-import { linkCheckPrompt } from './link-check'
+import { linkCheckPrompt } from './link-check-prompt'
 import { hasSideColumn } from './viewer-side'
 import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
@@ -495,6 +496,9 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             ''
           )}
           {viewerLinksFrame(view.links, lang)}
+          {view.links.some((link) => xPostId(link.href)) && (
+            <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
+          )}
           {view.listsVersion && (
             <ViewerLists __instanceId="ViewerLists_public" url={listsUrl} />
           )}

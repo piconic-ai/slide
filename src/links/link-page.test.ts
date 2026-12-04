@@ -206,9 +206,9 @@ test('F45-AC43: F45-AC30: Given an event, When its page opens, Then the source b
   await add('talk', `${KANAGAWA}?utm_source=x#top`)
   const body = await flat(KANAGAWA_PAGE)
   expect(body).toContain(
-    `<a class="button-secondary" href="${KANAGAWA}" rel="noopener nofollow ugc" data-link-check aria-haspopup="dialog" >リンク先を見る ↗</a >`,
+    `<a class="button-secondary" href="${KANAGAWA}" rel="noopener nofollow ugc" data-link-check="" aria-haspopup="dialog">リンク先を見る ↗</a>`,
   )
-  expect(body).toContain('<template data-link-check-prompt>')
+  expect(body).toContain('aria-labelledby="link-check-title"')
   expect(await flat(KANAGAWA_PAGE, EN)).toContain('>View source ↗</a')
 })
 
@@ -393,7 +393,7 @@ test('F45-AC27: Given events of a connpass group, a Doorkeeper group, connpass w
     }
     expect(body).toContain('このグループのコミュニティはまだありません')
     expect(body).toContain(
-      `href="/communities/new?link=${encodeURIComponent(group)}" >作る</a`,
+      `href="/communities/new?link=${encodeURIComponent(group)}">作る</a`,
     )
   }
 })
@@ -574,7 +574,7 @@ test('F45-AC1: F45-AC2: F45-AC41: Given a link that is no event, When slides of 
   expect(body).toContain('<h1>A post</h1>')
   expect(sourceOf(body)).toBe(POST)
   expect(body).toContain(
-    'data-link-check aria-haspopup="dialog" >リンク先を見る ↗</a',
+    'data-link-check="" aria-haspopup="dialog">リンク先を見る ↗</a',
   )
   expect(body).not.toContain('class="event-community')
 

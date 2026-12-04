@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { initialOf, neighbourPages } from '../follows/people'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
@@ -45,19 +45,21 @@ const text = messages({
 })
 
 /** The mark of a quotation, before the line that says what was cited. */
-const quoteMark = html`<svg
-  aria-hidden="true"
-  width="18"
-  height="18"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M10 8H6a2 2 0 0 0-2 2v4h4v-4M20 8h-4a2 2 0 0 0-2 2v4h4v-4" />
-</svg>`
+const quoteMark = (
+  <svg
+    aria-hidden="true"
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path d="M10 8H6a2 2 0 0 0-2 2v4h4v-4M20 8h-4a2 2 0 0 0-2 2v4h4v-4" />
+  </svg>
+)
 
 /**
  * One pair, seen from the author's side: the deck on the other side, with
@@ -77,35 +79,38 @@ const pairRow = (
   const author = row.authorName ?? `@${row.handle}`
   // A deck without a title is named by its slug, as its own card names it.
   const own = row.ownTitle ?? row.ownSlug
-  return html`<li class="citation-row">
-    <a class="citation-cover" href="${href}" aria-label="${name}"
-      >${deckCover(
-        name,
-        contentBase === null
-          ? null
-          : coverUrl(contentBase, row.deploymentId, row.coverPath),
-      )}</a
-    >
-    <div class="citation-body">
-      <p class="citation-deck">
-        <span class="citation-face" aria-hidden="true"
-          >${initialOf(author)}</span
-        >
-        <a class="citation-author" href="${profilePath(row.handle)}"
-          ><strong>${t.by(author)}</strong></a
-        >${t.of}
-        <a class="citation-title" href="${href}">${name}</a>
-      </p>
-      <p class="citation-line">
-        ${quoteMark}
-        <span>${list === 'cited' ? t.quoted(own) : t.quoting(own)}</span>
-        <span aria-hidden="true">·</span>
-        <time datetime="${at.toISOString()}"
-          >${dayFormats[lang].format(at)}</time
-        >
-      </p>
-    </div>
-  </li>`
+  return (
+    <li class="citation-row">
+      <a class="citation-cover" href={href} aria-label={name}>
+        {deckCover(
+          name,
+          contentBase === null
+            ? null
+            : coverUrl(contentBase, row.deploymentId, row.coverPath),
+        )}
+      </a>
+      <div class="citation-body">
+        <p class="citation-deck">
+          <span class="citation-face" aria-hidden="true">
+            {initialOf(author)}
+          </span>
+          <a class="citation-author" href={profilePath(row.handle)}>
+            <strong>{t.by(author)}</strong>
+          </a>
+          {t.of}{' '}
+          <a class="citation-title" href={href}>
+            {name}
+          </a>
+        </p>
+        <p class="citation-line">
+          {quoteMark}
+          <span>{list === 'cited' ? t.quoted(own) : t.quoting(own)}</span>
+          <span aria-hidden="true">·</span>
+          <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+        </p>
+      </div>
+    </li>
+  )
 }
 
 /**
@@ -127,29 +132,29 @@ export function citationListBody(
   const t = text[lang]
   const { previous, next } = neighbourPages(list.page, list.total)
   const link = (page: number | null, rel: 'prev' | 'next', label: string) =>
-    page === null
-      ? ''
-      : html`<a
-          rel="${rel}"
-          href="${citationsPath(list.handle, list.list, page)}"
-          >${label}</a
-        >`
-  return html`${
-    list.rows.length
-      ? html`<ul class="citation-list">
-          ${list.rows.map((row) =>
+    page !== null && (
+      <a rel={rel} href={citationsPath(list.handle, list.list, page)}>
+        {label}
+      </a>
+    )
+  return (
+    <>
+      {list.rows.length ? (
+        <ul class="citation-list">
+          {list.rows.map((row) =>
             pairRow(row, list.list, list.contentBase, lang),
           )}
-        </ul>`
-      : html`<p class="people-none">
-          ${list.total === 0 ? t.none[list.list] : t.pastEnd}
-        </p>`
-  }
-  ${
-    previous === null && next === null
-      ? ''
-      : html`<nav class="people-pages" aria-label="${t.pages}">
-          ${link(previous, 'prev', t.previous)} ${link(next, 'next', t.next)}
-        </nav>`
-  }`
+        </ul>
+      ) : (
+        <p class="people-none">
+          {list.total === 0 ? t.none[list.list] : t.pastEnd}
+        </p>
+      )}
+      {(previous !== null || next !== null) && (
+        <nav class="people-pages" aria-label={t.pages}>
+          {link(previous, 'prev', t.previous)} {link(next, 'next', t.next)}
+        </nav>
+      )}
+    </>
+  )
 }

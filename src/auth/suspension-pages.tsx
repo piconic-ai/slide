@@ -5,7 +5,7 @@ import { servicePage } from '../site/service-page'
 import { accountDeletion, logoutForm } from '../decks/account-forms'
 import type { Suspension } from '../publication/suspension'
 import { messages } from '../site/i18n'
-import { CONTACT_ADDRESS } from '../site/legal-pages'
+import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { SHELL_SOURCES } from '../site/shell'
 import { frameHelpLink } from '../help/frame-links'
 

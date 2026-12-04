@@ -1,7 +1,9 @@
-import { NEW_COMMUNITY_PATH } from '../communities/community'
+/** @jsxImportSource hono/jsx */
 import { externalDocumentCard } from '../communities/external-document-card'
-import { html } from 'hono/html'
-import type { EventCommunityView } from '../communities/community'
+import {
+  NEW_COMMUNITY_PATH,
+  type EventCommunityView,
+} from '../communities/community'
 import {
   externalTalkMenu,
   type ShownExternalTalk,
@@ -11,11 +13,10 @@ import {
   talkActionPath,
 } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
-import { communityStyle } from '../communities/community-style'
 import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
-import { linkCheckPrompt, linkCheckTrigger } from '../share/link-check'
+import { linkCheckPrompt } from '../share/link-check-prompt'
 import { coverOf, type Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
 import { headingOf, type NamedEvent } from './link-heading'
@@ -75,14 +76,17 @@ const communityPrompt = (view: LinkPageView, lang: Lang) => {
       : null
   if (group === null) return ''
   const t = text[lang]
-  return html`<p class="event-community-prompt">
-    ${t.noCommunity}
-    <a
-      class="button-secondary"
-      href="${NEW_COMMUNITY_PATH}?link=${encodeURIComponent(group)}"
-      >${t.create}</a
-    >
-  </p>`
+  return (
+    <p class="event-community-prompt">
+      {t.noCommunity}{' '}
+      <a
+        class="button-secondary"
+        href={NEW_COMMUNITY_PATH + '?link=' + encodeURIComponent(group)}
+      >
+        {t.create}
+      </a>
+    </p>
+  )
 }
 
 /** The title of the page: its heading. */
@@ -93,13 +97,17 @@ export const linkPageTitle = (event: NamedEvent) => headingOf(event)
  * leading to its page (F45-AC17); nothing for a link in none.
  */
 const communityHead = (view: LinkPageView, lang: Lang) =>
-  view.community === null
-    ? ''
-    : html`${coverOf(view.community.cover, text[lang].cover(view.community.name))}
-        <p class="event-community">
-          ${logoOf(view.community, 28)}
-          <a href="${view.community.href}">${view.community.name}</a>
-        </p>`
+  view.community === null ? (
+    ''
+  ) : (
+    <>
+      {coverOf(view.community.cover, text[lang].cover(view.community.name))}
+      <p class="event-community">
+        {logoOf(view.community, 28)}
+        <a href={view.community.href}>{view.community.name}</a>
+      </p>
+    </>
+  )
 
 /**
  * The page of the links to one address: the community it is in, the
@@ -109,56 +117,69 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const t = text[lang]
-  // The logo's own styles come with it, as on the community's pages.
-  return html`${view.community ? communityStyle : ''}
-    <div class="event-page">
-      ${communityHead(view, lang)}
-      <header class="event-head">
-        <div class="event-heading-row">
-          <h1>${headingOf(view.event)}</h1>
-          <a
-            class="button-secondary"
-            href="${view.source}"
-            rel="noopener nofollow ugc"
-            ${linkCheckTrigger()}
-            >${lang === 'ja' ? 'リンク先を見る ↗' : 'View source ↗'}</a
-          >
-        </div>
-        ${communityPrompt(view, lang)}
-      </header>
-      <section class="event-talks">
-        <header class="external-talks-heading">
-          ${view.addTo.map((community) =>
-            externalAddLink(community.id, lang, {
-              meetingUrl: community.meetingUrl,
-              fromGathered: community.fromGathered,
-              communityName: view.addTo.length > 1 ? community.name : undefined,
-              returnTo: view.path,
-            }),
-          )}
+  return (
+    <>
+      <div class="event-page">
+        {communityHead(view, lang)}
+        <header class="event-head">
+          <div class="event-heading-row">
+            <h1>{headingOf(view.event)}</h1>
+            <a
+              class="button-secondary"
+              href={view.source}
+              rel="noopener nofollow ugc"
+              data-link-check=""
+              aria-haspopup="dialog"
+            >
+              {lang === 'ja' ? 'リンク先を見る ↗' : 'View source ↗'}
+            </a>
+          </div>
+          {communityPrompt(view, lang)}
         </header>
-        <ul class="deck-grid" aria-label="${t.talks}">
-          ${view.talks.map((talk, index) =>
-            compactDeckCard(
-              compactDeckOf(talk, view.contentBase),
-              `gathering-${index}`,
-              talk.removeLink
-                ? html`<a
-                    href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', view.path)}"
-                    >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
-                  >`
-                : '',
-            ),
-          )}
-          ${view.externalTalks.map((talk, index) =>
-            externalDocumentCard(
-              talk,
-              externalTalkMenu(talk, lang, view.path),
-              index === 0 ? 'external-talks' : undefined,
-            ),
-          )}
-        </ul>
-      </section>
-    </div>
-    ${linkCheckPrompt(lang)}`
+        <section class="event-talks">
+          <header class="external-talks-heading">
+            {view.addTo.map((community) =>
+              externalAddLink(community.id, lang, {
+                meetingUrl: community.meetingUrl,
+                fromGathered: community.fromGathered,
+                communityName:
+                  view.addTo.length > 1 ? community.name : undefined,
+                returnTo: view.path,
+              }),
+            )}
+          </header>
+          <ul class="deck-grid" aria-label={t.talks}>
+            {view.talks.map((talk, index) =>
+              compactDeckCard(
+                compactDeckOf(talk, view.contentBase),
+                `gathering-${index}`,
+                talk.removeLink ? (
+                  <a
+                    href={talkActionPath(
+                      talk.removeLink.communityId,
+                      talk.removeLink.id,
+                      'remove',
+                      view.path,
+                    )}
+                  >
+                    {lang === 'ja' ? '紐づけを外す' : 'Remove association'}
+                  </a>
+                ) : (
+                  ''
+                ),
+              ),
+            )}
+            {view.externalTalks.map((talk, index) =>
+              externalDocumentCard(
+                talk,
+                externalTalkMenu(talk, lang, view.path),
+                index === 0 ? 'external-talks' : undefined,
+              ),
+            )}
+          </ul>
+        </section>
+      </div>
+      {linkCheckPrompt(lang)}
+    </>
+  )
 }

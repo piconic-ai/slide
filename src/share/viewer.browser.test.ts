@@ -870,6 +870,29 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
   })
 }, 30000)
 
+test('Given the viewer starts on page two, when slides move to page five, the language link opens page five in either tab', async () => {
+  await seedPaged()
+  await withContext({}, async (context) => {
+    const page = await context.newPage()
+    await page.goto(TEST_ORIGIN + '/@owner/paged/2?ref=slides&lang=en')
+    await page.frameLocator('iframe#deck').locator('#state').click()
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/@owner/paged/5')
+    const link = page.locator('.site-footer a[hreflang="ja"]')
+    const expected = TEST_ORIGIN + '/@owner/paged/5?ref=slides&lang=ja'
+    const href = await link.evaluate((a: HTMLAnchorElement) => a.href)
+    expect(href).toBe(expected)
+    const tab = await context.newPage()
+    await tab.goto(href)
+    expect(tab.url()).toBe(expected)
+    expect(await tab.locator('html').getAttribute('lang')).toBe('ja')
+    await link.click()
+    await page.waitForURL(expected)
+    expect(await page.locator('html').getAttribute('lang')).toBe('ja')
+  })
+}, 30000)
+
 test('Given a viewer whose script loads late, When the reader turns a page meanwhile, Then the address follows once the script is listening', async () => {
   await seedPaged()
   await withLateViewerScript(
@@ -1846,6 +1869,54 @@ async function clipboardOf(context: BrowserContext) {
   return (page: Page) =>
     page.evaluate(() => (window as unknown as { copied?: string }).copied ?? '')
 }
+
+test.each(['ja', 'en'] as const)(
+  'F03-AC12: Given scripts are disabled in %s, opening a native menu exposes its links and expanded state',
+  async (lang) => {
+    await withContext(
+      {
+        locale: lang,
+        javaScriptEnabled: false,
+        viewport: { width: 375, height: 800 },
+      },
+      async (context) => {
+        const page = await context.newPage()
+        await page.goto(`${TEST_ORIGIN}/@owner/talk?lang=${lang}`)
+        for (const name of ['share-menu', 'more-menu']) {
+          const menu = page.locator(`details.${name}`)
+          const summary = menu.locator('summary')
+          await summary.focus()
+          await page.keyboard.press('Enter')
+          expect(await menu.locator('.menu-items').isVisible()).toBe(true)
+          expect(await summary.getAttribute('aria-expanded')).toBeNull()
+        }
+      },
+    )
+  },
+)
+
+test('Given a previously served document without a menu component, its existing menus still dismiss and return focus', async () => {
+  await withContext({ locale: 'ja' }, async (context) => {
+    const page = await context.newPage()
+    await page.route('**/legacy-menu-document', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<script defer src="/share.js"></script><img data-cover src="/missing-cover.png" alt=""><details data-menu><summary>Menu</summary><a href="/help">Help</a></details>',
+      }),
+    )
+    await page.goto(`${TEST_ORIGIN}/legacy-menu-document`)
+    await page.locator('img[data-cover][hidden]').waitFor({ state: 'attached' })
+    const summary = page.locator('summary')
+    await summary.click()
+    await expect.poll(() => summary.getAttribute('aria-expanded')).toBe('true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => summary.getAttribute('aria-expanded')).toBe('false')
+    expect(
+      await summary.evaluate((node) => node === document.activeElement),
+    ).toBe(true)
+  })
+})
 
 test('F03-AC12: Given the viewer, When the reader presses “share”, Then the menu opens, and pressing it again, pressing outside it, or Escape each close it, by keyboard as well', async () => {
   await withContext({ locale: 'ja-JP' }, async (context) => {

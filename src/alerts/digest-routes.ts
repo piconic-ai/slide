@@ -1,4 +1,4 @@
-import { CONTACT_ADDRESS } from '../site/legal-pages'
+import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { mailerOf } from '../mail/mailer-routes'
 import { normalizeAddress } from '../mail/address'
 import { dropOldAlerts, listQueued, markMailed } from './alert-store'
