@@ -328,7 +328,7 @@ async function showProfile<E extends { Bindings: Env }>(
     'Content-Security-Policy',
     homePagePolicy(base).replace(
       "style-src 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
+      "style-src 'self'",
     ),
   )
   return c.html(

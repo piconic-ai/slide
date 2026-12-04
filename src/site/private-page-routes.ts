@@ -10,6 +10,11 @@ import { langOf } from './lang'
 import { servicePage } from './service-page'
 import type { PageWidth } from './shell'
 
+/**
+ * A signed-in page of the service. Its styles come from the service's
+ * stylesheet alone; a page that needs style attributes passes a policy that
+ * already allows them (`withStyleAttributes`).
+ */
 export async function privatePage(
   c: Context,
   title: string,
@@ -20,10 +25,7 @@ export async function privatePage(
 ) {
   c.header(
     'Content-Security-Policy',
-    policy.replace(
-      "style-src 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-    ),
+    policy.replace("style-src 'unsafe-inline'", "style-src 'self'"),
   )
   c.header('Referrer-Policy', 'no-referrer')
   c.header('Cache-Control', 'private, no-store')
@@ -33,25 +35,12 @@ export async function privatePage(
 /** The shared document for protected forms when identity or access is missing. */
 export function privateAccessPage(c: Context, reason: 'sign-in' | 'not-found') {
   const lang = langOf(c)
-  const policy = PAGE_POLICY.replace(
-    "style-src 'unsafe-inline'",
-    "style-src 'self'",
-  )
   if (reason === 'sign-in')
     return privatePage(
       c,
       accountTitles(lang).signInTitle,
       signInPrompt(lang),
       401,
-      'wide',
-      policy,
     )
-  return privatePage(
-    c,
-    deckTitles(lang).notFoundTitle,
-    notFoundBody(lang),
-    404,
-    'wide',
-    policy,
-  )
+  return privatePage(c, deckTitles(lang).notFoundTitle, notFoundBody(lang), 404)
 }

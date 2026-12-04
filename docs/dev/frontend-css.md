@@ -29,6 +29,10 @@ UnoCSS CLI は現在、開発監視と本番ビルドの両方で動く。Vite �
 - **Router 遷移。** 現行の本文交換では head のスタイルを同期しない。共通ファイルだけなら初回の link を使い回せる。画面別に分割する時は、遷移先の CSS がすでに適用可能なら本文を交換する。追加分が必要な場合、最初の実装では通常の文書遷移に戻す。そこで遅延が観測された場合に、link の読込完了を待つ方式を比較する。新旧のハッシュが違う時や CSP が適合しない時も文書ごと読む。スタイルなしの画面を一瞬表示しない。
 - **配信と失効。** ハッシュ付きの CSS は同一サイトの Assets から text/css と長期 immutable で配る。HTML はそのビルドのマニフェストに対応するハッシュを参照する。新ビルドで内容が変われば URL が変わる。匿名トップの Workers Cache キーに含める描画版にも資産変更を反映する。旧 HTML・開きっぱなしのタブ・オフライン保存が参照する古いファイルを維持するか、既存の版管理と再読込で回復できるかを検証する。
 - **境界。** 現在 style-src がインラインだけを許す経路には、移行するサービスの CSS の配信元を追加する。移行途中のインライン許可は残存利用を確認して経路単位で外す。作者の別オリジン・sandbox・投稿 HTML にサービスの CSS を適用しない。オフライン viewer の CSS はネットワークがない状態でも読み出せるよう既存の保存契約に含める。
+  - サービス画面の style-src は `'self'` だけにした。プロフィール(`/@作者` とその一覧)、公開 viewer(`/@作者/:slug`、記事の下見も同じ `viewerPolicy`)、ログインと登録、コミュニティの編集、`privatePage` で返す画面(設定、お知らせ、コミュニティを作る、記事の編集など)が当たる。style 属性も style 要素も使えない。スクリプトが見た目を変えるときは class・data 属性か、CSSOM(`element.style.overflow = …`)を使う。CSSOM は CSP に止められないが、`setAttribute('style', …)`、style 属性を含む `innerHTML`、BarefootJS の `style={…}` の束縛(`setAttribute` で書く)は止められる。
+  - `'unsafe-inline'` を残すのは `DropZone` を置く画面だけ(トップの `topPagePolicy`、`/my/slides`、`/my/slides/:deck`。`withStyleAttributes`、`src/decks/pages.ts`)。受信中の進捗バーの幅を BarefootJS が style 属性で書き、SSR の HTML にも `style="width:0%"` が出るため。この幅を CSS へ移せたら、これらの画面からも外す。
+  - Router は移る先の CSP が今の CSP に含まれるときだけ本文を差し替える(`policyCovers`)。`'unsafe-inline'` のある画面から上の画面へはページの中で移り、逆向き(たとえば設定から `/my/slides`)は文書ごと読む。
+  - `src/site/style-src.browser.test.ts` が、上の画面を実ブラウザーで開き、保存、画像の選択、色の選択、記事の下見、全画面、共有メニューなどを通して、CSP の違反(`securitypolicyviolation`)が 0 件で、どの文書の style-src も `'self'` だけであることを確かめる。ログインの Turnstile は、Cloudflare のテスト用サイトキーで、style-src `'self'` のまま違反なくトークンが出ることを手元で確かめた(外部への通信が要るので CI には入れていない)。
 
 ## どちらが速いかを決める検証
 

@@ -98,10 +98,7 @@ const editPage = async <E extends AppEnv>(
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',
-    PAGE_POLICY.replace(
-      "style-src 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-    ),
+    PAGE_POLICY.replace("style-src 'unsafe-inline'", "style-src 'self'"),
   )
   return c.html(
     await servicePage(
