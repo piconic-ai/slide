@@ -3,6 +3,8 @@ import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
 import { xPostFrame } from '../share/x-post-page'
+import { xPostId } from '../share/x-post'
+import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
 type DocumentView = {
   title: string
@@ -85,6 +87,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
               {view.player && <li>{outbound(view.source, original)}</li>}
             </ul>
           </section>
+          {view.posts.some((post) => xPostId(post)) && (
+            <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
+          )}
         </aside>
       </div>
       {view.related}

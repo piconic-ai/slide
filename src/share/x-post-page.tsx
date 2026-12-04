@@ -8,9 +8,9 @@ export function xPostFrame(href: string, lang: Lang) {
   return (
     <iframe
       class="x-post"
-      data-x-post={id}
+      data-viewer-post={id}
       title={lang === 'ja' ? 'X の投稿' : 'Post on X'}
-      data-x-post-src={`${X_POST_ORIGIN}/embed/Tweet.html?id=${id}&lang=${lang}&dnt=true`}
+      data-viewer-post-src={`${X_POST_ORIGIN}/embed/Tweet.html?id=${id}&lang=${lang}&dnt=true`}
       height="1"
       loading="lazy"
       referrerpolicy="no-referrer"
