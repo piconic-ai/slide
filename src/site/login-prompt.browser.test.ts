@@ -1,6 +1,7 @@
+import { seedCommunity } from '../communities/test-communities'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Browser, Page } from 'playwright'
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { drizzle } from 'drizzle-orm/d1'
 import { follows } from '../db/schema'
 import { getPlatformProxy } from 'wrangler'
@@ -37,7 +38,16 @@ beforeAll(async () => {
       created_at: 1,
     })
     .onConflictDoNothing()
-  browser = await openTestBrowser()
+  await seedCommunity(platform.env.DB, {
+    id: 43,
+    handle: 'kanagawapm',
+    links: ['https://kanagawapm.connpass.com/'],
+    creator: INVITED_ID,
+  })
+  const name = process.env.BROWSER ?? 'chromium'
+  const engine = { chromium, firefox, webkit }[name]
+  if (!engine) throw new Error('Unknown browser: ' + name)
+  browser = await openTestBrowser(engine)
 })
 afterAll(async () => {
   await browser?.close()
@@ -45,11 +55,11 @@ afterAll(async () => {
 })
 
 const SETTLE = { timeout: 10000 }
-const DIALOG = '.login-prompt[role="dialog"]'
+const DIALOG = 'dialog.login-prompt[open]'
 
 /** A page of the service answered by the Worker; the writes it sends are kept. */
 async function open(path: string, cookie = '') {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ja-JP' })
   const writes: string[] = []
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -58,6 +68,7 @@ async function open(path: string, cookie = '') {
     if (request.method() !== 'GET')
       writes.push(`${request.method()} ${url.pathname}`)
     const { origin: _origin, ...headers } = await request.allHeaders()
+    headers['accept-language'] = 'ja-JP'
     if (cookie) headers.cookie = cookie
     const response = await server.fetch(
       new Request(url, {
@@ -101,10 +112,14 @@ test('F21-AC46, F21-AC47: Given a visitor on Bob’s profile, When they press Fo
       .isVisible(),
   ).toBe(true)
   expect(await focused(page)).toBe('ログインして続ける')
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
   expect(
-    await page.locator('main').evaluate((main) => (main as HTMLElement).inert),
-  ).toBe(true)
+    await page.evaluate(() => getComputedStyle(document.body).overflow),
+  ).toBe('hidden')
+  await page
+    .locator('a[data-login-prompt="follow"]')
+    .first()
+    .evaluate((link) => link.focus())
+  expect(await focused(page)).toBe('ログインして続ける')
   expect(writes).toEqual([])
   await page.keyboard.press('Tab')
   expect(await focused(page)).toBe('閉じる')
@@ -127,7 +142,9 @@ test.each(['Escape', 'close'])(
     else await page.getByRole('button', { name: '閉じる' }).click()
     await expect.poll(() => page.locator(DIALOG).count(), SETTLE).toBe(0)
     expect(await focused(page)).toBe('follow')
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
+    expect(
+      await page.evaluate(() => getComputedStyle(document.body).overflow),
+    ).not.toBe('hidden')
     expect(
       await page
         .locator('main')
@@ -237,3 +254,62 @@ test('F21-AC47: Given the modal is open, When a press starts on the panel and en
   await expect.poll(() => page.locator(DIALOG).count(), SETTLE).toBe(0)
   await page.close()
 })
+
+test('F31-AC2: Given a reader returning to the community from a personal profile, When community follow is pressed, Then only the community dialog opens with a return to this page', async () => {
+  const { page, writes } = await open('/@kanagawapm')
+  try {
+    const follow = page
+      .locator('a[data-login-prompt="follow-community"]')
+      .first()
+    for (const visit of ['direct', 'return']) {
+      if (visit === 'return') {
+        await page.goto(`${TEST_ORIGIN}/@bob`)
+        await page.goBack()
+      }
+      await follow.click()
+      const dialog = page.getByRole('dialog', {
+        name: 'フォローするには、ログインしてください',
+      })
+      await expect.poll(() => dialog.isVisible(), SETTLE).toBe(true)
+      expect(await dialog.getByRole('link').getAttribute('href')).toBe(
+        '/login?to=%2F%40kanagawapm',
+      )
+      expect(await dialog.innerText()).toContain('フォローしたコミュニティ')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => page.locator(DIALOG).count(), SETTLE).toBe(0)
+    }
+    expect(writes).toEqual([])
+  } finally {
+    await page.close()
+  }
+})
+
+test.each([375, 1280])(
+  'F21-AC46: Given a %ipx profile, When the dialog opens and its module is later unavailable, Then the actions fit and the ordinary follow link still reaches sign-in',
+  async (width) => {
+    const { page, writes } = await open('/@bob')
+    try {
+      await page.setViewportSize({ width, height: 780 })
+      await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+      const panel = page.locator(`${DIALOG} .login-prompt-panel`)
+      await panel.waitFor()
+      const box = await panel.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      await page.route(
+        '**/components/assets/components/LoginPrompt*.js',
+        (route) => route.abort(),
+      )
+      await page.reload()
+      await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+      await expect
+        .poll(() => new URL(page.url()).pathname, SETTLE)
+        .toBe('/follows/new')
+      expect(new URL(page.url()).searchParams.get('slide')).toBe('/@bob')
+      expect(writes).toEqual([])
+    } finally {
+      await page.close()
+    }
+  },
+)

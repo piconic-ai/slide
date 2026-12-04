@@ -25,7 +25,7 @@ import {
   VIEWER_ATTRIBUTE,
   VIEWER_CACHE,
 } from './limits'
-import { createWorld, FILES } from './test-offline-world'
+import { createWorld, FILES, indexOf } from './test-offline-world'
 
 /**
  * The viewer's side of offline reading, in a real browser against the real
@@ -108,17 +108,65 @@ const evictionsOf = (page: Page) =>
     EVICT_CACHE,
   )
 
+async function expectStored(page: Page, slug: string) {
+  try {
+    await expect
+      .poll(async () => (await recordsOf(page)).map((record) => record.key), {
+        timeout: 30_000,
+      })
+      .toContain(KEY(slug))
+  } catch (cause) {
+    const stages = await Promise.all(
+      page.frames().map((frame) =>
+        frame
+          .evaluate(async () => ({
+            address: location.href,
+            reports: performance
+              .getEntriesByType('mark')
+              .map((mark) => mark.name),
+            workers: (await navigator.serviceWorker.getRegistrations()).map(
+              (reg) => ({
+                scope: reg.scope,
+                state:
+                  reg.active?.state ??
+                  reg.installing?.state ??
+                  reg.waiting?.state,
+              }),
+            ),
+            caches: await Promise.all(
+              (await caches.keys()).map(async (name) => ({
+                name,
+                urls: (await (await caches.open(name)).keys()).map(
+                  (entry) => entry.url,
+                ),
+              })),
+            ),
+          }))
+          .catch((error: Error) => ({ unreadable: error.message })),
+      ),
+    )
+    throw new Error(
+      `The shell for ${slug} was not stored: ${JSON.stringify(stages)}`,
+      { cause },
+    )
+  }
+}
+
 /** Opens the viewer online and waits until its version is kept and its worker is in charge. */
 async function openKept(context: BrowserContext, slug = 'talk', query = '') {
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(world.viewer(slug, query))
-  await expect
-    .poll(async () => (await recordsOf(page)).map((r) => r.key), {
-      timeout: 30_000,
+  await page.addInitScript(({ register, state }) => {
+    addEventListener('message', ({ data }) => {
+      if (data?.type === register || data?.type === state)
+        performance.mark(
+          data.type + (data.type === state ? ':' + data.state : ''),
+        )
     })
-    .toContain(KEY(slug))
+  }, OFFLINE_MESSAGE)
+  await page.goto(world.viewer(slug, query))
+  await expectStored(page, slug)
   await expect
     .poll(
       () =>
@@ -306,6 +354,40 @@ test('F37-AC13: Given the stored version on screen, When "load again" is pressed
       .toBe(1)
     expect(await band(page).evaluate((slot) => slot.childElementCount)).toBe(0)
     expect(await page.locator('.viewer-notice').count()).toBe(0)
+  })
+})
+
+test('F37-AC1, AC2: Given a public version with a missing image, When it is opened offline, Then the saved document and the images it did serve are shown', async () => {
+  const next = await seedDeployment(world.db, 'talk')
+  await world.putFiles(next, {
+    ...FILES('Stray image'),
+    'index.html': [
+      'text/html; charset=utf-8',
+      indexOf('Stray image').replace(
+        '</body>',
+        '<img src="missing.svg"></body>',
+      ),
+    ],
+  })
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: next })
+    .where(eq(decks.id, 'talk'))
+  await withContext(async (context) => {
+    const page = await openKept(context)
+    offline(next)
+    await page.goto(world.viewer('talk'))
+    await hasText(shellFrame(page).locator('#title'), 'Stray image')
+    await expect
+      .poll(
+        () =>
+          shellFrame(page)
+            .locator('#dot')
+            .evaluate((img: HTMLImageElement) => img.naturalWidth),
+        { timeout: 25_000 },
+      )
+      .toBe(4)
+    await hasText(band(page), '保存した版')
   })
 })
 
@@ -517,11 +599,7 @@ test.each(withdrawals)(
       }
       // Another viewer's run clears the version that was forgotten.
       await page.goto(world.viewer('other'))
-      await expect
-        .poll(async () => (await recordsOf(page)).map((r) => r.key), {
-          timeout: 30_000,
-        })
-        .toContain(KEY('other'))
+      await expectStored(page, 'other')
       await expect.poll(() => evictionsOf(page), { timeout: 30_000 }).toBe(0)
       offline(first)
       await expect(page.goto(world.viewer('talk'))).rejects.toThrow()

@@ -197,9 +197,7 @@ describe('following a community', () => {
     const page = await flat(await open('/@kanagawapm'))
     expect(page).toContain('data-login-prompt="follow-community"')
     expect(page).toContain('href="/login?to=%2F%40kanagawapm"')
-    expect(page).toContain(
-      '<template data-login-prompt-for="follow-community">',
-    )
+    expect(page).toContain('data-login-prompt-for="follow-community"')
     expect(page).toContain(
       'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。トップにも並びます。',
     )
@@ -279,7 +277,7 @@ describe('followers', () => {
   test('F31-AC10: Given a reader who is not signed in, When the followers tab opens, Then a row’s button opens the sign-in prompt for following people', async () => {
     await followCommunity(db, { userId: CAROL, communityId: ID, now: 10 })
     const page = await flat(await open('/@kanagawapm/followers'))
-    expect(page).toContain('<template data-login-prompt-for="follow">')
+    expect(page).toContain('data-login-prompt-for="follow"')
     expect(page).toContain('data-login-prompt="follow"')
   })
 

@@ -1,4 +1,5 @@
 import { followViewerLists } from '../share/viewer-lists-test-support'
+import { parseDocument, DomUtils } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -95,10 +96,13 @@ test('F24-AC18: Given public slides cite the author’s slides, When the author 
 })
 
 /** One of the two places of the viewer's citations, as the page has it. */
-const listOf = (page: string, name: 'cites' | 'cited-by') =>
-  new RegExp(
-    `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:</div>\\s*)*(?:<div data-reader-lists|<style|<section|</main>)`,
-  ).exec(page)?.[1] ?? null
+function listOf(page: string, name: 'cites' | 'cited-by') {
+  const list = DomUtils.findOne(
+    (el) => el.attribs['data-reader-lists'] === name,
+    parseDocument(page).children,
+  )
+  return list && DomUtils.getInnerHTML(list, { encodeEntities: 'utf8' })
+}
 
 const viewerOf = async (path: string, cookie = '', lang = 'ja') =>
   followViewerLists(await (await open(path, cookie, lang)).text(), (url) =>

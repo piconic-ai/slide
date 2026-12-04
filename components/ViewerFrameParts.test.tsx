@@ -11,6 +11,7 @@ const { mounts, helpers } = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   helpers: {
     watchViewerDeck: vi.fn(),
+    trackViewerPage: vi.fn(),
     listenForArticlePages: vi.fn(),
     viewerFullscreen: vi.fn(),
     startViewer: vi.fn(),
@@ -24,6 +25,9 @@ vi.mock('@barefootjs/client', async (importOriginal) => ({
 }))
 vi.mock('../src/share/viewer-deck-frame-client', () => ({
   watchViewerDeck: helpers.watchViewerDeck,
+}))
+vi.mock('../src/share/viewer-page-location-client', () => ({
+  trackViewerPage: helpers.trackViewerPage,
 }))
 vi.mock('../src/articles/article-page-navigation-client', () => ({
   listenForArticlePages: helpers.listenForArticlePages,
@@ -54,21 +58,39 @@ const anchorIn = (container: unknown) => ({
 })
 
 describe('ViewerDeckFrame', () => {
-  test('Given the deck frame on the stage, When the anchor attaches, Then the frame is watched until the viewer is removed', () => {
-    const stop = vi.fn()
-    helpers.watchViewerDeck.mockReturnValue(stop)
+  const viewer = { id: 'viewer' }
+  const anchorOn = (stage: unknown, container: unknown) => ({
+    closest: (selector: string) => (selector === '.stage' ? stage : container),
+  })
+
+  test('Given the deck frame on the stage of a viewer, When the anchor attaches, Then the frame and its page are watched until the viewer is removed', () => {
+    const stopFrame = vi.fn()
+    const stopPage = vi.fn()
+    helpers.watchViewerDeck.mockReturnValue(stopFrame)
+    helpers.trackViewerPage.mockReturnValue(stopPage)
     const { nodes, dispose } = render(() => ViewerDeckFrame())
-    nodes[0]!.props.ref(anchorIn({ querySelector: () => frame }))
+    nodes[0]!.props.ref(anchorOn({ querySelector: () => frame }, viewer))
     expect(helpers.watchViewerDeck).toHaveBeenCalledWith(frame)
+    expect(helpers.trackViewerPage).toHaveBeenCalledWith(viewer, frame)
     dispose()
-    expect(stop).toHaveBeenCalledOnce()
+    expect(stopFrame).toHaveBeenCalledOnce()
+    expect(stopPage).toHaveBeenCalledOnce()
   })
 
   test('Given no stage, When the anchor attaches, Then nothing is watched', () => {
     const { nodes, dispose } = render(() => ViewerDeckFrame())
-    nodes[0]!.props.ref(anchorIn(null))
+    nodes[0]!.props.ref(anchorOn(null, viewer))
     dispose()
     expect(helpers.watchViewerDeck).not.toHaveBeenCalled()
+    expect(helpers.trackViewerPage).not.toHaveBeenCalled()
+  })
+
+  test('Given a stage outside a viewer, When the anchor attaches, Then nothing is watched', () => {
+    const { nodes, dispose } = render(() => ViewerDeckFrame())
+    nodes[0]!.props.ref(anchorOn({ querySelector: () => frame }, null))
+    dispose()
+    expect(helpers.watchViewerDeck).not.toHaveBeenCalled()
+    expect(helpers.trackViewerPage).not.toHaveBeenCalled()
   })
 })
 

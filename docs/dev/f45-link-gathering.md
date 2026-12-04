@@ -140,7 +140,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 | 場所 | ファイル |
 | --- | --- |
-| viewer のイベントの行(F24-AC51)、「イベントを見る」(F24-AC52) | `src/share/viewer-events-frame.ts` の `eventHref`、`src/share/viewer-recommendations-frame.ts` |
+| viewer のイベントの行(F24-AC51)、「イベントを見る」(F24-AC52) | `src/share/viewer-events-frame.tsx` の `eventHref`、`src/share/viewer-recommendations-frame.tsx` |
 | 1 本の管理の「このスライドが並ぶページ」(「発表したイベント」から改めた) | `src/decks/placed-pages-frame.tsx` |
 | コミュニティのリンクのタブの見出しと「ほか n 本」 | `src/communities/community-page.tsx` |
 
