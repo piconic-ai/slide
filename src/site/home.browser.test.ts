@@ -121,24 +121,24 @@ test('Given public decks, When an English reader opens the top page and switches
 })
 
 test.each([
-  ['ja-JP', '読み込めませんでした。', 'もう一度読み込む'],
-  ['en-US', 'Could not load.', 'Try again'],
+  ['ja-JP', '読み込めませんでした。', 'もう一度読み込む', 'もっと見る'],
+  ['en-US', 'Could not load.', 'Try again', 'Show more'],
 ])(
   'F44-AC14, F44-AC36: Given a failed continuation in %s, When the reader retries, Then the first cards remain and the next one is added',
-  async (locale, failure, retry) => {
-    await seedPublic(db, 'first', 30, 'First')
-    await seedPublic(db, 'second', 20, 'Second')
-    await seedPublic(db, 'third', 10, 'Third')
+  async (locale, failure, retry, more) => {
+    // Twelve come with the page; the thirteenth stands after them.
+    const titles = Array.from({ length: 13 }, (_, index) => `Talk ${index}`)
+    for (const [index, title] of titles.entries())
+      await seedPublic(db, `deck-${index}`, 100 - index, title)
     const { page } = await openTop({ locale, failFirstList: true })
     const panel = page.locator('#home-tab-all-panel')
     const note = panel.getByRole('status')
     await note.getByText(failure).waitFor()
     const covers = panel.locator('.deck-cover-name')
-    expect(await covers.allTextContents()).toEqual(['First', 'Second'])
+    expect(await covers.allTextContents()).toEqual(titles.slice(0, 12))
     await note.getByRole('button', { name: retry }).click()
-    await expect
-      .poll(() => covers.allTextContents())
-      .toEqual(['First', 'Second', 'Third'])
+    await panel.getByRole('button', { name: more }).click()
+    await expect.poll(() => covers.allTextContents()).toEqual(titles)
     expect(await panel.getByRole('status').count()).toBe(0)
     if (locale === 'en-US')
       expect(japaneseOutside(await page.content())).toEqual([])

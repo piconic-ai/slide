@@ -4,7 +4,7 @@ import type { Browser, Locator } from 'playwright'
 import { drizzle } from 'drizzle-orm/d1'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { decks, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -202,7 +202,11 @@ test('F44-AC35: Given two public decks and JavaScript disabled, When a reader op
   }
 })
 
-test('F44-AC35: Given two initial cards, When discovery is delayed and the next slide request fails, Then both covers remain visible and clickable', async () => {
+test('F44-AC35, F44-AC36: Given twelve initial cards, When discovery is delayed and the request for what follows fails, Then every cover remains visible and clickable', async () => {
+  // Ten older decks fill the first HTML with the two of this file.
+  const older = Array.from({ length: 10 }, (_, index) => `older-${index}`)
+  for (const [index, id] of older.entries())
+    await seedPublic(db, id, 10 + index, `Older ${index}`)
   let discoverArrives = () => {}
   let slidesFail = () => {}
   const discover = new Promise<void>((resolve) => {
@@ -224,7 +228,11 @@ test('F44-AC35: Given two initial cards, When discovery is delayed and the next 
       cards.evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute('aria-label')),
       )
-    expect(await names()).toEqual(['Talk', 'Pictured'])
+    expect(await names()).toEqual([
+      'Talk',
+      'Pictured',
+      ...older.map((_, index) => `Older ${9 - index}`),
+    ])
     expect(await cards.first().isVisible()).toBe(true)
     const replies = Promise.all([
       page.waitForResponse('**/api/home/discover'),
@@ -235,12 +243,17 @@ test('F44-AC35: Given two initial cards, When discovery is delayed and the next 
     expect((await replies).map((response) => response.status())).toEqual([
       200, 503,
     ])
-    await cards.last().click()
+    expect(await names()).toHaveLength(12)
+    await cards.nth(1).click()
     await page.waitForURL(`${TEST_ORIGIN}/@owner/pictured`)
   } finally {
     slidesFail()
     discoverArrives()
     await page.close()
+    await drizzle(db)
+      .update(decks)
+      .set({ public_deployment_id: null })
+      .where(inArray(decks.id, older))
   }
 })
 

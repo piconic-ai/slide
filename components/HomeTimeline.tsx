@@ -25,9 +25,10 @@ import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import {
   HOME_TIMELINE_FIRST,
-  timelineItems,
+  timelineSegments,
   timelineInitialQuery,
   initialTimelineReply,
+  type CarouselKind,
 } from '../src/site/home-timeline'
 import { followListStale, followVersioned } from '../src/site/home-follow'
 import { HomeTimelineCard, type TimelineDeck } from './HomeTimelineCard'
@@ -46,10 +47,12 @@ interface HomeTimelineProps {
    */
   active?: boolean
   /**
-   * The carousel data, for the "all" timeline: while
-   * these arrive independently of the slides. Null when unavailable.
+   * The carousel data, for the "all" timeline. It arrives independently of
+   * the slides; until then each carousel's place is held.
    */
-  discover?: HomeDiscover | null
+  discover?: HomeDiscover
+  /** Whether the carousel data could not be read: no place is held then. */
+  discoverFailed?: boolean
   /**
    * How many follows and unfollows were saved on the page. The "following"
    * timeline asks for its list again, once, when its tab is in view with a
@@ -66,13 +69,20 @@ interface HomeTimelineProps {
 const PLACES = Array.from({ length: HOME_TIMELINE_FIRST }, (_, index) => index)
 
 /**
+ * What a carousel's place shows: its carousel, an empty place of its height
+ * while the carousel data is on its way, or nothing.
+ */
+type CarouselPlace = 'shown' | 'held' | 'none'
+
+/**
  * The top page's one timeline (F44): the public slides, newest first, in
  * two columns where there is room and in one where there is not, or the
  * slides of the people and communities the visitor follows, as one list.
  * The "all" timeline has its carousels set among the first slides
  * (src/site/home-timeline.ts); what "show more" adds has none (F44-AC16).
- * The first public cards come with the page and remain visible while the
- * client requests more cards and the discovery carousels.
+ * The first public cards come with the page (F44-AC35), with a place of
+ * each carousel's height between them, so nothing moves when the carousels
+ * and the answer to whether more slides stand after them come (F44-AC36).
  *
  * No place is held for slides that did not come: the list is as long as
  * what came (F44-AC9). A visitor who is not signed in, for whom the
@@ -84,7 +94,8 @@ export function HomeTimeline(props: HomeTimelineProps) {
   // The first slides, or, once "show more" is pressed, the ones after the
   // last shown (src/site/home-more.ts).
   const [after, setAfter] = createSignal<string | null>(null)
-  const initialDecks = createMemo(() => props.initial ?? [])
+  // The slides that came with the page, cut where the carousels stand.
+  const segments = createMemo(() => timelineSegments(props.initial ?? []))
   // The follow count the list was asked at.
   const [askedAt, setAskedAt] = createSignal(props.followChanges ?? 0)
   const [answer, load] = createQuery<TimelineDeck[] | null | undefined>(
@@ -155,19 +166,30 @@ export function HomeTimeline(props: HomeTimelineProps) {
     ...(shown().first ?? []),
     ...shown().added.flatMap((added) => added.cards),
   ])
-  const present = createMemo(() => ({
-    gatherings:
-      props.scope === 'all' && (props.discover?.gatherings?.length ?? 0) > 0,
-    people: props.scope === 'all' && (props.discover?.people.length ?? 0) > 0,
-    communities:
-      props.scope === 'all' && (props.discover?.communities.length ?? 0) > 0,
+  // The slides after those that came with the page: all of "following",
+  // and what "show more" added.
+  const later = createMemo(() => decks().slice(props.initial?.length ?? 0))
+  const place = (kind: CarouselKind): CarouselPlace => {
+    if (props.scope !== 'all' || props.initial === undefined) return 'none'
+    if (props.discover === undefined)
+      return props.discoverFailed === true ? 'none' : 'held'
+    const cards =
+      kind === 'gatherings'
+        ? (props.discover.gatherings ?? [])
+        : props.discover[kind]
+    return cards.length > 0 ? 'shown' : 'none'
+  }
+  const places = createMemo(() => ({
+    gatherings: place('gatherings'),
+    people: place('people'),
+    communities: place('communities'),
   }))
-  const items = createMemo(() =>
-    timelineItems(
-      shown().first ?? [],
-      shown().added.flatMap((added) => added.cards),
-      present(),
-    ),
+  const empty = createMemo(
+    () =>
+      decks().length === 0 &&
+      places().gatherings === 'none' &&
+      places().people === 'none' &&
+      places().communities === 'none',
   )
   const message = createMemo(() =>
     failed() && after() === null
@@ -204,37 +226,105 @@ export function HomeTimeline(props: HomeTimelineProps) {
           ))}
         </ul>
       ) : null}
-      <ul
-        className="timeline-list"
-        aria-labelledby={tabId}
-        hidden={items().length === 0}
-      >
-        {initialDecks().map((deck) => (
-          <li key={deck.href} className="timeline-card">
-            <HomeTimelineCard deck={deck} lang={props.lang} eager />
+      <ul className="timeline-list" aria-labelledby={tabId} hidden={empty()}>
+        {segments()[0].map((entry) => (
+          <li key={entry.deck.href} className="timeline-card">
+            <HomeTimelineCard
+              deck={entry.deck}
+              lang={props.lang}
+              cover={entry.cover}
+            />
           </li>
         ))}
-        {items()
-          .slice(props.initial?.length ?? 0)
-          .map((item) => (
-            <li
-              key={item.kind === 'deck' ? item.deck.href : item.carousel}
-              className={
-                item.kind === 'deck' ? 'timeline-card' : 'timeline-carousel'
-              }
-            >
-              {item.kind === 'deck' ? (
-                <HomeTimelineCard deck={item.deck} lang={props.lang} />
-              ) : (
-                <HomeCarousel
-                  lang={props.lang}
-                  kind={item.carousel}
-                  discover={props.discover}
-                  onFollowChange={props.onFollowChange}
-                />
-              )}
-            </li>
-          ))}
+        {places().gatherings !== 'none' ? (
+          <li
+            className={
+              places().gatherings === 'held'
+                ? 'timeline-carousel timeline-carousel-gatherings timeline-carousel-held'
+                : 'timeline-carousel timeline-carousel-gatherings'
+            }
+            aria-hidden={places().gatherings === 'held' ? 'true' : undefined}
+          >
+            {places().gatherings === 'shown' ? (
+              <HomeCarousel
+                lang={props.lang}
+                kind="gatherings"
+                discover={props.discover}
+                onFollowChange={props.onFollowChange}
+              />
+            ) : null}
+          </li>
+        ) : null}
+        {segments()[1].map((entry) => (
+          <li key={entry.deck.href} className="timeline-card">
+            <HomeTimelineCard
+              deck={entry.deck}
+              lang={props.lang}
+              cover={entry.cover}
+            />
+          </li>
+        ))}
+        {places().people !== 'none' ? (
+          <li
+            className={
+              places().people === 'held'
+                ? 'timeline-carousel timeline-carousel-people timeline-carousel-held'
+                : 'timeline-carousel timeline-carousel-people'
+            }
+            aria-hidden={places().people === 'held' ? 'true' : undefined}
+          >
+            {places().people === 'shown' ? (
+              <HomeCarousel
+                lang={props.lang}
+                kind="people"
+                discover={props.discover}
+                onFollowChange={props.onFollowChange}
+              />
+            ) : null}
+          </li>
+        ) : null}
+        {segments()[2].map((entry) => (
+          <li key={entry.deck.href} className="timeline-card">
+            <HomeTimelineCard
+              deck={entry.deck}
+              lang={props.lang}
+              cover={entry.cover}
+            />
+          </li>
+        ))}
+        {places().communities !== 'none' ? (
+          <li
+            className={
+              places().communities === 'held'
+                ? 'timeline-carousel timeline-carousel-communities timeline-carousel-held'
+                : 'timeline-carousel timeline-carousel-communities'
+            }
+            aria-hidden={places().communities === 'held' ? 'true' : undefined}
+          >
+            {places().communities === 'shown' ? (
+              <HomeCarousel
+                lang={props.lang}
+                kind="communities"
+                discover={props.discover}
+                onFollowChange={props.onFollowChange}
+              />
+            ) : null}
+          </li>
+        ) : null}
+        {segments()[3].map((entry) => (
+          <li key={entry.deck.href} className="timeline-card">
+            <HomeTimelineCard
+              deck={entry.deck}
+              lang={props.lang}
+              cover={entry.cover}
+            />
+          </li>
+        ))}
+        {later().map((deck) => (
+          <li key={deck.href} className="timeline-card">
+            <HomeTimelineCard deck={deck} lang={props.lang} />
+          </li>
+        ))}
       </ul>
       {waiting() ? (
         <p className="visually-hidden" role="status">

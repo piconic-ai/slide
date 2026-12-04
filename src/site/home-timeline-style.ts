@@ -9,7 +9,8 @@ import { html } from 'hono/html'
 export const timelineStyle = html`<style>
   @media (scripting: none) {
     .home .home-tab-row,
-    .home .timeline-loading {
+    .home .timeline-loading,
+    .home .timeline-carousel-held {
       display: none;
     }
   }

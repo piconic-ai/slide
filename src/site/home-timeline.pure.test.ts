@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
+  HOME_SSR_CARDS,
+  HOME_TIMELINE_FIRST,
+  coverLoading,
   timelineItems,
+  timelineSegments,
   sourceOf,
   timelineInitialQuery,
   initialTimelineReply,
@@ -33,7 +37,20 @@ describe('the first timeline request', () => {
     expect(timelineInitialQuery(rows)).toBe(
       '?at=9&handle=alice&slug=zz&limit=11',
     )
+  })
+
+  test('F44-AC35, F44-AC36: Given a full first HTML of twelve slides, When the client goes on, Then it asks only whether one more stands after the last', () => {
+    const rows = Array.from({ length: HOME_SSR_CARDS }, (_, index) => ({
+      publishedAt: `1970-01-01T00:00:${String(59 - index).padStart(2, '0')}Z`,
+      handle: 'alice',
+      slug: `talk-${index}`,
+    }))
+    expect(HOME_SSR_CARDS).toBe(HOME_TIMELINE_FIRST)
+    expect(timelineInitialQuery(rows)).toBe(
+      '?at=48&handle=alice&slug=talk-11&limit=1',
+    )
     expect(initialTimelineReply(rows, false)).toBeUndefined()
+    expect(initialTimelineReply(rows.slice(1), false)).toEqual([])
   })
 
   test('F44-AC36: Given an empty or incomplete server page, When deciding whether to fetch, Then only an unseeded tab needs its first request', () => {
@@ -151,4 +168,49 @@ describe('sourceOf', () => {
   test('Given a slide that is neither, When its source is read, Then there is none', () => {
     expect(sourceOf({ person: false, community: null })).toBeNull()
   })
+})
+
+describe('timelineSegments', () => {
+  const cut = (count: number) =>
+    timelineSegments(decks(count))
+      .map((segment) =>
+        segment.map((entry) => entry.deck.replace('deck-', '')).join(' '),
+      )
+      .join(' | ')
+
+  test.each([
+    [12, '1 2 | 3 4 | 5 6 7 8 9 10 | 11 12'],
+    [10, '1 2 | 3 4 | 5 6 7 8 9 10 | '],
+    [3, '1 2 | 3 |  | '],
+    [2, '1 2 |  |  | '],
+    [1, '1 |  |  | '],
+    [0, ' |  |  | '],
+  ] as const)(
+    'F44-AC15: Given %i first slides, When they are cut where the carousels stand, Then gatherings, people and communities each keep a place, in that order',
+    (count, expected) => {
+      expect(cut(count)).toBe(expected)
+    },
+  )
+
+  test('F44-AC35: Given twelve first slides, When they are cut, Then only the first cover is read first, the second at once and the rest lazily', () => {
+    expect(
+      timelineSegments(decks(12)).flatMap((segment) =>
+        segment.map((entry) => entry.cover),
+      ),
+    ).toEqual(['first', 'eager', ...Array<string>(10).fill('lazy')])
+  })
+})
+
+describe('coverLoading', () => {
+  test.each([
+    [0, 'first'],
+    [1, 'eager'],
+    [2, 'lazy'],
+    [99, 'lazy'],
+  ] as const)(
+    'F44-AC35: Given the cover at %i, When its loading is chosen, Then it is %s',
+    (index, expected) => {
+      expect(coverLoading(index)).toBe(expected)
+    },
+  )
 })
