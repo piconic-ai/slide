@@ -210,12 +210,14 @@ test('Given the login page, When a person asks for a code and enters a wrong one
   const { page } = seen
   await page.getByLabel('メールアドレス').fill(emailOf('owner'))
   await page.getByRole('button', { name: 'コードを送る' }).click()
-  await expect.poll(() => page.url(), SETTLE).toContain('/login')
-  const code = page.getByRole('textbox').first()
-  await code.waitFor(SETTLE)
-  await expect.poll(() => lastCode(db, emailOf('owner')), SETTLE).not.toBe('')
-  await code.fill('000000')
-  await page.getByRole('button').first().click()
+  // The code page comes back at the same address; its heading tells it apart.
+  await page.getByRole('heading', { name: 'コードを入力' }).waitFor(SETTLE)
+  expect(await lastCode(db, emailOf('owner'))).not.toBe('')
+  await page.getByLabel('コード', { exact: true }).fill('000000')
+  await page.getByRole('button', { name: 'ログイン', exact: true }).click()
+  await expect
+    .poll(() => page.getByRole('alert').innerText(), SETTLE)
+    .toContain('コードが違います')
   await page.waitForLoadState('networkidle')
   await expectNoInlineStyle(seen)
 })
