@@ -16,6 +16,7 @@ import {
   accountTitles,
   deckTitles,
   homePagePolicy,
+  withStyleAttributes,
   notFoundBody,
   renderPage,
   signInPrompt,
@@ -84,7 +85,7 @@ deckForms.get('/', async (c) => {
     deckListBody(decks, lang, contentBase, handle),
     200,
     'wide',
-    homePagePolicy(contentBase),
+    withStyleAttributes(homePagePolicy(contentBase)),
   )
 })
 
@@ -178,7 +179,7 @@ deckForms.get('/:deck', async (c) => {
     ),
     200,
     'wide',
-    homePagePolicy(contentBase),
+    withStyleAttributes(homePagePolicy(contentBase)),
   )
 })
 
