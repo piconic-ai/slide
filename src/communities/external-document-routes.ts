@@ -1,4 +1,3 @@
-import { componentContent } from '../site/component-content-routes'
 import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
@@ -14,7 +13,8 @@ import {
   DOCUMENT_PREFIX,
 } from './external-document'
 import { readExternalDocument } from './external-document-store'
-import { externalDocumentPage } from './external-document-page'
+import { servicePage } from '../site/service-page'
+import { externalDocumentBody } from './external-document-page'
 import { externalHttpUrl } from './external-talk-input'
 import { playerForTalk } from './external-player'
 import {
@@ -128,27 +128,40 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   for (const { href, label } of related.nativeMeetings) {
     if (!meetings.has(href)) meetings.set(href, label)
   }
+  const lang = langOf(c)
   return c.html(
-    externalDocumentPage(
+    await servicePage(
+      c,
+      first.title,
+      externalDocumentBody(
+        {
+          title: first.title,
+          presenter: first.presenter,
+          source: document.registered.url,
+          player,
+          meetings: [...meetings].map(([href, label]) => ({ href, label })),
+          posts: [...posts],
+          related: externalDocumentRelatedSection(related, contentBase, lang),
+        },
+        lang,
+      ),
+      'wide',
       {
-        title: first.title,
-        presenter: first.presenter,
-        source: document.registered.url,
-        player,
-        meetings: [...meetings].map(([href, label]) => ({ href, label })),
-        posts: [...posts],
-        related: componentContent(c, () =>
-          externalDocumentRelatedSection(related, contentBase, langOf(c)),
+        pageClass: 'viewer',
+        languageSwitchUrl: new URL(
+          `/view?to=${encodeURIComponent(url.pathname + url.search)}`,
+          url,
         ),
       },
-      langOf(c),
-      new URL(`/view?to=${encodeURIComponent(url.pathname + url.search)}`, url),
     ),
     200,
     {
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        homePagePolicy(contentBase) +
+        homePagePolicy(contentBase).replace(
+          "style-src 'unsafe-inline'",
+          "style-src 'self'",
+        ) +
         (related.external.length ? ' https:' : '') +
         '; frame-src ' +
         relatedFrameSources(player?.frameSource ?? '', posts),
