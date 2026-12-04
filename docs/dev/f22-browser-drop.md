@@ -65,7 +65,7 @@
 
 ## 認可
 
-- **開始。** session が有効で、メールアドレスが招待の一覧(`invited_emails`)にあり、停止中でないこと。ログインしていなければ 401。署名の正しい session はあるが登録にない人(ログイン中に登録から外された人)には、403 と `code: invitation_only` を返す(`src/uploads/api.ts` の `requireAuthor`。`ownerSession` は登録にない人の session を無いものとして扱うので、`src/auth/owner-session.ts` の `hasSignIn` で見分ける)。送り手は、この応答を受けて、招待制であることを枠の中に出す(F22-AC16)。
+- **開始。** 有効な session、メールアドレスの招待、アカウントの停止状態を検査する。招待の解除をこのリクエストで初めて検出した場合、全端末の session を取り消し、招待制では 403 と `code: invitation_only` を返す。ヘッダーの `/api/session` などが既に session を取り消していた場合は、未ログイン時と同じ 401 と現在の登録方式(`signupMode`)を返す。招待制の 401 ではログイン切れと現在は招待制であることを、公開登録中の 401 ではログインし直す方法を案内する(F22-AC16、F22-AC38)。
 - **ほかの人のスライド。** `:deck` は、session の作者の slug として引く(`resolveDeck`)。ほかの人のスライドは見つからず、存在しないスライドと同じ 404 になる(F22-AC17)。
 - **送信、確定、状態。** 一時の資格情報の hash が版の行と合うことに加えて、要求のたびに、スライドの持ち主がいまも登録された作者で、停止中でなく、スライドが削除待ちでないことを確かめる。登録から外す、停止する、スライドを消すと、発行済みの資格情報での送信も止まる。
 - **GitHub の OIDC。** 検証の処理(`src/uploads/oidc.ts`)ごとなくす。`Authorization: Bearer <OIDC の token>` を開始に送っても、session がないので 401 になる(F22-AC18)。
@@ -167,21 +167,16 @@ migration `0029` で、`deployments` から GitHub 由来の列を消し、出�
 
 ## 送り手(ブラウザ)
 
-ドロップ枠は、サーバーが描いた枠(`[data-drop-zone]`)を、script が使えるようにする形にしてある。BarefootJS の `"use client"` のコンポーネントにはしていない。理由は 2 つある。
+トップ、スライドの管理、新しい版への差し替えは、同じ BarefootJS の `DropZone` を使う。トップではビルド時、管理・編集では本人の意図した資料に対してサーバーが JSX を描画する。ボタンは初期 HTML では無効で、部品が起動してから使える。ファイル処理のモジュールは操作時に読み込む。
 
-- **3 つの画面で、同じ送り手を使うため。** 枠は、トップ(`HomeDropFrame`。ビルド時に JSX から生成する静的なファイル)、スライドの管理(`deckListDropFrame`)、スライドの編集の「スライド」の枠(`slideFrame`)にある。後ろの 2 つは Hono の `html` テンプレートで、コンポーネントの hydration の仕組みに乗っていない。
-- **管理画面の CSP を弱めないため。** 管理画面は `script-src 'self'` で、インラインの script を許さない。同じ origin の module を 2 つ読み込むだけなら、CSP を変えずに済む。
+| ソース | 役割 |
+| --- | --- |
+| `components/DropZone.tsx` | ファイル選択、ドラッグ、進捗、拒否理由、再試行、キーボードのフォーカス。画面を離れると進行中の操作を取り消す |
+| `src/drops/receiver-client.ts` | 認証応答、ファイル検査、受領、保留、再入場の順序をつなぐ |
+| `src/drops/browser-client.ts` | IndexedDB、タブ内の継続印、ファイルの題名、HTTP と同一 origin の遷移先 |
+| `src/drops/browser.ts`、`send.ts` | ファイルの種類と大きさ、zip の展開、送信先、進捗と再試行 |
 
-読み込むものは 2 つである。
-
-| ファイル | 中身 | 確かめ方 |
-| --- | --- | --- |
-| `public/drop.js` | 手で書いた module。枠の要素を読み、イベントを受け、状態を描く。判断はしない | Playwright(`src/drops/drop.browser.test.ts`) |
-| `public/drop-core.js` | `src/drops/browser.ts` を Vite でまとめた生成物(`vite.drop.config.ts`、`pnpm build` が作る。git には入れない)。何を送るか、何を断るか、どう送るかを決める | 元の TypeScript を Vitest で確かめる |
-
-枠は、ボタンを `disabled` にして描く。`/drop.js` が動いたときにだけ押せるようになるので、script が動かない環境では、使えるように見えない。枠の決まり: `data-drop-zone` は `new`(新しいスライド)か `replace`(`data-deck` に slug)。中に、`data-drop-title`、`data-drop-choose`(ボタン)、`data-drop-input`(本物の `<input type="file">`)、`data-drop-note` を置く。進み具合(`role="progressbar"`)と、理由や状況を伝える行(`role="alert"`・`role="status"`)は、script が足す。
-
-以前は `public/share.js` が、枠の上の dragover・drop の既定の動き(ブラウザがファイルを開いてページを離れる)を止めていた。いまは `/drop.js` が枠ごとに止めるので、`share.js` からは外した。
+以前の HTML は固定 URL の `/drop.js` と `/drop-core.js` を参照しており、ハッシュ付き資産の履歴に入っていない。旧 HTML の読み込みや、既に起動した旧 module からの import を継続できるよう、main の静的資産にこの 2 ファイルを残す。現在の 3 画面はこの組を取得しない。
 
 判断と変換は、純粋な関数として `src/drops/` に置いてある。
 
@@ -196,19 +191,19 @@ migration `0029` で、`deployments` から GitHub 由来の列を消し、出�
 | 配信設定ファイルを除く | `src/uploads/ignored-files.ts`(`isHostingConfigFile`、`withoutHostingConfig`) | 根の下の相対 path が、ちょうど `_redirects` か `_headers` のファイルを、無いものとして扱う(F22-AC48)。大文字違い、拡張子つき、フォルダの下(`sub/_redirects`)は、別のファイルなので除かず、検査が断る(F22-AC51)。ブラウザの `zipDrop` と、AI エージェントの受け口(`src/mcp/files.ts` の `prepareTextFiles`、`src/mcp/server-routes.ts` の `save(slide_upload, files指定)`)が、この 1 か所の判断を使う。`__MACOSX/` などを除く「根を決める」の段とは別に、根を決めて相対にしたあとで適用する。トップの 2 つは、根を決める前の path では、フォルダの中にあるかトップにあるかが決まらないためである。除くのは、数・大きさ・種類を検査する前、展開する前、ハッシュを作る前である。除いた 2 つは、上限に数えず、一覧(inventory)にも、送り先の一覧にも、保存にも入らない |
 | zip を一覧にする | `src/drops/plan.ts` の `zipDrop`・`planZip` | 根の下のファイルを、zip の一覧の大きさで先に検査し(数、種類、1 ファイル、合計)、通ったものだけを展開する。zip そのものが 1 つの版の上限の 2 倍を超えるときは、読まずに断る |
 
-サーバーは、ブラウザの検査を信用しない。一覧の検査と上限は、これまでどおり開始のときにサーバーが行う。題名から URL の名前を決めるための `name.title` は、`/drop.js` が `DOMParser` で読んで送る(保存する題名は、確定のときにサーバーが読む)。
+サーバーは、ブラウザの検査を信用しない。一覧の検査と上限は、これまでどおり開始のときにサーバーが行う。題名から URL の名前を決めるための `name.title` は、`src/drops/browser-client.ts` が `DOMParser` で読んで送る(保存する題名は、確定のときにサーバーが読む)。
 
 失敗のあとの置き直しは、同じ受け取りを続ける。送信が終えられなかったとき(通信の失敗など。サーバーが受け取りを閉じたときと、理由を付けて断ったときを除く)、枠は、その `attempt` と、送った一覧(path と SHA-256)を覚えておく。次にドロップされたものの一覧が同じなら、同じ `attempt` で送る(`src/drops/attempt.ts`)。サーバーは同じ受け取りを続けるので、2 つ目のスライドはできない。覚えているのは、ページを開いている間だけである。ページを離れたあとの置き直しは新しい `attempt` になるが、前の受け取りが残した版のないスライドは、開始のときに手放される(「版のないスライドを残さない」)ので、名前は `-2` にならない。
 
 受け取りの間は「ファイルを選ぶ」を隠す。キーボードで操作していた人のフォーカスは、枠の題に移し、枠が元に戻ったときにボタンへ戻す。受け取りの間に重ねてドロップされたものは、何も言わずに受け取らない。中身が 0 byte の HTML は、読まずに断る。
 
-受け取りが終わると、`getDropDestination`(`public/drop.js`)が行き先を決める。新しいスライドは、開始の応答の `viewUrl`(作者の viewer)へ、同じ origin のときだけ移る。ハンドルがなく `viewUrl` がないときは `manageUrl`、それも違えば `/my/slides/<slug>` である。新しい版をスライドの編集に落としたときは、`/my/slides/<slug>` を開き直す。
+受け取りが終わると、`getDropDestination`(`src/drops/browser-client.ts`)が行き先を決める。新しいスライドは、開始の応答の `viewUrl`(作者の viewer)へ、同じ origin のときだけ移る。ハンドルがなく `viewUrl` がないときは `manageUrl`、それも違えば `/my/slides/<slug>` である。新しい版をスライドの編集に落としたときは、`/my/slides/<slug>` を開き直す。
 
 ### 未ログインで預かる
 
 預かるのは、トップの枠だけである(`data-drop-stash`)。スライドの管理とスライドの編集は、作者しか開けない。
 
-- トップは、誰にでも同じ静的なファイルなので、`/drop.js` がログインの状態を知る必要がある。共通ヘッダーの AccountMenu が `GET /api/session` を 1 回送り、ドロップ枠も `window.slideSession` を通じて同じ応答を読む。`/share.js` が先に待ち受けるため、枠とヘッダーのどちらが先に起動しても要求は1回で済む。ログアウト・退会の開始時には未完の応答も失効する。ヘッダーのないページでだけ、自分で聞く。ログイン中なら、枠を小さくする(`drop-zone-large` を外す)。ただし、Worker がセッションの cookie を見て本文に `data-member="yes"` を付けたとき(`src/site/home-viewer.ts`)は、CSS が最初から小さい枠にする。答えを待って縮むと、枠の下の画面が跳ねるためである(F03-AC80)。
+- トップは、誰にでも同じ静的なファイルなので、`DropZone` がログインの状態を知る必要がある。共通ヘッダーの AccountMenu が `GET /api/session` を 1 回送り、ドロップ枠も `window.slideSession` を通じて同じ応答を読む。`/share.js` が先に待ち受けるため、枠とヘッダーのどちらが先に起動しても要求は1回で済む。ログアウト・退会の開始時には未完の応答も失効する。ヘッダーのないページでだけ、自分で聞く。ログイン中なら、枠を小さくする(`drop-zone-large` を外す)。ただし、Worker がセッションの cookie を見て本文に `data-member="yes"` を付けたとき(`src/site/home-viewer.ts`)は、CSS が最初から小さい枠にする。答えを待って縮むと、枠の下の画面が跳ねるためである(F03-AC80)。
 - 未ログインの人がファイルを選ぶと、ログイン中と同じ検査(種類、上限、zip の中身)を済ませてから、ブラウザの IndexedDB に預かる。データベース `slide-drop`、store `pending`、固定の鍵 `drop` の 1 件で、中身は、選んだファイルそのもの(`File`)、`attempt`、預かった時刻である。新しく選ぶと置き換える。この時点では、サーバーに何も送らない(F22-AC9)。
 - 枠は「選んだ後」の表示になる(線を実線にし、ファイル名と大きさ、「ログインして続ける」、「別のファイルにする」)。「別のファイルにする」は、預かりを消して元の枠に戻す(F22-AC12)。
 - 「ログインして続ける」は `/login?to=top` へ進む。`to=top` は、ログインの戻り先をトップにする指定で、`src/auth/landing.ts` の `landingOf` が受け付ける。既存の仕組み(Better Auth の `callbackURL`)に、行き先を 1 つ足しただけである。

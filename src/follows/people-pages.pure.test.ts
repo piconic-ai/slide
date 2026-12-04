@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { handleSchema } from '../share/handle'
 import { japaneseOutside } from '../site/test-japanese'
@@ -36,15 +37,30 @@ test('F21-AC8: Given a person with a name and a picture, When their row is drawn
     }),
   ])
   expect(row).toContain(
-    '<a class="person-name" href="/@bob"\n        >Bob &lt;script&gt;alert(1)&lt;/script&gt; &amp; co</a',
+    '<a class="person-name" href="/@bob">Bob &lt;script&gt;alert(1)&lt;/script&gt; &amp; co</a',
   )
   expect(row).not.toContain('<script>')
   expect(row).toMatch(/<span class="person-handle"\s*>@bob\s*<\/span\s*>/)
   // The picture hides itself when it cannot be read, and the letter shows.
-  expect(row).toMatch(
-    /<span class="person-face" aria-hidden="true"\s*>B<img\s+data-cover\s+src="\/avatars\/2"/,
+  const face = DomUtils.findOne(
+    (el) => el.attribs.class === 'person-face',
+    parseDocument(row).children,
   )
-  expect(row).toContain('referrerpolicy="no-referrer"')
+  expect(face?.attribs['aria-hidden']).toBe('true')
+  expect(face && DomUtils.textContent(face)).toBe('B')
+  const photo =
+    face &&
+    DomUtils.getChildren(face).find(
+      (node) => node.type === 'tag' && node.name === 'img',
+    )
+  expect(photo).toMatchObject({
+    attribs: {
+      'data-cover': '',
+      src: '/avatars/2',
+      alt: '',
+      referrerpolicy: 'no-referrer',
+    },
+  })
 })
 
 test('F21-AC8: Given a person without a name or a picture, When their row is drawn, Then the handle names them once and its first letter stands for the picture', () => {
