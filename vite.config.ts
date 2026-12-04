@@ -40,7 +40,7 @@ export default defineConfig({
       preserveEntrySignatures: 'exports-only',
       // The client of every page, which moves between pages inside the
       // frame. It is built here, with the components, so it shares their
-      // runtime; pageScripts names it by a path that does not change.
+      // runtime; PageScripts names it by a path that does not change.
       input: {
         router: resolve(HERE, 'src/site/router-entry.ts'),
         'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
