@@ -16,7 +16,9 @@ import {
   LEGAL_TEXTS,
 } from '../legal/documents'
 import { testEnv, TEST_ORIGIN } from '../publication/test-support'
-import { CONTACT_ADDRESS, LEGAL_PAGE_POLICY } from './legal-pages'
+import { LEGAL_PAGE_POLICY } from './legal-pages'
+import { CONTACT_ADDRESS } from './legal-paths'
+import { pageContext } from './test-page-context'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
@@ -308,12 +310,7 @@ test('F34-AC1: Given an interrupted asset body, When the terms are requested, Th
   } as unknown as Env
   const { legalPage } = await import('./legal-pages')
   const page = String(
-    await legalPage(
-      'terms',
-      'ja',
-      new URL('/terms', TEST_ORIGIN),
-      broken.ASSETS,
-    ),
+    await legalPage(pageContext('ja', '/terms'), 'terms', broken.ASSETS),
   )
   expect(page).toContain('<h1>利用規約</h1>')
   expect(page).toContain('id="supplement"')
@@ -328,12 +325,7 @@ test('F34-AC3: Given a generated English fragment, When the external transmissio
     },
   } as unknown as Fetcher
   const page = String(
-    await legalPage(
-      'external',
-      'en',
-      new URL('/privacy/external', TEST_ORIGIN),
-      assets,
-    ),
+    await legalPage(pageContext('en', '/privacy/external'), 'external', assets),
   )
   expect(page).toContain('<p>Generated legal text</p>')
 })

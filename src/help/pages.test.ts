@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { href as stylesheet } from '../../dist/service-css.json'
+import { pageContext } from '../site/test-page-context'
 import { html } from 'hono/html'
 import { HELP_AIMS } from './aims'
 import { defineArticle, type Article } from './article'
@@ -22,7 +25,6 @@ import {
 } from './search'
 
 const squash = (text: string) => text.replace(/\s+/g, '')
-const url = (path: string) => new URL(`https://slide.example${path}`)
 const page = async (rendered: unknown) => flat(String(await rendered))
 const flat = (rendered: string) => rendered.replace(/>\s+</g, '><')
 const main = (rendered: string) => /<main[\s\S]*<\/main>/.exec(rendered)![0]
@@ -61,19 +63,25 @@ const small = buildCatalog(registered)
 
 describe('the entrance', () => {
   test('F36-AC1: Given the entrance, When it is drawn, Then it has a search form that sends a word to the help with no script', async () => {
-    const ja = squash(await page(helpEntryPage('ja', url('/help'), small)))
+    const ja = squash(
+      await page(helpEntryPage(pageContext('ja', '/help'), small)),
+    )
     expect(ja).toContain(
       squash('<form class="help-search" method="get" action="/help"'),
     )
     expect(ja).toContain(squash('type="search"'))
     expect(ja).toContain(squash('name="q"'))
     expect(ja).toContain(squash('>探す</button>'))
-    const en = squash(await page(helpEntryPage('en', url('/help'), small)))
+    const en = squash(
+      await page(helpEntryPage(pageContext('en', '/help'), small)),
+    )
     expect(en).toContain(squash('>Search</button>'))
   })
 
   test('F36-AC2: Given the entrance, When it is drawn, Then the eight aims are in order, each a link to its list', async () => {
-    const ja = await page(helpEntryPage('ja', url('/help'), HELP_CATALOG))
+    const ja = await page(
+      helpEntryPage(pageContext('ja', '/help'), HELP_CATALOG),
+    )
     const links = [
       ...ja.matchAll(/<h2><a href="(\/help\/[a-z]+)">([^<]+)<\/a><\/h2>/g),
     ].map((match) => [match[1], match[2]])
@@ -94,7 +102,7 @@ describe('the entrance', () => {
 
   test('F36-AC3: Given an aim with more than three articles, When the entrance is drawn, Then it names three of them, in the list’s order, and a one-line summary', async () => {
     expect(ENTRANCE_ARTICLES).toBe(3)
-    const ja = await page(helpEntryPage('ja', url('/help'), small))
+    const ja = await page(helpEntryPage(pageContext('ja', '/help'), small))
     const slides =
       /<section class="help-aim">\s*<h2><a href="\/help\/slides">[\s\S]*?<\/section>/.exec(
         ja,
@@ -109,18 +117,18 @@ describe('the entrance', () => {
 
   test('F36-AC4: Given the entrance, When it is drawn, Then it says where to go when nothing is found', async () => {
     expect(
-      squash(await page(helpEntryPage('ja', url('/help'), small))),
+      squash(await page(helpEntryPage(pageContext('ja', '/help'), small))),
     ).toContain(
       squash('見つからないときは、<a href="/contact">お問い合わせ</a>へ。'),
     )
     expect(
-      squash(await page(helpEntryPage('en', url('/help'), small))),
+      squash(await page(helpEntryPage(pageContext('en', '/help'), small))),
     ).toContain(squash('Cannot find it? <a href="/contact">Contact us</a>.'))
   })
 
   test('F36-AC13: Given the entrance in English, When it is drawn, Then it is in English and the page says so', async () => {
     const en = await page(
-      helpEntryPage('en', url('/help?lang=en'), HELP_CATALOG),
+      helpEntryPage(pageContext('en', '/help?lang=en'), HELP_CATALOG),
     )
     expect(en).toContain('<html lang="en">')
     expect(en).toContain('<h1>Help</h1>')
@@ -129,25 +137,29 @@ describe('the entrance', () => {
   })
 
   test('F36-AC29: Given the entrance’s style, When it is read, Then the aims are two columns, one under 600px, and the page does not set a width that overflows', async () => {
-    const ja = squash(await page(helpEntryPage('ja', url('/help'), small)))
-    expect(ja).toContain(
+    const ja = squash(
+      await page(helpEntryPage(pageContext('ja', '/help'), small)),
+    )
+    expect(ja).toContain(stylesheet)
+    const css = squash(readFileSync('public' + stylesheet, 'utf8'))
+    expect(css).toContain(
       squash('grid-template-columns: repeat(2, minmax(0, 1fr))'),
     )
-    expect(ja).toContain(squash('@media (max-width: 599px)'))
-    expect(ja).toContain(squash('grid-template-columns: minmax(0, 1fr)'))
+    expect(css).toContain(squash('@media (max-width: 599px)'))
+    expect(css).toContain(squash('grid-template-columns: minmax(0, 1fr)'))
   })
 
   test('F36-AC22: Given the entrance, When it is drawn, Then it does not ask search engines to leave it out', async () => {
-    expect(await page(helpEntryPage('ja', url('/help'), small))).not.toContain(
-      'noindex',
-    )
+    expect(
+      await page(helpEntryPage(pageContext('ja', '/help'), small)),
+    ).not.toContain('noindex')
   })
 })
 
 describe('the list of an aim', () => {
   test('F36-AC5: Given an aim, When its list is drawn, Then it has the breadcrumbs, the aim as the title, and each article’s title and first sentence', async () => {
     const ja = await page(
-      await helpAimPage('ja', url('/help/slides'), 'slides', small),
+      await helpAimPage(pageContext('ja', '/help/slides'), 'slides', small),
     )
     expect(squash(ja)).toContain(
       squash(
@@ -172,17 +184,29 @@ describe('the list of an aim', () => {
 
   test('F36-AC24: Given the list of the safety aim, When it is drawn, Then it links to the bot’s page, and no other aim’s does', async () => {
     const safety = await page(
-      await helpAimPage('ja', url('/help/safety'), 'safety', HELP_CATALOG),
+      await helpAimPage(
+        pageContext('ja', '/help/safety'),
+        'safety',
+        HELP_CATALOG,
+      ),
     )
     expect(safety).toContain('<a href="/help/bot">配信を読むボット</a>')
     const en = await page(
-      await helpAimPage('en', url('/help/safety'), 'safety', HELP_CATALOG),
+      await helpAimPage(
+        pageContext('en', '/help/safety'),
+        'safety',
+        HELP_CATALOG,
+      ),
     )
     expect(en).toContain('<a href="/help/bot">The feed-reading bot</a>')
     for (const aim of HELP_AIMS.filter((aim) => aim !== 'safety'))
       expect(
         await page(
-          await helpAimPage('ja', url(`/help/${aim}`), aim, HELP_CATALOG),
+          await helpAimPage(
+            pageContext('ja', `/help/${aim}`),
+            aim,
+            HELP_CATALOG,
+          ),
         ),
       ).not.toContain('/help/bot')
   })
@@ -192,7 +216,7 @@ describe('an article', () => {
   test('F36-AC6: Given an article, When it is drawn, Then the breadcrumbs name the help, the aim and the article, and the article is the current page', async () => {
     const entry = findArticle(small, 'slides', 'a')!
     const ja = await page(
-      await helpArticlePage('ja', url(entry.path), entry, small),
+      await helpArticlePage(pageContext('ja', entry.path), entry, small),
     )
     expect(squash(ja)).toContain(
       squash(
@@ -203,13 +227,13 @@ describe('an article', () => {
     expect(ja).toContain('<p class="help-lead">Aの答えです。</p>')
     expect(ja).toContain('<p>Aの本文。</p>')
     expect(ja.match(/aria-current="page"/g)).toHaveLength(1)
-    expect(ja).toContain('<meta name="description" content="Aの答えです。" />')
+    expect(ja).toContain('<meta name="description" content="Aの答えです。"/>')
   })
 
   test('F36-AC7: Given an article that names related articles, When it is drawn, Then they are listed in its order, and the way to ask is at the end', async () => {
     const entry = findArticle(small, 'slides', 'a')!
     const ja = await page(
-      await helpArticlePage('ja', url(entry.path), entry, small),
+      await helpArticlePage(pageContext('ja', entry.path), entry, small),
     )
     const related = /<section class="help-related">[\s\S]*?<\/section>/.exec(
       ja,
@@ -231,7 +255,7 @@ describe('an article', () => {
   test('F36-AC7: Given an article with no related article, When it is drawn, Then there is no empty heading, and the way to ask stays', async () => {
     const entry = findArticle(small, 'start', 'x')!
     const en = await page(
-      await helpArticlePage('en', url(entry.path), entry, small),
+      await helpArticlePage(pageContext('en', entry.path), entry, small),
     )
     expect(en).not.toContain('class="help-related"')
     expect(en).toContain('<a href="/contact">Contact us</a>')
@@ -242,7 +266,11 @@ describe('an article', () => {
     for (const entry of HELP_CATALOG)
       for (const lang of ['ja', 'en'] as const) {
         const rendered = await page(
-          await helpArticlePage(lang, url(entry.path), entry, HELP_CATALOG),
+          await helpArticlePage(
+            pageContext(lang, entry.path),
+            entry,
+            HELP_CATALOG,
+          ),
         )
         expect(rendered.match(/<h1>/g)).toHaveLength(1)
         expect(rendered).toContain('class="help-lead"')
@@ -260,8 +288,7 @@ describe('the answer to a search', () => {
     if (query.kind !== 'words') throw new Error('empty')
     return page(
       helpSearchPage(
-        lang,
-        url(`/help?q=${encodeURIComponent(raw)}`),
+        pageContext(lang, `/help?q=${encodeURIComponent(raw)}`),
         query,
         searchHelp(index, query, lang),
       ),
@@ -332,7 +359,7 @@ describe('the answer to a search', () => {
 
   test('F36-AC22: Given the results, When the page is drawn, Then it asks search engines not to list it', async () => {
     expect(await search('zip')).toContain(
-      '<meta name="robots" content="noindex" />',
+      '<meta name="robots" content="noindex"/>',
     )
   })
 
@@ -351,8 +378,8 @@ describe('the policy of the help’s pages', () => {
     expect(HELP_SEARCH_PAGE_POLICY).toContain("frame-ancestors 'none'")
   })
 
-  test('F36-AC29: Given the policy of the lists and the articles, When it is read, Then it allows no form, so a move to and from the terms stays in the frame', () => {
+  test('F36-AC29: Given the policy of the lists and the articles, When it is read, Then it allows no form, and reads its stylesheet from the same origin', () => {
     expect(HELP_PAGE_POLICY).toContain("form-action 'none'")
-    expect(HELP_PAGE_POLICY).not.toContain("'self'; base-uri")
+    expect(HELP_PAGE_POLICY).toContain("style-src 'self'")
   })
 })

@@ -143,24 +143,19 @@ export type ProfileBlock = 'none' | 'can-block' | 'blocking'
  * blocking them, through the page that asks first, or, while blocking them,
  * the way to the list where it is undone.
  */
-export function profileBlockMenu(
+export function profileBlockAction(
   handle: Handle,
   block: Exclude<ProfileBlock, 'none'>,
   lang: Lang,
 ) {
   const t = text[lang]
-  const back = profilePath(handle)
-  const item =
-    block === 'blocking'
-      ? html`<a href="/settings#blocks">${t.blocking}</a>`
-      : html`<a
-          href="/blocks/new?${new URLSearchParams({ handle, slide: back })}"
-          >${t.blockPerson}</a
-        >`
-  return html`<details class="action-menu profile-menu" data-menu>
-    <summary class="button-icon" aria-label="${t.more}">
-      <span aria-hidden="true">⋯</span>
-    </summary>
-    <div class="menu-items">${item}</div>
-  </details>`
+  return {
+    menuLabel: t.more,
+    label: block === 'blocking' ? t.blocking : t.blockPerson,
+    href:
+      block === 'blocking'
+        ? '/settings#blocks'
+        : '/blocks/new?' +
+          new URLSearchParams({ handle, slide: profilePath(handle) }),
+  }
 }

@@ -103,8 +103,8 @@ async function open(path: string, opening: Opening = {}) {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}${path}`)
-  return { page, asked, external }
+  const response = await page.goto(`${TEST_ORIGIN}${path}`)
+  return { page, asked, external, response }
 }
 
 test('F45-AC31: Given an address pasted whole after /link/, When a browser opens it, Then the `//` arrives as written and the browser ends at the one path', async () => {
@@ -136,6 +136,31 @@ test("F45-AC34: Given a /link/ page whose address has its own lang, When the foo
   expect(await page.locator('.link-missing-address').textContent()).toBe(
     'https://example.com/a?b=%E3%81%82&lang=ja',
   )
+})
+
+test('F45-AC34: Without JavaScript, the language link keeps the complete gathering address and omits a refused address', async () => {
+  const path = '/link/example.com/a?b=%E3%81%82&lang=ja'
+  const { page } = await open(path, { javaScriptEnabled: false })
+  const english = page.locator('.site-footer a[hreflang="en"]')
+  expect(await english.getAttribute('href')).toBe(
+    `/link?${new URLSearchParams({ to: path, lang: 'en' })}`,
+  )
+  await english.click()
+  await expect
+    .poll(() => page.locator('html').getAttribute('lang'), SETTLE)
+    .toBe('en')
+  expect(page.url()).toBe(`${TEST_ORIGIN}${path}`)
+  await page.context().close()
+
+  const refused = await open('/link/ftp://example.com/refused', {
+    javaScriptEnabled: false,
+  })
+  expect(
+    await refused.page
+      .locator('.site-footer a[hreflang="en"]')
+      .getAttribute('href'),
+  ).toBe('/link?lang=en')
+  await refused.page.context().close()
 })
 
 test.each(
@@ -250,6 +275,33 @@ test.each([1280, 375])(
   },
   20000,
 )
+
+test('F45-AC17: Given a community event, When its link page opens without JavaScript, Then the logo and cover use the community color under the external-only style policy', async () => {
+  const meeting = 'https://tones.connpass.com/event/541/'
+  await seedCommunity(env.DB, {
+    id: 45,
+    handle: 'tones',
+    links: ['https://tones.connpass.com/'],
+  })
+  await seedTalkLink(env.DB, { deckId: 'talk-1', url: meeting })
+  const { page, response } = await open('/link/connpass.com/event/541', {
+    width: 375,
+    javaScriptEnabled: false,
+  })
+  const policy = await response!.headerValue('Content-Security-Policy')
+  expect(policy).toContain("style-src 'self'")
+  expect(policy).not.toContain('unsafe-inline')
+  expect(await page.locator('main [style]').count()).toBe(0)
+  const background = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor)
+  const logo = await background('.community-logo.tone-red')
+  expect(logo).not.toBe('rgba(0, 0, 0, 0)')
+  expect(await background('.cover-pattern .tone-red')).toBe(logo)
+  await page.close()
+})
 
 test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its cover is clicked, Then the document opens', async () => {
   const meetingUrl = 'https://group.example/meet'

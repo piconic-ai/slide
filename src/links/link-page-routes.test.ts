@@ -132,6 +132,13 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   expect(response.headers.get('X-Robots-Tag')).toBeNull()
   expect(response.headers.get('Link')).toBeNull()
   const body = await flat(response)
+  const stylesheet = response.headers.get('X-Service-Stylesheet')
+  expect(stylesheet).toMatch(/^\/components\/assets\/app\.[a-f0-9]+\.css$/)
+  expect(body).toContain(`href="${stylesheet}" data-service-stylesheet`)
+  expect(body).not.toContain('<style')
+  expect(response.headers.get('Content-Security-Policy')).toContain(
+    "style-src 'self'",
+  )
   expect(compactCardNames(body)).toContain('Owner talk')
   expect(body).toContain('href="https://kanagawapm.connpass.com/event/410635/"')
   // F45-AC34: the switch comes back to this page.
@@ -148,6 +155,11 @@ test('F45-AC40: Given an event whose only slide is a draft, and an address no on
     const response = await open(path)
     expect(response.status).toBe(404)
     const body = await flat(response)
+    expect(body).not.toContain('<style')
+    expect(response.headers.get('Cache-Control')).toContain('no-store')
+    expect(response.headers.get('Content-Security-Policy')).toContain(
+      "style-src 'self'",
+    )
     expect(body).toContain('<h1>この URL の集まりは、まだありません</h1>')
     expect(body).toContain('スライドの関連リンクにこの URL を足すと')
     expect(body).not.toContain('class="deck-cover-name"')

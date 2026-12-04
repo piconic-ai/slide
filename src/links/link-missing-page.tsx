@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { messages, type Lang } from '../site/i18n'
 
 const text = messages({
@@ -17,13 +17,6 @@ const text = messages({
 /** The title of the page of an address no slides are gathered at. */
 export const linkMissingTitle = (lang: Lang) => text[lang].title
 
-/** A long address wraps instead of widening the page. */
-export const linkMissingStyle = html`<style>
-  .link-missing-address {
-    overflow-wrap: anywhere;
-  }
-</style>`
-
 /**
  * The page of an address no slides are gathered at (F45-AC40): the same for
  * an address no one wrote and for one a single author wrote. The address is
@@ -32,10 +25,16 @@ export const linkMissingStyle = html`<style>
  */
 export function linkMissingBody(address: string, lang: Lang) {
   const t = text[lang]
-  return html`<div class="color-block color-block-ecru error-block">
-    <h1>${t.title}</h1>
-    <p class="link-missing-address">${address}</p>
-    <p>${t.how}</p>
-    <p><a class="button-primary" href="/">${t.top}</a></p>
-  </div>`
+  return (
+    <div class="color-block color-block-ecru error-block">
+      <h1>{t.title}</h1>
+      <p class="link-missing-address">{address}</p>
+      <p>{t.how}</p>
+      <p>
+        <a class="button-primary" href="/">
+          {t.top}
+        </a>
+      </p>
+    </div>
+  )
 }
