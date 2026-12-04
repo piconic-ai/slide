@@ -1,7 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { faceImage } from '../profile/face'
-import { followLink, type ViewerAuthorState } from '../follows/pages'
-import type { Lang } from '../site/i18n'
+import type { Child } from 'hono/jsx'
 
 /** Who made the slides, as the viewer shows them under the title. */
 export type ViewerAuthorView = Readonly<{
@@ -9,16 +8,13 @@ export type ViewerAuthorView = Readonly<{
   /** The name they chose; before they chose one, the handle stands in. */
   name: string | null
   avatarUrl: string | null
-  /** The share path the follow link returns to. */
-  slide: string
-  controls: ViewerAuthorState
 }>
 
 /**
  * The author's row: their picture, or their initial where they have none,
  * their name as a link to their profile, and the way to follow them.
  */
-export const viewerAuthor = (view: ViewerAuthorView, lang: Lang) => (
+export const viewerAuthor = (view: ViewerAuthorView, control: Child) => (
   <p class="viewer-author">
     <a class="author-link" href={`/@${view.handle}`}>
       <span class="author-face" aria-hidden="true">
@@ -27,6 +23,6 @@ export const viewerAuthor = (view: ViewerAuthorView, lang: Lang) => (
       </span>
       <span>{view.name ?? `@${view.handle}`}</span>
     </a>
-    {followLink(view.controls, view.handle, view.slide, lang)}
+    {control}
   </p>
 )

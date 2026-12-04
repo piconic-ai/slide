@@ -601,11 +601,21 @@ addEventListener('message', (event) => {
       main.dataset.earlyPage = String(page)
     return
   }
+  followSlidesPage(main, page)
+})
+// Point what the reader shares, returns to and switches language on at the
+// page the slides reported.
+function followSlidesPage(main, page) {
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
   if (shareMenu) shareMenu.dataset.reportedPage = String(page)
   else sharePage(path)
+  const viewer = main.closest('.viewer')
+  if (viewer) {
+    viewer.dataset.currentSlide = path
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+  }
   // Confirming an action should return to the page the reader last saw.
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
@@ -616,7 +626,7 @@ addEventListener('message', (event) => {
   try {
     history.replaceState(history.state, '', path + location.search)
   } catch {}
-})
+}
 // The requests to move to a page that wait for the slides' answer, by their
 // number: the fallback move of each is cancelled when its answer comes, or
 // when a newer request is made (only the latest is of the reader's interest).
@@ -820,8 +830,15 @@ function bindAuthorToggle(link, field, collection, render) {
       location.assign(link.href)
       return
     }
-    if (field === 'muted')
-      link.closest('.viewer')?.dispatchEvent(new Event('viewer-lists-changed'))
+    if (field === 'muted') {
+      const viewer = link.closest('.viewer')
+      // Older documents rendered these lists on the server, before ViewerLists.
+      if (viewer && !viewer.querySelector('[data-viewer-lists-url]')) {
+        location.reload()
+        return
+      }
+      viewer?.dispatchEvent(new Event('viewer-lists-changed'))
+    }
     render(link, wanted, result)
     clearPendingToggle()
   })

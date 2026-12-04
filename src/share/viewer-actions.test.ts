@@ -18,7 +18,7 @@ const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
 /** The share menu's markup, without the rest of the actions. */
 const shareMenu = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
   /<details class="action-menu share-menu" data-menu[^>]*>([\s\S]*?)<\/details>/.exec(
-    String(viewerActions(view(over), lang))
+    String(viewerActions(view(over), lang, null))
       .replace(/<!--[\s\S]*?-->/gu, '')
       .replace(/<!--[\s\S]*?-->/gu, '')
       .replace(/ bf="[^"]+"/gu, ''),
@@ -149,7 +149,7 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
 })
 
 const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
-  String(viewerActions(view(over), lang)).replace(/<!--[\s\S]*?-->/gu, '')
+  String(viewerActions(view(over), lang, null)).replace(/<!--[\s\S]*?-->/gu, '')
 
 test('the same public share controls render the same hydration ID on successive responses', () => {
   const first = actionsOf()

@@ -77,38 +77,26 @@ export type ViewerAuthorState = FollowState | 'muted'
 export const followTitle = (lang: Lang, following = false) =>
   following ? text[lang].releaseTitle : text[lang].follow
 
-export function followLink(
-  state: ViewerAuthorState,
-  handle: string,
-  slide: string,
-  lang: Lang,
-) {
-  if (state === 'none') return ''
-  const query = new URLSearchParams({ handle, slide })
+export function viewerFollowLabels(lang: Lang) {
   const t = text[lang]
-  if (state === 'signed-out')
-    return html`<a
-      data-slide-return
-      ${loginPromptTrigger('follow')}
-      href="/follows/new?${query.toString()}"
-      title="${t.follow}"
-      aria-label="${t.follow}"
-      >${t.follow}</a
-    >`
-  const following = state === 'following'
-  const action = following ? t.release : t.follow
+  return {
+    label: t.follow,
+    status: t.following,
+    release: t.release,
+    releaseName: t.release,
+    hint: t.follow,
+  }
+}
+
+export function signedOutFollowLink(handle: string, slide: string, lang: Lang) {
+  const t = text[lang]
   return html`<a
-    ${state === 'muted' ? 'hidden' : ''}
     data-slide-return
-    href="/follows/new?${query.toString()}"
-    data-follow-handle="${handle}"
-    data-following="${String(following)}"
-    data-follow-label="${t.follow}"
-    data-following-label="${t.following}"
-    data-release-label="${t.release}"
-    title="${action}"
-    aria-label="${action}"
-    >${following ? t.following : t.follow}</a
+    ${loginPromptTrigger('follow')}
+    href="/follows/new?${new URLSearchParams({ handle, slide })}"
+    title="${t.follow}"
+    aria-label="${t.follow}"
+    >${t.follow}</a
   >`
 }
 

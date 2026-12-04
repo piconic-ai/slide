@@ -1,3 +1,4 @@
+import { parseDocument, DomUtils } from 'htmlparser2'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
@@ -108,6 +109,14 @@ function expectRedirect(response: Response, path: string) {
   expect(response.headers.get('Location')).toBe(path)
 }
 
+function controlText(menu: string, attribute: string, value: string) {
+  const control = DomUtils.findOne(
+    (element) => element.attribs[attribute] === value,
+    parseDocument(menu).children,
+  )
+  return control && DomUtils.textContent(control).trim()
+}
+
 async function expectRecent(paths: string[]) {
   const recent = await get('/api/public/slides')
   expect(recent.status).toBe(200)
@@ -129,8 +138,8 @@ test.each([
       viewer.headers.get('Content-Security-Policy')?.split('; '),
     ).toContain("form-action 'none'")
     const menu = menuOf(await viewer.text())
-    expect(menu).toMatch(new RegExp(`>\\s*${action}\\s*</a\\s*>`))
-    const mute = /<a\b[^>]*\bdata-mute-handle="bob"[^>]*>/.exec(menu)?.[0]
+    expect(controlText(menu, 'data-viewer-relation', 'mute')).toBe(action)
+    const mute = /<a\b[^>]*\bdata-viewer-relation="mute"[^>]*>/.exec(menu)?.[0]
     if (lang === 'ja')
       expect(mute).toContain(
         'title="この作者のスライドが、あなたに表示される一覧から外れます"',
@@ -148,16 +157,18 @@ test.each([
     expect(await pairs()).toEqual([aliceMutedBob])
     const page = await (await get(url)).text()
     const updated = menuOf(page)
-    expect(updated).toMatch(new RegExp(`>\\s*${status}\\s*</span>`))
+    expect(controlText(updated, 'data-mute-status', '')).toBe(status)
     expect(updated).toContain('href="/settings#mutes"')
     expect(updated).toContain(
       lang === 'ja'
         ? 'aria-label="@bob のミュートを解除"'
         : 'aria-label="Unmute @bob"',
     )
-    expect(updated).toMatch(new RegExp(`>\\s*${release}\\s*</a\\s*>`))
+    expect(controlText(updated, 'data-viewer-relation', 'mute')).toBe(release)
     expect(updated).not.toMatch(/\shref="\/mutes\/new/)
-    const follow = /<a\b[^>]*\bdata-follow-handle="bob"[^>]*>/.exec(page)?.[0]
+    const follow = /<a\b[^>]*\bdata-viewer-relation="follow"[^>]*>/.exec(
+      page,
+    )?.[0]
     expect(follow).toMatch(/\shidden(?:[\s=>])/)
     expect(follow).toContain('data-following="false"')
     await expectRecent([aliceSlide])
@@ -276,7 +287,9 @@ test('F19-AC1: Given an anonymous reader, When they visit the viewer and mute pa
   // The item is shown, as the way in: it posts nothing and leads to sign-in.
   const menu = menuOf(await (await get(path, '')).text())
   expect(menu).toContain('data-login-prompt="mute"')
-  expect(menu).not.toMatch(/data-mute-handle|data-mute-href|\/settings/)
+  expect(menu).not.toMatch(
+    /data-viewer-relation="mute"|data-mute-href|\/settings/,
+  )
   const response = await get(newMute('bob', path), '')
   expect(response.status).toBe(401)
   const page = await response.text()
