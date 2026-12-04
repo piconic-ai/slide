@@ -11,10 +11,15 @@ export type PictureLimits = Readonly<{
   maxBytes: number
   noUpscale: boolean
   sniff: boolean
+  /**
+   * A smaller copy to send beside the picture, drawn from the same chosen
+   * file, and the name of the form field it is sent in.
+   */
+  small?: Readonly<{ side: number; field: string }>
 }>
 type PreparedPicture =
-  | { file: File; refusal?: never }
-  | { refusal: PictureRefusal; file?: never }
+  | { file: File; small: File | null; refusal?: never }
+  | { refusal: PictureRefusal; file?: never; small?: never }
 
 // The profile picture is shrunk in the browser and sent as soon as a file is
 // chosen: the middle square of the picture, turned the way the browser shows
@@ -39,7 +44,40 @@ async function pictureBitmap(file: File) {
     return createImageBitmap(file)
   }
 }
-// The square PNG, or the name of the reason it cannot be made.
+// The crop of the picture drawn at the given size and written as PNG, or
+// null when the browser cannot.
+async function drawnPng(
+  bitmap: ImageBitmap,
+  crop: Readonly<{ x: number; y: number; width: number; height: number }>,
+  width: number,
+  height: number,
+): Promise<File | null> {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(
+    bitmap,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    0,
+    0,
+    width,
+    height,
+  )
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/png'),
+  )
+  return blob?.type === 'image/png'
+    ? new File([blob], 'picture.png', { type: 'image/png' })
+    : null
+}
+// The square PNG (and its small copy, where one is asked for), or the name
+// of the reason it cannot be made.
 async function squarePicture(
   file: File,
   limits: PictureLimits,
@@ -58,33 +96,27 @@ async function squarePicture(
     const { aspect } = limits
     const cropWidth = width / height > aspect ? height * aspect : width
     const cropHeight = cropWidth / aspect
+    const crop = {
+      x: (width - cropWidth) / 2,
+      y: (height - cropHeight) / 2,
+      width: cropWidth,
+      height: cropHeight,
+    }
     const outWidth = limits.noUpscale
       ? Math.max(1, Math.min(limits.side, Math.round(cropWidth)))
       : limits.side
     const outHeight = Math.max(1, Math.round(outWidth / aspect))
-    const canvas = document.createElement('canvas')
-    canvas.width = outWidth
-    canvas.height = outHeight
-    const context = canvas.getContext('2d')
-    if (!context) return { refusal: 'cannotShrink' }
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(
+    const picture = await drawnPng(bitmap, crop, outWidth, outHeight)
+    if (!picture) return { refusal: 'cannotShrink' }
+    if (!limits.small) return { file: picture, small: null }
+    const side = limits.small.side
+    const small = await drawnPng(
       bitmap,
-      (width - cropWidth) / 2,
-      (height - cropHeight) / 2,
-      cropWidth,
-      cropHeight,
-      0,
-      0,
-      outWidth,
-      outHeight,
+      crop,
+      side,
+      Math.max(1, Math.round(side / aspect)),
     )
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/png'),
-    )
-    return blob?.type === 'image/png'
-      ? { file: new File([blob], 'picture.png', { type: 'image/png' }) }
-      : { refusal: 'cannotShrink' }
+    return small ? { file: picture, small } : { refusal: 'cannotShrink' }
   } finally {
     bitmap.close()
   }
@@ -131,13 +163,33 @@ export async function preparePicture(
   return refusal ? { refusal } : squarePicture(file, limits)
 }
 
-/** Submit only the re-encoded image using the input's own multipart form. */
-export function submitPicture(input: HTMLInputElement, file: File) {
-  const form = input.form
-  if (!form) throw new Error('Picture field has no form')
+/** Puts one file in a file input, in place of what was chosen there. */
+function fill(input: HTMLInputElement, file: File) {
   const files = new DataTransfer()
   files.items.add(file)
   input.files = files.files
+}
+
+/**
+ * Submit only the re-encoded image using the input's own multipart form,
+ * with its small copy in the form's file field of the given name.
+ */
+export function submitPicture(
+  input: HTMLInputElement,
+  file: File,
+  small?: Readonly<{ field: string; file: File }>,
+) {
+  const form = input.form
+  if (!form) throw new Error('Picture field has no form')
+  fill(input, file)
+  if (small) {
+    const field = form.elements.namedItem(
+      small.field,
+    ) as HTMLInputElement | null
+    if (field?.type !== 'file')
+      throw new Error(`Picture form has no file field ${small.field}`)
+    fill(field, small.file)
+  }
   if (typeof form.requestSubmit === 'function') form.requestSubmit()
   else form.submit()
 }
@@ -161,7 +213,13 @@ export function pictureSelection(
       const prepared = await preparePicture(selected, limits)
       if (!active()) return
       if (prepared.file) {
-        submitPicture(input, prepared.file)
+        submitPicture(
+          input,
+          prepared.file,
+          prepared.small && limits.small
+            ? { field: limits.small.field, file: prepared.small }
+            : undefined,
+        )
         return
       }
       show(prepared.refusal)

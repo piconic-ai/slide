@@ -20,6 +20,20 @@ export const PICTURE_MAX_SIDE = 8192
 export const PICTURE_PNG_MAX_BYTES = 512 * 1024
 
 /**
+ * The side of the small copy the browser makes beside the picture, in
+ * pixels: enough for a face shown 48px wide on a screen of twice the
+ * density, or 20px wide on one of three times (cards, the header, lists).
+ */
+export const PICTURE_SMALL_SIDE = 96
+
+/**
+ * The largest small copy the service keeps, in bytes. 96 by 96 in 8-bit
+ * RGBA takes 36,960 bytes before compression; this leaves the same room
+ * the large picture has.
+ */
+export const PICTURE_SMALL_PNG_MAX_BYTES = 64 * 1024
+
+/**
  * Why the service did not keep a posted picture. The browser shrinks every
  * picture before sending it, so the service refuses anything that is not
  * such a picture with one reason: the page tells the author to choose again.

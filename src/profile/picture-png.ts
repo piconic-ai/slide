@@ -1,4 +1,9 @@
-import { PICTURE_PNG_MAX_BYTES, PICTURE_SIDE } from './picture-policy'
+import {
+  PICTURE_PNG_MAX_BYTES,
+  PICTURE_SIDE,
+  PICTURE_SMALL_PNG_MAX_BYTES,
+  PICTURE_SMALL_SIDE,
+} from './picture-policy'
 
 /**
  * The service keeps only what the settings page sends: a PNG of exactly
@@ -252,4 +257,15 @@ export const cleanPicturePng = (bytes: Uint8Array): PngCheck =>
   cleanPng(bytes, {
     maxBytes: PICTURE_PNG_MAX_BYTES,
     fits: (width, height) => width === PICTURE_SIDE && height === PICTURE_SIDE,
+  })
+
+/**
+ * Whether the bytes are the small copy of a picture the service keeps: a
+ * 96 by 96 PNG within PICTURE_SMALL_PNG_MAX_BYTES, cleaned the same way.
+ */
+export const cleanSmallPicturePng = (bytes: Uint8Array): PngCheck =>
+  cleanPng(bytes, {
+    maxBytes: PICTURE_SMALL_PNG_MAX_BYTES,
+    fits: (width, height) =>
+      width === PICTURE_SMALL_SIDE && height === PICTURE_SMALL_SIDE,
   })

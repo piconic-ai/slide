@@ -7,7 +7,7 @@ import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { PICTURE_MAX_BYTES } from './picture-policy'
-import { cleanPicturePng } from './picture-png'
+import { cleanPicturePng, cleanSmallPicturePng } from './picture-png'
 import {
   chunkTypes,
   png,
@@ -140,7 +140,15 @@ const stored = async () => {
   const object = await platform.env.UPLOADS.get(`avatars/${OWNER_ID}`)
   return object ? new Uint8Array(await object.arrayBuffer()) : null
 }
-const forget = () => platform.env.UPLOADS.delete(`avatars/${OWNER_ID}`)
+const storedSmall = async () => {
+  const object = await platform.env.UPLOADS.get(`avatars-small/${OWNER_ID}`)
+  return object ? new Uint8Array(await object.arrayBuffer()) : null
+}
+const forget = () =>
+  platform.env.UPLOADS.delete([
+    `avatars/${OWNER_ID}`,
+    `avatars-small/${OWNER_ID}`,
+  ])
 
 const file = (data: Uint8Array | Buffer, name: string, mimeType: string) => ({
   name,
@@ -209,6 +217,12 @@ function postedPng(body: Buffer): Buffer {
   expect(end).toBeGreaterThan(start)
   return body.subarray(start, end + 8)
 }
+/** The PNG of the posted multipart part with the given field name. */
+function postedField(body: Buffer, name: string): Buffer {
+  const part = body.indexOf(Buffer.from(`name="${name}"`, 'latin1'))
+  expect(part, name).toBeGreaterThan(0)
+  return postedPng(body.subarray(part))
+}
 const sideOf = (picture: Uint8Array) => {
   const view = Buffer.from(picture)
   return [view.readUInt32BE(16), view.readUInt32BE(20)]
@@ -254,7 +268,7 @@ test.each([
   ['a JPEG', () => file(HALVES_JPEG, 'face.jpg', 'image/jpeg')],
   ['a WebP', () => file(HALVES_WEBP, 'face.webp', 'image/webp')],
 ])(
-  'F28-AC93 F28-AC41: Given scripts run, When %s is chosen, Then a 256 by 256 PNG of it is sent at once with no button pressed, it is stored, and the picture changes',
+  'F28-AC93 F28-AC41 F28-AC120: Given scripts run, When %s is chosen, Then a 256 by 256 PNG of it and a 96 by 96 copy are sent at once with no button pressed, both are stored, and the picture changes',
   async (_, chosen) => {
     await forget()
     const { page, context, uploads } = await settingsPage()
@@ -270,6 +284,13 @@ test.each([
       expect(kept).not.toBeNull()
       expect(sideOf(kept!)).toEqual([256, 256])
       expect(cleanPicturePng(kept!).kind).toBe('ok')
+      const small = postedField(uploads[0]!, 'picture_small')
+      expect(sideOf(small)).toEqual([96, 96])
+      expect(postedField(uploads[0]!, 'picture').equals(sent)).toBe(true)
+      const keptSmall = await storedSmall()
+      expect(keptSmall).not.toBeNull()
+      expect(sideOf(keptSmall!)).toEqual([96, 96])
+      expect(cleanSmallPicturePng(keptSmall!).kind).toBe('ok')
       const preview = page.locator('.settings-face img')
       expect(await preview.getAttribute('src')).toMatch(
         /\/avatars\/\w+\?v=u\d+$/,
