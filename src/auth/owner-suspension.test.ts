@@ -1,3 +1,6 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -12,7 +15,7 @@ import {
   suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
-import { CONTACT_ADDRESS } from '../site/legal-pages'
+import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { applySuspensionCommand } from '../publication/suspension-store'
 import {
   INVITED_ID,
@@ -345,3 +348,72 @@ test('F17-AC32: Given another owner who is not suspended, When reading their man
     (await send('/api/slides/public-talk/publication', reader)).status,
   ).toBe(200)
 })
+
+test.each(['ja', 'en'])(
+  'F17-AC32, F28-AC77: Given a suspended owner without JavaScript in %s, When a mistyped handle is corrected, Then the first submission retains the account and the second reaches goodbye',
+  async (lang) => {
+    const listener = createServer(async (incoming, outgoing) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of incoming) chunks.push(chunk as Buffer)
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(incoming.headers))
+        if (typeof value === 'string' && name !== 'host')
+          headers.set(name, value)
+      const method = incoming.method
+      const response = await send(incoming.url ?? '/', cookie, {
+        method,
+        headers,
+        body: method === 'POST' ? Buffer.concat(chunks) : undefined,
+      })
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers))
+      outgoing.end(Buffer.from(await response.arrayBuffer()))
+    })
+    const browser = await openTestBrowser()
+    try {
+      listener.listen(0, '127.0.0.1')
+      await once(listener, 'listening')
+      const address = listener.address()
+      if (!address || typeof address === 'string')
+        throw new Error('Missing TCP address')
+      const origin = 'http://127.0.0.1:' + address.port
+      const page = await browser.newPage({
+        javaScriptEnabled: false,
+        locale: lang,
+        viewport: { width: 375, height: 800 },
+      })
+      const suspended = await page.goto(origin + '/my/slides?lang=' + lang)
+      expect(suspended?.status()).toBe(403)
+      expect(await page.getByText(reason, { exact: true }).count()).toBe(1)
+      expect(await page.getByText(operator).count()).toBe(0)
+      const note = page.locator('#leave-confirm-note')
+      expect(await note.locator('code').textContent()).toBe('owner')
+      expect(await note.innerText()).toBe(
+        lang === 'ja'
+          ? 'あなたのハンドルは owner です。'
+          : 'Your handle is owner.',
+      )
+      const confirm = page.locator('input[name="confirm"]')
+      await confirm.fill('wrong')
+      await confirm.press('Enter')
+      expect(await page.locator('h1').innerText()).toBe(
+        lang === 'ja'
+          ? '退会できませんでした'
+          : 'Could not delete your account',
+      )
+      expect(await db.$count(accounts, eq(accounts.user_id, OWNER_ID))).toBe(1)
+      await page.locator('main a[href="/settings"]').click()
+      await confirm.fill('owner')
+      await confirm.press('Enter')
+      await page.waitForURL(origin + '/goodbye')
+      expect(await page.locator('h1').innerText()).toBe(
+        lang === 'ja' ? '退会しました' : 'Your account is deleted',
+      )
+      expect(await page.locator('main a[href="/"]').count()).toBe(1)
+      expect(await db.$count(accounts, eq(accounts.user_id, OWNER_ID))).toBe(0)
+    } finally {
+      await browser.close()
+      listener.closeAllConnections()
+      await new Promise<void>((resolve) => listener.close(() => resolve()))
+    }
+  },
+)

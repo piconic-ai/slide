@@ -12,9 +12,9 @@
 | `src/links/link-address.ts` | 純粋 | `/link/` の後ろの読み方(`parseLinkPath`)、引く鍵と正規の形(`linkTargetOf`)、ページの path(`linkPagePath`、`eventPagePath`)、イベントを引く鍵(`eventKeysOf`) |
 | `src/links/link-page-routes.ts` | routes | `GET /link/*`、`GET /link` |
 | `src/links/link-page-store.ts` | store | 鍵からイベントを引く(`findEventIdsByKey`)、Luma の番号から名前への対応(`findAliasedKey`)、ページの読み出し(`readLinkPage`。イベントは `readEventPage`、イベントでないリンクは `readGatheredPage`)、番号から転送先を引く(`findShownEventUrl`)、一覧の行に最初の題名を足す SQL(`firstPublicTitle`)、1 本のスライドの関連リンクのうちページの出ているもの(`listShownLinks`) |
-| `src/links/link-missing-page.ts` | pages | 「まだありません」のページ(F45-AC40、F45-AC29) |
+| `src/links/link-missing-page.tsx` | pages | 「まだありません」のページ(F45-AC40、F45-AC29) |
 | `public/share.js` | ブラウザー | フッターの言語の切り替えの行き先を、`/link/…` では `/link?to=…` にする |
-| `src/links/link-page.ts` | pages | ページ(`linkPageBody`、`linkPageTitle`) |
+| `src/links/link-page.tsx` | pages | ページ(`linkPageBody`、`linkPageTitle`) |
 | `src/links/link-heading.ts` | 純粋 | 見出し(`headingOf`)、サイト名(`siteNameOf`)、元のページへのリンクの文と行き先(`sourceLinkTextOf`、`sourceOf`) |
 | `src/events/routes.ts` | routes | `GET /events/:id` の 301 |
 | `src/events/store.ts` | store | 1 本のスライドの入っているイベント(`listDeckEvents`) |
@@ -142,7 +142,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 | --- | --- |
 | viewer のイベントの行(F24-AC51)、「イベントを見る」(F24-AC52) | `src/share/viewer-events-frame.tsx` の `eventHref`、`src/share/viewer-recommendations-frame.tsx` |
 | 1 本の管理の「このスライドが並ぶページ」(「発表したイベント」から改めた) | `src/decks/placed-pages-frame.tsx` |
-| コミュニティのリンクのタブの見出しと「ほか n 本」 | `src/communities/community-page.ts` |
+| コミュニティのリンクのタブの見出しと「ほか n 本」 | `src/communities/community-page.tsx` |
 
 `save(related_link)` の説明(`src/mcp/tools.ts`)は、イベントの URL を入れると、そのイベントのリンクのページ(`/link/` と、`https://` を除いた URL)にスライドが並ぶ、と書く(F23-AC53)。
 

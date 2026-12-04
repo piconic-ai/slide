@@ -76,7 +76,7 @@ test('F45-AC17: Given an event in a community, When its page opens, Then it show
   const body = await flat(EVENT_PAGE)
   expect(body).toContain('<a href="/@kanagawapm">Kanagawa.pm</a>')
   expect(body).toContain('aria-label="Kanagawa.pm のカバー画像"')
-  expect(body).toContain('var(--community-green')
+  expect(body).toContain('class="tone-green')
   expect(body).not.toContain('このグループのコミュニティはまだありません')
 })
 
@@ -90,11 +90,20 @@ test('F45-AC17: Given an event in a community, When its page opens, Then its hea
   const head = (body: string) =>
     /<p class="event-community">(.*?)<\/p>/s.exec(body)?.[1] ?? ''
   const page = await flat(EVENT_PAGE)
-  // The logo is drawn 28px square: its styles come with the page.
-  expect(page).toMatch(/\.community-logo-28 \{\s*width: 28px;\s*height: 28px;/)
+  const stylesheet = /<link rel="stylesheet" href="([^"]+)"/.exec(page)?.[1]
+  expect(stylesheet).toBeTruthy()
+  const css = await server.fetch(
+    new Request(new URL(stylesheet!, TEST_ORIGIN)),
+    env,
+  )
+  expect(css.status).toBe(200)
+  expect(css.headers.get('Content-Type')).toContain('text/css')
+  expect(await css.text()).toMatch(
+    /\.community-logo-28\s*\{\s*width:\s*28px;\s*height:\s*28px;/,
+  )
   const initial = head(page)
   expect(initial).toMatch(
-    /class="community-logo community-logo-28"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
+    /class="community-logo community-logo-28 [^"]*"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
   )
   await orm.update(communities).set({ logo_at: 4321 })
   const uploaded = head(await flat(EVENT_PAGE))

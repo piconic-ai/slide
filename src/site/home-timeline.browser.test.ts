@@ -469,9 +469,13 @@ test('F44-AC15, F44-AC34: Given a gathering with two talks, When the reader open
   expect(await card.innerText()).toContain('Talk 0')
   expect(await card.innerText()).toContain('Talk 1')
   expect(await card.getAttribute('href')).toBe('/link/yapcjapan.org/2026tokyo')
-  await card.click()
+  await Promise.all([
+    page.waitForURL(TEST_ORIGIN + '/link/yapcjapan.org/2026tokyo'),
+    card.click(),
+  ])
   await page.getByRole('heading', { name: 'YAPC::Tokyo 2026' }).waitFor(POLL)
-  expect(new URL(page.url()).pathname).toBe('/link/yapcjapan.org/2026tokyo')
+  for (const name of ['Talk 0', 'Talk 1'])
+    await page.getByRole('link', { name, exact: true }).waitFor(POLL)
   await page.close()
 })
 

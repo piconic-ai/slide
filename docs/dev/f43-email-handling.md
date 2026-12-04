@@ -82,7 +82,7 @@
 
 ## 試験と demo のデータ(AC16)
 
-`scripts/fixture-addresses.mjs` が、テキストの中のメールアドレスを探し、ドメインが予約済み(`example.com`、`example.org`、`example.net` とその下、`.example`、`.test`、`.invalid`)でないものを返す。URL の `user:pass@host` は、アドレスではないので外す。`scripts/fixture-addresses.test.mjs` が、`scripts/load/`、`scripts/demo-*.mjs`、`scripts/**/*.test.*`、`src/**/*.test.*`、`src/**/test-*.ts` を調べる。見つかった 5 か所(`a@x.jp`、`A@B.COM`、`noreply@slide.community`、`foo.bar@example.co.jp`、`contact@slide.community`)は直した。サービス自身の問い合わせ先 `contact@slide.community`(`src/site/legal-pages.ts` の `CONTACT_ADDRESS`)は、製品の定数なので、そのままである。
+`scripts/fixture-addresses.mjs` が、テキストの中のメールアドレスを探し、ドメインが予約済み(`example.com`、`example.org`、`example.net` とその下、`.example`、`.test`、`.invalid`)でないものを返す。URL の `user:pass@host` は、アドレスではないので外す。`scripts/fixture-addresses.test.mjs` が、`scripts/load/`、`scripts/demo-*.mjs`、`scripts/**/*.test.*`、`src/**/*.test.*`、`src/**/test-*.ts` を調べる。見つかった 5 か所(`a@x.jp`、`A@B.COM`、`noreply@slide.community`、`foo.bar@example.co.jp`、`contact@slide.community`)は直した。サービス自身の問い合わせ先 `contact@slide.community`(`src/site/legal-paths.ts` の `CONTACT_ADDRESS`)は、製品の定数なので、そのままである。
 
 ## ヘルプの記事(AC13)
 

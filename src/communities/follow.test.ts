@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -97,12 +98,17 @@ describe('following a community', () => {
   test('F31-AC1: Given a signed-in reader, When they press "follow" and then "following", Then the community is followed and then let go, in the white pills of a person’s follow button', async () => {
     const before = await flat(await open('/@kanagawapm', bob))
     expect(before).toContain('action="/communities/follows"')
-    expect(before).toMatch(
-      /<button class="button-secondary" type="submit" aria-label="Kanagawa\.pm をフォローする" ?> フォロー <\/button>/,
+    const button = DomUtils.findOne(
+      (el) =>
+        el.name === 'button' &&
+        el.attribs['aria-label'] === 'Kanagawa.pm をフォローする',
+      parseDocument(before).children,
     )
-    expect(before).not.toMatch(
-      /class="button-primary"[^>]*aria-label="Kanagawa\.pm/,
-    )
+    expect(button?.attribs).toMatchObject({
+      type: 'submit',
+      class: 'button-secondary',
+    })
+    expect(button && DomUtils.textContent(button).trim()).toBe('フォロー')
 
     const followed = await follow(bob)
     expect(followed.status).toBe(303)
@@ -196,9 +202,7 @@ describe('following a community', () => {
     const page = await flat(await open('/@kanagawapm'))
     expect(page).toContain('data-login-prompt="follow-community"')
     expect(page).toContain('href="/login?to=%2F%40kanagawapm"')
-    expect(page).toContain(
-      '<template data-login-prompt-for="follow-community">',
-    )
+    expect(page).toContain('data-login-prompt-for="follow-community"')
     expect(page).toContain(
       'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。トップにも並びます。',
     )
@@ -244,8 +248,15 @@ describe('followers', () => {
     await followCommunity(db, { userId: BOB, communityId: ID, now: 10 })
     await followCommunity(db, { userId: CAROL, communityId: ID, now: 20 })
     const page = await flat(await open('/@kanagawapm/followers', bob))
-    expect(page).toContain(
-      '<a href="/@kanagawapm/followers" aria-current="page" >フォロワー <span class="count">2</span></a >',
+    const activeTab = DomUtils.findOne(
+      (element) =>
+        element.name === 'a' &&
+        element.attribs['aria-current'] === 'page' &&
+        element.attribs.href === '/@kanagawapm/followers',
+      parseDocument(page).children,
+    )
+    expect(activeTab && DomUtils.textContent(activeTab).trim()).toBe(
+      'フォロワー 2',
     )
     expect(page.indexOf('href="/@carol"')).toBeGreaterThan(-1)
     expect(page.indexOf('href="/@carol"')).toBeLessThan(
@@ -271,7 +282,7 @@ describe('followers', () => {
   test('F31-AC10: Given a reader who is not signed in, When the followers tab opens, Then a row’s button opens the sign-in prompt for following people', async () => {
     await followCommunity(db, { userId: CAROL, communityId: ID, now: 10 })
     const page = await flat(await open('/@kanagawapm/followers'))
-    expect(page).toContain('<template data-login-prompt-for="follow">')
+    expect(page).toContain('data-login-prompt-for="follow"')
     expect(page).toContain('data-login-prompt="follow"')
   })
 

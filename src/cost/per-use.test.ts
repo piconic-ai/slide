@@ -149,6 +149,11 @@ const deployments: Record<Size, { id: string; slug: string; paths: string[] }> =
 let member = ''
 let bytesPerSlide = 0
 
+// The per-use estimate assumes a warm maintenance notice. A slow machine must
+// not add an isolate-wide refresh to the reader operation it happens to time.
+const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+afterAll(() => clock.mockRestore())
+
 beforeAll(async () => {
   await resetTables(database)
   member = await signIn(baseEnv, 'alice')

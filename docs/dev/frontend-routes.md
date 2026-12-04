@@ -15,9 +15,9 @@
 | /help/:aim/:slug | 現在のカタログに記事がなければ 404 | helpArticlePage、閲覧計測 | U10・U11。記事と計測を維持 | src/help/help.browser.test.ts |
 | /notifications | 会員の直近50件、匿名は 401 | notificationsBody と renderPage。開くと既読処理 | U12。認証後に個人用 HTML を返す | src/notifications/routes.test.ts |
 | /events/:id | 公開中の発表がある回はリンクページへ 301、それ以外は 404 | events/routes の旧 URL。成功時の文書は遷移先で描画 | U11。F45-AC9 の互換経路 | リンクページへの Location と不存在時の応答 |
-| /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | U11。共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
-| /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | U11。共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
-| /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | U11。ページ付き URL と件数を維持 | src/communities/routes.test.ts |
+| /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | 共通 JSX 文書・ProfileTabs・共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
+| /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | 共通 JSX 文書・ProfileTabs・共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
+| /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | 共通 JSX 文書・ProfileTabs・ページ付き URL と件数を維持 | src/communities/routes.test.ts |
 | /login | 未ログインは登録方式・受付状態に応じた入口。登録途中は /welcome、登録済みは復帰先に 303 | loginPage、メール・Turnstile | U12。認証サービスへの送信、戻り先と下書きの引継ぎ | src/auth/login-routes.ts |
 | /welcome | 初回認証後に登録を完了。ログイン前と登録済みはそれぞれ 303 | welcomePage、登録停止とフォームエラー | U12。通常フォームと同意の検証 | src/auth/login-routes.ts |
 | /settings | 本人のみ。匿名は 401 | settingsPage、プロフィール・画像・端末の更新結果 | U12。入力エラー時に入力値を保持 | src/site/settings-routes.ts |
@@ -41,10 +41,10 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 | 経路 | 利用者・状態と現行の描画 | 移行単位・確認 |
 | --- | --- | --- |
-| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。フォローやブロックの状態は読者別 | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
+| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。読者別の通常フォローフォームと、共通の details[data-menu] を使うブロックメニュー | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
 | /@作者/following、/@作者/followers | 読者別の人物一覧を JSX で表示。最新の 50 人ずつを通常リンクで改ページ | U11。`src/follows/people-routes.test.ts`、`src/site/narrow.browser.test.ts` |
-| /@作者/citing、/@作者/cited | プロフィールの引用元・引用先のページ付き一覧。viewer 内の後読み欄とは別の入口 | U11。src/share/list-pages.test.ts |
-| /@作者/communities | 作者がフォローしているコミュニティ | U11。src/share/handle-dispatch.test.ts |
+| /@作者/citing、/@作者/cited | 公開中の引用ペアを JSX で表示。資料・作者・相手の資料名・引用日、読者別の件数とページ移動 | U11。`src/citations/profile-routes.test.ts`、`src/profile/profile-lists.browser.test.ts` |
+| /@作者/communities | 作者が参加・管理しているコミュニティを JSX で表示。管理者の鍵、最新資料、読者のフォロー操作を共有 CSS で描画 | U11。`src/profile/communities-tab.test.ts`、`src/profile/profile-lists.browser.test.ts` |
 | /@作者/:slug | 公開版・公開記事・関連資料を合成。作者下見や公開停止時は権限に応じて表示が変わる | U03〜U05。src/share/viewer.test.ts、src/share/viewer-preview.test.ts |
 | /@作者/:slug/:page | 同じ viewer で指定ページを開く。番号は1〜9999、正規 URL とページ画像を選択 | U03・U05。src/share/path.pure.test.ts、src/share/viewer.browser.test.ts |
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |

@@ -2,7 +2,7 @@
 import { html } from 'hono/html'
 import type { Child } from 'hono/jsx'
 import { HELP_PATH } from '../help/paths'
-import { legalPath } from '../site/legal-pages'
+import { legalPath } from '../site/legal-paths'
 import { messages, type Lang } from '../site/i18n'
 import { siteFooter } from '../site/footer'
 import { siteHeader } from '../site/header'
@@ -103,7 +103,7 @@ export const maintenancePage = (
             </li>
           </ul>
         </main>
-        {siteFooter(lang, url)}
+        {siteFooter(lang, url, false)}
       </body>
     </html>
   )

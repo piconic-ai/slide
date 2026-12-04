@@ -38,7 +38,7 @@ const GITHUB_MARK_PATH =
  * every service page. `url` is the page itself, which the switcher reopens
  * in the other language.
  */
-export function siteFooter(lang: Lang, url: URL) {
+export function siteFooter(lang: Lang, url: URL, routed = true) {
   const t = text[lang]
   return (
     <footer class="site-footer">
@@ -68,7 +68,12 @@ export function siteFooter(lang: Lang, url: URL) {
           </svg>
         </a>
       </nav>
-      <p role="group" aria-label={t.language}>
+      <p
+        role="group"
+        aria-label={t.language}
+        data-language-links=""
+        bf-region={routed ? 'language' : undefined}
+      >
         {langChoices(lang, url)}
       </p>
     </footer>
