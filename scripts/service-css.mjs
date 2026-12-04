@@ -3,10 +3,11 @@ import { globSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { transformWithEsbuild } from 'vite'
 
 const inputs = [
-  'components/**/*.tsx',
-  'src/{site,communities,app}/**/*.tsx',
+  'components/**/!(*.test).tsx',
+  'src/**/!(*.test).tsx',
   'src/site/{page-style,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
@@ -19,6 +20,7 @@ const inputs = [
   'src/site/account-picker.css',
   'src/auth/login.css',
   'src/communities/manage.css',
+  'src/help/help.css',
   'src/operator/operator.css',
   'uno.config.ts',
 ]
@@ -48,6 +50,7 @@ export async function writeServiceCss(root, server) {
     editor,
     login,
     communityManagement,
+    help,
     picker,
     utilities,
   ] = await Promise.all([
@@ -60,6 +63,7 @@ export async function writeServiceCss(root, server) {
     readFile(resolve(root, 'src/articles/editor.css'), 'utf8'),
     readFile(resolve(root, 'src/auth/login.css'), 'utf8'),
     readFile(resolve(root, 'src/communities/manage.css'), 'utf8'),
+    readFile(resolve(root, 'src/help/help.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
@@ -82,16 +86,23 @@ export async function writeServiceCss(root, server) {
     editor,
     login,
     communityManagement,
+    help,
     picker,
     utilities,
   ].join('\n')
+  const compact = await transformWithEsbuild(css, 'service.css', {
+    loader: 'css',
+    minifyWhitespace: true,
+    sourcemap: false,
+    target: 'esnext',
+  })
   const { externalViewerCss } = await server.ssrLoadModule(
     '/src/communities/external-viewer-style.ts',
   )
   const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
   await Promise.all([
-    writeHashedSheet(root, 'app', 'service-css', css),
+    writeHashedSheet(root, 'app', 'service-css', compact.code),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),
     writeHashedSheet(
       root,

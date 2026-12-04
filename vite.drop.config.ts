@@ -4,12 +4,8 @@ import { defineConfig } from 'vite'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-// Bundles what the drop zone's script decides with into one file,
-// public/drop-core.js, which public/drop.js imports. The functions are
-// TypeScript under src/drops and tested there; the pages with a drop zone
-// are rendered in two ways (the static top page, and the pages of an
-// author's slides under a policy that allows no inline script), so both
-// load the same plain module rather than a compiled component.
+// Cached documents may still load the fixed /drop.js and /drop-core.js pair.
+// Current pages use the hashed DropZone island and its deferred file helpers.
 export default defineConfig({
   publicDir: false,
   build: {

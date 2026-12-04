@@ -13,7 +13,7 @@ import {
   refusedFollowForm,
   type FollowState,
 } from '../follows/pages'
-import { profileBlockMenu, type ProfileBlock } from '../blocks/pages'
+import { profileBlockAction, type ProfileBlock } from '../blocks/pages'
 import { peopleListBody } from '../follows/people-pages'
 import { citationListBody } from '../citations/profile-pages'
 import type { PairRow } from '../citations/pair-store'
@@ -182,6 +182,19 @@ export type ProfileReader =
       block: ProfileBlock
     }>
 
+function profileMenu(action: ReturnType<typeof profileBlockAction>) {
+  return (
+    <details class="action-menu profile-menu" data-menu>
+      <summary class="button-icon" aria-label={action.menuLabel}>
+        <span aria-hidden="true">⋯</span>
+      </summary>
+      <div class="menu-items">
+        <a href={action.href}>{action.label}</a>
+      </div>
+    </details>
+  )
+}
+
 /** The buttons right of a profile's head: follow, then the ⋯ menu. */
 function profileActions(handle: Handle, reader: ProfileReader, lang: Lang) {
   if (reader.kind === 'owner') return ''
@@ -190,7 +203,9 @@ function profileActions(handle: Handle, reader: ProfileReader, lang: Lang) {
       ? refusedFollowForm(lang)
       : profileFollowForm(reader.follow, handle, lang, reader.followsYou)
   const menu =
-    reader.block === 'none' ? '' : profileBlockMenu(handle, reader.block, lang)
+    reader.block === 'none'
+      ? ''
+      : profileMenu(profileBlockAction(handle, reader.block, lang))
   if (!follow && !menu) return ''
   return (
     <div class="profile-buttons">

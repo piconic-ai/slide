@@ -1,0 +1,176 @@
+.help-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 40em;
+  margin: 0 0 32px;
+}
+.help-search input[type='search'] {
+  flex: 1 1 12em;
+  width: auto;
+}
+.help-aims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+}
+.help-aim > h2,
+.help-aims-heading {
+  margin-top: 24px;
+  font-size: 20px;
+}
+.help-aim-summary {
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.help-aim > h2 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.help-aim > h2 a:hover {
+  text-decoration: underline;
+}
+.help-links {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.help-links > li > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.help-entries {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  max-width: 40em;
+}
+.help-entries > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.help-entries > li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.help-entries p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.help-entries .help-aim-name {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.help-entries mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.help-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  font-size: 14px;
+}
+.help-crumbs li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.help-crumbs li + li::before {
+  content: '/';
+  margin-right: 8px;
+  color: var(--muted-foreground);
+}
+.help-crumbs [aria-current='page'] {
+  color: var(--muted-foreground);
+}
+.help-article {
+  line-height: 1.9;
+}
+.help-article > h2,
+.help-related > h2,
+.help-unresolved > h2 {
+  margin-top: 40px;
+  font-size: 20px;
+}
+.help-article p,
+.help-article ul,
+.help-article ol {
+  max-width: 40em;
+}
+.help-article .help-lead {
+  /* 40em of the body's size, not of this larger type. */
+  max-width: min(40em, 640px);
+  font-size: 18px;
+  font-weight: 600;
+}
+.help-contact {
+  margin-top: 32px;
+}
+@media (max-width: 599px) {
+  .help-aims {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.help-bot {
+  line-height: 1.9;
+}
+.help-bot p,
+.help-bot ul {
+  max-width: 40em;
+}
+.help-bot code {
+  overflow-wrap: anywhere;
+}
+.address {
+  font-family: var(--font-mono);
+  user-select: all;
+}
+
+/* The text is set in numbered lists as written: the browser numbers them. */
+.legal > p,
+.legal .legal-article > p {
+  max-width: 40em;
+}
+.legal ol,
+.legal ul {
+  max-width: 40em;
+  padding-inline-start: 1.75em;
+}
+.legal-note {
+  box-sizing: border-box;
+  max-width: 40em;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+}
+/* The name of a policy stays on one line when the table is a table. */
+@media (min-width: 600px) {
+  .legal .legal-table td:last-child {
+    white-space: nowrap;
+  }
+}
+.legal .legal-table a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

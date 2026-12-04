@@ -41,10 +41,10 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 | 経路 | 利用者・状態と現行の描画 | 移行単位・確認 |
 | --- | --- | --- |
-| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。フォローやブロックの状態は読者別 | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
+| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。読者別の通常フォローフォームと、共通の details[data-menu] を使うブロックメニュー | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
 | /@作者/following、/@作者/followers | 読者別の人物一覧を JSX で表示。最新の 50 人ずつを通常リンクで改ページ | U11。`src/follows/people-routes.test.ts`、`src/site/narrow.browser.test.ts` |
-| /@作者/citing、/@作者/cited | プロフィールの引用元・引用先のページ付き一覧。viewer 内の後読み欄とは別の入口 | U11。src/share/list-pages.test.ts |
-| /@作者/communities | 作者がフォローしているコミュニティ | U11。src/share/handle-dispatch.test.ts |
+| /@作者/citing、/@作者/cited | 公開中の引用ペアを JSX で表示。資料・作者・相手の資料名・引用日、読者別の件数とページ移動 | U11。`src/citations/profile-routes.test.ts`、`src/profile/profile-lists.browser.test.ts` |
+| /@作者/communities | 作者が参加・管理しているコミュニティを JSX で表示。管理者の鍵、最新資料、読者のフォロー操作を共有 CSS で描画 | U11。`src/profile/communities-tab.test.ts`、`src/profile/profile-lists.browser.test.ts` |
 | /@作者/:slug | 公開版・公開記事・関連資料を合成。作者下見や公開停止時は権限に応じて表示が変わる | U03〜U05。src/share/viewer.test.ts、src/share/viewer-preview.test.ts |
 | /@作者/:slug/:page | 同じ viewer で指定ページを開く。番号は1〜9999、正規 URL とページ画像を選択 | U03・U05。src/share/path.pure.test.ts、src/share/viewer.browser.test.ts |
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |

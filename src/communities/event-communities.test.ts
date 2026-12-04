@@ -99,7 +99,7 @@ test('F45-AC17: Given an event in a community, When its page opens, Then its hea
   expect(css.status).toBe(200)
   expect(css.headers.get('Content-Type')).toContain('text/css')
   expect(await css.text()).toMatch(
-    /\.community-logo-28 \{\s*width: 28px;\s*height: 28px;/,
+    /\.community-logo-28\s*\{\s*width:\s*28px;\s*height:\s*28px;/,
   )
   const initial = head(page)
   expect(initial).toMatch(

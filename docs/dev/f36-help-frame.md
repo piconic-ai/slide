@@ -23,7 +23,7 @@
 | `src/help/search.ts` | 純粋 | 語の読み取り、索引、順位、抜き出し |
 | `src/help/links.tsx` | 純粋 | 画面から記事へ単独で置くリンク(`helpArticleLink`) |
 | `src/help/paths.ts` | 純粋 | URL の組み立てと `HELP_BOT_PATH` |
-| `src/help/pages.ts` | pages | 入口、一覧、記事、検索の結果の HTML |
+| `src/help/pages.tsx` | pages | 入口、一覧、記事、検索の結果の HTML |
 | `src/help/routes.ts` | routes | 経路と、索引を 1 度だけ作ること |
 | `scripts/help-registry.mjs` | — | 記事のファイルを数えて `registry.generated.ts` を書く |
 
@@ -94,7 +94,7 @@ export default defineArticle({
 
 ## ページ
 
-3 段のページは、`src/help/pages.ts` の 4 つの関数が描く。置くものと順番は、02-PAGES.md の 04〜07 のとおりである。
+3 段のページは、`src/help/pages.tsx` の 4 つの関数が描く。置くものと順番は、02-PAGES.md の 04〜07 のとおりである。
 
 - 入口: 検索の欄、8 つの狙い(名前は一覧へのリンク、1 行の説明、記事を 3 つまで)、お問い合わせへのリンク。狙いは幅 600px 以上で 2 列、未満で 1 列。カードにしない。
 - 狙いの一覧: パンくず、題名、記事ごとに題名(リンク)と最初の 1 文。「安全と規約」の一覧の末尾に `/help/bot` へのリンクを置く。
@@ -269,7 +269,7 @@ H1 の枠に、このスコープで増えた機能の記事を足した。URL �
 | ドロップの枠の、このアカウントでは受け取れないとき | `safety/appeal` |
 | ドロップの枠の、作者として登録されていないとき(`not_registered`) | `start/sign-up` |
 
-「通知」と「表示言語」の枠には、対応する記事が無いので、リンクを置かない。ドロップの枠の理由は、`src/drops/help-place.ts` が理由ごとに行き先を決め(純粋)、`public/drop.js` が理由の文のあとに `help-link` を足す。ログインしていない人の「招待制です」の理由は、招待を外すと出ない理由なので、リンクを置かない。
+「通知」と「表示言語」の枠には、対応する記事が無いので、リンクを置かない。ドロップの枠の理由は、`src/drops/help-place.ts` が理由ごとに行き先を決め(純粋)、`components/DropZone.tsx` が理由の文のあとに `help-link` を足す。ログインしていない人の「招待制です」の理由は、招待を外すと出ない理由なので、リンクを置かない。
 
 ### AI エージェントの道具が断る答え(F36-AC47)
 
