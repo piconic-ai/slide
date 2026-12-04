@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import {
   communityHref,
   type EventCommunityView,
@@ -28,24 +28,41 @@ export const eventHref = (event: Pick<ViewerEvent, 'url'>) =>
 
 /** "<event> で発表" in Japanese, "Presented at <event>" in English. */
 const presentedAt = (event: ViewerEvent, lang: Lang) => {
-  const link = html`<a class="viewer-event-name" href="${eventHref(event)}"
-    >${headingOf(event)}</a
-  >`
-  return lang === 'ja'
-    ? html`${link}<span>で発表</span>`
-    : html`<span>Presented at</span>${link}`
+  const link = (
+    <a class="viewer-event-name" href={eventHref(event)}>
+      {headingOf(event)}
+    </a>
+  )
+  return lang === 'ja' ? (
+    <>
+      {link}
+      <span>で発表</span>
+    </>
+  ) : (
+    <>
+      <span>Presented at</span>
+      {link}
+    </>
+  )
 }
 
 /** One event's line: the logo, the event, "presented at", the community. */
 function eventLine(event: ViewerEvent, lang: Lang) {
   const { community } = event
-  if (community === null)
-    return html`<li class="viewer-event">${presentedAt(event, lang)}</li>`
-  return html`<li class="viewer-event">
-    ${logoOf(community, 28)} ${presentedAt(event, lang)}
-    <span class="viewer-event-dot" aria-hidden="true">·</span>
-    <a href="${communityHref(community.handle)}">${community.name}</a>
-  </li>`
+  return (
+    <li class="viewer-event">
+      {community && logoOf(community, 28)}
+      {presentedAt(event, lang)}
+      {community && (
+        <>
+          <span class="viewer-event-dot" aria-hidden="true">
+            ·
+          </span>
+          <a href={communityHref(community.handle)}>{community.name}</a>
+        </>
+      )}
+    </li>
+  )
 }
 
 /**
@@ -57,8 +74,10 @@ function eventLine(event: ViewerEvent, lang: Lang) {
  * at all.
  */
 export const viewerEventsFrame = (events: readonly ViewerEvent[], lang: Lang) =>
-  events.length === 0
-    ? ''
-    : html`<ul class="viewer-events" aria-label="${text[lang].label}">
-        ${events.map((event) => eventLine(event, lang))}
-      </ul>`
+  events.length === 0 ? (
+    ''
+  ) : (
+    <ul class="viewer-events" aria-label={text[lang].label}>
+      {events.map((event) => eventLine(event, lang))}
+    </ul>
+  )
