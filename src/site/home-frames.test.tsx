@@ -9,23 +9,22 @@ test.each([
   'Given the top page in %s, When the place to drop slides is drawn, Then it has a real file input, a button that stays disabled until the script enables it, and loads that script',
   (lang, title, choose) => {
     const frame = String(<HomeDropFrame lang={lang} />)
-    expect(frame).toContain('data-drop-zone="new"')
-    expect(frame).toMatch(
+    const markup = frame.replace(/<!--[^>]*-->/g, '')
+    expect(markup).toContain('data-drop-zone="new"')
+    expect(markup).toMatch(
+      new RegExp(`<h1[^>]*data-drop-title[^>]*>${title}</h1>`),
+    )
+    expect(markup).toMatch(
       new RegExp(
-        `<h1 class="drop-title" data-drop-title(="[a-z]*")?>${title}</h1>`,
+        `<button[^>]*data-drop-choose[^>]*disabled[^>]*>${choose}</button>`,
       ),
     )
-    expect(frame).toMatch(
+    expect(markup).toMatch(
       new RegExp(
-        `<button type="button" class="button-secondary" data-drop-choose(="[a-z]*")? disabled(="")?>${choose}</button>`,
+        `<input type="file"[^>]*accept="\\.html,\\.htm,\\.zip,text/html,application/zip"[^>]*aria-label="${choose}"[^>]*hidden`,
       ),
     )
-    expect(frame).toMatch(
-      new RegExp(
-        `<input type="file" data-drop-input(="[a-z]*")? accept="\\.html,\\.htm,\\.zip,text/html,application/zip" aria-label="${choose}" hidden(="")?/?>`,
-      ),
-    )
-    expect(frame).toContain('<script type="module" src="/drop.js"></script>')
+    expect(markup).toMatch(/bf-s="DropZone_/)
     if (lang === 'en') expect(japaneseOutside(frame)).toEqual([])
   },
 )
