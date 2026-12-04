@@ -554,7 +554,15 @@ const shownColour = (page: Page, selector: string, [x, y]: number[]) =>
       canvas.height = image.naturalHeight
       const context = canvas.getContext('2d')!
       context.drawImage(image, 0, 0)
-      const [r, g, b] = context.getImageData(x!, y!, 1, 1).data
+      // The point is given on the 256 by 256 picture; a small copy is read
+      // at the same place.
+      const scale = image.naturalWidth / 256
+      const [r, g, b] = context.getImageData(
+        Math.floor(x! * scale),
+        Math.floor(y! * scale),
+        1,
+        1,
+      ).data
       if (r! > 180 && b! < 80) return 'red'
       if (b! > 180 && r! < 80) return 'blue'
       return Math.abs(r! - g!) < 16 && Math.abs(g! - b!) < 16 ? 'grey' : '?'
@@ -562,6 +570,49 @@ const shownColour = (page: Page, selector: string, [x, y]: number[]) =>
     { selector, x, y },
   )
 const HEADER_FACE = '.account summary.avatar img'
+
+test('F28-AC123: Given an uploaded picture, When another page is opened in a fresh browser, Then the header loads only the small copy, and the profile page the picture itself', async () => {
+  await forget()
+  const upload = await settingsPage()
+  try {
+    await chooseAndWait(
+      upload.page,
+      file(png(300, 200), 'grey.png', 'image/png'),
+    )
+  } finally {
+    await upload.context.close()
+  }
+  const { page, context } = await settingsPage()
+  try {
+    const asked: string[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.startsWith('/avatars/')) asked.push(url.search)
+    })
+    await signIn(env, 'reader', { id: INVITED_ID })
+    await page.goto(`${origin}/@reader`)
+    await expect
+      .poll(() => shownColour(page, HEADER_FACE, [128, 128]), SETTLE)
+      .toBe('grey')
+    expect(
+      await page
+        .locator(HEADER_FACE)
+        .evaluate((img: HTMLImageElement) => img.currentSrc),
+    ).toMatch(/\/avatars\/\w+\?v=u\d+&s=96$/)
+    expect(asked).toEqual([expect.stringMatching(/^\?v=u\d+&s=96$/)])
+    await page.goto(`${origin}/@owner`)
+    await expect
+      .poll(() => shownColour(page, 'img.portrait-image', [128, 128]), SETTLE)
+      .toBe('grey')
+    expect(
+      await page
+        .locator('img.portrait-image')
+        .evaluate((img: HTMLImageElement) => img.currentSrc),
+    ).toMatch(/\/avatars\/\w+\?v=u\d+$/)
+  } finally {
+    await context.close()
+  }
+}, 45000)
 
 test('F28-AC101: Given a picture shown in the header, When another picture is chosen, Then the header shows it under a new address at once, and so does the profile the header menu moves to', async () => {
   await forget()
@@ -596,6 +647,12 @@ test('F28-AC101: Given a picture shown in the header, When another picture is ch
     await expect
       .poll(() => shownColour(page, 'img.portrait-image', [40, 128]), SETTLE)
       .toBe('red')
+    // The profile shows the picture large: the 256 by 256 one.
+    expect(
+      await page
+        .locator('img.portrait-image')
+        .evaluate((img: HTMLImageElement) => img.currentSrc),
+    ).toMatch(/\/avatars\/\w+\?v=u\d+$/)
     await expect
       .poll(() => shownColour(page, HEADER_FACE, [40, 128]), SETTLE)
       .toBe('red')

@@ -3,6 +3,7 @@ import { RelationshipSignIn } from '../site/relationship-pages'
 import { accountTitles } from '../decks/pages'
 import { initialOf } from '../follows/people'
 import { faceImage } from '../profile/face'
+import { FACE_SHOWN } from '../profile/face-size'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { helpArticleLink } from '../help/links'
@@ -67,7 +68,9 @@ function Person({ target }: { target: BlockTarget }) {
     <div class="block-person">
       <span class="person-face" aria-hidden="true">
         {initialOf(target.name ?? target.handle)}
-        {target.avatarUrl ? faceImage(target.avatarUrl) : ''}
+        {target.avatarUrl
+          ? faceImage(target.avatarUrl, { shown: FACE_SHOWN.list })
+          : ''}
       </span>
       <span class="person-names">
         <strong>{target.name ?? `@${target.handle}`}</strong>

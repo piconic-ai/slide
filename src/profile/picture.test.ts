@@ -785,3 +785,20 @@ test('F28-AC124 F28-AC100: Given a WebP picture stored before the browser shrank
   expect(response.headers.get('content-type')).toBe('image/webp')
   expect((await bytesOf(response)).equals(Buffer.from(webp))).toBe(true)
 })
+
+test('F28-AC123: Given an uploaded picture, When the viewer, the profile and settings are drawn, Then the viewer’s author offers the small copy for 36px, and the profile and settings show the picture itself', async () => {
+  await upload(squarePng(), { small: smallPng() })
+  await seedPublic(database, 'small-talk', 1, 'A talk')
+  const path = (await facePathNow()).replace('?', '\\?')
+  const viewer = await (await get('/@owner/small-talk', null)).text()
+  expect(viewer).toMatch(
+    new RegExp(
+      `src="${path}"\\s+srcset="${path}&amp;s=96 96w, ${path} 256w"\\s+sizes="36px"`,
+    ),
+  )
+  for (const page of ['/@owner', '/settings']) {
+    const html = await (await get(page)).text()
+    expect(html, page).toMatch(new RegExp(`src="${path}"`))
+    expect(html, page).not.toContain('&amp;s=96')
+  }
+})

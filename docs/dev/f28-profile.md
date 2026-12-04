@@ -62,6 +62,16 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 | ヘッダーのアイコン | `GET /api/session` が `avatarUrl` として版つきの経路を返し、`/share.js` が画像を重ねる |
 | プロフィール、viewer の作者、フォローの一覧、設定 | サーバーが描く HTML に、頭文字の上へ `faceImage`(`src/profile/face.ts`)で画像を重ねる。どこも同じ部品を使う |
 
+プロフィール画像を小さく出す場所は、`srcset` で縮小版(96×96)も示す(F28-AC123。`faceSrcset`、`src/profile/face-size.ts`)。`src` は今までどおり版つきの経路で、`srcset` は `<経路>&s=96 96w, <経路> 256w`、`sizes` は出す大きさ(`FACE_SHOWN`)。表示の大きさに画面の画素の密度を掛けて 96 以下なら、ブラウザは縮小版を読む。同じ版の 256×256 をすでに覚えているブラウザは、それを使うことがある(Chromium)。
+
+| 場所 | CSS の幅 | 出す画像 |
+| --- | --- | --- |
+| カード(作者)、引用 | 20 px | `srcset`(`faceImage(…, { shown })`、`components/DeckMeta.tsx`) |
+| viewer の作者 | 36 px | `srcset` |
+| ヘッダー | 44 px | `srcset`(`/share.js` と `components/AccountMenu.tsx`) |
+| 人の一覧(フォロー、ブロック、トップのカルーセル、選ぶ欄) | 48 px | `srcset` |
+| プロフィールのページ、設定 | 96 px、64 px | 256×256 だけ(`srcset` なし) |
+
 画像は、頭文字の上に重ねる。画像が 404 のとき(プロフィール画像が無い人)と読めないとき、`/share.js` が画像を隠すので、頭文字が見える。壊れた画像の印は出ない。お知らせと表紙のカードは、プロフィール画像を出さない。
 
 ### 配信の経路
@@ -73,6 +83,8 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 3. アップロードした画像があれば、R2 の `avatars/<id>` を返す。行があって物がないときは、次へ進む。
 4. 「Gravatar の画像を使う」が入なら、Gravatar の画像を返す(下)。
 5. どれもなければ 404。
+
+`?s=96` は縮小版を求める(`faceSizeOf`。ほかの値と、ないときは 256×256)。アップロードした画像では R2 の `avatars-small/<id>` を返し、なければ(縮小版を作る前にアップロードした人、WebP の人)`avatars/<id>` をそのまま返す(F28-AC124)。Gravatar では、96 ピクセルで求めた画像を返す(F28-AC125。下)。`Cache-Control` と `?v=` の扱いは、`s` があってもなくても同じである。
 
 応答は、画像だけを持つ。`Content-Type` は、保存した物の型が `image/png` なら `image/png`、それ以外(ブラウザで縮める前に保存した WebP、型のない物、ほかの型を名乗る物)は `image/webp` に固定する(`servedPictureType`、`src/profile/picture-policy.ts`。保存済みの値も信用しない)。`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`。`Cache-Control` は、求められた版で決める(下の「画像の版」)。メールアドレスやハッシュは、ヘッダーにも出さない。
 
@@ -111,11 +123,11 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 - 同じミリ秒の中で、外してからアップロードし直すと、版が前のアップロードと同じになりうる。画面の操作では、ページを 2 回読み直すので起きない。edge の key も版で決まるので、起きたときは edge に残った前の bytes が最長 1 日出る(0048 より前の行は秒なので、同じ秒の 2 回のアップロードも同じ)。
 - 置き換えの途中(R2 に新しい object が入り、D1 の行がまだ前の版のとき)に来た request は、新しい bytes を前の版の key で edge に入れうる。その後 D1 の書き込みが失敗して前の版に戻ると、edge の場所ごとに前後の bytes が最長 1 日分かれうる。まれなので受け入れた。
 - アップロードした画像の bytes は、Workers Cache を有効にした名前付き entrypoint `FacePictures`(`src/app/worker-routes.ts`)の内側に置く。`/avatars/:userId` は毎回 D1 で、いまの版(`uploaded_at`)を読んでから呼ぶ。そのため、置き換え・取り外し・退会は purge なしですぐ反映される。内側の cache が省くのは R2 の読み出しだけで、D1 の読み出しと Worker の request は残る。
-  - 内部 URL と key は `https://face-pictures.internal/<revision>/<user ID>/<uploaded_at>`(`facePictureUrl`、`src/profile/face.ts`)。key には D1 から出した版だけを使い、読者が求めた `?v=` は使わない。返す bytes を変えるときは `FACE_CACHE_REVISION` を上げる。
+  - 内部 URL と key は `https://face-pictures.internal/<revision>/<user ID>/<uploaded_at>`、縮小版は末尾に `/small` を足したもの(`facePictureUrl`、`src/profile/face.ts`)。縮小版の key で縮小版がないときは、256×256 の bytes をその key で返す。版は upload の時刻なので、その版に縮小版が後からできることはない。key には D1 から出した版だけを使い、読者が求めた `?v=` は使わない。返す bytes を変えるときは `FACE_CACHE_REVISION` を上げる。
   - 内側の応答は `public, max-age=86400` と `Cache-Tag: face-<user ID>`。取り外した画像の bytes が edge に残る期間を 1 日に限る(gateway はその版をもう求めない)。見つからない object は `no-store` の 404 で、cache しない。
   - 読者への応答は、いままでどおり gateway が `faceCacheControl`、`nosniff`、CSP を付け直す。内側の `Cf-Cache-Status`(`HIT`・`MISS`)は `X-Content-Cache` に写す(カバーと同じ)。entrypoint を通らない応答(Gravatar、テスト)は `none`。本番では、同じ URL を 2 回取り、2 回目の `X-Content-Cache: HIT` で確かめる。
   - Gravatar の画像は、取りに行き直す判断と書き込み(`markGravatarAsked`)が絡むので、この cache の外に置いた。次の issue で扱う。
-  - リサイズや形式の変換はしない(アップロードはブラウザで 256×256 に縮め、Gravatar も `s=256` で取る。Cloudflare Images の binding は 2026-11-24 に採らないと決めた)。
+  - リサイズや形式の変換はしない(アップロードはブラウザで 256×256 と 96×96 に縮め、Gravatar も `s=256` と `s=96` で取る。Cloudflare Images の binding は 2026-11-24 に採らないと決めた)。
   - `ctx` のない呼び出し(テスト)では R2 を直接読む。cache が実際に効くこと(`X-Content-Cache: HIT`)は、本番でしか確かめられない。`src/profile/picture.test.ts` の Workers Cache の代役は、route が現在の版の key で entrypoint を呼ぶことを確かめるもので、本物の cache が効く根拠ではない。
 - ブラウザの cache の動きは、`src/profile/picture-auto.browser.test.ts` で、Chromium・Firefox・WebKit の HTTP cache を通して確かめる(Playwright で request を横取りすると、ブラウザの HTTP cache が切れるので、このテストだけは横取りしない)。
 
@@ -162,7 +174,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 - 差し替え: 同じ鍵 `avatars/<id>`、`avatars-small/<id>` に置くので、前の画像は残らない。物を置いたあとに行を書けなかったときは、前に画像がなかった場合は、置いた物(縮小版を含む)を消す。前に画像があった場合は、縮小版だけを消す(縮小版の経路が、新しい 256×256 をそのまま配るように)。縮小版を置けなかったときも同じ。前の画像があるときは、行が前のままで、物は新しい(どちらも読まれる)。
 - 外す: 行を先に消し、物(`avatars/<id>` と `avatars-small/<id>`、`pictureKeys`)を後に消す。行がなくても物を消すので、途中で止まって残った物は、外す操作(本人、運営)で片付く。
-- 「Gravatar の画像を使う」を切る: 保管していた `gravatar/<id>` を消す。入のあいだは、期限(画像 24 時間、なし 1 時間)まで保管する。
+- 「Gravatar の画像を使う」を切る: 保管していた `gravatar/<id>` と `gravatar-small/<id>` を消す。入のあいだは、期限(画像 24 時間、なし 1 時間)まで保管する。
 - 退会: D1 の行と、R2 の物を消す(上の「退会」)。
 - 残るもの: `picture_removals`(運営の記録)。保管の期限が切れた `gravatar/<id>` は、次に開かれるまで物が残る(読まれず、開かれると置き換わる)。行のない `avatars/<id>` を、まとめて探して消す掃除は、作っていない。
 
@@ -170,9 +182,9 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 「Gravatar の画像を使う」は、`profiles.use_gravatar`(既定は入)。アップロードした画像が無いときに限って使う。
 
-- サービスが、Gravatar へ取りに行く。URL は `https://gravatar.com/avatar/<ハッシュ>?s=256&d=404`。ハッシュは、メールアドレスの前後の空白を取り、小文字にして、SHA-256 を 16 進で書いたもの([Gravatar の仕様](https://docs.gravatar.com/rest/hash/))。`d=404` を付けると、画像が無いとき Gravatar は 404 を返す。
+- サービスが、Gravatar へ取りに行く。URL は `https://gravatar.com/avatar/<ハッシュ>?s=256&d=404` と、縮小版のための `s=96`。2 つは同時に求め、同じ時刻で保管する(版 `g<gravatar_at>` が両方を指すように)。どちらかが応答しなければ、どちらも保管しない。求めた大きさの答えが保管にないとき(縮小版を作る前に保管した人)は、両方を求め直す。ハッシュは、メールアドレスの前後の空白を取り、小文字にして、SHA-256 を 16 進で書いたもの([Gravatar の仕様](https://docs.gravatar.com/rest/hash/))。`d=404` を付けると、画像が無いとき Gravatar は 404 を返す。
 - 答えは 3 つ: 画像がある(200 と画像)、無い(404)、応答しない(それ以外、接続の失敗、3 秒を超えた、画像でない型、1 MB を超える)。
-- 取りに行った答えは、R2 の `gravatar/<id>` に cache し、その時刻を D1 の `profiles.gravatar_at` に書く(画像の版)。画像は 24 時間、「無い」は 1 時間(あとから Gravatar を作った人の画像が、1 時間で出るように)。「応答しない」は cache せず、古い画像が残っていればそれを返し、なければ 404(頭文字)にする。
+- 取りに行った答えは、R2 の `gravatar/<id>`(縮小版は `gravatar-small/<id>`)に cache し、その時刻を D1 の `profiles.gravatar_at` に書く(画像の版)。画像は 24 時間、「無い」は 1 時間(あとから Gravatar を作った人の画像が、1 時間で出るように)。「応答しない」は cache せず、古い画像が残っていればそれを返し、なければ 404(頭文字)にする。
 - Gravatar へ送るのは、ハッシュだけである。読者のブラウザは、Gravatar へつながない。ページの CSP は広げない(`img-src 'self'` のまま)。
 
 ## 運営の画面
@@ -181,7 +193,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 ## 退会
 
-退会すると、`profile_pictures` と `profile_links` の行、R2 の `avatars/<id>`、`avatars-small/<id>`、`gravatar/<id>` を消す。`picture_removals` は、運営の記録なので残す(中身は id、運営の人、理由、時刻で、画像もメールアドレスもない)。R2 は D1 のあとに消すので、途中で失敗しても、だれにも読まれない物が残るだけである。
+退会すると、`profile_pictures` と `profile_links` の行、R2 の `avatars/<id>`、`avatars-small/<id>`、`gravatar/<id>`、`gravatar-small/<id>` を消す。`picture_removals` は、運営の記録なので残す(中身は id、運営の人、理由、時刻で、画像もメールアドレスもない)。R2 は D1 のあとに消すので、途中で失敗しても、だれにも読まれない物が残るだけである。
 
 ## PR の分け方
 

@@ -80,6 +80,10 @@ if (account) {
       picture.alt = ''
       picture.referrerPolicy = 'no-referrer'
       picture.addEventListener('error', () => picture.remove())
+      // Shown 44px wide, the face loads its 96 by 96 copy where the screen's
+      // density allows (F28-AC123), as faceSrcset in src/profile/face-size.ts.
+      picture.sizes = '44px'
+      picture.srcset = `${avatar}${avatar.includes('?') ? '&' : '?'}s=96 96w, ${avatar} 256w`
       picture.src = avatar
       face.append(picture)
     }

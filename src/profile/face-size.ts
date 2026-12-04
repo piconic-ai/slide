@@ -21,3 +21,21 @@ export const smallFacePath = (path: string) =>
  */
 export const faceSrcset = (path: string) =>
   `${smallFacePath(path)} ${PICTURE_SMALL_SIDE}w, ${path} ${PICTURE_SIDE}w`
+
+/**
+ * The CSS width, in pixels, each place that shows a face small shows it at.
+ * With `faceSrcset`, it decides which copy the browser loads there.
+ */
+export const FACE_SHOWN = {
+  /** The author on a slide's card, and on a citation. */
+  card: 20,
+  /** The author under the viewer's title. */
+  viewerAuthor: 36,
+  /** The signed-in person's icon in the header. */
+  header: 44,
+  /** A person in a list: people, blocks, the home carousel, the picker. */
+  list: 48,
+} as const
+
+/** `sizes` for a face shown `shown` pixels wide. */
+export const faceSizes = (shown: number) => `${shown}px`

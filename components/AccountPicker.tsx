@@ -1,5 +1,6 @@
 'use client'
 
+import { FACE_SHOWN, faceSizes, faceSrcset } from '../src/profile/face-size'
 import {
   createMemo,
   createQuery,
@@ -180,7 +181,13 @@ export function AccountPicker(props: AccountPickerProps) {
             <span className="person-face" aria-hidden="true">
               {initialOf(person.name || person.handle)}
               {person.avatarUrl ? (
-                <img data-cover src={person.avatarUrl} alt="" />
+                <img
+                  data-cover
+                  src={person.avatarUrl}
+                  srcset={faceSrcset(person.avatarUrl)}
+                  sizes={faceSizes(FACE_SHOWN.list)}
+                  alt=""
+                />
               ) : null}
             </span>
             <span className="person-names">
@@ -203,7 +210,13 @@ export function AccountPicker(props: AccountPickerProps) {
             <span className="person-face" aria-hidden="true">
               {initialOf(chosen()?.name || chosen()?.handle || '')}
               {chosen()?.avatarUrl ? (
-                <img data-cover src={chosen()?.avatarUrl ?? undefined} alt="" />
+                <img
+                  data-cover
+                  src={chosen()?.avatarUrl ?? undefined}
+                  srcset={faceSrcset(chosen()?.avatarUrl ?? '')}
+                  sizes={faceSizes(FACE_SHOWN.list)}
+                  alt=""
+                />
               ) : null}
             </span>
             <span className="person-names">
