@@ -606,8 +606,10 @@ test('F46-AC48: the post frame sizes itself and its original link survives a blo
       'https://platform.twitter.com/embed/Tweet.html?*',
       (route) => route.abort(),
     )
-    await page.reload()
-    expect(await original.isVisible()).toBe(true)
-    expect(await frame.getAttribute('height')).toBe('1')
+    for (const path of [externalDocumentPath(source), '/@owner/talk']) {
+      await page.goto(TEST_ORIGIN + path)
+      expect(await original.isVisible()).toBe(true)
+      expect(await frame.getAttribute('height')).toBe('1')
+    }
   })
 })

@@ -56,6 +56,8 @@ export const OFFLINE_MESSAGE = {
 
 /** What a frame asks its own worker: keep these files, which loaded before it was in charge. */
 export const KEEP_MESSAGE = 'slide:offline-keep'
+/** Maximum number of addresses in one keep message to the version worker. */
+export const KEEP_URL_LIMIT = 2000
 
 /** What a frame tells the viewer about keeping its version. */
 export type OfflineState = 'stored' | 'unsupported'

@@ -32,11 +32,9 @@ const homePage = (lang: Lang) => (
     {pageScripts}
     <body>
       {serviceHeader(lang)}
-      {/* The follow buttons of the carousels open these for a visitor who is
-          not signed in; they stay inert until /share.js opens a copy. */}
-      {raw(String(loginPrompt('follow', 'top', lang)))}
-      {raw(String(loginPrompt('follow-community', 'top', lang)))}
       <main bf-region="page">
+        {loginPrompt('follow', 'top', lang)}
+        {loginPrompt('follow-community', 'top', lang)}
         <div className="page page-wide home" data-member="no">
           <HomeDropFrame lang={lang} />
           {raw(HOME_TABS_START)}

@@ -656,6 +656,24 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     background: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
+  dialog.login-prompt:not([open]) {
+    display: none;
+  }
+  dialog.login-prompt:modal {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    color: inherit;
+  }
+  dialog.login-prompt::backdrop {
+    background: transparent;
+  }
+  body:has(dialog.login-prompt[open]) {
+    overflow: hidden;
+  }
   .login-prompt-panel,
   .link-check-panel {
     box-sizing: border-box;
@@ -964,6 +982,39 @@ export const pageStyle = html`<style>
     min-height: 44px;
   }
   /* A profile's citations: the cover, then who and what, then the day. */
+
+  .followed-community-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .followed-community {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .followed-community-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .followed-community-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .followed-community-name a {
+    color: var(--foreground);
+  }
+
+  .admin-badge {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: -2px;
+    color: var(--muted-foreground);
+  }
+
   .citation-list {
     list-style: none;
     margin: 0;
@@ -1492,7 +1543,7 @@ export const pageStyle = html`<style>
   }
   /*
    * A signed-in visitor's frame is the small one from the first paint, as
-   * /drop.js makes it once it knows who is here (F03-AC80): the page does
+   * The drop component makes it once it knows who is here (F03-AC80): the page does
    * not shrink under their eyes.
    */
   .home[data-member='yes'] .drop-zone-large {

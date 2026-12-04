@@ -501,7 +501,7 @@ describe("a community's page", () => {
     const body = await flat(await open('/@kanagawapm/slides'))
     expect(body.match(/class="deck-card"/g)).toHaveLength(9)
     expect(body.indexOf('Two')).toBeLessThan(body.indexOf('One 7'))
-    expect(body).toContain('aria-current="page" >スライド')
+    expect(body).toContain('aria-current="page">スライド')
   })
 
   test('F30-AC38: F32-AC22: Given a reader who blocked bob, When they open the community, Then bob’s talk is in neither list nor count; someone else still sees it', async () => {
@@ -538,7 +538,7 @@ describe("a community's page", () => {
         /<div class="cover-pattern".*?<\/div>/,
       )?.[0]
     const first = await cover()
-    expect(first).toContain(`var(--community-${community!.color}`)
+    expect(first).toContain(`class="tone-${community!.color}`)
     // F30-AC23: the pattern is one image, named as the cover.
     expect(first).toContain('role="img" aria-label="Kanagawa.pm のカバー画像"')
     expect(first?.match(/<span/g)).toHaveLength(32)

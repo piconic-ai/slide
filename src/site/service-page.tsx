@@ -13,14 +13,16 @@ import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
 import { pageScripts, type PageWidth } from './shell'
 
+type PageContent = JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
+
 export async function servicePage(
   context: Context,
   title: string,
-  body: JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>,
+  body: PageContent,
   width: PageWidth,
   options: {
     titleLang?: Lang
-    head?: JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
+    head?: PageContent
     account?: 'shown' | 'none'
     pageClass?: string
     languageSwitchUrl?: URL

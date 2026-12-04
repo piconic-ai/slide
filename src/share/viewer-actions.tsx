@@ -2,9 +2,10 @@
 import { html } from 'hono/html'
 import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
+import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
-import { loginPrompt, loginPromptTrigger } from '../site/login-prompt'
+import { loginPromptTrigger } from '../site/login-prompt-text'
 
 const text = messages({
   ja: {
@@ -133,14 +134,10 @@ export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
           {t.edit}
         </a>
       )}
-      <button
-        type="button"
-        class="button-secondary"
-        data-fullscreen="deck"
-        hidden
-      >
-        {t.fullscreen}
-      </button>
+      <ViewerFullscreen
+        __instanceId="ViewerFullscreen_viewer"
+        label={t.fullscreen}
+      />
       {!view.preview && (
         <>
           <ViewerShareMenu
@@ -151,12 +148,6 @@ export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
             lang={lang}
           />
           {viewerMoreMenu(view, lang)}
-        </>
-      )}
-      {view.controls === 'signed-out' && !view.preview && (
-        <>
-          {loginPrompt('mute', view.slide, lang)}
-          {loginPrompt('report', view.slide, lang)}
         </>
       )}
     </div>

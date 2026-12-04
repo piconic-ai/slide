@@ -73,7 +73,7 @@ viewer は、追加・解除のどちらも `handle` と `slide` を URL エン�
 
 届くまでの間に画面がずれないように、タブは 8 件のカードの場所を、中身が届く前から取る(F03-AC178)。1 件もないとき(0 件、ログインしていない)は、場所を残さず、文だけにする(F03-AC176)。取得中は仮のカード(`.home-loading`)を 8 つ描く。届いたカードが 8 件より少ないときは、同じ構造の隠したカード(`.home-spare`。`visibility: hidden` で、場所だけ取る)で埋める。1 件もないとき、読み込めなかったときは、その上に文(`.home-room-note`。1 件もないときは「最近のスライドを見る」、失敗のときは取り直すボタンつき。`load()` で取り直す)を重ねる。`null`(ログインしていない)のときは、場所を残さず、フォローで何が並ぶかと「ログインしてフォローする」(`/login?to=top`)、「最近のスライドを見る」を重ねる(F03-AC167)。取得中は `aria-busy` と読み上げ用の「読み込み中」(`.visually-hidden`)を出す。最近のスライドも同じ作りである。カードの高さは、題名を 2 行ぶん(48px)、日付の行を 1 行(はみ出しは省略)に揃えてあるので、題名の長さで変わらない。
 
-ログイン状態は、静的な HTML にはわからない。そこで Worker が `/` を返すとき、セッションの cookie(`__Host-slide_owner`)が付いていれば、本文の `data-member="no"` を `data-member="yes"` に置き換える(`markViewer`、`src/site/home-viewer.ts`)。この印のためには cookie の中身を確かめず、D1 も読まない(古い cookie なら、`/drop.js` が `/api/session` の答えで印を `no` に直すので、ドロップ枠が 1 度だけ動く。「フォロー」のタブは場所を保ったまま、ログインを促す文を出す。cookie のある人への本文には `Cache-Control: private, no-cache` を付ける。bfcache から戻ったときの印は直さない)。印は、ドロップ枠の大きさにだけ使う。タブはログインの有無によらず同じで、ログインしていない人の「フォロー」のタブには、ログインを促す文が出る。cookie のある人へは、ETag と 304 を使わない(どのページにも付く `Vary: Cookie` と合わせて)。ブラウザは、前に未ログインで得た本文を、ログイン後に再利用しない。ブラウザに形を覚えさせる `localStorage`(`slide:home`)は、使わなくなったので、なくした。以前あった、コミュニティの新着の場所を取るかの印(`data-communities`)は、タブにしたのでなくした。
+ログイン状態は、静的な HTML にはわからない。そこで Worker が `/` を返すとき、セッションの cookie(`__Host-slide_owner`)が付いていれば、本文の `data-member="no"` を `data-member="yes"` に置き換える(`markViewer`、`src/site/home-viewer.ts`)。この印のためには cookie の中身を確かめず、D1 も読まない(古い cookie なら、`DropZone` が `/api/session` の答えで印を `no` に直すので、ドロップ枠が 1 度だけ動く。「フォロー」のタブは場所を保ったまま、ログインを促す文を出す。cookie のある人への本文には `Cache-Control: private, no-cache` を付ける。bfcache から戻ったときの印は直さない)。印は、ドロップ枠の大きさにだけ使う。タブはログインの有無によらず同じで、ログインしていない人の「フォロー」のタブには、ログインを促す文が出る。cookie のある人へは、ETag と 304 を使わない(どのページにも付く `Vary: Cookie` と合わせて)。ブラウザは、前に未ログインで得た本文を、ログイン後に再利用しない。ブラウザに形を覚えさせる `localStorage`(`slide:home`)は、使わなくなったので、なくした。以前あった、コミュニティの新着の場所を取るかの印(`data-communities`)は、タブにしたのでなくした。
 
 ## 保存するもの
 
@@ -110,9 +110,9 @@ viewer は、追加・解除のどちらも `handle` と `slide` を URL エン�
 
 ログインしていない読者に、フォロー、viewer の「この作者をミュート」と「通報する」を見せる(F21-AC42〜F21-AC50、F03-AC90・F03-AC91)。押すと、その操作でログインするとできることを伝えるモーダルを開く。
 
-- サーバーが、`FollowState` と `ViewerAuthorState` の `signed-out` で markup を出し分ける(`profileReader`、`peopleReaderOf`、`deckControls`)。ログインしている人のページには、リンクもモーダルの `<template>` も入らない。ログインしていない人の応答は、これまでどおり、見る人によらず同じである。
-- 見せる操作は、`data-login-prompt="follow|mute|report"` を持つリンクである。`href` は、これまでの確認のページ(`/follows/new`、`/mutes/new`、`/reports/new`)で、script が動かないときは 401 のログインの案内が開く。押しても `POST` は送らない。
-- 文言と、ログインのリンク(`/login?to=<いまの画面>`)は、`src/site/login-prompt.ts` が、ページに不活性な `<template data-login-prompt-for>` として 1 つずつ置く。`to` は、`returnToShare` が受ける共有 URL の path だけ(プロフィール、一覧、スライド)。
-- `/share.js` が、document の 1 つの listener で、リンクを押したときにテンプレートの写しを `body` に置く。開いている間は、ほかの要素を `inert` にし、`body` のスクロールを止め、焦点をモーダルの中へ移す。Esc、「閉じる」、背景の押下で閉じ、焦点を押した要素(「⋯」の中のリンクなら、その button)へ戻す。Tab は、モーダルの中で循環する。修飾キー付きの押下は、リンクをそのまま開く。
+- サーバーが `FollowState` と `ViewerAuthorState` の `signed-out` に応じて、対象を示す通常リンクと用途ごとに 1 つの `<dialog>` を描画する。トップは利用者共通のシェル内に人物・コミュニティの案内を持ち、カルーセルで読者に応じたボタンを表示する。
+- `data-login-prompt="follow|follow-community|mute|report"` のリンクは JavaScript が動かない場合や修飾キー付きの押下でも、元の確認画面に移動できる。案内の表示では `POST` を送らない。
+- `LoginPrompt` は現在の `main` 内の対象リンクを受け持ち、`showModal()` で案内を開く。ログイン先には押した時点の viewer のページ番号、一覧では元のタブを渡す。文言は `src/site/login-prompt-text.ts` にある。
+- ダイアログの表示中は背景をスクロールできず、Tab の焦点は 2 つの操作の間を巡る。Esc・閉じる・背景だけの押下で閉じ、元のリンクかメニューの見出しに焦点を戻す。ページ離脱時はリスナーを解除する。配信済みの旧 HTML の `<template>` 用の処理は `/share.js` に残す。
 - モーダルは同じページの DOM で、外部の script や frame を足さない。CSP は変えない。
 - ログインのあとは、元の画面へ戻るだけで、操作の続きはしない。

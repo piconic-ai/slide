@@ -61,7 +61,7 @@ const aliceBlocksBob = () =>
   })
 
 const viewerMenu = (html: string) =>
-  /<details class="action-menu more-menu" data-menu>([\s\S]*?)<\/details>/.exec(
+  /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
     html,
   )?.[1] ?? ''
 
