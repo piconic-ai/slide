@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { profilePictures } from '../db/schema'
+import { gravatarKeys } from './gravatar-store'
 
 /** Where an author's uploaded picture lives in R2. */
 export const pictureKey = (userId: string) => `avatars/${userId}`
@@ -111,7 +112,7 @@ export const readSmallPictureObject = (bucket: R2Bucket, userId: string) =>
 
 /**
  * Erases everything R2 holds for a person's face: the picture they uploaded,
- * its small copy and the Gravatar picture kept for them (F28-AC52).
+ * its small copy and the Gravatar pictures kept for them (F28-AC52).
  */
 export const deleteFaces = (bucket: R2Bucket, userId: string) =>
-  bucket.delete([...pictureKeys(userId), `gravatar/${userId}`])
+  bucket.delete([...pictureKeys(userId), ...gravatarKeys(userId)])

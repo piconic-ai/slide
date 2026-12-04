@@ -14,6 +14,7 @@ import {
   type CachedGravatar,
 } from './gravatar-store'
 import { serveFacePicture } from './face-picture-store'
+import { faceSizeOf, type FaceSize } from './face-size'
 import { servedPictureType } from './picture-policy'
 import { markGravatarAsked, readEmail, readFaceFacts } from './store'
 
@@ -58,19 +59,22 @@ const fromKept = (kept: CachedGravatar): Served | null =>
     : null
 
 /**
- * The person's Gravatar picture, or null where there is none. An answer kept
- * within its time is used as it is. Otherwise Gravatar is asked, with the
- * hash of the address and nothing else, and what it said is kept, with the
- * time it was asked noted in D1 for the picture's address. When it cannot be
- * reached, a picture kept earlier is used rather than none.
+ * The person's Gravatar picture at the size asked for, or null where there
+ * is none. An answer kept within its time is used as it is. Otherwise
+ * Gravatar is asked for both sizes at once, with the hash of the address
+ * and nothing else, and what it said is kept, with the time it was asked
+ * noted in D1 for the picture's address: one time for both copies, so the
+ * version in the address names either. When it cannot be reached, a picture
+ * kept earlier is used rather than none.
  */
 async function gravatarFace(
   env: Env,
   userId: string,
   notedAt: number | null,
+  size: FaceSize,
 ): Promise<Served | null> {
   const now = Math.floor(Date.now() / 1000)
-  const kept = await readCachedGravatar(env.UPLOADS, userId)
+  const kept = await readCachedGravatar(env.UPLOADS, userId, size)
   if (kept && isFresh(kept.kept, now)) {
     // A time D1 missed (an answer kept before it noted times) is noted now.
     if (kept.kept.at !== notedAt)
@@ -79,10 +83,17 @@ async function gravatarFace(
   }
   const email = await readEmail(env.DB, userId)
   if (!email) return null
-  const answer = await fetchGravatar(await gravatarHash(email))
-  if (answer.kind === 'unreachable') return kept ? fromKept(kept) : null
-  await keepGravatar(env.UPLOADS, userId, answer, now)
+  const hash = await gravatarHash(email)
+  const [large, small] = await Promise.all([
+    fetchGravatar(hash, fetch, 'large'),
+    fetchGravatar(hash, fetch, 'small'),
+  ])
+  if (large.kind === 'unreachable' || small.kind === 'unreachable')
+    return kept ? fromKept(kept) : null
+  await keepGravatar(env.UPLOADS, userId, large, now, 'large')
+  await keepGravatar(env.UPLOADS, userId, small, now, 'small')
   await markGravatarAsked(env.DB, userId, now)
+  const answer = size === 'small' ? small : large
   return answer.kind === 'image'
     ? {
         body: answer.bytes as BodyInit,
@@ -113,8 +124,9 @@ async function uploadedFace(
   pictures: ReturnType<typeof cachedPictures>,
   userId: string,
   at: number,
+  size: FaceSize,
 ): Promise<Served | null> {
-  const internal = new Request(facePictureUrl(userId, at))
+  const internal = new Request(facePictureUrl(userId, at, size))
   const stored = await (pictures
     ? pictures.fetch(internal)
     : serveFacePicture(env.UPLOADS, internal))
@@ -142,13 +154,16 @@ async function servedFace(
   pictures: ReturnType<typeof cachedPictures>,
   userId: string,
   facts: FaceFacts,
+  size: FaceSize,
 ): Promise<Served | null> {
   const uploaded =
     facts.uploadedAt === null
       ? null
-      : await uploadedFace(env, pictures, userId, facts.uploadedAt)
+      : await uploadedFace(env, pictures, userId, facts.uploadedAt, size)
   if (uploaded) return uploaded
-  return facts.useGravatar ? gravatarFace(env, userId, facts.gravatarAt) : null
+  return facts.useGravatar
+    ? gravatarFace(env, userId, facts.gravatarAt, size)
+    : null
 }
 
 /**
@@ -158,13 +173,22 @@ async function servedFace(
  * service's own; the address it was made from is never in the path, the
  * answer or the headers. The `v` in the address is the face's version
  * (`facePath`); only a picture asked for under its own version is kept long.
+ * `s=96` asks for the small copy (`smallFacePath`): the 96 by 96 copy of an
+ * upload, or the picture itself where the upload has none, and Gravatar's
+ * picture at 96.
  */
 faceRoutes.get('/avatars/:userId', async (c) => {
   const userId = c.req.param('userId')
   if (!isUserId(userId)) return noPicture()
   const facts = await readFaceFacts(c.env.DB, userId)
   const served = facts
-    ? await servedFace(c.env, cachedPictures(c), userId, facts)
+    ? await servedFace(
+        c.env,
+        cachedPictures(c),
+        userId,
+        facts,
+        faceSizeOf(c.req.query('s')),
+      )
     : null
   if (!served) return noPicture()
   return new Response(served.body, {

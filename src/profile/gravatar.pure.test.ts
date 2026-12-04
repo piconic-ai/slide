@@ -28,6 +28,12 @@ describe('F28-AC48: the hash Gravatar knows an address by', () => {
       'https://gravatar.com/avatar/abc?s=256&d=404',
     )
   })
+  test('F28-AC125: Given a hash, When the address of the small copy is built, Then it asks Gravatar for a 96 pixel picture', () => {
+    expect(gravatarUrl('abc', 'small')).toBe(
+      'https://gravatar.com/avatar/abc?s=96&d=404',
+    )
+    expect(gravatarUrl('abc', 'large')).toBe(gravatarUrl('abc'))
+  })
 })
 
 describe('F28-AC50: how long an answer is kept', () => {

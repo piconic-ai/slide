@@ -1,5 +1,11 @@
-/** How big a picture to ask Gravatar for, in pixels (twice the largest shown). */
-export const GRAVATAR_SIDE = 256
+import type { FaceSize } from './face-size'
+import { PICTURE_SIDE, PICTURE_SMALL_SIDE } from './picture-policy'
+
+/** How big a picture to ask Gravatar for, in pixels, as uploads are kept. */
+export const GRAVATAR_SIDES: Readonly<Record<FaceSize, number>> = {
+  large: PICTURE_SIDE,
+  small: PICTURE_SMALL_SIDE,
+}
 
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (byte) =>
@@ -19,11 +25,12 @@ export async function gravatarHash(email: string): Promise<string> {
 }
 
 /**
- * Where Gravatar's picture for a hash is. `d=404` makes Gravatar answer 404
- * where the address has none, instead of drawing a stand-in of its own.
+ * Where Gravatar's picture for a hash is, at the size of one copy of a face.
+ * `d=404` makes Gravatar answer 404 where the address has none, instead of
+ * drawing a stand-in of its own.
  */
-export const gravatarUrl = (hash: string) =>
-  `https://gravatar.com/avatar/${hash}?s=${GRAVATAR_SIDE}&d=404`
+export const gravatarUrl = (hash: string, size: FaceSize = 'large') =>
+  `https://gravatar.com/avatar/${hash}?s=${GRAVATAR_SIDES[size]}&d=404`
 
 /** How long an answer from Gravatar is kept, in seconds. */
 export const GRAVATAR_KEEP_SECONDS = {

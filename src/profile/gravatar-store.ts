@@ -1,7 +1,16 @@
 import type { GravatarAnswer } from './gravatar-client'
+import type { FaceSize } from './face-size'
 import type { KeptGravatar } from './gravatar'
 
-const keyOf = (userId: string) => `gravatar/${userId}`
+/** Where the answer for one copy of a person's face is kept in R2. */
+const keyOf = (userId: string, size: FaceSize) =>
+  size === 'small' ? `gravatar-small/${userId}` : `gravatar/${userId}`
+
+/** Every object Gravatar's answers for a person are kept in. */
+export const gravatarKeys = (userId: string) => [
+  keyOf(userId, 'large'),
+  keyOf(userId, 'small'),
+]
 
 /** An answer kept earlier: what it said, when, and the picture if it had one. */
 export type CachedGravatar = Readonly<{
@@ -10,12 +19,16 @@ export type CachedGravatar = Readonly<{
   picture: Readonly<{ body: ReadableStream; contentType: string }> | null
 }>
 
-/** The answer kept for a person, fresh or not; null when none is kept. */
+/**
+ * The answer kept for one copy of a person's face, fresh or not; null when
+ * none is kept.
+ */
 export async function readCachedGravatar(
   bucket: R2Bucket,
   userId: string,
+  size: FaceSize = 'large',
 ): Promise<CachedGravatar | null> {
-  const object = await bucket.get(keyOf(userId))
+  const object = await bucket.get(keyOf(userId, size))
   if (!object) return null
   const at = Number(object.customMetadata?.at)
   if (!Number.isInteger(at)) return null
@@ -39,15 +52,22 @@ export async function keepGravatar(
   userId: string,
   answer: GravatarAnswer,
   now: number,
+  size: FaceSize = 'large',
 ): Promise<void> {
   if (answer.kind === 'unreachable') return
-  await bucket.put(keyOf(userId), answer.kind === 'image' ? answer.bytes : '', {
-    httpMetadata:
-      answer.kind === 'image' ? { contentType: answer.contentType } : undefined,
-    customMetadata: { kind: answer.kind, at: String(now) },
-  })
+  await bucket.put(
+    keyOf(userId, size),
+    answer.kind === 'image' ? answer.bytes : '',
+    {
+      httpMetadata:
+        answer.kind === 'image'
+          ? { contentType: answer.contentType }
+          : undefined,
+      customMetadata: { kind: answer.kind, at: String(now) },
+    },
+  )
 }
 
 /** Forgets what was kept for a person (when they leave or turn Gravatar off). */
 export const forgetGravatar = (bucket: R2Bucket, userId: string) =>
-  bucket.delete(keyOf(userId))
+  bucket.delete(gravatarKeys(userId))

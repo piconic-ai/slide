@@ -1,0 +1,23 @@
+import { PICTURE_SIDE, PICTURE_SMALL_SIDE } from './picture-policy'
+
+/**
+ * Which copy of a face is asked for: the picture as kept (256 by 256), or
+ * the small copy (96 by 96) for the places that show a face small.
+ */
+export type FaceSize = 'large' | 'small'
+
+/** The size a request asks for with `s`: small for `s=96`, else large. */
+export const faceSizeOf = (asked: string | undefined): FaceSize =>
+  asked === String(PICTURE_SMALL_SIDE) ? 'small' : 'large'
+
+/** The address of the small copy of the face a `facePath` address serves. */
+export const smallFacePath = (path: string) =>
+  `${path}${path.includes('?') ? '&' : '?'}s=${PICTURE_SMALL_SIDE}`
+
+/**
+ * Both copies of a face, for `srcset`: the browser loads the small one
+ * wherever the size the face is shown at, times the screen's density, is
+ * within it, and the large one elsewhere.
+ */
+export const faceSrcset = (path: string) =>
+  `${smallFacePath(path)} ${PICTURE_SMALL_SIDE}w, ${path} ${PICTURE_SIDE}w`

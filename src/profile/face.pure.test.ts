@@ -185,6 +185,7 @@ describe('F28-AC49: the internal URL of an uploaded picture', () => {
     expect(parseFacePictureUrl(facePictureUrl('u1', 1730000000123))).toEqual({
       userId: 'u1',
       uploadedAt: 1730000000123,
+      size: 'large',
     })
   })
 
@@ -192,11 +193,22 @@ describe('F28-AC49: the internal URL of an uploaded picture', () => {
     expect(parseFacePictureUrl(facePictureUrl('u1', 0))).toEqual({
       userId: 'u1',
       uploadedAt: 0,
+      size: 'large',
     })
   })
 
   test('Given two uploads of one person, When their URLs are built, Then the keys differ', () => {
     expect(facePictureUrl('u1', 1)).not.toBe(facePictureUrl('u1', 2))
+  })
+
+  test('F28-AC123: Given the small copy of an upload, When its URL is built and read back, Then it names the same person and time, and the small copy, under a key of its own', () => {
+    expect(parseFacePictureUrl(facePictureUrl('u1', 7, 'small'))).toEqual({
+      userId: 'u1',
+      uploadedAt: 7,
+      size: 'small',
+    })
+    expect(facePictureUrl('u1', 7, 'small')).not.toBe(facePictureUrl('u1', 7))
+    expect(facePictureUrl('u1', 7)).toBe(facePictureUrl('u1', 7, 'large'))
   })
 
   test.each([
@@ -206,6 +218,10 @@ describe('F28-AC49: the internal URL of an uploaded picture', () => {
     [
       'an extra part',
       `https://face-pictures.internal/${FACE_CACHE_REVISION}/u1/5/x`,
+    ],
+    [
+      'a part after the small copy',
+      `https://face-pictures.internal/${FACE_CACHE_REVISION}/u1/5/small/x`,
     ],
     [
       'a time with a sign',

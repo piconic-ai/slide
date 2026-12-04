@@ -40,6 +40,16 @@ const hasPicture = () =>
     async () =>
       new Response(PICTURE, { headers: { 'Content-Type': 'image/png' } }),
   )
+/**
+ * How many times Gravatar was asked: each time for the picture at 256 and
+ * at 96 together, so both copies are kept under one time.
+ */
+const asks = () => {
+  const urls = gravatar.mock.calls.map(([url]) => url)
+  const large = urls.filter((url) => url.includes('s=256&')).length
+  expect(urls.filter((url) => url.includes('s=96&'))).toHaveLength(large)
+  return large
+}
 const hasNone = () =>
   gravatar.mockImplementation(async () => new Response('', { status: 404 }))
 
@@ -56,7 +66,7 @@ beforeEach(async () => {
   await db
     .update(profiles)
     .set({ use_gravatar: 1, name: 'Owner', gravatar_at: null })
-  for (const prefix of ['avatars/', 'gravatar/']) {
+  for (const prefix of ['avatars/', 'gravatar/', 'gravatar-small/']) {
     const listed = await platform.env.UPLOADS.list({ prefix })
     await platform.env.UPLOADS.delete(listed.objects.map(({ key }) => key))
   }
@@ -114,7 +124,7 @@ test('F28-AC46: Given an uploaded picture that is then removed, When the face is
   const back = await face()
   expect(back.headers.get('content-type')).toBe('image/png')
   expect(new Uint8Array(await back.arrayBuffer())).toEqual(PICTURE)
-  expect(gravatar).toHaveBeenCalledTimes(1)
+  expect(asks()).toBe(1)
   // Without a Gravatar picture, the face is none and the page draws the initial.
   for (const prefix of ['gravatar/']) {
     const listed = await platform.env.UPLOADS.list({ prefix })
@@ -280,13 +290,13 @@ test('D-33: Given a Gravatar answer, When the face is asked for twice, Then Grav
   hasPicture()
   await face()
   await face()
-  expect(gravatar).toHaveBeenCalledTimes(1)
+  expect(asks()).toBe(1)
   await platform.env.UPLOADS.delete(`gravatar/${OWNER_ID}`)
   gravatar.mockClear()
   hasNone()
   await face()
   await face()
-  expect(gravatar).toHaveBeenCalledTimes(1)
+  expect(asks()).toBe(1)
   await platform.env.UPLOADS.put(`gravatar/${OWNER_ID}`, '', {
     customMetadata: {
       kind: 'none',
@@ -298,7 +308,7 @@ test('D-33: Given a Gravatar answer, When the face is asked for twice, Then Grav
   gravatar.mockClear()
   hasPicture()
   expect((await face()).status).toBe(200)
-  expect(gravatar).toHaveBeenCalledTimes(1)
+  expect(asks()).toBe(1)
 })
 
 /** How long an answer may be kept without asking again, in seconds. */
@@ -331,7 +341,7 @@ test('F28-AC101: Given a Gravatar picture, When it is first asked for, asked for
   const kept = await get(asked)
   expect(keptSeconds(kept)).toBeGreaterThan(GRAVATAR_KEEP_SECONDS.image - 60)
   expect(keptSeconds(kept)).toBeLessThanOrEqual(GRAVATAR_KEEP_SECONDS.image)
-  expect(gravatar).toHaveBeenCalledTimes(1)
+  expect(asks()).toBe(1)
   // A day passes: the answer and its noted time are set back by a day.
   const dayAgo = Math.floor(Date.now() / 1000) - GRAVATAR_KEEP_SECONDS.image - 5
   await platform.env.UPLOADS.put(`gravatar/${OWNER_ID}`, PICTURE, {
@@ -345,7 +355,7 @@ test('F28-AC101: Given a Gravatar picture, When it is first asked for, asked for
   const again = await get(old)
   expect(again.status).toBe(200)
   expect(again.headers.get('cache-control')).toBe('no-cache')
-  expect(gravatar).toHaveBeenCalledTimes(2)
+  expect(asks()).toBe(2)
   const later = await sessionFace()
   expect(later).not.toBe(old)
   expect(keptSeconds(await get(later))).toBeGreaterThan(
@@ -364,7 +374,7 @@ test('F28-AC101: Given a Gravatar picture, When it is first asked for, asked for
   const back = await sessionFace()
   expect(back).toBe(`/avatars/${OWNER_ID}?v=g`)
   expect((await get(back)).headers.get('cache-control')).toBe('no-cache')
-  expect(gravatar).toHaveBeenCalledTimes(3)
+  expect(asks()).toBe(3)
 })
 
 test('F28-AC101: Given a Gravatar picture kept before its time was noted in D1, When it is asked for, Then the time is noted, and the pages show the address of that picture', async () => {
@@ -406,4 +416,73 @@ test('F28-AC70: Given someone who signed in but has not made an account, When th
   expect(
     await platform.env.UPLOADS.list({ prefix: 'gravatar/before-consent' }),
   ).toMatchObject({ objects: [] })
+})
+
+const SMALL_PICTURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 6])
+/** Gravatar with a picture at each size, told apart by the size asked. */
+const hasPictures = () =>
+  gravatar.mockImplementation(
+    async (url) =>
+      new Response(url.includes('s=96&') ? SMALL_PICTURE : PICTURE, {
+        headers: { 'Content-Type': 'image/png' },
+      }),
+  )
+
+test('F28-AC125: Given a Gravatar picture, When the small address is asked for, Then the picture Gravatar gives at 96 is served, and both sizes are kept under one time', async () => {
+  hasPictures()
+  const small = await get(`/avatars/${OWNER_ID}?v=g&s=96`)
+  expect(small.status).toBe(200)
+  expect(new Uint8Array(await small.arrayBuffer())).toEqual(SMALL_PICTURE)
+  expect(asks()).toBe(1)
+  expect(gravatar.mock.calls.map(([url]) => url).sort()).toEqual([
+    `https://gravatar.com/avatar/${hash}?s=256&d=404`,
+    `https://gravatar.com/avatar/${hash}?s=96&d=404`,
+  ])
+  const large = await platform.env.UPLOADS.get(`gravatar/${OWNER_ID}`)
+  const kept = await platform.env.UPLOADS.get(`gravatar-small/${OWNER_ID}`)
+  expect(kept?.customMetadata?.at).toBe(large?.customMetadata?.at)
+  // Under the version the pages now give, both are kept and Gravatar is
+  // not asked again.
+  const path = await sessionFace()
+  expect(path).toBe(`/avatars/${OWNER_ID}?v=g${large?.customMetadata?.at}`)
+  const again = await get(`${path}&s=96`)
+  expect(new Uint8Array(await again.arrayBuffer())).toEqual(SMALL_PICTURE)
+  expect(keptSeconds(again)).toBeGreaterThan(GRAVATAR_KEEP_SECONDS.image - 60)
+  const whole = await get(path)
+  expect(new Uint8Array(await whole.arrayBuffer())).toEqual(PICTURE)
+  expect(asks()).toBe(1)
+})
+
+test('F28-AC125: Given only the large Gravatar picture was kept (before small copies), When the small address is asked for, Then Gravatar is asked for both again and the small picture is served', async () => {
+  const at = Math.floor(Date.now() / 1000) - 60
+  await platform.env.UPLOADS.put(`gravatar/${OWNER_ID}`, PICTURE, {
+    httpMetadata: { contentType: 'image/png' },
+    customMetadata: { kind: 'image', at: String(at) },
+  })
+  hasPictures()
+  const small = await get(`/avatars/${OWNER_ID}?v=g${at}&s=96`)
+  expect(new Uint8Array(await small.arrayBuffer())).toEqual(SMALL_PICTURE)
+  expect(asks()).toBe(1)
+})
+
+test('F28-AC125 F28-AC50: Given Gravatar answers one size but not the other, When the small address is asked for, Then nothing new is kept and the initial shows', async () => {
+  gravatar.mockImplementation(async (url) =>
+    url.includes('s=96&')
+      ? new Response('', { status: 503 })
+      : new Response(PICTURE, { headers: { 'Content-Type': 'image/png' } }),
+  )
+  expect((await get(`/avatars/${OWNER_ID}?v=g&s=96`)).status).toBe(404)
+  const listed = await platform.env.UPLOADS.list({ prefix: 'gravatar' })
+  expect(listed.objects).toEqual([])
+})
+
+test('F28-AC89: Given both Gravatar sizes kept, When Gravatar is turned off, Then both go', async () => {
+  hasPictures()
+  await get(`/avatars/${OWNER_ID}?v=g&s=96`)
+  await post('/settings/profile', [
+    ['name', 'Owner'],
+    ['gravatar', '0'],
+  ])
+  const listed = await platform.env.UPLOADS.list({ prefix: 'gravatar' })
+  expect(listed.objects).toEqual([])
 })
