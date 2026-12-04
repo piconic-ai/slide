@@ -242,9 +242,15 @@ test('Given a signed-in author with the menu open, When signing out is pressed, 
   // left unanswered, so what it shows is only what this browser kept.
   options.session = 'waits'
   const readAgain = page.waitForEvent('load')
+  const ended = page.waitForResponse(
+    (response) => response.url() === `${TEST_ORIGIN}/auth/logout`,
+  )
   await page.locator(`${ITEMS} button`).click()
   await readAgain
-  expect(redirects).toEqual([{ status: 303, location: '/' }])
+  // The script asks for JSON, so the server ends the session without the
+  // form's redirect, and the page itself is read again.
+  expect((await ended).status()).toBe(204)
+  expect(redirects).toEqual([])
   // It is the top page that was read again, by the script: a form sent as
   // written would have left the browser on the answer of /auth/logout.
   expect(page.url()).toBe(`${TEST_ORIGIN}/`)

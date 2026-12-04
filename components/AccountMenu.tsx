@@ -1,6 +1,7 @@
 'use client'
 import {
   createMemo,
+  createMutation,
   createQuery,
   createSignal,
   http,
@@ -29,12 +30,19 @@ export function AccountMenu(props: { lang: Lang }) {
     () => http.get<unknown>('/api/session', {}, { credentials: 'same-origin' }),
     { initial: null, ttl: 0 },
   )
+  // Asking for JSON makes the server answer 204 instead of the form's 303.
+  const [, endSession] = createMutation(() =>
+    http.post<undefined>('/auth/logout', new URLSearchParams(), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    }),
+  )
   let dispose: (() => void) | undefined
   onMount(() => {
     setLoginHref(accountLoginPath(location.pathname))
     const stopCovers = mountCoverFallbacks(document)
     const stopMenus = mountDisclosureMenus(document, window)
-    const stopSession = mountAccountMenu(window, read, setView)
+    const stopSession = mountAccountMenu(window, read, setView, endSession)
     dispose = () => {
       stopCovers()
       stopMenus()

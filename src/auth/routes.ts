@@ -3,6 +3,7 @@ import { csrf } from 'hono/csrf'
 import { currentOwner } from './owner-middleware'
 import { endOwnerSession, ownerSession } from './owner-session'
 import { endSession } from './sessions-store'
+import { doneOrBack } from '../site/form-response-routes'
 
 const auth = new Hono<{ Bindings: Env }>()
 auth.use('*', async (c, next) => {
@@ -13,7 +14,7 @@ auth.use('*', async (c, next) => {
 
 auth.post('/logout', csrf(), async (c) => {
   await endOwnerSession(c)
-  return c.redirect('/', 303)
+  return doneOrBack(c, '/')
 })
 auth.post('/logout-device', csrf(), async (c) => {
   const session = await ownerSession(c)

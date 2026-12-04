@@ -52,7 +52,7 @@ test('accepts stored sessions before handles and pictures, and validates optiona
 function header(hint?: string) {
   const stored = new Map<string, string>(hint ? [[SESSION_HINT_KEY, hint]] : [])
   const read = Promise.withResolvers<unknown>()
-  const fetch = vi.fn<typeof globalThis.fetch>()
+  const end = vi.fn<() => Promise<unknown>>()
   class Form {
     constructor(readonly action: string) {}
     getAttribute() {
@@ -62,7 +62,6 @@ function header(hint?: string) {
   vi.stubGlobal('HTMLFormElement', Form)
   const host = Object.assign(new EventTarget(), {
     document: new EventTarget(),
-    fetch,
     location: { reload: vi.fn() },
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
@@ -78,6 +77,7 @@ function header(hint?: string) {
     host as unknown as Window,
     () => read.promise,
     show,
+    end,
   )
   function submit(action: string) {
     const submit = new Event('submit', { cancelable: true })
@@ -85,7 +85,7 @@ function header(hint?: string) {
     host.document.dispatchEvent(submit)
     return submit.defaultPrevented
   }
-  return { stored, read, fetch, host, show, dispose, submit, event }
+  return { stored, read, end, host, show, dispose, submit, event }
 }
 test('draws a stored hint immediately, shares the current session with uploads and keeps an unchanged open menu', async () => {
   const h = header(JSON.stringify(member))
@@ -110,38 +110,34 @@ test('on a refused read, keeps the previous account, and offers sign-in after a 
 })
 test('ending a session suppresses duplicate submissions and late reads, then forgets the hint and reloads the page', async () => {
   const h = header(JSON.stringify(member))
-  const logout = Promise.withResolvers<Response>()
-  h.fetch.mockReturnValueOnce(logout.promise)
+  const logout = Promise.withResolvers<unknown>()
+  h.end.mockReturnValueOnce(logout.promise)
   expect(h.submit('/auth/logout')).toBe(true)
   expect(h.submit('/auth/logout')).toBe(true)
-  expect(h.fetch).toHaveBeenCalledTimes(1)
-  expect(h.fetch.mock.calls[0]).toEqual([
-    '/auth/logout',
-    expect.objectContaining({
-      redirect: 'manual',
-      method: 'POST',
-      credentials: 'same-origin',
-    }),
-  ])
+  expect(h.end).toHaveBeenCalledOnce()
   h.read.resolve({ signedIn: true, login: 'previous' })
   await h.host.slideSession
   expect(h.show).toHaveBeenCalledExactlyOnceWith(member)
-  logout.resolve(new Response(null, { status: 200 }))
+  expect(h.stored.has(SESSION_HINT_KEY)).toBe(true)
+  logout.resolve(undefined)
   await logout.promise
+  await Promise.resolve()
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
   expect(h.host.location.reload).toHaveBeenCalledOnce()
   h.dispose()
 })
-test('a failed sign-out keeps the account, disposal ignores pending reads and removes the document handler', async () => {
+test('a failed sign-out keeps the account and can be pressed again, disposal ignores pending reads and removes the document handler', async () => {
   const h = header(JSON.stringify(member))
-  h.fetch
-    .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    .mockRejectedValueOnce(new Error('offline'))
+  h.end
+    .mockRejectedValueOnce(new Error('HTTP 429'))
+    .mockRejectedValueOnce(new TypeError('offline'))
   h.submit('/auth/logout')
+  await Promise.resolve()
   await Promise.resolve()
   h.submit('/auth/logout')
   await Promise.resolve()
-  expect(h.fetch).toHaveBeenCalledTimes(2)
+  await Promise.resolve()
+  expect(h.end).toHaveBeenCalledTimes(2)
   expect(h.host.location.reload).not.toHaveBeenCalled()
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(true)
   expect(h.submit('/account/delete')).toBe(false)
@@ -152,13 +148,26 @@ test('a failed sign-out keeps the account, disposal ignores pending reads and re
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
   expect(h.submit('/auth/logout')).toBe(false)
 })
+test('Given a sign-out that fails, When it settles, Then the account is read again', async () => {
+  const h = header(JSON.stringify(member))
+  h.read.resolve(member)
+  await h.host.slideSession
+  const before = h.host.slideSession
+  h.end.mockRejectedValueOnce(new Error('HTTP 500'))
+  h.submit('/auth/logout')
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(h.host.slideSession).not.toBe(before)
+  expect(await h.host.slideSession).toEqual(member)
+  h.dispose()
+})
 
 test.each(['/auth/logout', '/account/delete'])(
   'Given an upload is waiting for the current reader, when %s starts, then both the previous and the next reader get no stale account',
   async (action) => {
     const h = header(JSON.stringify(member))
     const earlier = h.host.slideSession
-    h.fetch.mockReturnValueOnce(new Promise<Response>(() => {}))
+    h.end.mockReturnValueOnce(new Promise<unknown>(() => {}))
     h.submit(action)
     h.read.resolve(member)
     expect(await earlier).toBeNull()
