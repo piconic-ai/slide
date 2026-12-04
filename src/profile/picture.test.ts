@@ -486,19 +486,22 @@ test('F28-AC46: Given an uploaded picture, When it is removed, Then the row and 
 
 test('F28-AC46: Given no uploaded picture, When settings are opened, Then there is nothing to remove', async () => {
   const page = await (await get('/settings')).text()
-  expect(page).not.toContain('アップロードしたプロフィール画像を外す')
+  expect(page).not.toMatch(/<button\b[^>]*form="picture-remove"/)
 })
 
 test('F28-AC99: Given the settings page as served, When it is read before any script runs, Then the file field is disabled, no button sends the form, and the reason for scripts shows only without them', async () => {
   const page = await (await get('/settings')).text()
-  const field = page.match(/<input\s[^>]*data-picture-upload[^>]*>/)?.[0] ?? ''
+  const field = page.match(/<input\s[^>]*name="picture"[^>]*>/)?.[0] ?? ''
   expect(field).toMatch(/\sdisabled(?:="")?(?=[\s/>])/)
-  expect(field).toContain('data-side="256"')
-  expect(field).toContain('data-max-side="8192"')
+  expect(field).toContain('form="picture-upload"')
+  expect(field).toContain('accept="image/png,image/jpeg,image/webp"')
+  expect(field).toContain(
+    'aria-describedby="profile-picture-note picture-client-error picture-no-script"',
+  )
   expect(page).not.toContain('画像をアップロード')
   expect(page).not.toMatch(/<button[^>]*form="picture-upload"/)
   expect(page).toMatch(
-    /<noscript\s*><p[^>]*id="picture-no-script"[^>]*>\s*スクリプトが動かないため、プロフィール画像を変えられません。/,
+    /<noscript\b[^>]*>\s*<p[^>]*id="picture-no-script"[^>]*>(?:\s|<!--[^>]*-->)*スクリプトが動かないため、プロフィール画像を変えられません。/,
   )
 })
 

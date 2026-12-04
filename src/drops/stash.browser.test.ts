@@ -16,8 +16,7 @@ import {
 } from '../publication/test-support'
 import { dropFiles, expectUploadFailure, openPage } from './test-browser'
 
-// The pages load /drop.js and /drop-core.js from `pnpm build`; CI builds
-// before testing.
+// The browser loads the compiled drop component from the build.
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
 const db = drizzle(database)
@@ -335,6 +334,46 @@ test('F22-AC42: Given the upload after "continue" does not finish, When the page
   await page.context().close()
 })
 
+test('Given an older stashed file and a delayed session, When a visitor drops a new file, Then the new file is the only one shown, kept and received after sign-in', async () => {
+  const first = await pickSignedOut()
+  const context = first.page.context()
+  const answered = Promise.withResolvers<void>()
+  try {
+    const cookie = await signIn(env, 'alice')
+    const visit = await openPage(browser, env, '/', {
+      context,
+      hold: (_method, path) =>
+        path === '/api/session' ? answered.promise : undefined,
+      signIn: async () => cookie,
+    })
+    const newer = {
+      ...talk,
+      name: 'New file.html',
+      text: '<title>New file</title><p>new</p>',
+    }
+    await visit.page
+      .locator(ZONE + ' [role="progressbar"]')
+      .waitFor({ state: 'attached' })
+    await dropFiles(visit.page, ZONE, [newer])
+    expect(await visit.page.locator(ZONE).getAttribute('data-busy')).toBe('')
+    answered.resolve()
+    await expect
+      .poll(() => kept(visit.page), SETTLE)
+      .toMatchObject({ name: newer.name })
+    expect(await visit.page.locator('.drop-file').innerText()).toContain(
+      newer.name,
+    )
+    expect(writes(visit.exchanges)).toEqual([])
+    await continueLink(visit.page).click()
+    await visit.page.waitForURL(TEST_ORIGIN + '/@alice/new-file', SETTLE)
+    expect(await db.$count(decks)).toBe(1)
+    expect(await kept(visit.page)).toBeNull()
+  } finally {
+    answered.resolve()
+    await context.close()
+  }
+})
+
 test('F22-AC9: Given the service has not answered yet who is signed in, When a visitor drops a file, Then nothing about the file is sent: it is kept and the frame asks to sign in', async () => {
   const answered = Promise.withResolvers<void>()
   const { page, exchanges } = await openPage(browser, env, '/', {
@@ -641,3 +680,50 @@ test('Given an author whose session ended while the top page was open, When they
   expect(await kept(page)).toBeNull()
   await page.context().close()
 })
+
+test.each(['expired', 'unrelated sign-in'] as const)(
+  'F22-AC11: cleaning a saved file (%s) preserves a newer selection written while the old record is read',
+  async (reason) => {
+    const first = await pickSignedOut({ controlTime: true })
+    if (reason === 'expired')
+      await first.page.clock.fastForward(25 * 60 * 60 * 1000)
+    const context = first.page.context()
+    await context.addInitScript(() => {
+      const get = IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get = function (key) {
+        const request = get.call(this, key)
+        if (this.name !== 'pending' || key !== 'drop') return request
+        IDBObjectStore.prototype.get = get
+        // Queue another writer at the point when this visit has read the old file.
+        request.addEventListener('success', () => {
+          const write = this.transaction.db.transaction(this.name, 'readwrite')
+          write.objectStore(this.name).put(
+            {
+              file: new File(['<title>New</title>'], 'new.html'),
+              attempt: crypto.randomUUID(),
+              storedAt: Date.now(),
+            },
+            key,
+          )
+          write.oncomplete = () => {
+            document.body.dataset.laterFileSaved = ''
+          }
+        })
+        return request
+      }
+    })
+    const { page, exchanges } =
+      reason === 'expired'
+        ? first
+        : await openPage(browser, env, '/', {
+            context,
+            cookie: await signIn(env, 'alice'),
+          })
+    if (reason === 'expired') await page.reload()
+    await ready(page)
+    await page.locator('body[data-later-file-saved]').waitFor(SETTLE)
+    expect(await kept(page)).toMatchObject({ name: 'new.html' })
+    expect(writes(exchanges)).toEqual([])
+    await page.context().close()
+  },
+)
