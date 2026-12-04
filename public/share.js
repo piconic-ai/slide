@@ -220,48 +220,45 @@ if (account) {
     if (action === '/account/delete') forget()
   })
 }
-// Menus are <details data-menu>: the account menu in the header, and the
-// share and "more" menus under the slides. Each says whether it is open in
-// aria-expanded on its summary. An open one closes on a click outside it and
-// on Escape, which hands the focus back to its summary; opening one closes
-// the others. The toggle event does not bubble, hence the capturing listener,
-// which also covers the header's menu, drawn after this script ran.
-document.addEventListener(
-  'toggle',
-  (event) => {
-    const menu = event.target
-    if (!(menu instanceof HTMLDetailsElement) || !menu.matches('[data-menu]'))
-      return
-    menu.querySelector('summary')?.setAttribute('aria-expanded', menu.open)
-    if (!menu.open) return
-    for (const other of document.querySelectorAll('details[data-menu][open]'))
-      if (other !== menu) other.open = false
-  },
-  true,
-)
-document.addEventListener('click', (event) => {
-  for (const menu of document.querySelectorAll('details[data-menu][open]'))
-    if (!menu.contains(event.target)) menu.open = false
-})
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return
-  for (const menu of document.querySelectorAll('details[data-menu][open]')) {
-    menu.open = false
-    menu.querySelector('summary')?.focus()
-  }
-})
-// A press inside the slides never reaches this page: the frame is another
-// origin's. The window loses focus to the frame instead, which is taken as
-// the press outside that closes an open menu. Losing focus to another window
-// leaves the frame unfocused and the menus as they are. Firefox names the
-// frame as the active element only after the event, hence the next task.
-addEventListener('blur', () => {
-  setTimeout(() => {
-    if (!(document.activeElement instanceof HTMLIFrameElement)) return
+// Previously served documents use this script without the service menu component.
+if (!document.querySelector('[data-service-menus]')) {
+  document.addEventListener(
+    'toggle',
+    (event) => {
+      const menu = event.target
+      if (!(menu instanceof HTMLDetailsElement) || !menu.matches('[data-menu]'))
+        return
+      menu.querySelector('summary')?.setAttribute('aria-expanded', menu.open)
+      if (!menu.open) return
+      for (const other of document.querySelectorAll('details[data-menu][open]'))
+        if (other !== menu) other.open = false
+    },
+    true,
+  )
+  document.addEventListener('click', (event) => {
     for (const menu of document.querySelectorAll('details[data-menu][open]'))
+      if (!menu.contains(event.target)) menu.open = false
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    for (const menu of document.querySelectorAll('details[data-menu][open]')) {
       menu.open = false
-  }, 0)
-})
+      menu.querySelector('summary')?.focus()
+    }
+  })
+  // A press inside the slides never reaches this page: the frame is another
+  // origin's. The window loses focus to the frame instead, which is taken as
+  // the press outside that closes an open menu. Losing focus to another window
+  // leaves the frame unfocused and the menus as they are. Firefox names the
+  // frame as the active element only after the event, hence the next task.
+  addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!(document.activeElement instanceof HTMLIFrameElement)) return
+      for (const menu of document.querySelectorAll('details[data-menu][open]'))
+        menu.open = false
+    }, 0)
+  })
+}
 // What binds to a page's own markup is bound by a function given a root:
 // the document, for a page loaded whole, and again, by the router
 // (/components/assets/router.js), for the markup a move between pages puts

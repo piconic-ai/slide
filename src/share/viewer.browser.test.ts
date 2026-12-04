@@ -1762,6 +1762,53 @@ async function clipboardOf(context: BrowserContext) {
     page.evaluate(() => (window as unknown as { copied?: string }).copied ?? '')
 }
 
+test.each(['ja', 'en'] as const)(
+  'F03-AC12: Given scripts are disabled in %s, opening a native menu exposes its links and expanded state',
+  async (lang) => {
+    await withContext(
+      {
+        locale: lang,
+        javaScriptEnabled: false,
+        viewport: { width: 375, height: 800 },
+      },
+      async (context) => {
+        const page = await context.newPage()
+        await page.goto(`${TEST_ORIGIN}/@owner/talk?lang=${lang}`)
+        for (const name of ['share-menu', 'more-menu']) {
+          const menu = page.locator(`details.${name}`)
+          const summary = menu.locator('summary')
+          await summary.focus()
+          await page.keyboard.press('Enter')
+          expect(await menu.locator('.menu-items').isVisible()).toBe(true)
+          expect(await summary.getAttribute('aria-expanded')).toBeNull()
+        }
+      },
+    )
+  },
+)
+
+test('Given a previously served document without a menu component, its existing menus still dismiss and return focus', async () => {
+  await withContext({ locale: 'ja' }, async (context) => {
+    const page = await context.newPage()
+    await page.route('**/legacy-menu-document', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<script defer src="/share.js"></script><details data-menu><summary>Menu</summary><a href="/help">Help</a></details>',
+      }),
+    )
+    await page.goto(`${TEST_ORIGIN}/legacy-menu-document`)
+    const summary = page.locator('summary')
+    await summary.click()
+    await expect.poll(() => summary.getAttribute('aria-expanded')).toBe('true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => summary.getAttribute('aria-expanded')).toBe('false')
+    expect(
+      await summary.evaluate((node) => node === document.activeElement),
+    ).toBe(true)
+  })
+})
+
 test('F03-AC12: Given the viewer, When the reader presses “share”, Then the menu opens, and pressing it again, pressing outside it, or Escape each close it, by keyboard as well', async () => {
   await withContext({ locale: 'ja-JP' }, async (context) => {
     const page = await context.newPage()
