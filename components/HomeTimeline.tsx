@@ -28,11 +28,12 @@ import {
   timelineSegments,
   timelineInitialQuery,
   initialTimelineReply,
+  carouselPlace,
   type CarouselKind,
 } from '../src/site/home-timeline'
 import { followListStale, followVersioned } from '../src/site/home-follow'
 import { HomeTimelineCard, type TimelineDeck } from './HomeTimelineCard'
-import { HomeCarousel } from './HomeCarousel'
+import { HomeCarouselPlace } from './HomeCarouselPlace'
 
 interface HomeTimelineProps {
   /** The page's language, for the messages and the dates. */
@@ -67,12 +68,6 @@ interface HomeTimelineProps {
 
 /** The placeholders drawn while the first slides are on their way. */
 const PLACES = Array.from({ length: HOME_TIMELINE_FIRST }, (_, index) => index)
-
-/**
- * What a carousel's place shows: its carousel, an empty place of its height
- * while the carousel data is on its way, or nothing.
- */
-type CarouselPlace = 'shown' | 'held' | 'none'
 
 /**
  * The top page's one timeline (F44): the public slides, newest first, in
@@ -169,16 +164,15 @@ export function HomeTimeline(props: HomeTimelineProps) {
   // The slides after those that came with the page: all of "following",
   // and what "show more" added.
   const later = createMemo(() => decks().slice(props.initial?.length ?? 0))
-  const place = (kind: CarouselKind): CarouselPlace => {
-    if (props.scope !== 'all' || props.initial === undefined) return 'none'
-    if (props.discover === undefined)
-      return props.discoverFailed === true ? 'none' : 'held'
-    const cards =
-      kind === 'gatherings'
-        ? (props.discover.gatherings ?? [])
-        : props.discover[kind]
-    return cards.length > 0 ? 'shown' : 'none'
-  }
+  const place = (kind: CarouselKind) =>
+    carouselPlace(
+      kind,
+      {
+        carousels: props.scope === 'all' && props.initial !== undefined,
+        failed: props.discoverFailed === true,
+      },
+      props.discover,
+    )
   const places = createMemo(() => ({
     gatherings: place('gatherings'),
     people: place('people'),
@@ -237,23 +231,13 @@ export function HomeTimeline(props: HomeTimelineProps) {
           </li>
         ))}
         {places().gatherings !== 'none' ? (
-          <li
-            className={
-              places().gatherings === 'held'
-                ? 'timeline-carousel timeline-carousel-gatherings timeline-carousel-held'
-                : 'timeline-carousel timeline-carousel-gatherings'
-            }
-            aria-hidden={places().gatherings === 'held' ? 'true' : undefined}
-          >
-            {places().gatherings === 'shown' ? (
-              <HomeCarousel
-                lang={props.lang}
-                kind="gatherings"
-                discover={props.discover}
-                onFollowChange={props.onFollowChange}
-              />
-            ) : null}
-          </li>
+          <HomeCarouselPlace
+            lang={props.lang}
+            kind="gatherings"
+            place={places().gatherings}
+            discover={props.discover}
+            onFollowChange={props.onFollowChange}
+          />
         ) : null}
         {segments()[1].map((entry) => (
           <li key={entry.deck.href} className="timeline-card">
@@ -265,23 +249,13 @@ export function HomeTimeline(props: HomeTimelineProps) {
           </li>
         ))}
         {places().people !== 'none' ? (
-          <li
-            className={
-              places().people === 'held'
-                ? 'timeline-carousel timeline-carousel-people timeline-carousel-held'
-                : 'timeline-carousel timeline-carousel-people'
-            }
-            aria-hidden={places().people === 'held' ? 'true' : undefined}
-          >
-            {places().people === 'shown' ? (
-              <HomeCarousel
-                lang={props.lang}
-                kind="people"
-                discover={props.discover}
-                onFollowChange={props.onFollowChange}
-              />
-            ) : null}
-          </li>
+          <HomeCarouselPlace
+            lang={props.lang}
+            kind="people"
+            place={places().people}
+            discover={props.discover}
+            onFollowChange={props.onFollowChange}
+          />
         ) : null}
         {segments()[2].map((entry) => (
           <li key={entry.deck.href} className="timeline-card">
@@ -293,23 +267,13 @@ export function HomeTimeline(props: HomeTimelineProps) {
           </li>
         ))}
         {places().communities !== 'none' ? (
-          <li
-            className={
-              places().communities === 'held'
-                ? 'timeline-carousel timeline-carousel-communities timeline-carousel-held'
-                : 'timeline-carousel timeline-carousel-communities'
-            }
-            aria-hidden={places().communities === 'held' ? 'true' : undefined}
-          >
-            {places().communities === 'shown' ? (
-              <HomeCarousel
-                lang={props.lang}
-                kind="communities"
-                discover={props.discover}
-                onFollowChange={props.onFollowChange}
-              />
-            ) : null}
-          </li>
+          <HomeCarouselPlace
+            lang={props.lang}
+            kind="communities"
+            place={places().communities}
+            discover={props.discover}
+            onFollowChange={props.onFollowChange}
+          />
         ) : null}
         {segments()[3].map((entry) => (
           <li key={entry.deck.href} className="timeline-card">
@@ -346,15 +310,14 @@ export function HomeTimeline(props: HomeTimelineProps) {
       {!failed() && message() !== '' ? (
         <div className="home-timeline-note" role="status">
           <p>{message()}</p>
-          {props.scope === 'following' ? (
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => props.onShow?.('all')}
-            >
-              {t.showAll}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="button-secondary"
+            hidden={props.scope !== 'following'}
+            onClick={() => props.onShow?.('all')}
+          >
+            {t.showAll}
+          </button>
         </div>
       ) : null}
       {signedOut() ? (

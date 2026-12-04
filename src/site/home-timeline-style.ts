@@ -130,6 +130,10 @@ export const timelineStyle = html`<style>
   .home-timeline-note p {
     margin: 0;
   }
+  /* The way back to "all" stands only in "following". */
+  .home-timeline-note .button-secondary[hidden] {
+    display: none;
+  }
   /* A carousel stands across both columns between two slides (F44-AC15). */
   .timeline-carousel {
     grid-column: 1 / -1;

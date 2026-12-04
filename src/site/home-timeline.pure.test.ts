@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   HOME_SSR_CARDS,
   HOME_TIMELINE_FIRST,
+  carouselPlace,
   coverLoading,
   timelineItems,
   timelineSegments,
@@ -213,4 +214,34 @@ describe('coverLoading', () => {
       expect(coverLoading(index)).toBe(expected)
     },
   )
+})
+
+describe('carouselPlace', () => {
+  const all = { carousels: true, failed: false }
+  const discover = { gatherings: [], people: ['bob'], communities: [] }
+
+  test('F44-AC36: Given the carousel data on its way, When the place is chosen, Then it is held', () => {
+    expect(carouselPlace('people', all, undefined)).toBe('held')
+  })
+
+  test('F44-AC15, F44-AC23: Given the carousel data, When the place is chosen, Then a carousel with cards shows and one without gives its place up', () => {
+    expect(carouselPlace('people', all, discover)).toBe('shown')
+    expect(carouselPlace('communities', all, discover)).toBe('none')
+    expect(carouselPlace('gatherings', all, discover)).toBe('none')
+    expect(
+      carouselPlace('gatherings', all, { people: [], communities: [] }),
+    ).toBe('none')
+  })
+
+  test('F44-AC16, F44-AC36: Given a timeline without carousels or carousel data that could not be read, When the place is chosen, Then no place is held', () => {
+    expect(
+      carouselPlace('people', { ...all, carousels: false }, undefined),
+    ).toBe('none')
+    expect(carouselPlace('people', { ...all, failed: true }, undefined)).toBe(
+      'none',
+    )
+    expect(
+      carouselPlace('people', { ...all, carousels: false }, discover),
+    ).toBe('none')
+  })
 })

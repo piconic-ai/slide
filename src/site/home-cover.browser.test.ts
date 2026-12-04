@@ -435,6 +435,12 @@ test('F44-AC35: Given one or no public deck and JavaScript disabled, When a read
               .getByText('公開されたスライドは、まだありません。')
               .isVisible(),
           ).toBe(true)
+          // The way back to "all" belongs to "following" only.
+          expect(
+            await page
+              .locator('#home-tab-all-panel .home-timeline-note button')
+              .isVisible(),
+          ).toBe(false)
         }
       } finally {
         await page.close()

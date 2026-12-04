@@ -121,6 +121,34 @@ export const sourceOf = (
   return via.person ? { kind: 'person' } : null
 }
 
+/**
+ * What a carousel's place shows: its carousel, an empty place of its height
+ * while the carousel data is on its way, or nothing.
+ */
+export type CarouselPlace = 'shown' | 'held' | 'none'
+
+/**
+ * The place of a carousel of "all": held from the first HTML until the
+ * carousel data comes (F44-AC36), then its carousel, or nothing when it
+ * has no card to show (F44-AC23) or the data could not be read. Only the
+ * "all" timeline that came with its first slides has carousels.
+ */
+export const carouselPlace = (
+  kind: CarouselKind,
+  timeline: Readonly<{ carousels: boolean; failed: boolean }>,
+  discover:
+    | Readonly<
+        Record<'people' | 'communities', readonly unknown[]> & {
+          gatherings?: readonly unknown[]
+        }
+      >
+    | undefined,
+): CarouselPlace => {
+  if (!timeline.carousels) return 'none'
+  if (discover === undefined) return timeline.failed ? 'none' : 'held'
+  return (discover[kind] ?? []).length > 0 ? 'shown' : 'none'
+}
+
 const EVERY_CAROUSEL: Readonly<Record<CarouselKind, true>> = {
   gatherings: true,
   people: true,
