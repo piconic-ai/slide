@@ -120,6 +120,9 @@ test.each([375, 1280])(
     expect(
       await page.getByRole('option').first().locator('img').getAttribute('src'),
     ).toBe('/avatars/a1?v=u1')
+    const face = page.getByRole('option').first().locator('.person-face')
+    await face.locator('img[hidden]').waitFor({ state: 'attached' })
+    expect((await face.textContent())?.trim()).toBe('春')
     await input.press('ArrowDown')
     await input.press('Enter')
     expect(await page.getByRole('option').count()).toBe(0)
