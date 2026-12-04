@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { faceSizeOf, faceSrcset, smallFacePath } from './face-size'
+import {
+  faceSizeOf,
+  faceSrcset,
+  faceSrcsetOf,
+  smallFacePath,
+} from './face-size'
 
 describe('F28-AC123: the small copy of a face', () => {
   test.each([
@@ -30,4 +35,11 @@ describe('F28-AC123: the small copy of a face', () => {
       '/avatars/u1?v=g9&s=96 96w, /avatars/u1?v=g9 256w',
     )
   })
+})
+
+test('F28-AC123: Given no address, When both copies are listed, Then there is no srcset', () => {
+  expect(faceSrcsetOf(null)).toBeUndefined()
+  expect(faceSrcsetOf(undefined)).toBeUndefined()
+  expect(faceSrcsetOf('')).toBeUndefined()
+  expect(faceSrcsetOf('/avatars/u1?v=n')).toBe(faceSrcset('/avatars/u1?v=n'))
 })

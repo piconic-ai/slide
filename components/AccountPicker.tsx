@@ -1,6 +1,11 @@
 'use client'
 
-import { FACE_SHOWN, faceSizes, faceSrcset } from '../src/profile/face-size'
+import {
+  FACE_SHOWN,
+  faceSizes,
+  faceSrcset,
+  faceSrcsetOf,
+} from '../src/profile/face-size'
 import {
   createMemo,
   createQuery,
@@ -213,7 +218,7 @@ export function AccountPicker(props: AccountPickerProps) {
                 <img
                   data-cover
                   src={chosen()?.avatarUrl ?? undefined}
-                  srcset={faceSrcset(chosen()?.avatarUrl ?? '')}
+                  srcset={faceSrcsetOf(chosen()?.avatarUrl)}
                   sizes={faceSizes(FACE_SHOWN.list)}
                   alt=""
                 />

@@ -22,6 +22,10 @@ export const smallFacePath = (path: string) =>
 export const faceSrcset = (path: string) =>
   `${smallFacePath(path)} ${PICTURE_SMALL_SIDE}w, ${path} ${PICTURE_SIDE}w`
 
+/** `faceSrcset` of an address that may be missing, as a signal gives it. */
+export const faceSrcsetOf = (path: string | null | undefined) =>
+  path ? faceSrcset(path) : undefined
+
 /**
  * The CSS width, in pixels, each place that shows a face small shows it at.
  * With `faceSrcset`, it decides which copy the browser loads there.
