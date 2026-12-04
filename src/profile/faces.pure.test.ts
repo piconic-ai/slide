@@ -25,13 +25,13 @@ const view = (avatarUrl: string | null) => ({
 })
 
 test('F21-AC40: Given a saved picture, When the viewer shows the author, Then an image is drawn over the initial', () => {
-  const page = String(viewerAuthor(view(AVATAR), 'ja'))
+  const page = String(viewerAuthor(view(AVATAR), null))
   expect(page).toContain(`<img`)
   expect(page).toContain(`src="${AVATAR}"`)
 })
 
 test('F21-AC40: Given no picture, When the viewer shows the author, Then the initial shows and no image is drawn', () => {
-  const page = String(viewerAuthor(view(null), 'ja'))
+  const page = String(viewerAuthor(view(null), null))
   expect(page).not.toContain('<img')
   expect(page).toContain('>k</span')
 })

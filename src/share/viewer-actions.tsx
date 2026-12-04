@@ -1,11 +1,10 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
+import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
-import { loginPromptTrigger } from '../site/login-prompt-text'
 
 const text = messages({
   ja: {
@@ -52,42 +51,32 @@ export type ViewerActionsView = Readonly<{
   editPath: string | null
 }>
 
-function muteMenuItem(view: ViewerActionsView, lang: Lang) {
-  if (view.controls === 'none') return ''
+export function viewerMuteLabels(handle: string, lang: Lang) {
   const t = text[lang]
-  const { handle, slide } = view
-  if (view.controls === 'signed-out')
-    return html`<div class="mute-item">
+  return {
+    label: t.mute,
+    status: t.muted,
+    release: t.release,
+    releaseName: t.releaseMute(handle),
+    hint: t.muteEffect,
+  }
+}
+
+export function signedOutMuteLink(handle: string, slide: string, lang: Lang) {
+  const t = text[lang]
+  return (
+    <div class="mute-item">
       <a
-        data-slide-return
-        ${loginPromptTrigger('mute')}
-        href="/mutes/new?${new URLSearchParams({ handle, slide })}"
-        title="${t.muteEffect}"
-        >${t.mute}</a
+        data-slide-return=""
+        data-login-prompt="mute"
+        aria-haspopup="dialog"
+        href={'/mutes/new?' + new URLSearchParams({ handle, slide })}
+        title={t.muteEffect}
       >
-    </div>`
-  const muted = view.controls === 'muted'
-  const muteHref = `/mutes/new?${new URLSearchParams({ handle, slide })}`
-  const releaseHref = '/settings#mutes'
-  const releaseName = t.releaseMute(handle)
-  return html`<div class="mute-item">
-    <span data-mute-status ${muted ? '' : 'hidden'}>${t.muted}</span>
-    <a
-      data-slide-return
-      data-mute-handle="${handle}"
-      data-muted="${String(muted)}"
-      data-mute-href="${muteHref}"
-      data-release-href="${releaseHref}"
-      data-mute-label="${t.mute}"
-      data-mute-effect="${t.muteEffect}"
-      data-release-label="${t.release}"
-      data-release-name="${releaseName}"
-      href="${muted ? releaseHref : muteHref}"
-      title="${muted ? releaseName : t.muteEffect}"
-      aria-label="${muted ? releaseName : t.mute}"
-      >${muted ? t.release : t.mute}</a
-    >
-  </div>`
+        {t.mute}
+      </a>
+    </div>
+  )
 }
 
 /**
@@ -97,27 +86,37 @@ function muteMenuItem(view: ViewerActionsView, lang: Lang) {
 function blockMenuItem(view: ViewerActionsView, lang: Lang) {
   if (view.controls === 'none' || view.controls === 'signed-out') return ''
   const { handle, slide } = view
-  return html`<a
-    data-slide-return
-    href="/blocks/new?${new URLSearchParams({ handle, slide })}"
-    >${text[lang].block}</a
-  >`
+  return (
+    <a
+      data-slide-return=""
+      href={'/blocks/new?' + new URLSearchParams({ handle, slide })}
+    >
+      {text[lang].block}
+    </a>
+  )
 }
 
 /**
  * What a reader rarely needs: reporting the slides, muting or blocking their
  * author.
  */
-const viewerMoreMenu = (view: ViewerActionsView, lang: Lang) =>
+const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) =>
   moreMenu(
     lang,
-    html`<a
-        data-slide-return
-        ${view.controls === 'signed-out' ? loginPromptTrigger('report') : ''}
-        href="/reports/new?slide=${encodeURIComponent(view.slide)}"
-        >${text[lang].report}</a
+    <>
+      <a
+        data-slide-return=""
+        data-login-prompt={
+          view.controls === 'signed-out' ? 'report' : undefined
+        }
+        aria-haspopup={view.controls === 'signed-out' ? 'dialog' : undefined}
+        href={'/reports/new?slide=' + encodeURIComponent(view.slide)}
       >
-      ${muteMenuItem(view, lang)} ${blockMenuItem(view, lang)}`,
+        {text[lang].report}
+      </a>
+      {mute}
+      {blockMenuItem(view, lang)}
+    </>,
   )
 
 /**
@@ -125,7 +124,11 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang) =>
  * then full screen, share, and the rest. Full screen stays hidden where the
  * browser cannot do it.
  */
-export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
+export const viewerActions = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mute: Child,
+) => {
   const t = text[lang]
   return (
     <div class="viewer-actions" role="group" aria-label={t.actions}>
@@ -147,7 +150,7 @@ export const viewerActions = (view: ViewerActionsView, lang: Lang) => {
             embedCode={view.embedCode}
             lang={lang}
           />
-          {viewerMoreMenu(view, lang)}
+          {viewerMoreMenu(view, lang, mute)}
         </>
       )}
     </div>

@@ -86,7 +86,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | 画面 | 枠 | 関数とファイル |
 | --- | --- | --- |
 | viewer | viewer(と埋め込み)の行き来は、ページ全体の移動にする(F03-AC72)。viewer は作者のスライドの枠を持ち、`form-action 'none'` と、1 つの deck の origin だけの `frame-src` という、ほかの画面と違う CSP の下で動く。作者だけが開ける版の viewer(token と launch の form)も同じ読み込みで動くので、router のための経路(特別な header、script からの token の発行)は作らない。`/share.js` の登録は、viewer を全体で読み込んだときに 1 度だけ動く |
-| viewer | 作者と「フォロー」 | `viewerAuthor`(`src/share/viewer-author.ts`) |
+| viewer | 作者と「フォロー」 | `viewerAuthor`(`src/share/viewer-author.tsx`) |
 | viewer | 操作のボタン(全画面、共有、⋯) | `viewerActions`(`src/share/viewer-actions.tsx`) |
 | viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.tsx`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |

@@ -3,7 +3,11 @@ import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
 import { html } from 'hono/html'
-import type { ViewerAuthorState } from '../follows/pages'
+import {
+  signedOutFollowLink,
+  viewerFollowLabels,
+  type ViewerAuthorState,
+} from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
 import { langOf } from '../site/lang'
@@ -11,7 +15,11 @@ import { SERVICE_PAGE_POLICY } from '../site/shell'
 import { embedCodeOf } from '../embed/code'
 import { deckCover } from '../site/deck-card'
 import { oembedUrl } from '../embed/oembed'
-import { viewerActions } from './viewer-actions'
+import {
+  viewerActions,
+  viewerMuteLabels,
+  signedOutMuteLink,
+} from './viewer-actions'
 import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
@@ -20,6 +28,7 @@ import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
+import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
@@ -382,6 +391,34 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
   )
 }
 
+function relationshipControl(
+  kind: 'follow' | 'mute',
+  state: ViewerAuthorState,
+  handle: string,
+  slide: string,
+  lang: Lang,
+) {
+  if (state === 'none') return null
+  if (state === 'signed-out')
+    return kind === 'follow'
+      ? signedOutFollowLink(handle, slide, lang)
+      : signedOutMuteLink(handle, slide, lang)
+  const labels =
+    kind === 'follow'
+      ? viewerFollowLabels(lang)
+      : viewerMuteLabels(handle, lang)
+  return (
+    <ViewerAuthorToggle
+      __instanceId={'ViewerAuthorToggle_' + kind}
+      kind={kind}
+      state={state}
+      handle={handle}
+      slide={slide}
+      {...labels}
+    />
+  )
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -445,10 +482,14 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               editPath,
             },
             lang,
+            relationshipControl('mute', controls, handle, slide, lang),
           )}
         </div>
         <div class="viewer-side" data-viewer-side="">
-          {viewerAuthor({ ...view.author, handle, slide, controls }, lang)}
+          {viewerAuthor(
+            { ...view.author, handle },
+            relationshipControl('follow', controls, handle, slide, lang),
+          )}
           {view.description ? (
             <p class="viewer-description">{view.description}</p>
           ) : (

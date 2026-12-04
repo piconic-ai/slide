@@ -232,7 +232,7 @@ test('F25-AC5: Given a signed-in reader, the author and a visitor, When each ope
     expect(page).not.toContain(action)
   }
   for (const absent of [
-    'data-follow-handle',
+    'data-viewer-relation',
     'data-mute-handle',
     'フォロー',
     '通報',

@@ -1,4 +1,3 @@
-import { html } from 'hono/html'
 import { messages } from './i18n'
 
 /** The actions that ask a reader who is not signed in to sign in first. */
@@ -46,7 +45,3 @@ export const loginPromptText = messages({
     close: 'Close',
   },
 })
-
-/** With scripts disabled the trigger follows its ordinary confirmation link. */
-export const loginPromptTrigger = (kind: LoginPromptKind) =>
-  html`data-login-prompt="${kind}" aria-haspopup="dialog"`
