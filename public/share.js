@@ -601,6 +601,11 @@ addEventListener('message', (event) => {
       main.dataset.earlyPage = String(page)
     return
   }
+  followSlidesPage(main, page)
+})
+// Point what the reader shares, returns to and switches language on at the
+// page the slides reported.
+function followSlidesPage(main, page) {
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
@@ -621,7 +626,7 @@ addEventListener('message', (event) => {
   try {
     history.replaceState(history.state, '', path + location.search)
   } catch {}
-})
+}
 // The requests to move to a page that wait for the slides' answer, by their
 // number: the fallback move of each is cancelled when its answer comes, or
 // when a newer request is made (only the latest is of the reader's interest).
