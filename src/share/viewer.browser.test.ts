@@ -307,6 +307,31 @@ async function fulfill(
   return route.fulfill({ status, headers, body })
 }
 
+/**
+ * The request's headers, with the reader's cookie from the browser's jar when
+ * WebKit's interceptor hides it from a first-party request.
+ */
+async function readerHeaders(
+  request: PlaywrightRequest,
+  url: URL,
+  serving: Serving,
+) {
+  const headers = await forwardedHeaders(request)
+  if (
+    serving.firstPartyReader &&
+    engineName === 'webkit' &&
+    url.origin === TEST_ORIGIN &&
+    !headers.cookie &&
+    !request.frame().parentFrame()
+  ) {
+    const cookies = await request.frame().page().context().cookies(url.href)
+    headers.cookie = cookies
+      .map((cookie) => cookie.name + '=' + cookie.value)
+      .join('; ')
+  }
+  return headers
+}
+
 /** Answers browser requests with the Worker, as Cloudflare would. */
 function serve(observed: Observed, serving: Serving) {
   return async (route: Route) => {
@@ -321,19 +346,7 @@ function serve(observed: Observed, serving: Serving) {
     )
       await serving.viewerScript
     const body = request.postDataBuffer()
-    const headersIn = await forwardedHeaders(request)
-    if (
-      serving.firstPartyReader &&
-      engineName === 'webkit' &&
-      url.origin === TEST_ORIGIN &&
-      !headersIn.cookie &&
-      !request.frame().parentFrame()
-    ) {
-      const cookies = await request.frame().page().context().cookies(url.href)
-      headersIn.cookie = cookies
-        .map((cookie) => cookie.name + '=' + cookie.value)
-        .join('; ')
-    }
+    const headersIn = await readerHeaders(request, url, serving)
     const response = await server.fetch(
       new Request(url, {
         method: request.method(),
@@ -1120,30 +1133,24 @@ async function expectHiddenFollow(page: Page) {
   ).toBe(false)
 }
 
-test(
-  'Given a reader turns to page three, confirming the ordinary block form sends and returns to that page',
-  async () => {
-    await withReaderOnPageThree(
-      '2356',
-      'return-speaker',
-      async (page, slide, observed) => {
-        await page.locator('details.more-menu > summary').click()
-        await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
-        const path = new URL(slide).pathname
-        const form = page.locator('form[action="/blocks"]')
-        expect(await form.locator('input[name="slide"]').inputValue()).toBe(
-          path,
-        )
-        await form.locator('button[type="submit"]').click()
-        await expect
-          .poll(() => observed.confirmationPosts)
-          .toEqual([{ path: '/blocks', status: 303, location: path }])
-        await page.waitForURL(slide)
-      },
-    )
-  },
-  20_000,
-)
+test('Given a reader turns to page three, confirming the ordinary block form sends and returns to that page', async () => {
+  await withReaderOnPageThree(
+    '2356',
+    'return-speaker',
+    async (page, slide, observed) => {
+      await page.locator('details.more-menu > summary').click()
+      await page.locator('a[data-slide-return][href^="/blocks/new"]').click()
+      const path = new URL(slide).pathname
+      const form = page.locator('form[action="/blocks"]')
+      expect(await form.locator('input[name="slide"]').inputValue()).toBe(path)
+      await form.locator('button[type="submit"]').click()
+      await expect
+        .poll(() => observed.confirmationPosts)
+        .toEqual([{ path: '/blocks', status: 303, location: path }])
+      await page.waitForURL(slide)
+    },
+  )
+}, 20_000)
 
 test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 390px, When they mute and unmute in the deck menu, Then focus and the document stay put and they can follow again', async () => {
   await withReaderOnPageThree(INVITED_ID, 'speaker', async (page, slide) => {
