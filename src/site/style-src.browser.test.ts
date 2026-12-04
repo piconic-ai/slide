@@ -170,6 +170,9 @@ test('Given a reader on an author profile, When they switch the tabs and ask to 
   await expect.poll(() => page.url(), SETTLE).toContain('/@owner/followers')
   await page.getByRole('link', { name: /^スライド/ }).click()
   await expect.poll(() => page.url(), SETTLE).toBe(`${TEST_ORIGIN}/@owner`)
+  // The address changes before the router puts in the new body.
+  await page.getByRole('link', { name: 'Talk', exact: true }).waitFor(SETTLE)
+  await page.waitForLoadState('networkidle')
   // A reader who is not signed in is asked to sign in, on the page.
   await page.getByRole('link', { name: 'フォロー', exact: true }).click()
   await expect
