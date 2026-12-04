@@ -37,8 +37,10 @@ export async function readPictureTime(
  * them. Without a small copy, the one before is taken away, so it never
  * stands for the new picture (the large one is served in its place). The
  * objects go first, so a row never names a picture that was not written.
- * When the row then cannot be written, a picture that nobody had before is
- * taken away again, so no object is left that no row names. `now` is in
+ * When the small copy or the row then cannot be written, a picture that
+ * nobody had before is taken away again, so no object is left that no row
+ * names; for someone who had one, the small copy is taken away, so the small
+ * address shows the same picture as the large one. `now` is in
  * milliseconds, the picture's version in its address (`facePath`).
  */
 export async function savePicture(
@@ -58,12 +60,12 @@ export async function savePicture(
     httpMetadata: { contentType: input.contentType },
   })
   const small = smallPictureKey(input.userId)
-  if (input.small)
-    await stores.bucket.put(small, input.small, {
-      httpMetadata: { contentType: input.contentType },
-    })
-  else await stores.bucket.delete(small)
   try {
+    if (input.small)
+      await stores.bucket.put(small, input.small, {
+        httpMetadata: { contentType: input.contentType },
+      })
+    else await stores.bucket.delete(small)
     await drizzle(stores.database)
       .insert(profilePictures)
       .values({ user_id: input.userId, uploaded_at: input.now })
@@ -72,8 +74,12 @@ export async function savePicture(
         set: { uploaded_at: input.now },
       })
   } catch (error) {
-    if (!hadPicture)
-      await stores.bucket.delete(pictureKeys(input.userId)).catch(() => {})
+    // Nobody had a picture: nothing is left. Someone had one: the large
+    // object is already the new picture, so the small copy goes and the
+    // small address serves that picture too, never an older copy beside it.
+    await stores.bucket
+      .delete(hadPicture ? [small] : pictureKeys(input.userId))
+      .catch(() => {})
     throw error
   }
 }

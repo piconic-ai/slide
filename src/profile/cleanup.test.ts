@@ -120,7 +120,7 @@ test('F28-AC88: Given the picture row cannot be written, When a first picture is
   expect(await db.select().from(profilePictures)).toEqual([])
 })
 
-test('F28-AC88: Given an author with a picture, When a replacement cannot be recorded, Then the failure is raised and one object remains', async () => {
+test('F28-AC88: Given an author with a picture, When a replacement cannot be recorded, Then the failure is raised, the picture remains and its small copy goes', async () => {
   await savePicture({ database, bucket }, picture)
   await expect(
     savePicture(
@@ -128,10 +128,9 @@ test('F28-AC88: Given an author with a picture, When a replacement cannot be rec
       { ...picture, bytes: new Uint8Array([4, 5, 6]), now: 9 },
     ),
   ).rejects.toThrow()
-  expect(await keys()).toEqual([
-    `avatars-small/${OWNER_ID}`,
-    `avatars/${OWNER_ID}`,
-  ])
+  // The large object is the new picture; the small copy goes with the old
+  // one, so the small address shows the new picture as well.
+  expect(await keys()).toEqual([`avatars/${OWNER_ID}`])
   expect((await db.select().from(profilePictures))[0]?.uploaded_at).toBe(5)
 })
 
@@ -159,6 +158,38 @@ test('F28-AC88: Given a replaced picture, When it was uploaded twice, Then one o
     `avatars/${OWNER_ID}`,
   ])
   expect(await db.select().from(profilePictures)).toHaveLength(1)
+})
+
+/** An R2 bucket whose writes to the small copies fail. */
+const failingSmallWrites = (real: R2Bucket): R2Bucket =>
+  new Proxy(real, {
+    get(target, property) {
+      if (property !== 'put') return Reflect.get(target, property)
+      return (key: string, ...rest: unknown[]) => {
+        if (key.startsWith('avatars-small/'))
+          return Promise.reject(new Error('bucket unavailable'))
+        return (target.put as (...a: unknown[]) => unknown)(key, ...rest)
+      }
+    },
+  })
+
+test('F28-AC88 F28-AC121: Given the small copy cannot be written, When a first picture is saved, Then no object and no row is left and the failure is raised', async () => {
+  await expect(
+    savePicture({ database, bucket: failingSmallWrites(bucket) }, picture),
+  ).rejects.toThrow('bucket unavailable')
+  expect(await keys()).toEqual([])
+  expect(await db.select().from(profilePictures)).toEqual([])
+})
+
+test('F28-AC88 F28-AC124: Given a picture with a small copy, When the replacement’s small copy cannot be written, Then the old small copy goes, so the small address shows the same picture as the large one', async () => {
+  await savePicture({ database, bucket }, picture)
+  await expect(
+    savePicture(
+      { database, bucket: failingSmallWrites(bucket) },
+      { ...picture, bytes: new Uint8Array([4]), now: 9 },
+    ),
+  ).rejects.toThrow('bucket unavailable')
+  expect(await keys()).toEqual([`avatars/${OWNER_ID}`])
 })
 
 test('F28-AC122: Given a picture with a small copy, When it is replaced by one sent without a small copy, Then the old small copy goes and only the new picture remains', async () => {
