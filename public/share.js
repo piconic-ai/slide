@@ -942,6 +942,7 @@ document.addEventListener('click', (event) => {
   if (event.defaultPrevented || !trigger || !isPlainPress(event)) return
   if (openLoginPrompt(trigger)) event.preventDefault()
 })
+// Already-open documents use this template. New pages own their native dialog.
 // A related link or a link of the article out of the service (data-link-check)
 // shows the whole address it leads to before it is followed (F27-AC53,
 // F26-AC97). The address is the link's href as the page holds it, which the

@@ -656,22 +656,27 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     background: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
-  dialog.login-prompt:not([open]) {
+  dialog.login-prompt:not([open]),
+  dialog.link-check:not([open]) {
     display: none;
   }
-  dialog.login-prompt:modal {
+  dialog.login-prompt:modal,
+  dialog.link-check {
     margin: 0;
     width: 100%;
     height: 100%;
     max-width: none;
     max-height: none;
     border: 0;
+  }
+  dialog.login-prompt:modal {
     color: inherit;
   }
-  dialog.login-prompt::backdrop {
+  dialog.login-prompt::backdrop,
+  dialog.link-check::backdrop {
     background: transparent;
   }
-  body:has(dialog.login-prompt[open]) {
+  body:has(dialog.login-prompt[open], dialog.link-check[open]) {
     overflow: hidden;
   }
   .login-prompt-panel,

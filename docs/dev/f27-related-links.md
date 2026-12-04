@@ -16,7 +16,8 @@
 | `src/links/store.ts` | store | 一覧、追加、外す。上限と持ち主の確認は SQL に含める |
 | `src/decks/links-frame.tsx` | 純粋(HTML の部品) | 1 本の管理の「関連リンク」の枠 |
 | `src/share/viewer-links-frame.tsx` | 純粋(HTML の部品) | viewer の「関連リンク」の節 |
-| `src/share/link-check.ts` | 純粋(HTML の部品) | 押したときに URL を確かめる画面の template と、リンクに付ける印(`data-link-check`)。記事の中のリンクも使う |
+| `components/LinkCheckPrompt.tsx`・`src/share/link-check-client.ts` | ブラウザー | 出典の URL を確認するダイアログ、通常リンクの遷移、取り消し・フォーカスの復帰 |
+| `src/share/link-check.ts` | 純粋(HTML の部品) | リンクに付ける印(`data-link-check`)。記事の中のリンクも使う |
 | `src/decks/routes.ts` | routes | `POST /my/slides/:deck/links`、`POST /my/slides/:deck/links/:link/delete` |
 
 ## 表
@@ -98,9 +99,11 @@ URL のホスト名を、`URL.hostname` のまま出す。国際化ドメイン�
 
 ### 押したときの確認の画面
 
-viewer の関連リンクと、記事の中の外へのリンク(`https:`・`http:`・`mailto:`)には、`data-link-check` と `aria-haspopup="dialog"` を付ける(F27-AC53、F26-AC97)。記事の中の、このサービスと同じ origin のリンク(共有 URL)とページの画像には付けない(F26-AC98)。viewer のページは、関連リンクか記事があるとき、確認の画面の `<template data-link-check-prompt>` を持つ。
+viewer の関連リンクと、記事の中の外へのリンク(`https:`・`http:`・`mailto:`)には、`data-link-check` と `aria-haspopup="dialog"` が付く。回のページと外部資料の配信元にも同じ部品を使う。確認画面の初回 HTML は閉じた `dialog` である。
 
-`/share.js` は、document の 1 つの click の listener で、印の付いたリンクを修飾キーなしで押したときだけ、template を複製して開く。画面には、リンクの `href` 属性(サーバーが整えた URL)をそのまま文字として出し、「開く」は同じ `href` と同じ `rel` を持つふつうのリンクにする。そのため、移り方(同じタブ、referrer、opener)は、確認がないときと同じである(F27-AC55)。フォーカス、Escape、背景を押して閉じること、後ろのページの `inert` とスクロールの停止は、ログインを促す画面と同じ仕組み(`showModal`)を使う(F27-AC54、F27-AC58)。「開く」を押したあとは、移り始めてから次のタスクで閉じる(押した要素をその click の中で外すと、移らなくなるため)。スクリプトが動かないときは、ふつうのリンクとして移る(F27-AC56)。viewer の CSP は変えていない。ブラウザでの動きは `src/share/link-check.browser.test.ts` が、CI で Chromium・Firefox・WebKit の 3 つで確かめる。
+`LinkCheckPrompt` はページ内で修飾キーなしに押されたリンクの `href` 属性を読み、そのまま文字として表示する。「開く」は同じ `href`・`rel`・タブを持つ通常のリンクで、選ぶと移動を始めた次のタスクで閉じる。スクリプトが動かないときや修飾キーがあるときは、元のリンクをブラウザーが開く(F27-AC55、F27-AC56)。
+
+`showModal()` で背景の操作を止め、最初のフォーカスを「キャンセル」に置く。Tab は確認画面内を巡回し、Escape・キャンセル・背景で閉じると起点のリンクに戻る。二重クリックやタップによる意図しない確定を防ぐため、開いた直後の500ms以内に始まったポインター操作は選択として受け付けない(F27-AC54、F27-AC58)。履歴から前の文書を復元したときも閉じ、ページの破棄時にイベント登録を解除する。旧版文書の `template` は既存の `/share.js` で動く。ブラウザーでの確認は `src/share/link-check.browser.test.ts` が担う。
 
 仕様に書かれていない場合は、同じとみなさない側に倒す。同じとみなしすぎると、足したいリンクを断ってしまうが、別のままなら、作者が見て外せる。
 
