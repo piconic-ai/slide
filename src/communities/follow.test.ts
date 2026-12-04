@@ -98,12 +98,17 @@ describe('following a community', () => {
   test('F31-AC1: Given a signed-in reader, When they press "follow" and then "following", Then the community is followed and then let go, in the white pills of a person’s follow button', async () => {
     const before = await flat(await open('/@kanagawapm', bob))
     expect(before).toContain('action="/communities/follows"')
-    expect(before).toMatch(
-      /<button class="button-secondary" type="submit" aria-label="Kanagawa\.pm をフォローする" ?> フォロー <\/button>/,
+    const button = DomUtils.findOne(
+      (el) =>
+        el.name === 'button' &&
+        el.attribs['aria-label'] === 'Kanagawa.pm をフォローする',
+      parseDocument(before).children,
     )
-    expect(before).not.toMatch(
-      /class="button-primary"[^>]*aria-label="Kanagawa\.pm/,
-    )
+    expect(button?.attribs).toMatchObject({
+      type: 'submit',
+      class: 'button-secondary',
+    })
+    expect(button && DomUtils.textContent(button).trim()).toBe('フォロー')
 
     const followed = await follow(bob)
     expect(followed.status).toBe(303)

@@ -41,7 +41,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 | 経路 | 利用者・状態と現行の描画 | 移行単位・確認 |
 | --- | --- | --- |
-| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。フォローやブロックの状態は読者別 | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
+| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。読者別の通常フォローフォームと、共通の details[data-menu] を使うブロックメニュー | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
 | /@作者/following、/@作者/followers | 読者別の人物一覧を JSX で表示。最新の 50 人ずつを通常リンクで改ページ | U11。`src/follows/people-routes.test.ts`、`src/site/narrow.browser.test.ts` |
 | /@作者/citing、/@作者/cited | 公開中の引用ペアを JSX で表示。資料・作者・相手の資料名・引用日、読者別の件数とページ移動 | U11。`src/citations/profile-routes.test.ts`、`src/profile/profile-lists.browser.test.ts` |
 | /@作者/communities | 作者が参加・管理しているコミュニティを JSX で表示。管理者の鍵、最新資料、読者のフォロー操作を共有 CSS で描画 | U11。`src/profile/communities-tab.test.ts`、`src/profile/profile-lists.browser.test.ts` |
