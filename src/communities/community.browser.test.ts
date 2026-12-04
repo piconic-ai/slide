@@ -335,10 +335,18 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
     name: '一覧にない回にスライドを足す',
   })
   expect((await unlisted.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  // The router shows the next page a moment before it changes the address,
+  // so each move is complete only when the address is the new page's.
+  const form = TEST_ORIGIN + '/communities/3/external-talks/new?'
   await unlisted.click()
+  await page.waitForURL((url) => url.href.startsWith(form))
   expect(await page.getByLabel('回の URL').inputValue()).toBe('')
   await page.goBack()
+  await page.waitForURL(TEST_ORIGIN + '/@kanagawapm')
   await gathering.getByRole('link', { name: 'スライドを足す' }).click()
+  await page.waitForURL(
+    (url) => url.href.startsWith(form) && url.searchParams.has('meetingUrl'),
+  )
   const meetingUrl = await page.getByLabel('回の URL').inputValue()
   expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/2/')
   expect(await page.evaluate(overflow)).toBe(0)
