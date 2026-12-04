@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { profilePath, sharePath } from '../share/path'
@@ -12,7 +12,14 @@ import type { CitedDeck } from './store'
 /** The card's note of how many decks cite it, with its dot; empty for none. */
 export const citedNote = (count: number, lang: Lang) => {
   const note = citedCountText(count, lang)
-  return note === null ? '' : html` · <span class="card-cited">${note}</span>`
+  return note === null ? (
+    ''
+  ) : (
+    <>
+      {' · '}
+      <span class="card-cited">{note}</span>
+    </>
+  )
 }
 
 /** A deck on one side of a citation, as its card shows it. */
@@ -61,22 +68,25 @@ export const citationCardGrid = (
   labelledBy: string,
   /** How many cards stand side by side on a wide screen. */
   across: 3 | 4 = 3,
-) =>
-  html`<ul
-    class="${across === 4 ? 'deck-grid deck-grid-4' : 'deck-grid'}"
-    aria-labelledby="${labelledBy}"
+) => (
+  <ul
+    class={across === 4 ? 'deck-grid deck-grid-4' : 'deck-grid'}
+    aria-labelledby={labelledBy}
   >
-    ${cards.map((card) => {
+    {cards.map((card) => {
       const at = new Date(card.publishedAt * 1000)
       return deckCard(
         card,
-        html`<a href="${card.authorHref}">@${card.handle}</a> ·
-          <time datetime="${at.toISOString()}"
-            >${dayFormats[lang].format(at)}</time
-          >${citedNote(card.citedBy, lang)}`,
+        <>
+          <a href={card.authorHref}>@{card.handle}</a>
+          {' · '}
+          <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+          {citedNote(card.citedBy, lang)}
+        </>,
       )
     })}
-  </ul>`
+  </ul>
+)
 
 /**
  * Both sides of a deck's citations as the viewer shows them: the first few

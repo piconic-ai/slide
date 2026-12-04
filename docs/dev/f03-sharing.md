@@ -88,7 +88,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | viewer(と埋め込み)の行き来は、ページ全体の移動にする(F03-AC72)。viewer は作者のスライドの枠を持ち、`form-action 'none'` と、1 つの deck の origin だけの `frame-src` という、ほかの画面と違う CSP の下で動く。作者だけが開ける版の viewer(token と launch の form)も同じ読み込みで動くので、router のための経路(特別な header、script からの token の発行)は作らない。`/share.js` の登録は、viewer を全体で読み込んだときに 1 度だけ動く |
 | viewer | 作者と「フォロー」 | `viewerAuthor`(`src/share/viewer-author.tsx`) |
 | viewer | 操作のボタン(全画面、共有、⋯) | `viewerActions`(`src/share/viewer-actions.tsx`) |
-| viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.ts`) |
+| viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.tsx`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |
 | スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、このスライドが並ぶページ、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
 | スライドの編集 | スライド(お知らせ、版の行 2 行まで、新しい版のドロップ欄) | `slideFrame`(`src/decks/slide-frame.tsx`)。行は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.tsx`)が出す |
@@ -103,7 +103,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | トップ | ドロップ枠 | `HomeDropFrame`(`src/site/home-drop-frame.tsx`) |
 | トップ | 2 つのタブ(F44。[トップを、1 本のタイムラインにする](../features/f44-home-timeline.md)) | `HomeTabs`(`components/HomeTabs.tsx`)。タブの中身は `HomeTimeline`。「すべて」は最初の HTML の先頭 2 件を残し、2 件目の次から `/api/public/slides` で補う。「フォロー」は初めて選んだとき、ログイン済みなら `/api/home/following-slides` を取得し、訪問者ならログインの案内を出す。「すべて」の途中に `HomeCarousel`(`/api/home/discover`)が入る。API は `src/site/home-timeline-routes.ts`、SQL は `home-timeline-store.ts`、位置と出どころの判断は `home-timeline.ts`(純粋)。カードの切り替え(F44-AC27〜AC30)は、表紙の `<button>` と、同じ場所に重ねる `/embed/@handle/slug?t=compact` の `<iframe>`(`src/site/home-flip.ts` が枠の行き先と、枠に入ったものがスライドかを判断し、`flip-frame.ts` が読み込み後の確認、フォーカス、画面の外に出たことの検知(`IntersectionObserver`)を行う)。開くのは同時に 1 枚で、枠は読み込み後に `#deck` を持つとき(公開されていて、枠に入れられたとき)だけ見せる |
 
-枠をまたいで使う部品は、`src/site/` に 1 つずつある。コピーの欄(読み取り専用の入力欄とコピーのボタン)は `copyRow`(`src/site/copy-row.ts`)で、共有 URL、viewer の埋め込みコード、設定の MCP の URL が使う。トップ、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `deckCard`(`src/site/deck-card.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
+viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。トップ、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `deckCard`(`src/site/deck-card.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
 
 スライドの管理の一覧と、スライドの編集の題名・表紙は、作者のスライドを `listOwnDecks`(`src/decks/own-decks-store.ts`)で読む。
 
@@ -187,7 +187,8 @@ iOS Safari・Android Chrome の実機と、本番の Cloudflare 経由での表�
 - ページを伝える script(`src/pages/script.ts` の `pageScript`)は、配信 origin が版のトップの `index.html` を配るときに、inline で差し込む(`src/pages/inject.ts`、[差し込み](#差し込み))。作者は何も書かなくてよい。R2 の object は変えず、置き直さなくても、すでにある版にも効く。
 - 配信 origin は `GET /_preview/pages.js` でも同じ文字列を返す。作者が `<script src="/_preview/pages.js"></script>` を書いた HTML と、以前はアップロードのときに uploader・ブラウザのドロップ・MCP の受け口がこの 1 行を足していた版のためである(いまは足さない。足した 1 行は、作者の CSP に止められると、コンソールに違反を残していた)。差し込んだ script と外のファイルの script は、先に動いたほうが文書に印(`Symbol.for('slide.page-script')` の window のプロパティ)を付け、もう一方は何もしない。差し込む script は `<head>` の先頭近くにあり、外のファイルより先に動くので、差し込めた版では差し込んだほうが働く。差し込めなかった版では、外のファイルのほうが働く(CSP が許すとき)。script は誰にでも同じ内容を返し、`public, max-age=300` を付ける。`_preview/` は作者のファイルに使わせない path である。
 - script は fragment の番号(`#6`)をページ番号として読み(query に `slide` があれば、そちらを先に読む。peitho の viewer は `?slide=6` に書くため。F03-AC174)、変わるたびに `postMessage` で viewer に `{ type: 'slide:page', page }` を送る。fragment がなければ 1 ページ目とする。見出しの名前や別のツールの綴りなど、ページ番号として読めない fragment のときは何も送らない(1 ページ目と決めつけると、読者のアドレスが見ていたページから外れるため)。`#6` は Marp の綴り、`?slide=6` は peitho の綴りである。ツールは History API でも fragment を変え、そのときは event が出ないので、`pushState` と `replaceState` を包んで拾う。送る相手は管理 origin だけで、スライド自身の最上位の文書だけが送る。viewer の script が後から読み込まれると、それより前の知らせは届かないので、viewer は受け取る準備ができたときに `{ type: 'slide:page-request' }` で尋ね、script は表示中のページをもう一度送る。
-- viewer(`public/share.js`)は、本体の枠の、その版の origin からの知らせだけを受け取る。下に小さく並べたほかのスライドの枠からの知らせと、1 から 9999 の整数でない番号は無視する。受け取ると、アドレスバーと、共有メニューの「いま見ているページの URL」と投稿のリンクを `/@handle/slug/6` に合わせる(1 ページ目は番号なし)。読者が共有する URL が、見ていたページを開く。スライド全体の共有 URL(「URL をコピー」)は変えない。
+- `ViewerDeckFrame` は、本体の枠の、その版の origin からの知らせだけを受け取る。下に小さく並べたほかのスライドの枠からの知らせと、1 から 9999 の整数でない番号は無視する。受け取ると、アドレスバーと、共有メニューの「いま見ているページの URL」と投稿のリンクを `/@handle/slug/6` に合わせる(1 ページ目は番号なし)。読者が共有する URL が、見ていたページを開く。スライド全体の共有 URL(「URL をコピー」)は変えない。
+- `ViewerDeckFrame` は表示中の資料の番号を同じ viewer の `data-current-slide` に記録し、共有メニューと確認リンクへ `viewer-page-changed` で知らせる。固定の `/share.js` は、部品の起動より早い通知があれば版の origin・window と番号を照合し、最新の1件を枠に預ける。部品の起動と履歴復帰では現在の枠に番号を問い合わせる。
 - ページ番号はスライドの自己申告で、表示の補助にだけ使う。安全の判定には使わない。
 - ページを伝えない(query の `slide` や fragment がページ番号の形でない、または差し込めなかった)スライドは、これまでと同じに動く。Marp(`@marp-team/marp-cli` 4.5.1)で作ったスライドでは、矢印キーでめくるたびに番号が届くことを手元で確かめた。総ページ数と、Reveal.js のように fragment の形が違うツールには、まだ対応していない。ツールごとの読み替えは、作ると決めた(2026-11-27。reveal.js から作っている。[ツールごとの読み替え](#ツールごとの読み替え))。
 

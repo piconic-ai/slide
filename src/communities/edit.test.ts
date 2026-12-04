@@ -217,6 +217,25 @@ describe('the editing page', () => {
       expect(body).toContain('data-service-stylesheet')
       expect(body).not.toMatch(/<style\b|Kanagawa\.pm|name="description"/)
     }
+    for (const [credential, lang, heading] of [
+      [bob, 'en', 'Slides not found'],
+      ['', 'ja', 'スライドが見つかりません'],
+    ]) {
+      const response = await postForm(
+        `/communities/${ID}/edit?lang=${lang}`,
+        [],
+        credential,
+      )
+      expect(response.status).toBe(404)
+      expect(response.headers.get('Cache-Control')).toContain(
+        'private, no-store',
+      )
+      const page = await response.text()
+      expect(page).toContain(heading)
+      expect(page).toContain('data-service-stylesheet')
+      expect(page).not.toContain('<style')
+      expect(page).not.toContain('community-moderators')
+    }
     expect(await flat(await request('/@kanagawapm', {}, bob))).not.toContain(
       'コミュニティを編集',
     )

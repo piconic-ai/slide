@@ -9,6 +9,25 @@ export const viewerStyle = html`<style>
   .page.viewer {
     padding-top: 24px;
   }
+  .viewer .source-fallback {
+    min-height: clamp(180px, 38vw, 360px);
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
+    padding: 24px;
+    text-align: center;
+    background: var(--muted);
+  }
+  .viewer .source-fallback p {
+    margin: 0;
+    color: var(--muted-foreground);
+  }
+  .viewer .source-fallback .related-link {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
   /* Related links: round links that wrap, one per link. */
   .related-links {
     margin: 32px 0 0;

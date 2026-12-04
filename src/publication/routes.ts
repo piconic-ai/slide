@@ -1,10 +1,9 @@
+import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
 import { currentOwner, requireOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
-import { accountTitles, renderPage, signInPrompt } from '../decks/pages'
-import { langOf } from '../site/lang'
 import { recordPublished } from '../metrics/published-routes'
 import { resolveDeck } from '../decks/store'
 import { readHandle } from '../share/store'
@@ -166,15 +165,7 @@ export const publicationForms = new Hono<{
 publicationForms.post('/:deck/publication', csrf(), async (c) => {
   // A form posted after the owner session ended shows the sign-in page.
   const owner = await currentOwner(c)
-  if (!owner) {
-    const lang = langOf(c)
-    return renderPage(
-      c,
-      accountTitles(lang).signInTitle,
-      signInPrompt(lang),
-      401,
-    )
-  }
+  if (!owner) return privateAccessPage(c, 'sign-in')
   const deck = await resolveDeck(c.env.DB, owner.userId, c.req.param('deck'))
   if (!deck) return c.text('Deck not found', 404)
   const { next, ...fields } = await c.req.parseBody()

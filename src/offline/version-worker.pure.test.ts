@@ -490,7 +490,7 @@ describe('F37-AC17: a file that cannot be kept is told', () => {
         : page('none', {}, 404)
     expect(
       await keepFiles(w.deps, [`${ORIGIN}/`, `${ORIGIN}/favicon.ico`]),
-    ).toEqual({ kept: 1, failed: 0 })
+    ).toEqual({ kept: 1, failed: 0, notFound: 1 })
     expect(w.state.cacheDeleted).toBe(0)
   })
 })
