@@ -8,7 +8,7 @@ import { transformWithEsbuild } from 'vite'
 const inputs = [
   'components/**/!(*.test).tsx',
   'src/**/!(*.test).tsx',
-  'src/site/{page-style,cover-pattern,design-tokens}.ts',
+  'src/site/{page-style,design-tokens}.ts',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
   'src/share/viewer{,-notice}-style.ts',

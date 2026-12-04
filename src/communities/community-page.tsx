@@ -1,4 +1,6 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
+import { ProfileTabs } from '@/components/ProfileTabs'
 import {
   communityExternalCard,
   type ShownExternalTalk,
@@ -27,7 +29,6 @@ import {
   type CommunityRole,
   type CommunityTalk,
 } from './community'
-import { communityStyle } from './community-style'
 import { logoOf } from './logo'
 
 /** The parts of a community's page, each its own tab. */
@@ -79,8 +80,11 @@ export const communityEditPath = (handle: Handle) =>
 export const communityCover = (community: Community, lang: Lang) =>
   coverOf(communityCoverOf(community), text[lang].cover(community.name))
 
-const outside = (href: string, label: string) =>
-  html`<a href="${href}" rel="nofollow noopener noreferrer ugc">${label}</a>`
+const outside = (href: string, label: string) => (
+  <a href={href} rel="nofollow noopener noreferrer ugc">
+    {label}
+  </a>
+)
 
 /** Where the community is elsewhere: its links, then its other links. */
 function places(community: Community, lang: Lang) {
@@ -90,17 +94,21 @@ function places(community: Community, lang: Lang) {
       : outside(link.url, link.host),
   )
   const sites = community.sites.map((site) => outside(site, websiteLabel(site)))
-  return html`<ul class="community-places">
-    <li>@${community.handle}</li>
-    ${[...links, ...sites].map((link) => html`<li>${link}</li>`)}
-  </ul>`
+  return (
+    <ul class="community-places">
+      <li>@{community.handle}</li>
+      {[...links, ...sites].map((link) => (
+        <li>{link}</li>
+      ))}
+    </ul>
+  )
 }
 
 /** What the reader may do, beside the head. */
 export type CommunityReader = Readonly<{
   role: CommunityRole | null
   /** The place of "follow", which the work on following fills. */
-  follow: ReturnType<typeof html> | string
+  follow: Child
 }>
 
 /**
@@ -113,33 +121,31 @@ function communityHead(
   reader: CommunityReader,
   lang: Lang,
 ) {
-  const actions = [
-    reader.role === 'admin'
-      ? html`<a
-          class="button-secondary"
-          href="${communityEditPath(community.handle)}"
-          >${text[lang].edit}</a
-        >`
-      : '',
-    reader.follow,
-  ].filter((action) => action !== '')
-  return html`<div class="profile-head community-head">
-    ${logoOf(community, 96)}
-    <div class="profile-body">
-      <h1>${community.name}</h1>
-      ${
-        community.description
-          ? html`<p class="community-description">${community.description}</p>`
-          : ''
-      }
-      ${places(community, lang)}
+  return (
+    <div class="profile-head community-head">
+      {logoOf(community, 96)}
+      <div class="profile-body">
+        <h1>{community.name}</h1>
+        {community.description && (
+          <p class="community-description">{community.description}</p>
+        )}
+        {places(community, lang)}
+      </div>
+      {(reader.role === 'admin' || reader.follow) && (
+        <div class="profile-action community-actions">
+          {reader.role === 'admin' && (
+            <a
+              class="button-secondary"
+              href={communityEditPath(community.handle)}
+            >
+              {text[lang].edit}
+            </a>
+          )}
+          {reader.follow}
+        </div>
+      )}
     </div>
-    ${
-      actions.length > 0
-        ? html`<div class="profile-action community-actions">${actions}</div>`
-        : ''
-    }
-  </div>`
+  )
 }
 
 /** How many of each a community has, as the reader may see them. */
@@ -152,16 +158,18 @@ function communityTabs(
   lang: Lang,
 ) {
   const t = text[lang]
-  return html`<nav class="profile-tabs" aria-label="${t.tabs}">
-    ${COMMUNITY_TABS.map(
-      (tab) =>
-        html`<a
-          href="${communityTabPath(handle, tab)}"
-          ${tab === current ? html`aria-current="page"` : ''}
-          >${t[tab]} <span class="count">${counts[tab]}</span></a
-        >`,
-    )}
-  </nav>`
+  return (
+    <ProfileTabs __instanceId="ProfileTabs_community" label={t.tabs}>
+      {COMMUNITY_TABS.map((tab) => (
+        <a
+          href={communityTabPath(handle, tab)}
+          aria-current={tab === current ? 'page' : undefined}
+        >
+          {t[tab]} <span class="count">{counts[tab]}</span>
+        </a>
+      ))}
+    </ProfileTabs>
+  )
 }
 
 const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
@@ -175,10 +183,11 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
         ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
         : null,
     },
-    html`<a href="${profilePath(talk.handle)}">@${talk.handle}</a> ·
-      <time datetime="${at.toISOString()}"
-        >${dayFormats[lang].format(at)}</time
-      >`,
+    <>
+      <a href={profilePath(talk.handle)}>@{talk.handle}</a>
+      {' · '}
+      <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+    </>,
   )
 }
 
@@ -210,45 +219,61 @@ function linkRow(
     shown.length +
     event.externalTalkCount -
     event.externalTalks.length
-  return html`<section class="community-event">
-    <div class="community-event-head">
-      <h2><a href="${href}">${name}</a></h2>
-      ${
-        event.addTo &&
-        externalAddLink(event.addTo.communityId, lang, {
-          ...event.addTo,
-          returnTo,
-          appearance: 'text',
-        })
-      }
-    </div>
-    <ul class="deck-grid" aria-label="${t.region(name)}">
-      ${shown.map((talk, index) =>
-        compactDeckCard(
-          {
-            name: talk.title ?? talk.slug,
-            href: sharePath(talk.handle, talk.slug),
-            coverUrl: contentBase
-              ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-              : null,
-            deploymentId: talk.deploymentId,
-            handle: talk.handle,
-            authorHref: profilePath(talk.handle),
-            avatarUrl: talk.avatarUrl,
-          },
-          `community-${meetingIndex}-${index}`,
-          talk.removeLink
-            ? html`<a
-                href="${talkActionPath(talk.removeLink.communityId, talk.removeLink.id, 'remove', returnTo)}"
-                >${lang === 'ja' ? '紐づけを外す' : 'Remove association'}</a
-              >`
-            : '',
-        ),
+  return (
+    <section class="community-event">
+      <div class="community-event-head">
+        <h2>
+          <a href={href}>{name}</a>
+        </h2>
+        {event.addTo &&
+          externalAddLink(event.addTo.communityId, lang, {
+            ...event.addTo,
+            returnTo,
+            appearance: 'text',
+          })}
+      </div>
+      <ul class="deck-grid" aria-label={t.region(name)}>
+        {shown.map((talk, index) =>
+          compactDeckCard(
+            {
+              name: talk.title ?? talk.slug,
+              href: sharePath(talk.handle, talk.slug),
+              coverUrl: contentBase
+                ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+                : null,
+              deploymentId: talk.deploymentId,
+              handle: talk.handle,
+              authorHref: profilePath(talk.handle),
+              avatarUrl: talk.avatarUrl,
+            },
+            `community-${meetingIndex}-${index}`,
+            talk.removeLink ? (
+              <a
+                href={talkActionPath(
+                  talk.removeLink.communityId,
+                  talk.removeLink.id,
+                  'remove',
+                  returnTo,
+                )}
+              >
+                {lang === 'ja' ? '紐づけを外す' : 'Remove association'}
+              </a>
+            ) : (
+              ''
+            ),
+          ),
+        )}
+        {event.externalTalks.map((talk) =>
+          communityExternalCard(talk, lang, returnTo),
+        )}
+      </ul>
+      {more > 0 && (
+        <p class="community-event-more">
+          <a href={href}>{t.more(more)}</a>
+        </p>
       )}
-      ${event.externalTalks.map((talk) => communityExternalCard(talk, lang, returnTo))}
-    </ul>
-    ${more > 0 && html`<p class="community-event-more"><a href="${href}">${t.more(more)}</a></p>`}
-  </section>`
+    </section>
+  )
 }
 
 /** What the open tab of a community's page lists. */
@@ -256,7 +281,7 @@ export type CommunityTabView =
   | Readonly<{ kind: 'links'; links: readonly ShownMeeting[] }>
   | Readonly<{ kind: 'slides'; slides: readonly CommunityTalk[] }>
   /** The followers, which the work on following lists. */
-  | Readonly<{ kind: 'followers'; list: ReturnType<typeof html> | string }>
+  | Readonly<{ kind: 'followers'; list: Child }>
 
 function tabBody(
   view: CommunityTabView,
@@ -268,31 +293,38 @@ function tabBody(
   const t = text[lang]
   switch (view.kind) {
     case 'links':
-      return html`
-        ${
-          view.links.length === 0
-            ? html`<p class="empty">${t.noLinks}</p>`
-            : view.links.map((link, index) =>
-                linkRow(link, index, returnTo, contentBase, lang),
-              )
-        }
-        ${
-          managedCommunityId === null
-            ? ''
-            : html`<p class="community-add-unlisted">
-                <a
-                  href="${externalAddPath(managedCommunityId)}?${new URLSearchParams({ returnTo })}"
-                  >${t.addUnlisted}</a
-                >
-              </p>`
-        }
-      `
+      return (
+        <>
+          {view.links.length === 0 ? (
+            <p class="empty">{t.noLinks}</p>
+          ) : (
+            view.links.map((link, index) =>
+              linkRow(link, index, returnTo, contentBase, lang),
+            )
+          )}
+          {managedCommunityId !== null && (
+            <p class="community-add-unlisted">
+              <a
+                href={
+                  externalAddPath(managedCommunityId) +
+                  '?' +
+                  new URLSearchParams({ returnTo })
+                }
+              >
+                {t.addUnlisted}
+              </a>
+            </p>
+          )}
+        </>
+      )
     case 'slides':
-      return view.slides.length === 0
-        ? html`<p class="empty">${t.noSlides}</p>`
-        : html`<ul class="deck-grid deck-grid-4" aria-label="${t.slides}">
-            ${view.slides.map((talk) => talkCard(talk, contentBase, lang))}
-          </ul>`
+      return view.slides.length === 0 ? (
+        <p class="empty">{t.noSlides}</p>
+      ) : (
+        <ul class="deck-grid deck-grid-4" aria-label={t.slides}>
+          {view.slides.map((talk) => talkCard(talk, contentBase, lang))}
+        </ul>
+      )
     case 'followers':
       return view.list
   }
@@ -315,12 +347,26 @@ export function communityPageBody(
   }>,
   lang: Lang,
 ) {
-  return html`${communityStyle}
+  return (
     <div class="community-page">
-      ${communityCover(input.community, lang)}
-      ${communityHead(input.community, input.reader, lang)}
-      ${communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
-      ${tabBody(input.view, input.reader.role ? input.community.id : null, profilePath(input.community.handle), input.contentBase, lang)}
-      ${input.view.kind === 'links' && input.view.links.some((link) => link.externalTalks.length > 0) ? linkCheckPrompt(lang) : ''}
-    </div>`
+      {communityCover(input.community, lang)}
+      {communityHead(input.community, input.reader, lang)}
+      {communityTabs(
+        input.community.handle,
+        input.counts,
+        input.view.kind,
+        lang,
+      )}
+      {tabBody(
+        input.view,
+        input.reader.role ? input.community.id : null,
+        profilePath(input.community.handle),
+        input.contentBase,
+        lang,
+      )}
+      {input.view.kind === 'links' &&
+        input.view.links.some((link) => link.externalTalks.length > 0) &&
+        linkCheckPrompt(lang)}
+    </div>
+  )
 }

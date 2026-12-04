@@ -33,7 +33,7 @@ test('F24-AC51: Given an event in a community, When the viewer draws its line, T
   const line = flat(
     await viewerEventsFrame([event(1, 'Kanagawa.pm #3', community)], 'ja'),
   )
-  const logo = line.indexOf('class="community-logo community-logo-28"')
+  const logo = line.indexOf('class="community-logo community-logo-28 ')
   const name = line.indexOf(
     '<a class="viewer-event-name" href="/link/connpass.com/event/410601">Kanagawa.pm #3</a>',
   )
@@ -42,7 +42,7 @@ test('F24-AC51: Given an event in a community, When the viewer draws its line, T
   expect([logo, name, presented, home].every((at) => at >= 0)).toBe(true)
   expect(logo < name && name < presented && presented < home).toBe(true)
   // The initial on the community's shade, as the logo has no upload.
-  expect(line).toContain('var(--community-green)')
+  expect(line).toContain('tone-green')
 })
 
 test('F24-AC51: Given a community with an uploaded logo, When the viewer draws its line, Then the uploaded logo shows at 28px', async () => {

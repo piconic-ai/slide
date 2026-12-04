@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { followButton, type FollowState } from '../follows/pages'
 import { peopleListBody } from '../follows/people-pages'
 import type { PeopleReader } from '../follows/people'
@@ -71,12 +71,14 @@ export const communityFollowFrame = (
     back: string
   }>,
   lang: Lang,
-) =>
-  html`${
-    input.state === 'signed-out'
+) => (
+  <>
+    {input.state === 'signed-out'
       ? loginPrompt('follow-community', input.back, lang)
-      : ''
-  }${communityFollowForm(input.state, input, input.back, lang)}`
+      : ''}
+    {communityFollowForm(input.state, input, input.back, lang)}
+  </>
+)
 
 /**
  * The followers tab of a community's page (F31-AC10): its followers as a
@@ -92,12 +94,13 @@ export const communityFollowersFrame = (
     reader: PeopleReader
   }>,
   lang: Lang,
-) =>
-  html`${
-      list.reader.kind === 'signed-out'
-        ? loginPrompt('follow', peoplePath(list.handle, 'followers'), lang)
-        : ''
-    }
+) => (
+  <>
+    {list.reader.kind === 'signed-out'
+      ? loginPrompt('follow', peoplePath(list.handle, 'followers'), lang)
+      : ''}
     <section class="people">
-      ${peopleListBody({ ...list, list: 'followers' }, lang)}
-    </section>`
+      {peopleListBody({ ...list, list: 'followers' }, lang)}
+    </section>
+  </>
+)
