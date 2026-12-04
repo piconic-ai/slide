@@ -675,6 +675,29 @@ test('F28-AC33: Given a signed-in person, When they sign out, Then the session i
   expect((await visit('/auth/owner', cookie)).status).toBe(401)
 })
 
+test('F28-AC33: Given a signed-in person whose header script signs out, When it asks for JSON, Then the session ends with an empty answer instead of the redirect', async () => {
+  const cookie = await signIn(env, 'owner')
+  const out = await server.fetch(
+    new Request(`${TEST_ORIGIN}/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        Origin: TEST_ORIGIN,
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(),
+    }),
+    env,
+  )
+  expect(out.status).toBe(204)
+  expect(out.headers.get('Location')).toBeNull()
+  expect(out.headers.get('Cache-Control')).toBe('no-store')
+  expect(await out.text()).toBe('')
+  expect(await orm.$count(authSession)).toBe(0)
+  expect((await visit('/auth/owner', cookie)).status).toBe(401)
+})
+
 test('Given a tampered or expired session cookie, When a protected page is opened, Then it is refused', async () => {
   const cookie = await signIn(env, 'owner')
   expect((await visit('/auth/owner', `${cookie}x`)).status).toBe(401)

@@ -1,6 +1,12 @@
 'use client'
 
-import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import {
+  createQuery,
+  createSignal,
+  http,
+  onCleanup,
+  onMount,
+} from '@barefootjs/client'
 import type { Child } from '../types'
 import { localSlideUrl } from '../src/communities/local-slide-url'
 
@@ -20,6 +26,13 @@ export function ExternalSlidePreview(props: ExternalSlidePreviewProps) {
   let fields: HTMLElement
   let request: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let lookupUrl = ''
+  // `initial` keeps the query from sending on mount; lookups run only through
+  // the action, after the debounce, for a hosted URL.
+  const [, loadDeck] = createQuery(
+    () => http.get<unknown>(props.endpoint, { url: lookupUrl }),
+    { initial: null },
+  )
 
   const cancel = () => {
     clearTimeout(timer)
@@ -27,12 +40,9 @@ export function ExternalSlidePreview(props: ExternalSlidePreviewProps) {
   }
   const lookup = async (url: string, signal: AbortSignal) => {
     try {
-      const response = await fetch(
-        props.endpoint + '?' + new URLSearchParams({ url }),
-        { signal },
-      )
-      if (!response.ok) return
-      const deck: unknown = await response.json()
+      lookupUrl = url
+      const deck = await loadDeck()
+      // A response for an earlier URL, or after the form is gone, is dropped.
       if (
         !signal.aborted &&
         typeof deck === 'object' &&

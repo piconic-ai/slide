@@ -49,6 +49,7 @@ export function mountAccountMenu(
   host: Host,
   read: () => Promise<unknown>,
   show: (view: SessionView) => void,
+  endSession: () => Promise<unknown>,
 ) {
   let signingOut = false
   let generation = 0
@@ -96,20 +97,14 @@ export function mountAccountMenu(
     })
   }
   refresh()
-  async function signOut(form: HTMLFormElement) {
+  async function signOut() {
     if (signingOut) return
     signingOut = true
     invalidate()
     try {
-      // The form's normal 303 must not be followed by a background fetch.
-      const response = await host.fetch(form.action, {
-        method: 'POST',
-        credentials: 'same-origin',
-        redirect: 'manual',
-        body: new URLSearchParams(),
-      })
-      if (!response.ok && response.type !== 'opaqueredirect')
-        throw new Error('Sign-out refused')
+      // Resolves only after the server has ended the session; a refusal or a
+      // network error rejects.
+      await endSession()
       forget()
       if (!disposed) host.location.reload()
     } catch {
@@ -127,7 +122,7 @@ export function mountAccountMenu(
     }
     if (action === '/auth/logout') {
       event.preventDefault()
-      void signOut(form)
+      void signOut()
     }
   }
   host.document.addEventListener('submit', submit)

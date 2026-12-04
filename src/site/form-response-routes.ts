@@ -30,3 +30,8 @@ export async function afterChange(
   if (!acceptsJson(c)) return c.redirect(back, 303)
   return c.json(await readState(), 200, noStore)
 }
+
+/** A script asking for JSON gets an empty success; a plain form goes back. */
+export function doneOrBack(c: Context, back: string) {
+  return acceptsJson(c) ? c.body(null, 204, noStore) : c.redirect(back, 303)
+}
