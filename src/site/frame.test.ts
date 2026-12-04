@@ -1,4 +1,5 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
+import { href as stylesheet } from '../../dist/service-css.json'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -51,7 +52,7 @@ const PAGES: readonly [name: string, path: string, signedIn: boolean][] = [
 ]
 
 test.each(PAGES)(
-  'F03-AC6: Given %s, When it is opened, Then it has the shared header, one main and the shared footer, in that order',
+  'F03-AC6, F03-AC67: Given %s, When it is opened, Then the shared document links its initial stylesheet and orders its header, main and footer',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -60,6 +61,21 @@ test.each(PAGES)(
       env,
     )
     const page = await response.text()
+    const { children } = parseDocument(page)
+    const sheets = DomUtils.findAll(
+      (el) =>
+        el.name === 'link' &&
+        el.attribs.rel?.split(/\s+/).includes('stylesheet'),
+      children,
+    )
+    expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
+    expect(sheets.map((el) => el.attribs.href)).toEqual([stylesheet])
+    // The static home page omits the optional opening and closing head tags.
+    const beforeBody = page.split(/<body[\s>]/i)[0]
+    expect(beforeBody).toContain(`href="${stylesheet}"`)
+    expect(
+      DomUtils.findAll((el) => el.name === 'style', children),
+    ).toHaveLength(0)
     expect(count(page, /<header class="site-header"/g)).toBe(1)
     expect(count(page, /<main[\s>]/g)).toBe(1)
     expect(count(page, /<\/main>/g)).toBe(1)
