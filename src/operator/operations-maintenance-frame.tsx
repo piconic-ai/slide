@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import { formatJst, reasonLabel } from '../maintenance/maintenance-text'
 import {
   EMPTY_FORM,
@@ -6,7 +6,7 @@ import {
   type NoticeForm,
   type NoticeProblem,
 } from '../maintenance/notice'
-import { MAINTENANCE_REASONS, isReason } from '../maintenance/switch'
+import { MAINTENANCE_REASONS } from '../maintenance/switch'
 import { ENTRANCE_PATH } from '../maintenance/entrance-path'
 import { operatorFrame } from './operator-frame'
 
@@ -90,26 +90,30 @@ const problemFor = (
   view: MaintenanceFrameView,
   field: 'starts_at' | 'ends_at' | 'reason',
 ) =>
-  view.problem !== null && FIELD_OF[view.problem] === field
-    ? html`<p class="notice-danger" id="notice-${field}-problem" role="alert">
-        ${PROBLEM_TEXT[view.problem]}
-      </p>`
-    : ''
+  view.problem !== null && FIELD_OF[view.problem] === field ? (
+    <p class="notice-danger" id={'notice-' + field + '-problem'} role="alert">
+      {PROBLEM_TEXT[view.problem]}
+    </p>
+  ) : (
+    ''
+  )
 
 const current = (view: MaintenanceFrameView) => {
   const notice = view.current
-  if (notice === null) return html`<p>出している予告はありません。</p>`
-  return html`<p>
-      ${formatJst(notice.startsAt, 'ja')} から ${formatJst(notice.endsAt, 'ja')}
-      まで(日本時間)、${reasonLabel(notice.reason, 'ja')}。
-    </p>
-    <p>
-      ${
-        view.shown
+  if (notice === null) return <p>出している予告はありません。</p>
+  return (
+    <>
+      <p>
+        {formatJst(notice.startsAt, 'ja')} から {formatJst(notice.endsAt, 'ja')}
+        まで(日本時間)、{reasonLabel(notice.reason, 'ja')}。
+      </p>
+      <p>
+        {view.shown
           ? '全ページの上に帯が出ています。'
-          : '終了の見込みを過ぎているので、帯は出ていません。'
-      }
-    </p>`
+          : '終了の見込みを過ぎているので、帯は出ていません。'}
+      </p>
+    </>
+  )
 }
 
 const noticeClass = (result: NoticeResult) =>
@@ -121,26 +125,23 @@ const noticeClass = (result: NoticeResult) =>
  * button that takes it away (F38-AC5), and where the steps of switching are
  * (F38-AC8). Times are Japan time.
  */
-export const maintenanceFrame = (
-  view: MaintenanceFrameView,
-): ReturnType<typeof html> =>
+export const maintenanceFrame = (view: MaintenanceFrameView) =>
   operatorFrame(
     { id: 'maintenance', heading: 'メンテナンスの予定' },
-    html`${
-        view.result === null
-          ? ''
-          : html`<p class="${noticeClass(view.result)}" role="status">
-              ${RESULT_TEXT[view.result]}
-            </p>`
-      }
+    <>
+      {view.result !== null && (
+        <p class={noticeClass(view.result)} role="status">
+          {RESULT_TEXT[view.result]}
+        </p>
+      )}
       <h3>いま出している予告</h3>
-      ${current(view)}
+      {current(view)}
       <h3>予告を出す</h3>
       <p>
         予告を出すと、終了の見込みまで、全ページの上に帯が出ます。予定は 1
         つだけ持ち、新しい予定は前の予定を置き換えます。日時は日本時間です。
       </p>
-      <form method="post" action="/operations/maintenance" novalidate>
+      <form method="post" action="/operations/maintenance" noValidate>
         <p>
           <label for="notice-starts-at">開始の見込み</label>
           <input
@@ -149,11 +150,11 @@ export const maintenanceFrame = (
             name="starts_at"
             type="datetime-local"
             required
-            value="${view.form.startsAt}"
+            value={view.form.startsAt}
             aria-describedby="notice-starts_at-problem"
           />
         </p>
-        ${problemFor(view, 'starts_at')}
+        {problemFor(view, 'starts_at')}
         <p>
           <label for="notice-ends-at">終了の見込み</label>
           <input
@@ -162,11 +163,11 @@ export const maintenanceFrame = (
             name="ends_at"
             type="datetime-local"
             required
-            value="${view.form.endsAt}"
+            value={view.form.endsAt}
             aria-describedby="notice-ends_at-problem"
           />
         </p>
-        ${problemFor(view, 'ends_at')}
+        {problemFor(view, 'ends_at')}
         <p>
           <label for="notice-reason">理由の区分</label>
           <select
@@ -176,47 +177,43 @@ export const maintenanceFrame = (
             required
             aria-describedby="notice-reason-problem"
           >
-            <option value="" ${view.form.reason === '' ? 'selected' : ''}>
+            <option value="" selected={view.form.reason === ''}>
               選んでください
             </option>
-            ${MAINTENANCE_REASONS.map(
-              (reason) =>
-                html`<option
-                  value="${reason}"
-                  ${
-                    isReason(view.form.reason) && view.form.reason === reason
-                      ? 'selected'
-                      : ''
-                  }
-                >
-                  ${reasonLabel(reason, 'ja')}
-                </option>`,
-            )}
+            {MAINTENANCE_REASONS.map((reason) => (
+              <option value={reason} selected={view.form.reason === reason}>
+                {reasonLabel(reason, 'ja')}
+              </option>
+            ))}
           </select>
         </p>
-        ${problemFor(view, 'reason')}
+        {problemFor(view, 'reason')}
         <p>
-          <button class="button-secondary" type="submit">予告を出す</button>
+          <button class="button-secondary" type="submit">
+            予告を出す
+          </button>
         </p>
       </form>
       <form method="post" action="/operations/maintenance/clear">
         <p>
-          <button class="button-secondary" type="submit">予告を消す</button>
+          <button class="button-secondary" type="submit">
+            予告を消す
+          </button>
         </p>
       </form>
       <p>
-        止める・終える手順は、<a
-          href="${SWITCH_STEPS}"
-          rel="noopener noreferrer"
-          >本番に反映する(メンテナンス)</a
-        >
+        止める・終える手順は、
+        <a href={SWITCH_STEPS} rel="noopener noreferrer">
+          本番に反映する(メンテナンス)
+        </a>
         にあります。予告を出しても、サービスは止まりません。止めるのは secret
         <code>MAINTENANCE</code> です。
       </p>
       <p>
         止めているあいだに、管理 origin の画面を確かめるには、運営の画面と同じ
-        origin の <code>${ENTRANCE_PATH}</code>
+        origin の <code>{ENTRANCE_PATH}</code>
         を開きます。Access を通った運営だけが、1 時間、管理 origin
         の画面を開けます。
-      </p>`,
+      </p>
+    </>,
   )
