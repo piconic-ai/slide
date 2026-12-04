@@ -41,8 +41,8 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 | 経路 | 利用者・状態と現行の描画 | 移行単位・確認 |
 | --- | --- | --- |
-| /@作者 | 公開プロフィールと読者から見える資料。フォローやブロックの状態は読者別 | U11。src/share/handle-dispatch.test.ts |
-| /@作者/following、/@作者/followers | 人の一覧。page はページ番号。フォロー中とフォロワーで集合が異なる | U11。src/share/list-pages.test.ts |
+| /@作者 | 共通 JSX のプロフィール、6 タブ、公開資料カード。フォローやブロックの状態は読者別 | U11。`src/share/list-pages.test.ts`、`src/profile/profile.browser.test.ts`、`src/site/narrow.browser.test.ts` |
+| /@作者/following、/@作者/followers | 読者別の人物一覧を JSX で表示。最新の 50 人ずつを通常リンクで改ページ | U11。`src/follows/people-routes.test.ts`、`src/site/narrow.browser.test.ts` |
 | /@作者/citing、/@作者/cited | プロフィールの引用元・引用先のページ付き一覧。viewer 内の後読み欄とは別の入口 | U11。src/share/list-pages.test.ts |
 | /@作者/communities | 作者がフォローしているコミュニティ | U11。src/share/handle-dispatch.test.ts |
 | /@作者/:slug | 公開版・公開記事・関連資料を合成。作者下見や公開停止時は権限に応じて表示が変わる | U03〜U05。src/share/viewer.test.ts、src/share/viewer-preview.test.ts |

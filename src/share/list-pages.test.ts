@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -162,6 +163,15 @@ test("Given decks of two authors, When an author's profile is opened, Then only 
   expect(page).not.toContain('color-block-purple')
   expect(page).toContain('class="deck-card"')
   expect(cardLinks(page)).toEqual(['/@owner/new', '/@owner/old'])
+  const cards = DomUtils.findAll(
+    (el) => el.name === 'li' && el.attribs.class === 'deck-card',
+    parseDocument(page).children,
+  )
+  expect(
+    cards.map(
+      (row) => DomUtils.getElementsByTagName('time', row)[0]?.attribs.datetime,
+    ),
+  ).toEqual([200, 100].map((epoch) => new Date(epoch * 1000).toISOString()))
   // Covers load from the service shot path under the top-page img policy.
   expect(page).toMatch(
     /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>[^<]+<\/span>\s*<img\s+data-cover(?:="")?\s+src="\/covers\/[0-9a-f-]{36}\.jpg"/,

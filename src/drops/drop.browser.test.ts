@@ -6,6 +6,7 @@ import type { Browser } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { accounts, decks, deployments, uploadFiles } from '../db/schema'
+import { authSession } from '../db/auth-schema'
 import { applyMigrations } from '../db/test-migrations'
 import { applyAuthorCommand } from '../publication/author'
 import {
@@ -29,8 +30,7 @@ import {
 } from './test-browser'
 import { makeZip, type ZipFixtureEntry } from './test-zip'
 
-// The pages load /drop.js and /drop-core.js from `pnpm build`; CI builds
-// before testing.
+// The browser loads the compiled drop component from the build.
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
 const db = drizzle(database)
@@ -188,6 +188,79 @@ test('F22-AC36: Given a signed-in author on the list of their slides, When they 
   await page.context().close()
 })
 
+test('Given an upload on the author list waiting for its first response, When the author opens another slide, Then the old frame sends no files and leaves that slide open', async () => {
+  await seedPublic(database, 'talk', 1, 'Talk')
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const { page, exchanges } = await openPage(browser, env, '/my/slides', {
+    cookie,
+    hold: (method, path) => {
+      if (method === 'POST' && path === '/api/slides') {
+        started.resolve()
+        return release.promise
+      }
+    },
+  })
+  try {
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await dropFiles(page, ZONE, [html('Abandoned upload')])
+    await started.promise
+    await page.locator('.deck-row-edit').click()
+    await page.waitForURL(TEST_ORIGIN + '/my/slides/talk', SETTLE)
+    release.resolve()
+    await expect
+      .poll(
+        () =>
+          exchanges.some(
+            ({ method, path }) => method === 'POST' && path === '/api/slides',
+          ),
+        SETTLE,
+      )
+      .toBe(true)
+    await page
+      .locator('[data-drop-zone="replace"] [data-drop-choose]:enabled')
+      .waitFor()
+    expect(exchanges.filter(({ method }) => method === 'PUT')).toEqual([])
+    expect(new URL(page.url()).pathname).toBe('/my/slides/talk')
+  } finally {
+    release.resolve()
+    await page.context().close()
+  }
+})
+
+test('Given an author document cached before the drop component, When it loads the fixed script URLs and a file is dropped, Then it still opens the uploaded slide', async () => {
+  const { page } = await openPage(browser, env, '/my/slides', { cookie })
+  try {
+    const cached = TEST_ORIGIN + '/cached-author-list'
+    await page.route(cached, async (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        headers: {
+          'Content-Security-Policy': "default-src 'self'; script-src 'self'",
+        },
+        body: '<!doctype html><html lang="ja"><section class="drop-zone" data-drop-zone="new"><p data-drop-title>スライドをドロップして追加</p><button data-drop-choose disabled>ファイルを選ぶ</button><input type="file" data-drop-input hidden><p data-drop-note>HTML、zip に対応。</p><script type="module" src="/drop.js"></script></section></html>',
+      }),
+    )
+    const loaded = Promise.all(
+      ['/drop.js', '/drop-core.js'].map((path) =>
+        page.waitForResponse(
+          (response) => response.url() === TEST_ORIGIN + path,
+        ),
+      ),
+    )
+    await page.goto(cached)
+    expect((await loaded).map((response) => response.status())).toEqual([
+      200, 200,
+    ])
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await dropFiles(page, ZONE, [html('Old document')])
+    await page.waitForURL(TEST_ORIGIN + '/@alice/old-document', SETTLE)
+    expect(await db.$count(decks)).toBe(1)
+  } finally {
+    await page.context().close()
+  }
+})
+
 test('F22-AC6: Given the author has as many slides as allowed, When they drop another, Then the frame names the limit on slides', async () => {
   const limited = { ...env, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
   // A slide counts once it holds a version.
@@ -249,29 +322,74 @@ test('F22-AC38: Given an author taken off the registration while signed in, When
   await page.context().close()
 })
 
-test('F22-AC38: Given an author taken off the registration while the list of their slides is open, When they drop a file there, Then nothing is received and the frame says the service is by invitation', async () => {
-  const session = await signIn(env, 'bob', { id: INVITED_ID })
-  let removed: Env | undefined
-  const { page } = await openPage(browser, env, '/my/slides', {
-    cookie: session,
-    envNow: () => removed,
-  })
-  await expect
-    .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
-    .toBe(true)
-  // Taken off the invitations after the page was drawn.
-  await keepInvited(platform.env.DB, [OWNER_ID])
-  removed = testEnv(platform.env)
+test.each([
+  ['ja', 'upload', '招待制'],
+  ['ja', 'header', '招待制'],
+  ['en', 'upload', 'invitation'],
+  ['en', 'header', 'invitation'],
+])(
+  'F22-AC38: an invitation removed in the open %s slide list is explained when the %s request is first',
+  async (lang, first, message) => {
+    const session = await signIn(env, 'bob', { id: INVITED_ID })
+    let removed: Env | undefined
+    const { page, exchanges } = await openPage(
+      browser,
+      env,
+      '/my/slides?lang=' + lang,
+      {
+        cookie: session,
+        envNow: () => removed,
+      },
+    )
+    try {
+      await expect
+        .poll(
+          () => page.locator(ZONE + ' [data-drop-choose]').isEnabled(),
+          SETTLE,
+        )
+        .toBe(true)
+      await expect
+        .poll(
+          () => exchanges.some(({ path }) => path === '/api/session'),
+          SETTLE,
+        )
+        .toBe(true)
+      await keepInvited(platform.env.DB, [OWNER_ID])
+      removed = testEnv(platform.env)
+      if (first === 'header') {
+        expect(
+          await page.evaluate(async () => (await fetch('/api/session')).json()),
+        ).toMatchObject({ signedIn: false })
+        expect(
+          await db.$count(authSession, eq(authSession.userId, INVITED_ID)),
+        ).toBe(0)
+      }
 
-  await dropFiles(page, ZONE, [html('Not Invited')])
+      await dropFiles(page, ZONE, [html('Not Invited')])
 
-  await expect
-    .poll(() => page.locator(`${ZONE} [role="alert"]`).textContent(), SETTLE)
-    .toContain('招待制')
-  expect(await db.$count(decks)).toBe(0)
-  expect(await db.$count(deployments)).toBe(0)
-  await page.context().close()
-})
+      await expect
+        .poll(
+          () =>
+            exchanges.find(
+              ({ method, path }) => method === 'POST' && path === '/api/slides',
+            )?.status,
+          SETTLE,
+        )
+        .toBe(first === 'header' ? 401 : 403)
+      const alert = page.locator(ZONE + ' [role="alert"]')
+      await expect
+        .poll(() => alert.textContent(), { timeout: 5000 })
+        .toContain(message)
+      expect(
+        await db.$count(authSession, eq(authSession.userId, INVITED_ID)),
+      ).toBe(0)
+      expect(await db.$count(decks)).toBe(0)
+      expect(await db.$count(deployments)).toBe(0)
+    } finally {
+      await page.context().close()
+    }
+  },
+)
 
 test('F42-AC18, F36-AC37: Given a new author at the limit of the day, When they drop a file, Then nothing is received, the frame says why and when they can put up more, and links to the article', async () => {
   await db
