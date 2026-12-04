@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 import type { Operator } from './access'
 import { operatorDocument } from './operator-document'
 import { operatorNav } from './operator-nav'
@@ -27,9 +27,13 @@ export type OperationsView = Readonly<{
 export const operationsPage = (view: OperationsView) =>
   operatorDocument(
     '運用',
-    html`${operatorNav('/operations')}
+    <>
+      {operatorNav('/operations')}
       <h1>運用</h1>
-      <p>${view.operator.email} として操作しています。</p>
-      ${maintenanceFrame(view.maintenance)} ${signupsFrame(view.signups)}
-      ${backupsFrame(view.backups)} ${alertsFrame(view.alerts)}`,
+      <p>{view.operator.email} として操作しています。</p>
+      {maintenanceFrame(view.maintenance)}
+      {signupsFrame(view.signups)}
+      {backupsFrame(view.backups)}
+      {alertsFrame(view.alerts)}
+    </>,
   )

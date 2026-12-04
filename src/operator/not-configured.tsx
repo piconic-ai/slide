@@ -1,4 +1,4 @@
-import { html } from 'hono/html'
+/** @jsxImportSource hono/jsx */
 
 /**
  * What an operator frame says when a binding or secret it needs is missing
@@ -10,12 +10,18 @@ import { html } from 'hono/html'
 export const notConfigured = (
   missing: readonly [string, ...string[]],
   doc: string,
-) =>
-  html`<p class="not-configured" role="status">
-    未設定:
-    ${missing.map((name, i) => html`${i > 0 ? '、' : ''}<code>${name}</code>`)}
-    が設定されていません。設定の手順は <code>${doc}</code> を見てください。
-  </p>`
+) => (
+  <p class="not-configured" role="status">
+    未設定:{' '}
+    {missing.map((name, index) => (
+      <>
+        {index > 0 && '、'}
+        <code>{name}</code>
+      </>
+    ))}{' '}
+    が設定されていません。設定の手順は <code>{doc}</code> を見てください。
+  </p>
+)
 
 /** The one line of a frame whose work has not been built yet. */
-export const pendingNote = () => html`<p class="pending-note">準備中です。</p>`
+export const pendingNote = () => <p class="pending-note">準備中です。</p>
