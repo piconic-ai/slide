@@ -25,7 +25,7 @@ import {
   VIEWER_ATTRIBUTE,
   VIEWER_CACHE,
 } from './limits'
-import { createWorld, FILES } from './test-offline-world'
+import { createWorld, FILES, indexOf } from './test-offline-world'
 
 /**
  * The viewer's side of offline reading, in a real browser against the real
@@ -354,6 +354,40 @@ test('F37-AC13: Given the stored version on screen, When "load again" is pressed
       .toBe(1)
     expect(await band(page).evaluate((slot) => slot.childElementCount)).toBe(0)
     expect(await page.locator('.viewer-notice').count()).toBe(0)
+  })
+})
+
+test('F37-AC1, AC2: Given a public version with a missing image, When it is opened offline, Then the saved document and the images it did serve are shown', async () => {
+  const next = await seedDeployment(world.db, 'talk')
+  await world.putFiles(next, {
+    ...FILES('Stray image'),
+    'index.html': [
+      'text/html; charset=utf-8',
+      indexOf('Stray image').replace(
+        '</body>',
+        '<img src="missing.svg"></body>',
+      ),
+    ],
+  })
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: next })
+    .where(eq(decks.id, 'talk'))
+  await withContext(async (context) => {
+    const page = await openKept(context)
+    offline(next)
+    await page.goto(world.viewer('talk'))
+    await hasText(shellFrame(page).locator('#title'), 'Stray image')
+    await expect
+      .poll(
+        () =>
+          shellFrame(page)
+            .locator('#dot')
+            .evaluate((img: HTMLImageElement) => img.naturalWidth),
+        { timeout: 25_000 },
+      )
+      .toBe(4)
+    await hasText(band(page), '保存した版')
   })
 })
 
