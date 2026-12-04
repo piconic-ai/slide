@@ -70,7 +70,7 @@ helpRoutes.get(HELP_PATH, async (c) => {
   const view = viewOf(c)
   if (query.kind === 'empty')
     return c.html(
-      helpEntryPage(lang, url, view.catalog),
+      await helpEntryPage(c, view.catalog),
       200,
       pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_SEARCH_PAGE_POLICY),
     )
@@ -79,7 +79,7 @@ helpRoutes.get(HELP_PATH, async (c) => {
   if (hits.length === 0)
     recordFrom(c, { name: 'help_search_empty', term: query.shown })
   // A page of results is no page to list: it is not given alternates either.
-  return c.html(helpSearchPage(lang, url, query, hits), 200, {
+  return c.html(await helpSearchPage(c, query, hits), 200, {
     'Content-Security-Policy': HELP_SEARCH_PAGE_POLICY,
     'X-Robots-Tag': 'noindex',
   })
@@ -87,9 +87,9 @@ helpRoutes.get(HELP_PATH, async (c) => {
 
 // The bot's page keeps its URL, which a User-Agent names (D-46); it is
 // registered before the aims so that no aim path can hide it.
-helpRoutes.get(HELP_BOT_PATH, (c) => {
+helpRoutes.get(HELP_BOT_PATH, async (c) => {
   const url = new URL(c.req.url)
-  return c.html(helpBotPage(langOf(c), url), 200, {
+  return c.html(await helpBotPage(c), 200, {
     'Content-Security-Policy': HELP_BOT_PAGE_POLICY,
     Link: alternateLinks(c.env.PUBLIC_ORIGIN, url),
   })
@@ -101,7 +101,7 @@ helpRoutes.get(`${HELP_PATH}/:aim`, async (c) => {
   const url = new URL(c.req.url)
   const view = viewOf(c)
   return c.html(
-    await helpAimPage(langOf(c), url, aim, view.catalog, view.numbers),
+    await helpAimPage(c, aim, view.catalog, view.numbers),
     200,
     pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
   )
@@ -128,7 +128,7 @@ helpRoutes.get(`${HELP_PATH}/:aim/:slug`, async (c) => {
     .then((asset) => (asset.status === 200 ? asset.text() : undefined))
     .catch(() => undefined)
   return c.html(
-    await helpArticlePage(lang, url, entry, view.catalog, view.numbers, body),
+    await helpArticlePage(c, entry, view.catalog, view.numbers, body),
     200,
     pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
   )

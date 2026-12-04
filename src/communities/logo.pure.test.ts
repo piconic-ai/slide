@@ -37,9 +37,7 @@ test('F30-AC24: Given no logo, When the logo is drawn, Then the initial stands o
   const logo = String(
     communityLogo({ name: '<k>', color: 'red', logoUrl: null, size: 96 }),
   )
-  expect(logo).toContain(
-    'background: var(--community-red); color: var(--background)',
-  )
+  expect(logo).toContain('tone-red tone-text-background')
   expect(logo).toContain('aria-hidden="true"')
   expect(logo).toContain('>&lt;</span')
 })

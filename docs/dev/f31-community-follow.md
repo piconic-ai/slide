@@ -22,7 +22,7 @@
 
 ## フォローと解除の経路
 
-ボタンは、人のフォローのボタンと同じ部品(`followButton`、`src/follows/pages.ts`)で描く。人のフォローの `followForm` も、これを使う。人のフォローと同じく、「フォロー」は白のピル(`button-secondary`)、「フォロー中」も白のピル(`button-secondary following`)にする(F31-AC1。2026-11-25 の依頼者の回答で、墨のピルをやめた)。読み上げには、コミュニティの名前を入れる(「Kanagawa.pm をフォローする」「Kanagawa.pm のフォローを解除する」)。
+ボタンは、人のフォローのボタンと同じ部品(`followButton`、`src/follows/pages.tsx`)で描く。人のフォローの `followForm` も、これを使う。人のフォローと同じく、「フォロー」は白のピル(`button-secondary`)、「フォロー中」も白のピル(`button-secondary following`)にする(F31-AC1。2026-11-25 の依頼者の回答で、墨のピルをやめた)。読み上げには、コミュニティの名前を入れる(「Kanagawa.pm をフォローする」「Kanagawa.pm のフォローを解除する」)。
 
 | 経路 | 動作 |
 | --- | --- |
@@ -37,9 +37,9 @@
 
 ## コミュニティのページ
 
-頭の「フォロー」は、作業 C の置き場所(`communityFollowFrame`、`src/communities/follow-frames.ts`)に入れる。戻り先は、開いているタブのパスである。頭には数を出さない(D-51)。
+頭の「フォロー」は、作業 C の置き場所(`communityFollowFrame`、`src/communities/follow-frames.tsx`)に入れる。戻り先は、開いているタブのパスである。頭には数を出さない(D-51)。
 
-「フォロワー」のタブ(`/@handle/followers`)は、人のフォロワーの一覧と同じ部品(`peopleListBody`、`src/follows/people-pages.ts`)で、フォローの新しい順に、1 ページ 50 人で並べる(F31-AC10)。行のボタンは、その人をフォローするボタンで、同じタブに戻る。タブの横の数(`countCommunityFollowers`、`src/communities/followers-store.ts`)は、一覧と同じ条件で数える。退会した人と停止中の人は、だれにも出さない。見ている人がミュートした人は、その人に出さない。`?page=` が正規の値でないときは 404 にする。
+「フォロワー」のタブ(`/@handle/followers`)は、人のフォロワーの一覧と同じ部品(`peopleListBody`、`src/follows/people-pages.tsx`)で、フォローの新しい順に、1 ページ 50 人で並べる(F31-AC10)。行のボタンは、その人をフォローするボタンで、同じタブに戻る。タブの横の数(`countCommunityFollowers`、`src/communities/followers-store.ts`)は、一覧と同じ条件で数える。退会した人と停止中の人は、だれにも出さない。見ている人がミュートした人は、その人に出さない。`?page=` が正規の値でないときは 404 にする。
 
 ## トップの新着
 

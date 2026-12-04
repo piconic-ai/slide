@@ -591,6 +591,12 @@ addEventListener('message', (event) => {
   if (event.data?.type !== 'slide:page') return
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
+  // New viewers consume a single verified early report when their frame hydrates.
+  if (main.hasAttribute('data-viewer-page-source')) {
+    if (!main.hasAttribute('data-viewer-page-listening'))
+      main.dataset.earlyPage = String(page)
+    return
+  }
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
@@ -617,6 +623,8 @@ addEventListener('message', (event) => {
   clearTimeout(waiting.get(event.data.id))
   waiting.delete(event.data.id)
 })
+// Already-open article documents use data-article-page; new documents use
+// data-article-jump so old and new assets never handle the same press.
 // A page of these slides shown as an image in the article: pressing it asks
 // the slides above to move to that page, then brings them into view. The
 // request is a message the slides' page script answers (it knows how the tool
@@ -687,7 +695,11 @@ const newSlidesFrame = unseen()
 function askSlidesPage(root) {
   if (root.querySelector('[data-viewer-share-menu]')) return
   const main = root.querySelector('iframe#deck[data-share]')
-  if (main && newSlidesFrame(main))
+  if (
+    main &&
+    !main.hasAttribute('data-viewer-page-source') &&
+    newSlidesFrame(main)
+  )
     main.contentWindow?.postMessage(
       { type: 'slide:page-request' },
       slidesOrigin(main),
@@ -920,7 +932,7 @@ function openLoginPrompt(trigger) {
 }
 document.addEventListener('click', (event) => {
   const trigger = event.target.closest?.('a[data-login-prompt]')
-  if (!trigger || !isPlainPress(event)) return
+  if (event.defaultPrevented || !trigger || !isPlainPress(event)) return
   if (openLoginPrompt(trigger)) event.preventDefault()
 })
 // Already-open documents use this template. New pages own their native dialog.
@@ -1000,7 +1012,7 @@ function bindFullscreen(root) {
   }
 }
 function setWindowFullscreen(on) {
-  const target = document.querySelector('[data-deck]')
+  const target = document.querySelector('iframe#deck[data-share]')
   const exit = document.querySelector('[data-fullscreen-exit]')
   if (!target || !exit) return
   target.toggleAttribute('data-pseudo-fullscreen', on)
@@ -1029,7 +1041,9 @@ document.addEventListener('keydown', (event) => {
 // view by itself.
 const newTabRow = unseen()
 function revealOpenTab(root) {
-  for (const row of root.querySelectorAll('.profile-tabs')) {
+  for (const row of root.querySelectorAll(
+    '.profile-tabs:not([data-profile-tabs])',
+  )) {
     if (!newTabRow(row)) continue
     const open = row.querySelector('[aria-current="page"]')
     if (!open || row.scrollWidth <= row.clientWidth) continue

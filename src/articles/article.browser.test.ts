@@ -196,6 +196,18 @@ test('F26-AC37, F26-AC51: Given text typed and then previewed, When the author g
   expect(dialogs).toEqual([])
 })
 
+test('F26-AC35, F26-AC37: Given scripts are disabled, when the author previews unsaved text and goes back, then the exact draft returns without a write', async () => {
+  const { page } = await openEditor({ javaScriptEnabled: false })
+  const draft = 'A & "B" <example>\n日本語'
+  await box(page).fill(draft)
+  await page.locator('button[value="preview"]').click()
+  const band = page.locator('[data-article-preview]')
+  expect(await band.locator('input[name="body"]').inputValue()).toBe(draft)
+  await band.getByRole('button', { name: '編集に戻る' }).click()
+  expect(await box(page).inputValue()).toBe(draft)
+  expect(await stored()).toBeFalsy()
+})
+
 /** Opens the preview of the text with the window as wide as asked. */
 async function openPreview(width: number) {
   const { page } = await openEditor({ width })
@@ -489,6 +501,52 @@ async function publishedPage(text: string) {
   await seedPublishedArticle(text)
   return openEditor()
 }
+
+test('F26-AC86: Given a saved article, when the management form is submitted twice in one task, then only its original action is sent and a restored page can submit again', async () => {
+  await seedPublishedArticle('Visible before unpublishing')
+  const { page } = await openEditor({ path: '/my/slides/talk' })
+  const form = page.locator(
+    'form[action="/my/slides/talk/article/publication"]',
+  )
+  const actions = await form.evaluate((element) => {
+    const form = element as HTMLFormElement
+    const button = form.querySelector('button')!
+    const actions: (FormDataEntryValue | null)[] = []
+    const observe = (event: SubmitEvent) => {
+      if (!event.defaultPrevented)
+        actions.push(new FormData(form, event.submitter).get('action'))
+      event.preventDefault()
+    }
+    document.addEventListener('submit', observe)
+    form.requestSubmit(button)
+    form.requestSubmit(button)
+    document.removeEventListener('submit', observe)
+    return actions
+  })
+  expect(actions).toEqual(['unpublish'])
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  )
+  await form.getByRole('button').click()
+  await page.getByText('redirected').waitFor()
+  expect(await stored()).toMatchObject({ status: 'draft' })
+})
+
+test('F26-AC79: Given JavaScript is disabled, when the author withdraws a saved article, then the native form sends the named button and revision', async () => {
+  await seedPublishedArticle('Published without scripts')
+  const { page } = await openEditor({
+    path: '/my/slides/talk',
+    javaScriptEnabled: false,
+  })
+  const form = page.locator(
+    'form[action="/my/slides/talk/article/publication"]',
+  )
+  await form.getByRole('button').click()
+  await page.getByText('redirected').waitFor()
+  expect(await stored()).toMatchObject({ status: 'draft' })
+})
 
 test('F26-AC86: Given a button pressed twice, When it is “discard” or “publish”, Then one request goes, the discarded text does not come back by autosave, and no conflict is shown', async () => {
   const { page } = await publishedPage('PUBLISHED')

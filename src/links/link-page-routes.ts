@@ -151,9 +151,7 @@ async function shownPage(
       homePagePolicy(contentBase).replace(
         "style-src 'unsafe-inline'",
         "style-src 'self'",
-      ) +
-      (externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : '') +
-      (community ? "; style-src-attr 'unsafe-inline'" : ''),
+      ) + (externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''),
     width: 'wide',
   })
 }

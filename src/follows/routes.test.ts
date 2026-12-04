@@ -608,7 +608,7 @@ test.each(['followed', 'followee_published'])(
 
 const promptLink = /<a\b[^>]*\bdata-login-prompt="follow"[^>]*>/
 const promptOf = (page: string) =>
-  /<template data-login-prompt-for="follow">[\s\S]*?<\/template>/.exec(
+  /<dialog\b[^>]*data-login-prompt-for="follow"[^>]*>[\s\S]*?<\/dialog>/.exec(
     page,
   )?.[0]
 
@@ -632,10 +632,11 @@ test.each([
     expect(page).not.toContain('<form class="follow-form"')
     expect(page).not.toMatch(/action="\/follows/)
     const prompt = promptOf(page)
-    expect(prompt).toContain('role="dialog"')
+    expect(prompt).toContain('<dialog')
     expect(prompt).toContain('aria-modal="true"')
     expect(prompt).toContain('aria-labelledby="login-prompt-follow-title"')
-    expect(prompt).toContain(`id="login-prompt-follow-title">${title}<`)
+    expect(prompt).toContain('id="login-prompt-follow-title"')
+    expect(prompt).toContain(title)
     expect(prompt).toContain('href="/login?to=%2F%40bob"')
     expect(prompt).toContain(next)
     expect(prompt).toContain(close)

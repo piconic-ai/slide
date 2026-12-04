@@ -1,5 +1,12 @@
 import { defineConfig, presetWind4 } from 'unocss'
 
+// Both Vite and the standalone CSS build read markup from every service feature.
+const markup = [
+  'components/**/!(*.test).tsx',
+  'dist/components/**/*.tsx',
+  'src/**/!(*.test).tsx',
+]
+
 // Mirrors site/ui/uno.config.ts — keeps the registry components looking
 // the way they do in the docs site. Theme colors point at the CSS
 // variables defined in tokens.css so a `.dark` class on <html> flips
@@ -65,27 +72,12 @@ export default defineConfig({
     },
   },
   content: {
-    filesystem: [
-      'components/**/*.tsx',
-      'dist/components/**/*.tsx',
-      'src/site/**/*.tsx',
-      'src/communities/**/*.tsx',
-      'src/app/routes.tsx',
-      'src/app/renderer-page.tsx',
-    ],
+    filesystem: markup,
   },
-  // The unocss CLI doesn't read content.filesystem, so duplicate the
-  // patterns here for `unocss` / `unocss --watch` invocations.
+  // The standalone CLI reads its own entry when building or watching.
   cli: {
     entry: {
-      patterns: [
-        'components/**/*.tsx',
-        'dist/components/**/*.tsx',
-        'src/site/**/*.tsx',
-        'src/communities/**/*.tsx',
-        'src/app/routes.tsx',
-        'src/app/renderer-page.tsx',
-      ],
+      patterns: markup,
       outFile: 'public/uno.css',
     },
   },

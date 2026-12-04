@@ -10,14 +10,14 @@
 | --- | --- | --- |
 | `citation.ts` | 純粋 | HTML の文字列から共有 URL へのリンクを読む。版ごとにまとめ、重複と自分自身へのリンクを除く |
 | `citing.ts` | 純粋 | 表示する件数(4 件)と、残りの件数の計算 |
-| `cards.ts` | 純粋 | 保存した行を、カードに出す値(題名、リンク、作者、表紙の URL)へ変える。カードの格子の HTML |
+| `cards.tsx` | 純粋 | 保存した行を、カードに出す値(題名、リンク、作者、表紙の URL)へ変える。カードの格子の HTML |
 | `pair-store.ts` | store | プロフィールの引用の組。一覧、数、カードの数 |
 | `profile-pages.ts` | pages | プロフィールの引用の一覧のページ(行と、前後のページへの道) |
 | `cited-count.ts` | 純粋 | カードに添える「引用された N 件」の文 |
 | `store.ts` | store | `citations` の読み書き。公開の状態、非表示、停止、ミュートの条件は SQL に含める |
 | `citation-store.ts` | store | 版の HTML を R2 から読み、引用を保存する(`recordCitations`) |
 
-画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.ts`)だけで、`cards.ts` の格子と、共通の表紙のカード(`src/site/deck-card.tsx`)を使う。
+画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.tsx`)だけで、`cards.tsx` の格子と、共通の表紙のカード(`src/site/deck-card.tsx`)を使う。
 
 ## 検出
 
@@ -63,9 +63,9 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 
 スライドは sandbox の中で動き、viewer を移動できない。読者がスライドの中の共有 URL へのリンクを押すと、スライドの枠がその URL を要求する。
 
-1. サービスは、枠からの要求(`Sec-Fetch-Dest: iframe`)で共有 URL の path のものに、viewer へ移動を頼むだけのページを返す(`followedLinkPage`、`src/share/pages.ts`)。このページは自分の origin からだけ枠に入れられる。
+1. サービスは、枠からの要求(`Sec-Fetch-Dest: iframe`)で共有 URL の path のものに、viewer へ移動を頼むだけのページを返す(`followedLinkPage`、`src/share/pages.tsx`)。このページは自分の origin からだけ枠に入れられる。
 2. そのページが、viewer に `{ type: 'slide:open', path }` を `postMessage` で送る。
-3. viewer(`/share.js`)は、読んでいるスライドの枠の、自分の origin からの依頼で、path が共有 URL の形のときだけ移動する。ページ番号つきなら、そのページから開く。
+3. viewer の `ViewerDeckFrame` は、読んでいるスライドの枠の、自分の origin からの依頼で、path が共有 URL の形のときだけ移動する。ページ番号つきなら、そのページから開く。
 
 スライド自身が `slide:open` を送っても、origin が違うので移動しない。共有 URL でないサービスのページ(プロフィール、管理画面)と、ほかのサイトへのリンクでは、viewer は動かない。戻る操作で枠がサービスのページに戻ったときは、移動をやり直さずにスライドを読み込み直す。
 
@@ -105,7 +105,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 | --- | --- |
 | 組、日の順、ページ、ミュート、非表示、停止、公開の停止、カードの数(ローカルの D1) | `src/citations/pair-store.test.ts` |
 | 一覧のページ、タブの数、404、`-2`、ページ、言語、カードの数(ローカルの HTTP・D1) | `src/citations/profile-routes.test.ts` |
-| タブの並びと数、リンク(頭に数を出さないこと) | `src/profile/profile-tabs.pure.test.ts` |
+| タブの並びと数、リンク(頭に数を出さないこと) | `src/profile/profile-tabs.test.ts` |
 | 経路の読み方 | `src/share/profile-path.pure.test.ts` |
 | 予約した名前 | `src/decks/slug-name.pure.test.ts`、`src/decks/slug-rename.test.ts`、`src/uploads/new-slide.test.ts` |
 
@@ -115,10 +115,10 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 
 第三スコープで足した(F24-AC40〜F24-AC47、F24-AC51、F24-AC52)。イベントへのリンクの先は、リンクのページである(`linkPagePath(event.url)`。[リンクによる集約の実装設計](f45-link-gathering.md))。
 
-- **イベントの行**: B の `listDeckEvents` が、関連リンクに足した順のイベントと、それぞれのコミュニティ(C の `listEventCommunities` で引く。ロゴの材料を含む)を読む。`src/share/viewer-events-frame.ts` が題名の下に 1 行ずつ描く。コミュニティの無いイベントは、ロゴとコミュニティ名を出さない。
+- **イベントの行**: B の `listDeckEvents` が、関連リンクに足した順のイベントと、それぞれのコミュニティ(C の `listEventCommunities` で引く。ロゴの材料を含む)を読む。`src/share/viewer-events-frame.tsx` が題名の下に 1 行ずつ描く。コミュニティの無いイベントは、ロゴとコミュニティ名を出さない。
 - **節の材料**: `src/share/viewer-talks-store.ts` が、最初に足したイベント(D-57)のほかの発表と、そのコミュニティのほかのイベントの発表を、新しい順に 16 本ずつ読む。条件は一覧と同じで、一般公開中の版、非表示・停止・削除でないこと、見る人のミュートとブロック(`notMutedBy`、`notBlockedBy`)、見ているスライドでないこと。ほかのイベントの側からは、同じイベントの発表を除く。
 - **出し分け**: `src/share/viewer-talks.ts` の `planTalkSections` が D-56 を決める純粋な関数である。同じイベントの本数は、引用の一覧との重なりを除く前に数える。引用の一覧(表示中のカード)に出ているスライドは、節から外す(F24-AC46)。各節は 8 本まで。16 本を読むのは、引用の一覧の 8 枚を外しても 8 本が残るようにするため。
-- **描き方**: `src/share/viewer-recommendations-frame.ts`。カードは引用と同じ `citationCardGrid` を使う。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
+- **描き方**: `src/share/viewer-recommendations-frame.tsx`。カードは引用と同じ `citationCardGrid` を使う。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
 
 ## 取り除いたもの
 

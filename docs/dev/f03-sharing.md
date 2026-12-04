@@ -54,7 +54,7 @@ viewer は `src/share/pages.ts` のサービス自身の markup と `/share.js` 
 - iframe は `sandbox="allow-scripts allow-same-origin"`、`referrerpolicy="no-referrer"`、`allow="fullscreen"`。top navigation・popup・download・form を許さない。作者の JS はその deployment の origin で動き、管理 origin の cookie や DOM には届かない。
 - CSP は `default-src 'none'; frame-src <deployment の origin> 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' https://*.<配信ドメイン>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`。viewer のスクリプトは、ヘッダーのためにログインの状態を読み、作者名のそばでフォロー・解除するときに同じ origin に POST する。画像は、サービス自身のもの、作者と読者のプロフィール画像(サービスが配る `/avatars/…`)、引用の一覧の表紙である。表紙はスライドが自分のファイルを指すことがあり、ミュートの後は一覧が入れ替わるので、`img-src` はトップページと同じく、すべての版の origin を許す。引用のスライドは枠で動かさないので、`frame-src` は読んでいるスライドの版の origin だけである。viewer 自体は他のサイトに埋め込ませない。
 - 操作のボタンは「全画面」「共有」「⋯」の 3 つとである。「共有」を開くと、共有メニューが出る([共有メニュー](#共有メニュー))。「⋯」を開くと「通報する」と「この作者をミュート」がある。メニューは `<details data-menu>` で、開いているかどうかを `aria-expanded` で示し、外側のクリックと Escape で閉じる。スライドの中を押したときは、別 origin の iframe なのでクリックが viewer に届かない。window の `blur` で、フォーカスが iframe に移っていたら閉じる。1 つを開くと、ほかは閉じる。deployment の origin を直接開く導線は置かない(出回る URL を共有 URL だけにするため)。
-- 「全画面」は、iframe に `requestFullscreen` が使えれば Fullscreen API を呼ぶ。使えない iPhone の Safari では、iframe に `data-pseudo-fullscreen` を付けて `position: fixed` で画面いっぱいに広げ、`[data-fullscreen-exit]` の「全画面を閉じる」(と Escape)で戻す(F03-AC183)。iframe の中の操作は別 origin で受けられないので、閉じる操作は viewer 側に置く。
+- 「全画面」は `ViewerFullscreen` が扱う。iframe に `requestFullscreen` が使えれば Fullscreen API を呼ぶ。使えない iPhone の Safari では、iframe に `data-pseudo-fullscreen` を付けて `position: fixed` で画面いっぱいに広げ、`[data-viewer-fullscreen-exit]` の「全画面を閉じる」(と Escape)で戻す(F03-AC183)。iframe の中の操作は別 origin で受けられないので、閉じる操作は viewer 側に置く。
 - レイアウト(F03-AC129 から F03-AC139)。選択式ではなく、幅で決まる。`.viewer-layout` が、スライド、題名と操作、`.viewer-side`(作者・説明・関連リンク・引用)、記事を子に持ち、CSS の `grid-template-areas` で置き場所を決める。markup の順は 1 つである。幅 760px 以下は 1 列で、`.viewer-side` を `display: contents` にして中身を 1 つずつ置く。幅 761px 以上(ワイド)は、`main` を `:has()` で最大 1600px の中央にそろえ、スライドだけを左右の余白の外へ広げる。`data-side`(サーバーが `hasSideColumn` で決める)が `true` なら `.viewer-side` を右の列に置き、`position: sticky; top: 16px` で残す(高さが画面を超えるときは、その中でスクロールする)。`false` なら右の列を空けたまま、作者と記事を同じ左の列に縦に置き、題名と操作の行だけは右の列の上まで延ばして、操作を右端に寄せる。スライドはヘッダーに付けず、`.page.viewer` の上の余白(24px)を残す。script は使わない(`/share.js` にレイアウトの処理はない)。
 - 作者だけが開ける版(公開する前、停止中、まだ公開していない新しい版)の viewer は、枠に `src` を付けず、`name` と `data-origin` を付ける。同じページの `form[data-owner-launch]` が、60 秒一度きりの token を、版の origin の `/_preview/launch` へ枠を target に送る(`OwnerPreview` が一度だけ送る。CSP の `form-action` は版の origin と管理 origin を許す。`rel="noreferrer"`)。応答は `private, no-store` と `noindex`。「共有」と「⋯」は出さない。仕組みは [viewer で見せる設計](f02-publication.md#viewer-で見せる設計)。
 - 作者の JS から viewer へ要求を送る経路はない。viewer が受け取る `postMessage` は、サービス自身の origin が本体の iframe の中から送る「この共有 URL を開く」依頼と、スライドが表示中のページを伝える message だけで、共有 URL の path でなければ無視する。
@@ -88,7 +88,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | viewer(と埋め込み)の行き来は、ページ全体の移動にする(F03-AC72)。viewer は作者のスライドの枠を持ち、`form-action 'none'` と、1 つの deck の origin だけの `frame-src` という、ほかの画面と違う CSP の下で動く。作者だけが開ける版の viewer(token と launch の form)も同じ読み込みで動くので、router のための経路(特別な header、script からの token の発行)は作らない。`/share.js` の登録は、viewer を全体で読み込んだときに 1 度だけ動く |
 | viewer | 作者と「フォロー」 | `viewerAuthor`(`src/share/viewer-author.ts`) |
 | viewer | 操作のボタン(全画面、共有、⋯) | `viewerActions`(`src/share/viewer-actions.tsx`) |
-| viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.ts`) |
+| viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.tsx`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |
 | スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、記事、関連リンク、このスライドが並ぶページ、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
 | スライドの編集 | スライド(お知らせ、版の行 2 行まで、新しい版のドロップ欄) | `slideFrame`(`src/decks/slide-frame.tsx`)。行は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.tsx`)が出す |
@@ -97,13 +97,13 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | スライドの管理 | 一覧とドロップ枠 | `deckListBody`・`deckListDropFrame`(`src/decks/deck-list-page.ts`) |
 | 設定 | 全体の並び、プロフィール、ミュート、お知らせ、言語、アカウント、退会 | `settingsBody`(`src/site/settings-pages.tsx`) |
 | 設定 | AI エージェントから置く | `settingsAgentFrame`(`src/site/settings-agent-frame.tsx`) |
-| プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/list-pages.ts`) |
-| プロフィール | 切り替え「スライド / フォロー中 / フォロワー」 | `profileTabs`(`src/profile/pages.ts`) |
-| プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.ts`) |
+| プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/profile-page.tsx`) |
+| プロフィール | 切り替え「スライド / コミュニティ / フォロー中 / フォロワー / 引用した / 引用された」 | `profileTabs`(`src/profile/profile-tabs.tsx`) |
+| プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.tsx`) |
 | トップ | ドロップ枠 | `HomeDropFrame`(`src/site/home-drop-frame.tsx`) |
 | トップ | 2 つのタブ(F44。[トップを、1 本のタイムラインにする](../features/f44-home-timeline.md)) | `HomeTabs`(`components/HomeTabs.tsx`)。タブの中身は `HomeTimeline`。「すべて」は最初の HTML の先頭 2 件を残し、2 件目の次から `/api/public/slides` で補う。「フォロー」は初めて選んだとき、ログイン済みなら `/api/home/following-slides` を取得し、訪問者ならログインの案内を出す。「すべて」の途中に `HomeCarousel`(`/api/home/discover`)が入る。API は `src/site/home-timeline-routes.ts`、SQL は `home-timeline-store.ts`、位置と出どころの判断は `home-timeline.ts`(純粋)。カードの切り替え(F44-AC27〜AC30)は、表紙の `<button>` と、同じ場所に重ねる `/embed/@handle/slug?t=compact` の `<iframe>`(`src/site/home-flip.ts` が枠の行き先と、枠に入ったものがスライドかを判断し、`flip-frame.ts` が読み込み後の確認、フォーカス、画面の外に出たことの検知(`IntersectionObserver`)を行う)。開くのは同時に 1 枚で、枠は読み込み後に `#deck` を持つとき(公開されていて、枠に入れられたとき)だけ見せる |
 
-枠をまたいで使う部品は、`src/site/` に 1 つずつある。コピーの欄(読み取り専用の入力欄とコピーのボタン)は `copyRow`(`src/site/copy-row.ts`)で、共有 URL、viewer の埋め込みコード、設定の MCP の URL が使う。ドロップ枠の中身(題、ボタン、ファイルの入力欄、注記)は `dropZoneBody`(`src/site/drop-zone-body.ts`)で、スライドの管理の一覧と差し替えが使う。トップのドロップ枠は静的なページの JSX なので、同じ印(`data-drop-*`)を `HomeDropFrame` に書き、`public/drop.js` が 3 つを同じに扱う。表紙のカードは `deckCard`(`src/site/deck-card.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
+viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。トップ、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `deckCard`(`src/site/deck-card.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
 
 スライドの管理の一覧と、スライドの編集の題名・表紙は、作者のスライドを `listOwnDecks`(`src/decks/own-decks-store.ts`)で読む。
 
@@ -117,9 +117,9 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | 版 | `@barefootjs/*` はすべて `^0.41.3` にそろえた(`pnpm-lock.yaml` も同じ)。npm の最新は `0.41.3`(2026-11-20 に確認)。`0.40.2` からの変更は、GitHub の release で `client` `jsx` `hono` を読み、コンパイラの修正(子コンポーネントへの spread、Fragment の分岐の属性、配列の子、prop の既定値は `undefined` のときだけ使う)で、このリポジトリのコンポーネントの出力は変わらない。`router` は `0.41.0` からの変更なし。`pnpm build` とコンポーネントのテストが通ることで確かめた |
 | 差し替えの場所 | 共通の枠(`src/site/shell.ts` の `pageShell`、トップの言語別シェルは `home-page.tsx`)の `<main bf-region="page">` が 1 つ。ヘッダーとフッターは外にある。`<main>` の属性は差し替えで変わらないので、ページごとの幅(`page-wide` `page-reading` `page-narrow`)と固有の class は、中身の先頭の `<div class="page …">` に付ける。`main.page-reading` などの CSS は `.page-reading` などに直した。「アップロードの状態」の画面(`/uploads/:id`)も同じ枠にした |
 | ページごとの CSS | `<head>` の `<style>` は router が合わせない。共通の CSS(`pageStyle`)は `<head>` に残し、ページ固有の CSS(ヘルプ、規約、viewer)は `pageShell` の `style` で本文の側(`<main>` の中、`.page` の前)に置く。差し替えで入り、出るときに一緒に消えるので、移った後も、全体を読み込んだときと同じに当たる。`<head>` に残るのは、`<meta>` と `<link rel=alternate>`(題、`description`、`og:`、`robots` は router が合わせる)だけにする |
-| ページごとの script | `/share.js`(ヘッダー、共有メニュー、コピーなど)は全ページが 1 度だけ読む。ページの要素に付ける処理は `bindX(root)` の関数にし、`window.slidePage.onMount(bind)` で登録する。全体を読み込んだときは `document` に、移った後は router が差し替えた `<main>` に 1 度ずつ呼ぶ。要素ごとに `WeakSet` で 1 度しか付けないので、二重にならない。`document` と `window` に付ける listener(メニュー、`message`)は 1 度だけ付け、動くときに探す(viewer の iframe は `message` を受け取った時点で探す)。`/drop.js` も同じ登録を使う。`/drop.js` は最初に読んだページで 1 度だけ実行されるので、後から移ったページのドロップ枠は登録で設定する |
+| ページごとの script | `/share.js`(ヘッダー、共有メニュー、コピーなど)は全ページが 1 度だけ読む。ページの要素に付ける処理は `bindX(root)` の関数にし、`window.slidePage.onMount(bind)` で登録する。全体を読み込んだときは `document` に、移った後は router が差し替えた `<main>` に 1 度ずつ呼ぶ。要素ごとに `WeakSet` で 1 度しか付けないので、二重にならない。`document` と `window` に付ける listener(メニュー、`message`)は 1 度だけ付け、動くときに探す(viewer の iframe は `message` を受け取った時点で探す)。ドロップ枠は BarefootJS が差し替え先で起動する。 |
 | router の入口 | `vite.config.ts` が、コンポーネントと一緒に `router-entry.ts` を `/components/assets/router.js`(名前が変わらない)として組む。`pageShell` が `/share.js` の後に `type="module"` で読む。BarefootJS の client runtime は、移った先にコンポーネント(`bf-s`)があるときだけ、動的に読む(トップ) |
-| 差し替えない移動 | `src/site/router-policy.ts` の `movesInFrame`(純粋)で決める。`data-bf-router="false"`、`download`、`target`(`_self` 以外)、`rel=external`、別の origin(作者のスライドの origin を含む)、同じページの `#hash`、`?lang=`(言語の切り替え)、`/auth/`(ログイン・ログアウト)、`/account/`(退会)、`/api/`、`/oauth/`、`/mcp`、`/oembed`、`/embed/`、`/uploads/`(これらのページからのリンクも、全体の移動)。フォームの送信と `fetch` は router が横取りしないので、いまのまま(ログアウトは `/share.js` が `fetch` して読み直す。ファイルの送信は `/drop.js` が `fetch` し、終わったら `location.assign`)。区画のない画面(埋め込み、`/uploads/:id` の中身など)へ向かうリンクは、router が取りに行った後に、ページ全体の移動に戻る(router の決まり) |
+| 差し替えない移動 | `src/site/router-policy.ts` の `movesInFrame`(純粋)で決める。`data-bf-router="false"`、`download`、`target`(`_self` 以外)、`rel=external`、別の origin(作者のスライドの origin を含む)、同じページの `#hash`、`?lang=`(言語の切り替え)、`/auth/`(ログイン・ログアウト)、`/account/`(退会)、`/api/`、`/oauth/`、`/mcp`、`/oembed`、`/embed/`、`/uploads/`(これらのページからのリンクも、全体の移動)。フォームの送信と `fetch` は router が横取りしないので、いまのまま(ログアウトは `/share.js` が `fetch` して読み直す。ファイルの送信はドロップ枠 が `fetch` し、終わったら `location.assign`)。区画のない画面(埋め込み、`/uploads/:id` の中身など)へ向かうリンクは、router が取りに行った後に、ページ全体の移動に戻る(router の決まり) |
 | 移った後 | 題と `description` などは router が新しいページのものにする。フォーカスは本文の最初の見出し(なければ `<main>`)に移り、題を読み上げる。フッターの言語の切り替えは、いま見ているページを指すよう、押したときに `href` を書き換える |
 | viewer | 差し替えで、作者のスライドの枠が作り直される。`/share.js` の処理は、枠ごとに 1 度だけ付ける。`message` は、受け取った時点で `iframe#deck[data-share]` を探すので、viewer を何度移っても listener は 1 つ。作者限定の枠では `OwnerPreview` が表示中のフォームを一度だけ POST する。旧文書の `form[data-launch]` は旧来の `/share.js` で開く。作者限定の viewer は `Sec-Fetch-Dest: document` の読み込みにだけ、一度きりの token を作るので、router の取りに行く request に `X-Slide-Move: 1` を付け、同じ origin(`Sec-Fetch-Site: same-origin`)のときだけ、文書の読み込みとして答える。別のサイトは custom header を送れない |
 | ログイン中のトップ | 新着が届く前に、届いたときと同じ高さの仮の表示を出す(F21-AC52)。ログイン中かどうかは、Worker が `/` を返すときに、セッションの cookie の有無で本文に印を付ける(`data-member`、`src/site/home-viewer.ts`)ので、はじめて開く端末でも、ブラウザが何も覚えていなくてよい。移った後のトップも、router が取りに行った本文に同じ印が付く。CLS は、ブラウザで測る(`src/site/home-shift.browser.test.ts`、`router.browser.test.ts`) |
@@ -187,7 +187,8 @@ iOS Safari・Android Chrome の実機と、本番の Cloudflare 経由での表�
 - ページを伝える script(`src/pages/script.ts` の `pageScript`)は、配信 origin が版のトップの `index.html` を配るときに、inline で差し込む(`src/pages/inject.ts`、[差し込み](#差し込み))。作者は何も書かなくてよい。R2 の object は変えず、置き直さなくても、すでにある版にも効く。
 - 配信 origin は `GET /_preview/pages.js` でも同じ文字列を返す。作者が `<script src="/_preview/pages.js"></script>` を書いた HTML と、以前はアップロードのときに uploader・ブラウザのドロップ・MCP の受け口がこの 1 行を足していた版のためである(いまは足さない。足した 1 行は、作者の CSP に止められると、コンソールに違反を残していた)。差し込んだ script と外のファイルの script は、先に動いたほうが文書に印(`Symbol.for('slide.page-script')` の window のプロパティ)を付け、もう一方は何もしない。差し込む script は `<head>` の先頭近くにあり、外のファイルより先に動くので、差し込めた版では差し込んだほうが働く。差し込めなかった版では、外のファイルのほうが働く(CSP が許すとき)。script は誰にでも同じ内容を返し、`public, max-age=300` を付ける。`_preview/` は作者のファイルに使わせない path である。
 - script は fragment の番号(`#6`)をページ番号として読み(query に `slide` があれば、そちらを先に読む。peitho の viewer は `?slide=6` に書くため。F03-AC174)、変わるたびに `postMessage` で viewer に `{ type: 'slide:page', page }` を送る。fragment がなければ 1 ページ目とする。見出しの名前や別のツールの綴りなど、ページ番号として読めない fragment のときは何も送らない(1 ページ目と決めつけると、読者のアドレスが見ていたページから外れるため)。`#6` は Marp の綴り、`?slide=6` は peitho の綴りである。ツールは History API でも fragment を変え、そのときは event が出ないので、`pushState` と `replaceState` を包んで拾う。送る相手は管理 origin だけで、スライド自身の最上位の文書だけが送る。viewer の script が後から読み込まれると、それより前の知らせは届かないので、viewer は受け取る準備ができたときに `{ type: 'slide:page-request' }` で尋ね、script は表示中のページをもう一度送る。
-- viewer(`public/share.js`)は、本体の枠の、その版の origin からの知らせだけを受け取る。下に小さく並べたほかのスライドの枠からの知らせと、1 から 9999 の整数でない番号は無視する。受け取ると、アドレスバーと、共有メニューの「いま見ているページの URL」と投稿のリンクを `/@handle/slug/6` に合わせる(1 ページ目は番号なし)。読者が共有する URL が、見ていたページを開く。スライド全体の共有 URL(「URL をコピー」)は変えない。
+- `ViewerDeckFrame` は、本体の枠の、その版の origin からの知らせだけを受け取る。下に小さく並べたほかのスライドの枠からの知らせと、1 から 9999 の整数でない番号は無視する。受け取ると、アドレスバーと、共有メニューの「いま見ているページの URL」と投稿のリンクを `/@handle/slug/6` に合わせる(1 ページ目は番号なし)。読者が共有する URL が、見ていたページを開く。スライド全体の共有 URL(「URL をコピー」)は変えない。
+- `ViewerDeckFrame` は表示中の資料の番号を同じ viewer の `data-current-slide` に記録し、共有メニューと確認リンクへ `viewer-page-changed` で知らせる。固定の `/share.js` は、部品の起動より早い通知があれば版の origin・window と番号を照合し、最新の1件を枠に預ける。部品の起動と履歴復帰では現在の枠に番号を問い合わせる。
 - ページ番号はスライドの自己申告で、表示の補助にだけ使う。安全の判定には使わない。
 - ページを伝えない(query の `slide` や fragment がページ番号の形でない、または差し込めなかった)スライドは、これまでと同じに動く。Marp(`@marp-team/marp-cli` 4.5.1)で作ったスライドでは、矢印キーでめくるたびに番号が届くことを手元で確かめた。総ページ数と、Reveal.js のように fragment の形が違うツールには、まだ対応していない。ツールごとの読み替えは、作ると決めた(2026-11-27。reveal.js から作っている。[ツールごとの読み替え](#ツールごとの読み替え))。
 
@@ -299,7 +300,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 - 想定する脅威を特定できない。
 - 見張れるのは、読者より多くを把握できる運営である。
 
-外部と通信できること、通信先に IP アドレスと開いたことが伝わること、枠の中で入力した内容も送れることは、ヘルプの記事「知らない人のスライドを安全に開く」(`/help/safety/external-access`、`src/help/articles/safety/external-access.ts`。ヘルプ全体の作りは[ヘルプ](#ヘルプ)を参照)に書く。問題のあるスライドには、[通報 #134](https://github.com/piconic-ai/slide/issues/134) と [運営による非表示 #135](https://github.com/piconic-ai/slide/issues/135) で対応する。
+外部と通信できること、通信先に IP アドレスと開いたことが伝わること、枠の中で入力した内容も送れることは、ヘルプの記事「知らない人のスライドを安全に開く」(`/help/safety/external-access`、`src/help/articles/safety/external-access.tsx`。ヘルプ全体の作りは[ヘルプ](#ヘルプ)を参照)に書く。問題のあるスライドには、[通報 #134](https://github.com/piconic-ai/slide/issues/134) と [運営による非表示 #135](https://github.com/piconic-ai/slide/issues/135) で対応する。
 
 ## 表紙の画像
 
@@ -407,7 +408,7 @@ viewer(`src/share/routes.ts`)が `og:image` に出す画像は、`src/share/cove
 | イベントの発表 | [イベントの発表の実装設計](f29-event-talks.md) |
 | コミュニティ | [コミュニティの実装設計](f30-communities.md)、`src/communities/` の上限の定数、`src/handles/hold.ts` の `HANDLE_HOLD_SECONDS` |
 | ブロック | [ブロックの実装設計](f32-block.md) |
-| 安全について | 「知らない人のスライドを安全に開く」の記事(`src/help/articles/safety/external-access.ts`)。中身は変えていない |
+| 安全について | 「知らない人のスライドを安全に開く」の記事(`src/help/articles/safety/external-access.tsx`)。中身は変えていない |
 | 規約、プライバシー | `/terms`、`/privacy` へのリンクだけを置く記事。本文は、ここでは持たない |
 
 - 上限と、ページ番号の範囲は、手で書かずに、実装の定数から本文に入れる(`src/help/numbers.ts` の `helpNumbers`)。定数が変わると、ヘルプも変わる。ブラウザが送る前に断る `VERSION_LIMITS` と、サービスの既定の上限が食い違わないことは、`src/help/moved-content.pure.test.ts` が確かめる。

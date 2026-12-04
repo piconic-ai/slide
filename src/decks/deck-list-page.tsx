@@ -3,7 +3,7 @@ import { html } from 'hono/html'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
-import { dropZoneBody } from '../site/drop-zone-body'
+import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
 import { ownDeckName, type OwnDeck } from './own-decks'
 
@@ -35,25 +35,22 @@ const text = messages({
 /** The page title of the list of slides, for renderPage. */
 export const deckListTitle = (lang: Lang) => text[lang].title
 
-/**
- * Where slides are dropped to add them from the list. The button starts
- * disabled and /drop.js enables it; the script takes the file, shows the
- * progress and opens the new slide's page.
- */
-export const deckListDropFrame = (lang: Lang) => {
-  const t = text[lang]
-  return html`<section class="drop-zone" data-drop-zone="new">
-    ${dropZoneBody(lang, { title: t.dropTitle, note: t.dropNote })}
-  </section>`
-}
+export const deckListDropFrame = (lang: Lang) => (
+  <DropZone
+    lang={lang}
+    placement="list"
+    title={text[lang].dropTitle}
+    note={text[lang].dropNote}
+  />
+)
 
 /** The tag saying whether readers can open a slide now. */
 export const visibilityChip = (isPublic: boolean, lang: Lang) =>
-  isPublic
-    ? html`<span class="status-chip status-public">${text[lang].public}</span>`
-    : html`<span class="status-chip status-draft"
-        >${text[lang].authorOnly}</span
-      >`
+  isPublic ? (
+    <span class="status-chip status-public">{text[lang].public}</span>
+  ) : (
+    <span class="status-chip status-draft">{text[lang].authorOnly}</span>
+  )
 
 /**
  * Where a row's cover and name lead: the slide's viewer, which the author
@@ -123,7 +120,7 @@ export function deckListBody(
   handle: string | null,
 ) {
   const t = text[lang]
-  return html`${(
+  return (
     <>
       <h1>{t.title}</h1>
       {deckListDropFrame(lang)}
@@ -133,5 +130,5 @@ export function deckListBody(
         </ul>
       )}
     </>
-  )}`
+  )
 }

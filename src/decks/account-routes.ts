@@ -6,7 +6,9 @@ import { markAccountDeleted } from './deletion-store'
 import { deleteFaces } from '../profile/picture-store'
 import { GOODBYE_PATH } from '../site/goodbye-page'
 import { langOf } from '../site/lang'
-import { accountMismatchBody, accountTitles, renderPage } from './pages'
+import { accountTitles } from './pages'
+import { accountMismatchBody } from './account-forms'
+import { privatePage } from '../site/private-page-routes'
 
 /** Browser form endpoints for the signed-in account. */
 export const accountForms = new Hono<{
@@ -21,7 +23,7 @@ accountForms.post('/delete', csrf(), requireOwnerEvenSuspended, async (c) => {
   const typed = String(form.confirm ?? '').trim()
   if (typed.toLowerCase() !== owner.login.toLowerCase()) {
     const lang = langOf(c)
-    return renderPage(
+    return privatePage(
       c,
       accountTitles(lang).deleteAccountFailedTitle,
       accountMismatchBody(lang),
