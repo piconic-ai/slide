@@ -1041,3 +1041,39 @@ test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refu
     await page.context().close()
   }
 })
+
+test('F47-AC4: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
+  const original = 'https://speakerdeck.com/example/claimed'
+  const first = await server.fetch(
+    new Request(TEST_ORIGIN + '/my/slides/register-external', {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams({ url: original }),
+    }),
+    env,
+  )
+  expect(first.status).toBe(303)
+  const second = await signIn(env, 'bob', { id: INVITED_ID })
+  const { page } = await openPage(browser, env, '/my/slides', {
+    cookie: second,
+    followNavigation: true,
+  })
+  try {
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await page.getByLabel('資料の URL').fill(original + '/')
+    await page.getByRole('button', { name: '下書きに登録' }).click()
+    await page
+      .getByText('この資料は、ほかの作者がすでに登録しています。', {
+        exact: false,
+      })
+      .waitFor()
+    const dispute = page.getByRole('link', {
+      name: 'この資料の作者として異議を申し立てる',
+    })
+    expect(await dispute.isVisible()).toBe(true)
+    expect(await dispute.getAttribute('href')).toBeTruthy()
+    expect(await db.$count(decks)).toBe(1)
+  } finally {
+    await page.context().close()
+  }
+})
