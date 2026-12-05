@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decks } from '../db/schema'
+import { decks, externalSlides } from '../db/schema'
 import type { DeckSlug } from './deck-id'
 
 // This file reads the public pointer only to decide what the author may do
@@ -15,6 +15,10 @@ const everPublished = sql`(${decks.first_published_at} IS NOT NULL
   OR ${decks.public_deployment_id} IS NOT NULL
   OR ${decks.resume_deployment_id} IS NOT NULL)`
 
+// External slides take their share address from their source URL.
+const hostedDeck = sql`NOT EXISTS (SELECT 1 FROM ${externalSlides}
+  WHERE ${externalSlides.deck_id} = ${decks.id})`
+
 /** Whether the owner may still change the slide's URL name. */
 export async function canRenameDeck(
   database: D1Database,
@@ -26,6 +30,7 @@ export async function canRenameDeck(
     .where(
       and(
         eq(decks.id, deckId),
+        hostedDeck,
         isNull(decks.deleted_at),
         sql`NOT ${everPublished}`,
       ),
@@ -64,7 +69,11 @@ export async function renameDeck(
 ): Promise<RenameResult> {
   const db = drizzle(database)
   const { ownerUserId, deckId, slug } = input
-  const mine = and(eq(decks.id, deckId), eq(decks.owner_user_id, ownerUserId))
+  const mine = and(
+    eq(decks.id, deckId),
+    eq(decks.owner_user_id, ownerUserId),
+    hostedDeck,
+  )
   let changed = 0
   try {
     const result = await db
