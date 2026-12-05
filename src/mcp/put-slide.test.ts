@@ -340,6 +340,12 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   const editPage = await get(String(first.data.manageUrl), alice)
   expect(editPage.status).toBe(200)
   expect(await editPage.text()).toContain('www.example.net/slides/')
+  const upload = await callTool(client, 'save', {
+    object: 'slide',
+    slide: first.data.slide,
+    files: [{ path: 'index.html', text: page('Uploaded version') }],
+  })
+  expect(upload.isError).toBe(true)
   const again = await save('https://example.net/slides')
   expect(again.data).toMatchObject({
     alreadyRegistered: true,

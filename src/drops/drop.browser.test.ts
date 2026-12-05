@@ -1025,6 +1025,7 @@ test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refu
     await url.fill('https://example.org/talk')
     await save.click()
     await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
+    expect(await page.locator(ZONE).count()).toBe(0)
     const manageUrl = page.url()
     await page.goto(TEST_ORIGIN + '/my/slides')
     const row = page
