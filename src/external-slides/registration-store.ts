@@ -6,6 +6,7 @@ import { addLinkStatements } from '../links/store'
 import type { PlacementCap } from '../uploads/new-author-limits'
 import { countedNewSlides } from '../uploads/new-author-store'
 import { startsInWindow } from '../uploads/start-store'
+import type { FrameRefusal } from './frame-policy'
 import type { Registration } from './registration'
 
 type Options = Readonly<{
@@ -13,7 +14,6 @@ type Options = Readonly<{
   now: number
   startsPerDay: number
   cap: PlacementCap | null
-  frameRefusal: 'x-frame-options' | 'frame-ancestors' | null
 }>
 
 export async function registerExternalSlide(
@@ -21,7 +21,7 @@ export async function registerExternalSlide(
   source: Registration,
   options: Options,
 ) {
-  const { owner, now, startsPerDay, cap, frameRefusal } = options
+  const { owner, now, startsPerDay, cap } = options
   const db = drizzle(database)
   const id = crypto.randomUUID()
   const slug = 'external-' + id
@@ -74,9 +74,9 @@ export async function registerExternalSlide(
       )
       .bind(...guard.params),
     database
-      .prepare(`INSERT INTO external_slides (deck_id, source_url, normalized_url, title, frame_refusal)
-      SELECT id, ?, ?, ?, ? FROM decks WHERE id = ?`)
-      .bind(source.link.url, source.normalized, source.title, frameRefusal, id),
+      .prepare(`INSERT INTO external_slides (deck_id, source_url, normalized_url, title)
+      SELECT id, ?, ?, ? FROM decks WHERE id = ?`)
+      .bind(source.link.url, source.normalized, source.title, id),
     ...addLinkStatements(database, {
       deckId: id,
       ownerUserId: owner,
@@ -86,8 +86,7 @@ export async function registerExternalSlide(
     database.prepare(decision.sql).bind(...decision.params),
     database.prepare(capCheck.sql).bind(...capCheck.params),
   ])
-  if (results[0]?.meta.changes)
-    return { kind: 'created', slug, frameRefusal } as const
+  if (results[0]?.meta.changes) return { kind: 'created', slug, id } as const
   const existing = z
     .object({ owner: z.string(), slug: z.string() })
     .optional()
@@ -102,4 +101,21 @@ export async function registerExternalSlide(
     .parse(results.at(-1)?.results[0])
   if (quota.allowed === 0) return { kind: 'new_author_limit' } as const
   return { kind: 'daily_starts_exceeded' } as const
+}
+
+export function recordFrameRefusal(
+  database: D1Database,
+  deckId: string,
+  reason: FrameRefusal,
+) {
+  return drizzle(database)
+    .update(externalSlides)
+    .set({ frame_refusal: reason })
+    .where(
+      and(
+        eq(externalSlides.deck_id, deckId),
+        isNull(externalSlides.released_at),
+      ),
+    )
+    .run()
 }

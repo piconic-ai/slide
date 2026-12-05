@@ -20,7 +20,6 @@ function register(owner: string, url: string) {
     now: 10,
     startsPerDay: 1,
     cap: null,
-    frameRefusal: null,
   })
 }
 
