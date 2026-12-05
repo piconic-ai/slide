@@ -1,4 +1,7 @@
 import type { Published } from '../metrics/published-routes'
+import { listOwnDecks } from '../decks/own-decks-store'
+import type { OwnDeck } from '../decks/own-decks'
+import { setExternalPublication } from '../external-slides/publication-store'
 import { resolveDeck } from '../decks/store'
 import { applyAuthorCommand } from '../publication/author'
 import type { Publication } from '../publication/state'
@@ -29,6 +32,31 @@ const refusal = {
   not_publishable: 'This slide has no ready version to publish.',
 }
 
+async function changeExternalPublication(
+  env: Env,
+  owner: string,
+  deckId: string,
+  deck: Extract<OwnDeck, { external: unknown }>,
+  revision: number,
+  publish: boolean,
+) {
+  const result = await setExternalPublication(env.DB, {
+    owner,
+    deckId,
+    revision,
+    publish,
+    now: Math.floor(Date.now() / 1000),
+  })
+  if (result === 'not_found') return toolError('unknown_slide')
+  if (result !== 'applied' && result !== 'unchanged')
+    return refusalResult(result, refusal[result])
+  const handle = publish ? await readHandle(env.DB, owner) : null
+  return toolResult({
+    state: publish ? 'public' : 'draft',
+    ...slideLinks(env.PUBLIC_ORIGIN, handle, { ...deck, isPublic: publish }),
+  })
+}
+
 export async function changeSlidePublication(
   {
     env,
@@ -46,6 +74,16 @@ export async function changeSlidePublication(
   if (!deck) return toolError('unknown_slide')
   const current = await readPublication(env.DB, deck.id, ownerUserId)
   if (!current) return toolError('unknown_slide')
+  const [summary] = await listOwnDecks(env.DB, ownerUserId, deck.slug)
+  if (summary && 'external' in summary)
+    return changeExternalPublication(
+      env,
+      ownerUserId,
+      deck.id,
+      summary,
+      current.revision,
+      action === 'publish',
+    )
   const command =
     action === 'publish'
       ? await publishCommand(env.DB, deck.id, current.publication)

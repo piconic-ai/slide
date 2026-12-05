@@ -168,3 +168,35 @@ test('F47-AC31: Given a suspended author with an active publication grant, When 
     await db.delete(suspensions).where(eq(suspensions.user_id, OWNER_ID))
   }
 })
+
+test('F47-AC29, F47-AC30: Given an external slide, When the agent publishes and stops it, Then the canonical address opens only while public', async () => {
+  await seedDeck(database, 'external-source')
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,frame_refusal) VALUES (?,?,?,?,?)',
+    )
+    .bind(
+      'external-source',
+      'https://example.org/deck',
+      'https://example.org/deck',
+      'External deck',
+      'x-frame-options',
+    )
+    .run()
+  const address = TEST_ORIGIN + '/@alice/example.org/deck'
+  for (const action of [
+    'publish',
+    'publish',
+    'unpublish',
+    'unpublish',
+  ] as const) {
+    const result = await change('external-source', action)
+    const published = action === 'publish'
+    expect(result.isError).toBe(false)
+    expect(result.data.shareUrl).toBe(published ? address : null)
+    expect(result.data.state).toBe(published ? 'public' : 'draft')
+    expect((await server.fetch(new Request(address), env)).status).toBe(
+      published ? 200 : 404,
+    )
+  }
+})
