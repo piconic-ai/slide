@@ -1539,6 +1539,32 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-block);
     text-align: center;
   }
+  .drop-zone .drop-source-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    width: min(100%, 32rem);
+    margin: 4px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    text-align: start;
+  }
+  .drop-source-form .drop-source-label {
+    flex: 1 1 12rem;
+    margin: 0;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 0.875rem;
+  }
+  .drop-source-form input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .drop-source-form [role='alert'] {
+    flex-basis: 100%;
+  }
   .drop-zone[data-over] {
     border-style: solid;
     border-color: var(--foreground);

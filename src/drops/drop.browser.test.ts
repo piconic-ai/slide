@@ -1006,6 +1006,32 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   await page.context().close()
 })
 
+test('F47-AC1: Given a guest pastes a slide URL, When they return from sign-in, Then it is registered once as their draft', async () => {
+  const { page } = await openPage(browser, env, '/', {
+    followNavigation: true,
+    signIn: async () => {
+      expect(await db.select().from(decks)).toHaveLength(0)
+      return cookie
+    },
+  })
+  try {
+    await page
+      .getByLabel('資料の URL')
+      .fill('https://speakerdeck.com/example/guest')
+    await page.getByRole('button', { name: 'ログインして続ける' }).click()
+    await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
+    expect(await db.select().from(decks)).toHaveLength(1)
+    await page.goto(TEST_ORIGIN + '/my/slides')
+    await page
+      .locator('.deck-row')
+      .filter({ hasText: 'speakerdeck.com/example/guest' })
+      .locator('.status-draft')
+      .waitFor()
+  } finally {
+    await page.context().close()
+  }
+})
+
 test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
   const { page } = await openPage(browser, env, '/my/slides', {
     cookie,

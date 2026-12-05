@@ -5,6 +5,7 @@ import { ExternalSlideForm } from './ExternalSlideForm'
 import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
+import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
 import type { Lang } from '../src/site/i18n'
@@ -27,14 +28,6 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
     replace: 'drop-zone drop-zone-low',
   }
   return classes[placement]
-}
-
-function canRegisterSource(
-  placement: DropZoneProps['placement'],
-  member: boolean,
-  state: DropView['kind'],
-) {
-  return state === 'idle' && (placement !== 'home' || member)
 }
 
 /** The label, live announcement, and next action belong to this frame's current file. */
@@ -137,6 +130,7 @@ export function DropZone(props: DropZoneProps) {
     setMounted(true)
     await receiver.restore((signed) => {
       setMember(signed)
+      if (signed && zone) resumeSource(zone)
       if (!signed) zone?.closest('.home')?.setAttribute('data-member', 'no')
     })
     if (!current.signal.aborted) setReady(true)
@@ -236,7 +230,9 @@ export function DropZone(props: DropZoneProps) {
       {!props.slug && (
         <ExternalSlideForm
           lang={props.lang}
-          hidden={!canRegisterSource(props.placement, member(), view().kind)}
+          guest={props.placement === 'home' && !member()}
+          ready={ready()}
+          hidden={view().kind !== 'idle'}
         />
       )}
       <div className="drop-picked" hidden={!picked()}>
