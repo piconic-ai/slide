@@ -44,6 +44,7 @@ secret は、エージェントに渡さず、依頼者が `wrangler secret put`
 5. [ブランチの保護](#ブランチの保護)
 6. [Cloudflare の API token](#cloudflare-の-api-token)
 7. [Workers Builds を本番の Worker につなぐ](#workers-builds-を本番の-worker-につなぐ)
+8. [サービスの静的資産のバケット](#サービスの静的資産のバケット)
 
 これとは別に、反映の前に、ダッシュボードで Analytics Engine を有効にする(deploy が止まったとき。[計測の設定](metrics-setup.md#1-analytics-engine-の-dataset)。公式の文書で確かめられていない)。
 
@@ -159,6 +160,39 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
 5. Worker の名前が `slide`(`wrangler.jsonc` の `name`)であることを確かめる。違うと build が失敗する。
 
 つないだ直後に build が走ることがある。`release` は、まだ `scripts/release-deploy.mjs` を持たない `v0.3.0` のコミットなので、deploy のコマンドは失敗する。まだ何も反映されていないので、そのままにしてよい。最初のリリースで、スクリプトが入る。
+
+### サービスの静的資産のバケット
+
+共通の CSS と JavaScript を配る Worker `slide-service-assets` を、初めて反映するリリースの前に、1 回だけ行う。反映の script は、deploy の前に新しいハッシュの資産をこのバケットへ保存する。バケットが無いと、step 3(deploy)の最初で止まる。そのときは、step 2 の migration は適用済みで、Worker は前の版のまま動いている。
+
+1. 非公開のバケットを作る。公開ドメイン(`r2.dev` とカスタムドメイン)と、削除期限(lifecycle rule)は設定しない。
+
+   ```sh
+   pnpm exec wrangler r2 bucket create slide-service-asset-archive
+   ```
+
+2. いま本番で動いているリリースの、ハッシュ付きの資産を入れる。リリースの前から開いているタブが、同じ `/components/assets/` の URL を読み続けるためである。前のリリースのタグを、別の作業場所でビルドして、同じ相対パスのキーで入れる。
+
+   ```sh
+   tag="$(git describe --tags --abbrev=0 origin/release)"
+   git worktree add --detach /tmp/slide-prev "$tag"
+   cd /tmp/slide-prev && pnpm install --frozen-lockfile && pnpm run build
+   cd public/components/assets
+   find . -type f | sed 's|^\./||' | grep -E -- '(-[A-Za-z0-9_-]{8}\.js|\.[a-f0-9]{20}\.css)$' |
+     while read -r f; do
+       pnpm --dir /tmp/slide-prev exec wrangler r2 object put "slide-service-asset-archive/$f" --file "$PWD/$f" --remote
+     done
+   ```
+
+   `v0.4.19` では 12 個のファイルになる。ビルドの出力のハッシュが、本番の HTML が読むハッシュと一致することを、2026-12-05 に確かめた。
+
+3. 本番の HTML が読むファイルが入ったことを確かめる。たとえば `v0.4.19` なら、次が JavaScript の本文を返す。
+
+   ```sh
+   pnpm exec wrangler r2 object get slide-service-asset-archive/index-DQB3cAxI.js --remote --pipe | head -c 200
+   ```
+
+終わったら、作業場所を `git worktree remove /tmp/slide-prev` で消す。
 
 ## 最初の 1 回の流れ
 
@@ -792,7 +826,7 @@ pnpm exec wrangler rollback <pre-Better-Auth-version-ID>
 
 管理ホストの `/components/assets/*` は `slide-service-assets` が配る。通常の CSS と JavaScript は Static Assets が応答し、古いページが現行のビルドにないハッシュを求めたときだけ、専用の非公開 R2 バケット `slide-service-asset-archive` から読む。作者ファイルのバケットと運営ホストへの経路は持たない。
 
-初回はリリース担当が同名の非公開バケットを用意し、現在本番にあるリリースのビルドから `public/components/assets` のハッシュ付き CSS・JS を同じ相対パスのキーで格納する。現行の HTML が参照する CSS と、JS がさらに読み込むチャンクも含める。バケットに公開ドメインや削除期限を設定しない。
+初回は、依頼者がこのバケットを作り、本番にあるリリースの資産を入れる。手順は [サービスの静的資産のバケット](#サービスの静的資産のバケット) にある。
 
 以降は通常のリリース処理が新しいハッシュの資産を先に保存し、資産用 Worker、アプリの順で反映する。途中で止まった場合は古い資産を残して同じコミットから再実行できる。確認時は新旧の HTML が参照した CSS・JS とも 200 になり、作者・運営ホストからはサービスのファイルが返らないことを見る。
 
