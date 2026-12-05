@@ -1,6 +1,6 @@
+import { readExportDeck } from '../exports/slide-rows-store'
 import { zipNameProblem } from '../exports/zip-name'
 import {
-  readExportDeck,
   readVersionFiles,
   type ExportVersionFiles,
 } from '../exports/deck-export-store'

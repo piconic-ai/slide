@@ -1,3 +1,4 @@
+import { listOwnDecks } from '../decks/own-decks-store'
 import { HTTPException } from 'hono/http-exception'
 import { startUpload, uploadsApi, type UploadTarget } from '../uploads/api'
 import type { UploadInventory } from '../uploads/inventory'
@@ -58,7 +59,20 @@ export async function startFor(
     )
     return { ok: true, started }
   } catch (error) {
-    return { ok: false, refusal: refusalOfThrown(error) }
+    const refusal = refusalOfThrown(error)
+    if (target.kind === 'version' && refusal.code === 'not_allowed') {
+      const [slide] = await listOwnDecks(env.DB, ownerUserId, target.deck.slug)
+      if (slide && 'external' in slide)
+        return {
+          ok: false,
+          refusal: {
+            code: 'external_slide',
+            message:
+              'This slide is hosted externally. Update its files on the original site.',
+          },
+        }
+    }
+    return { ok: false, refusal }
   }
 }
 
