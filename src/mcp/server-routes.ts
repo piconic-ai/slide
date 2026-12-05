@@ -29,6 +29,7 @@ import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
 import { communityRole } from '../communities/role-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
+import { changeSlidePublication } from './publication-api'
 import { mayAct } from './may-act-store'
 import { prepareTextFiles, type TextFile } from './files'
 import {
@@ -318,6 +319,8 @@ async function saveObject(
       return 'slide' in args
         ? replaceSlide(session, args.slide, args.files)
         : putSlide(session, args.title, args.files)
+    case 'slide_publication':
+      return changeSlidePublication(session, args.slide, args.action)
     case 'slide_upload':
       return 'uploadId' in args
         ? finishUpload(session, args.uploadId, args.credential)

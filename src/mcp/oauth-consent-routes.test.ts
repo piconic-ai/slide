@@ -108,7 +108,7 @@ test('F23-AC46: Given an English reader, When the authorization request opens, T
   expect(page).toContain(
     '<li>Read your slides and articles, and take them out</li>',
   )
-  expect(page).toContain('It cannot publish your slides or articles.')
+  expect(page).toContain('It cannot delete slides or publish articles.')
 })
 
 test('Given a client that registered an https redirect, When its request opens, Then no warning about this computer is shown', async () => {

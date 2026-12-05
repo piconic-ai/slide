@@ -10,7 +10,7 @@ export default defineArticle({
     lead: () => (
       <>
         AI
-        エージェントは、スライドを置き、記事の下書きを書けますが、公開と削除はできません。
+        エージェントは、スライドを置き、記事の下書きを書けます。公開の許可を与えると、スライドを公開したり、下書きに戻したりできます。
       </>
     ),
     body: (n) => (
@@ -23,6 +23,9 @@ export default defineArticle({
             新しい版に差し替える(公開中の版は、人が入れ替えるまで変わりません)
           </li>
           <li>受け取りの状態を見る</li>
+          <li>
+            公開の許可を受けて、スライドを公開する、公開を止めて下書きに戻す
+          </li>
           <li>
             記事を読み、下書きを書く(公開は、人が行います。公開中の記事に書いたものは編集中の下書きに入り、「公開記事を更新」を押すまで読者には見えません。本文は{' '}
             {n.articleChars} 文字までです)
@@ -44,8 +47,8 @@ export default defineArticle({
         </p>
         <h2>エージェントにできないこと</h2>
         <p>
-          スライドや記事を公開すること、公開を止めること、削除すること、URL
-          の名前を変えること、設定を変えることはできません。置かれたスライドは、あなたがスライドの編集の画面で「公開する」を押すまで、自分だけが見られます。
+          スライドを削除すること、記事を公開すること、URL
+          の名前を変えること、設定を変えることはできません。置いた直後のスライドは自分だけが見られます。
         </p>
       </>
     ),
@@ -54,8 +57,8 @@ export default defineArticle({
     title: 'Know what an AI agent can and cannot do',
     lead: () => (
       <>
-        An AI agent can put up slides and write article drafts, but it cannot
-        publish or delete.
+        An AI agent can upload slides and write article drafts. With your
+        permission it can also publish slides or return them to draft.
       </>
     ),
     body: (n) => (
@@ -69,6 +72,7 @@ export default defineArticle({
             change until a person replaces it)
           </li>
           <li>Check the state of an upload</li>
+          <li>Publish a slide or return it to draft with your permission</li>
           <li>
             Read an article and write a draft of it (a person publishes it; on a
             published article it goes into the working draft, which readers do
@@ -93,9 +97,9 @@ export default defineArticle({
         </p>
         <h2>What the agent cannot do</h2>
         <p>
-          It cannot publish slides or articles, stop publishing, delete, rename
-          the URL or change settings. Slides it puts up are visible only to you
-          until you press “Publish” on the edit page.
+          It cannot delete slides, publish articles, rename the URL or change
+          settings. A newly uploaded slide is visible only to you until it is
+          published.
         </p>
       </>
     ),
