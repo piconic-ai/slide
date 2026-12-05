@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
@@ -11,6 +12,7 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  shareUrl?: string
   refused?: boolean
   links?: readonly { href: string; label: string }[]
   meetings: readonly { href: string; label: string }[]
@@ -71,6 +73,17 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
+          {view.shareUrl && (
+            <div class="viewer-actions">
+              <ViewerShareMenu
+                __instanceId="ViewerShareMenu_external"
+                title={view.title}
+                url={view.shareUrl}
+                embedCode={null}
+                lang={lang}
+              />
+            </div>
+          )}
         </div>
         <aside class="viewer-side">
           {view.presenter && <p class="viewer-author">{view.presenter}</p>}

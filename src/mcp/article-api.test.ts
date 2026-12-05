@@ -853,3 +853,53 @@ test('F27-AC36: Given the tool list, When save for a related link is read, Then 
   ).not.toContain('kind')
   expect(tool?.description).toContain('reads it from the address')
 })
+
+test('F47-AC16, F47-AC18: Given an external slide, When its author edits the article and related links, Then the reader sees the published article and can share the canonical URL', async () => {
+  const slug = 'external-article'
+  const source = 'https://slides.example/talk'
+  const canonical = '/@alice/slides.example/talk'
+  await seedDeck(database, slug)
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,frame_refusal,published_at) VALUES (?,?,?,?,?,?)',
+    )
+    .bind(slug, source, source, 'External talk', 'x-frame-options', 1)
+    .run()
+  const draft = await write(slug, 'Article originally drafted in MCP')
+  expect(draft.isError).toBe(false)
+  expect((await link(slug)).isError).toBe(false)
+  expect(await (await authorGet('/my/slides/' + slug)).text()).toContain(
+    '/my/slides/' + slug + '/article',
+  )
+  expect(
+    await (await authorGet('/my/slides/' + slug + '/article')).text(),
+  ).toContain('Article originally drafted in MCP')
+  expect(await (await authorGet(canonical)).text()).toContain(
+    'Article originally drafted in MCP',
+  )
+  expect(await (await anonymous(canonical)).text()).not.toContain(
+    'Article originally drafted in MCP',
+  )
+  expect(
+    (
+      await authorPost('/my/slides/' + slug + '/article/publication', {
+        action: 'publish',
+        revision: String(draft.data.revision),
+      })
+    ).status,
+  ).toBe(303)
+  const article = await read(slug)
+  expect(
+    (await write(slug, 'Only in next revision', article.data.revision)).isError,
+  ).toBe(false)
+  const html = await (await anonymous(canonical)).text()
+  expect(html).toContain('Article originally drafted in MCP')
+  expect(html).not.toContain('Only in next revision')
+  expect(html).toContain('Recording')
+  expect(html).toContain('data-viewer-share-menu')
+  expect(html).toContain('value="' + TEST_ORIGIN + canonical + '"')
+  expect(html).toContain(encodeURIComponent(TEST_ORIGIN + canonical))
+  expect(html).not.toContain('data-viewer-copy="embed-code"')
+  const hosted = await (await anonymous('/@alice/talk')).text()
+  expect(hosted).toContain('data-viewer-copy="embed-code"')
+})

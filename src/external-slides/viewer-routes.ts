@@ -1,3 +1,5 @@
+import { articleFor } from '../articles/viewer-article-routes'
+import { viewerArticleSection } from '../articles/viewer-article'
 import type { Context } from 'hono'
 import { externalDocumentBody } from '../communities/external-document-page'
 import { documentPlayer } from '../communities/external-document-player-routes'
@@ -17,12 +19,24 @@ type Document = Extract<
 export async function showAuthorDocument<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
+  viewer: string | null,
 ) {
-  const [links, playerUrl] = await Promise.all([
+  const [links, playerUrl, article] = await Promise.all([
     listLinks(c.env.DB, doc.id),
     doc.refusal
       ? null
       : documentPlayer({ url: doc.source, playerUrl: null }, c.env),
+    articleFor(
+      c,
+      {
+        deckId: doc.id,
+        handle: doc.handle,
+        slug: doc.slug,
+        version: null,
+        seenByAuthor: viewer === doc.owner,
+      },
+      contentBaseOf(c.env),
+    ),
   ])
   const player = playerUrl
     ? { kind: 'external' as const, url: playerUrl }
@@ -41,7 +55,11 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       })),
       meetings: [],
       posts: [],
-      related: null,
+      related: viewerArticleSection(article, lang),
+      shareUrl: new URL(
+        externalSharePath(doc.handle, doc.key),
+        c.env.PUBLIC_ORIGIN,
+      ).href,
     },
     lang,
   )

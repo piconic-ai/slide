@@ -18,6 +18,8 @@ export async function readClaimedDocument(
   const row = await drizzle(database)
     .select({
       id: decks.id,
+      owner: decks.owner_user_id,
+      slug: decks.slug,
       handle: accounts.handle,
       title: externalSlides.title,
       source: externalSlides.source_url,
@@ -40,6 +42,6 @@ export async function readClaimedDocument(
     .limit(1)
     .get()
   if (!row) return { kind: 'missing' } as const
-  if (!row.visible) return { kind: 'unavailable' } as const
-  return { kind: 'public', document: row } as const
+  if (!row.visible || row.slug === null) return { kind: 'unavailable' } as const
+  return { kind: 'public', document: { ...row, slug: row.slug } } as const
 }
