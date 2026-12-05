@@ -10,7 +10,7 @@ export default defineArticle({
     lead: () => (
       <>
         AI
-        エージェントは、スライドを置き、記事の下書きを書けます。公開の許可を与えると、スライドを公開したり、下書きに戻したりできます。
+        エージェントには、スライドのアップロード、記事の下書き、公開権限を与えたうえでのスライドの公開・停止を頼めます。
       </>
     ),
     body: (n) => (
@@ -57,8 +57,8 @@ export default defineArticle({
     title: 'Know what an AI agent can and cannot do',
     lead: () => (
       <>
-        An AI agent can upload slides and write article drafts. With your
-        permission it can also publish slides or return them to draft.
+        An AI agent can upload slides, draft articles and, with your publication
+        permission, publish slides or return them to draft.
       </>
     ),
     body: (n) => (
