@@ -22,9 +22,14 @@ const signInQuery = (url: URL): [string | undefined, string | undefined] => [
 
 // Playwright skips route interception after a fulfilled redirect. A refresh
 // sends the browser back through the same local Worker for the next page.
-async function fulfillWorkerResponse(route: Route, response: Response) {
+async function fulfillWorkerResponse(
+  route: Route,
+  response: Response,
+  followNavigation: boolean,
+) {
   const location = response.headers.get('Location')
   if (
+    followNavigation &&
     route.request().isNavigationRequest() &&
     response.status === 303 &&
     location
@@ -58,6 +63,7 @@ export async function openPage(
     lang?: string
     hold?: (method: string, path: string) => Promise<void> | void
     context?: BrowserContext
+    followNavigation?: boolean
     controlTime?: boolean
     /**
      * Stands in for the login page: when the page goes to sign in, this gives the
@@ -129,7 +135,11 @@ export async function openPage(
     )
     if (url.pathname.startsWith('/api/') || response.status >= 400)
       exchanges.push({ method, path: url.pathname, status: response.status })
-    await fulfillWorkerResponse(route, response)
+    await fulfillWorkerResponse(
+      route,
+      response,
+      options.followNavigation === true,
+    )
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
   return { page, exchanges, errors }

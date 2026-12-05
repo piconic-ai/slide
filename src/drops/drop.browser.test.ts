@@ -1007,7 +1007,10 @@ test('F22-AC14: Given slides that were never published, When the author opens th
 })
 
 test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
-  const { page } = await openPage(browser, env, '/my/slides', { cookie })
+  const { page } = await openPage(browser, env, '/my/slides', {
+    cookie,
+    followNavigation: true,
+  })
   try {
     const url = page.getByLabel('資料の URL')
     const save = page.getByRole('button', { name: '下書きに登録' })
