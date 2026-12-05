@@ -1271,6 +1271,18 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswel
       expect(await reader.page.locator('.viewer-author').textContent()).toBe(
         '@alice',
       )
+      expect(
+        await reader.page
+          .locator('.viewer-actions')
+          .getByRole('link', { name: '編集する' })
+          .count(),
+      ).toBe(0)
+      await page.goto(TEST_ORIGIN + canonical)
+      await page
+        .locator('.viewer-actions')
+        .getByRole('link', { name: '編集する' })
+        .click()
+      await page.waitForURL(editing, SETTLE)
       await reader.page.getByLabel('その他の操作').click()
       const contest = reader.page.getByRole('link', {
         name: 'この資料の作者として異議を申し立てる',

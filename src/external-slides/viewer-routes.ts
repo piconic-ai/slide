@@ -42,6 +42,10 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   ])
   return externalDocumentPage(c, doc, {
     head,
+    editPath:
+      viewer === doc.owner
+        ? '/my/slides/' + encodeURIComponent(doc.slug)
+        : undefined,
     disputePath:
       viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
     article: viewerArticleSection(article, langOf(c)),
@@ -58,6 +62,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   doc: Document,
   view: {
     article: Child
+    editPath?: string
     disputePath?: string
     ownerSlidePreview?: boolean
     previewBand?: Child
@@ -80,6 +85,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
     {
       title: doc.title,
       description: doc.description,
+      editPath: view.editPath,
       disputePath: view.disputePath,
       presenter: '@' + doc.handle,
       source: doc.source,

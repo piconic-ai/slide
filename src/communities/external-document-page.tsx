@@ -15,6 +15,7 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  editPath?: string
   disputePath?: string
   shareUrl?: string
   refused?: boolean
@@ -101,6 +102,11 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           </div>
           {view.shareUrl && (
             <div class="viewer-actions">
+              {view.editPath && (
+                <a class="button-secondary" href={view.editPath}>
+                  {lang === 'ja' ? '編集する' : 'Edit'}
+                </a>
+              )}
               <ViewerShareMenu
                 __instanceId="ViewerShareMenu_external"
                 title={view.title}
