@@ -1,7 +1,7 @@
 import { SERVICE_NAME } from '../site/service'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { deckSlugSchema } from '../decks/deck-id'
-import { ownDeckName, type OwnDeck } from '../decks/own-decks'
+import { ownDeckName, ownDeckSharePath, type OwnDeck } from '../decks/own-decks'
 import { MAX_LINKS, MAX_TITLE_LENGTH } from '../links/link'
 import type { Handle } from '../share/handle'
 import { ownerViewerPath } from '../share/path'
@@ -112,13 +112,13 @@ export type SlideLinks = Readonly<{
 export function slideLinks(
   origin: string,
   handle: string | null,
-  deck: Pick<OwnDeck, 'slug' | 'isPublic'>,
+  deck: OwnDeck,
 ): SlideLinks {
   return {
     manageUrl: new URL(`/my/slides/${deck.slug}`, origin).href,
     shareUrl:
       deck.isPublic && handle !== null
-        ? new URL(`/@${handle}/${deck.slug}`, origin).href
+        ? new URL(ownDeckSharePath(handle, deck), origin).href
         : null,
   }
 }

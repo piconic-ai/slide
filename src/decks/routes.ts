@@ -13,7 +13,7 @@ import { HISTORY_PAGE_SIZE, listDeckHistory } from './history-store'
 import { markDeckDeleted } from './deletion-store'
 import { deckListBody, deckListTitle } from './deck-list-page'
 import { deckPageBody, deckPageTitle, deletionMismatchBody } from './deck-page'
-import { ownDeckName } from './own-decks'
+import { ownDeckName, ownDeckSharePath } from './own-decks'
 import { listOwnDecks } from './own-decks-store'
 import {
   accountTitles,
@@ -175,7 +175,12 @@ deckForms.get('/:deck', async (c) => {
         name,
         handle,
         shareUrl: handle
-          ? new URL(sharePath(handle, deck.slug), c.env.PUBLIC_ORIGIN).href
+          ? new URL(
+              summary
+                ? ownDeckSharePath(handle, summary)
+                : sharePath(handle, deck.slug),
+              c.env.PUBLIC_ORIGIN,
+            ).href
           : null,
         urlName: { renamable, notice: parseSlugNotice(c.req.query('slug')) },
         links: { list: links, notice: parseLinkRefusal(c.req.query('links')) },
