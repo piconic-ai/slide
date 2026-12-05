@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page } from 'playwright'
+import type { Browser, BrowserContext, Page, Route } from 'playwright'
 import { expect } from 'vitest'
 import server from '../app/routes'
 import { landingOf } from '../auth/landing'
@@ -19,6 +19,28 @@ const signInQuery = (url: URL): [string | undefined, string | undefined] => [
   url.searchParams.get('to') ?? undefined,
   url.searchParams.get('drop') ?? undefined,
 ]
+
+// Playwright skips route interception after a fulfilled redirect. A refresh
+// sends the browser back through the same local Worker for the next page.
+async function fulfillWorkerResponse(route: Route, response: Response) {
+  const location = response.headers.get('Location')
+  if (
+    route.request().isNavigationRequest() &&
+    response.status === 303 &&
+    location
+  )
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      headers: { Refresh: '0; url=' + location },
+      body: '',
+    })
+  await route.fulfill({
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: Buffer.from(await response.arrayBuffer()),
+  })
+}
 
 /**
  * A page of the service with its requests answered by the Worker, for tests
@@ -107,23 +129,7 @@ export async function openPage(
     )
     if (url.pathname.startsWith('/api/') || response.status >= 400)
       exchanges.push({ method, path: url.pathname, status: response.status })
-    // Playwright does not intercept the next navigation of a fulfilled 303.
-    // Follow the service's own Location through the same local HTTP handler.
-    if (request.isNavigationRequest() && response.status === 303) {
-      const location = response.headers.get('Location')
-      if (location)
-        return route.fulfill({
-          status: 200,
-          contentType: 'text/html',
-          headers: { Refresh: '0; url=' + location },
-          body: '',
-        })
-    }
-    await route.fulfill({
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: Buffer.from(await response.arrayBuffer()),
-    })
+    await fulfillWorkerResponse(route, response)
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
   return { page, exchanges, errors }
