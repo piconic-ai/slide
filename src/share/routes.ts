@@ -1,3 +1,9 @@
+import {
+  parseExternalSharePath,
+  externalSharePath,
+} from '../external-slides/share-path'
+import { readClaimedDocument } from '../external-slides/viewer-store'
+import { showAuthorDocument } from '../external-slides/viewer-routes'
 import { Hono, type Context } from 'hono'
 import { showCommunity, type HandlePath } from '../communities/handle-routes'
 import { movedPath } from '../handles/moved'
@@ -640,6 +646,37 @@ function recordReaderOpen<E extends { Bindings: Env }>(
     })
 }
 
+async function routeAuthorDocument<E extends { Bindings: Env }>(
+  c: Context<E>,
+  external: NonNullable<ReturnType<typeof parseExternalSharePath>>,
+  url: URL,
+  unavailable: () => Response | Promise<Response>,
+) {
+  const holder = await resolveHandle(c.env.DB, external.handle)
+  if (holder.kind === 'moved')
+    return c.redirect(
+      '/@' +
+        holder.handle +
+        url.pathname.slice(url.pathname.indexOf('/', 1)) +
+        url.search,
+      301,
+    )
+  if (holder.kind === 'community') return unavailable()
+  c.header('Vary', 'Sec-Fetch-Dest', { append: true })
+  await viewerId(c)
+  const claim = await readClaimedDocument(
+    c.env.DB,
+    external.exact,
+    external.normalized,
+    external.handle,
+  )
+  if (claim.kind !== 'public' || claim.document.handle !== external.handle)
+    return unavailable()
+  const canonical = externalSharePath(external.handle, claim.document.key)
+  if (url.pathname + url.search !== canonical) return c.redirect(canonical, 301)
+  return showAuthorDocument(c, claim.document)
+}
+
 /**
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
@@ -655,6 +692,10 @@ shareRoutes.get('*', async (c, next) => {
     c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
     c.header('X-Robots-Tag', 'noindex')
     return c.html(unavailablePage(c, kind), 404)
+  }
+  const external = parseExternalSharePath(raw, url.search)
+  if (external) {
+    return routeAuthorDocument(c, external, url, unavailable)
   }
   const parsed = parseSharePath(raw)
   // A chosen language survives the move to the canonical spelling, for

@@ -1092,3 +1092,40 @@ test('F47-AC4: Given another author registered the same document, When the autho
     await page.context().close()
   }
 })
+
+test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+  const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
+  const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
+  const { page } = await openPage(browser, env, '/my/slides', {
+    cookie,
+    followNavigation: true,
+  })
+  try {
+    await page.getByLabel('資料の URL').fill(source)
+    await page.getByRole('button', { name: '下書きに登録' }).click()
+    const publish = page.getByRole('button', { name: '公開する', exact: true })
+    await publish.waitFor()
+    expect(
+      (await server.fetch(new Request(TEST_ORIGIN + canonical), env)).status,
+    ).toBe(404)
+    await publish.click()
+    const stop = page.getByRole('button', { name: '公開を止める', exact: true })
+    await stop.waitFor()
+    const reader = await openPage(browser, env, canonical)
+    try {
+      expect(
+        await reader.page.locator('.stage iframe').getAttribute('src'),
+      ).toBe('https://www.docswell.com/slide/ABC123/embed')
+      expect(await reader.page.locator('.viewer-author').textContent()).toBe(
+        '@alice',
+      )
+      await stop.click()
+      await publish.waitFor()
+      expect((await reader.page.reload())?.status()).toBe(404)
+    } finally {
+      await reader.page.context().close()
+    }
+  } finally {
+    await page.context().close()
+  }
+})

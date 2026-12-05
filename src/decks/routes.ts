@@ -182,7 +182,10 @@ deckForms.get('/:deck', async (c) => {
                 lang,
               )
             : null,
-        source: summary && 'external' in summary ? 'external' : 'hosted',
+        source:
+          summary && 'external' in summary
+            ? { kind: 'external', published: summary.isPublic }
+            : 'hosted',
         handle,
         shareUrl: handle
           ? new URL(
