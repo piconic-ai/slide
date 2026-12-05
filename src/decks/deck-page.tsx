@@ -1,6 +1,11 @@
 /** @jsxImportSource hono/jsx */
 import { deckTitles } from './pages'
-import type { PanelView } from '../publication/panel'
+import {
+  hiddenRevision,
+  publicationAction,
+  publicationNotices,
+  type PanelView,
+} from '../publication/panel'
 import { messages, type Lang } from '../site/i18n'
 import type { Handle } from '../share/handle'
 import type { DeckSlug } from './deck-id'
@@ -33,7 +38,7 @@ export type DeckPageView = Readonly<{
   handle: Handle | null
   /** The title of the version shown, or the URL name before it has one. */
   frameWarning?: string | null
-  source: 'hosted' | 'external'
+  source: 'hosted' | { kind: 'external'; published: boolean }
   name: string
   shareUrl: string | null
   /** Whether the URL name may still be changed, and what the last change came to. */
@@ -81,8 +86,37 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
       <h1>{view.name}</h1>
     </div>
     {view.frameWarning && <p role="status">{view.frameWarning}</p>}
-    {view.source === 'hosted' &&
-      slideFrame(view.slug, view.handle, view.publication, lang)}
+    {view.source === 'hosted' ? (
+      slideFrame(view.slug, view.handle, view.publication, lang)
+    ) : (
+      <section class="panel" data-deck-frame="slide">
+        {publicationNotices(view.publication, lang)}
+        {!view.publication.takedown && (
+          <form method="post" action={publicationAction(view.slug)}>
+            {hiddenRevision(view.publication.state)}
+            <button
+              class="button-primary"
+              type="submit"
+              name="action"
+              value={
+                view.source.published ? 'pause_external' : 'publish_external'
+              }
+            >
+              {view.source.published
+                ? lang === 'ja'
+                  ? '公開を止める'
+                  : 'Stop publishing'
+                : lang === 'ja'
+                  ? '公開する'
+                  : 'Publish'}
+            </button>
+          </form>
+        )}
+        {view.source.published && view.shareUrl && (
+          <a href={view.shareUrl}>{lang === 'ja' ? '見る' : 'View'}</a>
+        )}
+      </section>
+    )}
     {shareUrlFrame(
       {
         slug: view.slug,

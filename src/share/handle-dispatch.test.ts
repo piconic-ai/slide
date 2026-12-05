@@ -9,6 +9,7 @@ import { renameHandle, takeHandle } from '../handles/store'
 import {
   OWNER_ID,
   resetTables,
+  seedDeck,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -176,3 +177,183 @@ test('Given a handle nobody ever held, When it is opened, Then it is the unavail
   expect(await db.$count(handles)).toBe(1)
   expect((await get('/@nobody')).status).toBe(404)
 })
+
+test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC14, F47-AC15: Given a registered document, When its publication changes, Then both reader addresses follow that state', async () => {
+  const cookie = await signIn(env, 'alice')
+  const act = (action: string, revision: number) =>
+    server.fetch(
+      new Request(TEST_ORIGIN + '/my/slides/external-keynote/publication', {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          Origin: TEST_ORIGIN,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          action,
+          expectedRevision: String(revision),
+        }),
+      }),
+      env,
+    )
+  const canonical = '/@alice/slides.example/keynote'
+  const legacy = '/view/slides.example/keynote'
+  await seedDeck(database, 'external-id', OWNER_ID, 'external-keynote')
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, frame_refusal) VALUES (?, ?, ?, ?, ?)',
+    )
+    .bind(
+      'external-id',
+      'http://www.slides.example/keynote/',
+      'https://slides.example/keynote',
+      'My keynote',
+      'x-frame-options',
+    )
+    .run()
+  expect((await get(canonical)).status).toBe(404)
+  expect((await get(legacy)).status).toBe(404)
+  const publish = await act('publish_external', 0)
+  expect(publish.headers.get('location')).toBe(
+    '/my/slides/external-keynote?result=applied',
+  )
+  const visible = await get(canonical)
+  expect(visible.status).toBe(200)
+  const body = await visible.text()
+  expect(body).toContain('My keynote')
+  expect(body).toContain('http://www.slides.example/keynote/')
+  expect(body).toContain('埋め込めません')
+  expect(body).not.toContain('<iframe')
+  for (const spelling of [
+    '/@alice/http://www.slides.example/keynote/',
+    '/@Alice/SLIDES.example/keynote/',
+  ]) {
+    const redirect = await get(spelling)
+    expect(redirect.status).toBe(301)
+    expect(redirect.headers.get('location')).toBe(canonical)
+  }
+  const redirect = await get(legacy)
+  expect(redirect.status).toBe(302)
+  expect(redirect.headers.get('location')).toBe(canonical)
+  expect((await get('/@other/slides.example/keynote')).status).toBe(404)
+  expect((await act('pause_external', 1)).headers.get('location')).toBe(
+    '/my/slides/external-keynote?result=applied',
+  )
+  expect((await act('publish_external', 0)).headers.get('location')).toBe(
+    '/my/slides/external-keynote?result=conflict',
+  )
+  expect((await get(canonical)).status).toBe(404)
+  expect((await get(legacy)).status).toBe(404)
+})
+
+test('F47-AC10, F47-AC12: Given a document URL with a lang query, When the reader switches language, Then the source query survives and only the explicit switch sets the cookie', async () => {
+  await seedDeck(database, 'query-id', OWNER_ID, 'query-deck')
+  const key = 'https://slides.example/a?lang=en'
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .bind('query-id', key, key, 'Query talk', 123)
+    .run()
+  const path = '/@alice/slides.example/a?lang=en'
+  const response = await get(path)
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Set-Cookie')).toBeNull()
+  expect(await response.text()).toContain('<html lang="ja"')
+  const change = await get('/view?to=' + encodeURIComponent(path) + '&lang=en')
+  expect(change.headers.get('location')).toBe(path)
+  expect(change.headers.get('Set-Cookie')).toContain('en')
+})
+
+test('F47-AC12: Given two authors with overlapping source spellings, When opening an alias under Alice, Then only her registered address supplies the redirect', async () => {
+  await signIn(env, 'bob', { id: 'bob-id' })
+  for (const [id, owner, key] of [
+    ['alice-doc', OWNER_ID, 'https://example.org/a'],
+    ['bob-doc', 'bob-id', 'https://www.example.org/a'],
+  ] as const) {
+    await seedDeck(database, id, owner, id)
+    await database
+      .prepare(
+        'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .bind(id, key, key, id, 10)
+      .run()
+  }
+  const result = await get('/@alice/www.example.org/a')
+  expect(result.status).toBe(301)
+  expect(result.headers.get('location')).toBe('/@alice/example.org/a')
+})
+
+test.each([
+  ['draft', 404],
+  ['published', 200],
+  ['stopped', 404],
+  ['deleted', 404],
+  ['hidden', 404],
+  ['suspended', 404],
+] as const)(
+  'F47-AC13, F47-AC14: Given a %s external slide, When anonymous, owner and blocked readers open both addresses, Then its publication controls access',
+  async (state, expected) => {
+    const key = 'https://docswell.com/s/test/ABC123-slide'
+    const owner = await signIn(env, 'alice')
+    const reader = await signIn(env, 'bob', { id: 'reader-id' })
+    await seedDeck(database, 'matrix-doc')
+    await database
+      .prepare(
+        'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,published_at) VALUES (?,?,?,?,?)',
+      )
+      .bind(
+        'matrix-doc',
+        key,
+        key,
+        'Matrix slide',
+        state === 'draft' || state === 'stopped' ? null : 10,
+      )
+      .run()
+    if (state === 'deleted')
+      await database
+        .prepare('UPDATE decks SET deleted_at=11 WHERE id=?')
+        .bind('matrix-doc')
+        .run()
+    if (state === 'hidden')
+      await database
+        .prepare(
+          "UPDATE decks SET hidden_at=11,hidden_reason='report',hidden_by='op' WHERE id=?",
+        )
+        .bind('matrix-doc')
+        .run()
+    if (state === 'suspended')
+      await database
+        .prepare(
+          "INSERT INTO suspensions (user_id,reason,suspended_at,suspended_by) VALUES (?,'review',11,'op')",
+        )
+        .bind(OWNER_ID)
+        .run()
+    await database
+      .prepare(
+        'INSERT INTO blocks (blocker_user_id,blocked_user_id,created_at) VALUES (?,?,?)',
+      )
+      .bind('reader-id', OWNER_ID, 11)
+      .run()
+    await database
+      .prepare(
+        'INSERT INTO mutes (muter_user_id,muted_user_id,created_at) VALUES (?,?,?)',
+      )
+      .bind('reader-id', OWNER_ID, 11)
+      .run()
+    for (const cookie of ['', owner, reader]) {
+      for (const [prefix, status] of [
+        ['/@alice/', expected],
+        ['/view/', expected === 200 ? 302 : 404],
+      ] as const) {
+        const response = await server.fetch(
+          new Request(TEST_ORIGIN + prefix + key.slice(8), {
+            headers: { Cookie: cookie },
+          }),
+          env,
+        )
+        expect(response.status).toBe(status)
+      }
+    }
+  },
+)

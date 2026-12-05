@@ -16,35 +16,13 @@ import { readExternalDocument } from './external-document-store'
 import { servicePage } from '../site/service-page'
 import { externalDocumentBody } from './external-document-page'
 import { externalHttpUrl } from './external-talk-input'
-import { playerForTalk } from './external-player'
+import { documentPlayer } from './external-document-player-routes'
+import { readClaimedDocument } from '../external-slides/viewer-store'
 import {
-  discoverExternalPlayer,
-  resolveSpeakerDeckPlayer,
-} from './external-oembed-client'
-import { externalHtmlSource, speakerDeckDocument } from './external-viewer'
-
-async function documentPlayer(
-  talk: { url: string; playerUrl: string | null },
-  env: Env,
-) {
-  const stored = playerForTalk(talk.url, talk.playerUrl)
-  if (stored) return stored
-  const speakerDeck = speakerDeckDocument(talk.url)
-  if (speakerDeck) return resolveSpeakerDeckPlayer(speakerDeck)
-  const source = externalHtmlSource(
-    talk.url,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
-  if (!source || process.env.NODE_ENV !== 'production') return null
-  const discovered = await discoverExternalPlayer(
-    source,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
-  return discovered.playerUrl ?? discovered.sourceUrl
-}
-
+  externalSharePath,
+  parseExternalSharePath,
+} from '../external-slides/share-path'
+import { normalizedUrlOf } from '../links/normalize'
 async function selectPlayer(
   document: NonNullable<Awaited<ReturnType<typeof readExternalDocument>>>,
   env: Env,
@@ -69,11 +47,14 @@ export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
 // The source owns the viewer query, so the footer changes language on /view.
 externalDocumentRoutes.get('/view', (c) => {
   const to = c.req.query('to')
-  if (!to?.startsWith(DOCUMENT_PREFIX)) return c.notFound()
+  if (!to || !to.startsWith('/') || to.startsWith('//')) return c.notFound()
   const target = URL.parse(to, c.req.url)
-  if (!target?.pathname.startsWith(DOCUMENT_PREFIX)) return c.notFound()
+  if (!target || target.origin !== new URL(c.req.url).origin)
+    return c.notFound()
   const path = target.pathname + target.search
-  return externalDocumentKey(path.slice(DOCUMENT_PREFIX.length))
+  return (target.pathname.startsWith(DOCUMENT_PREFIX) &&
+    externalDocumentKey(path.slice(DOCUMENT_PREFIX.length))) ||
+    parseExternalSharePath(target.pathname, target.search)
     ? c.redirect(path)
     : c.notFound()
 })
@@ -93,6 +74,15 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
   const key = externalDocumentKey(rest)
   if (!key) return c.notFound()
+  const claim = await readClaimedDocument(c.env.DB, key, normalizedUrlOf(key))
+  if (claim.kind === 'unavailable') return c.notFound()
+  if (claim.kind === 'public') {
+    c.header('Cache-Control', 'private, no-store')
+    return c.redirect(
+      externalSharePath(claim.document.handle, claim.document.key),
+      302,
+    )
+  }
   const viewer = (await currentOwner(c))?.userId ?? null
   const publicOrigin = c.env.PUBLIC_ORIGIN ?? url.origin
   const document = await readExternalDocument(

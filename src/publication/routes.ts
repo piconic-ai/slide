@@ -1,3 +1,4 @@
+import { setExternalPublication } from '../external-slides/publication-store'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -171,6 +172,25 @@ publicationForms.post('/:deck/publication', csrf(), async (c) => {
   const { next, ...fields } = await c.req.parseBody()
   const back = (result: string) =>
     c.redirect(`/my/slides/${deck.slug}?result=${result}`, 303)
+  if (
+    fields.action === 'publish_external' ||
+    fields.action === 'pause_external'
+  ) {
+    const revision =
+      typeof fields.expectedRevision === 'string' &&
+      /^\d+$/.test(fields.expectedRevision)
+        ? revisionSchema.safeParse(Number(fields.expectedRevision))
+        : null
+    if (!revision?.success) return back('invalid')
+    const result = await setExternalPublication(c.env.DB, {
+      deckId: deck.id,
+      owner: owner.userId,
+      publish: fields.action === 'publish_external',
+      revision: revision.data,
+      now: now(),
+    })
+    return result === 'not_found' ? c.text('Deck not found', 404) : back(result)
+  }
   const body = formRequestSchema.safeParse(fields)
   if (!body.success) return back('invalid')
   const result = await applyAuthorCommand(c.env.DB, {
