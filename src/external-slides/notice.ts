@@ -1,0 +1,41 @@
+import { z } from 'zod'
+import { messages } from '../site/i18n'
+
+export const registrationNotice = z.enum([
+  'url_invalid',
+  'url_scheme',
+  'url_credentials',
+  'url_too_long',
+  'claimed',
+  'new_author_limit',
+  'daily_starts_exceeded',
+  'not_allowed',
+])
+export type RegistrationNotice = z.infer<typeof registrationNotice>
+
+export const registrationWords = messages({
+  ja: {
+    url_invalid: '資料の URL を確認してください。',
+    url_scheme: '資料の URL は http または https で入力してください。',
+    url_credentials: 'ユーザー名やパスワードを含む URL は登録できません。',
+    url_too_long: '資料の URL が長すぎます。',
+    claimed: 'この資料は、ほかの作者がすでに登録しています。',
+    new_author_limit: '今日はこれ以上、新しいスライドを置けません。',
+    daily_starts_exceeded:
+      '直近24時間にスライドを置き始められる回数に達しました。',
+    not_allowed: 'このアカウントではスライドを置けません。',
+    dispute: 'この資料の作者として異議を申し立てる',
+  },
+  en: {
+    url_invalid: 'Check the document URL.',
+    url_scheme: 'Enter an HTTP or HTTPS document URL.',
+    url_credentials: 'Remove the username and password from the document URL.',
+    url_too_long: 'The document URL is too long.',
+    claimed: 'Another author has already registered this document.',
+    new_author_limit: 'You have reached the daily limit for new authors.',
+    daily_starts_exceeded:
+      'You have reached the upload start limit for the last 24 hours.',
+    not_allowed: 'This account cannot add slides.',
+    dispute: 'Dispute ownership of this document',
+  },
+})

@@ -90,6 +90,7 @@ export function DropZone(props: DropZoneProps) {
         return words.pickedNote
     }
   })
+  const [sourceUrl, setSourceUrl] = createSignal('')
   let zone: HTMLElement | undefined
   let controller: AbortController | undefined
   let receiver: ReturnType<typeof receiveDrops>
@@ -224,6 +225,32 @@ export function DropZone(props: DropZoneProps) {
         hidden
         onChange={select}
       />
+      {!props.slug && (props.placement !== 'home' || member()) && (
+        <form
+          action="/my/slides/register-external"
+          method="post"
+          hidden={view().kind !== 'idle'}
+        >
+          <label>
+            {props.lang === 'ja' ? '資料の URL' : 'Document URL'}
+            <input
+              name="url"
+              type="url"
+              required
+              onInput={(event: InputEvent) =>
+                setSourceUrl((event.target as HTMLInputElement).value)
+              }
+            />
+          </label>
+          <button
+            className="button-secondary"
+            type="submit"
+            disabled={!sourceUrl().trim()}
+          >
+            {props.lang === 'ja' ? '下書きに登録' : 'Register draft'}
+          </button>
+        </form>
+      )}
       <div className="drop-picked" hidden={!picked()}>
         <p className="drop-file">{fileLabel()}</p>
         <a

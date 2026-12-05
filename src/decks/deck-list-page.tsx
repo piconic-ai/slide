@@ -1,4 +1,8 @@
 /** @jsxImportSource hono/jsx */
+import {
+  registrationWords,
+  type RegistrationNotice,
+} from '../external-slides/notice'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
@@ -119,12 +123,21 @@ export function deckListBody(
   lang: Lang,
   contentBase: URL | null,
   handle: string | null,
+  registration?: RegistrationNotice,
 ) {
   const t = text[lang]
   return (
     <>
       <h1>{t.title}</h1>
       {deckListDropFrame(lang)}
+      {registration && (
+        <p role="alert">
+          {registrationWords[lang][registration]}{' '}
+          {registration === 'claimed' && (
+            <a href="/contact">{registrationWords[lang].dispute}</a>
+          )}
+        </p>
+      )}
       {decks.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>
           {decks.map((deck) => deckRow(deck, lang, contentBase, handle))}

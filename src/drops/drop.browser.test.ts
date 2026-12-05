@@ -1011,3 +1011,35 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   ).toBeGreaterThanOrEqual(44)
   await page.context().close()
 })
+
+test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
+  const { page } = await openPage(browser, env, '/my/slides', { cookie })
+  try {
+    const url = page.getByLabel('資料の URL')
+    const save = page.getByRole('button', { name: '下書きに登録' })
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await url.fill('https://user@example.org/talk')
+    await save.click()
+    await page
+      .getByText('ユーザー名やパスワードを含む URL は登録できません。')
+      .waitFor()
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await url.fill('https://example.org/talk')
+    await save.click()
+    await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
+    const manageUrl = page.url()
+    await page.goto(TEST_ORIGIN + '/my/slides')
+    const row = page
+      .locator('.deck-row')
+      .filter({ hasText: 'example.org/talk' })
+    expect(await row.locator('.status-draft').textContent()).toBe('作者のみ')
+    expect(
+      new URL(
+        (await row.locator('.deck-row-edit').getAttribute('href')) ?? '',
+        TEST_ORIGIN,
+      ).href,
+    ).toBe(manageUrl)
+  } finally {
+    await page.context().close()
+  }
+})

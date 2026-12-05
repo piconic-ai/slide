@@ -107,6 +107,18 @@ export async function openPage(
     )
     if (url.pathname.startsWith('/api/') || response.status >= 400)
       exchanges.push({ method, path: url.pathname, status: response.status })
+    // Playwright does not intercept the next navigation of a fulfilled 303.
+    // Follow the service's own Location through the same local HTTP handler.
+    if (request.isNavigationRequest() && response.status === 303) {
+      const location = response.headers.get('Location')
+      if (location)
+        return route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          headers: { Refresh: '0; url=' + location },
+          body: '',
+        })
+    }
     await route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
