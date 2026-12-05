@@ -309,19 +309,7 @@ test('Given an attempt made a new slide the author then deleted, When it starts 
   expect(await db.$count(decks)).toBe(1)
 })
 
-test('F22-AC6: Given the author has as many slides as allowed, When they start another, Then it is refused naming the limit on slides and nothing is made', async () => {
-  const env = limited({ decks: 1, activeSessions: 10 })
-  expect((await start({ title: 'One' }, { env })).status).toBe(201)
-
-  const { status, body } = await start({ title: 'Two' }, { env })
-
-  expect(status).toBe(409)
-  expect(body.code).toBe('deck_limit')
-  expect(await slugs()).toEqual(['one'])
-  expect(await db.$count(deployments)).toBe(1)
-})
-
-test('F22-AC6: Given a slide waiting to be purged, When the limit on slides is counted, Then it does not count', async () => {
+test('F47-AC27: Given a deleted slide and a legacy decks setting, When the author starts another, Then the upload opens', async () => {
   const env = limited({ decks: 1, activeSessions: 10 })
   await db.insert(decks).values({
     id: 'gone',
@@ -637,7 +625,7 @@ test('Given a new slide whose first upload was left open and never finished, Whe
   expect([403, 409]).toContain(late.status)
 })
 
-test('F22-AC6: Given starts of new slides that never finished, When the author keeps starting others, Then the unfinished ones do not count toward the limit on slides', async () => {
+test('F47-AC27: Given unfinished first uploads, When more are started, Then only the latest remains live', async () => {
   const env = limited({ decks: 2 })
 
   for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
@@ -648,16 +636,16 @@ test('F22-AC6: Given starts of new slides that never finished, When the author k
   expect(await liveDecks()).toEqual(['five'])
 })
 
-test('F22-AC6: Given the author has as many slides with a received version as allowed, When they start another, Then the limit still refuses it', async () => {
+test('F47-AC27: Given a received version and a legacy decks setting of one, When the author starts another, Then both slides remain live', async () => {
   const env = limited({ decks: 1 })
   expect((await start({ title: 'Kept' }, { env })).status).toBe(201)
   await db.update(deployments).set({ state: 'ready', ready_at: 1 })
 
   const { status, body } = await start({ title: 'More' }, { env })
 
-  expect(status).toBe(409)
-  expect(body.code).toBe('deck_limit')
-  expect(await liveDecks()).toEqual(['kept'])
+  expect(status).toBe(201)
+  expect(body.slug).toBe('more')
+  expect(await liveDecks()).toEqual(['kept', 'more'])
 })
 
 test('Given a first upload that failed or expired, When the author starts another new slide, Then the slide left without any version is released and its name can be used again', async () => {

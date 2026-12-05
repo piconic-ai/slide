@@ -16,8 +16,8 @@ test.each([
   },
 )
 
-test('F40-AC6: Given a start refused because the author holds as many slides as allowed, When it is read, Then it is counted as deck_limit', () => {
-  expect(refusalClassOf({ code: 'deck_limit', details: {} })).toBe('deck_limit')
+test('F40-AC6: Given a retired refusal code, When it is read, Then it records no new refusal', () => {
+  expect(refusalClassOf({ code: 'deck_limit', details: {} })).toBeNull()
 })
 
 test.each([

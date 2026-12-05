@@ -72,7 +72,6 @@ export type UploadRefusalClass =
   | 'deployment_too_large'
   | 'author_bytes_exceeded'
   | 'daily_starts_exceeded'
-  | 'deck_limit'
   | 'not_allowed'
 export type ExportKind = 'slide' | 'article' | 'info' | 'account' | 'picture'
 /** Maintenance is planned, not an error, so it is not counted. */

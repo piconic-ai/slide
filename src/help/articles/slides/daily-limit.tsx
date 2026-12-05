@@ -55,7 +55,7 @@ export default defineArticle({
             日時を過ぎても置けないときは、ページを読み込み直して、もう一度ドロップします。
           </li>
           <li>
-            「置けるスライドの本数の上限に達しています」と出たときは、別の上限です(
+            ファイルの大きさや数が原因で置けないときは、こちらを確認してください(
             <a href="/help/slides/limits">置ける大きさと本数の上限を知る</a>)。
           </li>
           <li>
@@ -125,8 +125,8 @@ export default defineArticle({
             and drop them once more.
           </li>
           <li>
-            If it says “You have as many slides as one account may hold”, that
-            is another limit (
+            If a file is too large or there are too many files, check the upload
+            limits (
             <a href="/help/slides/limits">Know the limits on size and number</a>
             ).
           </li>

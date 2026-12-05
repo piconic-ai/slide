@@ -18,3 +18,13 @@ WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL
 BEGIN
   UPDATE external_slides SET released_at = NEW.deleted_at WHERE deck_id = NEW.id;
 END;
+
+-- Older upload workers rename abandoned drafts while marking them deleted.
+-- Author deletion preserves the slug and still releases the URL.
+CREATE TRIGGER preserve_external_draft BEFORE UPDATE OF slug, deleted_at ON decks
+WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL
+  AND NEW.slug <> OLD.slug AND NEW.slug LIKE 'gone-%'
+  AND EXISTS (SELECT 1 FROM external_slides WHERE deck_id = OLD.id)
+BEGIN
+  SELECT RAISE(IGNORE);
+END;

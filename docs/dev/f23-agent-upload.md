@@ -278,7 +278,7 @@ D-61 の 4 種類(一覧、新しく置く、差し替える、状態を見る)�
 | 指定したスライドがない、またはほかの人のもの(見分けられない。F23-AC8) | `unknown_slide` |
 | 引数の合計が 1MB を超える | `too_large_for_arguments` |
 | 一覧が不正(path、重複、種類、`index.html` がない) | `invalid_files` |
-| 上限(ファイルの数、大きさ、作者の容量、1 日の回数、スライドの本数) | 既存の理由(`too_many_files` など)、`deck_limit` |
+| 上限(ファイルの数、大きさ、作者の容量、1 日の回数) | 既存の理由(`too_many_files` など) |
 | ほかの受け取りが、ちょうどファイルを受信している(lease を持っている) | `upload_busy` |
 | `save(slide_upload, uploadId指定)` に、自分のものでない受け取りを指定した(見分けられない) | `unknown_upload` |
 | 確定のときに、届いていないファイルがある | `files_missing`(足りない path を添える) |

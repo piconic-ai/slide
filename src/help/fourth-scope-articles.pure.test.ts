@@ -363,7 +363,6 @@ describe('the article on deleting slides', () => {
   })
 
   test('F36-AC57: Given the help the upload message points at, When the reason is the number of slides, Then it leads to the limits article, which leads on to deleting', async () => {
-    expect(failurePlace('deck_limit')).toBe('drop-limit')
     expect(
       findArticle(HELP_CATALOG, 'slides', 'limits')!.article.related,
     ).toContain('slides/delete-slide')
