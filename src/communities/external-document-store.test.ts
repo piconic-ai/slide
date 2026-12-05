@@ -9,7 +9,12 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { externalTalks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
-import { OWNER_ID, signIn, testEnv } from '../publication/test-support'
+import {
+  OWNER_ID,
+  seedDeck,
+  signIn,
+  testEnv,
+} from '../publication/test-support'
 import { addExternalTalk } from './external-talk-store'
 import { seedCommunity } from './test-communities'
 
@@ -159,4 +164,45 @@ test('F46-AC44: a full source URL redirects to the canonical viewer', async () =
       '/view/decks.gosu.ke/yapc-tokyo-2026?part=2',
     )
   }
+})
+
+test('F47-AC13, F47-AC14: Given a community already lists a source, When its author registers, publishes, stops and deletes it, Then the old viewer follows the claim until deletion', async () => {
+  const url = 'https://docswell.com/s/person/XYZ123-claimed'
+  const key = normalizedUrlOf(url)
+  await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 99,
+    meetingUrl: 'https://events.openwebconf.org/claimed',
+    url,
+    title: 'Community listing',
+    presenter: '',
+    playerUrl: null,
+  })
+  const open = () =>
+    server.fetch(new Request(TEST_ORIGIN + externalDocumentPath(url)), env)
+  expect((await open()).status).toBe(200)
+  await seedDeck(env.DB, 'claimed-listing')
+  await env.DB.prepare(
+    'INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (?, ?, ?, ?)',
+  )
+    .bind('claimed-listing', url, key, 'Author title')
+    .run()
+  expect((await open()).status).toBe(404)
+  await env.DB.prepare(
+    'UPDATE external_slides SET published_at=100 WHERE deck_id=?',
+  )
+    .bind('claimed-listing')
+    .run()
+  expect((await open()).status).toBe(302)
+  await env.DB.prepare(
+    'UPDATE external_slides SET published_at=NULL WHERE deck_id=?',
+  )
+    .bind('claimed-listing')
+    .run()
+  expect((await open()).status).toBe(404)
+  await env.DB.prepare('UPDATE decks SET deleted_at=120 WHERE id=?')
+    .bind('claimed-listing')
+    .run()
+  expect(await (await open()).text()).toContain('<h1>Community listing</h1>')
 })

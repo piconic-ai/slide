@@ -1,3 +1,5 @@
+import { parseExternalSharePath } from '../external-slides/share-path'
+import { isSharePath } from '../share/path'
 import type { Context, MiddlewareHandler } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { languageDetector } from 'hono/language'
@@ -34,7 +36,10 @@ const detectAnywhere = languageDetector({
  * (F45-AC33). `/link` itself, where the footer's switch lands, is not one.
  */
 const queryIsALink = (c: Context) =>
-  c.req.path.startsWith('/link/') || c.req.path.startsWith('/view/')
+  c.req.path.startsWith('/link/') ||
+  c.req.path.startsWith('/view/') ||
+  (isSharePath(c.req.path) &&
+    parseExternalSharePath(c.req.path, new URL(c.req.url).search) !== null)
 
 const detectUnderLink = languageDetector({
   supportedLanguages: [...LANGS],

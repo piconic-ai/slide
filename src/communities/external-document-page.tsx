@@ -11,6 +11,8 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  refused?: boolean
+  links?: readonly { href: string; label: string }[]
   meetings: readonly { href: string; label: string }[]
   related: Child
   posts: readonly string[]
@@ -28,6 +30,17 @@ const outbound = (href: string, label: string) => (
     {label} ↗
   </a>
 )
+
+const fallbackText = {
+  ja: {
+    refused: 'この資料は埋め込めません。',
+    original: 'この資料は配信元でご覧ください。',
+  },
+  en: {
+    refused: 'This document cannot be embedded.',
+    original: 'View these slides on the original site.',
+  },
+}
 
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const original = lang === 'ja' ? '配信元で開く' : 'Open original'
@@ -49,11 +62,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             />
           ) : (
             <div class="source-fallback">
-              <p>
-                {lang === 'ja'
-                  ? 'この資料は配信元でご覧ください。'
-                  : 'View these slides on the original site.'}
-              </p>
+              <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
               {outbound(view.source, original)}
             </div>
           )}
@@ -68,6 +77,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <section class="related-links">
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
             <ul>
+              {view.links?.map((link) => (
+                <li>{outbound(link.href, link.label)}</li>
+              ))}
               {view.meetings.map((link) => (
                 <li>
                   <a class="related-link" href={link.href}>

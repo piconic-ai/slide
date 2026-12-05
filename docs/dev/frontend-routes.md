@@ -49,6 +49,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /@作者/:slug/:page | 同じ viewer で指定ページを開く。番号は1〜9999、正規 URL とページ画像を選択 | U03・U05。src/share/path.pure.test.ts、src/share/viewer.browser.test.ts |
 | /embed/@作者/:slug とページ付き URL | embed/routes が共有パスを解析。埋め込み用の独立文書と CSP | U12。F25 と通常 viewer の隔離を維持 |
 | /link、/link/* | リンク先を正規化し、読者から見える内部資料と掲載中の外部資料を合成 | U11。src/links/link-page.browser.test.ts |
+| /@作者/配布元ホスト/資料のパス | 登録された外部スライドの公開画面。公開中だけ表示し、別の綴りは正規 URL へ転送 | src/share/handle-dispatch.test.ts、src/drops/drop.browser.test.ts |
 | /view、/view/* | external-document-routes が正規 URL を解決し、掲載の可視性を確認して外部 viewer を描画 | U11。F46-AC42〜48 |
 | /embed/external-talk/:id | 外部資料を埋め込む独立文書。初回の iframe と出典リンクは JSX、簡易表示と前後操作は ExternalPlayerControls。掲載状態を確認 | U12。src/communities/external-viewer-routes.test.ts |
 

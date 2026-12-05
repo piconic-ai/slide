@@ -1,4 +1,5 @@
 import type { FrameRefusal } from '../external-slides/frame-policy'
+import { externalSharePath } from '../external-slides/share-path'
 import { z } from 'zod'
 
 /** One of the author's own slides, as their lists show it. */
@@ -91,9 +92,7 @@ export const ownDeckName = (deck: OwnDeck) =>
 export type ShareableDeck = OwnDeck | Pick<OwnDeck, 'slug' | 'isPublic'>
 
 export function ownDeckSharePath(handle: string, deck: ShareableDeck) {
-  const path =
-    'external' in deck
-      ? deck.external.normalizedUrl.slice('https://'.length)
-      : deck.slug
-  return `/@${handle}/${path}`
+  return 'external' in deck
+    ? externalSharePath(handle, deck.external.normalizedUrl)
+    : `/@${handle}/${deck.slug}`
 }

@@ -1,0 +1,70 @@
+import type { Context } from 'hono'
+import { externalDocumentBody } from '../communities/external-document-page'
+import { documentPlayer } from '../communities/external-document-player-routes'
+import { homePagePolicy } from '../decks/pages'
+import { listLinks } from '../links/store'
+import { contentBaseOf } from '../preview/config'
+import { externalSharePath } from './share-path'
+import { langOf } from '../site/lang'
+import { servicePage } from '../site/service-page'
+import type { readClaimedDocument } from './viewer-store'
+
+type Document = Extract<
+  Awaited<ReturnType<typeof readClaimedDocument>>,
+  { kind: 'public' }
+>['document']
+
+export async function showAuthorDocument<E extends { Bindings: Env }>(
+  c: Context<E>,
+  doc: Document,
+) {
+  const [links, playerUrl] = await Promise.all([
+    listLinks(c.env.DB, doc.id),
+    doc.refusal
+      ? null
+      : documentPlayer({ url: doc.source, playerUrl: null }, c.env),
+  ])
+  const player = playerUrl
+    ? { kind: 'external' as const, url: playerUrl }
+    : null
+  const lang = langOf(c)
+  const body = externalDocumentBody(
+    {
+      title: doc.title,
+      presenter: '@' + doc.handle,
+      source: doc.source,
+      refused: !!doc.refusal,
+      player,
+      links: links.map((link) => ({
+        href: link.href,
+        label: link.title ?? link.href,
+      })),
+      meetings: [],
+      posts: [],
+      related: null,
+    },
+    lang,
+  )
+  return c.html(
+    await servicePage(c, doc.title, body, 'wide', {
+      pageClass: 'viewer',
+      languageSwitchUrl: new URL(
+        '/view?to=' +
+          encodeURIComponent(externalSharePath(doc.handle, doc.key)),
+        c.req.url,
+      ),
+    }),
+    200,
+    {
+      'Content-Security-Policy':
+        homePagePolicy(contentBaseOf(c.env)).replace(
+          "style-src 'unsafe-inline'",
+          "style-src 'self'",
+        ) +
+        '; frame-src ' +
+        (player ? new URL(player.url).origin : "'none'"),
+      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': 'private, no-store',
+    },
+  )
+}
