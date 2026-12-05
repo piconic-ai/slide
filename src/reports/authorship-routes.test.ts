@@ -100,6 +100,7 @@ test('F47-AC23, F47-AC24: Given a private registration, When two people dispute 
     expect(body).not.toContain(theirs.verification_code)
     expect(body).not.toContain('private.example')
     expect(body).not.toContain('Private presentation')
+    expect(body).not.toMatch(/(?:alice|bob|carol)@/i)
     expect(body).toContain('確認コードを配布元の資料の説明文か資料のページに')
   }
 })
