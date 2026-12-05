@@ -2,6 +2,7 @@
 
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { ExternalSlideForm } from './ExternalSlideForm'
+import { frameMarkTarget } from '../src/help/frame-places'
 import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
@@ -14,7 +15,7 @@ interface DropZoneProps {
   lang: Lang
   placement: 'home' | 'list' | 'first' | 'replace'
   title: string
-  note: string
+  note?: string
   slug?: string
 }
 
@@ -32,6 +33,7 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
 
 /** The label, live announcement, and next action belong to this frame's current file. */
 export function DropZone(props: DropZoneProps) {
+  const help = frameMarkTarget('drop-source', props.lang)
   const words = dropText(props.lang)
   const chooseLabel =
     props.lang === 'en'
@@ -203,6 +205,16 @@ export function DropZone(props: DropZoneProps) {
       }}
       onDrop={drop}
     >
+      {!props.slug && (
+        <a
+          className="help-mark"
+          href={help.href}
+          aria-label={help.label}
+          title={help.label}
+        >
+          <span aria-hidden="true">?</span>
+        </a>
+      )}
       {props.placement === 'home' ? (
         <h1 className="drop-title" data-drop-title="" tabindex={-1}>
           {title()}
@@ -262,7 +274,7 @@ export function DropZone(props: DropZoneProps) {
           {words.pickAnother}
         </button>
       </div>
-      <p className="drop-note" data-drop-note="">
+      <p className="drop-note" data-drop-note="" hidden={!note()}>
         {note()}
       </p>
       <div

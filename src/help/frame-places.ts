@@ -139,6 +139,12 @@ export const frameHelpTarget = (place: FramePlace, lang: Lang) => {
  * articles. The label is what a screen reader says for the mark.
  */
 export const FRAME_MARKS = {
+  'drop-source': {
+    aim: 'slides',
+    slug: 'upload',
+    ja: 'スライドの登録方法',
+    en: 'How to add slides',
+  },
   'deck-slide': {
     aim: 'slides',
     ja: 'スライドについてのヘルプ',

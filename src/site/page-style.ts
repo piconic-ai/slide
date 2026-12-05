@@ -1528,6 +1528,7 @@ export const pageStyle = html`<style>
    * held over the frame, to say it will be taken.
    */
   .drop-zone {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1547,6 +1548,11 @@ export const pageStyle = html`<style>
     width: min(100%, 32rem);
     margin: 4px 0 0;
     text-align: start;
+  }
+  .help-registration-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
   }
   .drop-source-or {
     display: flex;

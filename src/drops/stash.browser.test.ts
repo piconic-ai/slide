@@ -559,9 +559,7 @@ test('F22-AC12: Given a kept file, When the visitor presses "Choose another file
   expect(await zone.locator('[data-drop-title]').textContent()).toBe(
     'スライドをここにドロップ',
   )
-  expect(await zone.locator('[data-drop-note]').textContent()).toContain(
-    '共有用の URL ができます。',
-  )
+  expect(await zone.locator('[data-drop-note]').isVisible()).toBe(false)
   expect(await zone.locator('[data-drop-choose]').isVisible()).toBe(true)
   expect(await zone.locator('.drop-picked').isVisible()).toBe(false)
   expect(await kept(page)).toBeNull()

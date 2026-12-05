@@ -8,74 +8,70 @@ export default defineArticle({
   related: ['slides/accepted-files', 'slides/limits', 'slides/daily-limit'],
   ja: {
     title: 'スライドを置く',
-    lead: () => (
-      <>
-        トップか「スライドの管理」にファイルをドロップして置き、表示を確かめてから「公開する」を押します。
-      </>
-    ),
+    lead: () => <>ファイルか URL からスライドを公開できます。</>,
     body: (n) => (
       <>
-        {n.invitationOnly ? (
+        <p>
+          <a href="/">トップページ</a>
+          を開き、「スライドをここにドロップ」と書かれた枠を探します。
+        </p>
+        <img
+          class="help-registration-image"
+          src="/help-images/register-slides-ja.png"
+          alt="登録画面。上にファイルを選ぶボタン、下に資料の URL 入力欄があります。"
+        />
+        {n.invitationOnly && (
           <p>
-            {SERVICE_NAME}{' '}
-            は、いまは招待制です。運営が登録したメールアドレスの人だけが、ログインして、スライドを置けます。登録していない人には、ログインのコードが届かないので、ファイルを置けません(くわしくは
-            <a href="/help/start/sign-in">ログインする</a>を読んでください)。
-          </p>
-        ) : (
-          <p>
-            スライドを置くには、ログインして登録します(くわしくは
-            <a href="/help/start/sign-in">ログインする</a>を読んでください)。
+            招待されたメールアドレスで<a href="/help/start/sign-in">ログイン</a>
+            してください。
           </p>
         )}
+        <h2>手元のファイルを使う</h2>
         <ol>
+          <li>枠の中の「HTML スライドを選ぶ（HTML・ZIP）」を押します。</li>
           <li>
-            トップか「スライドの管理」に、ファイルをドロップします(「ファイルを選ぶ」からも選べます)。ログインしていないときは、ファイルをこのブラウザの中に預かります。このタブで「ログインして続ける」を押し、メールのコードでログインして、
-            {n.continueMinutes}{' '}
-            分以内に戻ると、自動で受け取ります。ヘッダーの「ログイン」からログインしたときや、
-            {n.continueMinutes}{' '}
-            分を過ぎたときは自動では受け取らないので、もう一度ファイルをドロップしてください。預かるのは
-            1 件だけで、{n.stashHours}{' '}
-            時間たつと捨てます。ログインした状態でトップを開くと、預かったファイルは捨てられます。
+            パソコンやスマートフォンに保存した HTML ファイルか ZIP
+            ファイルを選びます。
           </li>
+        </ol>
+        <p>パソコンでは、ファイルをこの枠にドラッグしても登録できます。</p>
+        <h2>別のサイトで公開したスライドを使う</h2>
+        <ol>
+          <li>スライドが載っているページを開き、その URL をコピーします。</li>
+          <li>トップページの「資料の URL」に貼り付けます。</li>
           <li>
-            受け取ったスライドは、作者だけが見られる状態で、スライドの編集の画面に開きます。題名は{' '}
-            <code>index.html</code> の <code>&lt;title&gt;</code>、URL
-            の名前は題名かファイル名から決めてあります。
-          </li>
-          <li>
-            表示を確かめます。「公開する」を押すと、共有 URL (
-            <code>/@ハンドル/URL の名前</code>)をだれでも開けるようになります。
+            「下書きに登録」を押します。ログイン前なら「ログインして続ける」を押します。
           </li>
         </ol>
         <p>
-          登録から {n.newAuthorDays}{' '}
-          日のあいだは、新しく置き始められるスライドは、直近{' '}
-          {n.newAuthorWindowHours} 時間に {n.newAuthorPerDay}{' '}
-          本までです。上限に達すると「今日はこれ以上置けません」と出ます(
-          <a href="/help/slides/daily-limit">
-            「今日はこれ以上置けません」と出たとき
-          </a>
-          )。新しい版への差し替えは、数えません(
-          <a href="/help/slides/replace">スライドを差し替える</a>)。
+          ログインを求められたら、同じタブで {n.continueMinutes}{' '}
+          分以内にログインします。選んだファイルや URL はそのまま使えます。
         </p>
+        <h2>公開する</h2>
         <p>
-          公開を止めるときは、同じページの「公開を止める」を押します。止めると、読者は開けなくなります。もう一度公開すると、同じ
-          URL
-          で開けます。止めたあと、新しい版を受け取っても、自動では公開し直しません。
+          編集画面の「作者用プレビュー」で表示を確かめ、「公開する」を押します。共有
+          URL を読者に渡せます。
         </p>
+        <details>
+          <summary>公開を止めるには</summary>
+          <p>
+            編集画面で「公開を止める」を押します。止めると、読者は開けなくなります。もう一度公開すると、同じ
+            URL で開けます。
+          </p>
+        </details>
       </>
     ),
   },
   en: {
     title: 'Put up slides',
-    lead: () => (
-      <>
-        Drop your files on the top page or on “Your slides”, check how they
-        look, and press “Publish”.
-      </>
-    ),
+    lead: () => <>Publish slides from a file or a URL.</>,
     body: (n) => (
       <>
+        <img
+          class="help-registration-image"
+          src="/help-images/register-slides-en.png"
+          alt="The registration area has a file picker above the document URL field."
+        />
         {n.invitationOnly ? (
           <p>
             {SERVICE_NAME} is invite-only for now. Only people whose email
@@ -89,28 +85,54 @@ export default defineArticle({
             <a href="/help/start/sign-in">Sign in</a>).
           </p>
         )}
+        <h2>Upload an HTML or ZIP file</h2>
         <ol>
           <li>
-            Drop the file on the top page or on “Your slides” (you can also
-            choose it with “Choose a file”). If you are not signed in, the file
-            is kept in this browser. If you press “Sign in to continue” in this
-            tab, sign in with the emailed code and return within{' '}
-            {n.continueMinutes} minutes, it is received automatically. If you
-            sign in from the header instead, or take longer, it is not received
-            by itself, so drop the file again. Only one file is kept, and it is
-            discarded after {n.stashHours} hours. Opening the top page while
-            signed in discards it too.
+            On the home page or “Your slides”, drop your file into the upload
+            area or click “Choose slides (HTML or ZIP)”.
           </li>
           <li>
-            The slides open on an edit page, visible only to you. The title
-            comes from the <code>&lt;title&gt;</code> of <code>index.html</code>
-            , and the name in the URL from the title or the file name.
+            If you are signed out, choose “Sign in to continue” in this tab.
+            Sign in with the emailed code and return within {n.continueMinutes}{' '}
+            minutes to register the selected file automatically.
           </li>
           <li>
-            Check how they look. Press “Publish” and anyone can open the share
-            link (<code>/@handle/name</code>).
+            Check how the slides look. The initial title comes from the{' '}
+            <code>&lt;title&gt;</code> in <code>index.html</code>. The last part
+            of the share URL comes from the title or file name.
           </li>
         </ol>
+        <p>
+          The browser keeps one file for up to {n.stashHours} hours. If you sign
+          in from the header or the time limit expires, drop the file again.
+          Opening the home page while signed in clears the stored file.
+        </p>
+        <h2>Register slides hosted elsewhere by URL</h2>
+        <ol>
+          <li>Open the slides on the original site and copy the page URL.</li>
+          <li>
+            Paste it into “Document URL” on the home page or “Your slides” and
+            choose “Register draft”. If signed out, choose “Sign in to continue”
+            and sign in in the same tab.
+          </li>
+          <li>
+            Open “Author preview” on the edit page. If the original site blocks
+            embedding, readers will see a link to that site.
+          </li>
+        </ol>
+        <h2>Publish after checking the preview</h2>
+        <p>
+          Choose “Publish” on the edit page to let readers open the share URL.
+          For externally hosted slides, the original site controls who can open
+          the source.
+        </p>
+
+        <p>
+          To stop publishing, press “Stop publishing” on the same page. Readers
+          can no longer open the slides; publish again and they open at the same
+          URL. A new version received afterwards does not publish again by
+          itself.
+        </p>
         <p>
           For the first {n.newAuthorDays} days after you register, you can start
           up to {n.newAuthorPerDay} new slides in any {n.newAuthorWindowHours}{' '}
@@ -121,12 +143,6 @@ export default defineArticle({
           </a>
           ). Putting a new version on a slide you already have does not count (
           <a href="/help/slides/replace">Replace slides</a>).
-        </p>
-        <p>
-          To stop publishing, press “Stop publishing” on the same page. Readers
-          can no longer open the slides; publish again and they open at the same
-          URL. A new version received afterwards does not publish again by
-          itself.
         </p>
       </>
     ),

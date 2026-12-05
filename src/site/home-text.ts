@@ -6,7 +6,6 @@ export const homeText = messages({
     title: 'スライドを置く',
     dropTitle: 'スライドをここにドロップ',
     chooseFile: 'HTML スライドを選ぶ（HTML・ZIP）',
-    dropNote: '共有用の URL ができます。公開するまでは自分だけが見られます。',
     tabsLabel: 'トップの一覧',
     tabAll: 'すべて',
     tabFollowing: 'フォロー',
@@ -47,8 +46,6 @@ export const homeText = messages({
     title: 'Put your slides up',
     dropTitle: 'Drop your slides here',
     chooseFile: 'Choose slides (HTML or ZIP)',
-    dropNote:
-      'You get a link to share. Only you can see them until you publish.',
     tabsLabel: 'Lists on the top page',
     tabAll: 'All',
     tabFollowing: 'Following',
