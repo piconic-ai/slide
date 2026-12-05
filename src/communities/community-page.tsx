@@ -17,8 +17,8 @@ import { websiteLabel } from '../profile/profile-lines'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
-import { listedSlidePath } from '../share/listed-source'
-import { profilePath } from '../share/path'
+import type { EventTalk } from '../links/link-page-store'
+import { profilePath, sharePath } from '../share/path'
 import { coverOf } from '../site/cover-pattern'
 import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
 import { deckCard } from '../site/deck-card'
@@ -179,9 +179,9 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
   return deckCard(
     {
       name,
-      href: listedSlidePath(talk),
+      href: sharePath(talk.handle, talk.slug),
       coverUrl:
-        contentBase && talk.deploymentId
+        contentBase
           ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
           : null,
     },
@@ -194,7 +194,7 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
 }
 
 type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
-  talks: readonly (CommunityTalk & {
+  talks: readonly (EventTalk & {
     removeLink?: { id: number; communityId: number }
   })[]
   addTo: {

@@ -1,6 +1,7 @@
 import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
+import type { EventTalk } from '../links/link-page-store'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
@@ -150,7 +151,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
           links: talks.links.flatMap((link) => {
             const local = new Map<
               string,
-              (typeof link.talks)[number] & {
+              EventTalk & {
                 removeLink?: { id: number; communityId: number }
               }
             >(link.talks.map((talk) => [talk.deckId, talk]))

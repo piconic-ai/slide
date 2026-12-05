@@ -1,4 +1,4 @@
-import type { EventTalk } from '../links/link-page-store'
+import type { DeckSlug } from '../decks/deck-id'
 import type { ExternalTalkRow } from './external-talk-rows'
 import type { NamedEvent } from '../links/link-heading'
 import type { Handle } from '../share/handle'
@@ -24,7 +24,17 @@ export type Community = Readonly<{
 }>
 
 /** A public slide given as a talk of one of a community's events. */
-export type CommunityTalk = EventTalk & Readonly<{ deckId: string }>
+export type CommunityTalk = Readonly<{
+  deckId: string
+  handle: Handle
+  slug: DeckSlug
+  title: string | null
+  /** When the slide was first published, in seconds. */
+  publishedAt: number
+  deploymentId: string
+  avatarUrl: string
+  coverPath: string | null
+}>
 
 /**
  * One of a community's links as its page of links gathers them (F30-AC68),
