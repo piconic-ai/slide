@@ -1,3 +1,4 @@
+import type { FrameRefusal } from '../external-slides/frame-policy'
 import { z } from 'zod'
 
 /** One of the author's own slides, as their lists show it. */
@@ -22,7 +23,11 @@ export type OwnDeck =
       isPublic: boolean
       updatedAt: number
       shown: null
-      external: { title: string; normalizedUrl: string }
+      external: {
+        title: string
+        frameRefusal: FrameRefusal | null
+        normalizedUrl: string
+      }
     }>
 
 /** A row of the list query, before it is told apart into an OwnDeck. */
@@ -37,6 +42,7 @@ export const ownDeckRowSchema = z.object({
   shown_cover_path: z.string().nullable(),
   newest_ready_at: z.number().nullable(),
   external_title: z.string().nullable(),
+  frame_refusal: z.enum(['frame-ancestors', 'x-frame-options']).nullable(),
   external_url: z.string().nullable(),
   external_published_at: z.number().nullable(),
 })
@@ -53,7 +59,11 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
         row.paused_at === null,
       shown: null,
       updatedAt: row.external_published_at ?? row.created_at,
-      external: { title: row.external_title, normalizedUrl: row.external_url },
+      external: {
+        title: row.external_title,
+        frameRefusal: row.frame_refusal,
+        normalizedUrl: row.external_url,
+      },
     }
   }
   return {

@@ -32,6 +32,7 @@ export type DeckPageView = Readonly<{
   /** The author's handle; without one there is no viewer to open. */
   handle: Handle | null
   /** The title of the version shown, or the URL name before it has one. */
+  frameWarning?: string | null
   name: string
   shareUrl: string | null
   /** Whether the URL name may still be changed, and what the last change came to. */
@@ -78,6 +79,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
     <div class="deck-head" data-deck-frame="title">
       <h1>{view.name}</h1>
     </div>
+    {view.frameWarning && <p role="status">{view.frameWarning}</p>}
     {slideFrame(view.slug, view.handle, view.publication, lang)}
     {shareUrlFrame(
       {

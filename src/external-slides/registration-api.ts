@@ -1,3 +1,4 @@
+import { discoverFrameRefusal } from '../communities/external-oembed-client'
 import { parseUploadLimits } from '../uploads/limits'
 import {
   parseNewAuthorLimits,
@@ -22,6 +23,13 @@ export async function registerSource(env: Env, owner: string, url: string) {
       registered,
       parseNewAuthorLimits(env.NEW_AUTHOR_LIMITS),
     ),
-    frameRefusal: null,
+    frameRefusal:
+      process.env.NODE_ENV === 'production'
+        ? await discoverFrameRefusal(
+            source.value.link.url,
+            env.PUBLIC_ORIGIN,
+            env.CONTENT_ORIGIN,
+          )
+        : null,
   })
 }

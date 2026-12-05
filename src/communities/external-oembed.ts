@@ -12,8 +12,14 @@ export function publicEmbedUrl(
   raw: string,
   publicOrigin: string,
   contentOrigin: string,
+  allowHttp = false,
 ): URL | null {
-  const parsed = parseHttpsUrl(raw, 4096)
+  const http = allowHttp && URL.parse(raw)?.protocol === 'http:'
+  if (http && URL.parse(raw)?.port) return null
+  const parsed = parseHttpsUrl(
+    http ? raw.replace(/^http:/i, 'https:') : raw,
+    4096,
+  )
   if (!parsed.ok) return null
   const url = new URL(parsed.url)
   const host = url.hostname.replace(/\.$/, '')
@@ -22,6 +28,7 @@ export function publicEmbedUrl(
     const own = URL.parse(origin)?.hostname.replace(/\.$/, '')
     if (!own || host === own || host.endsWith('.' + own)) return null
   }
+  if (http) url.protocol = 'http:'
   url.hostname = host
   return url
 }

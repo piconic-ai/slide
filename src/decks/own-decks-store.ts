@@ -21,6 +21,7 @@ export async function listOwnDecks(
       d.paused_at,
       d.hidden_at,
       e.title AS external_title,
+      e.frame_refusal AS frame_refusal,
       e.normalized_url AS external_url,
       e.published_at AS external_published_at,
       shown.id AS shown_id,

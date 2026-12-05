@@ -1,3 +1,4 @@
+import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
 import { registrationNotice } from '../external-slides/notice'
 import { readSuspension } from '../publication/suspension-store'
@@ -173,6 +174,14 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
+        frameWarning:
+          summary && 'external' in summary && summary.external.frameRefusal
+            ? frameAdvice(
+                summary.external.frameRefusal,
+                c.env.PUBLIC_ORIGIN,
+                lang,
+              )
+            : null,
         handle,
         shareUrl: handle
           ? new URL(sharePath(handle, deck.slug), c.env.PUBLIC_ORIGIN).href

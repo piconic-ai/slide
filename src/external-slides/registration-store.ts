@@ -65,7 +65,8 @@ export async function registerExternalSlide(
       now,
     }),
   ])
-  if (insert?.meta.changes) return { kind: 'created', slug } as const
+  if (insert?.meta.changes)
+    return { kind: 'created', slug, frameRefusal } as const
   const existing = await db
     .select({ owner: decks.owner_user_id, slug: decks.slug })
     .from(externalSlides)
