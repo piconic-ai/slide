@@ -32,6 +32,13 @@ const refusal = {
   not_publishable: 'This slide has no ready version to publish.',
 }
 
+async function unavailableVersion(database: D1Database, deckId: string) {
+  const hold = await readTakedown(database, deckId)
+  const reason =
+    hold !== 'missing' && blockedByTakedown(hold) ? 'hidden' : 'not_publishable'
+  return refusalResult(reason, refusal[reason])
+}
+
 async function changeExternalPublication(
   env: Env,
   owner: string,
@@ -88,14 +95,7 @@ export async function changeSlidePublication(
     action === 'publish'
       ? await publishCommand(env.DB, deck.id, current.publication)
       : ({ kind: 'pause' } as const)
-  if (!command) {
-    const takedown = await readTakedown(env.DB, deck.id)
-    const reason =
-      takedown !== 'missing' && blockedByTakedown(takedown)
-        ? 'hidden'
-        : 'not_publishable'
-    return refusalResult(reason, refusal[reason])
-  }
+  if (!command) return unavailableVersion(env.DB, deck.id)
   const now = Math.floor(Date.now() / 1000)
   const result = await applyAuthorCommand(env.DB, {
     deckId: deck.id,
