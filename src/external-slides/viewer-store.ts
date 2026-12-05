@@ -18,6 +18,7 @@ export async function readClaimedDocument(
   const row = await drizzle(database)
     .select({
       id: decks.id,
+      owner: decks.owner_user_id,
       handle: accounts.handle,
       title: externalSlides.title,
       source: externalSlides.source_url,

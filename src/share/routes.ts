@@ -663,7 +663,7 @@ async function routeAuthorDocument<E extends { Bindings: Env }>(
     )
   if (holder.kind === 'community') return unavailable()
   c.header('Vary', 'Sec-Fetch-Dest', { append: true })
-  await viewerId(c)
+  const viewer = await viewerId(c)
   const claim = await readClaimedDocument(
     c.env.DB,
     external.exact,
@@ -674,7 +674,7 @@ async function routeAuthorDocument<E extends { Bindings: Env }>(
     return unavailable()
   const canonical = externalSharePath(external.handle, claim.document.key)
   if (url.pathname + url.search !== canonical) return c.redirect(canonical, 301)
-  return showAuthorDocument(c, claim.document)
+  return showAuthorDocument(c, claim.document, viewer)
 }
 
 /**

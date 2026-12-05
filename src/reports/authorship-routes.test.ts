@@ -115,6 +115,8 @@ test('F47-AC23: Given a published external slide, When a reader opens more actio
   expect(await view.text()).toMatch(
     /<details[^>]*>[\s\S]*?href="\/reports\/authorship\/draft-doc"/,
   )
+  const owned = await send('/@alice/private.example/a', author)
+  expect(await owned.text()).not.toContain('href="' + target + '"')
   const form = await send(target, other)
   expect(form.status).toBe(200)
 })

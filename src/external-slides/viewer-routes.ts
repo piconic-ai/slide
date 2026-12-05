@@ -18,6 +18,7 @@ type Document = Extract<
 export async function showAuthorDocument<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
+  viewer: string | null,
 ) {
   const [links, playerUrl] = await Promise.all([
     listLinks(c.env.DB, doc.id),
@@ -32,7 +33,8 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   const body = externalDocumentBody(
     {
       title: doc.title,
-      disputePath: ownershipDisputePath(doc.id),
+      disputePath:
+        viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
       presenter: '@' + doc.handle,
       source: doc.source,
       refused: !!doc.refusal,
