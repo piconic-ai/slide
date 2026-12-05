@@ -11,6 +11,8 @@ import {
   INVITED_ID,
   OWNER_ID,
   keepInvited,
+  invite,
+  emailOf,
   seedDeck,
   seedDeployment,
   signIn,
@@ -365,7 +367,7 @@ test('F47-AC27: Given an author with twenty slides, When their agent saves a new
 })
 
 test('F47-AC4: Given another author registered a URL, When an agent submits an equivalent URL, Then it returns the ownership dispute address and creates no deck', async () => {
-  await keepInvited(env.DB, [OWNER_ID, INVITED_ID])
+  await invite(env.DB, emailOf('bob'))
   const url = 'https://speakerdeck.com/example/disputed'
   const first = await callTool(client, 'save', {
     object: 'slide',
