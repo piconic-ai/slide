@@ -1,0 +1,278 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  OWNER_ID,
+  seedDeck,
+  seedPublic,
+  signIn,
+  testEnv,
+  TEST_ORIGIN,
+} from '../publication/test-support'
+import { listNewGatherings } from '../site/home-gatherings-store'
+import { compactCardNames } from '../site/test-compact-cards'
+import { seedCommunity, seedTalkLink } from './test-communities'
+import { addExternalTalk, listManagedMeetingTalks } from './external-talk-store'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+const database = env.DB
+const meeting = 'https://meet.example/show'
+const event = 'https://group.connpass.com/event/321/'
+const key = 'https://slides.example/keynote'
+const canonical = '/@alice/slides.example/keynote'
+beforeAll(async () => {
+  await applyMigrations(database)
+  await signIn(env, 'alice')
+  await seedCommunity(database, {
+    id: 1,
+    handle: 'organizers',
+    links: ['https://meet.example/', 'https://group.connpass.com/'],
+  })
+  for (const meetingUrl of [meeting, event]) {
+    expect(
+      await addExternalTalk(database, {
+        communityId: 1,
+        meetingUrl,
+        url: 'http://WWW.SLIDES.example/keynote/?utm_source=meet',
+        title: 'Curated title',
+        presenter: 'Curated speaker',
+        playerUrl: null,
+        addedBy: '722500',
+        now: 10,
+      }),
+    ).toMatchObject({ kind: 'added' })
+  }
+})
+afterAll(() => platform.dispose())
+
+test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab listing one external document, When the author registers, publishes, pauses and deletes it, Then all three follow the same claim', async () => {
+  const pages = [
+    '/link/meet.example/show',
+    '/link/connpass.com/event/321',
+    '/@organizers',
+  ]
+  async function expectRows(state: 'curated' | 'author' | 'absent') {
+    const carousel = await listNewGatherings(database, null, 12)
+    for (const href of pages.slice(0, 2)) {
+      const card = carousel.find((item) => item.href === href)
+      if (state === 'absent') expect(card, href).toBeUndefined()
+      else
+        expect(card, href).toMatchObject({
+          slideCount: 1,
+          sampleTitles: [
+            state === 'author' ? 'Author keynote' : 'Curated title',
+          ],
+        })
+    }
+    for (const path of pages) {
+      const response = await server.fetch(new Request(TEST_ORIGIN + path), env)
+      const html = await response.text()
+      expect(html.includes('Curated title'), path).toBe(state === 'curated')
+      expect(html.includes('Curated speaker'), path).toBe(state === 'curated')
+      expect(html.includes('Author keynote'), path).toBe(state === 'author')
+      expect(html.includes('href="' + canonical + '"'), path).toBe(
+        state === 'author',
+      )
+      if (state === 'author') {
+        expect(html).toContain('class="card-author" href="/@alice"')
+        expect(html).toContain('class="card-author-face"')
+        // The same deck is associated with both meetings by URL and related link.
+        expect(
+          compactCardNames(html).filter((name) => name === 'Author keynote'),
+          path,
+        ).toHaveLength(path === '/@organizers' ? 2 : 1)
+      }
+      if (state !== 'absent') expect(response.status, path).toBe(200)
+    }
+  }
+  await expectRows('curated')
+  await seedDeck(database, 'claim')
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title) VALUES (?,?,?,?)',
+    )
+    .bind('claim', key, key, 'Author keynote')
+    .run()
+  await expectRows('absent')
+  for (const address of [event, meeting])
+    await seedTalkLink(database, {
+      deckId: 'claim',
+      url: address,
+      kind: address === event ? 'event' : 'other',
+    })
+  expect(
+    await listManagedMeetingTalks(database, 1, '722500', meeting),
+  ).toHaveLength(1)
+  for (const value of [11, null, 13]) {
+    await database
+      .prepare('UPDATE external_slides SET published_at=? WHERE deck_id=?')
+      .bind(value, 'claim')
+      .run()
+    await expectRows(value === null ? 'absent' : 'author')
+  }
+  await database
+    .prepare('UPDATE decks SET deleted_at=14 WHERE id=?')
+    .bind('claim')
+    .run()
+  await expectRows('curated')
+})
+
+test('F47-AC20, F47-AC21: Given an attributed listing, When a reader or operator excludes its author or slide, Then neither the card nor the original listing appears', async () => {
+  const address = 'https://meet.example/permissions'
+  const source = 'https://slides.example/safe'
+  await seedDeck(database, 'permissions')
+  const saved = await addExternalTalk(database, {
+    communityId: 1,
+    meetingUrl: address,
+    url: source,
+    title: 'Old rights title',
+    presenter: 'Organizer credit',
+    playerUrl: null,
+    addedBy: OWNER_ID,
+    now: 3,
+  })
+  expect(saved.kind).toBe('added')
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,published_at) VALUES (?,?,?,?,?)',
+    )
+    .bind('permissions', source, source, 'Current rights title', 3)
+    .run()
+  const reader = await signIn(env, 'visitor', { id: 'visitor' })
+  async function visible(expected: boolean, cookie?: string) {
+    for (const path of ['/@organizers', '/link/meet.example/permissions']) {
+      const result = await server.fetch(
+        new Request(TEST_ORIGIN + path, {
+          headers: cookie ? { Cookie: cookie } : undefined,
+        }),
+        env,
+      )
+      const body = await result.text()
+      expect(body.includes('Current rights title'), path).toBe(expected)
+      expect(body, path).not.toContain('Old rights title')
+    }
+  }
+  await visible(true)
+  for (const [table, from, to] of [
+    ['mutes', 'muter_user_id', 'muted_user_id'],
+    ['blocks', 'blocker_user_id', 'blocked_user_id'],
+  ]) {
+    await database
+      .prepare(`INSERT INTO ${table} (${from},${to},created_at) VALUES (?,?,1)`)
+      .bind('visitor', OWNER_ID)
+      .run()
+    await visible(false, reader)
+    await visible(true)
+    await database
+      .prepare(`DELETE FROM ${table} WHERE ${from} = ?`)
+      .bind('visitor')
+      .run()
+  }
+  await database
+    .prepare(
+      "UPDATE decks SET hidden_at=10,hidden_reason='hidden',hidden_by='operator' WHERE id='permissions'",
+    )
+    .run()
+  await visible(false)
+  await database
+    .prepare(
+      "UPDATE decks SET hidden_at=NULL,hidden_reason=NULL,hidden_by=NULL WHERE id='permissions'",
+    )
+    .run()
+  await database
+    .prepare(
+      "INSERT INTO suspensions (user_id,reason,suspended_at,suspended_by) VALUES (?,'test',1,'operator')",
+    )
+    .bind(OWNER_ID)
+    .run()
+  await visible(false)
+  await database
+    .prepare('DELETE FROM suspensions WHERE user_id=?')
+    .bind(OWNER_ID)
+    .run()
+  await database
+    .prepare('UPDATE external_talks SET hidden_at=10 WHERE normalized_url=?')
+    .bind(source)
+    .run()
+  await visible(false)
+})
+
+test('F47-AC20: Given many claimed rows, When readers open a meeting, Then the cards stay in publication order and the number of D1 statements stays constant', async () => {
+  const address = 'https://meet.example/batch'
+  await seedPublic(database, 'hosted-in-batch', 3, 'Hosted in batch')
+  await seedTalkLink(database, {
+    deckId: 'hosted-in-batch',
+    url: address,
+    kind: 'other',
+  })
+  async function add(number: number) {
+    const id = 'batch-' + number
+    const url = 'https://slides.example/' + id
+    await seedDeck(database, id)
+    expect(
+      (
+        await addExternalTalk(database, {
+          communityId: 1,
+          meetingUrl: address,
+          url,
+          title: 'Curated ' + number,
+          presenter: 'Organizer',
+          playerUrl: null,
+          addedBy: OWNER_ID,
+          now: 1,
+        })
+      ).kind,
+    ).toBe('added')
+    await database
+      .prepare(
+        'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,published_at) VALUES (?,?,?,?,?)',
+      )
+      .bind(id, url, url, id, number)
+      .run()
+  }
+  const open = async () => {
+    let reads = 0
+    const counted = new Proxy(database, {
+      get(target, key) {
+        if (key === 'prepare')
+          return (sql: string) => {
+            reads++
+            return target.prepare(sql)
+          }
+        return Reflect.get(target, key, target)
+      },
+    })
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + '/link/meet.example/batch'),
+      { ...env, DB: counted },
+    )
+    return { reads, names: compactCardNames(await response.text()) }
+  }
+  await add(1)
+  const before = await open()
+  expect(before.names).toEqual(['Hosted in batch', 'batch-1'])
+  await add(4)
+  await add(5)
+  const after = await open()
+  expect(after.names).toEqual([
+    'batch-5',
+    'batch-4',
+    'Hosted in batch',
+    'batch-1',
+  ])
+  expect(before.reads).toBeGreaterThan(0)
+  expect(after.reads).toBe(before.reads)
+
+  for (const n of [6, 7, 8, 9]) await add(n)
+  const community = await server.fetch(
+    new Request(TEST_ORIGIN + '/@organizers'),
+    env,
+  )
+  const html = await community.text()
+  expect(
+    compactCardNames(html).filter((name) => name.startsWith('batch-')),
+  ).toEqual(['batch-9', 'batch-8', 'batch-7', 'batch-6', 'batch-5', 'batch-4'])
+  expect(html).toContain('ほか 2 本')
+})

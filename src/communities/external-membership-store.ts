@@ -8,6 +8,7 @@ import {
   relatedLinkEvents,
   events,
   externalTalks,
+  externalSlides,
   lumaEventAliases,
 } from '../db/schema'
 import { notMutedBy } from '../mutes/store'
@@ -71,3 +72,32 @@ export const visibleStoredTalk = (
 
 // The community tab groups a stored row under its Luma name or its original gathering key.
 export const communityTalkKey = sql<string>`coalesce(${lumaEventAliases.event_key}, ${externalTalks.gather_key})`
+
+// The partial unique index permits at most one active claim for a source URL.
+const sourceClaim = sql`${externalSlides.normalized_url} = ${externalTalks.normalized_url}
+  AND ${externalSlides.released_at} IS NULL`
+
+export const listedDeckId = sql<
+  string | null
+>`coalesce(${externalTalks.linked_deck_id},
+  (SELECT ${externalSlides.deck_id} FROM ${externalSlides} WHERE ${sourceClaim}))`
+
+/** A meeting card in the home carousel names the same material as its destination. */
+export const listedTalkTitle = sql<string>`coalesce(
+  (SELECT ${externalSlides.title} FROM ${externalSlides}
+   WHERE ${sourceClaim} AND ${externalTalks.linked_deck_id} IS NULL), ${externalTalks.title})`
+
+/** An active claim hides the organizer's row even when the author cannot be listed. */
+export const listedStoredTalk = (
+  key: SQL<string>,
+  viewer: string | null = null,
+) =>
+  and(
+    visibleStoredTalk(key, viewer),
+    sql`(${externalTalks.linked_deck_id} IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM ${externalSlides} JOIN ${decks} ON ${decks.id} = ${externalSlides.deck_id}
+    WHERE ${sourceClaim} AND NOT (
+      ${externalSlides.published_at} IS NOT NULL AND ${decks.paused_at} IS NULL
+      AND ${decks.deleted_at} IS NULL AND ${and(notHidden, notMutedBy(viewer), notBlockedBy(viewer))}
+    )))`,
+  )

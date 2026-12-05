@@ -117,3 +117,5 @@ connpass と Doorkeeper のサブドメインのうち、サービスが自分�
 
 - 紐づけ用リンクの判定: `src/communities/link-rules.pure.test.ts`。
 - 作る、照らし合わせ、配信の鍵: `src/communities/store.test.ts`(ローカルの D1)。
+
+コミュニティの「リンク」タブでは、管理者が掲載した外部資料を作者が公開すると、同じ資料を作者のカードとして各回に表示する。先頭の6件と残り件数は、この置き換えと重複の除外を済ませた後に計算する。[外部資料の照合](f47-author-external-slides.md#コミュニティに掲載された資料)

@@ -3,29 +3,36 @@ import { authorFaceFields } from '../profile/author-face-store'
 import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
-import { notBlockedBy } from '../blocks/store'
+import { listedSourceSchema } from '../share/listed-source'
+import {
+  hasListedSource,
+  listedAt,
+  listedDeckVisibleTo,
+  listedTitle,
+  publishedExternalSource,
+  readyListedVersion,
+} from '../share/listed-source-store'
 import {
   accounts,
   decks,
   deployments,
+  externalSlides,
   profilePictures,
   profiles,
 } from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
-import { notMutedBy } from '../mutes/store'
-import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
 
-const row = z.object({
-  deckId: z.string(),
-  deploymentId: z.string(),
-  coverPath: z.string().nullable(),
-  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
-  title: z.string().nullable(),
-  slug: deckSlugSchema,
-  handle: handleSchema,
-  publishedAt: z.number(),
-})
+const row = z
+  .object({
+    deckId: z.string(),
+    avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+    title: z.string().nullable(),
+    slug: deckSlugSchema,
+    handle: handleSchema,
+    publishedAt: z.number(),
+  })
+  .and(listedSourceSchema)
 
 export async function linkedDecks(
   database: D1Database,
@@ -39,30 +46,24 @@ export async function linkedDecks(
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
-      title: deployments.title,
+      title: listedTitle,
+      externalUrl: externalSlides.normalized_url,
       slug: decks.slug,
       handle: accounts.handle,
-      publishedAt: sql<number>`coalesce(${decks.first_published_at}, ${deployments.ready_at})`,
+      publishedAt: sql<number>`coalesce(${decks.first_published_at}, ${listedAt})`,
     })
     .from(decks)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
     .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
-    .innerJoin(
-      deployments,
-      and(
-        eq(deployments.id, decks.public_deployment_id),
-        eq(deployments.deck_id, decks.id),
-        eq(deployments.state, 'ready'),
-      ),
-    )
+    .leftJoin(deployments, readyListedVersion)
+    .leftJoin(externalSlides, publishedExternalSource)
     .where(
       and(
         sql`${decks.id} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`,
         isNotNull(accounts.handle),
-        notHidden,
-        notBlockedBy(viewer),
-        notMutedBy(viewer),
+        hasListedSource,
+        listedDeckVisibleTo(viewer),
       ),
     )
     .all()

@@ -26,6 +26,8 @@ import { externalMeeting } from './external-meeting-store'
 import {
   communityTalkKey,
   visibleStoredTalk,
+  listedDeckId,
+  listedTalkTitle,
   meetingInCommunity,
 } from './external-membership-store'
 
@@ -149,26 +151,26 @@ const storedPostUrl = sql`${externalTalks.presenter_post_url}`.mapWith(
 function meetingRows(
   database: D1Database,
   meetingUrl: string,
-  viewer: string | null = null,
+  viewer: string | null,
 ) {
-  const { page, key, visible } = externalMeeting(database, meetingUrl, viewer)
+  const { page, key, listed } = externalMeeting(database, meetingUrl, viewer)
   return drizzle(database)
     .select({
       key,
       playerUrl: externalTalks.player_url,
-      linkedDeckId: externalTalks.linked_deck_id,
+      linkedDeckId: listedDeckId,
       id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
       url: externalTalks.url,
-      title: externalTalks.title,
+      title: listedTalkTitle,
       presenter: externalTalks.presenter,
       presenterPostUrl: storedPostUrl,
       createdAt: externalTalks.created_at,
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(visible)
+    .where(listed)
     .orderBy(externalTalks.created_at, externalTalks.id)
 }
 
@@ -176,7 +178,7 @@ export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
 ) {
-  return (await meetingRows(database, meetingUrl).all()).filter(
+  return (await meetingRows(database, meetingUrl, null).all()).filter(
     readableMeetingTalk,
   )
 }

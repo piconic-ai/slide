@@ -11,6 +11,7 @@ import { linkTargetOf, type LinkTarget } from '../links/link-address'
 import { mayManageExternalTalks } from './role-store'
 import { shownEventKey } from '../links/link-page-store'
 import {
+  listedStoredTalk,
   visibleStoredTalk,
   meetingInCommunity,
 } from './external-membership-store'
@@ -70,7 +71,8 @@ export function externalMeeting(
   }
   const gathering = sql`${externalTalks.gather_key} IN (${sql.join(keys, sql` UNION ALL `)})`
   const visible = and(gathering, visibleStoredTalk(pageKey, viewer))
-  return { page, key: pageKey, gathering, visible }
+  const listed = and(gathering, listedStoredTalk(pageKey, viewer))
+  return { page, key: pageKey, gathering, visible, listed }
 }
 
 export const externalTalkDestinations = (

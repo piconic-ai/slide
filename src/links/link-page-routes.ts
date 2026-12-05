@@ -1,3 +1,4 @@
+import { newestFirst } from '../links/gather'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
@@ -125,7 +126,7 @@ async function shownPage(
       {
         ...read,
         path: PREFIX + target.rest,
-        talks: [...talks.values()],
+        talks: [...talks.values()].sort(newestFirst),
         externalTalks: externalTalks
           .filter((talk) => !talk.linkedDeckId)
           .map((talk) => ({

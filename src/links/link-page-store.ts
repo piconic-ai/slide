@@ -28,10 +28,10 @@ import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
-import { visibleStoredTalk } from '../communities/external-membership-store'
+import { listedStoredTalk } from '../communities/external-membership-store'
 import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
-import { linkHostOf } from './gather'
+import { linkHostOf, newestFirst } from './gather'
 import { sanitizedUrlOf } from './sanitize'
 import type { EventCommunityView } from '../communities/community'
 import {
@@ -203,12 +203,6 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
     .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
-
-/** The order of a list of slides: the most recently published first. */
-const newestFirst = (
-  a: Readonly<{ publishedAt: number; slug: string }>,
-  b: Readonly<{ publishedAt: number; slug: string }>,
-) => b.publishedAt - a.publishedAt || (a.slug < b.slug ? -1 : 1)
 
 /** What the page of the links to one address is made of. */
 export type LinkPage = Readonly<{
@@ -581,7 +575,7 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
     .where(
       and(
         inArray(externalTalks.gather_key, [...candidates.keys()]),
-        visibleStoredTalk(sql<string>`${externalTalks.gather_key}`),
+        listedStoredTalk(sql<string>`${externalTalks.gather_key}`),
       ),
     )
     .all()
