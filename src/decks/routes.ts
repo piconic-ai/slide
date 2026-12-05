@@ -1,3 +1,8 @@
+import { readDeckMetadata, saveDeckMetadata } from './metadata-store'
+import { ownDocumentForPreview } from '../external-slides/viewer-store'
+import { externalDocumentPage } from '../external-slides/viewer-routes'
+import { articleFor } from '../articles/viewer-article-routes'
+import { viewerArticleSection } from '../articles/viewer-article'
 import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
 import { registrationNotice } from '../external-slides/notice'
@@ -126,6 +131,56 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   return c.redirect('/my/slides?registration=' + result.kind, 303)
 })
 
+deckForms.post('/:deck/metadata', csrf(), requireOwner, async (c) => {
+  const owner = c.get('owner').userId
+  const deck = await resolveDeck(c.env.DB, owner, c.req.param('deck'))
+  if (!deck) return c.notFound()
+  const data = await c.req.parseBody()
+  const field = data.field
+  const value = typeof data.value === 'string' ? data.value.trim() : null
+  if (
+    (field !== 'title' && field !== 'description') ||
+    value === null ||
+    (field === 'title' && !value) ||
+    [...value].length > (field === 'title' ? 200 : 300)
+  ) {
+    return c.text(
+      langOf(c) === 'ja'
+        ? '題名は1〜200文字、説明は300文字以内で入力してください。'
+        : 'Enter a title of 1–200 characters or a description of up to 300 characters.',
+      400,
+    )
+  }
+  if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, field, value)))
+    return c.notFound()
+  return c.redirect('/my/slides/' + deck.slug, 303)
+})
+
+deckForms.get('/:deck/preview', requireOwner, async (c) => {
+  const owner = c.get('owner').userId
+  const deck = await resolveDeck(c.env.DB, owner, c.req.param('deck'))
+  const doc = deck && (await ownDocumentForPreview(c.env.DB, deck.id, owner))
+  if (!doc) return c.notFound()
+  const lang = langOf(c)
+  const article = await articleFor(
+    c,
+    {
+      deckId: doc.id,
+      handle: doc.handle,
+      slug: doc.slug,
+      version: null,
+      seenByAuthor: true,
+    },
+    contentBaseOf(c.env),
+  )
+  c.header('X-Robots-Tag', 'noindex')
+  return externalDocumentPage(c, doc, {
+    ownerSlidePreview: true,
+    previewBand: lang === 'ja' ? '作者用プレビュー' : 'Author preview',
+    article: viewerArticleSection(article, lang),
+  })
+})
+
 deckForms.get('/:deck', async (c) => {
   const owner = await currentOwner(c)
   if (!owner) {
@@ -151,6 +206,7 @@ deckForms.get('/:deck', async (c) => {
     pointed,
     latest,
     handle,
+    metadata,
     [summary],
     takedown,
     renamable,
@@ -164,6 +220,7 @@ deckForms.get('/:deck', async (c) => {
       : null,
     readLatestReady(c.env.DB, deck.id),
     contentBase ? readHandle(c.env.DB, owner.userId) : null,
+    readDeckMetadata(c.env.DB, deck.id, pointedDeployment),
     listOwnDecks(c.env.DB, owner.userId, deck.slug),
     readTakedown(c.env.DB, deck.id),
     canRenameDeck(c.env.DB, deck.id),
@@ -172,7 +229,8 @@ deckForms.get('/:deck', async (c) => {
     listDeckEvents(c.env.DB, deck.id),
     listShownLinks(c.env.DB, deck.id),
   ])
-  const name = summary ? ownDeckName(summary) : deck.slug
+  const name =
+    metadata?.manual_title ?? (summary ? ownDeckName(summary) : deck.slug)
   return privatePage(
     c,
     deckPageTitle(lang),
@@ -180,6 +238,7 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
+        description: metadata?.description ?? '',
         frameWarning:
           summary && 'external' in summary && summary.external.frameRefusal
             ? frameAdvice(

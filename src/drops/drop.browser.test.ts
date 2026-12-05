@@ -1006,6 +1006,74 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   await page.context().close()
 })
 
+test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edits one field and uploads a new version, Then only that field stays fixed', async () => {
+  const { page } = await openPage(browser, env, '/', {
+    cookie,
+    followNavigation: true,
+  })
+  try {
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await dropFiles(page, ZONE, [
+      html(
+        'Original',
+        '<meta name="description" content="First description"><h1>First</h1>',
+      ),
+    ])
+    await page.waitForURL(TEST_ORIGIN + '/@alice/original', SETTLE)
+    await page.goto(TEST_ORIGIN + '/my/slides/original')
+    await page.getByText('題名・説明を編集', { exact: true }).click()
+    await page
+      .getByLabel('スライドの題名', { exact: true })
+      .fill('Author title')
+    await page.getByRole('button', { name: '題名を保存' }).click()
+    await page.getByRole('heading', { name: 'Author title' }).waitFor()
+    const zone = '[data-drop-zone="replace"]'
+    await page.locator(zone + ' [data-drop-choose]:enabled').waitFor()
+    const reloaded = page.waitForEvent(
+      'framenavigated',
+      (frame) =>
+        frame === page.mainFrame() &&
+        frame.url() === TEST_ORIGIN + '/my/slides/original',
+    )
+    await dropFiles(page, zone, [
+      html(
+        'Replacement',
+        '<meta name="description" content="Second description"><h1>Second</h1>',
+      ),
+    ])
+    await expect
+      .poll(
+        async () =>
+          (await db.select().from(deployments)).filter(
+            (row) => row.state === 'ready',
+          ).length,
+        SETTLE,
+      )
+      .toBe(2)
+    await reloaded
+    await page.getByText('題名・説明を編集', { exact: true }).click()
+    expect(
+      await page.getByLabel('スライドの題名', { exact: true }).inputValue(),
+    ).toBe('Author title')
+    expect(
+      await page.getByLabel('スライドの説明', { exact: true }).inputValue(),
+    ).toBe('Second description')
+    await page
+      .getByLabel('スライドの説明', { exact: true })
+      .fill('Author description')
+    await page.getByRole('button', { name: '説明を保存' }).click()
+    await expect
+      .poll(
+        async () =>
+          (await db.select().from(deployments)).map((row) => row.description),
+        SETTLE,
+      )
+      .toEqual(['Author description', 'Author description'])
+  } finally {
+    await page.context().close()
+  }
+})
+
 test('F47-AC1: Given a guest pastes a slide URL, When they return from sign-in, Then it is registered once as their draft', async () => {
   const { page } = await openPage(browser, env, '/', {
     followNavigation: true,
@@ -1128,7 +1196,7 @@ test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same docu
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC14, F47-AC23: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1143,6 +1211,55 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23: Given a Docswell URL, When the auth
     expect(
       (await server.fetch(new Request(TEST_ORIGIN + canonical), env)).status,
     ).toBe(404)
+    await page.getByText('題名・説明を編集', { exact: true }).click()
+    await page
+      .getByLabel('スライドの題名', { exact: true })
+      .fill('External author title')
+    await page.getByRole('button', { name: '題名を保存' }).click()
+    await page.getByRole('heading', { name: 'External author title' }).waitFor()
+    await page.getByText('題名・説明を編集', { exact: true }).click()
+    await page
+      .getByLabel('スライドの説明', { exact: true })
+      .fill('External author description')
+    await page.getByRole('button', { name: '説明を保存' }).click()
+    await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
+    const editing = page.url()
+    await page.getByRole('link', { name: '作者用プレビュー' }).click()
+    await page.locator('.stage iframe').waitFor()
+    expect(await page.locator('.stage iframe').getAttribute('src')).toBe(
+      'https://www.docswell.com/slide/ABC123/embed',
+    )
+    await page
+      .getByText('External author description', { exact: true })
+      .waitFor()
+    expect((await server.fetch(new Request(page.url()), env)).status).not.toBe(
+      200,
+    )
+    const other = await signIn(env, 'bob', { id: INVITED_ID })
+    expect(
+      (
+        await server.fetch(
+          new Request(page.url(), { headers: { Cookie: other } }),
+          env,
+        )
+      ).status,
+    ).toBe(404)
+    expect(
+      (
+        await server.fetch(
+          new Request(editing + '/metadata', {
+            method: 'POST',
+            headers: { Cookie: other, Origin: TEST_ORIGIN },
+            body: new URLSearchParams({
+              field: 'title',
+              value: 'Another title',
+            }),
+          }),
+          env,
+        )
+      ).status,
+    ).toBe(404)
+    await page.goto(editing)
     await publish.click()
     const stop = page.getByRole('button', { name: '公開を止める', exact: true })
     await stop.waitFor()

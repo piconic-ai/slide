@@ -10,6 +10,7 @@ import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
 type DocumentView = {
+  description?: string | null
   title: string
   presenter: string
   source: string
@@ -112,6 +113,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           )}
         </div>
         <aside class="viewer-side">
+          {view.description && (
+            <p class="viewer-description">{view.description}</p>
+          )}
           {view.presenter && <p class="viewer-author">{view.presenter}</p>}
           <section class="related-links">
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>

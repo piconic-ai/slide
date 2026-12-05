@@ -37,11 +37,11 @@ const text = messages({
     } satisfies Record<VersionRowKind, string>,
     received: (day: string) => `${day}に受け取り`,
     view: '見る',
+    preview: '作者用プレビュー',
     dropTitle: '新しい版をドロップ',
-    dropNote:
-      'HTML、zip に対応。共有 URL は変わりません。記事と関連リンクも残ります。',
+    dropNote: '共有 URL は変わりません。記事と関連リンクも残ります。',
     firstDropTitle: 'スライドをドロップ',
-    firstDropNote: '置くと、ここから公開できます。HTML、zip に対応。',
+    firstDropNote: '置くと、ここから公開できます。',
   },
   en: {
     heading: 'Slides',
@@ -59,11 +59,12 @@ const text = messages({
     } satisfies Record<VersionRowKind, string>,
     received: (day: string) => `Received on ${day}`,
     view: 'View',
+    preview: 'Author preview',
     dropTitle: 'Drop a new version',
     dropNote:
-      'HTML and zip work. The share link stays the same. The article and related links stay too.',
+      'The share link stays the same. The article and related links stay too.',
     firstDropTitle: 'Drop your slides',
-    firstDropNote: 'Then you can publish them here. HTML and zip work.',
+    firstDropNote: 'Then you can publish them here.',
   },
 })
 
@@ -145,7 +146,15 @@ function versionItem(
           </time>
         </span>
       </div>
-      {viewControl(deck, handle, view, row, t.view)}
+      {viewControl(
+        deck,
+        handle,
+        view,
+        row,
+        row.kind === 'unpublished' || row.kind === 'stopped'
+          ? t.preview
+          : t.view,
+      )}
       {rowForm(deck, view, row, primary, t.buttons[row.kind])}
     </li>
   )
