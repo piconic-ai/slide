@@ -337,7 +337,7 @@ test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files
   expect(rows.map(({ path }) => path)).toEqual(['index.html'])
 })
 
-test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
+test('F47-AC2, F47-AC3, F47-AC5, F47-AC8: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
   const save = (url: string) =>
     callTool(client, 'save', { object: 'slide', create: true, url })
   const invalid = await save('https://author@example.net/slides')
@@ -348,7 +348,8 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   const first = await save('http://www.example.net/slides/?utm_source=test')
   expect(first.isError).toBeFalsy()
   expect(first.data.state).toBe('draft')
-  expect(first.data.warning).toContain('X-Frame-Options')
+  expect(first.data.warning).toContain('remove X-Frame-Options')
+  expect(first.data.warning).toContain('frame-ancestors ' + TEST_ORIGIN)
   expect(first.data.manageUrl).toBe(
     TEST_ORIGIN + '/my/slides/' + first.data.slide,
   )
@@ -359,6 +360,7 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   const editHtml = await editPage.text()
   expect(editHtml).toContain('www.example.net/slides/')
   expect(editHtml).toContain('X-Frame-Options')
+  expect(editHtml).toContain('frame-ancestors ' + TEST_ORIGIN)
   const again = await save('https://example.net/slides')
   expect(sourceFetch).toHaveBeenCalledTimes(1)
   expect(again.data).toMatchObject({
