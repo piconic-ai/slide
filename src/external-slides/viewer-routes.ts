@@ -1,3 +1,4 @@
+import type { Child } from 'hono/jsx'
 import { articleFor } from '../articles/viewer-article-routes'
 import { viewerArticleSection } from '../articles/viewer-article'
 import type { Context } from 'hono'
@@ -22,12 +23,9 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   doc: Document,
   viewer: string | null,
 ) {
-  const [head, links, playerUrl, article] = await Promise.all([
+  const canonical = externalSharePath(doc.handle, doc.key)
+  const [head, article] = await Promise.all([
     externalCoverHead(c.env, doc),
-    listLinks(c.env.DB, doc.id),
-    doc.refusal
-      ? null
-      : documentPlayer({ url: doc.source, playerUrl: null }, c.env),
     articleFor(
       c,
       {
@@ -40,10 +38,38 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       contentBaseOf(c.env),
     ),
   ])
+  return externalDocumentPage(c, doc, {
+    head,
+    article: viewerArticleSection(article, langOf(c)),
+    shareUrl: new URL(canonical, c.env.PUBLIC_ORIGIN).href,
+    languageSwitchUrl: new URL(
+      '/view?to=' + encodeURIComponent(canonical),
+      c.req.url,
+    ),
+  })
+}
+
+export async function externalDocumentPage<E extends { Bindings: Env }>(
+  c: Context<E>,
+  doc: Document,
+  view: {
+    article: Child
+    previewBand?: Child
+    head?: Awaited<ReturnType<typeof externalCoverHead>>
+    shareUrl?: string
+    languageSwitchUrl?: URL
+  },
+) {
+  const lang = langOf(c)
+  const [links, playerUrl] = await Promise.all([
+    listLinks(c.env.DB, doc.id),
+    doc.visible && !doc.refusal
+      ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
+      : null,
+  ])
   const player = playerUrl
     ? { kind: 'external' as const, url: playerUrl }
     : null
-  const lang = langOf(c)
   const body = externalDocumentBody(
     {
       title: doc.title,
@@ -57,24 +83,19 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       })),
       meetings: [],
       posts: [],
-      article: viewerArticleSection(article, lang),
+      article: view.article,
+      previewBand: view.previewBand,
+      cover: !doc.visible,
       related: null,
-      shareUrl: new URL(
-        externalSharePath(doc.handle, doc.key),
-        c.env.PUBLIC_ORIGIN,
-      ).href,
+      shareUrl: view.shareUrl,
     },
     lang,
   )
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
-      head,
-      languageSwitchUrl: new URL(
-        '/view?to=' +
-          encodeURIComponent(externalSharePath(doc.handle, doc.key)),
-        c.req.url,
-      ),
+      head: view.head,
+      languageSwitchUrl: view.languageSwitchUrl,
     }),
     200,
     {

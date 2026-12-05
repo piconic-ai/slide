@@ -1,3 +1,6 @@
+import { raw } from 'hono/html'
+import { externalDocumentPage } from '../external-slides/viewer-routes'
+import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
@@ -10,6 +13,7 @@ import { readVersionCard } from '../preview/owner-view-store'
 import { handleSchema, type Handle } from '../share/handle'
 import { previewImageUrl, coverUrl } from '../share/cover'
 import {
+  articlePreviewBand,
   UNAVAILABLE_POLICY,
   viewerPage,
   viewerPolicy,
@@ -83,6 +87,21 @@ export async function showViewerPreview(
   /** The revision the text was written on, for the way back. */
   known: number | null,
 ) {
+  const external = await ownDocumentForPreview(c.env.DB, deck.id, owner.userId)
+  if (external) {
+    c.header('X-Robots-Tag', 'noindex')
+    return externalDocumentPage(c, external, {
+      article: raw(await renderArticlePane(c, deck, owner, body)),
+      previewBand: articlePreviewBand(
+        {
+          action: '/my/slides/' + deck.slug + '/article',
+          body,
+          revision: known,
+        },
+        langOf(c),
+      ),
+    })
+  }
   const lang = langOf(c)
   const base = contentBaseOf(c.env)
   const handle = handleSchema.safeParse(

@@ -3,19 +3,13 @@ import { drizzle } from 'drizzle-orm/d1'
 import { accounts, decks, externalSlides } from '../db/schema'
 import { notHidden } from '../publication/takedown-store'
 
-/** Keep a hidden claim distinguishable from absence so /view cannot fall back to a listing. */
-export async function readClaimedDocument(
-  database: D1Database,
-  exact: string,
-  normalized: string,
-  handle?: string,
-) {
+function documentQuery(database: D1Database) {
   const visible = and(
     isNotNull(externalSlides.published_at),
     isNull(decks.paused_at),
     notHidden,
   )
-  const row = await drizzle(database)
+  return drizzle(database)
     .select({
       id: decks.id,
       owner: decks.owner_user_id,
@@ -32,6 +26,16 @@ export async function readClaimedDocument(
     .from(externalSlides)
     .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+}
+
+/** Keep a hidden claim distinguishable from absence so /view cannot fall back to a listing. */
+export async function readClaimedDocument(
+  database: D1Database,
+  exact: string,
+  normalized: string,
+  handle?: string,
+) {
+  const row = await documentQuery(database)
     .where(
       and(
         handle === undefined ? undefined : eq(accounts.handle, handle),
@@ -46,4 +50,23 @@ export async function readClaimedDocument(
   if (!row) return { kind: 'missing' } as const
   if (!row.visible || row.slug === null) return { kind: 'unavailable' } as const
   return { kind: 'public', document: { ...row, slug: row.slug } } as const
+}
+
+/** The editor checks the owner and may preview the article of an unpublished slide. */
+export async function ownDocumentForPreview(
+  database: D1Database,
+  deckId: string,
+  owner: string,
+) {
+  const row = await documentQuery(database)
+    .where(
+      and(
+        eq(decks.id, deckId),
+        eq(decks.owner_user_id, owner),
+        isNull(decks.deleted_at),
+        isNull(externalSlides.released_at),
+      ),
+    )
+    .get()
+  return row && row.slug !== null ? { ...row, slug: row.slug } : null
 }

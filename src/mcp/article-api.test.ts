@@ -888,6 +888,17 @@ test('F47-AC16, F47-AC18: Given an external slide, When its author edits the art
       })
     ).status,
   ).toBe(303)
+  const preview = await authorPost('/my/slides/' + slug + '/article', {
+    action: 'preview',
+    body: 'Preview only',
+    revision: String(draft.data.revision),
+  })
+  const previewHtml = await preview.text()
+  expect(preview.status).toBe(200)
+  expect(previewHtml).toContain('class="source-fallback"')
+  expect(previewHtml).toContain('Preview only')
+  expect(previewHtml).toContain('data-article-preview')
+  expect(previewHtml).not.toContain('data-viewer-share-menu')
   const article = await read(slug)
   expect(
     (await write(slug, 'Only in next revision', article.data.revision)).isError,
@@ -902,4 +913,61 @@ test('F47-AC16, F47-AC18: Given an external slide, When its author edits the art
   expect(html).not.toContain('data-viewer-copy="embed-code"')
   const hosted = await (await anonymous('/@alice/talk')).text()
   expect(hosted).toContain('data-viewer-copy="embed-code"')
+})
+
+test('F47-AC16: Given an external slide with a source link, When the author removes it and fills the remaining link slots, Then the original still opens and the public article expands only hosted slides', async () => {
+  const source = 'https://slides.example/another'
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response('', { headers: { 'x-frame-options': 'DENY' } }),
+  )
+  const created = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
+    url: source,
+  })
+  expect(created.isError).toBe(false)
+  const slug = String(created.data.slide)
+  const links = await linksOf(slug)
+  expect(links).toHaveLength(1)
+  const removed = await callTool(client, 'remove', {
+    object: 'related_link',
+    slide: slug,
+    linkId: links[0]!.id,
+  })
+  expect(removed.data.links).toEqual([])
+  for (let i = 0; i < MAX_LINKS; i++)
+    expect(
+      (await link(slug, { url: 'https://event.example/link/' + i })).isError,
+    ).toBe(false)
+  expect((await link(slug)).isError).toBe(true)
+  await authorPost('/my/slides/' + slug + '/publication', {
+    action: 'publish_external',
+    expectedRevision: '0',
+  })
+  const path = '/@alice/slides.example/another'
+  const draft = await write(
+    slug,
+    [
+      TEST_ORIGIN + '/@alice/talk/2',
+      TEST_ORIGIN + '/@alice/slides.example/talk',
+    ].join('\n\n'),
+  )
+  expect(draft.isError).toBe(false)
+  await authorPost('/my/slides/' + slug + '/article/publication', {
+    action: 'publish',
+    revision: String(draft.data.revision),
+  })
+  const response = await server.fetch(new Request(TEST_ORIGIN + path), {
+    ...env,
+    CONTENT_ORIGIN: 'https://content.example',
+  })
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  expect(html).toContain('href="' + source + '"')
+  const article =
+    html.match(/<section class="viewer-article"[\s\S]*?<\/section>/)?.[0] ?? ''
+  expect(article.match(/class="article-embed"/g)).toHaveLength(1)
+  expect(article).toContain(
+    'href="' + TEST_ORIGIN + '/@alice/slides.example/talk"',
+  )
 })

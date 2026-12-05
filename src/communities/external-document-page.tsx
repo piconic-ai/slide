@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { deckCover } from '../site/deck-card'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
@@ -16,6 +17,8 @@ type DocumentView = {
   refused?: boolean
   links?: readonly { href: string; label: string }[]
   meetings: readonly { href: string; label: string }[]
+  cover?: boolean
+  previewBand?: Child
   article?: Child
   related: Child
   posts: readonly string[]
@@ -49,9 +52,12 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
     <>
+      {view.previewBand}
       <div class="viewer-layout" data-side="true">
         <div class="stage">
-          {view.player ? (
+          {view.cover ? (
+            deckCover(view.title, null)
+          ) : view.player ? (
             <iframe
               src={view.player.url}
               title={view.title}

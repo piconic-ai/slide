@@ -125,7 +125,7 @@ export const viewerPolicy = (
  * The band above the article preview: what it is, and the way back to the
  * editing page, which sends the text along so none of it is lost.
  */
-const articlePreviewBand = (
+export const articlePreviewBand = (
   preview: Readonly<{
     action: string
     body: string
