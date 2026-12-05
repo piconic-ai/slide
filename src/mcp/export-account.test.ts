@@ -1,3 +1,5 @@
+import { markDeckDeleted } from '../decks/deletion-store'
+import { setExternalPublication } from '../external-slides/publication-store'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -105,6 +107,80 @@ test('F35-AC32: Given an author with public, draft and hidden slides, When the a
   expect(answer.account.slides.map(({ urlName }) => urlName).sort()).toEqual(
     answer.slides.map(({ slide }) => slide).sort(),
   )
+})
+
+test('F35-AC12, F35-AC32, F47-AC10: Given an external slide, When its author exports before publication, after publication and withdrawal, and after deletion, Then every export follows its source and publication state', async () => {
+  const slug = 'external-keynote'
+  const title = 'Outside keynote'
+  const canonical = TEST_ORIGIN + '/@alice/slides.example/keynote?track=one'
+  await seedDeck(database, slug)
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title) VALUES (?,?,?,?)',
+    )
+    .bind(
+      slug,
+      'http://www.slides.example/keynote/?track=one',
+      'https://slides.example/keynote?track=one',
+      title,
+    )
+    .run()
+  const cookie = await signIn(env, 'alice')
+  const download = (path: string) =>
+    server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      env,
+    )
+  const infoPath = '/my/slides/' + slug + '/export/slide.json'
+  const accountPath = '/account/export/account.json'
+  for (const [revision, state] of ['draft', 'public', 'draft'].entries()) {
+    if (revision)
+      await setExternalPublication(database, {
+        deckId: slug,
+        owner: OWNER_ID,
+        revision: revision - 1,
+        publish: state === 'public',
+        now: 100 + revision,
+      })
+    const expected = { urlName: slug, title, state, shareUrl: canonical }
+    const info = (await (await download(infoPath)).json()) as {
+      slide: unknown
+      versions: unknown[]
+    }
+    expect(info.slide).toMatchObject(expected)
+    expect(info.versions).toEqual([])
+    const exported = (await (await download(accountPath)).json()) as {
+      slides: unknown[]
+    }
+    expect(exported.slides).toEqual(
+      expect.arrayContaining([expect.objectContaining(expected)]),
+    )
+    const { data } = await callTool(alice, 'get', { object: 'account' })
+    expect((data as unknown as Account).account.slides).toEqual(exported.slides)
+    expect((data as unknown as Account).slides).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slide: slug, title, state }),
+      ]),
+    )
+    expect(
+      (await callTool(alice, 'get', { object: 'slide_files', slide: slug }))
+        .data,
+    ).toMatchObject({ versions: [], nextCursor: null })
+  }
+  await markDeckDeleted(database, {
+    deckId: slug,
+    ownerUserId: OWNER_ID,
+    now: 104,
+  })
+  expect((await download(infoPath)).status).toBe(404)
+  expect(await (await download(accountPath)).text()).not.toContain(slug)
+  expect(
+    JSON.stringify((await callTool(alice, 'get', { object: 'account' })).data),
+  ).not.toContain(slug)
+  expect(
+    (await callTool(alice, 'get', { object: 'slide_files', slide: slug })).data
+      .error,
+  ).toBe('unknown_slide')
 })
 
 test('F35-AC32: Given an author who paused a slide, When the agent reads its account, Then the slide is listed as paused', async () => {

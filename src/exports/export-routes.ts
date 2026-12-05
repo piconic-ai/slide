@@ -11,14 +11,11 @@ import { deckTitles, notFoundBody } from '../decks/pages'
 import { waitUntilOf } from '../feeds/reader-routes'
 import { langOf } from '../site/lang'
 import { privatePage } from '../site/private-page-routes'
+import { readExportDeck } from './slide-rows-store'
+import type { SlideSummary } from './slide-rows'
 import { readAccountInfo } from './account-export-store'
 import { articleMarkdown } from './article-text'
-import {
-  readExportDeck,
-  readSlideInfo,
-  readVersionFiles,
-  type ExportDeck,
-} from './deck-export-store'
+import { readSlideInfo, readVersionFiles } from './deck-export-store'
 import { downloadHeaders, isOwnRequest } from './download-headers'
 import {
   exportRefusalBody,
@@ -99,7 +96,7 @@ function refusal(
 async function zipOf(
   c: ExportContext,
   owner: Owner,
-  deck: ExportDeck,
+  deck: SlideSummary,
   role: 'published' | 'prepared',
 ) {
   const version = deck.versions[role]
@@ -152,7 +149,7 @@ async function zipOf(
   })
 }
 
-async function articleOf(c: ExportContext, deck: ExportDeck) {
+async function articleOf(c: ExportContext, deck: SlideSummary) {
   const article = await readArticle(c.env.DB, deck.id)
   if (!article) return slideNotFound(c)
   return new Response(articleMarkdown(article), {
@@ -163,7 +160,7 @@ async function articleOf(c: ExportContext, deck: ExportDeck) {
   })
 }
 
-async function infoOf(c: ExportContext, owner: Owner, deck: ExportDeck) {
+async function infoOf(c: ExportContext, owner: Owner, deck: SlideSummary) {
   const info = await readSlideInfo(c.env.DB, {
     ownerUserId: owner.userId,
     deck,
