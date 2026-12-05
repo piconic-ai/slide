@@ -180,10 +180,9 @@ const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
     {
       name,
       href: sharePath(talk.handle, talk.slug),
-      coverUrl:
-        contentBase
-          ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-          : null,
+      coverUrl: contentBase
+        ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+        : null,
     },
     <>
       <a href={profilePath(talk.handle)}>@{talk.handle}</a>

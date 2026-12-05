@@ -153,7 +153,11 @@ function meetingRows(
   viewer: string | null,
   forListing: boolean,
 ) {
-  const { page, key, listed, visible } = externalMeeting(database, meetingUrl, viewer)
+  const { page, key, listed, visible } = externalMeeting(
+    database,
+    meetingUrl,
+    viewer,
+  )
   return drizzle(database)
     .select({
       key,
