@@ -87,3 +87,11 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
 /** A slide is named by its title, or by its URL name before it has one. */
 export const ownDeckName = (deck: OwnDeck) =>
   'external' in deck ? deck.external.title : (deck.shown?.title ?? deck.slug)
+
+export function ownDeckSharePath(handle: string, deck: OwnDeck) {
+  const path =
+    'external' in deck
+      ? deck.external.normalizedUrl.slice('https://'.length)
+      : deck.slug
+  return `/@${handle}/${path}`
+}

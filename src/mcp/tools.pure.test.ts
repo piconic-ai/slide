@@ -20,6 +20,22 @@ const deck: OwnDeck = {
 }
 
 describe('slideLinks', () => {
+  it('F47-AC10: Given a public external slide, When an agent reads its links, Then the public address uses its normalized source and management uses the internal slug', () => {
+    expect(
+      slideLinks(origin, 'alice', {
+        ...deck,
+        shown: null,
+        external: {
+          normalizedUrl: 'https://example.org/talk',
+          title: 'Talk',
+          frameRefusal: null,
+        },
+      }),
+    ).toEqual({
+      manageUrl: origin + '/my/slides/talk',
+      shareUrl: origin + '/@alice/example.org/talk',
+    })
+  })
   it('Given a public slide of an author with a handle, When its links are made, Then both are absolute URLs of the service', () => {
     expect(slideLinks(origin, 'alice', deck)).toEqual({
       manageUrl: 'https://slide.example/my/slides/talk',

@@ -8,7 +8,7 @@ import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
 import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
-import { ownDeckName, type OwnDeck } from './own-decks'
+import { ownDeckName, ownDeckSharePath, type OwnDeck } from './own-decks'
 
 const text = messages({
   ja: {
@@ -63,7 +63,7 @@ export const visibilityChip = (isPublic: boolean, lang: Lang) =>
 export const deckViewHref = (deck: OwnDeck, handle: string | null) =>
   handle === null || ('external' in deck && !deck.isPublic)
     ? `/my/slides/${deck.slug}`
-    : `/@${handle}/${'external' in deck ? deck.external.normalizedUrl.slice('https://'.length) : deck.slug}`
+    : ownDeckSharePath(handle, deck)
 
 const deckRow = (
   deck: OwnDeck,
