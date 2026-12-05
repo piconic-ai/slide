@@ -57,3 +57,18 @@ test('F47-AC3: Given an international host and path, When registering, Then the 
     parsed('https://xn--r8jz45g.jp/%E8%B3%87%E6%96%99').normalized,
   )
 })
+
+test.each([
+  ['F47-AC33', 'http://talk/6'],
+  ['F47-AC33', 'https://localhost:8443/a'],
+  ['F47-AC33', 'https://talk./6'],
+  ['F47-AC33', 'https://www.talk/6'],
+  ['F47-AC34', 'https://192.0.2.1/a'],
+  ['F47-AC34', 'https://[2001:db8::1]/a'],
+  ['F47-AC34', 'http://0x7f000001/a'],
+])('%s: Given %s, When registering it, Then the host is refused', (_, url) => {
+  expect(parseRegistration(url)).toEqual({
+    ok: false,
+    reason: 'url_not_public',
+  })
+})

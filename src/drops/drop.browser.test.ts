@@ -1006,7 +1006,7 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   await page.context().close()
 })
 
-test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
+test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
   const { page } = await openPage(browser, env, '/my/slides', {
     cookie,
     followNavigation: true,
@@ -1022,6 +1022,20 @@ test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refu
       .waitFor()
     await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
     expect(await url.inputValue()).toBe('https://user@example.org/talk')
+    for (const source of [
+      'https://talk/6',
+      'https://192.0.2.1/a',
+      'https://[2001:db8::1]/a',
+    ]) {
+      await url.fill(source)
+      await save.click()
+      await page
+        .getByText(
+          '公開されている資料の URL ではありません。ドットを含むドメイン名の URL を入力してください。',
+        )
+        .waitFor()
+      expect(await url.inputValue()).toBe(source)
+    }
     await url.fill('https://speakerdeck.com/example/talk')
     await save.click()
     await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)

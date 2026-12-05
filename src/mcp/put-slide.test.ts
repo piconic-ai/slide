@@ -339,7 +339,7 @@ test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files
   expect(rows.map(({ path }) => path)).toEqual(['index.html'])
 })
 
-test('F47-AC2, F47-AC3, F47-AC5, F47-AC8: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
+test('F47-AC2, F47-AC3, F47-AC5, F47-AC8, F47-AC33, F47-AC34: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
   const save = (url: string) =>
     callTool(client, 'save', { object: 'slide', create: true, url })
   const invalid = await save('https://author@example.net/slides')
@@ -347,6 +347,20 @@ test('F47-AC2, F47-AC3, F47-AC5, F47-AC8: Given upload permission, When an agent
   expect(invalid.data.error).toBe('url_credentials')
 
   const before = await decksOf(OWNER_ID)
+  for (const source of [
+    'https://talk/6',
+    'https://192.0.2.1/a',
+    'https://[2001:db8::1]/a',
+  ]) {
+    const rejected = await save(source)
+    expect(rejected.isError).toBe(true)
+    expect(rejected.data).toMatchObject({
+      error: 'url_not_public',
+      message:
+        'This is not a public document URL. Enter a URL with a dotted domain name.',
+    })
+  }
+  expect(await decksOf(OWNER_ID)).toEqual(before)
   const first = await save('http://www.example.net/slides/?utm_source=test')
   expect(first.isError).toBeFalsy()
   expect(first.data.state).toBe('draft')

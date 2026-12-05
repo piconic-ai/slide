@@ -1,9 +1,13 @@
 import { frameAdvice } from '../external-slides/frame-policy'
-import { ownershipDisputePath } from '../external-slides/notice'
+import {
+  ownershipDisputePath,
+  registrationWords,
+} from '../external-slides/notice'
 import { registerSource } from '../external-slides/registration-api'
 import { refusalResult, toolResult } from './tools'
 
 const refusal = {
+  url_not_public: registrationWords.en.url_not_public,
   url_invalid: 'Enter a complete document URL.',
   url_credentials: 'Remove the username and password from the document URL.',
   url_scheme: 'Use an HTTP or HTTPS URL for the document.',

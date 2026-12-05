@@ -7,6 +7,7 @@ export const registrationNotice = z.enum([
   'url_invalid',
   'url_scheme',
   'url_credentials',
+  'url_not_public',
   'url_too_long',
   'claimed',
   'new_author_limit',
@@ -17,6 +18,8 @@ export type RegistrationNotice = z.infer<typeof registrationNotice>
 
 export const registrationWords = messages({
   ja: {
+    url_not_public:
+      '公開されている資料の URL ではありません。ドットを含むドメイン名の URL を入力してください。',
     url_invalid: '資料の URL を確認してください。',
     url_scheme: '資料の URL は http または https で入力してください。',
     url_credentials: 'ユーザー名やパスワードを含む URL は登録できません。',
@@ -29,6 +32,8 @@ export const registrationWords = messages({
     dispute: 'この資料の作者として異議を申し立てる',
   },
   en: {
+    url_not_public:
+      'This is not a public document URL. Enter a URL with a dotted domain name.',
     url_invalid: 'Check the document URL.',
     url_scheme: 'Enter an HTTP or HTTPS document URL.',
     url_credentials: 'Remove the username and password from the document URL.',
