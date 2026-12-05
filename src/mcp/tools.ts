@@ -20,7 +20,7 @@ export const SERVER_INSTRUCTIONS = [
   `${SERVICE_NAME} hosts HTML slides. Choose get to read, save to create or update, and remove to detach one link or external slide listing. Pass a payload object. Its object field selects the resource.`,
   'The tools cannot publish, unpublish or delete slides, rename a slide URL, or change settings. After uploading a version, give the author its manageUrl to preview and publish in the browser.',
   'Send built static files with index.html at the top level, not as a zip.',
-  `Limits: ${megabytes(DEFAULT_UPLOAD_LIMITS.deploymentBytes)} MB per version, ${megabytes(DEFAULT_UPLOAD_LIMITS.fileBytes)} MB per file, ${DEFAULT_UPLOAD_LIMITS.files} files per version, ${DEFAULT_UPLOAD_LIMITS.decks} slides per author.`,
+  `Limits: ${megabytes(DEFAULT_UPLOAD_LIMITS.deploymentBytes)} MB per version, ${megabytes(DEFAULT_UPLOAD_LIMITS.fileBytes)} MB per file, ${DEFAULT_UPLOAD_LIMITS.files} files per version.`,
   'Read the article with get before writing it, and pass the revision read. For a published article, save edits the working draft, which readers do not see until the author publishes the update.',
   verifyTitle,
   'To write out everything, get object "account" and save its account as account.json. Use its slides array (or get object "slide"). For each slide get object "slide_files", follow nextCursor until null, download each file and verify sha256. Then get object "article" for body, publishedBody and relatedLinks. A download URL stops working after an hour or when the author grants additional permissions. Request fresh URLs with get. If an operation needs additional permissions, let the author approve them and retry.',

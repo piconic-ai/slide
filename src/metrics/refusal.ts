@@ -6,7 +6,6 @@ const REASONS: ReadonlySet<string> = new Set<UploadRefusalClass>([
   'deployment_too_large',
   'author_bytes_exceeded',
   'daily_starts_exceeded',
-  'deck_limit',
   'not_allowed',
 ])
 
@@ -19,7 +18,6 @@ const REASONS: ReadonlySet<string> = new Set<UploadRefusalClass>([
 export function refusalClassOf(thrown: unknown): UploadRefusalClass | null {
   if (typeof thrown !== 'object' || thrown === null) return null
   const { code, details } = thrown as { code?: unknown; details?: unknown }
-  if (code === 'deck_limit') return 'deck_limit'
   if (code !== 'start_rejected') return null
   const reason = (details as { reason?: unknown } | null | undefined)?.reason
   return typeof reason === 'string' && REASONS.has(reason)

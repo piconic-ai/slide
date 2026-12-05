@@ -15,7 +15,6 @@ const HELP_PATHS: Readonly<Record<string, string>> = {
   deployment_too_large: helpArticlePath('slides', 'limits'),
   author_bytes_exceeded: helpArticlePath('slides', 'limits'),
   daily_starts_exceeded: helpArticlePath('slides', 'limits'),
-  deck_limit: helpArticlePath('slides', 'limits'),
   new_author_limit: helpArticlePath('slides', 'daily-limit'),
 }
 

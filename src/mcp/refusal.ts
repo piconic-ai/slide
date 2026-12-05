@@ -6,7 +6,6 @@ export type UploadRefusalCode =
   | StartRejection
   | 'not_allowed'
   | 'upload_busy'
-  | 'deck_limit'
   | 'not_registered'
   | 'new_author_limit'
   | 'credential_expired'
@@ -27,7 +26,6 @@ const refusalSchema = z.object({
 
 const PASSED_ON = new Set<string>([
   'upload_busy',
-  'deck_limit',
   'not_registered',
   'credential_expired',
 ])

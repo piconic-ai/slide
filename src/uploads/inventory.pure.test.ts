@@ -157,7 +157,6 @@ describe('upload limit snapshots', () => {
       fileBytes: 5 * 1024 * 1024,
       files: 100,
       authorBytes: 50 * 1024 * 1024,
-      decks: 20,
       startsPerDay: 50,
       activeSessions: 1,
       refusalsPerDay: 20,
@@ -166,6 +165,7 @@ describe('upload limit snapshots', () => {
       orphanGraceSeconds: 60 * 60,
       receiveLeaseSeconds: 120,
     })
+    expect(parseUploadLimits({ decks: 20 })).toEqual(DEFAULT_UPLOAD_LIMITS)
     const config = { files: 5 }
     const snapshot = parseUploadLimits(config)
     config.files = 10
