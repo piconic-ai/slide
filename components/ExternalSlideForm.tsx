@@ -37,9 +37,7 @@ export function ExternalSlideForm(props: { lang: Lang; hidden: boolean }) {
       >
         {props.lang === 'ja' ? '下書きに登録' : 'Register draft'}
       </button>
-      <p role="alert" hidden={!error()}>
-        {error()}
-      </p>
+      {error() && <p role="alert">{error()}</p>}
     </form>
   )
 }

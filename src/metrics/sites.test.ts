@@ -263,18 +263,11 @@ test('F40-AC6: Given a start refused because the day’s starts are used up, Whe
   ])
 })
 
-test('F40-AC6: Given an author who holds as many slides as allowed, When they start another, Then deck_limit is one more', async () => {
-  const limited = {
-    ...env,
-    UPLOAD_LIMITS: { activeSessions: 20, startsPerDay: 1000, decks: 1 },
-  } as unknown as Env
+test('F47-AC27: Given a legacy deck limit, When the author adds another slide, Then no refusal is recorded', async () => {
+  const limited = { ...env, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
   await placeFiles(limited, alice, { 'index.html': HTML })
-  await expect(
-    placeFiles(limited, alice, { 'index.html': `${HTML}2` }),
-  ).rejects.toThrow(/start failed/)
-  expect(blobsOf('upload_refused').map(([detail]) => detail)).toEqual([
-    'deck_limit',
-  ])
+  await placeFiles(limited, alice, { 'index.html': `${HTML}2` })
+  expect(blobsOf('upload_refused')).toEqual([])
 })
 
 test('F40-AC6: Given someone who is not an author, When they start an upload, Then not_allowed is one more', async () => {

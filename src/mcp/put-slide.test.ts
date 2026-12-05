@@ -11,6 +11,8 @@ import {
   INVITED_ID,
   OWNER_ID,
   keepInvited,
+  seedDeck,
+  seedDeployment,
   signIn,
   TEST_ORIGIN,
   testEnv,
@@ -242,24 +244,6 @@ test.each([
   },
 )
 
-test('F23-AC10: Given an author who already has as many slides as one account may hold, When the agent saves a new slide, Then it is refused with that reason and no slide is made', async () => {
-  const limited = { ...env, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
-  const strict = await mcpClient(
-    limited,
-    (await connectAgent(limited, alice, 'Strict')).tokens.access_token,
-  )
-  const before = (await decksOf(OWNER_ID)).length
-  const { isError, data } = await callTool(strict, 'save', {
-    object: 'slide',
-    create: true,
-    files: [{ path: 'index.html', text: page('One too many') }],
-  })
-  expect(isError).toBe(true)
-  expect(data.error).toBe('deck_limit')
-  expect(await decksOf(OWNER_ID)).toHaveLength(before)
-  await strict.close()
-})
-
 test('F42-AC20: Given a newly registered author at the limit of new slides, When their agent calls save for slide, Then it is refused with the reason and when a new slide can be started again, and no slide is made', async () => {
   // The slides the earlier tests made count too: the limit leaves room for
   // exactly one more.
@@ -382,4 +366,22 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
     manageUrl: first.data.manageUrl,
   })
   expect(await decksOf(OWNER_ID)).toHaveLength(before.length + 1)
+})
+
+test('F47-AC27: Given an author with twenty slides, When their agent saves a new slide, Then the twenty-first slide belongs to them', async () => {
+  for (let index = (await decksOf(OWNER_ID)).length; index < 20; index++) {
+    const slug = `existing-${index}`
+    await seedDeck(database, slug)
+    await seedDeployment(database, slug)
+  }
+  expect(await decksOf(OWNER_ID)).toHaveLength(20)
+
+  const { isError } = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
+    files: [{ path: 'index.html', text: page('Twenty first') }],
+  })
+
+  expect(isError).toBeFalsy()
+  expect(await decksOf(OWNER_ID)).toHaveLength(21)
 })

@@ -90,7 +90,6 @@ describe('failureMessage', () => {
     'invitation_only',
     'not_registered',
     'new_author_limit',
-    'deck_limit',
     'not_found',
     'refused',
     'invalid',
@@ -162,12 +161,6 @@ describe('failureMessage', () => {
     }
     expect(failureMessage({ reason: 'not_registered' }, 'ja')).toContain(
       '登録されていない',
-    )
-  })
-
-  it('F22-AC6: Given the limit on slides is reached, When worded, Then it names the number of slides', () => {
-    expect(failureMessage({ reason: 'deck_limit' }, 'ja')).toContain(
-      'スライドの本数の上限',
     )
   })
 

@@ -18,7 +18,7 @@ describe('uploadRefusal', () => {
     },
   )
 
-  it.each(['upload_busy', 'deck_limit', 'credential_expired'])(
+  it.each(['upload_busy', 'credential_expired'])(
     'Given a refusal coded %s, When it is read, Then the code and the message are passed on',
     (code) => {
       expect(

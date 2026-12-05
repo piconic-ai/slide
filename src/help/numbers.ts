@@ -55,7 +55,6 @@ export const helpNumbers = (signup: SignupMode = 'invitation') =>
     versionMb: DEFAULT_UPLOAD_LIMITS.deploymentBytes / MEBIBYTE,
     fileMb: DEFAULT_UPLOAD_LIMITS.fileBytes / MEBIBYTE,
     files: DEFAULT_UPLOAD_LIMITS.files,
-    decks: DEFAULT_UPLOAD_LIMITS.decks,
     authorMb: DEFAULT_UPLOAD_LIMITS.authorBytes / MEBIBYTE,
     agentMb: MAX_ARGUMENT_BYTES / MEBIBYTE,
     shotPage: MAX_SHOT_PAGE,

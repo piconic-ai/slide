@@ -261,27 +261,21 @@ test('Given an author document cached before the drop component, When it loads t
   }
 })
 
-test('F22-AC6: Given the author has as many slides as allowed, When they drop another, Then the frame names the limit on slides', async () => {
-  const limited = { ...env, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
-  // A slide counts once it holds a version.
-  await seedDeck(database, 'only')
-  await seedDeployment(database, 'only')
-  const { page } = await openPage(browser, limited, '/', { cookie })
-  await expect
-    .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
-    .toBe(true)
-
-  await dropFiles(page, ZONE, [html('Second')])
-
-  await expect
-    .poll(() => page.locator(`${ZONE} [role="alert"]`).textContent(), SETTLE)
-    .toContain('スライドの本数の上限')
-  // F36-AC46: the reason leads to the article on the limits.
-  expect(
-    await page.locator(`${ZONE} [role="alert"] a`).getAttribute('href'),
-  ).toBe('/help/slides/limits')
-  expect(await db.$count(decks)).toBe(1)
-  await page.context().close()
+test('F47-AC27: Given twenty existing slides, When the author drops another, Then its viewer opens and the account holds twenty-one slides', async () => {
+  for (let index = 0; index < 20; index++) {
+    const slug = `existing-${index}`
+    await seedDeck(database, slug)
+    await seedDeployment(database, slug)
+  }
+  const { page } = await openPage(browser, env, '/', { cookie })
+  try {
+    await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+    await dropFiles(page, ZONE, [html('Twenty first')])
+    await page.waitForURL(TEST_ORIGIN + '/@alice/twenty-first', SETTLE)
+    expect(await db.$count(decks)).toBe(21)
+  } finally {
+    await page.context().close()
+  }
 })
 
 test('F22-AC38: Given an author taken off the registration while signed in, When they drop a file on the top page, Then nothing is sent or received: the service no longer knows them, so the file waits for a sign-in, which tells them it is by invitation', async () => {

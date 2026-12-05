@@ -166,3 +166,7 @@ describe('the page script', () => {
       expect(text).not.toMatch(/_preview|pages\.js|<script/)
   })
 })
+
+it('F47-AC32: Given agent instructions, When limits are listed, Then no slide count per author is advertised', () => {
+  expect(SERVER_INSTRUCTIONS).not.toContain('slides per author')
+})

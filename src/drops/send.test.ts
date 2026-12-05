@@ -415,7 +415,7 @@ test('F42-AC18: Given a new author at the limit of the day, When they drop anoth
   )
 })
 
-test('F22-AC6: Given the author has as many slides as allowed, When they send another, Then it is refused naming the limit on slides', async () => {
+test('F47-AC27: Given a legacy decks setting of one, When the author sends two slides, Then both uploads finish', async () => {
   const env = { ...base, UPLOAD_LIMITS: { decks: 1 } } as unknown as Env
   expect((await sendDrop(await input(browser({ env }).request))).ok).toBe(true)
 
@@ -423,8 +423,8 @@ test('F22-AC6: Given the author has as many slides as allowed, When they send an
     await input(browser({ env }).request, { name: { title: 'Another' } }),
   )
 
-  expect(result).toMatchObject({ ok: false, reason: 'deck_limit' })
-  expect(await db.$count(decks)).toBe(1)
+  expect(result.ok).toBe(true)
+  expect(await db.$count(decks)).toBe(2)
 })
 
 test.each([
