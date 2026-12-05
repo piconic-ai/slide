@@ -1546,9 +1546,21 @@ export const pageStyle = html`<style>
     gap: 8px;
     width: min(100%, 32rem);
     margin: 4px 0 0;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
     text-align: start;
+  }
+  .drop-source-or {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-basis: 100%;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+  .drop-source-or::before,
+  .drop-source-or::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
   }
   .drop-source-form .drop-source-label {
     flex: 1 1 12rem;

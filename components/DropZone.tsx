@@ -33,7 +33,10 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
 /** The label, live announcement, and next action belong to this frame's current file. */
 export function DropZone(props: DropZoneProps) {
   const words = dropText(props.lang)
-  const chooseLabel = props.lang === 'en' ? 'Choose a file' : 'ファイルを選ぶ'
+  const chooseLabel =
+    props.lang === 'en'
+      ? 'Choose slides (HTML or ZIP)'
+      : 'HTML スライドを選ぶ（HTML・ZIP）'
   const target = props.slug
     ? { kind: 'version' as const, slug: props.slug }
     : { kind: 'new' as const }

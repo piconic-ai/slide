@@ -211,7 +211,9 @@ test('Given a browser that runs no script, When the top page opens, Then the pla
 test('Given a file dragged over or dropped on the place to drop slides, When its script is ready, Then the browser does not leave the page to open the file', async () => {
   const { page } = await openTop()
   const frame = page.locator('[data-drop-zone="new"]')
-  const button = frame.getByRole('button', { name: 'ファイルを選ぶ' })
+  const button = frame.getByRole('button', {
+    name: 'HTML スライドを選ぶ（HTML・ZIP）',
+  })
   await expect.poll(() => button.isEnabled()).toBe(true)
   expect(await frame.getByText('スライドをここにドロップ').count()).toBe(1)
   expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)

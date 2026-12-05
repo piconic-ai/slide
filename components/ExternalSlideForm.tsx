@@ -48,6 +48,9 @@ export function ExternalSlideForm(props: {
       hidden={props.hidden}
       onSubmit={submit}
     >
+      <span className="drop-source-or">
+        {props.lang === 'ja' ? 'または' : 'or'}
+      </span>
       <label className="drop-source-label">
         {props.lang === 'ja' ? '資料の URL' : 'Document URL'}
 
