@@ -48,8 +48,9 @@ homeTimelineRoutes.get('/api/home/following-slides', async (c) => {
  * What the "all" timeline's carousels show (F44-AC17, F44-AC18): the people
  * who registered most recently, those the visitor does not follow first and
  * then those they follow (never the visitor, nor who they muted or blocked),
- * and the communities made most recently, less those the visitor follows. The same for every visitor who is not signed in, so a shared
- * cache may keep it for a minute.
+ * and the communities made most recently, less those the visitor follows.
+ * The same for every visitor who is not signed in, so a shared cache may
+ * keep it for a minute.
  */
 homeTimelineRoutes.get('/api/home/discover', async (c) => {
   const owner = await currentOwner(c)
