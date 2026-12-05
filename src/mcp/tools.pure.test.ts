@@ -138,7 +138,9 @@ describe('tool results', () => {
   })
 
   it('Given the instructions, When an agent reads them, Then they say what cannot be done, the limits, and to send files and not a zip', () => {
-    expect(SERVER_INSTRUCTIONS).toContain('cannot publish, unpublish or delete')
+    expect(SERVER_INSTRUCTIONS).toContain(
+      'cannot delete slides, publish articles',
+    )
     expect(SERVER_INSTRUCTIONS).toContain('10 MB per version')
     expect(SERVER_INSTRUCTIONS).toContain('5 MB per file')
     expect(SERVER_INSTRUCTIONS).toContain('100 files')

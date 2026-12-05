@@ -108,7 +108,7 @@ test('F23-AC46: Given an English reader, When the authorization request opens, T
   expect(page).toContain(
     '<li>Read your slides and articles, and take them out</li>',
   )
-  expect(page).toContain('It cannot publish your slides or articles.')
+  expect(page).toContain('It cannot delete slides or publish articles.')
 })
 
 test('Given a client that registered an https redirect, When its request opens, Then no warning about this computer is shown', async () => {
@@ -422,7 +422,7 @@ test.each([
   ['ja', 'deny'],
   ['en', 'allow'],
 ] as const)(
-  'Given the %s consent form without JavaScript, a native %s response reaches the registered callback',
+  'F47-AC31: Given the %s additional publication permission form without JavaScript, a native %s response reaches the registered callback',
   async (lang, decision) => {
     const http = createServer(async (incoming, outgoing) => {
       const chunks: Buffer[] = []
@@ -455,7 +455,28 @@ test.each([
       const id = await registerClient(env, 'Local browser test agent', [
         redirectUri,
       ])
+      const initial = await answerConsent(
+        env,
+        alice,
+        await authorizationFields(id, {
+          redirect_uri: redirectUri,
+          scope: 'slides:upload',
+        }),
+      )
+      const code = new URL(
+        initial.headers.get('location') ?? '',
+      ).searchParams.get('code')
+      expect(code).toBeTruthy()
+      const token = await requestToken(env, {
+        grant_type: 'authorization_code',
+        code: code!,
+        client_id: id,
+        redirect_uri: redirectUri,
+        code_verifier: VERIFIER,
+      })
+      expect(token.status).toBe(200)
       const query = await authorizationFields(id, {
+        scope: 'slides:upload slides:publish',
         redirect_uri: redirectUri,
         lang,
       })
@@ -464,6 +485,23 @@ test.each([
         locale: lang,
       })
       await page.goto(origin + '/oauth/authorize?' + new URLSearchParams(query))
+      const permission =
+        lang === 'ja'
+          ? 'スライドを公開する、公開を止めて下書きに戻す'
+          : 'Publish slides and return them to draft'
+      expect(
+        await page.getByText(permission, { exact: true }).isVisible(),
+      ).toBe(true)
+      expect(
+        await page
+          .getByText(
+            lang === 'ja'
+              ? '今回、追加で許可する操作'
+              : 'Additional permissions requested',
+            { exact: true },
+          )
+          .isVisible(),
+      ).toBe(true)
       const posted = page.waitForResponse(
         (response) => response.request().method() === 'POST',
       )

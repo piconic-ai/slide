@@ -30,6 +30,7 @@ import { communityRole } from '../communities/role-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
 import { saveExternalSlide } from './external-slide-api'
+import { changeSlidePublication } from './publication-api'
 import { mayAct } from './may-act-store'
 import { prepareTextFiles, type TextFile } from './files'
 import {
@@ -59,6 +60,7 @@ import {
 } from './tools'
 import { outcomeOf, recordToolUse, type ToolName } from './tool-use'
 import { withHelpUrl } from './refusal-help'
+import { recordPublished, type Published } from '../metrics/published-routes'
 import { record } from '../metrics/record-routes'
 
 const now = () => Math.floor(Date.now() / 1000)
@@ -70,6 +72,7 @@ type Session = Readonly<{
   ownerUserId: string
   /** The connection itself: the addresses of files are made for it alone. */
   grantId: string
+  onPublished: (event: Published) => Promise<void>
   mayAct: () => Promise<boolean>
   /** What the connection was allowed; see scope.ts. */
   scopes: readonly Scope[]
@@ -321,6 +324,8 @@ async function saveObject(
       return 'slide' in args
         ? replaceSlide(session, args.slide, args.files)
         : putSlide(session, args.title, args.files)
+    case 'slide_publication':
+      return changeSlidePublication(session, args.slide, args.action)
     case 'slide_upload':
       return 'uploadId' in args
         ? finishUpload(session, args.uploadId, args.credential)
@@ -504,6 +509,7 @@ mcpServerRoutes.all(MCP_PATH, async (c) => {
   await touchGrant(c.env.DB, grant.id, at)
   let eligibility: Promise<boolean> | undefined
   const session = {
+    onPublished: (event: Published) => recordPublished(c, event),
     mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
     env: c.env,
     ownerUserId: grant.ownerUserId,

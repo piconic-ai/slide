@@ -3,7 +3,7 @@ import { langOf } from '../site/lang'
 import { readReadyAt } from './ready-store'
 import { afterResponse, record } from './record-routes'
 
-type Published = Readonly<{
+export type Published = Readonly<{
   deckId: string
   deploymentId: string
   /** When it was made public, in seconds. */

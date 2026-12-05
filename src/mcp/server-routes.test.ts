@@ -241,7 +241,7 @@ describe.each(ERAS)('a client of the %j era', (era) => {
         /publish|unpublish|pause|delete|rename|setting/i,
       )
     expect(client.getInstructions()).toContain(
-      'cannot publish, unpublish or delete',
+      'cannot delete slides, publish articles',
     )
     await client.close()
   })
