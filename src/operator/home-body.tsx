@@ -7,6 +7,7 @@ import type { ReportReason } from '../reports/report'
 import type { ReportedSlide } from '../reports/store'
 import type { Invite } from '../auth/invites-store'
 import type { HiddenDeck, SuspendedAccount } from './store'
+import { authorshipSection } from './authorship-section'
 import { operatorNav } from './operator-nav'
 import { isoOf } from './operator-time'
 import { operatorCommunitiesSection } from '../communities/operator-page'
@@ -313,6 +314,7 @@ export const operatorHomeBody = (
       </p>
       <button class="button-secondary">外部のスライドを非表示にする</button>
     </form>
+    {authorshipSection(view.disputes)}
     <h2>通報されたスライド（{view.reported.length} 件）</h2>
     <table class="data-table">
       <tr>

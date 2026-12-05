@@ -1,4 +1,5 @@
 import {
+  type SQL,
   and,
   asc,
   eq,
@@ -14,6 +15,7 @@ import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import {
   accounts,
   articleCitations,
+  authorshipDisputes,
   articles,
   citations,
   contentSessions,
@@ -44,8 +46,6 @@ import { START_WINDOW_SECONDS, type UploadLimits } from '../uploads/limits'
 
 export type DeletionResult = 'deleted' | 'not_found'
 
-type Target = Readonly<{ ownerUserId: string; deckId?: string }>
-
 /**
  * The statements that mark the target's decks deleted and stop everything
  * that could still read or change them: delivery, owner-only viewing,
@@ -53,15 +53,11 @@ type Target = Readonly<{ ownerUserId: string; deckId?: string }>
  * deleted decks, so a foreign or unknown deck changes nothing, and repeating
  * them is harmless.
  */
-function deletionSteps(
+export function deletionSteps(
   db: DrizzleD1Database,
-  { ownerUserId, deckId }: Target,
+  ofTarget: SQL,
   now: number,
 ) {
-  const ofTarget = and(
-    eq(decks.owner_user_id, ownerUserId),
-    deckId === undefined ? undefined : eq(decks.id, deckId),
-  )
   const deletedDecks = db
     .select({ id: decks.id })
     .from(decks)
@@ -83,6 +79,16 @@ function deletionSteps(
         change_id: crypto.randomUUID(),
       })
       .where(and(ofTarget, isNull(decks.deleted_at))),
+    // No other claimant can take over a registration after it has disappeared.
+    db
+      .update(authorshipDisputes)
+      .set({ status: 'rejected' })
+      .where(
+        and(
+          inArray(authorshipDisputes.deck_id, deletedDecks),
+          eq(authorshipDisputes.status, 'pending'),
+        ),
+      ),
     // A deleted deck can no longer be acted on, so its reports go with it.
     db.delete(reports).where(inArray(reports.deck_id, deletedDecks)),
     // Related links belong to the deck, so they go with it at once, after
@@ -133,7 +139,13 @@ export async function markDeckDeleted(
 ): Promise<DeletionResult> {
   const { deckId, ownerUserId, now } = input
   const db = drizzle(database)
-  await db.batch(deletionSteps(db, { deckId, ownerUserId }, now))
+  await db.batch(
+    deletionSteps(
+      db,
+      and(eq(decks.id, deckId), eq(decks.owner_user_id, ownerUserId))!,
+      now,
+    ),
+  )
   const row = await db
     .select({ id: decks.id })
     .from(decks)
@@ -160,7 +172,7 @@ export async function markAccountDeleted(
   const { ownerUserId, now } = input
   const db = drizzle(database)
   await db.batch([
-    ...deletionSteps(db, { ownerUserId }, now),
+    ...deletionSteps(db, eq(decks.owner_user_id, ownerUserId), now),
     db
       .delete(follows)
       .where(
