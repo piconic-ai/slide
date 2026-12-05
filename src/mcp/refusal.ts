@@ -5,6 +5,7 @@ import { startRejections, type StartRejection } from '../uploads/rejections'
 export type UploadRefusalCode =
   | StartRejection
   | 'not_allowed'
+  | 'external_slide'
   | 'upload_busy'
   | 'not_registered'
   | 'new_author_limit'

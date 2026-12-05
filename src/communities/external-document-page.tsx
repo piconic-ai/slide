@@ -1,4 +1,7 @@
 /** @jsxImportSource hono/jsx */
+import { deckCover } from '../site/deck-card'
+import { viewerLinkPage } from '../share/viewer-links-frame'
+import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
@@ -11,9 +14,13 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  shareUrl?: string
   refused?: boolean
-  links?: readonly { href: string; label: string }[]
+  links?: readonly { href: string; label: string; pagePath?: string }[]
   meetings: readonly { href: string; label: string }[]
+  cover?: boolean
+  previewBand?: Child
+  article?: Child
   related: Child
   posts: readonly string[]
 }
@@ -46,9 +53,12 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
     <>
+      {view.previewBand}
       <div class="viewer-layout" data-side="true">
         <div class="stage">
-          {view.player ? (
+          {view.cover ? (
+            deckCover(view.title, null)
+          ) : view.player ? (
             <iframe
               src={view.player.url}
               title={view.title}
@@ -71,6 +81,17 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
+          {view.shareUrl && (
+            <div class="viewer-actions">
+              <ViewerShareMenu
+                __instanceId="ViewerShareMenu_external"
+                title={view.title}
+                url={view.shareUrl}
+                embedCode={null}
+                lang={lang}
+              />
+            </div>
+          )}
         </div>
         <aside class="viewer-side">
           {view.presenter && <p class="viewer-author">{view.presenter}</p>}
@@ -78,7 +99,10 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
             <ul>
               {view.links?.map((link) => (
-                <li>{outbound(link.href, link.label)}</li>
+                <li>
+                  {outbound(link.href, link.label)}
+                  {viewerLinkPage(link.pagePath, lang)}
+                </li>
               ))}
               {view.meetings.map((link) => (
                 <li>
@@ -103,6 +127,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
           )}
         </aside>
+        {view.article}
       </div>
       {view.related}
       {linkCheckPrompt(lang)}

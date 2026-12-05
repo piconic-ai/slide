@@ -6,7 +6,8 @@ import { coverUrl } from './cover'
 import { citedNote } from '../citations/cards'
 import { citedKey } from '../citations/cited-count'
 import { deckCard } from '../site/deck-card'
-import { sharePath, type CitationList } from './path'
+import { listedSlidePath } from './listed-source'
+import { type CitationList } from './path'
 import type { Handle } from './handle'
 import {
   profileFollowForm,
@@ -21,7 +22,7 @@ import type { PeopleReader } from '../follows/people'
 import { loginPrompt } from '../site/login-prompt'
 import type { Person } from '../follows/store'
 import type { PeopleList } from './path'
-import type { PublicDeck } from './store'
+import type { ProfileDeck } from './store'
 import { profileCard } from '../profile/pages'
 import {
   profileTabName,
@@ -47,7 +48,7 @@ const text = messages({
 
 /** A deck on its author's profile, where the author goes without saying. */
 const profileDeck = (
-  deck: PublicDeck,
+  deck: ProfileDeck,
   lang: Lang,
   contentBase: URL | null,
   citedBy: number,
@@ -55,9 +56,11 @@ const profileDeck = (
   deckCard(
     {
       name: deckName(deck),
-      href: sharePath(deck.handle, deck.slug),
+      href: listedSlidePath(deck),
       coverUrl:
-        contentBase && coverUrl(contentBase, deck.deploymentId, deck.coverPath),
+        contentBase && deck.deploymentId
+          ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
+          : null,
     },
     <>
       <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
@@ -71,7 +74,7 @@ const profileDeck = (
 export type ProfileView =
   | Readonly<{
       kind: 'slides'
-      decks: readonly PublicDeck[]
+      decks: readonly ProfileDeck[]
       contentBase: URL | null
       /** How many decks cite each, by `handle/slug`; a deck left out has none. */
       citedBy: ReadonlyMap<string, number>

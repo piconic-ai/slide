@@ -1,5 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
+import { coverExpiresAt } from './external-oembed'
 import { externalTalks } from '../db/schema'
 
 /** Discard a lookup that finished after the source was edited or hidden. */
@@ -15,7 +16,7 @@ export async function saveExternalCover(
     .set({
       cover_source_url: source,
       cover_image_url: image,
-      cover_expires_at: now + (image ? 86400 : 600) * 1000,
+      cover_expires_at: coverExpiresAt(now, image),
     })
     .where(
       and(

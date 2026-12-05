@@ -253,6 +253,7 @@ export async function discoverExternalCover(
     contentOrigin,
     network,
     signal,
+    URL.parse(slideUrl)?.protocol === 'http:',
   )
   async function load() {
     const { url, response } = await get(

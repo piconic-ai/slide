@@ -6,91 +6,13 @@ import { and, asc, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { decks, deployments, uploadFiles } from '../db/schema'
-import type { DeckId, DeckSlug } from '../decks/deck-id'
 import { listDeckEvents } from '../events/store'
 import { listLinks } from '../links/store'
-import {
-  readLatestReady,
-  readPointedVersion,
-  readPublication,
-} from '../publication/store'
-import { pointedId } from '../publication/panel'
-import type { DeckPublication } from '../publication/state'
 import type { PointedVersion } from '../publication/store'
 import { readArticle } from '../articles/store'
 import { readHandle } from '../share/store'
-import { sharePath } from '../share/path'
+import { exportShareUrl, type SlideSummary } from './slide-rows'
 import { slideInfo } from './slide-info'
-import { exportVersions, type ExportVersions } from './versions'
-
-const deckRowSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  createdAt: z.number().int(),
-  firstPublishedAt: z.number().int().nullable(),
-  hiddenAt: z.number().int().nullable(),
-})
-
-export type ExportDeck = Readonly<{
-  id: DeckId
-  slug: string
-  createdAt: number
-  firstPublishedAt: number | null
-  hidden: boolean
-  publication: DeckPublication
-  versions: ExportVersions
-  hasArticle: boolean
-}>
-
-/**
- * The person's own live slide by its URL name, with the versions that may be
- * exported; null for a slide that is not there, is not theirs, or is waiting
- * to be purged.
- */
-export async function readExportDeck(
-  database: D1Database,
-  ownerUserId: string,
-  slug: string,
-): Promise<ExportDeck | null> {
-  const row = await drizzle(database)
-    .select({
-      id: decks.id,
-      slug: decks.slug,
-      createdAt: decks.created_at,
-      firstPublishedAt: decks.first_published_at,
-      hiddenAt: decks.hidden_at,
-    })
-    .from(decks)
-    .where(
-      and(
-        eq(decks.owner_user_id, ownerUserId),
-        eq(decks.slug, slug),
-        isNull(decks.deleted_at),
-      ),
-    )
-    .get()
-  if (!row) return null
-  const deck = deckRowSchema.parse(row)
-  const publication = await readPublication(database, deck.id, ownerUserId)
-  if (!publication) return null
-  const pointed = pointedId(publication)
-  const [pointedVersion, latest, article] = await Promise.all([
-    pointed ? readPointedVersion(database, deck.id, pointed) : null,
-    readLatestReady(database, deck.id),
-    readArticle(database, deck.id),
-  ])
-  return {
-    id: deck.id as DeckId,
-    slug: deck.slug,
-    createdAt: deck.createdAt,
-    firstPublishedAt: deck.firstPublishedAt,
-    hidden: deck.hiddenAt !== null,
-    publication,
-    versions: exportVersions(publication.publication, pointedVersion, latest),
-    hasArticle: article !== null,
-  }
-}
-
 const fileRowSchema = z.object({
   id: z.string(),
   path: z.string(),
@@ -225,7 +147,7 @@ export async function readVersionFile(
 export async function readSlideFacts(
   database: D1Database,
   ownerUserId: string,
-  deck: ExportDeck,
+  deck: SlideSummary,
 ) {
   const [links, events, article, handle] = await Promise.all([
     listLinks(database, deck.id),
@@ -245,7 +167,7 @@ export async function readSlideInfo(
   database: D1Database,
   input: Readonly<{
     ownerUserId: string
-    deck: ExportDeck
+    deck: SlideSummary
     origin: string
     now: number
   }>,
@@ -265,19 +187,24 @@ export async function readSlideInfo(
     }),
   ])
   const present = versions.flatMap((entry) => (entry ? [entry] : []))
-  const shown = present[0]?.read.title ?? null
+  const shown =
+    deck.externalUrl === null ? (present[0]?.read.title ?? null) : deck.title
   return slideInfo({
     exportedAt: input.now,
     slide: {
       urlName: deck.slug,
       title: shown,
-      publication: deck.publication.publication.kind,
-      hiddenByOperator: deck.hidden,
+      publication: deck.publication,
+      hiddenByOperator: deck.hiddenByOperator,
       createdAt: deck.createdAt,
       firstPublishedAt: deck.firstPublishedAt,
       shareUrl: facts.handle
-        ? new URL(sharePath(facts.handle, deck.slug as DeckSlug), input.origin)
-            .href
+        ? exportShareUrl(
+            input.origin,
+            facts.handle,
+            deck.slug,
+            deck.externalUrl,
+          )
         : null,
     },
     links: facts.links,

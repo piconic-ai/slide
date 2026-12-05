@@ -16,6 +16,10 @@
 
 道具は 2 つだけ足す(D-37)。ファイルの中身は、道具の応答に入れない(F35-AC35)。zip を返す道具、他人のスライドを読む道具は作らない(F23-AC51)。
 
+## 外部のスライド
+
+`get(account)` の `account.slides` は、本人が登録した外部のスライドも、`account.json` と同じ題名・公開状態・共有 URL で返す。短い一覧の `slides` でも同じ題名と状態を返す。`get(slide_files)` は `versions: []` と `nextCursor: null` を返す。配信元へのファイル取得は行わない。削除後は `get(account)` の一覧に含まず、`get(slide_files)` は `unknown_slide` を返す。
+
 ## 許可の範囲と、古い接続(F23-AC46〜F23-AC49)
 
 ### 範囲の持ち方

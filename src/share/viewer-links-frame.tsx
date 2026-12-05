@@ -10,6 +10,13 @@ const text = messages({
   en: { heading: 'Related links', page: 'Slides with this link' },
 })
 
+export const viewerLinkPage = (path: string | undefined, lang: Lang) =>
+  path && (
+    <a class="related-link-page" href={path}>
+      {text[lang].page}
+    </a>
+  )
+
 /**
  * Where the viewer shows a deck's related links (video, article, other),
  * under the description and above the article: one round link each, in the
@@ -48,11 +55,7 @@ export const viewerLinksFrame = (links: readonly ViewerLink[], lang: Lang) =>
                 <span class="related-link-site">{siteNameOf(link.href)}</span>
               )}
             </a>
-            {link.pagePath && (
-              <a class="related-link-page" href={link.pagePath}>
-                {text[lang].page}
-              </a>
-            )}
+            {viewerLinkPage(link.pagePath, lang)}
           </li>
         ))}
       </ul>
