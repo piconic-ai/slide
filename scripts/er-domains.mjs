@@ -40,6 +40,7 @@ export const DOMAINS = [
     tables: [
       'public_home_generation',
       'decks',
+      'external_slides',
       'deployments',
       'content_sessions',
       'upload_files',

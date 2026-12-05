@@ -137,29 +137,17 @@ function tieToEvent(
 
 export type AddResult = 'added' | 'duplicate' | 'full' | 'missing'
 
-/**
- * Adds a link to the owner's deck, last in order. One statement checks the
- * owner, the deck, that the deck has no link of the same compared form and
- * the limit, so two adds at once cannot pass the limit nor keep one address
- * twice. A foreign, deleted or unknown deck is 'missing' alike, whatever it
- * holds. A link the deck has already is 'duplicate' even at the limit
- * (F27-AC49): that is what the author needs to know.
- * A link of the kind "event" is tied to its event in the same batch, and
- * only once it is in.
- */
-export async function addLink(
-  database: D1Database,
-  input: Readonly<{
-    deckId: string
-    ownerUserId: string
-    link: LinkInput
-    now: number
-    /** The id the link is kept under, for a caller that reads it back. */
-    linkId?: string
-  }>,
-): Promise<AddResult> {
+type AddLinkInput = Readonly<{
+  deckId: string
+  ownerUserId: string
+  link: LinkInput
+  now: number
+  /** The id the link is kept under, for a caller that reads it back. */
+  linkId?: string
+}>
+
+export function addLinkStatements(database: D1Database, input: AddLinkInput) {
   const { deckId, ownerUserId, link, now } = input
-  const db = drizzle(database)
   const linkId = input.linkId ?? crypto.randomUUID()
   const normalized = normalizedUrlOf(link.url)
   const insert = database
@@ -189,7 +177,7 @@ export async function addLink(
       gatherKeyOf(link.url),
       linkHostOf(link.url),
     )
-  const [result] = await database.batch([
+  return [
     insert,
     ...(link.kind === 'event'
       ? tieToEvent(database, {
@@ -199,7 +187,27 @@ export async function addLink(
           now,
         })
       : []),
-  ])
+  ]
+}
+
+/**
+ * Adds a link to the owner's deck, last in order. One statement checks the
+ * owner, the deck, that the deck has no link of the same compared form and
+ * the limit, so two adds at once cannot pass the limit nor keep one address
+ * twice. A foreign, deleted or unknown deck is 'missing' alike, whatever it
+ * holds. A link the deck has already is 'duplicate' even at the limit
+ * (F27-AC49): that is what the author needs to know.
+ * A link of the kind "event" is tied to its event in the same batch, and
+ * only once it is in.
+ */
+export async function addLink(
+  database: D1Database,
+  input: AddLinkInput,
+): Promise<AddResult> {
+  const { deckId, ownerUserId, link } = input
+  const db = drizzle(database)
+  const normalized = normalizedUrlOf(link.url)
+  const [result] = await database.batch(addLinkStatements(database, input))
   if (!result) throw new Error('The link was not inserted')
   if (result.meta.changes > 0) return 'added'
   const deck = await drizzle(database)
