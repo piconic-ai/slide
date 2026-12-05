@@ -1,6 +1,7 @@
 'use client'
 
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
+import { ExternalSlideForm } from './ExternalSlideForm'
 import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
@@ -26,6 +27,14 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
     replace: 'drop-zone drop-zone-low',
   }
   return classes[placement]
+}
+
+function canRegisterSource(
+  placement: DropZoneProps['placement'],
+  member: boolean,
+  state: DropView['kind'],
+) {
+  return state === 'idle' && (placement !== 'home' || member)
 }
 
 /** The label, live announcement, and next action belong to this frame's current file. */
@@ -90,7 +99,6 @@ export function DropZone(props: DropZoneProps) {
         return words.pickedNote
     }
   })
-  const [sourceUrl, setSourceUrl] = createSignal('')
   let zone: HTMLElement | undefined
   let controller: AbortController | undefined
   let receiver: ReturnType<typeof receiveDrops>
@@ -225,31 +233,11 @@ export function DropZone(props: DropZoneProps) {
         hidden
         onChange={select}
       />
-      {!props.slug && (props.placement !== 'home' || member()) && (
-        <form
-          action="/my/slides/register-external"
-          method="post"
-          hidden={view().kind !== 'idle'}
-        >
-          <label>
-            {props.lang === 'ja' ? '資料の URL' : 'Document URL'}
-            <input
-              name="url"
-              type="url"
-              required
-              onInput={(event: InputEvent) =>
-                setSourceUrl((event.target as HTMLInputElement).value)
-              }
-            />
-          </label>
-          <button
-            className="button-secondary"
-            type="submit"
-            disabled={!sourceUrl().trim()}
-          >
-            {props.lang === 'ja' ? '下書きに登録' : 'Register draft'}
-          </button>
-        </form>
+      {!props.slug && (
+        <ExternalSlideForm
+          lang={props.lang}
+          hidden={!canRegisterSource(props.placement, member(), view().kind)}
+        />
       )}
       <div className="drop-picked" hidden={!picked()}>
         <p className="drop-file">{fileLabel()}</p>
