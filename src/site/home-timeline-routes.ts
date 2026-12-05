@@ -13,7 +13,11 @@ import {
 import { listNewGatherings } from './home-gatherings-store'
 import { parseDeckPage } from './home-more-query'
 import { HOME_CAROUSEL_SHOWN, HOME_TIMELINE_FIRST } from './home-timeline'
-import { listFollowingSlides, listNewPeople } from './home-timeline-store'
+import {
+  listFollowedPeople,
+  listFollowingSlides,
+  listNewPeople,
+} from './home-timeline-store'
 
 /** The two answers the top page's timeline asks for besides the recent slides. */
 export const homeTimelineRoutes = new Hono<{ Bindings: Env }>()
@@ -61,20 +65,10 @@ homeTimelineRoutes.get('/api/home/discover', async (c) => {
   )
   c.header('Vary', 'Cookie', { append: true })
   const [notFollowed, followed, communities, gatherings] = await Promise.all([
-    viewer === null
-      ? listNewPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN })
-      : listNewPeople(c.env.DB, {
-          viewer,
-          followed: false,
-          limit: HOME_CAROUSEL_SHOWN,
-        }),
+    listNewPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
     viewer === null
       ? []
-      : listNewPeople(c.env.DB, {
-          viewer,
-          followed: true,
-          limit: HOME_CAROUSEL_SHOWN,
-        }),
+      : listFollowedPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
     listNewCommunities(c.env.DB, {
       limit: HOME_CAROUSEL_SHOWN,
       offset: 0,

@@ -143,32 +143,31 @@ export async function listFollowingSlides(
 }
 
 /**
- * Whom the carousel's query reads (F44-AC17): everyone but the suspended for
- * a visitor who is not signed in; for a reader, either the people they do
- * not follow or the people they follow.
+ * Whom a reader's carousel never shows (F44-AC17), followed or not: the
+ * reader, the people they muted or blocked, and those who blocked them (a
+ * follow would be refused).
  */
-export type NewPeopleQuery = Readonly<
-  | { viewer: null; limit: number }
-  | { viewer: string; followed: boolean; limit: number }
->
-
-/** The follow of the person a row names by `viewer`, as a subquery. */
-const followedBy = (viewer: string) =>
-  sql`(SELECT 1 FROM ${follows}
-    WHERE ${follows.follower_user_id} = ${viewer}
-      AND ${follows.followee_user_id} = ${accounts.user_id})`
+const shownToReader = (viewer: string) => {
+  const person = accounts.user_id
+  return and(
+    sql`${person} <> ${viewer}`,
+    sql`NOT EXISTS (SELECT 1 FROM ${mutes}
+      WHERE ${mutes.muter_user_id} = ${viewer}
+        AND ${mutes.muted_user_id} = ${person})`,
+    notBlocking(viewer, person),
+    notBlocking(person, viewer),
+  )
+}
 
 /**
  * The people who registered most recently, for the carousel (F44-AC17),
- * whether or not they published a slide. For a reader, only the people they
- * follow or only those they do not, as `followed` says; left out either way:
- * the reader, the people they muted or blocked, those who blocked them (a
- * follow would be refused), and suspended people. Without a reader, only the
- * suspended are left out.
+ * whether or not they published a slide. For a reader, only those they do
+ * not follow, and never those `shownToReader` leaves out; suspended people
+ * are left out for everyone.
  */
 export async function listNewPeople(
   database: D1Database,
-  query: NewPeopleQuery,
+  query: Readonly<{ viewer: string | null; limit: number }>,
 ): Promise<Person[]> {
   const { viewer } = query
   const person = accounts.user_id
@@ -181,22 +180,47 @@ export async function listNewPeople(
     .where(
       and(
         isNull(suspensions.user_id),
-        query.viewer === null
+        viewer === null
           ? undefined
           : and(
-              sql`${person} <> ${query.viewer}`,
-              query.followed
-                ? sql`EXISTS ${followedBy(query.viewer)}`
-                : sql`NOT EXISTS ${followedBy(query.viewer)}`,
-              sql`NOT EXISTS (SELECT 1 FROM ${mutes}
-                WHERE ${mutes.muter_user_id} = ${query.viewer}
-                  AND ${mutes.muted_user_id} = ${person})`,
-              notBlocking(query.viewer, person),
-              notBlocking(person, query.viewer),
+              shownToReader(viewer),
+              sql`NOT EXISTS (SELECT 1 FROM ${follows}
+                WHERE ${follows.follower_user_id} = ${viewer}
+                  AND ${follows.followee_user_id} = ${person})`,
             ),
       ),
     )
     // People who registered in the same second keep one order.
+    .orderBy(desc(accounts.created_at), desc(accounts.user_id))
+    .limit(query.limit)
+  return rows.map(toPerson)
+}
+
+/**
+ * The people the reader follows, who registered most recently, to fill the
+ * carousel (F44-AC17). Read from the reader's own follows, so the rows read
+ * grow with how many they follow, not with everyone registered.
+ */
+export async function listFollowedPeople(
+  database: D1Database,
+  query: Readonly<{ viewer: string; limit: number }>,
+): Promise<Person[]> {
+  const { viewer } = query
+  const person = accounts.user_id
+  const rows = await drizzle(database)
+    .select(personColumns(viewer))
+    .from(follows)
+    .innerJoin(accounts, eq(accounts.user_id, follows.followee_user_id))
+    .leftJoin(suspensions, eq(suspensions.user_id, person))
+    .leftJoin(profiles, eq(profiles.user_id, person))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, person))
+    .where(
+      and(
+        eq(follows.follower_user_id, viewer),
+        isNull(suspensions.user_id),
+        shownToReader(viewer),
+      ),
+    )
     .orderBy(desc(accounts.created_at), desc(accounts.user_id))
     .limit(query.limit)
   return rows.map(toPerson)
