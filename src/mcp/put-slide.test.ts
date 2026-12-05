@@ -311,12 +311,12 @@ test('F23-AC10: Given an author removed from the registered authors after connec
   await bobs.close()
 })
 
-test('F23-AC3: Given save beside the other tools, When they are listed, Then none publishes, unpublishes or deletes, and save says it cannot publish', async () => {
+test('F47-AC28: Given save beside the other tools, When they are listed, Then save describes publication and no tool deletes slides', async () => {
   const { tools } = await client.listTools()
   for (const tool of tools)
     expect(tool.name).not.toMatch(/publish|pause|delete|rename|setting/i)
   expect(tools.find((tool) => tool.name === 'save')?.description).toContain(
-    'cannot publish',
+    'action publish or unpublish',
   )
 })
 
@@ -413,5 +413,84 @@ test('F47-AC4: Given another author registered a URL, When an agent submits an e
     expect(await decksOf(INVITED_ID)).toEqual(before)
   } finally {
     await second.close()
+  }
+})
+
+test('F47-AC28, F47-AC29, F47-AC30: Given an uploaded draft, When the agent publishes and then unpublishes it, Then anonymous access follows publication', async () => {
+  const draft = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
+    title: 'Publication round trip',
+    files: [{ path: 'index.html', text: page('Round trip') }],
+  })
+  expect(draft.isError).toBe(false)
+  const slide = draft.data.slide
+  const connection = await connectAgent(
+    env,
+    alice,
+    'Publishing agent',
+    'slides:publish',
+  )
+  const publisher = await mcpClient(env, connection.tokens.access_token)
+  const change = (action: string) =>
+    callTool(publisher, 'save', { object: 'slide_publication', slide, action })
+  const published = await change('publish')
+  expect(published.data).toMatchObject({
+    state: 'public',
+    shareUrl: expect.any(String),
+  })
+  const url = String(published.data.shareUrl)
+  expect((await server.fetch(new Request(url), env)).status).toBe(200)
+  expect((await change('unpublish')).data).toMatchObject({
+    state: 'draft',
+    shareUrl: null,
+  })
+  expect((await server.fetch(new Request(url), env)).status).toBe(404)
+  await publisher.close()
+})
+
+test.each(['slides:upload', 'slides:export'])(
+  'F47-AC31: Given a connection with only %s, When it asks to publish or unpublish, Then both operations require additional consent',
+  async (scope) => {
+    const { tokens } = await connectAgent(env, alice, 'Limited agent', scope)
+    const limited = await mcpClient(env, tokens.access_token)
+    try {
+      for (const action of ['publish', 'unpublish']) {
+        await expect(
+          callTool(limited, 'save', {
+            object: 'slide_publication',
+            slide: 'publication-round-trip',
+            action,
+          }),
+        ).rejects.toHaveProperty('requiredScope', `slides:publish ${scope}`)
+      }
+    } finally {
+      await limited.close()
+    }
+  },
+)
+
+test('F47-AC29: Given an operator-hidden draft without a ready version, When the owner asks to publish, Then the agent reports the operator hold', async () => {
+  await seedDeck(database, 'hidden-draft')
+  await db
+    .update(decks)
+    .set({ hidden_at: 10, hidden_by: 'operator', hidden_reason: 'Held' })
+    .where(eq(decks.id, 'hidden-draft'))
+  const { tokens } = await connectAgent(
+    env,
+    alice,
+    'Publisher',
+    'slides:publish',
+  )
+  const publisher = await mcpClient(env, tokens.access_token)
+  try {
+    const result = await callTool(publisher, 'save', {
+      object: 'slide_publication',
+      slide: 'hidden-draft',
+      action: 'publish',
+    })
+    expect(result.data.error).toBe('hidden')
+  } finally {
+    await publisher.close()
   }
 })

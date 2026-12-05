@@ -745,3 +745,34 @@ test('F40-AC24: Given a slow read that the publication count needs, When the ver
   await Promise.all(waited)
   expect(eventsOf('deck_published')).toHaveLength(1)
 })
+
+test('F47-AC29, F40-AC2: Given a ready version, When an agent publishes it twice, Then one publication event records the time since upload', async () => {
+  const placed = await placeFiles(env, alice, { 'index.html': HTML })
+  await orm
+    .update(deployments)
+    .set({ ready_at: Math.floor(Date.now() / 1000) - 120 })
+    .where(eq(deployments.id, placed.deploymentId))
+  const { tokens } = await connectAgent(
+    env,
+    alice,
+    'Publisher',
+    'slides:publish',
+  )
+  const client = await mcpClient(env, tokens.access_token)
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await callTool(client, 'save', {
+        object: 'slide_publication',
+        slide: placed.slug,
+        action: 'publish',
+      })
+      expect(result.data.state).toBe('public')
+    }
+    const rows = eventsOf('deck_published')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.doubles[0]).toBeGreaterThanOrEqual(120)
+    expect(rows[0]?.blobs[3]).toBe(await deckIdOf(placed.slug))
+  } finally {
+    await client.close()
+  }
+})

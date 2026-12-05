@@ -354,11 +354,11 @@ test('Given a slide being deleted, When save names it, Then it is unknown', asyn
   expect(data.error).toBe('unknown_slide')
 })
 
-test('F23-AC3: Given the tools after save is added, When they are listed, Then none publishes, unpublishes or deletes, and save says it cannot publish', async () => {
+test('F47-AC28: Given the tools after save is added, When they are listed, Then save describes publication and no tool deletes slides', async () => {
   const { tools } = await client.listTools()
   for (const tool of tools)
     expect(tool.name).not.toMatch(/publish|pause|delete|rename|setting/i)
   const replace = tools.find((tool) => tool.name === 'save')
-  expect(replace?.description).toContain('cannot publish')
+  expect(replace?.description).toContain('action publish or unpublish')
   expect(replace?.annotations?.readOnlyHint).toBe(false)
 })

@@ -88,7 +88,9 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
 export const ownDeckName = (deck: OwnDeck) =>
   'external' in deck ? deck.external.title : (deck.shown?.title ?? deck.slug)
 
-export function ownDeckSharePath(handle: string, deck: OwnDeck) {
+export type ShareableDeck = OwnDeck | Pick<OwnDeck, 'slug' | 'isPublic'>
+
+export function ownDeckSharePath(handle: string, deck: ShareableDeck) {
   const path =
     'external' in deck
       ? deck.external.normalizedUrl.slice('https://'.length)

@@ -122,6 +122,11 @@ const savePayload = z.union([
       .string()
       .describe('Original HTTP or HTTPS URL of an externally hosted slide.'),
   }),
+  z.strictObject({
+    object: z.literal('slide_publication'),
+    slide,
+    action: z.enum(['publish', 'unpublish']),
+  }),
   z.strictObject({ object: z.literal('slide'), ...newSlide, files: textFiles }),
   z.strictObject({ object: z.literal('slide'), slide, files: textFiles }),
   z.strictObject({
@@ -227,6 +232,7 @@ const scopesByObject = {
     external_talk_listing: community,
   } satisfies Record<GetPayload['object'], Scopes>,
   save: {
+    slide_publication: ['slides:publish'],
     slide: upload,
     slide_upload: upload,
     article: upload,

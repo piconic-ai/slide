@@ -490,7 +490,7 @@ test('F23-AC10: Given a file larger than one file may be, When the agent starts 
   await strict.close()
 })
 
-test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are the ones that list, put up, replace, upload, tell status, read and write an article draft and edit links, and none publishes, unpublishes or deletes', async () => {
+test('F47-AC28, F23-AC24: Given every tool, When they are listed, Then they are the ones that list, put up, replace, upload, tell status, read and write an article draft and edit links, and save also changes slide publication', async () => {
   const { tools } = await client.listTools()
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     'get',
@@ -500,5 +500,5 @@ test('F23-AC3, F23-AC24: Given every tool, When they are listed, Then they are t
   const begin = tools.find((tool) => tool.name === 'save')
   // The service puts the page script in as it serves the slides (F23-AC24).
   expect(begin?.description).not.toContain('/_preview/pages.js')
-  expect(begin?.description).toContain('cannot publish')
+  expect(begin?.description).toContain('action publish or unpublish')
 })

@@ -7,7 +7,7 @@ import { DomUtils, parseDocument } from 'htmlparser2'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { hashToken } from './authorization'
-import { SCOPES, scopeText } from './scope'
+import { DEFAULT_SCOPES, scopeText } from './scope'
 
 export const REDIRECT_URI = 'http://127.0.0.1:3334/callback'
 export const VERIFIER = 'v'.repeat(43)
@@ -44,7 +44,7 @@ export async function authorizationFields(
   extra: Record<string, string> = {},
 ): Promise<Record<string, string>> {
   return {
-    scope: scopeText(SCOPES),
+    scope: scopeText(DEFAULT_SCOPES),
     response_type: 'code',
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
@@ -131,7 +131,7 @@ export async function connectAgent(
   env: Env,
   cookie: string,
   name?: string,
-  scope = scopeText(SCOPES),
+  scope = scopeText(DEFAULT_SCOPES),
 ) {
   const clientId = await registerClient(env, name)
   const allowed = await answerConsent(

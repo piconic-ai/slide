@@ -32,10 +32,11 @@ const text = messages({
     additional: '今回、追加で許可する操作',
     previous: '許可済みの操作',
     mayPut: 'あなたのスライドを置く、差し替える',
+    mayPublish: 'スライドを公開する、公開を止めて下書きに戻す',
     mayExport: '自分のスライドと記事を読み、取り出す',
     mayManageTalks:
       '管理者またはモデレーターを務めるコミュニティの外部スライドを追加し、資料 URL・題名・告知投稿の URL を直し、掲載を外す',
-    cannot: 'あなたのスライドと記事の公開はできません。',
+    cannot: 'スライドの削除と記事の公開はできません。',
     compare: `名前は、エージェントが自分で付けたもので、${SERVICE_NAME} は確かめていません。戻り先が、あなたが使っているエージェントのものかを確かめてください。`,
     loopback:
       '戻り先は、このコンピューターで動いているアプリです。自分で始めた接続でなければ、許可しないでください。',
@@ -70,10 +71,11 @@ const text = messages({
     additional: 'Additional permissions requested',
     previous: 'Previously allowed',
     mayPut: 'Put up your slides and replace them',
+    mayPublish: 'Publish slides and return them to draft',
     mayExport: 'Read your slides and articles, and take them out',
     mayManageTalks:
       'Add external slides, edit their URLs, titles and announcement links, and remove them from communities you administer or moderate',
-    cannot: 'It cannot publish your slides or articles.',
+    cannot: 'It cannot delete slides or publish articles.',
     compare: `The agent chose its name itself; ${SERVICE_NAME} has not checked it. Make sure the place it returns to belongs to the agent you are using.`,
     loopback:
       'That is an app running on this computer. If you did not start this connection yourself, do not allow it.',
@@ -134,6 +136,7 @@ export function consentBody(
   const labels: Record<Scope, string> = {
     'slides:upload': t.mayPut,
     'slides:export': t.mayExport,
+    'slides:publish': t.mayPublish,
     'communities:external-talks': t.mayManageTalks,
   }
   const group = (heading: string, scopes: readonly Scope[]) =>

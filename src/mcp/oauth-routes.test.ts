@@ -67,6 +67,7 @@ test.each([
         'slides:upload',
         'slides:export',
         'communities:external-talks',
+        'slides:publish',
       ],
     })
   },
@@ -91,6 +92,7 @@ test('Given a request that names another host, When the authorization server met
       'slides:upload',
       'slides:export',
       'communities:external-talks',
+      'slides:publish',
     ],
     authorization_response_iss_parameter_supported: true,
   })
