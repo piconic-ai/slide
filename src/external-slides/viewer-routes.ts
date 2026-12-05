@@ -57,7 +57,8 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       })),
       meetings: [],
       posts: [],
-      related: viewerArticleSection(article, lang),
+      article: viewerArticleSection(article, lang),
+      related: null,
       shareUrl: new URL(
         externalSharePath(doc.handle, doc.key),
         c.env.PUBLIC_ORIGIN,

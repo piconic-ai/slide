@@ -16,6 +16,7 @@ type DocumentView = {
   refused?: boolean
   links?: readonly { href: string; label: string }[]
   meetings: readonly { href: string; label: string }[]
+  article?: Child
   related: Child
   posts: readonly string[]
 }
@@ -116,6 +117,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
           )}
         </aside>
+        {view.article}
       </div>
       {view.related}
       {linkCheckPrompt(lang)}

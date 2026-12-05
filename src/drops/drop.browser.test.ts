@@ -1129,3 +1129,71 @@ test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registe
     await page.context().close()
   }
 })
+
+test('F47-AC16, F47-AC18: Given a published external slide, When its author adds a related link and article, Then a reader can read and share it', async () => {
+  const canonical = '/@alice/slides.example/notes'
+  const slug = 'speaker-notes'
+  await seedDeck(database, slug)
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,frame_refusal,published_at) VALUES (?,?,?,?,?,?)',
+    )
+    .bind(
+      slug,
+      'https://slides.example/notes',
+      'https://slides.example/notes',
+      '発表者ノート',
+      'x-frame-options',
+      1,
+    )
+    .run()
+  const manage = '/my/slides/' + slug
+  const { page } = await openPage(browser, env, manage, {
+    cookie,
+    followNavigation: true,
+  })
+  try {
+    const links = page.locator('form.link-form')
+    await links.locator('[name=url]').fill('https://conf.example/program')
+    await links.locator('[name=title]').fill('イベントのプログラム')
+    await links.getByRole('button', { name: '追加する' }).click()
+    await page
+      .getByText('イベントのプログラム', { exact: true })
+      .first()
+      .waitFor()
+    await page.locator('a[href="' + manage + '/article"]').click()
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/article/autosave') && response.ok(),
+    )
+    await page
+      .getByRole('textbox', { name: '記事の本文(Markdown)' })
+      .fill('この発表で紹介した実装を解説します。')
+    await saved
+    await page.goto(TEST_ORIGIN + manage)
+    await page.getByRole('button', { name: '記事を公開する' }).click()
+    await page.getByRole('button', { name: '記事の公開を止める' }).waitFor()
+    const reader = await openPage(browser, env, canonical)
+    try {
+      await reader.page
+        .locator('.viewer-layout > .viewer-article')
+        .getByText('この発表で紹介した実装を解説します。')
+        .waitFor()
+      await reader.page
+        .getByRole('link', { name: 'イベントのプログラム' })
+        .waitFor()
+      const menu = reader.page.locator('details.share-menu')
+      await menu.locator('summary').click()
+      expect(await menu.locator('#share-url').inputValue()).toBe(
+        TEST_ORIGIN + canonical,
+      )
+      expect(
+        await menu.locator('[data-viewer-copy="embed-code"]').count(),
+      ).toBe(0)
+    } finally {
+      await reader.page.context().close()
+    }
+  } finally {
+    await page.context().close()
+  }
+})
