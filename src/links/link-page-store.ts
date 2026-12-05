@@ -2,6 +2,14 @@
  * What the page of links of an address reads from D1 (F45): the event the
  * address stands for, or the links gathered by its key.
  */
+import { listedSourceSchema } from '../share/listed-source'
+import {
+  readyListedVersion,
+  publishedExternalSource,
+  listedAt,
+  listedTitle,
+  hasListedSource,
+} from '../share/listed-source-store'
 import {
   type SQL,
   and,
@@ -38,15 +46,16 @@ import {
   decks,
   deployments,
   events,
+  externalSlides,
   externalTalks,
   lumaEventAliases,
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
-import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
+import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden, notHiddenOf } from '../publication/takedown-store'
-import { handleSchema, type Handle } from '../share/handle'
+import { handleSchema } from '../share/handle'
 import {
   eventKeysOf,
   gatheredPageKey,
@@ -101,6 +110,14 @@ export type StoredEvent = NamedEvent & Readonly<{ id: number }>
 
 const titled = alias(decks, 'titled_deck')
 
+const publicTitleSources = sql`
+  LEFT JOIN deployments AS p ON p.id = titled_deck.public_deployment_id
+    AND p.deck_id = titled_deck.id AND p.state = 'ready'
+  LEFT JOIN external_slides AS ext ON ext.deck_id = titled_deck.id
+    AND ext.released_at IS NULL AND ext.published_at IS NOT NULL
+    AND titled_deck.deleted_at IS NULL AND titled_deck.paused_at IS NULL`
+const visibleTitle = sql`(p.id IS NOT NULL OR ext.deck_id IS NOT NULL) AND ${notHiddenOf(titled)}`
+
 /**
  * For a row of `events` in a list: the title of the oldest titled link to
  * it on a slide anyone may open (F45-AC10), as `readEventPage` picks it for
@@ -111,10 +128,9 @@ export const firstPublicTitle = sql<string | null>`(
   JOIN related_links AS l ON l.id = le.link_id
   JOIN decks AS titled_deck ON titled_deck.id = l.deck_id
   JOIN accounts AS a ON a.user_id = titled_deck.owner_user_id
-  JOIN deployments AS p ON p.id = titled_deck.public_deployment_id
-    AND p.deck_id = titled_deck.id AND p.state = 'ready'
+  ${publicTitleSources}
   WHERE le.event_id = "events"."id" AND l.title IS NOT NULL
-    AND ${notHiddenOf(titled)}
+    AND ${visibleTitle}
   ORDER BY le.created_at, le.rowid LIMIT 1)`
 
 /**
@@ -126,39 +142,28 @@ export const firstGatheredTitleFor = (key: SQL) => sql<string | null>`(
   SELECT l.title FROM related_links AS l
   JOIN decks AS titled_deck ON titled_deck.id = l.deck_id
   JOIN accounts AS a ON a.user_id = titled_deck.owner_user_id
-  JOIN deployments AS p ON p.id = titled_deck.public_deployment_id
-    AND p.deck_id = titled_deck.id AND p.state = 'ready'
+  ${publicTitleSources}
   WHERE l.gather_key = ${key} AND l.title IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM related_link_events AS le
       WHERE le.link_id = l.id)
-    AND ${notHiddenOf(titled)}
+    AND ${visibleTitle}
   ORDER BY l.created_at, l.rowid LIMIT 1)`
 
 /** A public slide given as a talk of an event. */
-export type EventTalk = Readonly<{
-  handle: Handle
-  slug: DeckSlug
-  title: string | null
-  /** When the slide was first published, in seconds. */
-  publishedAt: number
-  deploymentId: string
-  avatarUrl: string
-  coverPath: string | null
-}>
-
-const talkSchema = z.object({
-  handle: handleSchema,
-  slug: deckSlugSchema,
-  title: z.string().nullable(),
-  publishedAt: z.number().int(),
-  deploymentId: z.string(),
-  coverPath: z.string().nullable(),
-  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
-})
+const talkSchema = z
+  .object({
+    handle: handleSchema,
+    slug: deckSlugSchema,
+    title: z.string().nullable(),
+    publishedAt: z.number().int(),
+    avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+  })
+  .and(listedSourceSchema)
+export type EventTalk = z.infer<typeof talkSchema>
 
 // When a deck was first published; a deck published before the column was
 // added has the time its public version became ready.
-const publishedAt = sql<number>`coalesce(${decks.first_published_at}, ${deployments.ready_at})`
+const publishedAt = sql<number>`coalesce(${decks.first_published_at}, ${listedAt})`
 
 /** The deck of a related link, when readers may open it from a list. */
 const openDeck = (viewer: string | null) =>
@@ -168,15 +173,14 @@ const openDeck = (viewer: string | null) =>
     notMutedBy(viewer),
     notBlockedBy(viewer),
   )
-const readyVersion = and(
-  eq(deployments.id, decks.public_deployment_id),
-  eq(deployments.deck_id, decks.id),
-  eq(deployments.state, 'ready'),
+const listedAuthor = and(
+  eq(accounts.user_id, decks.owner_user_id),
+  hasListedSource,
 )
 
 /**
- * The decks readers may open from a list, as on the top page: a public
- * version that is ready, not taken down, by an author with a handle
+ * The public hosted versions and external registrations eligible for a link
+ * page: visible slides by an author with a handle
  * (F45-AC14), and not by someone the viewer muted or blocked. With no
  * viewer they are the decks anyone may open.
  */
@@ -187,7 +191,8 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deckId: decks.id,
       handle: accounts.handle,
       slug: decks.slug,
-      title: deployments.title,
+      title: listedTitle,
+      externalUrl: externalSlides.normalized_url,
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
@@ -199,10 +204,11 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .from(relatedLinkEvents)
     .innerJoin(relatedLinks, eq(relatedLinks.id, relatedLinkEvents.link_id))
     .innerJoin(decks, openDeck(viewer))
-    .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(deployments, readyListedVersion)
+    .leftJoin(externalSlides, publishedExternalSource)
+    .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
     .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
-    .innerJoin(deployments, readyVersion)
 
 /** The order of a list of slides: the most recently published first. */
 const newestFirst = (
@@ -375,7 +381,8 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       author: decks.owner_user_id,
       handle: accounts.handle,
       slug: decks.slug,
-      title: deployments.title,
+      title: listedTitle,
+      externalUrl: externalSlides.normalized_url,
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
@@ -387,10 +394,11 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .from(relatedLinks)
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
     .innerJoin(decks, openDeck(viewer))
-    .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(deployments, readyListedVersion)
+    .leftJoin(externalSlides, publishedExternalSource)
+    .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
     .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
-    .innerJoin(deployments, readyVersion)
 
 const gatheredBy = (keys: readonly string[]) =>
   and(
@@ -634,8 +642,10 @@ export async function listShownLinks(
             eq(relatedLinks.id, relatedLinkEvents.link_id),
           )
           .innerJoin(decks, openDeck(null))
-          .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
-          .innerJoin(deployments, readyVersion)
+          .leftJoin(deployments, readyListedVersion)
+          .leftJoin(externalSlides, publishedExternalSource)
+          .innerJoin(accounts, listedAuthor)
+
           .where(inArray(relatedLinkEvents.event_id, [...new Set(eventIds)]))
           .groupBy(events.id)
           .all(),
@@ -661,8 +671,10 @@ export async function listShownLinks(
           )
           .leftJoin(events, eq(events.id, relatedLinkEvents.event_id))
           .innerJoin(decks, openDeck(null))
-          .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
-          .innerJoin(deployments, readyVersion)
+          .leftJoin(deployments, readyListedVersion)
+          .leftJoin(externalSlides, publishedExternalSource)
+          .innerJoin(accounts, listedAuthor)
+
           .where(inArray(relatedLinks.gather_key, [...keys]))
           .groupBy(relatedLinks.gather_key, relatedLinkEvents.event_id)
           .all(),

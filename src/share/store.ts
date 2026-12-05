@@ -1,3 +1,11 @@
+import { listedSourceSchema } from './listed-source'
+import {
+  readyListedVersion,
+  publishedExternalSource,
+  listedAt,
+  listedTitle,
+  hasListedSource,
+} from './listed-source-store'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
@@ -11,6 +19,7 @@ import {
   accounts,
   decks,
   deployments,
+  externalSlides,
   follows,
   profilePictures,
   profiles,
@@ -167,7 +176,7 @@ const sortedAfter = (after: DeckAfter) => sql`(
 
 /**
  * Public decks, newest first. The recent list supplies a viewer to apply
- * their mutes. A profile supplies only the author's handle. `followedBy`
+ * their mutes. `followedBy`
  * narrows the list to the decks of the people that person follows, under
  * the same rules as the recent list.
  */
@@ -229,6 +238,42 @@ export async function listPublicDecks(
   return publicDeckRow.array().parse(rows).map(toPublicDeck)
 }
 
+const profileDeckRow = z
+  .object({
+    handle: handleSchema,
+    slug: deckSlugSchema,
+    title: z.string().nullable(),
+    readyAt: z.number(),
+  })
+  .and(listedSourceSchema)
+
+export type ProfileDeck = z.infer<typeof profileDeckRow>
+
+export async function listProfileDecks(
+  database: D1Database,
+  handle: Handle,
+  limit: number,
+): Promise<ProfileDeck[]> {
+  const rows = await drizzle(database)
+    .select({
+      handle: accounts.handle,
+      slug: decks.slug,
+      title: listedTitle,
+      readyAt: listedAt,
+      deploymentId: deployments.id,
+      coverPath: deployments.cover_path,
+      externalUrl: externalSlides.normalized_url,
+    })
+    .from(accounts)
+    .innerJoin(decks, and(eq(decks.owner_user_id, accounts.user_id), notHidden))
+    .leftJoin(deployments, readyListedVersion)
+    .leftJoin(externalSlides, publishedExternalSource)
+    .where(and(eq(accounts.handle, handle), hasListedSource))
+    .orderBy(desc(listedAt), decks.slug)
+    .limit(limit)
+  return profileDeckRow.array().parse(rows)
+}
+
 /**
  * How many public decks an author has: every deck a profile could list,
  * past the number it shows.
@@ -241,15 +286,9 @@ export async function countPublicDecks(
     .select({ count: sql<number>`count(*)` })
     .from(accounts)
     .innerJoin(decks, and(eq(decks.owner_user_id, accounts.user_id), notHidden))
-    .innerJoin(
-      deployments,
-      and(
-        eq(deployments.id, decks.public_deployment_id),
-        eq(deployments.deck_id, decks.id),
-        eq(deployments.state, 'ready'),
-      ),
-    )
-    .where(eq(accounts.handle, handle))
+    .leftJoin(deployments, readyListedVersion)
+    .leftJoin(externalSlides, publishedExternalSource)
+    .where(and(eq(accounts.handle, handle), hasListedSource))
     .get()
   return row?.count ?? 0
 }

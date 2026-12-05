@@ -1,7 +1,7 @@
 import { localDeckIdentity } from './linked-deck-url'
 import type { EventTalk } from '../links/link-page-store'
 import { normalizedUrlOf } from '../links/normalize'
-import { sharePath } from '../share/path'
+import { listedSlidePath } from '../share/listed-source'
 import type { MeetingTalk } from './external-talk-store'
 
 type RelatedListing = Pick<
@@ -22,9 +22,7 @@ export function uniqueRelatedDocuments({
   sourceKey: string
   publicOrigin: string
 }) {
-  const decks = new Map(
-    native.map((deck) => [sharePath(deck.handle, deck.slug), deck]),
-  )
+  const decks = new Map(native.map((deck) => [listedSlidePath(deck), deck]))
   const listing = new Map<string, RelatedListing>()
   const sourcePaths = new Set([sourceKey])
   const nativeUrls = new Set<string>()
@@ -35,7 +33,7 @@ export function uniqueRelatedDocuments({
     const current = key === sourceKey || urlKey === sourceKey
     const deck = talk.linkedDeckId && linked.get(talk.linkedDeckId)
     if (deck) {
-      const deckPath = sharePath(deck.handle, deck.slug)
+      const deckPath = listedSlidePath(deck)
       if (current) sourcePaths.add(deckPath)
       nativeUrls.add(key)
       decks.set(deckPath, deck)
