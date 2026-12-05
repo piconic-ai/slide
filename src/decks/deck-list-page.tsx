@@ -125,6 +125,7 @@ export function deckListBody(
   contentBase: URL | null,
   handle: string | null,
   registration?: RegistrationNotice,
+  claimId?: string,
 ) {
   const t = text[lang]
   return (
@@ -134,8 +135,10 @@ export function deckListBody(
       {registration && (
         <p role="alert">
           {registrationWords[lang][registration]}{' '}
-          {registration === 'claimed' && (
-            <a href={ownershipDisputePath}>{registrationWords[lang].dispute}</a>
+          {registration === 'claimed' && claimId && (
+            <a href={ownershipDisputePath(claimId)}>
+              {registrationWords[lang].dispute}
+            </a>
           )}
         </p>
       )}

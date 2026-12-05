@@ -18,6 +18,10 @@ import { mountFeedOperator } from '../feeds/operator-routes'
 import { ACCESS_TOKEN_HEADER, verifyAccessToken, type Operator } from './access'
 import { accessKeys } from './access-client'
 import { parseOperatorConfig, type OperatorConfig } from './config'
+import {
+  decideAuthorshipDispute,
+  listAuthorshipDisputes,
+} from './authorship-store'
 import { mountMetrics } from './metrics-routes'
 import { mountOperations } from './operations-routes'
 import {
@@ -171,6 +175,7 @@ export function operatorApp(
       operatorHome({
         operator: c.get('operator'),
         reported: await listReportedSlides(c.env.DB),
+        disputes: await listAuthorshipDisputes(c.env.DB),
         suspended: await listSuspendedAccounts(c.env.DB),
         invites: await listInvites(c.env.DB),
         ...(await listHiddenDecks(c.env.DB, parsePage(c.req.query('page')))),
@@ -192,6 +197,21 @@ export function operatorApp(
     await next()
   }
   mountOperations(app, OPERATOR_PAGE_POLICY, sameOrigin)
+  app.post('/authorship-disputes/:id', sameOrigin, async (c) => {
+    const { decision } = await c.req.parseBody()
+    if (decision !== 'accepted' && decision !== 'rejected')
+      return c.text('Bad request', 400)
+    const changed = await decideAuthorshipDispute(
+      c.env.DB,
+      c.req.param('id'),
+      decision,
+      now(),
+    )
+    return c.redirect(
+      done(changed ? 'dispute_decided' : 'dispute_unavailable'),
+      303,
+    )
+  })
   app.post('/external-talks/hide', sameOrigin, async (c) => {
     const { talkId } = await c.req.parseBody()
     const id =

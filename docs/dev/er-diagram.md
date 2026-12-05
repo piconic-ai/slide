@@ -25,6 +25,7 @@ erDiagram
     auth_session
     auth_user
     auth_verification
+    authorship_disputes
     backup_objects
     backup_state
     blocks
@@ -77,6 +78,8 @@ erDiagram
     decks ||--o| articles : "deck_id"
     auth_user ||--o{ auth_account : "user_id"
     auth_user ||--o{ auth_session : "user_id"
+    accounts ||--o{ authorship_disputes : "claimant_user_id"
+    external_slides ||--o{ authorship_disputes : "deck_id"
     deployments ||--o{ citations : "deployment_id"
     communities ||--o{ community_admins : "community_id"
     community_links ||--o{ community_feed_events : "link_id"
@@ -353,10 +356,18 @@ erDiagram
 
 通報と、アカウントの停止。
 
-表: `reports`、`external_talk_reports`、`suspensions`
+表: `reports`、`external_talk_reports`、`authorship_disputes`、`suspensions`
 
 ```mermaid
 erDiagram
+    authorship_disputes {
+        TEXT id PK
+        TEXT deck_id FK, UK "unique: deck_id + claimant_user_id"
+        TEXT claimant_user_id FK, UK "unique: deck_id + claimant_user_id"
+        TEXT verification_code UK
+        INTEGER created_at
+        TEXT status "CHECK"
+    }
     external_talk_reports {
         INTEGER talk_id PK, FK
         TEXT reporter_user_id PK
@@ -381,8 +392,12 @@ erDiagram
         INTEGER suspended_at
         TEXT suspended_by
     }
+    accounts
     decks
+    external_slides
     external_talks
+    accounts ||--o{ authorship_disputes : "claimant_user_id"
+    external_slides ||--o{ authorship_disputes : "deck_id"
     external_talks ||--o{ external_talk_reports : "talk_id"
     decks ||--o{ reports : "deck_id"
 ```

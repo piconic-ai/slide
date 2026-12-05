@@ -9,6 +9,7 @@ import {
 const view = (patch: Partial<OperatorHomeView> = {}): OperatorHomeView => ({
   operator: { email: 'op@example.com' },
   reported: [],
+  disputes: [],
   hidden: [],
   suspended: [],
   invites: [],

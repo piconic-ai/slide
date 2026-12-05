@@ -74,6 +74,7 @@ export const OTHER_PATHS = [
   '/communities/1/external-talks/1/remove',
   '/reports/new',
   '/reports/external/1',
+  '/reports/authorship/example-document',
   '/mutes/new',
   '/blocks/new',
   '/follows/new',

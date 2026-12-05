@@ -53,6 +53,7 @@ export async function registerExternalSlide(
   const decision = db
     .select({
       owner: sql<string>`${decks.owner_user_id}`.as('owner'),
+      id: decks.id,
       slug: decks.slug,
     })
     .from(externalSlides)
@@ -88,13 +89,13 @@ export async function registerExternalSlide(
   ])
   if (results[0]?.meta.changes) return { kind: 'created', slug, id } as const
   const existing = z
-    .object({ owner: z.string(), slug: z.string() })
+    .object({ owner: z.string(), slug: z.string(), id: z.string() })
     .optional()
     .parse(results.at(-2)?.results[0])
   if (existing) {
     return existing.owner === owner
       ? ({ kind: 'existing', slug: existing.slug } as const)
-      : ({ kind: 'claimed' } as const)
+      : ({ kind: 'claimed', id: existing.id } as const)
   }
   const quota = z
     .object({ allowed: z.union([z.literal(0), z.literal(1)]) })

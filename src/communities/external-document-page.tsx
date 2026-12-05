@@ -14,6 +14,7 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  disputePath?: string
   shareUrl?: string
   refused?: boolean
   links?: readonly { href: string; label: string; pagePath?: string }[]
@@ -47,6 +48,22 @@ const fallbackText = {
     refused: 'This document cannot be embedded.',
     original: 'View these slides on the original site.',
   },
+}
+
+function disputeMenu(path: string | undefined, lang: Lang) {
+  if (!path) return null
+  return (
+    <details data-menu="">
+      <summary aria-label={lang === 'ja' ? 'その他の操作' : 'More actions'}>
+        ⋯
+      </summary>
+      <a href={path}>
+        {lang === 'ja'
+          ? 'この資料の作者として異議を申し立てる'
+          : 'Dispute authorship of this document'}
+      </a>
+    </details>
+  )
 }
 
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
@@ -90,6 +107,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                 embedCode={null}
                 lang={lang}
               />
+              {disputeMenu(view.disputePath, lang)}
             </div>
           )}
         </div>

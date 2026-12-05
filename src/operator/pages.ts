@@ -1,4 +1,5 @@
 import { TAKEDOWN_REASON_MAX } from '../publication/takedown'
+import type { AuthorshipDispute } from './authorship-store'
 import type { ReportedSlide } from '../reports/store'
 import type { Invite } from '../auth/invites-store'
 import type { Operator } from './access'
@@ -13,6 +14,9 @@ export const OPERATOR_PAGE_POLICY =
   "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 const resultText = {
+  dispute_decided: '申し立ての判断を保存しました。',
+  dispute_unavailable:
+    'この申し立ては処理済みか、対象の登録が削除されています。',
   hidden: '非表示にしました。',
   released: '非表示を解除しました。',
   suspended: 'アカウントを停止しました。',
@@ -54,6 +58,8 @@ export type OperatorResultMessage = keyof typeof resultText
 
 /** Bands for a result. The paragraph keeps `role="status"`. */
 const resultNotice = {
+  dispute_decided: 'notice-success',
+  dispute_unavailable: 'notice-warning',
   hidden: 'notice-success',
   released: 'notice-success',
   suspended: 'notice-success',
@@ -94,6 +100,7 @@ export function parseOperatorResult(
 
 export type OperatorHomeView = Readonly<{
   operator: Operator
+  disputes: readonly AuthorshipDispute[]
   reported: readonly ReportedSlide[]
   hidden: readonly HiddenDeck[]
   suspended: readonly SuspendedAccount[]

@@ -92,6 +92,7 @@ deckForms.get('/', async (c) => {
       contentBase,
       handle,
       notice.success ? notice.data : undefined,
+      c.req.query('claim'),
     ),
     200,
     'wide',
@@ -117,6 +118,11 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   )
   if (result.kind === 'created' || result.kind === 'existing')
     return c.redirect('/my/slides/' + result.slug, 303)
+  if (result.kind === 'claimed')
+    return c.redirect(
+      '/my/slides?registration=claimed&claim=' + encodeURIComponent(result.id),
+      303,
+    )
   return c.redirect('/my/slides?registration=' + result.kind, 303)
 })
 

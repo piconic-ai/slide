@@ -1057,7 +1057,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
   }
 })
 
-test('F47-AC4: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
+test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
   const original = 'https://speakerdeck.com/example/claimed'
   const first = await server.fetch(
     new Request(TEST_ORIGIN + '/my/slides/register-external', {
@@ -1086,14 +1086,23 @@ test('F47-AC4: Given another author registered the same document, When the autho
       name: 'この資料の作者として異議を申し立てる',
     })
     expect(await dispute.isVisible()).toBe(true)
-    expect(await dispute.getAttribute('href')).toBeTruthy()
+    await dispute.click()
+    await page.getByRole('button', { name: '異議を申し立てる' }).click()
+    const code = page.locator('main code')
+    await code.waitFor()
+    expect(await code.textContent()).toMatch(/^slide-[0-9a-f-]{36}$/)
+    expect(
+      await page
+        .getByText('申し立てを受け付けました。', { exact: false })
+        .isVisible(),
+    ).toBe(true)
     expect(await db.$count(decks)).toBe(1)
   } finally {
     await page.context().close()
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC14, F47-AC23: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1118,6 +1127,14 @@ test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registe
       ).toBe('https://www.docswell.com/slide/ABC123/embed')
       expect(await reader.page.locator('.viewer-author').textContent()).toBe(
         '@alice',
+      )
+      await reader.page.getByLabel('その他の操作').click()
+      const contest = reader.page.getByRole('link', {
+        name: 'この資料の作者として異議を申し立てる',
+      })
+      expect(await contest.isVisible()).toBe(true)
+      expect(await contest.getAttribute('href')).toMatch(
+        /^\/reports\/authorship\//,
       )
       await stop.click()
       await publish.waitFor()

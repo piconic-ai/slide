@@ -116,6 +116,33 @@ export const externalSlides = sqliteTable(
   ],
 )
 
+export const authorshipDisputes = sqliteTable(
+  'authorship_disputes',
+  {
+    id: text().primaryKey().notNull(),
+    deck_id: text()
+      .notNull()
+      .references(() => externalSlides.deck_id, { onDelete: 'cascade' }),
+    claimant_user_id: text()
+      .notNull()
+      .references((): AnySQLiteColumn => accounts.user_id, {
+        onDelete: 'cascade',
+      }),
+    verification_code: text().notNull().unique(),
+    created_at: integer().notNull(),
+    status: text({ enum: ['pending', 'accepted', 'rejected'] })
+      .notNull()
+      .default('pending'),
+  },
+  (table) => [
+    check(
+      'authorship_dispute_status',
+      sql`${table.status} IN ('pending','accepted','rejected')`,
+    ),
+    unique().on(table.deck_id, table.claimant_user_id),
+  ],
+)
+
 export const suspensions = sqliteTable('suspensions', {
   user_id: text().primaryKey(),
   reason: text().notNull(),

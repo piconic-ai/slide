@@ -42,8 +42,8 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
     case 'claimed':
       return refusalResult(
         'claimed',
-        'Another author has registered this document. To dispute ownership, contact ' +
-          new URL(ownershipDisputePath, env.PUBLIC_ORIGIN).href,
+        'Another author has registered this document. To dispute ownership, open ' +
+          new URL(ownershipDisputePath(result.id), env.PUBLIC_ORIGIN).href,
       )
     default:
       return refusalResult(result.kind, refusal[result.kind])
