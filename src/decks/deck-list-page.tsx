@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import {
+  ownershipDisputePath,
   registrationWords,
   type RegistrationNotice,
 } from '../external-slides/notice'
@@ -134,7 +135,7 @@ export function deckListBody(
         <p role="alert">
           {registrationWords[lang][registration]}{' '}
           {registration === 'claimed' && (
-            <a href="/contact">{registrationWords[lang].dispute}</a>
+            <a href={ownershipDisputePath}>{registrationWords[lang].dispute}</a>
           )}
         </p>
       )}

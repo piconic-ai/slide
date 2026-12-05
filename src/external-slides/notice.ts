@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { messages } from '../site/i18n'
 
+export const ownershipDisputePath = '/contact'
+
 export const registrationNotice = z.enum([
   'url_invalid',
   'url_scheme',

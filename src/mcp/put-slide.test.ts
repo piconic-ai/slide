@@ -385,3 +385,29 @@ test('F47-AC27: Given an author with twenty slides, When their agent saves a new
   expect(isError).toBeFalsy()
   expect(await decksOf(OWNER_ID)).toHaveLength(21)
 })
+
+test('F47-AC4: Given another author registered a URL, When an agent submits an equivalent URL, Then it returns the ownership dispute address and creates no deck', async () => {
+  await keepInvited(env.DB, [OWNER_ID, INVITED_ID])
+  const url = 'https://speakerdeck.com/example/disputed'
+  const first = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
+    url,
+  })
+  expect(first.isError).toBe(false)
+  const second = await mcpClient(env, bobToken)
+  try {
+    const before = await decksOf(INVITED_ID)
+    const duplicate = await callTool(second, 'save', {
+      object: 'slide',
+      create: true,
+      url: url + '/',
+    })
+    expect(duplicate.isError).toBe(true)
+    expect(duplicate.data.error).toBe('claimed')
+    expect(duplicate.data.message).toContain(TEST_ORIGIN + '/contact')
+    expect(await decksOf(INVITED_ID)).toEqual(before)
+  } finally {
+    await second.close()
+  }
+})

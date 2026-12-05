@@ -1,4 +1,5 @@
 import { frameAdvice } from '../external-slides/frame-policy'
+import { ownershipDisputePath } from '../external-slides/notice'
 import { registerSource } from '../external-slides/registration-api'
 import { refusalResult, toolResult } from './tools'
 
@@ -38,7 +39,7 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
       return refusalResult(
         'claimed',
         'Another author has registered this document. To dispute ownership, contact ' +
-          new URL('/contact', env.PUBLIC_ORIGIN).href,
+          new URL(ownershipDisputePath, env.PUBLIC_ORIGIN).href,
       )
     default:
       return refusalResult(result.kind, refusal[result.kind])
