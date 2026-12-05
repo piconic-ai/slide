@@ -363,6 +363,12 @@ test('F47-AC2, F47-AC3, F47-AC5, F47-AC8: Given upload permission, When an agent
   expect(editHtml).toContain('www.example.net/slides/')
   expect(editHtml).toContain('X-Frame-Options')
   expect(editHtml).toContain('frame-ancestors ' + TEST_ORIGIN)
+  const upload = await callTool(client, 'save', {
+    object: 'slide',
+    slide: first.data.slide,
+    files: [{ path: 'index.html', text: page('Uploaded version') }],
+  })
+  expect(upload.isError).toBe(true)
   const again = await save('https://example.net/slides')
   expect(sourceFetch).toHaveBeenCalledTimes(1)
   expect(again.data).toMatchObject({
