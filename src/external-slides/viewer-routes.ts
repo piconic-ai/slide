@@ -6,6 +6,7 @@ import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { listLinks } from '../links/store'
 import { contentBaseOf } from '../preview/config'
+import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { servicePage } from '../site/service-page'
@@ -21,7 +22,8 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   doc: Document,
   viewer: string | null,
 ) {
-  const [links, playerUrl, article] = await Promise.all([
+  const [head, links, playerUrl, article] = await Promise.all([
+    externalCoverHead(c.env, doc),
     listLinks(c.env.DB, doc.id),
     doc.refusal
       ? null
@@ -66,6 +68,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
+      head,
       languageSwitchUrl: new URL(
         '/view?to=' +
           encodeURIComponent(externalSharePath(doc.handle, doc.key)),

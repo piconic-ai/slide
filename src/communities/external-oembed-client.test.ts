@@ -573,3 +573,27 @@ test('F47-AC8: Given a source streams a document of unknown size, When the respo
   expect(cancel).toHaveBeenCalledTimes(1)
   expect(pull).not.toHaveBeenCalled()
 })
+
+test.each([
+  ['cover.jpg', 'https://cdn.example/decks/cover.jpg'],
+  ['http://cdn.example/cover.jpg', null],
+  ['https://cdn.example/' + 'a'.repeat(4096), null],
+])(
+  'F47-AC17: Given an HTTP source redirects to a different HTTPS host, When its image is %s, Then the public cover URL is %s',
+  async (image, expected) => {
+    const fetch = vi.fn(async (request: Request) =>
+      request.url.startsWith('http:')
+        ? redirect('https://cdn.example/decks/talk')
+        : html(`<meta property="og:image" content="${image}">`),
+    )
+    expect(
+      await discoverExternalCover(
+        'http://talks.example/talk',
+        publicOrigin,
+        contentOrigin,
+        { fetch, addresses },
+      ),
+    ).toBe(expected)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  },
+)

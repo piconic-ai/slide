@@ -25,6 +25,8 @@ export async function readClaimedDocument(
       source: externalSlides.source_url,
       key: externalSlides.normalized_url,
       refusal: externalSlides.frame_refusal,
+      coverImage: externalSlides.cover_image_url,
+      coverExpires: externalSlides.cover_expires_at,
       visible: sql<number>`${visible}`,
     })
     .from(externalSlides)

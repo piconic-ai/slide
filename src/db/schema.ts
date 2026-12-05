@@ -99,6 +99,8 @@ export const externalSlides = sqliteTable(
     source_url: text().notNull(),
     normalized_url: text().notNull(),
     title: text().notNull(),
+    cover_image_url: text(),
+    cover_expires_at: integer(),
     frame_refusal: text({ enum: ['x-frame-options', 'frame-ancestors'] }),
     published_at: integer(),
     released_at: integer(),
