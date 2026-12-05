@@ -35,7 +35,6 @@ export function failurePlace(reason: SendFailure): FramePlace | null {
   switch (reason) {
     case 'sign_in':
       return 'drop-sign-in'
-    case 'deck_limit':
     case 'limit':
       return 'drop-limit'
     case 'invalid':

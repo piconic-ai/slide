@@ -10,8 +10,7 @@ export default defineArticle({
     lead: (n) => (
       <>
         1 つの版は {n.versionMb} MB、1 つのファイルは {n.fileMb} MB、1
-        つの版のファイルは {n.files} 個、1 人が置けるスライドは {n.decks}{' '}
-        本までです。
+        つの版のファイルは {n.files} 個までです。
       </>
     ),
     body: (n) => (
@@ -20,15 +19,15 @@ export default defineArticle({
           <li>1 つの版は {n.versionMb} MB まで</li>
           <li>1 つのファイルは {n.fileMb} MB まで</li>
           <li>1 つの版のファイルは {n.files} 個まで</li>
-          <li>1 人が置けるスライドは {n.decks} 本まで</li>
           <li>1 人が置けるファイルの合計は {n.authorMb} MB まで</li>
         </ul>
         <p>
           ブラウザから置くときは、版の大きさ、ファイルの大きさ、ファイルの数を、送る前に確かめます。超えているときは、どの上限を超えたかを枠の中に出します。
         </p>
         <p>
-          スライドの本数の上限に達したときは、使わないスライドを削除してから、もう一度置きます(
-          <a href="/help/slides/delete-slide">スライドを削除する</a>)。
+          保存容量を整理するときは、
+          <a href="/help/slides/delete-slide">スライドを削除する手順</a>
+          を確認してください。
         </p>
         <h2>登録したばかりの人の上限</h2>
         <p>
@@ -48,9 +47,8 @@ export default defineArticle({
     title: 'Know the limits on size and number',
     lead: (n) => (
       <>
-        A version may be up to {n.versionMb} MB, a file up to {n.fileMb} MB, a
-        version may have up to {n.files} files, and one person may have up to{' '}
-        {n.decks} slides.
+        A version may be up to {n.versionMb} MB, a file up to {n.fileMb} MB, and
+        a version may have up to {n.files} files.
       </>
     ),
     body: (n) => (
@@ -59,7 +57,6 @@ export default defineArticle({
           <li>One version: up to {n.versionMb} MB</li>
           <li>One file: up to {n.fileMb} MB</li>
           <li>Files in one version: up to {n.files}</li>
-          <li>Slides per person: up to {n.decks}</li>
           <li>All files per person together: up to {n.authorMb} MB</li>
         </ul>
         <p>
@@ -68,9 +65,8 @@ export default defineArticle({
           If one is over, the drop area says which limit it is.
         </p>
         <p>
-          When you have as many slides as one person may hold, delete one you no
-          longer use, then drop the files once more (
-          <a href="/help/slides/delete-slide">Delete slides</a>).
+          To free storage space, see{' '}
+          <a href="/help/slides/delete-slide">Delete slides</a>.
         </p>
         <h2>The limit for a new account</h2>
         <p>

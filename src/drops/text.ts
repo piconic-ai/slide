@@ -90,8 +90,6 @@ const text = messages({
         'いまは招待制です。登録された作者だけが、スライドを置けます。',
       not_registered:
         'このアカウントは、いまは作者として登録されていないため、スライドを置けません。ログインし直しても同じときは、お問い合わせください。',
-      deck_limit:
-        '置けるスライドの本数の上限に達しています。使わないスライドを削除してから、もう一度ドロップしてください。',
       not_found:
         'このスライドが見つかりません。ページを読み込み直してください。',
       refused: 'いまは、このアカウントではスライドを受け取れません。',
@@ -185,8 +183,6 @@ const text = messages({
         'This is by invitation for now. Only registered authors can put slides here.',
       not_registered:
         'This account is not registered as an author right now, so it cannot put up slides. If signing in again does not help, contact us.',
-      deck_limit:
-        'You have as many slides as one account may hold. Delete one you no longer use, then drop the file once more.',
       not_found: 'These slides were not found. Reload the page.',
       refused: 'This account cannot receive slides right now.',
       invalid:

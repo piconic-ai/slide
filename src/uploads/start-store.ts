@@ -202,10 +202,8 @@ export type NewDeck = Readonly<{ id: string; slug: string }>
 
 /**
  * Creates a slide together with the session of its first upload, or
- * neither. The slide is made only while the owner has fewer than
- * `limits.decks` live ones and no slide of that slug; the session only if
- * every quota allows it; and a slide left without a session is taken away
- * again, all in one batch.
+ * neither. A slug conflict prevents creation. The batch removes a new
+ * slide if the upload quotas prevent its session from starting.
  *
  * With `cap`, a slide is made only while the owner has made fewer than
  * `cap.perDay` in the window (a new author's limit, F42-AC17).
@@ -221,10 +219,6 @@ export async function insertDeckWithSession(
   cap: PlacementCap | null = null,
 ): Promise<'created' | 'no_deck' | 'no_session'> {
   const owner = session.ownerUserId
-  const liveDecks = db.$count(
-    decks,
-    and(eq(decks.owner_user_id, owner), sql`${decks.deleted_at} IS NULL`),
-  )
   // A new author's slides that count in the window (F42-AC19, F42-AC30),
   // counted by this same statement that makes the slide, so starts at once
   // cannot all read room and pass the limit (F42-AC17).
@@ -242,7 +236,7 @@ export async function insertDeckWithSession(
       ${sql.identifier(decks.created_at.name)}
     )
     SELECT ${deck.id}, ${deck.slug}, ${owner}, ${session.created}
-    WHERE ${liveDecks} < ${limits.decks} AND ${withinCap}
+    WHERE ${withinCap}
     ON CONFLICT DO NOTHING
   `
   const [made, started] = await db.batch([

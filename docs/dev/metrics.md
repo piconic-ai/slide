@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | `upload_started` | 置く操作を始めた数。同じ試行の再送は数えない | `src/uploads/api.ts` の `startUpload` | `source`(`browser`・`mcp`) | F40-AC5 |
 | `upload_finished` | 置く操作が終わった数(版が ready になった数)。同時の finalize のうち、ready にした 1 つだけが数える | `src/uploads/api.ts` の finalize | `source`、スライドの番号 | F40-AC1、F40-AC5 |
-| `upload_refused` | 置くのを断った数 | `src/uploads/api.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`deck_limit`・`not_allowed`) | F40-AC6 |
+| `upload_refused` | 置くのを断った数 | `src/uploads/api.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`not_allowed`) | F40-AC6 |
 | `deck_published` | 公開された数。値は、版が ready になってから公開されるまでの秒数 | `src/publication/routes.ts`(API と画面の 2 つ) | スライドの番号、値(秒) | F40-AC2、F40-AC7 |
 | `deck_opened` | 読者がスライドを開いた数。作者が自分で開いたもの、作者だけの確認用の表示は数えない | `src/share/routes.ts`、`src/embed/routes.ts` | `via`(`page`・`embed`・`timeline`)、スライドの番号、参照元のホスト名 | F40-AC3、F40-AC10、F40-AC11 |
 | `login_code_sent` | ログインのコードを送った数(招待されていない宛先は、送らないので数えない) | `src/auth/login-routes.ts` | なし | F40-AC4 |
