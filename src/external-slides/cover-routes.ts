@@ -1,12 +1,15 @@
 import { html } from 'hono/html'
 import { publicEmbedUrl } from '../communities/external-oembed'
 import { discoverExternalCover } from '../communities/external-oembed-client'
+import { readClaimedDocument } from './viewer-store'
 import { saveSlideCover } from './cover-store'
 
 export async function externalCoverHead(
   env: Env,
   doc: {
     id: string
+    key: string
+    handle: string
     source: string
     coverImage: string | null
     coverExpires: number | null
@@ -23,8 +26,23 @@ export async function externalCoverHead(
       PUBLIC_ORIGIN,
       CONTENT_ORIGIN,
     )
-    if (!(await saveSlideCover(env.DB, doc.id, doc.source, image, now)))
-      return html``
+    await saveSlideCover(
+      env.DB,
+      doc.id,
+      doc.source,
+      image,
+      now,
+      doc.coverExpires,
+    )
+    // A concurrent refresh or withdrawal may have won while the network was pending.
+    const saved = await readClaimedDocument(
+      env.DB,
+      doc.key,
+      doc.key,
+      doc.handle,
+    )
+    if (saved.kind !== 'public' || saved.document.id !== doc.id) return html``
+    image = saved.document.coverImage
   }
   const url = image && publicEmbedUrl(image, PUBLIC_ORIGIN, CONTENT_ORIGIN)
   return url

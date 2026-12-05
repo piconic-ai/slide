@@ -65,3 +65,64 @@ test('F47-AC17: Given a published external slide, When readers open it before an
     discover.mockRestore()
   }
 })
+
+test('F47-AC17: Given concurrent refreshes of an expired cover, When a slow lookup fails after another refresh succeeds, Then both readers receive the saved image', async () => {
+  const image = 'https://images.example/winner.png'
+  await env.DB.prepare(
+    "UPDATE external_slides SET published_at=1, cover_expires_at=0 WHERE deck_id='external-cover'",
+  ).run()
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<string | null>()
+  const discover = vi
+    .spyOn(discovery, 'discoverExternalCover')
+    .mockImplementationOnce(() => {
+      started.resolve()
+      return release.promise
+    })
+    .mockResolvedValue(image)
+  const read = async () =>
+    (await (await server.fetch(new Request(url), env)).text()).split(
+      '</head>',
+    )[0]
+  try {
+    const slow = read()
+    await started.promise
+    expect(await read()).toContain(image)
+    release.resolve(null)
+    expect(await slow).toContain(image)
+    expect(await read()).toContain(image)
+    expect(discover).toHaveBeenCalledTimes(2)
+  } finally {
+    release.resolve(null)
+    discover.mockRestore()
+  }
+})
+
+test.each([
+  "UPDATE external_slides SET published_at=NULL WHERE deck_id='external-cover'",
+  "UPDATE decks SET deleted_at=123 WHERE id='external-cover'",
+])(
+  'F47-AC17: Given a cover refresh is pending, When visibility changes with %s, Then its image is omitted',
+  async (withdraw) => {
+    await env.DB.prepare(
+      "UPDATE decks SET deleted_at=NULL WHERE id='external-cover'",
+    ).run()
+    await env.DB.prepare(
+      "UPDATE external_slides SET published_at=1, cover_expires_at=0 WHERE deck_id='external-cover'",
+    ).run()
+    const discover = vi
+      .spyOn(discovery, 'discoverExternalCover')
+      .mockImplementationOnce(async () => {
+        await env.DB.prepare(withdraw).run()
+        return 'https://images.example/withdrawn.jpg'
+      })
+    try {
+      const body = await (await server.fetch(new Request(url), env)).text()
+      expect(body.split('</head>')[0]).not.toContain('og:image')
+      expect(discover).toHaveBeenCalledOnce()
+      expect((await server.fetch(new Request(url), env)).status).toBe(404)
+    } finally {
+      discover.mockRestore()
+    }
+  },
+)
