@@ -9,6 +9,7 @@ import {
   onMount,
 } from '@barefootjs/client'
 import {
+  followingNow,
   followPromptKind,
   followRequest,
   type FollowKind,
@@ -43,10 +44,11 @@ const slide = (kind: CarouselKind, by: number) => {
  * and communities can also be followed in place.
  */
 export function HomeCarousel(props: HomeCarouselProps) {
-  // The keys (`kind:handle`) of the cards whose button has followed, and the
-  // key of the one being sent. A card's button is drawn here, not in a
-  // component of its own: a component inside a loop is not hydrated.
-  const [followed, setFollowed] = createSignal<string[]>([])
+  // What each press saved, by the card's key (`kind:handle`): true for a
+  // follow, false for an unfollow; and the key of the one being sent. A
+  // card's button is drawn here, not in a component of its own: a component
+  // inside a loop is not hydrated.
+  const [followed, setFollowed] = createSignal<Record<string, boolean>>({})
   const [pending, setPending] = createSignal<string | null>(null)
   const t = homeText[props.lang]
   let request: FollowRequest
@@ -78,18 +80,21 @@ export function HomeCarousel(props: HomeCarouselProps) {
     window.removeEventListener('pagehide', leave)
     window.removeEventListener('pageshow', restore)
   })
-  const press = async (kind: FollowKind, handle: string) => {
+  const press = async (kind: FollowKind, handle: string, initial: boolean) => {
     if (pending() !== null) return
     const key = `${kind}:${handle}`
     const current = generation
-    request = followRequest(kind, handle, followed().includes(key))
+    request = followRequest(
+      kind,
+      handle,
+      followingNow(followed(), key, initial),
+    )
     setPending(key)
     try {
       const result = await write()
       if (generation !== current || typeof result?.following !== 'boolean')
         return
-      const other = followed().filter((existing) => existing !== key)
-      setFollowed(result.following ? [...other, key] : other)
+      setFollowed({ ...followed(), [key]: result.following })
       props.onFollowChange?.()
     } catch {
       // The previous label remains available for another attempt.
@@ -211,21 +216,35 @@ export function HomeCarousel(props: HomeCarouselProps) {
                       type="button"
                       className="button-secondary"
                       aria-label={
-                        followed().includes('person:' + person.handle)
+                        followingNow(
+                          followed(),
+                          'person:' + person.handle,
+                          person.following,
+                        )
                           ? t.unfollowOf(`@${person.handle}`)
                           : person.followsYou
                             ? t.followBackOf(`@${person.handle}`)
                             : t.followOf(`@${person.handle}`)
                       }
                       aria-pressed={
-                        followed().includes('person:' + person.handle)
+                        followingNow(
+                          followed(),
+                          'person:' + person.handle,
+                          person.following,
+                        )
                           ? 'true'
                           : 'false'
                       }
                       disabled={pending() !== null}
-                      onClick={() => press('person', person.handle)}
+                      onClick={() =>
+                        press('person', person.handle, person.following)
+                      }
                     >
-                      {followed().includes('person:' + person.handle)
+                      {followingNow(
+                        followed(),
+                        'person:' + person.handle,
+                        person.following,
+                      )
                         ? t.following
                         : person.followsYou
                           ? t.followBack
@@ -285,19 +304,33 @@ export function HomeCarousel(props: HomeCarouselProps) {
                       type="button"
                       className="button-secondary"
                       aria-label={
-                        followed().includes('community:' + community.handle)
+                        followingNow(
+                          followed(),
+                          'community:' + community.handle,
+                          false,
+                        )
                           ? t.unfollowOf(community.name)
                           : t.followOf(community.name)
                       }
                       aria-pressed={
-                        followed().includes('community:' + community.handle)
+                        followingNow(
+                          followed(),
+                          'community:' + community.handle,
+                          false,
+                        )
                           ? 'true'
                           : 'false'
                       }
                       disabled={pending() !== null}
-                      onClick={() => press('community', community.handle)}
+                      onClick={() =>
+                        press('community', community.handle, false)
+                      }
                     >
-                      {followed().includes('community:' + community.handle)
+                      {followingNow(
+                        followed(),
+                        'community:' + community.handle,
+                        false,
+                      )
                         ? t.following
                         : t.follow}
                     </button>

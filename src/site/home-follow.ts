@@ -43,6 +43,17 @@ export const followRequest = (
 }
 
 /**
+ * Whether a card's button stands at "Following" (F44-AC17, F44-AC21): what
+ * a press saved last, by the card's key (`kind:handle`), or else what the
+ * carousel data said when it came.
+ */
+export const followingNow = (
+  saved: Readonly<Record<string, boolean>>,
+  key: string,
+  initial: boolean,
+): boolean => saved[key] ?? initial
+
+/**
  * Whether the "following" list shown is older than the follows (F44-AC26):
  * `changes` counts the follows and unfollows that succeeded, `loaded` the
  * count the list was asked for at. A list that is not in view is left as it

@@ -531,14 +531,46 @@ test('F44-AC14: Given the next slides fail to load once, When "show more" is pre
   await page.close()
 })
 
-test('F44-AC4, F44-AC17: Given Alice follows Carol, When she opens the top, Then the carousel offers Bob and not Carol or Alice', async () => {
+test('F44-AC4, F44-AC17: Given Alice follows Carol, When she opens the top, Then the carousel offers Bob first, then Carol as followed, and not Alice', async () => {
   await seedPublic(database, 'bobs', 900, 'Bob’s', BOB)
   await seedPublic(database, 'mine', 800, 'Mine')
   await follow(database, { follower: OWNER_ID, followee: CAROL, now: 1 })
   const page = await openTop({ cookie: owner })
   expect(await panel(page).locator('.carousel-card').allTextContents()).toEqual(
-    [expect.stringContaining('@bob')],
+    [
+      expect.stringMatching(/@bob.*フォロー$/),
+      expect.stringMatching(/@carol.*フォロー中$/),
+    ],
   )
+  await page.close()
+})
+
+test('F44-AC17, F44-AC21: Given Alice follows everyone, When she opens the top, Then the people carousel stands with "フォロー中" buttons, and pressing one unfollows in place', async () => {
+  await seedDecks(2)
+  for (const followee of [BOB, CAROL])
+    await follow(database, { follower: OWNER_ID, followee, now: 1 })
+  const page = await openTop({ cookie: owner })
+  const people = panel(page).locator('.timeline-carousel-people')
+  await people.locator('.carousel-card').first().waitFor(POLL)
+  expect(
+    await people.locator('.carousel-card button').allTextContents(),
+  ).toEqual(['フォロー中', 'フォロー中'])
+  const card = people.locator('.carousel-card', { hasText: '@bob' })
+  await card.getByRole('button', { name: '@bob のフォローを解除する' }).click()
+  await card.getByRole('button', { name: '@bob をフォローする' }).waitFor(POLL)
+  expect(await card.getByRole('button').innerText()).toBe('フォロー')
+  const left = await database
+    .prepare(
+      'SELECT followee_user_id AS id FROM follows WHERE follower_user_id = ?',
+    )
+    .bind(OWNER_ID)
+    .all<{ id: string }>()
+  expect(left.results.map((row) => row.id)).toEqual([CAROL])
+  // Pressing again follows him back.
+  await card.getByRole('button', { name: '@bob をフォローする' }).click()
+  await card
+    .getByRole('button', { name: '@bob のフォローを解除する' })
+    .waitFor(POLL)
   await page.close()
 })
 

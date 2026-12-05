@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import {
+  carouselPeople,
   toDiscoverCommunity,
   toDiscoverPerson,
   toFollowingDecks,
@@ -105,7 +106,15 @@ describe('toDiscoverPerson', () => {
   test('F44-AC19: Given a person, When they are drawn, Then only the fields of the card come', () => {
     expect(
       Object.keys(toDiscoverPerson({ ...person, name: 'Bob' })).sort(),
-    ).toEqual(['avatarUrl', 'followsYou', 'handle', 'href', 'initial', 'name'])
+    ).toEqual([
+      'avatarUrl',
+      'following',
+      'followsYou',
+      'handle',
+      'href',
+      'initial',
+      'name',
+    ])
   })
 
   test.each([true, false])(
@@ -116,6 +125,70 @@ describe('toDiscoverPerson', () => {
       ).toBe(followsViewer)
     },
   )
+
+  test.each([true, false])(
+    'F44-AC17: Given a person the reader follows: %s, When they are drawn, Then the card carries it as following',
+    (followedByViewer) => {
+      expect(
+        toDiscoverPerson({ ...person, name: 'Bob', followedByViewer })
+          .following,
+      ).toBe(followedByViewer)
+    },
+  )
+})
+
+describe('carouselPeople', () => {
+  const people = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => ({ handle: `${prefix}${i}` }))
+  const handles = (list: readonly { handle: string }[]) =>
+    list.map((person) => person.handle)
+
+  test('F44-AC17: Given a reader who follows nobody, When the carousel is filled, Then the newest people they do not follow come, up to the limit', () => {
+    expect(handles(carouselPeople(people('n', 15), [], 12))).toEqual(
+      handles(people('n', 12)),
+    )
+  })
+
+  test('F44-AC17: Given a reader who follows everyone, When the carousel is filled, Then the people they follow fill it', () => {
+    expect(handles(carouselPeople([], people('f', 15), 12))).toEqual(
+      handles(people('f', 12)),
+    )
+  })
+
+  test('F44-AC17: Given fewer than the limit not followed, When the carousel is filled, Then they come first and the followed fill the rest in their order', () => {
+    expect(handles(carouselPeople(people('n', 2), people('f', 3), 4))).toEqual([
+      'n0',
+      'n1',
+      'f0',
+      'f1',
+    ])
+  })
+
+  test('F44-AC17: Given exactly the limit not followed, When the carousel is filled, Then no followed person comes', () => {
+    expect(
+      handles(carouselPeople(people('n', 12), people('f', 5), 12)),
+    ).toEqual(handles(people('n', 12)))
+  })
+
+  test('F44-AC17: Given nobody on either side, When the carousel is filled, Then it is empty', () => {
+    expect(carouselPeople([], [], 12)).toEqual([])
+  })
+
+  test('F44-AC17: Given a person on both sides (followed between the two reads), When the carousel is filled, Then they stand once, where the first list put them', () => {
+    expect(
+      handles(
+        carouselPeople(
+          [{ handle: 'bob' }, { handle: 'carol' }],
+          [{ handle: 'bob' }, { handle: 'dave' }],
+          12,
+        ),
+      ),
+    ).toEqual(['bob', 'carol', 'dave'])
+  })
+
+  test('Given a limit of zero, When the carousel is filled, Then it is empty', () => {
+    expect(carouselPeople(people('n', 3), people('f', 3), 0)).toEqual([])
+  })
 })
 
 describe('toDiscoverCommunity', () => {

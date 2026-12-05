@@ -15,6 +15,7 @@ import {
   blocks,
   decks,
   externalTalks,
+  follows,
   mutes,
   relatedLinks,
   relatedLinkEvents,
@@ -293,8 +294,7 @@ describe('the carousels', () => {
     ])
   })
 
-  test('F44-AC17: Given people Alice follows, muted, blocked, who blocked her, or who are suspended, When she asks, Then none of them is listed', async () => {
-    await follow(db, { follower: OWNER_ID, followee: BOB, now: 1 })
+  test('F44-AC17: Given people Alice muted, blocked, who blocked her, or who are suspended, followed or not, When she asks, Then none of them is listed', async () => {
     await orm
       .insert(mutes)
       .values({ muter_user_id: OWNER_ID, muted_user_id: CAROL, created_at: 1 })
@@ -320,7 +320,65 @@ describe('the carousels', () => {
       suspended_at: 1,
       suspended_by: 'operator',
     })
-    expect((await discover(alice)).people).toEqual([])
+    // Bob is left, not followed. Follows made before the mute, the blocks
+    // or the suspension stay stored; they do not bring anyone back.
+    expect(
+      (await discover(alice)).people.map((person) => person.handle),
+    ).toEqual(['bob'])
+    await orm.insert(follows).values(
+      [CAROL, DAVE, EVE, FRANK].map((followee) => ({
+        follower_user_id: OWNER_ID,
+        followee_user_id: followee,
+        created_at: 0,
+      })),
+    )
+    expect(
+      (await discover(alice)).people.map((person) => person.handle),
+    ).toEqual(['bob'])
+  })
+
+  test('F44-AC17: Given Alice follows everyone, When she asks, Then they are all listed, newest first, as followed, and not herself', async () => {
+    for (const followee of [BOB, CAROL, DAVE])
+      await follow(db, { follower: OWNER_ID, followee, now: 1 })
+    expect(
+      (await discover(alice)).people.map((person) => [
+        person.handle,
+        person.following,
+      ]),
+    ).toEqual([
+      ['dave', true],
+      ['carol', true],
+      ['bob', true],
+    ])
+  })
+
+  test('F44-AC17: Given Alice follows Dave, When she asks, Then the people she does not follow come first and Dave after them', async () => {
+    await follow(db, { follower: OWNER_ID, followee: DAVE, now: 1 })
+    expect(
+      (await discover(alice)).people.map((person) => [
+        person.handle,
+        person.following,
+      ]),
+    ).toEqual([
+      ['carol', false],
+      ['bob', false],
+      ['dave', true],
+    ])
+  })
+
+  test('F44-AC17: Given twelve people Alice does not follow and one she follows, When she asks, Then the twelve come and the followed one does not', async () => {
+    await follow(db, { follower: OWNER_ID, followee: DAVE, now: 1 })
+    await orm.insert(accounts).values(
+      Array.from({ length: 10 }, (_, i) => ({
+        user_id: `9${i}`,
+        handle: `p${i}`,
+        created_at: 100 + i,
+      })),
+    )
+    const { people } = await discover(alice)
+    expect(people).toHaveLength(12)
+    expect(people.every((person) => !person.following)).toBe(true)
+    expect(people.map((person) => person.handle)).not.toContain('dave')
   })
 
   test('F44-AC17: Given a visitor who is not signed in, When they ask, Then everybody but the suspended is listed, newest first, and the answer may be cached for a minute', async () => {
@@ -361,6 +419,7 @@ describe('the carousels', () => {
       avatarUrl: expect.stringMatching(/^\/avatars\/2\?v=/),
       initial: 'B',
       followsYou: false,
+      following: false,
     })
     expect(JSON.stringify(bob)).not.toMatch(/bio-text|place-text|site\.example/)
   })

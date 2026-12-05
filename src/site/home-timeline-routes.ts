@@ -4,6 +4,7 @@ import { readCitedCounts } from '../citations/pair-store'
 import { listNewCommunities } from '../communities/list-store'
 import { contentBaseOf } from '../preview/config'
 import {
+  carouselPeople,
   toDiscoverCommunity,
   toDiscoverPerson,
   toFollowingDecks,
@@ -45,9 +46,9 @@ homeTimelineRoutes.get('/api/home/following-slides', async (c) => {
 
 /**
  * What the "all" timeline's carousels show (F44-AC17, F44-AC18): the people
- * who registered most recently and the communities made most recently, less
- * those the visitor follows (and, for people, the visitor and who they muted
- * or blocked). The same for every visitor who is not signed in, so a shared
+ * who registered most recently, those the visitor does not follow first and
+ * then those they follow (never the visitor, nor who they muted or blocked),
+ * and the communities made most recently, less those the visitor follows. The same for every visitor who is not signed in, so a shared
  * cache may keep it for a minute.
  */
 homeTimelineRoutes.get('/api/home/discover', async (c) => {
@@ -58,8 +59,21 @@ homeTimelineRoutes.get('/api/home/discover', async (c) => {
     viewer === null ? 'public, max-age=60' : 'private, no-store',
   )
   c.header('Vary', 'Cookie', { append: true })
-  const [people, communities, gatherings] = await Promise.all([
-    listNewPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
+  const [notFollowed, followed, communities, gatherings] = await Promise.all([
+    viewer === null
+      ? listNewPeople(c.env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN })
+      : listNewPeople(c.env.DB, {
+          viewer,
+          followed: false,
+          limit: HOME_CAROUSEL_SHOWN,
+        }),
+    viewer === null
+      ? []
+      : listNewPeople(c.env.DB, {
+          viewer,
+          followed: true,
+          limit: HOME_CAROUSEL_SHOWN,
+        }),
     listNewCommunities(c.env.DB, {
       limit: HOME_CAROUSEL_SHOWN,
       offset: 0,
@@ -70,7 +84,9 @@ homeTimelineRoutes.get('/api/home/discover', async (c) => {
   const answer: HomeDiscover = {
     signedIn: viewer !== null,
     gatherings,
-    people: people.map(toDiscoverPerson),
+    people: carouselPeople(notFollowed, followed, HOME_CAROUSEL_SHOWN).map(
+      toDiscoverPerson,
+    ),
     communities: communities.map(toDiscoverCommunity),
   }
   return c.json(answer)
