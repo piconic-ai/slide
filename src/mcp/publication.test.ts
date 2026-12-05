@@ -4,10 +4,11 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { decks } from '../db/schema'
+import { decks, mcpGrants, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
+  OWNER_ID,
   seedDeck,
   seedDeployment,
   seedPublic,
@@ -16,7 +17,7 @@ import {
   withInvited,
   TEST_ORIGIN,
 } from '../publication/test-support'
-import { callTool, connectAgent, mcpClient } from './test-connect'
+import { callMcp, callTool, connectAgent, mcpClient } from './test-connect'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -108,4 +109,64 @@ test('F47-AC30: Given a management page open before MCP stops publication, When 
     (await server.fetch(new Request(TEST_ORIGIN + '/@alice/stale-page'), env))
       .status,
   ).toBe(404)
+})
+
+test('F47-AC31: Given the owner revoked publication permission in settings, When the old token attempts either operation, Then both receive the bearer challenge', async () => {
+  const { clientId, tokens } = await connectAgent(
+    env,
+    cookie,
+    'Revoked publisher',
+    'slides:publish',
+  )
+  const grant = await db
+    .select({ id: mcpGrants.id })
+    .from(mcpGrants)
+    .where(eq(mcpGrants.client_id, clientId))
+    .get()
+  expect(grant).toBeDefined()
+  const revoked = await server.fetch(
+    new Request(TEST_ORIGIN + '/settings/agents/' + grant!.id + '/revoke', {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+      body: new URLSearchParams(),
+    }),
+    env,
+  )
+  expect(revoked.status).toBe(303)
+  for (const action of ['publish', 'unpublish']) {
+    const response = await callMcp(
+      env,
+      { Authorization: 'Bearer ' + tokens.access_token },
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'save',
+          arguments: {
+            payload: { object: 'slide_publication', slide: 'empty', action },
+          },
+        },
+      },
+    )
+    expect(response.status).toBe(401)
+    expect(response.headers.get('WWW-Authenticate')).toContain('Bearer')
+  }
+})
+
+test('F47-AC31: Given a suspended author with an active publication grant, When the agent asks for either operation, Then eligibility prevents the change', async () => {
+  await db
+    .insert(suspensions)
+    .values({
+      user_id: OWNER_ID,
+      reason: 'phishing',
+      suspended_at: 1,
+      suspended_by: 'operator',
+    })
+  try {
+    for (const action of ['publish', 'unpublish'] as const)
+      expect((await change('empty', action)).data.error).toBe('not_allowed')
+  } finally {
+    await db.delete(suspensions).where(eq(suspensions.user_id, OWNER_ID))
+  }
 })
