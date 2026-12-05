@@ -57,7 +57,9 @@ export const visibilityChip = (isPublic: boolean, lang: Lang) =>
  * page.
  */
 export const deckViewHref = (deck: OwnDeck, handle: string | null) =>
-  handle !== null ? `/@${handle}/${deck.slug}` : `/my/slides/${deck.slug}`
+  handle === null || ('external' in deck && !deck.isPublic)
+    ? `/my/slides/${deck.slug}`
+    : `/@${handle}/${'external' in deck ? deck.external.normalizedUrl.slice('https://'.length) : deck.slug}`
 
 const deckRow = (
   deck: OwnDeck,

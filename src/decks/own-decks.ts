@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** One of the author's own slides, as their lists show it. */
-export type OwnDeck = Readonly<{
+type HostedDeck = Readonly<{
   slug: string
   /** Whether readers can open it now: published, not paused, not hidden. */
   isPublic: boolean
@@ -15,6 +15,16 @@ export type OwnDeck = Readonly<{
   updatedAt: number
 }>
 
+export type OwnDeck =
+  | HostedDeck
+  | Readonly<{
+      slug: string
+      isPublic: boolean
+      updatedAt: number
+      shown: null
+      external: { title: string; normalizedUrl: string }
+    }>
+
 /** A row of the list query, before it is told apart into an OwnDeck. */
 export const ownDeckRowSchema = z.object({
   slug: z.string(),
@@ -26,26 +36,44 @@ export const ownDeckRowSchema = z.object({
   shown_title: z.string().nullable(),
   shown_cover_path: z.string().nullable(),
   newest_ready_at: z.number().nullable(),
+  external_title: z.string().nullable(),
+  external_url: z.string().nullable(),
+  external_published_at: z.number().nullable(),
 })
 
 export type OwnDeckRow = z.infer<typeof ownDeckRowSchema>
 
-export const toOwnDeck = (row: OwnDeckRow): OwnDeck => ({
-  slug: row.slug,
-  isPublic:
-    row.public_deployment_id !== null &&
-    row.paused_at === null &&
-    row.hidden_at === null,
-  shown:
-    row.shown_id === null
-      ? null
-      : {
-          deploymentId: row.shown_id,
-          title: row.shown_title,
-          coverPath: row.shown_cover_path,
-        },
-  updatedAt: row.newest_ready_at ?? row.created_at,
-})
+export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
+  if (row.external_url !== null && row.external_title !== null) {
+    return {
+      slug: row.slug,
+      isPublic:
+        row.external_published_at !== null &&
+        row.hidden_at === null &&
+        row.paused_at === null,
+      shown: null,
+      updatedAt: row.external_published_at ?? row.created_at,
+      external: { title: row.external_title, normalizedUrl: row.external_url },
+    }
+  }
+  return {
+    slug: row.slug,
+    isPublic:
+      row.public_deployment_id !== null &&
+      row.paused_at === null &&
+      row.hidden_at === null,
+    shown:
+      row.shown_id === null
+        ? null
+        : {
+            deploymentId: row.shown_id,
+            title: row.shown_title,
+            coverPath: row.shown_cover_path,
+          },
+    updatedAt: row.newest_ready_at ?? row.created_at,
+  }
+}
 
 /** A slide is named by its title, or by its URL name before it has one. */
-export const ownDeckName = (deck: OwnDeck) => deck.shown?.title ?? deck.slug
+export const ownDeckName = (deck: OwnDeck) =>
+  'external' in deck ? deck.external.title : (deck.shown?.title ?? deck.slug)

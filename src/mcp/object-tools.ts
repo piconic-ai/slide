@@ -115,6 +115,13 @@ const listingChanges = {
 const listedTalk = { ...gatheringPage, listingId }
 
 const savePayload = z.union([
+  z.strictObject({
+    object: z.literal('slide'),
+    create: z.literal(true),
+    url: z
+      .string()
+      .describe('Original HTTP or HTTPS URL of an externally hosted slide.'),
+  }),
   z.strictObject({ object: z.literal('slide'), ...newSlide, files: textFiles }),
   z.strictObject({ object: z.literal('slide'), slide, files: textFiles }),
   z.strictObject({

@@ -334,3 +334,30 @@ test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files
     .where(eq(uploadFiles.deployment_id, String(data.uploadId)))
   expect(rows.map(({ path }) => path)).toEqual(['index.html'])
 })
+
+test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
+  const save = (url: string) =>
+    callTool(client, 'save', { object: 'slide', create: true, url })
+  const invalid = await save('https://author@example.net/slides')
+  expect(invalid.isError).toBe(true)
+  expect(invalid.data.error).toBe('url_credentials')
+
+  const before = await decksOf(OWNER_ID)
+  const first = await save('http://www.example.net/slides/?utm_source=test')
+  expect(first.isError).toBeFalsy()
+  expect(first.data.state).toBe('draft')
+  expect(first.data.manageUrl).toBe(
+    TEST_ORIGIN + '/my/slides/' + first.data.slide,
+  )
+  const listPage = await get('/my/slides', alice)
+  expect(await listPage.text()).toContain('www.example.net/slides/')
+  const editPage = await get(String(first.data.manageUrl), alice)
+  expect(editPage.status).toBe(200)
+  expect(await editPage.text()).toContain('www.example.net/slides/')
+  const again = await save('https://example.net/slides')
+  expect(again.data).toMatchObject({
+    alreadyRegistered: true,
+    manageUrl: first.data.manageUrl,
+  })
+  expect(await decksOf(OWNER_ID)).toHaveLength(before.length + 1)
+})
