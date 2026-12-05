@@ -157,6 +157,26 @@ const alreadyPublic = (state: DeckPublication, asked: AuthorRequest) =>
   state.publication.kind === 'public' &&
   state.publication.deploymentId === asked.deploymentId
 
+async function externalFormResult(
+  database: D1Database,
+  deckId: string,
+  owner: string,
+  action: 'publish_external' | 'pause_external',
+  expectedRevision: unknown,
+) {
+  if (typeof expectedRevision !== 'string' || !/^\d+$/.test(expectedRevision))
+    return 'invalid'
+  const revision = revisionSchema.safeParse(Number(expectedRevision))
+  if (!revision.success) return 'invalid'
+  return setExternalPublication(database, {
+    deckId,
+    owner,
+    publish: action === 'publish_external',
+    revision: revision.data,
+    now: now(),
+  })
+}
+
 /** Management-page forms for a deck's publication. */
 export const publicationForms = new Hono<{
   Bindings: Env
@@ -176,19 +196,13 @@ publicationForms.post('/:deck/publication', csrf(), async (c) => {
     fields.action === 'publish_external' ||
     fields.action === 'pause_external'
   ) {
-    const revision =
-      typeof fields.expectedRevision === 'string' &&
-      /^\d+$/.test(fields.expectedRevision)
-        ? revisionSchema.safeParse(Number(fields.expectedRevision))
-        : null
-    if (!revision?.success) return back('invalid')
-    const result = await setExternalPublication(c.env.DB, {
-      deckId: deck.id,
-      owner: owner.userId,
-      publish: fields.action === 'publish_external',
-      revision: revision.data,
-      now: now(),
-    })
+    const result = await externalFormResult(
+      c.env.DB,
+      deck.id,
+      owner.userId,
+      fields.action,
+      fields.expectedRevision,
+    )
     return result === 'not_found' ? c.text('Deck not found', 404) : back(result)
   }
   const body = formRequestSchema.safeParse(fields)

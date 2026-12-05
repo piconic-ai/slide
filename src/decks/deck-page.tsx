@@ -24,8 +24,20 @@ import { shareUrlFrame } from './share-url-frame'
 import type { SlugNotice } from './slug-name'
 
 const text = messages({
-  ja: { back: '‹ スライドの管理', title: 'スライドの編集' },
-  en: { back: '‹ Your slides', title: 'Edit slide' },
+  ja: {
+    back: '‹ スライドの管理',
+    title: 'スライドの編集',
+    publish: '公開する',
+    pause: '公開を止める',
+    open: '見る',
+  },
+  en: {
+    back: '‹ Your slides',
+    title: 'Edit slide',
+    publish: 'Publish',
+    pause: 'Stop publishing',
+    open: 'View',
+  },
 })
 
 /** The page title of the editing page of one slide. */
@@ -102,18 +114,12 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
                 view.source.published ? 'pause_external' : 'publish_external'
               }
             >
-              {view.source.published
-                ? lang === 'ja'
-                  ? '公開を止める'
-                  : 'Stop publishing'
-                : lang === 'ja'
-                  ? '公開する'
-                  : 'Publish'}
+              {view.source.published ? text[lang].pause : text[lang].publish}
             </button>
           </form>
         )}
         {view.source.published && view.shareUrl && (
-          <a href={view.shareUrl}>{lang === 'ja' ? '見る' : 'View'}</a>
+          <a href={view.shareUrl}>{text[lang].open}</a>
         )}
       </section>
     )}

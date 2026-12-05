@@ -31,6 +31,17 @@ const outbound = (href: string, label: string) => (
   </a>
 )
 
+const fallbackText = {
+  ja: {
+    refused: 'この資料は埋め込めません。',
+    original: 'この資料は配信元でご覧ください。',
+  },
+  en: {
+    refused: 'This document cannot be embedded.',
+    original: 'View these slides on the original site.',
+  },
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
@@ -51,15 +62,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             />
           ) : (
             <div class="source-fallback">
-              <p>
-                {view.refused
-                  ? lang === 'ja'
-                    ? 'この資料は埋め込めません。'
-                    : 'This document cannot be embedded.'
-                  : lang === 'ja'
-                    ? 'この資料は配信元でご覧ください。'
-                    : 'View these slides on the original site.'}
-              </p>
+              <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
               {outbound(view.source, original)}
             </div>
           )}

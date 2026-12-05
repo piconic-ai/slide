@@ -1,3 +1,4 @@
+import type { Context } from 'hono'
 import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
@@ -43,6 +44,22 @@ async function selectPlayer(
     : null
 }
 
+async function redirectClaimedDocument<E extends { Bindings: Env }>(
+  c: Context<E>,
+  key: string,
+) {
+  const claim = await readClaimedDocument(c.env.DB, key, normalizedUrlOf(key))
+  if (claim.kind === 'unavailable') return c.notFound()
+  if (claim.kind === 'public') {
+    c.header('Cache-Control', 'private, no-store')
+    return c.redirect(
+      externalSharePath(claim.document.handle, claim.document.key),
+      302,
+    )
+  }
+  return null
+}
+
 export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
 // The source owns the viewer query, so the footer changes language on /view.
 externalDocumentRoutes.get('/view', (c) => {
@@ -74,15 +91,8 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
   const key = externalDocumentKey(rest)
   if (!key) return c.notFound()
-  const claim = await readClaimedDocument(c.env.DB, key, normalizedUrlOf(key))
-  if (claim.kind === 'unavailable') return c.notFound()
-  if (claim.kind === 'public') {
-    c.header('Cache-Control', 'private, no-store')
-    return c.redirect(
-      externalSharePath(claim.document.handle, claim.document.key),
-      302,
-    )
-  }
+  const claimed = await redirectClaimedDocument(c, key)
+  if (claimed) return claimed
   const viewer = (await currentOwner(c))?.userId ?? null
   const publicOrigin = c.env.PUBLIC_ORIGIN ?? url.origin
   const document = await readExternalDocument(
