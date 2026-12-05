@@ -5,7 +5,7 @@ import type { Context } from 'hono'
 import { externalDocumentBody } from '../communities/external-document-page'
 import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
-import { listLinks } from '../links/store'
+import { listViewerLinks } from '../share/viewer-parts-store'
 import { contentBaseOf } from '../preview/config'
 import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
@@ -62,7 +62,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
 ) {
   const lang = langOf(c)
   const [links, playerUrl] = await Promise.all([
-    listLinks(c.env.DB, doc.id),
+    listViewerLinks(c.env.DB, doc.id),
     doc.visible && !doc.refusal
       ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
       : null,
@@ -80,6 +80,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       links: links.map((link) => ({
         href: link.href,
         label: link.title ?? link.href,
+        pagePath: link.pagePath,
       })),
       meetings: [],
       posts: [],

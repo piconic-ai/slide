@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { deckCover } from '../site/deck-card'
+import { viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
@@ -15,7 +16,7 @@ type DocumentView = {
   player: { kind: 'native' | 'external'; url: string } | null
   shareUrl?: string
   refused?: boolean
-  links?: readonly { href: string; label: string }[]
+  links?: readonly { href: string; label: string; pagePath?: string }[]
   meetings: readonly { href: string; label: string }[]
   cover?: boolean
   previewBand?: Child
@@ -98,7 +99,10 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
             <ul>
               {view.links?.map((link) => (
-                <li>{outbound(link.href, link.label)}</li>
+                <li>
+                  {outbound(link.href, link.label)}
+                  {viewerLinkPage(link.pagePath, lang)}
+                </li>
               ))}
               {view.meetings.map((link) => (
                 <li>
