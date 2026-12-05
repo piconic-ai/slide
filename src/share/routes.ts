@@ -655,7 +655,10 @@ async function routeAuthorDocument<E extends { Bindings: Env }>(
   const holder = await resolveHandle(c.env.DB, external.handle)
   if (holder.kind === 'moved')
     return c.redirect(
-      movedPath(url.pathname, url.search, external.handle, holder.handle),
+      '/@' +
+        holder.handle +
+        url.pathname.slice(url.pathname.indexOf('/', 1)) +
+        url.search,
       301,
     )
   if (holder.kind === 'community') return unavailable()

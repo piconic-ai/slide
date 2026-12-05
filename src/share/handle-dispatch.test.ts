@@ -75,6 +75,8 @@ test.each(['/@hono', '/@hono/edit', '/@hono/talk'])(
 
 test.each([
   ['/@alice', '/@alice-new'],
+  ['/@ALICE/slides.example/a?x=1', '/@alice-new/slides.example/a?x=1'],
+  ['/%40alice/slides.example/a?x=1', '/@alice-new/slides.example/a?x=1'],
   ['/@alice/talk', '/@alice-new/talk'],
   ['/@alice/talk/2?lang=en', '/@alice-new/talk/2?lang=en'],
   ['/@alice/following', '/@alice-new/following'],
