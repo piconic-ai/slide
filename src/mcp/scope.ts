@@ -1,11 +1,12 @@
 // What a connection may do. Pure.
 
 // A grant keeps the permissions shown when the author allowed it (RFC 6749, 3.3).
-export const SCOPES = [
+export const DEFAULT_SCOPES = [
   'slides:upload',
   'slides:export',
   'communities:external-talks',
 ] as const
+export const SCOPES = [...DEFAULT_SCOPES, 'slides:publish'] as const
 export type Scope = (typeof SCOPES)[number]
 
 /** The scope every connection had before the export tools (docs/dev/f35-agent-export.md). */

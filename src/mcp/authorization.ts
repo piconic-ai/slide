@@ -1,4 +1,10 @@
-import { parseScopes, scopeText, SCOPES, type Scope } from './scope'
+import {
+  parseScopes,
+  scopeText,
+  DEFAULT_SCOPES,
+  SCOPES,
+  type Scope,
+} from './scope'
 import { isRegisteredRedirect } from './client-registration'
 
 export const CODE_SECONDS = 60
@@ -148,7 +154,8 @@ export function checkAuthorization(
       ? 'invalid_request'
       : refusalOf(fields, resource)
   if (reason) return { kind: 'untrusted', reason }
-  const scopes = fields.scope === undefined ? SCOPES : parseScopes(fields.scope)
+  const scopes =
+    fields.scope === undefined ? DEFAULT_SCOPES : parseScopes(fields.scope)
   if (scopes.length === 0) return { kind: 'untrusted', reason: 'invalid_scope' }
   const state = fields.state ?? null
   return {
