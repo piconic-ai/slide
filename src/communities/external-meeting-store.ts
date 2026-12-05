@@ -35,7 +35,7 @@ function meetingKey(
       choices.push(sql`coalesce((${shownEventKey(database, key).getSQL()}),
         (SELECT ${externalTalks.gather_key} FROM ${externalTalks}
          WHERE ${externalTalks.gather_key} = ${key}
-           AND ${listedStoredTalk(sql<string>`${key}`)}
+           AND ${visibleStoredTalk(sql<string>`${key}`)}
          LIMIT 1))`)
   }
   if (!choices.length) return sql<string>`${gatherKey}`
