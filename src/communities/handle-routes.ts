@@ -1,3 +1,4 @@
+import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
@@ -175,7 +176,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
             return [
               {
                 ...link,
-                talks: [...local.values()],
+                talks: [...local.values()].sort(newestFirst),
                 addTo: role ? communityAddDestination(link, communityId) : null,
                 externalTalkCount: external.length,
                 externalTalks: external.slice(0, 3),

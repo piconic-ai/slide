@@ -26,6 +26,7 @@ import { externalMeeting } from './external-meeting-store'
 import {
   communityTalkKey,
   visibleStoredTalk,
+  listedDeckId,
   meetingInCommunity,
 } from './external-membership-store'
 
@@ -151,12 +152,12 @@ function meetingRows(
   meetingUrl: string,
   viewer: string | null = null,
 ) {
-  const { page, key, visible } = externalMeeting(database, meetingUrl, viewer)
+  const { page, key, listed } = externalMeeting(database, meetingUrl, viewer)
   return drizzle(database)
     .select({
       key,
       playerUrl: externalTalks.player_url,
-      linkedDeckId: externalTalks.linked_deck_id,
+      linkedDeckId: listedDeckId,
       id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
@@ -168,7 +169,7 @@ function meetingRows(
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(visible)
+    .where(listed)
     .orderBy(externalTalks.created_at, externalTalks.id)
 }
 

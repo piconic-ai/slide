@@ -5,7 +5,8 @@ import { externalTalks } from '../db/schema'
 import { mayManageExternalTalks } from './role-store'
 import {
   communityTalkKey,
-  visibleStoredTalk,
+  listedStoredTalk,
+  listedDeckId,
 } from './external-membership-store'
 import { readableMeetingTalk, externalHttpUrl } from './external-talk-input'
 
@@ -35,7 +36,7 @@ export async function communityExternalTalks(
       UNION SELECT ${communityTalkKey} FROM external_talks
         LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
         WHERE external_talks.community_id = ${communityId}
-          AND ${visibleStoredTalk(communityTalkKey)}
+          AND ${listedStoredTalk(communityTalkKey, viewer)}
       UNION SELECT f.event_key FROM community_links c JOIN community_feed_events f ON f.link_id = c.id
         WHERE c.community_id = ${communityId}
     ), stored_keys(key) AS (
@@ -45,12 +46,12 @@ export async function communityExternalTalks(
       UNION SELECT key || '/' FROM local_keys WHERE instr(substr(key, 9), '/') = 0
     )
     SELECT ${communityTalkKey} AS key, external_talks.id, CASE WHEN ${mayManageExternalTalks(externalTalks.community_id, viewer)} THEN external_talks.community_id END AS managedCommunityId,
-      external_talks.linked_deck_id AS linkedDeckId, external_talks.meeting_url AS meetingUrl, external_talks.url,
+      ${listedDeckId} AS linkedDeckId, external_talks.meeting_url AS meetingUrl, external_talks.url,
       external_talks.title, external_talks.presenter, external_talks.presenter_post_url AS presenterPostUrl, external_talks.created_at AS createdAt
     FROM external_talks
     LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
     WHERE external_talks.gather_key IN (SELECT key FROM stored_keys)
-      AND ${visibleStoredTalk(communityTalkKey)}
+      AND ${listedStoredTalk(communityTalkKey, viewer)}
     ORDER BY external_talks.created_at, external_talks.id`)
   return externalRow.array().parse(rows).filter(readableMeetingTalk)
 }
