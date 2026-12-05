@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
@@ -22,6 +22,24 @@ import {
 } from '../publication/test-support'
 import { MAX_ARGUMENT_BYTES } from './files'
 import { callTool, connectAgent, mcpClient } from './test-connect'
+
+const sourceFetch = vi.hoisted(() =>
+  vi.fn(
+    async () => new Response(null, { headers: { 'X-Frame-Options': 'DENY' } }),
+  ),
+)
+vi.mock('../communities/external-oembed-client', async (original) => {
+  const client =
+    await original<typeof import('../communities/external-oembed-client')>()
+  return {
+    ...client,
+    discoverFrameRefusal: (source: string, parent: string, content: string) =>
+      client.discoverFrameRefusal(source, parent, content, {
+        addresses: async () => ['1.1.1.1'],
+        fetch: sourceFetch,
+      }),
+  }
+})
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -321,7 +339,7 @@ test('F22-AC52, F22-AC54: Given the two hosting settings at the top of the files
   expect(rows.map(({ path }) => path)).toEqual(['index.html'])
 })
 
-test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
+test('F47-AC2, F47-AC3, F47-AC5, F47-AC8: Given upload permission, When an agent saves an external URL, Then it receives a draft management address and a duplicate returns that same address', async () => {
   const save = (url: string) =>
     callTool(client, 'save', { object: 'slide', create: true, url })
   const invalid = await save('https://author@example.net/slides')
@@ -332,6 +350,8 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   const first = await save('http://www.example.net/slides/?utm_source=test')
   expect(first.isError).toBeFalsy()
   expect(first.data.state).toBe('draft')
+  expect(first.data.warning).toContain('remove X-Frame-Options')
+  expect(first.data.warning).toContain('frame-ancestors ' + TEST_ORIGIN)
   expect(first.data.manageUrl).toBe(
     TEST_ORIGIN + '/my/slides/' + first.data.slide,
   )
@@ -339,7 +359,10 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   expect(await listPage.text()).toContain('www.example.net/slides/')
   const editPage = await get(String(first.data.manageUrl), alice)
   expect(editPage.status).toBe(200)
-  expect(await editPage.text()).toContain('www.example.net/slides/')
+  const editHtml = await editPage.text()
+  expect(editHtml).toContain('www.example.net/slides/')
+  expect(editHtml).toContain('X-Frame-Options')
+  expect(editHtml).toContain('frame-ancestors ' + TEST_ORIGIN)
   const upload = await callTool(client, 'save', {
     object: 'slide',
     slide: first.data.slide,
@@ -347,6 +370,7 @@ test('F47-AC2, F47-AC3, F47-AC5: Given upload permission, When an agent saves an
   })
   expect(upload.isError).toBe(true)
   const again = await save('https://example.net/slides')
+  expect(sourceFetch).toHaveBeenCalledTimes(1)
   expect(again.data).toMatchObject({
     alreadyRegistered: true,
     manageUrl: first.data.manageUrl,

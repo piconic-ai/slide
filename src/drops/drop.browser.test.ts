@@ -1022,7 +1022,7 @@ test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refu
       .waitFor()
     await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
     expect(await url.inputValue()).toBe('https://user@example.org/talk')
-    await url.fill('https://example.org/talk')
+    await url.fill('https://speakerdeck.com/example/talk')
     await save.click()
     await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
     expect(await page.locator(ZONE).count()).toBe(0)
@@ -1030,7 +1030,7 @@ test('F47-AC1, F47-AC3: Given the author’s drop area, When they correct a refu
     await page.goto(TEST_ORIGIN + '/my/slides')
     const row = page
       .locator('.deck-row')
-      .filter({ hasText: 'example.org/talk' })
+      .filter({ hasText: 'speakerdeck.com/example/talk' })
     expect(await row.locator('.status-draft').textContent()).toBe('作者のみ')
     expect(
       new URL(

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { decks, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { parseRegistration } from '../external-slides/registration'
+import { registerExternalSlide } from '../external-slides/registration-store'
 import { parseUploadLimits } from './limits'
 import { parseInventoryStructure } from './inventory'
 import {
@@ -150,4 +152,23 @@ test('given a deployment without a deck, when usage is read, then no account is 
     ready_at: now,
   })
   expect((await readQuotaUsage(db, 'alice', now)).storedBytes).toBe(0)
+})
+
+test('F47-AC7: Given one daily start remains, When a browser upload and an external registration race, Then exactly one consumes the last start', async () => {
+  const first = session('mine', 'alice')
+  expect(await insertSessionWithinQuota(db, first, limits)).toBe(true)
+  await markReady(first.id)
+  const input = parseRegistration('https://slides.example/talk')
+  if (!input.ok) throw new Error(input.reason)
+  const [upload, registration] = await Promise.all([
+    insertSessionWithinQuota(db, session('mine', 'alice'), limits),
+    registerExternalSlide(platform.env.DB, input.value, {
+      owner: 'alice',
+      now,
+      startsPerDay: limits.startsPerDay,
+      cap: null,
+    }),
+  ])
+  expect(registration.kind).toBe(upload ? 'daily_starts_exceeded' : 'created')
+  expect((await readQuotaUsage(db, 'alice', now)).startsInWindow).toBe(2)
 })

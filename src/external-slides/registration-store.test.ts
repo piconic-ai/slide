@@ -20,7 +20,6 @@ function register(owner: string, url: string) {
     now: 10,
     startsPerDay: 1,
     cap: null,
-    frameRefusal: null,
   })
 }
 
@@ -36,7 +35,7 @@ test('F47-AC4, F47-AC5, F47-AC6, F47-AC7: Given two authors claiming equivalent 
   const winner = results.findIndex((result) => result.kind === 'created')
   const created = results[winner]
   expect(await register(String(winner), urls[1 - winner]!)).toEqual({
-    ...created,
+    slug: created?.kind === 'created' ? created.slug : undefined,
     kind: 'existing',
   })
   expect(

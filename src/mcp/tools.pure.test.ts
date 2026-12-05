@@ -25,7 +25,11 @@ describe('slideLinks', () => {
       slideLinks(origin, 'alice', {
         ...deck,
         shown: null,
-        external: { normalizedUrl: 'https://example.org/talk', title: 'Talk' },
+        external: {
+          normalizedUrl: 'https://example.org/talk',
+          title: 'Talk',
+          frameRefusal: null,
+        },
       }),
     ).toEqual({
       manageUrl: origin + '/my/slides/talk',

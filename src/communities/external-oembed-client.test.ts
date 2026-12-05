@@ -3,6 +3,7 @@ import { resolve4, resolve6 } from 'node:dns/promises'
 vi.mock('node:dns/promises', () => ({ resolve4: vi.fn(), resolve6: vi.fn() }))
 import {
   discoverExternalCover,
+  discoverFrameRefusal,
   discoverExternalPlayer,
 } from './external-oembed-client'
 
@@ -490,4 +491,85 @@ test('F46-AC43: a cover with a non-public destination or a non-HTML document yie
       addresses,
     }),
   ).toBeNull()
+})
+
+test('F47-AC8: Given a public HTTP slide redirecting to HTTPS, When the final response forbids framing, Then registration learns the blocking header', async () => {
+  const fetch = vi.fn(async (request: Request) =>
+    request.url.startsWith('http:')
+      ? Response.redirect(page, 302)
+      : html('deck', { 'X-Frame-Options': 'DENY' }),
+  )
+  expect(
+    await discoverFrameRefusal(
+      'http://talks.example/deck/',
+      publicOrigin,
+      contentOrigin,
+      { fetch, addresses },
+    ),
+  ).toBe('x-frame-options')
+  expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
+    'http://talks.example/deck/',
+    page,
+  ])
+})
+
+test.each([
+  'https://speakerdeck.com/person/talk',
+  'https://www.docswell.com/s/person/ABC123-talk',
+])(
+  'F47-AC9: Given player source %s, When registering, Then neither DNS nor HTTP is needed for the frame check',
+  async (source) => {
+    const fetch = vi.fn()
+    const addresses = vi.fn()
+    expect(
+      await discoverFrameRefusal(source, publicOrigin, contentOrigin, {
+        fetch,
+        addresses,
+      }),
+    ).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(addresses).not.toHaveBeenCalled()
+  },
+)
+
+test.each([404, 503])(
+  'F47-AC8: Given a source responding with HTTP %i, When registering, Then the error page does not supply a framing policy',
+  async (status) => {
+    const fetch = async () =>
+      new Response(null, { status, headers: { 'X-Frame-Options': 'DENY' } })
+    expect(
+      await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+        fetch,
+        addresses,
+      }),
+    ).toBeNull()
+  },
+)
+
+test('F47-AC8: Given a document redirects repeatedly, When the frame check reaches its redirect limit, Then registration continues without a framing warning', async () => {
+  const fetch = vi.fn(async () => Response.redirect(page, 302))
+  expect(
+    await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+      fetch,
+      addresses,
+    }),
+  ).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+test('F47-AC8: Given a source streams a document of unknown size, When the response headers arrive, Then the frame check cancels the body without consuming it', async () => {
+  const pull = vi.fn()
+  const cancel = vi.fn()
+  const fetch = async () =>
+    new Response(new ReadableStream({ pull, cancel }, { highWaterMark: 0 }), {
+      headers: { 'Content-Security-Policy': "frame-ancestors 'none'" },
+    })
+  expect(
+    await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+      fetch,
+      addresses,
+    }),
+  ).toBe('frame-ancestors')
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(pull).not.toHaveBeenCalled()
 })

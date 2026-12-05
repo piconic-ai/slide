@@ -53,6 +53,9 @@
 
 ## 外への通信
 
+外部スライドを登録すると、Worker は作者が入力した資料の公開 URL に接続し、埋め込みの可否を示す応答ヘッダーを確認する。サービスの Cookie や認証情報は送らない。転送先も公開アドレスかを調べる。Speaker Deck と Docswell のプレイヤーで表示する資料はこの通信を省く。
+
+
 サーバー側でグローバルの `fetch` を使うのは、次の 5 か所だけである。binding や entrypoint の `fetch`(`env.ASSETS.fetch`、`ContentFiles`、`CoverShots`、MCP の handler)は Worker の中で閉じる。
 
 | ファイル | 行き先 | いつから |

@@ -1,3 +1,4 @@
+import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
 import { registrationNotice } from '../external-slides/notice'
 import { readSuspension } from '../publication/suspension-store'
@@ -25,7 +26,7 @@ import {
 } from './pages'
 import { chosenSlug, parseSlugNotice, type SlugNotice } from './slug-name'
 import { canRenameDeck, renameDeck } from './rename-store'
-import { listDeckSlugs, resolveDeck } from './store'
+import { listDeckSlugs, readHostedDeckOwner, resolveDeck } from './store'
 import { slideDownloadLinks } from '../exports/links'
 import { exportVersions } from '../exports/versions'
 import { recordFrom } from '../metrics/record-routes'
@@ -173,6 +174,14 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
+        frameWarning:
+          summary && 'external' in summary && summary.external.frameRefusal
+            ? frameAdvice(
+                summary.external.frameRefusal,
+                c.env.PUBLIC_ORIGIN,
+                lang,
+              )
+            : null,
         source: summary && 'external' in summary ? 'external' : 'hosted',
         handle,
         shareUrl: handle
@@ -221,8 +230,8 @@ deckForms.post('/:deck/slug', csrf(), requireOwner, async (c) => {
   const lang = langOf(c)
   const ownerUserId = c.get('owner').userId
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
-  // Unknown and foreign decks look the same.
-  if (!deck || deck.deleted)
+  // This form changes only the share address of a hosted slide.
+  if (!deck || deck.deleted || !(await readHostedDeckOwner(c.env.DB, deck.id)))
     return privatePage(
       c,
       deckTitles(lang).notFoundTitle,

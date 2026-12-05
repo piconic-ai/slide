@@ -1,3 +1,4 @@
+import { frameAdvice } from '../external-slides/frame-policy'
 import { ownershipDisputePath } from '../external-slides/notice'
 import { registerSource } from '../external-slides/registration-api'
 import { refusalResult, toolResult } from './tools'
@@ -20,6 +21,15 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
     case 'existing':
       return toolResult({
         slide: result.slug,
+        ...(result.kind === 'created' && result.frameRefusal
+          ? {
+              warning: frameAdvice(
+                result.frameRefusal,
+                env.PUBLIC_ORIGIN,
+                'en',
+              ),
+            }
+          : {}),
         manageUrl: new URL('/my/slides/' + result.slug, env.PUBLIC_ORIGIN).href,
         ...(result.kind === 'created'
           ? { state: 'draft' }

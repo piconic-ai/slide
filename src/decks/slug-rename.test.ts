@@ -303,3 +303,24 @@ test('Given the page in English, When it follows a refused change, Then the reas
   // F22-AC46: a refused change comes back with the field open
   expect(body).toMatch(/<details class="url-change"\s+open/)
 })
+
+test('F47-AC2: Given an external draft, When its author tries to rename it, Then its management address stays valid and the page offers no rename action', async () => {
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (?, ?, ?, ?)',
+    )
+    .bind(
+      'key-talk',
+      'https://example.org/talk',
+      'https://example.org/talk',
+      'Talk',
+    )
+    .run()
+  const edit = await text(await page('/my/slides/talk'))
+  expect(edit).not.toContain('action="/my/slides/talk/slug"')
+  for (const slug of ['another-name', 'talk']) {
+    expect((await rename('talk', slug)).status).toBe(404)
+  }
+  expect(await slugs()).toEqual(['talk'])
+  expect((await page('/my/slides/talk')).status).toBe(200)
+})

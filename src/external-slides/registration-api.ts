@@ -1,3 +1,4 @@
+import { discoverFrameRefusal } from '../communities/external-oembed-client'
 import { parseUploadLimits } from '../uploads/limits'
 import {
   parseNewAuthorLimits,
@@ -5,7 +6,7 @@ import {
 } from '../uploads/new-author-limits'
 import { readRegisteredAt } from '../uploads/new-author-store'
 import { parseRegistration } from './registration'
-import { registerExternalSlide } from './registration-store'
+import { recordFrameRefusal, registerExternalSlide } from './registration-store'
 
 /** Both callers authenticate the author and check suspension before reaching here. */
 export async function registerSource(env: Env, owner: string, url: string) {
@@ -13,7 +14,7 @@ export async function registerSource(env: Env, owner: string, url: string) {
   if (!source.ok) return { kind: source.reason } as const
   const now = Math.floor(Date.now() / 1000)
   const registered = await readRegisteredAt(env.DB, owner)
-  return registerExternalSlide(env.DB, source.value, {
+  const result = await registerExternalSlide(env.DB, source.value, {
     owner,
     now,
     startsPerDay: parseUploadLimits(env.UPLOAD_LIMITS).startsPerDay,
@@ -22,6 +23,13 @@ export async function registerSource(env: Env, owner: string, url: string) {
       registered,
       parseNewAuthorLimits(env.NEW_AUTHOR_LIMITS),
     ),
-    frameRefusal: null,
   })
+  if (result.kind !== 'created') return result
+  const frameRefusal = await discoverFrameRefusal(
+    source.value.link.url,
+    env.PUBLIC_ORIGIN,
+    env.CONTENT_ORIGIN,
+  )
+  if (frameRefusal) await recordFrameRefusal(env.DB, result.id, frameRefusal)
+  return { kind: 'created', slug: result.slug, frameRefusal } as const
 }

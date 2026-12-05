@@ -1,5 +1,10 @@
 import { resolve4, resolve6 } from 'node:dns/promises'
-import { speakerDeckPlayer } from './external-player'
+import { frameRefusal } from '../external-slides/frame-policy'
+import {
+  docswellPlayerUrl,
+  speakerDeckSourceUrl,
+  speakerDeckPlayer,
+} from './external-player'
 import { revealPresentation } from './external-reveal'
 import {
   frameSource,
@@ -164,10 +169,11 @@ function publicResources(
   contentOrigin: string,
   network: DiscoveryNetwork,
   signal: AbortSignal,
+  allowHttp = false,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
-    const url = publicEmbedUrl(raw, publicOrigin, contentOrigin)
+    const url = publicEmbedUrl(raw, publicOrigin, contentOrigin, allowHttp)
     if (!url) throw new RefusedDestination()
     const addresses = await network.addresses(url.hostname)
     signal.throwIfAborted()
@@ -204,6 +210,35 @@ function publicResources(
     }
   }
   return { destination, get }
+}
+
+export async function discoverFrameRefusal(
+  source: string,
+  parent: string,
+  content: string,
+  network: DiscoveryNetwork = internet,
+) {
+  if (speakerDeckSourceUrl(source) || docswellPlayerUrl(source)) return null
+  const signal = AbortSignal.timeout(TIMEOUT_MS)
+  const resources = publicResources(parent, content, network, signal, true)
+  async function inspect() {
+    const { url, response } = await resources.get(
+      source,
+      'text/html, application/xhtml+xml',
+    )
+    await response.body?.cancel()
+    return frameRefusal(response.headers, url, new URL(parent))
+  }
+  try {
+    return await Promise.race([
+      inspect(),
+      new Promise<null>((resolve) =>
+        signal.addEventListener('abort', () => resolve(null), { once: true }),
+      ),
+    ])
+  } catch {
+    return null
+  }
 }
 
 export async function discoverExternalCover(
