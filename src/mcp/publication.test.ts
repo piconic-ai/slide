@@ -1,0 +1,111 @@
+import type { Client } from '@modelcontextprotocol/client'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { decks } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  INVITED_ID,
+  seedDeck,
+  seedDeployment,
+  seedPublic,
+  signIn,
+  testEnv,
+  withInvited,
+  TEST_ORIGIN,
+} from '../publication/test-support'
+import { callTool, connectAgent, mcpClient } from './test-connect'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const database = platform.env.DB
+const db = drizzle(database)
+const env = withInvited(testEnv(platform.env))
+let publisher: Client
+let cookie: string
+
+beforeAll(async () => {
+  await applyMigrations(database)
+  cookie = await signIn(env, 'alice')
+  await signIn(env, 'bob', { id: INVITED_ID })
+  const { tokens } = await connectAgent(
+    env,
+    cookie,
+    'Publisher',
+    'slides:publish',
+  )
+  publisher = await mcpClient(env, tokens.access_token)
+  await seedDeck(database, 'empty')
+  await seedDeck(database, 'deleted')
+  await seedDeck(database, 'other', INVITED_ID)
+  await seedDeployment(database, 'other')
+  await db.update(decks).set({ deleted_at: 10 }).where(eq(decks.id, 'deleted'))
+})
+afterAll(async () => {
+  await publisher?.close()
+  await platform.dispose()
+})
+
+const change = (slide: string, action: 'publish' | 'unpublish') =>
+  callTool(publisher, 'save', { object: 'slide_publication', slide, action })
+
+test.each(['other', 'deleted', 'missing'])(
+  'F47-AC28: Given the URL name %s is unavailable to this author, When the agent requests either publication operation, Then both report the same unknown slide',
+  async (slide) => {
+    for (const action of ['publish', 'unpublish'] as const) {
+      const result = await change(slide, action)
+      expect(result.isError).toBe(true)
+      expect(result.data.error).toBe('unknown_slide')
+    }
+  },
+)
+
+test('F47-AC29: Given a draft without a ready version, When the agent publishes it, Then it remains private and the reason names the missing version', async () => {
+  expect((await change('empty', 'publish')).data.error).toBe('not_publishable')
+  expect(
+    (await server.fetch(new Request(TEST_ORIGIN + '/@alice/empty'), env))
+      .status,
+  ).toBe(404)
+})
+
+test('F47-AC29, F47-AC30: Given a public version and a newer upload, When the agent stops twice and resumes, Then it restores the previously public version', async () => {
+  const original = await seedPublic(database, 'restored', 10, 'Original')
+  await seedDeployment(database, 'restored')
+  for (let i = 0; i < 2; i++)
+    expect((await change('restored', 'unpublish')).data.state).toBe('draft')
+  expect((await change('restored', 'publish')).data.state).toBe('public')
+  const stored = await db
+    .select({ published: decks.public_deployment_id, revision: decks.revision })
+    .from(decks)
+    .where(eq(decks.id, 'restored'))
+    .get()
+  expect(stored).toEqual({ published: original, revision: 2 })
+})
+
+test('F47-AC30: Given a management page open before MCP stops publication, When the page submits its earlier revision, Then it cannot make that version public again', async () => {
+  const deploymentId = await seedPublic(database, 'stale-page', 10, 'Original')
+  expect((await change('stale-page', 'unpublish')).data.state).toBe('draft')
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + '/api/slides/stale-page/publication', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        Origin: TEST_ORIGIN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        action: 'publish',
+        deploymentId,
+        expectedRevision: 0,
+      }),
+    }),
+    env,
+  )
+  expect(response.status).toBe(409)
+  expect(await response.json()).toMatchObject({ code: 'conflict' })
+  expect(
+    (await server.fetch(new Request(TEST_ORIGIN + '/@alice/stale-page'), env))
+      .status,
+  ).toBe(404)
+})
