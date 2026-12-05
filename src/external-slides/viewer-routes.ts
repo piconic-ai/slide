@@ -1,10 +1,14 @@
+import type { Child } from 'hono/jsx'
+import { articleFor } from '../articles/viewer-article-routes'
+import { viewerArticleSection } from '../articles/viewer-article'
 import type { Context } from 'hono'
 import { externalDocumentBody } from '../communities/external-document-page'
 import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
-import { listLinks } from '../links/store'
+import { listViewerLinks } from '../share/viewer-parts-store'
 import { contentBaseOf } from '../preview/config'
 import { ownershipDisputePath } from './notice'
+import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { servicePage } from '../site/service-page'
@@ -20,21 +24,60 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   doc: Document,
   viewer: string | null,
 ) {
+  const canonical = externalSharePath(doc.handle, doc.key)
+  const [head, article] = await Promise.all([
+    externalCoverHead(c.env, doc),
+    articleFor(
+      c,
+      {
+        deckId: doc.id,
+        handle: doc.handle,
+        slug: doc.slug,
+        version: null,
+        seenByAuthor: viewer === doc.owner,
+      },
+      contentBaseOf(c.env),
+    ),
+  ])
+  return externalDocumentPage(c, doc, {
+    head,
+    disputePath:
+      viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
+    article: viewerArticleSection(article, langOf(c)),
+    shareUrl: new URL(canonical, c.env.PUBLIC_ORIGIN).href,
+    languageSwitchUrl: new URL(
+      '/view?to=' + encodeURIComponent(canonical),
+      c.req.url,
+    ),
+  })
+}
+
+export async function externalDocumentPage<E extends { Bindings: Env }>(
+  c: Context<E>,
+  doc: Document,
+  view: {
+    article: Child
+    disputePath?: string
+    previewBand?: Child
+    head?: Awaited<ReturnType<typeof externalCoverHead>>
+    shareUrl?: string
+    languageSwitchUrl?: URL
+  },
+) {
+  const lang = langOf(c)
   const [links, playerUrl] = await Promise.all([
-    listLinks(c.env.DB, doc.id),
-    doc.refusal
-      ? null
-      : documentPlayer({ url: doc.source, playerUrl: null }, c.env),
+    listViewerLinks(c.env.DB, doc.id),
+    doc.visible && !doc.refusal
+      ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
+      : null,
   ])
   const player = playerUrl
     ? { kind: 'external' as const, url: playerUrl }
     : null
-  const lang = langOf(c)
   const body = externalDocumentBody(
     {
       title: doc.title,
-      disputePath:
-        viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
+      disputePath: view.disputePath,
       presenter: '@' + doc.handle,
       source: doc.source,
       refused: !!doc.refusal,
@@ -42,21 +85,23 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       links: links.map((link) => ({
         href: link.href,
         label: link.title ?? link.href,
+        pagePath: link.pagePath,
       })),
       meetings: [],
       posts: [],
+      article: view.article,
+      previewBand: view.previewBand,
+      cover: !doc.visible,
       related: null,
+      shareUrl: view.shareUrl,
     },
     lang,
   )
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
-      languageSwitchUrl: new URL(
-        '/view?to=' +
-          encodeURIComponent(externalSharePath(doc.handle, doc.key)),
-        c.req.url,
-      ),
+      head: view.head,
+      languageSwitchUrl: view.languageSwitchUrl,
     }),
     200,
     {

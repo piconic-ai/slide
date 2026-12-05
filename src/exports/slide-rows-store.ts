@@ -11,14 +11,15 @@ import { slideRowSchema, summarizeSlide, type SlideSummary } from './slide-rows'
 export async function listSlideSummaries(
   database: D1Database,
   ownerUserId: string,
-  window: Readonly<{ limit: number; offset: number }> = {
+  window: Readonly<{ limit: number; offset: number; slug?: string }> = {
     limit: -1,
     offset: 0,
   },
 ): Promise<readonly SlideSummary[]> {
   const rows = await drizzle(database).all(sql`
     SELECT
-      d.slug, d.created_at, d.first_published_at, d.paused_at, d.hidden_at,
+      d.id, d.slug, x.normalized_url AS external_url, x.title AS external_title,
+      x.published_at AS external_published_at, d.created_at, d.first_published_at, d.paused_at, d.hidden_at,
       d.public_deployment_id, d.resume_deployment_id,
       p.id AS pointed_id,
       COALESCE(p.ready_at, p.created_at) AS pointed_ready_at,
@@ -30,6 +31,7 @@ export async function listSlideSummaries(
       n.title AS latest_title,
       EXISTS (SELECT 1 FROM articles a WHERE a.deck_id = d.id) AS has_article
     FROM decks d
+    LEFT JOIN external_slides x ON x.deck_id = d.id
     LEFT JOIN deployments p
       ON p.id = COALESCE(d.public_deployment_id, d.resume_deployment_id)
       AND p.deck_id = d.id
@@ -42,10 +44,24 @@ export async function listSlideSummaries(
     WHERE d.owner_user_id = ${ownerUserId}
       AND d.deleted_at IS NULL
       AND d.slug IS NOT NULL
-    ORDER BY COALESCE(n.ready_at, d.created_at) DESC, d.slug
+      ${window.slug === undefined ? sql`` : sql`AND d.slug = ${window.slug}`}
+    ORDER BY COALESCE(x.published_at, n.ready_at, d.created_at) DESC, d.slug
     LIMIT ${window.limit} OFFSET ${window.offset}
   `)
   return rows.map((row) => summarizeSlide(slideRowSchema.parse(row)))
+}
+
+export async function readExportDeck(
+  database: D1Database,
+  ownerUserId: string,
+  slug: string,
+) {
+  const [deck] = await listSlideSummaries(database, ownerUserId, {
+    slug,
+    limit: 1,
+    offset: 0,
+  })
+  return deck ?? null
 }
 
 /** How many live slides the person has. */

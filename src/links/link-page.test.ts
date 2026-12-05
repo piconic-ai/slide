@@ -931,3 +931,89 @@ test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one authorâ€
   await orm.delete(communityLinks)
   expect((await get(POST_PAGE)).status).toBe(404)
 })
+
+test('F47-AC19: Given hosted and external talks, When readers open the author and matching link pages, Then public talks share the ordering and external cards use the author address', async () => {
+  await seedPublic(db, 'hosted', 100, 'Hosted talk')
+  await seedPublic(db, 'another', 50, 'Another talk', '2')
+  const gathering = 'https://example.org/venue'
+  for (const [slide, cookie] of [
+    ['hosted', owner],
+    ['another', bob],
+  ] as const) {
+    await add(slide, KANAGAWA, '', cookie)
+    await add(slide, gathering, '', cookie)
+  }
+  await seedDeck(db, 'registered')
+  await db
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .bind(
+      'registered',
+      'https://www.slides.example/talk/',
+      'https://slides.example/talk',
+      'External talk',
+      200,
+    )
+    .run()
+  await add('registered', KANAGAWA)
+  await add('registered', gathering)
+  const canonical = 'href="/@owner/slides.example/talk"'
+  for (const path of ['/@owner', KANAGAWA_PAGE, '/link/example.org/venue']) {
+    const body = await flat(path)
+    expect(body).toContain(canonical)
+    expect(body.indexOf(canonical)).toBeLessThan(
+      body.indexOf('href="/@owner/hosted"'),
+    )
+  }
+  expect(await flat('/')).not.toContain(canonical)
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: '2', muted_user_id: OWNER_ID, created_at: 1 })
+  expect(await flat(KANAGAWA_PAGE, { Cookie: bob })).not.toContain(canonical)
+  expect(await flat('/link/example.org/venue', { Cookie: bob })).not.toContain(
+    canonical,
+  )
+  expect(await flat('/@owner', { Cookie: bob })).toContain(canonical)
+  await db
+    .prepare('UPDATE external_slides SET published_at=NULL WHERE deck_id=?')
+    .bind('registered')
+    .run()
+  for (const path of ['/@owner', KANAGAWA_PAGE, '/link/example.org/venue'])
+    expect(await flat(path)).not.toContain(canonical)
+})
+
+test.each(['draft', 'hidden', 'deleted', 'released'] as const)(
+  'F47-AC19: Given a %s external slide, When its profile and its related event are opened, Then neither lists the private registration',
+  async (state) => {
+    await seedDeck(db, 'private-slide')
+    await db
+      .prepare(
+        'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at, released_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .bind(
+        'private-slide',
+        'https://slides.example/private',
+        'https://slides.example/private',
+        'Private registration',
+        state === 'draft' ? null : 10,
+        state === 'released' ? 20 : null,
+      )
+      .run()
+    await add('private-slide', KANAGAWA)
+    if (state === 'hidden')
+      await orm
+        .update(decks)
+        .set({ hidden_at: 20, hidden_by: 'operator', hidden_reason: 'test' })
+        .where(eq(decks.id, 'private-slide'))
+    if (state === 'deleted')
+      await orm
+        .update(decks)
+        .set({ deleted_at: 20 })
+        .where(eq(decks.id, 'private-slide'))
+    expect(await flat('/@owner')).not.toContain(
+      'href="/@owner/slides.example/private"',
+    )
+    expect((await get(KANAGAWA_PAGE)).status).toBe(404)
+  },
+)

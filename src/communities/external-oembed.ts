@@ -192,3 +192,7 @@ export function frameSource(data: unknown, endpoint: string): string | null {
   })
   return src ? (URL.parse(src, endpoint)?.href ?? null) : null
 }
+
+/** Successful lookups last a day, missing covers are retried after ten minutes. */
+export const coverExpiresAt = (now: number, image: string | null) =>
+  now + (image ? 86400 : 600) * 1000

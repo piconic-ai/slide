@@ -17,6 +17,12 @@
 
 書き出しリンクはブラウザーの通常の遷移を使う。成功応答は `Content-Disposition: attachment` で保存される。書き出しを断ったときは案内ページが開き、理由を読んで資料の管理へ戻れる。
 
+## 外部のスライドの書き出し
+
+作者が登録した外部のスライドは、設定の一覧、アカウントの `account.json`、個別の `slide.json` に含める。いずれも登録した題名と公開状態を同じ行から読む。本人の JSON には、下書きでも [外部スライドの正規の共有 URL](f47-author-external-slides.md) を記す。公開前と公開の停止後は `draft` で、その URL を読者が開くと 404 になる。削除後は一覧から外れ、個別の書き出しも 404 になる。
+
+外部のファイルは配信元が持つため、`slide.json` の `versions` は空で、ダウンロードできる版の zip はない。記事と関連リンクは slide に保存した分を書き出す。
+
 ## ファイルの分担
 
 `src/exports/` に置く。作業 G は、集め方(`*-store.ts`)と zip(`zip-*.ts`)をここから使う。
@@ -32,9 +38,9 @@
 | `zip-format.ts`、`crc32.ts` | 純粋 | zip の各記録をバイトにする。CRC-32 を少しずつ足す |
 | `zip-stream.ts` | 純粋(読み方は引数) | 計画した zip を、1 ファイルずつ流す `ReadableStream`(`zipStream`) |
 | `download-headers.ts`、`export-pages.tsx` | 純粋、pages | 応答のヘッダー。断ったときの画面 |
-| `deck-export-store.ts` | store | 1 本のスライドを持ち主の条件つきで読む。版のファイルの一覧。スライドの情報 |
+| `deck-export-store.ts` | store | 版のファイルの一覧を持ち主の条件つきで読む。個別のスライド情報を組み立てる |
 | `account-export-store.ts` | store | アカウントの情報 |
-| `slide-rows-store.ts` | store | 設定の一覧のための行 |
+| `slide-rows-store.ts` | store | 設定の一覧、アカウントの書き出し、個別の書き出しで共用する資料の読み取り |
 | `lease-store.ts`、`lease.ts` | store、純粋 | 1 人につき同時に 1 つの zip(R2 の上のリース) |
 | `zip-source-store.ts` | store | R2 から版のファイルを読む。zip の流れに繋ぐ |
 | `export-routes.ts` | routes | 上の URL |

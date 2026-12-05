@@ -312,6 +312,8 @@ erDiagram
         TEXT frame_refusal "CHECK"
         INTEGER published_at
         INTEGER released_at
+        TEXT cover_image_url
+        INTEGER cover_expires_at
     }
     preview_launches {
         TEXT token_hash PK

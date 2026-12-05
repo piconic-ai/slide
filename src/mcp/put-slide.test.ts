@@ -383,6 +383,11 @@ test('F47-AC2, F47-AC3, F47-AC5, F47-AC8, F47-AC33, F47-AC34: Given upload permi
     files: [{ path: 'index.html', text: page('Uploaded version') }],
   })
   expect(upload.isError).toBe(true)
+  expect(upload.data).toMatchObject({
+    error: 'external_slide',
+    message:
+      'This slide is hosted externally. Update its files on the original site.',
+  })
   const again = await save('https://example.net/slides')
   expect(sourceFetch).toHaveBeenCalledTimes(1)
   expect(again.data).toMatchObject({

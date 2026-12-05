@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { slideRowSchema, summarizeSlide, type SlideRow } from './slide-rows'
 
 const row = (patch: Partial<SlideRow> = {}): SlideRow => ({
+  id: 'talk',
   slug: 'talk',
+  external_url: null,
+  external_title: null,
+  external_published_at: null,
   created_at: 10,
   first_published_at: null,
   paused_at: null,

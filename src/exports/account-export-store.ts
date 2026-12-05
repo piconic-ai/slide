@@ -241,6 +241,7 @@ export async function readAccountInfo(
     agents: connections,
     slides: summaries.map((slide) => ({
       urlName: slide.slug,
+      externalUrl: slide.externalUrl,
       title: slide.title,
       publication: slide.publication,
       hiddenByOperator: slide.hiddenByOperator,

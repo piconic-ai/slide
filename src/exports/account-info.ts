@@ -1,4 +1,5 @@
 // The account file (D-34). Pure: facts in, the JSON value out.
+import { exportShareUrl } from './slide-rows'
 import type { Publication } from '../publication/state'
 import { sharePath } from '../share/path'
 import type { DeckSlug } from '../decks/deck-id'
@@ -10,6 +11,7 @@ export const ACCOUNT_INFO_SCHEMA_VERSION = 1
 type Since = Readonly<{ handle: string; at: number }>
 
 export type AccountSlide = Readonly<{
+  externalUrl: string | null
   urlName: string
   title: string | null
   publication: Publication['kind']
@@ -127,7 +129,12 @@ export function accountInfo(input: AccountInfoInput) {
       createdAt: iso(slide.createdAt),
       firstPublishedAt:
         slide.firstPublishedAt === null ? null : iso(slide.firstPublishedAt),
-      shareUrl: share(input.account.handle, slide.urlName as DeckSlug),
+      shareUrl: exportShareUrl(
+        input.origin,
+        input.account.handle,
+        slide.urlName,
+        slide.externalUrl,
+      ),
       // Slides of other people are only their URLs (D-34).
       cites: slide.cites.map((cite) =>
         share(cite.handle, cite.slug, cite.page === 0 ? undefined : cite.page),

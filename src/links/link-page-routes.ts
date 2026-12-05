@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
-import { sharePath } from '../share/path'
+import { listedSlidePath } from '../share/listed-source'
 import { readViews } from '../communities/event-communities-store'
 import type { MeetingTalk } from '../communities/external-talk-store'
 import { communityCoverOf, communityHref } from '../communities/community'
@@ -108,12 +108,12 @@ async function shownPage(
     viewer,
   )
   const talks = new Map<string, LinkPageView['talks'][number]>(
-    read.talks.map((talk) => [sharePath(talk.handle, talk.slug), talk]),
+    read.talks.map((talk) => [listedSlidePath(talk), talk]),
   )
   for (const talk of externalTalks) {
     const deck = talk.linkedDeckId && byId.get(talk.linkedDeckId)
     if (!deck) continue
-    const path = sharePath(deck.handle, deck.slug)
+    const path = listedSlidePath(deck)
     const removeLink = managed.has(talk.communityId)
       ? { communityId: talk.communityId, id: talk.id }
       : undefined

@@ -475,3 +475,36 @@ test('F03-AC210: related posts have an official frame and preserve their origina
   expect(body.match(/data-viewer-post="20"/g)).toHaveLength(1)
   expect(body).toContain('href="' + href + '"')
 })
+
+test('F45-AC18, F47-AC19: Given an external author slide with two links, When a second author shares one, Then only that link leads to a gathering page', async () => {
+  await seedDeck(db, 'talk')
+  await db
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, frame_refusal, published_at, cover_expires_at) VALUES (?,?,?,?,?,?,?)',
+    )
+    .bind(
+      'talk',
+      'https://slides.example/one',
+      'https://slides.example/one',
+      'One',
+      'x-frame-options',
+      1,
+      Date.now() + 60000,
+    )
+    .run()
+  await seedPublic(db, 'reply', 200, 'Reply', '2')
+  await add({ kind: 'article', url: 'https://notes.example/alone' })
+  await add({ kind: 'article', url: 'https://notes.example/common' })
+  const readExternal = () => text(get('/@owner/slides.example/one'))
+  const pageLink = 'class="related-link-page" href="/link/notes.example/common"'
+  expect(await readExternal()).not.toContain(pageLink)
+  await add(
+    { kind: 'article', url: 'https://notes.example/common' },
+    other,
+    'reply',
+  )
+  const page = await readExternal()
+  expect(page).toContain(pageLink)
+  expect(page).not.toContain('href="/link/notes.example/alone"')
+  expect((await get('/link/notes.example/common')).status).toBe(200)
+})

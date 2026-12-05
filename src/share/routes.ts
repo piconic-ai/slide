@@ -10,19 +10,7 @@ import { movedPath } from '../handles/moved'
 import { resolveHandle } from '../handles/store'
 import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
-import {
-  embeddedPages,
-  parseArticle,
-  renderArticle,
-} from '../articles/markdown'
-import {
-  keepPublicFragment,
-  publicFragmentKey,
-  readPublicFragment,
-} from '../articles/public-fragments'
-import { readArticle } from '../articles/store'
-import { resolveEmbeds } from '../articles/embed-store'
-import type { ViewerArticle } from '../articles/viewer-article'
+import { articleFor } from '../articles/viewer-article-routes'
 import {
   countPairs,
   listPairs,
@@ -66,7 +54,7 @@ import {
 import {
   countPublicDecks,
   findVisibleAuthor,
-  listPublicDecks,
+  listProfileDecks,
   readHandleOwner,
   readSharedDeployment,
 } from './store'
@@ -89,7 +77,6 @@ import { readSuspension } from '../publication/suspension-store'
 import { alternateLinks, LANG_PARAM, langOfTag } from '../site/i18n'
 import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
-import type { DeckSlug } from '../decks/deck-id'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 
@@ -274,10 +261,7 @@ async function showProfile<E extends { Bindings: Env }>(
     await Promise.all([
       readProfile(database, author.userId),
       countPublicDecks(database, path.handle),
-      listPublicDecks(database, {
-        handle: path.handle,
-        limit: PROFILE_DECKS_SHOWN,
-      }),
+      listProfileDecks(database, path.handle, PROFILE_DECKS_SHOWN),
       profileReader(database, viewer, active, author.userId),
       countProfileFollows(database, people),
       path.kind === 'people'
@@ -386,49 +370,6 @@ const authorShown = (profile: StoredProfile | null) => ({
 })
 
 const now = () => Math.floor(Date.now() / 1000)
-
-/**
- * The article under the slides, as this reader may see it: a published one by
- * anyone who sees the slides, a draft by its author alone. The slides are
- * public or the reader is their author, since the viewer answers nothing
- * else. Its HTML is made here, from the text, by the one renderer.
- */
-async function articleFor<E extends { Bindings: Env }>(
-  c: Context<E>,
-  deck: Readonly<{
-    deckId: string
-    handle: Handle
-    slug: DeckSlug
-    version: Readonly<{
-      id: string
-      coverPath: string | null
-    }>
-    seenByAuthor: boolean
-  }>,
-  base: URL,
-): Promise<ViewerArticle | null> {
-  const stored = await readArticle(c.env.DB, deck.deckId)
-  if (!stored || (stored.status === 'draft' && !deck.seenByAuthor)) return null
-  const origin = c.env.PUBLIC_ORIGIN
-  const lang = langOf(c)
-  const key = deck.seenByAuthor
-    ? null
-    : publicFragmentKey(origin, deck.version.id, stored.revision, lang)
-  const cached = key === null ? undefined : readPublicFragment(key, stored.body)
-  if (cached !== undefined) return { html: cached, status: stored.status }
-  // A missing embedded deck can become public without changing this article.
-  const parsed = parseArticle(stored.body)
-  const pages = embeddedPages(parsed, origin)
-  const embeds = await resolveEmbeds(c.env.DB, {
-    pages,
-    own: { handle: deck.handle, slug: deck.slug, version: deck.version },
-    contentBase: base,
-  })
-  const html = renderArticle(parsed, { origin, embeds, lang })
-  if (key !== null && pages.length === 0)
-    keepPublicFragment(key, stored.body, html)
-  return { html, status: stored.status }
-}
 
 type DeckPath = Extract<SharePath, { kind: 'deck' | 'page' }>
 
