@@ -14,6 +14,7 @@ import {
   reportTitle,
 } from './pages'
 import { parseReport } from './report'
+import { authorshipForms } from './authorship-routes'
 import { externalReportForms } from './external-routes'
 import { saveReport } from './store'
 
@@ -24,6 +25,7 @@ reportForms.use('*', async (c, next) => {
   await next()
 })
 reportForms.route('/', externalReportForms)
+reportForms.route('/', authorshipForms)
 
 const targetOf = (input: unknown) => {
   if (typeof input !== 'string') return null

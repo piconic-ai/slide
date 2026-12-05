@@ -52,7 +52,12 @@ export const DOMAINS = [
     id: 'moderation',
     title: '通報と運営',
     summary: '通報と、アカウントの停止。',
-    tables: ['reports', 'external_talk_reports', 'suspensions'],
+    tables: [
+      'reports',
+      'external_talk_reports',
+      'authorship_disputes',
+      'suspensions',
+    ],
   },
   {
     id: 'social',

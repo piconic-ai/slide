@@ -7,6 +7,7 @@ import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { listViewerLinks } from '../share/viewer-parts-store'
 import { contentBaseOf } from '../preview/config'
+import { ownershipDisputePath } from './notice'
 import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
@@ -40,6 +41,8 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   ])
   return externalDocumentPage(c, doc, {
     head,
+    disputePath:
+      viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
     article: viewerArticleSection(article, langOf(c)),
     shareUrl: new URL(canonical, c.env.PUBLIC_ORIGIN).href,
     languageSwitchUrl: new URL(
@@ -54,6 +57,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   doc: Document,
   view: {
     article: Child
+    disputePath?: string
     previewBand?: Child
     head?: Awaited<ReturnType<typeof externalCoverHead>>
     shareUrl?: string
@@ -73,6 +77,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   const body = externalDocumentBody(
     {
       title: doc.title,
+      disputePath: view.disputePath,
       presenter: '@' + doc.handle,
       source: doc.source,
       refused: !!doc.refusal,
