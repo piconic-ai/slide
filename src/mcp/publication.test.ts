@@ -155,14 +155,12 @@ test('F47-AC31: Given the owner revoked publication permission in settings, When
 })
 
 test('F47-AC31: Given a suspended author with an active publication grant, When the agent asks for either operation, Then eligibility prevents the change', async () => {
-  await db
-    .insert(suspensions)
-    .values({
-      user_id: OWNER_ID,
-      reason: 'phishing',
-      suspended_at: 1,
-      suspended_by: 'operator',
-    })
+  await db.insert(suspensions).values({
+    user_id: OWNER_ID,
+    reason: 'phishing',
+    suspended_at: 1,
+    suspended_by: 'operator',
+  })
   try {
     for (const action of ['publish', 'unpublish'] as const)
       expect((await change('empty', action)).data.error).toBe('not_allowed')
