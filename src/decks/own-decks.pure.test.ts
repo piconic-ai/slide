@@ -11,6 +11,9 @@ const row = (changes: Partial<OwnDeckRow> = {}): OwnDeckRow => ({
   shown_title: null,
   shown_cover_path: null,
   newest_ready_at: null,
+  external_url: null,
+  external_title: null,
+  external_published_at: null,
   ...changes,
 })
 

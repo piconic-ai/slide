@@ -40,7 +40,11 @@ import {
   slugBase,
   type SlideName,
 } from '../decks/slug-name'
-import { readDeckOwner, readOwnerSlugs, resolveDeck } from '../decks/store'
+import {
+  readHostedDeckOwner,
+  readOwnerSlugs,
+  resolveDeck,
+} from '../decks/store'
 import { uploadResourcePolicy } from './content-policy'
 import {
   inventoryRejection,
@@ -224,7 +228,7 @@ async function uploadingOwner(
   c: UploadScope,
   deckId: string,
 ): Promise<string | null> {
-  const deck = await readDeckOwner(c.env.DB, deckId)
+  const deck = await readHostedDeckOwner(c.env.DB, deckId)
   return deck !== null &&
     !deck.deleted &&
     (await isActiveAuthor(c, deck.ownerUserId))
@@ -542,7 +546,7 @@ async function slideOfAttempt(
   ownerUserId: string,
 ): Promise<UploadDeck | null> {
   if (!existing.deck_id) return null
-  const deck = await readDeckOwner(c.env.DB, existing.deck_id)
+  const deck = await readHostedDeckOwner(c.env.DB, existing.deck_id)
   return deck && (await uploadingOwner(c, existing.deck_id)) === ownerUserId
     ? { id: deckIdSchema.parse(existing.deck_id), slug: deck.slug }
     : null

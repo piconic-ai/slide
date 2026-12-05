@@ -20,11 +20,15 @@ export async function listOwnDecks(
       d.public_deployment_id,
       d.paused_at,
       d.hidden_at,
+      e.title AS external_title,
+      e.normalized_url AS external_url,
+      e.published_at AS external_published_at,
       shown.id AS shown_id,
       shown.title AS shown_title,
       shown.cover_path AS shown_cover_path,
       newest.ready_at AS newest_ready_at
     FROM decks d
+    LEFT JOIN external_slides e ON e.deck_id = d.id
     LEFT JOIN deployments newest ON newest.id = (
       SELECT id FROM deployments
       WHERE deck_id = d.id AND state = 'ready'
@@ -37,7 +41,7 @@ export async function listOwnDecks(
       AND d.deleted_at IS NULL
       AND d.slug IS NOT NULL
       AND (${slug ?? null} IS NULL OR d.slug = ${slug ?? null})
-    ORDER BY coalesce(newest.ready_at, d.created_at) DESC, d.slug
+    ORDER BY coalesce(newest.ready_at, e.published_at, d.created_at) DESC, d.slug
   `)
   return rows.map((row) => toOwnDeck(ownDeckRowSchema.parse(row)))
 }

@@ -1,10 +1,15 @@
 /** @jsxImportSource hono/jsx */
+import {
+  ownershipDisputePath,
+  registrationWords,
+  type RegistrationNotice,
+} from '../external-slides/notice'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
 import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
-import { ownDeckName, type OwnDeck } from './own-decks'
+import { ownDeckName, ownDeckSharePath, type OwnDeck } from './own-decks'
 
 const text = messages({
   ja: {
@@ -57,7 +62,9 @@ export const visibilityChip = (isPublic: boolean, lang: Lang) =>
  * page.
  */
 export const deckViewHref = (deck: OwnDeck, handle: string | null) =>
-  handle !== null ? `/@${handle}/${deck.slug}` : `/my/slides/${deck.slug}`
+  handle === null || ('external' in deck && !deck.isPublic)
+    ? `/my/slides/${deck.slug}`
+    : ownDeckSharePath(handle, deck)
 
 const deckRow = (
   deck: OwnDeck,
@@ -117,12 +124,21 @@ export function deckListBody(
   lang: Lang,
   contentBase: URL | null,
   handle: string | null,
+  registration?: RegistrationNotice,
 ) {
   const t = text[lang]
   return (
     <>
       <h1>{t.title}</h1>
       {deckListDropFrame(lang)}
+      {registration && (
+        <p role="alert">
+          {registrationWords[lang][registration]}{' '}
+          {registration === 'claimed' && (
+            <a href={ownershipDisputePath}>{registrationWords[lang].dispute}</a>
+          )}
+        </p>
+      )}
       {decks.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>
           {decks.map((deck) => deckRow(deck, lang, contentBase, handle))}

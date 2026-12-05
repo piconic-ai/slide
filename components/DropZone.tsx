@@ -1,6 +1,7 @@
 'use client'
 
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
+import { ExternalSlideForm } from './ExternalSlideForm'
 import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
@@ -26,6 +27,14 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
     replace: 'drop-zone drop-zone-low',
   }
   return classes[placement]
+}
+
+function canRegisterSource(
+  placement: DropZoneProps['placement'],
+  member: boolean,
+  state: DropView['kind'],
+) {
+  return state === 'idle' && (placement !== 'home' || member)
 }
 
 /** The label, live announcement, and next action belong to this frame's current file. */
@@ -224,6 +233,12 @@ export function DropZone(props: DropZoneProps) {
         hidden
         onChange={select}
       />
+      {!props.slug && (
+        <ExternalSlideForm
+          lang={props.lang}
+          hidden={!canRegisterSource(props.placement, member(), view().kind)}
+        />
+      )}
       <div className="drop-picked" hidden={!picked()}>
         <p className="drop-file">{fileLabel()}</p>
         <a

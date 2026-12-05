@@ -29,6 +29,7 @@ import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
 import { communityRole } from '../communities/role-store'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
+import { saveExternalSlide } from './external-slide-api'
 import { changeSlidePublication } from './publication-api'
 import { mayAct } from './may-act-store'
 import { prepareTextFiles, type TextFile } from './files'
@@ -318,6 +319,8 @@ async function saveObject(
 ): Promise<ToolResult> {
   switch (args.object) {
     case 'slide':
+      if ('url' in args)
+        return saveExternalSlide(session.env, session.ownerUserId, args.url)
       return 'slide' in args
         ? replaceSlide(session, args.slide, args.files)
         : putSlide(session, args.title, args.files)

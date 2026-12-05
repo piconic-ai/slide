@@ -1,7 +1,12 @@
 import { SERVICE_NAME } from '../site/service'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { deckSlugSchema } from '../decks/deck-id'
-import { ownDeckName, type OwnDeck } from '../decks/own-decks'
+import {
+  ownDeckName,
+  ownDeckSharePath,
+  type OwnDeck,
+  type ShareableDeck,
+} from '../decks/own-decks'
 import { MAX_LINKS, MAX_TITLE_LENGTH } from '../links/link'
 import type { Handle } from '../share/handle'
 import { ownerViewerPath } from '../share/path'
@@ -33,7 +38,7 @@ export const TOOL_DESCRIPTIONS = {
     'For account, write the account object to account.json privately and use its slides for the export. For slide_files, each secret download URL lasts one hour. File contents never come back in the answer. GET the URL without Authorization, store the bytes below the slide and version folder (reject absolute paths or “..”), and verify sha256. Pass nextCursor as cursor until null. Request fresh URLs on expiry and report any unavailable version.',
   ].join(' '),
   save: [
-    'Create or update one resource. For slide, send up to 1 MB of text files. Set create to true for a new slide or pass slide for a new version of that slide. For images, binary files or larger uploads, use slide_upload with the file inventory, PUT each file using the returned headers, then save slide_upload with uploadId and credential. Starting an upload replaces an idle unfinished upload and can return upload_busy while receiving a file. To publish a slide or return it to draft, save slide_publication with slide and action publish or unpublish.',
+    'Create or update one resource. For an external slide, pass create: true and its original url to register a draft. For hosted slides, send up to 1 MB of text files. Set create to true for a new slide or pass slide for a new version of that slide. For images, binary files or larger uploads, use slide_upload with the file inventory, PUT each file using the returned headers, then save slide_upload with uploadId and credential. Starting an upload replaces an idle unfinished upload and can return upload_busy while receiving a file. To publish a slide or return it to draft, save slide_publication with slide and action publish or unpublish.',
     `This tool cannot publish articles. For article, read it first with get, then send the whole Markdown body (up to ${MAX_ARTICLE_CHARS.toLocaleString('en-US')} characters) and its revision. Omit revision only for a new article. On revision_mismatch read again. Edits to a published article go to its working draft. To embed a slide page, put its share URL with the page number alone on a line.`,
     `For related_link, send an https: URL. Optional kind is video, article, event or other; if omitted the service reads it from the address (event pages on connpass, Doorkeeper and Luma). A public slide is listed on the page of links of that event (/link/ followed by the event’s address without https://). A slide holds up to ${MAX_LINKS} links. Optional title allows ${MAX_TITLE_LENGTH} characters. The service never reads the linked page and returns titleSource (given or none).`,
     'For external_talk_listing, adding a slideUrl and title lists it publicly. On alreadyListed: true, keep the existing listing and continue with the next slide. To edit, get its listingId, then pass gatheringUrl, listingId and changes. Only supplied fields change. For changes.slideUrl also pass the exact listed URL as expectedSlideUrl; a new source drops the old player. Use announcementUrl only for the presenter’s own announcement and null only to clear that link.',
@@ -112,13 +117,13 @@ export type SlideLinks = Readonly<{
 export function slideLinks(
   origin: string,
   handle: string | null,
-  deck: Pick<OwnDeck, 'slug' | 'isPublic'>,
+  deck: ShareableDeck,
 ): SlideLinks {
   return {
     manageUrl: new URL(`/my/slides/${deck.slug}`, origin).href,
     shareUrl:
       deck.isPublic && handle !== null
-        ? new URL(`/@${handle}/${deck.slug}`, origin).href
+        ? new URL(ownDeckSharePath(handle, deck), origin).href
         : null,
   }
 }

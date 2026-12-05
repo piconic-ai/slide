@@ -61,6 +61,7 @@ test('Given links to export, When settings are drawn, Then the place sits under 
 const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
   slug: 'talk' as DeckSlug,
   handle: 'owner' as Handle,
+  source: 'hosted',
   name: 'Talk',
   shareUrl: null,
   urlName: { renamable: true, notice: null },

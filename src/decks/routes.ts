@@ -1,3 +1,6 @@
+import { registerSource } from '../external-slides/registration-api'
+import { registrationNotice } from '../external-slides/notice'
+import { readSuspension } from '../publication/suspension-store'
 import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
 import { bodyLength } from '../articles/article'
@@ -10,7 +13,7 @@ import { HISTORY_PAGE_SIZE, listDeckHistory } from './history-store'
 import { markDeckDeleted } from './deletion-store'
 import { deckListBody, deckListTitle } from './deck-list-page'
 import { deckPageBody, deckPageTitle, deletionMismatchBody } from './deck-page'
-import { ownDeckName } from './own-decks'
+import { ownDeckName, ownDeckSharePath } from './own-decks'
 import { listOwnDecks } from './own-decks-store'
 import {
   accountTitles,
@@ -74,6 +77,7 @@ deckForms.get('/', async (c) => {
       401,
     )
   const contentBase = contentBaseOf(c.env)
+  const notice = registrationNotice.safeParse(c.req.query('registration'))
   const [decks, handle] = await Promise.all([
     listOwnDecks(c.env.DB, owner.userId),
     readHandle(c.env.DB, owner.userId),
@@ -81,7 +85,13 @@ deckForms.get('/', async (c) => {
   return privatePage(
     c,
     deckListTitle(lang),
-    deckListBody(decks, lang, contentBase, handle),
+    deckListBody(
+      decks,
+      lang,
+      contentBase,
+      handle,
+      notice.success ? notice.data : undefined,
+    ),
     200,
     'wide',
     withStyleAttributes(homePagePolicy(contentBase)),
@@ -93,6 +103,21 @@ deckForms.get('/', async (c) => {
  * them on the list. Old links land there.
  */
 deckForms.get('/new', (c) => c.redirect('/my/slides', 303))
+
+deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
+  const owner = c.get('owner').userId
+  if (await readSuspension(c.env.DB, owner))
+    return c.redirect('/my/slides?registration=not_allowed', 303)
+  const form = await c.req.parseBody()
+  const result = await registerSource(
+    c.env,
+    owner,
+    typeof form.url === 'string' ? form.url : '',
+  )
+  if (result.kind === 'created' || result.kind === 'existing')
+    return c.redirect('/my/slides/' + result.slug, 303)
+  return c.redirect('/my/slides?registration=' + result.kind, 303)
+})
 
 deckForms.get('/:deck', async (c) => {
   const owner = await currentOwner(c)
@@ -148,9 +173,15 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
+        source: summary && 'external' in summary ? 'external' : 'hosted',
         handle,
         shareUrl: handle
-          ? new URL(sharePath(handle, deck.slug), c.env.PUBLIC_ORIGIN).href
+          ? new URL(
+              summary
+                ? ownDeckSharePath(handle, summary)
+                : sharePath(handle, deck.slug),
+              c.env.PUBLIC_ORIGIN,
+            ).href
           : null,
         urlName: { renamable, notice: parseSlugNotice(c.req.query('slug')) },
         links: { list: links, notice: parseLinkRefusal(c.req.query('links')) },

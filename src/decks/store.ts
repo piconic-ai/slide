@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decks } from '../db/schema'
+import { decks, externalSlides } from '../db/schema'
 import {
   deckIdSchema,
   deckSlugSchema,
@@ -27,7 +27,7 @@ export async function listDeckSlugs(
  * request. `deleted` is set while the deck waits to be purged. Null when
  * there is no such deck.
  */
-export async function readDeckOwner(
+export async function readHostedDeckOwner(
   database: D1Database,
   deckId: string,
 ): Promise<Readonly<{
@@ -42,7 +42,8 @@ export async function readDeckOwner(
       deletedAt: decks.deleted_at,
     })
     .from(decks)
-    .where(eq(decks.id, deckId))
+    .leftJoin(externalSlides, eq(externalSlides.deck_id, decks.id))
+    .where(and(eq(decks.id, deckId), isNull(externalSlides.deck_id)))
     .get()
   return row
     ? {

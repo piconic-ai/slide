@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page } from 'playwright'
+import type { Browser, BrowserContext, Page, Route } from 'playwright'
 import { expect } from 'vitest'
 import server from '../app/routes'
 import { landingOf } from '../auth/landing'
@@ -20,6 +20,33 @@ const signInQuery = (url: URL): [string | undefined, string | undefined] => [
   url.searchParams.get('drop') ?? undefined,
 ]
 
+// Playwright skips route interception after a fulfilled redirect. A refresh
+// sends the browser back through the same local Worker for the next page.
+async function fulfillWorkerResponse(
+  route: Route,
+  response: Response,
+  followNavigation: boolean,
+) {
+  const location = response.headers.get('Location')
+  if (
+    followNavigation &&
+    route.request().isNavigationRequest() &&
+    response.status === 303 &&
+    location
+  )
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      headers: { Refresh: '0; url=' + location },
+      body: '',
+    })
+  await route.fulfill({
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: Buffer.from(await response.arrayBuffer()),
+  })
+}
+
 /**
  * A page of the service with its requests answered by the Worker, for tests
  * of the drop zone. The session cookie is HttpOnly and host-bound, so it is
@@ -36,6 +63,7 @@ export async function openPage(
     lang?: string
     hold?: (method: string, path: string) => Promise<void> | void
     context?: BrowserContext
+    followNavigation?: boolean
     controlTime?: boolean
     /**
      * Stands in for the login page: when the page goes to sign in, this gives the
@@ -107,11 +135,11 @@ export async function openPage(
     )
     if (url.pathname.startsWith('/api/') || response.status >= 400)
       exchanges.push({ method, path: url.pathname, status: response.status })
-    await route.fulfill({
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: Buffer.from(await response.arrayBuffer()),
-    })
+    await fulfillWorkerResponse(
+      route,
+      response,
+      options.followNavigation === true,
+    )
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
   return { page, exchanges, errors }
