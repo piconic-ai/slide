@@ -1102,7 +1102,7 @@ test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same docu
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC14, F47-AC23: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1127,6 +1127,14 @@ test('F47-AC9, F47-AC10, F47-AC14: Given a Docswell URL, When the author registe
       ).toBe('https://www.docswell.com/slide/ABC123/embed')
       expect(await reader.page.locator('.viewer-author').textContent()).toBe(
         '@alice',
+      )
+      await reader.page.getByLabel('その他の操作').click()
+      const contest = reader.page.getByRole('link', {
+        name: 'この資料の作者として異議を申し立てる',
+      })
+      expect(await contest.isVisible()).toBe(true)
+      expect(await contest.getAttribute('href')).toMatch(
+        /^\/reports\/authorship\//,
       )
       await stop.click()
       await publish.waitFor()
