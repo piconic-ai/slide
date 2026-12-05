@@ -390,3 +390,28 @@ test.each(['slides:upload', 'slides:export'])(
     }
   },
 )
+
+test('F47-AC29: Given an operator-hidden draft without a ready version, When the owner asks to publish, Then the agent reports the operator hold', async () => {
+  await seedDeck(database, 'hidden-draft')
+  await db
+    .update(decks)
+    .set({ hidden_at: 10, hidden_by: 'operator', hidden_reason: 'Held' })
+    .where(eq(decks.id, 'hidden-draft'))
+  const { tokens } = await connectAgent(
+    env,
+    alice,
+    'Publisher',
+    'slides:publish',
+  )
+  const publisher = await mcpClient(env, tokens.access_token)
+  try {
+    const result = await callTool(publisher, 'save', {
+      object: 'slide_publication',
+      slide: 'hidden-draft',
+      action: 'publish',
+    })
+    expect(result.data.error).toBe('hidden')
+  } finally {
+    await publisher.close()
+  }
+})

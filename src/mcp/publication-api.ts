@@ -2,6 +2,8 @@ import { resolveDeck } from '../decks/store'
 import { applyAuthorCommand } from '../publication/author'
 import type { Publication } from '../publication/state'
 import { readLatestReady, readPublication } from '../publication/store'
+import { readTakedown } from '../publication/takedown-store'
+import { blockedByTakedown } from '../publication/takedown'
 import type { AuthorCommand } from '../publication/transitions'
 import { readHandle } from '../share/store'
 import { refusalResult, slideLinks, toolError, toolResult } from './tools'
@@ -39,7 +41,14 @@ export async function changeSlidePublication(
     action === 'publish'
       ? await publishCommand(env.DB, deck.id, current.publication)
       : ({ kind: 'pause' } as const)
-  if (!command) return refusalResult('not_publishable', refusal.not_publishable)
+  if (!command) {
+    const takedown = await readTakedown(env.DB, deck.id)
+    const reason =
+      takedown !== 'missing' && blockedByTakedown(takedown)
+        ? 'hidden'
+        : 'not_publishable'
+    return refusalResult(reason, refusal[reason])
+  }
   const result = await applyAuthorCommand(env.DB, {
     deckId: deck.id,
     ownerUserId,
