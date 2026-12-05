@@ -11,6 +11,7 @@ type DocumentView = {
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  disputePath?: string
   refused?: boolean
   links?: readonly { href: string; label: string }[]
   meetings: readonly { href: string; label: string }[]
@@ -71,6 +72,20 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
+          {view.disputePath && (
+            <details data-menu="">
+              <summary
+                aria-label={lang === 'ja' ? 'その他の操作' : 'More actions'}
+              >
+                ⋯
+              </summary>
+              <a href={view.disputePath}>
+                {lang === 'ja'
+                  ? 'この資料の作者として異議を申し立てる'
+                  : 'Dispute authorship of this document'}
+              </a>
+            </details>
+          )}
         </div>
         <aside class="viewer-side">
           {view.presenter && <p class="viewer-author">{view.presenter}</p>}

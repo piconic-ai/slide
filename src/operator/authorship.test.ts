@@ -26,7 +26,7 @@ const env = {
   OPERATOR_ORIGIN,
   ACCESS_TEAM_DOMAIN: TEAM,
   ACCESS_AUD: AUDIENCE,
-}
+} as unknown as Env
 const db = drizzle(env.DB)
 const source = 'https://talks.example/keynote'
 let originalId: string

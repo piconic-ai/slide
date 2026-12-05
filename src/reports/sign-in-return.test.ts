@@ -65,7 +65,11 @@ async function signInFrom(to: string): Promise<string | null> {
   return location && new URL(location, TEST_ORIGIN).pathname
 }
 
-test.each(['/@owner/talk', '/@owner/talk/3'])(
+test.each([
+  '/@owner/talk',
+  '/@owner/talk/3',
+  '/reports/authorship/external-example',
+])(
   'F17-AC18: Given sign-in started from the slide %s, When the sign-in completes, Then the reader is back on that slide',
   async (slide) => {
     expect(await signInFrom(slide)).toBe(slide)

@@ -1057,7 +1057,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
   }
 })
 
-test('F47-AC4: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
+test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
   const original = 'https://speakerdeck.com/example/claimed'
   const first = await server.fetch(
     new Request(TEST_ORIGIN + '/my/slides/register-external', {
@@ -1086,7 +1086,16 @@ test('F47-AC4: Given another author registered the same document, When the autho
       name: 'この資料の作者として異議を申し立てる',
     })
     expect(await dispute.isVisible()).toBe(true)
-    expect(await dispute.getAttribute('href')).toBeTruthy()
+    await dispute.click()
+    await page.getByRole('button', { name: '異議を申し立てる' }).click()
+    const code = page.locator('main code')
+    await code.waitFor()
+    expect(await code.textContent()).toMatch(/^slide-[0-9a-f-]{36}$/)
+    expect(
+      await page
+        .getByText('申し立てを受け付けました。', { exact: false })
+        .isVisible(),
+    ).toBe(true)
     expect(await db.$count(decks)).toBe(1)
   } finally {
     await page.context().close()

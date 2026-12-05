@@ -429,7 +429,11 @@ test('F47-AC4: Given another author registered a URL, When an agent submits an e
     })
     expect(duplicate.isError).toBe(true)
     expect(duplicate.data.error).toBe('claimed')
-    expect(duplicate.data.message).toContain(TEST_ORIGIN + '/contact')
+    expect(duplicate.data.message).toContain(
+      TEST_ORIGIN +
+        '/reports/authorship/' +
+        String(first.data.slide).slice('external-'.length),
+    )
     expect(await decksOf(INVITED_ID)).toEqual(before)
   } finally {
     await second.close()

@@ -4,6 +4,7 @@ import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { listLinks } from '../links/store'
 import { contentBaseOf } from '../preview/config'
+import { ownershipDisputePath } from './notice'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { servicePage } from '../site/service-page'
@@ -31,6 +32,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   const body = externalDocumentBody(
     {
       title: doc.title,
+      disputePath: ownershipDisputePath(doc.id),
       presenter: '@' + doc.handle,
       source: doc.source,
       refused: !!doc.refusal,
