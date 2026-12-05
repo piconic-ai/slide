@@ -960,7 +960,7 @@ test('F47-AC16: Given an external slide with a source link, When the author remo
   const response = await server.fetch(new Request(TEST_ORIGIN + path), {
     ...env,
     CONTENT_ORIGIN: 'https://content.example',
-  })
+  } as unknown as Env)
   expect(response.status).toBe(200)
   const html = await response.text()
   expect(html).toContain('href="' + source + '"')

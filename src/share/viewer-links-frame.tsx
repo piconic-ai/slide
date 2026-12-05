@@ -1,10 +1,3 @@
-export const viewerLinkPage = (path: string | undefined, lang: Lang) =>
-  path && (
-    <a class="related-link-page" href={path}>
-      {text[lang].page}
-    </a>
-  )
-
 /** @jsxImportSource hono/jsx */
 import { xPostFrame } from './x-post-page'
 import { linkLabelOf, siteNameOf } from '../links/link'
@@ -16,6 +9,13 @@ const text = messages({
   ja: { heading: '関連リンク', page: 'このリンクを添えたスライド' },
   en: { heading: 'Related links', page: 'Slides with this link' },
 })
+
+export const viewerLinkPage = (path: string | undefined, lang: Lang) =>
+  path && (
+    <a class="related-link-page" href={path}>
+      {text[lang].page}
+    </a>
+  )
 
 /**
  * Where the viewer shows a deck's related links (video, article, other),
