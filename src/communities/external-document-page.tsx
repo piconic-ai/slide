@@ -50,6 +50,22 @@ const fallbackText = {
   },
 }
 
+function disputeMenu(path: string | undefined, lang: Lang) {
+  if (!path) return null
+  return (
+    <details data-menu="">
+      <summary aria-label={lang === 'ja' ? 'その他の操作' : 'More actions'}>
+        ⋯
+      </summary>
+      <a href={path}>
+        {lang === 'ja'
+          ? 'この資料の作者として異議を申し立てる'
+          : 'Dispute authorship of this document'}
+      </a>
+    </details>
+  )
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
@@ -91,20 +107,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                 embedCode={null}
                 lang={lang}
               />
-              {view.disputePath && (
-                <details data-menu="">
-                  <summary
-                    aria-label={lang === 'ja' ? 'その他の操作' : 'More actions'}
-                  >
-                    ⋯
-                  </summary>
-                  <a href={view.disputePath}>
-                    {lang === 'ja'
-                      ? 'この資料の作者として異議を申し立てる'
-                      : 'Dispute authorship of this document'}
-                  </a>
-                </details>
-              )}
+              {disputeMenu(view.disputePath, lang)}
             </div>
           )}
         </div>
