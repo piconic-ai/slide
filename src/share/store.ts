@@ -1,5 +1,6 @@
 import { listedSourceSchema } from './listed-source'
 import {
+  listedDeckVisibleTo,
   readyListedVersion,
   publishedExternalSource,
   listedAt,
@@ -265,7 +266,10 @@ export async function listProfileDecks(
       externalUrl: externalSlides.normalized_url,
     })
     .from(accounts)
-    .innerJoin(decks, and(eq(decks.owner_user_id, accounts.user_id), notHidden))
+    .innerJoin(
+      decks,
+      and(eq(decks.owner_user_id, accounts.user_id), listedDeckVisibleTo(null)),
+    )
     .leftJoin(deployments, readyListedVersion)
     .leftJoin(externalSlides, publishedExternalSource)
     .where(and(eq(accounts.handle, handle), hasListedSource))
@@ -285,7 +289,10 @@ export async function countPublicDecks(
   const row = await drizzle(database)
     .select({ count: sql<number>`count(*)` })
     .from(accounts)
-    .innerJoin(decks, and(eq(decks.owner_user_id, accounts.user_id), notHidden))
+    .innerJoin(
+      decks,
+      and(eq(decks.owner_user_id, accounts.user_id), listedDeckVisibleTo(null)),
+    )
     .leftJoin(deployments, readyListedVersion)
     .leftJoin(externalSlides, publishedExternalSource)
     .where(and(eq(accounts.handle, handle), hasListedSource))

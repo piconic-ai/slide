@@ -4,6 +4,7 @@
  */
 import { listedSourceSchema } from '../share/listed-source'
 import {
+  listedDeckVisibleTo,
   readyListedVersion,
   publishedExternalSource,
   listedAt,
@@ -27,7 +28,6 @@ import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
-import { notBlockedBy } from '../blocks/store'
 import { visibleStoredTalk } from '../communities/external-membership-store'
 import { readableMeetingTalk } from '../communities/external-talk-input'
 import type { MeetingTalk } from '../communities/external-talk-store'
@@ -53,8 +53,7 @@ import {
   relatedLinks,
 } from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
-import { notMutedBy } from '../mutes/store'
-import { notHidden, notHiddenOf } from '../publication/takedown-store'
+import { notHiddenOf } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
 import {
   eventKeysOf,
@@ -167,12 +166,7 @@ const publishedAt = sql<number>`coalesce(${decks.first_published_at}, ${listedAt
 
 /** The deck of a related link, when readers may open it from a list. */
 const openDeck = (viewer: string | null) =>
-  and(
-    eq(decks.id, relatedLinks.deck_id),
-    notHidden,
-    notMutedBy(viewer),
-    notBlockedBy(viewer),
-  )
+  and(eq(decks.id, relatedLinks.deck_id), listedDeckVisibleTo(viewer))
 const listedAuthor = and(
   eq(accounts.user_id, decks.owner_user_id),
   hasListedSource,

@@ -1,6 +1,13 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { decks, deployments, externalSlides } from '../db/schema'
 
+import { notHidden } from '../publication/takedown-store'
+import { notBlockedBy } from '../blocks/store'
+import { notMutedBy } from '../mutes/store'
+
+export const listedDeckVisibleTo = (viewer: string | null) =>
+  and(notHidden, notMutedBy(viewer), notBlockedBy(viewer))
+
 export const readyListedVersion = and(
   eq(deployments.id, decks.public_deployment_id),
   eq(deployments.deck_id, decks.id),
