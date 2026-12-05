@@ -1,6 +1,6 @@
 import { kindOfUrl } from '../links/kind'
 import { kindedOf, MAX_URL_LENGTH } from '../links/link'
-import { normalizedUrlOf } from '../links/normalize'
+import { comparedHostOf, normalizedUrlOf } from '../links/normalize'
 
 export function parseSourceUrl(value: string) {
   const text = value.trim()
@@ -13,6 +13,14 @@ export function parseSourceUrl(value: string) {
     return { ok: false, reason: 'url_credentials' } as const
   if (text.length > MAX_URL_LENGTH || url.href.length > MAX_URL_LENGTH)
     return { ok: false, reason: 'url_too_long' } as const
+  // URL parsing has already normalized IPv4 spellings and bracketed IPv6.
+  const host = comparedHostOf(url.hostname)
+  if (
+    !host.includes('.') ||
+    host.startsWith('[') ||
+    /^\d+(?:\.\d+){3}$/u.test(host)
+  )
+    return { ok: false, reason: 'url_not_public' } as const
   return { ok: true, url } as const
 }
 
