@@ -96,7 +96,9 @@ export async function registerExternalSlide(
       ? ({ kind: 'existing', slug: existing.slug } as const)
       : ({ kind: 'claimed' } as const)
   }
-  if (results.at(-1)?.results[0]?.allowed === 0)
-    return { kind: 'new_author_limit' } as const
+  const quota = z
+    .object({ allowed: z.union([z.literal(0), z.literal(1)]) })
+    .parse(results.at(-1)?.results[0])
+  if (quota.allowed === 0) return { kind: 'new_author_limit' } as const
   return { kind: 'daily_starts_exceeded' } as const
 }
