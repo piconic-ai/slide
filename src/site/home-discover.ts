@@ -29,6 +29,11 @@ export type DiscoverPerson = Readonly<{
    * "Follow back"; the card says nothing else of it (F21-AC68).
    */
   followsYou: boolean
+  /**
+   * Whether the reader follows them: the button starts as "Following" and
+   * a press unfollows (F44-AC17, F44-AC21).
+   */
+  following: boolean
 }>
 
 /** A community of the carousel (F44-AC20). */
@@ -69,7 +74,30 @@ export const toDiscoverPerson = (person: Person): DiscoverPerson => {
     avatarUrl: person.avatarUrl,
     initial: initialOf(name),
     followsYou: person.followsViewer,
+    following: person.followedByViewer,
   }
+}
+
+/**
+ * The people of the carousel (F44-AC17): those the reader does not follow
+ * first, then those they follow, each in the order given, up to `limit`.
+ * The two lists come apart from the store, so a person in both (followed
+ * between the two reads) stands once, where the first list put them.
+ */
+export const carouselPeople = <P extends Readonly<{ handle: string }>>(
+  notFollowed: readonly P[],
+  followed: readonly P[],
+  limit: number,
+): readonly P[] => {
+  const shown = new Set<string>()
+  const people: P[] = []
+  for (const person of [...notFollowed, ...followed]) {
+    if (people.length >= limit) break
+    if (shown.has(person.handle)) continue
+    shown.add(person.handle)
+    people.push(person)
+  }
+  return people
 }
 
 /** A listed community as the carousel's card shows it. */

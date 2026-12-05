@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  followingNow,
   followListStale,
   followPromptKind,
   followRequest,
@@ -62,5 +63,33 @@ describe('followVersioned', () => {
     expect(followVersioned('/x?limit=12', 2)).not.toBe(
       followVersioned('/x?limit=12', 1),
     )
+  })
+})
+
+describe('followingNow', () => {
+  test.each([true, false])(
+    'F44-AC17: Given no press on a card that came with following=%s, When its button is drawn, Then it stands at that',
+    (initial) => {
+      expect(followingNow({}, 'person:bob', initial)).toBe(initial)
+    },
+  )
+
+  test.each([
+    [true, false],
+    [false, true],
+    [true, true],
+    [false, false],
+  ])(
+    'F44-AC21: Given a card that came with following=%s and a saved press of %s, When its button is drawn, Then the press wins',
+    (initial, saved) => {
+      expect(followingNow({ 'person:bob': saved }, 'person:bob', initial)).toBe(
+        saved,
+      )
+    },
+  )
+
+  test('Given a press saved for another card or kind, When a card is drawn, Then it keeps its own state', () => {
+    const saved = { 'community:bob': true, 'person:carol': true }
+    expect(followingNow(saved, 'person:bob', false)).toBe(false)
   })
 })
