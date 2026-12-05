@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, externalSlides } from '../db/schema'
 import { addLinkStatements } from '../links/store'
@@ -48,7 +49,25 @@ export async function registerExternalSlide(
       ),
     )
     .toSQL()
-  const [insert] = await database.batch([
+  // Read the competing claim inside the same transaction as the guarded insert.
+  const decision = db
+    .select({
+      owner: sql<string>`${decks.owner_user_id}`.as('owner'),
+      slug: decks.slug,
+    })
+    .from(externalSlides)
+    .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
+    .where(claim)
+    .toSQL()
+  const capCheck = db
+    .select({
+      allowed: sql<number>`CASE WHEN ${withinCap} THEN 1 ELSE 0 END`.as(
+        'allowed',
+      ),
+    })
+    .from(sql`(SELECT 1)`)
+    .toSQL()
+  const results = await database.batch([
     database
       .prepare(
         'INSERT INTO decks (id, slug, owner_user_id, created_at) ' + guard.sql,
@@ -64,23 +83,20 @@ export async function registerExternalSlide(
       link: source.link,
       now,
     }),
+    database.prepare(decision.sql).bind(...decision.params),
+    database.prepare(capCheck.sql).bind(...capCheck.params),
   ])
-  if (insert?.meta.changes) return { kind: 'created', slug } as const
-  const existing = await db
-    .select({ owner: decks.owner_user_id, slug: decks.slug })
-    .from(externalSlides)
-    .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
-    .where(claim)
-    .get()
+  if (results[0]?.meta.changes) return { kind: 'created', slug } as const
+  const existing = z
+    .object({ owner: z.string(), slug: z.string() })
+    .optional()
+    .parse(results.at(-2)?.results[0])
   if (existing) {
-    return existing.owner === owner && existing.slug
+    return existing.owner === owner
       ? ({ kind: 'existing', slug: existing.slug } as const)
       : ({ kind: 'claimed' } as const)
   }
-  if (
-    cap &&
-    (await db.$count(decks, countedNewSlides(owner, cap))) >= cap.perDay
-  )
+  if (results.at(-1)?.results[0]?.allowed === 0)
     return { kind: 'new_author_limit' } as const
   return { kind: 'daily_starts_exceeded' } as const
 }
