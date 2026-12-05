@@ -10,6 +10,7 @@ import {
   testEnv,
   TEST_ORIGIN,
 } from '../publication/test-support'
+import { listNewGatherings } from '../site/home-gatherings-store'
 import { compactCardNames } from '../site/test-compact-cards'
 import { seedCommunity, seedTalkLink } from './test-communities'
 import { addExternalTalk, listManagedMeetingTalks } from './external-talk-store'
@@ -53,6 +54,18 @@ test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab l
     '/@organizers',
   ]
   async function expectRows(state: 'curated' | 'author' | 'absent') {
+    const carousel = await listNewGatherings(database, null, 12)
+    for (const href of pages.slice(0, 2)) {
+      const card = carousel.find((item) => item.href === href)
+      if (state === 'absent') expect(card, href).toBeUndefined()
+      else
+        expect(card, href).toMatchObject({
+          slideCount: 1,
+          sampleTitles: [
+            state === 'author' ? 'Author keynote' : 'Curated title',
+          ],
+        })
+    }
     for (const path of pages) {
       const response = await server.fetch(new Request(TEST_ORIGIN + path), env)
       const html = await response.text()
@@ -63,6 +76,8 @@ test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab l
         state === 'author',
       )
       if (state === 'author') {
+        expect(html).toContain('class="card-author" href="/@alice"')
+        expect(html).toContain('class="card-author-face"')
         // The same deck is associated with both meetings by URL and related link.
         expect(
           compactCardNames(html).filter((name) => name === 'Author keynote'),
@@ -247,5 +262,17 @@ test('F47-AC20: Given many claimed rows, When readers open a meeting, Then the c
     'Hosted in batch',
     'batch-1',
   ])
+  expect(before.reads).toBeGreaterThan(0)
   expect(after.reads).toBe(before.reads)
+
+  for (const n of [6, 7, 8, 9]) await add(n)
+  const community = await server.fetch(
+    new Request(TEST_ORIGIN + '/@organizers'),
+    env,
+  )
+  const html = await community.text()
+  expect(
+    compactCardNames(html).filter((name) => name.startsWith('batch-')),
+  ).toEqual(['batch-9', 'batch-8', 'batch-7', 'batch-6', 'batch-5', 'batch-4'])
+  expect(html).toContain('ほか 2 本')
 })

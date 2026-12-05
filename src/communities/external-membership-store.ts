@@ -82,6 +82,11 @@ export const listedDeckId = sql<
 >`coalesce(${externalTalks.linked_deck_id},
   (SELECT ${externalSlides.deck_id} FROM ${externalSlides} WHERE ${sourceClaim}))`
 
+/** A meeting card in the home carousel names the same material as its destination. */
+export const listedTalkTitle = sql<string>`coalesce(
+  (SELECT ${externalSlides.title} FROM ${externalSlides}
+   WHERE ${sourceClaim} AND ${externalTalks.linked_deck_id} IS NULL), ${externalTalks.title})`
+
 /** An active claim hides the organizer's row even when the author cannot be listed. */
 export const listedStoredTalk = (
   key: SQL<string>,

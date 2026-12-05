@@ -27,6 +27,7 @@ import {
   communityTalkKey,
   visibleStoredTalk,
   listedDeckId,
+  listedTalkTitle,
   meetingInCommunity,
 } from './external-membership-store'
 
@@ -151,30 +152,25 @@ function meetingRows(
   database: D1Database,
   meetingUrl: string,
   viewer: string | null,
-  forListing: boolean,
 ) {
-  const { page, key, listed, visible } = externalMeeting(
-    database,
-    meetingUrl,
-    viewer,
-  )
+  const { page, key, listed } = externalMeeting(database, meetingUrl, viewer)
   return drizzle(database)
     .select({
       key,
       playerUrl: externalTalks.player_url,
-      linkedDeckId: forListing ? listedDeckId : externalTalks.linked_deck_id,
+      linkedDeckId: listedDeckId,
       id: externalTalks.id,
       meetingUrl: externalTalks.meeting_url,
       communityId: externalTalks.community_id,
       url: externalTalks.url,
-      title: externalTalks.title,
+      title: listedTalkTitle,
       presenter: externalTalks.presenter,
       presenterPostUrl: storedPostUrl,
       createdAt: externalTalks.created_at,
     })
     .from(page)
     .crossJoin(externalTalks)
-    .where(forListing ? listed : visible)
+    .where(listed)
     .orderBy(externalTalks.created_at, externalTalks.id)
 }
 
@@ -182,7 +178,7 @@ export async function listMeetingTalks(
   database: D1Database,
   meetingUrl: string,
 ) {
-  return (await meetingRows(database, meetingUrl, null, true).all()).filter(
+  return (await meetingRows(database, meetingUrl, null).all()).filter(
     readableMeetingTalk,
   )
 }
@@ -197,8 +193,8 @@ export async function listMeetingTalksByPage(
   const result = new Map<string, MeetingTalk[]>()
   if (!first) return result
   const rows = await drizzle(database).batch([
-    meetingRows(database, first, viewer, false),
-    ...rest.map((page) => meetingRows(database, page, viewer, false)),
+    meetingRows(database, first, viewer),
+    ...rest.map((page) => meetingRows(database, page, viewer)),
   ])
   rows.forEach((talks, i) =>
     result.set(pages[i]!, talks.filter(readableMeetingTalk)),
