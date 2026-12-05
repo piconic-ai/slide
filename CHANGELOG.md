@@ -1,5 +1,113 @@
 # Changelog
 
+## [v0.4.20](https://github.com/piconic-ai/slide/compare/v0.4.19...v0.4.20) - 2026-12-05
+
+- フロントエンド移行前の仕様・経路・測定結果を記録する（U00） by @kfly8 in https://github.com/piconic-ai/slide/pull/836
+- コミュニティ編集を JSX と共通 CSS に移す（U01） by @kfly8 in https://github.com/piconic-ai/slide/pull/839
+- コミュニティ編集でモデレーターを画面遷移せず任命・解除する by @kfly8 in https://github.com/piconic-ai/slide/pull/842
+- 規約3文書の固定本文を言語別にビルドする by @kfly8 in https://github.com/piconic-ai/slide/pull/843
+- ヘルプ記事本文を言語と登録方法に合わせてビルドする by @kfly8 in https://github.com/piconic-ai/slide/pull/845
+- 管理ホストの静的資産を直接配信し、旧ハッシュの参照を保つ by @kfly8 in https://github.com/piconic-ai/slide/pull/847
+- 公開ビューアーと記事を共通の JSX レイアウトで描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/849
+- 管理ホストの固定名 CSS・JS・アイコンを直接配信する by @kfly8 in https://github.com/piconic-ai/slide/pull/855
+- 設定と通知一覧の JSX 移植と受信設定の切り替え by @kfly8 in https://github.com/piconic-ai/slide/pull/856
+- ログイン、コード入力、初回登録を共通レイアウトに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/851
+- 公開確認後の viewer で記事本文を再利用する by @kfly8 in https://github.com/piconic-ai/slide/pull/866
+- 作者の資料一覧を個人別 JSX レイアウトで返す by @kfly8 in https://github.com/piconic-ai/slide/pull/857
+- 記事編集の初回 HTML と競合画面を共通レイアウトで描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/861
+- 個別資料の編集とエラー画面を個人別 JSX レイアウトへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/859
+- 通報フォームと受領画面を共通 JSX で描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/873
+- トップの初回 HTML で読者に見える新着2件を表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/870
+- 記事編集の自動保存と最新プレビューを BarefootJS に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/867
+- 非公開アップロードの受領票を共通レイアウトと操作部品に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/875
+- トップの資料を続きから読み、フォロー一覧を開いたときに取得する by @kfly8 in https://github.com/piconic-ai/slide/pull/899
+- 匿名トップの公開カード世代を D1 の更新と同時に進める by @kfly8 in https://github.com/piconic-ai/slide/pull/898
+- 運営の共通文書と週別計測を JSX で描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/886
+- 受領票の取得・取り消し・プレビューを共通実装で検証する by @kfly8 in https://github.com/piconic-ai/slide/pull/913
+- 保守画面を外部取得が不要な JSX 文書に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/896
+- 記事編集で入力変更・画面離脱後のプレビューと保存を検証する by @kfly8 in https://github.com/piconic-ai/slide/pull/917
+- 共有メニューのコピー行を押しても位置と寸法を保つ by @kfly8 in https://github.com/piconic-ai/slide/pull/912
+- 匿名トップをビルド・言語・公開世代別に共有する by @kfly8 in https://github.com/piconic-ai/slide/pull/916
+- コミュニティ編集の色・画像・削除確認を操作部品へ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/910
+- フォロー・ミュート・ブロックの確認画面を共通 JSX で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/874
+- エージェントの同意画面を共通の非公開レイアウトに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/880
+- 引用と関連発表を表示領域への接近時に読み込む by @kfly8 in https://github.com/piconic-ai/slide/pull/868
+- 管理ホスト共通の404・500を JSX と固定 CSS に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/894
+- 設定の各フォームと一覧を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/911
+- スライド内のボタンにマウスが届いてからページ送りを確認する by @kfly8 in https://github.com/piconic-ai/slide/pull/933
+- 各統合コミットの main CI を待機中も保持する by @kfly8 in https://github.com/piconic-ai/slide/pull/982
+- 設定の MCP URL をコピーする結果とフォーカスを表示中の欄で管理する by @kfly8 in https://github.com/piconic-ai/slide/pull/958
+- 公開資料カードのプレビューと通常リンクを共通化する by @kfly8 in https://github.com/piconic-ai/slide/pull/974
+- 書き出しの拒否画面と共通フォーム部品をJSXへ移し、失敗理由を読めるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/945
+- ログインとコード再送のフォーム部品を JSX で描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/949
+- 削除確認が一致しない場合の案内を編集画面の JSX で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/987
+- 共通ヘッダーのログイン表示とフッターを SSR・SSG で共有する by @kfly8 in https://github.com/piconic-ai/slide/pull/931
+- 作者だけの下見の起動と期限表示を現在のビューアーで管理する by @kfly8 in https://github.com/piconic-ai/slide/pull/946
+- 資料の共有メニューとコピー結果を表示中の画面で管理する by @kfly8 in https://github.com/piconic-ai/slide/pull/934
+- JavaScript 無効時のトップを共有スタイルシートで表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/906
+- トップのカルーセルでフォロー応答を検証し、離脱前の更新を破棄する by @kfly8 in https://github.com/piconic-ai/slide/pull/938
+- 作者の資料編集の7つの枠と公開通知を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/903
+- モデレーターの候補欄をコミュニティ編集画面で直接描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/976
+- 独立埋め込みと作者プレビュー期限切れ案内を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/900
+- 外部資料の簡易表示と前後操作を BarefootJS に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/902
+- 公開 viewer のオフライン保存を表示中のスライドに結び付ける by @kfly8 in https://github.com/piconic-ai/slide/pull/970
+- 公開資料とプロフィールの404案内を共通JSXに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/980
+- 保存済みスライドのページ復元と版の削除通知を検証する by @kfly8 in https://github.com/piconic-ai/slide/pull/998
+- コミュニティ管理一覧と新規作成を共通 JSX で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/881
+- 通常画面のメンテナンス予告を JSX と共通 CSS で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/942
+- コミュニティの外部掲載フォームと候補検索を移植する by @kfly8 in https://github.com/piconic-ai/slide/pull/883
+- 運営ホームの表と通常フォームを JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/889
+- ヘルプ60記事の固定本文・リードの生成元を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/926
+- 記事のページ画像からの移動を表示中の資料に限定する by @kfly8 in https://github.com/piconic-ai/slide/pull/927
+- 初回登録フォームの本文と同意部品を共通レイアウトで描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/988
+- 資料内リンクの移動と履歴復帰を表示中のビューアーで管理する by @kfly8 in https://github.com/piconic-ai/slide/pull/955
+- 通知一覧と受信設定を共通ページのJSXとして描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/978
+- JavaScript 無効のトップ画面で CSS 適用後のタブ表示を検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/994
+- 内部ビューアーの全画面表示と退出を現在の資料で扱う by @kfly8 in https://github.com/piconic-ai/slide/pull/952
+- 共有メタデータと記事の下見から編集に戻るフォームを JSX で描画する by @kfly8 in https://github.com/piconic-ai/slide/pull/984
+- 候補検索で古い失敗が新しい選択を消さないことを確認する by @kfly8 in https://github.com/piconic-ai/slide/pull/996
+- 作者一覧の公開状態ラベルを JSX で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/985
+- 設定のプロフィール画像で最後に選んだファイルだけを送る by @kfly8 in https://github.com/piconic-ai/slide/pull/968
+- 公開プロフィールとフォロー中・フォロワー一覧を共通 JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/922
+- スライドのドロップ・進捗・再試行を BarefootJS に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/905
+- main のカバレッジ下限割れを、client コンポーネントのテストで戻す by @kfly8 in https://github.com/piconic-ai/slide/pull/1000
+- 全画面の JSX を共通 CSS に含め、初回の転送量を減らす by @kfly8 in https://github.com/piconic-ai/slide/pull/993
+- 運用画面の4セクションと通常フォームを JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/887
+- 公開ビューアーの引用・関連発表・外部投稿の読み取り欄を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/943
+- 回線が遅くても公開スライドの保存完了を確認して再訪できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/992
+- 権限のない管理フォームに共通のログイン・不在画面を返す by @kfly8 in https://github.com/piconic-ai/slide/pull/981
+- 下見と記事管理の公開フォームを一度だけ送信し、復帰後は再び使えるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/967
+- 公開コミュニティの一覧・3タブ・登壇カードを共通 JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/948
+- 退会と停止中の本人通知を共通レイアウトに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/890
+- 公開資料の履歴・共有・確認フォームへ表示中のページを引き継ぐ by @kfly8 in https://github.com/piconic-ai/slide/pull/964
+- 公開外部資料の本文・関連スライドを共通 JSX で表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/908
+- 未ログインのフォロー・ミュート・通報を共用の BarefootJS ダイアログで案内する by @kfly8 in https://github.com/piconic-ai/slide/pull/930
+- 公開プロフィールの引用ペアと所属コミュニティ本文を JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/944
+- 公開ヘルプ・問い合わせ・法的文書を共通 JSX と固定 CSS に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/921
+- 公開画面の通常フォローフォームとプロフィールのブロックメニューを移す by @kfly8 in https://github.com/piconic-ai/slide/pull/956
+- コミュニティ付きのリンク集を外部 CSS だけで表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/983
+- リンク集の公開文書とエラーを共通JSXへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/972
+- 画面を移動した後もフッターの言語リンクが現在のページを指すようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/971
+- 共通画面の初回CSSと配信時のハッシュを検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/999
+- 共有・アカウントメニューの開閉とフォーカスを表示中のヘッダーで管理する by @kfly8 in https://github.com/piconic-ai/slide/pull/963
+- 共通の外部リンク確認をネイティブダイアログへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/973
+- 資料表紙と顔画像が読めないときに題名・頭文字を残す by @kfly8 in https://github.com/piconic-ai/slide/pull/969
+- 内部・外部ビューアーの投稿埋め込みと元リンクを表示中の文書で扱う by @kfly8 in https://github.com/piconic-ai/slide/pull/957
+- 外部リンク確認に使っていた旧テンプレート属性関数を削除する by @kfly8 in https://github.com/piconic-ai/slide/pull/986
+- 公開 viewer の作者フォロー・ミュートを状態共有する部品へ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/941
+- 公開資料のフォロー・ミュート・ブロック確認リンクを JSX に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/990
+- 移行で使われなくなった旧い描画の経路と雛形レイアウトを削除する by @kfly8 in https://github.com/piconic-ai/slide/pull/1004
+- U13e: プレビューの読み取りとログアウトを createQuery / createMutation に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1005
+- style-src のインライン許可を、DropZone のない画面から外す(U13) by @kfly8 in https://github.com/piconic-ai/slide/pull/1006
+- 画面の移動の直後に iframe を読む poll に読み取りごとの期限を付ける(F24-AC9 の Firefox の時間切れ) by @kfly8 in https://github.com/piconic-ai/slide/pull/1007
+- メンテナンス予告の帯を共通の CSS だけで装飾し、使われない埋め込みの分岐を消す by @kfly8 in https://github.com/piconic-ai/slide/pull/1008
+- F46-AC36 で、画面を移るたびにアドレスが変わるのを待つ by @kfly8 in https://github.com/piconic-ai/slide/pull/1010
+- トップの最初の HTML に新着を最大12件載せ、1枚目の表紙を優先して読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1018
+- プロフィール画像の縮小版(96×96)をブラウザーで作って保存する by @kfly8 in https://github.com/piconic-ai/slide/pull/1017
+- プロフィール画像を小さく出す場所で縮小版を配る by @kfly8 in https://github.com/piconic-ai/slide/pull/1019
+- データの書き出しにプロフィール画像の縮小版を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1020
+- リリースの前に作る R2 バケット slide-service-asset-archive の手順を書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1021
+
 ## [v0.4.19](https://github.com/piconic-ai/slide/compare/v0.4.18...v0.4.19) - 2026-12-02
 
 - ビューアーの関連リンクに X・Twitter の個別投稿を埋め込む by @kfly8 in https://github.com/piconic-ai/slide/pull/828
