@@ -97,14 +97,3 @@ export async function readOwnerSlugs(
     .all()
   return new Set(rows.flatMap(({ slug }) => (slug === null ? [] : [slug])))
 }
-
-/** How many decks the owner has that are not waiting to be purged. */
-export async function countLiveDecks(
-  database: D1Database,
-  ownerUserId: string,
-): Promise<number> {
-  return drizzle(database).$count(
-    decks,
-    and(eq(decks.owner_user_id, ownerUserId), isNull(decks.deleted_at)),
-  )
-}

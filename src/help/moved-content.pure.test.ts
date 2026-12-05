@@ -174,7 +174,6 @@ describe('what the help said before, now in its articles', () => {
       `1 つの版は ${versionMb} MB まで`,
       `1 つのファイルは ${fileMb} MB まで`,
       `1 つの版のファイルは ${DEFAULT_UPLOAD_LIMITS.files} 個まで`,
-      `1 人が置けるスライドは ${DEFAULT_UPLOAD_LIMITS.decks} 本まで`,
       `${DEFAULT_UPLOAD_LIMITS.authorBytes / MB} MB まで`,
     ])
     const en = await articleText('slides/limits', 'en')

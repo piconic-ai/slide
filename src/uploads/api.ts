@@ -40,12 +40,7 @@ import {
   slugBase,
   type SlideName,
 } from '../decks/slug-name'
-import {
-  countLiveDecks,
-  readDeckOwner,
-  readOwnerSlugs,
-  resolveDeck,
-} from '../decks/store'
+import { readDeckOwner, readOwnerSlugs, resolveDeck } from '../decks/store'
 import { uploadResourcePolicy } from './content-policy'
 import {
   inventoryRejection,
@@ -111,7 +106,6 @@ type UploadErrorCode =
   | 'start_rejected'
   | 'upload_busy'
   | 'inventory_conflict'
-  | 'deck_limit'
   | 'invitation_only'
   | 'not_registered'
   | 'new_author_limit'
@@ -447,16 +441,9 @@ async function createSlide(
       continue
     }
     // No slide was made: a new author is at the limit of the day (counted
-    // by the insert itself, so starts at once cannot pass it together), the
-    // owner holds as many as allowed, or another start took the name
-    // meanwhile and the next round picks another.
+    // by the insert itself, so starts at once cannot pass it together),
+    // or another start took the name and the next round picks another.
     if (cap !== null) await refuseOverCapNow(c, owner, cap)
-    if ((await countLiveDecks(c.env.DB, owner)) >= limits.decks)
-      fail(
-        409,
-        'You have as many slides as one account may hold; delete one to add another',
-        'deck_limit',
-      )
   }
   return failConcurrentStart()
 }

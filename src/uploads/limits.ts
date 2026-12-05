@@ -14,7 +14,8 @@ const limitsSchema = z
     files: positiveInteger.max(MAX_FILES_SETTING).default(VERSION_LIMITS.files),
     // Account quotas below count only the decks the account owns.
     authorBytes: positiveInteger.default(50 * 1024 * 1024),
-    decks: positiveInteger.default(20),
+    // Accept settings saved before F47 removed the per-author deck quota.
+    decks: positiveInteger.optional(),
     startsPerDay: positiveInteger.default(50),
     activeSessions: positiveInteger.default(1),
     // Bounds how many refused starts are kept for history per 24 hours.
@@ -45,6 +46,7 @@ const limitsSchema = z
   .refine((limits) => limits.receiveLeaseSeconds < limits.sessionSeconds, {
     message: 'Receive lease must be shorter than the upload session',
   })
+  .transform(({ decks: _legacyDeckLimit, ...limits }) => limits)
   .readonly()
 
 /** The rolling window counted by `startsPerDay`. */

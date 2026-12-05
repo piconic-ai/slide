@@ -27,7 +27,6 @@ export type SendFailure =
   /** A newly registered author has put up as many new slides as a day allows. */
   | 'new_author_limit'
   /** The author has as many slides as one account may hold. */
-  | 'deck_limit'
   /** The service refused the version for a limit; `limit` names it. */
   | 'limit'
   /** The slide is not there, or not the author's. */
@@ -141,7 +140,6 @@ const codes: Readonly<Record<string, SendFailure>> = {
   invitation_only: 'invitation_only',
   not_registered: 'not_registered',
   new_author_limit: 'new_author_limit',
-  deck_limit: 'deck_limit',
   start_rejected: 'limit',
   upload_busy: 'busy',
 }
