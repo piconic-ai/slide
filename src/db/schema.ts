@@ -89,6 +89,31 @@ export const decks = sqliteTable(
   ],
 )
 
+export const externalSlides = sqliteTable(
+  'external_slides',
+  {
+    deck_id: text()
+      .primaryKey()
+      .notNull()
+      .references(() => decks.id, { onDelete: 'cascade' }),
+    source_url: text().notNull(),
+    normalized_url: text().notNull(),
+    title: text().notNull(),
+    frame_refusal: text({ enum: ['x-frame-options', 'frame-ancestors'] }),
+    published_at: integer(),
+    released_at: integer(),
+  },
+  (table) => [
+    uniqueIndex('external_slides_claim')
+      .on(table.normalized_url)
+      .where(sql`${table.released_at} IS NULL`),
+    check(
+      'external_slide_frame_refusal',
+      sql`${table.frame_refusal} IN ('x-frame-options', 'frame-ancestors')`,
+    ),
+  ],
+)
+
 export const suspensions = sqliteTable('suspensions', {
   user_id: text().primaryKey(),
   reason: text().notNull(),

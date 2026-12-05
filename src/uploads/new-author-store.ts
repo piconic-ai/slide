@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { accounts, decks, deployments } from '../db/schema'
+import { accounts, decks, deployments, externalSlides } from '../db/schema'
 import type { PlacementCap } from './new-author-limits'
 
 /** When the person made their account (seconds), or null if they have none. */
@@ -29,11 +29,12 @@ export function countedNewSlides(owner: string, cap: PlacementCap) {
   return and(
     eq(decks.owner_user_id, owner),
     gt(decks.created_at, cap.window.since),
-    sql`EXISTS (SELECT 1 FROM ${deployments}
+    sql`(EXISTS (SELECT 1 FROM ${externalSlides} WHERE ${externalSlides.deck_id} = ${decks.id})
+      OR EXISTS (SELECT 1 FROM ${deployments}
       WHERE ${deployments.deck_id} = ${decks.id}
         AND (${deployments.state} = 'ready'
           OR (${deployments.state} = 'uploading'
-            AND ${deployments.expires_at} > ${cap.window.until})))`,
+            AND ${deployments.expires_at} > ${cap.window.until}))))`,
   )
 }
 

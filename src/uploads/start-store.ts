@@ -1,7 +1,12 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { z } from 'zod'
-import { decks, deployments, type UploadSource } from '../db/schema'
+import {
+  decks,
+  deployments,
+  externalSlides,
+  type UploadSource,
+} from '../db/schema'
 import type { UploadInventory } from './inventory'
 import { START_WINDOW_SECONDS, type UploadLimits } from './limits'
 import {
@@ -51,10 +56,14 @@ const isRefusedStart = sql`(${deployments.state} = 'failed'
     sql`, `,
   )}))`
 // Refused starts are recorded for history but do not consume the start quota.
-const startsInWindow = (owner: string, now: number) =>
-  sql<number>`(SELECT COUNT(*) FROM ${deployments}
+export const startsInWindow = (owner: string, now: number) =>
+  sql<number>`((SELECT COUNT(*) FROM ${deployments}
     WHERE ${deployments.created_at} > ${now - START_WINDOW_SECONDS}
-      AND NOT ${isRefusedStart} AND ${ownedBy(owner)})`
+      AND NOT ${isRefusedStart} AND ${ownedBy(owner)}) +
+    (SELECT COUNT(*) FROM ${externalSlides}
+      JOIN ${decks} ON ${decks.id} = ${externalSlides.deck_id}
+      WHERE ${decks.owner_user_id} = ${owner}
+        AND ${decks.created_at} > ${now - START_WINDOW_SECONDS}))`
 const refusalsInWindow = (owner: string, now: number) =>
   sql<number>`(SELECT COUNT(*) FROM ${deployments}
     WHERE ${deployments.created_at} > ${now - START_WINDOW_SECONDS}
@@ -177,6 +186,7 @@ export async function releaseEmptySlides(
       and(
         eq(decks.owner_user_id, owner),
         sql`${decks.deleted_at} IS NULL`,
+        sql`NOT EXISTS (SELECT 1 FROM ${externalSlides} WHERE ${externalSlides.deck_id} = ${decks.id})`,
         sql`NOT EXISTS (SELECT 1 FROM ${deployments}
           WHERE ${deployments.deck_id} = ${decks.id}
             AND (${deployments.state} = 'ready'
