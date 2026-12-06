@@ -7,6 +7,7 @@ import {
   type PanelView,
 } from '../publication/panel'
 import { messages, type Lang } from '../site/i18n'
+import { CopyField } from '@/components/CopyField'
 import type { Handle } from '../share/handle'
 import type { DeckSlug } from './deck-id'
 import { articleFrame, type ArticleSummary } from './article-frame'
@@ -17,6 +18,7 @@ import type { ShownLink } from '../links/link-page-store'
 import type { StoredLink } from '../links/store'
 import type { DeckEvent } from '../events/deck-event'
 import { deletionFrame } from './deletion-frame'
+import { metadataFrame, type MetadataView } from './metadata-frame'
 import { downloadFrame } from './download-frame'
 import type { DownloadLink } from '../site/download-links'
 import { slideFrame } from './slide-frame'
@@ -30,6 +32,11 @@ const text = messages({
     publish: '公開する',
     pause: '公開を止める',
     open: '見る',
+    external: '外部の資料',
+    preview: '作者用プレビュー',
+    shareUrl: '共有 URL',
+    copy: 'コピー',
+    copied: 'コピーしました',
   },
   en: {
     back: '‹ Your slides',
@@ -37,6 +44,11 @@ const text = messages({
     publish: 'Publish',
     pause: 'Stop publishing',
     open: 'View',
+    external: 'External document',
+    preview: 'Author preview',
+    shareUrl: 'Share URL',
+    copy: 'Copy',
+    copied: 'Copied',
   },
 })
 
@@ -51,6 +63,7 @@ export type DeckPageView = Readonly<{
   /** The title of the version shown, or the URL name before it has one. */
   frameWarning?: string | null
   source: 'hosted' | { kind: 'external'; published: boolean }
+  metadata: MetadataView
   name: string
   shareUrl: string | null
   /** Whether the URL name may still be changed, and what the last change came to. */
@@ -76,7 +89,8 @@ export type DeckPageView = Readonly<{
  * what the author does here, in this order; each part is a frame of its own,
  * so that the feature behind it can change it alone:
  *
- * - the way back and the title;
+ * - the way back, the title, and the title and description open for
+ *   editing;
  * - the slides: their versions with where publication stands, and the drop
  *   zone for a new version;
  * - before publication only, the way to change the end of the URL;
@@ -96,30 +110,67 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
     </p>
     <div class="deck-head" data-deck-frame="title">
       <h1>{view.name}</h1>
+      {metadataFrame(
+        {
+          slug: view.slug,
+          name: view.name,
+          hosted: view.source === 'hosted',
+          metadata: view.metadata,
+        },
+        lang,
+      )}
     </div>
     {view.frameWarning && <p role="status">{view.frameWarning}</p>}
     {view.source === 'hosted' ? (
       slideFrame(view.slug, view.handle, view.publication, lang)
     ) : (
       <section class="panel" data-deck-frame="slide">
+        <h2>{text[lang].external}</h2>
         {publicationNotices(view.publication, lang)}
-        {!view.publication.takedown && (
-          <form method="post" action={publicationAction(view.slug)}>
-            {hiddenRevision(view.publication.state)}
-            <button
-              class="button-primary"
-              type="submit"
-              name="action"
-              value={
-                view.source.published ? 'pause_external' : 'publish_external'
-              }
-            >
-              {view.source.published ? text[lang].pause : text[lang].publish}
-            </button>
-          </form>
-        )}
         {view.source.published && view.shareUrl && (
-          <a href={view.shareUrl}>{text[lang].open}</a>
+          <div class="field">
+            <label for="external-share-url">{text[lang].shareUrl}</label>
+            <CopyField
+              __instanceId="CopyField_external"
+              id="external-share-url"
+              value={view.shareUrl}
+              label={text[lang].copy}
+              copied={text[lang].copied}
+            />
+          </div>
+        )}
+        {!view.publication.takedown && (
+          <div class="external-actions">
+            <form method="post" action={publicationAction(view.slug)}>
+              {hiddenRevision(view.publication.state)}
+              <button
+                class={
+                  view.source.published ? 'button-secondary' : 'button-primary'
+                }
+                type="submit"
+                name="action"
+                value={
+                  view.source.published ? 'pause_external' : 'publish_external'
+                }
+              >
+                {view.source.published ? text[lang].pause : text[lang].publish}
+              </button>
+            </form>
+            {view.source.published ? (
+              view.shareUrl && (
+                <a class="button-secondary" href={view.shareUrl}>
+                  {text[lang].open}
+                </a>
+              )
+            ) : (
+              <a
+                class="button-secondary"
+                href={'/my/slides/' + view.slug + '/preview'}
+              >
+                {text[lang].preview}
+              </a>
+            )}
+          </div>
         )}
       </section>
     )}

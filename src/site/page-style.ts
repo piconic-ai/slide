@@ -1528,6 +1528,7 @@ export const pageStyle = html`<style>
    * held over the frame, to say it will be taken.
    */
   .drop-zone {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1538,6 +1539,49 @@ export const pageStyle = html`<style>
     border: 2px dashed var(--input);
     border-radius: var(--radius-block);
     text-align: center;
+  }
+  .drop-zone .drop-source-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    width: min(100%, 32rem);
+    margin: 4px 0 0;
+    text-align: start;
+  }
+  .help-registration-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .drop-source-or {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-basis: 100%;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+  .drop-source-or::before,
+  .drop-source-or::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
+  }
+  .drop-source-form .drop-source-label {
+    flex: 1 1 12rem;
+    margin: 0;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 0.875rem;
+  }
+  .drop-source-form input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .drop-source-form [role='alert'] {
+    flex-basis: 100%;
   }
   .drop-zone[data-over] {
     border-style: solid;
@@ -2293,6 +2337,33 @@ export const pageStyle = html`<style>
     font-size: 24px;
     line-height: 1.4;
     overflow-wrap: anywhere;
+  }
+  /* The title and description form: the fields span the panel. */
+  .deck-meta {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  .deck-meta form {
+    margin: 0;
+  }
+  .deck-meta > [role] {
+    margin: 0 0 16px;
+  }
+  .deck-meta textarea {
+    resize: vertical;
+  }
+  /* An external slide's buttons: publish or stop, and open it. */
+  .external-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .external-actions > form {
+    margin: 0;
+  }
+  .external-actions > form > button:last-child {
+    margin-top: 0;
   }
   .deck-page > [data-deck-frame] {
     margin-bottom: 32px;

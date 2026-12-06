@@ -1,3 +1,4 @@
+import { html } from 'hono/html'
 import type { Child } from 'hono/jsx'
 import { articleFor } from '../articles/viewer-article-routes'
 import { viewerArticleSection } from '../articles/viewer-article'
@@ -41,6 +42,10 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
   ])
   return externalDocumentPage(c, doc, {
     head,
+    editPath:
+      viewer === doc.owner
+        ? '/my/slides/' + encodeURIComponent(doc.slug)
+        : undefined,
     disputePath:
       viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
     article: viewerArticleSection(article, langOf(c)),
@@ -57,7 +62,9 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   doc: Document,
   view: {
     article: Child
+    editPath?: string
     disputePath?: string
+    ownerSlidePreview?: boolean
     previewBand?: Child
     head?: Awaited<ReturnType<typeof externalCoverHead>>
     shareUrl?: string
@@ -67,7 +74,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   const lang = langOf(c)
   const [links, playerUrl] = await Promise.all([
     listViewerLinks(c.env.DB, doc.id),
-    doc.visible && !doc.refusal
+    (doc.visible || view.ownerSlidePreview) && !doc.refusal
       ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
       : null,
   ])
@@ -77,6 +84,8 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   const body = externalDocumentBody(
     {
       title: doc.title,
+      description: doc.description,
+      editPath: view.editPath,
       disputePath: view.disputePath,
       presenter: '@' + doc.handle,
       source: doc.source,
@@ -91,7 +100,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       posts: [],
       article: view.article,
       previewBand: view.previewBand,
-      cover: !doc.visible,
+      cover: !doc.visible && !view.ownerSlidePreview,
       related: null,
       shareUrl: view.shareUrl,
     },
@@ -100,7 +109,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
-      head: view.head,
+      head: html`${view.head ?? ''}${doc.description ? html`<meta name="description" content="${doc.description}" /><meta property="og:description" content="${doc.description}" />` : ''}`,
       languageSwitchUrl: view.languageSwitchUrl,
     }),
     200,

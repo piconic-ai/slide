@@ -36,10 +36,12 @@ test.each(['home', 'first', 'list', 'replace'] as const)(
       const input = DomUtils.getElementsByTagName('input', zone)[0]!
       expect(input.attribs.accept).toBe(DROP_ACCEPT)
       expect(input.attribs.type).toBe('file')
-      expect(input.attribs['aria-label']).toBe('Choose a file')
+      expect(input.attribs['aria-label']).toBe('Choose slides (HTML or ZIP)')
       const button = DomUtils.getElementsByTagName('button', zone)[0]!
       expect(button.attribs).toHaveProperty('disabled')
-      expect(DomUtils.textContent(button).trim()).toBe('Choose a file')
+      expect(DomUtils.textContent(button).trim()).toBe(
+        'Choose slides (HTML or ZIP)',
+      )
       expect(
         DomUtils.findOne(
           (el) => el.attribs.role === 'alert' || el.attribs.role === 'status',

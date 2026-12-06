@@ -18,7 +18,8 @@ export default defineArticle({
         <ol>
           <li>
             受け取った zip
-            を展開しないまま、トップか「スライドの管理」にドロップします(「ファイルを選ぶ」からも選べます)。
+            を展開しないまま、トップか「スライドの管理」にドロップします(「HTML
+            スライドを選ぶ（HTML・ZIP）」からも選べます)。
           </li>
           <li>
             受け取りが終わると、スライドの編集の画面が開きます。ファイルの中身は、書き出したときと同じです。
@@ -67,7 +68,7 @@ export default defineArticle({
         <ol>
           <li>
             Drop the zip on the top page or on “Your slides” without unpacking
-            it (you can also choose it with “Choose a file”).
+            it (you can also choose it with “Choose slides (HTML or ZIP)”).
           </li>
           <li>
             When it is received, the slide’s edit page opens. The files are the

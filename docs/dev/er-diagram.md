@@ -281,6 +281,8 @@ erDiagram
         TEXT hidden_by "CHECK"
         TEXT slug UK "unique: owner_user_id + slug"
         INTEGER first_published_at
+        TEXT manual_title "CHECK"
+        TEXT manual_description "CHECK"
     }
     deployments {
         TEXT id PK

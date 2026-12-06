@@ -36,6 +36,8 @@ export const publicHomeGeneration = sqliteTable(
 export const decks = sqliteTable(
   'decks',
   {
+    manual_title: text(),
+    manual_description: text(),
     id: text().primaryKey(),
     /**
      * The name the author chose, the last part of /@handle/slug. Nullable only

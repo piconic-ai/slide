@@ -10,10 +10,12 @@ import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
 type DocumentView = {
+  description?: string | null
   title: string
   presenter: string
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
+  editPath?: string
   disputePath?: string
   shareUrl?: string
   refused?: boolean
@@ -66,40 +68,52 @@ function disputeMenu(path: string | undefined, lang: Lang) {
   )
 }
 
+/** The document itself: its cover, its player, or the way to its source. */
+const originalLabel = (lang: Lang) =>
+  lang === 'ja' ? '配信元で開く' : 'Open original'
+
+function documentStage(view: DocumentView, lang: Lang) {
+  const original = originalLabel(lang)
+  if (view.cover) return deckCover(view.title, null)
+  if (!view.player)
+    return (
+      <div class="source-fallback">
+        <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
+        {outbound(view.source, original)}
+      </div>
+    )
+  return (
+    <iframe
+      src={view.player.url}
+      title={view.title}
+      sandbox={
+        view.player.kind === 'external'
+          ? 'allow-scripts allow-same-origin allow-presentation'
+          : undefined
+      }
+      allow="fullscreen"
+      referrerpolicy="no-referrer"
+    />
+  )
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
-  const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
     <>
       {view.previewBand}
       <div class="viewer-layout" data-side="true">
-        <div class="stage">
-          {view.cover ? (
-            deckCover(view.title, null)
-          ) : view.player ? (
-            <iframe
-              src={view.player.url}
-              title={view.title}
-              sandbox={
-                view.player.kind === 'external'
-                  ? 'allow-scripts allow-same-origin allow-presentation'
-                  : undefined
-              }
-              allow="fullscreen"
-              referrerpolicy="no-referrer"
-            />
-          ) : (
-            <div class="source-fallback">
-              <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
-              {outbound(view.source, original)}
-            </div>
-          )}
-        </div>
+        <div class="stage">{documentStage(view, lang)}</div>
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
           {view.shareUrl && (
             <div class="viewer-actions">
+              {view.editPath && (
+                <a class="button-secondary" href={view.editPath}>
+                  {lang === 'ja' ? '編集する' : 'Edit'}
+                </a>
+              )}
               <ViewerShareMenu
                 __instanceId="ViewerShareMenu_external"
                 title={view.title}
@@ -112,6 +126,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           )}
         </div>
         <aside class="viewer-side">
+          {view.description && (
+            <p class="viewer-description">{view.description}</p>
+          )}
           {view.presenter && <p class="viewer-author">{view.presenter}</p>}
           <section class="related-links">
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
@@ -138,7 +155,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                   )}
                 </li>
               ))}
-              {view.player && <li>{outbound(view.source, original)}</li>}
+              {view.player && (
+                <li>{outbound(view.source, originalLabel(lang))}</li>
+              )}
             </ul>
           </section>
           {view.posts.some((post) => xPostId(post)) && (

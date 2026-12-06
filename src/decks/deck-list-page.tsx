@@ -15,7 +15,6 @@ const text = messages({
   ja: {
     title: 'スライドの管理',
     dropTitle: 'スライドをドロップして追加',
-    dropNote: 'HTML、zip に対応。',
     list: 'スライドの一覧',
     updated: '更新',
     public: '公開中',
@@ -26,7 +25,6 @@ const text = messages({
   en: {
     title: 'Your slides',
     dropTitle: 'Drop slides to add them',
-    dropNote: 'HTML and zip files work.',
     list: 'List of your slides',
     updated: 'Updated',
     public: 'Public',
@@ -40,12 +38,7 @@ const text = messages({
 export const deckListTitle = (lang: Lang) => text[lang].title
 
 export const deckListDropFrame = (lang: Lang) => (
-  <DropZone
-    lang={lang}
-    placement="list"
-    title={text[lang].dropTitle}
-    note={text[lang].dropNote}
-  />
+  <DropZone lang={lang} placement="list" title={text[lang].dropTitle} />
 )
 
 /** The tag saying whether readers can open a slide now. */

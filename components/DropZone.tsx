@@ -2,9 +2,11 @@
 
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { ExternalSlideForm } from './ExternalSlideForm'
+import { frameMarkTarget } from '../src/help/frame-places'
 import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
+import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
 import type { Lang } from '../src/site/i18n'
@@ -13,7 +15,7 @@ interface DropZoneProps {
   lang: Lang
   placement: 'home' | 'list' | 'first' | 'replace'
   title: string
-  note: string
+  note?: string
   slug?: string
 }
 
@@ -29,21 +31,36 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
   return classes[placement]
 }
 
-function canRegisterSource(
+const chooseLabelOf = (lang: Lang) =>
+  lang === 'en'
+    ? 'Choose slides (HTML or ZIP)'
+    : 'HTML スライドを選ぶ（HTML・ZIP）'
+
+/** A new slide, or a new version of the slide this frame belongs to. */
+const targetOf = (slug: string | undefined) =>
+  slug ? { kind: 'version' as const, slug } : { kind: 'new' as const }
+
+/** A guest on the top page signs in before a pasted URL is registered. */
+const isGuestAtHome = (
   placement: DropZoneProps['placement'],
   member: boolean,
-  state: DropView['kind'],
-) {
-  return state === 'idle' && (placement !== 'home' || member)
+) => placement === 'home' && !member
+
+/**
+ * Once sign-in is known: a member continues the URL they pasted before
+ * signing in; for a guest, the top page shows its parts for guests.
+ */
+function membershipKnown(zone: HTMLElement, signed: boolean) {
+  if (signed) resumeSource(zone)
+  else zone.closest('.home')?.setAttribute('data-member', 'no')
 }
 
 /** The label, live announcement, and next action belong to this frame's current file. */
 export function DropZone(props: DropZoneProps) {
+  const help = frameMarkTarget('drop-source', props.lang)
   const words = dropText(props.lang)
-  const chooseLabel = props.lang === 'en' ? 'Choose a file' : 'ファイルを選ぶ'
-  const target = props.slug
-    ? { kind: 'version' as const, slug: props.slug }
-    : { kind: 'new' as const }
+  const chooseLabel = chooseLabelOf(props.lang)
+  const target = targetOf(props.slug)
   const [view, setView] = createSignal<DropView>({ kind: 'idle' })
   const [mounted, setMounted] = createSignal(false)
   const [ready, setReady] = createSignal(false)
@@ -137,7 +154,7 @@ export function DropZone(props: DropZoneProps) {
     setMounted(true)
     await receiver.restore((signed) => {
       setMember(signed)
-      if (!signed) zone?.closest('.home')?.setAttribute('data-member', 'no')
+      if (zone) membershipKnown(zone, signed)
     })
     if (!current.signal.aborted) setReady(true)
   }
@@ -206,6 +223,16 @@ export function DropZone(props: DropZoneProps) {
       }}
       onDrop={drop}
     >
+      {!props.slug && (
+        <a
+          className="help-mark"
+          href={help.href}
+          aria-label={help.label}
+          title={help.label}
+        >
+          <span aria-hidden="true">?</span>
+        </a>
+      )}
       {props.placement === 'home' ? (
         <h1 className="drop-title" data-drop-title="" tabindex={-1}>
           {title()}
@@ -236,7 +263,9 @@ export function DropZone(props: DropZoneProps) {
       {!props.slug && (
         <ExternalSlideForm
           lang={props.lang}
-          hidden={!canRegisterSource(props.placement, member(), view().kind)}
+          guest={isGuestAtHome(props.placement, member())}
+          ready={ready()}
+          hidden={view().kind !== 'idle'}
         />
       )}
       <div className="drop-picked" hidden={!picked()}>
@@ -263,7 +292,7 @@ export function DropZone(props: DropZoneProps) {
           {words.pickAnother}
         </button>
       </div>
-      <p className="drop-note" data-drop-note="">
+      <p className="drop-note" data-drop-note="" hidden={!note()}>
         {note()}
       </p>
       <div

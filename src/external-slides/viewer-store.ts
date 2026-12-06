@@ -16,6 +16,7 @@ function documentQuery(database: D1Database) {
       slug: decks.slug,
       handle: accounts.handle,
       title: externalSlides.title,
+      description: decks.manual_description,
       source: externalSlides.source_url,
       key: externalSlides.normalized_url,
       refusal: externalSlides.frame_refusal,
@@ -61,6 +62,7 @@ export async function ownDocumentForPreview(
   const row = await documentQuery(database)
     .where(
       and(
+        notHidden,
         eq(decks.id, deckId),
         eq(decks.owner_user_id, owner),
         isNull(decks.deleted_at),
