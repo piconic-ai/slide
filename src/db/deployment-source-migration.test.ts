@@ -83,19 +83,12 @@ test.each(['github', '', 'Browser'])(
 test.each(['browser', 'mcp'] as const)(
   'Given migration 0029, When a deployment sent from %s is stored, Then it is read back with that source',
   async (source) => {
-    await db.insert(deployments).values({
-      id: `from-${source}`,
-      idempotency_key: `from-${source}`,
-      inventory_digest: 'g',
-      source,
-      state: 'uploading',
-      total_bytes: 1,
-      token_hash: 'h',
-      created_at: 1,
-      expires_at: 2,
-      credential_expires_at: 2,
-      deck_id: 'talk',
-    })
+    // Named columns, as the schema here predates later columns (0084).
+    await db.run(sql`INSERT INTO deployments
+      (id, idempotency_key, inventory_digest, source, state, total_bytes,
+       token_hash, created_at, expires_at, credential_expires_at, deck_id)
+      VALUES (${`from-${source}`}, ${`from-${source}`}, 'g', ${source},
+        'uploading', 1, 'h', 1, 2, 2, 'talk')`)
 
     expect(
       await db

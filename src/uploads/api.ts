@@ -1012,7 +1012,13 @@ async function unverifiedFiles(c: UploadContext, id: string) {
   }
   return unverified.map(({ file }) => file)
 }
-const NO_ENTRY_TEXT = { title: null, description: null, cover_path: null }
+const NO_ENTRY_TEXT = {
+  title: null,
+  description: null,
+  original_title: null,
+  original_description: null,
+  cover_path: null,
+}
 /** The path if the deployment has a file there, so a cover always loads. */
 async function uploadedPath(c: UploadContext, id: string, path: string | null) {
   if (path === null) return null
@@ -1050,9 +1056,13 @@ async function readEntryText(c: UploadContext, id: string) {
   } catch {
     return NO_ENTRY_TEXT
   }
+  const title = titleOf(head)
+  const description = descriptionOf(head)
   return {
-    title: titleOf(head),
-    description: descriptionOf(head),
+    title,
+    description,
+    original_title: title,
+    original_description: description,
     // A failing D1 read fails the finalize, which is retried, as above.
     cover_path: await uploadedPath(c, id, coverPathOf(head)),
   }

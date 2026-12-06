@@ -23,6 +23,8 @@ const row = (overrides: Partial<Deployment> = {}): Deployment => ({
   lease_id: null,
   lease_until: null,
   ready_at: null,
+  original_title: null,
+  original_description: null,
   failure_reason: null,
   swept_at: null,
   sweep_after: null,

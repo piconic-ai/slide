@@ -305,6 +305,8 @@ erDiagram
         TEXT description "CHECK"
         TEXT cover_path "CHECK"
         TEXT source "CHECK"
+        TEXT original_title
+        TEXT original_description
     }
     external_slides {
         TEXT deck_id PK, FK
@@ -316,6 +318,8 @@ erDiagram
         INTEGER released_at
         TEXT cover_image_url
         INTEGER cover_expires_at
+        TEXT original_title
+        TEXT original_description
     }
     preview_launches {
         TEXT token_hash PK

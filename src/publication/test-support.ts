@@ -310,21 +310,13 @@ export async function seedDeployment(
         ${readyAt}, ${failureReason}, ${deck})`)
     return id
   }
-  await orm.insert(deployments).values({
-    id,
-    idempotency_key: `key-${id}`,
-    inventory_digest: 'g',
-    source: 'browser',
-    state,
-    total_bytes: 1,
-    token_hash: 'h',
-    created_at: 1,
-    expires_at: 2,
-    credential_expires_at: 2,
-    ready_at: readyAt,
-    failure_reason: failureReason,
-    deck_id: deck,
-  })
+  // Name the columns, so a schema from before later columns (0084) still takes the row.
+  await orm.run(sql`INSERT INTO deployments
+    (id, idempotency_key, inventory_digest, source, state, total_bytes,
+     token_hash, created_at, expires_at, credential_expires_at, ready_at,
+     failure_reason, deck_id)
+    VALUES (${id}, ${`key-${id}`}, 'g', 'browser', ${state}, 1, 'h', 1, 2, 2,
+      ${readyAt}, ${failureReason}, ${deck})`)
   return id
 }
 

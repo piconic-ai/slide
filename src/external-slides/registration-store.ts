@@ -75,9 +75,9 @@ export async function registerExternalSlide(
       )
       .bind(...guard.params),
     database
-      .prepare(`INSERT INTO external_slides (deck_id, source_url, normalized_url, title)
-      SELECT id, ?, ?, ? FROM decks WHERE id = ?`)
-      .bind(source.link.url, source.normalized, source.title, id),
+      .prepare(`INSERT INTO external_slides (deck_id, source_url, normalized_url, title, original_title)
+      SELECT id, ?, ?, ?, ? FROM decks WHERE id = ?`)
+      .bind(source.link.url, source.normalized, source.title, source.title, id),
     ...addLinkStatements(database, {
       deckId: id,
       ownerUserId: owner,
