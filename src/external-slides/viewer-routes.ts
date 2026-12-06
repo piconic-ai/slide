@@ -1,104 +1,102 @@
-import { html } from 'hono/html'
-import type { Child } from 'hono/jsx'
-import { articleFor } from '../articles/viewer-article-routes'
-import { viewerArticleSection } from '../articles/viewer-article'
-import type { Context } from 'hono'
-import { externalDocumentBody } from '../communities/external-document-page'
-import { documentPlayer } from '../communities/external-document-player-routes'
-import { homePagePolicy } from '../decks/pages'
-import { listViewerLinks } from '../share/viewer-parts-store'
-import { contentBaseOf } from '../preview/config'
-import { ownershipDisputePath } from './notice'
-import { externalCoverHead } from './cover-routes'
-import { externalSharePath } from './share-path'
-import { langOf } from '../site/lang'
-import { SERVICE_NAME } from '../site/service'
-import { servicePage } from '../site/service-page'
-import type { readClaimedDocument } from './viewer-store'
+import { html } from "hono/html";
+import type { Child } from "hono/jsx";
+import { articleFor } from "../articles/viewer-article-routes";
+import { viewerArticleSection } from "../articles/viewer-article";
+import type { Context } from "hono";
+import { externalDocumentBody } from "../communities/external-document-page";
+import { documentPlayer } from "../communities/external-document-player-routes";
+import { homePagePolicy } from "../decks/pages";
+import { listViewerLinks } from "../share/viewer-parts-store";
+import { contentBaseOf } from "../preview/config";
+import { ownershipDisputePath } from "./notice";
+import { externalCoverHead } from "./cover-routes";
+import { externalSharePath } from "./share-path";
+import { langOf } from "../site/lang";
+import { SERVICE_NAME } from "../site/service";
+import { servicePage } from "../site/service-page";
+import type { readClaimedDocument } from "./viewer-store";
 
 type Document = Extract<
   Awaited<ReturnType<typeof readClaimedDocument>>,
-  { kind: 'public' }
->['document']
+  { kind: "public" }
+>["document"];
 
 export async function showAuthorDocument<E extends { Bindings: Env }>(
   c: Context<E>,
-  doc: Document,
+  shown: Document,
   viewer: string | null,
 ) {
-  const canonical = externalSharePath(doc.handle, doc.key)
-  const shareUrl = new URL(canonical, c.env.PUBLIC_ORIGIN).href
-  const [cover, article] = await Promise.all([
-    externalCoverHead(c.env, doc),
+  const canonical = externalSharePath(shown.handle, shown.key);
+  const shareUrl = new URL(canonical, c.env.PUBLIC_ORIGIN).href;
+  const [{ head: cover, doc }, article] = await Promise.all([
+    externalCoverHead(c.env, shown),
     articleFor(
       c,
       {
-        deckId: doc.id,
-        handle: doc.handle,
-        slug: doc.slug,
+        deckId: shown.id,
+        handle: shown.handle,
+        slug: shown.slug,
         version: null,
-        seenByAuthor: viewer === doc.owner,
+        seenByAuthor: viewer === shown.owner,
       },
       contentBaseOf(c.env),
     ),
-  ])
+  ]);
   // The card a shared link shows, as for a hosted slide (F47-AC42); the
   // description tags come with the page itself.
   const head = html`${cover}<link rel="canonical" href="${shareUrl}" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="${SERVICE_NAME}" />
     <meta property="og:title" content="${doc.title}" />
-    <meta property="og:url" content="${shareUrl}" />`
+    <meta property="og:url" content="${shareUrl}" />`;
   return externalDocumentPage(c, doc, {
     head,
     editPath:
       viewer === doc.owner
-        ? '/my/slides/' + encodeURIComponent(doc.slug)
+        ? "/my/slides/" + encodeURIComponent(doc.slug)
         : undefined,
     disputePath:
       viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
     article: viewerArticleSection(article, langOf(c)),
     shareUrl,
     languageSwitchUrl: new URL(
-      '/view?to=' + encodeURIComponent(canonical),
+      "/view?to=" + encodeURIComponent(canonical),
       c.req.url,
     ),
-  })
+  });
 }
 
 export async function externalDocumentPage<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
   view: {
-    article: Child
-    editPath?: string
-    disputePath?: string
-    ownerSlidePreview?: boolean
-    previewBand?: Child
-    head?:
-      | Awaited<ReturnType<typeof externalCoverHead>>
-      | ReturnType<typeof html>
-    shareUrl?: string
-    languageSwitchUrl?: URL
+    article: Child;
+    editPath?: string;
+    disputePath?: string;
+    ownerSlidePreview?: boolean;
+    previewBand?: Child;
+    head?: ReturnType<typeof html>;
+    shareUrl?: string;
+    languageSwitchUrl?: URL;
   },
 ) {
-  const lang = langOf(c)
+  const lang = langOf(c);
   const [links, playerUrl] = await Promise.all([
     listViewerLinks(c.env.DB, doc.id),
     (doc.visible || view.ownerSlidePreview) && !doc.refusal
       ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
       : null,
-  ])
+  ]);
   const player = playerUrl
-    ? { kind: 'external' as const, url: playerUrl }
-    : null
+    ? { kind: "external" as const, url: playerUrl }
+    : null;
   const body = externalDocumentBody(
     {
       title: doc.title,
       description: doc.description,
       editPath: view.editPath,
       disputePath: view.disputePath,
-      presenter: '@' + doc.handle,
+      presenter: "@" + doc.handle,
       source: doc.source,
       refused: !!doc.refusal,
       player,
@@ -116,24 +114,29 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       shareUrl: view.shareUrl,
     },
     lang,
-  )
+  );
   return c.html(
-    await servicePage(c, doc.title, body, 'wide', {
-      pageClass: 'viewer',
-      head: html`${view.head ?? ''}${doc.description ? html`<meta name="description" content="${doc.description}" /><meta property="og:description" content="${doc.description}" />` : ''}`,
+    await servicePage(c, doc.title, body, "wide", {
+      pageClass: "viewer",
+      head: html`${view.head ?? ""}${doc.description
+        ? html`<meta name="description" content="${doc.description}" /><meta
+              property="og:description"
+              content="${doc.description}"
+            />`
+        : ""}`,
       languageSwitchUrl: view.languageSwitchUrl,
     }),
     200,
     {
-      'Content-Security-Policy':
+      "Content-Security-Policy":
         homePagePolicy(contentBaseOf(c.env)).replace(
           "style-src 'unsafe-inline'",
           "style-src 'self'",
         ) +
-        '; frame-src ' +
+        "; frame-src " +
         (player ? new URL(player.url).origin : "'none'"),
-      'Referrer-Policy': 'no-referrer',
-      'Cache-Control': 'private, no-store',
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "private, no-store",
     },
-  )
+  );
 }
