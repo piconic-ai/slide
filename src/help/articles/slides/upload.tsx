@@ -44,13 +44,30 @@ export default defineArticle({
           </li>
         </ol>
         <p>
-          ログインを求められたら、同じタブで {n.continueMinutes}{' '}
-          分以内にログインします。選んだファイルや URL はそのまま使えます。
+          ログインしていないときは、このタブで「ログインして続ける」を押し、メールのコードでログインして、
+          {n.continueMinutes}{' '}
+          分以内に戻ると、自動で受け取ります。選んだファイルや URL
+          を選び直す必要はありません。ヘッダーの「ログイン」からログインしたときや、
+          {n.continueMinutes}{' '}
+          分を過ぎたときは自動では受け取らないので、もう一度ドロップするか、URL
+          を貼り付けてください。ファイルを預かるのは 1 件だけで、{n.stashHours}{' '}
+          時間たつと捨てます。
         </p>
         <h2>公開する</h2>
         <p>
           編集画面の「作者用プレビュー」で表示を確かめ、「公開する」を押します。共有
           URL を読者に渡せます。
+        </p>
+        <p>
+          登録から {n.newAuthorDays}{' '}
+          日のあいだは、新しく置き始められるスライドは、直近{' '}
+          {n.newAuthorWindowHours} 時間に {n.newAuthorPerDay}{' '}
+          本までです。上限に達すると「今日はこれ以上置けません」と出ます(
+          <a href="/help/slides/daily-limit">
+            「今日はこれ以上置けません」と出たとき
+          </a>
+          )。新しい版への差し替えは、数えません(
+          <a href="/help/slides/replace">スライドを差し替える</a>)。
         </p>
         <details>
           <summary>公開を止めるには</summary>
@@ -103,9 +120,10 @@ export default defineArticle({
           </li>
         </ol>
         <p>
-          The browser keeps one file for up to {n.stashHours} hours. If you sign
-          in from the header or the time limit expires, drop the file again.
-          Opening the home page while signed in clears the stored file.
+          The browser keeps only one file, and it is discarded after{' '}
+          {n.stashHours} hours. If you sign in from the header or take longer,
+          drop the file again. Opening the home page while signed in clears the
+          stored file.
         </p>
         <h2>Register slides hosted elsewhere by URL</h2>
         <ol>

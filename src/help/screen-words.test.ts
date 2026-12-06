@@ -11,22 +11,29 @@ import { siteFooter } from '../site/footer'
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
- * The words the service shows: its own source, without the tests, the
+ * The words the service shows: its own source and its client components,
+ * without the tests, the
  * declarations, and the articles themselves (an article quoting itself proves
  * nothing). The scenes of where an email address is used are the article's
  * words too, written in src/privacy/email-exposure.ts, so that file is left
  * out for the same reason.
  */
-const screenSource = readdirSync(SRC, { recursive: true })
-  .map((file) => String(file).replaceAll('\\', '/'))
-  .filter((file) => /\.tsx?$/.test(file))
-  .filter(
-    (file) =>
-      !/\.test\.|\.d\.ts$|(^|\/)test-[^/]*$|^help\/articles\/|^privacy\/email-exposure\.ts$/.test(
-        file,
-      ),
-  )
-  .map((file) => readFileSync(join(SRC, file), 'utf8'))
+const sourceOf = (root: string) =>
+  readdirSync(root, { recursive: true })
+    .map((file) => String(file).replaceAll('\\', '/'))
+    .filter((file) => /\.tsx?$/.test(file))
+    .filter(
+      (file) =>
+        !/\.test\.|\.d\.ts$|(^|\/)test-[^/]*$|^help\/articles\/|^privacy\/email-exposure\.ts$/.test(
+          file,
+        ),
+    )
+    .map((file) => readFileSync(join(root, file), 'utf8'))
+    .join('\n')
+
+/** The client components (components/) draw words of the screen as well. */
+const screenSource = [SRC, join(SRC, '..', 'components')]
+  .map(sourceOf)
   .join('\n')
 
 /** Spaces and the two kinds of apostrophe do not tell one wording from another. */
