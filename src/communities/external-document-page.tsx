@@ -68,34 +68,41 @@ function disputeMenu(path: string | undefined, lang: Lang) {
   )
 }
 
+/** The document itself: its cover, its player, or the way to its source. */
+const originalLabel = (lang: Lang) =>
+  lang === 'ja' ? '配信元で開く' : 'Open original'
+
+function documentStage(view: DocumentView, lang: Lang) {
+  const original = originalLabel(lang)
+  if (view.cover) return deckCover(view.title, null)
+  if (!view.player)
+    return (
+      <div class="source-fallback">
+        <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
+        {outbound(view.source, original)}
+      </div>
+    )
+  return (
+    <iframe
+      src={view.player.url}
+      title={view.title}
+      sandbox={
+        view.player.kind === 'external'
+          ? 'allow-scripts allow-same-origin allow-presentation'
+          : undefined
+      }
+      allow="fullscreen"
+      referrerpolicy="no-referrer"
+    />
+  )
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
-  const original = lang === 'ja' ? '配信元で開く' : 'Open original'
   return (
     <>
       {view.previewBand}
       <div class="viewer-layout" data-side="true">
-        <div class="stage">
-          {view.cover ? (
-            deckCover(view.title, null)
-          ) : view.player ? (
-            <iframe
-              src={view.player.url}
-              title={view.title}
-              sandbox={
-                view.player.kind === 'external'
-                  ? 'allow-scripts allow-same-origin allow-presentation'
-                  : undefined
-              }
-              allow="fullscreen"
-              referrerpolicy="no-referrer"
-            />
-          ) : (
-            <div class="source-fallback">
-              <p>{fallbackText[lang][view.refused ? 'refused' : 'original']}</p>
-              {outbound(view.source, original)}
-            </div>
-          )}
-        </div>
+        <div class="stage">{documentStage(view, lang)}</div>
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{view.title}</h1>
@@ -148,7 +155,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                   )}
                 </li>
               ))}
-              {view.player && <li>{outbound(view.source, original)}</li>}
+              {view.player && (
+                <li>{outbound(view.source, originalLabel(lang))}</li>
+              )}
             </ul>
           </section>
           {view.posts.some((post) => xPostId(post)) && (

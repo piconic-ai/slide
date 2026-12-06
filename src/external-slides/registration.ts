@@ -24,6 +24,9 @@ export function parseSourceUrl(value: string) {
   return { ok: true, url } as const
 }
 
+/** The title a registered slide starts with: its address without the scheme. */
+export const registeredTitleOf = (url: URL) => url.host + url.pathname
+
 export function parseRegistration(value: string) {
   const result = parseSourceUrl(value)
   if (!result.ok) return result
@@ -35,7 +38,7 @@ export function parseRegistration(value: string) {
     value: {
       link: { ...kind, url: url.href, title: null },
       normalized: normalizedUrlOf(url.href),
-      title: url.host + url.pathname,
+      title: registeredTitleOf(url),
     },
   } as const
 }

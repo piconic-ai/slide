@@ -2338,6 +2338,33 @@ export const pageStyle = html`<style>
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  /* The title and description form: the fields span the panel. */
+  .deck-meta {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  .deck-meta form {
+    margin: 0;
+  }
+  .deck-meta > [role] {
+    margin: 0 0 16px;
+  }
+  .deck-meta textarea {
+    resize: vertical;
+  }
+  /* An external slide's buttons: publish or stop, and open it. */
+  .external-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .external-actions > form {
+    margin: 0;
+  }
+  .external-actions > form > button:last-child {
+    margin-top: 0;
+  }
   .deck-page > [data-deck-frame] {
     margin-bottom: 32px;
   }

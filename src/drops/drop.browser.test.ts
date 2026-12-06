@@ -1021,12 +1021,24 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
     ])
     await page.waitForURL(TEST_ORIGIN + '/@alice/original', SETTLE)
     await page.goto(TEST_ORIGIN + '/my/slides/original')
-    await page.getByText('題名・説明を編集', { exact: true }).click()
     await page
       .getByLabel('スライドの題名', { exact: true })
       .fill('Author title')
-    await page.getByRole('button', { name: '題名を保存' }).click()
+    await page
+      .locator('[data-metadata-form]')
+      .getByRole('button', { name: '保存する' })
+      .click()
     await page.getByRole('heading', { name: 'Author title' }).waitFor()
+    await page
+      .getByRole('status')
+      .filter({ hasText: '題名と説明を保存しました。' })
+      .waitFor()
+    expect(
+      (await db.select().from(decks)).map((row) => [
+        row.manual_title,
+        row.manual_description,
+      ]),
+    ).toEqual([['Author title', null]])
     const zone = '[data-drop-zone="replace"]'
     await page.locator(zone + ' [data-drop-choose]:enabled').waitFor()
     const reloaded = page.waitForEvent(
@@ -1051,7 +1063,6 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
       )
       .toBe(2)
     await reloaded
-    await page.getByText('題名・説明を編集', { exact: true }).click()
     expect(
       await page.getByLabel('スライドの題名', { exact: true }).inputValue(),
     ).toBe('Author title')
@@ -1061,7 +1072,10 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
     await page
       .getByLabel('スライドの説明', { exact: true })
       .fill('Author description')
-    await page.getByRole('button', { name: '説明を保存' }).click()
+    await page
+      .locator('[data-metadata-form]')
+      .getByRole('button', { name: '保存する' })
+      .click()
     await expect
       .poll(
         async () =>
@@ -1211,19 +1225,30 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswel
     expect(
       (await server.fetch(new Request(TEST_ORIGIN + canonical), env)).status,
     ).toBe(404)
-    await page.getByText('題名・説明を編集', { exact: true }).click()
+    await page
+      .getByRole('status')
+      .filter({ hasText: '題名が資料の URL のままです。' })
+      .waitFor()
     await page
       .getByLabel('スライドの題名', { exact: true })
       .fill('External author title')
-    await page.getByRole('button', { name: '題名を保存' }).click()
+    await page
+      .locator('[data-metadata-form]')
+      .getByRole('button', { name: '保存する' })
+      .click()
     await page.getByRole('heading', { name: 'External author title' }).waitFor()
-    await page.getByText('題名・説明を編集', { exact: true }).click()
     await page
       .getByLabel('スライドの説明', { exact: true })
       .fill('External author description')
-    await page.getByRole('button', { name: '説明を保存' }).click()
-    await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
-    const editing = page.url()
+    await page
+      .locator('[data-metadata-form]')
+      .getByRole('button', { name: '保存する' })
+      .click()
+    await page.waitForURL(
+      /\/my\/slides\/external-[a-f0-9-]+\?metadata=saved$/,
+      SETTLE,
+    )
+    const editing = page.url().replace(/\?.*$/, '')
     await page.getByRole('link', { name: '作者用プレビュー' }).click()
     await page.locator('.stage iframe').waitFor()
     expect(await page.locator('.stage iframe').getAttribute('src')).toBe(
@@ -1251,8 +1276,8 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswel
             method: 'POST',
             headers: { Cookie: other, Origin: TEST_ORIGIN },
             body: new URLSearchParams({
-              field: 'title',
-              value: 'Another title',
+              title: 'Another title',
+              description: '',
             }),
           }),
           env,
