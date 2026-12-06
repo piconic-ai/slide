@@ -107,6 +107,18 @@ test('F47-AC38: Given an emptied description, When it goes back to the source, T
   expect(await shown(id)).toEqual({ title: 'Mine', description: 'About one' })
 })
 
+test('F47-AC38: Given versions with and without an HTML title and a saved title, When the title goes back, Then the untitled version has no title again and the other shows its own', async () => {
+  await seedDeck(db, 'talk')
+  const titled = await version('talk', 'First', 'About one')
+  const untitled = await seedDeployment(db, 'talk')
+  await saveDeckMetadata(db, 'talk', OWNER_ID, { title: 'Mine' })
+  expect((await shown(untitled))?.title).toBe('Mine')
+
+  await revertDeckMetadata(db, 'talk', OWNER_ID, 'title')
+  expect((await shown(untitled))?.title).toBeNull()
+  expect((await shown(titled))?.title).toBe('First')
+})
+
 test('F47-AC37: Given a saved title, When the editor reads the metadata, Then it gets the author’s values and what the named version’s HTML says', async () => {
   await seedDeck(db, 'talk')
   const first = await version('talk', 'First', 'About one')

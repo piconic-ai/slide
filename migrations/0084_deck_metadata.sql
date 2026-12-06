@@ -17,9 +17,11 @@ UPDATE external_slides SET original_title = title;
 -- from the version and the external slide. Keep those reads consistent with
 -- the author values, falling back to the source's when a value is dropped.
 -- Each column has its own trigger, so saving one field leaves the other as it is.
+-- A version whose HTML has no title goes back to having none, and readers see
+-- the name the address gives. An external slide always has a title.
 CREATE TRIGGER apply_deck_title AFTER UPDATE OF manual_title ON decks
 BEGIN
-  UPDATE deployments SET title = coalesce(NEW.manual_title, original_title, title)
+  UPDATE deployments SET title = coalesce(NEW.manual_title, original_title)
     WHERE deck_id = NEW.id;
   UPDATE external_slides SET title = coalesce(NEW.manual_title, original_title, title)
     WHERE deck_id = NEW.id;
