@@ -1,8 +1,9 @@
-import type { MetadataChanges } from './metadata-form'
+import type { MetadataChanges, MetadataField } from './metadata-form'
 
 /**
- * The saved title, the description of the same published or latest ready
- * version the editor names, and an external slide's source address.
+ * The author's saved values, what the source says (the HTML of the same
+ * published or latest ready version the editor names, or the external page),
+ * and an external slide's source address.
  */
 export function readDeckMetadata(
   database: D1Database,
@@ -11,18 +12,24 @@ export function readDeckMetadata(
 ) {
   return database
     .prepare(`
-    SELECT manual_title, coalesce(manual_description, (
-      SELECT description FROM deployments
-      WHERE deck_id = decks.id AND state = 'ready'
+    SELECT d.manual_title, d.manual_description, x.source_url AS source,
+    CASE WHEN v.id IS NULL THEN x.original_title ELSE v.original_title END AS original_title,
+    CASE WHEN v.id IS NULL THEN x.original_description ELSE v.original_description END AS original_description
+    FROM decks d
+    LEFT JOIN external_slides x ON x.deck_id = d.id
+    LEFT JOIN deployments v ON v.id = (
+      SELECT id FROM deployments
+      WHERE deck_id = d.id AND state = 'ready'
       ORDER BY (id = ?) DESC, coalesce(ready_at, created_at) DESC, rowid DESC LIMIT 1
-    )) AS description,
-    (SELECT source_url FROM external_slides WHERE deck_id = decks.id) AS source
-    FROM decks WHERE id = ?`)
+    )
+    WHERE d.id = ?`)
     .bind(pointed, id)
     .first<{
       manual_title: string | null
-      description: string | null
+      manual_description: string | null
       source: string | null
+      original_title: string | null
+      original_description: string | null
     }>()
 }
 
@@ -47,6 +54,26 @@ export async function saveDeckMetadata(
       `UPDATE decks SET ${columns.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ? AND owner_user_id = ? AND deleted_at IS NULL`,
     )
     .bind(...columns.map(([, value]) => value), id, owner)
+    .run()
+  return result.meta.changes > 0
+}
+
+/**
+ * Drops the author's value of one field, so it follows the source again;
+ * false when the deck is not the owner's.
+ */
+export async function revertDeckMetadata(
+  database: D1Database,
+  id: string,
+  owner: string,
+  field: MetadataField,
+) {
+  const column = field === 'title' ? 'manual_title' : 'manual_description'
+  const result = await database
+    .prepare(
+      `UPDATE decks SET ${column} = NULL WHERE id = ? AND owner_user_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(id, owner)
     .run()
   return result.meta.changes > 0
 }

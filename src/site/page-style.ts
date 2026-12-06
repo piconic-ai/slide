@@ -2349,6 +2349,13 @@ export const pageStyle = html`<style>
   .deck-meta > [role] {
     margin: 0 0 16px;
   }
+  .deck-meta-source {
+    overflow-wrap: anywhere;
+  }
+  .deck-meta-source > button {
+    margin: 0 0 0 8px;
+    padding: 2px 10px;
+  }
   .deck-meta textarea {
     resize: vertical;
   }

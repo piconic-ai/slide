@@ -101,6 +101,9 @@ export const externalSlides = sqliteTable(
     source_url: text().notNull(),
     normalized_url: text().notNull(),
     title: text().notNull(),
+    /** What the external page said; see migrations/0084. */
+    original_title: text(),
+    original_description: text(),
     cover_image_url: text(),
     cover_expires_at: integer(),
     frame_refusal: text({ enum: ['x-frame-options', 'frame-ancestors'] }),
@@ -338,6 +341,9 @@ export const deployments = sqliteTable(
     title: text(),
     /** The entry's <meta name="description">; see migrations/0016. */
     description: text(),
+    /** What the entry's HTML said for title and description; see migrations/0084. */
+    original_title: text(),
+    original_description: text(),
     /** The file the entry names in og:image; see migrations/0017. */
     cover_path: text(),
     /**

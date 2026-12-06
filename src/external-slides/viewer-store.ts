@@ -16,7 +16,10 @@ function documentQuery(database: D1Database) {
       slug: decks.slug,
       handle: accounts.handle,
       title: externalSlides.title,
-      description: decks.manual_description,
+      // The author's description, else what the page said; an empty saved one hides it.
+      description: sql<
+        string | null
+      >`CASE WHEN ${decks.manual_description} IS NULL THEN ${externalSlides.original_description} ELSE nullif(${decks.manual_description}, '') END`,
       source: externalSlides.source_url,
       key: externalSlides.normalized_url,
       refusal: externalSlides.frame_refusal,

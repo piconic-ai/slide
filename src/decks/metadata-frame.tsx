@@ -3,6 +3,7 @@ import { messages, type Lang } from '../site/i18n'
 import {
   DESCRIPTION_MAX,
   TITLE_MAX,
+  type MetadataField,
   type MetadataNotice,
 } from './metadata-form'
 
@@ -14,12 +15,17 @@ const text = messages({
     titleNote: `${TITLE_MAX} 文字まで。`,
     descriptionNote: `${DESCRIPTION_MAX} 文字まで。共有したときのカードと、ビューアーの横に出ます。`,
     keptNote:
-      '変えた項目は、新しい版を足してもそのまま残ります。変えていない項目は、新しい版の HTML に従います。',
+      '保存した項目は、新しい版を足してもそのまま残ります。保存していない項目は、資料に従います。',
     save: '保存する',
+    originalTitle: '資料の題名：',
+    originalDescription: '資料の説明：',
+    noOriginal: '資料には書かれていません。',
+    revert: '資料の値に戻す',
     registeredTitle:
       '題名が資料の URL のままです。読者と共有先に出る題名を付けてください。',
     notices: {
       saved: '題名と説明を保存しました。',
+      reverted: '資料の値に戻しました。',
       unchanged: '変わったところがないので、保存しませんでした。',
       invalid: `題名は 1〜${TITLE_MAX} 文字、説明は ${DESCRIPTION_MAX} 文字までにしてください。`,
     } satisfies Record<MetadataNotice, string>,
@@ -31,12 +37,17 @@ const text = messages({
     titleNote: `Up to ${TITLE_MAX} characters.`,
     descriptionNote: `Up to ${DESCRIPTION_MAX} characters. Shown on shared link cards and beside the viewer.`,
     keptNote:
-      'A field you change stays when you add a new version. A field you leave follows the HTML of the new version.',
+      'A field you save stays when you add a new version. A field you leave follows the document.',
     save: 'Save',
+    originalTitle: 'The document says: ',
+    originalDescription: 'The document says: ',
+    noOriginal: 'The document does not say.',
+    revert: 'Use the document’s value',
     registeredTitle:
       'The title is still the address of the document. Give it the title readers and shared links should show.',
     notices: {
       saved: 'The title and description were saved.',
+      reverted: 'The document’s value is back.',
       unchanged: 'Nothing changed, so nothing was saved.',
       invalid: `Use a title of 1 to ${TITLE_MAX} characters and a description of up to ${DESCRIPTION_MAX}.`,
     },
@@ -49,11 +60,44 @@ export type MetadataView = Readonly<{
   notice: MetadataNotice | null
   /** Whether an external slide still has the address as its title. */
   registeredTitle: boolean
+  /** What the HTML or the external page says. */
+  original: Readonly<Record<MetadataField, string | null>>
+  /** Which fields hold the author's value. */
+  manual: Readonly<Record<MetadataField, boolean>>
 }>
+
+const REVERT_FORM = 'deck-meta-revert'
+
+/**
+ * What the source says under a field, and, once the author saved their own
+ * value, the button that drops it. The button belongs to a form of its own,
+ * so pressing Enter in a field still saves.
+ */
+const sourceNote = (
+  view: MetadataView,
+  field: MetadataField,
+  t: (typeof text)[Lang],
+) => (
+  <p class="field-note deck-meta-source" data-source={field}>
+    {field === 'title' ? t.originalTitle : t.originalDescription}
+    {view.original[field] ?? t.noOriginal}
+    {view.manual[field] && (
+      <button
+        class="button-secondary"
+        form={REVERT_FORM}
+        name="revert"
+        value={field}
+      >
+        {t.revert}
+      </button>
+    )}
+  </p>
+)
 
 const noticeClass = (notice: MetadataNotice) =>
   ({
     saved: 'notice-success',
+    reverted: 'notice-success',
     unchanged: 'notice-warning',
     invalid: 'notice-danger',
   })[notice]
@@ -110,6 +154,7 @@ export const metadataFrame = (
           <p class="field-note" id="deck-title-note">
             {t.titleNote}
           </p>
+          {sourceNote(view.metadata, 'title', t)}
         </div>
         <div class="field">
           <label for="deck-description">{t.description}</label>
@@ -125,10 +170,16 @@ export const metadataFrame = (
           <p class="field-note" id="deck-description-note">
             {t.descriptionNote}
           </p>
+          {sourceNote(view.metadata, 'description', t)}
         </div>
         {view.hosted && <p class="field-note">{t.keptNote}</p>}
         <button class="button-secondary">{t.save}</button>
       </form>
+      <form
+        id={REVERT_FORM}
+        method="post"
+        action={`/my/slides/${view.slug}/metadata`}
+      />
     </section>
   )
 }

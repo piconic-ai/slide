@@ -4,7 +4,12 @@ export const TITLE_MAX = 200
 export const DESCRIPTION_MAX = 300
 
 /** What the last save of the title and description came to. */
-export const METADATA_NOTICES = ['saved', 'unchanged', 'invalid'] as const
+export const METADATA_NOTICES = [
+  'saved',
+  'reverted',
+  'unchanged',
+  'invalid',
+] as const
 export type MetadataNotice = (typeof METADATA_NOTICES)[number]
 
 export const parseMetadataNotice = (value: unknown): MetadataNotice | null =>
@@ -30,12 +35,26 @@ const lengthOf = (value: string) => [...value].length
  * does not pin the description the HTML gave, and the other way around.
  * Lengths are checked on the changed fields only.
  */
+export const METADATA_FIELDS = ['title', 'description'] as const
+export type MetadataField = (typeof METADATA_FIELDS)[number]
+
+const fieldOf = (value: unknown) =>
+  (METADATA_FIELDS as readonly unknown[]).includes(value)
+    ? (value as MetadataField)
+    : null
+
 export function parseMetadataForm(
   body: Readonly<Record<string, unknown>>,
 ):
   | { kind: 'changes'; changes: MetadataChanges }
+  | { kind: 'revert'; field: MetadataField }
   | { kind: 'unchanged' }
   | { kind: 'invalid' } {
+  // "Back to the source's value" drops the author's value of one field.
+  if (body.revert !== undefined) {
+    const field = fieldOf(body.revert)
+    return field ? { kind: 'revert', field } : { kind: 'invalid' }
+  }
   const title = textOf(body.title)
   const description = textOf(body.description)
   if (title === null || description === null || !title)
@@ -71,16 +90,29 @@ export function isRegisteredTitle(title: string, source: string | null) {
 export function metadataViewOf(
   row: Readonly<{
     manual_title: string | null
-    description: string | null
+    manual_description: string | null
+    original_title: string | null
+    original_description: string | null
     source: string | null
   }> | null,
   name: string,
   notice: MetadataNotice | null,
 ) {
+  const manualDescription = row?.manual_description ?? null
   return {
-    description: row?.description ?? '',
+    description: manualDescription ?? row?.original_description ?? '',
     notice,
     registeredTitle:
       row?.manual_title == null && isRegisteredTitle(name, row?.source ?? null),
+    /** What the source says, shown beside the fields; null when it says nothing. */
+    original: {
+      title: row?.original_title ?? null,
+      description: row?.original_description ?? null,
+    },
+    /** Which fields hold the author's value rather than the source's. */
+    manual: {
+      title: row?.manual_title != null,
+      description: manualDescription !== null,
+    },
   }
 }

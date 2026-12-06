@@ -108,6 +108,8 @@ function sessionColumns(
     // Read from index.html when the upload becomes ready.
     title: sql<null>`NULL`.as('title'),
     description: sql<null>`NULL`.as('description'),
+    original_title: sql<null>`NULL`.as('original_title'),
+    original_description: sql<null>`NULL`.as('original_description'),
     cover_path: sql<null>`NULL`.as('cover_path'),
     source: sql<UploadSource>`${session.source}`.as('source'),
   }
