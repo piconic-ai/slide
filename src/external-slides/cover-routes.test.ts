@@ -26,11 +26,18 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
+/** What a read of the page gives when it says nothing but its cover. */
+const pageWith = (image: string | null): discovery.ExternalPage => ({
+  image,
+  title: null,
+  description: null,
+})
+
 test('F47-AC17: Given a published external slide, When readers open it before and after its OG image expires, Then the initial HTML reflects the source cover and caches a missing image briefly', async () => {
   const image = 'https://images.example/keynote.jpg'
   const discover = vi
-    .spyOn(discovery, 'discoverExternalCover')
-    .mockResolvedValue(image)
+    .spyOn(discovery, 'discoverExternalPage')
+    .mockResolvedValue(pageWith(image))
   const load = async () => {
     const response = await server.fetch(new Request(url), env)
     expect(response.status).toBe(200)
@@ -51,7 +58,7 @@ test('F47-AC17: Given a published external slide, When readers open it before an
     await env.DB.prepare(
       "UPDATE external_slides SET cover_expires_at = 0 WHERE deck_id = 'external-cover'",
     ).run()
-    discover.mockResolvedValue(null)
+    discover.mockResolvedValue(pageWith(null))
     expect(await load()).not.toContain('og:image')
     expect(await load()).not.toContain('og:image')
     expect(discover).toHaveBeenCalledTimes(2)
@@ -72,14 +79,14 @@ test('F47-AC17: Given concurrent refreshes of an expired cover, When a slow look
     "UPDATE external_slides SET published_at=1, cover_expires_at=0 WHERE deck_id='external-cover'",
   ).run()
   const started = Promise.withResolvers<void>()
-  const release = Promise.withResolvers<string | null>()
+  const release = Promise.withResolvers<discovery.ExternalPage | null>()
   const discover = vi
-    .spyOn(discovery, 'discoverExternalCover')
+    .spyOn(discovery, 'discoverExternalPage')
     .mockImplementationOnce(() => {
       started.resolve()
       return release.promise
     })
-    .mockResolvedValue(image)
+    .mockResolvedValue(pageWith(image))
   const read = async () =>
     (await (await server.fetch(new Request(url), env)).text()).split(
       '</head>',
@@ -111,10 +118,10 @@ test.each([
       "UPDATE external_slides SET published_at=1, cover_expires_at=0 WHERE deck_id='external-cover'",
     ).run()
     const discover = vi
-      .spyOn(discovery, 'discoverExternalCover')
+      .spyOn(discovery, 'discoverExternalPage')
       .mockImplementationOnce(async () => {
         await env.DB.prepare(withdraw).run()
-        return 'https://images.example/withdrawn.jpg'
+        return pageWith('https://images.example/withdrawn.jpg')
       })
     try {
       const body = await (await server.fetch(new Request(url), env)).text()
@@ -126,3 +133,40 @@ test.each([
     }
   },
 )
+
+test('F47-AC40, F47-AC42: Given a published external slide, When its page is read again with a new title, Then the shared card carries the new title, the description, and the slide’s own URL', async () => {
+  await env.DB.prepare(
+    "UPDATE external_slides SET published_at = 1, cover_expires_at = 0, released_at = NULL WHERE deck_id = 'external-cover'",
+  ).run()
+  // Earlier tests withdrew it.
+  await env.DB.prepare(
+    "UPDATE decks SET deleted_at = NULL WHERE id = 'external-cover'",
+  ).run()
+  const discover = vi
+    .spyOn(discovery, 'discoverExternalPage')
+    .mockResolvedValue({
+      image: null,
+      title: 'Keynote 2026',
+      description: 'What the keynote covers',
+    })
+  try {
+    const response = await server.fetch(new Request(url), env)
+    expect(response.status).toBe(200)
+    await response.text()
+    // The refresh lands for the next reader.
+    const head = (
+      await (await server.fetch(new Request(url), env)).text()
+    ).split('</head>')[0]
+    for (const tag of [
+      `<link rel="canonical" href="${url}"`,
+      '<meta property="og:type" content="article"',
+      '<meta property="og:site_name" content="slide.community"',
+      '<meta property="og:title" content="Keynote 2026"',
+      `<meta property="og:url" content="${url}"`,
+      '<meta property="og:description" content="What the keynote covers"',
+    ])
+      expect(head).toContain(tag)
+  } finally {
+    discover.mockRestore()
+  }
+})

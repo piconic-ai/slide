@@ -44,6 +44,10 @@ export default defineArticle({
           </li>
         </ol>
         <p>
+          題名と説明は、資料のページから取ります。取れないときは URL
+          が題名になるので、編集画面で付けてください。編集画面で保存した題名と説明は、資料のページが変わっても残ります。「資料の値に戻す」を押すと、資料のページに従います。
+        </p>
+        <p>
           ログインしていないときは、このタブで「ログインして続ける」を押し、メールのコードでログインして、
           {n.continueMinutes}{' '}
           分以内に戻ると、自動で受け取ります。選んだファイルや URL
@@ -138,6 +142,12 @@ export default defineArticle({
             embedding, readers will see a link to that site.
           </li>
         </ol>
+        <p>
+          The title and description come from the original page. When it gives
+          no title, the URL becomes the title, so give one on the edit page. A
+          title or description you save there stays when the page changes;
+          choose “Use the document’s value” to follow the page again.
+        </p>
         <h2>Publish after checking the preview</h2>
         <p>
           Choose “Publish” on the edit page to let readers open the share URL.

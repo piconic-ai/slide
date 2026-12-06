@@ -1,6 +1,6 @@
 import { html } from 'hono/html'
 import { publicEmbedUrl } from '../communities/external-oembed'
-import { discoverExternalCover } from '../communities/external-oembed-client'
+import { discoverExternalPage } from '../communities/external-oembed-client'
 import { readClaimedDocument } from './viewer-store'
 import { saveSlideCover } from './cover-store'
 
@@ -21,11 +21,13 @@ export async function externalCoverHead(
   const now = Date.now()
   let image = doc.coverImage
   if (doc.coverExpires === null || doc.coverExpires <= now) {
-    image = await discoverExternalCover(
+    // One read of the page refreshes the cover and what it says (F47-AC40).
+    const page = await discoverExternalPage(
       source.href,
       PUBLIC_ORIGIN,
       CONTENT_ORIGIN,
     )
+    image = page?.image ?? null
     await saveSlideCover(
       env.DB,
       doc.id,
@@ -33,6 +35,7 @@ export async function externalCoverHead(
       image,
       now,
       doc.coverExpires,
+      page,
     )
     // A concurrent refresh or withdrawal may have won while the network was pending.
     const saved = await readClaimedDocument(
