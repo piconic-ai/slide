@@ -1,4 +1,8 @@
-import { readDeckMetadata, saveDeckMetadata } from './metadata-store'
+import {
+  readDeckMetadata,
+  revertDeckMetadata,
+  saveDeckMetadata,
+} from './metadata-store'
 import {
   metadataViewOf,
   parseMetadataForm,
@@ -151,6 +155,11 @@ deckForms.post('/:deck/metadata', csrf(), requireOwner, async (c) => {
   const back = (notice: MetadataNotice) =>
     c.redirect(`/my/slides/${deck.slug}?metadata=${notice}`, 303)
   const form = parseMetadataForm(await c.req.parseBody())
+  if (form.kind === 'revert') {
+    if (!(await revertDeckMetadata(c.env.DB, deck.id, owner, form.field)))
+      return c.notFound()
+    return back('reverted')
+  }
   if (form.kind !== 'changes') return back(form.kind)
   if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, form.changes)))
     return c.notFound()

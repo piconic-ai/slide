@@ -121,26 +121,92 @@ describe('isRegisteredTitle', () => {
   })
 })
 
+describe('parseMetadataForm, reverting', () => {
+  it.each(['title', 'description'] as const)(
+    'F47-AC38: Given the revert button of %s, When the form is read, Then only that field goes back to the source',
+    (field) => {
+      expect(parseMetadataForm({ revert: field })).toEqual({
+        kind: 'revert',
+        field,
+      })
+    },
+  )
+
+  it.each(['', 'TITLE', 'slug', ['title']])(
+    'Given a revert of %j, When the form is read, Then it is refused',
+    (revert) => {
+      expect(parseMetadataForm({ revert })).toEqual({ kind: 'invalid' })
+    },
+  )
+})
+
 describe('metadataViewOf', () => {
   const source = 'https://speakerdeck.com/a/b'
+  const row = (fields: Partial<Parameters<typeof metadataViewOf>[0] & {}>) => ({
+    manual_title: null,
+    manual_description: null,
+    original_title: null,
+    original_description: null,
+    source,
+    ...fields,
+  })
+
   it('Given an external slide never titled by its author, Then the page asks for a title', () => {
     expect(
       metadataViewOf(
-        { manual_title: null, description: null, source },
+        row({ original_title: 'speakerdeck.com/a/b' }),
         'speakerdeck.com/a/b',
         null,
       ),
-    ).toEqual({ description: '', notice: null, registeredTitle: true })
+    ).toMatchObject({ description: '', notice: null, registeredTitle: true })
   })
 
   it('Given the author saved the address itself as the title, Then the page does not ask again', () => {
     expect(
       metadataViewOf(
-        { manual_title: 'speakerdeck.com/a/b', description: 'x', source },
+        row({ manual_title: 'speakerdeck.com/a/b', manual_description: 'x' }),
         'speakerdeck.com/a/b',
         'saved',
       ),
-    ).toEqual({ description: 'x', notice: 'saved', registeredTitle: false })
+    ).toMatchObject({
+      description: 'x',
+      notice: 'saved',
+      registeredTitle: false,
+    })
+  })
+
+  it("F47-AC37: Given saved and unsaved fields, Then the page shows what the source says and which fields hold the author's value", () => {
+    expect(
+      metadataViewOf(
+        row({
+          manual_title: 'Mine',
+          original_title: 'From HTML',
+          original_description: 'About',
+          source: null,
+        }),
+        'Mine',
+        null,
+      ),
+    ).toEqual({
+      description: 'About',
+      notice: null,
+      registeredTitle: false,
+      original: { title: 'From HTML', description: 'About' },
+      manual: { title: true, description: false },
+    })
+  })
+
+  it("Given an emptied description, Then the field is empty and still the author's", () => {
+    expect(
+      metadataViewOf(
+        row({ manual_description: '', original_description: 'About' }),
+        'Talk',
+        null,
+      ),
+    ).toMatchObject({
+      description: '',
+      manual: { title: false, description: true },
+    })
   })
 
   it('Given no row, Then nothing is asked and the description is empty', () => {
@@ -148,6 +214,8 @@ describe('metadataViewOf', () => {
       description: '',
       notice: null,
       registeredTitle: false,
+      original: { title: null, description: null },
+      manual: { title: false, description: false },
     })
   })
 })

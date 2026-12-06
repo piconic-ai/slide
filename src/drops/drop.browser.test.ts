@@ -1006,7 +1006,7 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   await page.context().close()
 })
 
-test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edits one field and uploads a new version, Then only that field stays fixed', async () => {
+test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, When the author edits one field, uploads a new version and goes back to the source, Then only that field stays fixed until it follows the HTML again', async () => {
   const { page } = await openPage(browser, env, '/', {
     cookie,
     followNavigation: true,
@@ -1083,6 +1083,33 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
         SETTLE,
       )
       .toEqual(['Author description', 'Author description'])
+    const titleSource = page.locator('[data-source="title"]')
+    // The note names what the version the editor shows says.
+    const said = /資料の題名：(Original|Replacement)/.exec(
+      (await titleSource.textContent()) ?? '',
+    )?.[1]
+    expect(said).toBeDefined()
+    await titleSource.getByRole('button', { name: '資料の値に戻す' }).click()
+    await page
+      .getByRole('status')
+      .filter({ hasText: '資料の値に戻しました。' })
+      .waitFor()
+    await page.getByRole('heading', { name: said, exact: true }).waitFor()
+    // Each version shows its own HTML title, and the saved description stays.
+    expect(
+      (await db.select().from(deployments))
+        .map((row) => [row.title, row.description])
+        .sort(),
+    ).toEqual([
+      ['Original', 'Author description'],
+      ['Replacement', 'Author description'],
+    ])
+    expect(
+      await page
+        .locator('[data-source="title"]')
+        .getByRole('button', { name: '資料の値に戻す' })
+        .count(),
+    ).toBe(0)
   } finally {
     await page.context().close()
   }
