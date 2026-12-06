@@ -5,6 +5,7 @@ import {
   speakerDeckSourceUrl,
   speakerDeckPlayer,
 } from './external-player'
+import { pageTextOf } from '../external-slides/page-text'
 import { revealPresentation } from './external-reveal'
 import {
   frameSource,
@@ -241,12 +242,23 @@ export async function discoverFrameRefusal(
   }
 }
 
-export async function discoverExternalCover(
+/** What an external page offers readers: its cover and its title and description. */
+export type ExternalPage = {
+  image: string | null
+  title: string | null
+  description: string | null
+}
+
+/**
+ * Reads an external page once for its cover, title and description. Null
+ * when the page could not be read as HTML, so callers keep what they had.
+ */
+export async function discoverExternalPage(
   slideUrl: string,
   publicOrigin: string,
   contentOrigin: string,
   network: DiscoveryNetwork = internet,
-): Promise<string | null> {
+): Promise<ExternalPage | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const { get, destination } = publicResources(
     publicOrigin,
@@ -255,7 +267,7 @@ export async function discoverExternalCover(
     signal,
     URL.parse(slideUrl)?.protocol === 'http:',
   )
-  async function load() {
+  async function load(): Promise<ExternalPage | null> {
     const { url, response } = await get(
       slideUrl,
       'text/html, application/xhtml+xml',
@@ -269,11 +281,15 @@ export async function discoverExternalCover(
       await response.body?.cancel()
       return null
     }
-    const image = openGraphImage(
-      await readText(response, MAX_HTML, true),
-      url.href,
-    )
-    return image ? (await destination(image)).href : null
+    const html = await readText(response, MAX_HTML, true)
+    const declared = openGraphImage(html, url.href)
+    const image = declared
+      ? await destination(declared).then(
+          (checked) => checked.href,
+          () => null,
+        )
+      : null
+    return { image, ...pageTextOf(html) }
   }
   try {
     return await Promise.race([
@@ -285,6 +301,21 @@ export async function discoverExternalCover(
   } catch {
     return null
   }
+}
+
+export async function discoverExternalCover(
+  slideUrl: string,
+  publicOrigin: string,
+  contentOrigin: string,
+  network: DiscoveryNetwork = internet,
+): Promise<string | null> {
+  const page = await discoverExternalPage(
+    slideUrl,
+    publicOrigin,
+    contentOrigin,
+    network,
+  )
+  return page?.image ?? null
 }
 
 async function discover(

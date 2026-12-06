@@ -3,6 +3,7 @@ import { resolve4, resolve6 } from 'node:dns/promises'
 vi.mock('node:dns/promises', () => ({ resolve4: vi.fn(), resolve6: vi.fn() }))
 import {
   discoverExternalCover,
+  discoverExternalPage,
   discoverFrameRefusal,
   discoverExternalPlayer,
 } from './external-oembed-client'
@@ -597,3 +598,32 @@ test.each([
     expect(fetch).toHaveBeenCalledTimes(2)
   },
 )
+
+test('F47-AC39: one read of an external page gives its cover, title and description, even when the cover is refused', async () => {
+  const fetch = async () =>
+    html(`<head><title>Site | Talk</title>
+      <meta property="og:title" content="Talk">
+      <meta name="description" content="About">
+      <meta property="og:image" content="https://images.example/cover"></head>`)
+  const lookup = async (host: string) =>
+    host === 'images.example' ? ['127.0.0.1'] : addresses()
+  expect(
+    await discoverExternalPage(page, publicOrigin, contentOrigin, {
+      fetch,
+      addresses: lookup,
+    }),
+  ).toEqual({ image: null, title: 'Talk', description: 'About' })
+})
+
+test('F47-AC41: an external page that cannot be read gives nothing, so the slide keeps its title', async () => {
+  const missing = async () => new Response('gone', { status: 404 })
+  const pdf = async () =>
+    new Response('%PDF', { headers: { 'Content-Type': 'application/pdf' } })
+  for (const fetch of [missing, pdf])
+    expect(
+      await discoverExternalPage(page, publicOrigin, contentOrigin, {
+        fetch,
+        addresses,
+      }),
+    ).toBeNull()
+})

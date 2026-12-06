@@ -12,6 +12,7 @@ import { ownershipDisputePath } from './notice'
 import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
+import { SERVICE_NAME } from '../site/service'
 import { servicePage } from '../site/service-page'
 import type { readClaimedDocument } from './viewer-store'
 
@@ -22,24 +23,32 @@ type Document = Extract<
 
 export async function showAuthorDocument<E extends { Bindings: Env }>(
   c: Context<E>,
-  doc: Document,
+  shown: Document,
   viewer: string | null,
 ) {
-  const canonical = externalSharePath(doc.handle, doc.key)
-  const [head, article] = await Promise.all([
-    externalCoverHead(c.env, doc),
+  const canonical = externalSharePath(shown.handle, shown.key)
+  const shareUrl = new URL(canonical, c.env.PUBLIC_ORIGIN).href
+  const [{ head: cover, doc }, article] = await Promise.all([
+    externalCoverHead(c.env, shown),
     articleFor(
       c,
       {
-        deckId: doc.id,
-        handle: doc.handle,
-        slug: doc.slug,
+        deckId: shown.id,
+        handle: shown.handle,
+        slug: shown.slug,
         version: null,
-        seenByAuthor: viewer === doc.owner,
+        seenByAuthor: viewer === shown.owner,
       },
       contentBaseOf(c.env),
     ),
   ])
+  // The card a shared link shows, as for a hosted slide (F47-AC42); the
+  // description tags come with the page itself.
+  const head = html`${cover}<link rel="canonical" href="${shareUrl}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="${SERVICE_NAME}" />
+    <meta property="og:title" content="${doc.title}" />
+    <meta property="og:url" content="${shareUrl}" />`
   return externalDocumentPage(c, doc, {
     head,
     editPath:
@@ -49,7 +58,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     disputePath:
       viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),
     article: viewerArticleSection(article, langOf(c)),
-    shareUrl: new URL(canonical, c.env.PUBLIC_ORIGIN).href,
+    shareUrl,
     languageSwitchUrl: new URL(
       '/view?to=' + encodeURIComponent(canonical),
       c.req.url,
@@ -66,7 +75,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
     disputePath?: string
     ownerSlidePreview?: boolean
     previewBand?: Child
-    head?: Awaited<ReturnType<typeof externalCoverHead>>
+    head?: ReturnType<typeof html>
     shareUrl?: string
     languageSwitchUrl?: URL
   },
@@ -109,7 +118,12 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
-      head: html`${view.head ?? ''}${doc.description ? html`<meta name="description" content="${doc.description}" /><meta property="og:description" content="${doc.description}" />` : ''}`,
+      head: html`${view.head ?? ''}${
+        doc.description
+          ? html`<meta name="description" content="${doc.description}" />
+              <meta property="og:description" content="${doc.description}" />`
+          : ''
+      }`,
       languageSwitchUrl: view.languageSwitchUrl,
     }),
     200,

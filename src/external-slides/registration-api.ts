@@ -1,4 +1,8 @@
-import { discoverFrameRefusal } from '../communities/external-oembed-client'
+import {
+  discoverExternalPage,
+  discoverFrameRefusal,
+} from '../communities/external-oembed-client'
+import { saveRegisteredPageText } from './cover-store'
 import { parseUploadLimits } from '../uploads/limits'
 import {
   parseNewAuthorLimits,
@@ -25,11 +29,21 @@ export async function registerSource(env: Env, owner: string, url: string) {
     ),
   })
   if (result.kind !== 'created') return result
-  const frameRefusal = await discoverFrameRefusal(
-    source.value.link.url,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
+  // Both reads of the page run together, so registering waits for the slower one only.
+  const [frameRefusal, page] = await Promise.all([
+    discoverFrameRefusal(
+      source.value.link.url,
+      env.PUBLIC_ORIGIN,
+      env.CONTENT_ORIGIN,
+    ),
+    discoverExternalPage(
+      source.value.link.url,
+      env.PUBLIC_ORIGIN,
+      env.CONTENT_ORIGIN,
+    ),
+  ])
   if (frameRefusal) await recordFrameRefusal(env.DB, result.id, frameRefusal)
+  // Without a readable page the address stays the title (F47-AC41).
+  if (page) await saveRegisteredPageText(env.DB, result.id, page)
   return { kind: 'created', slug: result.slug, frameRefusal } as const
 }
