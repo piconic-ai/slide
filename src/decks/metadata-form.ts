@@ -57,3 +57,21 @@ export function isRegisteredTitle(title: string, source: string | null) {
   if (source === null || !URL.canParse(source)) return false
   return title === registeredTitleOf(new URL(source))
 }
+
+/** What the editing page shows of the saved metadata. */
+export function metadataViewOf(
+  row: Readonly<{
+    manual_title: string | null
+    description: string | null
+    source: string | null
+  }> | null,
+  name: string,
+  notice: MetadataNotice | null,
+) {
+  return {
+    description: row?.description ?? '',
+    notice,
+    registeredTitle:
+      row?.manual_title == null && isRegisteredTitle(name, row?.source ?? null),
+  }
+}

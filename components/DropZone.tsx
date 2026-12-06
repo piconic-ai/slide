@@ -31,6 +31,15 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
   return classes[placement]
 }
 
+/**
+ * Once sign-in is known: a member continues the URL they pasted before
+ * signing in; for a guest, the top page shows its parts for guests.
+ */
+function membershipKnown(zone: HTMLElement, signed: boolean) {
+  if (signed) resumeSource(zone)
+  else zone.closest('.home')?.setAttribute('data-member', 'no')
+}
+
 /** The label, live announcement, and next action belong to this frame's current file. */
 export function DropZone(props: DropZoneProps) {
   const help = frameMarkTarget('drop-source', props.lang)
@@ -135,8 +144,7 @@ export function DropZone(props: DropZoneProps) {
     setMounted(true)
     await receiver.restore((signed) => {
       setMember(signed)
-      if (signed && zone) resumeSource(zone)
-      if (!signed) zone?.closest('.home')?.setAttribute('data-member', 'no')
+      if (zone) membershipKnown(zone, signed)
     })
     if (!current.signal.aborted) setReady(true)
   }

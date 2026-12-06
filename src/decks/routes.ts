@@ -1,6 +1,6 @@
 import { readDeckMetadata, saveDeckMetadata } from './metadata-store'
 import {
-  isRegisteredTitle,
+  metadataViewOf,
   parseMetadataForm,
   parseMetadataNotice,
   type MetadataNotice,
@@ -52,6 +52,9 @@ import { listDeckEvents } from '../events/store'
 import { listShownLinks } from '../links/link-page-store'
 import { parseResult, pointedId } from '../publication/panel'
 import { readHandle } from '../share/store'
+import type { Handle } from '../share/handle'
+import type { DeckSlug } from './deck-id'
+import type { Lang } from '../site/i18n'
 import { sharePath } from '../share/path'
 import { contentBaseOf } from '../preview/config'
 import {
@@ -179,6 +182,38 @@ deckForms.get('/:deck/preview', requireOwner, async (c) => {
   })
 })
 
+type OwnDeckSummary = Awaited<ReturnType<typeof listOwnDecks>>[number]
+
+const deckNameOf = (summary: OwnDeckSummary | undefined, slug: DeckSlug) =>
+  summary ? ownDeckName(summary) : slug
+
+/** Whether the slide is external, and the advice when its source refuses frames. */
+function sourceViewOf(
+  summary: OwnDeckSummary | undefined,
+  origin: string,
+  lang: Lang,
+) {
+  if (!summary || !('external' in summary))
+    return { source: 'hosted' as const, frameWarning: null }
+  const refusal = summary.external.frameRefusal
+  return {
+    source: { kind: 'external' as const, published: summary.isPublic },
+    frameWarning: refusal ? frameAdvice(refusal, origin, lang) : null,
+  }
+}
+
+function shareUrlOf(
+  handle: Handle,
+  summary: OwnDeckSummary | undefined,
+  slug: DeckSlug,
+  origin: string,
+) {
+  const path = summary
+    ? ownDeckSharePath(handle, summary)
+    : sharePath(handle, slug)
+  return new URL(path, origin).href
+}
+
 deckForms.get('/:deck', async (c) => {
   const owner = await currentOwner(c)
   if (!owner) {
@@ -227,8 +262,7 @@ deckForms.get('/:deck', async (c) => {
     listDeckEvents(c.env.DB, deck.id),
     listShownLinks(c.env.DB, deck.id),
   ])
-  const name =
-    metadata?.manual_title ?? (summary ? ownDeckName(summary) : deck.slug)
+  const name = metadata?.manual_title ?? deckNameOf(summary, deck.slug)
   return privatePage(
     c,
     deckPageTitle(lang),
@@ -236,34 +270,15 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
-        metadata: {
-          description: metadata?.description ?? '',
-          notice: parseMetadataNotice(c.req.query('metadata')),
-          registeredTitle:
-            metadata?.manual_title == null &&
-            isRegisteredTitle(name, metadata?.source ?? null),
-        },
-        frameWarning:
-          summary && 'external' in summary && summary.external.frameRefusal
-            ? frameAdvice(
-                summary.external.frameRefusal,
-                c.env.PUBLIC_ORIGIN,
-                lang,
-              )
-            : null,
-        source:
-          summary && 'external' in summary
-            ? { kind: 'external', published: summary.isPublic }
-            : 'hosted',
+        metadata: metadataViewOf(
+          metadata,
+          name,
+          parseMetadataNotice(c.req.query('metadata')),
+        ),
+        ...sourceViewOf(summary, c.env.PUBLIC_ORIGIN, lang),
         handle,
-        shareUrl: handle
-          ? new URL(
-              summary
-                ? ownDeckSharePath(handle, summary)
-                : sharePath(handle, deck.slug),
-              c.env.PUBLIC_ORIGIN,
-            ).href
-          : null,
+        shareUrl:
+          handle && shareUrlOf(handle, summary, deck.slug, c.env.PUBLIC_ORIGIN),
         urlName: { renamable, notice: parseSlugNotice(c.req.query('slug')) },
         links: { list: links, notice: parseLinkRefusal(c.req.query('links')) },
         events: deckEvents,

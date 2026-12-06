@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isRegisteredTitle,
+  metadataViewOf,
   METADATA_NOTICES,
   parseMetadataForm,
   parseMetadataNotice,
@@ -108,5 +109,36 @@ describe('isRegisteredTitle', () => {
     ['a damaged source', 'speakerdeck.com/a/b', 'not a url'],
   ])('Given %s, Then it is not', (_, title, source) => {
     expect(isRegisteredTitle(title, source)).toBe(false)
+  })
+})
+
+describe('metadataViewOf', () => {
+  const source = 'https://speakerdeck.com/a/b'
+  it('Given an external slide never titled by its author, Then the page asks for a title', () => {
+    expect(
+      metadataViewOf(
+        { manual_title: null, description: null, source },
+        'speakerdeck.com/a/b',
+        null,
+      ),
+    ).toEqual({ description: '', notice: null, registeredTitle: true })
+  })
+
+  it('Given the author saved the address itself as the title, Then the page does not ask again', () => {
+    expect(
+      metadataViewOf(
+        { manual_title: 'speakerdeck.com/a/b', description: 'x', source },
+        'speakerdeck.com/a/b',
+        'saved',
+      ),
+    ).toEqual({ description: 'x', notice: 'saved', registeredTitle: false })
+  })
+
+  it('Given no row, Then nothing is asked and the description is empty', () => {
+    expect(metadataViewOf(null, 'talk', null)).toEqual({
+      description: '',
+      notice: null,
+      registeredTitle: false,
+    })
   })
 })
