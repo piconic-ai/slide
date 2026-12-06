@@ -2338,6 +2338,54 @@ export const pageStyle = html`<style>
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  /* Under the title: the description readers get, and the way to change both. */
+  .deck-meta {
+    flex: 1 1 100%;
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .deck-meta > [role] {
+    margin: 0;
+  }
+  .deck-description {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .deck-description-empty {
+    font-style: normal;
+  }
+  .deck-meta-edit > .panel {
+    margin: 4px 0 0;
+  }
+  .deck-meta-edit form {
+    margin: 0;
+  }
+  .deck-meta-edit textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+  .deck-meta-edit input:not([type='hidden']) {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* An external slide's buttons: publish or stop, and open it. */
+  .external-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .external-actions > form {
+    margin: 0;
+  }
+  .external-actions > form > button:last-child {
+    margin-top: 0;
+  }
   .deck-page > [data-deck-frame] {
     margin-bottom: 32px;
   }

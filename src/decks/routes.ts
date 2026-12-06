@@ -1,4 +1,10 @@
 import { readDeckMetadata, saveDeckMetadata } from './metadata-store'
+import {
+  isRegisteredTitle,
+  parseMetadataForm,
+  parseMetadataNotice,
+  type MetadataNotice,
+} from './metadata-form'
 import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import { externalDocumentPage } from '../external-slides/viewer-routes'
 import { articleFor } from '../articles/viewer-article-routes'
@@ -131,29 +137,21 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   return c.redirect('/my/slides?registration=' + result.kind, 303)
 })
 
+/**
+ * Saves the title and description the author changed. Every outcome goes
+ * back to the slide's page, which says what came of it.
+ */
 deckForms.post('/:deck/metadata', csrf(), requireOwner, async (c) => {
   const owner = c.get('owner').userId
   const deck = await resolveDeck(c.env.DB, owner, c.req.param('deck'))
   if (!deck) return c.notFound()
-  const data = await c.req.parseBody()
-  const field = data.field
-  const value = typeof data.value === 'string' ? data.value.trim() : null
-  if (
-    (field !== 'title' && field !== 'description') ||
-    value === null ||
-    (field === 'title' && !value) ||
-    [...value].length > (field === 'title' ? 200 : 300)
-  ) {
-    return c.text(
-      langOf(c) === 'ja'
-        ? '題名は1〜200文字、説明は300文字以内で入力してください。'
-        : 'Enter a title of 1–200 characters or a description of up to 300 characters.',
-      400,
-    )
-  }
-  if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, field, value)))
+  const back = (notice: MetadataNotice) =>
+    c.redirect(`/my/slides/${deck.slug}?metadata=${notice}`, 303)
+  const form = parseMetadataForm(await c.req.parseBody())
+  if (form.kind !== 'changes') return back(form.kind)
+  if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, form.changes)))
     return c.notFound()
-  return c.redirect('/my/slides/' + deck.slug, 303)
+  return back('saved')
 })
 
 deckForms.get('/:deck/preview', requireOwner, async (c) => {
@@ -238,7 +236,13 @@ deckForms.get('/:deck', async (c) => {
       {
         slug: deck.slug,
         name,
-        description: metadata?.description ?? '',
+        metadata: {
+          description: metadata?.description ?? '',
+          notice: parseMetadataNotice(c.req.query('metadata')),
+          registeredTitle:
+            metadata?.manual_title == null &&
+            isRegisteredTitle(name, metadata?.source ?? null),
+        },
         frameWarning:
           summary && 'external' in summary && summary.external.frameRefusal
             ? frameAdvice(

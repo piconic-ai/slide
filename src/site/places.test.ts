@@ -63,6 +63,7 @@ const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
   handle: 'owner' as Handle,
   source: 'hosted',
   name: 'Talk',
+  metadata: { description: '', notice: null, registeredTitle: false },
   shareUrl: null,
   urlName: { renamable: true, notice: null },
   publication: {
