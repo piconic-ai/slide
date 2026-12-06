@@ -28,6 +28,7 @@ const lengthOf = (value: string) => [...value].length
  * Reads the one form that holds both fields. Each field is compared with the
  * value the page showed (`*_before`), so saving after editing only the title
  * does not pin the description the HTML gave, and the other way around.
+ * Lengths are checked on the changed fields only.
  */
 export function parseMetadataForm(
   body: Readonly<Record<string, unknown>>,
@@ -37,13 +38,21 @@ export function parseMetadataForm(
   | { kind: 'invalid' } {
   const title = textOf(body.title)
   const description = textOf(body.description)
-  if (title === null || description === null) return { kind: 'invalid' }
-  if (!title || lengthOf(title) > TITLE_MAX) return { kind: 'invalid' }
-  if (lengthOf(description) > DESCRIPTION_MAX) return { kind: 'invalid' }
+  if (title === null || description === null || !title)
+    return { kind: 'invalid' }
   const changes: { title?: string; description?: string } = {}
   if (title !== textOf(body.title_before)) changes.title = title
   if (description !== textOf(body.description_before))
     changes.description = description
+  // 長さは変えた項目だけで見る。登録時の題名は URL から作るので 200 文字を
+  // 超えることがあり、そのままにした題名が説明の保存を妨げないようにする。
+  if (changes.title !== undefined && lengthOf(changes.title) > TITLE_MAX)
+    return { kind: 'invalid' }
+  if (
+    changes.description !== undefined &&
+    lengthOf(changes.description) > DESCRIPTION_MAX
+  )
+    return { kind: 'invalid' }
   return Object.keys(changes).length > 0
     ? { kind: 'changes', changes }
     : { kind: 'unchanged' }

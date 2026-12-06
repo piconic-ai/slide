@@ -71,6 +71,15 @@ describe('parseMetadataForm', () => {
     expect(parseMetadataForm(form(fields))).toEqual({ kind: 'invalid' })
   })
 
+  it('Given an unchanged registered title over 200 characters, When only the description is edited, Then the description is saved', () => {
+    const long = `speakerdeck.com/example/${'a'.repeat(210)}`
+    expect(
+      parseMetadataForm(
+        form({ title: long, title_before: long, description: 'New' }),
+      ),
+    ).toEqual({ kind: 'changes', changes: { description: 'New' } })
+  })
+
   it('Given a title of exactly 200 characters and a description of 300, When the form is read, Then they are saved', () => {
     expect(
       parseMetadataForm(
