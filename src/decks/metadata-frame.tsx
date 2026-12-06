@@ -8,12 +8,11 @@ import {
 
 const text = messages({
   ja: {
-    edit: '題名・説明を変える',
+    heading: '題名と説明',
     title: 'スライドの題名',
     description: 'スライドの説明',
     titleNote: `${TITLE_MAX} 文字まで。`,
     descriptionNote: `${DESCRIPTION_MAX} 文字まで。共有したときのカードと、ビューアーの横に出ます。`,
-    noDescription: '説明はまだありません。',
     keptNote:
       '変えた項目は、新しい版を足してもそのまま残ります。変えていない項目は、新しい版の HTML に従います。',
     save: '保存する',
@@ -26,12 +25,11 @@ const text = messages({
     } satisfies Record<MetadataNotice, string>,
   },
   en: {
-    edit: 'Change the title and description',
+    heading: 'Title and description',
     title: 'Slide title',
     description: 'Slide description',
     titleNote: `Up to ${TITLE_MAX} characters.`,
     descriptionNote: `Up to ${DESCRIPTION_MAX} characters. Shown on shared link cards and beside the viewer.`,
-    noDescription: 'No description yet.',
     keptNote:
       'A field you change stays when you add a new version. A field you leave follows the HTML of the new version.',
     save: 'Save',
@@ -53,11 +51,17 @@ export type MetadataView = Readonly<{
   registeredTitle: boolean
 }>
 
+const noticeClass = (notice: MetadataNotice) =>
+  ({
+    saved: 'notice-success',
+    unchanged: 'notice-warning',
+    invalid: 'notice-danger',
+  })[notice]
+
 /**
- * Under the slide's title: its description as readers get it, and a link
- * ("題名・説明を変える") that opens one form for both fields. It is a details
- * element, so it works with no script. It opens by itself after a refused
- * save, and while an external slide is still titled with its address.
+ * The slide's title and description, always open for editing in one form
+ * with one button. It sits right under the page's title, so the author sees
+ * and changes what readers get without opening anything first.
  */
 export const metadataFrame = (
   view: Readonly<{
@@ -71,16 +75,11 @@ export const metadataFrame = (
   const t = text[lang]
   const { notice, description, registeredTitle } = view.metadata
   return (
-    <div class="deck-meta" data-deck-meta>
+    <section class="panel deck-meta" data-deck-meta>
+      <h2>{t.heading}</h2>
       {notice && (
         <p
-          class={
-            notice === 'invalid'
-              ? 'notice-danger'
-              : notice === 'saved'
-                ? 'notice-success'
-                : 'notice-warning'
-          }
+          class={noticeClass(notice)}
           role={notice === 'invalid' ? 'alert' : 'status'}
         >
           {t.notices[notice]}
@@ -91,66 +90,45 @@ export const metadataFrame = (
           {t.registeredTitle}
         </p>
       )}
-      <p
-        class={
-          description
-            ? 'deck-description preserve-lines'
-            : 'deck-description deck-description-empty'
-        }
+      <form
+        method="post"
+        action={`/my/slides/${view.slug}/metadata`}
+        data-metadata-form
       >
-        {description || t.noDescription}
-      </p>
-      <details
-        class="url-change deck-meta-edit"
-        open={notice === 'invalid' || registeredTitle}
-      >
-        <summary>{t.edit}</summary>
-        <div class="panel">
-          <form
-            method="post"
-            action={`/my/slides/${view.slug}/metadata`}
-            data-metadata-form
-          >
-            <input type="hidden" name="title_before" value={view.name} />
-            <input
-              type="hidden"
-              name="description_before"
-              value={description}
-            />
-            <div class="field">
-              <label for="deck-title">{t.title}</label>
-              <input
-                id="deck-title"
-                name="title"
-                required
-                maxlength={TITLE_MAX}
-                aria-describedby="deck-title-note"
-                value={view.name}
-              />
-              <p class="field-note" id="deck-title-note">
-                {t.titleNote}
-              </p>
-            </div>
-            <div class="field">
-              <label for="deck-description">{t.description}</label>
-              <textarea
-                id="deck-description"
-                name="description"
-                rows={4}
-                maxlength={DESCRIPTION_MAX}
-                aria-describedby="deck-description-note"
-              >
-                {description}
-              </textarea>
-              <p class="field-note" id="deck-description-note">
-                {t.descriptionNote}
-              </p>
-            </div>
-            {view.hosted && <p class="field-note">{t.keptNote}</p>}
-            <button class="button-primary">{t.save}</button>
-          </form>
+        <input type="hidden" name="title_before" value={view.name} />
+        <input type="hidden" name="description_before" value={description} />
+        <div class="field">
+          <label for="deck-title">{t.title}</label>
+          <input
+            id="deck-title"
+            name="title"
+            required
+            maxlength={TITLE_MAX}
+            aria-describedby="deck-title-note"
+            value={view.name}
+          />
+          <p class="field-note" id="deck-title-note">
+            {t.titleNote}
+          </p>
         </div>
-      </details>
-    </div>
+        <div class="field">
+          <label for="deck-description">{t.description}</label>
+          <textarea
+            id="deck-description"
+            name="description"
+            rows={3}
+            maxlength={DESCRIPTION_MAX}
+            aria-describedby="deck-description-note"
+          >
+            {description}
+          </textarea>
+          <p class="field-note" id="deck-description-note">
+            {t.descriptionNote}
+          </p>
+        </div>
+        {view.hosted && <p class="field-note">{t.keptNote}</p>}
+        <button class="button-secondary">{t.save}</button>
+      </form>
+    </section>
   )
 }

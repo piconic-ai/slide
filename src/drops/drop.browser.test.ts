@@ -2,7 +2,7 @@ import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Browser, Page } from 'playwright'
+import type { Browser } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { accounts, decks, deployments, uploadFiles } from '../db/schema'
@@ -1021,7 +1021,6 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
     ])
     await page.waitForURL(TEST_ORIGIN + '/@alice/original', SETTLE)
     await page.goto(TEST_ORIGIN + '/my/slides/original')
-    await openMetadata(page)
     await page
       .getByLabel('スライドの題名', { exact: true })
       .fill('Author title')
@@ -1064,7 +1063,6 @@ test('F47-AC36: Given an uploaded slide with HTML metadata, When the author edit
       )
       .toBe(2)
     await reloaded
-    await openMetadata(page)
     expect(
       await page.getByLabel('スライドの題名', { exact: true }).inputValue(),
     ).toBe('Author title')
@@ -1231,10 +1229,6 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswel
       .getByRole('status')
       .filter({ hasText: '題名が資料の URL のままです。' })
       .waitFor()
-    expect(
-      await page.locator('details.deck-meta-edit').getAttribute('open'),
-    ).not.toBeNull()
-    await openMetadata(page)
     await page
       .getByLabel('スライドの題名', { exact: true })
       .fill('External author title')
@@ -1243,7 +1237,6 @@ test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswel
       .getByRole('button', { name: '保存する' })
       .click()
     await page.getByRole('heading', { name: 'External author title' }).waitFor()
-    await openMetadata(page)
     await page
       .getByLabel('スライドの説明', { exact: true })
       .fill('External author description')
@@ -1401,10 +1394,3 @@ test('F47-AC16, F47-AC18: Given a published external slide, When its author adds
     await page.context().close()
   }
 })
-
-/** Opens the title and description form, which may already be open. */
-async function openMetadata(page: Page) {
-  const details = page.locator('details.deck-meta-edit')
-  if ((await details.getAttribute('open')) === null)
-    await details.locator('summary').click()
-}

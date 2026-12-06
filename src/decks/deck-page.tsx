@@ -89,7 +89,8 @@ export type DeckPageView = Readonly<{
  * what the author does here, in this order; each part is a frame of its own,
  * so that the feature behind it can change it alone:
  *
- * - the way back and the title;
+ * - the way back, the title, and the title and description open for
+ *   editing;
  * - the slides: their versions with where publication stands, and the drop
  *   zone for a new version;
  * - before publication only, the way to change the end of the URL;

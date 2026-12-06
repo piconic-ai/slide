@@ -2338,40 +2338,19 @@ export const pageStyle = html`<style>
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
-  /* Under the title: the description readers get, and the way to change both. */
+  /* The title and description form: the fields span the panel. */
   .deck-meta {
     flex: 1 1 100%;
-    display: grid;
-    gap: 8px;
-    min-width: 0;
+    margin: 0;
+  }
+  .deck-meta form {
+    margin: 0;
   }
   .deck-meta > [role] {
-    margin: 0;
+    margin: 0 0 16px;
   }
-  .deck-description {
-    margin: 0;
-    color: var(--muted-foreground);
-    font-size: 14px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-  }
-  .deck-description-empty {
-    font-style: normal;
-  }
-  .deck-meta-edit > .panel {
-    margin: 4px 0 0;
-  }
-  .deck-meta-edit form {
-    margin: 0;
-  }
-  .deck-meta-edit textarea {
-    width: 100%;
-    box-sizing: border-box;
+  .deck-meta textarea {
     resize: vertical;
-  }
-  .deck-meta-edit input:not([type='hidden']) {
-    width: 100%;
-    box-sizing: border-box;
   }
   /* An external slide's buttons: publish or stop, and open it. */
   .external-actions {
