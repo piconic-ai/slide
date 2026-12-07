@@ -1240,9 +1240,8 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
     const code = page.getByRole('textbox', { name: '確認コード' })
     await code.waitFor()
     expect(await code.inputValue()).toMatch(/^slide-[0-9a-f-]{36}$/)
-    expect(await page.getByRole('button', { name: 'コピー' }).isVisible()).toBe(
-      true,
-    )
+    // The copy button shows once the field has hydrated.
+    await page.getByRole('button', { name: 'コピー' }).waitFor()
     expect(
       await page.getByRole('button', { name: '確かめる' }).isVisible(),
     ).toBe(true)
