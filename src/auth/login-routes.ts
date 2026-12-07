@@ -28,6 +28,7 @@ import {
   signupModeOf,
   type Standing,
 } from './signup-mode'
+import { returnToShare, STICKY_RETURN_QUERY } from '../share/path'
 import { landingOf } from './landing'
 import {
   codePage,
@@ -95,6 +96,11 @@ const waitUntilOf = (c: C) => {
     return undefined
   }
 }
+
+loginRoutes.get('/sticky-notes/new', (c) => {
+  const to = returnToShare((c.req.query('slide') ?? '') + STICKY_RETURN_QUERY)
+  return c.redirect('/login?to=' + encodeURIComponent(to), 303)
+})
 
 loginRoutes.get('/login', async (c) => {
   const state = await signInState(c)

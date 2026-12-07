@@ -166,3 +166,20 @@ test('F21-AC65: Given a sign-in that started on a list of communities, When the 
   expect(returnToShare('/@owner/communities')).toBe('/@owner/communities')
   expect(returnToShare('/@owner/communities?x=1')).toBe('/my/slides')
 })
+
+test.each([
+  ['/@owner/talk?sticky=new', '/@owner/talk?sticky=new'],
+  ['/@owner/talk/12?sticky=new', '/@owner/talk/12?sticky=new'],
+  ['/@owner?sticky=new', '/my/slides'],
+  ['/my/slides?sticky=new', '/my/slides'],
+  ['//evil.example/?sticky=new', '/my/slides'],
+  ['/@owner/talk?sticky=new&x=1', '/my/slides'],
+  ['/@owner/talk?sticky=old', '/my/slides'],
+  ['/@owner/talk/0?sticky=new', '/my/slides'],
+  ['?sticky=new', '/my/slides'],
+])(
+  'F48-AC16: Given the return path %s, When it is read after sign-in, Then it is %s',
+  (input, expected) => {
+    expect(returnToShare(input)).toBe(expected)
+  },
+)

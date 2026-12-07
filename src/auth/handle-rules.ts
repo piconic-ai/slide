@@ -34,6 +34,7 @@ export const ROUTE_HANDLES: readonly string[] = [
   'reports',
   'settings',
   'start',
+  'sticky-notes',
   'terms',
   'uploads',
   'view',

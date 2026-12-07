@@ -1,5 +1,6 @@
 'use client'
 
+import { STICKY_RETURN_QUERY } from '../src/share/path'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { loginPromptSession } from '../src/site/login-prompt-client'
 import {
@@ -44,7 +45,13 @@ export function LoginPrompt(props: LoginPromptProps) {
         <div className="login-prompt-actions">
           <a
             className="button-primary"
-            href={'/login?to=' + encodeURIComponent(returnTo())}
+            href={
+              '/login?to=' +
+              encodeURIComponent(
+                returnTo() +
+                  (props.kind === 'sticky' ? STICKY_RETURN_QUERY : ''),
+              )
+            }
           >
             {t.continue}
           </a>

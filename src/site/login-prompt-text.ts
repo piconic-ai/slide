@@ -1,10 +1,19 @@
 import { messages } from './i18n'
 
 /** The actions that ask a reader who is not signed in to sign in first. */
-export type LoginPromptKind = 'follow' | 'follow-community' | 'mute' | 'report'
+export type LoginPromptKind =
+  | 'follow'
+  | 'follow-community'
+  | 'mute'
+  | 'report'
+  | 'sticky'
 
 export const loginPromptText = messages({
   ja: {
+    sticky: {
+      title: '付箋を貼るには、ログインしてください',
+      body: '付箋はあなたのアカウントに保存され、あなただけが読めます。',
+    },
     follow: {
       title: 'フォローするには、ログインしてください',
       body: 'ログインすると、フォローした人が新しいスライドを公開したときに、ヘッダーのベルのお知らせで受け取れます。トップの「フォロー」のタブにも並びます。',
@@ -25,6 +34,10 @@ export const loginPromptText = messages({
     close: '閉じる',
   },
   en: {
+    sticky: {
+      title: 'Sign in to stick a note',
+      body: 'Your notes are saved in your account. Only you can read them.',
+    },
     follow: {
       title: 'Sign in to follow',
       body: 'Once you sign in, you get a notification when someone you follow publishes new slides, and their latest appear in the “Following” tab of your top page.',

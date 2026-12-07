@@ -71,6 +71,8 @@ export const messages = <
 /** The same page in another language: its path and query, `lang` replaced. */
 export function langHref(url: URL, lang: Lang) {
   const params = new URLSearchParams(url.search)
+  if (url.pathname.startsWith('/@') && params.get('sticky') === 'new')
+    params.delete('sticky')
   params.set(LANG_PARAM, lang)
   // A path starting `//` would read as another host; keep the link here.
   const path = `/${url.pathname.replace(/^\/+/, '')}`
