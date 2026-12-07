@@ -169,7 +169,7 @@
 | `ANALYTICS_READ_TOKEN`、`ANALYTICS_ACCOUNT_ID` | secret | 依頼者が作って登録 | A | 日ごとの集計は何もしない。「計測」が「未設定」 |
 | `MAINTENANCE` | secret | 依頼者が必要なときに登録、終えるときに消す | N | 無い、空、`off` は止めない。`on`、`on;until=<UTC>;reason=<database\|update\|other>`、読めない値は止める([メンテナンス](deploy.md#メンテナンス作業-n)) |
 | `OPEN_SIGNUP` | var または secret | 依頼者(招待制を外すとき) | R | `on` だけが開く。無いと招待制のまま |
-| `NEW_AUTHOR_LIMITS` | var(JSON。`days` 7、`perDay` 3) | 依頼者(任意) | R | 既定の値。登録から 7 日のあいだ、直近 24 時間に 3 本まで(F42-AC17、AC18。窓は決まった) |
+| `NEW_AUTHOR_LIMITS` | var(JSON。`days` 7、`perDay` 3) | 依頼者(任意) | R | 既定の値。登録から 7 日のあいだ、直近 24 時間に 3 本まで(F42-AC17、AC18。窓は決まった。2026-12-07 に 30 本へ広げると決めた。F42-AC31、#1057) |
 | `LOGIN_CODE_LIMITS` の `total` | 既存の var に足した名前(既定は無効。1 以上の整数で有効) | 依頼者(任意) | R | 無いときは無効(全体の上限なし。F42-AC29)。同じアドレス・同じ接続元の上限は効く |
 
 見張りの Worker は、別の Worker で、`watcher/wrangler.jsonc` が設定である。サービスの Worker とコードも資源も共有しない。
