@@ -515,7 +515,7 @@ test('F47-AC53, F47-AC54: Given a claimant who issued a code, When their agent s
     expect(missing.isError).toBe(true)
     expect(missing.data.error).toBe('verification_code_not_found')
     expect(missing.data.message).toContain('was not found in the description')
-    expect(missing.data.message).toContain(dispute)
+    expect(missing.data.message).toContain(dispute + '?result=missing')
 
     const wait = await save()
     expect(wait.data.error).toBe('verification_check_too_soon')

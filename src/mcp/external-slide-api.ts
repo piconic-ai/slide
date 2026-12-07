@@ -4,6 +4,7 @@ import {
   registrationWords,
 } from '../external-slides/notice'
 import { registerSource } from '../external-slides/registration-api'
+import { checkOutcomePath } from '../reports/authorship-paths'
 import {
   checkAuthorship,
   type CheckOutcome,
@@ -37,10 +38,11 @@ function claimedResult(env: Env, deckId: string, checked: CheckOutcome) {
         ownershipVerified: true,
       })
     case 'missing':
+      // The page offers the operator request only with the miss in its address.
       return refusalResult(
         'verification_code_not_found',
         'Another author has registered this document, and your verification code was not found in the description of its page (og:description, description or twitter:description). Add the code to the description, wait for the change to reach the page and save again, or ask the operator to check at ' +
-          dispute,
+          new URL(checkOutcomePath(deckId, checked), env.PUBLIC_ORIGIN).href,
       )
     case 'wait':
       return refusalResult(
