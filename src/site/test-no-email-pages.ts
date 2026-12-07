@@ -17,9 +17,6 @@ export const PAGES = [
   '/my/slides',
   '/my/slides/talk',
   '/my/slides/talk/article',
-  // The author's preview of an external slide; for the hosted talk it answers
-  // as a page not found, which must not show an address either.
-  '/my/slides/talk/preview',
   '/notifications',
   '/@owner',
   '/@owner/cited',

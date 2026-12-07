@@ -9,10 +9,6 @@ import {
   parseMetadataNotice,
   type MetadataNotice,
 } from './metadata-form'
-import { ownDocumentForPreview } from '../external-slides/viewer-store'
-import { externalDocumentPage } from '../external-slides/viewer-routes'
-import { articleFor } from '../articles/viewer-article-routes'
-import { viewerArticleSection } from '../articles/viewer-article'
 import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
 import { parseAvailableAt, registrationNotice } from '../external-slides/notice'
@@ -175,31 +171,6 @@ deckForms.post('/:deck/metadata', csrf(), requireOwner, async (c) => {
   if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, form.changes)))
     return c.notFound()
   return back('saved')
-})
-
-deckForms.get('/:deck/preview', requireOwner, async (c) => {
-  const owner = c.get('owner').userId
-  const deck = await resolveDeck(c.env.DB, owner, c.req.param('deck'))
-  const doc = deck && (await ownDocumentForPreview(c.env.DB, deck.id, owner))
-  if (!doc) return c.notFound()
-  const lang = langOf(c)
-  const article = await articleFor(
-    c,
-    {
-      deckId: doc.id,
-      handle: doc.handle,
-      slug: doc.slug,
-      version: null,
-      seenByAuthor: true,
-    },
-    contentBaseOf(c.env),
-  )
-  c.header('X-Robots-Tag', 'noindex')
-  return externalDocumentPage(c, doc, {
-    ownerSlidePreview: true,
-    previewBand: lang === 'ja' ? '作者用プレビュー' : 'Author preview',
-    article: viewerArticleSection(article, lang),
-  })
 })
 
 type OwnDeckSummary = Awaited<ReturnType<typeof listOwnDecks>>[number]

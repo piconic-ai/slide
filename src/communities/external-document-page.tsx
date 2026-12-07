@@ -107,20 +107,23 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
-          {view.shareUrl && (
+          {(view.shareUrl || view.editPath) && (
             <div class="viewer-actions">
               {view.editPath && (
                 <a class="button-secondary" href={view.editPath}>
                   {lang === 'ja' ? '編集する' : 'Edit'}
                 </a>
               )}
-              <ViewerShareMenu
-                __instanceId="ViewerShareMenu_external"
-                title={view.title}
-                url={view.shareUrl}
-                embedCode={null}
-                lang={lang}
-              />
+              {/* Slides readers cannot open have nothing to share (F02-AC21). */}
+              {view.shareUrl && (
+                <ViewerShareMenu
+                  __instanceId="ViewerShareMenu_external"
+                  title={view.title}
+                  url={view.shareUrl}
+                  embedCode={null}
+                  lang={lang}
+                />
+              )}
               {disputeMenu(view.disputePath, lang)}
             </div>
           )}

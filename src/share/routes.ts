@@ -2,8 +2,14 @@ import {
   parseExternalSharePath,
   externalSharePath,
 } from '../external-slides/share-path'
-import { readClaimedDocument } from '../external-slides/viewer-store'
-import { showAuthorDocument } from '../external-slides/viewer-routes'
+import {
+  readClaimedDocument,
+  readOwnUnpublishedDocument,
+} from '../external-slides/viewer-store'
+import {
+  showAuthorDocument,
+  showOwnUnpublishedDocument,
+} from '../external-slides/viewer-routes'
 import { Hono, type Context } from 'hono'
 import { showCommunity, type HandlePath } from '../communities/handle-routes'
 import { movedPath } from '../handles/moved'
@@ -457,10 +463,12 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
     notice: {
       kind: view.kind,
       publish: {
+        source: 'hosted',
         action: `/my/slides/${path.slug}/publication`,
         deploymentId: view.deploymentId,
         revision: deck.state.revision,
       },
+      editPath: `/my/slides/${path.slug}`,
     } satisfies PreviewNotice,
   }
 }
@@ -612,10 +620,31 @@ async function routeAuthorDocument<E extends { Bindings: Env }>(
     external.handle,
   )
   if (claim.kind !== 'public' || claim.document.handle !== external.handle)
-    return unavailable()
+    return routeOwnUnpublished(c, external, url, viewer, unavailable)
   const canonical = externalSharePath(external.handle, claim.document.key)
   if (url.pathname + url.search !== canonical) return c.redirect(canonical, 301)
   return showAuthorDocument(c, claim.document, viewer)
+}
+
+/**
+ * A slide readers cannot open: its author sees it with the band above
+ * (F47-AC49); anyone else gets what an unpublished uploaded slide gives
+ * (F47-AC46).
+ */
+async function routeOwnUnpublished<E extends { Bindings: Env }>(
+  c: Context<E>,
+  external: NonNullable<ReturnType<typeof parseExternalSharePath>>,
+  url: URL,
+  viewer: string | null,
+  unavailable: () => Response | Promise<Response>,
+) {
+  const own =
+    viewer &&
+    (await readOwnUnpublishedDocument(c.env.DB, { ...external, owner: viewer }))
+  if (!own) return unavailable()
+  const canonical = externalSharePath(external.handle, own.document.key)
+  if (url.pathname + url.search !== canonical) return c.redirect(canonical, 301)
+  return showOwnUnpublishedDocument(c, own)
 }
 
 /**

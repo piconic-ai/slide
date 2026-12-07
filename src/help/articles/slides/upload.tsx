@@ -59,7 +59,8 @@ export default defineArticle({
         </p>
         <h2>公開する</h2>
         <p>
-          編集画面の「作者用プレビュー」で表示を確かめ、「公開する」を押します。共有
+          編集画面の「作者用プレビュー」を押すと、共有 URL
+          でスライドが開きます。公開するまでは、あなただけに見えます。スライドの上の帯の「公開する」で公開し、「編集に戻る」で編集画面に戻れます。編集画面の「公開する」でも公開できます。共有
           URL を読者に渡せます。
         </p>
         <p>
@@ -138,8 +139,10 @@ export default defineArticle({
             and sign in in the same tab.
           </li>
           <li>
-            Open “Author preview” on the edit page. If the original site blocks
-            embedding, readers will see a link to that site.
+            Choose “Author preview” on the edit page. The slides open at their
+            share URL, which only you can open until you publish. If the
+            original site blocks embedding, readers will see a link to that
+            site.
           </li>
         </ol>
         <p>
@@ -150,9 +153,10 @@ export default defineArticle({
         </p>
         <h2>Publish after checking the preview</h2>
         <p>
-          Choose “Publish” on the edit page to let readers open the share URL.
-          For externally hosted slides, the original site controls who can open
-          the source.
+          Choose “Publish” on the edit page, or on the band above the slides at
+          the share URL, to let readers open it. “Back to editing” on that band
+          returns to the edit page. For externally hosted slides, the original
+          site controls who can open the source.
         </p>
 
         <p>

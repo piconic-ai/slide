@@ -148,15 +148,39 @@ export const articlePreviewBand = (
 /** What the author is told above slides readers cannot see. */
 export type PreviewNotice = Readonly<{
   kind: 'draft' | 'paused' | 'newer'
-  /** The publication form, the same as the deck page's: publishes the version shown. */
-  publish: Readonly<{
-    action: string
-    deploymentId: string
-    revision: number
-  }>
+  /**
+   * The publication form, the same as the deck page's. An uploaded slide
+   * publishes the version shown; an external one has no versions.
+   */
+  publish: Readonly<
+    | {
+        source: 'hosted'
+        action: string
+        deploymentId: string
+        revision: number
+      }
+    | { source: 'external'; action: string; revision: number }
+  >
+  /** The slide's editing page (F02-AC69). */
+  editPath: string
 }>
 
-function previewNotice(notice: PreviewNotice, lang: Lang) {
+const publishFields = (publish: PreviewNotice['publish']) =>
+  publish.source === 'hosted' ? (
+    <>
+      <input type="hidden" name="action" value="publish" />
+      <input type="hidden" name="deploymentId" value={publish.deploymentId} />
+    </>
+  ) : (
+    <input type="hidden" name="action" value="publish_external" />
+  )
+
+/**
+ * The band above slides only their author sees, wherever the slides live
+ * (F47-AC49): what state they are in, the button that publishes them and
+ * comes back here, and the way back to the editing page (F02-AC69).
+ */
+export function authorBand(notice: PreviewNotice, lang: Lang) {
   const t = text[lang]
   const message = {
     draft: t.previewDraft,
@@ -170,16 +194,14 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
   }[notice.kind]
   const { publish } = notice
   return (
-    <>
-      <div class="viewer-notice" role="status">
-        <p>{message}</p>
+    <div class="viewer-notice" role="status" data-author-band="">
+      <p>{message}</p>
+      <div class="viewer-notice-actions">
+        <a class="button-secondary" href={notice.editPath}>
+          {t.backToEditing}
+        </a>
         <form method="post" action={publish.action}>
-          <input type="hidden" name="action" value="publish" />
-          <input
-            type="hidden"
-            name="deploymentId"
-            value={publish.deploymentId}
-          />
+          {publishFields(publish)}
           <input
             type="hidden"
             name="expectedRevision"
@@ -193,10 +215,18 @@ function previewNotice(notice: PreviewNotice, lang: Lang) {
           />
         </form>
       </div>
+    </div>
+  )
+}
+
+function previewNotice(notice: PreviewNotice, lang: Lang) {
+  return (
+    <>
+      {authorBand(notice, lang)}
       <OwnerPreview
         __instanceId="OwnerPreview_viewer"
-        unsupported={t.previewUnavailable}
-        expired={t.previewExpired}
+        unsupported={text[lang].previewUnavailable}
+        expired={text[lang].previewExpired}
       />
     </>
   )

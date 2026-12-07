@@ -158,18 +158,10 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
                 {view.source.published ? text[lang].pause : text[lang].publish}
               </button>
             </form>
-            {view.source.published ? (
-              view.shareUrl && (
-                <a class="button-secondary" href={view.shareUrl}>
-                  {text[lang].open}
-                </a>
-              )
-            ) : (
-              <a
-                class="button-secondary"
-                href={'/my/slides/' + view.slug + '/preview'}
-              >
-                {text[lang].preview}
+            {/* Its own address, where the author alone sees it until it is public (F47-AC49). */}
+            {view.shareUrl && (
+              <a class="button-secondary" href={view.shareUrl}>
+                {view.source.published ? text[lang].open : text[lang].preview}
               </a>
             )}
           </div>

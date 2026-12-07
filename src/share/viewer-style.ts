@@ -111,6 +111,12 @@ export const viewerStyle = html`<style>
   ${raw(viewerNoticeCss)} .viewer-notice form {
     margin: 0;
   }
+  .viewer-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
   .viewer-notice-quiet {
     border-width: 1px;
     border-color: var(--border);

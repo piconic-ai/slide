@@ -6,6 +6,8 @@ import type { Context } from 'hono'
 import { externalDocumentBody } from '../communities/external-document-page'
 import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
+import { publicationAction } from '../publication/panel'
+import { authorBand } from '../share/pages'
 import { listViewerLinks } from '../share/viewer-parts-store'
 import { contentBaseOf } from '../preview/config'
 import { ownershipDisputePath } from './notice'
@@ -14,12 +16,69 @@ import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { SERVICE_NAME } from '../site/service'
 import { servicePage } from '../site/service-page'
-import type { readClaimedDocument } from './viewer-store'
+import type {
+  readClaimedDocument,
+  readOwnUnpublishedDocument,
+} from './viewer-store'
 
 type Document = Extract<
   Awaited<ReturnType<typeof readClaimedDocument>>,
   { kind: 'public' }
 >['document']
+
+type Unpublished = NonNullable<
+  Awaited<ReturnType<typeof readOwnUnpublishedDocument>>
+>
+
+/**
+ * The author's own draft or paused slide at its address (F47-AC49): the
+ * viewer readers get, with the band an uploaded slide's author sees above
+ * it. It is private: it offers nothing to share (F02-AC21), names no card
+ * for a shared link and reads
+ * nothing from the source.
+ */
+export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
+  c: Context<E>,
+  own: Unpublished,
+) {
+  const { document: doc, state } = own
+  const lang = langOf(c)
+  const canonical = externalSharePath(doc.handle, doc.key)
+  const editPath = '/my/slides/' + encodeURIComponent(doc.slug)
+  const article = await articleFor(
+    c,
+    {
+      deckId: doc.id,
+      handle: doc.handle,
+      slug: doc.slug,
+      version: null,
+      seenByAuthor: true,
+    },
+    contentBaseOf(c.env),
+  )
+  c.header('X-Robots-Tag', 'noindex')
+  return externalDocumentPage(c, doc, {
+    editPath,
+    ownerSlidePreview: true,
+    previewBand: authorBand(
+      {
+        kind: state,
+        publish: {
+          source: 'external',
+          action: publicationAction(encodeURIComponent(doc.slug)),
+          revision: doc.revision,
+        },
+        editPath,
+      },
+      lang,
+    ),
+    article: viewerArticleSection(article, lang),
+    languageSwitchUrl: new URL(
+      '/view?to=' + encodeURIComponent(canonical),
+      c.req.url,
+    ),
+  })
+}
 
 export async function showAuthorDocument<E extends { Bindings: Env }>(
   c: Context<E>,
