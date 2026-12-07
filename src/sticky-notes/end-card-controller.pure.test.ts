@@ -1,0 +1,227 @@
+import { expect, test, vi } from 'vitest'
+import { createEndCardController } from './end-card-controller'
+import type { writeCardMemo } from './end-card-client'
+
+function fixture(
+  options: { signedOut?: boolean; returning?: boolean; page?: 1 | 2 } = {},
+) {
+  const url = 'https://example.org/talk'
+  const page = {
+    currentSlide: options.page === 1 ? '/talk' : '/talk/2',
+    slideTotal: String(options.page ?? 2),
+  }
+  let now = 0
+  const timers = new Map<() => void, number>()
+  function advance(ms: number) {
+    now += ms
+    for (const [callback, deadline] of timers) {
+      if (deadline <= now) {
+        timers.delete(callback)
+        callback()
+      }
+    }
+  }
+  let open = false
+  const disconnect = vi.fn()
+  const restoreFocus = vi.fn()
+  const deps = {
+    url,
+    endpoint: options.signedOut ? null : '/notes',
+    href: () =>
+      url + '/2?q=1' + (options.returning ? '&sticky=card' : '') + '#end',
+    page: () => page,
+    schedule(callback: () => void, delay: number) {
+      timers.set(callback, now + delay)
+      return callback
+    },
+    cancel(timer?: () => void) {
+      if (timer) timers.delete(timer)
+    },
+    write: vi
+      .fn<typeof writeCardMemo>()
+      .mockResolvedValue({ kind: 'saved', id: 'one' }),
+    assign: vi.fn(),
+    replace: vi.fn(),
+    listen: vi.fn(() => disconnect),
+    fullscreen: vi.fn(() => false),
+    dialogOpen: vi.fn(() => false),
+    promptLogin: vi.fn(),
+    notifySaved: vi.fn(),
+    markOpen: vi.fn(),
+    resetMemo: vi.fn(),
+    focusCard: vi.fn(),
+    captureFocus: () => restoreFocus,
+    open: () => open,
+    setOpen: (value: boolean) => {
+      open = value
+    },
+    setColor: vi.fn(),
+    setUrl: vi.fn(),
+    setSlide: vi.fn(),
+    setSaved: vi.fn(),
+    setError: vi.fn(),
+  }
+  const card = createEndCardController(deps)
+  card.mount()
+  return { card, deps, page, advance, disconnect, restoreFocus }
+}
+
+test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and returns, then only a full second opens the card', () => {
+  const { card, deps, page, advance, restoreFocus } = fixture()
+  advance(999)
+  expect(deps.open()).toBe(false)
+  page.currentSlide = '/talk'
+  card.refresh()
+  advance(1000)
+  expect(deps.open()).toBe(false)
+  page.currentSlide = '/talk/2'
+  card.refresh()
+  advance(999)
+  card.refresh()
+  advance(1)
+  expect(deps.open()).toBe(true)
+  expect(deps.setUrl).toHaveBeenLastCalledWith(deps.url + '/2')
+  expect(deps.setSlide).toHaveBeenLastCalledWith('/talk/2')
+  page.currentSlide = '/talk'
+  card.refresh()
+  expect(restoreFocus).toHaveBeenCalledOnce()
+  page.currentSlide = '/talk/2'
+  card.refresh()
+  advance(1000)
+  expect(deps.focusCard).toHaveBeenCalledTimes(2)
+})
+
+test('F48-AC38: Given Escape during composition or another dialog, when Escape later dismisses the card, then it stays closed on return', () => {
+  const { card, deps, page, advance } = fixture()
+  const escape = { key: 'Escape', isComposing: false }
+  card.escape(escape)
+  advance(1000)
+  card.escape({ ...escape, key: 'Tab' })
+  card.escape({ ...escape, isComposing: true })
+  deps.dialogOpen.mockReturnValue(true)
+  card.escape(escape)
+  expect(deps.open()).toBe(true)
+  deps.dialogOpen.mockReturnValue(false)
+  card.escape(escape)
+  page.currentSlide = '/talk'
+  card.refresh()
+  page.currentSlide = '/talk/2'
+  card.refresh()
+  advance(1000)
+  expect(deps.open()).toBe(false)
+})
+
+test('F48-AC33/42: Given a login return, when mounted and later toggling fullscreen, then the marker is consumed once and fullscreen suppresses the card', () => {
+  const { card, deps, advance } = fixture({ returning: true })
+  expect(deps.open()).toBe(true)
+  expect(deps.replace.mock.calls[0][0].href).toBe(deps.url + '/2?q=1#end')
+  deps.fullscreen.mockReturnValue(true)
+  card.refresh()
+  advance(1000)
+  expect(deps.open()).toBe(false)
+  deps.fullscreen.mockReturnValue(false)
+  card.refresh()
+  expect(deps.open()).toBe(false)
+  advance(1000)
+  expect(deps.open()).toBe(true)
+})
+
+test('F48-AC36: Given a color-only edit, when text is debounced and then flushed on blur, then one note is created and patched', async () => {
+  const { card, deps, advance } = fixture({ returning: true })
+  card.edit('', 'red')
+  advance(700)
+  card.edit('a', 'red')
+  advance(699)
+  card.edit('ab', 'red')
+  advance(699)
+  expect(deps.write).not.toHaveBeenCalled()
+  advance(1)
+  await Promise.resolve()
+  expect(deps.write).toHaveBeenCalledWith('/notes', {
+    kind: 'create',
+    body: { note: 'ab', color: 'red', page: 2 },
+  })
+  card.edit('', 'red')
+  await card.flush()
+  advance(700)
+  expect(deps.write).toHaveBeenCalledTimes(2)
+  expect(deps.write).toHaveBeenLastCalledWith('/notes', {
+    kind: 'update',
+    id: 'one',
+    body: { note: '' },
+  })
+  expect(deps.notifySaved).toHaveBeenCalledTimes(2)
+  expect(deps.setSaved).toHaveBeenLastCalledWith(true)
+})
+
+test('F48-AC36: Given a pending create, when another edit is flushed, then completion writes the queued change and a 404 waits for a new edit', async () => {
+  const { card, deps } = fixture({ returning: true })
+  const pending =
+    Promise.withResolvers<Awaited<ReturnType<typeof writeCardMemo>>>()
+  deps.write
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ kind: 'gone' })
+  card.edit('first', 'red')
+  const saving = card.flush()
+  card.edit('second', 'red')
+  await card.flush()
+  expect(deps.write).toHaveBeenCalledTimes(1)
+  pending.resolve({ kind: 'saved', id: 'one' })
+  await saving
+  expect(deps.write).toHaveBeenLastCalledWith('/notes', {
+    kind: 'update',
+    id: 'one',
+    body: { note: 'second' },
+  })
+  expect(deps.setError).toHaveBeenLastCalledWith('gone')
+  await card.flush()
+  expect(deps.write).toHaveBeenCalledTimes(2)
+  card.edit('third', 'red')
+  deps.write.mockResolvedValueOnce({ kind: 'failed' })
+  await card.flush()
+  expect(deps.setError).toHaveBeenLastCalledWith('changeError')
+})
+
+test.each([1, 2] as const)(
+  'F48-AC36/42: Given page %i and an overlong memo, when shortened and the writer requires login, then the redirect preserves the page',
+  async (page) => {
+    const { card, deps, advance } = fixture({ page })
+    const path = page === 1 ? '/talk' : '/talk/2'
+    advance(1000)
+    card.edit('🌸'.repeat(1001), 'red')
+    await card.flush()
+    expect(deps.write).not.toHaveBeenCalled()
+    expect(deps.setError).toHaveBeenLastCalledWith('tooLong')
+    deps.write.mockResolvedValueOnce({ kind: 'login' })
+    card.edit('ok', 'red')
+    await card.flush()
+    expect(deps.assign).toHaveBeenCalledWith(
+      '/login?to=' + encodeURIComponent(path + '?sticky=card'),
+    )
+  },
+)
+
+test.each([false, true])(
+  'F48-AC42: Given signedOut=%s, when requesting memo input, then only a visitor opens the login prompt',
+  async (signedOut) => {
+    const { card, deps } = fixture({ signedOut })
+    const event = { preventDefault: vi.fn() }
+    expect(card.requireLogin(event)).toBe(signedOut)
+    expect(event.preventDefault).toHaveBeenCalledTimes(Number(signedOut))
+    expect(deps.promptLogin).toHaveBeenCalledTimes(Number(signedOut))
+    card.edit('memo', 'red')
+    await card.flush()
+    expect(deps.write).toHaveBeenCalledTimes(Number(!signedOut))
+  },
+)
+
+test('F48-AC33/36: Given pending display and save timers, when cleaned up, then no timer fires and the viewer is unmarked and disconnected', () => {
+  const { card, deps, advance, disconnect } = fixture()
+  card.edit('memo', 'red')
+  card.cleanup()
+  advance(1000)
+  expect(deps.open()).toBe(false)
+  expect(deps.write).not.toHaveBeenCalled()
+  expect(deps.markOpen).toHaveBeenLastCalledWith(false)
+  expect(disconnect).toHaveBeenCalledOnce()
+})

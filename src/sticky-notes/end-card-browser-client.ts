@@ -1,0 +1,111 @@
+import { connectRelationship } from '../share/viewer-relationship-client'
+import {
+  createEndCardController,
+  type EndCardView,
+} from './end-card-controller'
+import { writeCardMemo } from './end-card-client'
+import type { StickyColor } from './note-rules'
+
+export function bindEndCard(
+  props: { url: string; endpoint: string | null; handle: string },
+  root: () => HTMLElement | undefined,
+  view: EndCardView,
+  setFollowing: (value: boolean) => void,
+) {
+  let viewer: HTMLElement | null = null
+  let relation: ReturnType<typeof connectRelationship>
+  const memo = () => root()?.querySelector('textarea')!
+  const controller = createEndCardController<number>({
+    ...view,
+    url: props.url,
+    endpoint: props.endpoint,
+    write: writeCardMemo,
+    schedule: (callback, delay) => window.setTimeout(callback, delay),
+    cancel: (timer) => window.clearTimeout(timer),
+    href: () => location.href,
+    replace: (address) => history.replaceState(history.state, '', address),
+    assign: (path) => location.assign(path),
+    page: () => viewer?.dataset ?? {},
+    promptLogin: () =>
+      root()
+        ?.querySelector<HTMLAnchorElement>('[data-login-prompt="card"]')
+        ?.click(),
+    notifySaved: () =>
+      root()?.dispatchEvent(
+        new CustomEvent('sticky-note-saved', { bubbles: true }),
+      ),
+    markOpen: (value) => viewer?.toggleAttribute('data-end-card-open', value),
+    resetMemo: () => {
+      memo().value = ''
+    },
+    captureFocus: () => {
+      const previous = document.activeElement
+      return () => {
+        if (previous instanceof HTMLElement && previous.isConnected)
+          previous.focus()
+      }
+    },
+    focusCard: () => queueMicrotask(() => root()?.focus()),
+    fullscreen: () =>
+      document.fullscreenElement != null ||
+      viewer?.querySelector('[data-pseudo-fullscreen]') != null,
+    dialogOpen: () => document.querySelector('dialog[open]') != null,
+    listen(refresh, escape, path) {
+      viewer = root()?.closest<HTMLElement>('.viewer') ?? null
+      const link = root()?.querySelector<HTMLAnchorElement>('.end-follow a')
+      if (link && props.endpoint)
+        relation = connectRelationship(
+          link,
+          { state: 'can-follow', slide: path, pending: null },
+          (value) => setFollowing(value.state !== 'can-follow'),
+        )
+      viewer?.addEventListener('viewer-page-changed', refresh)
+      document.addEventListener('keydown', escape)
+      document.addEventListener('fullscreenchange', refresh)
+      const watch = new MutationObserver(refresh)
+      if (viewer)
+        watch.observe(viewer, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-pseudo-fullscreen'],
+        })
+      return () => {
+        viewer?.removeEventListener('viewer-page-changed', refresh)
+        document.removeEventListener('keydown', escape)
+        document.removeEventListener('fullscreenchange', refresh)
+        watch.disconnect()
+        relation?.dispose()
+      }
+    },
+  })
+  const { requireLogin } = controller
+  return {
+    ...controller,
+    follow: (event: MouseEvent) =>
+      relation?.activate(event, 'follow', props.handle),
+    input(event: Event, color: StickyColor) {
+      if (!requireLogin(event)) controller.edit(memo().value, color)
+    },
+    memoKey(event: KeyboardEvent) {
+      if (
+        event.key.length === 1 ||
+        event.key === 'Enter' ||
+        event.key === 'Backspace'
+      )
+        requireLogin(event)
+    },
+    colorKey(event: KeyboardEvent) {
+      if (
+        [
+          ' ',
+          'Enter',
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowUp',
+          'ArrowDown',
+        ].includes(event.key)
+      )
+        requireLogin(event)
+    },
+  }
+}

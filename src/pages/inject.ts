@@ -32,7 +32,7 @@ function notAsciiCompatible(bytes: Uint8Array) {
  * Bumped whenever injectPageScript would change its output for the same
  * file and script, so a browser's copy is not taken for the new one.
  */
-export const INJECTION_REVISION = 'p2'
+export const INJECTION_REVISION = 'p3'
 
 /**
  * The validator of a served index.html: the stored file, how the script is

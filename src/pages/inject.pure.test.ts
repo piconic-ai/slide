@@ -302,7 +302,7 @@ describe('injectedValidator', () => {
     expect(injectedValidator(sha, one)).not.toBe(
       injectedValidator('b'.repeat(64), one),
     )
-    expect(injectedValidator(sha, one)).toMatch(/^a{64}-p2-[A-Za-z0-9+/]{16}$/)
+    expect(injectedValidator(sha, one)).toMatch(/^a{64}-p3-[A-Za-z0-9+/]{16}$/)
   })
 })
 

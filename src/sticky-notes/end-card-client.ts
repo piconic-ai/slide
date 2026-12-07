@@ -1,0 +1,31 @@
+import { savedNoteId, type nextSave } from './end-card'
+
+type Write = Extract<ReturnType<typeof nextSave>, { kind: 'create' | 'update' }>
+
+export async function writeCardMemo(
+  endpoint: string,
+  action: Write,
+  fetchImpl: typeof fetch = fetch,
+) {
+  const creating = action.kind === 'create'
+  try {
+    const response = await fetchImpl(
+      creating
+        ? endpoint
+        : '/api/sticky-notes/' + encodeURIComponent(action.id),
+      {
+        method: creating ? 'POST' : 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action.body),
+      },
+    )
+    if (response.status === 401) return { kind: 'login' } as const
+    if (!creating && response.status === 404) return { kind: 'gone' } as const
+    const id = response.ok ? savedNoteId(await response.json()) : null
+    if (id) return { kind: 'saved', id } as const
+  } catch {
+    // A failed request leaves the draft available for another edit or blur.
+  }
+  return { kind: 'failed' } as const
+}

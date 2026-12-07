@@ -76,13 +76,25 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   // The hash this script set itself, which is not a request.
   let ours = null
+  const totalOf = (page) => {
+    if (tool) return tool.totalOf(page)
+    // Wait for all Marp SVGs to be parsed. Query-based decks number pages independently.
+    if (document.readyState === 'loading' || new URLSearchParams(location.search).has('slide')) return null
+    return document.querySelectorAll('svg[data-marpit-svg]').length
+  }
   let told = 0
+  let toldTotal = null
   const tell = () => {
     if (!viewed) return
     const page = pageOf()
-    if (!viewed || page === null || page === told) return
+    if (page === null) return
+    const total = reportableTotal(page, totalOf(page))
+    if (page === told && total === toldTotal) return
+    toldTotal = total
     told = page
-    parent.postMessage({ type: ${JSON.stringify(PAGE_MESSAGE)}, page }, ${JSON.stringify(viewerOrigin)})
+    const message = { type: ${JSON.stringify(PAGE_MESSAGE)}, page }
+    if (total !== null) message.total = total
+    parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
   for (const name of ['pushState', 'replaceState']) {
     const original = history[name]
@@ -139,6 +151,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const deck = tool ? null : revealOf()
     if (!deck) return
     tool = {
+      totalOf: () => totalOfColumns(columnsOf()),
       pageOf: () => {
         const at = deck.getIndices()
         return pageOfSlide(columnsOf(), at.h, at.v)
@@ -156,6 +169,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         slides.classList.remove('no-transition')
       },
     }
+    if (viewed) new MutationObserver(tell).observe(document.querySelector('.reveal .slides'), { childList: true, subtree: true })
     startTool()
   }
   // Turning pages by touch, for slides that only know the keyboard. Touches
@@ -238,6 +252,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const startSlidev = () => {
     if (tool || !document.querySelector('meta[property="slidev:version"]')) return
     tool = {
+      totalOf: () => null,
       pageOf: () => slidevPageIn(location.pathname, location.hash),
       // Its router reads the path. Before it runs, the path is enough (it
       // sends '/' on to '/1', so the page asked for is set first); once it
@@ -278,6 +293,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const startSuraido = () => {
     if (tool || !isSuraido()) return
     tool = {
+      totalOf: (page) => {
+        const pagers = document.querySelectorAll('#root > .deck > .pager')
+        return pagers.length === 1 ? suraidoTotal(page, pagers[0].textContent) : null
+      },
       pageOf: () => suraidoPageIn(location.hash),
       open: (page) => {
         if (suraidoPageIn(location.hash) === page) return
@@ -285,6 +304,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         location.replace(location.pathname + location.search + ours)
       },
     }
+    const root = document.getElementById('root')
+    if (viewed && root) new MutationObserver(tell).observe(root, { childList: true, subtree: true, characterData: true })
     startTool()
   }
   const suraidoWatch = new MutationObserver(() => {
@@ -306,6 +327,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (new URL(event.newURL).hash === ours) ours = null
     tell()
   })
+  const watchTotal = () => {
+    if (!viewed) return
+    if (!tool && document.querySelector('svg[data-marpit-svg]')) {
+      new MutationObserver(tell).observe(document, { childList: true, subtree: true })
+    }
+    tell()
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
+  else watchTotal()
   addEventListener('popstate', tell)
   tell()
   announce()

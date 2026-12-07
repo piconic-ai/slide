@@ -7,6 +7,7 @@ export type LoginPromptKind =
   | 'mute'
   | 'report'
   | 'sticky'
+  | 'card'
 
 export const loginPromptText = messages({
   ja: {

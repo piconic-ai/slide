@@ -294,7 +294,10 @@ function pointLanguageLink(link, url) {
     link.href = `/link?${new URLSearchParams({ to, lang })}`
     return
   }
-  if (url.pathname.startsWith('/@') && url.searchParams.get('sticky') === 'new')
+  if (
+    url.pathname.startsWith('/@') &&
+    ['new', 'card'].includes(url.searchParams.get('sticky'))
+  )
     url.searchParams.delete('sticky')
   url.searchParams.set('lang', lang)
   link.href = url.pathname + url.search
@@ -601,17 +604,22 @@ addEventListener('message', (event) => {
   if (event.data?.type !== 'slide:page') return
   const page = event.data.page
   if (!Number.isInteger(page) || page < 1 || page > 9999) return
+  const total = event.data.total
+  const knownTotal = Number.isInteger(total) && total >= page && total <= 9999
   // New viewers consume a single verified early report when their frame hydrates.
   if (main.hasAttribute('data-viewer-page-source')) {
-    if (!main.hasAttribute('data-viewer-page-listening'))
+    if (!main.hasAttribute('data-viewer-page-listening')) {
       main.dataset.earlyPage = String(page)
+      if (knownTotal) main.dataset.earlyTotal = String(total)
+      else delete main.dataset.earlyTotal
+    }
     return
   }
-  followSlidesPage(main, page)
+  followSlidesPage(main, page, knownTotal ? total : null)
 })
 // Point what the reader shares, returns to and switches language on at the
 // page the slides reported.
-function followSlidesPage(main, page) {
+function followSlidesPage(main, page, total) {
   const path = page === 1 ? main.dataset.share : `${main.dataset.share}/${page}`
   const shareMenu = document.querySelector('[data-viewer-share-menu]')
   // Keep a verified report that arrived before the share controls hydrated.
@@ -619,6 +627,8 @@ function followSlidesPage(main, page) {
   else sharePage(path)
   const viewer = main.closest('.viewer')
   if (viewer) {
+    if (total === null) delete viewer.dataset.slideTotal
+    else viewer.dataset.slideTotal = String(total)
     viewer.dataset.currentSlide = path
     viewer.dispatchEvent(new Event('viewer-page-changed'))
   }

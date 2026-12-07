@@ -153,7 +153,7 @@ test('F03-AC148: Given a public top page, When it is read cold and warm and reva
   const first = await get(id, '/')
   const etag = first.headers.get('ETag') ?? ''
   expect(first.headers.get('X-Content-Cache')).toBe('MISS')
-  expect(etag).toMatch(new RegExp(`^W/"${await hex(STRICT)}-p2-.{16}"$`))
+  expect(etag).toMatch(new RegExp(`^W/"${await hex(STRICT)}-p3-.{16}"$`))
   expect([...cache.entries.values()]).toEqual([STRICT])
 
   const warm = await get(id, '/')
@@ -172,7 +172,7 @@ test('F03-AC148: Given a public top page, When it is read cold and warm and reva
   const p1 = injectedValidator(
     await hex(STRICT),
     await scriptHashSource(script),
-  ).replace('-p2-', '-p1-')
+  ).replace('-p3-', '-p2-')
   const before = await get(id, '/', { 'If-None-Match': `W/"${p1}"` })
   expect(before.status).toBe(200)
   expect(await before.text()).toBe(STRICT.replace('<head>', `<head>${tag}`))

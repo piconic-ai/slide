@@ -17,6 +17,7 @@ interface LoginPromptProps {
 
 export function LoginPrompt(props: LoginPromptProps) {
   const t = loginPromptText[props.lang]
+  const copy = t[props.kind === 'card' ? 'sticky' : props.kind]
   const [returnTo, setReturn] = createSignal(props.to)
   let dialog: HTMLDialogElement
   let session: ReturnType<typeof loginPromptSession> | undefined
@@ -38,10 +39,8 @@ export function LoginPrompt(props: LoginPromptProps) {
       onClick={(event: MouseEvent) => session?.release(event.target)}
     >
       <div className="login-prompt-panel">
-        <h2 id={'login-prompt-' + props.kind + '-title'}>
-          {t[props.kind].title}
-        </h2>
-        <p>{t[props.kind].body}</p>
+        <h2 id={'login-prompt-' + props.kind + '-title'}>{copy.title}</h2>
+        <p>{copy.body}</p>
         <div className="login-prompt-actions">
           <a
             className="button-primary"
@@ -50,7 +49,9 @@ export function LoginPrompt(props: LoginPromptProps) {
               encodeURIComponent(
                 props.kind === 'sticky'
                   ? stickyReturnPath(returnTo())
-                  : returnTo(),
+                  : props.kind === 'card'
+                    ? returnTo() + '?sticky=card'
+                    : returnTo(),
               )
             }
           >

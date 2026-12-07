@@ -192,7 +192,10 @@ test.each([
     expectRedirect(await post(create.action, create.values), slide)
     expect(await pairs()).toEqual([aliceFollowsBob])
 
-    const again = confirmLink(await pageAt(url), following)
+    const followedViewer = await pageAt(url)
+    expect(html).toContain('class="end-follow"')
+    expect(followedViewer).not.toContain('class="end-follow"')
+    const again = confirmLink(followedViewer, following)
     expect(again).toBe(link)
     const confirmation = await pageAt(`${again}&lang=${lang}`)
     expect(confirmation).toContain(
@@ -351,6 +354,7 @@ test.each([
 )
 
 test('F21-AC2: Given Alice opens her own deck and profile, When she tries to follow herself directly, Then no follow control is offered and no follow is stored', async () => {
+  expect(await pageAt(aliceSlide)).not.toContain('class="end-follow"')
   for (const path of [aliceSlide, '/@alice'])
     expect(await pageAt(path)).not.toMatch(followControl)
   expect((await get(confirmPath('alice', aliceSlide))).status).toBe(404)

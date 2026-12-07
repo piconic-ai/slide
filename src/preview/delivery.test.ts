@@ -275,7 +275,7 @@ test('Given any deployment origin, When the script for pages is requested, Then 
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=300')
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
   const script = await response.text()
-  expect(script).toContain(`{ type: "slide:page", page }, "${TEST_ORIGIN}")`)
+  expect(script).toContain(`parent.postMessage(message, "${TEST_ORIGIN}")`)
 })
 
 const hide = () =>

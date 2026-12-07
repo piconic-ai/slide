@@ -852,3 +852,36 @@ test(`${RECORD_NOTE}. Given Slidev's output as built, When it is read as an uplo
     DEFAULT_UPLOAD_LIMITS.deploymentBytes,
   )
 })
+
+test.each([
+  ['revealjs', '5'],
+  ['marp', '5'],
+  ['suraido', '5'],
+  ['slidev', null],
+  ['peitho', null],
+] as const)(
+  'F48-AC22/33: Given real %s slides, when the fifth page is reported, then the viewer total is %s',
+  async (slug, total) => {
+    await withPage(async (page) => {
+      await page.goto(TEST_ORIGIN + '/@owner/' + slug + '/5')
+      const deck = page.frameLocator('iframe#deck')
+      const visibleWords =
+        slug === 'marp'
+          ? deck.locator('.bespoke-marp-active section')
+          : deck.locator('body')
+      await expect
+        .poll(() => visibleWords.innerText(), { timeout: 20000 })
+        .toContain('echo')
+      const viewer = page.locator('.viewer')
+      await expect
+        .poll(() => viewer.getAttribute('data-current-slide'), {
+          timeout: 20000,
+        })
+        .toBe('/@owner/' + slug + '/5')
+      await expect
+        .poll(() => viewer.getAttribute('data-slide-total'))
+        .toBe(total)
+    })
+  },
+  60000,
+)

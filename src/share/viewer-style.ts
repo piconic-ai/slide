@@ -252,6 +252,7 @@ export const viewerStyle = html`<style>
     min-height: 44px;
     text-decoration: none;
   }
+  .end-follow .author-face,
   .viewer-author .author-face {
     position: relative;
     display: grid;
@@ -267,6 +268,7 @@ export const viewerStyle = html`<style>
     line-height: 1.2;
     text-transform: uppercase;
   }
+  .end-follow .author-face img,
   .viewer-author .author-face img {
     position: absolute;
     inset: 0;
@@ -378,30 +380,35 @@ export const viewerStyle = html`<style>
     border-radius: 50%;
     border: 1px solid var(--muted-foreground);
   }
+  .end-paper[data-color='red'],
   .viewer-sticky-notes [data-color='red'] {
     --note-color: var(--community-red);
   }
   .sticky-colors input[value='red'] {
     background: var(--community-red);
   }
+  .end-paper[data-color='orange'],
   .viewer-sticky-notes [data-color='orange'] {
     --note-color: var(--community-orange);
   }
   .sticky-colors input[value='orange'] {
     background: var(--community-orange);
   }
+  .end-paper[data-color='yellow'],
   .viewer-sticky-notes [data-color='yellow'] {
     --note-color: var(--community-yellow);
   }
   .sticky-colors input[value='yellow'] {
     background: var(--community-yellow);
   }
+  .end-paper[data-color='green'],
   .viewer-sticky-notes [data-color='green'] {
     --note-color: var(--community-green);
   }
   .sticky-colors input[value='green'] {
     background: var(--community-green);
   }
+  .end-paper[data-color='navy'],
   .viewer-sticky-notes [data-color='navy'] {
     --note-color: var(--community-navy);
   }
@@ -770,6 +777,218 @@ export const viewerStyle = html`<style>
     }
     .action-menu .mute-item {
       white-space: normal;
+    }
+  }
+  .stage:has(> .end-card) {
+    position: relative;
+    /* The blurred frame's soft edge must not bleed outside the stage. */
+    overflow: clip;
+  }
+  .end-card {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 16px;
+    overflow: auto;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--primary) 55%, transparent);
+    color: var(--primary-foreground);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    animation: end-fade 0.2s ease-out;
+  }
+  .end-card [hidden],
+  .end-card[hidden],
+  .end-follow[hidden] {
+    display: none;
+  }
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    .end-card {
+      background: color-mix(in srgb, var(--primary) 95%, transparent);
+    }
+  }
+  .viewer[data-end-card-open] iframe#deck {
+    filter: blur(14px);
+  }
+  .end-card-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .end-paper {
+    box-sizing: border-box;
+    width: min(420px, 55%);
+    aspect-ratio: 182/128;
+    flex: none;
+    background: var(--card);
+    color: var(--card-foreground);
+    border-radius: 12px;
+    border-left: 8px solid var(--note-color);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .end-paper textarea {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    resize: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: 16px/28px var(--font-sans);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      var(--border) 27px 28px
+    );
+  }
+  .end-paper [role='alert'],
+  .end-paper [role='status'] {
+    font-size: 13px;
+  }
+  .end-actions,
+  .end-follow,
+  .end-posts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .end-actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .end-share-label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .end-card a,
+  .end-close {
+    color: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .end-card a {
+    border: 1px solid currentColor;
+    border-radius: var(--radius-full);
+  }
+  .end-follow a {
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+  .end-follow .author-face {
+    color: var(--foreground);
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+  .end-posts a {
+    width: 44px;
+  }
+  .end-posts svg {
+    width: 19px;
+    fill: currentColor;
+  }
+  .end-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    font-size: 30px;
+    border: 0;
+    cursor: pointer;
+  }
+  .end-paper,
+  .end-actions {
+    animation: end-rise 0.2s ease-out;
+  }
+  @keyframes end-rise {
+    from {
+      transform: translateY(4%);
+    }
+  }
+  @keyframes end-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  /* A short window cannot hold the side-by-side card in the stage's height. */
+  @media (max-width: 760px), (max-height: 540px) {
+    .end-card {
+      position: fixed;
+      z-index: 50;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 16px;
+      padding: 16px 16px max(28px, env(safe-area-inset-bottom));
+    }
+    .end-actions {
+      margin-top: auto;
+      width: 100%;
+      flex: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .end-follow {
+      flex: 1;
+      gap: 8px;
+    }
+    .end-follow a {
+      flex: 1;
+    }
+    .end-posts {
+      gap: 8px;
+    }
+    .end-paper {
+      width: 100%;
+    }
+    .end-close {
+      flex: none;
+      position: static;
+      width: 52px;
+      height: 52px;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+    }
+    .end-paper,
+    .end-actions,
+    .end-close {
+      animation: end-mobile-rise 0.2s ease-out;
+    }
+    @keyframes end-mobile-rise {
+      from {
+        transform: translateY(24px);
+      }
+    }
+  }
+  @media (max-width: 359px) {
+    .end-share-label {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .end-card,
+    .end-paper,
+    .end-actions,
+    .end-close {
+      animation: none;
     }
   }
 </style>`

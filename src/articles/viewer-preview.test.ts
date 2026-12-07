@@ -85,6 +85,7 @@ test('F26-AC106: Given a text in the box, When the author presses preview, Then 
     'data-viewer-side',
   ])
     expect(page).toContain(part)
+  expect(page).not.toContain('class="end-card"')
   expect(page).toContain('<title>Talk - @owner - slide.community</title>')
 })
 

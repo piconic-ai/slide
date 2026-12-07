@@ -3,6 +3,8 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  totalOfColumns,
+  reportableTotal,
   pageIn,
   requestedIn,
   numberOf,
@@ -12,9 +14,13 @@ const {
   slidevPathOf,
   suraidoPageIn,
   suraidoHashOf,
+  suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf }`,
+  `${READING_SOURCE}; return { totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  totalOfColumns: (columns: number[]) => number | null
+  reportableTotal: (page: number, count: number | null) => number | null
+  suraidoTotal: (page: number, text: string) => number | null
   suraidoPageIn: (hash: string) => number | null
   suraidoHashOf: (page: number) => string
   slidevPageIn: (pathname: string, hash: string) => number | null
@@ -259,3 +265,37 @@ describe('suraidoPageIn and suraidoHashOf: suraido.js counts from 0 in the fragm
     },
   )
 })
+
+it('Given stacked reveal.js slides, When counted, Then the last numbered slide equals the total', () => {
+  const columns = [1, 3, 1]
+  expect(totalOfColumns(columns)).toBe(5)
+  expect(totalOfColumns(columns)).toBe(pageOfSlide(columns, 2, 0))
+  expect(totalOfColumns([])).toBeNull()
+})
+
+it.each([
+  [1, 1, 1],
+  [3, 5, 5],
+  [3, 2, null],
+  [1, 0, null],
+  [1, null, null],
+  [1, 1.5, null],
+] as const)(
+  'Given page %s and count %s, When reporting, Then the total is %s',
+  (page, count, total) => {
+    expect(reportableTotal(page, count)).toBe(total)
+  },
+)
+
+it.each([
+  ['3 / 5', 5],
+  ['2 / 5', null],
+  ['3 / 2', null],
+  ['3 / 5 steps', null],
+  ['', null],
+] as const)(
+  'Given suraido page 3 and pager %j, When read, Then the total is %s',
+  (text, total) => {
+    expect(suraidoTotal(3, text)).toBe(total)
+  },
+)

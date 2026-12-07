@@ -1,0 +1,267 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { applyMigrations } from '../db/test-migrations'
+import { openTestBrowser } from '../test-open-browser'
+import {
+  seedPublic,
+  signIn,
+  testEnv,
+  TEST_ORIGIN,
+} from '../publication/test-support'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = {
+  ...testEnv(platform.env),
+  CONTENT_ORIGIN: 'https://content.example',
+} as unknown as Env
+let browser: Browser
+let cookie: string
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  cookie = await signIn(env)
+  await seedPublic(env.DB, 'talk', 1, 'Talk')
+  browser = await openTestBrowser(
+    { chromium, firefox, webkit }[process.env.BROWSER ?? 'chromium'] ??
+      chromium,
+  )
+})
+afterAll(async () => {
+  await browser?.close()
+  await platform.dispose()
+})
+
+async function withViewer(
+  signedIn: boolean,
+  run: (page: Page) => Promise<void>,
+) {
+  const page = await browser.newPage()
+  try {
+    await page.route('**/*', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      if (url.hostname.endsWith('.content.example'))
+        return route.fulfill({
+          contentType: 'text/html',
+          body: '<!doctype html><title>Test deck</title>',
+        })
+      if (url.origin !== TEST_ORIGIN) return route.abort()
+      const headers = await req.allHeaders()
+      if (signedIn) headers.cookie = cookie
+      if (req.resourceType() === 'script') delete headers.origin
+      const response = await server.fetch(
+        new Request(url, {
+          method: req.method(),
+          headers,
+          body: req.postData(),
+          redirect: 'manual',
+        }),
+        env,
+      )
+      await route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()),
+      })
+    })
+    await page.goto(TEST_ORIGIN + '/@owner/talk')
+    await run(page)
+  } finally {
+    await page.close()
+  }
+}
+async function report(page: Page, at: number, total?: number) {
+  await page.locator('iframe[data-viewer-page-listening]').waitFor()
+  await page
+    .frameLocator('#deck')
+    .locator('body')
+    .evaluate((_, data) => parent.postMessage(data, '*'), {
+      type: 'slide:page',
+      page: at,
+      total,
+    })
+  await expect
+    .poll(() => page.locator('.viewer').getAttribute('data-current-slide'))
+    .toBe('/@owner/talk' + (at === 1 ? '' : '/' + at))
+}
+const dialog = (page: Page) => page.locator('.end-card')
+test('F48-AC22/33/38: Given an unknown total or a brief final page visit, when time passes then the card stays hidden; a full visit opens it until dismissed', async () => {
+  await withViewer(false, async (page) => {
+    await report(page, 2)
+    await page.waitForTimeout(1200)
+    expect(await dialog(page).isVisible()).toBe(false)
+    await report(page, 2, 2)
+    await page.waitForTimeout(300)
+    await report(page, 1, 2)
+    await page.waitForTimeout(1100)
+    expect(await dialog(page).isVisible()).toBe(false)
+    await report(page, 2, 2)
+    await dialog(page).waitFor()
+    expect(
+      await dialog(page).evaluate((el) => el === document.activeElement),
+    ).toBe(true)
+    await page.keyboard.press('Escape')
+    await report(page, 1, 2)
+    await report(page, 2, 2)
+    await page.waitForTimeout(1200)
+    expect(await dialog(page).isVisible()).toBe(false)
+  })
+})
+test.each([761, 760, 390, 320])(
+  'F48-AC33/35/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
+  async (width) => {
+    await withViewer(false, async (page) => {
+      await page.setViewportSize({ width, height: width === 761 ? 800 : 320 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await report(page, 1, 1)
+      await dialog(page).waitFor()
+      const layout = await dialog(page).evaluate((el) => ({
+        position: getComputedStyle(el).position,
+        direction: getComputedStyle(el).flexDirection,
+        overflow: el.scrollWidth - el.clientWidth,
+      }))
+      expect(layout).toEqual({
+        position: width <= 760 ? 'fixed' : 'absolute',
+        direction: width <= 760 ? 'column' : 'row-reverse',
+        overflow: 0,
+      })
+      expect(
+        await dialog(page).evaluate((el) => getComputedStyle(el).animationName),
+      ).toBe('none')
+      if (width <= 760) {
+        await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
+        expect(
+          await dialog(page).evaluate((el) => el.scrollTop),
+        ).toBeGreaterThan(0)
+      }
+      await dialog(page).locator('.end-close').click()
+      expect(await dialog(page).isVisible()).toBe(false)
+    })
+  },
+)
+test('F48-AC36: Given an empty card, when the reader picks a color, types and clears, then the API has one note with the same id', async () => {
+  await withViewer(true, async (page) => {
+    const list = () =>
+      page.evaluate(async () => {
+        const response = await fetch('/api/sticky-notes/owner/talk')
+        if (!response.ok) throw new Error(String(response.status))
+        const result = (await response.json()) as {
+          notes: { id: string; note: string; color: string; page: number }[]
+        }
+        return result.notes
+      })
+    await report(page, 2, 2)
+    const card = dialog(page)
+    await card.locator('input[value=red]').click()
+    await page.waitForTimeout(800)
+    expect(await list()).toEqual([])
+    await card.locator('textarea').fill('first')
+    await expect
+      .poll(list)
+      .toMatchObject([{ note: 'first', color: 'red', page: 2 }])
+    const [first] = await list()
+    await card.locator('input[value=navy]').click()
+    await expect
+      .poll(list)
+      .toMatchObject([{ id: first.id, color: 'navy', note: 'first' }])
+    await card.locator('textarea').fill('')
+    await card.locator('.end-close').click()
+    await expect.poll(list).toMatchObject([{ id: first.id, note: '', page: 2 }])
+  })
+})
+test('F48-AC42: Given a visitor on the last page, when they press into the memo then the login prompt returns to a card that opens immediately', async () => {
+  await withViewer(false, async (page) => {
+    await report(page, 3, 3)
+    await dialog(page).waitFor()
+    await dialog(page).locator('textarea').click()
+    const link = page.locator('dialog[data-login-prompt-for=card] a')
+    await link.waitFor()
+    const href = await link.getAttribute('href')
+    const back = new URL(href!, TEST_ORIGIN).searchParams.get('to')
+    expect(back).toBe('/@owner/talk/3?sticky=card')
+    expect(
+      await page.locator('link[rel=canonical]').getAttribute('href'),
+    ).not.toContain('sticky')
+    // The sign-in entrance returns the reader to this address; the identity
+    // provider itself is outside this test, so the return is opened directly.
+    await page.goto(TEST_ORIGIN + back!)
+    await page.waitForURL((url) => url.pathname === '/@owner/talk/3')
+    await page.waitForFunction(() => !location.search.includes('sticky'))
+    const now = new Date()
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(new Date(+now + 100))
+    await report(page, 3, 3)
+    await dialog(page).waitFor({ timeout: 500 })
+    expect(
+      await page
+        .locator('.site-footer a[hreflang]')
+        .evaluateAll((links) =>
+          links.every((link) => !link.getAttribute('href')?.includes('sticky')),
+        ),
+    ).toBe(true)
+  })
+})
+
+test('F48-AC42: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
+  await withViewer(false, async (page) => {
+    await report(page, 3, 3)
+    await dialog(page).waitFor()
+    await dialog(page).locator('textarea').focus()
+    await page.keyboard.press('Tab')
+    expect(await page.locator('dialog[open]').count()).toBe(0)
+    // Which control comes next depends on the browser's tab settings.
+    expect(
+      await page.evaluate(() => document.activeElement?.tagName !== 'TEXTAREA'),
+    ).toBe(true)
+    await page.locator('textarea').focus()
+    await page.keyboard.type('a')
+    await page.locator('dialog[data-login-prompt-for=card]').waitFor()
+  })
+})
+test('F48-AC33: Given a reader in fullscreen, when the last page is shown then the card waits until fullscreen ends', async () => {
+  await withViewer(false, async (page) => {
+    await page.evaluate(() =>
+      document
+        .querySelector('iframe#deck')
+        ?.setAttribute('data-pseudo-fullscreen', ''),
+    )
+    await report(page, 3, 3)
+    await page.waitForTimeout(1300)
+    expect(await dialog(page).isVisible()).toBe(false)
+    expect(
+      await page.locator('.viewer').getAttribute('data-end-card-open'),
+    ).toBe(null)
+    await page.evaluate(() =>
+      document
+        .querySelector('iframe#deck')
+        ?.removeAttribute('data-pseudo-fullscreen'),
+    )
+    await dialog(page).waitFor({ timeout: 3000 })
+  })
+})
+test('F48-AC35/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+  await withViewer(false, async (page) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await report(page, 3, 3)
+    await dialog(page).waitFor()
+    expect(
+      await dialog(page).evaluate((el) => getComputedStyle(el).position),
+    ).toBe('fixed')
+    await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
+    expect(await dialog(page).locator('.end-close').isVisible()).toBe(true)
+  })
+})
+
+test('F48-AC33: Given a browser without the Fullscreen API, when the last page is shown then the card opens', async () => {
+  await withViewer(false, async (page) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(document, 'fullscreenElement', {
+        get: () => undefined,
+      }),
+    )
+    await page.reload()
+    await report(page, 3, 3)
+    await dialog(page).waitFor({ timeout: 3000 })
+  })
+})

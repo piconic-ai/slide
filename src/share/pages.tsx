@@ -24,6 +24,7 @@ import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
+import { ViewerEndCard } from '@/components/ViewerEndCard'
 import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
@@ -349,7 +350,40 @@ type ViewerPageData = {
   article: ViewerArticle | null
 }
 
-function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
+function endCard(
+  publicDeck: boolean,
+  view: ViewerPageData,
+  title: string,
+  url: string,
+  slide: string,
+  lang: Lang,
+) {
+  if (!publicDeck) return null
+  return (
+    <ViewerEndCard
+      __instanceId="ViewerEndCard_public"
+      lang={lang}
+      title={title}
+      url={url}
+      slide={slide}
+      handle={view.handle}
+      avatar={view.author.avatarUrl}
+      follow={view.controls === 'signed-out' || view.controls === 'can-follow'}
+      endpoint={
+        view.controls === 'signed-out'
+          ? null
+          : '/api/sticky-notes/' + view.handle + '/' + view.slug
+      }
+    />
+  )
+}
+
+function viewerStage(
+  view: ViewerPageData,
+  name: string,
+  lang: Lang,
+  card: ReturnType<typeof endCard>,
+) {
   const { handle, launch } = view
   return (
     <div class="stage">
@@ -371,6 +405,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
             allow="fullscreen"
             referrerpolicy="no-referrer"
           ></iframe>
+          {card}
           <ViewerDeckFrame __instanceId="ViewerDeckFrame_viewer" />
           <button
             type="button"
@@ -477,9 +512,14 @@ function stickyLoginPrompt(
   slide: string,
   lang: Lang,
 ) {
-  return publicDeck && controls === 'signed-out'
-    ? loginPrompt('sticky', slide, lang)
-    : ''
+  return publicDeck && controls === 'signed-out' ? (
+    <>
+      {loginPrompt('sticky', slide, lang)}
+      {loginPrompt('card', slide, lang)}
+    </>
+  ) : (
+    ''
+  )
 }
 
 /**
@@ -527,7 +567,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       {view.preview ? previewNotice(view.preview, lang) : ''}
       {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
       <div class="viewer-layout" data-side={String(side)}>
-        {viewerStage(view, name, lang)}
+        {viewerStage(
+          view,
+          name,
+          lang,
+          endCard(publicDeck, view, name, deckUrl, slide, lang),
+        )}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{name}</h1>

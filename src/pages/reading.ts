@@ -25,6 +25,8 @@ export const READING_SOURCE = `
   // reveal.js: a deck is columns, each holding one slide or a stack of
   // slides one above the other. A page is a slide counted in reading order;
   // "columns" is how many slides each column holds, in order.
+  const totalOfColumns = (columns) => columns.reduce((sum, count) => sum + count, 0) || null
+  const reportableTotal = (page, count) => Number.isInteger(count) && count >= page && count > 0 ? count : null
   const pageOfSlide = (columns, h, v) => {
     if (!Number.isInteger(h) || !Number.isInteger(v)) return null
     if (h < 0 || h >= columns.length || v < 0 || v >= columns[h]) return null
@@ -57,6 +59,10 @@ export const READING_SOURCE = `
   const suraidoPageIn = (hash) => {
     const spelled = /^#(0|[1-9][0-9]{0,3})$/.exec(hash)
     return spelled && Number(spelled[1]) < 9999 ? Number(spelled[1]) + 1 : null
+  }
+  const suraidoTotal = (page, text) => {
+    const pair = /^([1-9][0-9]*) *\\/ *([1-9][0-9]*)$/.exec(text.trim())
+    return pair && Number(pair[1]) === page ? reportableTotal(page, Number(pair[2])) : null
   }
   const suraidoHashOf = (page) => '#' + (page - 1)
 `
