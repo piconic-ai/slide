@@ -1922,6 +1922,9 @@ export const pageStyle = html`<style>
   .authorship-flow .steps > li:last-child {
     margin-bottom: 0;
   }
+  .external-source {
+    overflow-wrap: anywhere;
+  }
   .authorship-source {
     overflow-wrap: anywhere;
   }

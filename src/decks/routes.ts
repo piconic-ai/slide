@@ -193,7 +193,11 @@ function sourceViewOf(
     return { source: 'hosted' as const, frameWarning: null }
   const refusal = summary.external.frameRefusal
   return {
-    source: { kind: 'external' as const, published: summary.isPublic },
+    source: {
+      kind: 'external' as const,
+      published: summary.isPublic,
+      url: summary.external.normalizedUrl,
+    },
     frameWarning: refusal ? frameAdvice(refusal, origin, lang) : null,
   }
 }

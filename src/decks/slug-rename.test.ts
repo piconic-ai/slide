@@ -318,6 +318,11 @@ test('F47-AC2: Given an external draft, When its author tries to rename it, Then
     .run()
   const edit = await text(await page('/my/slides/talk'))
   expect(edit).not.toContain('action="/my/slides/talk/slug"')
+  // Its frame is named as a hosted slide's is, with where it lives under it.
+  expect(edit).toMatch(
+    /<section class="panel" data-deck-frame="slide"><h2>スライド<\/h2><p class="external-source">配布元: <a href="https:\/\/example.org\/talk"/u,
+  )
+  expect(edit).not.toContain('外部の資料')
   for (const slug of ['another-name', 'talk']) {
     expect((await rename('talk', slug)).status).toBe(404)
   }
