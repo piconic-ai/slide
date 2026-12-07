@@ -72,7 +72,7 @@ export default defineArticle({
             <a href="/help/account/export-all">すべてのデータを書き出す</a>)。
           </li>
           <li>
-            退会すると、スライド、記事、共有 URL が消えます(
+            退会すると、自分の付箋、スライド、記事、共有 URL が消えます(
             <a href="/help/account/before-leaving">退会する前にデータを残す</a>
             )。消えたあとバックアップに残る期間は、プライバシーポリシーの
             <a href={legalHref('privacy', PRIVACY_KEEPING)}>
@@ -165,7 +165,7 @@ export default defineArticle({
             <a href="/help/account/export-all">Export all your data</a>).
           </li>
           <li>
-            Leaving deletes your slides, articles and share URLs (
+            Leaving deletes your sticky notes, slides, articles and share URLs (
             <a href="/help/account/before-leaving">
               Save your data before you leave
             </a>
