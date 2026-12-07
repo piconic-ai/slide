@@ -48,7 +48,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetTables(env.DB)
   await db.insert(accounts).values(
-    ['speaker', 'claimant', 'second'].map((handle) => ({
+    ['speaker', 'claimant', 'second', 'unasked'].map((handle) => ({
       user_id: handle,
       handle,
       created_at: 1,
@@ -65,12 +65,14 @@ beforeEach(async () => {
     updated_at: 1,
   })
   await db.insert(authorshipDisputes).values(
-    ['claimant', 'second'].map((id) => ({
+    ['claimant', 'second', 'unasked'].map((id) => ({
       id,
       deck_id: originalId,
       claimant_user_id: id,
       verification_code: 'verify-' + id,
       created_at: 1,
+      // Only the first two asked the operator to check (F47-AC55).
+      requested_at: id === 'unasked' ? null : 2,
     })),
   )
 })
@@ -107,7 +109,7 @@ const status = async (id: string) =>
       .get()
   )?.status
 
-test('F47-AC23: Given two authorship claims, When the operator opens the report list, Then each source, registrant, claimant and verification code is visible only with Access', async () => {
+test('F47-AC55: Given two claims asked to be checked and one only issued, When the operator opens the report list, Then each asked source, registrant, claimant and verification code is visible only with Access', async () => {
   const html = await (
     await server.fetch(
       new Request(OPERATOR_ORIGIN, {
@@ -127,6 +129,9 @@ test('F47-AC23: Given two authorship claims, When the operator opens the report 
     '退ける',
   ])
     expect(html).toContain(text)
+  expect(html).toContain('作者からの異議申し立て（2 件）')
+  for (const text of ['@unasked', 'verify-unasked'])
+    expect(html).not.toContain(text)
   const denied = await server.fetch(new Request(OPERATOR_ORIGIN), env)
   expect(denied.status).toBe(404)
   expect(await denied.text()).not.toContain('verify-claimant')
@@ -147,6 +152,17 @@ test('F47-AC25: Given competing claims, When the operator accepts one, Then the 
       expect(await result(id, decision)).toBe('/?result=dispute_unavailable')
   expect((await register('claimant')).kind).toBe('existing')
 })
+
+test.each(['accepted', 'rejected'])(
+  'F47-AC55: Given a claim only issued, not asked to be checked, When the operator marks it %s, Then nothing changes',
+  async (decision) => {
+    expect(await result('unasked', decision)).toBe(
+      '/?result=dispute_unavailable',
+    )
+    expect(await status('unasked')).toBe('pending')
+    expect(await db.$count(articles, eq(articles.deck_id, originalId))).toBe(1)
+  },
+)
 
 test('F47-AC26: Given a pending claim, When the operator rejects it, Then the original registration and content stay in place and the decision is final', async () => {
   expect(await result('claimant', 'rejected')).toBe('/?result=dispute_decided')

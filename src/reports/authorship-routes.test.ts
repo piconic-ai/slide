@@ -1,11 +1,23 @@
+import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { decodeHTML } from 'entities'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { authorshipDisputes, suspensions } from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+import * as discovery from '../communities/external-oembed-client'
 import {
-  seedDeck,
+  articles,
+  authorshipDisputes,
+  decks,
+  externalSlides,
+  relatedLinks,
+  suspensions,
+} from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import { parseRegistration } from '../external-slides/registration'
+import { registerExternalSlide } from '../external-slides/registration-store'
+import {
+  OWNER_ID,
   signIn,
   testEnv,
   TEST_ORIGIN,
@@ -18,157 +30,422 @@ const db = drizzle(env.DB)
 let author = ''
 let claimant = ''
 let other = ''
-const target = '/reports/authorship/draft-doc'
+let seeded = 0
+
 const send = (
   path: string,
   cookie = '',
   method = 'GET',
-  origin = TEST_ORIGIN,
-  environment = env,
+  options: { origin?: string; environment?: Env; lang?: string } = {},
 ) =>
   server.fetch(
     new Request(TEST_ORIGIN + path, {
       method,
       headers: {
         Cookie: cookie,
-        ...(method === 'POST' ? { Origin: origin } : {}),
+        ...(method === 'POST' ? { Origin: options.origin ?? TEST_ORIGIN } : {}),
+        ...(options.lang ? { 'Accept-Language': options.lang } : {}),
         'CF-Connecting-IP': '192.0.2.2',
       },
       body: method === 'POST' ? new URLSearchParams() : undefined,
     }),
-    environment,
+    options.environment ?? env,
   )
+const text = async (response: Response) => decodeHTML(await response.text())
+
+/** The author's registration of a fresh private document, with an article. */
+async function seedRegistration() {
+  const url = `https://private.example/talk-${++seeded}`
+  const registration = parseRegistration(url)
+  if (!registration.ok) throw Error('Invalid fixture URL')
+  const registered = await registerExternalSlide(env.DB, registration.value, {
+    owner: OWNER_ID,
+    now: 10,
+    startsPerDay: 50,
+    cap: null,
+  })
+  if (registered.kind !== 'created') throw Error('Could not seed')
+  await db
+    .update(externalSlides)
+    .set({ title: 'Private presentation' })
+    .where(eq(externalSlides.deck_id, registered.id))
+  await db.insert(articles).values({
+    deck_id: registered.id,
+    body: 'Original article',
+    created_at: 1,
+    updated_at: 1,
+  })
+  return {
+    id: registered.id,
+    url,
+    page: '/reports/authorship/' + registered.id,
+  }
+}
+
+const disputesOf = (deckId: string) =>
+  db
+    .select()
+    .from(authorshipDisputes)
+    .where(eq(authorshipDisputes.deck_id, deckId))
+
+const codeOf = async (deckId: string, user = 'claimant') =>
+  (
+    await db
+      .select()
+      .from(authorshipDisputes)
+      .where(
+        and(
+          eq(authorshipDisputes.deck_id, deckId),
+          eq(authorshipDisputes.claimant_user_id, user),
+        ),
+      )
+      .get()
+  )?.verification_code ?? ''
+
+/** Makes the next read of any source page give these descriptions. */
+const pageSays = (...descriptions: string[]) =>
+  vi.spyOn(discovery, 'discoverExternalPage').mockResolvedValue({
+    image: null,
+    title: 'Talk from the page',
+    description: descriptions[0] ?? null,
+    descriptions,
+  })
 
 beforeAll(async () => {
   await applyMigrations(env.DB)
   author = await signIn(env, 'alice')
   claimant = await signIn(env, 'bob', { id: 'claimant' })
   other = await signIn(env, 'carol', { id: 'other' })
-  await seedDeck(env.DB, 'draft-doc')
-  await env.DB.prepare(
-    'INSERT INTO external_slides(deck_id,source_url,normalized_url,title) VALUES (?,?,?,?)',
-  )
-    .bind(
-      'draft-doc',
-      'https://private.example/a',
-      'https://private.example/a',
-      'Private presentation',
-    )
-    .run()
+})
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  // Registering reads the page's frame policy; nothing leaves the test.
+  vi.spyOn(discovery, 'discoverFrameRefusal').mockResolvedValue(null)
+  await db.delete(suspensions)
+  // Each test starts with no recent read of a source page.
+  await db.update(authorshipDisputes).set({ checked_at: null })
 })
 afterAll(() => platform.dispose())
 
-test('F47-AC23: Given an unlisted registration, When anonymous, original owner, missing target and foreign-origin posts reach the dispute form, Then no claim is created', async () => {
-  const signin = await send(target)
-  expect(signin.status, await signin.clone().text()).toBe(401)
-  expect(await signin.text()).toContain(encodeURIComponent(target))
-  expect((await send(target, author, 'POST')).status).toBe(404)
-  expect((await send(target + '-unknown', claimant, 'POST')).status).toBe(404)
+test('F47-AC51: Given a registration, When anyone opens the dispute page, Then nothing is recorded and a signed-in claimant sees the steps and the issue button', async () => {
+  const { id, page } = await seedRegistration()
+  const signin = await send(page)
+  expect(signin.status).toBe(401)
+  expect(await signin.text()).toContain(encodeURIComponent(page))
+  for (const lang of ['ja', 'en']) {
+    const opened = await send(page, claimant, 'GET', { lang })
+    expect(opened.status).toBe(200)
+    expect(opened.headers.get('cache-control')).toContain('no-store')
+    const body = await text(opened)
+    for (const phrase of lang === 'ja'
+      ? [
+          '確認コードを発行する',
+          '配布元の資料の説明文に、コードを書き足す',
+          '「確かめる」を押す',
+        ]
+      : ['Issue verification code', 'Add the code to the description'])
+      expect(body, lang).toContain(phrase)
+    expect(body).toContain(`action="${page}/code"`)
+    expect(body).not.toContain('private.example')
+    expect(body).not.toContain('Private presentation')
+  }
+  expect(await disputesOf(id)).toEqual([])
+})
+
+test('F47-AC51, F47-AC52: Given the owner, an unknown registration, a foreign origin or a busy client, When a code is asked for, Then none is issued', async () => {
+  const { id, page } = await seedRegistration()
+  expect((await send(page, author)).status).toBe(404)
+  expect((await send(page + '/code', author, 'POST')).status).toBe(404)
   expect(
-    (await send(target, claimant, 'POST', 'https://unrelated.example')).status,
+    (await send('/reports/authorship/unknown-doc/code', claimant, 'POST'))
+      .status,
+  ).toBe(404)
+  expect(
+    (
+      await send(page + '/code', claimant, 'POST', {
+        origin: 'https://unrelated.example',
+      })
+    ).status,
   ).toBe(403)
   const limited = {
     ...env,
     MANAGEMENT_RATE_LIMITER: { limit: async () => ({ success: false }) },
   } as unknown as Env
   expect(
-    (await send(target, claimant, 'POST', TEST_ORIGIN, limited)).status,
+    (await send(page + '/code', claimant, 'POST', { environment: limited }))
+      .status,
   ).toBe(429)
-  expect(await db.select().from(authorshipDisputes)).toEqual([])
+  expect(await disputesOf(id)).toEqual([])
 })
 
-test('F47-AC23, F47-AC24: Given a private registration, When two people dispute it and one retries, Then each sees only their stable code without private slide details', async () => {
-  const start = await send(target, claimant)
-  expect(await start.text()).not.toContain('Private presentation')
+test('F47-AC52: Given two claimants, When each issues a code and one issues again, Then each sees only their stable code, when it was issued and the check button, without the private source', async () => {
+  const { id, page } = await seedRegistration()
   for (const cookie of [claimant, claimant, other]) {
-    const submitted = await send(target, cookie, 'POST')
-    expect(submitted.status).toBe(303)
-    expect(submitted.headers.get('location')).toBe(target)
+    const issued = await send(page + '/code', cookie, 'POST')
+    expect(issued.status).toBe(303)
+    expect(issued.headers.get('location')).toBe(page)
   }
-  const rows = await db.select().from(authorshipDisputes)
+  const rows = await disputesOf(id)
   expect(rows).toHaveLength(2)
-  for (const [id, cookie] of [
+  for (const [user, cookie] of [
     ['claimant', claimant],
     ['other', other],
   ]) {
-    const mine = rows.find((row) => row.claimant_user_id === id)!
-    const theirs = rows.find((row) => row.claimant_user_id !== id)!
-    const receipt = await send(target, cookie)
-    expect(receipt.headers.get('cache-control')).toContain('no-store')
-    const body = await receipt.text()
+    const mine = rows.find((row) => row.claimant_user_id === user)!
+    const theirs = rows.find((row) => row.claimant_user_id !== user)!
+    const body = await text(await send(page, cookie))
     expect(body).toContain(mine.verification_code)
     expect(body).not.toContain(theirs.verification_code)
+    expect(body).toMatch(
+      /発行した日時: \d{4}年\d{1,2}月\d{1,2}日 \d{1,2}:\d{2}/u,
+    )
+    expect(body).toContain('説明文')
+    expect(body).toContain(`action="${page}/check"`)
+    expect(body).toContain('確かめる')
     expect(body).not.toContain('private.example')
     expect(body).not.toContain('Private presentation')
-    expect(body).not.toMatch(/(?:alice|bob|carol)@/i)
-    expect(body).toContain('確認コードを、配布元の資料の説明文か資料のページに')
+    expect(body).not.toMatch(/(?:alice|bob|carol)@/iu)
   }
+  expect(rows.every((row) => row.requested_at === null)).toBe(true)
 })
 
-test('F47-AC24, F47-AC48: Given a received dispute, When the claimant opens the receipt in Japanese and English, Then it says what happens next without the private source', async () => {
+test('F47-AC53, F47-AC54: Given the code in the source description, When the claimant checks, Then the earlier registration, its article and links are deleted and the claimant lands on their new draft', async () => {
+  const { id, url, page } = await seedRegistration()
+  await send(page + '/code', claimant, 'POST')
+  await send(page + '/code', other, 'POST')
+  const read = pageSays('', `About the talk. ${await codeOf(id)}`)
+  const checked = await send(page + '/check', claimant, 'POST')
+  expect(checked.status).toBe(303)
+  const location = checked.headers.get('location') ?? ''
+  expect(location).toMatch(
+    /^\/my\/slides\/external-[\w-]+\?authorship=verified$/u,
+  )
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(read.mock.calls[0]?.[0]).toBe(url)
+  const original = await db.select().from(decks).where(eq(decks.id, id)).get()
+  expect(original?.deleted_at).not.toBeNull()
+  expect(await db.$count(articles, eq(articles.deck_id, id))).toBe(0)
+  expect(await db.$count(relatedLinks, eq(relatedLinks.deck_id, id))).toBe(0)
+  const statuses = Object.fromEntries(
+    (await disputesOf(id)).map((row) => [row.claimant_user_id, row.status]),
+  )
+  expect(statuses).toEqual({ claimant: 'accepted', other: 'rejected' })
+  const mine = await db
+    .select({
+      title: externalSlides.title,
+      published: externalSlides.published_at,
+    })
+    .from(externalSlides)
+    .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
+    .where(
+      and(
+        eq(decks.owner_user_id, 'claimant'),
+        eq(externalSlides.source_url, url),
+        isNull(decks.deleted_at),
+      ),
+    )
+    .get()
+  // The title comes from the page just read (F47-AC39), as a draft.
+  expect(mine).toEqual({ title: 'Talk from the page', published: null })
+  const edit = await text(await send(location, claimant))
+  expect(edit).toContain('説明文に書き足した確認コードは、消してかまいません。')
+  expect((await send(page, claimant)).status).toBe(404)
+})
+
+test.each([
+  ['no description', []],
+  ['another claimant’s code', ['slide-6ba7b810-9dad-11d1-80b4-00c04fd430c8']],
+  ['the code cut short', ['CODE_PREFIX']],
+])(
+  'F47-AC53, F47-AC55: Given %s in the source descriptions, When the claimant checks, Then the registration stays and the page says the code was not found, why, and offers a retry and the operator',
+  async (_, descriptions) => {
+    const { id, page } = await seedRegistration()
+    await send(page + '/code', claimant, 'POST')
+    const code = await codeOf(id)
+    pageSays(
+      ...descriptions.map((value) =>
+        value === 'CODE_PREFIX' ? code.slice(0, -2) : value,
+      ),
+    )
+    const checked = await send(page + '/check', claimant, 'POST')
+    expect(checked.headers.get('location')).toBe(page + '?result=missing')
+    expect(
+      (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
+    ).toBeNull()
+    const body = await text(await send(page + '?result=missing', claimant))
+    for (const phrase of [
+      '確認コードが見つかりませんでした',
+      'よくある理由',
+      '説明文ではない場所',
+      '配布元に反映される前',
+      'もう一度確かめる',
+      '運営に確認を頼む',
+      `action="${page}/request"`,
+    ])
+      expect(body).toContain(phrase)
+    expect((await disputesOf(id))[0]?.status).toBe('pending')
+  },
+)
+
+test('F47-AC53: Given an unreadable source page, When the claimant checks, Then it counts as not found', async () => {
+  const { id, page } = await seedRegistration()
+  await send(page + '/code', claimant, 'POST')
+  vi.spyOn(discovery, 'discoverExternalPage').mockResolvedValue(null)
+  expect(
+    (await send(page + '/check', claimant, 'POST')).headers.get('location'),
+  ).toBe(page + '?result=missing')
+  expect(
+    (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
+  ).toBeNull()
+})
+
+test('F47-AC56: Given a check within the last minute, When the claimant checks again on any dispute, Then the page is not read and says when they can check', async () => {
+  const first = await seedRegistration()
+  const second = await seedRegistration()
+  await send(first.page + '/code', claimant, 'POST')
+  await send(second.page + '/code', claimant, 'POST')
+  const read = pageSays('Nothing here')
+  await send(first.page + '/check', claimant, 'POST')
+  for (const target of [first, second]) {
+    const again = await send(target.page + '/check', claimant, 'POST')
+    expect(again.headers.get('location')).toBe(target.page + '?result=wait')
+  }
+  expect(read).toHaveBeenCalledTimes(1)
+  const body = await text(await send(second.page + '?result=wait', claimant))
+  expect(body).toMatch(/1 分に 1 回までです。あと (?:[1-5]?\d|60) 秒で/u)
+  const english = await text(
+    await send(second.page + '?result=wait', claimant, 'GET', { lang: 'en' }),
+  )
+  expect(english).toMatch(/Check again in \d+ seconds/u)
+  // Another person is not held back by the claimant's check.
+  await send(first.page + '/code', other, 'POST')
+  expect(
+    (await send(first.page + '/check', other, 'POST')).headers.get('location'),
+  ).toBe(first.page + '?result=missing')
+  // A minute later the claimant may read again.
+  await db
+    .update(authorshipDisputes)
+    .set({ checked_at: Math.floor(Date.now() / 1000) - 61 })
+    .where(eq(authorshipDisputes.claimant_user_id, 'claimant'))
+  expect(
+    (await send(second.page + '/check', claimant, 'POST')).headers.get(
+      'location',
+    ),
+  ).toBe(second.page + '?result=missing')
+  expect(read).toHaveBeenCalledTimes(3)
+})
+
+test('F47-AC55: Given a missing code, When the claimant asks the operator, Then the dispute is marked requested once and the page says what the operator does next', async () => {
+  const { id, page } = await seedRegistration()
+  expect((await send(page + '/request', claimant, 'POST')).status).toBe(303)
+  expect(await disputesOf(id)).toEqual([])
+  await send(page + '/code', claimant, 'POST')
+  const asked = await send(page + '/request', claimant, 'POST')
+  expect(asked.headers.get('location')).toBe(page)
+  const [row] = await disputesOf(id)
+  expect(row?.requested_at).not.toBeNull()
+  await send(page + '/request', claimant, 'POST')
+  expect((await disputesOf(id))[0]?.requested_at).toBe(row?.requested_at)
   for (const [lang, phrases] of [
     [
       'ja',
       [
-        'このあとのこと',
-        '配布元のページに確認コードが載っているかを確かめます',
-        'コードを消さないでください',
+        '運営に確認を頼みました。',
+        '配布元のページで確認コードを確かめます',
+        'コードを説明文に残しておいてください',
         'いまの登録が削除され',
-        'もう一度登録すると、案内からこの画面に戻れます',
       ],
     ],
     [
       'en',
       [
-        'What happens next',
+        'You asked the operator to check.',
         'checks that the code appears on the original page',
-        'Keep the code there until the check is done',
+        'Keep the code in the description',
         'the current registration is deleted',
-        'brings you back here',
       ],
     ],
   ] as const) {
-    const receipt = await server.fetch(
-      new Request(TEST_ORIGIN + target, {
-        headers: { Cookie: claimant, 'Accept-Language': lang },
-      }),
-      env,
+    const body = await text(
+      await send(page + '?result=missing', claimant, 'GET', { lang }),
     )
-    expect(receipt.status).toBe(200)
-    const body = await receipt.text()
     for (const phrase of phrases) expect(body, lang).toContain(phrase)
+    expect(body).not.toContain(`action="${page}/request"`)
     expect(body).not.toContain('private.example')
-    expect(body).not.toContain('Private presentation')
   }
 })
 
-test('F47-AC23: Given a published external slide, When a reader opens more actions, Then its authorship link leads to the original registration', async () => {
-  await env.DB.prepare(
-    'UPDATE external_slides SET published_at=1, frame_refusal=? WHERE deck_id=?',
+test('F47-AC53: Given a claimant who issued a code, When they register the same URL again, Then the source is checked: a miss leads to the dispute page and a match to their draft', async () => {
+  const { id, url, page } = await seedRegistration()
+  const register = async () =>
+    (
+      await server.fetch(
+        new Request(`${TEST_ORIGIN}/my/slides/register-external`, {
+          method: 'POST',
+          headers: { Cookie: claimant, Origin: TEST_ORIGIN },
+          body: new URLSearchParams({ url }),
+        }),
+        env,
+      )
+    ).headers.get('location')
+  pageSays('Nothing here')
+  // Without a code, registering shows the warning with the dispute button (F47-AC50).
+  const refused = await register()
+  expect(refused).toBe(
+    `/my/slides?registration=claimed&claim=${encodeURIComponent(id)}`,
   )
-    .bind('x-frame-options', 'draft-doc')
-    .run()
-  const view = await send('/@alice/private.example/a')
-  expect(view.status).toBe(200)
-  expect(await view.text()).toMatch(
-    /<details[^>]*>[\s\S]*?href="\/reports\/authorship\/draft-doc"/,
+  const list = await text(await send(refused!, claimant))
+  expect(list).toMatch(
+    /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">この資料の作者として異議を申し立てる<\/a><\/div>/u,
   )
-  const owned = await send('/@alice/private.example/a', author)
-  expect(await owned.text()).not.toContain('href="' + target + '"')
-  const form = await send(target, other)
-  expect(form.status).toBe(200)
+  await send(page + '/code', claimant, 'POST')
+  expect(await register()).toBe(page + '?result=missing')
+  await db.update(authorshipDisputes).set({ checked_at: null })
+  pageSays(await codeOf(id))
+  expect(await register()).toMatch(
+    /^\/my\/slides\/external-[\w-]+\?authorship=verified$/u,
+  )
+  expect(
+    (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
+  ).not.toBeNull()
 })
 
-test('F47-AC23: Given a suspended claimant or a deleted registration, When a dispute is submitted, Then the submission is refused', async () => {
+test('F47-AC51: Given a published external slide, When a reader opens more actions, Then its authorship link leads to the dispute page', async () => {
+  const { id, page } = await seedRegistration()
+  await db
+    .update(externalSlides)
+    .set({ published_at: 1, frame_refusal: 'x-frame-options' })
+    .where(eq(externalSlides.deck_id, id))
+  const path = '/@alice/private.example/talk-' + seeded
+  const view = await send(path)
+  expect(view.status).toBe(200)
+  expect(await view.text()).toMatch(
+    new RegExp(`<details[^>]*>[\\s\\S]*?href="${page}"`, 'u'),
+  )
+  expect(await (await send(path, author)).text()).not.toContain(
+    'href="' + page + '"',
+  )
+})
+
+test('F47-AC52: Given a suspended claimant or a deleted registration, When a code or a check is asked for, Then it is refused', async () => {
+  const { id, page } = await seedRegistration()
+  await send(page + '/code', other, 'POST')
   await db.insert(suspensions).values({
     user_id: 'claimant',
     reason: 'operator hold',
     suspended_at: 12,
     suspended_by: 'operator',
   })
-  expect((await send(target, claimant, 'POST')).status).toBe(403)
-  await env.DB.prepare('UPDATE decks SET deleted_at=13 WHERE id=?')
-    .bind('draft-doc')
-    .run()
-  expect((await send(target, other, 'POST')).status).toBe(404)
+  expect((await send(page + '/code', claimant, 'POST')).status).toBe(403)
+  expect((await send(page + '/check', claimant, 'POST')).status).toBe(403)
+  await db.update(decks).set({ deleted_at: 13 }).where(eq(decks.id, id))
+  const read = pageSays('anything')
+  expect((await send(page + '/code', other, 'POST')).status).toBe(404)
+  expect(
+    (await send(page + '/check', other, 'POST')).headers.get('location'),
+  ).toBe(page)
+  expect(read).not.toHaveBeenCalled()
+  expect((await disputesOf(id)).map((row) => row.claimant_user_id)).toEqual([
+    'other',
+  ])
 })

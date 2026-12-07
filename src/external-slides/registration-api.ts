@@ -1,6 +1,7 @@
 import {
   discoverExternalPage,
   discoverFrameRefusal,
+  type ExternalPage,
 } from '../communities/external-oembed-client'
 import { saveRegisteredPageText } from './cover-store'
 import { parseUploadLimits } from '../uploads/limits'
@@ -16,8 +17,17 @@ import {
 import { parseRegistration } from './registration'
 import { recordFrameRefusal, registerExternalSlide } from './registration-store'
 
-/** Both callers authenticate the author and check suspension before reaching here. */
-export async function registerSource(env: Env, owner: string, url: string) {
+/**
+ * Both callers authenticate the author and check suspension before reaching
+ * here. A caller that has just read the document's page passes what it
+ * read, so the page is not read twice.
+ */
+export async function registerSource(
+  env: Env,
+  owner: string,
+  url: string,
+  read?: { page: ExternalPage | null },
+) {
   const source = parseRegistration(url)
   if (!source.ok) return { kind: source.reason } as const
   const now = Math.floor(Date.now() / 1000)
@@ -52,11 +62,13 @@ export async function registerSource(env: Env, owner: string, url: string) {
       env.PUBLIC_ORIGIN,
       env.CONTENT_ORIGIN,
     ),
-    discoverExternalPage(
-      source.value.link.url,
-      env.PUBLIC_ORIGIN,
-      env.CONTENT_ORIGIN,
-    ),
+    read
+      ? read.page
+      : discoverExternalPage(
+          source.value.link.url,
+          env.PUBLIC_ORIGIN,
+          env.CONTENT_ORIGIN,
+        ),
   ])
   if (frameRefusal) await recordFrameRefusal(env.DB, result.id, frameRefusal)
   // Without a readable page the address stays the title (F47-AC41).

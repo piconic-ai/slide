@@ -1810,6 +1810,31 @@ export const pageStyle = html`<style>
     color: var(--destructive);
     border-color: var(--destructive);
   }
+  /* A notice of several paragraphs, a list or a button. */
+  .notice-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .notice-stack > p,
+  .notice-stack > ul {
+    margin: 0;
+  }
+  .notice-stack > ul {
+    padding-left: 1.5em;
+  }
+  /* A verification code the author copies into another site. */
+  .authorship-code code {
+    display: block;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    background: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
   .preserve-lines {
     white-space: pre-wrap;
   }

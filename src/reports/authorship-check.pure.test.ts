@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { codeInDescriptions, nextCheckAt } from './authorship-check'
+import {
+  claimStateOf,
+  codeInDescriptions,
+  nextCheckAt,
+} from './authorship-check'
 
 const code = 'slide-0f8fad5b-d9cb-469f-a165-70867728950e'
 
@@ -70,6 +74,35 @@ describe('nextCheckAt', () => {
     'F47-AC56: Given the last read at %s, When asked at %s, Then the next read is allowed at %s',
     (last, now, expected) => {
       expect(nextCheckAt(last, now)).toBe(expected)
+    },
+  )
+})
+
+describe('claimStateOf', () => {
+  const row = {
+    code: code,
+    status: 'pending' as const,
+    issuedAt: 5,
+    requestedAt: null,
+  }
+  it.each([
+    [{ ...row, code: null, status: null, issuedAt: null }, { kind: 'open' }],
+    [row, { kind: 'issued', code, issuedAt: 5 }],
+    [
+      { ...row, requestedAt: 9 },
+      { kind: 'requested', code, issuedAt: 5 },
+    ],
+    [{ ...row, status: 'rejected' as const }, { kind: 'rejected' }],
+    [
+      { ...row, status: 'rejected' as const, requestedAt: 9 },
+      { kind: 'rejected' },
+    ],
+    [{ ...row, status: 'accepted' as const }, { kind: 'open' }],
+    [{ ...row, issuedAt: null }, { kind: 'open' }],
+  ])(
+    'F47-AC51, F47-AC52, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
+    (stored, expected) => {
+      expect(claimStateOf(stored)).toEqual(expected)
     },
   )
 })

@@ -128,16 +128,22 @@ export function deckListBody(
       <h1>{t.title}</h1>
       {deckListDropFrame(lang)}
       {registration && (
-        <p role="alert">
-          {registration === 'new_author_limit' && availableAt !== undefined
-            ? failureMessage({ reason: 'new_author_limit', availableAt }, lang)
-            : registrationWords[lang][registration]}{' '}
+        // Under the URL field, as the app's other warnings look (F47-AC50).
+        <div class="notice-warning notice-stack" role="alert">
+          <p>
+            {registration === 'new_author_limit' && availableAt !== undefined
+              ? failureMessage(
+                  { reason: 'new_author_limit', availableAt },
+                  lang,
+                )
+              : registrationWords[lang][registration]}
+          </p>
           {registration === 'claimed' && claimId && (
-            <a href={ownershipDisputePath(claimId)}>
+            <a class="button-secondary" href={ownershipDisputePath(claimId)}>
               {registrationWords[lang].dispute}
             </a>
           )}
-        </p>
+        </div>
       )}
       {decks.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>

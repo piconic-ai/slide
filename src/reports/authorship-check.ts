@@ -49,3 +49,39 @@ export function nextCheckAt(lastCheckedAt: number | null, now: number) {
     ? now
     : Math.max(now, lastCheckedAt + CHECK_INTERVAL_SECONDS)
 }
+
+/** Where the claimant's dispute of a registration stands. */
+export type ClaimState =
+  /** No code issued yet: the page shows the steps (F47-AC51). */
+  | { kind: 'open' }
+  /** A code to place and check (F47-AC52). */
+  | { kind: 'issued'; code: string; issuedAt: number }
+  /** The claimant asked the operator to check the code (F47-AC55). */
+  | { kind: 'requested'; code: string; issuedAt: number }
+  /** The operator rejected the dispute (F47-AC26). */
+  | { kind: 'rejected' }
+
+/**
+ * The state a stored dispute row stands for. A row whose code fields are
+ * missing is no dispute yet; an accepted one counts as open, since its
+ * registration is gone and the page is not reached.
+ */
+export function claimStateOf(row: {
+  code: string | null
+  status: 'pending' | 'accepted' | 'rejected' | null
+  issuedAt: number | null
+  requestedAt: number | null
+}): ClaimState {
+  if (row.code === null || row.issuedAt === null) return { kind: 'open' }
+  switch (row.status) {
+    case 'rejected':
+      return { kind: 'rejected' }
+    case 'pending':
+      return row.requestedAt === null
+        ? { kind: 'issued', code: row.code, issuedAt: row.issuedAt }
+        : { kind: 'requested', code: row.code, issuedAt: row.issuedAt }
+    case 'accepted':
+    case null:
+      return { kind: 'open' }
+  }
+}

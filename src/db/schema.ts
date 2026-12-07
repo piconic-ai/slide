@@ -138,8 +138,16 @@ export const authorshipDisputes = sqliteTable(
     status: text({ enum: ['pending', 'accepted', 'rejected'] })
       .notNull()
       .default('pending'),
+    /** When the claimant asked the operator to check; null while only issued. */
+    requested_at: integer(),
+    /** When the claimant last had the source page read. */
+    checked_at: integer(),
   },
   (table) => [
+    index('authorship_disputes_checked').on(
+      table.claimant_user_id,
+      table.checked_at,
+    ),
     check(
       'authorship_dispute_status',
       sql`${table.status} IN ('pending','accepted','rejected')`,

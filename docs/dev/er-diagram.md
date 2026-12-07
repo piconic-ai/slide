@@ -373,6 +373,8 @@ erDiagram
         TEXT verification_code UK
         INTEGER created_at
         TEXT status "CHECK"
+        INTEGER requested_at
+        INTEGER checked_at
     }
     external_talk_reports {
         INTEGER talk_id PK, FK

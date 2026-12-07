@@ -4,6 +4,7 @@ import {
   registrationWords,
 } from '../external-slides/notice'
 import { registerSource } from '../external-slides/registration-api'
+import { checkAuthorship } from '../reports/authorship-check-api'
 import { newAuthorMessage } from './refusal'
 import { refusalResult, toolResult } from './tools'
 
@@ -38,12 +39,23 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
           ? { state: 'draft' }
           : { alreadyRegistered: true }),
       })
-    case 'claimed':
+    case 'claimed': {
+      // A claimant who issued a code is checked again on registering (F47-AC53).
+      const checked = await checkAuthorship(env, result.id, owner)
+      if (checked.kind === 'switched')
+        return toolResult({
+          slide: checked.slug,
+          manageUrl: new URL('/my/slides/' + checked.slug, env.PUBLIC_ORIGIN)
+            .href,
+          state: 'draft',
+          ownershipVerified: true,
+        })
       return refusalResult(
         'claimed',
         'Another author has registered this document. To dispute ownership, open ' +
           new URL(ownershipDisputePath(result.id), env.PUBLIC_ORIGIN).href,
       )
+    }
     case 'new_author_limit':
       return refusalResult(
         'new_author_limit',
