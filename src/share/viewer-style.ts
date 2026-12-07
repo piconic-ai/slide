@@ -459,9 +459,9 @@ export const viewerStyle = html`<style>
   .sticky-marks span {
     display: inline-block;
     padding: 2px 6px;
-    border-bottom: 5px solid var(--note-color);
+    border: 2px solid var(--note-color);
+    border-bottom-width: 5px;
     background: var(--background);
-    box-shadow: inset 0 0 0 2px var(--note-color);
     clip-path: polygon(
       0 0,
       100% 0,
