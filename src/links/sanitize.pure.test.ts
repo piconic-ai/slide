@@ -127,6 +127,18 @@ describe('sanitizedUrlOf: Medium', () => {
   })
 })
 
+describe('sanitizedUrlOf: Speaker Deck and Docswell', () => {
+  test.each([
+    ['F27-AC91', 'https://speakerdeck.com/kfly8/deck?slide=2&ref=x'],
+    ['F27-AC92', 'https://www.docswell.com/s/kfly8/ZQ1X7P-talk?p=2&ref=x'],
+  ])(
+    '%s: Given a document address with a query, When it is sanitized, Then the query stays as entered',
+    (_id, typed) => {
+      expect(hrefOf(typed)).toBe(typed)
+    },
+  )
+})
+
 describe('sanitizedUrlOf: what it keeps', () => {
   test('F27-AC89: Given parts that are not sanitized, When it is sanitized, Then the trailing slash, the case of the path, the port and the fragment stay as typed', () => {
     for (const href of [

@@ -42,6 +42,9 @@ export default defineArticle({
             <a href="/help/slides/delete-slide">スライドを削除する</a>)。
           </li>
           <li>
+            ほかの場所で公開したスライドを登録したものも、数えます。消したものも数えます。
+          </li>
+          <li>
             ブラウザから置いても、ドロップで置いても、AI
             エージェントから置いても、同じ本数、同じ時刻です。
           </li>
@@ -108,6 +111,10 @@ export default defineArticle({
             A slide you deleted still counts. Deleting and putting up again does
             not make room (<a href="/help/slides/delete-slide">Delete slides</a>
             ).
+          </li>
+          <li>
+            Slides published elsewhere that you register here count too, deleted
+            or not.
           </li>
           <li>
             The number and the time are the same whether you put slides up from

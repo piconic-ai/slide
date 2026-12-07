@@ -445,6 +445,54 @@ test('F47-AC4: Given another author registered a URL, When an agent submits an e
   }
 })
 
+test.each([
+  'https://speakerdeck.com/example/queried',
+  'https://www.docswell.com/s/example/ZQ1X7P-queried',
+])(
+  'F47-AC43: Given %s registered by an author, When the same author and another one save it with only a query added, Then the author gets the existing slide and the other the ownership dispute address',
+  async (url) => {
+    const first = await callTool(client, 'save', {
+      object: 'slide',
+      create: true,
+      url,
+    })
+    expect(first.isError).toBe(false)
+    const mine = await decksOf(OWNER_ID)
+    const again = await callTool(client, 'save', {
+      object: 'slide',
+      create: true,
+      url: `${url}?slide=2&ref=x`,
+    })
+    expect(again.isError).toBeFalsy()
+    expect(again.data).toMatchObject({
+      alreadyRegistered: true,
+      slide: first.data.slide,
+      manageUrl: first.data.manageUrl,
+    })
+    expect(await decksOf(OWNER_ID)).toEqual(mine)
+
+    const second = await mcpClient(env, bobToken)
+    try {
+      const theirs = await decksOf(INVITED_ID)
+      const claimed = await callTool(second, 'save', {
+        object: 'slide',
+        create: true,
+        url: `${url}?slide=2`,
+      })
+      expect(claimed.isError).toBe(true)
+      expect(claimed.data.error).toBe('claimed')
+      expect(claimed.data.message).toContain(
+        TEST_ORIGIN +
+          '/reports/authorship/' +
+          String(first.data.slide).slice('external-'.length),
+      )
+      expect(await decksOf(INVITED_ID)).toEqual(theirs)
+    } finally {
+      await second.close()
+    }
+  },
+)
+
 test('F47-AC28, F47-AC29, F47-AC30: Given an uploaded draft, When the agent publishes and then unpublishes it, Then anonymous access follows publication', async () => {
   const draft = await callTool(client, 'save', {
     object: 'slide',

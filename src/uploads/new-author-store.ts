@@ -18,11 +18,11 @@ export async function readRegisteredAt(
 
 /**
  * The new slides of the owner that count toward a new author's limit in the
- * window (F42-AC17, F42-AC19, F42-AC30): the one definition, used by the
+ * window (F42-AC19, F42-AC31, F42-AC33): the one definition, used by the
  * insert that makes a slide and by the read that explains a refusal, so the
  * two cannot disagree. A slide is counted by the time it was made, once. It
- * counts when it holds a ready version, a deleted one included, or while its
- * first upload is still open. A slide whose first upload failed, expired or
+ * counts when it is a registered external slide or holds a ready version, a
+ * deleted one included, or while its first upload is still open. A slide whose first upload failed, expired or
  * was given up holds neither, so it is not counted.
  */
 export function countedNewSlides(owner: string, cap: PlacementCap) {

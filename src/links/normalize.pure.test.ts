@@ -333,6 +333,88 @@ describe('normalizedUrlOf: videos', () => {
   })
 })
 
+describe('normalizedUrlOf: documents', () => {
+  const deck = 'https://speakerdeck.com/kfly8/perlnosheng-kinokori'
+  const doc = 'https://www.docswell.com/s/kfly8/ZQ1X7P-yapc-talk'
+
+  test('F27-AC91: Given a Speaker Deck deck with any query, When it is compared, Then it is the deck without the query', () => {
+    expectSame(
+      deck,
+      `${deck}?slide=2`,
+      `${deck}?ref=x`,
+      `${deck}?slide=2&ref=x&a`,
+      `${deck}?`,
+      `https://www.speakerdeck.com/kfly8/perlnosheng-kinokori/?slide=9#top`,
+      `HTTPS://SpeakerDeck.COM./kfly8/perlnosheng-kinokori?utm_source=x&slide=3`,
+    )
+    expect(formOf(`${deck}?slide=2`)).toBe(deck)
+  })
+
+  test('F27-AC91: Given two decks, or a deck in another case, When they are compared, Then they stay apart', () => {
+    expectApart(
+      `${deck}?slide=2`,
+      'https://speakerdeck.com/kfly8/another?slide=2',
+      'https://speakerdeck.com/KFLY8/perlnosheng-kinokori?slide=2',
+      'https://speakerdeck.com:8443/kfly8/perlnosheng-kinokori',
+    )
+  })
+
+  test('F27-AC91: Given Speaker Deck pages that are no deck, When they are compared, Then the common rules alone apply', () => {
+    expectApart(
+      'https://speakerdeck.com/player/abc123?slide=2',
+      'https://speakerdeck.com/player/abc123',
+    )
+    expectApart(
+      'https://speakerdeck.com/c/technology?page=2',
+      'https://speakerdeck.com/c/technology',
+    )
+    expectApart(
+      'https://speakerdeck.com/kfly8?page=2',
+      'https://speakerdeck.com/kfly8',
+    )
+    expectApart(
+      'https://speakerdeck.com/search?q=perl',
+      'https://speakerdeck.com/search?q=go',
+    )
+    expectApart(
+      'https://speakerdeck.com/kfly8/deck/extra?slide=2',
+      'https://speakerdeck.com/kfly8/deck/extra',
+    )
+    expect(formOf('https://speakerdeck.com/?q=a')).toBe(
+      'https://speakerdeck.com/?q=a',
+    )
+  })
+
+  test('F27-AC92: Given a Docswell document with any query, When it is compared, Then it is the document without the query', () => {
+    expectSame(
+      doc,
+      `${doc}?p=2`,
+      `${doc}?ref=x&p=3`,
+      'https://docswell.com/s/kfly8/ZQ1X7P-yapc-talk/?p=2#p2',
+    )
+    expect(formOf(`${doc}?p=2`)).toBe(
+      'https://docswell.com/s/kfly8/ZQ1X7P-yapc-talk',
+    )
+  })
+
+  test('F27-AC92: Given Docswell pages that are no document, and other hosts, When they are compared, Then the common rules alone apply', () => {
+    for (const page of [
+      'https://www.docswell.com/s/kfly8',
+      'https://www.docswell.com/s/kfly8/ZQ1X7P',
+      'https://www.docswell.com/s/kfly8/ZQ1X7P-talk/extra',
+      'https://www.docswell.com/s/kfly8/-talk',
+      'https://www.docswell.com/s/kfly8/Z_Q-talk',
+      'https://www.docswell.com/slide/ZQ1X7P/embed',
+      'https://www.docswell.com/search',
+      'https://example.com/s/kfly8/ZQ1X7P-talk',
+      'https://example.com/kfly8/deck',
+      'https://speakerdeck.example.com/kfly8/deck',
+      'https://docs.docswell.com/s/kfly8/ZQ1X7P-talk',
+    ])
+      expectApart(`${page}?p=2`, page)
+  })
+})
+
 describe('normalizedUrlOf: what it gives back', () => {
   test.each([
     'https://example.com/',

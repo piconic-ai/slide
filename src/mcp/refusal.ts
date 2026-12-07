@@ -47,9 +47,12 @@ const LIMIT_MESSAGES: Readonly<Record<StartRejection, string>> = {
 /**
  * The refusal of a newly registered author at the limit of new slides: the
  * service's reason, and when a new slide may be started again as a UTC time,
- * the same instant the page shows (F42-AC18, F42-AC20).
+ * the same instant the page shows (F42-AC32, F42-AC20).
  */
-function newAuthorMessage(message: string, availableAt: unknown): string {
+export function newAuthorMessage(
+  message: string,
+  availableAt: unknown,
+): string {
   const seconds = Number(availableAt)
   const date =
     Number.isSafeInteger(seconds) && seconds > 0

@@ -81,6 +81,25 @@ describe('gatherKeyOf', () => {
     expect(keyOf(long)).toBe(long)
   })
 
+  test.each([
+    [
+      'F27-AC91',
+      'https://www.speakerdeck.com/kfly8/deck?slide=2',
+      'https://speakerdeck.com/kfly8/deck',
+    ],
+    [
+      'F27-AC92',
+      'https://www.docswell.com/s/kfly8/ZQ1X7P-talk?p=2',
+      'https://docswell.com/s/kfly8/ZQ1X7P-talk',
+    ],
+  ])(
+    '%s: Given a document address with a query, When it is gathered, Then its key is the document without the query',
+    (_id, address, key) => {
+      expect(keyOf(address)).toBe(key)
+      expect(linkTargetOf(new URL(address).href).gatherKey).toBe(key)
+    },
+  )
+
   test('F45-AC5: Given any address, When its key is gathered again, Then the key does not change', () => {
     for (const address of [
       'https://youtu.be/ID?t=30&list=L',

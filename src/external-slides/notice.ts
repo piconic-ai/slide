@@ -17,6 +17,19 @@ export const registrationNotice = z.enum([
 ])
 export type RegistrationNotice = z.infer<typeof registrationNotice>
 
+/**
+ * When a new author refused at the limit may register again (seconds), read
+ * from the address the refusal led to; undefined when it names no time.
+ */
+export function parseAvailableAt(
+  value: string | undefined,
+): number | undefined {
+  const seconds = Number(value)
+  return value !== undefined && Number.isSafeInteger(seconds) && seconds > 0
+    ? seconds
+    : undefined
+}
+
 export const registrationWords = messages({
   ja: {
     url_not_public:

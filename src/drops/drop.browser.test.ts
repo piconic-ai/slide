@@ -385,13 +385,13 @@ test.each([
   },
 )
 
-test('F42-AC18, F36-AC37: Given a new author at the limit of the day, When they drop a file, Then nothing is received, the frame says why and when they can put up more, and links to the article', async () => {
+test('F42-AC32, F36-AC37: Given a new author at the limit of the day, When they drop a file, Then nothing is received, the frame says why and when they can put up more, and links to the article', async () => {
   await db
     .update(accounts)
     .set({ created_at: Math.floor(Date.now() / 1000) - 60 })
     .where(eq(accounts.user_id, OWNER_ID))
   // A slide that was put up (it holds a ready version), so it counts toward
-  // the limit of the day (F42-AC30).
+  // the limit of the day (F42-AC33).
   await seedDeck(platform.env.DB, 'earlier')
   await seedDeployment(platform.env.DB, 'earlier')
   await db.update(decks).set({ created_at: Math.floor(Date.now() / 1000) - 60 })

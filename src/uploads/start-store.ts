@@ -208,7 +208,7 @@ export type NewDeck = Readonly<{ id: string; slug: string }>
  * slide if the upload quotas prevent its session from starting.
  *
  * With `cap`, a slide is made only while the owner has made fewer than
- * `cap.perDay` in the window (a new author's limit, F42-AC17).
+ * `cap.perDay` in the window (a new author's limit, F42-AC31).
  *
  * `no_deck` means the slide was not made (a limit, or the slug was taken
  * meanwhile), `no_session` that the session was refused.
@@ -221,9 +221,9 @@ export async function insertDeckWithSession(
   cap: PlacementCap | null = null,
 ): Promise<'created' | 'no_deck' | 'no_session'> {
   const owner = session.ownerUserId
-  // A new author's slides that count in the window (F42-AC19, F42-AC30),
+  // A new author's slides that count in the window (F42-AC19, F42-AC33),
   // counted by this same statement that makes the slide, so starts at once
-  // cannot all read room and pass the limit (F42-AC17).
+  // cannot all read room and pass the limit (F42-AC31).
   const withinCap =
     cap === null
       ? sql`1`
