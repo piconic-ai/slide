@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.22](https://github.com/piconic-ai/slide/compare/v0.4.21...v0.4.22) - 2026-12-07
+
+- 外部のスライドの編集画面の見出しを「スライド」にそろえ、配布元を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1075
+
 ## [v0.4.21](https://github.com/piconic-ai/slide/compare/v0.4.20...v0.4.21) - 2026-12-07
 
 - トップの人のカルーセルを、足りない分だけフォロー中の人で埋める(F44-AC17) by @kfly8 in https://github.com/piconic-ai/slide/pull/1023
