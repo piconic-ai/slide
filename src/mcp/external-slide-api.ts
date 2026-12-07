@@ -96,7 +96,7 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
       return claimedResult(
         env,
         result.id,
-        // A claimant who issued a code is checked again on registering (F47-AC53).
+        // A claimant who issued a code is checked again on registering (F47-AC58).
         await checkAuthorship(env, result.id, owner),
       )
     case 'new_author_limit':

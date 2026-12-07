@@ -25,7 +25,7 @@ describe('codeInDescriptions', () => {
     ],
     ['the code in the second of several descriptions', ['', 'Other', code]],
   ])(
-    'F47-AC53, F47-AC54: Given %s, When the descriptions are checked, Then the code is found',
+    'F47-AC58, F47-AC54: Given %s, When the descriptions are checked, Then the code is found',
     (_, descriptions) => {
       expect(codeInDescriptions(descriptions, code)).toBe(true)
     },
@@ -43,7 +43,7 @@ describe('codeInDescriptions', () => {
     ['the code inside a longer code', [code + 'f', 'x' + code, code + '-2']],
     ['the code broken by a space', [code.replace('-', ' - ')]],
   ])(
-    'F47-AC53, F47-AC55: Given %s, When the descriptions are checked, Then the code is not found',
+    'F47-AC58, F47-AC55: Given %s, When the descriptions are checked, Then the code is not found',
     (_, descriptions) => {
       expect(codeInDescriptions(descriptions, code)).toBe(false)
     },

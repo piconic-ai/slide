@@ -215,7 +215,7 @@ test('F47-AC57: Given two claimants, When each issues a code and one issues agai
   expect(rows.every((row) => row.requested_at === null)).toBe(true)
 })
 
-test('F47-AC53, F47-AC54: Given the code in the source description, When the claimant checks, Then the earlier registration, its article and links are deleted and the claimant lands on their new draft', async () => {
+test('F47-AC58, F47-AC54: Given the code in the source description, When the claimant checks, Then the earlier registration, its article and links are deleted and the claimant lands on their new draft', async () => {
   const { id, url, page } = await seedRegistration()
   await send(page + '/code', claimant, 'POST')
   await send(page + '/code', other, 'POST')
@@ -263,7 +263,7 @@ test.each([
   ['another claimant’s code', ['slide-6ba7b810-9dad-11d1-80b4-00c04fd430c8']],
   ['the code cut short', ['CODE_PREFIX']],
 ])(
-  'F47-AC53, F47-AC55: Given %s in the source descriptions, When the claimant checks, Then the registration stays and the page says the code was not found, why, and offers a retry and the operator',
+  'F47-AC58, F47-AC55: Given %s in the source descriptions, When the claimant checks, Then the registration stays and the page says the code was not found, why, and offers a retry and the operator',
   async (_, descriptions) => {
     const { id, page } = await seedRegistration()
     await send(page + '/code', claimant, 'POST')
@@ -293,7 +293,7 @@ test.each([
   },
 )
 
-test('F47-AC53: Given an unreadable source page, When the claimant checks, Then it counts as not found', async () => {
+test('F47-AC58: Given an unreadable source page, When the claimant checks, Then it counts as not found', async () => {
   const { id, page } = await seedRegistration()
   await send(page + '/code', claimant, 'POST')
   vi.spyOn(discovery, 'discoverExternalPage').mockResolvedValue(null)
@@ -386,7 +386,7 @@ test('F47-AC55: Given a missing code, When the claimant asks the operator, Then 
   }
 })
 
-test('F47-AC53: Given a claimant who issued a code, When they register the same URL again, Then the source is checked: a miss leads to the dispute page and a match to their draft', async () => {
+test('F47-AC50, F47-AC59: Given a claimant who issued a code, When they register the same URL again in the browser, Then nothing is checked and the warning says the code is issued with a button back to the dispute', async () => {
   const { id, url, page } = await seedRegistration()
   const register = async () =>
     (
@@ -399,26 +399,34 @@ test('F47-AC53: Given a claimant who issued a code, When they register the same 
         env,
       )
     ).headers.get('location')
-  pageSays('Nothing here')
+  const notice = `/my/slides?registration=claimed&claim=${encodeURIComponent(id)}`
   // Without a code, registering shows the warning with the dispute button (F47-AC50).
-  const refused = await register()
-  expect(refused).toBe(
-    `/my/slides?registration=claimed&claim=${encodeURIComponent(id)}`,
-  )
-  const list = await text(await send(refused!, claimant))
-  expect(list).toMatch(
+  expect(await register()).toBe(notice)
+  const fresh = await text(await send(notice, claimant))
+  expect(fresh).toMatch(
     /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">この資料の作者として異議を申し立てる<\/a><\/div>/u,
   )
   await send(page + '/code', claimant, 'POST')
-  expect(await register()).toBe(page + '?result=missing')
-  await db.update(authorshipDisputes).set({ checked_at: null })
   pageSays(await codeOf(id))
-  expect(await register()).toMatch(
-    /^\/my\/slides\/external-[\w-]+\?authorship=verified$/u,
-  )
+  // With a code, registering again neither reads the source nor switches.
+  expect(await register()).toBe(notice)
+  expect((await disputesOf(id))[0]?.checked_at).toBeNull()
   expect(
     (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
-  ).not.toBeNull()
+  ).toBeNull()
+  for (const [lang, issued, resume] of [
+    ['ja', 'この資料には、確認コードを発行済みです。', '異議申し立ての続きへ'],
+    ['en', 'You already issued a verification code', 'Continue your dispute'],
+  ] as const) {
+    const list = await text(await send(notice, claimant, 'GET', { lang }))
+    expect(list, lang).toContain(issued)
+    expect(list, lang).toContain(
+      `<a class="button-secondary" href="${page}">${resume}</a>`,
+    )
+  }
+  // Another person who issued nothing still sees the plain warning.
+  const other = await text(await send(notice, author))
+  expect(other).not.toContain('確認コードを発行済み')
 })
 
 test('F47-AC51: Given a published external slide, When a reader opens more actions, Then its authorship link leads to the dispute page', async () => {

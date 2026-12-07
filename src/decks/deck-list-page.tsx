@@ -121,6 +121,8 @@ export function deckListBody(
   registration?: RegistrationNotice,
   claimId?: string,
   availableAt?: number,
+  /** The viewer already issued a code for the claimed document (F47-AC59). */
+  issued = false,
 ) {
   const t = text[lang]
   return (
@@ -138,9 +140,14 @@ export function deckListBody(
                 )
               : registrationWords[lang][registration]}
           </p>
+          {registration === 'claimed' && claimId && issued && (
+            <p>{registrationWords[lang].issued}</p>
+          )}
           {registration === 'claimed' && claimId && (
             <a class="button-secondary" href={ownershipDisputePath(claimId)}>
-              {registrationWords[lang].dispute}
+              {issued
+                ? registrationWords[lang].resume
+                : registrationWords[lang].dispute}
             </a>
           )}
         </div>

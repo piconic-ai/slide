@@ -28,7 +28,7 @@ export type CheckOutcome =
 /**
  * Reads the disputed document's page now and, when one of its descriptions
  * holds the claimant's code, deletes the earlier registration and registers
- * the document as the claimant's draft (F47-AC53, F47-AC54). The earlier
+ * the document as the claimant's draft (F47-AC58, F47-AC54). The earlier
  * registrant is not told. When the claimant may not register now, nothing
  * is deleted and the dispute stays open. The caller has authenticated the claimant and
  * checked suspension.

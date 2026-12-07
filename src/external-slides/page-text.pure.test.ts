@@ -50,7 +50,7 @@ describe('pageTextOf', () => {
 })
 
 describe('descriptionMetasOf', () => {
-  it('F47-AC53: Given the three description tags, When the page is read, Then each is kept in full and in order', () => {
+  it('F47-AC58: Given the three description tags, When the page is read, Then each is kept in full and in order', () => {
     const long = 'あ'.repeat(400)
     expect(
       descriptionMetasOf(`<html><head>
@@ -63,7 +63,7 @@ describe('descriptionMetasOf', () => {
     ).toEqual(['Both & one', long, 'Plain'])
   })
 
-  it('F47-AC53: Given description tags in the body, When the page is read, Then they are not read', () => {
+  it('F47-AC58: Given description tags in the body, When the page is read, Then they are not read', () => {
     expect(
       descriptionMetasOf(`<head><meta name="description" content="Head"></head>
         <body><meta name="description" content="Body"></body>`),
@@ -75,7 +75,7 @@ describe('descriptionMetasOf', () => {
     ).toEqual(['First'])
   })
 
-  it('F47-AC53: Given a page with no head or only text, When it is read, Then there is no description', () => {
+  it('F47-AC58: Given a page with no head or only text, When it is read, Then there is no description', () => {
     expect(descriptionMetasOf('')).toEqual([])
     expect(descriptionMetasOf('slide-code in plain text')).toEqual([])
     expect(
@@ -85,7 +85,7 @@ describe('descriptionMetasOf', () => {
 })
 
 describe('descriptionMetasOf with noscript and template in the head', () => {
-  it('F47-AC53: Given a tracking pixel in a noscript of the head, When the page is read, Then descriptions after it still count', () => {
+  it('F47-AC58: Given a tracking pixel in a noscript of the head, When the page is read, Then descriptions after it still count', () => {
     expect(
       descriptionMetasOf(`<html><head>
         <meta name="description" content="First">
@@ -97,7 +97,7 @@ describe('descriptionMetasOf with noscript and template in the head', () => {
     ).toEqual(['First', 'After'])
   })
 
-  it('F47-AC53: Given a noscript in the body, When the page is read, Then nothing after the body starts counts', () => {
+  it('F47-AC58: Given a noscript in the body, When the page is read, Then nothing after the body starts counts', () => {
     expect(
       descriptionMetasOf(`<head><meta name="description" content="Head"></head>
         <body><noscript></noscript><meta name="description" content="Body"></body>`),
