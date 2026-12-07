@@ -163,4 +163,4 @@
 
 `safety/terms` と `safety/privacy` は、利用規約とプライバシーポリシーへの案内に書き直した。
 
-「登録する」(`start/sign-up`、F36-AC36)は[登録を開く(作業 R)](f42-open-signup.md)が入ってから足した。「『今日はこれ以上置けません』と出たとき」(`slides/daily-limit`、F36-AC37)は、F42-AC17、F42-AC18 の「1 日」が直近 24 時間と決まった(2026-11-26、依頼者の判断)あとに足した。理由: 区切りが無く、日付の変わり目に 6 本置ける穴が無い。窓の定義が 1 つの関数で済む。上限の数(3 本、7 日、24 時間)は、`helpNumbers()` の `newAuthorPerDay`、`newAuthorDays`、`newAuthorWindowHours`(コードの定数)から差し込む。ドロップの理由(`new_author_limit`)から、この記事へのリンクがある。
+「登録する」(`start/sign-up`、F36-AC36)は[登録を開く(作業 R)](f42-open-signup.md)が入ってから足した。「『今日はこれ以上置けません』と出たとき」(`slides/daily-limit`、F36-AC37)は、F42-AC17、F42-AC18 の「1 日」が直近 24 時間と決まった(2026-11-26、依頼者の判断)あとに足した。理由: 区切りが無く、日付の変わり目に 6 本置ける穴が無い。窓の定義が 1 つの関数で済む。上限の数(1 日の本数、7 日、24 時間)は、`helpNumbers()` の `newAuthorPerDay`、`newAuthorDays`、`newAuthorWindowHours`(コードの定数)から差し込む。ドロップの理由(`new_author_limit`)から、この記事へのリンクがある。
