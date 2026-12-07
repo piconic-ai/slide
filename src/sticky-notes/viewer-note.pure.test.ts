@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { returnToShare } from '../share/path'
+import { createStickyNoteSchema } from './note'
 import {
   addressPage,
   memoRefused,
@@ -84,3 +85,24 @@ test('F48-AC2: Given a memo over the limit or a bad color, when the request is r
   expect(memoRefused(stickyBody('ok', 'red', 1))).toBe(false)
   expect(stickyOutcome(403)).toBe('forbidden')
 })
+
+test.each([
+  ['', 'yellow', null],
+  ['ok', 'red', 1],
+  ['ok', 'navy', 9999],
+  ['ok', 'red', 0],
+  ['ok', 'red', 10000],
+  ['ok', 'red', 1.5],
+  ['ok', 'blue', 3],
+  ['😀'.repeat(1000), 'green', 2],
+  ['😀'.repeat(1001), 'green', 2],
+  [42, 'green', 2],
+  [null, 'green', 2],
+] as const)(
+  'F48-AC2: Given note %j, color %s and page %s, When the form and the server both check it, Then they agree',
+  (note, color, page) => {
+    expect(stickyBody(note, color, page).success).toBe(
+      createStickyNoteSchema.safeParse({ note, color, page }).success,
+    )
+  },
+)

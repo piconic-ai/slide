@@ -1,5 +1,5 @@
 import { parseSharePath } from '../share/path'
-import { createStickyNoteSchema } from './note'
+import { checkNewNote, type NewNoteCheck } from './note-rules'
 
 export function reportedPage(path: string | undefined) {
   const share = parseSharePath(path ?? '')
@@ -8,7 +8,7 @@ export function reportedPage(path: string | undefined) {
 }
 
 export function stickyBody(note: unknown, color: unknown, page: number | null) {
-  return createStickyNoteSchema.safeParse({ note, color, page })
+  return checkNewNote(note, color, page)
 }
 
 export function stickyOutcome(status: number) {
@@ -27,5 +27,5 @@ export function addressPage(pathname: string) {
 }
 
 /** Whether a refused request body failed on the memo, which retrying cannot fix. */
-export const memoRefused = (body: ReturnType<typeof stickyBody>) =>
-  !body.success && body.error.issues.some((issue) => issue.path[0] === 'note')
+export const memoRefused = (body: NewNoteCheck) =>
+  !body.success && body.field === 'note'

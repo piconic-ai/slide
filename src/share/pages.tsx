@@ -449,6 +449,18 @@ function relationshipControl(
   )
 }
 
+/** The sign-in prompt of the sticky button: only a signed-out reader of public slides. */
+function stickyLoginPrompt(
+  publicDeck: boolean,
+  controls: ViewerPageData['controls'],
+  slide: string,
+  lang: Lang,
+) {
+  return publicDeck && controls === 'signed-out'
+    ? loginPrompt('sticky', slide, lang)
+    : ''
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -539,9 +551,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
-      {publicDeck &&
-        controls === 'signed-out' &&
-        loginPrompt('sticky', slide, lang)}
+      {stickyLoginPrompt(publicDeck, controls, slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
       {controls === 'signed-out' && launch === null && (
         <>

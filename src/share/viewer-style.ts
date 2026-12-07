@@ -376,7 +376,7 @@ export const viewerStyle = html`<style>
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 1px solid #555;
+    border: 1px solid var(--muted-foreground);
   }
   .sticky-colors input[value='red'] {
     background: var(--community-red);
@@ -394,7 +394,7 @@ export const viewerStyle = html`<style>
     background: var(--community-navy);
   }
   .sticky-colors input:checked {
-    outline: 2px solid #222;
+    outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
   .sticky-colors input:focus-visible,

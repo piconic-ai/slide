@@ -3,7 +3,7 @@
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { COMMUNITY_COLORS } from '../src/site/cover-pattern'
 import type { Lang } from '../src/site/i18n'
-import { DEFAULT_STICKY_COLOR } from '../src/sticky-notes/note'
+import { DEFAULT_STICKY_COLOR } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
   memoRefused,
