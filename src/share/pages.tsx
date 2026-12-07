@@ -477,6 +477,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   // and what another site embeds.
   const deckUrl = new URL(`/@${handle}/${view.slug}`, shareUrl).href
   const { launch } = view
+  const publicDeck = !view.preview && !view.articlePreview && launch === null
   const side = hasSideColumn({
     description: view.description,
     links: view.links.length,
@@ -508,6 +509,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               // Every viewer is of public slides, which may be embedded.
               embedCode: embedCodeOf(deckUrl, name),
               controls,
+              stickySlug: publicDeck ? view.slug : undefined,
               preview: launch !== null,
               editPath,
             },
@@ -537,6 +539,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
+      {publicDeck && loginPrompt('sticky', slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
       {controls === 'signed-out' && launch === null && (
         <>
