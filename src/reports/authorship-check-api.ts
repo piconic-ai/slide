@@ -1,14 +1,13 @@
 import { discoverExternalPage } from '../communities/external-oembed-client'
-import { registerSource } from '../external-slides/registration-api'
+import { takeOverSource } from '../external-slides/registration-api'
 import { codeInDescriptions, nextCheckAt } from './authorship-check'
 import {
-  acceptVerifiedClaim,
   readCheckTarget,
   readLastCheckedAt,
   takeCheckSlot,
 } from './authorship-store'
 
-type Registered = Awaited<ReturnType<typeof registerSource>>
+type TakenOver = Awaited<ReturnType<typeof takeOverSource>>
 
 /** What a check of a claimant's code came to. */
 export type CheckOutcome =
@@ -20,17 +19,18 @@ export type CheckOutcome =
   | { kind: 'wait'; availableAt: number }
   /** No open dispute of a registration the claimant may dispute. */
   | { kind: 'unavailable' }
-  /** The code was found and the registration deleted, but the claimant's own was refused. */
+  /** The code was found, but the claimant may not register now; nothing changed. */
   | {
       kind: 'refused'
-      registration: Exclude<Registered, { kind: 'created' | 'existing' }>
+      registration: Exclude<TakenOver, { kind: 'created' | 'unavailable' }>
     }
 
 /**
  * Reads the disputed document's page now and, when one of its descriptions
  * holds the claimant's code, deletes the earlier registration and registers
  * the document as the claimant's draft (F47-AC53, F47-AC54). The earlier
- * registrant is not told. The caller has authenticated the claimant and
+ * registrant is not told. When the claimant may not register now, nothing
+ * is deleted and the dispute stays open. The caller has authenticated the claimant and
  * checked suspension.
  */
 export async function checkAuthorship(
@@ -53,13 +53,18 @@ export async function checkAuthorship(
   )
   if (!page || !codeInDescriptions(page.descriptions, target.code))
     return { kind: 'missing' }
-  if (!(await acceptVerifiedClaim(env.DB, target.id, now)))
-    return { kind: 'unavailable' }
-  // The page just read gives the draft its title and description (F47-AC39).
-  const registered = await registerSource(env, claimant, target.source, {
+  // Deleting the earlier registration and drafting the claimant's happen
+  // together or not at all (F47-AC54).
+  const registered = await takeOverSource(env, claimant, target.source, {
+    disputeId: target.id,
     page,
   })
-  return registered.kind === 'created' || registered.kind === 'existing'
-    ? { kind: 'switched', slug: registered.slug }
-    : { kind: 'refused', registration: registered }
+  switch (registered.kind) {
+    case 'created':
+      return { kind: 'switched', slug: registered.slug }
+    case 'unavailable':
+      return { kind: 'unavailable' }
+    default:
+      return { kind: 'refused', registration: registered }
+  }
 }

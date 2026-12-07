@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { failureMessage } from '../drops/text'
+import { registrationWords } from '../external-slides/notice'
 import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { ClaimState } from './authorship-check'
@@ -37,6 +39,8 @@ const words = messages({
       '認められると、いまの登録が削除され、この資料をご自身のスライドとして登録できるようになります。',
     ],
     rejected: '運営が申し立てを確認し、退けました。',
+    refused:
+      '確認コードは見つかりましたが、いまはこの資料を登録できないため、登録を切り替えていません。いまの登録は残っています。',
   },
   en: {
     title: 'Dispute authorship of this document',
@@ -71,6 +75,8 @@ const words = messages({
       'If the dispute is accepted, the current registration is deleted and you can register this document as your own slide.',
     ],
     rejected: 'The operator reviewed and rejected this dispute.',
+    refused:
+      'The verification code was found, but you cannot register this document now, so the registration was not switched. The current registration stays.',
   },
 })
 
@@ -110,13 +116,31 @@ const postButton = (action: string, label: string, primary: boolean) => (
 
 function checkNotices(view: AuthorshipView, lang: Lang) {
   const t = words[lang]
-  if (view.result === 'wait' && view.waitSeconds > 0)
+  if (view.result?.kind === 'refused')
+    return (
+      <div class="notice-warning notice-stack" role="alert">
+        <p>{t.refused}</p>
+        <p>
+          {view.result.reason === 'new_author_limit' &&
+          view.result.availableAt !== undefined
+            ? failureMessage(
+                {
+                  reason: 'new_author_limit',
+                  availableAt: view.result.availableAt,
+                },
+                lang,
+              )
+            : registrationWords[lang][view.result.reason]}
+        </p>
+      </div>
+    )
+  if (view.result?.kind === 'wait' && view.waitSeconds > 0)
     return (
       <p class="notice-warning" role="alert">
         {t.wait(view.waitSeconds)}
       </p>
     )
-  if (view.result !== 'missing') return null
+  if (view.result?.kind !== 'missing') return null
   return (
     <div class="notice-warning notice-stack" role="alert">
       <p>{t.missing}</p>
@@ -136,7 +160,7 @@ function codeSection(
   lang: Lang,
 ) {
   const t = words[lang]
-  const missed = view.result === 'missing'
+  const missed = view.result?.kind === 'missing'
   return (
     <>
       <h2>{t.code}</h2>

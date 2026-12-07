@@ -15,25 +15,25 @@ describe('checkOutcomePath', () => {
     [{ kind: 'unavailable' }, '/reports/authorship/doc-1'],
     [
       { kind: 'refused', registration: { kind: 'daily_starts_exceeded' } },
-      '/my/slides?registration=daily_starts_exceeded',
+      '/reports/authorship/doc-1?result=daily_starts_exceeded',
     ],
     [
       {
         kind: 'refused',
         registration: { kind: 'new_author_limit', availableAt: 1764212640 },
       },
-      '/my/slides?registration=new_author_limit&available=1764212640',
+      '/reports/authorship/doc-1?result=new_author_limit&available=1764212640',
     ],
     [
       {
         kind: 'refused',
         registration: { kind: 'new_author_limit', availableAt: null },
       },
-      '/my/slides?registration=new_author_limit',
+      '/reports/authorship/doc-1?result=new_author_limit',
     ],
     [
-      { kind: 'refused', registration: { kind: 'claimed', id: 'a b&c' } },
-      '/my/slides?registration=claimed&claim=a+b%26c',
+      { kind: 'refused', registration: { kind: 'url_not_public' } },
+      '/reports/authorship/doc-1?result=url_not_public',
     ],
   ] as const)(
     'F47-AC54, F47-AC55, F47-AC56: Given the outcome %j, When the claimant is sent on, Then they go to %s',
@@ -45,16 +45,33 @@ describe('checkOutcomePath', () => {
 
 describe('parseCheckResult', () => {
   it.each([
-    ['missing', 'missing'],
-    ['wait', 'wait'],
-    [undefined, null],
-    ['', null],
-    ['switched', null],
-    ['<script>', null],
+    ['missing', undefined, { kind: 'missing' }],
+    ['wait', '5', { kind: 'wait' }],
+    [
+      'daily_starts_exceeded',
+      undefined,
+      { kind: 'refused', reason: 'daily_starts_exceeded' },
+    ],
+    [
+      'new_author_limit',
+      '1764212640',
+      { kind: 'refused', reason: 'new_author_limit', availableAt: 1764212640 },
+    ],
+    [
+      'new_author_limit',
+      'soon',
+      { kind: 'refused', reason: 'new_author_limit' },
+    ],
+    [undefined, undefined, null],
+    ['', undefined, null],
+    ['switched', undefined, null],
+    ['claimed', undefined, null],
+    ['not_allowed', undefined, null],
+    ['<script>', undefined, null],
   ])(
-    'Given %j in the address, When it is read, Then it is %j',
-    (value, expected) => {
-      expect(parseCheckResult(value)).toBe(expected)
+    'Given result %j and available %j in the address, When they are read, Then the result is %j',
+    (result, available, expected) => {
+      expect(parseCheckResult(result, available)).toEqual(expected)
     },
   )
 })

@@ -15,21 +15,14 @@ import {
   readRegisteredAt,
 } from '../uploads/new-author-store'
 import { parseRegistration } from './registration'
-import { recordFrameRefusal, registerExternalSlide } from './registration-store'
+import {
+  recordFrameRefusal,
+  registerExternalSlide,
+  takeOverExternalSlide,
+} from './registration-store'
 
-/**
- * Both callers authenticate the author and check suspension before reaching
- * here. A caller that has just read the document's page passes what it
- * read, so the page is not read twice.
- */
-export async function registerSource(
-  env: Env,
-  owner: string,
-  url: string,
-  read?: { page: ExternalPage | null },
-) {
-  const source = parseRegistration(url)
-  if (!source.ok) return { kind: source.reason } as const
+/** The limits the owner registers under at this moment. */
+async function placementOf(env: Env, owner: string) {
   const now = Math.floor(Date.now() / 1000)
   const registered = await readRegisteredAt(env.DB, owner)
   const cap = placementCapOf(
@@ -37,41 +30,85 @@ export async function registerSource(
     registered,
     parseNewAuthorLimits(env.NEW_AUTHOR_LIMITS),
   )
-  const result = await registerExternalSlide(env.DB, source.value, {
+  return {
     owner,
     now,
     startsPerDay: parseUploadLimits(env.UPLOAD_LIMITS).startsPerDay,
     cap,
-  })
-  if (result.kind === 'new_author_limit') {
-    // The same time an upload refused at this moment names (F42-AC32).
-    const decision = decidePlacement(
-      cap,
-      cap === null ? [] : await readNewSlideTimes(env.DB, owner, cap),
-    )
-    return {
-      kind: 'new_author_limit',
-      availableAt: decision.kind === 'refused' ? decision.availableAt : null,
-    } as const
   }
-  if (result.kind !== 'created') return result
+}
+
+/** The refusal at the new-author limit, with when it lifts (F42-AC32). */
+async function newAuthorRefusal(
+  env: Env,
+  placement: Awaited<ReturnType<typeof placementOf>>,
+) {
+  const { cap, owner } = placement
+  const decision = decidePlacement(
+    cap,
+    cap === null ? [] : await readNewSlideTimes(env.DB, owner, cap),
+  )
+  return {
+    kind: 'new_author_limit',
+    availableAt: decision.kind === 'refused' ? decision.availableAt : null,
+  } as const
+}
+
+/** Reads the new draft's page, unless the caller has, and keeps what it says. */
+async function completeDraft(
+  env: Env,
+  url: string,
+  created: { id: string; slug: string },
+  read?: { page: ExternalPage | null },
+) {
   // Both reads of the page run together, so registering waits for the slower one only.
   const [frameRefusal, page] = await Promise.all([
-    discoverFrameRefusal(
-      source.value.link.url,
-      env.PUBLIC_ORIGIN,
-      env.CONTENT_ORIGIN,
-    ),
+    discoverFrameRefusal(url, env.PUBLIC_ORIGIN, env.CONTENT_ORIGIN),
     read
       ? read.page
-      : discoverExternalPage(
-          source.value.link.url,
-          env.PUBLIC_ORIGIN,
-          env.CONTENT_ORIGIN,
-        ),
+      : discoverExternalPage(url, env.PUBLIC_ORIGIN, env.CONTENT_ORIGIN),
   ])
-  if (frameRefusal) await recordFrameRefusal(env.DB, result.id, frameRefusal)
+  if (frameRefusal) await recordFrameRefusal(env.DB, created.id, frameRefusal)
   // Without a readable page the address stays the title (F47-AC41).
-  if (page) await saveRegisteredPageText(env.DB, result.id, page)
-  return { kind: 'created', slug: result.slug, frameRefusal } as const
+  if (page) await saveRegisteredPageText(env.DB, created.id, page)
+  return { kind: 'created', slug: created.slug, frameRefusal } as const
+}
+
+/** Both callers authenticate the author and check suspension before reaching here. */
+export async function registerSource(env: Env, owner: string, url: string) {
+  const source = parseRegistration(url)
+  if (!source.ok) return { kind: source.reason } as const
+  const placement = await placementOf(env, owner)
+  const result = await registerExternalSlide(env.DB, source.value, placement)
+  if (result.kind === 'new_author_limit')
+    return newAuthorRefusal(env, placement)
+  if (result.kind !== 'created') return result
+  return completeDraft(env, source.value.link.url, result)
+}
+
+/**
+ * Replaces the disputed registration of `url` with the claimant's draft in
+ * one transaction, once the claimant proved the document theirs. On any
+ * refusal nothing is deleted and the dispute stays open. The page just read
+ * gives the draft its title and description (F47-AC39).
+ */
+export async function takeOverSource(
+  env: Env,
+  claimant: string,
+  url: string,
+  proof: { disputeId: string; page: ExternalPage },
+) {
+  const source = parseRegistration(url)
+  if (!source.ok) return { kind: source.reason } as const
+  const placement = await placementOf(env, claimant)
+  const result = await takeOverExternalSlide(env.DB, source.value, {
+    ...placement,
+    disputeId: proof.disputeId,
+  })
+  if (result.kind === 'new_author_limit')
+    return newAuthorRefusal(env, placement)
+  if (result.kind !== 'created') return result
+  return completeDraft(env, source.value.link.url, result, {
+    page: proof.page,
+  })
 }

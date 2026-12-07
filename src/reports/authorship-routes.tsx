@@ -67,7 +67,10 @@ authorshipForms.get(path, async (c) => {
       {
         path: who.page,
         claim: claimStateOf(claim),
-        result: parseCheckResult(c.req.query('result')),
+        result: parseCheckResult(
+          c.req.query('result'),
+          c.req.query('available'),
+        ),
         waitSeconds: nextCheckAt(lastCheckedAt, at) - at,
       },
       lang,

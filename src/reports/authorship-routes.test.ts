@@ -17,6 +17,7 @@ import { applyMigrations } from '../db/test-migrations'
 import { parseRegistration } from '../external-slides/registration'
 import { registerExternalSlide } from '../external-slides/registration-store'
 import {
+  INVITED_ID,
   OWNER_ID,
   signIn,
   testEnv,
@@ -340,6 +341,11 @@ test('F47-AC55: Given a missing code, When the claimant asks the operator, Then 
   expect((await send(page + '/request', claimant, 'POST')).status).toBe(303)
   expect(await disputesOf(id)).toEqual([])
   await send(page + '/code', claimant, 'POST')
+  // Before any check, there is nothing to ask the operator about.
+  await send(page + '/request', claimant, 'POST')
+  expect((await disputesOf(id))[0]?.requested_at).toBeNull()
+  pageSays('Nothing here')
+  await send(page + '/check', claimant, 'POST')
   const asked = await send(page + '/request', claimant, 'POST')
   expect(asked.headers.get('location')).toBe(page)
   const [row] = await disputesOf(id)
@@ -448,4 +454,92 @@ test('F47-AC52: Given a suspended claimant or a deleted registration, When a cod
   expect((await disputesOf(id)).map((row) => row.claimant_user_id)).toEqual([
     'other',
   ])
+})
+
+test('F47-AC54: Given the code found but the claimant at their daily start limit, When they check, Then nothing is deleted, the dispute stays open and the page says why', async () => {
+  const { id, page } = await seedRegistration()
+  await send(page + '/code', claimant, 'POST')
+  // The claimant's own start today fills a limit of one.
+  const own = parseRegistration(`https://own.example/start-${seeded}`)
+  if (!own.ok) throw Error('Invalid fixture URL')
+  await registerExternalSlide(env.DB, own.value, {
+    owner: 'claimant',
+    now: Math.floor(Date.now() / 1000),
+    startsPerDay: 50,
+    cap: null,
+  })
+  const limited = {
+    ...env,
+    UPLOAD_LIMITS: { startsPerDay: 1 },
+  } as unknown as Env
+  pageSays(await codeOf(id))
+  const checked = await send(page + '/check', claimant, 'POST', {
+    environment: limited,
+  })
+  expect(checked.headers.get('location')).toBe(
+    page + '?result=daily_starts_exceeded',
+  )
+  expect(
+    (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
+  ).toBeNull()
+  expect(await db.$count(articles, eq(articles.deck_id, id))).toBe(1)
+  expect((await disputesOf(id))[0]?.status).toBe('pending')
+  const body = await text(
+    await send(page + '?result=daily_starts_exceeded', claimant),
+  )
+  expect(body).toContain('確認コードは見つかりましたが')
+  expect(body).toContain('いまの登録は残っています')
+  expect(body).toContain(
+    '直近24時間にスライドを置き始められる回数に達しました。',
+  )
+  // Within the limit again, the same code switches the registration.
+  await db.update(authorshipDisputes).set({ checked_at: null })
+  expect(
+    (await send(page + '/check', claimant, 'POST')).headers.get('location'),
+  ).toMatch(/^\/my\/slides\/external-[\w-]+\?authorship=verified$/u)
+})
+
+test('F47-AC54: Given the earlier registrant deletes it and a third person registers the URL while the claimant is checked, When the code is found, Then the third registration survives and nothing else changes', async () => {
+  const { id, url, page } = await seedRegistration()
+  await send(page + '/code', claimant, 'POST')
+  const code = await codeOf(id)
+  let third = ''
+  vi.spyOn(discovery, 'discoverExternalPage').mockImplementation(async () => {
+    // While the page is read: the author deletes, and someone else registers.
+    await db.update(decks).set({ deleted_at: 20 }).where(eq(decks.id, id))
+    const registration = parseRegistration(url)
+    if (!registration.ok) throw Error('Invalid fixture URL')
+    const registered = await registerExternalSlide(env.DB, registration.value, {
+      owner: INVITED_ID,
+      now: 21,
+      startsPerDay: 50,
+      cap: null,
+    })
+    if (registered.kind !== 'created') throw Error('Could not register')
+    third = registered.id
+    return {
+      image: null,
+      title: 'Talk from the page',
+      description: null,
+      descriptions: [code],
+    }
+  })
+  const checked = await send(page + '/check', claimant, 'POST')
+  expect(checked.headers.get('location')).toBe(page)
+  expect(
+    (await db.select().from(decks).where(eq(decks.id, third)).get())
+      ?.deleted_at,
+  ).toBeNull()
+  const mine = await db
+    .select({ id: decks.id })
+    .from(externalSlides)
+    .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
+    .where(
+      and(
+        eq(decks.owner_user_id, 'claimant'),
+        eq(externalSlides.source_url, url),
+      ),
+    )
+  expect(mine).toEqual([])
+  expect((await disputesOf(id))[0]?.status).not.toBe('accepted')
 })

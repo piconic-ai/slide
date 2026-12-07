@@ -4,6 +4,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   isNull,
   max,
   ne,
@@ -200,23 +201,6 @@ export function acceptanceSteps(
   ] as const
 }
 
-/**
- * Accepts the claimant's dispute their code proved (F47-AC54): the earlier
- * registration is deleted at once. False when it was decided or deleted
- * meanwhile.
- */
-export async function acceptVerifiedClaim(
-  database: D1Database,
-  disputeId: string,
-  now: number,
-) {
-  const db = drizzle(database)
-  const [accepted] = await db.batch(
-    acceptanceSteps(db, eq(authorshipDisputes.id, disputeId), now),
-  )
-  return accepted.meta.changes === 1
-}
-
 /** Asks the operator to check the claimant's open dispute (F47-AC55). */
 export async function requestOperatorCheck(
   database: D1Database,
@@ -234,6 +218,8 @@ export async function requestOperatorCheck(
         eq(authorshipDisputes.id, target.id),
         eq(authorshipDisputes.status, 'pending'),
         isNull(authorshipDisputes.requested_at),
+        // Offered only after a check found no code (F47-AC55).
+        isNotNull(authorshipDisputes.checked_at),
       ),
     )
     .run()
