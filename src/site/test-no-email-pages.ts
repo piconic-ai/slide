@@ -17,6 +17,7 @@ export const PAGES = [
   '/my/slides',
   '/my/slides/talk',
   '/my/slides/talk/article',
+  '/sticky-notes',
   '/notifications',
   '/@owner',
   '/@owner/cited',

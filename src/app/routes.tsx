@@ -48,6 +48,7 @@ import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
 import { reportForms } from '../reports/routes'
 import { muteForms } from '../mutes/routes'
+import { noteListRoutes } from '../sticky-notes/list-routes'
 import { blockForms } from '../blocks/routes'
 import { followForms } from '../follows/routes'
 import { notificationRoutes } from '../notifications/routes'
@@ -181,6 +182,7 @@ app.route('/my/slides', articleForms)
 app.route('/my/slides', publicationForms)
 app.route('/reports', reportForms)
 app.route('/mutes', muteForms)
+app.route('/sticky-notes', noteListRoutes)
 app.route('/blocks', blockForms)
 app.route('/follows', followForms)
 app.route('/notifications', notificationRoutes)

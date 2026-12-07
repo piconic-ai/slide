@@ -48,6 +48,8 @@ test.each([
   ['/communities/follows/release', 'management'],
   ['/mutes', 'management'],
   ['/mutes/new', 'management'],
+  ['/sticky-notes', 'management'],
+  ['/sticky-notes/123/remove', 'management'],
   ['/blocks', 'management'],
   ['/blocks/new', 'management'],
   ['/blocks/author/release', 'management'],

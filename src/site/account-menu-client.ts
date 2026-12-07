@@ -40,7 +40,11 @@ export function accountView(value: unknown): SessionView {
 export function accountLoginPath(path: string) {
   if (path === '/') return '/login?to=top'
   if (path === '/settings') return '/login?to=settings'
-  if (path === '/my/communities' || path.startsWith('/@'))
+  if (
+    path === '/sticky-notes' ||
+    path === '/my/communities' ||
+    path.startsWith('/@')
+  )
     return '/login?to=' + encodeURIComponent(path)
   return '/login'
 }

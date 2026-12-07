@@ -64,6 +64,8 @@ export function limitGroupOf(path: string): LimitGroup | null {
     path.startsWith('/communities/follows/') ||
     path === '/mutes' ||
     path.startsWith('/mutes/') ||
+    path === '/sticky-notes' ||
+    path.startsWith('/sticky-notes/') ||
     path === '/blocks' ||
     path.startsWith('/blocks/') ||
     path === '/notifications' ||
