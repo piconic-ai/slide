@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
+import { pageScript } from '../pages/script'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { openTestBrowser } from '../test-open-browser'
@@ -35,6 +36,7 @@ afterAll(async () => {
 async function withViewer(
   signedIn: boolean,
   run: (page: Page) => Promise<void>,
+  deck = '<!doctype html><title>Test deck</title>',
 ) {
   const page = await browser.newPage()
   try {
@@ -44,7 +46,7 @@ async function withViewer(
       if (url.hostname.endsWith('.content.example'))
         return route.fulfill({
           contentType: 'text/html',
-          body: '<!doctype html><title>Test deck</title>',
+          body: deck,
         })
       if (url.origin !== TEST_ORIGIN) return route.abort()
       const headers = await req.allHeaders()
@@ -264,4 +266,32 @@ test('F48-AC33: Given a browser without the Fullscreen API, when the last page i
     await report(page, 3, 3)
     await dialog(page).waitFor({ timeout: 3000 })
   })
+})
+
+test('F48-AC33: Given a handwritten deck with a nested section, when the reader opens the third page then the card appears after one second', async () => {
+  const deck = `<!doctype html><script>${pageScript(TEST_ORIGIN)}</script>
+    <main>
+      <section>First</section>
+      <section hidden>Second</section>
+      <section hidden>Third<section>Details</section></section>
+    </main>
+    <a href="#3">Last page</a>
+    <script>
+      addEventListener('hashchange', () => {
+        document.querySelectorAll('main > section').forEach((section, index) => {
+          section.hidden = index + 1 !== Number(location.hash.slice(1))
+        })
+      })
+    </script>`
+  await withViewer(
+    false,
+    async (page) => {
+      await page.locator('iframe[data-viewer-page-listening]').waitFor()
+      await page.frameLocator('#deck').getByText('Last page').click()
+      await page.waitForURL('**/@owner/talk/3')
+      expect(await dialog(page).isVisible()).toBe(false)
+      await dialog(page).waitFor({ timeout: 3000 })
+    },
+    deck,
+  )
 })
