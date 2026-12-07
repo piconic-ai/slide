@@ -181,6 +181,53 @@ export const mutes = sqliteTable(
   ],
 )
 
+/**
+ * A reader's private sticky note on a slide (docs/features/f48-sticky-notes.md).
+ * `user_id` and `deck_id` are not foreign keys: deleting a deck or an author
+ * keeps the reader's note, with the title, handle and slug it had when stuck.
+ */
+export const stickyNotes = sqliteTable(
+  'sticky_notes',
+  {
+    id: text().primaryKey(),
+    user_id: text().notNull(),
+    target_kind: text({ enum: ['deck', 'external'] }).notNull(),
+    deck_id: text(),
+    /** The normalized URL of an external slide. */
+    external_url: text(),
+    /** Counted from 1; null when the note names no page. */
+    page: integer(),
+    note: text().notNull(),
+    color: text({ enum: COMMUNITY_COLORS }).notNull(),
+    slide_title: text().notNull(),
+    author_handle: text().notNull(),
+    slide_slug: text(),
+    created_at: integer().notNull(),
+    updated_at: integer().notNull(),
+  },
+  (table) => [
+    check(
+      'sticky_note_color',
+      sql`${table.color} IN ('red','orange','yellow','green','navy')`,
+    ),
+    check(
+      'sticky_note_page',
+      sql`${table.page} IS NULL OR ${table.page} BETWEEN 1 AND 9999`,
+    ),
+    check(
+      'sticky_note_target',
+      sql`(${table.target_kind} = 'deck' AND ${table.deck_id} IS NOT NULL AND ${table.slide_slug} IS NOT NULL AND ${table.external_url} IS NULL)
+        OR (${table.target_kind} = 'external' AND ${table.external_url} IS NOT NULL AND ${table.deck_id} IS NULL AND ${table.slide_slug} IS NULL AND ${table.page} IS NULL)`,
+    ),
+    index('sticky_notes_deck').on(table.user_id, table.deck_id),
+    index('sticky_notes_external').on(table.user_id, table.external_url),
+    index('sticky_notes_recent').on(
+      table.user_id,
+      sql`${table.updated_at} DESC`,
+    ),
+  ],
+)
+
 /** One person's block of another (docs/dev/f32-block.md). */
 export const blocks = sqliteTable(
   'blocks',

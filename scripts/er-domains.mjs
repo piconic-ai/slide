@@ -78,6 +78,13 @@ export const DOMAINS = [
     tables: ['articles', 'article_citations', 'related_links', 'citations'],
   },
   {
+    id: 'stickies',
+    title: '付箋',
+    summary:
+      '読者がスライドのページに貼る、本人だけの付箋。スライドの削除や作者の退会では消えない。',
+    tables: ['sticky_notes'],
+  },
+  {
     id: 'events',
     title: 'イベント',
     summary: '関連リンクの URL から決まるイベントと、関連リンクとの対応。',
