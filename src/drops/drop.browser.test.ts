@@ -1237,7 +1237,7 @@ test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same docu
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC23, F47-AC35, F47-AC36, F47-AC46: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC23, F47-AC36, F47-AC46, F47-AC49, F02-AC69: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1277,6 +1277,7 @@ test('F47-AC9, F47-AC10, F47-AC23, F47-AC35, F47-AC36, F47-AC46: Given a Docswel
     )
     const editing = page.url().replace(/\?.*$/, '')
     await page.getByRole('link', { name: '作者用プレビュー' }).click()
+    await page.waitForURL(TEST_ORIGIN + canonical, SETTLE)
     await page.locator('.stage iframe').waitFor()
     expect(await page.locator('.stage iframe').getAttribute('src')).toBe(
       'https://www.docswell.com/slide/ABC123/embed',
@@ -1284,14 +1285,24 @@ test('F47-AC9, F47-AC10, F47-AC23, F47-AC35, F47-AC36, F47-AC46: Given a Docswel
     await page
       .getByText('External author description', { exact: true })
       .waitFor()
-    expect((await server.fetch(new Request(page.url()), env)).status).not.toBe(
+    const band = page.locator('[data-author-band]')
+    await band
+      .getByText('まだ公開していません。いまはあなただけが見ています。')
+      .waitFor()
+    expect(
+      await band.getByRole('button', { name: '公開する', exact: true }).count(),
+    ).toBe(1)
+    const authorUrl = page.url()
+    await band.getByRole('link', { name: '編集に戻る' }).click()
+    await page.waitForURL(editing, SETTLE)
+    expect((await server.fetch(new Request(authorUrl), env)).status).not.toBe(
       200,
     )
     const other = await signIn(env, 'bob', { id: INVITED_ID })
     expect(
       (
         await server.fetch(
-          new Request(page.url(), { headers: { Cookie: other } }),
+          new Request(authorUrl, { headers: { Cookie: other } }),
           env,
         )
       ).status,

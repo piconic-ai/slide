@@ -177,31 +177,6 @@ deckForms.post('/:deck/metadata', csrf(), requireOwner, async (c) => {
   return back('saved')
 })
 
-deckForms.get('/:deck/preview', requireOwner, async (c) => {
-  const owner = c.get('owner').userId
-  const deck = await resolveDeck(c.env.DB, owner, c.req.param('deck'))
-  const doc = deck && (await ownDocumentForPreview(c.env.DB, deck.id, owner))
-  if (!doc) return c.notFound()
-  const lang = langOf(c)
-  const article = await articleFor(
-    c,
-    {
-      deckId: doc.id,
-      handle: doc.handle,
-      slug: doc.slug,
-      version: null,
-      seenByAuthor: true,
-    },
-    contentBaseOf(c.env),
-  )
-  c.header('X-Robots-Tag', 'noindex')
-  return externalDocumentPage(c, doc, {
-    ownerSlidePreview: true,
-    previewBand: lang === 'ja' ? '作者用プレビュー' : 'Author preview',
-    article: viewerArticleSection(article, lang),
-  })
-})
-
 type OwnDeckSummary = Awaited<ReturnType<typeof listOwnDecks>>[number]
 
 const deckNameOf = (summary: OwnDeckSummary | undefined, slug: DeckSlug) =>

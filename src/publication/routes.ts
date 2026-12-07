@@ -1,4 +1,6 @@
 import { setExternalPublication } from '../external-slides/publication-store'
+import { externalSharePath } from '../external-slides/share-path'
+import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -203,7 +205,16 @@ publicationForms.post('/:deck/publication', csrf(), async (c) => {
       fields.action,
       fields.expectedRevision,
     )
-    return result === 'not_found' ? c.text('Deck not found', 404) : back(result)
+    if (result === 'not_found') return c.text('Deck not found', 404)
+    // The band above the author's own viewer publishes from there and
+    // returns there when the slide is public (F47-AC49).
+    const shown =
+      next === 'viewer' && (result === 'applied' || result === 'unchanged')
+        ? await ownDocumentForPreview(c.env.DB, deck.id, owner.userId)
+        : null
+    return shown
+      ? c.redirect(externalSharePath(shown.handle, shown.key), 303)
+      : back(result)
   }
   const body = formRequestSchema.safeParse(fields)
   if (!body.success) return back('invalid')

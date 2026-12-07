@@ -28,6 +28,9 @@ function documentQuery(database: D1Database) {
       coverExpires: externalSlides.cover_expires_at,
       published: sql<number>`${published}`,
       visible: sql<number>`${visible}`,
+      // Readers once saw it: stopping it makes it paused, not a draft.
+      everPublished: sql<number>`${decks.first_published_at} IS NOT NULL OR ${decks.paused_at} IS NOT NULL`,
+      revision: decks.revision,
     })
     .from(externalSlides)
     .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
@@ -84,4 +87,39 @@ export async function ownDocumentForPreview(
     )
     .get()
   return row && row.slug !== null ? { ...row, slug: row.slug } : null
+}
+
+/**
+ * The author's own slide that readers cannot open now, a draft or paused, at
+ * its address (F47-AC49); null for anyone else, and when an operator hid it
+ * or suspended its author.
+ */
+export async function readOwnUnpublishedDocument(
+  database: D1Database,
+  input: Readonly<{
+    exact: string
+    normalized: string
+    handle: string
+    owner: string
+  }>,
+) {
+  const row = await documentQuery(database)
+    .where(
+      and(
+        notHidden,
+        eq(accounts.handle, input.handle),
+        eq(decks.owner_user_id, input.owner),
+        isNull(externalSlides.released_at),
+        isNull(decks.deleted_at),
+        inArray(externalSlides.normalized_url, [input.exact, input.normalized]),
+      ),
+    )
+    .orderBy(desc(eq(externalSlides.normalized_url, input.exact)))
+    .limit(1)
+    .get()
+  if (!row || row.published || row.slug === null) return null
+  return {
+    document: { ...row, slug: row.slug },
+    state: row.everPublished ? ('paused' as const) : ('draft' as const),
+  }
 }
