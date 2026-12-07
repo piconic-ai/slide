@@ -463,7 +463,7 @@ test('F47-AC4: Given another author registered a URL, When an agent submits an e
   }
 })
 
-test('F47-AC53, F47-AC54: Given a claimant who issued a code, When their agent saves the URL again, Then each outcome of the check is told truthfully and a match gives them the draft', async () => {
+test('F47-AC58, F47-AC54: Given a claimant who issued a code, When their agent saves the URL again, Then each outcome of the check is told truthfully and a match gives them the draft', async () => {
   await invite(env.DB, emailOf('bob'))
   const url = 'https://speakerdeck.com/example/checked-by-agent'
   const first = await callTool(client, 'save', {

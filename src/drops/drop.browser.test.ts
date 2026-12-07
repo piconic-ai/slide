@@ -1198,7 +1198,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
   }
 })
 
-test('F47-AC4, F47-AC50, F47-AC51, F47-AC52: Given another author registered the same document, When the author submits its URL, Then a warning offers the dispute button, whose page issues a code only when asked', async () => {
+test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the same document, When the author submits its URL, Then a warning offers the dispute button, whose page issues a code only when asked', async () => {
   const original = 'https://speakerdeck.com/example/claimed'
   const first = await server.fetch(
     new Request(TEST_ORIGIN + '/my/slides/register-external', {
@@ -1224,7 +1224,8 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC52: Given another author registered the
       })
       .waitFor()
     const dispute = page.getByRole('link', {
-      name: 'この資料の作者として異議を申し立てる',
+      name: '作者として異議を申し立てる',
+      exact: true,
     })
     expect(await dispute.isVisible()).toBe(true)
     // A warning like the others, with the entry as a button of its own.
@@ -1236,12 +1237,11 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC52: Given another author registered the
     // Opening the page recorded nothing.
     expect(await db.$count(authorshipDisputes)).toBe(0)
     await issue.click()
-    const code = page.locator('.authorship-code code')
+    const code = page.getByRole('textbox', { name: '確認コード' })
     await code.waitFor()
-    expect(await code.textContent()).toMatch(/^slide-[0-9a-f-]{36}$/)
-    expect(
-      await page.getByText('発行した日時:', { exact: false }).isVisible(),
-    ).toBe(true)
+    expect(await code.inputValue()).toMatch(/^slide-[0-9a-f-]{36}$/)
+    // The copy button shows once the field has hydrated.
+    await page.getByRole('button', { name: 'コピー' }).waitFor()
     expect(
       await page.getByRole('button', { name: '確かめる' }).isVisible(),
     ).toBe(true)

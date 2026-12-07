@@ -25,7 +25,7 @@ describe('codeInDescriptions', () => {
     ],
     ['the code in the second of several descriptions', ['', 'Other', code]],
   ])(
-    'F47-AC53, F47-AC54: Given %s, When the descriptions are checked, Then the code is found',
+    'F47-AC58, F47-AC54: Given %s, When the descriptions are checked, Then the code is found',
     (_, descriptions) => {
       expect(codeInDescriptions(descriptions, code)).toBe(true)
     },
@@ -43,7 +43,7 @@ describe('codeInDescriptions', () => {
     ['the code inside a longer code', [code + 'f', 'x' + code, code + '-2']],
     ['the code broken by a space', [code.replace('-', ' - ')]],
   ])(
-    'F47-AC53, F47-AC55: Given %s, When the descriptions are checked, Then the code is not found',
+    'F47-AC58, F47-AC55: Given %s, When the descriptions are checked, Then the code is not found',
     (_, descriptions) => {
       expect(codeInDescriptions(descriptions, code)).toBe(false)
     },
@@ -82,15 +82,14 @@ describe('claimStateOf', () => {
   const row = {
     code: code,
     status: 'pending' as const,
-    issuedAt: 5,
     requestedAt: null,
   }
   it.each([
-    [{ ...row, code: null, status: null, issuedAt: null }, { kind: 'open' }],
-    [row, { kind: 'issued', code, issuedAt: 5 }],
+    [{ ...row, code: null, status: null }, { kind: 'open' }],
+    [row, { kind: 'issued', code }],
     [
       { ...row, requestedAt: 9 },
-      { kind: 'requested', code, issuedAt: 5 },
+      { kind: 'requested', code },
     ],
     [{ ...row, status: 'rejected' as const }, { kind: 'rejected' }],
     [
@@ -98,9 +97,8 @@ describe('claimStateOf', () => {
       { kind: 'rejected' },
     ],
     [{ ...row, status: 'accepted' as const }, { kind: 'open' }],
-    [{ ...row, issuedAt: null }, { kind: 'open' }],
   ])(
-    'F47-AC51, F47-AC52, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
+    'F47-AC51, F47-AC57, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
     (stored, expected) => {
       expect(claimStateOf(stored)).toEqual(expected)
     },

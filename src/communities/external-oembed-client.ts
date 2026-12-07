@@ -245,7 +245,7 @@ export async function discoverFrameRefusal(
 /**
  * What an external page offers readers: its cover and its title and
  * description, and every description its head declares in full, where an
- * author proves the page is theirs (F47-AC53).
+ * author proves the page is theirs (F47-AC58).
  */
 export type ExternalPage = {
   image: string | null

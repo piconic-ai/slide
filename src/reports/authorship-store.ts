@@ -49,9 +49,9 @@ export async function readAuthorshipClaim(
 ) {
   return drizzle(database)
     .select({
+      source: externalSlides.source_url,
       code: authorshipDisputes.verification_code,
       status: authorshipDisputes.status,
-      issuedAt: authorshipDisputes.created_at,
       requestedAt: authorshipDisputes.requested_at,
     })
     .from(externalSlides)
@@ -68,7 +68,7 @@ export async function readAuthorshipClaim(
 }
 
 /**
- * Issues the claimant's one code for the registration (F47-AC52). Issuing
+ * Issues the claimant's one code for the registration (F47-AC57). Issuing
  * again keeps the first code. Nothing is issued for a suspended claimant or
  * a registration they may not dispute.
  */

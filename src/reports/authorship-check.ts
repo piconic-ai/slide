@@ -54,10 +54,10 @@ export function nextCheckAt(lastCheckedAt: number | null, now: number) {
 export type ClaimState =
   /** No code issued yet: the page shows the steps (F47-AC51). */
   | { kind: 'open' }
-  /** A code to place and check (F47-AC52). */
-  | { kind: 'issued'; code: string; issuedAt: number }
+  /** A code to place and check (F47-AC57). */
+  | { kind: 'issued'; code: string }
   /** The claimant asked the operator to check the code (F47-AC55). */
-  | { kind: 'requested'; code: string; issuedAt: number }
+  | { kind: 'requested'; code: string }
   /** The operator rejected the dispute (F47-AC26). */
   | { kind: 'rejected' }
 
@@ -69,17 +69,16 @@ export type ClaimState =
 export function claimStateOf(row: {
   code: string | null
   status: 'pending' | 'accepted' | 'rejected' | null
-  issuedAt: number | null
   requestedAt: number | null
 }): ClaimState {
-  if (row.code === null || row.issuedAt === null) return { kind: 'open' }
+  if (row.code === null) return { kind: 'open' }
   switch (row.status) {
     case 'rejected':
       return { kind: 'rejected' }
     case 'pending':
       return row.requestedAt === null
-        ? { kind: 'issued', code: row.code, issuedAt: row.issuedAt }
-        : { kind: 'requested', code: row.code, issuedAt: row.issuedAt }
+        ? { kind: 'issued', code: row.code }
+        : { kind: 'requested', code: row.code }
     case 'accepted':
     case null:
       return { kind: 'open' }

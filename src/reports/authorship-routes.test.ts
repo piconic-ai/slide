@@ -143,17 +143,24 @@ test('F47-AC51: Given a registration, When anyone opens the dispute page, Then n
           '確認コードを発行する',
           '配布元の資料の説明文に、コードを書き足す',
           '「確かめる」を押す',
+          '次の資料の作者がご自身なら',
+          'slide.community がコードを確認できたら、この資料をご自身の下書きとして登録し直します。',
         ]
-      : ['Issue verification code', 'Add the code to the description'])
+      : [
+          'Issue verification code',
+          'Add the code to the description',
+          'If you are the author of the document below',
+          'When slide.community finds the code, it registers the document again as your draft.',
+        ])
       expect(body, lang).toContain(phrase)
     expect(body).toContain(`action="${page}/code"`)
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
     expect(body).not.toContain('Private presentation')
   }
   expect(await disputesOf(id)).toEqual([])
 })
 
-test('F47-AC51, F47-AC52: Given the owner, an unknown registration, a foreign origin or a busy client, When a code is asked for, Then none is issued', async () => {
+test('F47-AC51, F47-AC57: Given the owner, an unknown registration, a foreign origin or a busy client, When a code is asked for, Then none is issued', async () => {
   const { id, page } = await seedRegistration()
   expect((await send(page, author)).status).toBe(404)
   expect((await send(page + '/code', author, 'POST')).status).toBe(404)
@@ -179,7 +186,7 @@ test('F47-AC51, F47-AC52: Given the owner, an unknown registration, a foreign or
   expect(await disputesOf(id)).toEqual([])
 })
 
-test('F47-AC52: Given two claimants, When each issues a code and one issues again, Then each sees only their stable code, when it was issued and the check button, without the private source', async () => {
+test('F47-AC57: Given two claimants, When each issues a code and one issues again, Then each sees only their stable code, when it was issued and the check button, without the private source', async () => {
   const { id, page } = await seedRegistration()
   for (const cookie of [claimant, claimant, other]) {
     const issued = await send(page + '/code', cookie, 'POST')
@@ -197,20 +204,18 @@ test('F47-AC52: Given two claimants, When each issues a code and one issues agai
     const body = await text(await send(page, cookie))
     expect(body).toContain(mine.verification_code)
     expect(body).not.toContain(theirs.verification_code)
-    expect(body).toMatch(
-      /発行した日時: \d{4}年\d{1,2}月\d{1,2}日 \d{1,2}:\d{2}/u,
-    )
+    expect(body).not.toContain('発行した日時')
     expect(body).toContain('説明文')
     expect(body).toContain(`action="${page}/check"`)
     expect(body).toContain('確かめる')
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
     expect(body).not.toContain('Private presentation')
     expect(body).not.toMatch(/(?:alice|bob|carol)@/iu)
   }
   expect(rows.every((row) => row.requested_at === null)).toBe(true)
 })
 
-test('F47-AC53, F47-AC54: Given the code in the source description, When the claimant checks, Then the earlier registration, its article and links are deleted and the claimant lands on their new draft', async () => {
+test('F47-AC58, F47-AC54: Given the code in the source description, When the claimant checks, Then the earlier registration, its article and links are deleted and the claimant lands on their new draft', async () => {
   const { id, url, page } = await seedRegistration()
   await send(page + '/code', claimant, 'POST')
   await send(page + '/code', other, 'POST')
@@ -258,7 +263,7 @@ test.each([
   ['another claimant’s code', ['slide-6ba7b810-9dad-11d1-80b4-00c04fd430c8']],
   ['the code cut short', ['CODE_PREFIX']],
 ])(
-  'F47-AC53, F47-AC55: Given %s in the source descriptions, When the claimant checks, Then the registration stays and the page says the code was not found, why, and offers a retry and the operator',
+  'F47-AC58, F47-AC55: Given %s in the source descriptions, When the claimant checks, Then the registration stays and the page says the code was not found, why, and offers a retry and the operator',
   async (_, descriptions) => {
     const { id, page } = await seedRegistration()
     await send(page + '/code', claimant, 'POST')
@@ -288,7 +293,7 @@ test.each([
   },
 )
 
-test('F47-AC53: Given an unreadable source page, When the claimant checks, Then it counts as not found', async () => {
+test('F47-AC58: Given an unreadable source page, When the claimant checks, Then it counts as not found', async () => {
   const { id, page } = await seedRegistration()
   await send(page + '/code', claimant, 'POST')
   vi.spyOn(discovery, 'discoverExternalPage').mockResolvedValue(null)
@@ -377,11 +382,11 @@ test('F47-AC55: Given a missing code, When the claimant asks the operator, Then 
     )
     for (const phrase of phrases) expect(body, lang).toContain(phrase)
     expect(body).not.toContain(`action="${page}/request"`)
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
   }
 })
 
-test('F47-AC53: Given a claimant who issued a code, When they register the same URL again, Then the source is checked: a miss leads to the dispute page and a match to their draft', async () => {
+test('F47-AC50, F47-AC59: Given a claimant who issued a code, When they register the same URL again in the browser, Then nothing is checked and the warning says the code is issued with a button back to the dispute', async () => {
   const { id, url, page } = await seedRegistration()
   const register = async () =>
     (
@@ -394,26 +399,34 @@ test('F47-AC53: Given a claimant who issued a code, When they register the same 
         env,
       )
     ).headers.get('location')
-  pageSays('Nothing here')
+  const notice = `/my/slides?registration=claimed&claim=${encodeURIComponent(id)}`
   // Without a code, registering shows the warning with the dispute button (F47-AC50).
-  const refused = await register()
-  expect(refused).toBe(
-    `/my/slides?registration=claimed&claim=${encodeURIComponent(id)}`,
-  )
-  const list = await text(await send(refused!, claimant))
-  expect(list).toMatch(
-    /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">この資料の作者として異議を申し立てる<\/a><\/div>/u,
+  expect(await register()).toBe(notice)
+  const fresh = await text(await send(notice, claimant))
+  expect(fresh).toMatch(
+    /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">作者として異議を申し立てる<\/a><\/div>/u,
   )
   await send(page + '/code', claimant, 'POST')
-  expect(await register()).toBe(page + '?result=missing')
-  await db.update(authorshipDisputes).set({ checked_at: null })
   pageSays(await codeOf(id))
-  expect(await register()).toMatch(
-    /^\/my\/slides\/external-[\w-]+\?authorship=verified$/u,
-  )
+  // With a code, registering again neither reads the source nor switches.
+  expect(await register()).toBe(notice)
+  expect((await disputesOf(id))[0]?.checked_at).toBeNull()
   expect(
     (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
-  ).not.toBeNull()
+  ).toBeNull()
+  for (const [lang, issued, resume] of [
+    ['ja', '確認コードは発行済みです。', '異議申し立ての続きへ'],
+    ['en', 'You already issued a verification code', 'Continue your dispute'],
+  ] as const) {
+    const list = await text(await send(notice, claimant, 'GET', { lang }))
+    expect(list, lang).toContain(issued)
+    expect(list, lang).toContain(
+      `<a class="button-secondary" href="${page}">${resume}</a>`,
+    )
+  }
+  // Another person who issued nothing still sees the plain warning.
+  const other = await text(await send(notice, author))
+  expect(other).not.toContain('確認コードは発行済み')
 })
 
 test('F47-AC51: Given a published external slide, When a reader opens more actions, Then its authorship link leads to the dispute page', async () => {
@@ -433,7 +446,7 @@ test('F47-AC51: Given a published external slide, When a reader opens more actio
   )
 })
 
-test('F47-AC52: Given a suspended claimant or a deleted registration, When a code or a check is asked for, Then it is refused', async () => {
+test('F47-AC57: Given a suspended claimant or a deleted registration, When a code or a check is asked for, Then it is refused', async () => {
   const { id, page } = await seedRegistration()
   await send(page + '/code', other, 'POST')
   await db.insert(suspensions).values({

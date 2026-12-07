@@ -1,17 +1,19 @@
 /** @jsxImportSource hono/jsx */
+import { CopyField } from '@/components/CopyField'
 import { failureMessage } from '../drops/text'
 import { registrationWords } from '../external-slides/notice'
-import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { ClaimState } from './authorship-check'
 import type { CheckResult } from './authorship-paths'
 
 const words = messages({
   ja: {
-    title: 'この資料の作者として異議を申し立てる',
+    title: '資料の作者として異議を申し立てる',
     login: 'ログインして申し立てる',
     intro:
-      'この資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。slide.community が配布元のページで確かめると、いまの登録が削除され、ご自身の下書きとして登録されます。',
+      '次の資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。',
+    switch:
+      'slide.community がコードを確認できたら、この資料をご自身の下書きとして登録し直します。',
     steps: [
       '確認コードを発行する',
       '配布元の資料の説明文に、コードを書き足す',
@@ -19,7 +21,8 @@ const words = messages({
     ],
     issue: '確認コードを発行する',
     code: '確認コード',
-    issuedAt: (when: string) => `発行した日時: ${when}`,
+    copy: 'コピー',
+    copied: 'コピーしました',
     place:
       '配布元(Speaker Deck など)で資料の説明文を編集し、このコードを書き足して保存してください。説明文が長いと途中で切られることがあるので、先頭に書き足すと確実です。題名や本文に書いたコードは確かめません。',
     check: '確かめる',
@@ -43,10 +46,12 @@ const words = messages({
       '確認コードは見つかりましたが、いまはこの資料を登録できないため、登録を切り替えていません。いまの登録は残っています。',
   },
   en: {
-    title: 'Dispute authorship of this document',
+    title: 'Dispute authorship of a document',
     login: 'Sign in to dispute ownership',
     intro:
-      'If you are the author of this document, add a verification code to its description where it is published. Once slide.community finds the code on the original page, the current registration is deleted and the document becomes your draft.',
+      'If you are the author of the document below, add a verification code to its description where it is published.',
+    switch:
+      'When slide.community finds the code, it registers the document again as your draft.',
     steps: [
       'Issue a verification code',
       'Add the code to the description of the original document',
@@ -54,7 +59,8 @@ const words = messages({
     ],
     issue: 'Issue verification code',
     code: 'Verification code',
-    issuedAt: (when: string) => `Issued: ${when}`,
+    copy: 'Copy',
+    copied: 'Copied',
     place:
       'Edit the description of the document where it is published (such as Speaker Deck), add this code, and save. Long descriptions may be cut, so put the code at the start. Codes in the title or the body are not checked.',
     check: 'Check',
@@ -96,6 +102,8 @@ export const authorshipSignInBody = (path: string, lang: Lang) => (
 export type AuthorshipView = Readonly<{
   /** The page's own path; its forms post below it. */
   path: string
+  /** The disputed document's address (F47-AC57); never its title. */
+  source: string
   claim: ClaimState
   /** What the last check came to, when the claimant was just sent back. */
   result: CheckResult | null
@@ -163,12 +171,17 @@ function codeSection(
   const missed = view.result?.kind === 'missing'
   return (
     <>
-      <h2>{t.code}</h2>
-      <p class="authorship-code">
-        <code>{claim.code}</code>
-      </p>
-      <p>{t.issuedAt(dayTimeFormats[lang].format(claim.issuedAt * 1000))}</p>
-      <p>{t.place}</p>
+      <div class="authorship-field">
+        <label for="authorship-code">{t.code}</label>
+        <CopyField
+          __instanceId="CopyField_authorship"
+          id="authorship-code"
+          value={claim.code}
+          label={t.copy}
+          copied={t.copied}
+        />
+        <p>{t.place}</p>
+      </div>
       {checkNotices(view, lang)}
       {claim.kind === 'requested' && (
         <div class="notice-success notice-stack" role="status">
@@ -195,7 +208,8 @@ function codeSection(
 }
 
 /**
- * The claimant's dispute page. It never names the document's address or
+ * The claimant's dispute page. It names the document's address, which the
+ * claimant typed or read on its public page, but never the registration's
  * title, which an unpublished registration keeps to its author.
  */
 export function authorshipBody(view: AuthorshipView, lang: Lang) {
@@ -207,8 +221,14 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
       {claim.kind === 'rejected' ? (
         <p>{t.rejected}</p>
       ) : (
-        <>
+        <div class="authorship-flow">
           <p>{t.intro}</p>
+          <p class="authorship-source">
+            <a href={view.source} rel="noopener noreferrer" target="_blank">
+              {view.source}
+            </a>
+          </p>
+          <p>{t.switch}</p>
           <ol class="steps">
             {t.steps.map((step) => (
               <li>{step}</li>
@@ -221,7 +241,7 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
           ) : (
             codeSection(view, claim, lang)
           )}
-        </>
+        </div>
       )}
     </>
   )

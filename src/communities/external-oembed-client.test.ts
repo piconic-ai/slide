@@ -620,7 +620,7 @@ test('F47-AC39: one read of an external page gives its cover, title and descript
   })
 })
 
-test('F47-AC53: a read of an external page gives every description of its head in full, and none from its body', async () => {
+test('F47-AC58: a read of an external page gives every description of its head in full, and none from its body', async () => {
   const long = 'x'.repeat(400) + ' slide-code'
   const fetch = async () =>
     html(`<head><meta property="og:description" content="${long}">

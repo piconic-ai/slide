@@ -58,7 +58,9 @@ export const registrationWords = messages({
     daily_starts_exceeded:
       '直近24時間にスライドを置き始められる回数に達しました。',
     not_allowed: 'このアカウントではスライドを置けません。',
-    dispute: 'この資料の作者として異議を申し立てる',
+    dispute: '作者として異議を申し立てる',
+    issued: '確認コードは発行済みです。',
+    resume: '異議申し立ての続きへ',
   },
   en: {
     url_not_public:
@@ -72,6 +74,8 @@ export const registrationWords = messages({
     daily_starts_exceeded:
       'You have reached the upload start limit for the last 24 hours.',
     not_allowed: 'This account cannot add slides.',
-    dispute: 'Dispute ownership of this document',
+    dispute: 'Dispute as the author',
+    issued: 'You already issued a verification code.',
+    resume: 'Continue your dispute',
   },
 })

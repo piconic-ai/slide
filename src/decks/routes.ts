@@ -16,8 +16,8 @@ import {
   registrationNotice,
   registrationNoticePath,
 } from '../external-slides/notice'
-import { checkAuthorship } from '../reports/authorship-check-api'
-import { checkOutcomePath } from '../reports/authorship-paths'
+import { claimStateOf } from '../reports/authorship-check'
+import { readAuthorshipClaim } from '../reports/authorship-store'
 import { readSuspension } from '../publication/suspension-store'
 import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
@@ -63,7 +63,7 @@ import { listShownLinks } from '../links/link-page-store'
 import { parseResult, pointedId } from '../publication/panel'
 import { readHandle } from '../share/store'
 import type { Handle } from '../share/handle'
-import type { DeckSlug } from './deck-id'
+import { deckIdSchema, type DeckSlug } from './deck-id'
 import type { Lang } from '../site/i18n'
 import { sharePath } from '../share/path'
 import { contentBaseOf } from '../preview/config'
@@ -103,10 +103,17 @@ deckForms.get('/', async (c) => {
     )
   const contentBase = contentBaseOf(c.env)
   const notice = registrationNotice.safeParse(c.req.query('registration'))
-  const [decks, handle] = await Promise.all([
+  const claimId = c.req.query('claim')
+  const claimDeck = deckIdSchema.safeParse(claimId)
+  const [decks, handle, claim] = await Promise.all([
     listOwnDecks(c.env.DB, owner.userId),
     readHandle(c.env.DB, owner.userId),
+    notice.success && notice.data === 'claimed' && claimDeck.success
+      ? readAuthorshipClaim(c.env.DB, claimDeck.data, owner.userId)
+      : undefined,
   ])
+  const state = claim && claimStateOf(claim).kind
+  const issued = state === 'issued' || state === 'requested'
   return privatePage(
     c,
     deckListTitle(lang),
@@ -116,8 +123,9 @@ deckForms.get('/', async (c) => {
       contentBase,
       handle,
       notice.success ? notice.data : undefined,
-      c.req.query('claim'),
+      claimId,
       parseAvailableAt(c.req.query('available')),
+      issued,
     ),
     200,
     'wide',
@@ -143,12 +151,8 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   )
   if (result.kind === 'created' || result.kind === 'existing')
     return c.redirect('/my/slides/' + result.slug, 303)
-  if (result.kind === 'claimed') {
-    // A claimant who issued a code is checked again on registering (F47-AC53).
-    const checked = await checkAuthorship(c.env, result.id, owner)
-    if (checked.kind !== 'unavailable')
-      return c.redirect(checkOutcomePath(result.id, checked), 303)
-  }
+  // A claimant who already issued a code is not checked here: the notice
+  // leads them back to their dispute (F47-AC59).
   return c.redirect(registrationNoticePath(result), 303)
 })
 

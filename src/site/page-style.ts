@@ -1826,17 +1826,6 @@ export const pageStyle = html`<style>
     padding-left: 1.5em;
     list-style: disc;
   }
-  /* A verification code the author copies into another site. */
-  .authorship-code code {
-    display: block;
-    padding: 8px 12px;
-    border-radius: var(--radius);
-    background: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 15px;
-    overflow-wrap: anywhere;
-    user-select: all;
-  }
   .preserve-lines {
     white-space: pre-wrap;
   }
@@ -1918,6 +1907,26 @@ export const pageStyle = html`<style>
     padding: 0 4px;
     border-radius: var(--radius-sm);
     background: var(--secondary);
+  }
+  /* The dispute page keeps one space between all of its blocks. */
+  .authorship-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .authorship-flow > *,
+  .authorship-flow .steps > li:first-child {
+    margin-top: 0;
+  }
+  .authorship-flow > *,
+  .authorship-flow .steps > li:last-child {
+    margin-bottom: 0;
+  }
+  .authorship-source {
+    overflow-wrap: anywhere;
+  }
+  .authorship-field > p {
+    margin: 8px 0 0;
   }
   .steps {
     list-style: none;
