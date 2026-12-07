@@ -34,21 +34,31 @@ function colorLabel(color: StickyColor, lang: Lang) {
 
 function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
   const t = listText[lang]
-  const memo = <span class="note-memo">{row.note}</span>
-  const details =
-    row.slide.kind === 'hidden' ? (
-      memo
-    ) : (
-      <>
-        <span>
-          {t.page(row.page)} · {colorLabel(row.color, lang)}
-        </span>
-        {memo}
-        <time datetime={new Date(row.createdAt * 1000).toISOString()}>
-          {dayFormats[lang].format(new Date(row.createdAt * 1000))}
-        </time>
-      </>
-    )
+  const date = new Date(row.createdAt * 1000)
+  const details = (
+    <div class="note-details">
+      {row.slide.kind !== 'hidden' && (
+        <>
+          <span
+            class={'note-edge community-mark-' + row.color}
+            aria-hidden="true"
+          />
+          <div class="note-meta">
+            <span>{t.page(row.page)}</span>
+            <span class="visually-hidden">
+              {stickyText[lang].colors[row.color]}
+            </span>
+            <time datetime={date.toISOString()}>
+              {dayFormats[lang].format(date)}
+            </time>
+          </div>
+        </>
+      )}
+      <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
+        {row.note || t.noMemo}
+      </div>
+    </div>
+  )
   if (row.slide.kind === 'readable')
     return (
       <a class="note-entry" href={notePath(row.slide, row.page)}>
@@ -88,14 +98,23 @@ export function listBody(
   const groups = groupNotes(rows, color)
   return (
     <div class="notes-list">
-      <h1>{t.title}</h1>
+      <div class="notes-heading">
+        <h1>{t.title}</h1>
+        <span class="note-muted">{t.count(rows.length)}</span>
+      </div>
       {rows.length === 0 ? (
-        <p>{t.empty}</p>
+        <div class="empty-state">
+          <p>{t.empty}</p>
+          <a class="button-secondary" href="/slides">
+            {t.browse}
+          </a>
+        </div>
       ) : (
         <>
           <nav class="note-filters" aria-label={stickyText[lang].palette}>
             {[null, ...STICKY_COLORS].map((value) => (
               <a
+                class="button-secondary"
                 href={listPath(value)}
                 aria-current={value === color ? 'true' : undefined}
               >
@@ -105,17 +124,25 @@ export function listBody(
           </nav>
           {groups.length === 0 && <p>{t.noMatch}</p>}
           {groups.map(({ latest, notes }) => (
-            <section>
-              <h2>
-                {latest.slide.kind === 'hidden' ? t.gone : latest.slide.title}
-              </h2>
-              {latest.slide.kind !== 'hidden' && latest.slide.author !== '' && (
-                <p>
-                  {'deckId' in latest ? '@' : ''}
-                  {latest.slide.author}
-                </p>
-              )}
-              {latest.slide.kind === 'gone' && <p>{t.gone}</p>}
+            <section class="note-group">
+              <header class="note-group-heading">
+                {latest.slide.kind === 'hidden' ? (
+                  <h2 class="note-status">{t.gone}</h2>
+                ) : (
+                  <>
+                    <h2>{latest.slide.title}</h2>
+                    {latest.slide.author !== '' && (
+                      <span class="note-muted">
+                        {'deckId' in latest ? '@' : ''}
+                        {latest.slide.author}
+                      </span>
+                    )}
+                    {latest.slide.kind === 'gone' && (
+                      <span class="note-status">{t.gone}</span>
+                    )}
+                  </>
+                )}
+              </header>
               <ul>
                 {notes.map((row) => (
                   <li>{noteBody(row, lang, color)}</li>

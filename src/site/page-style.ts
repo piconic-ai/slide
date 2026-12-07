@@ -1756,50 +1756,117 @@ export const pageStyle = html`<style>
   .action-menu .menu-items [hidden] {
     display: none;
   }
-  .notes-list ul {
-    list-style: none;
-    padding: 0;
-  }
-  .notes-list li {
-    border-top: 1px solid var(--border);
-  }
+  .notes-heading,
+  .note-group-heading,
+  .note-meta,
   .note-filters {
     display: flex;
+    align-items: baseline;
     flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .notes-heading {
+    margin: 40px 0 16px;
+  }
+  .notes-heading h1,
+  .note-group ul {
+    margin: 0;
+  }
+  .note-filters {
     gap: 8px;
   }
   .note-filters a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    padding-inline: 8px;
+    gap: 8px;
   }
   .note-filters [aria-current='true'] {
-    font-weight: bold;
-    text-decoration: underline;
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .note-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--input);
+  }
+  .note-group {
+    margin-top: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--background);
+  }
+  .note-group-heading {
+    padding: 16px;
+  }
+  .note-group-heading h2 {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  .note-muted,
+  .note-meta time,
+  .note-group-heading .note-status {
+    color: var(--muted-foreground);
+  }
+  .notes-heading span,
+  .note-group-heading span,
+  .note-meta time,
+  .note-group-heading .note-status {
+    font-size: 13px;
+  }
+  .note-group-heading .note-status {
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    background: var(--secondary);
+    font-weight: 400;
+  }
+  .note-group ul {
+    list-style: none;
+    padding: 0;
+  }
+  .note-group li {
+    border-top: 1px solid var(--border);
   }
   .note-entry {
-    display: grid;
-    gap: 4px;
-    align-content: center;
-    padding-block: 8px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    text-decoration: none;
   }
-  .notes-list a,
-  .notes-list button {
-    min-height: 44px;
+  .note-group li:last-child .note-entry {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+  }
+  a.note-entry:hover {
+    background: var(--secondary);
+  }
+  .note-details {
+    flex: 1;
+    min-width: 0;
+  }
+  .note-edge {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    border-radius: 0;
+  }
+  .note-group li:last-child .note-edge {
+    border-bottom-left-radius: var(--radius-card);
+  }
+  .note-meta {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .note-meta time {
+    margin-inline-start: auto;
+    font-weight: 400;
   }
   .note-memo {
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
-  .note-swatch {
-    display: inline-block;
-    width: 0.8em;
-    height: 0.8em;
-    margin-inline-end: 0.3em;
-    border-radius: 50%;
-    border: 1px solid var(--muted-foreground);
+  .note-entry button {
+    padding-inline: 12px;
   }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {
