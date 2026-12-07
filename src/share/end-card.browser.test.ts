@@ -252,3 +252,16 @@ test('F48-AC35/37: Given a wide but short window, when the card appears then it 
     expect(await dialog(page).locator('.end-close').isVisible()).toBe(true)
   })
 })
+
+test('F48-AC33: Given a browser without the Fullscreen API, when the last page is shown then the card opens', async () => {
+  await withViewer(false, async (page) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(document, 'fullscreenElement', {
+        get: () => undefined,
+      }),
+    )
+    await page.reload()
+    await report(page, 3, 3)
+    await dialog(page).waitFor({ timeout: 3000 })
+  })
+})

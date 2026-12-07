@@ -150,7 +150,8 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   // The slides' frame itself is what goes fullscreen, so the card (a sibling)
   // could not be seen over it; the card waits until the reader leaves.
   const fullscreen = () =>
-    document.fullscreenElement !== null ||
+    // iPhone Safari has no Fullscreen API: the property is undefined there.
+    document.fullscreenElement != null ||
     viewer?.querySelector('[data-pseudo-fullscreen]') != null
   function refresh() {
     const path = viewer?.dataset.currentSlide
