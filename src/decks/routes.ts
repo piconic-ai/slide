@@ -9,10 +9,6 @@ import {
   parseMetadataNotice,
   type MetadataNotice,
 } from './metadata-form'
-import { ownDocumentForPreview } from '../external-slides/viewer-store'
-import { externalDocumentPage } from '../external-slides/viewer-routes'
-import { articleFor } from '../articles/viewer-article-routes'
-import { viewerArticleSection } from '../articles/viewer-article'
 import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
 import { parseAvailableAt, registrationNotice } from '../external-slides/notice'
