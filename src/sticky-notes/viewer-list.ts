@@ -1,11 +1,11 @@
 import type { Lang } from '../site/i18n'
+import { stickyText } from './viewer-text'
 import {
   checkNewNote,
   isStickyColor,
   isStickyPage,
   type StickyColor,
 } from './note-rules'
-import { stickyText } from './viewer-text'
 
 export interface ViewerNote {
   id: string
@@ -59,18 +59,26 @@ export function readViewerNotes(
 
 export const targetPage = (note: ViewerNote) => note.page ?? 1
 
-export const pageMarks = (notes: ViewerNote[]) =>
-  notes
-    .filter((n): n is ViewerNote & { page: number } => n.page !== null)
-    .sort((a, b) => a.page - b.page || a.createdAt - b.createdAt)
-
-export function markLabel(note: ViewerNote & { page: number }, lang: Lang) {
+export function pageMarks(notes: ViewerNote[], lang: Lang) {
   const t = stickyText[lang]
-  const points = [...note.note.trim()]
-  const excerpt = points.slice(0, 32).join('') + (points.length > 32 ? '…' : '')
-  return (
-    t.mark(note.page, t.colors[note.color]) + (excerpt ? ': ' + excerpt : '')
-  )
+  const groups = new Map<number, ViewerNote[]>()
+  for (const note of [...notes].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (note.page === null) continue
+    const group = groups.get(note.page)
+    if (group) group.push(note)
+    else groups.set(note.page, [note])
+  }
+  return [...groups]
+    .sort(([a], [b]) => a - b)
+    .map(([page, group]) => ({
+      page,
+      count: group.length,
+      label: t.mark(
+        t.page(page),
+        group.map((note) => t.colors[note.color]),
+      ),
+      dots: group.slice(0, 3),
+    }))
 }
 
 export function editBody(original: ViewerNote, memo: unknown, color: unknown) {

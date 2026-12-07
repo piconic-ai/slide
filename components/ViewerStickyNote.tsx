@@ -3,7 +3,10 @@
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { COMMUNITY_COLORS } from '../src/site/cover-pattern'
 import type { Lang } from '../src/site/i18n'
-import { DEFAULT_STICKY_COLOR } from '../src/sticky-notes/note-rules'
+import {
+  DEFAULT_STICKY_COLOR,
+  type StickyColor,
+} from '../src/sticky-notes/note-rules'
 import {
   addressPage,
   memoRefused,
@@ -23,6 +26,8 @@ interface ViewerStickyNoteProps {
 
 export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const t = stickyText[props.lang]
+  const [selectedColor, setSelectedColor] =
+    createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
   const [page, setPage] = createSignal<number | null>(null)
   const [busy, setBusy] = createSignal(false)
   const [message, setMessage] = createSignal<string | null>(null)
@@ -39,6 +44,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   function open() {
     if (busy()) return
     form().reset()
+    setSelectedColor(DEFAULT_STICKY_COLOR)
     setSaved(false)
     setMessage(null)
     if (!props.externalKey) refresh()
@@ -81,7 +87,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         close()
         setSaved(true)
         root?.dispatchEvent(
-          new CustomEvent('sticky-note-saved', { bubbles: true }),
+          new CustomEvent('sticky-note-saved', {
+            bubbles: true,
+            detail: { page: body.data.page },
+          }),
         )
       } else if (outcome === 'login') {
         // The session ended: the sign-in entrance brings the reader back here.
@@ -126,8 +135,12 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         aria-haspopup="dialog"
         onClick={open}
       />
-      <dialog className="sticky-dialog" aria-labelledby="sticky-title">
-        <form onSubmit={submit}>
+      <dialog
+        className="sticky-dialog"
+        data-color={selectedColor()}
+        aria-labelledby="sticky-title"
+      >
+        <form className="sticky-paper" onSubmit={submit}>
           <h2 id="sticky-title">{t.title(page())}</h2>
           <label>
             {t.memo}
@@ -142,6 +155,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
                     type="radio"
                     name="color"
                     value={color}
+                    onChange={() => setSelectedColor(color)}
                     checked={color === DEFAULT_STICKY_COLOR}
                     aria-label={t.colors[color]}
                   />
@@ -153,16 +167,18 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
             {message()}
           </p>
           <div className="sticky-actions">
-            <button type="submit" className="button-primary" disabled={busy()}>
-              {t.stick}
-            </button>
             <button type="button" className="button-secondary" onClick={close}>
               {t.close}
+            </button>{' '}
+            <button type="submit" className="button-primary" disabled={busy()}>
+              {t.stick}
             </button>
           </div>
         </form>
       </dialog>
-      <span role="status">{saved() ? t.done : ''}</span>
+      <span className="visually-hidden" role="status">
+        {saved() ? t.done : ''}
+      </span>
     </div>
   )
 }

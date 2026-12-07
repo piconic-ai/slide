@@ -1,12 +1,16 @@
 'use client'
 
-import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import {
+  createMemo,
+  createSignal,
+  onMount,
+  onCleanup,
+} from '@barefootjs/client'
 import { framePageNavigation } from '../src/share/frame-page-navigation-client'
 import type { Lang } from '../src/site/i18n'
 import { STICKY_COLORS } from '../src/sticky-notes/note-rules'
 import {
   editBody,
-  markLabel,
   pageMarks,
   readViewerNotes,
   targetPage,
@@ -25,6 +29,10 @@ interface ViewerStickyNotesProps {
 export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const t = stickyText[props.lang]
   const [notes, setNotes] = createSignal<ViewerNote[]>([])
+  const marks = createMemo(() => pageMarks(notes(), props.lang))
+  const [editColor, setEditColor] = createSignal<
+    ViewerNote['color'] | undefined
+  >(undefined)
   const [editing, setEditing] = createSignal<ViewerNote | null>(null)
   const [status, setStatus] = createSignal('')
   const [busy, setBusy] = createSignal(false)
@@ -37,7 +45,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
     )
   }
-  async function refresh(quiet = false) {
+  async function refresh(quiet = false, savedPage?: number | null) {
     const request = ++version
     try {
       const response = await fetch(props.endpoint, {
@@ -49,13 +57,32 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       const list = readViewerNotes(await response.json(), props.pageless)
       if (request === version) {
         setNotes(list)
+        if (savedPage != null) {
+          requestAnimationFrame(() => {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+            root
+              ?.querySelector(`[data-mark-page="${savedPage}"]`)
+              ?.animate(
+                [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.08)' },
+                  { transform: 'scale(1)' },
+                ],
+                300,
+              )
+          })
+        }
         if (status() === t.loadError) setStatus('')
       }
     } catch {
       if (request === version && !quiet) setStatus(t.loadError)
     }
   }
-  const onSaved = () => void refresh(true)
+  const onSaved = (event: Event) =>
+    void refresh(
+      true,
+      (event as CustomEvent<{ page: number | null }>).detail?.page,
+    )
   const editingLabel = () => {
     const note = editing()
     return note ? t.editing(rowName(note)) : ''
@@ -65,6 +92,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     note.page === null ? t.noPage : t.page(note.page)
   function edit(note: ViewerNote) {
     if (busy()) return
+    setEditColor(note.color)
     setEditing(note)
     setStatus('')
     const form = root!.querySelector('form')!
@@ -168,45 +196,59 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       }}
     >
       {!props.pageless && (
-        <div className="sticky-marks">
-          {pageMarks(notes()).map((note) => (
-            <button
-              key={note.id}
-              type="button"
-              data-color={note.color}
-              aria-label={markLabel(note, props.lang)}
-              onClick={() => jump(note)}
+        <div className="sticky-marks" hidden={marks().length === 0}>
+          <h2>{t.label}</h2>
+          {marks().map((mark) => (
+            <span
+              className="sticky-mark"
+              key={mark.page}
+              data-mark-page={mark.page}
             >
-              <span>{note.page}</span>
-            </button>
+              <span aria-hidden="true">{mark.page}</span>
+              {mark.dots.map((note) => (
+                <span
+                  key={note.id}
+                  className="sticky-dot"
+                  data-color={note.color}
+                  aria-hidden="true"
+                />
+              ))}
+              {mark.count > 3 && (
+                <span aria-hidden="true">+{mark.count - 3}</span>
+              )}
+              <button
+                type="button"
+                aria-label={mark.label}
+                onClick={() => jump(mark.dots[0])}
+              />
+            </span>
           ))}
         </div>
       )}
       <details hidden={notes().length === 0}>
-        <summary>
-          {t.list} ({notes().length})
-        </summary>
+        <summary className="button-secondary">{t.list(notes().length)}</summary>
         <ul>
           {notes().map((note) => (
-            <li key={note.id}>
-              <span>{rowName(note)}</span>
-              <span className="sticky-swatch" data-color={note.color}>
-                {t.colors[note.color]}
-              </span>
-              <time datetime={new Date(note.createdAt * 1000).toISOString()}>
-                {new Date(note.createdAt * 1000).toLocaleDateString(props.lang)}
-              </time>
-              <p>{note.note}</p>
+            <li key={note.id} data-color={note.color}>
+              <div className="sticky-content">
+                <span>
+                  {rowName(note)} · {t.colors[note.color]}
+                </span>
+                <time datetime={new Date(note.createdAt * 1000).toISOString()}>
+                  {new Date(note.createdAt * 1000).toLocaleDateString(
+                    props.lang,
+                  )}
+                </time>
+                <p>{note.note}</p>
+              </div>
               <div className="sticky-actions">
                 {!props.pageless && (
                   <button
                     type="button"
-                    className="button-secondary"
+                    className="sticky-row-jump"
                     aria-label={t.jump + ' (' + rowName(note) + ')'}
                     onClick={() => jump(note)}
-                  >
-                    {t.jump}
-                  </button>
+                  />
                 )}
                 <button
                   type="button"
@@ -228,11 +270,16 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             </li>
           ))}
         </ul>
-        <form hidden={editing() === null} onSubmit={submit}>
+        <form
+          className="sticky-paper"
+          data-color={editColor()}
+          hidden={editing() === null}
+          onSubmit={submit}
+        >
           <p className="sticky-editing">{editingLabel()}</p>
           <label>
             {t.memo}
-            <textarea name="note" rows={4} />
+            <textarea name="note" placeholder={t.placeholder} rows={4} />
           </label>
           <fieldset>
             <legend>{t.palette}</legend>
@@ -243,6 +290,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
                     type="radio"
                     name="color"
                     value={color}
+                    onChange={() => setEditColor(color)}
                     aria-label={t.colors[color]}
                   />
                 </label>
@@ -250,9 +298,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             </div>
           </fieldset>
           <div className="sticky-actions">
-            <button type="submit" className="button-primary" disabled={busy()}>
-              {t.save}
-            </button>
             <button
               type="button"
               className="button-secondary"
@@ -264,6 +309,9 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
               }}
             >
               {t.cancel}
+            </button>
+            <button type="submit" className="button-primary" disabled={busy()}>
+              {t.save}
             </button>
           </div>
         </form>

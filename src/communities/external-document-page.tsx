@@ -123,22 +123,27 @@ function stickyControls(view: DocumentView, lang: Lang) {
   const key = externalNoteKey(view.source, view.title, view.presenter).url
   const endpoint = '/api/sticky-notes/external'
   return (
-    <>
-      <ViewerStickyNote
-        __instanceId="ViewerStickyNote_external"
-        lang={lang}
-        slide={slide}
-        endpoint={endpoint}
-        externalKey={key}
-      />
-      <ViewerStickyNotes
-        __instanceId="ViewerStickyNotes_external"
-        lang={lang}
-        slide={slide}
-        endpoint={endpoint + '?key=' + encodeURIComponent(key)}
-        pageless={true}
-      />
-    </>
+    <ViewerStickyNote
+      __instanceId="ViewerStickyNote_external"
+      lang={lang}
+      slide={slide}
+      endpoint={endpoint}
+      externalKey={key}
+    />
+  )
+}
+
+function stickyNotes(view: DocumentView, lang: Lang) {
+  if (!view.sticky?.signedIn) return null
+  const key = externalNoteKey(view.source, view.title, view.presenter).url
+  return (
+    <ViewerStickyNotes
+      __instanceId="ViewerStickyNotes_external"
+      lang={lang}
+      slide={view.sticky.slide}
+      endpoint={'/api/sticky-notes/external?key=' + encodeURIComponent(key)}
+      pageless={true}
+    />
   )
 }
 
@@ -173,6 +178,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
               {disputeMenu(view.disputePath, lang)}
             </div>
           )}
+          {stickyNotes(view, lang)}
         </div>
         <aside class="viewer-side">
           {view.description && (
