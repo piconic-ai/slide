@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
 import { returnToShare } from '../share/path'
-import { reportedPage, stickyBody, stickyOutcome } from './viewer-note'
+import {
+  addressPage,
+  memoRefused,
+  reportedPage,
+  stickyBody,
+  stickyOutcome,
+} from './viewer-note'
 
 test.each([
   [undefined, null],
@@ -29,7 +35,7 @@ test('F48-AC2/AC3/AC4: Given repeated notes on one page, when preparing each req
 test.each([
   [201, 'saved'],
   [401, 'login'],
-  [403, 'error'],
+  [403, 'forbidden'],
   [500, 'error'],
 ] as const)(
   'F48-AC1/AC16: Given HTTP %i, when saving, then the outcome is %s',
@@ -59,3 +65,22 @@ test.each([
     expect(returnToShare(path)).toBe('/my/slides')
   },
 )
+
+test.each([
+  ['/@alice/talk/3', 3],
+  ['/@alice/talk', null],
+  ['/@alice', null],
+  ['/@alice/talk/0', null],
+] as const)(
+  'F48-AC16: Given the address %s, when the frame has not reported, then the note names page %s',
+  (path, page) => {
+    expect(addressPage(path)).toBe(page)
+  },
+)
+
+test('F48-AC2: Given a memo over the limit or a bad color, when the request is refused, then only the memo case says so', () => {
+  expect(memoRefused(stickyBody('😀'.repeat(1001), 'red', 1))).toBe(true)
+  expect(memoRefused(stickyBody('ok', 'blue', 1))).toBe(false)
+  expect(memoRefused(stickyBody('ok', 'red', 1))).toBe(false)
+  expect(stickyOutcome(403)).toBe('forbidden')
+})

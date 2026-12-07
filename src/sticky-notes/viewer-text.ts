@@ -13,6 +13,8 @@ export const stickyText = messages({
     close: '閉じる',
     done: '貼りました',
     error: '付箋を貼れませんでした。もう一度お試しください。',
+    tooLong: 'メモは 1000 文字以内にしてください。',
+    forbidden: 'このアカウントでは、付箋を貼れません。',
   },
   en: {
     label: 'Sticky note',
@@ -34,5 +36,7 @@ export const stickyText = messages({
     close: 'Close',
     done: 'Stuck',
     error: 'Could not stick the note. Please try again.',
+    tooLong: 'Keep the memo within 1000 characters.',
+    forbidden: 'This account cannot stick notes.',
   },
 })

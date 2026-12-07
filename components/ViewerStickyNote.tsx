@@ -5,6 +5,8 @@ import { COMMUNITY_COLORS } from '../src/site/cover-pattern'
 import type { Lang } from '../src/site/i18n'
 import { DEFAULT_STICKY_COLOR } from '../src/sticky-notes/note'
 import {
+  addressPage,
+  memoRefused,
   reportedPage,
   stickyBody,
   stickyLoginHref,
@@ -22,18 +24,22 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const t = stickyText[props.lang]
   const [page, setPage] = createSignal<number | null>(null)
   const [busy, setBusy] = createSignal(false)
-  const [failed, setFailed] = createSignal(false)
+  const [message, setMessage] = createSignal<string | null>(null)
   const [saved, setSaved] = createSignal(false)
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
   const form = () => root!.querySelector('form')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
-  const refresh = () => setPage(reportedPage(viewer()?.dataset.currentSlide))
+  const refresh = () =>
+    setPage(
+      reportedPage(viewer()?.dataset.currentSlide) ??
+        addressPage(location.pathname),
+    )
   function open() {
     if (busy()) return
     form().reset()
     setSaved(false)
-    setFailed(false)
+    setMessage(null)
     refresh()
     root?.querySelector('button')?.focus()
     dialog().showModal()
@@ -48,8 +54,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     if (busy()) return
     const fields = new FormData(form())
     const body = stickyBody(fields.get('note'), fields.get('color'), page())
-    setFailed(!body.success)
-    if (!body.success) return
+    if (!body.success) {
+      setMessage(memoRefused(body) ? t.tooLong : t.error)
+      return
+    }
     setBusy(true)
     try {
       const response = await fetch(props.endpoint, {
@@ -69,9 +77,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         location.assign(
           stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
         )
-      } else setFailed(true)
+      } else setMessage(outcome === 'forbidden' ? t.forbidden : t.error)
     } catch {
-      setFailed(true)
+      setMessage(t.error)
     } finally {
       setBusy(false)
     }
@@ -123,8 +131,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
               ))}
             </div>
           </fieldset>
-          <p role="alert" hidden={!failed()}>
-            {t.error}
+          <p role="alert" hidden={message() === null}>
+            {message()}
           </p>
           <div className="sticky-actions">
             <button type="submit" className="button-primary" disabled={busy()}>
