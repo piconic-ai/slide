@@ -24,9 +24,13 @@ const text = messages({
 /**
  * Deleting one of the author's slides. It is laid out top to bottom: what
  * happens, a labelled field to type the end of the URL into, then the button. No
- * field sits in the middle of a sentence.
+ * field sits in the middle of a sentence. `confirm` is the value the label
+ * shows: the URL name, or the share URL after `/@handle/` of an external slide.
  */
-export const deletionFrame = (deck: string, lang: Lang) => {
+export const deletionFrame = (
+  { deck, confirm }: Readonly<{ deck: string; confirm: string }>,
+  lang: Lang,
+) => {
   const t = text[lang]
   return (
     <section class="panel" data-deck-frame="delete">
@@ -34,7 +38,9 @@ export const deletionFrame = (deck: string, lang: Lang) => {
       <p>{t.note}</p>
       <form method="post" action={`/my/slides/${deck}/delete`}>
         <div class="field">
-          <label for="delete-confirm">{t.confirm(<code>{deck}</code>)}</label>
+          <label for="delete-confirm">
+            {t.confirm(<code>{confirm}</code>)}
+          </label>
           <input
             class="text-input"
             id="delete-confirm"

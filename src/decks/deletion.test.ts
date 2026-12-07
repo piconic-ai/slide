@@ -15,6 +15,7 @@ import {
   contentSessions,
   decks,
   deployments,
+  externalSlides,
   previewLaunches,
   purgedPrefixes,
   uploadFiles,
@@ -346,6 +347,78 @@ test('given the owner types the deck name, when the deletion form is sent, then 
   )
   expect(page.status).toBe(404)
   expect((await deleteForm(cookie, 'theirs', 'theirs')).status).toBe(404)
+})
+
+const EXTERNAL = 'external-0b6f1c9e-2d1a-4c55-9a8e-3f3b6f7d2a10'
+const SHOWN = 'speakerdeck.com/kfly8/perlnosheng-kinokori-yapc-fukuoka-2025'
+
+async function seedExternal() {
+  await orm.delete(externalSlides)
+  await seedDeck(db, EXTERNAL)
+  await orm.insert(externalSlides).values({
+    deck_id: EXTERNAL,
+    source_url: `https://${SHOWN}`,
+    normalized_url: `https://${SHOWN}`,
+    title: 'Perl',
+  })
+}
+
+const deckPage = (cookie: string, deck: string) =>
+  server.fetch(
+    new Request(`${TEST_ORIGIN}/my/slides/${deck}`, {
+      headers: { Cookie: cookie },
+    }),
+    env,
+  )
+
+test('F47-AC44: Given an external slide, When its page is opened, Then the deletion label shows the share URL after /@handle/ and the form still posts to its URL name', async () => {
+  await seedExternal()
+  const cookie = await signIn(env)
+  const body = await (await deckPage(cookie, EXTERNAL)).text()
+  expect(body).toContain(
+    `確認のため、URL の末尾(<code>${SHOWN}</code>)を入力してください`,
+  )
+  expect(body).toContain(`action="/my/slides/${EXTERNAL}/delete"`)
+  expect(body).not.toContain(`(<code>${EXTERNAL}</code>)`)
+})
+
+test.each([
+  ['the value in the label', SHOWN],
+  ['the value with https://', `https://${SHOWN}`],
+])(
+  'F47-AC44: Given an external slide, When %s is typed, Then the slide is deleted',
+  async (_, confirm) => {
+    await seedExternal()
+    const cookie = await signIn(env)
+    const response = await deleteForm(cookie, confirm, EXTERNAL)
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('/my/slides')
+    expect((await deckPage(cookie, EXTERNAL)).status).toBe(404)
+  },
+)
+
+test.each([
+  ['the old URL name', EXTERNAL],
+  ['nothing', ''],
+  ['another deck', 'speakerdeck.com/kfly8/other'],
+])(
+  'F47-AC44: Given an external slide, When %s is typed, Then nothing is deleted',
+  async (_, confirm) => {
+    await seedExternal()
+    const cookie = await signIn(env)
+    const response = await deleteForm(cookie, confirm, EXTERNAL)
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('一致しません')
+    expect((await deckPage(cookie, EXTERNAL)).status).toBe(200)
+  },
+)
+
+test('F22-AC45: Given an uploaded slide, When its page is opened, Then the deletion label still shows its URL name', async () => {
+  const cookie = await signIn(env)
+  const body = await (await deckPage(cookie, 'talk')).text()
+  expect(body).toContain(
+    '確認のため、URL の末尾(<code>talk</code>)を入力してください',
+  )
 })
 
 test('given a request from another origin, when the deletion form is sent, then it is refused', async () => {

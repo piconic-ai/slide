@@ -71,6 +71,7 @@ const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
     manual: { title: false, description: false },
   },
   shareUrl: null,
+  deletionConfirm: 'talk',
   urlName: { renamable: true, notice: null },
   publication: {
     state: { publication: { kind: 'draft' }, revision: 0 },
