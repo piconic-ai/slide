@@ -135,11 +135,16 @@ describe('the article on the limit of new slides', () => {
     ])
   })
 
-  test('F42-AC31, F36-AC37: Given the default limit, When the article is read in each language, Then its first sentence says 30 new slides', async () => {
+  test('F42-AC31, F42-AC33, F36-AC37: Given the default limit, When the article is read in each language, Then its first sentence says 30 new slides and it says registered external slides count', async () => {
     expect(numbers.newAuthorPerDay).toBe(30)
+    const registered = {
+      ja: 'ほかの場所で公開したスライドを登録したものも、数えます',
+      en: 'Slides published elsewhere that you register here count too',
+    } as const
     for (const lang of LANGS) {
-      const { lead } = await render('slides/daily-limit', lang)
+      const { lead, body } = await render('slides/daily-limit', lang)
       expect(plainText(lead)).toMatch(/(^|\D)30(\D|$)/u)
+      expect(plainText(body)).toContain(registered[lang])
     }
   })
 
