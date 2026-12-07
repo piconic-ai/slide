@@ -4,13 +4,7 @@ import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
-import { connectRelationship } from '../src/share/viewer-relationship-client'
-import {
-  cardPhase,
-  cardSaveEvent,
-  freshCard,
-} from '../src/sticky-notes/end-card'
-import { writeCardMemo } from '../src/sticky-notes/end-card-client'
+import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { STICKY_COLORS, type StickyColor } from '../src/sticky-notes/note-rules'
@@ -39,186 +33,22 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   let root: HTMLElement | undefined
-  let viewer: HTMLElement | null = null
-  let previous: Element | null
-  let dismissed = false
-  let returning = false
-  let arm: ReturnType<typeof setTimeout> | undefined
-  let debounce: ReturnType<typeof setTimeout> | undefined
-  let watch: MutationObserver | undefined
-  let card = { state: freshCard(1) }
-  let relation: ReturnType<typeof connectRelationship>
-  const memo = () => root?.querySelector('textarea')!
-  function requireLogin(event: Event) {
-    if (props.endpoint) return false
-    event.preventDefault()
-    root
-      ?.querySelector<HTMLAnchorElement>('[data-login-prompt="card"]')
-      ?.click()
-    return true
-  }
-
-  function finishWrite(
-    session: typeof card,
-    sent: typeof card.state.draft,
-    outcome: Awaited<ReturnType<typeof writeCardMemo>>,
-  ) {
-    if (outcome.kind === 'login') {
-      const page = session.state.page
-      const path = new URL(props.url).pathname + (page === 1 ? '' : '/' + page)
-      location.assign('/login?to=' + encodeURIComponent(path + '?sticky=card'))
-      return
-    }
-    if (outcome.kind !== 'saved') {
-      session.state = cardSaveEvent(session.state, outcome).state
-      if (session === card)
-        setError(outcome.kind === 'gone' ? notes.gone : notes.changeError)
-      return
-    }
-    const step = cardSaveEvent(session.state, {
-      kind: 'saved',
-      value: { ...sent, id: outcome.id },
-    })
-    session.state = step.state
-    root?.dispatchEvent(new CustomEvent('sticky-note-saved', { bubbles: true }))
-    if (session === card && step.action.kind === 'none') {
-      setError('')
-      setSaved(true)
-    }
-    return step
-  }
-
-  async function flush() {
-    const session = card
-    clearTimeout(debounce)
-    if (!props.endpoint) return
-    let step: ReturnType<typeof cardSaveEvent> | undefined = cardSaveEvent(
-      session.state,
-      { kind: 'flush' },
-    )
-    while (step) {
-      session.state = step.state
-      const { action } = step
-      if (action.kind === 'error' && session === card) setError(notes.tooLong)
-      if (action.kind !== 'create' && action.kind !== 'update') return
-      const sent = session.state.draft
-      step = finishWrite(
-        session,
-        sent,
-        await writeCardMemo(props.endpoint, action),
-      )
-    }
-  }
-  function edit(note: string, selected: StickyColor) {
-    card.state = cardSaveEvent(card.state, {
-      kind: 'edit',
-      draft: { note, color: selected },
-    }).state
-    setColor(selected)
-    setSaved(false)
-    setError('')
-    clearTimeout(debounce)
-    debounce = setTimeout(() => void flush(), 700)
-  }
-  function hide() {
-    if (!open()) return
-    void flush()
-    setOpen(false)
-    viewer?.removeAttribute('data-end-card-open')
-    if (previous instanceof HTMLElement && previous.isConnected)
-      previous.focus()
-  }
-  function close() {
-    dismissed = true
-    hide()
-  }
-  function show(page: number) {
-    returning = false
-    arm = undefined
-    card = { state: freshCard(page) }
-    memo().value = ''
-    setColor('yellow')
-    setError('')
-    setSaved(false)
-    previous = document.activeElement
-    setOpen(true)
-    // A backdrop filter does not blur what a cross-origin frame draws in every
-    // browser, so the slides' frame is blurred by the viewer itself too.
-    viewer?.setAttribute('data-end-card-open', '')
-    queueMicrotask(() => root?.focus())
-  }
-  // The slides' frame itself is what goes fullscreen, so the card (a sibling)
-  // could not be seen over it; the card waits until the reader leaves.
-  const fullscreen = () =>
-    // iPhone Safari has no Fullscreen API: the property is undefined there.
-    document.fullscreenElement != null ||
-    viewer?.querySelector('[data-pseudo-fullscreen]') != null
-  function refresh() {
-    const path = viewer?.dataset.currentSlide
-    const base = new URL(props.url)
-    const page = path === base.pathname ? 1 : Number(path?.split('/').at(-1))
-    if (path) {
-      setUrl(new URL(path, base).href)
-      setSlide(path)
-    }
-    const phase = fullscreen()
-      ? 'hide'
-      : cardPhase(page, Number(viewer?.dataset.slideTotal), dismissed, open())
-    if (phase === 'hide') {
-      clearTimeout(arm)
-      arm = undefined
-      hide()
-    } else if (phase === 'arm' && arm === undefined) {
-      if (returning) show(page)
-      else arm = setTimeout(() => show(page), 1000)
-    }
-  }
-  function escape(event: KeyboardEvent) {
-    if (
-      event.key === 'Escape' &&
-      !event.isComposing &&
-      open() &&
-      !document.querySelector('dialog[open]')
-    )
-      close()
-  }
-  onMount(() => {
-    viewer = root?.closest<HTMLElement>('.viewer') ?? null
-    const address = new URL(location.href)
-    returning = address.searchParams.get('sticky') === 'card'
-    if (returning) {
-      address.searchParams.delete('sticky')
-      history.replaceState(history.state, '', address)
-    }
-    const link = root?.querySelector<HTMLAnchorElement>('.end-follow a')
-    if (link && props.endpoint)
-      relation = connectRelationship(
-        link,
-        { state: 'can-follow', slide: address.pathname, pending: null },
-        (value) => setFollowing(value.state !== 'can-follow'),
-      )
-    viewer?.addEventListener('viewer-page-changed', refresh)
-    document.addEventListener('keydown', escape)
-    document.addEventListener('fullscreenchange', refresh)
-    watch = new MutationObserver(refresh)
-    if (viewer)
-      watch.observe(viewer, {
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['data-pseudo-fullscreen'],
-      })
-    refresh()
-  })
-  onCleanup(() => {
-    clearTimeout(arm)
-    clearTimeout(debounce)
-    viewer?.removeEventListener('viewer-page-changed', refresh)
-    viewer?.removeAttribute('data-end-card-open')
-    document.removeEventListener('keydown', escape)
-    document.removeEventListener('fullscreenchange', refresh)
-    watch?.disconnect()
-    relation?.dispose()
-  })
+  const card = bindEndCard(
+    { url: props.url, endpoint: props.endpoint, handle: props.handle },
+    () => root,
+    {
+      open,
+      setOpen,
+      setColor,
+      setUrl,
+      setSlide,
+      setSaved,
+      setError: (key) => setError(key ? notes[key] : ''),
+    },
+    setFollowing,
+  )
+  onMount(() => card.mount())
+  onCleanup(() => card.cleanup())
   return (
     <div
       className="end-card"
@@ -250,9 +80,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
               }
               aria-label={t.followName(props.handle)}
               data-login-prompt={props.endpoint ? undefined : 'follow'}
-              onClick={(event: MouseEvent) =>
-                relation?.activate(event, 'follow', props.handle)
-              }
+              onClick={(event: MouseEvent) => card.follow(event)}
             >
               {t.follow}
             </a>
@@ -295,20 +123,10 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           aria-label={t.memo}
           placeholder={t.memo}
           readonly={!props.endpoint}
-          onClick={requireLogin}
-          onKeyDown={(event: KeyboardEvent) => {
-            // Tab and the like pass through; only typing asks to sign in.
-            if (
-              event.key.length === 1 ||
-              event.key === 'Enter' ||
-              event.key === 'Backspace'
-            )
-              requireLogin(event)
-          }}
-          onInput={(event: Event) => {
-            if (!requireLogin(event)) edit(memo().value, color())
-          }}
-          onBlur={() => void flush()}
+          onClick={(event: Event) => card.requireLogin(event)}
+          onKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
+          onInput={(event: Event) => card.input(event, color())}
+          onBlur={() => void card.flush()}
         />
         <div
           className="sticky-colors"
@@ -316,29 +134,18 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           aria-label={notes.palette}
         >
           {STICKY_COLORS.map((choice) => (
-            <label key={choice} onPointerDown={requireLogin}>
+            <label
+              key={choice}
+              onPointerDown={(event: Event) => card.requireLogin(event)}
+            >
               <input
                 type="radio"
                 name="end-color"
                 value={choice}
                 aria-label={notes.colors[choice]}
                 checked={color() === choice}
-                onClick={(event: MouseEvent) => {
-                  if (!requireLogin(event)) edit(memo().value, choice)
-                }}
-                onKeyDown={(event: KeyboardEvent) => {
-                  if (
-                    [
-                      ' ',
-                      'Enter',
-                      'ArrowLeft',
-                      'ArrowRight',
-                      'ArrowUp',
-                      'ArrowDown',
-                    ].includes(event.key)
-                  )
-                    requireLogin(event)
-                }}
+                onClick={(event: MouseEvent) => card.input(event, choice)}
+                onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
               />
             </label>
           ))}
@@ -350,7 +157,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         className="end-close"
         type="button"
         aria-label={notes.close}
-        onClick={close}
+        onClick={() => card.close()}
       >
         ×
       </button>

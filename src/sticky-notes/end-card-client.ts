@@ -2,10 +2,14 @@ import { savedNoteId, type nextSave } from './end-card'
 
 type Write = Extract<ReturnType<typeof nextSave>, { kind: 'create' | 'update' }>
 
-export async function writeCardMemo(endpoint: string, action: Write) {
+export async function writeCardMemo(
+  endpoint: string,
+  action: Write,
+  fetchImpl: typeof fetch = fetch,
+) {
   const creating = action.kind === 'create'
   try {
-    const response = await fetch(
+    const response = await fetchImpl(
       creating
         ? endpoint
         : '/api/sticky-notes/' + encodeURIComponent(action.id),
