@@ -66,6 +66,7 @@ authorshipForms.get(path, async (c) => {
     authorshipBody(
       {
         path: who.page,
+        source: claim.source,
         claim: claimStateOf(claim),
         result: parseCheckResult(
           c.req.query('result'),

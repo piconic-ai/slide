@@ -11,7 +11,9 @@ const words = messages({
     title: 'この資料の作者として異議を申し立てる',
     login: 'ログインして申し立てる',
     intro:
-      'この資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。slide.community が確認し次第、ご自身の下書きとして登録し直されます。',
+      '次の資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。',
+    switch:
+      'slide.community がコードを確認できたら、この資料をご自身の下書きとして登録し直します。',
     steps: [
       '確認コードを発行する',
       '配布元の資料の説明文に、コードを書き足す',
@@ -46,7 +48,9 @@ const words = messages({
     title: 'Dispute authorship of this document',
     login: 'Sign in to dispute ownership',
     intro:
-      'If you are the author of this document, add a verification code to its description where it is published. Once slide.community confirms it, the document is registered again as your draft.',
+      'If you are the author of the document below, add a verification code to its description where it is published.',
+    switch:
+      'When slide.community finds the code, it registers the document again as your draft.',
     steps: [
       'Issue a verification code',
       'Add the code to the description of the original document',
@@ -96,6 +100,8 @@ export const authorshipSignInBody = (path: string, lang: Lang) => (
 export type AuthorshipView = Readonly<{
   /** The page's own path; its forms post below it. */
   path: string
+  /** The disputed document's address (F47-AC57); never its title. */
+  source: string
   claim: ClaimState
   /** What the last check came to, when the claimant was just sent back. */
   result: CheckResult | null
@@ -195,7 +201,8 @@ function codeSection(
 }
 
 /**
- * The claimant's dispute page. It never names the document's address or
+ * The claimant's dispute page. It names the document's address, which the
+ * claimant typed or read on its public page, but never the registration's
  * title, which an unpublished registration keeps to its author.
  */
 export function authorshipBody(view: AuthorshipView, lang: Lang) {
@@ -209,6 +216,12 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
       ) : (
         <>
           <p>{t.intro}</p>
+          <p class="authorship-source">
+            <a href={view.source} rel="noopener noreferrer" target="_blank">
+              {view.source}
+            </a>
+          </p>
+          <p>{t.switch}</p>
           <ol class="steps">
             {t.steps.map((step) => (
               <li>{step}</li>

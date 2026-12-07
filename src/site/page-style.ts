@@ -1919,6 +1919,9 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-sm);
     background: var(--secondary);
   }
+  .authorship-source {
+    overflow-wrap: anywhere;
+  }
   .steps {
     list-style: none;
     margin: 0;

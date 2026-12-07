@@ -143,22 +143,24 @@ test('F47-AC51: Given a registration, When anyone opens the dispute page, Then n
           '確認コードを発行する',
           '配布元の資料の説明文に、コードを書き足す',
           '「確かめる」を押す',
-          'slide.community が確認し次第、ご自身の下書きとして登録し直されます。',
+          '次の資料の作者がご自身なら',
+          'slide.community がコードを確認できたら、この資料をご自身の下書きとして登録し直します。',
         ]
       : [
           'Issue verification code',
           'Add the code to the description',
-          'Once slide.community confirms it, the document is registered again as your draft.',
+          'If you are the author of the document below',
+          'When slide.community finds the code, it registers the document again as your draft.',
         ])
       expect(body, lang).toContain(phrase)
     expect(body).toContain(`action="${page}/code"`)
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
     expect(body).not.toContain('Private presentation')
   }
   expect(await disputesOf(id)).toEqual([])
 })
 
-test('F47-AC51, F47-AC52: Given the owner, an unknown registration, a foreign origin or a busy client, When a code is asked for, Then none is issued', async () => {
+test('F47-AC51, F47-AC57: Given the owner, an unknown registration, a foreign origin or a busy client, When a code is asked for, Then none is issued', async () => {
   const { id, page } = await seedRegistration()
   expect((await send(page, author)).status).toBe(404)
   expect((await send(page + '/code', author, 'POST')).status).toBe(404)
@@ -184,7 +186,7 @@ test('F47-AC51, F47-AC52: Given the owner, an unknown registration, a foreign or
   expect(await disputesOf(id)).toEqual([])
 })
 
-test('F47-AC52: Given two claimants, When each issues a code and one issues again, Then each sees only their stable code, when it was issued and the check button, without the private source', async () => {
+test('F47-AC57: Given two claimants, When each issues a code and one issues again, Then each sees only their stable code, when it was issued and the check button, without the private source', async () => {
   const { id, page } = await seedRegistration()
   for (const cookie of [claimant, claimant, other]) {
     const issued = await send(page + '/code', cookie, 'POST')
@@ -208,7 +210,7 @@ test('F47-AC52: Given two claimants, When each issues a code and one issues agai
     expect(body).toContain('説明文')
     expect(body).toContain(`action="${page}/check"`)
     expect(body).toContain('確かめる')
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
     expect(body).not.toContain('Private presentation')
     expect(body).not.toMatch(/(?:alice|bob|carol)@/iu)
   }
@@ -382,7 +384,7 @@ test('F47-AC55: Given a missing code, When the claimant asks the operator, Then 
     )
     for (const phrase of phrases) expect(body, lang).toContain(phrase)
     expect(body).not.toContain(`action="${page}/request"`)
-    expect(body).not.toContain('private.example')
+    expect(body).toContain('https://private.example/talk-')
   }
 })
 
@@ -438,7 +440,7 @@ test('F47-AC51: Given a published external slide, When a reader opens more actio
   )
 })
 
-test('F47-AC52: Given a suspended claimant or a deleted registration, When a code or a check is asked for, Then it is refused', async () => {
+test('F47-AC57: Given a suspended claimant or a deleted registration, When a code or a check is asked for, Then it is refused', async () => {
   const { id, page } = await seedRegistration()
   await send(page + '/code', other, 'POST')
   await db.insert(suspensions).values({

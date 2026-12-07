@@ -1198,7 +1198,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
   }
 })
 
-test('F47-AC4, F47-AC50, F47-AC51, F47-AC52: Given another author registered the same document, When the author submits its URL, Then a warning offers the dispute button, whose page issues a code only when asked', async () => {
+test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the same document, When the author submits its URL, Then a warning offers the dispute button, whose page issues a code only when asked', async () => {
   const original = 'https://speakerdeck.com/example/claimed'
   const first = await server.fetch(
     new Request(TEST_ORIGIN + '/my/slides/register-external', {

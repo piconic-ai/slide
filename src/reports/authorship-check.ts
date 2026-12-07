@@ -54,7 +54,7 @@ export function nextCheckAt(lastCheckedAt: number | null, now: number) {
 export type ClaimState =
   /** No code issued yet: the page shows the steps (F47-AC51). */
   | { kind: 'open' }
-  /** A code to place and check (F47-AC52). */
+  /** A code to place and check (F47-AC57). */
   | { kind: 'issued'; code: string; issuedAt: number }
   /** The claimant asked the operator to check the code (F47-AC55). */
   | { kind: 'requested'; code: string; issuedAt: number }

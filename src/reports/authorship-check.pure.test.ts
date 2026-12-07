@@ -100,7 +100,7 @@ describe('claimStateOf', () => {
     [{ ...row, status: 'accepted' as const }, { kind: 'open' }],
     [{ ...row, issuedAt: null }, { kind: 'open' }],
   ])(
-    'F47-AC51, F47-AC52, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
+    'F47-AC51, F47-AC57, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
     (stored, expected) => {
       expect(claimStateOf(stored)).toEqual(expected)
     },
