@@ -72,6 +72,7 @@ erDiagram
     released_handles
     reports
     signup_pause_events
+    sticky_notes
     suspensions
     upload_files
     decks ||--o{ article_citations : "deck_id"
@@ -500,6 +501,31 @@ erDiagram
     decks ||--o| articles : "deck_id"
     deployments ||--o{ citations : "deployment_id"
     decks ||--o{ related_links : "deck_id"
+```
+
+## 付箋
+
+読者がスライドのページに貼る、本人だけの付箋。スライドの削除や作者の退会では消えない。
+
+表: `sticky_notes`
+
+```mermaid
+erDiagram
+    sticky_notes {
+        TEXT id PK
+        TEXT user_id
+        TEXT target_kind "CHECK"
+        TEXT deck_id "CHECK"
+        TEXT external_url "CHECK"
+        INTEGER page "CHECK"
+        TEXT note
+        TEXT color "CHECK"
+        TEXT slide_title
+        TEXT author_handle
+        TEXT slide_slug "CHECK"
+        INTEGER created_at
+        INTEGER updated_at
+    }
 ```
 
 ## イベント
