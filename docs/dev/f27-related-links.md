@@ -81,7 +81,7 @@ URL のホスト名を、`URL.hostname` のまま出す。国際化ドメイン�
 
 1. 共通: ホスト名の末尾の `.` と、先頭の `www.` を 1 つ除く(scheme・ホスト名の大文字小文字と既定の port は、URL の解析がすでにそろえている)。`#` から後ろを除く。path の末尾の `/` を除き、残らなければ `/` にする。
 2. クエリは、`&` で区切った `name=value` の文字の並びのまま扱う(`%` の形を解かない)。空の部分は除く。名前が追跡用(`utm_` で始まる、または `TRACKING_QUERY` の名前)のもの、サイトの `hrefDroppedQuery`(Luma の `tk`、Medium の `source`)と `comparedWithout`(YouTube の `si`、`feature`、`pp`)を除く。
-3. サイトの規則(`SITE_RULES` の `page`)で、ホストと path を書き換える。connpass はイベントの path のときホストを `connpass.com` に、Luma はホストを `luma.com` にして path を小文字に、YouTube の動画は `youtube.com/watch?v=<ID>` に、ニコニコ動画は `nicovideo.jp/watch/<ID>` に、Vimeo は `vimeo.com/<ID>` と hash の `h` に、Twitch は `twitch.tv` に、Loom の `embed` は `share` にする。
+3. サイトの規則(`SITE_RULES` の `page`)で、ホストと path を書き換える。connpass はイベントの path のときホストを `connpass.com` に、Luma はホストを `luma.com` にして path を小文字に、YouTube の動画は `youtube.com/watch?v=<ID>` に、ニコニコ動画は `nicovideo.jp/watch/<ID>` に、Vimeo は `vimeo.com/<ID>` と hash の `h` に、Twitch は `twitch.tv` に、Loom の `embed` は `share` にする。Speaker Deck の資料(`/<ユーザー>/<資料>`。`/player/…` と `/c/…` を除く)と Docswell の資料(`/s/<ユーザー>/<ID>-<名前>`)は、クエリをすべて除く。
 4. クエリを名前の順に並べる(コードの単位で比べる)。同じ名前の部分は、書いた順を残す。同じ名前の値の順に意味のあるサイトがあるためである。
 
 ### いまある行と、規則を変えるとき
@@ -89,6 +89,7 @@ URL のホスト名を、`URL.hostname` のまま出す。国際化ドメイン�
 足すときは、store(`addLink`)が `normalizedUrlOf` で作って書く。migration 0051 より前からある行は、migration の中で、同じ規則を SQL で書いて、`url` から作る(仕様の「決めたこと」、2026-11-25)。`src/db/related-link-normalized-migration.test.ts` が、仕様の例の組と、ホスト・path・クエリの組み合わせ(およそ 900 の URL)で、SQL と `normalizedUrlOf` の結果が同じであることを確かめる。
 
 - 規則を変えたときは、`url-rules.ts` と同時に、`normalized_url` を作り直す migration を足す(0051 は変えない)。そのテストも、同じ比べ方で書く。
+- Speaker Deck と Docswell の資料のクエリを除く規則(F27-AC91、F27-AC92)は、migration 0085 が、`related_links` の `normalized_url`・`gather_key`、`external_slides` の `normalized_url`、`external_talks` の `normalized_url`・`gather_key` を作り直す。保存した形のホスト名と path が資料のページなら、`?` から後ろを除く。値を書き換えるだけで、列と行は消さない。作り直した形が一意の索引で別の行と重なると、migration 全体が止まる。`src/db/document-query-migration.test.ts` が、SQL と `normalizedUrlOf`・`gatherKeyOf` の結果が同じことと、重なると止まることを確かめる。
 - migration の適用から deploy までの間と、deploy を戻した間に、前の版の Worker が足した行は、`normalized_url` が NULL のままで、比べる相手にならない。次に規則を変える migration が、NULL の行も作る。
 
 ### 整えた URL
