@@ -46,7 +46,7 @@ afterAll(async () => {
 })
 
 test('F48-AC14/15: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ja-JP' })
   try {
     await page.route('**/*', async (route) => {
       const req = route.request()
@@ -99,7 +99,7 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
       const r = await fetch(
         '/api/sticky-notes/external?key=' + encodeURIComponent(key),
       )
-      return r.json()
+      return (await r.json()) as { notes: { note: string; color: string }[] }
     })
     expect(notes.notes).toHaveLength(1)
     expect(notes.notes[0]).toMatchObject({
@@ -111,7 +111,7 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     await page.getByText('Ask about the demo').waitFor()
     const link = page.locator('a[href^="/view/"]').first()
     expect(await link.count()).toBe(1)
-    await page.screenshot({ path: process.env.SHOT ?? '/dev/null' })
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
     // Peel it off from the slide.
     await page.goBack()
     await list.locator('summary').click()
