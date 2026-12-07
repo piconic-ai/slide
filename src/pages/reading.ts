@@ -22,6 +22,11 @@ export const READING_SOURCE = `
   }
   const requestedIn = (hash) => numberOf(hash.slice(1))
 
+  const sectionTotal = (page, visible) => {
+    if (visible.length < 2 || !visible[page - 1]) return null
+    return visible.indexOf(true) === visible.lastIndexOf(true) ? visible.length : null
+  }
+
   // reveal.js: a deck is columns, each holding one slide or a stack of
   // slides one above the other. A page is a slide counted in reading order;
   // "columns" is how many slides each column holds, in order.

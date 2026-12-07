@@ -3,6 +3,7 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  sectionTotal,
   totalOfColumns,
   reportableTotal,
   pageIn,
@@ -16,8 +17,9 @@ const {
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  sectionTotal: (page: number, visible: readonly boolean[]) => number | null
   totalOfColumns: (columns: number[]) => number | null
   reportableTotal: (page: number, count: number | null) => number | null
   suraidoTotal: (page: number, text: string) => number | null
@@ -297,5 +299,20 @@ it.each([
   'Given suraido page 3 and pager %j, When read, Then the total is %s',
   (text, total) => {
     expect(suraidoTotal(3, text)).toBe(total)
+  },
+)
+
+it.each([
+  [1, [true, false, false], 3],
+  [2, [false, true, false], 3],
+  [3, [false, false, true], 3],
+  [3, [true, true, true], null],
+  [3, [false, true, false], null],
+  [1, [true], null],
+  [1, [false, false], null],
+] as const)(
+  'Given page %i and section visibility %j, When counted, Then the total is %s',
+  (page, visible, total) => {
+    expect(sectionTotal(page, visible)).toBe(total)
   },
 )
