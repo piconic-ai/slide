@@ -432,6 +432,14 @@ export const viewerStyle = html`<style>
   .viewer-sticky-notes .sticky-colors {
     display: flex;
     flex-wrap: wrap;
+    gap: 6px;
+  }
+  .viewer-sticky-notes .sticky-editing {
+    margin: 0 0 8px;
+    font-weight: 600;
+  }
+  .viewer-sticky-notes .sticky-editing:empty {
+    display: none;
   }
   .viewer-sticky-notes button,
   .viewer-sticky-notes summary {

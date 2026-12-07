@@ -73,7 +73,9 @@ function navigation(frame: HTMLIFrameElement) {
     pending = { id, timer, origin, source }
     if (onlyIfNeeded) {
       const bounds = frame.getBoundingClientRect()
-      if (bounds.bottom > 0 && bounds.top < window.innerHeight) return true
+      // Only a frame that is wholly on screen needs no scrolling; a sliver
+      // of it showing would leave the reader looking at nothing happening.
+      if (bounds.top >= 0 && bounds.bottom <= window.innerHeight) return true
     }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     frame.scrollIntoView({

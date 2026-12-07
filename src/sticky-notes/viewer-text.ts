@@ -27,6 +27,9 @@ export const stickyText = messages({
     error: '付箋を貼れませんでした。もう一度お試しください。',
     tooLong: 'メモは 1000 文字以内にしてください。',
     forbidden: 'このアカウントでは、付箋を貼れません。',
+    changeForbidden: 'このアカウントでは、付箋を変更できません。',
+    gone: 'この付箋は、すでにはがされています。',
+    editing: (label: string) => label + 'の付箋を編集しています',
   },
   en: {
     list: 'Notes on these slides',
@@ -63,5 +66,8 @@ export const stickyText = messages({
     error: 'Could not stick the note. Please try again.',
     tooLong: 'Keep the memo within 1000 characters.',
     forbidden: 'This account cannot stick notes.',
+    changeForbidden: 'This account cannot change notes.',
+    gone: 'This note was already peeled off.',
+    editing: (label: string) => 'Editing the note: ' + label,
   },
 })

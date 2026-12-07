@@ -36,7 +36,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
     )
   }
-  async function refresh() {
+  async function refresh(quiet = false) {
     const request = ++version
     try {
       const response = await fetch(props.endpoint, {
@@ -51,9 +51,17 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         if (status() === t.loadError) setStatus('')
       }
     } catch {
-      if (request === version) setStatus(t.loadError)
+      if (request === version && !quiet) setStatus(t.loadError)
     }
   }
+  const onSaved = () => void refresh(true)
+  const editingLabel = () => {
+    const note = editing()
+    return note ? t.editing(rowName(note)) : ''
+  }
+  const summary = () => root?.querySelector('summary')?.focus()
+  const rowName = (note: DeckNote) =>
+    note.page === null ? t.noPage : t.page(note.page)
   function edit(note: DeckNote) {
     if (busy()) return
     setEditing(note)
@@ -87,19 +95,26 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         },
       )
       if (response.status === 401) return login()
-      if (!response.ok && (patch || response.status !== 404)) {
-        setStatus(response.status === 403 ? t.forbidden : t.changeError)
+      const gone = response.status === 404
+      if (!response.ok && !gone) {
+        setStatus(response.status === 403 ? t.changeForbidden : t.changeError)
         return
       }
       ++version
       setNotes(
         notes().flatMap((row) =>
-          row.id !== note.id ? [row] : patch ? [{ ...row, ...patch }] : [],
+          row.id !== note.id
+            ? [row]
+            : patch && !gone
+              ? [{ ...row, ...patch }]
+              : [],
         ),
       )
       if (editing()?.id === note.id) setEditing(null)
       if (!patch) setStatus(t.removed)
-      void refresh()
+      else if (gone) setStatus(t.gone)
+      void refresh(true)
+      summary()
     } catch {
       setStatus(t.changeError)
     } finally {
@@ -117,6 +132,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     if (!Object.keys(patch.data).length) {
       setStatus('')
       setEditing(null)
+      summary()
       return
     }
     void change(note, patch.data)
@@ -134,12 +150,12 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const jump = (note: DeckNote) =>
     frameNavigation()?.open(targetPage(note), true)
   onMount(() => {
-    viewer()?.addEventListener('sticky-note-saved', refresh)
+    viewer()?.addEventListener('sticky-note-saved', onSaved)
     void refresh()
   })
   onCleanup(() => {
     ++version
-    viewer()?.removeEventListener('sticky-note-saved', refresh)
+    viewer()?.removeEventListener('sticky-note-saved', onSaved)
     navigation?.dispose()
   })
   return (
@@ -170,22 +186,37 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         <ul>
           {notes().map((note) => (
             <li key={note.id}>
-              <span>{note.page === null ? t.noPage : t.page(note.page)}</span>
+              <span>{rowName(note)}</span>
               <span className="sticky-swatch" data-color={note.color}>
                 {t.colors[note.color]}
               </span>
-              <time>
+              <time datetime={new Date(note.createdAt * 1000).toISOString()}>
                 {new Date(note.createdAt * 1000).toLocaleDateString(props.lang)}
               </time>
               <p>{note.note}</p>
               <div className="sticky-actions">
-                <button type="button" onClick={() => jump(note)}>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  aria-label={t.jump + ' (' + rowName(note) + ')'}
+                  onClick={() => jump(note)}
+                >
                   {t.jump}
                 </button>
-                <button type="button" onClick={() => edit(note)}>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  aria-label={t.edit + ' (' + rowName(note) + ')'}
+                  onClick={() => edit(note)}
+                >
                   {t.edit}
                 </button>
-                <button type="button" onClick={() => change(note)}>
+                <button
+                  type="button"
+                  className="button-danger"
+                  aria-label={t.remove + ' (' + rowName(note) + ')'}
+                  onClick={() => change(note)}
+                >
                   {t.remove}
                 </button>
               </div>
@@ -193,6 +224,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
           ))}
         </ul>
         <form hidden={editing() === null} onSubmit={submit}>
+          <p className="sticky-editing">{editingLabel()}</p>
           <label>
             {t.memo}
             <textarea name="note" rows={4} />
@@ -213,15 +245,17 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             </div>
           </fieldset>
           <div className="sticky-actions">
-            <button type="submit" disabled={busy()}>
+            <button type="submit" className="button-primary" disabled={busy()}>
               {t.save}
             </button>
             <button
               type="button"
+              className="button-secondary"
               disabled={busy()}
               onClick={() => {
                 setEditing(null)
                 setStatus('')
+                summary()
               }}
             >
               {t.cancel}
