@@ -21,6 +21,9 @@ export const createStickyNoteSchema = z.strictObject({
   color: stickyColorSchema.default(DEFAULT_STICKY_COLOR),
   page: z.number().int().min(PAGE_MIN).max(PAGE_MAX).nullable(),
 })
+export const externalStickyNoteSchema = createStickyNoteSchema
+  .omit({ page: true })
+  .extend({ key: z.string().max(2000) })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 
 export const updateStickyNoteSchema = z.union([

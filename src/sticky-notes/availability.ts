@@ -9,6 +9,7 @@ export type Availability =
       title: string
       author: Handle
     }
+  | { kind: 'readable'; path: string; title: string; author: string }
   | { kind: 'gone'; title: string; author: string }
   | { kind: 'hidden' }
 
@@ -49,4 +50,18 @@ export function availability(
     slug: slug.data,
     title: current.title ?? slug.data,
   }
+}
+
+export function externalAvailability(
+  snapshot: { title: string; author: string },
+  current:
+    | { kind: 'readable'; path: string; title: string; author: string }
+    | { kind: 'gone' }
+    | { kind: 'hidden' },
+): Availability {
+  if (current.kind !== 'gone') return current
+  // A takedown blanks the snapshot, so a blank one stays hidden after the
+  // listing is deleted.
+  if (snapshot.title === '' && snapshot.author === '') return { kind: 'hidden' }
+  return { kind: 'gone', ...snapshot }
 }

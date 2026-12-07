@@ -1,4 +1,10 @@
 /** @jsxImportSource hono/jsx */
+import { ViewerStickyNote } from '@/components/ViewerStickyNote'
+import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
+import { stickyLoginHref } from '../sticky-notes/viewer-note'
+import { stickyText } from '../sticky-notes/viewer-text'
+import { loginPrompt } from '../site/login-prompt'
+import { externalNoteKey } from '../sticky-notes/external-key'
 import { deckCover } from '../site/deck-card'
 import { viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
@@ -10,6 +16,7 @@ import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
 type DocumentView = {
+  sticky?: { signedIn: boolean; slide: string }
   description?: string | null
   title: string
   presenter: string
@@ -97,6 +104,44 @@ function documentStage(view: DocumentView, lang: Lang) {
   )
 }
 
+function stickyControls(view: DocumentView, lang: Lang) {
+  if (!view.sticky) return null
+  const { slide, signedIn } = view.sticky
+  if (!signedIn)
+    return (
+      <>
+        <a
+          class="button-secondary sticky-trigger"
+          aria-label={stickyText[lang].label}
+          aria-haspopup="dialog"
+          data-login-prompt="sticky"
+          href={stickyLoginHref(slide)}
+        />
+        {loginPrompt('sticky', slide, lang)}
+      </>
+    )
+  const key = externalNoteKey(view.source, view.title, view.presenter).url
+  const endpoint = '/api/sticky-notes/external'
+  return (
+    <>
+      <ViewerStickyNote
+        __instanceId="ViewerStickyNote_external"
+        lang={lang}
+        slide={slide}
+        endpoint={endpoint}
+        externalKey={key}
+      />
+      <ViewerStickyNotes
+        __instanceId="ViewerStickyNotes_external"
+        lang={lang}
+        slide={slide}
+        endpoint={endpoint + '?key=' + encodeURIComponent(key)}
+        pageless={true}
+      />
+    </>
+  )
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   return (
     <>
@@ -107,8 +152,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <div class="viewer-title">
             <h1>{view.title}</h1>
           </div>
-          {(view.shareUrl || view.editPath) && (
+          {(view.sticky || view.shareUrl || view.editPath) && (
             <div class="viewer-actions">
+              {stickyControls(view, lang)}
               {view.editPath && (
                 <a class="button-secondary" href={view.editPath}>
                   {lang === 'ja' ? '編集する' : 'Edit'}

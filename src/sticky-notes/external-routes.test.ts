@@ -1,0 +1,236 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { hideExternalTalk } from '../operator/store'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
+import { decks, externalSlides, externalTalks, stickyNotes } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  OWNER_ID,
+  TEST_ORIGIN,
+  seedDeck,
+  signIn,
+  testEnv,
+} from '../publication/test-support'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+const db = drizzle(env.DB)
+const source = 'https://slides.example.org/talk'
+const variant = 'http://www.SLIDES.example.org/talk/'
+const view = '/view/slides.example.org/talk'
+const author = '/@writer/slides.example.org/talk'
+let reader: string
+let writer: string
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  writer = await signIn(env, 'writer')
+  reader = await signIn(env, 'reader', { id: '222' })
+  await seedCommunity(env.DB, {
+    id: 1,
+    handle: 'conf',
+    links: ['https://events.openwebconf.org/'],
+  })
+})
+afterAll(() => platform.dispose())
+
+function request(path: string, cookie: string, method = 'GET', body?: unknown) {
+  const headers: Record<string, string> = {}
+  if (cookie) headers.Cookie = cookie
+  if (method !== 'GET') {
+    headers.Origin = TEST_ORIGIN
+    headers['Content-Type'] = 'application/json'
+  }
+  return server.fetch(
+    new Request(new URL(path, TEST_ORIGIN), {
+      method,
+      headers,
+      body: JSON.stringify(body),
+    }),
+    env,
+  )
+}
+const getNotes = (key: string, cookie = reader) =>
+  request('/api/sticky-notes/external?key=' + encodeURIComponent(key), cookie)
+const post = (key: string, extra: object = {}) =>
+  request('/api/sticky-notes/external', reader, 'POST', {
+    key,
+    note: 'reader memo',
+    ...extra,
+  })
+async function listTalk() {
+  const result = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 20,
+    meetingUrl: 'https://events.openwebconf.org/day',
+    url: variant,
+    title: 'Organizer title',
+    presenter: 'Guest speaker',
+    playerUrl: null,
+  })
+  expect(result.kind).toBe('added')
+}
+async function controls(path: string) {
+  const page = await server.fetch(
+    new Request(new URL(path, TEST_ORIGIN), { headers: { Cookie: reader } }),
+    env,
+  )
+  expect(page.status).toBe(200)
+  const html = await page.text()
+  expect(html).toContain('sticky-trigger')
+  expect(html).toContain('viewer-sticky-notes')
+  const guest = await server.fetch(new Request(new URL(path, TEST_ORIGIN)), env)
+  expect(guest.status).toBe(200)
+  expect(await guest.text()).toContain('data-login-prompt="sticky"')
+}
+
+test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
+  await listTalk()
+  await controls(view)
+  await controls('/view/www.SLIDES.example.org/talk/')
+  expect((await post(variant)).status).toBe(201)
+  const lookup = await getNotes(source, '')
+  expect(lookup.status).toBe(401)
+  expect(lookup.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(await lookup.json()).toEqual({ error: 'Sign in as the owner' })
+  expect(await (await getNotes(source, writer)).json()).toEqual({ notes: [] })
+  await seedDeck(env.DB, 'registered')
+  await db.insert(externalSlides).values({
+    deck_id: 'registered',
+    source_url: source,
+    normalized_url: source,
+    title: 'Author title',
+    original_title: 'Author title',
+    published_at: 10,
+    cover_expires_at: Date.now() + 86400000,
+    frame_refusal: 'x-frame-options',
+  })
+  expect((await request(view, reader)).headers.get('Location')).toBe(author)
+  await controls(author)
+  expect((await post(source)).status).toBe(201)
+  for (const key of [source, variant]) {
+    const response = await getNotes(key)
+    expect(response.status).toBe(200)
+    const { notes } = await response.json<{ notes: object[] }>()
+    expect(notes).toHaveLength(2)
+    for (const note of notes) {
+      expect(note).toMatchObject({ kind: 'external', note: 'reader memo' })
+      expect(note).not.toHaveProperty('page')
+    }
+  }
+  const rows = await db.select().from(stickyNotes)
+  expect(rows.map((row) => row.external_url)).toEqual([source, source])
+  const list = async () => (await request('/sticky-notes', reader)).text()
+  const claimedList = await list()
+  expect(claimedList).toContain('href="' + author + '"')
+  expect(claimedList).toContain('<h2>Author title</h2>')
+  expect(claimedList).toContain('@writer')
+  await db
+    .update(decks)
+    .set({ hidden_at: 80 })
+    .where(eq(decks.id, 'registered'))
+  expect((await post(source)).status).toBe(404)
+  const withheld = await list()
+  expect(withheld).not.toContain('Author title')
+  expect(withheld).not.toContain('Organizer title')
+  expect(withheld).toContain('reader memo')
+  expect(await db.select().from(stickyNotes)).toHaveLength(2)
+  // The takedown is lifted, so releasing the registration only makes it gone.
+  await db
+    .update(decks)
+    .set({ hidden_at: null })
+    .where(eq(decks.id, 'registered'))
+  await db.update(externalSlides).set({ released_at: 90 })
+  expect((await request(view, reader)).status).toBe(200)
+  await db.update(externalTalks).set({ hidden_at: 91 })
+  expect((await getNotes(source)).status).toBe(404)
+  expect(await list()).not.toContain('Organizer title')
+  await db.delete(externalTalks)
+  const gone = await list()
+  expect(gone).toContain('読めなくなりました')
+  expect(gone).toContain('reader memo')
+  expect(gone).toMatch(/Organizer title|Author title/u)
+  expect(gone).toContain('/remove')
+  expect(gone).not.toContain('href="' + view + '"')
+  await listTalk()
+  expect(await list()).toContain('href="' + view + '"')
+  const id = rows[0]!.id
+  expect(
+    (await request('/api/sticky-notes/' + id, writer, 'DELETE')).status,
+  ).toBe(404)
+  expect(
+    (
+      await request('/api/sticky-notes/' + id, reader, 'PATCH', {
+        color: 'green',
+      })
+    ).status,
+  ).toBe(200)
+  expect(
+    (await request('/api/sticky-notes/' + id, reader, 'DELETE')).status,
+  ).toBe(204)
+})
+test('F48-AC14 Given an unknown source or invalid memo, when posted, then no note is written', async () => {
+  const before = await db.select().from(stickyNotes)
+  expect((await post('https://absent.example/a')).status).toBe(404)
+  expect((await post(source, { page: null })).status).toBe(400)
+  expect((await post(source, { note: '🌱'.repeat(1001) })).status).toBe(400)
+  expect(await db.select().from(stickyNotes)).toEqual(before)
+})
+
+test('F48-AC28 Given a listing the operator took down, when it is later deleted, then the list still hides its title and presenter', async () => {
+  const other = 'https://slides.example.org/taken-down'
+  const added = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 30,
+    meetingUrl: 'https://events.openwebconf.org/day',
+    url: other,
+    title: 'Secret organizer title',
+    presenter: 'Secret presenter',
+    playerUrl: null,
+  })
+  if (added.kind !== 'added') throw new Error('listing was not added')
+  expect((await post(other, { note: 'taken-down memo' })).status).toBe(201)
+  expect(await hideExternalTalk(env.DB, added.id, 40)).toBe(true)
+  await db.delete(externalTalks).where(eq(externalTalks.id, added.id))
+  const html = await (await request('/sticky-notes', reader)).text()
+  expect(html).not.toContain('Secret organizer title')
+  expect(html).not.toContain('Secret presenter')
+  expect(await hideExternalTalk(env.DB, 999999, 41)).toBe(false)
+})
+test('F48-AC14 Given an oversized key, when posted or read, then it is refused without a write', async () => {
+  const key = 'https://slides.example.org/' + 'a'.repeat(3000)
+  expect((await post(key)).status).toBe(400)
+  expect((await getNotes(key)).status).toBe(404)
+})
+
+test("F48-AC28 Given an operator took down an author's registered slide, when the author releases it, then the list still hides its title and author", async () => {
+  const url = 'https://slides.example.org/registered-taken-down'
+  await seedDeck(env.DB, 'takendown')
+  await db.insert(externalSlides).values({
+    deck_id: 'takendown',
+    source_url: url,
+    normalized_url: url,
+    title: 'Registered secret title',
+    original_title: 'Registered secret title',
+    published_at: 10,
+    cover_expires_at: Date.now() + 86400000,
+    frame_refusal: 'x-frame-options',
+  })
+  expect((await post(url, { note: 'registered memo' })).status).toBe(201)
+  await db
+    .update(decks)
+    .set({ hidden_at: 50, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'takendown'))
+  await db
+    .update(externalSlides)
+    .set({ released_at: 60 })
+    .where(eq(externalSlides.deck_id, 'takendown'))
+  const html = await (await request('/sticky-notes', reader)).text()
+  expect(html).not.toContain('Registered secret title')
+  expect((await getNotes(url)).status).toBe(404)
+})

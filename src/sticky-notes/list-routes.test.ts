@@ -178,7 +178,7 @@ test('F48-AC28: Given unavailable notes, when peeling, then only a same-origin f
   expect(await page()).toContain('付箋はまだありません。')
 })
 
-test('F48-AC10: Given only an external note, when opening the list in English, then the empty page has no filters', async () => {
+test('F48-AC10/AC15: Given only an external note, when opening the list in English, then it is listed with its source and no page', async () => {
   await db.insert(stickyNotes).values({
     id: 'external',
     user_id: OWNER_ID,
@@ -193,9 +193,9 @@ test('F48-AC10: Given only an external note, when opening the list in English, t
   })
   const html = await page('?lang=en')
   expect(html).toContain('<h1>Notes</h1>')
-  expect(html).toContain('You have no notes yet.')
-  expect(html).not.toContain('class="note-filters"')
-  expect(html).not.toContain('External memo')
+  expect(html).not.toContain('You have no notes yet.')
+  expect(html).toContain('External memo')
+  expect(html).toContain('External title')
 })
 
 test('F48-AC28: Given a signed-out request, when posting a peel-off, then it is refused and the note stays', async () => {

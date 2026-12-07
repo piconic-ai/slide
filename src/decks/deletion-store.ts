@@ -20,6 +20,7 @@ import {
   citations,
   contentSessions,
   decks,
+  externalSlides,
   deployments,
   follows,
   communityFollows,
@@ -436,6 +437,23 @@ export async function purgeDeletedDecks(
             .select({ id: decks.id })
             .from(decks)
             .where(and(settled, empty, isNotNull(decks.hidden_at))),
+        ),
+      ),
+    // The same for the notes on an author's registered external slide.
+    db
+      .update(stickyNotes)
+      .set({ slide_title: '', author_handle: '' })
+      .where(
+        and(
+          eq(stickyNotes.target_kind, 'external'),
+          inArray(
+            stickyNotes.external_url,
+            db
+              .select({ url: externalSlides.normalized_url })
+              .from(externalSlides)
+              .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
+              .where(and(settled, empty, isNotNull(decks.hidden_at))),
+          ),
         ),
       ),
     // None is expected after the deletion; a row left here would block the

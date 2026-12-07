@@ -183,6 +183,9 @@ export const ownerViewerPath = (
 
 export const STICKY_RETURN_QUERY = '?sticky=new'
 
+export const stickyReturnPath = (slide: string) =>
+  slide + (slide.includes('?') ? '&sticky=new' : STICKY_RETURN_QUERY)
+
 /** A canonical share destination for a reader returning from a form or sign-in. */
 export function returnToShare(input: unknown): string {
   if (typeof input !== 'string') return '/my/slides'

@@ -4,6 +4,7 @@ import {
   COMMUNITY_MANAGE_PATH,
   newCommunityLanding,
 } from '../communities/new-landing'
+import { externalStickyReturn } from '../share/external-return'
 import { returnToShare } from '../share/path'
 
 /**
@@ -17,6 +18,8 @@ import { returnToShare } from '../share/path'
  * profile, and anything else the list of the author's slides.
  */
 export function landingOf(to: string | undefined, drop?: string): string {
+  const external = to && externalStickyReturn(to)
+  if (external) return external + '#sticky=new'
   if (to === 'top') return stashLanding(drop)
   if (to && /^\/reports\/external\/[1-9]\d{0,15}$/u.test(to)) return to
   if (to && /^\/reports\/authorship\/[a-z0-9-]{1,64}$/u.test(to)) return to

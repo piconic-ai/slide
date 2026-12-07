@@ -1,3 +1,6 @@
+import { externalNoteDocument } from './external-store'
+import { externalAvailability } from './availability'
+import type { ListNote } from './list'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -10,10 +13,7 @@ import {
 import { readyListedVersion } from '../share/listed-source-store'
 import { availability } from './availability'
 
-export async function listStickyNotesOfUser(
-  database: D1Database,
-  userId: string,
-) {
+async function deckNotes(database: D1Database, userId: string) {
   const rows = await drizzle(database)
     .select({
       id: stickyNotes.id,
@@ -58,4 +58,47 @@ export async function listStickyNotesOfUser(
       slide: availability(snapshot, current),
     }),
   )
+}
+
+export async function listStickyNotesOfUser(
+  db: D1Database,
+  userId: string,
+  origin: string,
+): Promise<ListNote[]> {
+  const decks = await deckNotes(db, userId)
+  const external = await drizzle(db)
+    .select()
+    .from(stickyNotes)
+    .where(
+      and(
+        eq(stickyNotes.user_id, userId),
+        eq(stickyNotes.target_kind, 'external'),
+      ),
+    )
+  const documents = new Map<
+    string,
+    Awaited<ReturnType<typeof externalNoteDocument>>
+  >()
+  const notes: ListNote[] = [...decks]
+  for (const row of external) {
+    const url = row.external_url
+    if (!url) continue
+    const current =
+      documents.get(url) ??
+      (await externalNoteDocument(db, url, origin, userId))
+    documents.set(url, current)
+    notes.push({
+      externalUrl: url,
+      id: row.id,
+      note: row.note,
+      page: null,
+      color: row.color,
+      createdAt: row.created_at,
+      slide: externalAvailability(
+        { title: row.slide_title, author: row.author_handle },
+        current,
+      ),
+    })
+  }
+  return notes
 }

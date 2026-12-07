@@ -110,6 +110,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     <meta property="og:url" content="${shareUrl}" />`
   return externalDocumentPage(c, doc, {
     head,
+    sticky: { signedIn: viewer !== null, slide: canonical },
     editPath:
       viewer === doc.owner
         ? '/my/slides/' + encodeURIComponent(doc.slug)
@@ -129,6 +130,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
   view: {
+    sticky?: { signedIn: boolean; slide: string }
     article: Child
     editPath?: string
     disputePath?: string
@@ -151,6 +153,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
     : null
   const body = externalDocumentBody(
     {
+      sticky: view.sticky,
       title: doc.title,
       description: doc.description,
       editPath: view.editPath,

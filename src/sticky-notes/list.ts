@@ -4,13 +4,14 @@ import { isStickyColor, type StickyColor } from './note-rules'
 
 export type ListNote = {
   id: string
-  deckId: string
   page: number | null
   note: string
   color: StickyColor
   createdAt: number
   slide: Availability
-}
+} & ({ deckId: string } | { externalUrl: string })
+const groupKey = (row: ListNote) =>
+  'deckId' in row ? 'deck:' + row.deckId : 'external:' + row.externalUrl
 export const colorFilter = (value: unknown) =>
   isStickyColor(value) ? value : null
 export const listPath = (color: StickyColor | null) =>
@@ -18,7 +19,10 @@ export const listPath = (color: StickyColor | null) =>
 export const notePath = (
   slide: Extract<Availability, { kind: 'readable' }>,
   page: number | null,
-) => sharePath(slide.handle, slide.slug, page ?? undefined)
+) =>
+  'path' in slide
+    ? slide.path
+    : sharePath(slide.handle, slide.slug, page ?? undefined)
 
 export function groupNotes(
   rows: readonly ListNote[],
@@ -27,9 +31,9 @@ export function groupNotes(
   const groups = new Map<string, ListNote[]>()
   for (const row of rows) {
     if (color && row.color !== color) continue
-    const group = groups.get(row.deckId)
+    const group = groups.get(groupKey(row))
     if (group) group.push(row)
-    else groups.set(row.deckId, [row])
+    else groups.set(groupKey(row), [row])
   }
   return Array.from(groups.values(), (notes) => {
     const latest = notes.reduce((a, b) =>
@@ -47,6 +51,6 @@ export function groupNotes(
   }).sort(
     (a, b) =>
       b.latest.createdAt - a.latest.createdAt ||
-      a.latest.deckId.localeCompare(b.latest.deckId),
+      groupKey(a.latest).localeCompare(groupKey(b.latest)),
   )
 }
