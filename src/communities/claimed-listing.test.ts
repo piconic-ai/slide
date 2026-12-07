@@ -3,6 +3,7 @@ import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  INVITED_ID,
   OWNER_ID,
   seedDeck,
   seedPublic,
@@ -21,10 +22,12 @@ const database = env.DB
 const meeting = 'https://meet.example/show'
 const event = 'https://group.connpass.com/event/321/'
 const key = 'https://slides.example/keynote'
-const canonical = '/@alice/slides.example/keynote'
+const canonical = '/@bob/slides.example/keynote'
+let admin = ''
 beforeAll(async () => {
   await applyMigrations(database)
-  await signIn(env, 'alice')
+  admin = await signIn(env, 'alice')
+  await signIn(env, 'bob', { id: INVITED_ID })
   await seedCommunity(database, {
     id: 1,
     handle: 'organizers',
@@ -47,59 +50,83 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab listing one external document, When the author registers, publishes, pauses and deletes it, Then all three follow the same claim', async () => {
+test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab listing one external document, When another author registers, publishes, pauses and deletes it, Then all three show the organizer row with its controls except while the slide is public', async () => {
   const pages = [
     '/link/meet.example/show',
     '/link/connpass.com/event/321',
     '/@organizers',
   ]
-  async function expectRows(state: 'curated' | 'author' | 'absent') {
+  const curated = await database
+    .prepare('SELECT id FROM external_talks WHERE normalized_url=? ORDER BY id')
+    .bind(key)
+    .all<{ id: number }>()
+  const control = (action: string) =>
+    curated.results.map(
+      ({ id }) => `/communities/1/external-talks/${id}/${action}`,
+    )
+  async function expectRows(state: 'curated' | 'author') {
     const carousel = await listNewGatherings(database, null, 12)
     for (const href of pages.slice(0, 2)) {
       const card = carousel.find((item) => item.href === href)
-      if (state === 'absent') expect(card, href).toBeUndefined()
-      else
-        expect(card, href).toMatchObject({
-          slideCount: 1,
-          sampleTitles: [
-            state === 'author' ? 'Author keynote' : 'Curated title',
-          ],
-        })
+      expect(card, href).toMatchObject({
+        slideCount: 1,
+        sampleTitles: [state === 'author' ? 'Author keynote' : 'Curated title'],
+      })
     }
-    for (const path of pages) {
-      const response = await server.fetch(new Request(TEST_ORIGIN + path), env)
-      const html = await response.text()
-      expect(html.includes('Curated title'), path).toBe(state === 'curated')
-      expect(html.includes('Curated speaker'), path).toBe(state === 'curated')
-      expect(html.includes('Author keynote'), path).toBe(state === 'author')
-      expect(html.includes('href="' + canonical + '"'), path).toBe(
-        state === 'author',
-      )
-      if (state === 'author') {
-        expect(html).toContain('class="card-author" href="/@alice"')
-        expect(html).toContain('class="card-author-face"')
-        // The same deck is associated with both meetings by URL and related link.
+    for (const [reader, cookie] of [
+      ['anonymous', undefined],
+      ['admin', admin],
+    ] as const)
+      for (const path of pages) {
+        const response = await server.fetch(
+          new Request(TEST_ORIGIN + path, {
+            headers: cookie ? { Cookie: cookie } : undefined,
+          }),
+          env,
+        )
+        const at = `${reader} ${path}`
+        expect(response.status, at).toBe(200)
+        const html = await response.text()
+        expect(html.includes('Curated title'), at).toBe(state === 'curated')
+        expect(html.includes('Curated speaker'), at).toBe(state === 'curated')
+        expect(html.includes('Author keynote'), at).toBe(state === 'author')
+        expect(html.includes('href="' + canonical + '"'), at).toBe(
+          state === 'author',
+        )
+        // The organizer edits its own row; a replaced row can still be taken off.
         expect(
-          compactCardNames(html).filter((name) => name === 'Author keynote'),
-          path,
-        ).toHaveLength(path === '/@organizers' ? 2 : 1)
+          control('edit').some((path) => html.includes(path)),
+          at,
+        ).toBe(reader === 'admin' && state === 'curated')
+        expect(
+          control('remove').some((path) => html.includes(path)),
+          at,
+        ).toBe(reader === 'admin')
+        if (state === 'author') {
+          expect(html).toContain('class="card-author" href="/@bob"')
+          expect(html).toContain('class="card-author-face"')
+          // The same deck is associated with both meetings by URL and related link.
+          expect(
+            compactCardNames(html).filter((name) => name === 'Author keynote'),
+            at,
+          ).toHaveLength(path === '/@organizers' ? 2 : 1)
+        }
       }
-      if (state !== 'absent') expect(response.status, path).toBe(200)
-    }
   }
   await expectRows('curated')
-  await seedDeck(database, 'claim')
+  await seedDeck(database, 'claim', INVITED_ID)
   await database
     .prepare(
       'INSERT INTO external_slides (deck_id,source_url,normalized_url,title) VALUES (?,?,?,?)',
     )
     .bind('claim', key, key, 'Author keynote')
     .run()
-  await expectRows('absent')
+  await expectRows('curated')
   for (const address of [event, meeting])
     await seedTalkLink(database, {
       deckId: 'claim',
       url: address,
+      owner: INVITED_ID,
       kind: address === event ? 'event' : 'other',
     })
   expect(
@@ -110,7 +137,7 @@ test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab l
       .prepare('UPDATE external_slides SET published_at=? WHERE deck_id=?')
       .bind(value, 'claim')
       .run()
-    await expectRows(value === null ? 'absent' : 'author')
+    await expectRows(value === null ? 'curated' : 'author')
   }
   await database
     .prepare('UPDATE decks SET deleted_at=14 WHERE id=?')
@@ -119,7 +146,7 @@ test('F47-AC20, F47-AC21, F47-AC22: Given a gathering, event and community tab l
   await expectRows('curated')
 })
 
-test('F47-AC20, F47-AC21: Given an attributed listing, When a reader or operator excludes its author or slide, Then neither the card nor the original listing appears', async () => {
+test('F47-AC20: Given an attributed listing, When a reader or operator excludes its author or slide, Then neither the card nor the original listing appears', async () => {
   const address = 'https://meet.example/permissions'
   const source = 'https://slides.example/safe'
   await seedDeck(database, 'permissions')
