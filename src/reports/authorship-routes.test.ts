@@ -204,9 +204,7 @@ test('F47-AC57: Given two claimants, When each issues a code and one issues agai
     const body = await text(await send(page, cookie))
     expect(body).toContain(mine.verification_code)
     expect(body).not.toContain(theirs.verification_code)
-    expect(body).toMatch(
-      /発行した日時: \d{4}年\d{1,2}月\d{1,2}日 \d{1,2}:\d{2}/u,
-    )
+    expect(body).not.toContain('発行した日時')
     expect(body).toContain('説明文')
     expect(body).toContain(`action="${page}/check"`)
     expect(body).toContain('確かめる')

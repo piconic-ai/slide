@@ -52,7 +52,6 @@ export async function readAuthorshipClaim(
       source: externalSlides.source_url,
       code: authorshipDisputes.verification_code,
       status: authorshipDisputes.status,
-      issuedAt: authorshipDisputes.created_at,
       requestedAt: authorshipDisputes.requested_at,
     })
     .from(externalSlides)

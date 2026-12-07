@@ -2,7 +2,6 @@
 import { CopyField } from '@/components/CopyField'
 import { failureMessage } from '../drops/text'
 import { registrationWords } from '../external-slides/notice'
-import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { ClaimState } from './authorship-check'
 import type { CheckResult } from './authorship-paths'
@@ -24,7 +23,6 @@ const words = messages({
     code: '確認コード',
     copy: 'コピー',
     copied: 'コピーしました',
-    issuedAt: (when: string) => `発行した日時: ${when}`,
     place:
       '配布元(Speaker Deck など)で資料の説明文を編集し、このコードを書き足して保存してください。説明文が長いと途中で切られることがあるので、先頭に書き足すと確実です。題名や本文に書いたコードは確かめません。',
     check: '確かめる',
@@ -63,7 +61,6 @@ const words = messages({
     code: 'Verification code',
     copy: 'Copy',
     copied: 'Copied',
-    issuedAt: (when: string) => `Issued: ${when}`,
     place:
       'Edit the description of the document where it is published (such as Speaker Deck), add this code, and save. Long descriptions may be cut, so put the code at the start. Codes in the title or the body are not checked.',
     check: 'Check',
@@ -184,7 +181,6 @@ function codeSection(
         label={t.copy}
         copied={t.copied}
       />
-      <p>{t.issuedAt(dayTimeFormats[lang].format(claim.issuedAt * 1000))}</p>
       <p>{t.place}</p>
       {checkNotices(view, lang)}
       {claim.kind === 'requested' && (

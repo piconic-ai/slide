@@ -82,15 +82,14 @@ describe('claimStateOf', () => {
   const row = {
     code: code,
     status: 'pending' as const,
-    issuedAt: 5,
     requestedAt: null,
   }
   it.each([
-    [{ ...row, code: null, status: null, issuedAt: null }, { kind: 'open' }],
-    [row, { kind: 'issued', code, issuedAt: 5 }],
+    [{ ...row, code: null, status: null }, { kind: 'open' }],
+    [row, { kind: 'issued', code }],
     [
       { ...row, requestedAt: 9 },
-      { kind: 'requested', code, issuedAt: 5 },
+      { kind: 'requested', code },
     ],
     [{ ...row, status: 'rejected' as const }, { kind: 'rejected' }],
     [
@@ -98,7 +97,6 @@ describe('claimStateOf', () => {
       { kind: 'rejected' },
     ],
     [{ ...row, status: 'accepted' as const }, { kind: 'open' }],
-    [{ ...row, issuedAt: null }, { kind: 'open' }],
   ])(
     'F47-AC51, F47-AC57, F47-AC55: Given the stored dispute %j, When its state is read, Then it is %j',
     (stored, expected) => {

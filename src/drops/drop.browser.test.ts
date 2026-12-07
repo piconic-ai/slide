@@ -1243,9 +1243,6 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
       true,
     )
     expect(
-      await page.getByText('発行した日時:', { exact: false }).isVisible(),
-    ).toBe(true)
-    expect(
       await page.getByRole('button', { name: '確かめる' }).isVisible(),
     ).toBe(true)
     expect(await db.$count(authorshipDisputes)).toBe(1)
