@@ -15,6 +15,7 @@ import {
   decks,
   follows,
   mutes,
+  stickyNotes,
   profileLinks,
   profilePictures,
   suspensions,
@@ -193,6 +194,72 @@ describe('the article of one slide', () => {
 })
 
 describe('the information of the account', () => {
+  it('F48-AC25: Given notes from two readers, When one exports, Then only their notes appear in creation order with ties ordered by ID', async () => {
+    const deck = {
+      user_id: OWNER_ID,
+      target_kind: 'deck',
+      deck_id: 'talk',
+      slide_slug: 'talk',
+      author_handle: 'bob',
+      slide_title: 'A talk',
+      page: 3,
+      color: 'green',
+      created_at: 2,
+      updated_at: 9,
+    } as const
+    const url = 'https://example.org/slides'
+    await orm.insert(stickyNotes).values([
+      { ...deck, id: 'b', note: 'second' },
+      { ...deck, id: 'a', note: 'メモ📝\n続き' },
+      { ...deck, id: 'c', page: null, note: 'whole slide', created_at: 3 },
+      {
+        ...deck,
+        id: 'd',
+        target_kind: 'external',
+        deck_id: null,
+        slide_slug: null,
+        external_url: url,
+        page: null,
+        note: 'external',
+        created_at: 1,
+      },
+      { ...deck, id: 'e', user_id: INVITED_ID, note: 'private to Bob' },
+    ])
+    const info = await json('/account/export/account.json')
+    const shared = { url: TEST_ORIGIN + '/@bob/talk', color: 'green' }
+    expect(info.stickyNotes).toEqual([
+      {
+        ...shared,
+        note: 'whole slide',
+        page: null,
+        createdAt: '1970-01-01T00:00:03.000Z',
+      },
+      {
+        ...shared,
+        note: 'メモ📝\n続き',
+        page: 3,
+        createdAt: '1970-01-01T00:00:02.000Z',
+      },
+      {
+        ...shared,
+        note: 'second',
+        page: 3,
+        createdAt: '1970-01-01T00:00:02.000Z',
+      },
+      {
+        ...shared,
+        url,
+        note: 'external',
+        page: null,
+        createdAt: '1970-01-01T00:00:01.000Z',
+      },
+    ])
+  })
+
+  it('F48-AC25: Given a reader without notes, When they export, Then their sticky note list is empty', async () => {
+    expect((await json('/account/export/account.json')).stickyNotes).toEqual([])
+  })
+
   const seedAccount = async () => {
     await signIn(env, 'carol', { id: CAROL, name: 'Carol' })
     await signIn(env, 'dave', { id: DAVE, name: 'Dave' })

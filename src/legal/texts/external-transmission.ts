@@ -13,7 +13,7 @@ export const externalTransmission = {
   form: 'transmission',
   title: '外部への送信',
   description:
-    'プライバシーポリシー第 6 条に基づき、本サービスがプライバシー情報を送る先と、送る情報と目的を示します。送り先が変わったときは、このページを更新します。外部スライドの表紙を表示するとき(回のリンク集、コミュニティのトップページ、作者のページ、リンクのページ)と、外部スライドを簡易ビューアーで表示するときは、ブラウザーが配布元に接続し、読者の IP アドレスが伝わります。表紙の画像を読み込むときは、閲覧中のページの URL をリファラーとして送信しません。',
+    'プライバシーポリシー第 6 条に基づき、本サービスがプライバシー情報を送る先と、送る情報と目的を示します。送り先が変わったときは、このページを更新します。外部スライドの表紙を表示するとき(回のリンク集、コミュニティのトップページ、作者のページ、リンクのページ)と、外部スライドを簡易ビューアーで表示するときは、ブラウザーが配布元に接続し、読者の IP アドレスが伝わります。表紙の画像を読み込むときは、閲覧中のページの URL をリファラーとして送信しません。付箋を貼ると、メモの本文、色、対象のスライド、指定したページを保存します。付箋は貼った本人だけが閲覧でき、本人のデータの書き出しに含まれます。本人が退会すると、その人の付箋を削除します。付箋の内容を外部スライドの配布元などの第三者に送ることはありません。',
   columns: ['送り先', '送る情報', '目的', 'その事業者のポリシー'],
   rows: [
     {
@@ -46,8 +46,12 @@ export const externalTransmission = {
       },
     },
   ],
-  // The Markdown copy has no supplementary provisions, and the page needs a
-  // date to leave the draft state (F34-AC6, F34-AC7). This line carries the
-  // same date as the other two texts; it is not part of the Markdown copy.
-  history: [{ date: '2026年11月27日', summary: '制定' }],
+  // The transmission page keeps its revision history outside the Markdown table.
+  history: [
+    { date: '2026年11月27日', summary: '制定' },
+    {
+      date: '2026年12月8日',
+      summary: '付箋の取り扱いと外部への送信について追記',
+    },
+  ],
 } as const satisfies TransmissionText

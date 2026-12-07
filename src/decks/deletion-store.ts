@@ -25,6 +25,7 @@ import {
   communityFollows,
   invitedEmails,
   mutes,
+  stickyNotes,
   blocks,
   notificationOptOuts,
   notifications,
@@ -196,6 +197,7 @@ export async function markAccountDeleted(
     db
       .delete(notificationOptOuts)
       .where(eq(notificationOptOuts.user_id, ownerUserId)),
+    db.delete(stickyNotes).where(eq(stickyNotes.user_id, ownerUserId)),
     db
       .delete(mutes)
       .where(

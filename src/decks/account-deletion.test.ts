@@ -10,7 +10,7 @@ import {
 import { getPlatformProxy } from 'wrangler'
 import { count, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decks, deployments, invitedEmails } from '../db/schema'
+import { decks, deployments, invitedEmails, stickyNotes } from '../db/schema'
 import { authSession, authUser } from '../db/auth-schema'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
@@ -24,7 +24,11 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { markAccountDeleted, purgeDeletedDecks } from './deletion-store'
+import {
+  markAccountDeleted,
+  markDeckDeleted,
+  purgeDeletedDecks,
+} from './deletion-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -82,6 +86,33 @@ const sessionsOf = async (user: string) =>
       .where(eq(authSession.userId, user))
       .get()
   )?.count
+
+test('F48-AC26: Given two readers with notes on a slide, When the slide is deleted both notes remain, Then withdrawal removes only the departing reader’s note', async () => {
+  const note = {
+    target_kind: 'deck',
+    deck_id: 'talk',
+    slide_slug: 'talk',
+    author_handle: 'alice',
+    slide_title: 'Talk',
+    note: 'memo',
+    color: 'yellow',
+    created_at: 1,
+    updated_at: 1,
+  } as const
+  await orm.insert(stickyNotes).values([
+    { ...note, id: 'a', user_id: OWNER_ID },
+    { ...note, id: 'b', user_id: '1' },
+  ])
+  const remaining = () =>
+    orm.select({ id: stickyNotes.id }).from(stickyNotes).orderBy(stickyNotes.id)
+  await markDeckDeleted(db, { deckId: 'talk', ownerUserId: OWNER_ID, now: 2 })
+  await purgeDeletedDecks(env, 3602, 3600)
+  expect(await orm.select().from(decks).where(eq(decks.id, 'talk'))).toEqual([])
+  expect(await remaining()).toEqual([{ id: 'a' }, { id: 'b' }])
+
+  await markAccountDeleted(db, { ownerUserId: OWNER_ID, now: 3603 })
+  expect(await remaining()).toEqual([{ id: 'b' }])
+})
 
 test("F28-AC34: given an owner with public decks, when the account is deleted, then all of the owner's decks stop and other accounts are untouched", async () => {
   const mine = await publish('talk')

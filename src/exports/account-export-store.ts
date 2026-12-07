@@ -15,6 +15,7 @@ import {
   follows,
   handles,
   mutes,
+  stickyNotes,
   profileLinks,
   profilePictures,
   profiles,
@@ -23,7 +24,11 @@ import { listConnections } from '../mcp/connections-store'
 import { readEmail } from '../profile/store'
 import { handleSchema, type Handle } from '../share/handle'
 import { deckSlugSchema } from '../decks/deck-id'
-import { accountInfo, type AccountSlide } from './account-info'
+import {
+  accountInfo,
+  type AccountSlide,
+  type AccountStickyNote,
+} from './account-info'
 import { listSlideSummaries } from './slide-rows-store'
 
 const communityHandle = and(
@@ -120,6 +125,37 @@ async function readAccountRows(database: D1Database, userId: string) {
   ])
 }
 
+async function readStickyNotes(
+  database: D1Database,
+  userId: string,
+): Promise<AccountStickyNote[]> {
+  const rows = await drizzle(database)
+    .select({
+      kind: stickyNotes.target_kind,
+      handle: stickyNotes.author_handle,
+      slug: stickyNotes.slide_slug,
+      url: stickyNotes.external_url,
+      page: stickyNotes.page,
+      note: stickyNotes.note,
+      color: stickyNotes.color,
+      createdAt: stickyNotes.created_at,
+    })
+    .from(stickyNotes)
+    .where(eq(stickyNotes.user_id, userId))
+    .orderBy(desc(stickyNotes.created_at), asc(stickyNotes.id))
+  return rows.map(({ kind, handle, slug, url, ...fields }) => ({
+    ...fields,
+    target:
+      kind === 'deck'
+        ? {
+            kind,
+            handle: handleSchema.parse(handle),
+            slug: deckSlugSchema.parse(slug),
+          }
+        : { kind, url: z.string().parse(url) },
+  }))
+}
+
 /** The cited slides of each of the person's slides, by the slide's URL name. */
 async function readCites(database: D1Database, userId: string) {
   const rows = await drizzle(database).all(sql`
@@ -202,13 +238,15 @@ export async function readAccountInfo(
     managed,
   ] = await readAccountRows(database, input.userId)
   if (!account) return null
-  const [email, links, connections, summaries, cites] = await Promise.all([
-    readEmail(database, input.userId),
-    readCommunityLinks(database, input.userId),
-    listConnections(database, input.userId, input.now),
-    listSlideSummaries(database, input.userId),
-    readCites(database, input.userId),
-  ])
+  const [email, links, connections, summaries, cites, notes] =
+    await Promise.all([
+      readEmail(database, input.userId),
+      readCommunityLinks(database, input.userId),
+      listConnections(database, input.userId, input.now),
+      listSlideSummaries(database, input.userId),
+      readCites(database, input.userId),
+      readStickyNotes(database, input.userId),
+    ])
   return accountInfo({
     exportedAt: input.now,
     origin: input.origin,
@@ -233,6 +271,7 @@ export async function readAccountInfo(
     followingCommunities,
     muted,
     blocked,
+    stickyNotes: notes,
     managedCommunities: managed.map(({ id, sites, ...community }) => ({
       ...community,
       sites: parseSites(sites),
