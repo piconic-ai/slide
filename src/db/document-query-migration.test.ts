@@ -36,7 +36,7 @@ async function before() {
   return { env: testEnv(platform.env), database, orm: drizzle(database) }
 }
 
-const RULED = /(^|\.)(speakerdeck|docswell)\.com$/u
+const RULED = /(^|\.)(speakerdeck|docswell)\.com\.?$/u
 
 /**
  * The form the Worker before this migration gave: the same function with the

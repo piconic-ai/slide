@@ -90,7 +90,8 @@ URL のホスト名を、`URL.hostname` のまま出す。国際化ドメイン�
 
 - 規則を変えたときは、`url-rules.ts` と同時に、`normalized_url` を作り直す migration を足す(0051 は変えない)。そのテストも、同じ比べ方で書く。
 - Speaker Deck と Docswell の資料のクエリを除く規則(F27-AC91、F27-AC92)は、migration 0085 が、`related_links` の `normalized_url`・`gather_key`、`external_slides` の `normalized_url`、`external_talks` の `normalized_url`・`gather_key` を作り直す。保存した形のホスト名と path が資料のページなら、`?` から後ろを除く。値を書き換えるだけで、列と行は消さない。作り直した形が一意の索引で別の行と重なると、migration 全体が止まる。`src/db/document-query-migration.test.ts` が、SQL と `normalizedUrlOf`・`gatherKeyOf` の結果が同じことと、重なると止まることを確かめる。
-- migration の適用から deploy までの間と、deploy を戻した間に、前の版の Worker が足した行は、`normalized_url` が NULL のままで、比べる相手にならない。次に規則を変える migration が、NULL の行も作る。
+- migration の適用から deploy までの間と、deploy を戻した間に、前の版の Worker が足した行は、`normalized_url` が NULL のままで、比べる相手にならない。次に規則を変える migration が、NULL の行も作る予定だったが、0085(Speaker Deck と Docswell)は `normalized_url` が NULL の行を作らず、そのまま残す。作るには共通の規則をすべて SQL で書き直す必要があり、本番に NULL の行が何行あるかも確かめていない。埋めるときは、NULL の行だけを埋める migration を足す。
+- 0085 の適用から deploy までの間に前の版の Worker が足した Speaker Deck・Docswell の行は、クエリの付いた形のまま残り、同じ資料のほかの行と集まらない。F47 と同じリリースで出すので、この間は短い。
 
 ### 整えた URL
 
