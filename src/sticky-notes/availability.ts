@@ -59,6 +59,9 @@ export function externalAvailability(
     | { kind: 'gone' }
     | { kind: 'hidden' },
 ): Availability {
-  if (current.kind === 'gone') return { kind: 'gone', ...snapshot }
-  return current
+  if (current.kind !== 'gone') return current
+  // A takedown blanks the snapshot, so a blank one stays hidden after the
+  // listing is deleted.
+  if (snapshot.title === '' && snapshot.author === '') return { kind: 'hidden' }
+  return { kind: 'gone', ...snapshot }
 }

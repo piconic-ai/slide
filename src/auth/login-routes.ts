@@ -28,11 +28,8 @@ import {
   signupModeOf,
   type Standing,
 } from './signup-mode'
-import {
-  externalStickyReturn,
-  returnToShare,
-  stickyReturnPath,
-} from '../share/path'
+import { externalStickyReturn } from '../share/external-return'
+import { returnToShare, stickyReturnPath } from '../share/path'
 import { landingOf } from './landing'
 import {
   codePage,
@@ -73,7 +70,7 @@ const carryOf = (fields: Readonly<Record<string, unknown>>): Carry => {
   const to = typeof fields.to === 'string' ? fields.to : undefined
   const drop = typeof fields.drop === 'string' ? fields.drop : undefined
   return {
-    ...(to ? { to: externalStickyReturn(to) ? to : to.slice(0, 300) } : {}),
+    ...(to ? { to: to.slice(0, externalStickyReturn(to) ? 2048 : 300) } : {}),
     ...(drop ? { drop: drop.slice(0, 64) } : {}),
   }
 }
@@ -102,7 +99,8 @@ const waitUntilOf = (c: C) => {
 }
 
 loginRoutes.get('/sticky-notes/new', (c) => {
-  const to = returnToShare(stickyReturnPath(c.req.query('slide') ?? ''))
+  const back = stickyReturnPath(c.req.query('slide') ?? '')
+  const to = externalStickyReturn(back) ? back : returnToShare(back)
   return c.redirect('/login?to=' + encodeURIComponent(to), 303)
 })
 

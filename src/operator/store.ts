@@ -7,6 +7,7 @@ import {
   accounts,
   decks,
   externalTalks,
+  stickyNotes,
   suspensionRowSchema,
   suspensions,
 } from '../db/schema'
@@ -159,11 +160,29 @@ export async function hideExternalTalk(
   talkId: number,
   now: number,
 ) {
-  const row = await drizzle(database)
-    .update(externalTalks)
-    .set({ hidden_at: sql`coalesce(${externalTalks.hidden_at}, ${now})` })
+  const db = drizzle(database)
+  const talk = await db
+    .select({ url: externalTalks.normalized_url })
+    .from(externalTalks)
     .where(eq(externalTalks.id, talkId))
-    .returning({ id: externalTalks.id })
     .get()
-  return row !== undefined
+  if (!talk) return false
+  // Readers' notes keep a snapshot of the title and presenter. Blanking it with
+  // the takedown keeps them hidden even after the listing row is deleted.
+  await db.batch([
+    db
+      .update(externalTalks)
+      .set({ hidden_at: sql`coalesce(${externalTalks.hidden_at}, ${now})` })
+      .where(eq(externalTalks.id, talkId)),
+    db
+      .update(stickyNotes)
+      .set({ slide_title: '', author_handle: '' })
+      .where(
+        and(
+          eq(stickyNotes.target_kind, 'external'),
+          eq(stickyNotes.external_url, talk.url),
+        ),
+      ),
+  ])
+  return true
 }

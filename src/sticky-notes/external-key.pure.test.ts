@@ -3,6 +3,7 @@ import { externalNoteKey } from './external-key'
 import { externalAvailability } from './availability'
 import { groupNotes, type ListNote } from './list'
 import { landingOf } from '../auth/landing'
+import { externalStickyReturn } from '../share/external-return'
 import { returnToShare, stickyReturnPath } from '../share/path'
 
 test('F48-AC14 Given variant source URLs, when taking a snapshot, then F27-equivalent URLs identify one document', () => {
@@ -65,7 +66,7 @@ test('F48-AC14 Given external sign-in destinations, when returning, then the ori
     '/@writer/example.org/a%2Fb?x=%23&sticky=new',
   ]) {
     const marked = stickyReturnPath(path)
-    expect(returnToShare(marked)).toBe(marked)
+    expect(externalStickyReturn(marked)).toBe(path)
     expect(landingOf(marked)).toBe(path + '#sticky=new')
   }
   for (const path of [
@@ -74,6 +75,9 @@ test('F48-AC14 Given external sign-in destinations, when returning, then the ori
     '//evil.org/view/example.org',
     '/view/example.org/a#x',
     '/view/evil.org\\x',
-  ])
+  ]) {
+    expect(externalStickyReturn(stickyReturnPath(path))).toBeNull()
+    expect(landingOf(stickyReturnPath(path))).toBe('/my/slides')
     expect(returnToShare(stickyReturnPath(path))).toBe('/my/slides')
+  }
 })

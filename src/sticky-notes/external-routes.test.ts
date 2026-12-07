@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { hideExternalTalk } from '../operator/store'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity } from '../communities/test-communities'
 import { decks, externalSlides, externalTalks, stickyNotes } from '../db/schema'
@@ -173,4 +174,31 @@ test('F48-AC14 Given an unknown source or invalid memo, when posted, then no not
   expect((await post(source, { page: null })).status).toBe(400)
   expect((await post(source, { note: '🌱'.repeat(1001) })).status).toBe(400)
   expect(await db.select().from(stickyNotes)).toEqual(before)
+})
+
+test('F48-AC28 Given a listing the operator took down, when it is later deleted, then the list still hides its title and presenter', async () => {
+  const other = 'https://slides.example.org/taken-down'
+  const added = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 30,
+    meetingUrl: 'https://events.openwebconf.org/day',
+    url: other,
+    title: 'Secret organizer title',
+    presenter: 'Secret presenter',
+    playerUrl: null,
+  })
+  if (added.kind !== 'added') throw new Error('listing was not added')
+  expect((await post(other, { note: 'taken-down memo' })).status).toBe(201)
+  expect(await hideExternalTalk(env.DB, added.id, 40)).toBe(true)
+  await db.delete(externalTalks).where(eq(externalTalks.id, added.id))
+  const html = await (await request('/sticky-notes', reader)).text()
+  expect(html).not.toContain('Secret organizer title')
+  expect(html).not.toContain('Secret presenter')
+  expect(await hideExternalTalk(env.DB, 999999, 41)).toBe(false)
+})
+test('F48-AC14 Given an oversized key, when posted or read, then it is refused without a write', async () => {
+  const key = 'https://slides.example.org/' + 'a'.repeat(3000)
+  expect((await post(key)).status).toBe(400)
+  expect((await getNotes(key)).status).toBe(404)
 })

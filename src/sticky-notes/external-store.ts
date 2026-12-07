@@ -15,7 +15,7 @@ export async function externalNoteDocument(
   origin: string,
   viewer: string,
 ) {
-  const source = externalHttpUrl(input)
+  const source = input.length > 2000 ? null : externalHttpUrl(input)
   if (!source) return { kind: 'gone' } as const
   const key = normalizedUrlOf(source)
   const claim = await readClaimedDocument(db, source, key)

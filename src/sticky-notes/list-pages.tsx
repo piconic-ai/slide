@@ -109,7 +109,7 @@ export function listBody(
               <h2>
                 {latest.slide.kind === 'hidden' ? t.gone : latest.slide.title}
               </h2>
-              {latest.slide.kind !== 'hidden' && (
+              {latest.slide.kind !== 'hidden' && latest.slide.author !== '' && (
                 <p>
                   {'deckId' in latest ? '@' : ''}
                   {latest.slide.author}

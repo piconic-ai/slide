@@ -23,7 +23,7 @@ export const createStickyNoteSchema = z.strictObject({
 })
 export const externalStickyNoteSchema = createStickyNoteSchema
   .omit({ page: true })
-  .extend({ key: z.string() })
+  .extend({ key: z.string().max(2000) })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 
 export const updateStickyNoteSchema = z.union([

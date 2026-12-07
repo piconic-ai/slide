@@ -4,7 +4,8 @@ import {
   COMMUNITY_MANAGE_PATH,
   newCommunityLanding,
 } from '../communities/new-landing'
-import { externalStickyReturn, returnToShare } from '../share/path'
+import { externalStickyReturn } from '../share/external-return'
+import { returnToShare } from '../share/path'
 
 /**
  * Where a sign-in lands. `top` is the top page, where a file picked before
