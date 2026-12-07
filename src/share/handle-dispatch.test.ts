@@ -180,7 +180,7 @@ test('Given a handle nobody ever held, When it is opened, Then it is the unavail
   expect((await get('/@nobody')).status).toBe(404)
 })
 
-test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC14, F47-AC15: Given a registered document, When its publication changes, Then both reader addresses follow that state', async () => {
+test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC15, F47-AC46: Given a registered document, When its publication changes, Then both reader addresses follow that state', async () => {
   const cookie = await signIn(env, 'alice')
   const act = (action: string, revision: number) =>
     server.fetch(
@@ -294,7 +294,7 @@ test.each([
   ['hidden', 404],
   ['suspended', 404],
 ] as const)(
-  'F47-AC13, F47-AC14: Given a %s external slide, When anonymous, owner and blocked readers open both addresses, Then its publication controls access',
+  'F47-AC13, F47-AC46, F47-AC47: Given a %s external slide no community lists, When anonymous, owner and blocked readers open both addresses, Then its publication controls access',
   async (state, expected) => {
     const key = 'https://docswell.com/s/test/ABC123-slide'
     const owner = await signIn(env, 'alice')
@@ -356,6 +356,44 @@ test.each([
         )
         expect(response.status).toBe(status)
       }
+    }
+  },
+)
+
+test.each(['draft', 'stopped'] as const)(
+  'F47-AC46: Given a %s external slide and an unpublished uploaded slide, When someone other than the author opens their addresses, Then both get the same response',
+  async (state) => {
+    const reader = await signIn(env, 'bob', { id: 'reader-id' })
+    const key = 'https://docswell.com/s/test/ABC123-closed'
+    await seedDeck(database, 'closed-doc', OWNER_ID, 'closed-doc')
+    await database
+      .prepare(
+        'INSERT INTO external_slides (deck_id,source_url,normalized_url,title,published_at) VALUES (?,?,?,?,NULL)',
+      )
+      .bind('closed-doc', key, key, 'Closed slide')
+      .run()
+    await seedDeck(database, 'closed-upload', OWNER_ID, 'closed-upload')
+    if (state === 'stopped')
+      await database
+        .prepare('UPDATE decks SET first_published_at=5 WHERE id IN (?,?)')
+        .bind('closed-doc', 'closed-upload')
+        .run()
+    for (const cookie of ['', reader]) {
+      const open = (path: string) =>
+        server.fetch(
+          new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+          env,
+        )
+      const external = await open('/@alice/' + key.slice(8))
+      const uploaded = await open('/@alice/closed-upload')
+      expect(external.status).toBe(404)
+      expect(external.status).toBe(uploaded.status)
+      const body = await external.text()
+      // Only the language switch names the address that was opened.
+      expect(body.replaceAll(key.slice(8), 'closed-upload')).toBe(
+        await uploaded.text(),
+      )
+      expect(body).not.toContain('Closed slide')
     }
   },
 )

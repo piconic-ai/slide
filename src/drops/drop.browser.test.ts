@@ -1237,7 +1237,7 @@ test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same docu
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC14, F47-AC23, F47-AC35, F47-AC36: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC23, F47-AC35, F47-AC36, F47-AC46: Given a Docswell URL, When the author registers, publishes and stops it, Then an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
