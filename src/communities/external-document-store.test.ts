@@ -166,7 +166,7 @@ test('F46-AC44: a full source URL redirects to the canonical viewer', async () =
   }
 })
 
-test('F47-AC13, F47-AC14: Given a community already lists a source, When its author registers, publishes, stops and deletes it, Then the old viewer follows the claim until deletion', async () => {
+test('F47-AC13, F47-AC47: Given a community already lists a source, When its author registers, publishes, stops and deletes it, Then the old viewer shows the listing except while the slide is public', async () => {
   const url = 'https://docswell.com/s/person/XYZ123-claimed'
   const key = normalizedUrlOf(url)
   await addExternalTalk(env.DB, {
@@ -176,19 +176,30 @@ test('F47-AC13, F47-AC14: Given a community already lists a source, When its aut
     meetingUrl: 'https://events.openwebconf.org/claimed',
     url,
     title: 'Community listing',
-    presenter: '',
+    presenter: 'Organizer credit',
     playerUrl: null,
   })
   const open = () =>
     server.fetch(new Request(TEST_ORIGIN + externalDocumentPath(url)), env)
-  expect((await open()).status).toBe(200)
+  async function expectListing() {
+    const response = await open()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Location')).toBeNull()
+    const html = await response.text()
+    expect(html).toContain('<h1>Community listing</h1>')
+    expect(html).toContain('Organizer credit')
+    expect(html).not.toContain('Author title')
+    expect(html).not.toContain('Author description')
+    expect(html).not.toContain('/@alice/docswell.com')
+  }
+  await expectListing()
   await seedDeck(env.DB, 'claimed-listing')
   await env.DB.prepare(
-    'INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (?, ?, ?, ?)',
+    "INSERT INTO external_slides (deck_id, source_url, normalized_url, title, original_description) VALUES (?, ?, ?, ?, 'Author description')",
   )
     .bind('claimed-listing', url, key, 'Author title')
     .run()
-  expect((await open()).status).toBe(404)
+  await expectListing()
   await env.DB.prepare(
     'UPDATE external_slides SET published_at=100 WHERE deck_id=?',
   )
@@ -200,9 +211,25 @@ test('F47-AC13, F47-AC14: Given a community already lists a source, When its aut
   )
     .bind('claimed-listing')
     .run()
-  expect((await open()).status).toBe(404)
+  await expectListing()
   await env.DB.prepare('UPDATE decks SET deleted_at=120 WHERE id=?')
     .bind('claimed-listing')
     .run()
-  expect(await (await open()).text()).toContain('<h1>Community listing</h1>')
+  await expectListing()
+})
+
+test('F47-AC47: Given a draft registration no community lists, When a reader opens its viewer, Then it does not open', async () => {
+  const url = 'https://docswell.com/s/person/XYZ123-unlisted'
+  await seedDeck(env.DB, 'unlisted-claim')
+  await env.DB.prepare(
+    'INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (?, ?, ?, ?)',
+  )
+    .bind('unlisted-claim', url, normalizedUrlOf(url), 'Unlisted title')
+    .run()
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + externalDocumentPath(url)),
+    env,
+  )
+  expect(response.status).toBe(404)
+  expect(await response.text()).not.toContain('Unlisted title')
 })

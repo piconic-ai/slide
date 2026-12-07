@@ -2,13 +2,14 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { accounts, decks, externalSlides } from '../db/schema'
 import { notHidden } from '../publication/takedown-store'
+import { claimOutcome } from './claim'
 
 function documentQuery(database: D1Database) {
-  const visible = and(
+  const published = and(
     isNotNull(externalSlides.published_at),
     isNull(decks.paused_at),
-    notHidden,
   )
+  const visible = and(published, notHidden)
   return drizzle(database)
     .select({
       id: decks.id,
@@ -25,6 +26,7 @@ function documentQuery(database: D1Database) {
       refusal: externalSlides.frame_refusal,
       coverImage: externalSlides.cover_image_url,
       coverExpires: externalSlides.cover_expires_at,
+      published: sql<number>`${published}`,
       visible: sql<number>`${visible}`,
     })
     .from(externalSlides)
@@ -32,7 +34,10 @@ function documentQuery(database: D1Database) {
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
 }
 
-/** Keep a hidden claim distinguishable from absence so /view cannot fall back to a listing. */
+/**
+ * Keep a withheld claim distinguishable from absence so /view cannot fall back
+ * to a listing; a draft or paused one lets it (F47-AC47).
+ */
 export async function readClaimedDocument(
   database: D1Database,
   exact: string,
@@ -51,8 +56,13 @@ export async function readClaimedDocument(
     .orderBy(desc(eq(externalSlides.normalized_url, exact)))
     .limit(1)
     .get()
-  if (!row) return { kind: 'missing' } as const
-  if (!row.visible || row.slug === null) return { kind: 'unavailable' } as const
+  const outcome = claimOutcome(
+    row ? { published: !!row.published, listable: !!row.visible } : null,
+  )
+  if (outcome === 'organizer')
+    return { kind: row ? 'draft' : 'missing' } as const
+  if (outcome === 'withheld' || row?.slug == null)
+    return { kind: 'unavailable' } as const
   return { kind: 'public', document: { ...row, slug: row.slug } } as const
 }
 

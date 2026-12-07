@@ -77,17 +77,26 @@ export const communityTalkKey = sql<string>`coalesce(${lumaEventAliases.event_ke
 const sourceClaim = sql`${externalSlides.normalized_url} = ${externalTalks.normalized_url}
   AND ${externalSlides.released_at} IS NULL`
 
+// Only a published claim stands in for the organizer's row (F47-AC20). Pausing
+// clears published_at, so a draft and a paused claim leave the row as entered
+// (F47-AC45); deletion releases the claim (F47-AC22). Mirrors `claimOutcome`.
+const publicClaim = sql`${sourceClaim} AND ${externalSlides.published_at} IS NOT NULL
+  AND ${decks.paused_at} IS NULL AND ${decks.deleted_at} IS NULL`
+
+const publicClaimDeck = (column: SQL) =>
+  sql`(SELECT ${column} FROM ${externalSlides} JOIN ${decks} ON ${decks.id} = ${externalSlides.deck_id}
+   WHERE ${publicClaim})`
+
 export const listedDeckId = sql<
   string | null
->`coalesce(${externalTalks.linked_deck_id},
-  (SELECT ${externalSlides.deck_id} FROM ${externalSlides} WHERE ${sourceClaim}))`
+>`coalesce(${externalTalks.linked_deck_id}, ${publicClaimDeck(sql`${externalSlides.deck_id}`)})`
 
 /** A meeting card in the home carousel names the same material as its destination. */
 export const listedTalkTitle = sql<string>`coalesce(
-  (SELECT ${externalSlides.title} FROM ${externalSlides}
-   WHERE ${sourceClaim} AND ${externalTalks.linked_deck_id} IS NULL), ${externalTalks.title})`
+  CASE WHEN ${externalTalks.linked_deck_id} IS NULL THEN ${publicClaimDeck(sql`${externalSlides.title}`)} END,
+  ${externalTalks.title})`
 
-/** An active claim hides the organizer's row even when the author cannot be listed. */
+/** A published claim the viewer may not see hides the organizer's row with it. */
 export const listedStoredTalk = (
   key: SQL<string>,
   viewer: string | null = null,
@@ -96,8 +105,6 @@ export const listedStoredTalk = (
     visibleStoredTalk(key, viewer),
     sql`(${externalTalks.linked_deck_id} IS NOT NULL OR NOT EXISTS (
     SELECT 1 FROM ${externalSlides} JOIN ${decks} ON ${decks.id} = ${externalSlides.deck_id}
-    WHERE ${sourceClaim} AND NOT (
-      ${externalSlides.published_at} IS NOT NULL AND ${decks.paused_at} IS NULL
-      AND ${decks.deleted_at} IS NULL AND ${and(notHidden, notMutedBy(viewer), notBlockedBy(viewer))}
-    )))`,
+    WHERE ${publicClaim}
+      AND NOT ${and(notHidden, notMutedBy(viewer), notBlockedBy(viewer))}))`,
   )
