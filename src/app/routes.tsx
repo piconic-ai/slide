@@ -28,6 +28,7 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
+import { stickyNoteRoutes } from '../sticky-notes/routes'
 import { viewerListsRoutes } from '../share/viewer-lists-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
@@ -92,6 +93,11 @@ import {
 import { CRON_TASKS, runScheduled } from './cron-routes'
 
 export const app = new Hono<{ Bindings: Env }>()
+// Include responses that maintenance or rate limiting returns before the API.
+app.use('/api/sticky-notes/*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'private, no-store')
+})
 app.use(
   carrySessionRenewal,
   siteHeaders,
@@ -179,6 +185,7 @@ app.route('/blocks', blockForms)
 app.route('/follows', followForms)
 app.route('/notifications', notificationRoutes)
 app.route('/api/viewer-lists', viewerListsRoutes)
+app.route('/api/sticky-notes', stickyNoteRoutes)
 app.route('/api/slides', deckApi)
 app.route('/api/slides', deckUploadsApi)
 app.route('/api/slides', publicationApi)

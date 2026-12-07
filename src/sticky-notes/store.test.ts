@@ -132,14 +132,12 @@ test('Given a note, when its owner removes it twice, then only the first removal
 })
 
 test('Given a note on a deck, when the deck is deleted, then the note retains its page and snapshot', async () => {
-  await db
-    .insert(decks)
-    .values({
-      id: deck.deckId,
-      owner_user_id: 'bob',
-      slug: deck.slug,
-      created_at: 1,
-    })
+  await db.insert(decks).values({
+    id: deck.deckId,
+    owner_user_id: 'bob',
+    slug: deck.slug,
+    created_at: 1,
+  })
   const original = await createStickyNote(database, creation)
   await db.delete(decks).where(eq(decks.id, deck.deckId))
   expect(await listStickyNotesOfDeck(database, listing)).toStrictEqual([
