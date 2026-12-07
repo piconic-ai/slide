@@ -3,7 +3,7 @@ import { trackViewerPage } from './viewer-page-location-client'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function view(earlyPage?: string) {
+function view(earlyPage?: string, earlyTotal?: string) {
   const window = new EventTarget()
   const origin = 'https://version.example'
   const share = '/@owner/talk'
@@ -17,7 +17,7 @@ function view(earlyPage?: string) {
   vi.stubGlobal('location', location)
   vi.stubGlobal('history', history)
   const frame = {
-    dataset: { share, earlyPage },
+    dataset: { share, earlyPage, earlyTotal },
     src: origin + '/',
     isConnected: true,
     contentWindow: { postMessage: vi.fn() },
@@ -35,7 +35,7 @@ function view(earlyPage?: string) {
   const languageLink = { hreflang: 'ja', href: '' }
   const viewer = Object.assign(new EventTarget(), {
     ownerDocument: { querySelectorAll: () => [languageLink] },
-    dataset: { currentSlide: '' },
+    dataset: { currentSlide: '' } as DOMStringMap,
     querySelectorAll: () => [link, muted],
   })
   const stop = trackViewerPage(
@@ -124,4 +124,24 @@ test('Given a frame without a share address, it installs no reporting session', 
   expect(
     trackViewerPage({} as HTMLElement, { dataset: {} } as HTMLIFrameElement),
   ).toBeUndefined()
+})
+
+test('Given an early total, When only the total changes, Then listeners see both values together', () => {
+  const v = view('3', '3')
+  expect(v.frame.dataset.earlyTotal).toBeUndefined()
+  expect(v.viewer.dataset.slideTotal).toBe('3')
+  const state = vi.fn(() => [
+    v.viewer.dataset.currentSlide,
+    v.viewer.dataset.slideTotal,
+  ])
+  v.viewer.addEventListener('viewer-page-changed', state)
+  for (const total of [5, 5, 2, 0, '3', 3.5, 10000, undefined, 9999]) {
+    v.report(3, { data: { type: 'slide:page', page: 3, total } })
+  }
+  expect(state.mock.results.map((result) => result.value)).toEqual([
+    [v.share + '/3', '5'],
+    [v.share + '/3', undefined],
+    [v.share + '/3', '9999'],
+  ])
+  expect(v.history.replaceState).toHaveBeenCalledOnce()
 })

@@ -16,9 +16,22 @@ export function trackViewerPage(viewer: HTMLElement, frame: HTMLIFrameElement) {
   if (!deck) return
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   let away = false
-  const show = (page: number) => {
+  const show = (page: number, count: unknown) => {
     const path = page === 1 ? deck : deck + '/' + page
-    if (viewer.dataset.currentSlide === path) return
+    const total =
+      typeof count === 'number' &&
+      Number.isInteger(count) &&
+      count >= page &&
+      count <= MAX_PAGE
+        ? String(count)
+        : undefined
+    const totalChanged = viewer.dataset.slideTotal !== total
+    if (total === undefined) delete viewer.dataset.slideTotal
+    else viewer.dataset.slideTotal = total
+    if (viewer.dataset.currentSlide === path) {
+      if (totalChanged) viewer.dispatchEvent(new Event('viewer-page-changed'))
+      return
+    }
     viewer.dataset.currentSlide = path
     for (const link of viewer.querySelectorAll<HTMLAnchorElement>(
       'a[data-slide-return]',
@@ -56,7 +69,7 @@ export function trackViewerPage(viewer: HTMLElement, frame: HTMLIFrameElement) {
       page > MAX_PAGE
     )
       return
-    show(page)
+    show(page, event.data.total)
   }
   const ask = () =>
     frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
@@ -82,7 +95,9 @@ export function trackViewerPage(viewer: HTMLElement, frame: HTMLIFrameElement) {
   frame.dataset.viewerPageListening = ''
   const early = parsePage(frame.dataset.earlyPage ?? '')
   delete frame.dataset.earlyPage
-  if (early !== null) show(early)
+  const total = parsePage(frame.dataset.earlyTotal ?? '')
+  delete frame.dataset.earlyTotal
+  if (early !== null) show(early, total)
   ask()
   return () => listeners.abort()
 }
