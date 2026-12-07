@@ -5,8 +5,8 @@ const limitsSchema = z
   .strictObject({
     /** How many days after registering a person counts as new (D-130, F42-AC21). */
     days: positive.default(7),
-    /** New slides a new person may put up in the last 24 hours (D-130; the number is provisional). */
-    perDay: positive.default(3),
+    /** New slides a new person may put up in the last 24 hours (F42-AC31; widened from 3 to 30 on 2026-12-07). */
+    perDay: positive.default(30),
   })
   .readonly()
 
@@ -40,7 +40,7 @@ const WINDOW_SECONDS = DAY
 
 /**
  * What "a day" is, for counting the new slides a new person may put up
- * (F42-AC17, F42-AC18): the last 24 hours, `(since, until]`. The client
+ * (F42-AC31, F42-AC32): the last 24 hours, `(since, until]`. The client
  * decided this on 2026-11-26 (D-130): it has no cut-off to cross, so 6 slides
  * cannot be put up around midnight, and the definition is this one value.
  * A slide made at exactly `since` has left the window, which is when
@@ -80,9 +80,9 @@ export type PlacementDecision =
 
 /**
  * Whether a new slide may be put up now, given when each new slide of the
- * person was made (F42-AC17, F42-AC18). `placedAt` is the store's reading
+ * person was made (F42-AC31, F42-AC32). `placedAt` is the store's reading
  * (`countedNewSlides`): a new version of a slide is not one of them
- * (F42-AC19), a slide whose first upload never finished is not (F42-AC30),
+ * (F42-AC19), a slide whose first upload never finished is not (F42-AC33),
  * a deleted slide that had a version is. Times outside the window are not
  * counted.
  *

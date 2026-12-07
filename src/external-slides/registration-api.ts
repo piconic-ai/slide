@@ -5,10 +5,14 @@ import {
 import { saveRegisteredPageText } from './cover-store'
 import { parseUploadLimits } from '../uploads/limits'
 import {
+  decidePlacement,
   parseNewAuthorLimits,
   placementCapOf,
 } from '../uploads/new-author-limits'
-import { readRegisteredAt } from '../uploads/new-author-store'
+import {
+  readNewSlideTimes,
+  readRegisteredAt,
+} from '../uploads/new-author-store'
 import { parseRegistration } from './registration'
 import { recordFrameRefusal, registerExternalSlide } from './registration-store'
 
@@ -18,16 +22,28 @@ export async function registerSource(env: Env, owner: string, url: string) {
   if (!source.ok) return { kind: source.reason } as const
   const now = Math.floor(Date.now() / 1000)
   const registered = await readRegisteredAt(env.DB, owner)
+  const cap = placementCapOf(
+    now,
+    registered,
+    parseNewAuthorLimits(env.NEW_AUTHOR_LIMITS),
+  )
   const result = await registerExternalSlide(env.DB, source.value, {
     owner,
     now,
     startsPerDay: parseUploadLimits(env.UPLOAD_LIMITS).startsPerDay,
-    cap: placementCapOf(
-      now,
-      registered,
-      parseNewAuthorLimits(env.NEW_AUTHOR_LIMITS),
-    ),
+    cap,
   })
+  if (result.kind === 'new_author_limit') {
+    // The same time an upload refused at this moment names (F42-AC32).
+    const decision = decidePlacement(
+      cap,
+      cap === null ? [] : await readNewSlideTimes(env.DB, owner, cap),
+    )
+    return {
+      kind: 'new_author_limit',
+      availableAt: decision.kind === 'refused' ? decision.availableAt : null,
+    } as const
+  }
   if (result.kind !== 'created') return result
   // Both reads of the page run together, so registering waits for the slower one only.
   const [frameRefusal, page] = await Promise.all([

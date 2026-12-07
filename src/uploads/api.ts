@@ -677,7 +677,7 @@ async function startedDeck(
 }
 /**
  * A new slide of a newly registered person is held to the limit on how many
- * they may make in the last 24 hours (F42-AC17 to AC21, D-130). It is checked
+ * they may make in the last 24 hours (F42-AC19 to AC21, F42-AC31, D-130). It is checked
  * here, at the one place every entry (the browser, a drop, an agent) starts a
  * new slide (F42-AC20), and never for a new version of a slide (F42-AC19). A
  * start that resumes an attempt made before is not a new slide and does not
@@ -720,7 +720,7 @@ async function refuseOverCap(
  * counting as of now. The insert counts every slide the person has, also the
  * ones that starts at once made after this one began, which a window ending
  * at this start's own time would leave out, and a start would then be
- * answered busy over and over while the limit is in fact reached (F42-AC17).
+ * answered busy over and over while the limit is in fact reached (F42-AC31).
  */
 function refuseOverCapNow(c: UploadScope, owner: string, cap: PlacementCap) {
   const at = now()

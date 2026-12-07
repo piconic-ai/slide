@@ -107,24 +107,24 @@
 
 ## 新しい登録者の置く量
 
-登録から 7 日のあいだは、1 日(直近 24 時間)に新しく置けるスライドを 3 本までにする(D-130、F42-AC19〜AC22)。2026-12-07 に、30 本に広げると決めた(F42-AC31〜F42-AC33。未実装、#1057)。「1 日」は直近 24 時間(ローリングの窓)である(2026-11-26、依頼者の判断。[決めたこと](#決めたこと))。
+登録から 7 日のあいだは、1 日(直近 24 時間)に新しく置けるスライドを 30 本までにする(D-130、F42-AC19〜AC22、F42-AC31〜F42-AC33)。はじめは 3 本で、2026-12-07 に 30 本へ広げた(#1057)。外部のスライドの登録もこの本数に数えるので、3 本では、登録したばかりの人が過去の発表をまとめて取り込めなかった。「1 日」は直近 24 時間(ローリングの窓)である(2026-11-26、依頼者の判断。[決めたこと](#決めたこと))。
 
 | 設定 | 既定 | 意味 |
 | --- | --- | --- |
 | `NEW_AUTHOR_LIMITS.days` | 7(仮) | 登録(アカウントを作った時刻。`accounts.created_at`)から何日間を「新しい人」とするか。7 日ちょうどで外れる(F42-AC21) |
-| `NEW_AUTHOR_LIMITS.perDay` | 3(仮。F42-AC31 で 30 に変える、#1057) | 直近 24 時間に新しく置ける本数(F42-AC22) |
+| `NEW_AUTHOR_LIMITS.perDay` | 30(F42-AC31。2026-12-07 に 3 から広げた) | 直近 24 時間に新しく置ける本数(F42-AC22)。本番で値を入れていると、既定は効かない |
 
 窓の長さ(24 時間)は設定の値にしない。決めたことであり、`placementWindowOf`(`src/uploads/new-author-limits.ts`。純粋)が窓を返す唯一の場所である。ヘルプの記事(`slides/daily-limit`)の「24」も、この関数の値から差し込む(`helpNumbers().newAuthorWindowHours`)。
 
 - **どこにかかるか**(F42-AC20): 新しいスライドを始めるときの `startUpload`(`src/uploads/api.ts`)と、外部のスライドの登録(`src/external-slides/registration-store.ts`)。数え方は同じ `countedNewSlides` を使う。ブラウザの画面、ドロップ、AI エージェント(`save(slide, create: true)` など)は、どれもここを通る。断ったときはスライドも版も作らない。
-- **数えるもの**(F42-AC19、F42-AC33): その人の `decks` の行のうち、作られた時刻が窓 `(now - 86400, now]` の中で、かつ次のどちらかを満たすもの。(1) ready の版を持つ(その後に消したものも数える)。(2) 最初のアップロードが続いている(期限内の `uploading`)。(3) 外部のスライドとして登録した(`external_slides` の行がある)。最初のアップロードが失敗した・期限が切れた・やめたスライドは、版を持たないので数えない(`releaseEmptySlides` が、次の開始のたびに、そのようなスライドを消した印にする。`createSlide` のコメントのとおり、数えない)。この条件は `countedNewSlides`(`src/uploads/new-author-store.ts`)の 1 か所にあり、`INSERT` の `WHERE` と `readNewSlideTimes` が同じものを使う。続いているアップロードを数えるのは、同時に始めた請求が、まだ版を持たないスライドを数え損ねて、上限を超えないようにするためである。窓は半開で、ちょうど 24 時間前に作った 1 本は窓の外である。これは「いつから置けるか」の時刻と同じ瞬間で、その時刻になれば置ける。1 本のスライドは、作った時刻で 1 回だけ数える。新しい版は、同じスライドの行に足されるだけなので、数えない。消したスライドも数える(消して置き直しても、枠は空かない)。以前に始めた同じ試行を繰り返す(再送)のは、新しいスライドではないので、ここを通らない。
+- **数えるもの**(F42-AC19、F42-AC33): その人の `decks` の行のうち、作られた時刻が窓 `(now - 86400, now]` の中で、かつ次のどれかを満たすもの。(1) ready の版を持つ(その後に消したものも数える)。(2) 最初のアップロードが続いている(期限内の `uploading`)。(3) 外部のスライドとして登録した(`external_slides` の行がある)。最初のアップロードが失敗した・期限が切れた・やめたスライドは、版を持たないので数えない(`releaseEmptySlides` が、次の開始のたびに、そのようなスライドを消した印にする。`createSlide` のコメントのとおり、数えない)。この条件は `countedNewSlides`(`src/uploads/new-author-store.ts`)の 1 か所にあり、`INSERT` の `WHERE` と `readNewSlideTimes` が同じものを使う。続いているアップロードを数えるのは、同時に始めた請求が、まだ版を持たないスライドを数え損ねて、上限を超えないようにするためである。窓は半開で、ちょうど 24 時間前に作った 1 本は窓の外である。これは「いつから置けるか」の時刻と同じ瞬間で、その時刻になれば置ける。1 本のスライドは、作った時刻で 1 回だけ数える。新しい版は、同じスライドの行に足されるだけなので、数えない。消したスライドも数える(消して置き直しても、枠は空かない)。以前に始めた同じ試行を繰り返す(再送)のは、新しいスライドではないので、ここを通らない。
 - **新しい人か**(F42-AC21): `isNewAuthor`(純粋)。アカウントが無い人は「新しい人」ではなく、これまでの作者の確認(招待と停止)が先に断る。招待制のあいだに登録した人にも、同じにかかる(招待された人を外す、という分け方はしない)。
 - **いつから置けるか**(F42-AC32): 窓の中の本数が `perDay` に達していたら断る。時刻は、窓の中で `perDay` 番目に新しい始めの時刻の 24 時間後(窓の中がちょうど `perDay` 本なら、いちばん古い始めの 24 時間後。設定を下げて `perDay` を超える本数があるときは、本数が `perDay` 未満になるまで待つ必要があるので、いちばん古いものではない)。`decidePlacement`(純粋)が出す。
-- **断り方**: 429、コード `new_author_limit`、`availableAt`(いつから置けるか。秒)。ブラウザのドロップは 429 を、ふつうは間隔をあけて再試行するが、このコードは再試行しない。
+- **断り方**: 429、コード `new_author_limit`、`availableAt`(いつから置けるか。秒)。ブラウザのドロップは 429 を、ふつうは間隔をあけて再試行するが、このコードは再試行しない。外部のスライドの登録で断ったときは、`registerSource`(`src/external-slides/registration-api.ts`)が、アップロードと同じ `readNewSlideTimes` と `decidePlacement` で時刻を出す。画面は `/my/slides?registration=new_author_limit&available=<秒>` に戻り、ドロップと同じ文(`failureMessage`)で時刻を出す。AI エージェントには、アップロードと同じ形(UTC)で返す(F42-AC32)。
 
 ### 同時に始めても上限を超えない作り
 
-`guardNewAuthor` は、数を読んで断りの文を作るための先読みである。数えることと作ることは、`insertDeckWithSession`(`src/uploads/start-store.ts`)の `INSERT` の `WHERE` に、窓の中の数える `decks` の本数(`countedNewSlides`)が `perDay` 未満である、という条件を入れて、1 つの文にしてある(全体の上限の `tryRecordRequest` と同じ作り方)。同時に始めた請求が、そろって先読みを通り抜けても、作れるのは `perDay` 本までで、作れなかった請求は 0 行になり、`createSlide` が同じ `new_author_limit` を返す。`src/uploads/new-author.test.ts` が、同時に 50 本始めても 3 本までしかできないことを、ローカルの D1 と HTTP で確かめる(`WHERE` の条件を外すと、20 本できて、このテストが落ちる)。migration は足さない。窓は `decks` の既存の列(`owner_user_id`、`created_at`)で数える。
+`guardNewAuthor` は、数を読んで断りの文を作るための先読みである。数えることと作ることは、`insertDeckWithSession`(`src/uploads/start-store.ts`)の `INSERT` の `WHERE` に、窓の中の数える `decks` の本数(`countedNewSlides`)が `perDay` 未満である、という条件を入れて、1 つの文にしてある(全体の上限の `tryRecordRequest` と同じ作り方)。同時に始めた請求が、そろって先読みを通り抜けても、作れるのは `perDay` 本までで、作れなかった請求は 0 行になり、`createSlide` が同じ `new_author_limit` を返す。`src/uploads/new-author.test.ts` が、同時に 80 本始めても 30 本までしかできないことを、ローカルの D1 と HTTP で確かめる(`WHERE` の条件を外すと、80 本すべてできて、このテストが落ちる)。migration は足さない。窓は `decks` の既存の列(`owner_user_id`、`created_at`)で数える。
 
 ### 断りの文(画面と AI エージェント)
 
@@ -167,7 +167,7 @@ D-130 は「1 日に 3 本」と書き、「1 日」の数え方を書いてい�
 3. **停止の手順**: 運営の画面の「新しい登録」の枠が開き、「新しい登録を止める」「再開する」を、いったん押して戻せること(本番で押してよい。登録している人のログインは止まらない)。
 4. **規約**: 規約とプライバシーポリシーを仕上げ、施行日を入れていること。招待なしで登録する人が、同意の画面(`/welcome`)から、規約とプライバシーポリシーのページへ行けること。
 5. **仮の数**: 登録の急増のしきい値、登録から 7 日間の置ける本数は、どれも仮の値。実測がないので、開いた最初の週は、運営の画面の数と通知を見て、設定で直す。
-6. **新しい登録者の置く量**: 登録から 7 日のあいだ、直近 24 時間に新しく置けるのは 3 本まで(F42-AC17、AC18。2026-12-07 に 30 本へ広げると決めた。F42-AC31、F42-AC32、#1057)。これは仮の数で、設定(`NEW_AUTHOR_LIMITS`)で変える。荒らしの置き方は、この上限に加えて、通報と運営の非表示・停止で抑える。
+6. **新しい登録者の置く量**: 登録から 7 日のあいだ、直近 24 時間に新しく置けるのは 30 本まで(F42-AC31、F42-AC32。2026-12-07 に 3 本から広げた、#1057)。これは仮の数で、設定(`NEW_AUTHOR_LIMITS`)で変える。荒らしの置き方は、この上限に加えて、通報と運営の非表示・停止で抑える。
 
 ### 外し方と戻し方
 
@@ -237,7 +237,7 @@ D-130 は「1 日に 3 本」と書き、「1 日」の数え方を書いてい�
 | F42-AC25〜AC29、AC22(全体の上限。既定で無効、設定で有効) | `src/auth/login-policy.pure.test.ts`(上限の判断)、`src/auth/mail-total.test.ts`(ローカルの D1 と HTTP。画面の同一性、通知、窓が過ぎたあと、設定、無効のとき) |
 | F42-AC11〜AC16(新しい登録を止める) | `src/auth/signup-mode.pure.test.ts`(判断の全組み合わせ)、`src/auth/signup-pause.test.ts`(ログイン、画面の同一性、`/welcome`、押す順序と同時の押下)、`src/operator/operations-signups-frame.pure.test.ts`(枠、ボタンの位置)、`src/operator/operations-signups.test.ts`(押す経路、Origin、操作者の記録、数) |
 | F42-AC23(通報から非表示と停止まで) | `src/operator/abuse-flow.test.ts`(登録、通報、翌日のメール、非表示、停止を通す) |
-| F42-AC19〜AC22、AC30(置く量) | `src/uploads/new-author-limits.pure.test.ts`(設定、新しい人か、窓、本数の判断、いつから置けるか、境界)、`src/uploads/new-author.test.ts`(画面の経路と AI エージェントの道具に同じにかかる、同時に 50 本始めても 3 本まで、いつから置けるか、新しい版・再送・消したスライド、失敗・期限切れ・続いている最初のアップロード、7 日を過ぎた人、設定)、`src/drops/text.pure.test.ts`・`src/drops/send.test.ts`(ドロップの画面の文と、再試行しないこと)、`src/mcp/refusal.pure.test.ts`・`src/mcp/put-slide.test.ts`(AI エージェントの断りと時刻)、`src/help/fourth-scope-articles.pure.test.ts`(F36-AC37) |
+| F42-AC19〜AC22、AC31〜AC33(置く量) | `src/uploads/new-author-limits.pure.test.ts`(設定、新しい人か、窓、本数の判断、いつから置けるか、境界)、`src/uploads/new-author.test.ts`(画面の経路と AI エージェントの道具に同じにかかる、30 本は置け 31 本目は断る、同時に 80 本始めても 30 本まで、いつから置けるか、新しい版・再送・消したスライド、失敗・期限切れ・続いている最初のアップロード、外部のスライドの登録も数える、7 日を過ぎた人、設定)、`src/drops/text.pure.test.ts`・`src/drops/send.test.ts`(ドロップの画面の文と、再試行しないこと)、`src/mcp/refusal.pure.test.ts`・`src/mcp/put-slide.test.ts`(AI エージェントの断りと時刻)、`src/help/fourth-scope-articles.pure.test.ts`(F36-AC37) |
 | F42-AC10、AC22(登録の急増) | `src/alerts/signup-notices.pure.test.ts`(境界)、`src/alerts/thresholds.pure.test.ts`(設定)、`src/auth/mail-total.test.ts`(登録から通知まで) |
 | F42-AC24 | 上の 2 つのテストが、同じ D1 と HTTP で値を切り替えて確かめる。手で確かめる手順は[ローカルで両方の値を確かめる](#ローカルで両方の値を確かめる) |
 

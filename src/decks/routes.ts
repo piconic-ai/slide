@@ -15,7 +15,7 @@ import { articleFor } from '../articles/viewer-article-routes'
 import { viewerArticleSection } from '../articles/viewer-article'
 import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
-import { registrationNotice } from '../external-slides/notice'
+import { parseAvailableAt, registrationNotice } from '../external-slides/notice'
 import { readSuspension } from '../publication/suspension-store'
 import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
@@ -115,6 +115,7 @@ deckForms.get('/', async (c) => {
       handle,
       notice.success ? notice.data : undefined,
       c.req.query('claim'),
+      parseAvailableAt(c.req.query('available')),
     ),
     200,
     'wide',
@@ -143,6 +144,12 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   if (result.kind === 'claimed')
     return c.redirect(
       '/my/slides?registration=claimed&claim=' + encodeURIComponent(result.id),
+      303,
+    )
+  if (result.kind === 'new_author_limit' && result.availableAt !== null)
+    return c.redirect(
+      '/my/slides?registration=new_author_limit&available=' +
+        result.availableAt,
       303,
     )
   return c.redirect('/my/slides?registration=' + result.kind, 303)

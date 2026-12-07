@@ -4,6 +4,7 @@ import {
   registrationWords,
   type RegistrationNotice,
 } from '../external-slides/notice'
+import { failureMessage } from '../drops/text'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { deckCover } from '../site/deck-card'
@@ -119,6 +120,7 @@ export function deckListBody(
   handle: string | null,
   registration?: RegistrationNotice,
   claimId?: string,
+  availableAt?: number,
 ) {
   const t = text[lang]
   return (
@@ -127,7 +129,9 @@ export function deckListBody(
       {deckListDropFrame(lang)}
       {registration && (
         <p role="alert">
-          {registrationWords[lang][registration]}{' '}
+          {registration === 'new_author_limit' && availableAt !== undefined
+            ? failureMessage({ reason: 'new_author_limit', availableAt }, lang)
+            : registrationWords[lang][registration]}{' '}
           {registration === 'claimed' && claimId && (
             <a href={ownershipDisputePath(claimId)}>
               {registrationWords[lang].dispute}
