@@ -1,3 +1,5 @@
+import type { Lang } from '../site/i18n'
+import { stickyText } from './viewer-text'
 import {
   checkNewNote,
   isStickyColor,
@@ -57,18 +59,24 @@ export function readViewerNotes(
 
 export const targetPage = (note: ViewerNote) => note.page ?? 1
 
-export function pageMarks(notes: ViewerNote[]) {
-  const groups = new Map<number | null, ViewerNote[]>()
+export function pageMarks(notes: ViewerNote[], lang: Lang) {
+  const t = stickyText[lang]
+  const groups = new Map<number, ViewerNote[]>()
   for (const note of [...notes].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (note.page === null) continue
     const group = groups.get(note.page)
     if (group) group.push(note)
     else groups.set(note.page, [note])
   }
   return [...groups]
-    .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
+    .sort(([a], [b]) => a - b)
     .map(([page, group]) => ({
       page,
       count: group.length,
+      label: t.mark(
+        t.page(page),
+        group.map((note) => t.colors[note.color]),
+      ),
       dots: group.slice(0, 3),
     }))
 }

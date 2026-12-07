@@ -13,7 +13,8 @@ export const stickyText = messages({
     changeError: '変更を保存できませんでした。',
     jump: 'ページを表示',
     page: (n: number) => n + ' ページ',
-    mark: (page: string, n: number) => page + 'の付箋 ' + n + ' 枚',
+    mark: (page: string, colors: string[]) =>
+      page + 'の付箋 ' + colors.length + ' 枚(' + colors.join('、') + ')',
     label: '付箋',
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
@@ -43,8 +44,14 @@ export const stickyText = messages({
     changeError: 'Could not save the change.',
     jump: 'Show page',
     page: (n: number) => 'Page ' + n,
-    mark: (page: string, n: number) =>
-      page + ', ' + n + (n === 1 ? ' sticky note' : ' sticky notes'),
+    mark: (page: string, colors: string[]) =>
+      page +
+      ', ' +
+      colors.length +
+      (colors.length === 1 ? ' sticky note' : ' sticky notes') +
+      ' (' +
+      colors.join(', ') +
+      ')',
     label: 'Sticky note',
     title: (page: number | null) =>
       page === null

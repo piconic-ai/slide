@@ -419,7 +419,7 @@ export const viewerStyle = html`<style>
     border-radius: 50%;
     border: 1px solid var(--muted-foreground);
   }
-  :is(.sticky-dialog, .sticky-paper):has(input[value='red']:checked),
+  .sticky-dialog[data-color='red'],
   .end-paper[data-color='red'],
   .viewer-sticky-notes [data-color='red'] {
     --note-color: var(--community-red);
@@ -427,7 +427,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='red'] {
     background: var(--community-red);
   }
-  :is(.sticky-dialog, .sticky-paper):has(input[value='orange']:checked),
+  .sticky-dialog[data-color='orange'],
   .end-paper[data-color='orange'],
   .viewer-sticky-notes [data-color='orange'] {
     --note-color: var(--community-orange);
@@ -435,7 +435,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='orange'] {
     background: var(--community-orange);
   }
-  :is(.sticky-dialog, .sticky-paper):has(input[value='yellow']:checked),
+  .sticky-dialog[data-color='yellow'],
   .end-paper[data-color='yellow'],
   .viewer-sticky-notes [data-color='yellow'] {
     --note-color: var(--community-yellow);
@@ -443,7 +443,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='yellow'] {
     background: var(--community-yellow);
   }
-  :is(.sticky-dialog, .sticky-paper):has(input[value='green']:checked),
+  .sticky-dialog[data-color='green'],
   .end-paper[data-color='green'],
   .viewer-sticky-notes [data-color='green'] {
     --note-color: var(--community-green);
@@ -451,7 +451,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='green'] {
     background: var(--community-green);
   }
-  :is(.sticky-dialog, .sticky-paper):has(input[value='navy']:checked),
+  .sticky-dialog[data-color='navy'],
   .end-paper[data-color='navy'],
   .viewer-sticky-notes [data-color='navy'] {
     --note-color: var(--community-navy);
@@ -552,7 +552,7 @@ export const viewerStyle = html`<style>
     align-self: flex-end;
     margin-inline-start: auto;
   }
-  .viewer-sticky-notes li .button-secondary {
+  .viewer-sticky-notes li :is(.button-secondary, .button-danger) {
     position: relative;
     padding-inline: 12px;
     font-size: 14px;

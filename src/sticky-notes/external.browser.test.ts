@@ -92,11 +92,8 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
       await page.screenshot({
         path: process.env.SHOT.replace('.png', '-viewer.png'),
       })
-    // An external slide groups its notes without offering page navigation.
-    expect(await page.locator('.sticky-mark').textContent()).toContain(
-      'ページなしの付箋 1 枚',
-    )
-    expect(await page.locator('.sticky-marks button').count()).toBe(0)
+    expect(await page.locator('.sticky-marks, .sticky-mark').count()).toBe(0)
+    expect(await list.getByText('ページなし · 緑').isVisible()).toBe(true)
     expect(
       await page.getByRole('button', { name: /ページを表示/ }).count(),
     ).toBe(0)

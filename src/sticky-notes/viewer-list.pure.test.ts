@@ -6,7 +6,6 @@ import {
   targetPage,
   type ViewerNote,
 } from './viewer-list'
-import { stickyText } from './viewer-text'
 
 const base = {
   id: 'a',
@@ -20,24 +19,34 @@ test('F48-AC6/AC13 Given unsorted notes including a page-less note, when buildin
   const first = { ...base, id: 'first', page: 1 }
   const later = { ...base, id: 'later', createdAt: 11 }
   const third = { ...base, id: 'third', createdAt: 12 }
-  const fourth = { ...base, id: 'fourth', createdAt: 13 }
-  expect(pageMarks([fourth, first, third, later, none, base])).toEqual([
-    { page: 1, count: 1, dots: [first] },
-    { page: 2, count: 4, dots: [base, later, third] },
-    { page: null, count: 1, dots: [none] },
+  const fourth = {
+    ...base,
+    id: 'fourth',
+    color: 'green' as const,
+    createdAt: 13,
+  }
+  expect(pageMarks([fourth, first, third, later, none, base], 'ja')).toEqual([
+    { page: 1, count: 1, label: '1 ページの付箋 1 枚(赤)', dots: [first] },
+    {
+      page: 2,
+      count: 4,
+      label: '2 ページの付箋 4 枚(赤、赤、赤、緑)',
+      dots: [base, later, third],
+    },
   ])
   expect(targetPage(none)).toBe(1)
   expect(targetPage(base)).toBe(2)
 })
 test.each([
-  ['ja', '2 ページの付箋 2 枚', 'ページなしの付箋 1 枚'],
-  ['en', 'Page 2, 2 sticky notes', 'No page, 1 sticky note'],
+  ['ja', '2 ページの付箋 1 枚(赤)', '2 ページの付箋 2 枚(赤、緑)'],
+  ['en', 'Page 2, 1 sticky note (Red)', 'Page 2, 2 sticky notes (Red, Green)'],
 ] as const)(
-  'F48-AC6/AC24 Given %s, when naming a mark, then it includes the page and count',
-  (lang, page, none) => {
-    const t = stickyText[lang]
-    expect(t.mark(t.page(2), 2)).toBe(page)
-    expect(t.mark(t.noPage, 1)).toBe(none)
+  'F48-AC6/AC24 Given %s, when naming a mark, then it includes page, count and colors',
+  (lang, single, multiple) => {
+    expect(pageMarks([base], lang)[0].label).toBe(single)
+    expect(
+      pageMarks([base, { ...base, id: 'b', color: 'green' }], lang)[0].label,
+    ).toBe(multiple)
   },
 )
 test('F48-AC5 Given a saved note, when editing, then only changed fields are sent and the memo limit counts code points', () => {
@@ -61,12 +70,12 @@ test('F48-AC7 Given a list response, when reading it, then only deck notes with 
     expect(() => readViewerNotes({ notes: [{ ...row, ...invalid }] })).toThrow()
 })
 
-test('F48-AC14 Given external notes, when read for the viewer, then they share a pageless mark and only the external response shape is accepted', () => {
+test('F48-AC14 Given external notes, when read for the viewer, then they have no marks and only the external response shape is accepted', () => {
   const { page, ...fields } = base
   const row = { ...fields, kind: 'external' }
   const notes = readViewerNotes({ notes: [row] }, true)
   expect(notes).toEqual([{ ...row, page: null }])
-  expect(pageMarks(notes)).toEqual([{ page: null, count: 1, dots: notes }])
+  expect(pageMarks(notes, 'ja')).toEqual([])
   expect(() => readViewerNotes({ notes: [{ ...row, page }] }, true)).toThrow()
   expect(() =>
     readViewerNotes({ notes: [{ ...base, kind: 'deck' }] }, true),
