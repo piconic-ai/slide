@@ -40,3 +40,45 @@ export function pageTextOf(html: string): {
       clean(descriptionOf(html) ?? undefined, DESCRIPTION_MAX),
   }
 }
+
+/** The meta names a page's description is given under. */
+const DESCRIPTION_KEYS = new Set([
+  'og:description',
+  'description',
+  'twitter:description',
+])
+
+/** Elements a document head holds; any other one starts the body. */
+const HEAD_ELEMENTS = new Set([
+  'html',
+  'head',
+  'title',
+  'base',
+  'link',
+  'meta',
+  'style',
+  'script',
+  'noscript',
+  'template',
+])
+
+/**
+ * Every description the page's head declares, in full and in document
+ * order: og:description, description and twitter:description, whether named
+ * by `property` or `name`. Reading stops where the body starts, so text
+ * others can write into the page body never counts.
+ */
+export function descriptionMetasOf(html: string): string[] {
+  let head = true
+  const found: string[] = []
+  new Parser({
+    onopentag(name, attrs) {
+      if (!HEAD_ELEMENTS.has(name)) head = false
+      if (!head || name !== 'meta' || attrs.content === undefined) return
+      const keys = [attrs.property, attrs.name].map((key) => key?.toLowerCase())
+      if (keys.some((key) => key !== undefined && DESCRIPTION_KEYS.has(key)))
+        found.push(attrs.content)
+    },
+  }).end(html)
+  return found
+}

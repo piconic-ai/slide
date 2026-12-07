@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageTextOf } from './page-text'
+import { descriptionMetasOf, pageTextOf } from './page-text'
 
 describe('pageTextOf', () => {
   it('F47-AC39: Given Open Graph tags, When the page is read, Then they give the title and description', () => {
@@ -46,5 +46,40 @@ describe('pageTextOf', () => {
     )
     expect([...(text.title ?? '')].length).toBe(200)
     expect([...(text.description ?? '')].length).toBe(300)
+  })
+})
+
+describe('descriptionMetasOf', () => {
+  it('F47-AC53: Given the three description tags, When the page is read, Then each is kept in full and in order', () => {
+    const long = 'あ'.repeat(400)
+    expect(
+      descriptionMetasOf(`<html><head>
+        <meta property="og:description" name="description" content="Both &amp; one">
+        <meta name="twitter:description" content="${long}">
+        <meta name="Description" content="Plain">
+        <meta property="og:title" content="Title">
+        <meta name="keywords" content="slide-x">
+      </head><body></body></html>`),
+    ).toEqual(['Both & one', long, 'Plain'])
+  })
+
+  it('F47-AC53: Given description tags in the body, When the page is read, Then they are not read', () => {
+    expect(
+      descriptionMetasOf(`<head><meta name="description" content="Head"></head>
+        <body><meta name="description" content="Body"></body>`),
+    ).toEqual(['Head'])
+    expect(
+      descriptionMetasOf(
+        '<meta name="description" content="First"><p>Comment</p><meta name="description" content="Later">',
+      ),
+    ).toEqual(['First'])
+  })
+
+  it('F47-AC53: Given a page with no head or only text, When it is read, Then there is no description', () => {
+    expect(descriptionMetasOf('')).toEqual([])
+    expect(descriptionMetasOf('slide-code in plain text')).toEqual([])
+    expect(
+      descriptionMetasOf('<head><meta name="description"></head>'),
+    ).toEqual([])
   })
 })

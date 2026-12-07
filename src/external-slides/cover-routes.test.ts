@@ -31,6 +31,7 @@ const pageWith = (image: string | null): discovery.ExternalPage => ({
   image,
   title: null,
   description: null,
+  descriptions: [],
 })
 
 test('F47-AC17: Given a published external slide, When readers open it before and after its OG image expires, Then the initial HTML reflects the source cover and caches a missing image briefly', async () => {
@@ -148,6 +149,7 @@ test('F47-AC40, F47-AC42: Given a published external slide, When its page is rea
       image: null,
       title: 'Keynote 2026',
       description: 'What the keynote covers',
+      descriptions: ['What the keynote covers'],
     })
   try {
     // The reader whose visit read the page already gets what it says now.
