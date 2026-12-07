@@ -717,19 +717,20 @@ test('F02-AC69: Given a public deck, When its author opens the viewer, Then no b
   expect(page).not.toContain('編集に戻る')
 })
 
-test('F48-AC1/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
+test('F48-AC1/AC7/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   const preview = await view('/@owner/draft', owner)
   expect(preview.status).toBe(200)
   expect(await preview.text()).not.toMatch(
-    /sticky-trigger|data-login-prompt-for="sticky"/,
+    /class="viewer-sticky-notes"|sticky-trigger|data-login-prompt-for="sticky"/,
   )
   await seedPublic(db, 'talk', 2, 'Talk')
   const readers = withInvited(env)
   const reader = await signIn(readers, 'invited', { id: INVITED_ID })
   const signedIn = await (await view('/@owner/talk/3', reader, readers)).text()
   expect(signedIn).toMatch(/<button[^>]*sticky-trigger/)
+  expect(signedIn).toContain('class="viewer-sticky-notes"')
   expect(signedIn).toMatch(/<dialog[^>]*sticky-dialog/)
   const signedOut = await (await view('/@owner/talk/3')).text()
   expect(signedOut).toContain('data-login-prompt="sticky"')
@@ -742,5 +743,6 @@ test('F48-AC1/AC16: Given a private preview and then a public deck, when opened 
   expect(fallback.headers.get('Location')).toBe(
     '/login?to=%2F%40owner%2Ftalk%2F3%3Fsticky%3Dnew',
   )
+  expect(signedOut).not.toContain('class="viewer-sticky-notes"')
   expect(signedOut).not.toMatch(/<dialog[^>]*sticky-dialog/)
 })
