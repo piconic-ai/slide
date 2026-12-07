@@ -33,8 +33,9 @@ export default defineArticle({
           </li>
           <li>
             「確認のため、URL
-            の末尾」の欄に、欄の見出しに出ている名前を入力します。外部の資料のスライドでは、見出しに資料の
-            URL から https:// を除いたものが出ます。https://
+            の末尾」の欄に、欄の見出しに出ている名前を入力します。外部の資料のスライドでは、見出しに共有
+            URL の「/@ハンドル/」より後ろが出ます。登録したときに整えた資料の
+            URL で、貼った URL と違うことがあります。https://
             を付けて入力しても削除できます。
           </li>
           <li>
@@ -119,8 +120,9 @@ export default defineArticle({
           <li>
             In the field “To confirm, type the end of the URL”, type the name
             shown in the field’s label. For an external document, the label
-            shows the document’s URL without https://; typing it with https://
-            works too.
+            shows the share URL after “/@handle/”: the document’s URL as it was
+            tidied when you registered it, which may differ from the URL you
+            pasted. Typing it with https:// works too.
           </li>
           <li>
             Press “Delete slides”. You are taken back to “Your slides”, and the
