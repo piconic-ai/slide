@@ -278,7 +278,9 @@ describe('the figures of the new articles are the code’s', () => {
 describe('the article on deleting slides', () => {
   test('F36-AC56: Given the article in each language, When it is read, Then the steps use the words of the deletion frame, and what deleting does is said', async () => {
     for (const lang of LANGS) {
-      const frame = plainText(String(deletionFrame('talk', lang)))
+      const frame = plainText(
+        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, lang)),
+      )
       const { lead, body } = await render('slides/delete-slide', lang)
       const text = plainText(`${lead}${body}`)
       expect(body, lang).toContain('<ol>')
@@ -305,8 +307,12 @@ describe('the article on deleting slides', () => {
     const hours = START_WINDOW_SECONDS / 3600
     expect(numbers.deletedFilesHours).toBe(hours)
     const frame = {
-      ja: plainText(String(deletionFrame('talk', 'ja'))),
-      en: plainText(String(deletionFrame('talk', 'en'))),
+      ja: plainText(
+        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, 'ja')),
+      ),
+      en: plainText(
+        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, 'en')),
+      ),
     }
     expect(frame.ja).toContain(`${hours} 時間ほど後に消えます`)
     expect(frame.en).toContain(`about ${hours} hours later`)

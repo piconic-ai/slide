@@ -3,8 +3,12 @@ import { normalizedUrlOf } from '../links/normalize'
 import { handleSchema } from '../share/handle'
 import { parseSourceUrl } from './registration'
 
+/** What follows `/@handle/` in the share URL of an external slide. */
+export const externalShareSuffix = (normalized: string) =>
+  normalized.slice('https://'.length)
+
 export const externalSharePath = (handle: string, normalized: string) =>
-  `/@${handle}/${normalized.slice('https://'.length)}`
+  `/@${handle}/${externalShareSuffix(normalized)}`
 
 /** The source owns the query, including any parameter named lang. */
 export function parseExternalSharePath(pathname: string, search: string) {

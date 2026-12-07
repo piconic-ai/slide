@@ -89,6 +89,10 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
 export const ownDeckName = (deck: OwnDeck) =>
   'external' in deck ? deck.external.title : (deck.shown?.title ?? deck.slug)
 
+/** The registered address of an external slide; null for an uploaded one. */
+export const externalUrlOf = (deck: OwnDeck | undefined) =>
+  deck && 'external' in deck ? deck.external.normalizedUrl : null
+
 export type ShareableDeck = OwnDeck | Pick<OwnDeck, 'slug' | 'isPublic'>
 
 export function ownDeckSharePath(handle: string, deck: ShareableDeck) {

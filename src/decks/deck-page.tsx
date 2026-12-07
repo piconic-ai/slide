@@ -66,6 +66,8 @@ export type DeckPageView = Readonly<{
   metadata: MetadataView
   name: string
   shareUrl: string | null
+  /** What the deletion field asks the author to type. */
+  deletionConfirm: string
   /** Whether the URL name may still be changed, and what the last change came to. */
   urlName: Readonly<{ renamable: boolean; notice: SlugNotice | null }>
   publication: PanelView
@@ -197,7 +199,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
       lang,
     )}
     {downloadFrame(view.downloads ?? [], lang)}
-    {deletionFrame(view.slug, lang)}
+    {deletionFrame({ deck: view.slug, confirm: view.deletionConfirm }, lang)}
   </div>
 )
 
