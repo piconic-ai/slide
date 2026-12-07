@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { accounts, decks, stickyNotes } from '../db/schema'
+import { accounts, decks, stickyNotes, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -109,11 +109,12 @@ test('F48-AC28 F48-AC29 F48-AC30: Given a private deck, when hidden then republi
     'old-address',
     'live-author',
     'Restored title',
-    '/restored',
+    'restored',
   ])
     expect(hidden).not.toContain(text)
   expect(hidden).toContain('読めなくなりました')
   expect(hidden).toContain('surviving')
+  expect(hidden).toContain('/remove')
   await db
     .update(decks)
     .set({
@@ -195,4 +196,44 @@ test('F48-AC10: Given only an external note, when opening the list in English, t
   expect(html).toContain('You have no notes yet.')
   expect(html).not.toContain('class="note-filters"')
   expect(html).not.toContain('External memo')
+})
+
+test('F48-AC28: Given a signed-out request, when posting a peel-off, then it is refused and the note stays', async () => {
+  await note('missing', 'mine')
+  const res = await request('/mine/remove', {
+    method: 'POST',
+    headers: {
+      Origin: TEST_ORIGIN,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: '',
+  })
+  expect(res.status).toBe(401)
+  expect(await db.select({ id: stickyNotes.id }).from(stickyNotes)).toEqual([
+    { id: 'mine' },
+  ])
+})
+
+test('F48-AC28 F48-AC29: Given an author who is suspended, when the slide is also hidden, then the hidden state wins and shows no snapshot', async () => {
+  await seedPublic(env.DB, 'suspended', 1, 'Suspended title', INVITED_ID)
+  await note('suspended', 'suspended-memo')
+  await db.insert(suspensions).values({
+    user_id: INVITED_ID,
+    reason: 'test',
+    suspended_at: 1,
+    suspended_by: 'operator',
+  })
+  const gone = await page()
+  expect(gone).toContain('Snapshot title')
+  expect(gone).toContain('suspended-memo')
+  expect(gone).not.toContain('/@live-author/suspended')
+  await db
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'suspended'))
+  const hidden = await page()
+  expect(hidden).not.toContain('Snapshot title')
+  expect(hidden).not.toContain('snapshot-author')
+  expect(hidden).toContain('suspended-memo')
+  await db.delete(suspensions).where(eq(suspensions.user_id, INVITED_ID))
 })

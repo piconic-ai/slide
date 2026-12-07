@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { dayFormats } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import { groupNotes, listPath, notePath, type ListNote } from './list'
@@ -44,9 +45,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
         </span>
         {memo}
         <time datetime={new Date(row.createdAt * 1000).toISOString()}>
-          {new Date(row.createdAt * 1000).toLocaleDateString(lang, {
-            timeZone: 'UTC',
-          })}
+          {dayFormats[lang].format(new Date(row.createdAt * 1000))}
         </time>
       </>
     )
@@ -68,7 +67,11 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
           (color ? '?color=' + color : '')
         }
       >
-        <button class="button-secondary" type="submit">
+        <button
+          class="button-secondary"
+          type="submit"
+          aria-label={t.remove + ': ' + [...row.note].slice(0, 32).join('')}
+        >
           {t.remove}
         </button>
       </form>
