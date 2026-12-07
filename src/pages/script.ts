@@ -76,15 +76,16 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   // The hash this script set itself, which is not a request.
   let ours = null
-  const sections = () => document.querySelectorAll('section:not(section section)')
+  const sections = () => Array.from(document.querySelectorAll('section')).filter((el) => !el.parentElement?.closest('section'))
   const visibleSection = (el) => !el.hidden && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0
   const totalOf = (page) => {
     if (tool) return tool.totalOf(page)
     // Wait for all Marp SVGs to be parsed. Query-based decks number pages independently.
     if (document.readyState === 'loading') return null
-    const marp = document.querySelectorAll('svg[data-marpit-svg]').length
-    if (marp) return new URLSearchParams(location.search).has('slide') ? null : marp
-    return sectionTotal(page, Array.from(sections(), visibleSection))
+    return totalForAddress(location.search, () => {
+      const marp = document.querySelectorAll('svg[data-marpit-svg]').length
+      return marp || sectionTotal(page, sections().map(visibleSection))
+    })
   }
   let told = 0
   let toldTotal = null

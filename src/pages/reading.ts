@@ -22,6 +22,8 @@ export const READING_SOURCE = `
   }
   const requestedIn = (hash) => numberOf(hash.slice(1))
 
+  const totalForAddress = (search, countPages) =>
+    new URLSearchParams(search).has('slide') ? null : countPages()
   const sectionTotal = (page, visible) => {
     if (visible.length < 2 || !visible[page - 1]) return null
     return visible.indexOf(true) === visible.lastIndexOf(true) ? visible.length : null

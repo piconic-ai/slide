@@ -3,6 +3,7 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  totalForAddress,
   sectionTotal,
   totalOfColumns,
   reportableTotal,
@@ -17,8 +18,12 @@ const {
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  totalForAddress: (
+    search: string,
+    countPages: () => number | null,
+  ) => number | null
   sectionTotal: (page: number, visible: readonly boolean[]) => number | null
   totalOfColumns: (columns: number[]) => number | null
   reportableTotal: (page: number, count: number | null) => number | null
@@ -316,3 +321,18 @@ it.each([
     expect(sectionTotal(page, visible)).toBe(total)
   },
 )
+
+it.each(['?slide=', '?slide=2'])(
+  'Given the query %j, When a total is requested, Then no pages are counted',
+  (search) => {
+    expect(
+      totalForAddress(search, () => {
+        throw new Error('Unexpected page count')
+      }),
+    ).toBeNull()
+  },
+)
+
+it('Given an unrelated query, When three pages are counted, Then the total is three', () => {
+  expect(totalForAddress('?lang=ja', () => 3)).toBe(3)
+})
