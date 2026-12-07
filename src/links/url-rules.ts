@@ -116,6 +116,22 @@ function vimeoPage(page: ComparedPage): ComparedPage {
   }
 }
 
+// A deck on Speaker Deck: `/<user>/<deck>`. The player and the category
+// pages have two segments too but show no deck.
+const SPEAKER_DECK_PATH = /^\/(?!(?:player|c)\/)[^/]+\/[^/]+$/u
+// A document on Docswell: `/s/<user>/<ID>-<name>`.
+const DOCSWELL_PATH = /^\/s\/[^/]+\/[0-9A-Za-z]+-[^/]+$/u
+
+/**
+ * A page whose query never changes which document it shows (F27-AC91,
+ * F27-AC92): `?slide=2` only opens it at another page. Every query part is
+ * left out of the compared form there, and stays in the href.
+ */
+const documentPage =
+  (path: RegExp) =>
+  (page: ComparedPage): ComparedPage =>
+    path.test(page.path) ? { ...page, query: [] } : page
+
 const NICO_MS_PATH = /^\/((?:sm|so|nm)\d+)$/u
 
 /**
@@ -228,5 +244,23 @@ export const SITE_RULES: readonly SiteRule[] = [
     comparedWithout: [],
     gatheredWithout: [],
     page: same,
+  },
+  {
+    // Speaker Deck: a deck is its page, whatever query opens it (F27-AC91).
+    hosts: ['speakerdeck.com'],
+    subdomains: false,
+    hrefDroppedQuery: [],
+    comparedWithout: [],
+    gatheredWithout: [],
+    page: documentPage(SPEAKER_DECK_PATH),
+  },
+  {
+    // Docswell: a document is its page, whatever query opens it (F27-AC92).
+    hosts: ['docswell.com'],
+    subdomains: false,
+    hrefDroppedQuery: [],
+    comparedWithout: [],
+    gatheredWithout: [],
+    page: documentPage(DOCSWELL_PATH),
   },
 ]
