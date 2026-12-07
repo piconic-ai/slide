@@ -143,8 +143,13 @@ test('F47-AC51: Given a registration, When anyone opens the dispute page, Then n
           '確認コードを発行する',
           '配布元の資料の説明文に、コードを書き足す',
           '「確かめる」を押す',
+          'slide.community が確認し次第、ご自身の下書きとして登録し直されます。',
         ]
-      : ['Issue verification code', 'Add the code to the description'])
+      : [
+          'Issue verification code',
+          'Add the code to the description',
+          'Once slide.community confirms it, the document is registered again as your draft.',
+        ])
       expect(body, lang).toContain(phrase)
     expect(body).toContain(`action="${page}/code"`)
     expect(body).not.toContain('private.example')

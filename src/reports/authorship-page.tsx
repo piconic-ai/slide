@@ -11,7 +11,7 @@ const words = messages({
     title: 'この資料の作者として異議を申し立てる',
     login: 'ログインして申し立てる',
     intro:
-      'この資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。slide.community が配布元のページで確かめると、いまの登録が削除され、ご自身の下書きとして登録されます。',
+      'この資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。slide.community が確認し次第、ご自身の下書きとして登録し直されます。',
     steps: [
       '確認コードを発行する',
       '配布元の資料の説明文に、コードを書き足す',
@@ -46,7 +46,7 @@ const words = messages({
     title: 'Dispute authorship of this document',
     login: 'Sign in to dispute ownership',
     intro:
-      'If you are the author of this document, add a verification code to its description where it is published. Once slide.community finds the code on the original page, the current registration is deleted and the document becomes your draft.',
+      'If you are the author of this document, add a verification code to its description where it is published. Once slide.community confirms it, the document is registered again as your draft.',
     steps: [
       'Issue a verification code',
       'Add the code to the description of the original document',
