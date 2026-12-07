@@ -612,7 +612,25 @@ test('F47-AC39: one read of an external page gives its cover, title and descript
       fetch,
       addresses: lookup,
     }),
-  ).toEqual({ image: null, title: 'Talk', description: 'About' })
+  ).toEqual({
+    image: null,
+    title: 'Talk',
+    description: 'About',
+    descriptions: ['About'],
+  })
+})
+
+test('F47-AC53: a read of an external page gives every description of its head in full, and none from its body', async () => {
+  const long = 'x'.repeat(400) + ' slide-code'
+  const fetch = async () =>
+    html(`<head><meta property="og:description" content="${long}">
+      <meta name="twitter:description" content="Short"></head>
+      <body><meta name="description" content="slide-body"></body>`)
+  const read = await discoverExternalPage(page, publicOrigin, contentOrigin, {
+    fetch,
+    addresses,
+  })
+  expect(read?.descriptions).toEqual([long, 'Short'])
 })
 
 test('F47-AC41: an external page that cannot be read gives nothing, so the slide keeps its title', async () => {

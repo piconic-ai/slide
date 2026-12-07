@@ -17,6 +17,21 @@ export const registrationNotice = z.enum([
 ])
 export type RegistrationNotice = z.infer<typeof registrationNotice>
 
+/** Why a registration was refused, as the registration gives it. */
+export type RegistrationRefusal =
+  | { kind: Exclude<RegistrationNotice, 'claimed' | 'new_author_limit'> }
+  | { kind: 'claimed'; id: string }
+  | { kind: 'new_author_limit'; availableAt: number | null }
+
+/** The list of slides, saying why the registration was refused. */
+export function registrationNoticePath(refusal: RegistrationRefusal) {
+  const query = new URLSearchParams({ registration: refusal.kind })
+  if (refusal.kind === 'claimed') query.set('claim', refusal.id)
+  if (refusal.kind === 'new_author_limit' && refusal.availableAt !== null)
+    query.set('available', String(refusal.availableAt))
+  return '/my/slides?' + query
+}
+
 /**
  * When a new author refused at the limit may register again (seconds), read
  * from the address the refusal led to; undefined when it names no time.

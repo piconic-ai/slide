@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageTextOf } from './page-text'
+import { descriptionMetasOf, pageTextOf } from './page-text'
 
 describe('pageTextOf', () => {
   it('F47-AC39: Given Open Graph tags, When the page is read, Then they give the title and description', () => {
@@ -46,5 +46,61 @@ describe('pageTextOf', () => {
     )
     expect([...(text.title ?? '')].length).toBe(200)
     expect([...(text.description ?? '')].length).toBe(300)
+  })
+})
+
+describe('descriptionMetasOf', () => {
+  it('F47-AC53: Given the three description tags, When the page is read, Then each is kept in full and in order', () => {
+    const long = 'あ'.repeat(400)
+    expect(
+      descriptionMetasOf(`<html><head>
+        <meta property="og:description" name="description" content="Both &amp; one">
+        <meta name="twitter:description" content="${long}">
+        <meta name="Description" content="Plain">
+        <meta property="og:title" content="Title">
+        <meta name="keywords" content="slide-x">
+      </head><body></body></html>`),
+    ).toEqual(['Both & one', long, 'Plain'])
+  })
+
+  it('F47-AC53: Given description tags in the body, When the page is read, Then they are not read', () => {
+    expect(
+      descriptionMetasOf(`<head><meta name="description" content="Head"></head>
+        <body><meta name="description" content="Body"></body>`),
+    ).toEqual(['Head'])
+    expect(
+      descriptionMetasOf(
+        '<meta name="description" content="First"><p>Comment</p><meta name="description" content="Later">',
+      ),
+    ).toEqual(['First'])
+  })
+
+  it('F47-AC53: Given a page with no head or only text, When it is read, Then there is no description', () => {
+    expect(descriptionMetasOf('')).toEqual([])
+    expect(descriptionMetasOf('slide-code in plain text')).toEqual([])
+    expect(
+      descriptionMetasOf('<head><meta name="description"></head>'),
+    ).toEqual([])
+  })
+})
+
+describe('descriptionMetasOf with noscript and template in the head', () => {
+  it('F47-AC53: Given a tracking pixel in a noscript of the head, When the page is read, Then descriptions after it still count', () => {
+    expect(
+      descriptionMetasOf(`<html><head>
+        <meta name="description" content="First">
+        <noscript><img src="https://tracker.example/p.gif"><iframe src="https://gtm.example"></iframe></noscript>
+        <template><div><meta name="description" content="Templated"></div></template>
+        <noscript><noscript><p>deep</p></noscript><img></noscript>
+        <meta property="og:description" content="After">
+      </head><body><meta name="description" content="Body"></body></html>`),
+    ).toEqual(['First', 'After'])
+  })
+
+  it('F47-AC53: Given a noscript in the body, When the page is read, Then nothing after the body starts counts', () => {
+    expect(
+      descriptionMetasOf(`<head><meta name="description" content="Head"></head>
+        <body><noscript></noscript><meta name="description" content="Body"></body>`),
+    ).toEqual(['Head'])
   })
 })

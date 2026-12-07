@@ -37,6 +37,8 @@ const text = messages({
     shareUrl: '共有 URL',
     copy: 'コピー',
     copied: 'コピーしました',
+    verified:
+      '配布元で確認コードを確かめ、元の登録を削除して、この資料をあなたの下書きとして登録しました。説明文に書き足した確認コードは、消してかまいません。',
   },
   en: {
     back: '‹ Your slides',
@@ -49,6 +51,8 @@ const text = messages({
     shareUrl: 'Share URL',
     copy: 'Copy',
     copied: 'Copied',
+    verified:
+      'The verification code was found on the original page. The earlier registration was deleted and this document is now your draft. You may remove the code from the description.',
   },
 })
 
@@ -62,6 +66,8 @@ export type DeckPageView = Readonly<{
   handle: Handle | null
   /** The title of the version shown, or the URL name before it has one. */
   frameWarning?: string | null
+  /** Whether the author just proved the document theirs (F47-AC54). */
+  authorshipVerified?: boolean
   source: 'hosted' | { kind: 'external'; published: boolean }
   metadata: MetadataView
   name: string
@@ -122,6 +128,11 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
         lang,
       )}
     </div>
+    {view.authorshipVerified && (
+      <p class="notice-success" role="status">
+        {text[lang].verified}
+      </p>
+    )}
     {view.frameWarning && <p role="status">{view.frameWarning}</p>}
     {view.source === 'hosted' ? (
       slideFrame(view.slug, view.handle, view.publication, lang)

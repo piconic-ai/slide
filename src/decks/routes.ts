@@ -11,7 +11,13 @@ import {
 } from './metadata-form'
 import { frameAdvice } from '../external-slides/frame-policy'
 import { registerSource } from '../external-slides/registration-api'
-import { parseAvailableAt, registrationNotice } from '../external-slides/notice'
+import {
+  parseAvailableAt,
+  registrationNotice,
+  registrationNoticePath,
+} from '../external-slides/notice'
+import { checkAuthorship } from '../reports/authorship-check-api'
+import { checkOutcomePath } from '../reports/authorship-paths'
 import { readSuspension } from '../publication/suspension-store'
 import { privatePage } from '../site/private-page-routes'
 import { Hono } from 'hono'
@@ -137,18 +143,13 @@ deckForms.post('/register-external', csrf(), requireOwner, async (c) => {
   )
   if (result.kind === 'created' || result.kind === 'existing')
     return c.redirect('/my/slides/' + result.slug, 303)
-  if (result.kind === 'claimed')
-    return c.redirect(
-      '/my/slides?registration=claimed&claim=' + encodeURIComponent(result.id),
-      303,
-    )
-  if (result.kind === 'new_author_limit' && result.availableAt !== null)
-    return c.redirect(
-      '/my/slides?registration=new_author_limit&available=' +
-        result.availableAt,
-      303,
-    )
-  return c.redirect('/my/slides?registration=' + result.kind, 303)
+  if (result.kind === 'claimed') {
+    // A claimant who issued a code is checked again on registering (F47-AC53).
+    const checked = await checkAuthorship(c.env, result.id, owner)
+    if (checked.kind !== 'unavailable')
+      return c.redirect(checkOutcomePath(result.id, checked), 303)
+  }
+  return c.redirect(registrationNoticePath(result), 303)
 })
 
 /**
@@ -267,6 +268,7 @@ deckForms.get('/:deck', async (c) => {
           parseMetadataNotice(c.req.query('metadata')),
         ),
         ...sourceViewOf(summary, c.env.PUBLIC_ORIGIN, lang),
+        authorshipVerified: c.req.query('authorship') === 'verified',
         handle,
         shareUrl:
           handle && shareUrlOf(handle, summary, deck.slug, c.env.PUBLIC_ORIGIN),

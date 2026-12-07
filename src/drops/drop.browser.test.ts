@@ -5,7 +5,13 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Browser } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { accounts, decks, deployments, uploadFiles } from '../db/schema'
+import {
+  accounts,
+  authorshipDisputes,
+  decks,
+  deployments,
+  uploadFiles,
+} from '../db/schema'
 import { authSession } from '../db/auth-schema'
 import { applyMigrations } from '../db/test-migrations'
 import { applyAuthorCommand } from '../publication/author'
@@ -1192,7 +1198,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
   }
 })
 
-test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same document, When the author submits its URL, Then they see the refusal and the ownership dispute link', async () => {
+test('F47-AC4, F47-AC50, F47-AC51, F47-AC52: Given another author registered the same document, When the author submits its URL, Then a warning offers the dispute button, whose page issues a code only when asked', async () => {
   const original = 'https://speakerdeck.com/example/claimed'
   const first = await server.fetch(
     new Request(TEST_ORIGIN + '/my/slides/register-external', {
@@ -1221,23 +1227,32 @@ test('F47-AC4, F47-AC23, F47-AC24: Given another author registered the same docu
       name: 'この資料の作者として異議を申し立てる',
     })
     expect(await dispute.isVisible()).toBe(true)
+    // A warning like the others, with the entry as a button of its own.
+    expect(await page.locator('.notice-warning[role="alert"]').count()).toBe(1)
+    expect(await dispute.getAttribute('class')).toBe('button-secondary')
     await dispute.click()
-    await page.getByRole('button', { name: '異議を申し立てる' }).click()
-    const code = page.locator('main code')
+    const issue = page.getByRole('button', { name: '確認コードを発行する' })
+    await issue.waitFor()
+    // Opening the page recorded nothing.
+    expect(await db.$count(authorshipDisputes)).toBe(0)
+    await issue.click()
+    const code = page.locator('.authorship-code code')
     await code.waitFor()
     expect(await code.textContent()).toMatch(/^slide-[0-9a-f-]{36}$/)
     expect(
-      await page
-        .getByText('申し立てを受け付けました。', { exact: false })
-        .isVisible(),
+      await page.getByText('発行した日時:', { exact: false }).isVisible(),
     ).toBe(true)
+    expect(
+      await page.getByRole('button', { name: '確かめる' }).isVisible(),
+    ).toBe(true)
+    expect(await db.$count(authorshipDisputes)).toBe(1)
     expect(await db.$count(decks)).toBe(1)
   } finally {
     await page.context().close()
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC23, F47-AC36, F47-AC46, F47-AC49, F02-AC69: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49, F02-AC69: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {

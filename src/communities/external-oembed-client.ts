@@ -5,7 +5,7 @@ import {
   speakerDeckSourceUrl,
   speakerDeckPlayer,
 } from './external-player'
-import { pageTextOf } from '../external-slides/page-text'
+import { descriptionMetasOf, pageTextOf } from '../external-slides/page-text'
 import { revealPresentation } from './external-reveal'
 import {
   frameSource,
@@ -242,11 +242,16 @@ export async function discoverFrameRefusal(
   }
 }
 
-/** What an external page offers readers: its cover and its title and description. */
+/**
+ * What an external page offers readers: its cover and its title and
+ * description, and every description its head declares in full, where an
+ * author proves the page is theirs (F47-AC53).
+ */
 export type ExternalPage = {
   image: string | null
   title: string | null
   description: string | null
+  descriptions: readonly string[]
 }
 
 /**
@@ -289,7 +294,11 @@ export async function discoverExternalPage(
           () => null,
         )
       : null
-    return { image, ...pageTextOf(html) }
+    return {
+      image,
+      ...pageTextOf(html),
+      descriptions: descriptionMetasOf(html),
+    }
   }
   try {
     return await Promise.race([

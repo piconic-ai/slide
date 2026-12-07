@@ -1,11 +1,17 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
-import { accounts, decks, deployments, uploadFiles } from '../db/schema'
+import {
+  accounts,
+  authorshipDisputes,
+  decks,
+  deployments,
+  uploadFiles,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -28,6 +34,17 @@ const sourceFetch = vi.hoisted(() =>
     async () => new Response(null, { headers: { 'X-Frame-Options': 'DENY' } }),
   ),
 )
+/** What a read of a source page gives; nothing leaves the test. */
+const pageRead = vi.hoisted(() =>
+  vi.fn(
+    async (): Promise<{
+      image: null
+      title: string | null
+      description: string | null
+      descriptions: readonly string[]
+    } | null> => null,
+  ),
+)
 vi.mock('../communities/external-oembed-client', async (original) => {
   const client =
     await original<typeof import('../communities/external-oembed-client')>()
@@ -38,6 +55,7 @@ vi.mock('../communities/external-oembed-client', async (original) => {
         addresses: async () => ['1.1.1.1'],
         fetch: sourceFetch,
       }),
+    discoverExternalPage: pageRead,
   }
 })
 
@@ -442,6 +460,108 @@ test('F47-AC4: Given another author registered a URL, When an agent submits an e
     expect(await decksOf(INVITED_ID)).toEqual(before)
   } finally {
     await second.close()
+  }
+})
+
+test('F47-AC53, F47-AC54: Given a claimant who issued a code, When their agent saves the URL again, Then each outcome of the check is told truthfully and a match gives them the draft', async () => {
+  await invite(env.DB, emailOf('bob'))
+  const url = 'https://speakerdeck.com/example/checked-by-agent'
+  const first = await callTool(client, 'save', {
+    object: 'slide',
+    create: true,
+    url,
+  })
+  const deckId = String(first.data.slide).slice('external-'.length)
+  const dispute = TEST_ORIGIN + '/reports/authorship/' + deckId
+  const bobCookie = await signIn(env, 'bob', { id: INVITED_ID })
+  const issued = await server.fetch(
+    new Request(dispute + '/code', {
+      method: 'POST',
+      headers: { Cookie: bobCookie, Origin: TEST_ORIGIN },
+    }),
+    env,
+  )
+  expect(issued.status).toBe(303)
+  const code = (
+    await db
+      .select()
+      .from(authorshipDisputes)
+      .where(eq(authorshipDisputes.deck_id, deckId))
+      .get()
+  )?.verification_code
+  const say = (descriptions: string[]) =>
+    pageRead.mockResolvedValue({
+      image: null,
+      title: 'Talk from the page',
+      description: null,
+      descriptions,
+    })
+  const save = async (environment = env) => {
+    const agent = await mcpClient(environment, bobToken)
+    try {
+      return await callTool(agent, 'save', {
+        object: 'slide',
+        create: true,
+        url,
+      })
+    } finally {
+      await agent.close()
+    }
+  }
+  const again = () => db.update(authorshipDisputes).set({ checked_at: null })
+  try {
+    say(['Nothing here'])
+    const missing = await save()
+    expect(missing.isError).toBe(true)
+    expect(missing.data.error).toBe('verification_code_not_found')
+    expect(missing.data.message).toContain('was not found in the description')
+    expect(missing.data.message).toContain(dispute + '?result=missing')
+
+    const wait = await save()
+    expect(wait.data.error).toBe('verification_check_too_soon')
+    expect(wait.data.message).toMatch(
+      /from \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(UTC\)/u,
+    )
+
+    await again()
+    say([String(code)])
+    const limited = {
+      ...env,
+      UPLOAD_LIMITS: { startsPerDay: 1 },
+    } as unknown as Env
+    // A start of the claimant's own fills the limit of one.
+    await db.insert(decks).values({
+      id: 'bob-start',
+      slug: 'bob-start',
+      owner_user_id: INVITED_ID,
+      created_at: Math.floor(Date.now() / 1000),
+    })
+    await db.run(
+      sql`INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES ('bob-start', 'https://bob.example/a', 'https://bob.example/a', 'a')`,
+    )
+    const refused = await save(limited)
+    expect(refused.data.error).toBe('verification_registration_refused')
+    expect(refused.data.message).toContain('the current one stays')
+    expect(refused.data.message).toContain('daily limit on upload starts')
+    expect(
+      (await db.select().from(decks).where(eq(decks.id, deckId)).get())
+        ?.deleted_at,
+    ).toBeNull()
+
+    await again()
+    const switched = await save()
+    expect(switched.isError).toBe(false)
+    expect(switched.data).toMatchObject({
+      state: 'draft',
+      ownershipVerified: true,
+    })
+    expect(String(switched.data.manageUrl)).toContain('/my/slides/external-')
+    expect(
+      (await db.select().from(decks).where(eq(decks.id, deckId)).get())
+        ?.deleted_at,
+    ).not.toBeNull()
+  } finally {
+    pageRead.mockResolvedValue(null)
   }
 })
 
