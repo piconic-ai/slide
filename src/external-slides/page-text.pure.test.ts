@@ -83,3 +83,24 @@ describe('descriptionMetasOf', () => {
     ).toEqual([])
   })
 })
+
+describe('descriptionMetasOf with noscript and template in the head', () => {
+  it('F47-AC53: Given a tracking pixel in a noscript of the head, When the page is read, Then descriptions after it still count', () => {
+    expect(
+      descriptionMetasOf(`<html><head>
+        <meta name="description" content="First">
+        <noscript><img src="https://tracker.example/p.gif"><iframe src="https://gtm.example"></iframe></noscript>
+        <template><div><meta name="description" content="Templated"></div></template>
+        <noscript><noscript><p>deep</p></noscript><img></noscript>
+        <meta property="og:description" content="After">
+      </head><body><meta name="description" content="Body"></body></html>`),
+    ).toEqual(['First', 'After'])
+  })
+
+  it('F47-AC53: Given a noscript in the body, When the page is read, Then nothing after the body starts counts', () => {
+    expect(
+      descriptionMetasOf(`<head><meta name="description" content="Head"></head>
+        <body><noscript></noscript><meta name="description" content="Body"></body>`),
+    ).toEqual(['Head'])
+  })
+})

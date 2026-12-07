@@ -58,8 +58,6 @@ const HEAD_ELEMENTS = new Set([
   'meta',
   'style',
   'script',
-  'noscript',
-  'template',
 ])
 
 /**
@@ -70,14 +68,30 @@ const HEAD_ELEMENTS = new Set([
  */
 export function descriptionMetasOf(html: string): string[] {
   let head = true
+  // Inside a noscript or template of the head (a tracking pixel, say),
+  // elements neither end the head nor count as its descriptions.
+  let nested = 0
   const found: string[] = []
   new Parser({
     onopentag(name, attrs) {
+      if (!head) return
+      if (nested > 0) {
+        if (name === 'noscript' || name === 'template') nested++
+        return
+      }
+      if (name === 'noscript' || name === 'template') {
+        nested = 1
+        return
+      }
       if (!HEAD_ELEMENTS.has(name)) head = false
       if (!head || name !== 'meta' || attrs.content === undefined) return
       const keys = [attrs.property, attrs.name].map((key) => key?.toLowerCase())
       if (keys.some((key) => key !== undefined && DESCRIPTION_KEYS.has(key)))
         found.push(attrs.content)
+    },
+    onclosetag(name) {
+      if (head && nested > 0 && (name === 'noscript' || name === 'template'))
+        nested--
     },
   }).end(html)
   return found
