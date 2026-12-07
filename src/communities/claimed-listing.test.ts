@@ -64,7 +64,46 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
     curated.results.map(
       ({ id }) => `/communities/1/external-talks/${id}/${action}`,
     )
-  async function expectRows(state: 'curated' | 'author') {
+  type State = 'curated' | 'author'
+  async function expectPage(
+    state: State,
+    reader: 'anonymous' | 'admin',
+    path: string,
+  ) {
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + path, {
+        headers: reader === 'admin' ? { Cookie: admin } : undefined,
+      }),
+      env,
+    )
+    const at = `${reader} ${path}`
+    expect(response.status, at).toBe(200)
+    const html = await response.text()
+    expect(html.includes('Curated title'), at).toBe(state === 'curated')
+    expect(html.includes('Curated speaker'), at).toBe(state === 'curated')
+    expect(html.includes('Author keynote'), at).toBe(state === 'author')
+    expect(html.includes('href="' + canonical + '"'), at).toBe(
+      state === 'author',
+    )
+    // The organizer edits its own row; a replaced row can still be taken off.
+    expect(
+      control('edit').some((control) => html.includes(control)),
+      at,
+    ).toBe(reader === 'admin' && state === 'curated')
+    expect(
+      control('remove').some((control) => html.includes(control)),
+      at,
+    ).toBe(reader === 'admin')
+    if (state === 'curated') return
+    expect(html).toContain('class="card-author" href="/@bob"')
+    expect(html).toContain('class="card-author-face"')
+    // The same deck is associated with both meetings by URL and related link.
+    expect(
+      compactCardNames(html).filter((name) => name === 'Author keynote'),
+      at,
+    ).toHaveLength(path === '/@organizers' ? 2 : 1)
+  }
+  async function expectRows(state: State) {
     const carousel = await listNewGatherings(database, null, 12)
     for (const href of pages.slice(0, 2)) {
       const card = carousel.find((item) => item.href === href)
@@ -73,45 +112,8 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
         sampleTitles: [state === 'author' ? 'Author keynote' : 'Curated title'],
       })
     }
-    for (const [reader, cookie] of [
-      ['anonymous', undefined],
-      ['admin', admin],
-    ] as const)
-      for (const path of pages) {
-        const response = await server.fetch(
-          new Request(TEST_ORIGIN + path, {
-            headers: cookie ? { Cookie: cookie } : undefined,
-          }),
-          env,
-        )
-        const at = `${reader} ${path}`
-        expect(response.status, at).toBe(200)
-        const html = await response.text()
-        expect(html.includes('Curated title'), at).toBe(state === 'curated')
-        expect(html.includes('Curated speaker'), at).toBe(state === 'curated')
-        expect(html.includes('Author keynote'), at).toBe(state === 'author')
-        expect(html.includes('href="' + canonical + '"'), at).toBe(
-          state === 'author',
-        )
-        // The organizer edits its own row; a replaced row can still be taken off.
-        expect(
-          control('edit').some((path) => html.includes(path)),
-          at,
-        ).toBe(reader === 'admin' && state === 'curated')
-        expect(
-          control('remove').some((path) => html.includes(path)),
-          at,
-        ).toBe(reader === 'admin')
-        if (state === 'author') {
-          expect(html).toContain('class="card-author" href="/@bob"')
-          expect(html).toContain('class="card-author-face"')
-          // The same deck is associated with both meetings by URL and related link.
-          expect(
-            compactCardNames(html).filter((name) => name === 'Author keynote'),
-            at,
-          ).toHaveLength(path === '/@organizers' ? 2 : 1)
-        }
-      }
+    for (const reader of ['anonymous', 'admin'] as const)
+      for (const path of pages) await expectPage(state, reader, path)
   }
   await expectRows('curated')
   await seedDeck(database, 'claim', INVITED_ID)
