@@ -81,7 +81,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         close()
         setSaved(true)
         root?.dispatchEvent(
-          new CustomEvent('sticky-note-saved', { bubbles: true }),
+          new CustomEvent('sticky-note-saved', {
+            bubbles: true,
+            detail: { page: body.data.page },
+          }),
         )
       } else if (outcome === 'login') {
         // The session ended: the sign-in entrance brings the reader back here.
@@ -127,7 +130,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         onClick={open}
       />
       <dialog className="sticky-dialog" aria-labelledby="sticky-title">
-        <form onSubmit={submit}>
+        <form className="sticky-paper" onSubmit={submit}>
           <h2 id="sticky-title">{t.title(page())}</h2>
           <label>
             {t.memo}
@@ -153,16 +156,18 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
             {message()}
           </p>
           <div className="sticky-actions">
-            <button type="submit" className="button-primary" disabled={busy()}>
-              {t.stick}
-            </button>
             <button type="button" className="button-secondary" onClick={close}>
               {t.close}
+            </button>{' '}
+            <button type="submit" className="button-primary" disabled={busy()}>
+              {t.stick}
             </button>
           </div>
         </form>
       </dialog>
-      <span role="status">{saved() ? t.done : ''}</span>
+      <span className="visually-hidden" role="status">
+        {saved() ? t.done : ''}
+      </span>
     </div>
   )
 }

@@ -6,7 +6,6 @@ import type { Lang } from '../src/site/i18n'
 import { STICKY_COLORS } from '../src/sticky-notes/note-rules'
 import {
   editBody,
-  markLabel,
   pageMarks,
   readViewerNotes,
   targetPage,
@@ -37,7 +36,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
     )
   }
-  async function refresh(quiet = false) {
+  async function refresh(quiet = false, savedPage?: number | null) {
     const request = ++version
     try {
       const response = await fetch(props.endpoint, {
@@ -49,13 +48,32 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       const list = readViewerNotes(await response.json(), props.pageless)
       if (request === version) {
         setNotes(list)
+        if (savedPage !== undefined) {
+          requestAnimationFrame(() => {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+            root
+              ?.querySelector(`[data-mark-page="${savedPage ?? 'none'}"]`)
+              ?.animate(
+                [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.08)' },
+                  { transform: 'scale(1)' },
+                ],
+                300,
+              )
+          })
+        }
         if (status() === t.loadError) setStatus('')
       }
     } catch {
       if (request === version && !quiet) setStatus(t.loadError)
     }
   }
-  const onSaved = () => void refresh(true)
+  const onSaved = (event: Event) =>
+    void refresh(
+      true,
+      (event as CustomEvent<{ page: number | null }>).detail?.page,
+    )
   const editingLabel = () => {
     const note = editing()
     return note ? t.editing(rowName(note)) : ''
@@ -167,46 +185,66 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         root = el
       }}
     >
-      {!props.pageless && (
-        <div className="sticky-marks">
-          {pageMarks(notes()).map((note) => (
-            <button
-              key={note.id}
-              type="button"
-              data-color={note.color}
-              aria-label={markLabel(note, props.lang)}
-              onClick={() => jump(note)}
-            >
-              <span>{note.page}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="sticky-marks" hidden={notes().length === 0}>
+        <h2>{t.label}</h2>
+        {pageMarks(notes()).map((mark) => (
+          <span
+            className="sticky-mark"
+            key={mark.page ?? 'none'}
+            data-mark-page={mark.page ?? 'none'}
+          >
+            <span aria-hidden="true">{mark.page ?? t.noPage}</span>
+            {mark.dots.map((note) => (
+              <span
+                key={note.id}
+                className="sticky-dot"
+                data-color={note.color}
+                aria-hidden="true"
+              />
+            ))}
+            {mark.count > 3 && (
+              <span aria-hidden="true">+{mark.count - 3}</span>
+            )}
+            {props.pageless ? (
+              <span className="visually-hidden">
+                {t.mark(t.noPage, mark.count)}
+              </span>
+            ) : (
+              <button
+                type="button"
+                aria-label={t.mark(
+                  mark.page === null ? t.noPage : t.page(mark.page),
+                  mark.count,
+                )}
+                onClick={() => jump(mark.dots[0])}
+              />
+            )}
+          </span>
+        ))}
+      </div>
       <details hidden={notes().length === 0}>
-        <summary>
-          {t.list} ({notes().length})
-        </summary>
+        <summary className="button-secondary">{t.list(notes().length)}</summary>
         <ul>
           {notes().map((note) => (
-            <li key={note.id}>
-              <span>{rowName(note)}</span>
-              <span className="sticky-swatch" data-color={note.color}>
-                {t.colors[note.color]}
-              </span>
-              <time datetime={new Date(note.createdAt * 1000).toISOString()}>
-                {new Date(note.createdAt * 1000).toLocaleDateString(props.lang)}
-              </time>
-              <p>{note.note}</p>
+            <li key={note.id} data-color={note.color}>
+              <div className="sticky-content">
+                <span>{rowName(note)}</span>
+                <span className="visually-hidden">{t.colors[note.color]}</span>
+                <time datetime={new Date(note.createdAt * 1000).toISOString()}>
+                  {new Date(note.createdAt * 1000).toLocaleDateString(
+                    props.lang,
+                  )}
+                </time>
+                <p>{note.note}</p>
+              </div>
               <div className="sticky-actions">
                 {!props.pageless && (
                   <button
                     type="button"
-                    className="button-secondary"
+                    className="sticky-row-jump"
                     aria-label={t.jump + ' (' + rowName(note) + ')'}
                     onClick={() => jump(note)}
-                  >
-                    {t.jump}
-                  </button>
+                  />
                 )}
                 <button
                   type="button"
@@ -218,7 +256,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
                 </button>
                 <button
                   type="button"
-                  className="button-danger"
+                  className="button-secondary"
                   aria-label={t.remove + ' (' + rowName(note) + ')'}
                   onClick={() => change(note)}
                 >
@@ -228,11 +266,15 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             </li>
           ))}
         </ul>
-        <form hidden={editing() === null} onSubmit={submit}>
+        <form
+          className="sticky-paper"
+          hidden={editing() === null}
+          onSubmit={submit}
+        >
           <p className="sticky-editing">{editingLabel()}</p>
           <label>
             {t.memo}
-            <textarea name="note" rows={4} />
+            <textarea name="note" placeholder={t.placeholder} rows={4} />
           </label>
           <fieldset>
             <legend>{t.palette}</legend>
@@ -250,9 +292,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             </div>
           </fieldset>
           <div className="sticky-actions">
-            <button type="submit" className="button-primary" disabled={busy()}>
-              {t.save}
-            </button>
             <button
               type="button"
               className="button-secondary"
@@ -264,6 +303,9 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
               }}
             >
               {t.cancel}
+            </button>
+            <button type="submit" className="button-primary" disabled={busy()}>
+              {t.save}
             </button>
           </div>
         </form>

@@ -77,7 +77,10 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
     await page.locator('dialog[open] button[type=submit]').click()
-    await page.locator('[role=status]').first().waitFor()
+    await page
+      .locator('.sticky-control [role=status]')
+      .filter({ hasText: '貼りました' })
+      .waitFor({ state: 'attached' })
     const list = page.locator('.viewer-sticky-notes details, details').filter({
       hasText: 'Ask about the demo',
     })
@@ -89,7 +92,10 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
       await page.screenshot({
         path: process.env.SHOT.replace('.png', '-viewer.png'),
       })
-    // An external slide has no page: no marks and no jump button.
+    // An external slide groups its notes without offering page navigation.
+    expect(await page.locator('.sticky-mark').textContent()).toContain(
+      'ページなしの付箋 1 枚',
+    )
     expect(await page.locator('.sticky-marks button').count()).toBe(0)
     expect(
       await page.getByRole('button', { name: /ページを表示/ }).count(),

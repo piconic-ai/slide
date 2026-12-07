@@ -315,8 +315,10 @@ export const viewerStyle = html`<style>
   .sticky-trigger {
     display: inline-grid;
     place-items: center;
-    min-width: 44px;
-    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius-full);
   }
   .sticky-trigger[hidden] {
     display: none;
@@ -331,31 +333,57 @@ export const viewerStyle = html`<style>
   .sticky-dialog {
     box-sizing: border-box;
     margin: auto;
-    width: min(26rem, calc(100% - 2rem));
-    max-height: calc(100dvh - 2rem);
-    padding: 1rem;
-    border: 1px solid currentColor;
-    border-radius: 12px;
-    background: var(--card);
+    width: min(420px, calc(100% - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
     color: var(--card-foreground);
   }
   .sticky-dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
+    background: color-mix(in srgb, var(--primary) 55%, transparent);
   }
-  .sticky-dialog form {
-    display: grid;
-    gap: 1rem;
+  .sticky-dialog,
+  .viewer-sticky-notes .sticky-paper {
+    border: 1px solid var(--border);
+    border-left: 8px solid var(--note-color);
+    border-radius: 12px;
+    background: var(--card);
   }
-  .sticky-dialog h2 {
+  .sticky-paper {
+    box-sizing: border-box;
+    max-width: 480px;
+    padding: 16px;
+  }
+  .sticky-dialog > form {
     margin: 0;
   }
-  .sticky-dialog textarea {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    resize: vertical;
+  .sticky-paper:not([hidden]) {
+    display: grid;
+    gap: 12px;
   }
-  .sticky-dialog fieldset {
+  .sticky-paper :is(h2, .sticky-editing),
+  .sticky-marks h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .sticky-paper > label,
+  .sticky-paper > p {
+    margin: 0;
+  }
+  .sticky-paper textarea {
+    box-sizing: border-box;
+    resize: none;
+    display: block;
+    border-radius: 0;
+  }
+  .sticky-paper textarea:focus {
+    border: 0;
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  .sticky-paper fieldset {
+    margin: 0;
     padding: 0;
     border: 0;
     min-width: 0;
@@ -365,6 +393,17 @@ export const viewerStyle = html`<style>
     display: flex;
     flex-wrap: wrap;
     gap: 2px;
+  }
+  .sticky-actions {
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .sticky-paper .sticky-actions {
+    flex-wrap: nowrap;
+  }
+  .sticky-paper .sticky-actions button {
+    width: auto;
+    white-space: nowrap;
   }
   .sticky-colors label {
     width: 44px;
@@ -380,6 +419,7 @@ export const viewerStyle = html`<style>
     border-radius: 50%;
     border: 1px solid var(--muted-foreground);
   }
+  :is(.sticky-dialog, .sticky-paper):has(input[value='red']:checked),
   .end-paper[data-color='red'],
   .viewer-sticky-notes [data-color='red'] {
     --note-color: var(--community-red);
@@ -387,6 +427,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='red'] {
     background: var(--community-red);
   }
+  :is(.sticky-dialog, .sticky-paper):has(input[value='orange']:checked),
   .end-paper[data-color='orange'],
   .viewer-sticky-notes [data-color='orange'] {
     --note-color: var(--community-orange);
@@ -394,6 +435,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='orange'] {
     background: var(--community-orange);
   }
+  :is(.sticky-dialog, .sticky-paper):has(input[value='yellow']:checked),
   .end-paper[data-color='yellow'],
   .viewer-sticky-notes [data-color='yellow'] {
     --note-color: var(--community-yellow);
@@ -401,6 +443,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='yellow'] {
     background: var(--community-yellow);
   }
+  :is(.sticky-dialog, .sticky-paper):has(input[value='green']:checked),
   .end-paper[data-color='green'],
   .viewer-sticky-notes [data-color='green'] {
     --note-color: var(--community-green);
@@ -408,6 +451,7 @@ export const viewerStyle = html`<style>
   .sticky-colors input[value='green'] {
     background: var(--community-green);
   }
+  :is(.sticky-dialog, .sticky-paper):has(input[value='navy']:checked),
   .end-paper[data-color='navy'],
   .viewer-sticky-notes [data-color='navy'] {
     --note-color: var(--community-navy);
@@ -419,11 +463,8 @@ export const viewerStyle = html`<style>
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
-  .sticky-colors input:focus-visible,
-  .viewer-sticky-notes :focus-visible,
-  .sticky-dialog :focus-visible,
-  .sticky-trigger:focus-visible {
-    outline: 3px solid var(--ring);
+  .sticky-colors input:focus-visible {
+    outline: 2px solid var(--ring);
     outline-offset: 4px;
   }
   .viewer-sticky-notes {
@@ -431,81 +472,90 @@ export const viewerStyle = html`<style>
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .viewer-sticky-notes[hidden] {
-    display: none;
-  }
-  .sticky-marks,
-  .viewer-sticky-notes .sticky-actions,
-  .viewer-sticky-notes .sticky-colors {
+  .sticky-marks:not([hidden]),
+  .sticky-mark {
     display: flex;
+    align-items: center;
+  }
+  .sticky-marks {
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
+    margin-bottom: 12px;
   }
-  .viewer-sticky-notes .sticky-editing {
-    margin: 0 0 8px;
-    font-weight: 600;
-  }
-  .viewer-sticky-notes .sticky-editing:empty {
-    display: none;
-  }
-  .viewer-sticky-notes button,
-  .viewer-sticky-notes summary {
+  .sticky-mark {
+    position: relative;
+    gap: 4px;
+    padding: 0 12px;
     min-height: 44px;
-    min-width: 44px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-full);
+  }
+  .sticky-mark button,
+  .sticky-row-jump {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
     cursor: pointer;
   }
+  .sticky-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--note-color);
+  }
   .viewer-sticky-notes summary {
-    align-content: center;
+    list-style: none;
+    max-width: 100%;
   }
-  .sticky-marks button {
-    background: transparent;
-    border: 0;
-    padding: 4px;
-    color: inherit;
-  }
-  .sticky-marks span {
-    display: inline-block;
-    padding: 2px 6px;
-    border: 2px solid var(--note-color);
-    border-bottom-width: 5px;
-    background: var(--background);
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - 5px),
-      calc(100% - 5px) 100%,
-      0 100%
-    );
+  .viewer-sticky-notes summary::-webkit-details-marker {
+    display: none;
   }
   .viewer-sticky-notes ul {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     padding: 0;
     list-style: none;
   }
   .viewer-sticky-notes li {
-    padding-block: 12px;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-left: 8px solid var(--note-color);
+  }
+  .viewer-sticky-notes li + li {
     border-top: 1px solid var(--border);
   }
-  .viewer-sticky-notes li > span {
-    margin-inline-end: 0.75em;
+  .sticky-row-jump:focus-visible {
+    outline-offset: -2px;
   }
-  .sticky-swatch::before {
-    content: '';
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    background: var(--note-color);
-    margin-inline-end: 0.25em;
-  }
-  .viewer-sticky-notes li p {
-    white-space: pre-wrap;
-  }
-  .viewer-sticky-notes fieldset {
+  .sticky-content {
+    flex: 1 1 12em;
     min-width: 0;
   }
-  .viewer-sticky-notes textarea {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
+  .sticky-content time {
+    margin-inline-start: 8px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .sticky-content p {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .viewer-sticky-notes li .sticky-actions {
+    align-self: flex-end;
+    margin-inline-start: auto;
+  }
+  .viewer-sticky-notes li .button-secondary {
+    position: relative;
+    padding-inline: 12px;
+    font-size: 14px;
   }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-actions {
@@ -838,11 +888,10 @@ export const viewerStyle = html`<style>
     flex-direction: column;
     align-items: stretch;
   }
+  .sticky-paper textarea,
   .end-paper textarea {
     width: 100%;
     min-height: 0;
-    flex: 1;
-    resize: none;
     border: none;
     padding: 0;
     color: inherit;
@@ -852,6 +901,10 @@ export const viewerStyle = html`<style>
       transparent 0 27px,
       var(--border) 27px 28px
     );
+  }
+  .end-paper textarea {
+    flex: 1;
+    resize: none;
   }
   .end-paper [role='alert'],
   .end-paper [role='status'] {

@@ -2,9 +2,9 @@ import { messages } from '../site/i18n'
 
 export const stickyText = messages({
   ja: {
-    list: 'このスライドの付箋',
+    list: (n: number) => 'このスライドの付箋 ' + n + ' 枚',
     noPage: 'ページなし',
-    edit: '編集',
+    edit: '直す',
     remove: 'はがす',
     removed: 'はがしました',
     save: '保存',
@@ -13,7 +13,7 @@ export const stickyText = messages({
     changeError: '変更を保存できませんでした。',
     jump: 'ページを表示',
     page: (n: number) => n + ' ページ',
-    mark: (n: number, color: string) => n + ' ページの付箋(' + color + ')',
+    mark: (page: string, n: number) => page + 'の付箋 ' + n + ' 枚',
     label: '付箋',
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
@@ -32,7 +32,7 @@ export const stickyText = messages({
     editing: (label: string) => label + 'の付箋を編集しています',
   },
   en: {
-    list: 'Notes on these slides',
+    list: (n: number) => 'Notes on these slides (' + n + ')',
     noPage: 'No page',
     edit: 'Edit',
     remove: 'Peel off',
@@ -43,8 +43,8 @@ export const stickyText = messages({
     changeError: 'Could not save the change.',
     jump: 'Show page',
     page: (n: number) => 'Page ' + n,
-    mark: (n: number, color: string) =>
-      'Sticky note on page ' + n + ' (' + color + ')',
+    mark: (page: string, n: number) =>
+      page + ', ' + n + (n === 1 ? ' sticky note' : ' sticky notes'),
     label: 'Sticky note',
     title: (page: number | null) =>
       page === null
