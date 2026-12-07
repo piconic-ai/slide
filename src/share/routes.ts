@@ -457,10 +457,12 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
     notice: {
       kind: view.kind,
       publish: {
+        source: 'hosted',
         action: `/my/slides/${path.slug}/publication`,
         deploymentId: view.deploymentId,
         revision: deck.state.revision,
       },
+      editPath: `/my/slides/${path.slug}`,
     } satisfies PreviewNotice,
   }
 }

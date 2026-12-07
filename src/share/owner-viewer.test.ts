@@ -655,3 +655,64 @@ test('F22-AC34: Given a slide just put, When someone not signed in or another au
     404,
   )
 })
+
+/** The band above the slides only their author sees, as the page has it. */
+const bandOf = (page: string) =>
+  /<div class="viewer-notice" role="status" data-author-band="">[\s\S]*?<\/form><\/div><\/div>/.exec(
+    page,
+  )?.[0] ?? null
+
+test.each([
+  [
+    'a draft',
+    async (): Promise<string> => {
+      await seedDeck(db, 'talk')
+      await seedDeployment(db, 'talk')
+      return '/@owner/talk?'
+    },
+  ],
+  [
+    'a paused deck',
+    async (): Promise<string> => {
+      await seedPublic(db, 'talk', 1, 'Talk')
+      await applyAuthorCommand(db, {
+        deckId: 'talk',
+        ownerUserId: OWNER_ID,
+        command: { kind: 'pause' },
+        expectedRevision: 0,
+        now: 5,
+      })
+      return '/@owner/talk?'
+    },
+  ],
+  [
+    'a newer version',
+    async (): Promise<string> => {
+      await seedPublic(db, 'talk', 1, 'Talk')
+      return `/@owner/talk?v=${await seedDeployment(db, 'talk')}&`
+    },
+  ],
+] as const)(
+  'F02-AC69: Given %s, When its author opens the viewer in either language, Then the band offers the way back to the slide’s editing page',
+  async (_state, given) => {
+    const path = await given()
+    for (const [lang, label] of [
+      ['ja', '編集に戻る'],
+      ['en', 'Back to editing'],
+    ] as const) {
+      const band = bandOf(
+        await (await view(path + 'lang=' + lang, owner)).text(),
+      )
+      expect(band).toContain(
+        `<a class="button-secondary" href="/my/slides/talk">${label}</a>`,
+      )
+    }
+  },
+)
+
+test('F02-AC69: Given a public deck, When its author opens the viewer, Then no band is there, nor a way back in it', async () => {
+  await seedPublic(db, 'talk', 1, 'Talk')
+  const page = await (await view('/@owner/talk', owner)).text()
+  expect(bandOf(page)).toBeNull()
+  expect(page).not.toContain('編集に戻る')
+})
