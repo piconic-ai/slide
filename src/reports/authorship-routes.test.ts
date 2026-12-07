@@ -101,7 +101,44 @@ test('F47-AC23, F47-AC24: Given a private registration, When two people dispute 
     expect(body).not.toContain('private.example')
     expect(body).not.toContain('Private presentation')
     expect(body).not.toMatch(/(?:alice|bob|carol)@/i)
-    expect(body).toContain('確認コードを配布元の資料の説明文か資料のページに')
+    expect(body).toContain('確認コードを、配布元の資料の説明文か資料のページに')
+  }
+})
+
+test('F47-AC24, F47-AC48: Given a received dispute, When the claimant opens the receipt in Japanese and English, Then it says what happens next without the private source', async () => {
+  for (const [lang, phrases] of [
+    [
+      'ja',
+      [
+        'このあとのこと',
+        '配布元のページに確認コードが載っているかを確かめます',
+        'コードを消さないでください',
+        'いまの登録が削除され',
+        'もう一度登録すると、案内からこの画面に戻れます',
+      ],
+    ],
+    [
+      'en',
+      [
+        'What happens next',
+        'checks that the code appears on the original page',
+        'Keep the code there until the check is done',
+        'the current registration is deleted',
+        'brings you back here',
+      ],
+    ],
+  ] as const) {
+    const receipt = await server.fetch(
+      new Request(TEST_ORIGIN + target, {
+        headers: { Cookie: claimant, 'Accept-Language': lang },
+      }),
+      env,
+    )
+    expect(receipt.status).toBe(200)
+    const body = await receipt.text()
+    for (const phrase of phrases) expect(body, lang).toContain(phrase)
+    expect(body).not.toContain('private.example')
+    expect(body).not.toContain('Private presentation')
   }
 })
 
