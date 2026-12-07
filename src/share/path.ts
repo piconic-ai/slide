@@ -189,8 +189,11 @@ export const stickyReturnPath = (slide: string) =>
 /** A canonical share destination for a reader returning from a form or sign-in. */
 export function returnToShare(input: unknown): string {
   if (typeof input !== 'string') return '/my/slides'
-  if (input.endsWith(STICKY_RETURN_QUERY)) {
-    const deck = parseSharePath(input.slice(0, -STICKY_RETURN_QUERY.length))
+  const marker = [STICKY_RETURN_QUERY, '?sticky=card'].find((query) =>
+    input.endsWith(query),
+  )
+  if (marker) {
+    const deck = parseSharePath(input.slice(0, -marker.length))
     return deck.kind === 'deck' || deck.kind === 'page' ? input : '/my/slides'
   }
   const path = parseSharePath(input)

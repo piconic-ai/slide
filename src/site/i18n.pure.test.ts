@@ -109,3 +109,9 @@ test.each([
 ] as const)('Given the tag %j, Then it names %j', (tag, lang) => {
   expect(langOfTag(tag)).toBe(lang)
 })
+
+test('F48-AC42: Given a login return to the last page, when switching language, then the link keeps the page and drops the card marker', () => {
+  expect(
+    langHref(new URL('https://slide.example/@owner/talk/3?sticky=card'), 'en'),
+  ).toBe('/@owner/talk/3?lang=en')
+})
