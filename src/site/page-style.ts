@@ -1816,6 +1816,7 @@ export const pageStyle = html`<style>
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+    margin: 16px 0;
   }
   .notice-stack > p,
   .notice-stack > ul {
@@ -1823,6 +1824,7 @@ export const pageStyle = html`<style>
   }
   .notice-stack > ul {
     padding-left: 1.5em;
+    list-style: disc;
   }
   /* A verification code the author copies into another site. */
   .authorship-code code {
