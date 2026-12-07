@@ -170,11 +170,11 @@ test('F48-AC36: Given an empty card, when the reader picks a color, types and cl
     await expect.poll(list).toMatchObject([{ id: first.id, note: '', page: 2 }])
   })
 })
-test('F48-AC42: Given a visitor on the last page, when they focus the memo then the login prompt returns to a card that opens immediately', async () => {
+test('F48-AC42: Given a visitor on the last page, when they press into the memo then the login prompt returns to a card that opens immediately', async () => {
   await withViewer(false, async (page) => {
     await report(page, 3, 3)
     await dialog(page).waitFor()
-    await dialog(page).locator('textarea').focus()
+    await dialog(page).locator('textarea').click()
     const link = page.locator('dialog[data-login-prompt-for=card] a')
     await link.waitFor()
     const href = await link.getAttribute('href')
@@ -200,5 +200,55 @@ test('F48-AC42: Given a visitor on the last page, when they focus the memo then 
           links.every((link) => !link.getAttribute('href')?.includes('sticky')),
         ),
     ).toBe(true)
+  })
+})
+
+test('F48-AC42: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
+  await withViewer(false, async (page) => {
+    await report(page, 3, 3)
+    await dialog(page).waitFor()
+    await dialog(page).locator('textarea').focus()
+    await page.keyboard.press('Tab')
+    expect(await page.locator('dialog[open]').count()).toBe(0)
+    // Which control comes next depends on the browser's tab settings.
+    expect(
+      await page.evaluate(() => document.activeElement?.tagName !== 'TEXTAREA'),
+    ).toBe(true)
+    await page.locator('textarea').focus()
+    await page.keyboard.type('a')
+    await page.locator('dialog[data-login-prompt-for=card]').waitFor()
+  })
+})
+test('F48-AC33: Given a reader in fullscreen, when the last page is shown then the card waits until fullscreen ends', async () => {
+  await withViewer(false, async (page) => {
+    await page.evaluate(() =>
+      document
+        .querySelector('iframe#deck')
+        ?.setAttribute('data-pseudo-fullscreen', ''),
+    )
+    await report(page, 3, 3)
+    await page.waitForTimeout(1300)
+    expect(await dialog(page).isVisible()).toBe(false)
+    expect(
+      await page.locator('.viewer').getAttribute('data-end-card-open'),
+    ).toBe(null)
+    await page.evaluate(() =>
+      document
+        .querySelector('iframe#deck')
+        ?.removeAttribute('data-pseudo-fullscreen'),
+    )
+    await dialog(page).waitFor({ timeout: 3000 })
+  })
+})
+test('F48-AC35/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+  await withViewer(false, async (page) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await report(page, 3, 3)
+    await dialog(page).waitFor()
+    expect(
+      await dialog(page).evaluate((el) => getComputedStyle(el).position),
+    ).toBe('fixed')
+    await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
+    expect(await dialog(page).locator('.end-close').isVisible()).toBe(true)
   })
 })

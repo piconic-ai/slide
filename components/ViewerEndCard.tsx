@@ -45,6 +45,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   let returning = false
   let arm: ReturnType<typeof setTimeout> | undefined
   let debounce: ReturnType<typeof setTimeout> | undefined
+  let watch: MutationObserver | undefined
   let card = { state: freshCard(1) }
   let relation: ReturnType<typeof connectRelationship>
   const memo = () => root?.querySelector('textarea')!
@@ -146,6 +147,11 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     viewer?.setAttribute('data-end-card-open', '')
     queueMicrotask(() => root?.focus())
   }
+  // The slides' frame itself is what goes fullscreen, so the card (a sibling)
+  // could not be seen over it; the card waits until the reader leaves.
+  const fullscreen = () =>
+    document.fullscreenElement !== null ||
+    viewer?.querySelector('[data-pseudo-fullscreen]') != null
   function refresh() {
     const path = viewer?.dataset.currentSlide
     const base = new URL(props.url)
@@ -154,12 +160,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       setUrl(new URL(path, base).href)
       setSlide(path)
     }
-    const phase = cardPhase(
-      page,
-      Number(viewer?.dataset.slideTotal),
-      dismissed,
-      open(),
-    )
+    const phase = fullscreen()
+      ? 'hide'
+      : cardPhase(page, Number(viewer?.dataset.slideTotal), dismissed, open())
     if (phase === 'hide') {
       clearTimeout(arm)
       arm = undefined
@@ -172,6 +175,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   function escape(event: KeyboardEvent) {
     if (
       event.key === 'Escape' &&
+      !event.isComposing &&
       open() &&
       !document.querySelector('dialog[open]')
     )
@@ -194,6 +198,14 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       )
     viewer?.addEventListener('viewer-page-changed', refresh)
     document.addEventListener('keydown', escape)
+    document.addEventListener('fullscreenchange', refresh)
+    watch = new MutationObserver(refresh)
+    if (viewer)
+      watch.observe(viewer, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-pseudo-fullscreen'],
+      })
     refresh()
   })
   onCleanup(() => {
@@ -202,6 +214,8 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     viewer?.removeEventListener('viewer-page-changed', refresh)
     viewer?.removeAttribute('data-end-card-open')
     document.removeEventListener('keydown', escape)
+    document.removeEventListener('fullscreenchange', refresh)
+    watch?.disconnect()
     relation?.dispose()
   })
   return (
@@ -280,7 +294,16 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           aria-label={t.memo}
           placeholder={t.memo}
           readonly={!props.endpoint}
-          onFocus={requireLogin}
+          onClick={requireLogin}
+          onKeyDown={(event: KeyboardEvent) => {
+            // Tab and the like pass through; only typing asks to sign in.
+            if (
+              event.key.length === 1 ||
+              event.key === 'Enter' ||
+              event.key === 'Backspace'
+            )
+              requireLogin(event)
+          }}
           onInput={(event: Event) => {
             if (!requireLogin(event)) edit(memo().value, color())
           }}

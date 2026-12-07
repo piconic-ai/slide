@@ -927,7 +927,8 @@ export const viewerStyle = html`<style>
       opacity: 0;
     }
   }
-  @media (max-width: 760px) {
+  /* A short window cannot hold the side-by-side card in the stage's height. */
+  @media (max-width: 760px), (max-height: 540px) {
     .end-card {
       position: fixed;
       z-index: 50;
