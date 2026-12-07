@@ -1,0 +1,128 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { chromium, firefox, webkit, type Browser } from 'playwright'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
+import { applyMigrations } from '../db/test-migrations'
+import { openTestBrowser } from '../test-open-browser'
+import {
+  OWNER_ID,
+  signIn,
+  testEnv,
+  TEST_ORIGIN,
+} from '../publication/test-support'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+let browser: Browser
+let cookie: string
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  cookie = await signIn(env)
+  await seedCommunity(env.DB, {
+    id: 1,
+    handle: 'conf',
+    links: ['https://events.openwebconf.org/'],
+  })
+  await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 20,
+    meetingUrl: 'https://events.openwebconf.org/day',
+    url: 'https://slides.example.org/talk',
+    title: 'Organizer title',
+    presenter: 'Guest speaker',
+    playerUrl: null,
+  })
+  browser = await openTestBrowser(
+    { chromium, firefox, webkit }[process.env.BROWSER ?? 'chromium'] ??
+      chromium,
+  )
+})
+afterAll(async () => {
+  await browser?.close()
+  await platform.dispose()
+})
+
+test('F48-AC14/15: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
+  const page = await browser.newPage()
+  try {
+    await page.route('**/*', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      if (url.origin !== TEST_ORIGIN) return route.abort()
+      const headers = await req.allHeaders()
+      headers.cookie = cookie
+      if (req.resourceType() === 'script') delete headers.origin
+      const response = await server.fetch(
+        new Request(url, {
+          method: req.method(),
+          headers,
+          body: req.postData(),
+          redirect: 'manual',
+        }),
+        env,
+      )
+      await route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()),
+      })
+    })
+    const width = Number(process.env.WIDTH ?? 1280)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
+    await page.locator('.sticky-trigger').click()
+    await page.locator('dialog[open] textarea').fill('Ask about the demo')
+    await page.getByRole('radio', { name: '緑' }).check({ force: true })
+    await page.locator('dialog[open] button[type=submit]').click()
+    await page.locator('[role=status]').first().waitFor()
+    const list = page.locator('.viewer-sticky-notes details, details').filter({
+      hasText: 'Ask about the demo',
+    })
+    await list.locator('summary').click()
+    expect(await page.getByText('Ask about the demo').count()).toBeGreaterThan(
+      0,
+    )
+    if (process.env.SHOT)
+      await page.screenshot({
+        path: process.env.SHOT.replace('.png', '-viewer.png'),
+      })
+    // An external slide has no page: no marks and no jump button.
+    expect(await page.locator('.sticky-marks button').count()).toBe(0)
+    expect(
+      await page.getByRole('button', { name: /ページを表示/ }).count(),
+    ).toBe(0)
+    const notes = await page.evaluate(async () => {
+      const key = 'https://slides.example.org/talk'
+      const r = await fetch(
+        '/api/sticky-notes/external?key=' + encodeURIComponent(key),
+      )
+      return r.json()
+    })
+    expect(notes.notes).toHaveLength(1)
+    expect(notes.notes[0]).toMatchObject({
+      note: 'Ask about the demo',
+      color: 'green',
+    })
+    // The account's list shows it, with a link back to the slide.
+    await page.goto(TEST_ORIGIN + '/sticky-notes')
+    await page.getByText('Ask about the demo').waitFor()
+    const link = page.locator('a[href^="/view/"]').first()
+    expect(await link.count()).toBe(1)
+    await page.screenshot({ path: process.env.SHOT ?? '/dev/null' })
+    // Peel it off from the slide.
+    await page.goBack()
+    await list.locator('summary').click()
+    await page
+      .getByRole('button', { name: /はがす/ })
+      .first()
+      .click()
+    await page.waitForFunction(
+      () => !document.body.innerText.includes('Ask about the demo'),
+    )
+  } finally {
+    await page.close()
+  }
+})

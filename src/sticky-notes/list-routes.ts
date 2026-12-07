@@ -20,7 +20,11 @@ noteListRoutes.get('/', async (c) => {
   const owner = await currentOwner(c)
   if (!owner) return login(c)
   const lang = langOf(c)
-  const rows = await listStickyNotesOfUser(c.env.DB, owner.userId)
+  const rows = await listStickyNotesOfUser(
+    c.env.DB,
+    owner.userId,
+    c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
+  )
   return privatePage(
     c,
     listText[lang].title,

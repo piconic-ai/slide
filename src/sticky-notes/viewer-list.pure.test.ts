@@ -2,10 +2,10 @@ import { expect, test } from 'vitest'
 import {
   editBody,
   pageMarks,
-  readDeckNotes,
+  readViewerNotes,
   targetPage,
   markLabel,
-  type DeckNote,
+  type ViewerNote,
 } from './viewer-list'
 const base = {
   id: 'a',
@@ -13,7 +13,7 @@ const base = {
   color: 'red',
   note: 'memo',
   createdAt: 10,
-} satisfies DeckNote
+} satisfies ViewerNote
 test('F48-AC6/AC13 Given unsorted notes including a page-less note, when building marks, then page and creation order apply and the page-less jump opens page one', () => {
   const none = { ...base, id: 'none', page: null }
   expect(
@@ -55,7 +55,19 @@ test('F48-AC5 Given a saved note, when editing, then only changed fields are sen
 })
 test('F48-AC7 Given a list response, when reading it, then only deck notes with valid page and color are accepted', () => {
   const row = { ...base, kind: 'deck' }
-  expect(readDeckNotes({ notes: [row] })).toEqual([row])
+  expect(readViewerNotes({ notes: [row] })).toEqual([row])
   for (const invalid of [{ page: 0 }, { kind: 'external' }, { color: 'blue' }])
-    expect(() => readDeckNotes({ notes: [{ ...row, ...invalid }] })).toThrow()
+    expect(() => readViewerNotes({ notes: [{ ...row, ...invalid }] })).toThrow()
+})
+
+test('F48-AC14 Given external notes, when read for the viewer, then they have no page marks and only the external response shape is accepted', () => {
+  const { page, ...fields } = base
+  const row = { ...fields, kind: 'external' }
+  const notes = readViewerNotes({ notes: [row] }, true)
+  expect(notes).toEqual([{ ...row, page: null }])
+  expect(pageMarks(notes)).toEqual([])
+  expect(() => readViewerNotes({ notes: [{ ...row, page }] }, true)).toThrow()
+  expect(() =>
+    readViewerNotes({ notes: [{ ...base, kind: 'deck' }] }, true),
+  ).toThrow()
 })

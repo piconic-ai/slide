@@ -109,7 +109,12 @@ export function listBody(
               <h2>
                 {latest.slide.kind === 'hidden' ? t.gone : latest.slide.title}
               </h2>
-              {latest.slide.kind !== 'hidden' && <p>@{latest.slide.author}</p>}
+              {latest.slide.kind !== 'hidden' && (
+                <p>
+                  {'deckId' in latest ? '@' : ''}
+                  {latest.slide.author}
+                </p>
+              )}
               {latest.slide.kind === 'gone' && <p>{t.gone}</p>}
               <ul>
                 {notes.map((row) => (

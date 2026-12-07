@@ -96,3 +96,44 @@ export async function removeStickyNote(database: D1Database, owner: OwnedNote) {
     .where(ownedNote(owner))
   return result.meta.changes > 0
 }
+
+export async function createExternalNote(
+  database: D1Database,
+  userId: string,
+  document: { url: string; title: string; author: string },
+  input: Pick<CreateStickyNote, 'note' | 'color'>,
+  now: number,
+) {
+  const row = await drizzle(database)
+    .insert(stickyNotes)
+    .values({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      target_kind: 'external',
+      external_url: document.url,
+      slide_title: document.title,
+      author_handle: document.author,
+      note: input.note,
+      color: input.color,
+      created_at: now,
+      updated_at: now,
+    })
+    .returning()
+    .get()
+  return toStickyNoteView(row)
+}
+
+export async function listExternalNotes(
+  database: D1Database,
+  userId: string,
+  url: string,
+) {
+  const rows = await drizzle(database)
+    .select()
+    .from(stickyNotes)
+    .where(
+      and(eq(stickyNotes.user_id, userId), eq(stickyNotes.external_url, url)),
+    )
+    .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
+  return rows.map(toStickyNoteView)
+}

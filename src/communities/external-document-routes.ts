@@ -118,7 +118,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
     selectPlayer(document, c.env, contentBase),
     externalDocumentRelated(
       c.env.DB,
-      key,
+      normalizedUrlOf(document.registered.url),
       listings.map((listing) => listing.key),
       viewer,
       publicOrigin,
@@ -135,6 +135,10 @@ externalDocumentRoutes.get('/view/*', async (c) => {
       first.title,
       externalDocumentBody(
         {
+          sticky: {
+            signedIn: viewer !== null,
+            slide: url.pathname + url.search,
+          },
           title: first.title,
           presenter: first.presenter,
           source: document.registered.url,

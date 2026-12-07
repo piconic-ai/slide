@@ -15,6 +15,7 @@ import {
 import { stickyText } from '../src/sticky-notes/viewer-text'
 
 interface ViewerStickyNoteProps {
+  externalKey?: string
   endpoint: string
   slide: string
   lang: Lang
@@ -40,7 +41,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     form().reset()
     setSaved(false)
     setMessage(null)
-    refresh()
+    if (!props.externalKey) refresh()
     root?.querySelector('button')?.focus()
     dialog().showModal()
     root?.querySelector('textarea')?.focus()
@@ -64,7 +65,15 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body.data),
+        body: JSON.stringify(
+          props.externalKey
+            ? {
+                key: props.externalKey,
+                note: body.data.note,
+                color: body.data.color,
+              }
+            : body.data,
+        ),
       })
       const outcome = stickyOutcome(response.status)
       if (outcome === 'saved') {
@@ -88,10 +97,16 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     }
   }
   onMount(() => {
-    viewer()?.addEventListener('viewer-page-changed', refresh)
+    if (!props.externalKey)
+      viewer()?.addEventListener('viewer-page-changed', refresh)
     const url = new URL(location.href)
-    if (url.searchParams.get('sticky') === 'new') {
-      url.searchParams.delete('sticky')
+    if (
+      props.externalKey
+        ? url.hash === '#sticky=new'
+        : url.searchParams.get('sticky') === 'new'
+    ) {
+      if (props.externalKey) url.hash = ''
+      else url.searchParams.delete('sticky')
       history.replaceState(history.state, '', url)
       open()
     }

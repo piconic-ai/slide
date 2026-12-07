@@ -58,7 +58,12 @@ export async function readExternalDocument(
   publicOrigin: string,
   viewer: string | null,
 ) {
-  const exact = await externalDocumentListings(database, key, viewer)
+  let exact = await externalDocumentListings(database, key, viewer)
+  const normalized = normalizedUrlOf(key)
+  if (!exact.length && normalized !== key) {
+    key = normalized
+    exact = await externalDocumentListings(database, key, viewer)
+  }
   const registered = exact.find((row) => !row.linkedDeckId)
   if (!registered) return null
   const local = localDeckIdentity(registered.url, publicOrigin)

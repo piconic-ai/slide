@@ -1,3 +1,5 @@
+import { externalDocumentKey } from '../communities/external-document'
+import { parseExternalSharePath } from '../external-slides/share-path'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { handleSchema, type Handle } from './handle'
 
@@ -183,9 +185,32 @@ export const ownerViewerPath = (
 
 export const STICKY_RETURN_QUERY = '?sticky=new'
 
+export const stickyReturnPath = (slide: string) =>
+  slide + (slide.includes('?') ? '&sticky=new' : STICKY_RETURN_QUERY)
+
+/** External sources own their query. Only sign-in moves its marker into the fragment. */
+export function externalStickyReturn(input: string) {
+  const match = /[?&]sticky=new$/u.exec(input)
+  if (!match || /[\\#\s]/u.test(input)) return null
+  const path = input.slice(0, match.index)
+  const base = 'https://slide.invalid'
+  const url = URL.parse(path, base)
+  if (
+    !url ||
+    url.origin !== base ||
+    url.pathname + url.search !== path ||
+    stickyReturnPath(path) !== input
+  )
+    return null
+  if (path.startsWith('/view/') && externalDocumentKey(path.slice(6)))
+    return path
+  return parseExternalSharePath(url.pathname, url.search) ? path : null
+}
+
 /** A canonical share destination for a reader returning from a form or sign-in. */
 export function returnToShare(input: unknown): string {
   if (typeof input !== 'string') return '/my/slides'
+  if (externalStickyReturn(input)) return input
   if (input.endsWith(STICKY_RETURN_QUERY)) {
     const deck = parseSharePath(input.slice(0, -STICKY_RETURN_QUERY.length))
     return deck.kind === 'deck' || deck.kind === 'page' ? input : '/my/slides'

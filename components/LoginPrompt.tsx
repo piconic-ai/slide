@@ -1,6 +1,6 @@
 'use client'
 
-import { STICKY_RETURN_QUERY } from '../src/share/path'
+import { stickyReturnPath } from '../src/share/path'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { loginPromptSession } from '../src/site/login-prompt-client'
 import {
@@ -48,8 +48,9 @@ export function LoginPrompt(props: LoginPromptProps) {
             href={
               '/login?to=' +
               encodeURIComponent(
-                returnTo() +
-                  (props.kind === 'sticky' ? STICKY_RETURN_QUERY : ''),
+                props.kind === 'sticky'
+                  ? stickyReturnPath(returnTo())
+                  : returnTo(),
               )
             }
           >

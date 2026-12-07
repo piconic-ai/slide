@@ -8,9 +8,9 @@ import {
   editBody,
   markLabel,
   pageMarks,
-  readDeckNotes,
+  readViewerNotes,
   targetPage,
-  type DeckNote,
+  type ViewerNote,
 } from '../src/sticky-notes/viewer-list'
 import { stickyLoginHref } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
@@ -18,13 +18,14 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 interface ViewerStickyNotesProps {
   lang: Lang
   slide: string
+  pageless?: boolean
   endpoint: string
 }
 
 export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const t = stickyText[props.lang]
-  const [notes, setNotes] = createSignal<DeckNote[]>([])
-  const [editing, setEditing] = createSignal<DeckNote | null>(null)
+  const [notes, setNotes] = createSignal<ViewerNote[]>([])
+  const [editing, setEditing] = createSignal<ViewerNote | null>(null)
   const [status, setStatus] = createSignal('')
   const [busy, setBusy] = createSignal(false)
   let root: HTMLElement | undefined
@@ -45,7 +46,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       if (request !== version) return
       if (response.status === 401) return login()
       if (!response.ok) throw Error()
-      const list = readDeckNotes(await response.json())
+      const list = readViewerNotes(await response.json(), props.pageless)
       if (request === version) {
         setNotes(list)
         if (status() === t.loadError) setStatus('')
@@ -60,9 +61,9 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     return note ? t.editing(rowName(note)) : ''
   }
   const summary = () => root?.querySelector('summary')?.focus()
-  const rowName = (note: DeckNote) =>
+  const rowName = (note: ViewerNote) =>
     note.page === null ? t.noPage : t.page(note.page)
-  function edit(note: DeckNote) {
+  function edit(note: ViewerNote) {
     if (busy()) return
     setEditing(note)
     setStatus('')
@@ -74,8 +75,8 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     memo.focus()
   }
   async function change(
-    note: DeckNote,
-    patch?: { note?: string; color?: DeckNote['color'] },
+    note: ViewerNote,
+    patch?: { note?: string; color?: ViewerNote['color'] },
   ) {
     if (busy()) return
     setBusy(true)
@@ -147,7 +148,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     if (frame) navigation = framePageNavigation(frame)
     return navigation
   }
-  const jump = (note: DeckNote) =>
+  const jump = (note: ViewerNote) =>
     frameNavigation()?.open(targetPage(note), true)
   onMount(() => {
     viewer()?.addEventListener('sticky-note-saved', onSaved)
@@ -166,19 +167,21 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         root = el
       }}
     >
-      <div className="sticky-marks">
-        {pageMarks(notes()).map((note) => (
-          <button
-            key={note.id}
-            type="button"
-            data-color={note.color}
-            aria-label={markLabel(note, props.lang)}
-            onClick={() => jump(note)}
-          >
-            <span>{note.page}</span>
-          </button>
-        ))}
-      </div>
+      {!props.pageless && (
+        <div className="sticky-marks">
+          {pageMarks(notes()).map((note) => (
+            <button
+              key={note.id}
+              type="button"
+              data-color={note.color}
+              aria-label={markLabel(note, props.lang)}
+              onClick={() => jump(note)}
+            >
+              <span>{note.page}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <details hidden={notes().length === 0}>
         <summary>
           {t.list} ({notes().length})
@@ -195,14 +198,16 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
               </time>
               <p>{note.note}</p>
               <div className="sticky-actions">
-                <button
-                  type="button"
-                  className="button-secondary"
-                  aria-label={t.jump + ' (' + rowName(note) + ')'}
-                  onClick={() => jump(note)}
-                >
-                  {t.jump}
-                </button>
+                {!props.pageless && (
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    aria-label={t.jump + ' (' + rowName(note) + ')'}
+                    onClick={() => jump(note)}
+                  >
+                    {t.jump}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button-secondary"
