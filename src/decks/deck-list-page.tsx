@@ -139,10 +139,11 @@ export function deckListBody(
                   lang,
                 )
               : registrationWords[lang][registration]}
+            {registration === 'claimed' &&
+              claimId &&
+              issued &&
+              ' ' + registrationWords[lang].issued}
           </p>
-          {registration === 'claimed' && claimId && issued && (
-            <p>{registrationWords[lang].issued}</p>
-          )}
           {registration === 'claimed' && claimId && (
             <a class="button-secondary" href={ownershipDisputePath(claimId)}>
               {issued

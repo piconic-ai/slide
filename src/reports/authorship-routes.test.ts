@@ -415,7 +415,7 @@ test('F47-AC50, F47-AC59: Given a claimant who issued a code, When they register
     (await db.select().from(decks).where(eq(decks.id, id)).get())?.deleted_at,
   ).toBeNull()
   for (const [lang, issued, resume] of [
-    ['ja', 'この資料には、確認コードを発行済みです。', '異議申し立ての続きへ'],
+    ['ja', '確認コードは発行済みです。', '異議申し立ての続きへ'],
     ['en', 'You already issued a verification code', 'Continue your dispute'],
   ] as const) {
     const list = await text(await send(notice, claimant, 'GET', { lang }))
@@ -426,7 +426,7 @@ test('F47-AC50, F47-AC59: Given a claimant who issued a code, When they register
   }
   // Another person who issued nothing still sees the plain warning.
   const other = await text(await send(notice, author))
-  expect(other).not.toContain('確認コードを発行済み')
+  expect(other).not.toContain('確認コードは発行済み')
 })
 
 test('F47-AC51: Given a published external slide, When a reader opens more actions, Then its authorship link leads to the dispute page', async () => {
