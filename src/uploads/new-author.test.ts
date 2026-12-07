@@ -6,6 +6,8 @@ import server from '../app/routes'
 import * as discovery from '../communities/external-oembed-client'
 import { accounts, decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { failureMessage } from '../drops/text'
+import { saveExternalSlide } from '../mcp/external-slide-api'
 import { startFor } from '../mcp/receive-api'
 import {
   OWNER_ID,
@@ -358,8 +360,39 @@ test('F42-AC31, F42-AC33: Given a new author who put up 29 slides, When they reg
   const uploaded = await browserNew()
   expect(uploaded.status).toBe(429)
   expect(uploaded.body.code).toBe('new_author_limit')
-  expect(await externalNew()).toBe('/my/slides?registration=new_author_limit')
+  expect(await externalNew()).toBe(
+    `/my/slides?registration=new_author_limit&available=${uploaded.body.availableAt}`,
+  )
   expect(await agentNew()).toMatchObject({ ok: false })
+  expect(await db.$count(decks)).toBe(LIMIT)
+})
+
+test('F42-AC32: Given a new author at the limit, When they register an external slide from the page and from an agent, Then both are refused with the reason and the same time an upload names, and no slide is made', async () => {
+  await browserNewMany(LIMIT)
+  const availableAt = Number((await browserNew()).body.availableAt)
+  const location = await externalNew()
+  expect(location).toBe(
+    `/my/slides?registration=new_author_limit&available=${availableAt}`,
+  )
+  const page = await server.fetch(
+    new Request(TEST_ORIGIN + location, { headers: { Cookie: cookie } }),
+    env,
+  )
+  expect(await page.text()).toContain(
+    failureMessage({ reason: 'new_author_limit', availableAt }, 'ja'),
+  )
+  const fromAgent = await saveExternalSlide(
+    env,
+    OWNER_ID,
+    'https://speakerdeck.com/example/from-agent',
+  )
+  expect(fromAgent.isError).toBe(true)
+  expect(fromAgent.structuredContent).toMatchObject({
+    error: 'new_author_limit',
+  })
+  expect(String(fromAgent.structuredContent?.message)).toContain(
+    new Date(availableAt * 1000).toISOString().replace('.000Z', 'Z'),
+  )
   expect(await db.$count(decks)).toBe(LIMIT)
 })
 
@@ -373,7 +406,9 @@ test('F42-AC33: Given an external slide the new author registered and then delet
 test('F42-AC33: Given 30 external slides registered 24 hours and 5 seconds ago, When the new author starts a new slide, Then they have left the window and it is made', async () => {
   for (let i = 0; i < LIMIT; i++)
     expect(await externalNew()).toMatch(/^\/my\/slides\/external-/)
-  expect(await externalNew()).toBe('/my/slides?registration=new_author_limit')
+  expect(await externalNew()).toMatch(
+    /^\/my\/slides\?registration=new_author_limit&available=\d+$/,
+  )
   await db.update(decks).set({ created_at: nowSeconds() - 86_400 - 5 })
   expect((await browserNew()).status).toBe(201)
 })
