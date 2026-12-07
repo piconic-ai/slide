@@ -1908,8 +1908,25 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-sm);
     background: var(--secondary);
   }
+  /* The dispute page keeps one space between all of its blocks. */
+  .authorship-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .authorship-flow > *,
+  .authorship-flow .steps > li:first-child {
+    margin-top: 0;
+  }
+  .authorship-flow > *,
+  .authorship-flow .steps > li:last-child {
+    margin-bottom: 0;
+  }
   .authorship-source {
     overflow-wrap: anywhere;
+  }
+  .authorship-field > p {
+    margin: 8px 0 0;
   }
   .steps {
     list-style: none;

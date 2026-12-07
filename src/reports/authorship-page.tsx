@@ -8,7 +8,7 @@ import type { CheckResult } from './authorship-paths'
 
 const words = messages({
   ja: {
-    title: 'この資料の作者として異議を申し立てる',
+    title: '資料の作者として異議を申し立てる',
     login: 'ログインして申し立てる',
     intro:
       '次の資料の作者がご自身なら、配布元の資料の説明文に確認コードを書き足してください。',
@@ -46,7 +46,7 @@ const words = messages({
       '確認コードは見つかりましたが、いまはこの資料を登録できないため、登録を切り替えていません。いまの登録は残っています。',
   },
   en: {
-    title: 'Dispute authorship of this document',
+    title: 'Dispute authorship of a document',
     login: 'Sign in to dispute ownership',
     intro:
       'If you are the author of the document below, add a verification code to its description where it is published.',
@@ -171,17 +171,17 @@ function codeSection(
   const missed = view.result?.kind === 'missing'
   return (
     <>
-      <h2>
+      <div class="authorship-field">
         <label for="authorship-code">{t.code}</label>
-      </h2>
-      <CopyField
-        __instanceId="CopyField_authorship"
-        id="authorship-code"
-        value={claim.code}
-        label={t.copy}
-        copied={t.copied}
-      />
-      <p>{t.place}</p>
+        <CopyField
+          __instanceId="CopyField_authorship"
+          id="authorship-code"
+          value={claim.code}
+          label={t.copy}
+          copied={t.copied}
+        />
+        <p>{t.place}</p>
+      </div>
       {checkNotices(view, lang)}
       {claim.kind === 'requested' && (
         <div class="notice-success notice-stack" role="status">
@@ -221,7 +221,7 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
       {claim.kind === 'rejected' ? (
         <p>{t.rejected}</p>
       ) : (
-        <>
+        <div class="authorship-flow">
           <p>{t.intro}</p>
           <p class="authorship-source">
             <a href={view.source} rel="noopener noreferrer" target="_blank">
@@ -241,7 +241,7 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
           ) : (
             codeSection(view, claim, lang)
           )}
-        </>
+        </div>
       )}
     </>
   )
