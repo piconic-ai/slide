@@ -71,6 +71,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         form().reset()
         close()
         setSaved(true)
+        root?.dispatchEvent(
+          new CustomEvent('sticky-note-saved', { bubbles: true }),
+        )
       } else if (outcome === 'login') {
         // The session ended: the sign-in entrance brings the reader back here.
         close()

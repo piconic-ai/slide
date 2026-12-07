@@ -1,3 +1,4 @@
+import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { parsePage } from '../share/path'
 
 /** Move the viewer above this article, keeping a fallback for the last choice. */
@@ -5,23 +6,7 @@ export function listenForArticlePages(
   article: HTMLElement,
   frame: HTMLIFrameElement,
 ) {
-  const listeners = new AbortController()
-  const options = { signal: listeners.signal }
-  let sequence = 0
-  let pending:
-    | {
-        id: number
-        timer: ReturnType<typeof setTimeout>
-        origin: string
-        source: Window
-      }
-    | undefined
-
-  function clear() {
-    clearTimeout(pending?.timer)
-    pending = undefined
-  }
-
+  const navigation = framePageNavigation(frame)
   function open(event: MouseEvent) {
     if (
       event.defaultPrevented ||
@@ -37,55 +22,11 @@ export function listenForArticlePages(
         ? event.target.closest<HTMLAnchorElement>('a[data-article-jump]')
         : null
     const page = parsePage(link?.dataset.articleJump ?? '')
-    const source = frame.contentWindow
-    if (!source || page === null) return
-    event.preventDefault()
-    clear()
-    const address = frame.src
-    const origin = new URL(frame.dataset.origin ?? address).origin
-    const id = ++sequence
-    source.postMessage({ type: 'slide:open', page, id }, origin)
-    const timer = setTimeout(() => {
-      pending = undefined
-      if (
-        !frame.isConnected ||
-        frame.src !== address ||
-        source !== frame.contentWindow
-      )
-        return
-      const target = origin + '/#' + page
-      try {
-        source.location.replace(target)
-      } catch {
-        frame.src = target
-      }
-    }, 500)
-    pending = { id, timer, origin, source }
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    frame.scrollIntoView({
-      block: 'start',
-      behavior: still ? 'auto' : 'smooth',
-    })
+    if (page !== null && navigation.open(page)) event.preventDefault()
   }
-
-  article.addEventListener('click', open, options)
-  window.addEventListener(
-    'message',
-    (event) => {
-      if (
-        pending &&
-        event.source === pending.source &&
-        event.origin === pending.origin &&
-        event.data?.type === 'slide:opened' &&
-        event.data.id === pending.id
-      )
-        clear()
-    },
-    options,
-  )
-  window.addEventListener('pagehide', clear, options)
+  article.addEventListener('click', open)
   return () => {
-    clear()
-    listeners.abort()
+    article.removeEventListener('click', open)
+    navigation.dispose()
   }
 }
