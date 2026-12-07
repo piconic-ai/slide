@@ -423,6 +423,21 @@ export async function purgeDeletedDecks(
   const empty = sql`NOT EXISTS (SELECT 1 FROM ${deployments}
     WHERE ${deployments.deck_id} = ${decks.id})`
   const removed = await db.batch([
+    // A reader's sticky note keeps the title and author it was stuck with, but
+    // an operator's takedown must keep hiding them once the deck's row, which
+    // holds the takedown, is gone: the copy is blanked (F48-AC29).
+    db
+      .update(stickyNotes)
+      .set({ slide_title: '', author_handle: '' })
+      .where(
+        inArray(
+          stickyNotes.deck_id,
+          db
+            .select({ id: decks.id })
+            .from(decks)
+            .where(and(settled, empty, isNotNull(decks.hidden_at))),
+        ),
+      ),
     // None is expected after the deletion; a row left here would block the
     // deck's removal through its foreign key.
     db

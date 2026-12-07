@@ -106,7 +106,7 @@ test.each([
   ['/help', '/login'],
   ['/terms', '/login'],
 ])(
-  'F28-AC31 F30-AC63: Given a visitor who is not signed in, When %s opens, Then the header’s way in leads to the login page, with the page to come back to where one is accepted, the communities run are not shown, and the page allows the request',
+  'F48-AC9 F28-AC31 F30-AC63: Given a visitor who is not signed in, When %s opens, Then the header’s way in leads to the login page, with the page to come back to where one is accepted, the communities run are not shown, and the page allows the request',
   async (path, href) => {
     const { page, errors } = await open(path)
     const link = page.locator('.site-header .account a')
@@ -115,6 +115,9 @@ test.each([
     expect(
       await page.locator('.site-header a[href^="/communities/"]').count(),
     ).toBe(0)
+    expect(await page.locator('.account a[href="/sticky-notes"]').count()).toBe(
+      0,
+    )
     expect(errors).toEqual([])
     await page.close()
   },
@@ -192,7 +195,7 @@ test.each([['/'], ['/my/slides']])(
   },
 )
 
-test('F03-AC172 F03-AC28 F30-AC63: Given a signed-in author, When their icon is pressed, Then the menu lists the profile, the decks (leading to /my/slides), the communities run (leading to /my/communities), the settings and signing out, and closes on Escape or a click outside', async () => {
+test('F48-AC9 F03-AC172 F03-AC28 F30-AC63: Given a signed-in author, When their icon is pressed, Then the menu lists the profile, the decks (leading to /my/slides), the communities run (leading to /my/communities), the settings and signing out, and closes on Escape or a click outside', async () => {
   const cookie = await signIn(env, 'kobaken')
   const { page } = await open('/', { cookie })
   const icon = page.locator(ICON)
@@ -215,6 +218,7 @@ test('F03-AC172 F03-AC28 F30-AC63: Given a signed-in author, When their icon is 
     ['/@kobaken', 'プロフィール'],
     ['/my/slides', 'スライドの管理'],
     ['/my/communities', 'コミュニティの管理'],
+    ['/sticky-notes', '付箋'],
     ['/settings', '設定'],
   ])
   const logout = items.locator('form')

@@ -2,6 +2,7 @@ import { messages } from './i18n'
 
 export const accountText = messages({
   ja: {
+    notes: '付箋',
     signIn: 'ログイン',
     decks: 'スライドの管理',
     communities: 'コミュニティの管理',
@@ -14,6 +15,7 @@ export const accountText = messages({
     logout: 'ログアウト',
   },
   en: {
+    notes: 'Notes',
     signIn: 'Sign in',
     decks: 'Your slides',
     communities: 'Your communities',

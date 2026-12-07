@@ -1,0 +1,239 @@
+import { drizzle } from 'drizzle-orm/d1'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { accounts, decks, stickyNotes, suspensions } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  INVITED_ID,
+  OWNER_ID,
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import { createStickyNote } from './store'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+const db = drizzle(env.DB)
+let cookie: string
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  cookie = await signIn(env, 'reader')
+  await signIn(env, 'live-author', { id: INVITED_ID })
+})
+beforeEach(async () => {
+  await db.delete(stickyNotes)
+})
+afterAll(() => platform.dispose())
+function request(path: string, init: RequestInit = {}) {
+  return server.fetch(
+    new Request(new URL('/sticky-notes' + path, TEST_ORIGIN), init),
+    env,
+  )
+}
+async function page(query = '', signedIn = true) {
+  const res = await request(query, {
+    headers: signedIn ? { Cookie: cookie } : {},
+  })
+  expect(res.status).toBe(signedIn ? 200 : 401)
+  expect(res.headers.get('Cache-Control')).toMatch(/^private, no-store/)
+  return res.text()
+}
+function note(
+  deckId: string,
+  id: string,
+  userId = OWNER_ID,
+  color: 'green' | 'red' = 'green',
+) {
+  return createStickyNote(env.DB, {
+    id,
+    userId,
+    deck: {
+      deckId,
+      slug: 'old-address',
+      title: 'Snapshot title',
+      authorHandle: 'snapshot-author',
+    },
+    input: { note: id + ' <b>memo</b>\nsecond line', page: 3, color },
+    now: 123,
+  })
+}
+test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
+  await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
+  await note('live', 'private-first')
+  await note('live', 'private-red', OWNER_ID, 'red')
+  await note('live', 'other-reader', INVITED_ID)
+  const guest = await page('', false)
+  expect(guest).toContain('ログイン')
+  expect(guest).not.toContain('private-first')
+  const html = await page('?color=green')
+  expect(html).toContain('private-first &lt;b&gt;memo&lt;/b&gt;\nsecond line')
+  expect(html).toContain('href="/@live-author/live/3"')
+  expect(html).not.toContain('private-red')
+  expect(html).not.toContain('other-reader')
+  expect(html).not.toContain('/remove')
+  expect(await page('?color=unknown')).toContain('private-red')
+})
+test('F48-AC28 F48-AC29 F48-AC30: Given a private deck, when hidden then republished, then its note loses identifying text and regains its live link', async () => {
+  const id = await seedPublic(
+    env.DB,
+    'restored',
+    1,
+    'Restored title',
+    INVITED_ID,
+  )
+  await note('restored', 'surviving')
+  const deck = eq(decks.id, 'restored')
+  await db.update(decks).set({ public_deployment_id: null }).where(deck)
+  const gone = await page()
+  for (const text of [
+    'Snapshot title',
+    '@snapshot-author',
+    '読めなくなりました',
+    'surviving',
+    'はがす',
+  ])
+    expect(gone).toContain(text)
+  expect(gone).not.toContain('/@live-author/restored')
+  await db
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(deck)
+  const hidden = await page()
+  for (const text of [
+    'Snapshot title',
+    'snapshot-author',
+    'old-address',
+    'live-author',
+    'Restored title',
+    'restored',
+  ])
+    expect(hidden).not.toContain(text)
+  expect(hidden).toContain('読めなくなりました')
+  expect(hidden).toContain('surviving')
+  expect(hidden).toContain('/remove')
+  await db
+    .update(decks)
+    .set({
+      hidden_at: null,
+      hidden_by: null,
+      hidden_reason: null,
+      public_deployment_id: id,
+    })
+    .where(deck)
+  const restored = await page()
+  expect(restored).toContain('href="/@live-author/restored/3"')
+  expect(restored).toContain('Restored title')
+  expect(restored).toContain('surviving')
+})
+test('F48-AC28: Given deleted slides and a withdrawn author, when listed, then each note keeps its snapshot without a link', async () => {
+  const authorId = '802'
+  await signIn(env, 'departing', { id: authorId })
+  await seedPublic(env.DB, 'withdrawn', 1, 'Withdrawn', authorId)
+  await seedPublic(env.DB, 'deleted', 1, 'Deleted', INVITED_ID)
+  await note('withdrawn', 'withdrawn-note')
+  await note('deleted', 'deleted-note')
+  await db.delete(accounts).where(eq(accounts.user_id, authorId))
+  await db
+    .update(decks)
+    .set({ deleted_at: 1, public_deployment_id: null })
+    .where(eq(decks.id, 'deleted'))
+  const html = await page()
+  expect(html.match(/読めなくなりました/g)).toHaveLength(2)
+  for (const id of ['withdrawn-note', 'deleted-note'])
+    expect(html).toContain('/' + id + '/remove')
+  expect(html).not.toContain('/@departing/withdrawn')
+  expect(html).not.toContain('/@live-author/deleted')
+})
+test('F48-AC28: Given unavailable notes, when peeling, then only a same-origin form removes the caller’s own row and keeps the filter', async () => {
+  await note('missing', 'mine')
+  await note('missing', 'theirs', INVITED_ID)
+  function remove(
+    id: string,
+    origin = TEST_ORIGIN,
+    type = 'application/x-www-form-urlencoded',
+  ) {
+    return request('/' + id + '/remove?color=green', {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: origin, 'Content-Type': type },
+      body: '',
+    })
+  }
+  expect((await remove('mine', 'https://other.example')).status).toBe(403)
+  expect((await remove('mine', TEST_ORIGIN, 'application/json')).status).toBe(
+    415,
+  )
+  expect(await page()).toContain('mine')
+  for (const id of ['theirs', 'absent', 'mine']) {
+    const res = await remove(id)
+    expect(res.status).toBe(303)
+    expect(res.headers.get('Location')).toBe('/sticky-notes?color=green')
+  }
+  expect(await db.select({ id: stickyNotes.id }).from(stickyNotes)).toEqual([
+    { id: 'theirs' },
+  ])
+  expect(await page()).toContain('付箋はまだありません。')
+})
+
+test('F48-AC10: Given only an external note, when opening the list in English, then the empty page has no filters', async () => {
+  await db.insert(stickyNotes).values({
+    id: 'external',
+    user_id: OWNER_ID,
+    target_kind: 'external',
+    external_url: 'https://slides.example/talk',
+    note: 'External memo',
+    color: 'red',
+    slide_title: 'External title',
+    author_handle: 'external-author',
+    created_at: 1,
+    updated_at: 1,
+  })
+  const html = await page('?lang=en')
+  expect(html).toContain('<h1>Notes</h1>')
+  expect(html).toContain('You have no notes yet.')
+  expect(html).not.toContain('class="note-filters"')
+  expect(html).not.toContain('External memo')
+})
+
+test('F48-AC28: Given a signed-out request, when posting a peel-off, then it is refused and the note stays', async () => {
+  await note('missing', 'mine')
+  const res = await request('/mine/remove', {
+    method: 'POST',
+    headers: {
+      Origin: TEST_ORIGIN,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: '',
+  })
+  expect(res.status).toBe(401)
+  expect(await db.select({ id: stickyNotes.id }).from(stickyNotes)).toEqual([
+    { id: 'mine' },
+  ])
+})
+
+test('F48-AC28 F48-AC29: Given an author who is suspended, when the slide is also hidden, then the hidden state wins and shows no snapshot', async () => {
+  await seedPublic(env.DB, 'suspended', 1, 'Suspended title', INVITED_ID)
+  await note('suspended', 'suspended-memo')
+  await db.insert(suspensions).values({
+    user_id: INVITED_ID,
+    reason: 'test',
+    suspended_at: 1,
+    suspended_by: 'operator',
+  })
+  const gone = await page()
+  expect(gone).toContain('Snapshot title')
+  expect(gone).toContain('suspended-memo')
+  expect(gone).not.toContain('/@live-author/suspended')
+  await db
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'suspended'))
+  const hidden = await page()
+  expect(hidden).not.toContain('Snapshot title')
+  expect(hidden).not.toContain('snapshot-author')
+  expect(hidden).toContain('suspended-memo')
+  await db.delete(suspensions).where(eq(suspensions.user_id, INVITED_ID))
+})

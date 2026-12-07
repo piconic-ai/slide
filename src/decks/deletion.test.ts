@@ -18,6 +18,7 @@ import {
   externalSlides,
   previewLaunches,
   purgedPrefixes,
+  stickyNotes,
   uploadFiles,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -297,6 +298,48 @@ test('given an R2 failure during the purge, when the next run succeeds, then the
     failed: 0,
   })
   expect(await keys()).toEqual([])
+})
+
+test("F48-AC29: given readers' sticky notes on a taken-down deck and on another deck, when the deleted decks are purged, then only the taken-down deck's notes lose their title and author", async () => {
+  await seedPublicDeck()
+  await seedPublicDeck('theirs')
+  const note = (id: string, deckId: string) => ({
+    id,
+    user_id: 'reader',
+    target_kind: 'deck' as const,
+    deck_id: deckId,
+    slide_slug: deckId,
+    page: 1,
+    note: id,
+    color: 'red' as const,
+    slide_title: 'Snapshot title',
+    author_handle: 'snapshot-author',
+    created_at: 1,
+    updated_at: 1,
+  })
+  await orm
+    .insert(stickyNotes)
+    .values([note('hidden-note', 'talk'), note('other-note', 'theirs')])
+  await orm
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'talk'))
+  await remove()
+  await remove('theirs')
+  await purgeDeletedDecks(env, afterGrace, GRACE)
+  expect(await orm.$count(decks, eq(decks.id, 'talk'))).toBe(0)
+  const rows = await orm
+    .select({
+      id: stickyNotes.id,
+      title: stickyNotes.slide_title,
+      author: stickyNotes.author_handle,
+    })
+    .from(stickyNotes)
+    .orderBy(stickyNotes.id)
+  expect(rows).toEqual([
+    { id: 'hidden-note', title: '', author: '' },
+    { id: 'other-note', title: 'Snapshot title', author: 'snapshot-author' },
+  ])
 })
 
 test('given a deleted deck with more deployments than one run handles, when the purge runs twice, then the deck goes in the second run', async () => {

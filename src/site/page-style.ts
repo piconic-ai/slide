@@ -1756,6 +1756,51 @@ export const pageStyle = html`<style>
   .action-menu .menu-items [hidden] {
     display: none;
   }
+  .notes-list ul {
+    list-style: none;
+    padding: 0;
+  }
+  .notes-list li {
+    border-top: 1px solid var(--border);
+  }
+  .note-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .note-filters a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    padding-inline: 8px;
+  }
+  .note-filters [aria-current='true'] {
+    font-weight: bold;
+    text-decoration: underline;
+  }
+  .note-entry {
+    display: grid;
+    gap: 4px;
+    align-content: center;
+    padding-block: 8px;
+  }
+  .notes-list a,
+  .notes-list button {
+    min-height: 44px;
+  }
+  .note-memo {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .note-swatch {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-inline-end: 0.3em;
+    border-radius: 50%;
+    border: 1px solid var(--muted-foreground);
+  }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {
     max-width: 480px;
