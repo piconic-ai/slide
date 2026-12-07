@@ -515,6 +515,11 @@ test.each([
       expect(page.indexOf('data-author-band')).toBeLessThan(
         page.indexOf('class="stage"'),
       )
+      // As on an uploaded slide readers cannot open: editing, nothing to share.
+      expect(page).toContain(
+        `<a class="button-secondary" href="/my/slides/external-closed">${lang === 'ja' ? '編集する' : 'Edit'}</a>`,
+      )
+      expect(page).not.toContain('share-menu')
       expect(page).toContain(refused)
       expect(page).toContain('href="https://www.slides.example/closed"')
       expect(page).toContain('Closed keynote')

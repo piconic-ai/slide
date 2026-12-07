@@ -33,7 +33,8 @@ type Unpublished = NonNullable<
 /**
  * The author's own draft or paused slide at its address (F47-AC49): the
  * viewer readers get, with the band an uploaded slide's author sees above
- * it. It is private, so it names no card for a shared link and reads
+ * it. It is private: it offers nothing to share (F02-AC21), names no card
+ * for a shared link and reads
  * nothing from the source.
  */
 export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
@@ -72,7 +73,6 @@ export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
       lang,
     ),
     article: viewerArticleSection(article, lang),
-    shareUrl: new URL(canonical, c.env.PUBLIC_ORIGIN).href,
     languageSwitchUrl: new URL(
       '/view?to=' + encodeURIComponent(canonical),
       c.req.url,
