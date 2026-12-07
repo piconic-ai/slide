@@ -16,7 +16,13 @@ const words = messages({
       'ご自身が作者である資料について、登録を確認するよう運営に申し立てられます。',
     submit: '異議を申し立てる',
     pending:
-      '申し立てを受け付けました。次の確認コードを配布元の資料の説明文か資料のページに載せてください。',
+      '申し立てを受け付けました。本人であることを確かめるため、次の確認コードを、配布元の資料の説明文か資料のページに載せてください。',
+    next: 'このあとのこと',
+    steps: [
+      '運営が、配布元のページに確認コードが載っているかを確かめます。確かめ終わるまで、コードを消さないでください。',
+      '認められると、いまの登録が削除され、この資料をご自身のスライドとして登録できるようになります。',
+      '同じ資料の URL をもう一度登録すると、案内からこの画面に戻れます。',
+    ],
     rejected: '運営が申し立てを確認し、退けました。',
   },
   en: {
@@ -26,7 +32,13 @@ const words = messages({
       'If you are the author, ask the operator to review the registration of this document.',
     submit: 'Submit dispute',
     pending:
-      'Your dispute was received. Place this verification code in the original document description or on its page.',
+      'Your dispute was received. To show that you are the author, place this verification code in the original document description or on its page.',
+    next: 'What happens next',
+    steps: [
+      'The operator checks that the code appears on the original page. Keep the code there until the check is done.',
+      'If the dispute is accepted, the current registration is deleted and you can register this document as your own slide.',
+      'Registering the same document URL again shows a notice that brings you back here.',
+    ],
     rejected: 'The operator reviewed and rejected this dispute.',
   },
 })
@@ -78,6 +90,10 @@ authorshipForms.on(['GET', 'POST'], path, async (c) => {
           <p>
             <code>{claim.code}</code>
           </p>
+          <h2>{t.next}</h2>
+          {t.steps.map((step) => (
+            <p>{step}</p>
+          ))}
         </>
       ) : (
         <form method="post" action={c.req.path}>
