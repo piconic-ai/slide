@@ -29,7 +29,11 @@ import { HISTORY_PAGE_SIZE, listDeckHistory } from './history-store'
 import { markDeckDeleted } from './deletion-store'
 import { deckListBody, deckListTitle } from './deck-list-page'
 import { deckPageBody, deckPageTitle, deletionMismatchBody } from './deck-page'
-import { ownDeckName, ownDeckSharePath } from './own-decks'
+import { externalUrlOf, ownDeckName, ownDeckSharePath } from './own-decks'
+import {
+  confirmsDeletion,
+  deletionConfirmationOf,
+} from './deletion-confirmation'
 import { listOwnDecks } from './own-decks-store'
 import {
   accountTitles,
@@ -288,6 +292,10 @@ deckForms.get('/:deck', async (c) => {
         handle,
         shareUrl:
           handle && shareUrlOf(handle, summary, deck.slug, c.env.PUBLIC_ORIGIN),
+        deletionConfirm: deletionConfirmationOf(
+          deck.slug,
+          externalUrlOf(summary),
+        ).shown,
         urlName: { renamable, notice: parseSlugNotice(c.req.query('slug')) },
         links: { list: links, notice: parseLinkRefusal(c.req.query('links')) },
         events: deckEvents,
@@ -491,8 +499,12 @@ deckForms.post('/:deck/delete', csrf(), requireOwner, async (c) => {
   const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
   // Unknown and foreign decks look the same.
   if (!deck) return privatePage(c, t.notFoundTitle, notFoundBody(lang), 404)
-  const form = await c.req.parseBody()
-  if (String(form.confirm ?? '').trim() !== deck.slug)
+  const [form, [summary]] = await Promise.all([
+    c.req.parseBody(),
+    listOwnDecks(c.env.DB, ownerUserId, deck.slug),
+  ])
+  const confirmation = deletionConfirmationOf(deck.slug, externalUrlOf(summary))
+  if (!confirmsDeletion(confirmation, String(form.confirm ?? '')))
     return privatePage(
       c,
       t.deleteFailedTitle,
