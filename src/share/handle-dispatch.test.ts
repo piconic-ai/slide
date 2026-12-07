@@ -286,16 +286,17 @@ test('F47-AC12: Given two authors with overlapping source spellings, When openin
   expect(result.headers.get('location')).toBe('/@alice/example.org/a')
 })
 
+// The status anyone else gets, then the one its author gets at the address.
 test.each([
-  ['draft', 404],
-  ['published', 200],
-  ['stopped', 404],
-  ['deleted', 404],
-  ['hidden', 404],
-  ['suspended', 404],
+  ['draft', 404, 200],
+  ['published', 200, 200],
+  ['stopped', 404, 200],
+  ['deleted', 404, 404],
+  ['hidden', 404, 404],
+  ['suspended', 404, 404],
 ] as const)(
   'F47-AC13, F47-AC46, F47-AC47, F47-AC49: Given a %s external slide no community lists, When anonymous, owner and blocked readers open both addresses, Then its publication controls access, and its author alone opens a draft or stopped one at its address',
-  async (state, expected) => {
+  async (state, expected, forAuthor) => {
     const key = 'https://docswell.com/s/test/ABC123-slide'
     const owner = await signIn(env, 'alice')
     const reader = await signIn(env, 'bob', { id: 'reader-id' })
@@ -343,11 +344,9 @@ test.each([
       )
       .bind('reader-id', OWNER_ID, 11)
       .run()
-    const authorSees =
-      (state === 'draft' || state === 'stopped') && expected === 404
     for (const cookie of ['', owner, reader]) {
       for (const [prefix, status] of [
-        ['/@alice/', cookie === owner && authorSees ? 200 : expected],
+        ['/@alice/', cookie === owner ? forAuthor : expected],
         ['/view/', expected === 200 ? 302 : 404],
       ] as const) {
         const response = await server.fetch(

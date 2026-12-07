@@ -179,6 +179,40 @@ async function externalFormResult(
   })
 }
 
+/**
+ * Where an external slide's form goes back to: the deck page, which says
+ * what came of it, or the author's own viewer when its band published the
+ * slide (F47-AC49). Null when the slide is gone.
+ */
+async function externalFormDestination(
+  database: D1Database,
+  form: Readonly<{
+    deck: Readonly<{ id: string; slug: string }>
+    owner: string
+    action: 'publish_external' | 'pause_external'
+    expectedRevision: unknown
+    next: unknown
+  }>,
+) {
+  const { deck, owner } = form
+  const result = await externalFormResult(
+    database,
+    deck.id,
+    owner,
+    form.action,
+    form.expectedRevision,
+  )
+  if (result === 'not_found') return null
+  const done = result === 'applied' || result === 'unchanged'
+  const shown =
+    form.next === 'viewer' && done
+      ? await ownDocumentForPreview(database, deck.id, owner)
+      : null
+  return shown
+    ? externalSharePath(shown.handle, shown.key)
+    : `/my/slides/${deck.slug}?result=${result}`
+}
+
 /** Management-page forms for a deck's publication. */
 export const publicationForms = new Hono<{
   Bindings: Env
@@ -198,23 +232,16 @@ publicationForms.post('/:deck/publication', csrf(), async (c) => {
     fields.action === 'publish_external' ||
     fields.action === 'pause_external'
   ) {
-    const result = await externalFormResult(
-      c.env.DB,
-      deck.id,
-      owner.userId,
-      fields.action,
-      fields.expectedRevision,
-    )
-    if (result === 'not_found') return c.text('Deck not found', 404)
-    // The band above the author's own viewer publishes from there and
-    // returns there when the slide is public (F47-AC49).
-    const shown =
-      next === 'viewer' && (result === 'applied' || result === 'unchanged')
-        ? await ownDocumentForPreview(c.env.DB, deck.id, owner.userId)
-        : null
-    return shown
-      ? c.redirect(externalSharePath(shown.handle, shown.key), 303)
-      : back(result)
+    const destination = await externalFormDestination(c.env.DB, {
+      deck,
+      owner: owner.userId,
+      action: fields.action,
+      expectedRevision: fields.expectedRevision,
+      next,
+    })
+    return destination
+      ? c.redirect(destination, 303)
+      : c.text('Deck not found', 404)
   }
   const body = formRequestSchema.safeParse(fields)
   if (!body.success) return back('invalid')
