@@ -35,6 +35,8 @@ const OUTBOUND: Readonly<Record<string, string>> = {
     'Speaker Deck’s fixed oEmbed endpoint or the public HTML slide and its advertised endpoint when a reader opens the viewer, or the public document URL an author registers to check its framing headers (F46-AC14, F46-AC30, F47-AC8)',
   'src/drops/browser-client.ts':
     'the same origin, from the author’s browser (session and upload requests)',
+  'src/sticky-notes/end-card-client.ts':
+    'the same origin, from the reader’s browser (the note on the end card, F48)',
   'src/feeds/luma-client.ts': 'api.luma.com (Luma calendar feeds, D-60–D-69)',
   'src/mail/mail-client.ts': 'api.cloudflare.com (Email Sending)',
   'src/metrics/analytics-client.ts':

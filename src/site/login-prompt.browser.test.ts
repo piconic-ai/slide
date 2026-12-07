@@ -229,7 +229,8 @@ test.each([
       const received = page.waitForResponse(
         (response) => new URL(response.url()).pathname === target,
       )
-      await page.locator('a[href^="' + target + '?"]').click()
+      // The end card carries its own follow link, hidden until it opens.
+      await page.locator('a[href^="' + target + '?"]:not(.end-card *)').click()
       expect((await received).status()).toBe(status)
       const url = new URL(page.url())
       expect(url.searchParams.get('handle')).toBe('bob')
@@ -260,7 +261,7 @@ test('F21-AC61: Given the slides were turned to page 5 before the modal opens, W
     ))
       link.href = link.href.replace(/slide=[^&]*/, 'slide=%2F%40bob%2Ftalk%2F5')
   })
-  await page.locator('a[data-login-prompt="follow"]').click()
+  await page.locator('a[data-login-prompt="follow"]:not(.end-card *)').click()
   await expect.poll(() => page.locator(DIALOG).count(), SETTLE).toBe(1)
   expect(
     await page
