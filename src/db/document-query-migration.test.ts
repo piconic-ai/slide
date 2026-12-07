@@ -118,21 +118,49 @@ test('F27-AC91, F27-AC92: Given related links, external slides and community tal
   const claimed = new Set(
     new Map(hrefs.map((url) => [normalizedUrlOf(url), url])).values(),
   )
-  // As the Worker before the migration writes them: with its forms.
-  for (const [at, url] of hrefs.entries()) {
-    await orm.run(
-      sql`INSERT INTO related_links (id, deck_id, kind, url, normalized_url, gather_key, link_host, title, position, created_at) VALUES (${`l${at}`}, 'talk', 'other', ${url}, ${previously(normalizedUrlOf, url)}, ${previously(gatherKeyOf, url)}, 'x', NULL, ${at + 1}, 1)`,
-    )
-    if (!claimed.has(url)) continue
-    await seedDeck(database, `d${at}`)
-    await orm.run(
-      sql`INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (${`d${at}`}, ${url}, ${previously(normalizedUrlOf, url)}, 't')`,
-    )
-    // The talk's meeting is the address too, so its key is rebuilt as well.
-    await orm.run(
-      sql`INSERT INTO external_talks (id, community_id, gather_key, meeting_url, url, normalized_url, title, presenter, added_by, created_at) VALUES (${at + 1}, 1, ${previously(gatherKeyOf, url)}, ${url}, ${url}, ${previously(normalizedUrlOf, url)}, 't', 'p', '722500', 1)`,
-    )
-  }
+  // As the Worker before the migration writes them: with its forms. One
+  // batch keeps the thousand-odd rows to a single round trip (#1068).
+  const statement = (query: string, ...values: unknown[]) =>
+    database.prepare(query).bind(...values)
+  await database.batch(
+    [...hrefs.entries()].flatMap(([at, url]) => {
+      const normalized = previously(normalizedUrlOf, url)
+      const key = previously(gatherKeyOf, url)
+      const link = statement(
+        `INSERT INTO related_links (id, deck_id, kind, url, normalized_url, gather_key, link_host, title, position, created_at) VALUES (?, 'talk', 'other', ?, ?, ?, 'x', NULL, ?, 1)`,
+        `l${at}`,
+        url,
+        normalized,
+        key,
+        at + 1,
+      )
+      if (!claimed.has(url)) return [link]
+      return [
+        link,
+        statement(
+          `INSERT INTO decks (id, slug, owner_user_id, created_at) VALUES (?, ?, ?, 1)`,
+          `d${at}`,
+          `d${at}`,
+          OWNER_ID,
+        ),
+        statement(
+          `INSERT INTO external_slides (deck_id, source_url, normalized_url, title) VALUES (?, ?, ?, 't')`,
+          `d${at}`,
+          url,
+          normalized,
+        ),
+        // The talk's meeting is the address too, so its key is rebuilt as well.
+        statement(
+          `INSERT INTO external_talks (id, community_id, gather_key, meeting_url, url, normalized_url, title, presenter, added_by, created_at) VALUES (?, 1, ?, ?, ?, ?, 't', 'p', '722500', 1)`,
+          at + 1,
+          key,
+          url,
+          url,
+          normalized,
+        ),
+      ]
+    }),
+  )
   const changed = hrefs.filter(
     (url) => previously(normalizedUrlOf, url) !== normalizedUrlOf(url),
   )
