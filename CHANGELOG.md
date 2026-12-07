@@ -1,5 +1,40 @@
 # Changelog
 
+## [v0.4.21](https://github.com/piconic-ai/slide/compare/v0.4.20...v0.4.21) - 2026-12-07
+
+- トップの人のカルーセルを、足りない分だけフォロー中の人で埋める(F44-AC17) by @kfly8 in https://github.com/piconic-ai/slide/pull/1023
+- F47: 作者が、ほかの場所で公開したスライドを URL で登録する仕様を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1026
+- 作者が持てるスライドの累計本数の上限をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1031
+- 外部スライドの登録を資料の URL ごとに保存する by @kfly8 in https://github.com/piconic-ai/slide/pull/1032
+- MCP から許可を得てスライドを公開・停止できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1035
+- ブラウザーと MCP から外部スライドを下書きに登録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1033
+- 配布元が埋め込みを拒むときにヘッダーの直し方を伝える by @kfly8 in https://github.com/piconic-ai/slide/pull/1034
+- F47: ドットのないホスト名と IP アドレスの URL の登録を断る条件を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1036
+- 外部スライドの登録でドットのないホスト名と IP アドレスを断る by @kfly8 in https://github.com/piconic-ai/slide/pull/1038
+- 「外部への送信」に、作者のページ・リンクのページ・簡易ビューアーでの配布元への接続を書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1037
+- 作者の外部スライドを公開し、共有 URL と簡易ビューアーから読めるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1039
+- Specify sticky notes for rereading slides (F48) by @kfly8 in https://github.com/piconic-ai/slide/pull/1042
+- 作者の外部資料に記事を添えて共有し、一覧と MCP から使えるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1040
+- 外部資料の作者が確認コードで登録に異議を申し立てられるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1041
+- コミュニティのリンク集で公開中の外部資料を作者のカードとして表示する by @kfly8 in https://github.com/piconic-ai/slide/pull/1047
+- 外部スライドの実装状況とリリース後の確認を記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1048
+- F48: 最後のページの帯を、読了カードに改める by @kfly8 in https://github.com/piconic-ai/slide/pull/1049
+- 題名・説明の編集を1つのフォームにまとめ、外部資料の共有 URL を編集画面に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1052
+- ログイン前の URL 登録と、作者のプレビュー・題名編集に対応する by @kfly8 in https://github.com/piconic-ai/slide/pull/1051
+- F47: 題名と説明を資料の値に従わせる仕様を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1053
+- 題名と説明を資料の値と作者の値に分け、「資料の値に戻す」を足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1054
+- 外部スライドの題名と説明をページから読み、公開ページに OGP を付ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1055
+- 外部のスライドの体験の確認から、上限・正規化・削除の確認を決める(仕様) by @kfly8 in https://github.com/piconic-ai/slide/pull/1056
+- 外部のスライドの削除の確認に、資料の URL を入力させる by @kfly8 in https://github.com/piconic-ai/slide/pull/1061
+- 登録から 7 日以内の人が、1 日に 30 本まで置けるようにする(F42-AC31〜AC33) by @kfly8 in https://github.com/piconic-ai/slide/pull/1062
+- Speaker Deck と Docswell の資料の URL を、クエリを除いて同じ資料として扱う(F27-AC91、F27-AC92、F47-AC43) by @kfly8 in https://github.com/piconic-ai/slide/pull/1065
+- 作者の外部のスライドが公開されるまで、管理者の外部の行を出す(F47) by @kfly8 in https://github.com/piconic-ai/slide/pull/1063
+- 異議申し立ての受付の画面で、このあとのことが分かる(F47-AC48) by @kfly8 in https://github.com/piconic-ai/slide/pull/1067
+- 置いたスライドと外部のスライドで、作者が見るビューアーをそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1070
+- 異議申し立てを、確認コードで自動で確かめて切り替える(F47-AC50〜F47-AC56) by @kfly8 in https://github.com/piconic-ai/slide/pull/1072
+- migration のテストの準備を 1 回の batch にして、タイムアウトを防ぐ(#1068) by @kfly8 in https://github.com/piconic-ai/slide/pull/1074
+- 異議申し立ての画面に、対象の資料の URL を出し、説明文を分かりやすくする(F47-AC57) by @kfly8 in https://github.com/piconic-ai/slide/pull/1073
+
 ## [v0.4.20](https://github.com/piconic-ai/slide/compare/v0.4.19...v0.4.20) - 2026-12-05
 
 - フロントエンド移行前の仕様・経路・測定結果を記録する（U00） by @kfly8 in https://github.com/piconic-ai/slide/pull/836
