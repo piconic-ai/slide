@@ -342,6 +342,58 @@ test("F48-AC29: given readers' sticky notes on a taken-down deck and on another 
   ])
 })
 
+test("F48-AC29: given a reader's note on a taken-down registered external slide, when its deck is purged, then the note loses its title and author while another slide's note keeps them", async () => {
+  await seedPublicDeck()
+  const url = 'https://slides.example.org/registered-hidden'
+  await orm.insert(externalSlides).values({
+    deck_id: 'talk',
+    source_url: url,
+    normalized_url: url,
+    title: 'Author title',
+    original_title: 'Author title',
+    published_at: 10,
+    cover_expires_at: Date.now() + 86400000,
+    frame_refusal: 'x-frame-options',
+  })
+  const note = (id: string, external: string) => ({
+    id,
+    user_id: 'reader',
+    target_kind: 'external' as const,
+    external_url: external,
+    note: id,
+    color: 'red' as const,
+    slide_title: 'Snapshot title',
+    author_handle: '@snapshot-author',
+    created_at: 1,
+    updated_at: 1,
+  })
+  await orm
+    .insert(stickyNotes)
+    .values([
+      note('hidden-note', url),
+      note('other-note', 'https://slides.example.org/other'),
+    ])
+  await orm
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'talk'))
+  await remove()
+  await purgeDeletedDecks(env, afterGrace, GRACE)
+  expect(await orm.$count(decks, eq(decks.id, 'talk'))).toBe(0)
+  const rows = await orm
+    .select({
+      id: stickyNotes.id,
+      title: stickyNotes.slide_title,
+      author: stickyNotes.author_handle,
+    })
+    .from(stickyNotes)
+    .orderBy(stickyNotes.id)
+  expect(rows).toEqual([
+    { id: 'hidden-note', title: '', author: '' },
+    { id: 'other-note', title: 'Snapshot title', author: '@snapshot-author' },
+  ])
+})
+
 test('given a deleted deck with more deployments than one run handles, when the purge runs twice, then the deck goes in the second run', async () => {
   for (let index = 0; index < 12; index++) await seedDeployment(db, 'talk')
   await remove()

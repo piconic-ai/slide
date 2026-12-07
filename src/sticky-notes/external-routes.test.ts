@@ -139,6 +139,11 @@ test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn,
   expect(withheld).not.toContain('Organizer title')
   expect(withheld).toContain('reader memo')
   expect(await db.select().from(stickyNotes)).toHaveLength(2)
+  // The takedown is lifted, so releasing the registration only makes it gone.
+  await db
+    .update(decks)
+    .set({ hidden_at: null })
+    .where(eq(decks.id, 'registered'))
   await db.update(externalSlides).set({ released_at: 90 })
   expect((await request(view, reader)).status).toBe(200)
   await db.update(externalTalks).set({ hidden_at: 91 })
@@ -201,4 +206,31 @@ test('F48-AC14 Given an oversized key, when posted or read, then it is refused w
   const key = 'https://slides.example.org/' + 'a'.repeat(3000)
   expect((await post(key)).status).toBe(400)
   expect((await getNotes(key)).status).toBe(404)
+})
+
+test("F48-AC28 Given an operator took down an author's registered slide, when the author releases it, then the list still hides its title and author", async () => {
+  const url = 'https://slides.example.org/registered-taken-down'
+  await seedDeck(env.DB, 'takendown')
+  await db.insert(externalSlides).values({
+    deck_id: 'takendown',
+    source_url: url,
+    normalized_url: url,
+    title: 'Registered secret title',
+    original_title: 'Registered secret title',
+    published_at: 10,
+    cover_expires_at: Date.now() + 86400000,
+    frame_refusal: 'x-frame-options',
+  })
+  expect((await post(url, { note: 'registered memo' })).status).toBe(201)
+  await db
+    .update(decks)
+    .set({ hidden_at: 50, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(eq(decks.id, 'takendown'))
+  await db
+    .update(externalSlides)
+    .set({ released_at: 60 })
+    .where(eq(externalSlides.deck_id, 'takendown'))
+  const html = await (await request('/sticky-notes', reader)).text()
+  expect(html).not.toContain('Registered secret title')
+  expect((await getNotes(url)).status).toBe(404)
 })

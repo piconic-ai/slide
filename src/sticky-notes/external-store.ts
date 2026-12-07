@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { externalTalks } from '../db/schema'
+import { decks, externalSlides, externalTalks } from '../db/schema'
 import { readClaimedDocument } from '../external-slides/viewer-store'
 import { externalSharePath } from '../external-slides/share-path'
 import { externalDocumentPath } from '../communities/external-document'
@@ -36,7 +36,8 @@ export async function externalNoteDocument(
       ...externalNoteKey(doc.registered.url, first.title, first.presenter),
       path: externalDocumentPath(doc.registered.url),
     } as const
-  const hidden = await drizzle(db)
+  const database = drizzle(db)
+  const hiddenTalk = await database
     .select({ id: externalTalks.id })
     .from(externalTalks)
     .where(
@@ -47,5 +48,23 @@ export async function externalNoteDocument(
     )
     .limit(1)
     .get()
-  return hidden ? ({ kind: 'hidden' } as const) : ({ kind: 'gone' } as const)
+  // An author's registration stays hidden after its deck is deleted or the
+  // source released, for as long as the deck row that holds the takedown lives.
+  const hiddenRegistration = hiddenTalk
+    ? undefined
+    : await database
+        .select({ id: externalSlides.deck_id })
+        .from(externalSlides)
+        .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
+        .where(
+          and(
+            eq(externalSlides.normalized_url, key),
+            isNotNull(decks.hidden_at),
+          ),
+        )
+        .limit(1)
+        .get()
+  return hiddenTalk || hiddenRegistration
+    ? ({ kind: 'hidden' } as const)
+    : ({ kind: 'gone' } as const)
 }
