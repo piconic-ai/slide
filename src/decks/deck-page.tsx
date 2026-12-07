@@ -32,7 +32,8 @@ const text = messages({
     publish: '公開する',
     pause: '公開を止める',
     open: '見る',
-    external: '外部の資料',
+    external: 'スライド',
+    source: '配布元',
     preview: '作者用プレビュー',
     shareUrl: '共有 URL',
     copy: 'コピー',
@@ -46,7 +47,8 @@ const text = messages({
     publish: 'Publish',
     pause: 'Stop publishing',
     open: 'View',
-    external: 'External document',
+    external: 'Slides',
+    source: 'Source',
     preview: 'Author preview',
     shareUrl: 'Share URL',
     copy: 'Copy',
@@ -68,7 +70,7 @@ export type DeckPageView = Readonly<{
   frameWarning?: string | null
   /** Whether the author just proved the document theirs (F47-AC54). */
   authorshipVerified?: boolean
-  source: 'hosted' | { kind: 'external'; published: boolean }
+  source: 'hosted' | { kind: 'external'; published: boolean; url: string }
   metadata: MetadataView
   name: string
   shareUrl: string | null
@@ -138,7 +140,14 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
       slideFrame(view.slug, view.handle, view.publication, lang)
     ) : (
       <section class="panel" data-deck-frame="slide">
+        {/* Named as the hosted frame is; where the document lives shows under it. */}
         <h2>{text[lang].external}</h2>
+        <p class="external-source">
+          {text[lang].source}:{' '}
+          <a href={view.source.url} rel="noopener noreferrer" target="_blank">
+            {view.source.url}
+          </a>
+        </p>
         {publicationNotices(view.publication, lang)}
         {view.source.published && view.shareUrl && (
           <div class="field">
