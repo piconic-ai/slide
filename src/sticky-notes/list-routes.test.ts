@@ -72,6 +72,9 @@ test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or f
   const html = await page('?color=green')
   expect(html).toContain('private-first &lt;b&gt;memo&lt;/b&gt;\nsecond line')
   expect(html).toContain('href="/@live-author/live/3"')
+  expect(html).toContain('3 ページ · 緑')
+  expect(html).toContain('>1 枚<')
+  expect(await page('?color=navy')).toContain('>0 枚<')
   expect(html).not.toContain('private-red')
   expect(html).not.toContain('other-reader')
   expect(html).not.toContain('/remove')
@@ -175,7 +178,9 @@ test('F48-AC28: Given unavailable notes, when peeling, then only a same-origin f
   expect(await db.select({ id: stickyNotes.id }).from(stickyNotes)).toEqual([
     { id: 'theirs' },
   ])
-  expect(await page()).toContain('付箋はまだありません。')
+  const empty = await page()
+  expect(empty).toContain('付箋はまだありません。')
+  expect(empty).toMatch(/<a\b[^>]* href="\/"[^>]*>スライド一覧へ<\/a>/)
 })
 
 test('F48-AC10/AC15: Given only an external note, when opening the list in English, then it is listed with its source and no page', async () => {
@@ -196,6 +201,17 @@ test('F48-AC10/AC15: Given only an external note, when opening the list in Engli
   expect(html).not.toContain('You have no notes yet.')
   expect(html).toContain('External memo')
   expect(html).toContain('External title')
+})
+
+test('F48-AC28: Given an unavailable note without a memo, when listed, then its remove button names the empty memo', async () => {
+  await note('missing', 'empty-memo')
+  await db
+    .update(stickyNotes)
+    .set({ note: '' })
+    .where(eq(stickyNotes.id, 'empty-memo'))
+  const html = await page()
+  expect(html).toContain('>メモなし<')
+  expect(html).toContain('aria-label="はがす: メモなし"')
 })
 
 test('F48-AC28: Given a signed-out request, when posting a peel-off, then it is refused and the note stays', async () => {

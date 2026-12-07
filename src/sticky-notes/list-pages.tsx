@@ -34,6 +34,7 @@ function colorLabel(color: StickyColor, lang: Lang) {
 
 function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
   const t = listText[lang]
+  const memo = row.note || t.noMemo
   const date = new Date(row.createdAt * 1000)
   const details = (
     <div class="note-details">
@@ -44,9 +45,8 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
             aria-hidden="true"
           />
           <div class="note-meta">
-            <span>{t.page(row.page)}</span>
-            <span class="visually-hidden">
-              {stickyText[lang].colors[row.color]}
+            <span>
+              {t.page(row.page)} · {stickyText[lang].colors[row.color]}
             </span>
             <time datetime={date.toISOString()}>
               {dayFormats[lang].format(date)}
@@ -54,9 +54,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
           </div>
         </>
       )}
-      <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
-        {row.note || t.noMemo}
-      </div>
+      <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>{memo}</div>
     </div>
   )
   if (row.slide.kind === 'readable')
@@ -80,7 +78,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
         <button
           class="button-secondary"
           type="submit"
-          aria-label={t.remove + ': ' + [...row.note].slice(0, 32).join('')}
+          aria-label={t.remove + ': ' + [...memo].slice(0, 32).join('')}
         >
           {t.remove}
         </button>
@@ -96,16 +94,17 @@ export function listBody(
 ) {
   const t = listText[lang]
   const groups = groupNotes(rows, color)
+  const count = groups.reduce((sum, group) => sum + group.notes.length, 0)
   return (
     <div class="notes-list">
       <div class="notes-heading">
         <h1>{t.title}</h1>
-        <span class="note-muted">{t.count(rows.length)}</span>
+        <span class="note-muted">{t.count(count)}</span>
       </div>
       {rows.length === 0 ? (
         <div class="empty-state">
           <p>{t.empty}</p>
-          <a class="button-secondary" href="/slides">
+          <a class="button-secondary" href="/">
             {t.browse}
           </a>
         </div>
