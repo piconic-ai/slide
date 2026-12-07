@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { CopyField } from '@/components/CopyField'
 import { failureMessage } from '../drops/text'
 import { registrationWords } from '../external-slides/notice'
 import { dayTimeFormats } from '../share/dates'
@@ -21,6 +22,8 @@ const words = messages({
     ],
     issue: '確認コードを発行する',
     code: '確認コード',
+    copy: 'コピー',
+    copied: 'コピーしました',
     issuedAt: (when: string) => `発行した日時: ${when}`,
     place:
       '配布元(Speaker Deck など)で資料の説明文を編集し、このコードを書き足して保存してください。説明文が長いと途中で切られることがあるので、先頭に書き足すと確実です。題名や本文に書いたコードは確かめません。',
@@ -58,6 +61,8 @@ const words = messages({
     ],
     issue: 'Issue verification code',
     code: 'Verification code',
+    copy: 'Copy',
+    copied: 'Copied',
     issuedAt: (when: string) => `Issued: ${when}`,
     place:
       'Edit the description of the document where it is published (such as Speaker Deck), add this code, and save. Long descriptions may be cut, so put the code at the start. Codes in the title or the body are not checked.',
@@ -169,10 +174,16 @@ function codeSection(
   const missed = view.result?.kind === 'missing'
   return (
     <>
-      <h2>{t.code}</h2>
-      <p class="authorship-code">
-        <code>{claim.code}</code>
-      </p>
+      <h2>
+        <label for="authorship-code">{t.code}</label>
+      </h2>
+      <CopyField
+        __instanceId="CopyField_authorship"
+        id="authorship-code"
+        value={claim.code}
+        label={t.copy}
+        copied={t.copied}
+      />
       <p>{t.issuedAt(dayTimeFormats[lang].format(claim.issuedAt * 1000))}</p>
       <p>{t.place}</p>
       {checkNotices(view, lang)}

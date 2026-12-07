@@ -1236,9 +1236,12 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
     // Opening the page recorded nothing.
     expect(await db.$count(authorshipDisputes)).toBe(0)
     await issue.click()
-    const code = page.locator('.authorship-code code')
+    const code = page.getByRole('textbox', { name: '確認コード' })
     await code.waitFor()
-    expect(await code.textContent()).toMatch(/^slide-[0-9a-f-]{36}$/)
+    expect(await code.inputValue()).toMatch(/^slide-[0-9a-f-]{36}$/)
+    expect(await page.getByRole('button', { name: 'コピー' }).isVisible()).toBe(
+      true,
+    )
     expect(
       await page.getByText('発行した日時:', { exact: false }).isVisible(),
     ).toBe(true)

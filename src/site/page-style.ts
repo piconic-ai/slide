@@ -1826,17 +1826,6 @@ export const pageStyle = html`<style>
     padding-left: 1.5em;
     list-style: disc;
   }
-  /* A verification code the author copies into another site. */
-  .authorship-code code {
-    display: block;
-    padding: 8px 12px;
-    border-radius: var(--radius);
-    background: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 15px;
-    overflow-wrap: anywhere;
-    user-select: all;
-  }
   .preserve-lines {
     white-space: pre-wrap;
   }
