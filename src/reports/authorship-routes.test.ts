@@ -404,7 +404,7 @@ test('F47-AC50, F47-AC59: Given a claimant who issued a code, When they register
   expect(await register()).toBe(notice)
   const fresh = await text(await send(notice, claimant))
   expect(fresh).toMatch(
-    /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">この資料の作者として異議を申し立てる<\/a><\/div>/u,
+    /<div class="notice-warning notice-stack" role="alert"><p>この資料は、ほかの作者がすでに登録しています。<\/p><a class="button-secondary" href="\/reports\/authorship\/[\w-]+">作者として異議を申し立てる<\/a><\/div>/u,
   )
   await send(page + '/code', claimant, 'POST')
   pageSays(await codeOf(id))

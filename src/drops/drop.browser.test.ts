@@ -1224,7 +1224,8 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
       })
       .waitFor()
     const dispute = page.getByRole('link', {
-      name: 'この資料の作者として異議を申し立てる',
+      name: '作者として異議を申し立てる',
+      exact: true,
     })
     expect(await dispute.isVisible()).toBe(true)
     // A warning like the others, with the entry as a button of its own.
