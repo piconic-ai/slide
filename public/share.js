@@ -294,6 +294,8 @@ function pointLanguageLink(link, url) {
     link.href = `/link?${new URLSearchParams({ to, lang })}`
     return
   }
+  if (url.pathname.startsWith('/@') && url.searchParams.get('sticky') === 'new')
+    url.searchParams.delete('sticky')
   url.searchParams.set('lang', lang)
   link.href = url.pathname + url.search
 }

@@ -449,6 +449,18 @@ function relationshipControl(
   )
 }
 
+/** The sign-in prompt of the sticky button: only a signed-out reader of public slides. */
+function stickyLoginPrompt(
+  publicDeck: boolean,
+  controls: ViewerPageData['controls'],
+  slide: string,
+  lang: Lang,
+) {
+  return publicDeck && controls === 'signed-out'
+    ? loginPrompt('sticky', slide, lang)
+    : ''
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -477,6 +489,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   // and what another site embeds.
   const deckUrl = new URL(`/@${handle}/${view.slug}`, shareUrl).href
   const { launch } = view
+  const publicDeck = !view.preview && !view.articlePreview && launch === null
   const side = hasSideColumn({
     description: view.description,
     links: view.links.length,
@@ -508,6 +521,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               // Every viewer is of public slides, which may be embedded.
               embedCode: embedCodeOf(deckUrl, name),
               controls,
+              stickySlug: publicDeck ? view.slug : undefined,
               preview: launch !== null,
               editPath,
             },
@@ -537,6 +551,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
+      {stickyLoginPrompt(publicDeck, controls, slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
       {controls === 'signed-out' && launch === null && (
         <>

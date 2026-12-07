@@ -1,16 +1,25 @@
 import { z } from 'zod'
 import type { stickyNotes } from '../db/schema'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
+import {
+  DEFAULT_STICKY_COLOR,
+  NOTE_MAX_CODE_POINTS,
+  PAGE_MAX,
+  PAGE_MIN,
+  STICKY_COLORS,
+  noteFits,
+} from './note-rules'
 
-export const stickyColorSchema = z.enum(COMMUNITY_COLORS)
-export type StickyColor = z.infer<typeof stickyColorSchema>
-export const DEFAULT_STICKY_COLOR = 'yellow' satisfies StickyColor
+export { DEFAULT_STICKY_COLOR }
+export type { StickyColor } from './note-rules'
+export const stickyColorSchema = z.enum(STICKY_COLORS)
 
-const noteText = z.string().refine((text) => [...text].length <= 1000)
+const noteText = z
+  .string()
+  .refine(noteFits, `At most ${NOTE_MAX_CODE_POINTS} characters`)
 export const createStickyNoteSchema = z.strictObject({
   note: noteText.default(''),
   color: stickyColorSchema.default(DEFAULT_STICKY_COLOR),
-  page: z.number().int().min(1).max(9999).nullable(),
+  page: z.number().int().min(PAGE_MIN).max(PAGE_MAX).nullable(),
 })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 

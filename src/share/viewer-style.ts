@@ -310,6 +310,99 @@ export const viewerStyle = html`<style>
     margin: 16px 0 0;
     white-space: pre-line;
   }
+  .sticky-trigger {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sticky-trigger[hidden] {
+    display: none;
+  }
+  .sticky-trigger::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: url('/sticky-note.svg') center / contain no-repeat;
+  }
+  .sticky-dialog {
+    box-sizing: border-box;
+    margin: auto;
+    width: min(26rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: 1rem;
+    border: 1px solid currentColor;
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--card-foreground);
+  }
+  .sticky-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  .sticky-dialog form {
+    display: grid;
+    gap: 1rem;
+  }
+  .sticky-dialog h2 {
+    margin: 0;
+  }
+  .sticky-dialog textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+  .sticky-dialog fieldset {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .sticky-actions,
+  .sticky-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .sticky-colors label {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .sticky-colors input {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--muted-foreground);
+  }
+  .sticky-colors input[value='red'] {
+    background: var(--community-red);
+  }
+  .sticky-colors input[value='orange'] {
+    background: var(--community-orange);
+  }
+  .sticky-colors input[value='yellow'] {
+    background: var(--community-yellow);
+  }
+  .sticky-colors input[value='green'] {
+    background: var(--community-green);
+  }
+  .sticky-colors input[value='navy'] {
+    background: var(--community-navy);
+  }
+  .sticky-colors input:checked {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  .sticky-colors input:focus-visible,
+  .sticky-dialog :focus-visible,
+  .sticky-trigger:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
+  }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-actions {
     display: flex;

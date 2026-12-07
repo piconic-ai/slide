@@ -3,6 +3,9 @@ import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { moreMenu } from '../site/more-menu'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
+import { ViewerStickyNote } from '@/components/ViewerStickyNote'
+import { stickyLoginHref } from '../sticky-notes/viewer-note'
+import { stickyText } from '../sticky-notes/viewer-text'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
 
@@ -44,6 +47,7 @@ export type ViewerActionsView = Readonly<{
   shareUrl: string
   /** The code that embeds the slides in another site; null unless public. */
   embedCode: string | null
+  stickySlug?: string | undefined
   controls: ViewerAuthorState
   /** Slides not yet public: only full screen, with no sharing or reporting. */
   preview?: boolean
@@ -143,6 +147,26 @@ export const viewerActions = (
       />
       {!view.preview && (
         <>
+          {view.stickySlug &&
+            (view.controls === 'signed-out' ? (
+              <a
+                class="button-secondary sticky-trigger"
+                aria-label={stickyText[lang].label}
+                aria-haspopup="dialog"
+                data-slide-return=""
+                data-login-prompt="sticky"
+                href={stickyLoginHref(view.slide)}
+              />
+            ) : (
+              <ViewerStickyNote
+                __instanceId="ViewerStickyNote_viewer"
+                lang={lang}
+                slide={view.slide}
+                endpoint={
+                  '/api/sticky-notes/' + view.handle + '/' + view.stickySlug
+                }
+              />
+            ))}
           <ViewerShareMenu
             __instanceId="ViewerShareMenu_viewer"
             title={view.title}

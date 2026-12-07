@@ -181,9 +181,15 @@ export const ownerViewerPath = (
     ? sharePath(handle, slug)
     : `${sharePath(handle, slug)}?v=${deploymentId}`
 
+export const STICKY_RETURN_QUERY = '?sticky=new'
+
 /** A canonical share destination for a reader returning from a form or sign-in. */
 export function returnToShare(input: unknown): string {
   if (typeof input !== 'string') return '/my/slides'
+  if (input.endsWith(STICKY_RETURN_QUERY)) {
+    const deck = parseSharePath(input.slice(0, -STICKY_RETURN_QUERY.length))
+    return deck.kind === 'deck' || deck.kind === 'page' ? input : '/my/slides'
+  }
   const path = parseSharePath(input)
   switch (path.kind) {
     case 'profile':

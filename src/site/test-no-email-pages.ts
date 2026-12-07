@@ -77,6 +77,7 @@ export const OTHER_PATHS = [
   '/reports/external/1',
   '/reports/authorship/example-document',
   '/mutes/new',
+  '/sticky-notes/new?slide=%2F%40owner%2Ftalk',
   '/blocks/new',
   '/follows/new',
   '/events/1',
