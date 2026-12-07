@@ -376,7 +376,7 @@ test('F22-AC38: Given an author taken off the registration while signed in, When
   expect(await db.$count(deployments)).toBe(0)
 })
 
-test('F42-AC18: Given a new author at the limit of the day, When they drop another new slide, Then it is refused once, without waiting, with when they can put it up and the words of the screen', async () => {
+test('F42-AC32: Given a new author at the limit of the day, When they drop another new slide, Then it is refused once, without waiting, with when they can put it up and the words of the screen', async () => {
   const env = { ...base, NEW_AUTHOR_LIMITS: { perDay: 1 } } as unknown as Env
   // Registered a moment ago: a new author.
   await db
