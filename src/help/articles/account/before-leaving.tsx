@@ -10,7 +10,7 @@ export default defineArticle({
     title: '退会する前にデータを残す',
     lead: () => (
       <>
-        退会するとスライド、記事、共有 URL
+        退会すると自分の付箋、スライド、記事、共有 URL
         が消えるので、先に「データを書き出す」で手元に残します。
       </>
     ),
@@ -31,7 +31,7 @@ export default defineArticle({
         <h2>知っておくこと</h2>
         <ul>
           <li>
-            退会すると、スライド、記事、共有 URL
+            退会すると、自分の付箋、スライド、記事、共有 URL
             が消えます。元に戻す操作はありません。
           </li>
           <li>
@@ -57,8 +57,8 @@ export default defineArticle({
     title: 'Save your data before you leave',
     lead: () => (
       <>
-        Leaving deletes your slides, articles and share URLs, so take them out
-        first with “Export your data”.
+        Leaving deletes your sticky notes, slides, articles and share URLs, so
+        take them out first with “Export your data”.
       </>
     ),
     body: () => (
@@ -81,8 +81,8 @@ export default defineArticle({
         <h2>Good to know</h2>
         <ul>
           <li>
-            Leaving deletes your slides, articles and share URLs. There is no
-            way to undo it.
+            Leaving deletes your sticky notes, slides, articles and share URLs.
+            There is no way to undo it.
           </li>
           <li>
             If the handle you type does not match, “The handle you typed does

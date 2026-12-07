@@ -1,4 +1,5 @@
 // The account file (D-34). Pure: facts in, the JSON value out.
+import type { StickyColor } from '../sticky-notes/note'
 import { exportShareUrl } from './slide-rows'
 import type { Publication } from '../publication/state'
 import { sharePath } from '../share/path'
@@ -20,6 +21,16 @@ export type AccountSlide = Readonly<{
   firstPublishedAt: number | null
   /** Other people's slides (or the author's own) this slide cites. */
   cites: readonly Readonly<{ handle: Handle; slug: DeckSlug; page: number }>[]
+}>
+
+export type AccountStickyNote = Readonly<{
+  target:
+    | { kind: 'deck'; handle: Handle; slug: DeckSlug }
+    | { kind: 'external'; url: string }
+  page: number | null
+  note: string
+  color: StickyColor
+  createdAt: number
 }>
 
 export type AccountInfoInput = Readonly<{
@@ -47,6 +58,7 @@ export type AccountInfoInput = Readonly<{
     name: string
     at: number
   }>[]
+  stickyNotes: readonly AccountStickyNote[]
   muted: readonly Since[]
   blocked: readonly Since[]
   managedCommunities: readonly Readonly<{
@@ -108,6 +120,18 @@ export function accountInfo(input: AccountInfoInput) {
       name: community.name,
       since: iso(community.at),
     })),
+    stickyNotes: input.stickyNotes.map(
+      ({ target, page, note, color, createdAt }) => ({
+        url:
+          target.kind === 'deck'
+            ? share(target.handle, target.slug)
+            : target.url,
+        page,
+        note,
+        color,
+        createdAt: iso(createdAt),
+      }),
+    ),
     muted: input.muted.map(withTime),
     blocked: input.blocked.map(withTime),
     managedCommunities: input.managedCommunities.map(
