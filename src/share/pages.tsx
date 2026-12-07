@@ -539,7 +539,9 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
-      {publicDeck && loginPrompt('sticky', slide, lang)}
+      {publicDeck &&
+        controls === 'signed-out' &&
+        loginPrompt('sticky', slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
       {controls === 'signed-out' && launch === null && (
         <>

@@ -24,7 +24,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [busy, setBusy] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
   const [saved, setSaved] = createSignal(false)
-  const [expired, setExpired] = createSignal(false)
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
   const form = () => root!.querySelector('form')!
@@ -65,15 +64,11 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         close()
         setSaved(true)
       } else if (outcome === 'login') {
+        // The session ended: the sign-in entrance brings the reader back here.
         close()
-        setExpired(true)
-        const link = root?.querySelector('a')
-        if (link) {
-          link.href = stickyLoginHref(
-            viewer()?.dataset.currentSlide ?? props.slide,
-          )
-          link.click()
-        }
+        location.assign(
+          stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
+        )
       } else setFailed(true)
     } catch {
       setFailed(true)
@@ -103,17 +98,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         className="button-secondary sticky-trigger"
         aria-label={t.label}
         aria-haspopup="dialog"
-        hidden={expired()}
         onClick={open}
-      />
-      <a
-        className="button-secondary sticky-trigger"
-        aria-label={t.label}
-        aria-haspopup="dialog"
-        hidden={!expired()}
-        data-slide-return=""
-        data-login-prompt="sticky"
-        href={stickyLoginHref(props.slide)}
       />
       <dialog className="sticky-dialog" aria-labelledby="sticky-title">
         <form onSubmit={submit}>
