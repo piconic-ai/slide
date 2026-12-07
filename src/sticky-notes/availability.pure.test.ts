@@ -35,6 +35,20 @@ test('F48-AC29: Given an operator takedown, when the deck is also deleted, priva
     }),
   ).toEqual({ kind: 'hidden' })
 })
+test('F48-AC29: Given a taken-down deck whose row was purged, when its notes are listed, then the blanked snapshot still shows nothing that identifies it', () => {
+  expect(
+    availability(
+      { title: '', authorHandle: '', slug: 'old' },
+      {
+        ...live,
+        slug: null,
+        handle: null,
+        deploymentId: null,
+        hiddenAt: null,
+      },
+    ),
+  ).toEqual({ kind: 'hidden' })
+})
 test('F48-AC30: Given a private deck, when republished, then the same snapshot opens its current address and title', () => {
   expect(availability(snapshot, { ...live, deploymentId: null })).toEqual(gone)
   expect(availability(snapshot, live)).toEqual({

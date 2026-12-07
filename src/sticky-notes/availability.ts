@@ -24,7 +24,10 @@ export function availability(
     title: string | null
   },
 ): Availability {
-  if (current.hiddenAt !== null) return { kind: 'hidden' }
+  // The purge of a taken-down deck blanks the snapshot, so the takedown keeps
+  // hiding the slide after the deck's row, which held it, is gone.
+  const blanked = snapshot.title === '' && snapshot.authorHandle === ''
+  if (current.hiddenAt !== null || blanked) return { kind: 'hidden' }
   const handle = handleSchema.safeParse(current.handle)
   const slug = deckSlugSchema.safeParse(current.slug)
   if (
