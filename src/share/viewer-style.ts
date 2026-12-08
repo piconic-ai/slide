@@ -510,7 +510,7 @@ export const viewerStyle = html`<style>
     border: 1px solid var(--muted-foreground);
   }
   .sticky-dialog[data-color='red'],
-  .end-paper[data-color='red'],
+  .note-card[data-color='red'],
   .viewer-sticky-notes [data-color='red'] {
     --note-color: var(--community-red);
   }
@@ -518,7 +518,7 @@ export const viewerStyle = html`<style>
     background: var(--community-red);
   }
   .sticky-dialog[data-color='orange'],
-  .end-paper[data-color='orange'],
+  .note-card[data-color='orange'],
   .viewer-sticky-notes [data-color='orange'] {
     --note-color: var(--community-orange);
   }
@@ -526,7 +526,7 @@ export const viewerStyle = html`<style>
     background: var(--community-orange);
   }
   .sticky-dialog[data-color='yellow'],
-  .end-paper[data-color='yellow'],
+  .note-card[data-color='yellow'],
   .viewer-sticky-notes [data-color='yellow'] {
     --note-color: var(--community-yellow);
   }
@@ -534,7 +534,7 @@ export const viewerStyle = html`<style>
     background: var(--community-yellow);
   }
   .sticky-dialog[data-color='green'],
-  .end-paper[data-color='green'],
+  .note-card[data-color='green'],
   .viewer-sticky-notes [data-color='green'] {
     --note-color: var(--community-green);
   }
@@ -542,7 +542,7 @@ export const viewerStyle = html`<style>
     background: var(--community-green);
   }
   .sticky-dialog[data-color='navy'],
-  .end-paper[data-color='navy'],
+  .note-card[data-color='navy'],
   .viewer-sticky-notes [data-color='navy'] {
     --note-color: var(--community-navy);
   }
@@ -964,12 +964,15 @@ export const viewerStyle = html`<style>
     clip-path: inset(50%);
     overflow: hidden;
   }
-  .end-note {
-    width: min(420px, 55%);
+  .note-stack {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 16px;
+  }
+  .end-note {
+    width: min(420px, 55%);
     pointer-events: none;
   }
   .end-note > * {
@@ -1084,7 +1087,7 @@ export const viewerStyle = html`<style>
     right: var(--sticky-right);
     bottom: var(--sticky-bottom);
   }
-  .end-paper,
+  .end-card .note-card,
   .end-actions {
     animation: end-rise 0.2s ease-out;
   }
@@ -1131,7 +1134,7 @@ export const viewerStyle = html`<style>
       width: 100%;
       flex: none;
     }
-    .end-paper,
+    .end-card .note-card,
     .end-actions,
     .end-close {
       animation: end-mobile-rise 0.2s ease-out;
@@ -1149,7 +1152,7 @@ export const viewerStyle = html`<style>
   }
   @media (prefers-reduced-motion: reduce) {
     .end-card,
-    .end-paper,
+    .end-card .note-card,
     .end-actions,
     .end-close {
       animation: none;

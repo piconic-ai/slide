@@ -139,10 +139,11 @@ test.each([761, 760, 390, 320])(
         await dialog(page).evaluate((el) => getComputedStyle(el).animationName),
       ).toBe('none')
       if (width <= 760) {
+        // The close control is reachable inside the viewport, scrolling the
+        // card if it does not fit.
         await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
-        expect(
-          await dialog(page).evaluate((el) => el.scrollTop),
-        ).toBeGreaterThan(0)
+        const close = (await dialog(page).locator('.end-close').boundingBox())!
+        expect(close.y + close.height).toBeLessThanOrEqual(320)
       }
       await dialog(page).locator('.end-close').click()
       expect(await dialog(page).isVisible()).toBe(false)
@@ -322,7 +323,7 @@ test('F48-AC43: Given the end card, a drag from the memo keeps it open and a sur
     await memo.waitFor()
     expect(await card.locator('.end-page').innerText()).toBe('2/2')
     await expectCloseBelow(
-      card.locator('.end-paper'),
+      card.locator('.note-card'),
       card.locator('.end-close'),
     )
     const box = (await card.boundingBox())!
@@ -437,14 +438,14 @@ test.each([1280, 390])(
         )
       await report(page, 2, 2)
       const end = dialog(page)
-      await end.locator('textarea:not([disabled])').fill('same')
+      await end.locator('textarea:not([disabled])').fill('same ' + width)
       await end.locator('[role=status]', { hasText: /\S/ }).waitFor()
       const fromEnd = await measure('.end-card .note-card', '.end-close')
       await end.locator('.end-close').click()
       await report(page, 1, 2)
       await page.locator('.sticky-trigger').click()
       const note = page.locator('dialog.sticky-dialog')
-      await note.locator('textarea:not([disabled])').fill('same')
+      await note.locator('textarea:not([disabled])').fill('same ' + width)
       await note.locator('[role=status]', { hasText: /\S/ }).waitFor()
       const fromNote = await measure(
         'dialog.sticky-dialog .note-card',

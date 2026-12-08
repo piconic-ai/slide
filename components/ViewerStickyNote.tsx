@@ -1,7 +1,6 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { COMMUNITY_COLORS } from '../src/site/cover-pattern'
 import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
@@ -14,6 +13,7 @@ import {
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
+import { NoteCard } from './NoteCard'
 
 import {
   createBackdropPress,
@@ -192,49 +192,25 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}
         </span>
-        <div className="note-card">
-          <textarea
-            disabled={!ready()}
-            name="note"
-            aria-label={t.memoLabel}
-            placeholder={t.placeholder}
-            onInput={() => controller.edit(memo().value, selectedColor())}
-            onBlur={() => void controller.flush()}
-          />
-          <div className="note-card-row">
-            <div
-              className="sticky-colors"
-              role="radiogroup"
-              aria-label={t.palette}
-            >
-              {COMMUNITY_COLORS.map((color) => (
-                <label key={color}>
-                  <input
-                    disabled={!ready()}
-                    type="radio"
-                    name="color"
-                    value={color}
-                    onChange={() => controller.edit(memo().value, color)}
-                    checked={color === selectedColor()}
-                    aria-label={t.colors[color]}
-                  />
-                </label>
-              ))}
-            </div>
-            <span role="status">{saved() ? t.savedShort : ''}</span>
-            <span role="alert">{message()}</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="sticky-close"
-          aria-label={t.close}
-          onClick={() => dialog().close()}
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <path d="M3 3l10 10M13 3 3 13" />
-          </svg>
-        </button>
+        <NoteCard
+          name="color"
+          color={selectedColor()}
+          disabled={!ready()}
+          memoLabel={t.memoLabel}
+          placeholder={t.placeholder}
+          palette={t.palette}
+          colorNames={t.colors}
+          status={saved() ? t.savedShort : ''}
+          error={message()}
+          closeLabel={t.close}
+          closeClass="sticky-close"
+          onMemoInput={() => controller.edit(memo().value, selectedColor())}
+          onMemoBlur={() => void controller.flush()}
+          onColor={(_: Event, color: StickyColor) =>
+            controller.edit(memo().value, color)
+          }
+          onClose={() => dialog().close()}
+        />
         <span
           className="sticky-page"
           aria-hidden="true"

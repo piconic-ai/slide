@@ -8,7 +8,8 @@ import { createBackdropPress } from '../src/sticky-notes/viewer-note-controller'
 import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
-import { STICKY_COLORS, type StickyColor } from '../src/sticky-notes/note-rules'
+import type { StickyColor } from '../src/sticky-notes/note-rules'
+import { NoteCard } from './NoteCard'
 
 interface ViewerEndCardProps {
   lang: Lang
@@ -121,65 +122,39 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           </a>
         </div>
       </div>
-      <div className="end-note">
-        <div className="end-paper note-card" data-color={color()}>
-          {!props.endpoint && (
-            <a
-              hidden
-              data-login-prompt="card"
-              data-slide={slide()}
-              href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
-            />
-          )}
-          <textarea
-            aria-label={t.memo}
-            placeholder={t.memo}
-            readonly={!props.endpoint}
-            disabled={Boolean(props.endpoint) && !ready()}
-            onClick={(event: Event) => card.requireLogin(event)}
-            onKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
-            onInput={(event: Event) => card.input(event, color())}
-            onBlur={() => void card.flush()}
-          />
-          <div className="note-card-row">
-            <div
-              className="sticky-colors"
-              role="radiogroup"
-              aria-label={notes.palette}
-            >
-              {STICKY_COLORS.map((choice) => (
-                <label
-                  key={choice}
-                  onPointerDown={(event: Event) => card.requireLogin(event)}
-                >
-                  <input
-                    type="radio"
-                    disabled={Boolean(props.endpoint) && !ready()}
-                    name="end-color"
-                    value={choice}
-                    aria-label={notes.colors[choice]}
-                    checked={color() === choice}
-                    onClick={(event: MouseEvent) => card.input(event, choice)}
-                    onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
-                  />
-                </label>
-              ))}
-            </div>
-            <span role="status">{saved() ? t.saved : ''}</span>
-            <span role="alert">{error()}</span>
-          </div>
-        </div>
-        <button
-          className="end-close"
-          type="button"
-          aria-label={notes.close}
-          onClick={() => card.close()}
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <path d="M3 3l10 10M13 3 3 13" />
-          </svg>
-        </button>
-      </div>
+      <NoteCard
+        className="end-note"
+        name="end-color"
+        color={color()}
+        disabled={Boolean(props.endpoint) && !ready()}
+        readonly={!props.endpoint}
+        memoLabel={t.memo}
+        placeholder={t.memo}
+        palette={notes.palette}
+        colorNames={notes.colors}
+        status={saved() ? t.saved : ''}
+        error={error()}
+        closeLabel={notes.close}
+        closeClass="end-close"
+        onMemoInput={(event: Event) => card.input(event, color())}
+        onMemoBlur={() => void card.flush()}
+        onMemoClick={(event: Event) => card.requireLogin(event)}
+        onMemoKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
+        onColor={(event: Event, choice: StickyColor) =>
+          card.input(event, choice)
+        }
+        onColorPress={(event: Event) => card.requireLogin(event)}
+        onColorKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
+        onClose={() => card.close()}
+      />
+      {!props.endpoint && (
+        <a
+          hidden
+          data-login-prompt="card"
+          data-slide={slide()}
+          href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
+        />
+      )}
       <span className="end-page" hidden={!pageLabel()} aria-hidden="true">
         {pageLabel()}
       </span>
