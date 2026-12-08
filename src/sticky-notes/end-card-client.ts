@@ -1,3 +1,4 @@
+import { createMemoBody } from './viewer-note'
 import { savedNoteId, type nextSave } from './end-card'
 
 type Write = Extract<ReturnType<typeof nextSave>, { kind: 'create' | 'update' }>
@@ -6,6 +7,7 @@ export async function writeCardMemo(
   endpoint: string,
   action: Write,
   fetchImpl: typeof fetch = fetch,
+  externalKey?: string,
 ) {
   const creating = action.kind === 'create'
   try {
@@ -17,10 +19,15 @@ export async function writeCardMemo(
         method: creating ? 'POST' : 'PATCH',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action.body),
+        body: JSON.stringify(
+          action.kind === 'create'
+            ? createMemoBody(action.body, externalKey)
+            : action.body,
+        ),
       },
     )
     if (response.status === 401) return { kind: 'login' } as const
+    if (response.status === 403) return { kind: 'forbidden' } as const
     if (!creating && response.status === 404) return { kind: 'gone' } as const
     const id = response.ok ? savedNoteId(await response.json()) : null
     if (id) return { kind: 'saved', id } as const

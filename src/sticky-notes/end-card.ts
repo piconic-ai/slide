@@ -15,13 +15,13 @@ export type Memo = { note: string; color: StickyColor }
 export type SavedMemo = Memo & { id: string }
 export type CardSave = {
   draft: Memo
-  page: number
+  page: number | null
   saved: SavedMemo | null
   deleted: boolean
   busy: boolean
 }
 
-export function freshCard(page: number): CardSave {
+export function freshCard(page: number | null): CardSave {
   return {
     page,
     draft: { note: '', color: 'yellow' },

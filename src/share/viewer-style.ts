@@ -336,7 +336,9 @@ export const viewerStyle = html`<style>
     width: min(420px, calc(100% - 32px));
     max-width: none;
     max-height: calc(100dvh - 32px);
-    padding: 0;
+    aspect-ratio: 182 / 128;
+    min-height: min-content;
+    padding: 16px;
     color: var(--card-foreground);
   }
   .sticky-dialog::backdrop {
@@ -354,10 +356,46 @@ export const viewerStyle = html`<style>
     max-width: 480px;
     padding: 16px;
   }
-  .sticky-dialog > form {
-    margin: 0;
+  .sticky-dialog[open] {
+    display: flex;
+    flex-direction: column;
   }
-  .sticky-paper:not([hidden]) {
+  .sticky-dialog-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  .sticky-dialog-row span:empty {
+    display: none;
+  }
+  .sticky-close {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 20px;
+    cursor: pointer;
+  }
+  .sticky-dialog.sticky-paper textarea {
+    flex: 1;
+    /* Three ruled lines stay visible when the card ratio leaves less room. */
+    min-height: 84px;
+  }
+  /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
+  @media (max-width: 359px) {
+    .sticky-dialog {
+      aspect-ratio: auto;
+    }
+  }
+  .sticky-dialog.sticky-paper textarea:focus {
+    outline: none;
+  }
+  .viewer-sticky-notes .sticky-paper:not([hidden]) {
     display: grid;
     gap: 12px;
   }

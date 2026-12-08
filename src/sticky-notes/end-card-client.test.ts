@@ -31,6 +31,7 @@ test.each([
 
 test.each([
   [create, 401, '', 'login'],
+  [update, 403, '', 'forbidden'],
   [update, 404, '', 'gone'],
   [create, 404, '', 'failed'],
   [update, 503, '', 'failed'],
