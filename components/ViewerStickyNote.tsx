@@ -205,7 +205,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           closeLabel={t.close}
           closeClass="sticky-close"
           onMemoInput={() => controller.edit(memo().value, selectedColor())}
-          onMemoBlur={() => void controller.flush()}
+          onMemoBlur={controller.flush}
           onColor={(_: Event, color: StickyColor) =>
             controller.edit(memo().value, color)
           }

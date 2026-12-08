@@ -137,15 +137,13 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         closeLabel={notes.close}
         closeClass="end-close"
         onMemoInput={(event: Event) => card.input(event, color())}
-        onMemoBlur={() => void card.flush()}
-        onMemoClick={(event: Event) => card.requireLogin(event)}
-        onMemoKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
-        onColor={(event: Event, choice: StickyColor) =>
-          card.input(event, choice)
-        }
-        onColorPress={(event: Event) => card.requireLogin(event)}
-        onColorKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
-        onClose={() => card.close()}
+        onMemoBlur={card.flush}
+        onMemoClick={card.requireLogin}
+        onMemoKeyDown={card.memoKey}
+        onColor={card.input}
+        onColorPress={card.requireLogin}
+        onColorKeyDown={card.colorKey}
+        onClose={card.close}
       />
       {!props.endpoint && (
         <a

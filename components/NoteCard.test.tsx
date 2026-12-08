@@ -1,0 +1,127 @@
+import { createRoot } from '@barefootjs/client'
+import { isValidElement } from 'hono/jsx'
+import { expect, test, vi } from 'vitest'
+import { NoteCard, type NoteCardProps } from './NoteCard'
+
+type Node = {
+  tag: unknown
+  props: Record<string, unknown>
+  children: unknown[]
+}
+
+function nodes(node: unknown, found: Node[] = []): Node[] {
+  // A mapped list renders as a nested array of elements.
+  if (Array.isArray(node)) {
+    for (const item of node) nodes(item, found)
+    return found
+  }
+  if (!isValidElement(node)) return found
+  const element = node as unknown as Node
+  found.push(element)
+  for (const child of element.children) nodes(child, found)
+  return found
+}
+
+function render(overrides: Partial<NoteCardProps> = {}) {
+  const props: NoteCardProps = {
+    name: 'color',
+    color: 'green',
+    disabled: false,
+    memoLabel: 'Memo',
+    placeholder: 'A memo only you can see',
+    palette: 'Color',
+    colorNames: {
+      red: 'Red',
+      orange: 'Orange',
+      yellow: 'Yellow',
+      green: 'Green',
+      navy: 'Navy',
+    },
+    status: 'Saved',
+    error: '',
+    closeLabel: 'Close',
+    closeClass: 'end-close',
+    onMemoInput: vi.fn(),
+    onMemoBlur: vi.fn(),
+    onMemoClick: vi.fn(),
+    onMemoKeyDown: vi.fn(),
+    onColor: vi.fn(),
+    onColorPress: vi.fn(),
+    onColorKeyDown: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  }
+  const { tree, dispose } = createRoot((dispose) => ({
+    tree: NoteCard(props),
+    dispose,
+  }))
+  return { props, all: nodes(tree), dispose }
+}
+
+const byTag = (all: Node[], tag: string) => all.filter((n) => n.tag === tag)
+// Hono renders <input> through a function tag, so radios are found by type.
+const radiosOf = (all: Node[]) => all.filter((n) => n.props.type === 'radio')
+const call = (node: Node | undefined, name: string, event?: unknown) =>
+  (node?.props[name] as (event?: unknown) => void)(event)
+
+test('F48-AC2/AC43: Given the shared note card, when its memo, colors and close are used, then each reaches the caller with the event and color', () => {
+  const { props, all, dispose } = render()
+  try {
+    const [memo] = byTag(all, 'textarea')
+    const event = new Event('input')
+    call(memo, 'onInput', event)
+    call(memo, 'onClick', event)
+    call(memo, 'onKeyDown', event)
+    call(memo, 'onBlur')
+    expect(props.onMemoInput).toHaveBeenCalledWith(event)
+    expect(props.onMemoClick).toHaveBeenCalledWith(event)
+    expect(props.onMemoKeyDown).toHaveBeenCalledWith(event)
+    expect(props.onMemoBlur).toHaveBeenCalledOnce()
+
+    const radios = radiosOf(all)
+    expect(radios.map((radio) => radio.props.value)).toEqual([
+      'red',
+      'orange',
+      'yellow',
+      'green',
+      'navy',
+    ])
+    expect(radios.map((radio) => radio.props.name)).toEqual(
+      Array(5).fill('color'),
+    )
+    call(radios[4], 'onClick', event)
+    call(radios[4], 'onKeyDown', event)
+    call(byTag(all, 'label')[4], 'onPointerDown', event)
+    expect(props.onColor).toHaveBeenCalledWith(event, 'navy')
+    expect(props.onColorKeyDown).toHaveBeenCalledWith(event)
+    expect(props.onColorPress).toHaveBeenCalledWith(event)
+
+    const close = all.find((n) => n.props.type === 'button')
+    expect(close?.props['aria-label']).toBe('Close')
+    call(close, 'onClick')
+    expect(props.onClose).toHaveBeenCalledOnce()
+  } finally {
+    dispose()
+  }
+})
+
+test('F48-AC2: Given a caller without the optional handlers, when the memo and colors are used, then nothing throws', () => {
+  const { all, dispose } = render({
+    onMemoClick: undefined,
+    onMemoKeyDown: undefined,
+    onColorPress: undefined,
+    onColorKeyDown: undefined,
+  })
+  try {
+    const event = new Event('click')
+    const [memo] = byTag(all, 'textarea')
+    expect(() => call(memo, 'onClick', event)).not.toThrow()
+    expect(() => call(memo, 'onKeyDown', event)).not.toThrow()
+    expect(() =>
+      call(byTag(all, 'label')[0], 'onPointerDown', event),
+    ).not.toThrow()
+    expect(() => call(radiosOf(all)[0], 'onKeyDown', event)).not.toThrow()
+  } finally {
+    dispose()
+  }
+})
