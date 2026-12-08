@@ -351,11 +351,14 @@ test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headin
     expect(html).toContain('matching &lt;b&gt;memo')
     expect(html).not.toContain('different &lt;b&gt;memo')
     expect(html).not.toContain('class="note-slide"')
-    expect(html).not.toContain('<time')
     expect(html).toContain('aria-label="Slide title のそのページを開く"')
-    if (arrange === 'color')
+    if (arrange === 'color') {
       expect(html).toMatch(/<h2>.*?community-mark-green.*?緑<\/h2>/)
-    else expect(html).toContain('<h2>1970年1月1日</h2>')
+      expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
+    } else {
+      expect(html).toContain('<h2>1970年1月1日</h2>')
+      expect(html).not.toContain('<time')
+    }
     expect(html).toContain(
       '?arrange=' + arrange + '&amp;q=matching&amp;color=red',
     )

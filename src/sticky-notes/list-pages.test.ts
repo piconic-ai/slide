@@ -91,7 +91,9 @@ test.each(['slide', 'color', 'oldest', 'newest'] as const)(
       expect(html.match(/<time\b/g)).toHaveLength(1)
     } else if (arrange === 'color') {
       expect(html).toMatch(/<h2>.*community-mark-red.*Red<\/h2>/)
+      expect(html.match(/<time\b/g)).toHaveLength(1)
     } else {
+      expect(html).not.toContain('<time')
       expect(html).toContain('<h2>Dec 31, 2026</h2>')
     }
   },

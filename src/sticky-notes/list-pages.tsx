@@ -109,11 +109,13 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
             {memo}
           </div>
         )}
-        {query.arrange === 'slide' && slide.kind !== 'hidden' && (
-          <time datetime={date.toISOString()}>
-            {noteDate(lang, date.getTime(), now)}
-          </time>
-        )}
+        {/* Newest and oldest carry the day in their headings. */}
+        {(query.arrange === 'slide' || query.arrange === 'color') &&
+          slide.kind !== 'hidden' && (
+            <time datetime={date.toISOString()}>
+              {noteDate(lang, date.getTime(), now)}
+            </time>
+          )}
         {query.arrange !== 'slide' && slide.kind !== 'readable' && (
           <span class="note-status">{t.gone}</span>
         )}
