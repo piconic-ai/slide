@@ -304,7 +304,9 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed 
     await dialog(page).locator('textarea:not([disabled])').waitFor()
     await page.locator('.sticky-trigger').click()
     expect(
-      await page.locator('dialog.sticky-dialog').evaluate((d) => d.open),
+      await page
+        .locator('dialog.sticky-dialog')
+        .evaluate((d: HTMLDialogElement) => d.open),
     ).toBe(false)
     expect(
       await page.evaluate(
@@ -329,8 +331,17 @@ test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits ove
       Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
     ).toBeLessThan(2)
     await page.mouse.click(box.x + box.width - 12, box.y + box.height - 6)
-    expect(await card.evaluate((d) => d.open)).toBe(true)
+    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
+    // Selecting the memo by dragging out onto the backdrop keeps the card.
+    await card.locator('textarea').fill('a memo to select')
+    await page.mouse.move(box.x + 40, box.y + 60)
+    await page.mouse.down()
+    await page.mouse.move(8, 792, { steps: 4 })
+    await page.mouse.up()
+    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
     await page.mouse.click(8, 792)
-    await expect.poll(() => card.evaluate((d) => d.open)).toBe(false)
+    await expect
+      .poll(() => card.evaluate((d: HTMLDialogElement) => d.open))
+      .toBe(false)
   })
 })

@@ -71,17 +71,20 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     box.style.setProperty('--sticky-top', at.top + 'px')
     box.setAttribute('data-placed', '')
   }
-  function pressed(event: MouseEvent) {
-    // A press on the backdrop reaches the dialog itself, outside its box.
-    if (
-      event.target === dialog() &&
-      pressedOutside(
-        dialog().getBoundingClientRect(),
-        event.clientX,
-        event.clientY,
-      )
+  // A press on the backdrop reaches the dialog itself, outside its box.
+  const onBackdrop = (event: MouseEvent) =>
+    event.target === dialog() &&
+    pressedOutside(
+      dialog().getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
     )
-      dialog().close()
+  let downOnBackdrop = false
+  function pressed(event: MouseEvent) {
+    // A drag that starts inside the card, such as selecting the memo, and
+    // ends on the backdrop leaves the card open.
+    if (downOnBackdrop && onBackdrop(event)) dialog().close()
+    downOnBackdrop = false
   }
   const controller = createStickyDialog<number>({
     handOff() {
@@ -145,6 +148,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   onMount(() => {
     dialog().addEventListener('close', controller.closed)
     addEventListener('resize', place)
+    // The page behind a modal dialog can still scroll and move the slide.
+    addEventListener('scroll', place, { passive: true })
     if (!props.externalKey)
       viewer()?.addEventListener('viewer-page-changed', refresh)
     const url = new URL(location.href)
@@ -166,6 +171,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
     removeEventListener('resize', place)
+    removeEventListener('scroll', place)
   })
   return (
     <div
@@ -186,6 +192,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
+        onPointerDown={(event: PointerEvent) => {
+          downOnBackdrop = onBackdrop(event)
+        }}
         onClick={pressed}
       >
         <span id="sticky-title" className="visually-hidden">
