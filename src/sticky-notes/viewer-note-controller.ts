@@ -1,5 +1,6 @@
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
-import type { writeCardMemo } from './end-card-client'
+import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
+import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
 
@@ -75,4 +76,101 @@ export function createViewerNoteSession<Timer>(
     } while (seen !== flushing)
   }
   return { edit, flush, settled }
+}
+
+interface DialogDependencies<Timer> {
+  page(): number | null
+  load(page: number | null): ReturnType<typeof loadCardMemo>
+  write(
+    action: Parameters<typeof writeCardMemo>[1],
+  ): ReturnType<typeof writeCardMemo>
+  schedule(callback: () => void, delay: number): Timer
+  cancel(timer: Timer | undefined): void
+  isOpen(): boolean
+  showModal(): void
+  setReady(value: boolean): void
+  setMemo(text: string): void
+  setColor(color: StickyColor): void
+  setSaved(value: boolean): void
+  setMessage(key: Exclude<Feedback, 'savedShort'> | 'loadError'): void
+  focusTrigger(): void
+  focusMemo(): void
+  focusMemoUnlessMoved(): void
+  saved(page: number | null): void
+  login(): void
+}
+
+export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
+  // A session exists only once the current page has loaded successfully.
+  let session: ReturnType<typeof createViewerNoteSession<Timer>> | undefined
+  let version = 0
+
+  function startSession(page: number | null, note: SavedMemo | null) {
+    const active = createViewerNoteSession<Timer>(
+      page,
+      {
+        schedule: deps.schedule,
+        cancel: deps.cancel,
+        write: deps.write,
+        login: deps.login,
+        saved: () => deps.saved(page),
+        feedback(value) {
+          if (session !== active) return
+          const error = value === 'savedShort' ? '' : value
+          deps.setSaved(value === 'savedShort')
+          deps.setMessage(error)
+          if (error && !deps.isOpen()) deps.showModal()
+        },
+      },
+      note,
+    )
+    return active
+  }
+
+  async function open() {
+    if (deps.isOpen()) return
+    await session?.settled()
+    if (deps.isOpen()) return
+    const page = deps.page()
+    const loading = ++version
+    session = undefined
+    deps.setReady(false)
+    deps.setMemo('')
+    deps.setColor(DEFAULT_STICKY_COLOR)
+    deps.setSaved(false)
+    deps.setMessage('')
+    deps.focusTrigger()
+    deps.showModal()
+    deps.focusMemo()
+    const result = await deps.load(page)
+    if (version !== loading || !deps.isOpen()) return
+    if (result.kind === 'login') return deps.login()
+    if (result.kind === 'failed') return deps.setMessage('loadError')
+    session = startSession(page, result.note)
+    deps.setMemo(result.note?.note ?? '')
+    deps.setColor(result.note?.color ?? DEFAULT_STICKY_COLOR)
+    deps.setReady(true)
+    deps.focusMemoUnlessMoved()
+  }
+
+  function edit(note: string, color: StickyColor) {
+    if (!session) return
+    deps.setColor(color)
+    session.edit({ note, color })
+  }
+
+  function closed() {
+    deps.focusTrigger()
+    if (!deps.isOpen()) void session?.flush()
+  }
+
+  return {
+    open,
+    edit,
+    closed,
+    flush: () => session?.flush(),
+    cancel: () => {
+      version++
+    },
+  }
 }

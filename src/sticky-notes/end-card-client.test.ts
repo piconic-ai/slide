@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { writeCardMemo } from './end-card-client'
+import { loadCardMemo, writeCardMemo } from './end-card-client'
 
 const create = {
   kind: 'create',
@@ -55,6 +55,65 @@ test('F48-AC36: Given a network failure, when writing, then the outcome is faile
     await writeCardMemo(
       '/notes',
       create,
+      vi.fn().mockRejectedValue(new Error('offline')),
+    ),
+  ).toEqual({ kind: 'failed' })
+})
+
+const memo = { id: 'one', note: 'hello', color: 'green', createdAt: 123 }
+const deckNote = { ...memo, kind: 'deck', page: 2 }
+test.each([
+  [2, deckNote],
+  [1, null],
+] as const)(
+  'F48-AC4: Given a deck note on page 2, when loading page %i, then only its own memo is returned',
+  async (page, note) => {
+    const request = async () => Response.json({ notes: [deckNote] })
+    expect(await loadCardMemo('/notes', page, undefined, request)).toEqual({
+      kind: 'loaded',
+      note,
+    })
+  },
+)
+
+test('F48-AC14: Given an external key, when loading its memo, then a same-origin GET finds the page-less note', async () => {
+  const key = 'example.org/talk?a=b&c=d'
+  const note = { ...memo, kind: 'external' }
+  const request = vi.fn<typeof fetch>(async () =>
+    Response.json({ notes: [note] }),
+  )
+  expect(await loadCardMemo('/notes', null, key, request)).toEqual({
+    kind: 'loaded',
+    note: { ...note, page: null },
+  })
+  expect(request).toHaveBeenCalledWith(
+    '/notes?key=' + encodeURIComponent(key),
+    { credentials: 'same-origin' },
+  )
+})
+
+test.each([
+  [401, null, 'login'],
+  [503, null, 'failed'],
+  [200, { notes: [{}] }, 'failed'],
+  [200, 'x', 'failed'],
+] as const)(
+  'F48-AC4: Given HTTP %i with body %j, when loading a deck memo, then the outcome is %s',
+  async (status, body, kind) => {
+    expect(
+      await loadCardMemo('/notes', 1, undefined, async () =>
+        Response.json(body, { status }),
+      ),
+    ).toEqual({ kind })
+  },
+)
+
+test('F48-AC4: Given a network failure, when loading a deck memo, then the outcome is failed', async () => {
+  expect(
+    await loadCardMemo(
+      '/notes',
+      1,
+      undefined,
       vi.fn().mockRejectedValue(new Error('offline')),
     ),
   ).toEqual({ kind: 'failed' })

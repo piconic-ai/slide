@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createViewerNoteSession } from './viewer-note-controller'
-import { writeCardMemo } from './end-card-client'
+import {
+  createStickyDialog,
+  createViewerNoteSession,
+} from './viewer-note-controller'
+import { type loadCardMemo, writeCardMemo } from './end-card-client'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -203,4 +206,138 @@ test('F48-AC4: Given an existing note, when editing it, then only its ID is patc
       expect.objectContaining({ method: 'PATCH', body: '{"note":"revised"}' }),
     ],
   ])
+})
+
+function dialogFixture() {
+  let open = false
+  const load = vi
+    .fn<(page: number | null) => ReturnType<typeof loadCardMemo>>()
+    .mockResolvedValue({ kind: 'loaded', note: null })
+  const request = vi.fn<typeof fetch>(async () =>
+    Response.json({ note: { id: 'one' } }),
+  )
+  const deps = {
+    page: () => 2,
+    load,
+    write: (action: Parameters<typeof writeCardMemo>[1]) =>
+      writeCardMemo('/notes', action, request),
+    schedule: (callback: () => void, delay: number) =>
+      setTimeout(callback, delay),
+    cancel: (timer: ReturnType<typeof setTimeout> | undefined) =>
+      clearTimeout(timer),
+    isOpen: () => open,
+    showModal: () => {
+      open = true
+    },
+    setReady: vi.fn(),
+    setMemo: vi.fn(),
+    setColor: vi.fn(),
+    setSaved: vi.fn(),
+    setMessage: vi.fn(),
+    focusTrigger: vi.fn(),
+    focusMemo: vi.fn(),
+    focusMemoUnlessMoved: vi.fn(),
+    saved: vi.fn(),
+    login: vi.fn(),
+  }
+  const dialog = createStickyDialog(deps)
+  function close() {
+    open = false
+    dialog.closed()
+  }
+  return { dialog, close, deps, request }
+}
+
+const existing = {
+  id: 'existing',
+  note: 'original',
+  color: 'green',
+  page: 2,
+  createdAt: 1,
+} as const
+
+test('F48-AC4: Given a page with a note, when opened and edited, then the dialog prefills and PATCHes that note', async () => {
+  const { dialog, deps, request } = dialogFixture()
+  deps.load.mockResolvedValue({ kind: 'loaded', note: existing })
+  await dialog.open()
+  expect(deps.load).toHaveBeenCalledWith(2)
+  expect(deps.setMemo).toHaveBeenLastCalledWith('original')
+  expect(deps.setColor).toHaveBeenLastCalledWith('green')
+  expect(deps.setReady).toHaveBeenLastCalledWith(true)
+  expect(deps.focusMemoUnlessMoved).toHaveBeenCalledOnce()
+  dialog.edit('revised', 'green')
+  await dialog.flush()
+  expect(request).toHaveBeenCalledWith(
+    '/api/sticky-notes/existing',
+    expect.objectContaining({ method: 'PATCH', body: '{"note":"revised"}' }),
+  )
+  expect(deps.saved).toHaveBeenCalledWith(2)
+})
+
+test('F48-AC2: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
+  vi.useFakeTimers()
+  const { dialog, request } = dialogFixture()
+  await dialog.open()
+  dialog.edit('first', 'red')
+  await vi.advanceTimersByTimeAsync(700)
+  expect(request).toHaveBeenCalledWith(
+    '/notes',
+    expect.objectContaining({ method: 'POST' }),
+  )
+  expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+    note: 'first',
+    color: 'red',
+    page: 2,
+  })
+})
+
+test('F48-AC4: Given a failed load, when editing, then the dialog shows loadError and never writes', async () => {
+  const { dialog, deps, request } = dialogFixture()
+  deps.load.mockResolvedValue({ kind: 'failed' })
+  await dialog.open()
+  dialog.edit('unsent', 'red')
+  await dialog.flush()
+  expect(deps.setMessage).toHaveBeenLastCalledWith('loadError')
+  expect(deps.setReady).toHaveBeenLastCalledWith(false)
+  expect(request).not.toHaveBeenCalled()
+})
+
+test('F48-AC4: Given a pending load, when closed and reopened, then the stale memo cannot replace the current draft', async () => {
+  const { dialog, deps, close } = dialogFixture()
+  const pending =
+    Promise.withResolvers<Awaited<ReturnType<typeof loadCardMemo>>>()
+  deps.load.mockReturnValueOnce(pending.promise)
+  const first = dialog.open()
+  await vi.waitFor(() => expect(deps.load).toHaveBeenCalledOnce())
+  close()
+  await dialog.open()
+  pending.resolve({ kind: 'loaded', note: existing })
+  await first
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  expect(deps.focusMemoUnlessMoved).toHaveBeenCalledOnce()
+})
+
+test('F48-AC16: Given an expired session, when loading the memo, then the reader is sent to login', async () => {
+  const { dialog, deps } = dialogFixture()
+  deps.load.mockResolvedValue({ kind: 'login' })
+  await dialog.open()
+  expect(deps.login).toHaveBeenCalledOnce()
+  expect(deps.setReady).toHaveBeenLastCalledWith(false)
+})
+
+test('F48-AC2: Given a pending edit, when closing and opening again, then close flushes immediately and a failed save restores the draft', async () => {
+  const { dialog, deps, close, request } = dialogFixture()
+  const pending = Promise.withResolvers<Response>()
+  request.mockReturnValueOnce(pending.promise)
+  await dialog.open()
+  dialog.edit('pending', 'red')
+  close()
+  expect(request).toHaveBeenCalledOnce()
+  expect(deps.isOpen()).toBe(false)
+  const opening = dialog.open()
+  pending.resolve(new Response(null, { status: 503 }))
+  await opening
+  expect(deps.load).toHaveBeenCalledOnce()
+  expect(deps.isOpen()).toBe(true)
+  expect(deps.setMessage).toHaveBeenLastCalledWith('error')
 })
