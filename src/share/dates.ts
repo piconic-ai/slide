@@ -26,3 +26,16 @@ export const dayTimeFormats: Readonly<Record<Lang, Intl.DateTimeFormat>> = {
     timeStyle: 'short',
   }),
 }
+
+export const monthDayFormats: Readonly<Record<Lang, Intl.DateTimeFormat>> = {
+  ja: new Intl.DateTimeFormat('ja-JP', {
+    timeZone,
+    month: 'long',
+    day: 'numeric',
+  }),
+  en: new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+  }),
+}

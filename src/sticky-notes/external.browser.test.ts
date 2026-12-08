@@ -45,7 +45,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC14/15: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
+test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
   try {
     await page.route('**/*', async (route) => {
@@ -117,8 +117,49 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     const link = page.locator('a[href^="/view/"]').first()
     expect(await link.count()).toBe(1)
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+    for (const phoneWidth of [320, 375]) {
+      await page.setViewportSize({ width: phoneWidth, height: 800 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(phoneWidth)
+    }
+    const sort = page.getByRole('button', { name: '並び: スライドごと' })
+    await sort.press('ArrowDown')
+    const selected = page.getByRole('menuitemradio', { checked: true })
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-checked') === 'true',
+    )
+    expect(await selected.textContent()).toContain('スライドごと')
+    await selected.press('Escape')
+    expect(await sort.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await sort.press('Space')
+    await selected.press('Tab')
+    expect(await page.getByRole('menu').count()).toBe(0)
+    await sort.press('Enter')
+    await selected.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForURL('**/my/sticky-notes?arrange=newest')
+    await page.getByRole('link', { name: '緑', exact: true }).click()
+    await page.getByRole('button', { name: 'メモ・題名・作者で探す' }).click()
+    const field = page.getByRole('searchbox')
+    await field.fill('unmatched')
+    expect(
+      await page.getByText('Ask about the demo', { exact: true }).isVisible(),
+    ).toBe(true)
+    await field.press('Enter')
+    await page
+      .getByText('「unmatched」を含む付箋はありません。', { exact: false })
+      .waitFor()
+    await page.reload()
+    expect(await field.inputValue()).toBe('unmatched')
+    await page.getByRole('link', { name: '検索を閉じる' }).click()
+    await page.waitForURL('**/my/sticky-notes?arrange=newest&color=green')
+    await page.locator('.note-image').click()
+    await page.waitForURL('**/view/slides.example.org/talk')
     // Peel it off from the slide.
-    await page.goBack()
+    await list.locator('summary').waitFor()
     await list.locator('summary').click()
     await page
       .getByRole('button', { name: /はがす/ })

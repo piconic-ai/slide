@@ -1,5 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { dayFormats } from '../share/dates'
+import { StickyListControls } from '@/components/StickyListControls'
+import { deckCover } from '../site/deck-card'
+import { monthDayFormats } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
@@ -11,7 +13,7 @@ import {
   notePath,
   type ListNote,
 } from './list'
-import { STICKY_COLORS, type StickyColor } from './note-rules'
+import { STICKY_COLORS } from './note-rules'
 import { listText } from './list-text'
 import { stickyText } from './viewer-text'
 
@@ -31,84 +33,147 @@ export function notesLogin(lang: Lang) {
   )
 }
 
-function colorLabel(color: StickyColor, lang: Lang) {
+function slideHeading(row: ListNote, lang: Lang) {
+  const { slide, look } = row
+  const t = listText[lang]
+  if (slide.kind === 'hidden') return <h2>{t.gone}</h2>
+  const author = (
+    <span class="card-author">
+      {slide.author && look.kind === 'open' && (
+        <span class="card-author-face" aria-hidden="true">
+          {slide.author.slice(0, 1).toUpperCase()}
+          {look.author.kind === 'picture' && (
+            <img data-cover="" src={look.author.url} alt="" loading="lazy" />
+          )}
+        </span>
+      )}
+      {('deckId' in row ? '@' : '') + slide.author}
+    </span>
+  )
+  if (slide.kind === 'gone' || look.kind === 'closed')
+    return (
+      <header>
+        <h2>{slide.title}</h2>
+        {author}
+        <span class="note-status">{t.gone}</span>
+      </header>
+    )
   return (
-    <>
-      <span
-        aria-hidden="true"
-        class={'note-swatch community-mark-' + color}
-      ></span>
-      {stickyText[lang].colors[color]}
-    </>
+    <a class="note-slide" href={notePath(slide, null)}>
+      {deckCover(
+        slide.title,
+        look.cover.kind === 'image' ? look.cover.url : null,
+      )}
+      <div>
+        <h2>{slide.title}</h2>
+        {author}
+      </div>
+    </a>
   )
 }
 
 function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
   const t = listText[lang]
+  const { slide, look } = row
   const memo = row.note || t.noMemo
   const date = new Date(row.createdAt * 1000)
-  const details = (
-    <div class="note-details">
-      {row.slide.kind !== 'hidden' && (
-        <>
-          <span
-            class={'note-edge community-mark-' + row.color}
-            aria-hidden="true"
-          />
-          <div class="note-meta">
-            <span>
-              {t.page(row.page)} · {stickyText[lang].colors[row.color]}
-            </span>
-            <time datetime={date.toISOString()}>
-              {dayFormats[lang].format(date)}
-            </time>
-          </div>
-        </>
-      )}
-      <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>{memo}</div>
-    </div>
-  )
-  if (row.slide.kind === 'readable')
-    return (
-      <a class="note-entry" href={notePath(row.slide, row.page)}>
-        {details}
-      </a>
-    )
   return (
-    <div class="note-entry">
-      {details}
-      <form
-        method="post"
-        action={
-          '/my/sticky-notes/' +
-          encodeURIComponent(row.id) +
-          '/remove' +
-          listPath(query).slice(NOTES_PATH.length)
-        }
-      >
-        <button
-          class="button-secondary"
-          type="submit"
-          aria-label={t.remove + ': ' + [...memo].slice(0, 32).join('')}
+    <li class={'note-entry note-' + row.color}>
+      {slide.kind === 'readable' && look.kind === 'open' && (
+        <a
+          class="note-image"
+          href={notePath(slide, row.page)}
+          aria-label={row.page === null ? t.openCover : t.openPage}
         >
-          {t.remove}
-        </button>
-      </form>
-    </div>
+          {deckCover(
+            slide.title,
+            look.pageImage.kind === 'image' ? look.pageImage.url : null,
+          )}
+        </a>
+      )}
+      <div class="note-details">
+        <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
+          {memo}
+        </div>
+        {query.arrange === 'slide' && slide.kind !== 'hidden' && (
+          <time datetime={date.toISOString()}>
+            {monthDayFormats[lang].format(date)}
+          </time>
+        )}
+        {query.arrange !== 'slide' && slide.kind !== 'readable' && (
+          <span class="note-status">{t.gone}</span>
+        )}
+      </div>
+      {slide.kind !== 'readable' && (
+        <form
+          method="post"
+          action={
+            NOTES_PATH +
+            '/' +
+            encodeURIComponent(row.id) +
+            '/remove' +
+            listPath(query).slice(NOTES_PATH.length)
+          }
+        >
+          <button
+            class="button-secondary"
+            type="submit"
+            aria-label={t.remove + ': ' + [...memo].slice(0, 32).join('')}
+          >
+            {t.remove}
+          </button>
+        </form>
+      )}
+    </li>
   )
 }
 
 export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
   const t = listText[lang]
-  const { color } = query
-  const visible = filterNotes(rows, { ...query, words: '' })
-  const { groups } = arrangeNotes(visible, 'slide')
+  const visible = filterNotes(rows, query)
+  const arrangement = arrangeNotes(visible, query.arrange)
+  const choices = (['slide', 'newest', 'oldest', 'color'] as const).map(
+    (arrange) => ({
+      label: t.arrangements[arrange],
+      checked: query.arrange === arrange,
+      href: listPath({ ...query, arrange }),
+    }),
+  )
+  const noteRows = (notes: ListNote[]) => (
+    <ul>{notes.map((row) => noteBody(row, lang, query))}</ul>
+  )
   return (
     <div class="notes-list">
-      <div class="notes-heading">
-        <h1>{t.title}</h1>
-        <span class="note-muted">{t.count(visible.length)}</span>
-      </div>
+      <StickyListControls
+        lang={lang}
+        query={query}
+        choices={choices}
+        action={NOTES_PATH}
+        closeHref={listPath({ ...query, words: '' })}
+      />
+      <nav class="note-filters" aria-label={stickyText[lang].palette}>
+        {[null, ...STICKY_COLORS].map((color) => (
+          <a
+            class={'note-chip note-' + (color ?? 'all')}
+            href={listPath({ ...query, color })}
+            aria-current={color === query.color ? 'true' : undefined}
+          >
+            {color &&
+              (color === query.color ? (
+                <span aria-hidden="true">✓</span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  class={'note-swatch community-mark-' + color}
+                />
+              ))}
+            {color ? stickyText[lang].colors[color] : t.all}
+          </a>
+        ))}
+      </nav>
+      {visible.length > 0 && query.words && (
+        <p class="note-muted">{t.matching(query.words)}</p>
+      )}
       {rows.length === 0 ? (
         <div class="empty-state">
           <p>{t.empty}</p>
@@ -117,48 +182,40 @@ export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
           </a>
         </div>
       ) : (
-        <>
-          <nav class="note-filters" aria-label={stickyText[lang].palette}>
-            {[null, ...STICKY_COLORS].map((value) => (
-              <a
-                class="button-secondary"
-                href={listPath({ ...query, color: value })}
-                aria-current={value === color ? 'true' : undefined}
-              >
-                {value ? colorLabel(value, lang) : t.all}
-              </a>
-            ))}
-          </nav>
-          {groups.length === 0 && <p>{t.noMatch}</p>}
-          {groups.map(({ latest, notes }) => (
+        visible.length === 0 && (
+          <p>
+            {query.words ? t.noWords(query.words) : t.noMatch}{' '}
+            <a href={listPath({ ...query, words: '', color: null })}>
+              {t.clear}
+            </a>
+          </p>
+        )
+      )}
+      {arrangement.kind === 'slide'
+        ? arrangement.groups.map(({ latest, notes }) => (
             <section class="note-group">
-              <header class="note-group-heading">
-                {latest.slide.kind === 'hidden' ? (
-                  <h2 class="note-status">{t.gone}</h2>
-                ) : (
+              {slideHeading(latest, lang)}
+              {noteRows(notes)}
+            </section>
+          ))
+        : arrangement.sections.map(({ notes }) => (
+            <section class="note-group">
+              <h2>
+                {arrangement.kind === 'color' ? (
                   <>
-                    <h2>{latest.slide.title}</h2>
-                    {latest.slide.author !== '' && (
-                      <span class="note-muted">
-                        {'deckId' in latest ? '@' : ''}
-                        {latest.slide.author}
-                      </span>
-                    )}
-                    {latest.slide.kind === 'gone' && (
-                      <span class="note-status">{t.gone}</span>
-                    )}
+                    <span
+                      class={'note-swatch community-mark-' + notes[0].color}
+                      aria-hidden="true"
+                    />{' '}
+                    {stickyText[lang].colors[notes[0].color]}
                   </>
+                ) : (
+                  monthDayFormats[lang].format(notes[0].createdAt * 1000)
                 )}
-              </header>
-              <ul>
-                {notes.map((row) => (
-                  <li>{noteBody(row, lang, query)}</li>
-                ))}
-              </ul>
+              </h2>
+              {noteRows(notes)}
             </section>
           ))}
-        </>
-      )}
     </div>
   )
 }

@@ -1756,117 +1756,204 @@ export const pageStyle = html`<style>
   .action-menu .menu-items [hidden] {
     display: none;
   }
+  .notes-list {
+    max-width: 760px;
+    margin: 40px auto;
+    overflow-wrap: anywhere;
+  }
+  .notes-controls {
+    position: relative;
+  }
   .notes-heading,
-  .note-group-heading,
-  .note-meta,
+  .notes-search,
   .note-filters {
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-  .notes-heading {
-    margin: 40px 0 16px;
-  }
-  .notes-heading h1,
-  .note-group ul {
-    margin: 0;
-  }
-  .note-filters {
+    align-items: center;
     gap: 8px;
   }
-  .note-filters a {
-    gap: 8px;
+  .notes-controls [hidden] {
+    display: none;
   }
-  .note-filters [aria-current='true'] {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-foreground);
+  .notes-heading h1 {
+    margin: 0 auto 0 0;
+    font-size: 28px;
   }
-  .note-swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: var(--radius-full);
+  .notes-icon,
+  .note-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
     border: 1px solid var(--input);
+    border-radius: var(--radius-full);
+    background: var(--background);
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
   }
-  .note-group {
-    margin-top: 24px;
+  .notes-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .notes-icon svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .notes-search input[type='search'] {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 14px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-full);
+    font: inherit;
+  }
+  .notes-list :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .notes-menu {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + 6px) 0 auto auto;
+    min-width: 164px;
+    padding: 6px;
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--background);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
   }
-  .note-group-heading {
-    padding: 16px;
+  .notes-menu a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-inline: 8px;
+    min-height: 40px;
+    color: inherit;
+    text-decoration: none;
   }
-  .note-group-heading h2 {
+  .notes-menu a span {
+    width: 14px;
+  }
+  .notes-menu [aria-checked='true'] {
+    font-weight: 700;
+  }
+  .note-filters {
+    overflow-x: auto;
+    padding: 4px;
+    margin: 12px -4px;
+  }
+  .note-chip {
+    gap: 6px;
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+  .note-chip[aria-current='true'] {
+    border: 2px solid var(--note-color);
+    background: color-mix(in srgb, var(--note-color) 12%, var(--background));
+    font-weight: 700;
+  }
+  .note-all {
+    --note-color: var(--muted-foreground);
+  }
+  .note-red {
+    --note-color: var(--community-red);
+  }
+  .note-orange {
+    --note-color: var(--community-orange);
+  }
+  .note-yellow {
+    --note-color: var(--community-yellow);
+  }
+  .note-green {
+    --note-color: var(--community-green);
+  }
+  .note-navy {
+    --note-color: var(--community-navy);
+  }
+  .note-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .note-group {
+    margin-top: 20px;
+  }
+  .note-group h2 {
     margin: 0;
-    font-size: 18px;
-    line-height: 1.5;
-  }
-  .note-muted,
-  .note-meta time,
-  .note-group-heading .note-status {
-    color: var(--muted-foreground);
-  }
-  .notes-heading span,
-  .note-group-heading span,
-  .note-meta time,
-  .note-group-heading .note-status {
-    font-size: 13px;
-  }
-  .note-group-heading .note-status {
-    padding: 4px 10px;
-    border-radius: var(--radius-full);
-    background: var(--secondary);
-    font-weight: 400;
+    font-size: 15px;
   }
   .note-group ul {
+    display: grid;
+    gap: 8px;
     list-style: none;
+    margin: 8px 0 0;
     padding: 0;
   }
-  .note-group li {
-    border-top: 1px solid var(--border);
-  }
-  .note-entry {
-    position: relative;
+  .note-slide {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 16px;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
     text-decoration: none;
   }
-  .note-group li:last-child .note-entry {
-    border-radius: 0 0 var(--radius-card) var(--radius-card);
+  .note-slide:hover h2 {
+    text-decoration: underline;
   }
-  a.note-entry:hover {
-    background: var(--secondary);
+  .note-slide > .deck-cover {
+    flex: 0 0 96px;
+  }
+  .notes-list .deck-cover {
+    margin: 0;
+  }
+  .note-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-inline-start: 5px solid var(--note-color);
+    border-radius: var(--radius);
+  }
+  .note-image {
+    flex: 0 0 128px;
   }
   .note-details {
     flex: 1;
     min-width: 0;
   }
-  .note-edge {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 8px;
-    border-radius: 0;
-  }
-  .note-group li:last-child .note-edge {
-    border-bottom-left-radius: var(--radius-card);
-  }
-  .note-meta {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .note-meta time {
-    margin-inline-start: auto;
-    font-weight: 400;
-  }
   .note-memo {
     white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.6;
   }
-  .note-entry button {
-    padding-inline: 12px;
+  .note-group time,
+  .note-status,
+  .note-group .card-author,
+  .note-muted {
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  .note-status {
+    display: block;
+  }
+  @media (max-width: 600px) {
+    .notes-list {
+      margin-block: 20px;
+    }
+    .note-image {
+      flex-basis: 96px;
+    }
+    .note-slide > .deck-cover {
+      flex-basis: 72px;
+    }
   }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {

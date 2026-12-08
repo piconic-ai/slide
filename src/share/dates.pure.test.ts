@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dayFormats } from './dates'
+import { dayFormats, monthDayFormats } from './dates'
 
 // 2026-11-19T15:30:00Z is already the 20th in Tokyo.
 const LATE = Date.UTC(2026, 10, 19, 15, 30)
@@ -20,3 +20,8 @@ test.each([0, Date.UTC(1999, 11, 31, 15)])(
       expect(format.format(moment)).not.toMatch(/\d{4}-\d{2}-\d{2}|T\d{2}:/)
   },
 )
+
+test('F48-AC57: Given a UTC evening, a date heading shows the following Tokyo day in both languages', () => {
+  expect(monthDayFormats.ja.format(LATE)).toBe('11月20日')
+  expect(monthDayFormats.en.format(LATE)).toBe('Nov 20')
+})
