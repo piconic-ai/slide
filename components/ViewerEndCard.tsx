@@ -122,7 +122,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <div className="end-note">
-        <div className="end-paper" data-color={color()}>
+        <div className="end-paper note-card" data-color={color()}>
           {!props.endpoint && (
             <a
               hidden
@@ -141,31 +141,33 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
             onInput={(event: Event) => card.input(event, color())}
             onBlur={() => void card.flush()}
           />
-          <div
-            className="sticky-colors"
-            role="radiogroup"
-            aria-label={notes.palette}
-          >
-            {STICKY_COLORS.map((choice) => (
-              <label
-                key={choice}
-                onPointerDown={(event: Event) => card.requireLogin(event)}
-              >
-                <input
-                  type="radio"
-                  disabled={Boolean(props.endpoint) && !ready()}
-                  name="end-color"
-                  value={choice}
-                  aria-label={notes.colors[choice]}
-                  checked={color() === choice}
-                  onClick={(event: MouseEvent) => card.input(event, choice)}
-                  onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
-                />
-              </label>
-            ))}
+          <div className="note-card-row">
+            <div
+              className="sticky-colors"
+              role="radiogroup"
+              aria-label={notes.palette}
+            >
+              {STICKY_COLORS.map((choice) => (
+                <label
+                  key={choice}
+                  onPointerDown={(event: Event) => card.requireLogin(event)}
+                >
+                  <input
+                    type="radio"
+                    disabled={Boolean(props.endpoint) && !ready()}
+                    name="end-color"
+                    value={choice}
+                    aria-label={notes.colors[choice]}
+                    checked={color() === choice}
+                    onClick={(event: MouseEvent) => card.input(event, choice)}
+                    onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
+                  />
+                </label>
+              ))}
+            </div>
+            <span role="status">{saved() ? t.saved : ''}</span>
+            <span role="alert">{error()}</span>
           </div>
-          <span role="status">{saved() ? t.saved : ''}</span>
-          <span role="alert">{error()}</span>
         </div>
         <button
           className="end-close"

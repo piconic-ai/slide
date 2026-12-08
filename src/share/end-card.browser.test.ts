@@ -369,7 +369,7 @@ test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits ove
     expect(
       Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
     ).toBeLessThan(2)
-    const paper = card.locator('.sticky-paper')
+    const paper = card.locator('.note-card')
     await expectCloseBelow(paper, card.locator('.sticky-close'))
     const label = card.locator('.sticky-page')
     expect(await label.innerText()).toBe('1/2')
@@ -395,3 +395,62 @@ test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits ove
       .toBe(false)
   })
 })
+test.each([1280, 390])(
+  'F48-AC2/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
+  async (width) => {
+    await withViewer(true, async (page) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const measure = (card: string, close: string) =>
+        page.evaluate(
+          ([card, close]) => {
+            const root = document.querySelector(card)!
+            const box = root.getBoundingClientRect()
+            const parts = {
+              card: root,
+              textarea: root.querySelector('textarea'),
+              colors: root.querySelector('.sticky-colors'),
+              status: root.querySelector('[role=status]'),
+              close: document.querySelector(close),
+            }
+            return Object.fromEntries(
+              Object.entries(parts).map(([name, el]) => {
+                const r = el!.getBoundingClientRect()
+                const cs = getComputedStyle(el!)
+                return [
+                  name,
+                  {
+                    x: Math.round(r.left - box.left),
+                    y: Math.round(r.top - box.top),
+                    w: Math.round(r.width),
+                    h: Math.round(r.height),
+                    font: cs.font,
+                    color: cs.color,
+                    border: cs.borderTopWidth + ' ' + cs.borderRadius,
+                    padding: cs.padding,
+                  },
+                ]
+              }),
+            )
+          },
+          [card, close],
+        )
+      await report(page, 2, 2)
+      const end = dialog(page)
+      await end.locator('textarea:not([disabled])').fill('same')
+      await end.locator('[role=status]', { hasText: /\S/ }).waitFor()
+      const fromEnd = await measure('.end-card .note-card', '.end-close')
+      await end.locator('.end-close').click()
+      await report(page, 1, 2)
+      await page.locator('.sticky-trigger').click()
+      const note = page.locator('dialog.sticky-dialog')
+      await note.locator('textarea:not([disabled])').fill('same')
+      await note.locator('[role=status]', { hasText: /\S/ }).waitFor()
+      const fromNote = await measure(
+        'dialog.sticky-dialog .note-card',
+        '.sticky-close',
+      )
+      expect(fromNote).toEqual(fromEnd)
+    })
+  },
+)

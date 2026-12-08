@@ -192,7 +192,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}
         </span>
-        <div className="sticky-paper">
+        <div className="note-card">
           <textarea
             disabled={!ready()}
             name="note"
@@ -201,7 +201,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
             onInput={() => controller.edit(memo().value, selectedColor())}
             onBlur={() => void controller.flush()}
           />
-          <div className="sticky-dialog-row">
+          <div className="note-card-row">
             <div
               className="sticky-colors"
               role="radiogroup"

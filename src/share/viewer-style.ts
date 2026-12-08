@@ -379,7 +379,6 @@ export const viewerStyle = html`<style>
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
-  .sticky-dialog .sticky-paper,
   .viewer-sticky-notes .sticky-paper {
     border: 1px solid var(--border);
     border-left: 8px solid var(--note-color);
@@ -395,7 +394,46 @@ export const viewerStyle = html`<style>
     display: flex;
     flex-direction: column;
   }
-  .sticky-dialog-row {
+  /* The one note card, shared by the end card and the page note dialog so
+     that both look and lay out the same. */
+  .note-card {
+    box-sizing: border-box;
+    width: 100%;
+    flex: none;
+    aspect-ratio: 182 / 128;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-left: 8px solid var(--note-color);
+    border-radius: 12px;
+  }
+  .note-card textarea {
+    flex: 1;
+    /* Three ruled lines stay visible when the card ratio leaves less room. */
+    min-height: 84px;
+    width: 100%;
+    box-sizing: border-box;
+    display: block;
+    resize: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    color: inherit;
+    font: 16px/28px var(--font-sans);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      var(--border) 27px 28px
+    );
+  }
+  /* The caret shows focus; the rules stay thin. */
+  .note-card textarea:focus {
+    outline: none;
+  }
+  .note-card-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -403,27 +441,11 @@ export const viewerStyle = html`<style>
     color: var(--muted-foreground);
     font-size: 13px;
   }
-  .sticky-dialog .sticky-paper {
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    width: 100%;
-    aspect-ratio: 182 / 128;
-  }
-  .sticky-dialog .sticky-paper textarea {
-    flex: 1;
-    /* Three ruled lines stay visible when the card ratio leaves less room. */
-    min-height: 84px;
-  }
   /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
   @media (max-width: 359px) {
-    .sticky-dialog .sticky-paper {
+    .note-card {
       aspect-ratio: auto;
     }
-  }
-  /* Like the end card's paper: the caret shows focus, the rules stay thin. */
-  .sticky-dialog .sticky-paper textarea:focus {
-    outline: none;
   }
   .viewer-sticky-notes .sticky-paper:not([hidden]) {
     display: grid;
@@ -953,22 +975,7 @@ export const viewerStyle = html`<style>
   .end-note > * {
     pointer-events: auto;
   }
-  .end-paper {
-    box-sizing: border-box;
-    width: 100%;
-    aspect-ratio: 182/128;
-    flex: none;
-    background: var(--card);
-    color: var(--card-foreground);
-    border-radius: 12px;
-    border-left: 8px solid var(--note-color);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .sticky-paper textarea,
-  .end-paper textarea {
+  .sticky-paper textarea {
     width: 100%;
     min-height: 0;
     border: none;
@@ -980,14 +987,6 @@ export const viewerStyle = html`<style>
       transparent 0 27px,
       var(--border) 27px 28px
     );
-  }
-  .end-paper textarea {
-    flex: 1;
-    resize: none;
-  }
-  .end-paper [role='alert'],
-  .end-paper [role='status'] {
-    font-size: 13px;
   }
   .end-actions,
   .end-follow,
