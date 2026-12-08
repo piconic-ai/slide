@@ -21,6 +21,7 @@ const scope3 = readdirSync('migrations')
 // far and the requester agreed that its notifications may go (2026-11-26).
 const REBUILDS = {
   '0060_community_notifications.sql': ['DROP TABLE'],
+  '0088_sticky_notes_one_per_page.sql': ['DELETE FROM', 'DROP INDEX'],
 } as const
 
 // What would take away or rebuild a table or a column, comments left out.

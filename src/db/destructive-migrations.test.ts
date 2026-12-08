@@ -22,6 +22,10 @@ const DESTRUCTIVE = {
   '0049_auth_session_per_device.sql': ['DROP TABLE auth_session'],
   // Dropped and made again for the kind community_published and its column; the rows go.
   '0060_community_notifications.sql': ['DROP TABLE notifications'],
+  '0088_sticky_notes_one_per_page.sql': [
+    'DELETE FROM sticky_notes',
+    'DROP INDEX sticky_notes_external',
+  ],
 } as const
 
 const sinceScope2 = readdirSync('migrations')

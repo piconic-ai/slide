@@ -74,6 +74,8 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     await page.setViewportSize({ width, height: 800 })
     await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
     await page.locator('.sticky-trigger').click()
+    // The memo stays disabled until the reader's existing note has loaded.
+    await page.locator('dialog[open] textarea:not([disabled])').waitFor()
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
     await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page

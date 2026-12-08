@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
-import { stickyLoginHref } from '../sticky-notes/viewer-note'
+import { viewerNotesUrl, stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { loginPrompt } from '../site/login-prompt'
 import { externalNoteKey } from '../sticky-notes/external-key'
@@ -141,7 +141,7 @@ function stickyNotes(view: DocumentView, lang: Lang) {
       __instanceId="ViewerStickyNotes_external"
       lang={lang}
       slide={view.sticky.slide}
-      endpoint={'/api/sticky-notes/external?key=' + encodeURIComponent(key)}
+      endpoint={viewerNotesUrl('/api/sticky-notes/external', key)}
       pageless={true}
     />
   )

@@ -31,7 +31,7 @@ beforeEach(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('Given several readers and decks, when listing, then only matching notes appear in page, time and ID order', async () => {
+test('Given several readers and decks, when listing, then only matching notes appear in page order', async () => {
   const first = await createStickyNote(database, creation)
   expect(first).toStrictEqual({
     id: owner.id,
@@ -45,9 +45,14 @@ test('Given several readers and decks, when listing, then only matching notes ap
   const later = await createStickyNote(database, {
     ...creation,
     id: 'a',
+    input: { ...input, page: 4 },
     now: 11,
   })
-  const tied = await createStickyNote(database, { ...creation, id: 'b' })
+  const tied = await createStickyNote(database, {
+    ...creation,
+    id: 'b',
+    input: { ...input, page: 2 },
+  })
   const pageless = await createStickyNote(database, {
     ...creation,
     id: 'whole',

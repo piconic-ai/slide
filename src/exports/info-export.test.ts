@@ -209,7 +209,7 @@ describe('the information of the account', () => {
     } as const
     const url = 'https://example.org/slides'
     await orm.insert(stickyNotes).values([
-      { ...deck, id: 'b', note: 'second' },
+      { ...deck, id: 'b', page: 4, note: 'second' },
       { ...deck, id: 'a', note: 'メモ📝\n続き' },
       { ...deck, id: 'c', page: null, note: 'whole slide', created_at: 3 },
       {
@@ -243,7 +243,7 @@ describe('the information of the account', () => {
       {
         ...shared,
         note: 'second',
-        page: 3,
+        page: 4,
         createdAt: '1970-01-01T00:00:02.000Z',
       },
       {

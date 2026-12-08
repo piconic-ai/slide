@@ -155,6 +155,8 @@ test('F48-AC36: Given an empty card, when the reader picks a color, types and cl
       })
     await report(page, 2, 2)
     const card = dialog(page)
+    // The memo stays disabled until the reader's existing note has loaded.
+    await card.locator('textarea:not([disabled])').waitFor()
     await card.locator('input[value=red]').click()
     await page.waitForTimeout(800)
     expect(await list()).toEqual([])

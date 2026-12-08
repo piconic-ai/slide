@@ -1,14 +1,15 @@
 import { cardPhase, cardSaveEvent, freshCard } from './end-card'
-import type { writeCardMemo } from './end-card-client'
+import type { loadCardMemo, writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
 
-export type CardError = '' | 'tooLong' | 'gone' | 'changeError'
+export type CardError = '' | 'tooLong' | 'gone' | 'changeError' | 'loadError'
 type CardKey = Pick<KeyboardEvent, 'key' | 'isComposing'>
 export interface EndCardView {
   open(): boolean
   setOpen(value: boolean): void
   setColor(value: StickyColor): void
   setError(value: CardError): void
+  setReady(value: boolean): void
   setSaved(value: boolean): void
   setUrl(value: string): void
   setSlide(value: string): void
@@ -27,7 +28,8 @@ interface Dependencies<Timer> extends EndCardView {
   promptLogin(): void
   notifySaved(): void
   markOpen(value: boolean): void
-  resetMemo(): void
+  setMemo(value: string): void
+  load: typeof loadCardMemo
   captureFocus(): () => void
   focusCard(): void
   fullscreen(): boolean
@@ -47,6 +49,8 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   let arm: Timer | undefined
   let debounce: Timer | undefined
   let disconnect: (() => void) | undefined
+  let pending: Promise<void> | undefined
+  let ready = false
   let card = { state: freshCard(1) }
   function requireLogin(event: Pick<Event, 'preventDefault'>) {
     if (deps.endpoint) return false
@@ -55,15 +59,18 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     return true
   }
 
+  function login(page: number | null) {
+    const path = new URL(deps.url).pathname + (page === 1 ? '' : '/' + page)
+    deps.assign('/login?to=' + encodeURIComponent(path + '?sticky=card'))
+  }
+
   function finishWrite(
     session: typeof card,
     sent: typeof card.state.draft,
     outcome: Awaited<ReturnType<typeof writeCardMemo>>,
   ) {
     if (outcome.kind === 'login') {
-      const page = session.state.page
-      const path = new URL(deps.url).pathname + (page === 1 ? '' : '/' + page)
-      deps.assign('/login?to=' + encodeURIComponent(path + '?sticky=card'))
+      login(session.state.page)
       return
     }
     if (outcome.kind !== 'saved') {
@@ -88,7 +95,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     return step
   }
 
-  async function flush() {
+  async function drain() {
     const session = card
     deps.cancel(debounce)
     if (!deps.endpoint) return
@@ -105,7 +112,13 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       step = finishWrite(session, sent, await deps.write(deps.endpoint, action))
     }
   }
+  function flush() {
+    if (!ready || card.state.busy) return Promise.resolve()
+    pending = drain()
+    return pending
+  }
   function edit(note: string, selected: StickyColor) {
+    if (!ready) return
     card.state = cardSaveEvent(card.state, {
       kind: 'edit',
       draft: { note, color: selected },
@@ -119,6 +132,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function hide() {
     if (!open()) return
     void flush()
+    ready = false
     setOpen(false)
     deps.markOpen(false)
     restoreFocus?.()
@@ -127,11 +141,26 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     dismissed = true
     hide()
   }
+  async function load(session: typeof card, endpoint: string, page: number) {
+    if (pending) await pending
+    const result = await deps.load(endpoint, page)
+    if (session !== card || !open()) return
+    // The card opens by itself, so an ended session only says it cannot load
+    // here: the reader is sent to sign in once they try to write.
+    if (result.kind !== 'loaded') return setError('loadError')
+    session.state = freshCard(page, result.note)
+    deps.setMemo(session.state.draft.note)
+    setColor(session.state.draft.color)
+    ready = true
+    deps.setReady(true)
+  }
   function show(page: number) {
     returning = false
     arm = undefined
     card = { state: freshCard(page) }
-    deps.resetMemo()
+    ready = false
+    deps.setReady(false)
+    deps.setMemo('')
     setColor('yellow')
     setError('')
     setSaved(false)
@@ -141,6 +170,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     // browser, so the slides' frame is blurred by the viewer itself too.
     deps.markOpen(true)
     deps.focusCard()
+    if (deps.endpoint) void load(card, deps.endpoint, page)
   }
   function refresh() {
     const { currentSlide: path, slideTotal } = deps.page()
@@ -182,6 +212,8 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     refresh()
   }
   function cleanup() {
+    card = { state: freshCard(null) }
+    ready = false
     deps.cancel(arm)
     deps.cancel(debounce)
     deps.markOpen(false)

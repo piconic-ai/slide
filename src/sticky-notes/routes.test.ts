@@ -164,11 +164,11 @@ test('F48-AC13: Given a page-less note, when its owner edits and removes it, the
   await expectList(slide, alice, [])
 })
 
-test('F48-AC27, F48-AC4: Given two notes on page 12, when the author publishes a second version, then both still point to page 12', async () => {
+test('F48-AC27, F48-AC4: Given notes on pages 12 and 13, when the author publishes a second version, then both retain their pages', async () => {
   await seedPublic(env.DB, 'versioned', 1, 'Version one', INVITED_ID)
   const path = '/bob/versioned'
   const first = await create(12, alice, path)
-  const second = await create(12, alice, path)
+  const second = await create(13, alice, path)
   expect(second.id).not.toBe(first.id)
   const deploymentId = await seedDeployment(env.DB, 'versioned')
   const published = await fetchPath('/api/slides/versioned/publication', {
@@ -270,3 +270,25 @@ test('F48-AC27: Given two readers with notes, when the author deletes their slid
     )
   }
 })
+
+test.each([3, null])(
+  'F48-AC4: Given a note on page %s, when posting again, then the same note is updated',
+  async (page) => {
+    const original = await create(page)
+    const response = await api(
+      'POST',
+      slide,
+      alice,
+      JSON.stringify({ page, note: 'revised', color: 'green' }),
+    )
+    expect(response.status).toBe(200)
+    const { note } = await response.json<{ note: StickyNoteView }>()
+    expect(note).toEqual({
+      ...original,
+      note: 'revised',
+      color: 'green',
+      updatedAt: expect.any(Number),
+    })
+    await expectList(slide, alice, [note])
+  },
+)
