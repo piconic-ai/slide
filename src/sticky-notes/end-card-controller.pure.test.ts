@@ -298,3 +298,16 @@ test('F48-AC43: Given the final page, when the card opens, then it displays the 
   advance(1000)
   expect(deps.setPageLabel).toHaveBeenCalledWith('2/2')
 })
+
+test('F48-AC43: Given the sticky dialog opened during the wait, when the second passes then the card waits, and once the dialog closes it opens a second later', () => {
+  const { card, deps, advance } = fixture()
+  deps.dialogOpen.mockReturnValue(true)
+  advance(1000)
+  expect(deps.open()).toBe(false)
+  deps.dialogOpen.mockReturnValue(false)
+  card.refresh()
+  advance(999)
+  expect(deps.open()).toBe(false)
+  advance(1)
+  expect(deps.open()).toBe(true)
+})

@@ -455,3 +455,21 @@ test.each([1280, 390])(
     })
   },
 )
+
+test('F48-AC43: Given the sticky card opened within a second of the last page, when the second passes then the end card waits, and appears after the sticky card closes', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 2, 2)
+    await page.locator('.sticky-trigger').click()
+    const sticky = page.locator('dialog.sticky-dialog')
+    await sticky.locator('textarea:not([disabled])').fill('first')
+    await page.waitForTimeout(1500)
+    expect(await dialog(page).isHidden()).toBe(true)
+    expect(await sticky.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
+    await sticky.locator('.sticky-close').click()
+    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await expect
+      .poll(() => dialog(page).locator('textarea').inputValue())
+      .toBe('first')
+  })
+})

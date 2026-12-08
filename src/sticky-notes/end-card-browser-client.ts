@@ -63,6 +63,8 @@ export function bindEndCard(
       viewer?.addEventListener('viewer-page-changed', refresh)
       document.addEventListener('keydown', escape)
       document.addEventListener('fullscreenchange', refresh)
+      // A dialog's close does not bubble; capture it to arm a deferred card.
+      document.addEventListener('close', refresh, true)
       const watch = new MutationObserver(refresh)
       if (viewer)
         watch.observe(viewer, {
@@ -74,6 +76,7 @@ export function bindEndCard(
         viewer?.removeEventListener('viewer-page-changed', refresh)
         document.removeEventListener('keydown', escape)
         document.removeEventListener('fullscreenchange', refresh)
+        document.removeEventListener('close', refresh, true)
         watch.disconnect()
         relation?.dispose()
       }
