@@ -1,5 +1,5 @@
 import type { SavedMemo } from './end-card'
-import { writeCardMemo } from './end-card-client'
+import type { writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
 import { createViewerNoteSession } from './viewer-note-controller'
 import { stickyText } from './viewer-text'
@@ -124,6 +124,7 @@ type NoteSignals = Pick<
 export function bindListNote(
   props: SavedMemo & { lang: Lang },
   signals: NoteSignals,
+  write: typeof writeCardMemo,
   env: Pick<
     typeof globalThis,
     'window' | 'document' | 'location' | 'fetch' | 'queueMicrotask'
@@ -135,7 +136,7 @@ export function bindListNote(
     schedule: (callback, delay) => env.window.setTimeout(callback, delay),
     cancel: (timer) => env.window.clearTimeout(timer),
     patch: (action, options) =>
-      writeCardMemo('', action, env.fetch, undefined, options),
+      write('', action, env.fetch, undefined, options),
     path: () => env.location.pathname + env.location.search,
     assign: (path) => env.location.assign(path),
     setColor(selected) {

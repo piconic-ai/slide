@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { writeCardMemo } from './end-card-client'
 import { bindListNote } from './list-note-controller'
 import type { StickyColor } from './note-rules'
 import { stickyText } from './viewer-text'
@@ -54,7 +55,8 @@ function editor(attach = true, browser = true) {
         color = value
       },
     },
-    env as unknown as Parameters<typeof bindListNote>[2],
+    writeCardMemo,
+    env as unknown as Parameters<typeof bindListNote>[3],
   )
   const root = {
     closest: () => ({ classList: { replace } }),
