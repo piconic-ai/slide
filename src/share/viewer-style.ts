@@ -1115,9 +1115,12 @@ export const viewerStyle = html`<style>
       gap: 16px;
       padding: 16px 16px max(28px, env(safe-area-inset-bottom));
     }
+    /* A short but wide window also lands here: keep the same 420px column as
+       the sticky dialog rather than stretch the card across the screen. */
     .end-actions {
       margin-top: auto;
-      width: 100%;
+      width: min(420px, 100%);
+      align-self: center;
       flex: none;
       flex-direction: row;
       align-items: center;
@@ -1135,7 +1138,8 @@ export const viewerStyle = html`<style>
       gap: 8px;
     }
     .end-note {
-      width: 100%;
+      width: min(420px, 100%);
+      align-self: center;
       flex: none;
     }
     .end-card .note-card,
