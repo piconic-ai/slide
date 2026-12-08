@@ -43,7 +43,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           addressPage(location.pathname),
       )
   }
-  function open() {
+  async function open() {
+    if (dialog().open) return
+    // A failed save of the previous memo reopens it instead of a fresh note.
+    await session?.settled()
     if (dialog().open) return
     refresh()
     const current = page()

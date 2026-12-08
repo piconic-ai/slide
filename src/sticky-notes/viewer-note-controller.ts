@@ -18,6 +18,7 @@ export function createViewerNoteSession<Timer>(
 ) {
   let state = freshCard(page)
   let timer: Timer | undefined
+  let flushing: Promise<void> = Promise.resolve()
   type Step = ReturnType<typeof cardSaveEvent>
   type Result = Awaited<ReturnType<typeof writeCardMemo>>
   function refused(result: Exclude<Result, { kind: 'saved' }>) {
@@ -47,10 +48,16 @@ export function createViewerNoteSession<Timer>(
     if (next.action.kind === 'none') deps.feedback('savedShort')
     return next
   }
-  async function flush() {
-    deps.cancel(timer)
+  async function drain() {
     let step: Step | null = cardSaveEvent(state, { kind: 'flush' })
     while (step) step = await send(step)
+  }
+  function flush() {
+    deps.cancel(timer)
+    // A flush while a write is in flight only waits; the running one continues.
+    const run = drain()
+    flushing = Promise.all([flushing, run]).then(() => {})
+    return run
   }
   function edit(draft: Memo) {
     state = cardSaveEvent(state, { kind: 'edit', draft }).state
@@ -58,5 +65,13 @@ export function createViewerNoteSession<Timer>(
     deps.cancel(timer)
     timer = deps.schedule(() => void flush(), 700)
   }
-  return { edit, flush }
+  /** Resolves once the save in flight, if any, has answered. */
+  async function settled() {
+    let seen: Promise<void>
+    do {
+      seen = flushing
+      await seen
+    } while (seen !== flushing)
+  }
+  return { edit, flush, settled }
 }

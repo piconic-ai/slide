@@ -154,3 +154,26 @@ test('Given a memo over 1000 characters, when flushing, then nothing is sent and
   expect(request).not.toHaveBeenCalled()
   expect(feedback).toHaveBeenLastCalledWith('tooLong')
 })
+
+test('Given a memo still saving, when waiting before the next note, then the wait ends only after its failure is reported', async () => {
+  let answer: (response: Response) => void = () => {}
+  const feedback = vi.fn()
+  const session = createViewerNoteSession(1, {
+    schedule: () => 0,
+    cancel: () => {},
+    write: (action) =>
+      writeCardMemo('/notes', action, () => new Promise((r) => (answer = r))),
+    feedback,
+    login: vi.fn(),
+    saved: vi.fn(),
+  })
+  session.edit({ note: 'a', color: 'red' })
+  void session.flush()
+  let done = false
+  const wait = session.settled().then(() => (done = true))
+  await Promise.resolve()
+  expect(done).toBe(false)
+  answer(new Response(null, { status: 503 }))
+  await wait
+  expect(feedback).toHaveBeenLastCalledWith('error')
+})
