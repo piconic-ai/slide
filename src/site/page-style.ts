@@ -2107,8 +2107,8 @@ export const pageStyle = html`<style>
   }
   .list-note .note-close {
     position: absolute;
-    top: 7px;
-    right: 7px;
+    top: 12px;
+    right: 14px;
     width: 32px;
     height: 32px;
     border: 0;
@@ -2164,7 +2164,7 @@ export const pageStyle = html`<style>
   .list-note .note-card textarea,
   .note-memo {
     white-space: pre-wrap;
-    font-size: 14px;
+    font-size: 16px;
     line-height: 1.6;
   }
   .note-group time,
