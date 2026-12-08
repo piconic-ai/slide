@@ -200,6 +200,8 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await page.keyboard.press('Space')
     await page.waitForURL('**/my/sticky-notes?arrange=newest')
     await page.getByRole('link', { name: '緑', exact: true }).click()
+    // The search below must start on the filtered page, not the one being left.
+    await page.waitForURL('**/my/sticky-notes?arrange=newest&color=green')
     const field = page.getByRole('searchbox')
     await openControl(
       page.getByRole('button', { name: 'メモ・題名・作者で探す' }),
