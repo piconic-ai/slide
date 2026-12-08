@@ -1,12 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { writeCardMemo } from './end-card-client'
-import { createListNoteController } from './list-note-controller'
+import { bindListNote } from './list-note-controller'
 import type { StickyColor } from './note-rules'
 import { stickyText } from './viewer-text'
 
 const t = stickyText.en
 const saved = () => Response.json({ note: { id: 'note/1' } })
-function editor() {
+function editor(attach = true, browser = true) {
   vi.useFakeTimers()
   let open = false
   let memo = 'original'
@@ -22,16 +21,26 @@ function editor() {
     setStatus: vi.fn(),
     setGone: vi.fn(),
   }
-  const controller = createListNoteController(
-    { id: 'note/1', note: memo, color },
-    'en',
+  const field = { value: '', focus: view.focusMemo }
+  const trigger = { focus: view.focusTrigger }
+  const replace = vi.fn()
+  const page = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  const env = {
+    window: browser ? page : undefined,
+    document: doc,
+    location: {
+      pathname: '/my/sticky-notes',
+      search: '?q=a+b',
+      assign: view.assign,
+    },
+    fetch: fetchImpl,
+    queueMicrotask: (callback: () => void) => callback(),
+  }
+  const controller = bindListNote(
+    { id: 'note/1', note: memo, color, lang: 'en' },
     {
       ...view,
-      schedule: (callback, delay) => setTimeout(callback, delay),
-      cancel: (timer) => clearTimeout(timer),
-      patch: (action, options) =>
-        writeCardMemo('', action, fetchImpl, undefined, options),
-      path: () => '/my/sticky-notes?q=a+b',
       open: () => open,
       setOpen: (value) => {
         open = value
@@ -45,8 +54,25 @@ function editor() {
         color = value
       },
     },
+    env as unknown as Parameters<typeof bindListNote>[2],
   )
-  return { controller, view, fetchImpl, open: () => open }
+  const root = {
+    closest: () => ({ classList: { replace } }),
+    querySelector: (selector: string) =>
+      selector === 'textarea' ? field : trigger,
+  }
+  if (attach) controller.rootRef(root as unknown as HTMLElement)
+  return {
+    controller,
+    page,
+    doc,
+    root,
+    field,
+    replace,
+    view,
+    fetchImpl,
+    open: () => open,
+  }
 }
 afterEach(() => {
   vi.useRealTimers()
@@ -122,12 +148,8 @@ test('A color change immediately saves, and only an open non-composing Escape cl
 test.each(['pagehide', 'visibilitychange'])(
   '%s flushes a pending edit before debounce',
   async (event) => {
-    const { controller, fetchImpl } = editor()
-    const page = new EventTarget()
-    const doc = Object.assign(new EventTarget(), {
-      visibilityState: 'visible' as DocumentVisibilityState,
-    })
-    const disconnect = controller.listen(page, doc)
+    const { controller, fetchImpl, page, doc } = editor()
+    const disconnect = controller.connect()
     controller.input('pending')
     doc.dispatchEvent(new Event('visibilitychange'))
     expect(fetchImpl).not.toHaveBeenCalled()
@@ -136,7 +158,7 @@ test.each(['pagehide', 'visibilitychange'])(
     target.dispatchEvent(new Event(event))
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(700)
-    disconnect()
+    disconnect?.()
     controller.input('next')
     target.dispatchEvent(new Event(event))
     expect(fetchImpl).toHaveBeenCalledTimes(1)
@@ -183,3 +205,32 @@ test.each([401, 403, 404, 500, 'offline'] as const)(
     }
   },
 )
+
+test('Memo and color handlers work before refs attach and with missing descendants', async () => {
+  const { controller, field, replace, root, view } = editor(false)
+  controller.show()
+  controller.selectColor(new Event('change'), 'red')
+  controller.close()
+  controller.rootRef({
+    closest: () => null,
+    querySelector: () => null,
+  } as unknown as HTMLElement)
+  controller.show()
+  controller.choose('green')
+  controller.close()
+  controller.rootRef(root as unknown as HTMLElement)
+  controller.memoInput({ target: { value: 'updated' } } as unknown as Event)
+  controller.show()
+  expect(field.value).toBe('updated')
+  expect(view.focusMemo).toHaveBeenCalledOnce()
+  controller.choose('red')
+  expect(replace).toHaveBeenCalledWith('note-green', 'note-red')
+  await vi.runAllTimersAsync()
+})
+
+test('Mounting without a window skips page listeners', () => {
+  const { controller, doc } = editor(false, false)
+  const listen = vi.spyOn(doc, 'addEventListener')
+  expect(controller.connect()).toBeUndefined()
+  expect(listen).not.toHaveBeenCalled()
+})

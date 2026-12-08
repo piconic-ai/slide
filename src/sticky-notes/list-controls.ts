@@ -64,3 +64,72 @@ export function createListControls<Target>(view: {
     },
   }
 }
+
+export function bindListControls(
+  {
+    menuOpen,
+    setMenuOpen,
+    setSearching,
+  }: {
+    menuOpen(): boolean
+    setMenuOpen(value: boolean): void
+    setSearching(value: boolean): void
+  },
+  env: Pick<
+    typeof globalThis,
+    'document' | 'Node' | 'HTMLAnchorElement' | 'queueMicrotask'
+  > = globalThis,
+) {
+  let input: HTMLInputElement | undefined
+  let sort: HTMLButtonElement | undefined
+  let menu: HTMLElement | undefined
+
+  const controls = createListControls<EventTarget | null>({
+    menuOpen,
+    setMenuOpen,
+    showSearch: () => setSearching(true),
+    focusSearch: () => env.queueMicrotask(() => input?.focus()),
+    focusChecked: () =>
+      env.queueMicrotask(() =>
+        menu?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),
+      ),
+    focusSort: () => sort?.focus(),
+    insideSort: (target) =>
+      target instanceof env.Node && Boolean(sort?.contains(target)),
+    insideMenu: (target) =>
+      target instanceof env.Node && Boolean(menu?.contains(target)),
+    items: () => Array.from(menu?.querySelectorAll('a') ?? []),
+    active: () => env.document.activeElement,
+  })
+
+  return {
+    ...controls,
+    /** Closes the menu on a press or focus outside it; returns the undo. */
+    listenOutside() {
+      const click = (event: MouseEvent) => controls.closeOutside(event.target)
+      const focusOut = (event: FocusEvent) =>
+        controls.closeOutside(event.relatedTarget)
+      env.document.addEventListener('click', click)
+      env.document.addEventListener('focusout', focusOut)
+      return () => {
+        env.document.removeEventListener('click', click)
+        env.document.removeEventListener('focusout', focusOut)
+      }
+    },
+    inputRef(element: HTMLInputElement) {
+      input = element
+    },
+    sortRef(element: HTMLButtonElement) {
+      sort = element
+    },
+    menuRef(element: HTMLElement) {
+      menu = element
+    },
+    menuKey(event: KeyboardEvent) {
+      controls.menuKey(
+        event,
+        event.target instanceof env.HTMLAnchorElement ? event.target : null,
+      )
+    },
+  }
+}

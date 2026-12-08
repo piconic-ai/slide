@@ -3,7 +3,7 @@
 import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import type { ListQuery } from '../src/sticky-notes/list'
-import { createListControls } from '../src/sticky-notes/list-controls'
+import { bindListControls } from '../src/sticky-notes/list-controls'
 import { listText } from '../src/sticky-notes/list-text'
 
 interface StickyListControlsProps {
@@ -18,39 +18,10 @@ export function StickyListControls(props: StickyListControlsProps) {
   const t = listText[props.lang]
   const [searching, setSearching] = createSignal(Boolean(props.query.words))
   const [menuOpen, setMenuOpen] = createSignal(false)
-  let input: HTMLInputElement | undefined
-  let sort: HTMLButtonElement | undefined
-  let menu: HTMLElement | undefined
-
-  const controls = createListControls<EventTarget | null>({
-    menuOpen,
-    setMenuOpen,
-    showSearch: () => setSearching(true),
-    focusSearch: () => queueMicrotask(() => input?.focus()),
-    focusChecked: () =>
-      queueMicrotask(() =>
-        menu?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),
-      ),
-    focusSort: () => sort?.focus(),
-    insideSort: (target) =>
-      target instanceof Node && Boolean(sort?.contains(target)),
-    insideMenu: (target) =>
-      target instanceof Node && Boolean(menu?.contains(target)),
-    items: () => Array.from(menu?.querySelectorAll('a') ?? []),
-    active: () => document.activeElement,
-  })
-
+  const controls = bindListControls({ menuOpen, setMenuOpen, setSearching })
   createEffect(() => {
     if (!menuOpen()) return
-    const click = (event: MouseEvent) => controls.closeOutside(event.target)
-    const focusOut = (event: FocusEvent) =>
-      controls.closeOutside(event.relatedTarget)
-    document.addEventListener('click', click)
-    document.addEventListener('focusout', focusOut)
-    onCleanup(() => {
-      document.removeEventListener('click', click)
-      document.removeEventListener('focusout', focusOut)
-    })
+    onCleanup(controls.listenOutside())
   })
 
   return (
@@ -77,9 +48,7 @@ export function StickyListControls(props: StickyListControlsProps) {
           hidden={searching()}
           aria-haspopup="menu"
           aria-expanded={menuOpen() ? 'true' : 'false'}
-          ref={(element: HTMLButtonElement) => {
-            sort = element
-          }}
+          ref={controls.sortRef}
           onClick={controls.toggleMenu}
           onKeyDown={controls.sortKey}
         >
@@ -92,15 +61,8 @@ export function StickyListControls(props: StickyListControlsProps) {
           role="menu"
           aria-label={t.sort}
           hidden={!menuOpen()}
-          onKeyDown={(event: KeyboardEvent) =>
-            controls.menuKey(
-              event,
-              event.target instanceof HTMLAnchorElement ? event.target : null,
-            )
-          }
-          ref={(element: HTMLElement) => {
-            menu = element
-          }}
+          onKeyDown={controls.menuKey}
+          ref={controls.menuRef}
         >
           {props.choices.map((choice) => (
             <a
@@ -133,9 +95,7 @@ export function StickyListControls(props: StickyListControlsProps) {
           aria-label={t.search}
           placeholder={t.search}
           value={props.query.words}
-          ref={(element: HTMLInputElement) => {
-            input = element
-          }}
+          ref={controls.inputRef}
         />
         <a
           className="notes-icon"

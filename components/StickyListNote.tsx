@@ -2,10 +2,9 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
-import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 import { listText } from '../src/sticky-notes/list-text'
 import type { StickyColor } from '../src/sticky-notes/note-rules'
-import { createListNoteController } from '../src/sticky-notes/list-note-controller'
+import { bindListNote } from '../src/sticky-notes/list-note-controller'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { NoteCard } from './NoteCard'
 
@@ -25,58 +24,27 @@ export function StickyListNote(props: Props) {
   const [status, setStatus] = createSignal('')
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
-  let root: HTMLElement | undefined
-  const controller = createListNoteController<number>(
-    { id: props.id, note: props.note, color: props.color },
-    props.lang,
-    {
-      schedule: (callback, delay) => window.setTimeout(callback, delay),
-      cancel: (timer) => window.clearTimeout(timer),
-      patch: (action, options) =>
-        writeCardMemo('', action, fetch, undefined, options),
-      path: () => location.pathname + location.search,
-      assign: (path) => location.assign(path),
-      open,
-      setOpen,
-      memo,
-      setMemo,
-      color,
-      setGone,
-      setStatus,
-      setError,
-      setColor(selected) {
-        root
-          ?.closest('.note-entry')
-          ?.classList.replace('note-' + color(), 'note-' + selected)
-        setColor(selected)
-      },
-      focusMemo: () =>
-        queueMicrotask(() => {
-          const field = root?.querySelector('textarea')
-          if (field) {
-            field.value = memo()
-            field.focus()
-          }
-        }),
-      focusTrigger: () =>
-        queueMicrotask(() =>
-          root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
-        ),
-    },
-  )
+  const controller = bindListNote(props, {
+    open,
+    setOpen,
+    memo,
+    setMemo,
+    color,
+    setColor,
+    setGone,
+    setStatus,
+    setError,
+  })
   let disconnect: (() => void) | undefined
   onMount(() => {
-    if (typeof window !== 'undefined')
-      disconnect = controller.listen(window, document)
+    disconnect = controller.connect()
   })
   onCleanup(() => disconnect?.())
 
   return (
     <div
       className="list-note"
-      ref={(element: HTMLElement) => {
-        root = element
-      }}
+      ref={controller.rootRef}
       onKeyDown={controller.key}
     >
       <button
@@ -101,13 +69,9 @@ export function StickyListNote(props: Props) {
           error={error()}
           closeLabel={t.close}
           closeClass=""
-          onMemoInput={(event: Event) =>
-            controller.input((event.target as HTMLTextAreaElement).value)
-          }
+          onMemoInput={controller.memoInput}
           onMemoBlur={controller.flush}
-          onColor={(_: Event, selected: StickyColor) =>
-            controller.choose(selected)
-          }
+          onColor={controller.selectColor}
           onClose={controller.close}
         />
       </div>

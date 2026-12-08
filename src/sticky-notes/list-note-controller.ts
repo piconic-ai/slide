@@ -1,5 +1,5 @@
 import type { SavedMemo } from './end-card'
-import type { writeCardMemo } from './end-card-client'
+import { writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
 import { createViewerNoteSession } from './viewer-note-controller'
 import { stickyText } from './viewer-text'
@@ -104,6 +104,75 @@ export function createListNoteController<Timer>(
         page.removeEventListener('pagehide', session.flush)
         doc.removeEventListener('visibilitychange', visibility)
       }
+    },
+  }
+}
+
+type NoteSignals = Pick<
+  Parameters<typeof createListNoteController>[2],
+  | 'open'
+  | 'setOpen'
+  | 'memo'
+  | 'setMemo'
+  | 'color'
+  | 'setColor'
+  | 'setGone'
+  | 'setStatus'
+  | 'setError'
+>
+
+export function bindListNote(
+  props: SavedMemo & { lang: Lang },
+  signals: NoteSignals,
+  env: Pick<
+    typeof globalThis,
+    'window' | 'document' | 'location' | 'fetch' | 'queueMicrotask'
+  > = globalThis,
+) {
+  let root: HTMLElement | undefined
+  const controller = createListNoteController<number>(props, props.lang, {
+    ...signals,
+    schedule: (callback, delay) => env.window.setTimeout(callback, delay),
+    cancel: (timer) => env.window.clearTimeout(timer),
+    patch: (action, options) =>
+      writeCardMemo('', action, env.fetch, undefined, options),
+    path: () => env.location.pathname + env.location.search,
+    assign: (path) => env.location.assign(path),
+    setColor(selected) {
+      root
+        ?.closest('.note-entry')
+        ?.classList.replace('note-' + signals.color(), 'note-' + selected)
+      signals.setColor(selected)
+    },
+    focusMemo: () =>
+      env.queueMicrotask(() => {
+        const field = root?.querySelector('textarea')
+        if (field) {
+          field.value = signals.memo()
+          field.focus()
+        }
+      }),
+    focusTrigger: () =>
+      env.queueMicrotask(() =>
+        root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
+      ),
+  })
+  return {
+    ...controller,
+    /** Starts the page listeners; returns the undo (nothing outside a window). */
+    connect() {
+      return env.window
+        ? controller.listen(env.window, env.document)
+        : undefined
+    },
+    rootRef(element: HTMLElement) {
+      root = element
+    },
+    memoInput(event: Event) {
+      controller.input((event.target as HTMLTextAreaElement).value)
+    },
+    selectColor(_: Event, selected: StickyColor) {
+      controller.choose(selected)
     },
   }
 }
