@@ -81,5 +81,5 @@ test('Given a sign-in an agent’s connection started, When sign-in chooses a la
 })
 
 test('F48-AC9: Given a reader signing in from Notes, when sign-in finishes, then they return to their list', () => {
-  expect(landingOf('/sticky-notes')).toBe('/sticky-notes')
+  expect(landingOf('/my/sticky-notes')).toBe('/my/sticky-notes')
 })

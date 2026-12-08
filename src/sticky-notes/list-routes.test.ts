@@ -30,7 +30,7 @@ beforeEach(async () => {
 afterAll(() => platform.dispose())
 function request(path: string, init: RequestInit = {}) {
   return server.fetch(
-    new Request(new URL('/sticky-notes' + path, TEST_ORIGIN), init),
+    new Request(new URL('/my/sticky-notes' + path, TEST_ORIGIN), init),
     env,
   )
 }
@@ -173,7 +173,7 @@ test('F48-AC28: Given unavailable notes, when peeling, then only a same-origin f
   for (const id of ['theirs', 'absent', 'mine']) {
     const res = await remove(id)
     expect(res.status).toBe(303)
-    expect(res.headers.get('Location')).toBe('/sticky-notes?color=green')
+    expect(res.headers.get('Location')).toBe('/my/sticky-notes?color=green')
   }
   expect(await db.select({ id: stickyNotes.id }).from(stickyNotes)).toEqual([
     { id: 'theirs' },

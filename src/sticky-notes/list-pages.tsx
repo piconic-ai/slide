@@ -69,7 +69,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
       <form
         method="post"
         action={
-          '/sticky-notes/' +
+          '/my/sticky-notes/' +
           encodeURIComponent(row.id) +
           '/remove' +
           (color ? '?color=' + color : '')

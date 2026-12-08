@@ -121,7 +121,7 @@ export function AccountMenu(props: { lang: Lang }) {
               )}
               <a href="/my/slides">{t.decks}</a>
               <a href="/my/communities">{t.communities}</a>
-              <a href="/sticky-notes">{t.notes}</a>
+              <a href="/my/sticky-notes">{t.notes}</a>
               <a href="/settings">{t.settings}</a>
               <form method="post" action="/auth/logout">
                 <button type="submit">{t.logout}</button>

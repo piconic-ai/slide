@@ -737,10 +737,12 @@ test('F48-AC1/AC7/AC16: Given a private preview and then a public deck, when ope
   expect(signedOut).toContain('class="end-card"')
   expect(signedOut).toContain('data-login-prompt="sticky"')
   expect(signedOut).toContain(
-    'href="/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F3"',
+    'href="/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F3"',
   )
   expect(signedOut).toContain('data-login-prompt-for="sticky"')
-  const fallback = await view('/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F3')
+  const fallback = await view(
+    '/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F3',
+  )
   expect(fallback.status).toBe(303)
   expect(fallback.headers.get('Location')).toBe(
     '/login?to=%2F%40owner%2Ftalk%2F3%3Fsticky%3Dnew',

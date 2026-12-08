@@ -15,7 +15,7 @@ const groupKey = (row: ListNote) =>
 export const colorFilter = (value: unknown) =>
   isStickyColor(value) ? value : null
 export const listPath = (color: StickyColor | null) =>
-  color ? '/sticky-notes?color=' + color : '/sticky-notes'
+  color ? '/my/sticky-notes?color=' + color : '/my/sticky-notes'
 export const notePath = (
   slide: Extract<Availability, { kind: 'readable' }>,
   page: number | null,

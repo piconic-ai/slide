@@ -110,7 +110,7 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
       color: 'green',
     })
     // The account's list shows it, with a link back to the slide.
-    await page.goto(TEST_ORIGIN + '/sticky-notes')
+    await page.goto(TEST_ORIGIN + '/my/sticky-notes')
     await page.getByText('Ask about the demo').waitFor()
     const link = page.locator('a[href^="/view/"]').first()
     expect(await link.count()).toBe(1)

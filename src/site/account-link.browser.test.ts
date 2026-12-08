@@ -115,9 +115,9 @@ test.each([
     expect(
       await page.locator('.site-header a[href^="/communities/"]').count(),
     ).toBe(0)
-    expect(await page.locator('.account a[href="/sticky-notes"]').count()).toBe(
-      0,
-    )
+    expect(
+      await page.locator('.account a[href="/my/sticky-notes"]').count(),
+    ).toBe(0)
     expect(errors).toEqual([])
     await page.close()
   },
@@ -218,7 +218,7 @@ test('F48-AC9 F03-AC172 F03-AC28 F30-AC63: Given a signed-in author, When their 
     ['/@kobaken', 'プロフィール'],
     ['/my/slides', 'スライドの管理'],
     ['/my/communities', 'コミュニティの管理'],
-    ['/sticky-notes', '付箋'],
+    ['/my/sticky-notes', '付箋'],
     ['/settings', '設定'],
   ])
   const logout = items.locator('form')
