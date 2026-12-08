@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import { pageScript } from '../pages/script'
 import server from '../app/routes'
@@ -132,10 +139,11 @@ test.each([761, 760, 390, 320])(
         await dialog(page).evaluate((el) => getComputedStyle(el).animationName),
       ).toBe('none')
       if (width <= 760) {
+        // The close control is reachable inside the viewport, scrolling the
+        // card if it does not fit.
         await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
-        expect(
-          await dialog(page).evaluate((el) => el.scrollTop),
-        ).toBeGreaterThan(0)
+        const close = (await dialog(page).locator('.end-close').boundingBox())!
+        expect(close.y + close.height).toBeLessThanOrEqual(320)
       }
       await dialog(page).locator('.end-close').click()
       expect(await dialog(page).isVisible()).toBe(false)
@@ -296,4 +304,172 @@ test('F48-AC33: Given a handwritten deck with a nested section, when the reader 
     },
     deck,
   )
+})
+async function expectCloseBelow(paper: Locator, close: Locator) {
+  const box = (await paper.boundingBox())!
+  const button = (await close.boundingBox())!
+  expect(button.y).toBeGreaterThanOrEqual(box.y + box.height)
+  expect(
+    Math.abs(button.x + button.width / 2 - box.x - box.width / 2),
+  ).toBeLessThanOrEqual(2)
+}
+
+test('F48-AC43: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
+  await withViewer(true, async (page) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await report(page, 2, 2)
+    const card = dialog(page)
+    const memo = card.locator('textarea:not([disabled])')
+    await memo.waitFor()
+    expect(await card.locator('.end-page').innerText()).toBe('2/2')
+    await expectCloseBelow(
+      card.locator('.note-card'),
+      card.locator('.end-close'),
+    )
+    const box = (await card.boundingBox())!
+    await memo.hover()
+    await page.mouse.down()
+    await page.mouse.move(box.x + 8, box.y + 8, { steps: 4 })
+    await page.mouse.up()
+    expect(await card.isVisible()).toBe(true)
+    await page.mouse.click(box.x + 8, box.y + 8)
+    await card.waitFor({ state: 'hidden' })
+  })
+})
+
+test('F48-AC43: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 2, 2)
+    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await page.locator('.sticky-trigger').click()
+    expect(
+      await page
+        .locator('dialog.sticky-dialog')
+        .evaluate((d: HTMLDialogElement) => d.open),
+    ).toBe(false)
+    expect(
+      await page.evaluate(
+        () => document.activeElement?.matches('.end-card textarea') ?? false,
+      ),
+    ).toBe(true)
+  })
+})
+test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 1, 2)
+    const card = page.locator('dialog.sticky-dialog')
+    await page.locator('.sticky-trigger').click()
+    await card.locator('textarea:not([disabled])').waitFor()
+    const stage = (await page.locator('.stage').boundingBox())!
+    const box = (await card.boundingBox())!
+    expect(
+      Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2)),
+    ).toBeLessThan(2)
+    expect(
+      Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
+    ).toBeLessThan(2)
+    const paper = card.locator('.note-card')
+    await expectCloseBelow(paper, card.locator('.sticky-close'))
+    const label = card.locator('.sticky-page')
+    expect(await label.innerText()).toBe('1/2')
+    const counter = (await label.boundingBox())!
+    expect(
+      Math.abs(stage.x + stage.width - counter.x - counter.width - 16),
+    ).toBeLessThan(2)
+    expect(
+      Math.abs(stage.y + stage.height - counter.y - counter.height - 16),
+    ).toBeLessThan(2)
+    await paper.click({ position: { x: 12, y: 12 } })
+    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
+    // Selecting the memo by dragging out onto the backdrop keeps the card.
+    await card.locator('textarea').fill('a memo to select')
+    await page.mouse.move(box.x + 40, box.y + 60)
+    await page.mouse.down()
+    await page.mouse.move(8, 792, { steps: 4 })
+    await page.mouse.up()
+    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
+    await page.mouse.click(8, 792)
+    await expect
+      .poll(() => card.evaluate((d: HTMLDialogElement) => d.open))
+      .toBe(false)
+  })
+})
+test.each([1280, 390])(
+  'F48-AC2/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
+  async (width) => {
+    await withViewer(true, async (page) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const measure = (card: string, close: string) =>
+        page.evaluate(
+          ([card, close]) => {
+            const root = document.querySelector(card)!
+            const box = root.getBoundingClientRect()
+            const parts = {
+              card: root,
+              textarea: root.querySelector('textarea'),
+              colors: root.querySelector('.sticky-colors'),
+              status: root.querySelector('[role=status]'),
+              close: document.querySelector(close),
+            }
+            return Object.fromEntries(
+              Object.entries(parts).map(([name, el]) => {
+                const r = el!.getBoundingClientRect()
+                const cs = getComputedStyle(el!)
+                return [
+                  name,
+                  {
+                    x: Math.round(r.left - box.left),
+                    y: Math.round(r.top - box.top),
+                    w: Math.round(r.width),
+                    h: Math.round(r.height),
+                    font: cs.font,
+                    color: cs.color,
+                    border: cs.borderTopWidth + ' ' + cs.borderRadius,
+                    padding: cs.padding,
+                  },
+                ]
+              }),
+            )
+          },
+          [card, close],
+        )
+      await report(page, 2, 2)
+      const end = dialog(page)
+      await end.locator('textarea:not([disabled])').fill('same ' + width)
+      await end.locator('[role=status]', { hasText: /\S/ }).waitFor()
+      const fromEnd = await measure('.end-card .note-card', '.end-close')
+      await end.locator('.end-close').click()
+      await report(page, 1, 2)
+      await page.locator('.sticky-trigger').click()
+      const note = page.locator('dialog.sticky-dialog')
+      await note.locator('textarea:not([disabled])').fill('same ' + width)
+      await note.locator('[role=status]', { hasText: /\S/ }).waitFor()
+      const fromNote = await measure(
+        'dialog.sticky-dialog .note-card',
+        '.sticky-close',
+      )
+      expect(fromNote).toEqual(fromEnd)
+    })
+  },
+)
+
+test('F48-AC43: Given the sticky card opened within a second of the last page, when the second passes then the end card waits, and appears after the sticky card closes', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 2, 2)
+    await page.locator('.sticky-trigger').click()
+    const sticky = page.locator('dialog.sticky-dialog')
+    await sticky.locator('textarea:not([disabled])').fill('first')
+    await page.waitForTimeout(1500)
+    expect(await dialog(page).isHidden()).toBe(true)
+    expect(await sticky.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
+    await sticky.locator('.sticky-close').click()
+    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await expect
+      .poll(() => dialog(page).locator('textarea').inputValue())
+      .toBe('first')
+  })
 })

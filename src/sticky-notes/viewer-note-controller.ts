@@ -1,5 +1,6 @@
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
+import { centerOver, cornerOf } from './viewer-note'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
@@ -79,6 +80,8 @@ export function createViewerNoteSession<Timer>(
 }
 
 interface DialogDependencies<Timer> {
+  /** True when the end card already shows this note, so it takes the press. */
+  handOff(): boolean
   page(): number | null
   load(page: number | null): ReturnType<typeof loadCardMemo>
   write(
@@ -128,7 +131,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
   }
 
   async function open() {
-    if (deps.isOpen()) return
+    if (deps.isOpen() || deps.handOff()) return
     await session?.settled()
     if (deps.isOpen()) return
     const page = deps.page()
@@ -173,4 +176,111 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
       version++
     },
   }
+}
+
+interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Places the open note over the middle of the slide on a wide screen. */
+export function createNotePlacement(deps: {
+  isOpen(): boolean
+  wide(): boolean
+  stage(): Rect | undefined
+  label(): { width: number; height: number }
+  card(): Rect
+  view(): { width: number; height: number }
+  put(
+    at: { left: number; top: number; right: number; bottom: number } | null,
+  ): void
+}) {
+  return function place() {
+    const stage = deps.isOpen() && deps.wide() ? deps.stage() : undefined
+    if (!stage) return deps.put(null)
+    const view = deps.view()
+    deps.put({
+      ...centerOver(stage, deps.card(), view),
+      ...cornerOf(stage, view, deps.label()),
+    })
+  }
+}
+
+/**
+ * Closes the note only for a press that both starts and ends on the backdrop.
+ * A drag between the card and the backdrop, either way, leaves it open: the
+ * click then lands on the common ancestor, so the release is read on its own.
+ */
+export function createBackdropPress<Press>(
+  onBackdrop: (press: Press) => boolean,
+  close: () => void,
+) {
+  let startedOutside = false
+  let endedOutside = false
+  return {
+    down(press: Press) {
+      startedOutside = onBackdrop(press)
+      endedOutside = false
+    },
+    up(press: Press) {
+      endedOutside = onBackdrop(press)
+    },
+    click(press: Press) {
+      if (startedOutside && endedOutside && onBackdrop(press)) close()
+      startedOutside = endedOutside = false
+    },
+  }
+}
+
+type Placement = { left: number; top: number; right: number; bottom: number }
+
+/** Writes a placement onto the dialog, or clears it to fall back to centring. */
+export function putPlacement(
+  box: {
+    toggleAttribute(name: string, force: boolean): void
+    style: { setProperty(name: string, value: string): void }
+  },
+  at: Placement | null,
+) {
+  box.toggleAttribute('data-placed', Boolean(at))
+  if (!at) return
+  for (const side of ['left', 'right', 'bottom', 'top'] as const)
+    box.style.setProperty('--sticky-' + side, at[side] + 'px')
+}
+
+/**
+ * The end card already holds the last page's note: move into its memo rather
+ * than open a second card over it. Returns whether the end card took over.
+ */
+export function handOffToEndCard(
+  viewer:
+    | {
+        hasAttribute(name: string): boolean
+        querySelector(selector: string): { focus(): void } | null
+      }
+    | null
+    | undefined,
+) {
+  if (!viewer?.hasAttribute('data-end-card-open')) return false
+  // While its memo is still loading (disabled), focus the card itself.
+  ;(
+    viewer.querySelector('.end-card textarea:not([disabled])') ??
+    viewer.querySelector('.end-card')
+  )?.focus()
+  return true
+}
+
+/**
+ * Focuses the memo once it can be written, unless the reader has already
+ * moved on from the close button to something else in the dialog.
+ */
+export function focusUnlessMoved<Here>(
+  dialog: { contains(node: Here | null): boolean },
+  here: (Here & { classList: { contains(name: string): boolean } }) | null,
+  memo: { focus(): void },
+) {
+  if (!dialog.contains(here) || here?.classList.contains('sticky-close'))
+    memo.focus()
 }

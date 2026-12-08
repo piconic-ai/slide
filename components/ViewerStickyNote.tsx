@@ -1,7 +1,6 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { COMMUNITY_COLORS } from '../src/site/cover-pattern'
 import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
@@ -9,12 +8,21 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
+  pageOfTotal,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
+import { NoteCard } from './NoteCard'
 
-import { createStickyDialog } from '../src/sticky-notes/viewer-note-controller'
+import {
+  createBackdropPress,
+  createNotePlacement,
+  createStickyDialog,
+  focusUnlessMoved,
+  handOffToEndCard,
+  putPlacement,
+} from '../src/sticky-notes/viewer-note-controller'
 import {
   loadCardMemo,
   writeCardMemo,
@@ -32,6 +40,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [selectedColor, setSelectedColor] =
     createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
   const [page, setPage] = createSignal<number | null>(null)
+  const [total, setTotal] = createSignal<string | undefined>(undefined)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   const [ready, setReady] = createSignal(false)
@@ -40,13 +49,34 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   function refresh() {
+    setTotal(viewer()?.dataset.slideTotal)
     if (!dialog().open && !props.externalKey)
       setPage(
         reportedPage(viewer()?.dataset.currentSlide) ??
           addressPage(location.pathname),
       )
   }
+  // The same breakpoints as the end card: below them the card stays centered
+  // in the window, as the end card fills the screen there.
+  const wide = () =>
+    !matchMedia('(max-width: 760px), (max-height: 600px)').matches
+  const place = createNotePlacement({
+    isOpen: () => dialog().open,
+    wide,
+    stage: () => viewer()?.querySelector('.stage')?.getBoundingClientRect(),
+    label: () =>
+      dialog().querySelector('.sticky-page')!.getBoundingClientRect(),
+    card: () => dialog().getBoundingClientRect(),
+    view: () => ({ width: innerWidth, height: innerHeight }),
+    put: (at) => putPlacement(dialog(), at),
+  })
+  // A press on the backdrop reaches the dialog itself, outside its box.
+  const backdrop = createBackdropPress(
+    (event: MouseEvent) => event.target === dialog(),
+    () => dialog().close(),
+  )
   const controller = createStickyDialog<number>({
+    handOff: () => handOffToEndCard(viewer()),
     page() {
       refresh()
       return page()
@@ -57,7 +87,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     schedule: (callback, delay) => window.setTimeout(callback, delay),
     cancel: (timer) => window.clearTimeout(timer),
     isOpen: () => dialog().open,
-    showModal: () => dialog().showModal(),
+    showModal() {
+      dialog().showModal()
+      place()
+    },
     setReady,
     setMemo: (text) => {
       memo().value = text
@@ -68,14 +101,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     focusTrigger: () => root?.querySelector('button')?.focus(),
     focusMemo: () => memo().focus(),
     focusMemoUnlessMoved: () =>
-      queueMicrotask(() => {
-        const here = document.activeElement
-        if (
-          !dialog().contains(here) ||
-          here?.classList.contains('sticky-close')
-        )
-          memo().focus()
-      }),
+      queueMicrotask(() =>
+        focusUnlessMoved(dialog(), document.activeElement, memo()),
+      ),
     saved: (current) =>
       root?.dispatchEvent(
         new CustomEvent('sticky-note-saved', {
@@ -96,6 +124,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   }
   onMount(() => {
     dialog().addEventListener('close', controller.closed)
+    addEventListener('resize', place)
+    // The page behind a modal dialog can still scroll and move the slide.
+    addEventListener('scroll', place, { passive: true })
     if (!props.externalKey)
       viewer()?.addEventListener('viewer-page-changed', refresh)
     const url = new URL(location.href)
@@ -116,6 +147,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
+    removeEventListener('resize', place)
+    removeEventListener('scroll', place)
   })
   return (
     <div
@@ -132,56 +165,43 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         onClick={() => controller.open()}
       />
       <dialog
-        className="sticky-dialog sticky-paper"
+        className="sticky-dialog"
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
+        onPointerDown={backdrop.down}
+        onPointerUp={backdrop.up}
+        onClick={backdrop.click}
       >
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}
         </span>
-        <div className="sticky-dialog-row">
-          <span>{t.pageLabel(page())}</span>
-          <button
-            type="button"
-            className="sticky-close"
-            aria-label={t.close}
-            onClick={() => dialog().close()}
-          >
-            ×
-          </button>
-        </div>
-        <textarea
+        <NoteCard
+          name="color"
+          color={selectedColor()}
           disabled={!ready()}
-          name="note"
-          aria-label={t.memoLabel}
+          memoLabel={t.memoLabel}
           placeholder={t.placeholder}
-          onInput={() => controller.edit(memo().value, selectedColor())}
-          onBlur={() => void controller.flush()}
+          palette={t.palette}
+          colorNames={t.colors}
+          status={saved() ? t.savedShort : ''}
+          error={message()}
+          closeLabel={t.close}
+          closeClass="sticky-close"
+          onMemoInput={() => controller.edit(memo().value, selectedColor())}
+          onMemoBlur={controller.flush}
+          onColor={(_: Event, color: StickyColor) =>
+            controller.edit(memo().value, color)
+          }
+          onClose={() => dialog().close()}
         />
-        <div className="sticky-dialog-row">
-          <div
-            className="sticky-colors"
-            role="radiogroup"
-            aria-label={t.palette}
-          >
-            {COMMUNITY_COLORS.map((color) => (
-              <label key={color}>
-                <input
-                  disabled={!ready()}
-                  type="radio"
-                  name="color"
-                  value={color}
-                  onChange={() => controller.edit(memo().value, color)}
-                  checked={color === selectedColor()}
-                  aria-label={t.colors[color]}
-                />
-              </label>
-            ))}
-          </div>
-          <span role="status">{saved() ? t.savedShort : ''}</span>
-          <span role="alert">{message()}</span>
-        </div>
+        <span
+          className="sticky-page"
+          aria-hidden="true"
+          hidden={!pageOfTotal(page(), total())}
+        >
+          {pageOfTotal(page(), total())}
+        </span>
       </dialog>
     </div>
   )

@@ -26,3 +26,66 @@ export function createMemoBody(
 export function viewerNotesUrl(endpoint: string, key?: string) {
   return key ? endpoint + '?key=' + encodeURIComponent(key) : endpoint
 }
+
+interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), Math.max(min, max))
+
+/** Where the note sits over the middle of the slide, kept inside the window. */
+export function centerOver(
+  stage: Box,
+  note: { width: number; height: number },
+  view: { width: number; height: number },
+  margin = 16,
+) {
+  return {
+    left: clamp(
+      stage.left + (stage.width - note.width) / 2,
+      margin,
+      view.width - note.width - margin,
+    ),
+    top: clamp(
+      stage.top + (stage.height - note.height) / 2,
+      margin,
+      view.height - note.height - margin,
+    ),
+  }
+}
+
+export function pageOfTotal(page: number | null, total: string | undefined) {
+  if (page === null) return ''
+  const count = Number(total)
+  return total &&
+    /^\d+$/.test(total) &&
+    Number.isSafeInteger(count) &&
+    count >= page &&
+    count > 0
+    ? page + '/' + count
+    : String(page)
+}
+
+export function cornerOf(
+  stage: Box,
+  view: { width: number; height: number },
+  label: { width: number; height: number },
+  margin = 16,
+) {
+  return {
+    right: clamp(
+      view.width - stage.left - stage.width + margin,
+      margin,
+      view.width - label.width - margin,
+    ),
+    bottom: clamp(
+      view.height - stage.top - stage.height + margin,
+      margin,
+      view.height - label.height - margin,
+    ),
+  }
+}

@@ -12,6 +12,7 @@ export interface EndCardView {
   setReady(value: boolean): void
   setSaved(value: boolean): void
   setUrl(value: string): void
+  setPageLabel(value: string): void
   setSlide(value: string): void
 }
 
@@ -155,6 +156,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.setReady(true)
   }
   function show(page: number) {
+    deps.setPageLabel(page + '/' + page)
     returning = false
     arm = undefined
     card = { state: freshCard(page) }
@@ -171,6 +173,12 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.markOpen(true)
     deps.focusCard()
     if (deps.endpoint) void load(card, deps.endpoint, page)
+  }
+  // The sticky dialog opened during the wait edits the same last-page note:
+  // let it finish, and arm again when it closes (the close calls refresh).
+  function showUncovered(page: number) {
+    arm = undefined
+    if (!deps.dialogOpen()) show(page)
   }
   function refresh() {
     const { currentSlide: path, slideTotal } = deps.page()
@@ -189,7 +197,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       hide()
     } else if (phase === 'arm' && arm === undefined) {
       if (returning) show(page)
-      else arm = deps.schedule(() => show(page), 1000)
+      else arm = deps.schedule(() => showUncovered(page), 1000)
     }
   }
   function escape(event: CardKey) {
