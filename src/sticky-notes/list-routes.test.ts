@@ -3,7 +3,14 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
-import { accounts, decks, stickyNotes, suspensions } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  profilePictures,
+  stickyNotes,
+  suspensions,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -15,6 +22,7 @@ import {
 } from '../publication/test-support'
 import { createStickyNote } from './store'
 import { landingOf } from '../auth/landing'
+import { listStickyNotesOfUser } from './list-store'
 import { NOTES_PATH } from './list'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -49,7 +57,7 @@ function note(
   id: string,
   userId = OWNER_ID,
   color: 'green' | 'red' = 'green',
-  page = 3,
+  page: number | null = 3,
 ) {
   return createStickyNote(env.DB, {
     id,
@@ -64,6 +72,57 @@ function note(
     now: 123,
   })
 }
+const readerNotes = () =>
+  listStickyNotesOfUser(
+    env.DB,
+    OWNER_ID,
+    TEST_ORIGIN,
+    new URL('https://content.example'),
+  )
+
+test('F48-AC8 F48-AC54: Given two readers, when listing one reader’s notes, then their notes use the public version and the deck owner’s face', async () => {
+  const id = await seedPublic(
+    env.DB,
+    'illustrated',
+    1,
+    'Illustrated',
+    INVITED_ID,
+  )
+  await note('illustrated', 'on-page')
+  await note('illustrated', 'whole-slide', OWNER_ID, 'green', null)
+  await note('illustrated', 'another-reader', INVITED_ID)
+
+  const image = (url: string) => ({ kind: 'image', url })
+  const looks = async () =>
+    Object.fromEntries((await readerNotes()).map(({ id, look }) => [id, look]))
+  const expected = (cover: string, face: string) => {
+    const common = {
+      kind: 'open',
+      cover: image(cover),
+      author: { kind: 'picture', url: face },
+    }
+    return {
+      'on-page': { ...common, pageImage: image('/covers/' + id + '/3.jpg') },
+      'whole-slide': { ...common, pageImage: image(cover) },
+    }
+  }
+  expect(await looks()).toEqual(
+    expected('/covers/' + id + '.jpg', '/avatars/' + INVITED_ID + '?v=g'),
+  )
+  await db
+    .update(deployments)
+    .set({ cover_path: 'my cover.png' })
+    .where(eq(deployments.id, id))
+  await db
+    .insert(profilePictures)
+    .values({ user_id: INVITED_ID, uploaded_at: 42 })
+  expect(await looks()).toEqual(
+    expected(
+      'https://d-' + id + '.content.example/my%20cover.png',
+      '/avatars/' + INVITED_ID + '?v=u42',
+    ),
+  )
+})
 test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
   await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
   await note('live', 'private-first')
@@ -242,6 +301,9 @@ test('F48-AC28 F48-AC29: Given an author who is suspended, when the slide is als
     suspended_at: 1,
     suspended_by: 'operator',
   })
+  expect((await readerNotes()).map((row) => row.look)).toEqual([
+    { kind: 'closed' },
+  ])
   const gone = await page()
   expect(gone).toContain('Snapshot title')
   expect(gone).toContain('suspended-memo')
@@ -250,6 +312,9 @@ test('F48-AC28 F48-AC29: Given an author who is suspended, when the slide is als
     .update(decks)
     .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
     .where(eq(decks.id, 'suspended'))
+  expect((await readerNotes()).map((row) => row.look)).toEqual([
+    { kind: 'closed' },
+  ])
   const hidden = await page()
   expect(hidden).not.toContain('Snapshot title')
   expect(hidden).not.toContain('snapshot-author')

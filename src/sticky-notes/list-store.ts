@@ -1,19 +1,26 @@
 import { externalNoteDocument } from './external-store'
-import { externalAvailability } from './availability'
-import type { ListNote } from './list'
+import { availability, externalAvailability } from './availability'
+import { noteLook, type ListNote } from './list'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   accounts,
   decks,
   deployments,
+  profiles,
+  profilePictures,
   stickyNotes,
   suspensions,
 } from '../db/schema'
 import { readyListedVersion } from '../share/listed-source-store'
-import { availability } from './availability'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl } from '../profile/face'
 
-async function deckNotes(database: D1Database, userId: string) {
+async function deckNotes(
+  database: D1Database,
+  userId: string,
+  contentBase: URL | null,
+) {
   const rows = await drizzle(database)
     .select({
       id: stickyNotes.id,
@@ -34,10 +41,14 @@ async function deckNotes(database: D1Database, userId: string) {
       suspendedUser: suspensions.user_id,
       deploymentId: deployments.id,
       title: deployments.title,
+      coverPath: deployments.cover_path,
+      ...authorFaceFields,
     })
     .from(stickyNotes)
     .leftJoin(decks, eq(decks.id, stickyNotes.deck_id))
     .leftJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .leftJoin(suspensions, eq(suspensions.user_id, decks.owner_user_id))
     .leftJoin(deployments, readyListedVersion)
     .where(
@@ -48,15 +59,24 @@ async function deckNotes(database: D1Database, userId: string) {
       ),
     )
   return rows.map(
-    ({ id, deckId, page, note, color, createdAt, snapshot, ...current }) => ({
-      id,
-      deckId: deckId!,
-      page,
-      note,
-      color,
-      createdAt,
-      slide: availability(snapshot, current),
-    }),
+    ({ id, deckId, page, note, color, createdAt, snapshot, ...current }) => {
+      const slide = availability(snapshot, current)
+      const look =
+        slide.kind === 'readable'
+          ? noteLook({
+              kind: 'deck',
+              contentBase,
+              deploymentId: current.deploymentId!,
+              coverPath: current.coverPath,
+              page,
+              avatarUrl: authorAvatarUrl({
+                ...current,
+                authorUserId: current.authorUserId!,
+              }),
+            })
+          : noteLook(slide)
+      return { id, deckId: deckId!, page, note, color, createdAt, slide, look }
+    },
   )
 }
 
@@ -64,8 +84,9 @@ export async function listStickyNotesOfUser(
   db: D1Database,
   userId: string,
   origin: string,
+  contentBase: URL | null,
 ): Promise<ListNote[]> {
-  const decks = await deckNotes(db, userId)
+  const decks = await deckNotes(db, userId, contentBase)
   const external = await drizzle(db)
     .select()
     .from(stickyNotes)
@@ -94,6 +115,11 @@ export async function listStickyNotesOfUser(
       page: null,
       color: row.color,
       createdAt: row.created_at,
+      look: noteLook(
+        current.kind === 'readable'
+          ? { kind: 'external', listingId: current.listingId }
+          : current,
+      ),
       slide: externalAvailability(
         { title: row.slide_title, author: row.author_handle },
         current,

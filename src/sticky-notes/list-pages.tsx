@@ -3,7 +3,9 @@ import { dayFormats } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
-  groupNotes,
+  arrangeNotes,
+  filterNotes,
+  type ListQuery,
   listPath,
   NOTES_PATH,
   notePath,
@@ -41,7 +43,7 @@ function colorLabel(color: StickyColor, lang: Lang) {
   )
 }
 
-function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
+function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
   const t = listText[lang]
   const memo = row.note || t.noMemo
   const date = new Date(row.createdAt * 1000)
@@ -81,7 +83,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
           '/my/sticky-notes/' +
           encodeURIComponent(row.id) +
           '/remove' +
-          (color ? '?color=' + color : '')
+          listPath(query).slice(NOTES_PATH.length)
         }
       >
         <button
@@ -96,19 +98,16 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
   )
 }
 
-export function listBody(
-  rows: ListNote[],
-  color: StickyColor | null,
-  lang: Lang,
-) {
+export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
   const t = listText[lang]
-  const groups = groupNotes(rows, color)
-  const count = groups.reduce((sum, group) => sum + group.notes.length, 0)
+  const { color } = query
+  const visible = filterNotes(rows, { ...query, words: '' })
+  const { groups } = arrangeNotes(visible, 'slide')
   return (
     <div class="notes-list">
       <div class="notes-heading">
         <h1>{t.title}</h1>
-        <span class="note-muted">{t.count(count)}</span>
+        <span class="note-muted">{t.count(visible.length)}</span>
       </div>
       {rows.length === 0 ? (
         <div class="empty-state">
@@ -123,7 +122,7 @@ export function listBody(
             {[null, ...STICKY_COLORS].map((value) => (
               <a
                 class="button-secondary"
-                href={listPath(value)}
+                href={listPath({ ...query, color: value })}
                 aria-current={value === color ? 'true' : undefined}
               >
                 {value ? colorLabel(value, lang) : t.all}
@@ -153,7 +152,7 @@ export function listBody(
               </header>
               <ul>
                 {notes.map((row) => (
-                  <li>{noteBody(row, lang, color)}</li>
+                  <li>{noteBody(row, lang, query)}</li>
                 ))}
               </ul>
             </section>

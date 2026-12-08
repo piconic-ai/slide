@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { externalNoteKey } from './external-key'
 import { externalAvailability } from './availability'
-import { groupNotes, type ListNote } from './list'
+import { arrangeNotes, type ListNote } from './list'
 import { landingOf } from '../auth/landing'
 import { externalStickyReturn } from '../share/external-return'
 import { returnToShare, stickyReturnPath } from '../share/path'
@@ -49,6 +49,7 @@ test('F48-AC15 Given two entrances and a deck with the same key text, when group
     note: '',
     color: 'green',
     slide: { kind: 'hidden' },
+    look: { kind: 'closed' },
   } as const
   const rows: ListNote[] = [
     { ...base, id: 'last', createdAt: 9, externalUrl: url },
@@ -56,7 +57,9 @@ test('F48-AC15 Given two entrances and a deck with the same key text, when group
     { ...base, id: 'first', createdAt: 1, externalUrl: url },
   ]
   expect(
-    groupNotes(rows, null).map((group) => group.notes.map((note) => note.id)),
+    arrangeNotes(rows, 'slide').groups.map((group) =>
+      group.notes.map((note) => note.id),
+    ),
   ).toEqual([['first', 'last'], ['deck']])
 })
 

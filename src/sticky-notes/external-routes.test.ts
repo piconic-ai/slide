@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
+import { listStickyNotesOfUser } from './list-store'
 import server from '../app/routes'
 import { hideExternalTalk } from '../operator/store'
 import { addExternalTalk } from '../communities/external-talk-store'
@@ -72,7 +73,8 @@ async function listTalk() {
     presenter: 'Guest speaker',
     playerUrl: null,
   })
-  expect(result.kind).toBe('added')
+  if (result.kind !== 'added') throw new Error('Expected an added listing')
+  return result.id
 }
 async function controls(path: string) {
   const page = await server.fetch(
@@ -88,13 +90,21 @@ async function controls(path: string) {
   expect(await guest.text()).toContain('data-login-prompt="sticky"')
 }
 
-test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
-  await listTalk()
+test('F48-AC14 F48-AC15 F48-AC28 F48-AC54 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
+  const listingId = await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')
   const created = await post(variant)
   expect(created.status).toBe(201)
   const { note: original } = await created.json<{ note: { id: string } }>()
+  const looks = async () =>
+    (await listStickyNotesOfUser(env.DB, '222', TEST_ORIGIN, null)).map(
+      (row) => row.look,
+    )
+  const cover = { kind: 'image', url: '/covers/external-talk/' + listingId }
+  expect(await looks()).toEqual([
+    { kind: 'open', cover, pageImage: cover, author: { kind: 'initial' } },
+  ])
   const lookup = await getNotes(source, '')
   expect(lookup.status).toBe(401)
   expect(lookup.headers.get('Cache-Control')).toBe('private, no-store')
@@ -136,6 +146,14 @@ test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn,
   const rows = await db.select().from(stickyNotes)
   expect(rows.map((row) => row.external_url)).toEqual([source])
   const list = async () => (await request('/my/sticky-notes', reader)).text()
+  expect(await looks()).toEqual([
+    {
+      kind: 'open',
+      cover: { kind: 'title' },
+      pageImage: { kind: 'title' },
+      author: { kind: 'initial' },
+    },
+  ])
   const claimedList = await list()
   expect(claimedList).toContain('href="' + author + '"')
   expect(claimedList).toContain('<h2>Author title</h2>')

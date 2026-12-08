@@ -25,6 +25,7 @@ export async function externalNoteDocument(
     return {
       kind: 'readable',
       ...externalNoteKey(doc.source, doc.title, '@' + doc.handle),
+      listingId: null,
       path: externalSharePath(doc.handle, doc.key),
     } as const
   }
@@ -34,6 +35,7 @@ export async function externalNoteDocument(
     return {
       kind: 'readable',
       ...externalNoteKey(doc.registered.url, first.title, first.presenter),
+      listingId: first.id,
       path: externalDocumentPath(doc.registered.url),
     } as const
   const database = drizzle(db)
