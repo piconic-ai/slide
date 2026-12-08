@@ -208,7 +208,24 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     expect(
       await page.getByRole('heading', { level: 1, name: '付箋' }).count(),
     ).toBe(1)
-    await field.fill('unmatched')
+    // Handlers attached late can reset the search state: open again if so.
+    await expect
+      .poll(
+        async () => {
+          try {
+            if (!(await field.isVisible()))
+              await page
+                .getByRole('button', { name: 'メモ・題名・作者で探す' })
+                .click({ timeout: 2_000 })
+            await field.fill('unmatched', { timeout: 2_000 })
+            return true
+          } catch {
+            return false
+          }
+        },
+        { timeout: 10_000, message: 'Typing into the search field' },
+      )
+      .toBe(true)
     expect(
       await page.getByText('Ask about the demo', { exact: true }).isVisible(),
     ).toBe(true)
