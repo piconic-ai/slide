@@ -5,7 +5,7 @@ import type { Lang } from '../src/site/i18n'
 import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 import { listText } from '../src/sticky-notes/list-text'
 import type { StickyColor } from '../src/sticky-notes/note-rules'
-import { createViewerNoteSession } from '../src/sticky-notes/viewer-note-controller'
+import { createListNoteController } from '../src/sticky-notes/list-note-controller'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { NoteCard } from './NoteCard'
 
@@ -22,101 +22,69 @@ export function StickyListNote(props: Props) {
   const [open, setOpen] = createSignal(false)
   const [memo, setMemo] = createSignal(props.note)
   const [color, setColor] = createSignal(props.color)
-  const [saved, setSaved] = createSignal(false)
+  const [status, setStatus] = createSignal('')
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
-  let editedSinceOpen = false
   let root: HTMLElement | undefined
-  const session = createViewerNoteSession<number>(
-    null,
+  const controller = createListNoteController<number>(
+    { id: props.id, note: props.note, color: props.color },
+    props.lang,
     {
       schedule: (callback, delay) => window.setTimeout(callback, delay),
       cancel: (timer) => window.clearTimeout(timer),
-      write: (action) =>
-        action.kind === 'update'
-          ? writeCardMemo('', action, fetch, undefined, { keepalive: true })
-          : Promise.resolve({ kind: 'gone' }),
-      login: () =>
-        location.assign(
-          '/login?to=' +
-            encodeURIComponent(location.pathname + location.search),
-        ),
-      saved: () => {},
-      feedback(key) {
-        setSaved(editedSinceOpen && key === 'savedShort')
-        if (key === 'gone') setGone(true)
-        if (key === 'error') setError(t.changeError)
-        else if (key === 'forbidden') setError(t.changeForbidden)
-        else setError(key && key !== 'savedShort' ? t[key] : '')
+      patch: (action, options) =>
+        writeCardMemo('', action, fetch, undefined, options),
+      path: () => location.pathname + location.search,
+      assign: (path) => location.assign(path),
+      open,
+      setOpen,
+      memo,
+      setMemo,
+      color,
+      setGone,
+      setStatus,
+      setError,
+      setColor(selected) {
+        root
+          ?.closest('.note-entry')
+          ?.classList.replace('note-' + color(), 'note-' + selected)
+        setColor(selected)
       },
+      focusMemo: () =>
+        queueMicrotask(() => {
+          const field = root?.querySelector('textarea')
+          if (field) {
+            field.value = memo()
+            field.focus()
+          }
+        }),
+      focusTrigger: () =>
+        queueMicrotask(() =>
+          root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
+        ),
     },
-    { id: props.id, note: props.note, color: props.color },
   )
-
-  function flushHidden() {
-    if (document.visibilityState === 'hidden') void session.flush()
-  }
+  let disconnect: (() => void) | undefined
   onMount(() => {
-    if (typeof window === 'undefined') return
-    window.addEventListener('pagehide', session.flush)
-    document.addEventListener('visibilitychange', flushHidden)
+    if (typeof window !== 'undefined')
+      disconnect = controller.listen(window, document)
   })
-  onCleanup(() => {
-    if (typeof window === 'undefined') return
-    window.removeEventListener('pagehide', session.flush)
-    document.removeEventListener('visibilitychange', flushHidden)
-  })
+  onCleanup(() => disconnect?.())
 
-  function show() {
-    editedSinceOpen = false
-    setSaved(false)
-    setOpen(true)
-    queueMicrotask(() => {
-      const field = root?.querySelector('textarea')
-      if (field) {
-        field.value = memo()
-        field.focus()
-      }
-    })
-  }
-  function close() {
-    void session.flush()
-    setOpen(false)
-    queueMicrotask(() =>
-      root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
-    )
-  }
-  function input(event: Event) {
-    const note = (event.target as HTMLTextAreaElement).value
-    setMemo(note)
-    editedSinceOpen = true
-    session.edit({ note, color: color() })
-  }
-  function choose(_: Event, selected: StickyColor) {
-    // Keep the row in its current group and filter until the list is reloaded.
-    const row = root?.closest('.note-entry')
-    row?.classList.replace('note-' + color(), 'note-' + selected)
-    setColor(selected)
-    editedSinceOpen = true
-    session.edit({ note: memo(), color: selected })
-    void session.flush()
-  }
   return (
     <div
       className="list-note"
       ref={(element: HTMLElement) => {
         root = element
       }}
-      onKeyDown={(event: KeyboardEvent) => {
-        if (open() && event.key === 'Escape' && !event.isComposing) close()
-      }}
+      onKeyDown={controller.key}
     >
       <button
         type="button"
         className={memo() ? 'note-memo' : 'note-memo note-muted'}
         aria-label={list.editMemo + ': ' + (memo() || list.noMemo)}
         hidden={open()}
-        onClick={show}
+        onClick={controller.show}
       >
         {memo() || list.noMemo}
       </button>
@@ -129,14 +97,18 @@ export function StickyListNote(props: Props) {
           placeholder={t.placeholder}
           palette={t.palette}
           colorNames={t.colors}
-          status={saved() ? t.savedShort : ''}
+          status={status()}
           error={error()}
           closeLabel={t.close}
           closeClass=""
-          onMemoInput={input}
-          onMemoBlur={session.flush}
-          onColor={choose}
-          onClose={close}
+          onMemoInput={(event: Event) =>
+            controller.input((event.target as HTMLTextAreaElement).value)
+          }
+          onMemoBlur={controller.flush}
+          onColor={(_: Event, selected: StickyColor) =>
+            controller.choose(selected)
+          }
+          onClose={controller.close}
         />
       </div>
       <span role="alert" hidden={open()}>
