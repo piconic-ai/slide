@@ -9,6 +9,8 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
+  centerOver,
+  pressedOutside,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
@@ -46,7 +48,50 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           addressPage(location.pathname),
       )
   }
+  // The same breakpoints as the end card: below them the card stays centered
+  // in the window, as the end card fills the screen there.
+  const wide = () =>
+    !matchMedia('(max-width: 760px), (max-height: 540px)').matches
+  function place() {
+    const box = dialog()
+    const stage = viewer()?.querySelector('.stage')
+    if (!box.open || !stage || !wide()) {
+      box.removeAttribute('data-placed')
+      return
+    }
+    const at = centerOver(
+      stage.getBoundingClientRect(),
+      box.getBoundingClientRect(),
+      {
+        width: innerWidth,
+        height: innerHeight,
+      },
+    )
+    box.style.setProperty('--sticky-left', at.left + 'px')
+    box.style.setProperty('--sticky-top', at.top + 'px')
+    box.setAttribute('data-placed', '')
+  }
+  function pressed(event: MouseEvent) {
+    // A press on the backdrop reaches the dialog itself, outside its box.
+    if (
+      event.target === dialog() &&
+      pressedOutside(
+        dialog().getBoundingClientRect(),
+        event.clientX,
+        event.clientY,
+      )
+    )
+      dialog().close()
+  }
   const controller = createStickyDialog<number>({
+    handOff() {
+      // The end card already holds the last page's note: move into it rather
+      // than open a second card over it.
+      const card = viewer()?.hasAttribute('data-end-card-open')
+      if (card)
+        viewer()?.querySelector<HTMLElement>('.end-card textarea')?.focus()
+      return Boolean(card)
+    },
     page() {
       refresh()
       return page()
@@ -57,7 +102,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     schedule: (callback, delay) => window.setTimeout(callback, delay),
     cancel: (timer) => window.clearTimeout(timer),
     isOpen: () => dialog().open,
-    showModal: () => dialog().showModal(),
+    showModal() {
+      dialog().showModal()
+      place()
+    },
     setReady,
     setMemo: (text) => {
       memo().value = text
@@ -96,6 +144,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   }
   onMount(() => {
     dialog().addEventListener('close', controller.closed)
+    addEventListener('resize', place)
     if (!props.externalKey)
       viewer()?.addEventListener('viewer-page-changed', refresh)
     const url = new URL(location.href)
@@ -116,6 +165,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
+    removeEventListener('resize', place)
   })
   return (
     <div
@@ -136,6 +186,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
+        onClick={pressed}
       >
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}

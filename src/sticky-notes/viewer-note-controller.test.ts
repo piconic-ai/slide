@@ -217,6 +217,7 @@ function dialogFixture() {
     Response.json({ note: { id: 'one' } }),
   )
   const deps = {
+    handOff: vi.fn(() => false),
     page: () => 2,
     load,
     write: (action: Parameters<typeof writeCardMemo>[1]) =>
@@ -340,4 +341,13 @@ test('F48-AC2: Given a pending edit, when closing and opening again, then close 
   expect(deps.load).toHaveBeenCalledOnce()
   expect(deps.isOpen()).toBe(true)
   expect(deps.setMessage).toHaveBeenLastCalledWith('error')
+})
+
+test('F48-AC43: Given the end card on screen, when the sticky button is pressed, then the end card keeps the note and no second card opens', async () => {
+  const { dialog, deps } = dialogFixture()
+  deps.handOff.mockReturnValue(true)
+  await dialog.open()
+  expect(deps.isOpen()).toBe(false)
+  expect(deps.load).not.toHaveBeenCalled()
+  expect(deps.setMemo).not.toHaveBeenCalled()
 })

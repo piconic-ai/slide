@@ -79,6 +79,8 @@ export function createViewerNoteSession<Timer>(
 }
 
 interface DialogDependencies<Timer> {
+  /** True when the end card already shows this note, so it takes the press. */
+  handOff(): boolean
   page(): number | null
   load(page: number | null): ReturnType<typeof loadCardMemo>
   write(
@@ -128,7 +130,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
   }
 
   async function open() {
-    if (deps.isOpen()) return
+    if (deps.isOpen() || deps.handOff()) return
     await session?.settled()
     if (deps.isOpen()) return
     const page = deps.page()

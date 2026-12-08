@@ -297,3 +297,40 @@ test('F48-AC33: Given a handwritten deck with a nested section, when the reader 
     deck,
   )
 })
+test('F48-AC43: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 2, 2)
+    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await page.locator('.sticky-trigger').click()
+    expect(
+      await page.locator('dialog.sticky-dialog').evaluate((d) => d.open),
+    ).toBe(false)
+    expect(
+      await page.evaluate(
+        () => document.activeElement?.matches('.end-card textarea') ?? false,
+      ),
+    ).toBe(true)
+  })
+})
+test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {
+  await withViewer(true, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await report(page, 1, 2)
+    const card = page.locator('dialog.sticky-dialog')
+    await page.locator('.sticky-trigger').click()
+    await card.locator('textarea:not([disabled])').waitFor()
+    const stage = (await page.locator('.stage').boundingBox())!
+    const box = (await card.boundingBox())!
+    expect(
+      Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2)),
+    ).toBeLessThan(2)
+    expect(
+      Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
+    ).toBeLessThan(2)
+    await page.mouse.click(box.x + box.width - 12, box.y + box.height - 6)
+    expect(await card.evaluate((d) => d.open)).toBe(true)
+    await page.mouse.click(8, 792)
+    await expect.poll(() => card.evaluate((d) => d.open)).toBe(false)
+  })
+})

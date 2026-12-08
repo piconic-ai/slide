@@ -341,8 +341,21 @@ export const viewerStyle = html`<style>
     padding: 16px;
     color: var(--card-foreground);
   }
+  /* Like the end card: the slide darkens and blurs behind the note. */
   .sticky-dialog::backdrop {
     background: color-mix(in srgb, var(--primary) 55%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .viewer:has(.sticky-dialog[open]) iframe#deck {
+    filter: blur(14px);
+  }
+  /* On a wide screen the note sits over the middle of the slide. */
+  .sticky-dialog[data-placed] {
+    margin: 0;
+    inset: auto;
+    left: var(--sticky-left);
+    top: var(--sticky-top);
   }
   .sticky-dialog,
   .viewer-sticky-notes .sticky-paper {

@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest'
 import { returnToShare } from '../share/path'
 import { createStickyNoteSchema } from './note'
-import { addressPage, createMemoBody, reportedPage } from './viewer-note'
+import {
+  addressPage,
+  centerOver,
+  createMemoBody,
+  pressedOutside,
+  reportedPage,
+} from './viewer-note'
 import { checkNewNote } from './note-rules'
 
 test.each([
@@ -91,3 +97,48 @@ test('Given one character, when creating a deck or external memo, then only its 
     key: 'external',
   })
 })
+
+const note = { width: 420, height: 296 }
+test.each([
+  [
+    { left: 100, top: 80, width: 960, height: 540 },
+    { left: 370, top: 202 },
+  ],
+  // A slide scrolled partly out of view still keeps the card on screen.
+  [
+    { left: 100, top: -500, width: 960, height: 540 },
+    { left: 370, top: 16 },
+  ],
+  [
+    { left: 100, top: 700, width: 960, height: 540 },
+    { left: 370, top: 488 },
+  ],
+  // A window narrower than the card pins it to the margin.
+  [
+    { left: 0, top: 0, width: 300, height: 200 },
+    { left: 16, top: 16 },
+  ],
+])(
+  'F48-AC43: Given the slide at %j, when the card opens, then it sits at %j over the slide and inside the window',
+  (stage, at) => {
+    const view =
+      stage.width === 300
+        ? { width: 320, height: 200 }
+        : { width: 1280, height: 800 }
+    expect(centerOver(stage, note, view)).toEqual(at)
+  },
+)
+
+test.each([
+  [370, 202, false],
+  [790, 498, false],
+  [369, 300, true],
+  [500, 499, true],
+])(
+  'F48-AC43: Given the card, when pressed at (%i, %i), then outside is %s',
+  (x, y, outside) => {
+    expect(
+      pressedOutside({ left: 370, top: 202, width: 420, height: 296 }, x, y),
+    ).toBe(outside)
+  },
+)
