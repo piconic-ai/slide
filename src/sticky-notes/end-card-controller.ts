@@ -145,8 +145,9 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     if (pending) await pending
     const result = await deps.load(endpoint, page)
     if (session !== card || !open()) return
-    if (result.kind === 'login') return login(page)
-    if (result.kind === 'failed') return setError('loadError')
+    // The card opens by itself, so an ended session only says it cannot load
+    // here: the reader is sent to sign in once they try to write.
+    if (result.kind !== 'loaded') return setError('loadError')
     session.state = freshCard(page, result.note)
     deps.setMemo(session.state.draft.note)
     setColor(session.state.draft.color)

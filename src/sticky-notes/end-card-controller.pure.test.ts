@@ -234,7 +234,7 @@ test('F48-AC33/36: Given pending display and save timers, when cleaned up, then 
   expect(disconnect).toHaveBeenCalledOnce()
 })
 
-test('Given a saved final-page memo, when editing and reopening the card, then its memo and color return without another POST', async () => {
+test('F48-AC36: Given a saved final-page memo, when editing and reopening the card, then its memo and color return without another POST', async () => {
   const { card, deps, page, advance } = fixture()
   const note = {
     id: 'one',
@@ -268,7 +268,7 @@ test('Given a saved final-page memo, when editing and reopening the card, then i
   ])
 })
 
-test('Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
+test('F48-AC36: Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
   const { card, deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'failed' })
   advance(1000)
@@ -279,4 +279,15 @@ test('Given a pending or failed load, when trying to edit, then the card stays r
   await card.flush()
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
   expect(deps.write).not.toHaveBeenCalled()
+})
+
+test('F48-AC36: Given an ended session, when the card opens by itself and cannot load, then it says so without leaving the page', async () => {
+  const { deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'login' })
+  advance(1000)
+  await vi.waitFor(() =>
+    expect(deps.setError).toHaveBeenLastCalledWith('loadError'),
+  )
+  expect(deps.assign).not.toHaveBeenCalled()
+  expect(deps.setReady).toHaveBeenLastCalledWith(false)
 })

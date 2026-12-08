@@ -178,7 +178,7 @@ test('Given a memo still saving, when waiting before the next note, then the wai
   expect(feedback).toHaveBeenLastCalledWith('error')
 })
 
-test('Given an existing note, when editing it, then only its ID is patched', async () => {
+test('F48-AC4: Given an existing note, when editing it, then only its ID is patched', async () => {
   const request = vi.fn<typeof fetch>(async () =>
     Response.json({ note: { id: 'existing' } }),
   )

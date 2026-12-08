@@ -81,8 +81,13 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     memo().value = result.note?.note ?? ''
     setSelectedColor(result.note?.color ?? DEFAULT_STICKY_COLOR)
     setReady(true)
-    // The memo was disabled while loading, so focus it once it can be written.
-    queueMicrotask(() => memo().focus())
+    // The memo was disabled while loading: focus it once it can be written,
+    // unless the reader has already moved on from the close button.
+    queueMicrotask(() => {
+      const here = document.activeElement
+      if (!dialog().contains(here) || here?.classList.contains('sticky-close'))
+        memo().focus()
+    })
   }
   function startSession(current: number | null, existing: SavedMemo | null) {
     const active = createViewerNoteSession<number>(

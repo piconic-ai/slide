@@ -30,9 +30,13 @@ async function saveNote(
       targetWhere: deck
         ? sql`target_kind = 'deck'`
         : sql`target_kind = 'external'`,
+      // The title and author are refreshed like a new note's snapshot.
       set: {
         note: values.note,
         color: values.color,
+        slide_title: values.slide_title,
+        author_handle: values.author_handle,
+        slide_slug: values.slide_slug,
         updated_at: values.updated_at,
       },
     })
