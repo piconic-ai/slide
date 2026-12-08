@@ -2,7 +2,13 @@
 import { dayFormats } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
-import { groupNotes, listPath, notePath, type ListNote } from './list'
+import {
+  groupNotes,
+  listPath,
+  NOTES_PATH,
+  notePath,
+  type ListNote,
+} from './list'
 import { STICKY_COLORS, type StickyColor } from './note-rules'
 import { listText } from './list-text'
 import { stickyText } from './viewer-text'
@@ -13,7 +19,10 @@ export function notesLogin(lang: Lang) {
     <>
       <h1>{t.title}</h1>
       <p>{t.signIn}</p>
-      <a class="button-primary" href="/login?to=%2Fsticky-notes">
+      <a
+        class="button-primary"
+        href={'/login?to=' + encodeURIComponent(NOTES_PATH)}
+      >
         {accountText[lang].signIn}
       </a>
     </>
@@ -69,7 +78,7 @@ function noteBody(row: ListNote, lang: Lang, color: StickyColor | null) {
       <form
         method="post"
         action={
-          '/sticky-notes/' +
+          '/my/sticky-notes/' +
           encodeURIComponent(row.id) +
           '/remove' +
           (color ? '?color=' + color : '')

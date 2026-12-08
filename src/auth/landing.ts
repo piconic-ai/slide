@@ -6,6 +6,7 @@ import {
 } from '../communities/new-landing'
 import { externalStickyReturn } from '../share/external-return'
 import { returnToShare } from '../share/path'
+import { NOTES_PATH } from '../sticky-notes/list'
 
 /**
  * Where a sign-in lands. `top` is the top page, where a file picked before
@@ -23,7 +24,7 @@ export function landingOf(to: string | undefined, drop?: string): string {
   if (to === 'top') return stashLanding(drop)
   if (to && /^\/reports\/external\/[1-9]\d{0,15}$/u.test(to)) return to
   if (to && /^\/reports\/authorship\/[a-z0-9-]{1,64}$/u.test(to)) return to
-  if (to === '/sticky-notes') return to
+  if (to === NOTES_PATH) return to
   if (to === 'agent') return AUTHORIZE_PATH
   const community = newCommunityLanding(to)
   if (community !== null) return community

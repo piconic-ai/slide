@@ -8,7 +8,7 @@ export function reportedPage(path: string | undefined) {
 }
 
 export const stickyLoginHref = (slide: string) =>
-  '/sticky-notes/new?slide=' + encodeURIComponent(slide)
+  '/my/sticky-notes/new?slide=' + encodeURIComponent(slide)
 
 /** The page an address names, for a reader who lands before the frame reports. */
 export function addressPage(pathname: string) {

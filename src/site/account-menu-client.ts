@@ -41,7 +41,7 @@ export function accountLoginPath(path: string) {
   if (path === '/') return '/login?to=top'
   if (path === '/settings') return '/login?to=settings'
   if (
-    path === '/sticky-notes' ||
+    path === '/my/sticky-notes' ||
     path === '/my/communities' ||
     path.startsWith('/@')
   )
