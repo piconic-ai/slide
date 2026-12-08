@@ -355,7 +355,7 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed,
 })
 
 test.each([
-  [true, true, true, { left: 370, top: 202 }],
+  [true, true, true, { left: 370, top: 202, right: 236, bottom: 196 }],
   [false, true, true, null],
   [true, false, true, null],
   [true, true, false, null],
@@ -368,6 +368,7 @@ test.each([
       wide: () => wide,
       stage: () =>
         hasStage ? { left: 100, top: 80, width: 960, height: 540 } : undefined,
+      label: () => ({ width: 20, height: 16 }),
       card: () => ({ left: 0, top: 0, width: 420, height: 296 }),
       view: () => ({ width: 1280, height: 800 }),
       put,

@@ -60,6 +60,7 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
       setReady: vi.fn(),
       setSaved: vi.fn(),
       setUrl: vi.fn(),
+      setPageLabel: vi.fn(),
       setSlide: vi.fn(),
       setError: vi.fn(),
     },

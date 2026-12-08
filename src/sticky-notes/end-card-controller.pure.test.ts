@@ -61,6 +61,7 @@ function fixture(
     },
     setColor: vi.fn(),
     setUrl: vi.fn(),
+    setPageLabel: vi.fn(),
     setSlide: vi.fn(),
     setSaved: vi.fn(),
     setError: vi.fn(),
@@ -290,4 +291,10 @@ test('F48-AC36: Given an ended session, when the card opens by itself and cannot
   )
   expect(deps.assign).not.toHaveBeenCalled()
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
+})
+
+test('F48-AC43: Given the final page, when the card opens, then it displays the page and total', () => {
+  const { deps, advance } = fixture()
+  advance(1000)
+  expect(deps.setPageLabel).toHaveBeenCalledWith('2/2')
 })

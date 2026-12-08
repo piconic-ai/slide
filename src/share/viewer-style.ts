@@ -336,19 +336,21 @@ export const viewerStyle = html`<style>
     width: min(420px, calc(100% - 32px));
     max-width: none;
     max-height: calc(100dvh - 32px);
-    aspect-ratio: 182 / 128;
-    min-height: min-content;
-    padding: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    align-items: center;
+    gap: 16px;
     color: var(--card-foreground);
   }
   /* Like the end card: the slide darkens and blurs behind the note. */
   .sticky-dialog::backdrop {
     background: color-mix(in srgb, var(--primary) 55%, transparent);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
   }
   .viewer:has(.sticky-dialog[open]) iframe#deck {
-    filter: blur(14px);
+    filter: blur(4px);
   }
   /* On a wide screen the note sits over the middle of the slide. */
   .sticky-dialog[data-placed] {
@@ -374,10 +376,10 @@ export const viewerStyle = html`<style>
     inset: 0;
     z-index: 5;
     background: color-mix(in srgb, var(--primary) 55%, transparent);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
   }
-  .sticky-dialog,
+  .sticky-dialog .sticky-paper,
   .viewer-sticky-notes .sticky-paper {
     border: 1px solid var(--border);
     border-left: 8px solid var(--note-color);
@@ -401,29 +403,26 @@ export const viewerStyle = html`<style>
     color: var(--muted-foreground);
     font-size: 13px;
   }
-  .sticky-close {
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 50%;
-    background: var(--card);
-    color: var(--foreground);
-    font-size: 20px;
-    cursor: pointer;
+  .sticky-dialog .sticky-paper {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 182 / 128;
   }
-  .sticky-dialog.sticky-paper textarea {
+  .sticky-dialog .sticky-paper textarea {
     flex: 1;
     /* Three ruled lines stay visible when the card ratio leaves less room. */
     min-height: 84px;
   }
   /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
   @media (max-width: 359px) {
-    .sticky-dialog {
+    .sticky-dialog .sticky-paper {
       aspect-ratio: auto;
     }
   }
   /* Like the end card's paper: the caret shows focus, the rules stay thin. */
-  .sticky-dialog.sticky-paper textarea:focus {
+  .sticky-dialog .sticky-paper textarea:focus {
     outline: none;
   }
   .viewer-sticky-notes .sticky-paper:not([hidden]) {
@@ -917,8 +916,8 @@ export const viewerStyle = html`<style>
     box-sizing: border-box;
     background: color-mix(in srgb, var(--primary) 55%, transparent);
     color: var(--primary-foreground);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
     animation: end-fade 0.2s ease-out;
   }
   .end-card [hidden],
@@ -934,7 +933,7 @@ export const viewerStyle = html`<style>
     }
   }
   .viewer[data-end-card-open] iframe#deck {
-    filter: blur(14px);
+    filter: blur(4px);
   }
   .end-card-name {
     position: absolute;
@@ -943,9 +942,20 @@ export const viewerStyle = html`<style>
     clip-path: inset(50%);
     overflow: hidden;
   }
+  .end-note {
+    width: min(420px, 55%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    pointer-events: none;
+  }
+  .end-note > * {
+    pointer-events: auto;
+  }
   .end-paper {
     box-sizing: border-box;
-    width: min(420px, 55%);
+    width: 100%;
     aspect-ratio: 182/128;
     flex: none;
     background: var(--card);
@@ -994,6 +1004,7 @@ export const viewerStyle = html`<style>
     font-size: 13px;
     font-weight: 600;
   }
+  .sticky-close,
   .end-card a,
   .end-close {
     color: inherit;
@@ -1026,14 +1037,33 @@ export const viewerStyle = html`<style>
     width: 19px;
     fill: currentColor;
   }
-  .end-close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 44px;
+  .end-close,
+  .sticky-close {
+    flex: none;
+    width: 52px;
+    height: 52px;
     font-size: 30px;
-    border: 0;
+    color: var(--primary-foreground);
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
     cursor: pointer;
+  }
+  .end-page,
+  .sticky-page {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-foreground);
+    pointer-events: none;
+  }
+  .sticky-page {
+    position: fixed;
+  }
+  .sticky-dialog[data-placed] .sticky-page {
+    right: var(--sticky-right);
+    bottom: var(--sticky-bottom);
   }
   .end-paper,
   .end-actions {
@@ -1078,16 +1108,9 @@ export const viewerStyle = html`<style>
     .end-posts {
       gap: 8px;
     }
-    .end-paper {
+    .end-note {
       width: 100%;
-    }
-    .end-close {
       flex: none;
-      position: static;
-      width: 52px;
-      height: 52px;
-      border: 1.5px solid currentColor;
-      border-radius: 50%;
     }
     .end-paper,
     .end-actions,

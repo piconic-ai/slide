@@ -9,7 +9,7 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
-  pressedOutside,
+  pageOfTotal,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
@@ -37,6 +37,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [selectedColor, setSelectedColor] =
     createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
   const [page, setPage] = createSignal<number | null>(null)
+  const [total, setTotal] = createSignal<string | undefined>(undefined)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   const [ready, setReady] = createSignal(false)
@@ -45,6 +46,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   function refresh() {
+    setTotal(viewer()?.dataset.slideTotal)
     if (!dialog().open && !props.externalKey)
       setPage(
         reportedPage(viewer()?.dataset.currentSlide) ??
@@ -59,6 +61,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     isOpen: () => dialog().open,
     wide,
     stage: () => viewer()?.querySelector('.stage')?.getBoundingClientRect(),
+    label: () =>
+      dialog().querySelector('.sticky-page')!.getBoundingClientRect(),
     card: () => dialog().getBoundingClientRect(),
     view: () => ({ width: innerWidth, height: innerHeight }),
     put(at) {
@@ -66,18 +70,14 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       box.toggleAttribute('data-placed', Boolean(at))
       if (!at) return
       box.style.setProperty('--sticky-left', at.left + 'px')
+      box.style.setProperty('--sticky-right', at.right + 'px')
+      box.style.setProperty('--sticky-bottom', at.bottom + 'px')
       box.style.setProperty('--sticky-top', at.top + 'px')
     },
   })
   // A press on the backdrop reaches the dialog itself, outside its box.
   const backdrop = createBackdropPress(
-    (event: MouseEvent) =>
-      event.target === dialog() &&
-      pressedOutside(
-        dialog().getBoundingClientRect(),
-        event.clientX,
-        event.clientY,
-      ),
+    (event: MouseEvent) => event.target === dialog(),
     () => dialog().close(),
   )
   const controller = createStickyDialog<number>({
@@ -182,7 +182,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         onClick={() => controller.open()}
       />
       <dialog
-        className="sticky-dialog sticky-paper"
+        className="sticky-dialog"
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
@@ -192,48 +192,54 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}
         </span>
-        <div className="sticky-dialog-row">
-          <span>{t.pageLabel(page())}</span>
-          <button
-            type="button"
-            className="sticky-close"
-            aria-label={t.close}
-            onClick={() => dialog().close()}
-          >
-            ×
-          </button>
-        </div>
-        <textarea
-          disabled={!ready()}
-          name="note"
-          aria-label={t.memoLabel}
-          placeholder={t.placeholder}
-          onInput={() => controller.edit(memo().value, selectedColor())}
-          onBlur={() => void controller.flush()}
-        />
-        <div className="sticky-dialog-row">
-          <div
-            className="sticky-colors"
-            role="radiogroup"
-            aria-label={t.palette}
-          >
-            {COMMUNITY_COLORS.map((color) => (
-              <label key={color}>
-                <input
-                  disabled={!ready()}
-                  type="radio"
-                  name="color"
-                  value={color}
-                  onChange={() => controller.edit(memo().value, color)}
-                  checked={color === selectedColor()}
-                  aria-label={t.colors[color]}
-                />
-              </label>
-            ))}
+        <div className="sticky-paper">
+          <textarea
+            disabled={!ready()}
+            name="note"
+            aria-label={t.memoLabel}
+            placeholder={t.placeholder}
+            onInput={() => controller.edit(memo().value, selectedColor())}
+            onBlur={() => void controller.flush()}
+          />
+          <div className="sticky-dialog-row">
+            <div
+              className="sticky-colors"
+              role="radiogroup"
+              aria-label={t.palette}
+            >
+              {COMMUNITY_COLORS.map((color) => (
+                <label key={color}>
+                  <input
+                    disabled={!ready()}
+                    type="radio"
+                    name="color"
+                    value={color}
+                    onChange={() => controller.edit(memo().value, color)}
+                    checked={color === selectedColor()}
+                    aria-label={t.colors[color]}
+                  />
+                </label>
+              ))}
+            </div>
+            <span role="status">{saved() ? t.savedShort : ''}</span>
+            <span role="alert">{message()}</span>
           </div>
-          <span role="status">{saved() ? t.savedShort : ''}</span>
-          <span role="alert">{message()}</span>
         </div>
+        <button
+          type="button"
+          className="sticky-close"
+          aria-label={t.close}
+          onClick={() => dialog().close()}
+        >
+          ×
+        </button>
+        <span
+          className="sticky-page"
+          aria-hidden="true"
+          hidden={!pageOfTotal(page(), total())}
+        >
+          {pageOfTotal(page(), total())}
+        </span>
       </dialog>
     </div>
   )

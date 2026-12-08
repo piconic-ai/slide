@@ -12,6 +12,7 @@ export interface EndCardView {
   setReady(value: boolean): void
   setSaved(value: boolean): void
   setUrl(value: string): void
+  setPageLabel(value: string): void
   setSlide(value: string): void
 }
 
@@ -155,6 +156,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.setReady(true)
   }
   function show(page: number) {
+    deps.setPageLabel(page + '/' + page)
     returning = false
     arm = undefined
     card = { state: freshCard(page) }

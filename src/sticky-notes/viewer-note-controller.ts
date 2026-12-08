@@ -1,6 +1,6 @@
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
-import { centerOver } from './viewer-note'
+import { centerOver, cornerOf } from './viewer-note'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
@@ -190,13 +190,21 @@ export function createNotePlacement(deps: {
   isOpen(): boolean
   wide(): boolean
   stage(): Rect | undefined
+  label(): { width: number; height: number }
   card(): Rect
   view(): { width: number; height: number }
-  put(at: { left: number; top: number } | null): void
+  put(
+    at: { left: number; top: number; right: number; bottom: number } | null,
+  ): void
 }) {
   return function place() {
     const stage = deps.isOpen() && deps.wide() ? deps.stage() : undefined
-    deps.put(stage ? centerOver(stage, deps.card(), deps.view()) : null)
+    if (!stage) return deps.put(null)
+    const view = deps.view()
+    deps.put({
+      ...centerOver(stage, deps.card(), view),
+      ...cornerOf(stage, view, deps.label()),
+    })
   }
 }
 

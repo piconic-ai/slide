@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import { pageScript } from '../pages/script'
 import server from '../app/routes'
@@ -297,6 +304,38 @@ test('F48-AC33: Given a handwritten deck with a nested section, when the reader 
     deck,
   )
 })
+async function expectCloseBelow(paper: Locator, close: Locator) {
+  const box = (await paper.boundingBox())!
+  const button = (await close.boundingBox())!
+  expect(button.y).toBeGreaterThanOrEqual(box.y + box.height)
+  expect(
+    Math.abs(button.x + button.width / 2 - box.x - box.width / 2),
+  ).toBeLessThanOrEqual(2)
+}
+
+test('F48-AC43: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
+  await withViewer(true, async (page) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await report(page, 2, 2)
+    const card = dialog(page)
+    const memo = card.locator('textarea:not([disabled])')
+    await memo.waitFor()
+    expect(await card.locator('.end-page').innerText()).toBe('2/2')
+    await expectCloseBelow(
+      card.locator('.end-paper'),
+      card.locator('.end-close'),
+    )
+    const box = (await card.boundingBox())!
+    await memo.hover()
+    await page.mouse.down()
+    await page.mouse.move(box.x + 8, box.y + 8, { steps: 4 })
+    await page.mouse.up()
+    expect(await card.isVisible()).toBe(true)
+    await page.mouse.click(box.x + 8, box.y + 8)
+    await card.waitFor({ state: 'hidden' })
+  })
+})
+
 test('F48-AC43: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -330,7 +369,18 @@ test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits ove
     expect(
       Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
     ).toBeLessThan(2)
-    await page.mouse.click(box.x + box.width - 12, box.y + box.height - 6)
+    const paper = card.locator('.sticky-paper')
+    await expectCloseBelow(paper, card.locator('.sticky-close'))
+    const label = card.locator('.sticky-page')
+    expect(await label.innerText()).toBe('1/2')
+    const counter = (await label.boundingBox())!
+    expect(
+      Math.abs(stage.x + stage.width - counter.x - counter.width - 16),
+    ).toBeLessThan(2)
+    expect(
+      Math.abs(stage.y + stage.height - counter.y - counter.height - 16),
+    ).toBeLessThan(2)
+    await paper.click({ position: { x: 12, y: 12 } })
     expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
     // Selecting the memo by dragging out onto the backdrop keeps the card.
     await card.locator('textarea').fill('a memo to select')

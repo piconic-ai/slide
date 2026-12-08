@@ -4,6 +4,7 @@ import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
+import { createBackdropPress } from '../src/sticky-notes/viewer-note-controller'
 import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
@@ -25,6 +26,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const notes = stickyText[props.lang]
   const share = viewerShareText[props.lang]
   const post = postPrefixes(props.title)
+  const [pageLabel, setPageLabel] = createSignal('')
   const [ready, setReady] = createSignal(false)
   const [open, setOpen] = createSignal(false)
   const [color, setColor] = createSignal<StickyColor>('yellow')
@@ -40,6 +42,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     {
       open,
       setOpen,
+      setPageLabel,
       setReady,
       setColor,
       setUrl,
@@ -49,6 +52,10 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     },
     setFollowing,
   )
+  const backdrop = createBackdropPress(
+    (event: MouseEvent) => event.target === root,
+    card.close,
+  )
   onMount(() => card.mount())
   onCleanup(() => card.cleanup())
   return (
@@ -56,6 +63,8 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       className="end-card"
       role="dialog"
       aria-labelledby="end-card-name"
+      onPointerDown={(event: PointerEvent) => backdrop.down(event)}
+      onClick={(event: MouseEvent) => backdrop.click(event)}
       tabindex={-1}
       hidden={!open()}
       ref={(element: HTMLElement) => {
@@ -112,59 +121,64 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           </a>
         </div>
       </div>
-      <div className="end-paper" data-color={color()}>
-        {!props.endpoint && (
-          <a
-            hidden
-            data-login-prompt="card"
-            data-slide={slide()}
-            href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
+      <div className="end-note">
+        <div className="end-paper" data-color={color()}>
+          {!props.endpoint && (
+            <a
+              hidden
+              data-login-prompt="card"
+              data-slide={slide()}
+              href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
+            />
+          )}
+          <textarea
+            aria-label={t.memo}
+            placeholder={t.memo}
+            readonly={!props.endpoint}
+            disabled={Boolean(props.endpoint) && !ready()}
+            onClick={(event: Event) => card.requireLogin(event)}
+            onKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
+            onInput={(event: Event) => card.input(event, color())}
+            onBlur={() => void card.flush()}
           />
-        )}
-        <textarea
-          aria-label={t.memo}
-          placeholder={t.memo}
-          readonly={!props.endpoint}
-          disabled={Boolean(props.endpoint) && !ready()}
-          onClick={(event: Event) => card.requireLogin(event)}
-          onKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
-          onInput={(event: Event) => card.input(event, color())}
-          onBlur={() => void card.flush()}
-        />
-        <div
-          className="sticky-colors"
-          role="radiogroup"
-          aria-label={notes.palette}
-        >
-          {STICKY_COLORS.map((choice) => (
-            <label
-              key={choice}
-              onPointerDown={(event: Event) => card.requireLogin(event)}
-            >
-              <input
-                type="radio"
-                disabled={Boolean(props.endpoint) && !ready()}
-                name="end-color"
-                value={choice}
-                aria-label={notes.colors[choice]}
-                checked={color() === choice}
-                onClick={(event: MouseEvent) => card.input(event, choice)}
-                onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
-              />
-            </label>
-          ))}
+          <div
+            className="sticky-colors"
+            role="radiogroup"
+            aria-label={notes.palette}
+          >
+            {STICKY_COLORS.map((choice) => (
+              <label
+                key={choice}
+                onPointerDown={(event: Event) => card.requireLogin(event)}
+              >
+                <input
+                  type="radio"
+                  disabled={Boolean(props.endpoint) && !ready()}
+                  name="end-color"
+                  value={choice}
+                  aria-label={notes.colors[choice]}
+                  checked={color() === choice}
+                  onClick={(event: MouseEvent) => card.input(event, choice)}
+                  onKeyDown={(event: KeyboardEvent) => card.colorKey(event)}
+                />
+              </label>
+            ))}
+          </div>
+          <span role="status">{saved() ? t.saved : ''}</span>
+          <span role="alert">{error()}</span>
         </div>
-        <span role="status">{saved() ? t.saved : ''}</span>
-        <span role="alert">{error()}</span>
+        <button
+          className="end-close"
+          type="button"
+          aria-label={notes.close}
+          onClick={() => card.close()}
+        >
+          ×
+        </button>
       </div>
-      <button
-        className="end-close"
-        type="button"
-        aria-label={notes.close}
-        onClick={() => card.close()}
-      >
-        ×
-      </button>
+      <span className="end-page" hidden={!pageLabel()} aria-hidden="true">
+        {pageLabel()}
+      </span>
     </div>
   )
 }

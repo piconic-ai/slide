@@ -4,8 +4,9 @@ import { createStickyNoteSchema } from './note'
 import {
   addressPage,
   centerOver,
+  cornerOf,
   createMemoBody,
-  pressedOutside,
+  pageOfTotal,
   reportedPage,
 } from './viewer-note'
 import { checkNewNote } from './note-rules'
@@ -130,15 +131,34 @@ test.each([
 )
 
 test.each([
-  [370, 202, false],
-  [790, 498, false],
-  [369, 300, true],
-  [500, 499, true],
-])(
-  'F48-AC43: Given the card, when pressed at (%i, %i), then outside is %s',
-  (x, y, outside) => {
+  [3, '10', '3/10'],
+  [3, undefined, '3'],
+  [3, 'ten', '3'],
+  [3, '1e2', '3'],
+  [3, '0', '3'],
+  [3, '2', '3'],
+  [null, '10', ''],
+] as const)(
+  'F48-AC43: Given page %s and total %s, the label is %s',
+  (page, total, label) => {
+    expect(pageOfTotal(page, total)).toBe(label)
+  },
+)
+
+test.each([
+  [
+    { left: -1000, top: -800, width: 200, height: 100 },
+    { right: 1234, bottom: 768 },
+  ],
+  [
+    { left: 1200, top: 750, width: 200, height: 100 },
+    { right: 16, bottom: 16 },
+  ],
+] as const)(
+  'F48-AC43: Given an offscreen stage at %j, the entire page label stays inside the window',
+  (stage, expected) => {
     expect(
-      pressedOutside({ left: 370, top: 202, width: 420, height: 296 }, x, y),
-    ).toBe(outside)
+      cornerOf(stage, { width: 1280, height: 800 }, { width: 30, height: 16 }),
+    ).toEqual(expected)
   },
 )
