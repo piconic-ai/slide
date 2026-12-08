@@ -1037,16 +1037,36 @@ export const viewerStyle = html`<style>
     width: 19px;
     fill: currentColor;
   }
+  /* Quieter than the share buttons: the same 44px circle, with a fainter,
+     thinner outline. The cross is drawn, so it sits at the circle's centre
+     whatever the font. */
   .end-close,
   .sticky-close {
     flex: none;
-    width: 52px;
-    height: 52px;
-    font-size: 30px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     color: var(--primary-foreground);
-    border: 1.5px solid currentColor;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
     border-radius: 50%;
     cursor: pointer;
+    opacity: 0.8;
+  }
+  .end-close:hover,
+  .sticky-close:hover,
+  .end-close:focus-visible,
+  .sticky-close:focus-visible {
+    opacity: 1;
+  }
+  .end-close svg,
+  .sticky-close svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
   }
   .end-page,
   .sticky-page {

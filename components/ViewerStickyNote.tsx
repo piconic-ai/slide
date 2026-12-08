@@ -231,7 +231,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           aria-label={t.close}
           onClick={() => dialog().close()}
         >
-          ×
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="M3 3l10 10M13 3 3 13" />
+          </svg>
         </button>
         <span
           className="sticky-page"
