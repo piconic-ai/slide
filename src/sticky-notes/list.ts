@@ -1,4 +1,5 @@
-import { coverUrl, previewImageUrl } from '../share/cover'
+import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
+import { coverUrl } from '../share/cover'
 import { sharePath } from '../share/path'
 import type { Availability } from './availability'
 import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
@@ -43,29 +44,18 @@ export function noteLook(input: LookInput): Look {
       const author: AuthorMark = avatarUrl
         ? { kind: 'picture', url: avatarUrl }
         : { kind: 'initial' }
-      if (!contentBase)
-        return {
-          kind: 'open',
-          cover: { kind: 'title' },
-          pageImage: { kind: 'title' },
-          author,
-        }
-      return {
-        kind: 'open',
-        cover: {
-          kind: 'image',
-          url: coverUrl(contentBase, deploymentId, coverPath),
-        },
-        pageImage: {
-          kind: 'image',
-          url: previewImageUrl(
-            contentBase,
-            { id: deploymentId, coverPath },
-            page,
-          ),
-        },
-        author,
-      }
+      // Only a cover the deck names needs the content origin; the generated
+      // cover and the page images are paths of this service.
+      const cover: NoteImage = contentBase
+        ? { kind: 'image', url: coverUrl(contentBase, deploymentId, coverPath) }
+        : coverPath === null
+          ? { kind: 'image', url: coverShotPath(deploymentId) }
+          : { kind: 'title' }
+      const pageImage: NoteImage =
+        page !== null && page <= MAX_SHOT_PAGE
+          ? { kind: 'image', url: pageShotPath(deploymentId, page) }
+          : cover
+      return { kind: 'open', cover, pageImage, author }
     }
   }
 }
@@ -119,10 +109,13 @@ export function filterNotes(notes: readonly ListNote[], query: ListQuery) {
     if (query.color && color !== query.color) return false
     if (matches(note)) return true
     if (slide.kind === 'hidden') return false
+    // A handle is shown with its "@", so a word may carry it.
+    const handle = (text: string) =>
+      matches(text) || matches(text.replace(/^(?!@)/, '@'))
     return (
       matches(slide.title) ||
-      matches(slide.author) ||
-      ('handle' in slide && matches(slide.handle))
+      handle(slide.author) ||
+      ('handle' in slide && handle(slide.handle))
     )
   })
 }

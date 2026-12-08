@@ -201,7 +201,7 @@ test.each(['gone', 'hidden'] as const)(
   },
 )
 
-test('F48-AC54: Given no content base, when building a deck look, then both images use the title and the author keeps their picture', () => {
+test('F48-AC54: Given no content base, when building a deck look, then a named cover falls back to the title, a page keeps its image, and the author keeps their picture', () => {
   expect(
     noteLook({
       kind: 'deck',
@@ -214,7 +214,44 @@ test('F48-AC54: Given no content base, when building a deck look, then both imag
   ).toEqual({
     kind: 'open',
     cover: { kind: 'title' },
-    pageImage: { kind: 'title' },
+    pageImage: { kind: 'image', url: '/covers/unused/2.jpg' },
     author: { kind: 'picture', url: '/avatar' },
   })
+  expect(
+    noteLook({
+      kind: 'deck',
+      deploymentId: 'unused',
+      contentBase: null,
+      coverPath: null,
+      page: null,
+      avatarUrl: null,
+    }),
+  ).toEqual({
+    kind: 'open',
+    cover: { kind: 'image', url: '/covers/unused.jpg' },
+    pageImage: { kind: 'image', url: '/covers/unused.jpg' },
+    author: { kind: 'initial' },
+  })
+})
+
+test('F48-AC56: Given a deck author shown as @handle, when searching with or without the @, then the note matches', () => {
+  const handle = handleSchema.parse('writer')
+  const note: ListNote = {
+    ...row('a', 'a', 1, 1),
+    note: 'memo',
+    slide: {
+      kind: 'readable',
+      handle,
+      author: handle,
+      title: 'Title',
+      slug: deckSlugSchema.parse('current'),
+    },
+  }
+  for (const words of ['writer', '@writer', '@WRITER'])
+    expect(
+      filterNotes([note], { arrange: 'slide', words, color: null }),
+    ).toEqual([note])
+  expect(
+    filterNotes([note], { arrange: 'slide', words: '@other', color: null }),
+  ).toEqual([])
 })
