@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
 import { deckCover } from '../site/deck-card'
 import { monthDayFormats } from '../share/dates'
@@ -92,9 +93,18 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
         </a>
       )}
       <div class="note-details">
-        <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
-          {memo}
-        </div>
+        {slide.kind === 'readable' && look.kind === 'open' ? (
+          <StickyListNote
+            id={row.id}
+            note={row.note}
+            color={row.color}
+            lang={lang}
+          />
+        ) : (
+          <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
+            {memo}
+          </div>
+        )}
         {query.arrange === 'slide' && slide.kind !== 'hidden' && (
           <time datetime={date.toISOString()}>
             {monthDayFormats[lang].format(date)}

@@ -344,7 +344,7 @@ test('F48-AC9: Given a signed-out reader on Notes, when they follow the sign-in 
 test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headings and links preserve the selected query', async () => {
   await seedPublic(env.DB, 'arranged', 1, 'Slide title', INVITED_ID)
   await note('arranged', 'matching')
-  await note('arranged', 'different')
+  await note('arranged', 'different', OWNER_ID, 'green', 4)
   for (const arrange of ['newest', 'oldest', 'color']) {
     const html = await page('?arrange=' + arrange + '&q=matching&color=green')
     expect(html).toContain('matching &lt;b&gt;memo')

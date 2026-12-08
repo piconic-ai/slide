@@ -394,59 +394,6 @@ export const viewerStyle = html`<style>
     display: flex;
     flex-direction: column;
   }
-  /* The one note card, shared by the end card and the page note dialog so
-     that both look and lay out the same. */
-  .note-card {
-    box-sizing: border-box;
-    width: 100%;
-    flex: none;
-    aspect-ratio: 182 / 128;
-    display: flex;
-    flex-direction: column;
-    padding: 16px;
-    background: var(--card);
-    color: var(--card-foreground);
-    border: 1px solid var(--border);
-    border-left: 8px solid var(--note-color);
-    border-radius: 12px;
-  }
-  .note-card textarea {
-    flex: 1;
-    /* Three ruled lines stay visible when the card ratio leaves less room. */
-    min-height: 84px;
-    width: 100%;
-    box-sizing: border-box;
-    display: block;
-    resize: none;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    color: inherit;
-    font: 16px/28px var(--font-sans);
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 27px,
-      var(--border) 27px 28px
-    );
-  }
-  /* The caret shows focus; the rules stay thin. */
-  .note-card textarea:focus {
-    outline: none;
-  }
-  .note-card-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    color: var(--muted-foreground);
-    font-size: 13px;
-  }
-  /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
-  @media (max-width: 359px) {
-    .note-card {
-      aspect-ratio: auto;
-    }
-  }
   .viewer-sticky-notes .sticky-paper:not([hidden]) {
     display: grid;
     gap: 12px;
@@ -478,8 +425,7 @@ export const viewerStyle = html`<style>
     border: 0;
     min-width: 0;
   }
-  .sticky-actions,
-  .sticky-colors {
+  .sticky-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 2px;
@@ -494,68 +440,6 @@ export const viewerStyle = html`<style>
   .sticky-paper .sticky-actions button {
     width: auto;
     white-space: nowrap;
-  }
-  .sticky-colors label {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-  .sticky-colors input {
-    appearance: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid var(--muted-foreground);
-  }
-  .sticky-dialog[data-color='red'],
-  .note-card[data-color='red'],
-  .viewer-sticky-notes [data-color='red'] {
-    --note-color: var(--community-red);
-  }
-  .sticky-colors input[value='red'] {
-    background: var(--community-red);
-  }
-  .sticky-dialog[data-color='orange'],
-  .note-card[data-color='orange'],
-  .viewer-sticky-notes [data-color='orange'] {
-    --note-color: var(--community-orange);
-  }
-  .sticky-colors input[value='orange'] {
-    background: var(--community-orange);
-  }
-  .sticky-dialog[data-color='yellow'],
-  .note-card[data-color='yellow'],
-  .viewer-sticky-notes [data-color='yellow'] {
-    --note-color: var(--community-yellow);
-  }
-  .sticky-colors input[value='yellow'] {
-    background: var(--community-yellow);
-  }
-  .sticky-dialog[data-color='green'],
-  .note-card[data-color='green'],
-  .viewer-sticky-notes [data-color='green'] {
-    --note-color: var(--community-green);
-  }
-  .sticky-colors input[value='green'] {
-    background: var(--community-green);
-  }
-  .sticky-dialog[data-color='navy'],
-  .note-card[data-color='navy'],
-  .viewer-sticky-notes [data-color='navy'] {
-    --note-color: var(--community-navy);
-  }
-  .sticky-colors input[value='navy'] {
-    background: var(--community-navy);
-  }
-  .sticky-colors input:checked {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
-  .sticky-colors input:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 4px;
   }
   .viewer-sticky-notes {
     flex: 1 1 100%;
@@ -966,13 +850,6 @@ export const viewerStyle = html`<style>
     clip-path: inset(50%);
     overflow: hidden;
   }
-  .note-stack {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-  }
   .end-note {
     width: min(420px, 55%);
     pointer-events: none;
@@ -1040,37 +917,6 @@ export const viewerStyle = html`<style>
   .end-posts svg {
     width: 19px;
     fill: currentColor;
-  }
-  /* Quieter than the share buttons: the same 44px circle, with a fainter,
-     thinner outline. The cross is drawn, so it sits at the circle's centre
-     whatever the font. */
-  .end-close,
-  .sticky-close {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    color: var(--primary-foreground);
-    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-    border-radius: 50%;
-    cursor: pointer;
-    opacity: 0.8;
-  }
-  .end-close:hover,
-  .sticky-close:hover,
-  .end-close:focus-visible,
-  .sticky-close:focus-visible {
-    opacity: 1;
-  }
-  .end-close svg,
-  .sticky-close svg {
-    display: block;
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
   }
   .end-page,
   .sticky-page {

@@ -1925,6 +1925,183 @@ export const pageStyle = html`<style>
   .note-image {
     flex: 0 0 128px;
   }
+  /* The one note card, shared by the end card and the page note dialog so
+     that both look and lay out the same. */
+  .note-card {
+    box-sizing: border-box;
+    width: 100%;
+    flex: none;
+    aspect-ratio: 182 / 128;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-left: 8px solid var(--note-color);
+    border-radius: 12px;
+  }
+  .note-card textarea {
+    flex: 1;
+    /* Three ruled lines stay visible when the card ratio leaves less room. */
+    min-height: 84px;
+    width: 100%;
+    box-sizing: border-box;
+    display: block;
+    resize: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    color: inherit;
+    font: 16px/28px var(--font-sans);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 27px,
+      var(--border) 27px 28px
+    );
+  }
+  /* The caret shows focus; the rules stay thin. */
+  .note-card textarea:focus {
+    outline: none;
+  }
+  .note-card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
+  @media (max-width: 359px) {
+    .note-card {
+      aspect-ratio: auto;
+    }
+  }
+  .sticky-colors label {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .sticky-colors input {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--muted-foreground);
+  }
+  .sticky-dialog[data-color='red'],
+  .note-card[data-color='red'],
+  .viewer-sticky-notes [data-color='red'] {
+    --note-color: var(--community-red);
+  }
+  .sticky-colors input[value='red'] {
+    background: var(--community-red);
+  }
+  .sticky-dialog[data-color='orange'],
+  .note-card[data-color='orange'],
+  .viewer-sticky-notes [data-color='orange'] {
+    --note-color: var(--community-orange);
+  }
+  .sticky-colors input[value='orange'] {
+    background: var(--community-orange);
+  }
+  .sticky-dialog[data-color='yellow'],
+  .note-card[data-color='yellow'],
+  .viewer-sticky-notes [data-color='yellow'] {
+    --note-color: var(--community-yellow);
+  }
+  .sticky-colors input[value='yellow'] {
+    background: var(--community-yellow);
+  }
+  .sticky-dialog[data-color='green'],
+  .note-card[data-color='green'],
+  .viewer-sticky-notes [data-color='green'] {
+    --note-color: var(--community-green);
+  }
+  .sticky-colors input[value='green'] {
+    background: var(--community-green);
+  }
+  .sticky-dialog[data-color='navy'],
+  .note-card[data-color='navy'],
+  .viewer-sticky-notes [data-color='navy'] {
+    --note-color: var(--community-navy);
+  }
+  .sticky-colors input[value='navy'] {
+    background: var(--community-navy);
+  }
+  .sticky-colors input:checked {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  .sticky-colors input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
+  .note-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  /* Quieter than the share buttons: the same 44px circle, with a fainter,
+     thinner outline. The cross is drawn, so it sits at the circle's centre
+     whatever the font. */
+  .note-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--primary-foreground);
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 50%;
+    cursor: pointer;
+    opacity: 0.8;
+  }
+  .note-close:hover,
+  .note-close:focus-visible {
+    opacity: 1;
+  }
+  .note-close svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .sticky-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .list-note .note-stack {
+    max-width: 420px;
+  }
+  .list-note .note-close {
+    display: grid;
+    place-items: center;
+    color: inherit;
+    background: transparent;
+  }
+  .list-note .note-card {
+    aspect-ratio: auto;
+  }
+  .list-note button.note-memo {
+    max-width: 100%;
+    text-align: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
   .note-details {
     flex: 1;
     min-width: 0;

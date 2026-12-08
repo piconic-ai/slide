@@ -156,17 +156,67 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     expect(await field.inputValue()).toBe('unmatched')
     await page.getByRole('link', { name: '検索を閉じる' }).click()
     await page.waitForURL('**/my/sticky-notes?arrange=newest&color=green')
+    const listUrl = page.url()
+    const row = page.locator('.note-entry')
+    const edit = row.getByRole('button', { name: /メモを編集/ })
+    await edit.press('Enter')
+    const memo = row.getByRole('textbox', { name: 'メモ' })
+    await page.waitForFunction(
+      () => document.activeElement?.tagName === 'TEXTAREA',
+    )
+    expect(await memo.inputValue()).toBe('Ask about the demo')
+    expect(page.url()).toBe(listUrl)
+    for (const phoneWidth of [320, 375]) {
+      await page.setViewportSize({ width: phoneWidth, height: 800 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(phoneWidth)
+    }
+    const patch = () =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().includes('/api/sticky-notes/'),
+      )
+    const textPatch = patch()
+    await memo.fill('Revised demo memo')
+    const textResponse = await textPatch
+    expect(textResponse.ok()).toBe(true)
+    expect(textResponse.request().postDataJSON()).toEqual({
+      note: 'Revised demo memo',
+    })
+    const colorPatch = patch()
+    await row.getByRole('radio', { name: '赤' }).check()
+    const colorResponse = await colorPatch
+    expect(colorResponse.ok()).toBe(true)
+    expect(colorResponse.request().postDataJSON()).toEqual({ color: 'red' })
+    await row.getByRole('radio', { name: '赤' }).press('Escape')
+    await edit.waitFor()
+    expect(await edit.textContent()).toContain('Revised demo memo')
+    expect(await row.getAttribute('class')).toContain('note-red')
+    await page.getByRole('link', { name: 'すべて', exact: true }).click()
+    // Wait for the navigation, or the reload below can cancel it.
+    await page.waitForURL('**/my/sticky-notes?arrange=newest')
+    await page.reload()
+    await edit.click()
+    expect(await memo.inputValue()).toBe('Revised demo memo')
+    expect(await row.getByRole('radio', { name: '赤' }).isChecked()).toBe(true)
+    await row.getByRole('button', { name: '閉じる' }).click()
+    await edit.waitFor()
+    const revisedList = page
+      .locator('details')
+      .filter({ hasText: 'Revised demo memo' })
     await page.locator('.note-image').click()
     await page.waitForURL('**/view/slides.example.org/talk')
     // Peel it off from the slide.
-    await list.locator('summary').waitFor()
-    await list.locator('summary').click()
+    await revisedList.locator('summary').waitFor()
+    await revisedList.locator('summary').click()
     await page
       .getByRole('button', { name: /はがす/ })
       .first()
       .click()
     await page.waitForFunction(
-      () => !document.body.innerText.includes('Ask about the demo'),
+      () => !document.body.innerText.includes('Revised demo memo'),
     )
   } finally {
     await page.close()
