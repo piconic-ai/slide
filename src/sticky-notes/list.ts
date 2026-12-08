@@ -1,6 +1,64 @@
+import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
+import { coverUrl } from '../share/cover'
 import { sharePath } from '../share/path'
 import type { Availability } from './availability'
-import { isStickyColor, type StickyColor } from './note-rules'
+import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
+
+export type NoteImage = { kind: 'image'; url: string } | { kind: 'title' }
+export type AuthorMark = { kind: 'picture'; url: string } | { kind: 'initial' }
+export type Look =
+  | { kind: 'closed' }
+  | { kind: 'open'; cover: NoteImage; pageImage: NoteImage; author: AuthorMark }
+
+export type LookInput =
+  | { kind: 'gone' | 'hidden' }
+  | { kind: 'external'; listingId: number | null }
+  | {
+      kind: 'deck'
+      contentBase: URL | null
+      deploymentId: string
+      coverPath: string | null
+      page: number | null
+      avatarUrl: string | null
+    }
+
+export function noteLook(input: LookInput): Look {
+  switch (input.kind) {
+    case 'gone':
+    case 'hidden':
+      return { kind: 'closed' }
+    case 'external': {
+      const cover: NoteImage =
+        input.listingId === null
+          ? { kind: 'title' }
+          : { kind: 'image', url: '/covers/external-talk/' + input.listingId }
+      return {
+        kind: 'open',
+        cover,
+        pageImage: cover,
+        author: { kind: 'initial' },
+      }
+    }
+    case 'deck': {
+      const { contentBase, deploymentId, coverPath, page, avatarUrl } = input
+      const author: AuthorMark = avatarUrl
+        ? { kind: 'picture', url: avatarUrl }
+        : { kind: 'initial' }
+      // Only a cover the deck names needs the content origin; the generated
+      // cover and the page images are paths of this service.
+      const cover: NoteImage = contentBase
+        ? { kind: 'image', url: coverUrl(contentBase, deploymentId, coverPath) }
+        : coverPath === null
+          ? { kind: 'image', url: coverShotPath(deploymentId) }
+          : { kind: 'title' }
+      const pageImage: NoteImage =
+        page !== null && page <= MAX_SHOT_PAGE
+          ? { kind: 'image', url: pageShotPath(deploymentId, page) }
+          : cover
+      return { kind: 'open', cover, pageImage, author }
+    }
+  }
+}
 
 export type ListNote = {
   id: string
@@ -8,16 +66,60 @@ export type ListNote = {
   note: string
   color: StickyColor
   createdAt: number
+  look: Look
   slide: Availability
 } & ({ deckId: string } | { externalUrl: string })
 const groupKey = (row: ListNote) =>
   'deckId' in row ? 'deck:' + row.deckId : 'external:' + row.externalUrl
-export const colorFilter = (value: unknown) =>
-  isStickyColor(value) ? value : null
-/** The reader's own list of notes. */
+export type ListQuery = {
+  arrange: 'slide' | 'newest' | 'oldest' | 'color'
+  words: string
+  color: StickyColor | null
+}
+
+export function parseListQuery(raw: {
+  arrange?: string
+  q?: string
+  color?: string
+}): ListQuery {
+  const { arrange, q, color } = raw
+  return {
+    arrange:
+      arrange === 'newest' || arrange === 'oldest' || arrange === 'color'
+        ? arrange
+        : 'slide',
+    words: [...(q ?? '').trim()].slice(0, 100).join('').trimEnd(),
+    color: isStickyColor(color) ? color : null,
+  }
+}
+
 export const NOTES_PATH = '/my/sticky-notes'
-export const listPath = (color: StickyColor | null) =>
-  color ? NOTES_PATH + '?color=' + color : NOTES_PATH
+export function listPath(query: ListQuery) {
+  const params = new URLSearchParams()
+  if (query.arrange !== 'slide') params.set('arrange', query.arrange)
+  if (query.words) params.set('q', query.words)
+  if (query.color) params.set('color', query.color)
+  return params.size ? NOTES_PATH + '?' + params : NOTES_PATH
+}
+
+export function filterNotes(notes: readonly ListNote[], query: ListQuery) {
+  const words = query.words.toLowerCase()
+  const matches = (text: string) => text.toLowerCase().includes(words)
+  return notes.filter(({ note, slide, color }) => {
+    if (query.color && color !== query.color) return false
+    if (matches(note)) return true
+    if (slide.kind === 'hidden') return false
+    // A handle is shown with its "@", so a word may carry it.
+    const handle = (text: string) =>
+      matches(text) || matches(text.replace(/^(?!@)/, '@'))
+    return (
+      matches(slide.title) ||
+      handle(slide.author) ||
+      ('handle' in slide && handle(slide.handle))
+    )
+  })
+}
+
 export const notePath = (
   slide: Extract<Availability, { kind: 'readable' }>,
   page: number | null,
@@ -26,13 +128,9 @@ export const notePath = (
     ? slide.path
     : sharePath(slide.handle, slide.slug, page ?? undefined)
 
-export function groupNotes(
-  rows: readonly ListNote[],
-  color: StickyColor | null,
-) {
+function slideGroups(rows: readonly ListNote[]) {
   const groups = new Map<string, ListNote[]>()
   for (const row of rows) {
-    if (color && row.color !== color) continue
     const group = groups.get(groupKey(row))
     if (group) group.push(row)
     else groups.set(groupKey(row), [row])
@@ -55,4 +153,55 @@ export function groupNotes(
       b.latest.createdAt - a.latest.createdAt ||
       groupKey(a.latest).localeCompare(groupKey(b.latest)),
   )
+}
+
+export type Section<Key> = { key: Key; notes: ListNote[] }
+export type SlideArrangement = {
+  kind: 'slide'
+  groups: ReturnType<typeof slideGroups>
+}
+export type Arrangement =
+  | SlideArrangement
+  | { kind: 'color'; sections: Section<StickyColor>[] }
+  | { kind: 'newest' | 'oldest'; sections: Section<string>[] }
+
+const tokyoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
+
+export function arrangeNotes(
+  notes: readonly ListNote[],
+  arrange: 'slide',
+): SlideArrangement
+export function arrangeNotes(
+  notes: readonly ListNote[],
+  arrange: ListQuery['arrange'],
+): Arrangement
+export function arrangeNotes(
+  notes: readonly ListNote[],
+  arrange: ListQuery['arrange'],
+): Arrangement {
+  if (arrange === 'slide') return { kind: arrange, groups: slideGroups(notes) }
+  const ordered = [...notes].sort(
+    (a, b) =>
+      (arrange === 'oldest'
+        ? a.createdAt - b.createdAt
+        : b.createdAt - a.createdAt) || a.id.localeCompare(b.id),
+  )
+  if (arrange === 'color') {
+    const sections = STICKY_COLORS.flatMap((key) => {
+      const notes = ordered.filter((note) => note.color === key)
+      return notes.length ? [{ key, notes }] : []
+    })
+    return { kind: arrange, sections }
+  }
+  const days = new Map<string, ListNote[]>()
+  for (const note of ordered) {
+    const key = tokyoDay.format(note.createdAt * 1000)
+    const day = days.get(key)
+    if (day) day.push(note)
+    else days.set(key, [note])
+  }
+  return {
+    kind: arrange,
+    sections: Array.from(days, ([key, notes]) => ({ key, notes })),
+  }
 }

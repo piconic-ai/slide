@@ -1,12 +1,13 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
+import { contentBaseOf } from '../preview/config'
 import { currentOwner } from '../auth/owner-middleware'
 import { formOnly } from '../site/form-only-middleware'
 import { langOf } from '../site/lang'
 import { privatePage } from '../site/private-page-routes'
 import { listBody, notesLogin } from './list-pages'
 import { listText } from './list-text'
-import { colorFilter, listPath } from './list'
+import { parseListQuery, listPath } from './list'
 import { listStickyNotesOfUser } from './list-store'
 import { removeStickyNote } from './store'
 
@@ -24,11 +25,12 @@ noteListRoutes.get('/', async (c) => {
     c.env.DB,
     owner.userId,
     c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
+    contentBaseOf(c.env),
   )
   return privatePage(
     c,
     listText[lang].title,
-    listBody(rows, colorFilter(c.req.query('color')), lang),
+    listBody(rows, parseListQuery(c.req.query()), lang),
     200,
     'narrow',
   )
@@ -40,5 +42,5 @@ noteListRoutes.post('/:id/remove', formOnly, csrf(), async (c) => {
     userId: owner.userId,
     id: c.req.param('id'),
   })
-  return c.redirect(listPath(colorFilter(c.req.query('color'))), 303)
+  return c.redirect(listPath(parseListQuery(c.req.query())), 303)
 })
