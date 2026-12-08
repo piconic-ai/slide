@@ -1,13 +1,8 @@
 import { expect, test } from 'vitest'
 import { returnToShare } from '../share/path'
 import { createStickyNoteSchema } from './note'
-import {
-  addressPage,
-  memoRefused,
-  reportedPage,
-  stickyBody,
-  stickyOutcome,
-} from './viewer-note'
+import { addressPage, createMemoBody, reportedPage } from './viewer-note'
+import { checkNewNote } from './note-rules'
 
 test.each([
   [undefined, null],
@@ -24,26 +19,14 @@ test.each([
 
 test('F48-AC2/AC3/AC4: Given repeated notes on one page, when preparing each request, then blank and full-length memos are valid', () => {
   for (const note of ['', '😀'.repeat(1000)]) {
-    expect(stickyBody(note, 'navy', 7)).toMatchObject({
+    expect(checkNewNote(note, 'navy', 7)).toMatchObject({
       success: true,
       data: { note, color: 'navy', page: 7 },
     })
   }
-  expect(stickyBody('😀'.repeat(1001), 'red', null).success).toBe(false)
-  expect(stickyBody('', 'blue', null).success).toBe(false)
+  expect(checkNewNote('😀'.repeat(1001), 'red', null).success).toBe(false)
+  expect(checkNewNote('', 'blue', null).success).toBe(false)
 })
-
-test.each([
-  [201, 'saved'],
-  [401, 'login'],
-  [403, 'forbidden'],
-  [500, 'error'],
-] as const)(
-  'F48-AC1/AC16: Given HTTP %i, when saving, then the outcome is %s',
-  (status, outcome) => {
-    expect(stickyOutcome(status)).toBe(outcome)
-  },
-)
 
 test.each(['/@alice/talk', '/@alice/talk/4'])(
   'F48-AC16: Given %s, when returning with the sticky marker, then the exact destination survives',
@@ -79,13 +62,6 @@ test.each([
   },
 )
 
-test('F48-AC2: Given a memo over the limit or a bad color, when the request is refused, then only the memo case says so', () => {
-  expect(memoRefused(stickyBody('😀'.repeat(1001), 'red', 1))).toBe(true)
-  expect(memoRefused(stickyBody('ok', 'blue', 1))).toBe(false)
-  expect(memoRefused(stickyBody('ok', 'red', 1))).toBe(false)
-  expect(stickyOutcome(403)).toBe('forbidden')
-})
-
 test.each([
   ['', 'yellow', null],
   ['ok', 'red', 1],
@@ -101,8 +77,17 @@ test.each([
 ] as const)(
   'F48-AC2: Given note %j, color %s and page %s, When the form and the server both check it, Then they agree',
   (note, color, page) => {
-    expect(stickyBody(note, color, page).success).toBe(
+    expect(checkNewNote(note, color, page).success).toBe(
       createStickyNoteSchema.safeParse({ note, color, page }).success,
     )
   },
 )
+
+test('Given one character, when creating a deck or external memo, then only its target is sent', () => {
+  const memo = { note: 'a', color: 'green' } as const
+  expect(createMemoBody({ ...memo, page: 2 })).toEqual({ ...memo, page: 2 })
+  expect(createMemoBody({ ...memo, page: null }, 'external')).toEqual({
+    ...memo,
+    key: 'external',
+  })
+})

@@ -16,7 +16,15 @@ test.each([
     )
     expect(markup).toMatch(new RegExp('<button[^>]+aria-label="' + label + '"'))
     expect(markup).toContain('<dialog')
-    expect(markup).toContain('<textarea')
+    expect(markup).toMatch(
+      new RegExp(
+        '<textarea[^>]+aria-label="' + (lang === 'ja' ? 'メモ' : 'Memo') + '"',
+      ),
+    )
+    expect(markup).toContain('role="radiogroup"')
+    expect(markup).toContain('role="status"')
+    expect(markup).toContain('role="alert"')
+    expect(markup).not.toContain('type="submit"')
     const radios = markup.match(/<input[^>]+type="radio"[^>]*>/g) ?? []
     expect(radios).toHaveLength(5)
     for (const [index, color] of colors.entries())

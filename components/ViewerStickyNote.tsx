@@ -9,13 +9,13 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
-  memoRefused,
   reportedPage,
-  stickyBody,
   stickyLoginHref,
-  stickyOutcome,
 } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
+
+import { createViewerNoteSession } from '../src/sticky-notes/viewer-note-controller'
+import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 
 interface ViewerStickyNoteProps {
   externalKey?: string
@@ -29,83 +29,75 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [selectedColor, setSelectedColor] =
     createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
   const [page, setPage] = createSignal<number | null>(null)
-  const [busy, setBusy] = createSignal(false)
-  const [message, setMessage] = createSignal<string | null>(null)
+  const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
+  let session: ReturnType<typeof createViewerNoteSession<number>> | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
-  const form = () => root!.querySelector('form')!
+  const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
-  const refresh = () =>
-    setPage(
-      reportedPage(viewer()?.dataset.currentSlide) ??
-        addressPage(location.pathname),
-    )
-  function open() {
-    if (busy()) return
-    form().reset()
-    setSelectedColor(DEFAULT_STICKY_COLOR)
-    setSaved(false)
-    setMessage(null)
-    if (!props.externalKey) refresh()
-    root?.querySelector('button')?.focus()
-    dialog().showModal()
-    root?.querySelector('textarea')?.focus()
+  function refresh() {
+    if (!dialog().open && !props.externalKey)
+      setPage(
+        reportedPage(viewer()?.dataset.currentSlide) ??
+          addressPage(location.pathname),
+      )
   }
-  function close() {
-    dialog().close()
-    root?.querySelector('button')?.focus()
-  }
-  async function submit(event: Event) {
-    event.preventDefault()
-    if (busy()) return
-    const fields = new FormData(form())
-    const body = stickyBody(fields.get('note'), fields.get('color'), page())
-    if (!body.success) {
-      setMessage(memoRefused(body) ? t.tooLong : t.error)
-      return
-    }
-    setBusy(true)
-    try {
-      const response = await fetch(props.endpoint, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          props.externalKey
-            ? {
-                key: props.externalKey,
-                note: body.data.note,
-                color: body.data.color,
-              }
-            : body.data,
-        ),
-      })
-      const outcome = stickyOutcome(response.status)
-      if (outcome === 'saved') {
-        form().reset()
-        close()
-        setSaved(true)
+  async function open() {
+    if (dialog().open) return
+    // A failed save of the previous memo reopens it instead of a fresh note.
+    await session?.settled()
+    if (dialog().open) return
+    refresh()
+    const current = page()
+    const active = createViewerNoteSession<number>(current, {
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+      write: (action) =>
+        writeCardMemo(props.endpoint, action, fetch, props.externalKey),
+      feedback(value) {
+        if (session !== active) return
+        setSaved(value === 'savedShort')
+        setMessage(value && value !== 'savedShort' ? t[value] : '')
+        // A save that fails after closing brings the memo back with the error.
+        if (value && value !== 'savedShort' && !dialog().open)
+          dialog().showModal()
+      },
+      saved: () =>
         root?.dispatchEvent(
           new CustomEvent('sticky-note-saved', {
             bubbles: true,
-            detail: { page: body.data.page },
+            detail: { page: current },
           }),
-        )
-      } else if (outcome === 'login') {
-        // The session ended: the sign-in entrance brings the reader back here.
-        close()
+        ),
+      login: () =>
         location.assign(
           stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
-        )
-      } else setMessage(outcome === 'forbidden' ? t.forbidden : t.error)
-    } catch {
-      setMessage(t.error)
-    } finally {
-      setBusy(false)
-    }
+        ),
+    })
+    session = active
+    memo().value = ''
+    setSelectedColor(DEFAULT_STICKY_COLOR)
+    setSaved(false)
+    setMessage('')
+    root?.querySelector('button')?.focus()
+    dialog().showModal()
+    memo().focus()
+  }
+  function edit(color: StickyColor) {
+    setSelectedColor(color)
+    session?.edit({ note: memo().value, color })
+  }
+  function closed() {
+    root?.querySelector('button')?.focus()
+    if (!dialog().open) void session?.flush()
+  }
+  function keyDown(event: KeyboardEvent) {
+    // Escape while composing cancels the conversion, not the note.
+    if (event.key === 'Escape' && event.isComposing) event.preventDefault()
   }
   onMount(() => {
+    dialog().addEventListener('close', closed)
     if (!props.externalKey)
       viewer()?.addEventListener('viewer-page-changed', refresh)
     const url = new URL(location.href)
@@ -120,7 +112,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       open()
     }
   })
-  onCleanup(() => viewer()?.removeEventListener('viewer-page-changed', refresh))
+  onCleanup(() => {
+    root?.querySelector('dialog')?.removeEventListener('close', closed)
+    viewer()?.removeEventListener('viewer-page-changed', refresh)
+  })
   return (
     <div
       className="sticky-control"
@@ -136,49 +131,55 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         onClick={open}
       />
       <dialog
-        className="sticky-dialog"
+        className="sticky-dialog sticky-paper"
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
+        onKeyDown={keyDown}
       >
-        <form className="sticky-paper" onSubmit={submit}>
-          <h2 id="sticky-title">{t.title(page())}</h2>
-          <label>
-            {t.memo}
-            <textarea name="note" placeholder={t.placeholder} rows={4} />
-          </label>
-          <fieldset>
-            <legend>{t.palette}</legend>
-            <div className="sticky-colors">
-              {COMMUNITY_COLORS.map((color) => (
-                <label key={color}>
-                  <input
-                    type="radio"
-                    name="color"
-                    value={color}
-                    onChange={() => setSelectedColor(color)}
-                    checked={color === DEFAULT_STICKY_COLOR}
-                    aria-label={t.colors[color]}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <p role="alert" hidden={message() === null}>
-            {message()}
-          </p>
-          <div className="sticky-actions">
-            <button type="button" className="button-secondary" onClick={close}>
-              {t.close}
-            </button>{' '}
-            <button type="submit" className="button-primary" disabled={busy()}>
-              {t.stick}
-            </button>
+        <span id="sticky-title" className="visually-hidden">
+          {t.title(page())}
+        </span>
+        <div className="sticky-dialog-row">
+          <span>{t.pageLabel(page())}</span>
+          <button
+            type="button"
+            className="sticky-close"
+            aria-label={t.close}
+            onClick={() => dialog().close()}
+          >
+            ×
+          </button>
+        </div>
+        <textarea
+          name="note"
+          aria-label={t.memoLabel}
+          placeholder={t.placeholder}
+          onInput={() => edit(selectedColor())}
+          onBlur={() => void session?.flush()}
+        />
+        <div className="sticky-dialog-row">
+          <div
+            className="sticky-colors"
+            role="radiogroup"
+            aria-label={t.palette}
+          >
+            {COMMUNITY_COLORS.map((color) => (
+              <label key={color}>
+                <input
+                  type="radio"
+                  name="color"
+                  value={color}
+                  onChange={() => edit(color)}
+                  checked={color === selectedColor()}
+                  aria-label={t.colors[color]}
+                />
+              </label>
+            ))}
           </div>
-        </form>
+          <span role="status">{saved() ? t.savedShort : ''}</span>
+          <span role="alert">{message()}</span>
+        </div>
       </dialog>
-      <span className="visually-hidden" role="status">
-        {saved() ? t.done : ''}
-      </span>
     </div>
   )
 }

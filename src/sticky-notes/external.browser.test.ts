@@ -74,13 +74,13 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     await page.setViewportSize({ width, height: 800 })
     await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
     await page.locator('.sticky-trigger').click()
-    await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
-    await page.locator('dialog[open] button[type=submit]').click()
+    await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page
       .locator('.sticky-control [role=status]')
-      .filter({ hasText: '貼りました' })
+      .filter({ hasText: '保存しました' })
       .waitFor({ state: 'attached' })
+    await page.getByRole('button', { name: '閉じる', exact: true }).click()
     const list = page.locator('.viewer-sticky-notes details, details').filter({
       hasText: 'Ask about the demo',
     })

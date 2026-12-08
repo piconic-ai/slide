@@ -67,7 +67,10 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       return
     }
     if (outcome.kind !== 'saved') {
-      session.state = cardSaveEvent(session.state, outcome).state
+      session.state = cardSaveEvent(
+        session.state,
+        outcome.kind === 'forbidden' ? { kind: 'failed' } : outcome,
+      ).state
       if (session === card)
         setError(outcome.kind === 'gone' ? 'gone' : 'changeError')
       return
