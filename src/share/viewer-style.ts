@@ -389,14 +389,9 @@ export const viewerStyle = html`<style>
       aspect-ratio: auto;
     }
   }
-  /* Darker rules show focus without boxing the ruled paper in. */
+  /* Like the end card's paper: the caret shows focus, the rules stay thin. */
   .sticky-dialog.sticky-paper textarea:focus {
     outline: none;
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 26px,
-      var(--muted-foreground) 26px 28px
-    );
   }
   .viewer-sticky-notes .sticky-paper:not([hidden]) {
     display: grid;
