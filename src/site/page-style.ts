@@ -1916,14 +1916,40 @@ export const pageStyle = html`<style>
   .note-entry {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 8px 12px;
+    position: relative;
+    gap: 20px;
+    padding: 16px 18px;
+    background: var(--card);
     border: 1px solid var(--border);
-    border-inline-start: 5px solid var(--note-color);
-    border-radius: var(--radius);
+    border-radius: var(--radius) var(--radius) 0 var(--radius);
+  }
+  .note-entry::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 20px;
+    height: 20px;
+    background: linear-gradient(
+      to bottom right,
+      var(--note-color, var(--muted-foreground)) 0 calc(50% - 0.5px),
+      var(--border) calc(50% - 0.5px) calc(50% + 0.5px),
+      var(--background) calc(50% + 0.5px) 100%
+    );
+    pointer-events: none;
   }
   .note-image {
-    flex: 0 0 128px;
+    flex: 0 0 208px;
+  }
+  @media (forced-colors: active) {
+    .note-entry::after {
+      background: linear-gradient(
+        to bottom right,
+        CanvasText 0 calc(50% - 0.5px),
+        CanvasText calc(50% - 0.5px) calc(50% + 0.5px),
+        Canvas calc(50% + 0.5px) 100%
+      );
+    }
   }
   /* The one note card, shared by the end card and the page note dialog so
      that both look and lay out the same. */
@@ -2079,17 +2105,46 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 2px;
   }
-  .list-note .note-stack {
-    max-width: 420px;
-  }
   .list-note .note-close {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 32px;
+    height: 32px;
+    border: 0;
     display: grid;
     place-items: center;
     color: inherit;
-    background: transparent;
+    background: var(--muted);
+  }
+  .list-note .note-close::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
   .list-note .note-card {
     aspect-ratio: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .list-note .note-card textarea {
+    max-width: none;
+    /* Two lines, so the colour row sits close under the memo. */
+    min-height: 3.2em;
+    /* A margin, not padding, so a scrollbar also stays clear of the button. */
+    width: calc(100% - 40px);
+    padding-right: 0;
+    background: none;
+    font-family: inherit;
+  }
+  .list-note .note-card-row,
+  .list-note .sticky-colors {
+    flex-wrap: nowrap;
+  }
+  .list-note .sticky-colors label {
+    min-width: 24px;
   }
   .list-note button.note-memo {
     max-width: 100%;
@@ -2106,6 +2161,7 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
+  .list-note .note-card textarea,
   .note-memo {
     white-space: pre-wrap;
     font-size: 14px;
@@ -2125,8 +2181,19 @@ export const pageStyle = html`<style>
     .notes-list {
       margin-block: 20px;
     }
+    .note-entry {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .note-details {
+      position: relative;
+    }
+    .list-note .note-close {
+      top: 0;
+      right: 0;
+    }
     .note-image {
-      flex-basis: 96px;
+      flex: none;
     }
     .note-slide > .deck-cover {
       flex-basis: 72px;
