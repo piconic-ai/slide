@@ -888,7 +888,6 @@ export const viewerStyle = html`<style>
   .sticky-close,
   .end-card a,
   .end-close {
-    color: inherit;
     text-decoration: none;
     display: inline-flex;
     align-items: center;
@@ -898,6 +897,7 @@ export const viewerStyle = html`<style>
     box-sizing: border-box;
   }
   .end-card a {
+    color: inherit;
     border: 1px solid currentColor;
     border-radius: var(--radius-full);
   }

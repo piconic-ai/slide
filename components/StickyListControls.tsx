@@ -1,6 +1,6 @@
 'use client'
 
-import { createSignal } from '@barefootjs/client'
+import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import type { ListQuery } from '../src/sticky-notes/list'
 import { listText } from '../src/sticky-notes/list-text'
@@ -20,6 +20,26 @@ export function StickyListControls(props: StickyListControlsProps) {
   let input: HTMLInputElement
   let sort: HTMLButtonElement
   let menu: HTMLElement
+
+  createEffect(() => {
+    if (!menuOpen()) return
+    function closeOutside(target: EventTarget | null) {
+      if (
+        target instanceof Node &&
+        (sort.contains(target) || menu.contains(target))
+      )
+        return
+      setMenuOpen(false)
+    }
+    const click = (event: MouseEvent) => closeOutside(event.target)
+    const focusOut = (event: FocusEvent) => closeOutside(event.relatedTarget)
+    document.addEventListener('click', click)
+    document.addEventListener('focusout', focusOut)
+    onCleanup(() => {
+      document.removeEventListener('click', click)
+      document.removeEventListener('focusout', focusOut)
+    })
+  })
 
   function openSearch() {
     setMenuOpen(false)
@@ -42,15 +62,24 @@ export function StickyListControls(props: StickyListControlsProps) {
   }
 
   function menuKey(event: KeyboardEvent) {
-    if (event.key === 'Tab' || event.key === 'Escape') {
-      if (event.key === 'Escape') event.preventDefault()
+    if (event.key === 'Escape') {
+      event.preventDefault()
       sort.focus()
       setMenuOpen(false)
       return
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    if (event.key === ' ' && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault()
+      event.target.click()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
     const items = Array.from(menu.querySelectorAll('a'))
+    if (event.key === 'Home' || event.key === 'End') {
+      items[event.key === 'Home' ? 0 : items.length - 1]?.focus()
+      return
+    }
     const index = items.findIndex((item) => item === document.activeElement)
     const step = event.key === 'ArrowDown' ? 1 : -1
     items[(index + step + items.length) % items.length].focus()
@@ -58,11 +87,13 @@ export function StickyListControls(props: StickyListControlsProps) {
 
   return (
     <div className="notes-controls">
-      <div className="notes-heading" hidden={searching()}>
-        <h1>{t.title}</h1>
+      <div className="notes-heading">
+        <h1 className={searching() ? 'visually-hidden' : ''}>{t.title}</h1>
         <button
           type="button"
           className="notes-icon"
+          hidden={searching()}
+          aria-expanded={searching() ? 'true' : 'false'}
           aria-label={t.search}
           onClick={openSearch}
         >
@@ -75,6 +106,7 @@ export function StickyListControls(props: StickyListControlsProps) {
           type="button"
           className="notes-icon"
           aria-label={t.sort + ': ' + t.arrangements[props.query.arrange]}
+          hidden={searching()}
           aria-haspopup="menu"
           aria-expanded={menuOpen() ? 'true' : 'false'}
           ref={(element: HTMLButtonElement) => {

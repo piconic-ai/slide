@@ -1,6 +1,6 @@
 'use client'
 
-import { createSignal } from '@barefootjs/client'
+import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 import { listText } from '../src/sticky-notes/list-text'
@@ -25,6 +25,7 @@ export function StickyListNote(props: Props) {
   const [saved, setSaved] = createSignal(false)
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
+  let editedSinceOpen = false
   let root: HTMLElement | undefined
   const session = createViewerNoteSession<number>(
     null,
@@ -33,7 +34,7 @@ export function StickyListNote(props: Props) {
       cancel: (timer) => window.clearTimeout(timer),
       write: (action) =>
         action.kind === 'update'
-          ? writeCardMemo('', action)
+          ? writeCardMemo('', action, fetch, undefined, { keepalive: true })
           : Promise.resolve({ kind: 'gone' }),
       login: () =>
         location.assign(
@@ -42,7 +43,7 @@ export function StickyListNote(props: Props) {
         ),
       saved: () => {},
       feedback(key) {
-        setSaved(key === 'savedShort')
+        setSaved(editedSinceOpen && key === 'savedShort')
         if (key === 'gone') setGone(true)
         if (key === 'error') setError(t.changeError)
         else if (key === 'forbidden') setError(t.changeForbidden)
@@ -52,7 +53,23 @@ export function StickyListNote(props: Props) {
     { id: props.id, note: props.note, color: props.color },
   )
 
+  function flushHidden() {
+    if (document.visibilityState === 'hidden') void session.flush()
+  }
+  onMount(() => {
+    if (typeof window === 'undefined') return
+    window.addEventListener('pagehide', session.flush)
+    document.addEventListener('visibilitychange', flushHidden)
+  })
+  onCleanup(() => {
+    if (typeof window === 'undefined') return
+    window.removeEventListener('pagehide', session.flush)
+    document.removeEventListener('visibilitychange', flushHidden)
+  })
+
   function show() {
+    editedSinceOpen = false
+    setSaved(false)
     setOpen(true)
     queueMicrotask(() => {
       const field = root?.querySelector('textarea')
@@ -72,6 +89,7 @@ export function StickyListNote(props: Props) {
   function input(event: Event) {
     const note = (event.target as HTMLTextAreaElement).value
     setMemo(note)
+    editedSinceOpen = true
     session.edit({ note, color: color() })
   }
   function choose(_: Event, selected: StickyColor) {
@@ -79,6 +97,7 @@ export function StickyListNote(props: Props) {
     const row = root?.closest('.note-entry')
     row?.classList.replace('note-' + color(), 'note-' + selected)
     setColor(selected)
+    editedSinceOpen = true
     session.edit({ note: memo(), color: selected })
     void session.flush()
   }

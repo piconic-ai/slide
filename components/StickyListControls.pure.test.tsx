@@ -24,6 +24,13 @@ test.each(['', '計測'])(
     })
     expect(html.match(/<form[^>]*>/)?.[0].includes('hidden')).toBe(!words)
     expect(html).toContain('aria-label="並び: 色ごと"')
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
+    expect(html.match(/<h1[^>]*>/)?.[0].includes('visually-hidden')).toBe(
+      Boolean(words),
+    )
+    expect(
+      html.match(/<button[^>]+aria-label="メモ・題名・作者で探す"[^>]*>/)?.[0],
+    ).toContain('aria-expanded="' + Boolean(words) + '"')
     expect(html).toContain('aria-checked="true"')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('name="color" value="red"')

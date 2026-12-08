@@ -32,7 +32,7 @@ beforeAll(async () => {
     meetingUrl: 'https://events.openwebconf.org/day',
     url: 'https://slides.example.org/talk',
     title: 'Organizer title',
-    presenter: 'Guest speaker',
+    presenter: '🦊 Guest speaker',
     playerUrl: null,
   })
   browser = await openTestBrowser(
@@ -123,6 +123,9 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(phoneWidth)
     }
+    expect(
+      await page.locator('.note-slide .card-author-face').textContent(),
+    ).toBe('🦊')
     const sort = page.getByRole('button', { name: '並び: スライドごと' })
     await sort.press('ArrowDown')
     const selected = page.getByRole('menuitemradio', { checked: true })
@@ -138,12 +141,27 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await selected.press('Tab')
     expect(await page.getByRole('menu').count()).toBe(0)
     await sort.press('Enter')
+    await selected.press('End')
+    expect(await page.locator(':focus').textContent()).toContain('色ごと')
+    await page.keyboard.press('Home')
+    expect(await selected.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await page.getByRole('heading', { level: 1 }).click()
+    expect(await page.getByRole('menu').count()).toBe(0)
+    expect(await sort.evaluate((el) => el === document.activeElement)).toBe(
+      false,
+    )
+    await sort.press('Enter')
     await selected.press('ArrowDown')
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('Space')
     await page.waitForURL('**/my/sticky-notes?arrange=newest')
     await page.getByRole('link', { name: '緑', exact: true }).click()
     await page.getByRole('button', { name: 'メモ・題名・作者で探す' }).click()
     const field = page.getByRole('searchbox')
+    expect(
+      await page.getByRole('heading', { level: 1, name: '付箋' }).count(),
+    ).toBe(1)
     await field.fill('unmatched')
     expect(
       await page.getByText('Ask about the demo', { exact: true }).isVisible(),
@@ -178,13 +196,41 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
           response.request().method() === 'PATCH' &&
           response.url().includes('/api/sticky-notes/'),
       )
-    const textPatch = patch()
-    await memo.fill('Revised demo memo')
-    const textResponse = await textPatch
-    expect(textResponse.ok()).toBe(true)
-    expect(textResponse.request().postDataJSON()).toEqual({
-      note: 'Revised demo memo',
-    })
+    for (const event of ['visibilitychange', 'pagehide'] as const) {
+      const textPatch = patch()
+      const draft = event === 'pagehide' ? 'Revised demo memo' : 'Hidden draft'
+      const keepalive = await memo.evaluate(
+        (el, { event, draft }) => {
+          const textarea = el as HTMLTextAreaElement
+          textarea.value = draft
+          textarea.dispatchEvent(new Event('input', { bubbles: true }))
+          const fetch = window.fetch
+          let sent = false
+          window.fetch = (input, init) => {
+            sent = init?.method === 'PATCH' && init.keepalive === true
+            return fetch(input, init)
+          }
+          try {
+            if (event === 'pagehide') window.dispatchEvent(new Event(event))
+            else {
+              Object.defineProperty(document, 'visibilityState', {
+                configurable: true,
+                value: 'hidden',
+              })
+              document.dispatchEvent(new Event(event))
+            }
+            return sent
+          } finally {
+            Reflect.deleteProperty(document, 'visibilityState')
+            window.fetch = fetch
+          }
+        },
+        { event, draft },
+      )
+      expect(keepalive).toBe(true)
+      expect((await textPatch).ok()).toBe(true)
+      await row.locator('[role=status]', { hasText: /\S/ }).waitFor()
+    }
     const colorPatch = patch()
     await row.getByRole('radio', { name: '赤' }).check()
     const colorResponse = await colorPatch
@@ -193,6 +239,9 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await row.getByRole('radio', { name: '赤' }).press('Escape')
     await edit.waitFor()
     expect(await edit.textContent()).toContain('Revised demo memo')
+    await edit.click()
+    expect(await row.getByRole('status').textContent()).toBe('')
+    await memo.press('Escape')
     expect(await row.getAttribute('class')).toContain('note-red')
     await page.getByRole('link', { name: 'すべて', exact: true }).click()
     // Wait for the navigation, or the reload below can cancel it.

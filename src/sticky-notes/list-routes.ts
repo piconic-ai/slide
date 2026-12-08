@@ -32,7 +32,7 @@ noteListRoutes.get('/', async (c) => {
   return privatePage(
     c,
     listText[lang].title,
-    listBody(rows, parseListQuery(c.req.query()), lang),
+    listBody(rows, parseListQuery(c.req.query()), lang, Date.now()),
     200,
     'wide',
     homePagePolicy(contentBase),

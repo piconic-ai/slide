@@ -2,7 +2,7 @@
 import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
 import { deckCover } from '../site/deck-card'
-import { monthDayFormats } from '../share/dates'
+import { noteDate } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
@@ -38,11 +38,11 @@ function slideHeading(row: ListNote, lang: Lang) {
   const { slide, look } = row
   const t = listText[lang]
   if (slide.kind === 'hidden') return <h2>{t.gone}</h2>
-  const author = (
+  const author = slide.author && (
     <span class="card-author">
-      {slide.author && look.kind === 'open' && (
+      {look.kind === 'open' && (
         <span class="card-author-face" aria-hidden="true">
-          {slide.author.slice(0, 1).toUpperCase()}
+          {[...slide.author][0].toUpperCase()}
           {look.author.kind === 'picture' && (
             <img data-cover="" src={look.author.url} alt="" loading="lazy" />
           )}
@@ -73,7 +73,7 @@ function slideHeading(row: ListNote, lang: Lang) {
   )
 }
 
-function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
+function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
   const t = listText[lang]
   const { slide, look } = row
   const memo = row.note || t.noMemo
@@ -84,7 +84,11 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
         <a
           class="note-image"
           href={notePath(slide, row.page)}
-          aria-label={row.page === null ? t.openCover : t.openPage}
+          aria-label={
+            row.page === null
+              ? t.openCover(slide.title)
+              : t.openPage(slide.title)
+          }
         >
           {deckCover(
             slide.title,
@@ -107,7 +111,7 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
         )}
         {query.arrange === 'slide' && slide.kind !== 'hidden' && (
           <time datetime={date.toISOString()}>
-            {monthDayFormats[lang].format(date)}
+            {noteDate(lang, date.getTime(), now)}
           </time>
         )}
         {query.arrange !== 'slide' && slide.kind !== 'readable' && (
@@ -138,7 +142,12 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery) {
   )
 }
 
-export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
+export function listBody(
+  rows: ListNote[],
+  query: ListQuery,
+  lang: Lang,
+  now: number,
+) {
   const t = listText[lang]
   const visible = filterNotes(rows, query)
   const arrangement = arrangeNotes(visible, query.arrange)
@@ -150,7 +159,7 @@ export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
     }),
   )
   const noteRows = (notes: ListNote[]) => (
-    <ul>{notes.map((row) => noteBody(row, lang, query))}</ul>
+    <ul>{notes.map((row) => noteBody(row, lang, query, now))}</ul>
   )
   return (
     <div class="notes-list">
@@ -220,7 +229,7 @@ export function listBody(rows: ListNote[], query: ListQuery, lang: Lang) {
                     {stickyText[lang].colors[notes[0].color]}
                   </>
                 ) : (
-                  monthDayFormats[lang].format(notes[0].createdAt * 1000)
+                  noteDate(lang, notes[0].createdAt * 1000, now)
                 )}
               </h2>
               {noteRows(notes)}

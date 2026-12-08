@@ -135,7 +135,7 @@ test('F48-AC9 F48-AC10 F48-AC11 F48-AC49 F48-AC53 F48-AC55: Given notes from two
   expect(html).toContain('private-first &lt;b&gt;memo&lt;/b&gt;\nsecond line')
   expect(html).toContain('href="/@live-author/live/3"')
   expect(html).toContain('href="/@live-author/live"')
-  expect(html).toContain('aria-label="そのページを開く"')
+  expect(html).toContain('aria-label="Current title のそのページを開く"')
   expect(html).toContain('aria-label="メモ・題名・作者で探す"')
   expect(html).toContain('aria-label="並び: スライドごと"')
   expect(html).toMatch(/class="note-chip note-green"[^>]+aria-current="true"/)
@@ -271,6 +271,7 @@ test('F48-AC10/AC15: Given only an external note, when opening the list in Engli
   expect(html).not.toContain('You have no notes yet.')
   expect(html).toContain('External memo')
   expect(html).toContain('External title')
+  expect(html).not.toContain('@external-author')
 })
 
 test('F48-AC28: Given an unavailable note without a memo, when listed, then its remove button names the empty memo', async () => {
@@ -351,12 +352,25 @@ test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headin
     expect(html).not.toContain('different &lt;b&gt;memo')
     expect(html).not.toContain('class="note-slide"')
     expect(html).not.toContain('<time')
+    expect(html).toContain('aria-label="Slide title のそのページを開く"')
     if (arrange === 'color')
       expect(html).toMatch(/<h2>.*?community-mark-green.*?緑<\/h2>/)
-    else expect(html).toContain('<h2>1月1日</h2>')
+    else expect(html).toContain('<h2>1970年1月1日</h2>')
     expect(html).toContain(
       '?arrange=' + arrange + '&amp;q=matching&amp;color=red',
     )
   }
   expect(await page('?q=計測')).toContain('「計測」を含む付箋はありません')
+})
+
+test('F48-AC28/57: Given an old deck note with an empty snapshot author, its time includes the year and its heading omits the handle', async () => {
+  await note('missing', 'anonymous')
+  await db
+    .update(stickyNotes)
+    .set({ author_handle: '' })
+    .where(eq(stickyNotes.id, 'anonymous'))
+  const html = await page()
+  expect(html).toContain('Snapshot title')
+  expect(html).not.toMatch(/class="card-author">@<\/span>/)
+  expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
 })
