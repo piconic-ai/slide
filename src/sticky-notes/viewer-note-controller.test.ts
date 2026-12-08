@@ -3,6 +3,9 @@ import {
   createBackdropPress,
   createNotePlacement,
   createStickyDialog,
+  focusUnlessMoved,
+  handOffToEndCard,
+  putPlacement,
   createViewerNoteSession,
 } from './viewer-note-controller'
 import { type loadCardMemo, writeCardMemo } from './end-card-client'
@@ -407,3 +410,56 @@ test('F48-AC43: Given a closing press, when a later click arrives without a pres
   press.click('outside')
   expect(close).toHaveBeenCalledOnce()
 })
+
+test('F48-AC43: Given a placement, when it is written and then cleared, then the dialog gets the four sides and loses the mark', () => {
+  const style = { setProperty: vi.fn() }
+  const box = { toggleAttribute: vi.fn(), style }
+  putPlacement(box, { left: 1, top: 2, right: 3, bottom: 4 })
+  expect(box.toggleAttribute).toHaveBeenLastCalledWith('data-placed', true)
+  expect(style.setProperty.mock.calls).toEqual([
+    ['--sticky-left', '1px'],
+    ['--sticky-right', '3px'],
+    ['--sticky-bottom', '4px'],
+    ['--sticky-top', '2px'],
+  ])
+  putPlacement(box, null)
+  expect(box.toggleAttribute).toHaveBeenLastCalledWith('data-placed', false)
+  expect(style.setProperty).toHaveBeenCalledTimes(4)
+})
+
+test.each([
+  [true, true, 1],
+  [false, false, 0],
+])(
+  'F48-AC43: Given the end card open %s, when the sticky button is pressed, then it takes over %s',
+  (open, taken, focused) => {
+    const memo = { focus: vi.fn() }
+    const viewer = {
+      hasAttribute: (name: string) => open && name === 'data-end-card-open',
+      querySelector: (selector: string) =>
+        selector === '.end-card textarea' ? memo : null,
+    }
+    expect(handOffToEndCard(viewer)).toBe(taken)
+    expect(memo.focus).toHaveBeenCalledTimes(focused)
+  },
+)
+
+test('F48-AC43: Given no viewer, when the sticky button is pressed, then the dialog opens itself', () => {
+  expect(handOffToEndCard(undefined)).toBe(false)
+})
+
+test.each([
+  ['outside the dialog', false, null, 1],
+  ['on the close button', true, 'sticky-close', 1],
+  ['on a color', true, 'color', 0],
+])(
+  'F48-AC4: Given focus %s when the memo loads, then the memo is focused %i times',
+  (_, inside, name, times) => {
+    const memo = { focus: vi.fn() }
+    const here = name
+      ? { classList: { contains: (value: string) => value === name } }
+      : null
+    focusUnlessMoved({ contains: () => inside }, here, memo)
+    expect(memo.focus).toHaveBeenCalledTimes(times)
+  },
+)

@@ -64,8 +64,8 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       className="end-card"
       role="dialog"
       aria-labelledby="end-card-name"
-      onPointerDown={(event: PointerEvent) => backdrop.down(event)}
-      onClick={(event: MouseEvent) => backdrop.click(event)}
+      onPointerDown={backdrop.down}
+      onClick={backdrop.click}
       tabindex={-1}
       hidden={!open()}
       ref={(element: HTMLElement) => {

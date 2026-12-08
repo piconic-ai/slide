@@ -19,6 +19,9 @@ import {
   createBackdropPress,
   createNotePlacement,
   createStickyDialog,
+  focusUnlessMoved,
+  handOffToEndCard,
+  putPlacement,
 } from '../src/sticky-notes/viewer-note-controller'
 import {
   loadCardMemo,
@@ -65,15 +68,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       dialog().querySelector('.sticky-page')!.getBoundingClientRect(),
     card: () => dialog().getBoundingClientRect(),
     view: () => ({ width: innerWidth, height: innerHeight }),
-    put(at) {
-      const box = dialog()
-      box.toggleAttribute('data-placed', Boolean(at))
-      if (!at) return
-      box.style.setProperty('--sticky-left', at.left + 'px')
-      box.style.setProperty('--sticky-right', at.right + 'px')
-      box.style.setProperty('--sticky-bottom', at.bottom + 'px')
-      box.style.setProperty('--sticky-top', at.top + 'px')
-    },
+    put: (at) => putPlacement(dialog(), at),
   })
   // A press on the backdrop reaches the dialog itself, outside its box.
   const backdrop = createBackdropPress(
@@ -81,14 +76,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     () => dialog().close(),
   )
   const controller = createStickyDialog<number>({
-    handOff() {
-      // The end card already holds the last page's note: move into it rather
-      // than open a second card over it.
-      const card = viewer()?.hasAttribute('data-end-card-open')
-      if (card)
-        viewer()?.querySelector<HTMLElement>('.end-card textarea')?.focus()
-      return Boolean(card)
-    },
+    handOff: () => handOffToEndCard(viewer()),
     page() {
       refresh()
       return page()
@@ -113,14 +101,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     focusTrigger: () => root?.querySelector('button')?.focus(),
     focusMemo: () => memo().focus(),
     focusMemoUnlessMoved: () =>
-      queueMicrotask(() => {
-        const here = document.activeElement
-        if (
-          !dialog().contains(here) ||
-          here?.classList.contains('sticky-close')
-        )
-          memo().focus()
-      }),
+      queueMicrotask(() =>
+        focusUnlessMoved(dialog(), document.activeElement, memo()),
+      ),
     saved: (current) =>
       root?.dispatchEvent(
         new CustomEvent('sticky-note-saved', {
@@ -186,8 +169,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
-        onPointerDown={(event: PointerEvent) => backdrop.down(event)}
-        onClick={(event: MouseEvent) => backdrop.click(event)}
+        onPointerDown={backdrop.down}
+        onClick={backdrop.click}
       >
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}

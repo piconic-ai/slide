@@ -227,3 +227,50 @@ export function createBackdropPress<Press>(
     },
   }
 }
+
+type Placement = { left: number; top: number; right: number; bottom: number }
+
+/** Writes a placement onto the dialog, or clears it to fall back to centring. */
+export function putPlacement(
+  box: {
+    toggleAttribute(name: string, force: boolean): void
+    style: { setProperty(name: string, value: string): void }
+  },
+  at: Placement | null,
+) {
+  box.toggleAttribute('data-placed', Boolean(at))
+  if (!at) return
+  for (const side of ['left', 'right', 'bottom', 'top'] as const)
+    box.style.setProperty('--sticky-' + side, at[side] + 'px')
+}
+
+/**
+ * The end card already holds the last page's note: move into its memo rather
+ * than open a second card over it. Returns whether the end card took over.
+ */
+export function handOffToEndCard(
+  viewer:
+    | {
+        hasAttribute(name: string): boolean
+        querySelector(selector: string): { focus(): void } | null
+      }
+    | null
+    | undefined,
+) {
+  if (!viewer?.hasAttribute('data-end-card-open')) return false
+  viewer.querySelector('.end-card textarea')?.focus()
+  return true
+}
+
+/**
+ * Focuses the memo once it can be written, unless the reader has already
+ * moved on from the close button to something else in the dialog.
+ */
+export function focusUnlessMoved<Here>(
+  dialog: { contains(node: Here | null): boolean },
+  here: (Here & { classList: { contains(name: string): boolean } }) | null,
+  memo: { focus(): void },
+) {
+  if (!dialog.contains(here) || here?.classList.contains('sticky-close'))
+    memo.focus()
+}
