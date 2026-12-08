@@ -1941,6 +1941,16 @@ export const pageStyle = html`<style>
   .note-image {
     flex: 0 0 208px;
   }
+  @media (forced-colors: active) {
+    .note-entry::after {
+      background: linear-gradient(
+        to bottom right,
+        CanvasText 0 calc(50% - 0.5px),
+        CanvasText calc(50% - 0.5px) calc(50% + 0.5px),
+        Canvas calc(50% + 0.5px) 100%
+      );
+    }
+  }
   /* The one note card, shared by the end card and the page note dialog so
      that both look and lay out the same. */
   .note-card {
@@ -2123,12 +2133,11 @@ export const pageStyle = html`<style>
     max-width: none;
     /* Two lines, so the colour row sits close under the memo. */
     min-height: 3.2em;
-    padding-right: 32px;
+    /* A margin, not padding, so a scrollbar also stays clear of the button. */
+    width: calc(100% - 40px);
+    padding-right: 0;
     background: none;
     font-family: inherit;
-  }
-  .list-note textarea:focus-visible {
-    caret-color: var(--foreground);
   }
   .list-note .note-card-row,
   .list-note .sticky-colors {
@@ -2175,6 +2184,13 @@ export const pageStyle = html`<style>
     .note-entry {
       flex-direction: column;
       align-items: stretch;
+    }
+    .note-details {
+      position: relative;
+    }
+    .list-note .note-close {
+      top: 0;
+      right: 0;
     }
     .note-image {
       flex: none;

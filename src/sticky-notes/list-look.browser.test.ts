@@ -117,6 +117,7 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     }))
       expect(size).toBeGreaterThanOrEqual(44)
     await close.click()
+    await expect.poll(() => memo.isVisible()).toBe(true)
     await page.setViewportSize({ width: 390, height: 800 })
     const contentWidth = await entry.evaluate(
       (el) =>
@@ -129,6 +130,11 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     expect((await memo.boundingBox())!.y).toBeGreaterThanOrEqual(
       preview.y + preview.height,
     )
+    // Editing on a phone: the close button sits with the text, not on the image.
+    await memo.click()
+    await expect.poll(() => textarea.isVisible()).toBe(true)
+    const phoneClose = (await close.boundingBox())!
+    expect(phoneClose.y).toBeGreaterThanOrEqual(preview.y + preview.height)
   } finally {
     await context.close()
   }
