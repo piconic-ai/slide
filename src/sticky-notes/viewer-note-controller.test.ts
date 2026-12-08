@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
+  createBackdropPress,
+  createNotePlacement,
   createStickyDialog,
   createViewerNoteSession,
 } from './viewer-note-controller'
@@ -350,4 +352,57 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed,
   expect(deps.isOpen()).toBe(false)
   expect(deps.load).not.toHaveBeenCalled()
   expect(deps.setMemo).not.toHaveBeenCalled()
+})
+
+test.each([
+  [true, true, true, { left: 370, top: 202 }],
+  [false, true, true, null],
+  [true, false, true, null],
+  [true, true, false, null],
+])(
+  'F48-AC43: Given open %s, wide %s and a slide %s, when placed, then the card goes to %j',
+  (open, wide, hasStage, at) => {
+    const put = vi.fn()
+    createNotePlacement({
+      isOpen: () => open,
+      wide: () => wide,
+      stage: () =>
+        hasStage ? { left: 100, top: 80, width: 960, height: 540 } : undefined,
+      card: () => ({ left: 0, top: 0, width: 420, height: 296 }),
+      view: () => ({ width: 1280, height: 800 }),
+      put,
+    })()
+    expect(put).toHaveBeenCalledWith(at)
+  },
+)
+
+test.each([
+  ['outside', 'outside', true],
+  ['inside', 'outside', false],
+  ['outside', 'inside', false],
+  ['inside', 'inside', false],
+] as const)(
+  'F48-AC43: Given a press that starts %s and ends %s the card, when released, then closed is %s',
+  (start, end, closed) => {
+    const close = vi.fn()
+    const press = createBackdropPress(
+      (where: 'inside' | 'outside') => where === 'outside',
+      close,
+    )
+    press.down(start)
+    press.click(end)
+    expect(close).toHaveBeenCalledTimes(closed ? 1 : 0)
+  },
+)
+
+test('F48-AC43: Given a closing press, when a later click arrives without a press, then it does not close again', () => {
+  const close = vi.fn()
+  const press = createBackdropPress(
+    (where: string) => where === 'outside',
+    close,
+  )
+  press.down('outside')
+  press.click('outside')
+  press.click('outside')
+  expect(close).toHaveBeenCalledOnce()
 })

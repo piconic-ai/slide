@@ -9,14 +9,17 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
-  centerOver,
   pressedOutside,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 
-import { createStickyDialog } from '../src/sticky-notes/viewer-note-controller'
+import {
+  createBackdropPress,
+  createNotePlacement,
+  createStickyDialog,
+} from '../src/sticky-notes/viewer-note-controller'
 import {
   loadCardMemo,
   writeCardMemo,
@@ -52,40 +55,31 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   // in the window, as the end card fills the screen there.
   const wide = () =>
     !matchMedia('(max-width: 760px), (max-height: 540px)').matches
-  function place() {
-    const box = dialog()
-    const stage = viewer()?.querySelector('.stage')
-    if (!box.open || !stage || !wide()) {
-      box.removeAttribute('data-placed')
-      return
-    }
-    const at = centerOver(
-      stage.getBoundingClientRect(),
-      box.getBoundingClientRect(),
-      {
-        width: innerWidth,
-        height: innerHeight,
-      },
-    )
-    box.style.setProperty('--sticky-left', at.left + 'px')
-    box.style.setProperty('--sticky-top', at.top + 'px')
-    box.setAttribute('data-placed', '')
-  }
+  const place = createNotePlacement({
+    isOpen: () => dialog().open,
+    wide,
+    stage: () => viewer()?.querySelector('.stage')?.getBoundingClientRect(),
+    card: () => dialog().getBoundingClientRect(),
+    view: () => ({ width: innerWidth, height: innerHeight }),
+    put(at) {
+      const box = dialog()
+      box.toggleAttribute('data-placed', Boolean(at))
+      if (!at) return
+      box.style.setProperty('--sticky-left', at.left + 'px')
+      box.style.setProperty('--sticky-top', at.top + 'px')
+    },
+  })
   // A press on the backdrop reaches the dialog itself, outside its box.
-  const onBackdrop = (event: MouseEvent) =>
-    event.target === dialog() &&
-    pressedOutside(
-      dialog().getBoundingClientRect(),
-      event.clientX,
-      event.clientY,
-    )
-  let downOnBackdrop = false
-  function pressed(event: MouseEvent) {
-    // A drag that starts inside the card, such as selecting the memo, and
-    // ends on the backdrop leaves the card open.
-    if (downOnBackdrop && onBackdrop(event)) dialog().close()
-    downOnBackdrop = false
-  }
+  const backdrop = createBackdropPress(
+    (event: MouseEvent) =>
+      event.target === dialog() &&
+      pressedOutside(
+        dialog().getBoundingClientRect(),
+        event.clientX,
+        event.clientY,
+      ),
+    () => dialog().close(),
+  )
   const controller = createStickyDialog<number>({
     handOff() {
       // The end card already holds the last page's note: move into it rather
@@ -192,10 +186,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
-        onPointerDown={(event: PointerEvent) => {
-          downOnBackdrop = onBackdrop(event)
-        }}
-        onClick={pressed}
+        onPointerDown={(event: PointerEvent) => backdrop.down(event)}
+        onClick={(event: MouseEvent) => backdrop.click(event)}
       >
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}

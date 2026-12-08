@@ -1,5 +1,6 @@
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
+import { centerOver } from './viewer-note'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
@@ -173,6 +174,48 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     flush: () => session?.flush(),
     cancel: () => {
       version++
+    },
+  }
+}
+
+interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Places the open note over the middle of the slide on a wide screen. */
+export function createNotePlacement(deps: {
+  isOpen(): boolean
+  wide(): boolean
+  stage(): Rect | undefined
+  card(): Rect
+  view(): { width: number; height: number }
+  put(at: { left: number; top: number } | null): void
+}) {
+  return function place() {
+    const stage = deps.isOpen() && deps.wide() ? deps.stage() : undefined
+    deps.put(stage ? centerOver(stage, deps.card(), deps.view()) : null)
+  }
+}
+
+/**
+ * Closes the note only for a press that both starts and ends on the backdrop:
+ * a drag out of the card, such as selecting the memo, leaves it open.
+ */
+export function createBackdropPress<Press>(
+  onBackdrop: (press: Press) => boolean,
+  close: () => void,
+) {
+  let startedOutside = false
+  return {
+    down(press: Press) {
+      startedOutside = onBackdrop(press)
+    },
+    click(press: Press) {
+      if (startedOutside && onBackdrop(press)) close()
+      startedOutside = false
     },
   }
 }

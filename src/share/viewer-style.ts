@@ -357,6 +357,26 @@ export const viewerStyle = html`<style>
     left: var(--sticky-left);
     top: var(--sticky-top);
   }
+  /* There, like the end card, only the slide's frame darkens and blurs; the
+     rest of the page stays as it is behind a clear backdrop. */
+  .sticky-dialog[data-placed]::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .viewer:has(.sticky-dialog[data-placed][open]) .stage {
+    position: relative;
+    overflow: clip;
+  }
+  .viewer:has(.sticky-dialog[data-placed][open]) .stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--primary) 55%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
   .sticky-dialog,
   .viewer-sticky-notes .sticky-paper {
     border: 1px solid var(--border);
