@@ -440,6 +440,19 @@ test.each([1280, 390])(
       const end = dialog(page)
       await end.locator('textarea:not([disabled])').fill('same ' + width)
       await end.locator('[role=status]', { hasText: /\S/ }).waitFor()
+      await end.evaluate((el) => {
+        el.style.color = 'rgb(1, 2, 3)'
+        el.style.setProperty('--primary-foreground', 'rgb(4, 5, 6)')
+      })
+      expect(
+        await end
+          .locator('.end-close')
+          .evaluate((el) => getComputedStyle(el).color),
+      ).toBe('rgb(4, 5, 6)')
+      await end.evaluate((el) => {
+        el.style.removeProperty('color')
+        el.style.removeProperty('--primary-foreground')
+      })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
       await end.locator('.end-close').click()
       await report(page, 1, 2)

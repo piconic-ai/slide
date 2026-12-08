@@ -14,7 +14,7 @@ export function createViewerNoteSession<Timer>(
       action: Parameters<typeof writeCardMemo>[1],
     ): ReturnType<typeof writeCardMemo>
     feedback(value: Feedback): void
-    saved(): void
+    saved?(): void
     login(): void
   },
   existing: SavedMemo | null = null,
@@ -47,7 +47,7 @@ export function createViewerNoteSession<Timer>(
       kind: 'saved',
       value: { ...sent, id: result.id },
     })
-    deps.saved()
+    deps.saved?.()
     if (next.action.kind === 'none') deps.feedback('savedShort')
     return next
   }

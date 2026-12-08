@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
+import { homePagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import { currentOwner } from '../auth/owner-middleware'
 import { formOnly } from '../site/form-only-middleware'
@@ -21,18 +22,20 @@ noteListRoutes.get('/', async (c) => {
   const owner = await currentOwner(c)
   if (!owner) return login(c)
   const lang = langOf(c)
+  const contentBase = contentBaseOf(c.env)
   const rows = await listStickyNotesOfUser(
     c.env.DB,
     owner.userId,
     c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
-    contentBaseOf(c.env),
+    contentBase,
   )
   return privatePage(
     c,
     listText[lang].title,
-    listBody(rows, parseListQuery(c.req.query()), lang),
+    listBody(rows, parseListQuery(c.req.query()), lang, Date.now()),
     200,
-    'narrow',
+    'wide',
+    homePagePolicy(contentBase),
   )
 })
 noteListRoutes.post('/:id/remove', formOnly, csrf(), async (c) => {

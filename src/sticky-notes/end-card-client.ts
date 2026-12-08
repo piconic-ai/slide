@@ -9,6 +9,7 @@ export async function writeCardMemo(
   action: Write,
   fetchImpl: typeof fetch = fetch,
   externalKey?: string,
+  options?: Pick<RequestInit, 'keepalive'>,
 ) {
   const creating = action.kind === 'create'
   try {
@@ -17,6 +18,7 @@ export async function writeCardMemo(
         ? endpoint
         : '/api/sticky-notes/' + encodeURIComponent(action.id),
       {
+        ...options,
         method: creating ? 'POST' : 'PATCH',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },

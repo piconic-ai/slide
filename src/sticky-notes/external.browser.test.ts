@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { chromium, firefox, webkit, type Browser } from 'playwright'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { addExternalTalk } from '../communities/external-talk-store'
@@ -32,7 +39,7 @@ beforeAll(async () => {
     meetingUrl: 'https://events.openwebconf.org/day',
     url: 'https://slides.example.org/talk',
     title: 'Organizer title',
-    presenter: 'Guest speaker',
+    presenter: '🦊 Guest speaker',
     playerUrl: null,
   })
   browser = await openTestBrowser(
@@ -45,8 +52,41 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC14/15: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
+// A link pressed while BarefootJS attaches its handlers can be replaced under
+// the pointer. Press once and give the navigation time to finish: pressing
+// again at once would cancel the one in flight on a slow runner.
+async function follow(page: Page, link: Locator, url: string) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await link.click({ timeout: 5_000 }).catch(() => {})
+    const arrived = await page
+      .waitForURL(url, { timeout: 8_000 })
+      .then(() => true)
+      .catch(() => false)
+    if (arrived) return
+  }
+  expect(page.url(), `Following ${link}`).toBe(url)
+}
+
+// Server-rendered buttons can receive input before BarefootJS attaches handlers.
+async function openControl(trigger: Locator, opened: Locator, key?: string) {
+  expect(await opened.isVisible()).toBe(false)
+  await expect
+    .poll(
+      async () => {
+        if (!(await opened.isVisible())) {
+          if (key) await trigger.press(key)
+          else await trigger.click()
+        }
+        return opened.isVisible()
+      },
+      { timeout: 10_000, message: `Opening ${opened} with ${trigger}` },
+    )
+    .toBe(true)
+}
+
+test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
+  page.setDefaultTimeout(10_000)
   try {
     await page.route('**/*', async (route) => {
       const req = route.request()
@@ -73,7 +113,10 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     const width = Number(process.env.WIDTH ?? 1280)
     await page.setViewportSize({ width, height: 800 })
     await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
-    await page.locator('.sticky-trigger').click()
+    await openControl(
+      page.locator('.sticky-trigger'),
+      page.locator('dialog[open]'),
+    )
     // The memo stays disabled until the reader's existing note has loaded.
     await page.locator('dialog[open] textarea:not([disabled])').waitFor()
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
@@ -117,17 +160,185 @@ test('F48-AC14/15: Given a signed-in reader on an external slide, when they stic
     const link = page.locator('a[href^="/view/"]').first()
     expect(await link.count()).toBe(1)
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+    for (const phoneWidth of [320, 375]) {
+      await page.setViewportSize({ width: phoneWidth, height: 800 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(phoneWidth)
+    }
+    expect(
+      await page.locator('.note-slide .card-author-face').textContent(),
+    ).toBe('🦊')
+    const sort = page.getByRole('button', { name: '並び: スライドごと' })
+    const selected = page.getByRole('menuitemradio', { checked: true })
+    await openControl(sort, selected, 'ArrowDown')
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-checked') === 'true',
+    )
+    expect(await selected.textContent()).toContain('スライドごと')
+    await selected.press('Escape')
+    expect(await sort.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await sort.press('Space')
+    await selected.press('Tab')
+    expect(await page.getByRole('menu').count()).toBe(0)
+    await sort.press('Enter')
+    await selected.press('End')
+    expect(await page.locator(':focus').textContent()).toContain('色ごと')
+    await page.keyboard.press('Home')
+    expect(await selected.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await page.getByRole('heading', { level: 1 }).click()
+    expect(await page.getByRole('menu').count()).toBe(0)
+    expect(await sort.evaluate((el) => el === document.activeElement)).toBe(
+      false,
+    )
+    await sort.press('Enter')
+    await selected.press('ArrowDown')
+    await page.keyboard.press('Space')
+    await page.waitForURL('**/my/sticky-notes?arrange=newest')
+    await page.getByRole('link', { name: '緑', exact: true }).click()
+    // The search below must start on the filtered page, not the one being left.
+    await page.waitForURL('**/my/sticky-notes?arrange=newest&color=green')
+    const field = page.getByRole('searchbox')
+    await openControl(
+      page.getByRole('button', { name: 'メモ・題名・作者で探す' }),
+      field,
+    )
+    expect(
+      await page.getByRole('heading', { level: 1, name: '付箋' }).count(),
+    ).toBe(1)
+    // Handlers attached late can reset the search state: open again if so.
+    await expect
+      .poll(
+        async () => {
+          try {
+            if (!(await field.isVisible()))
+              await page
+                .getByRole('button', { name: 'メモ・題名・作者で探す' })
+                .click({ timeout: 2_000 })
+            await field.fill('unmatched', { timeout: 2_000 })
+            return true
+          } catch {
+            return false
+          }
+        },
+        { timeout: 10_000, message: 'Typing into the search field' },
+      )
+      .toBe(true)
+    expect(
+      await page.getByText('Ask about the demo', { exact: true }).isVisible(),
+    ).toBe(true)
+    await field.press('Enter')
+    await page
+      .getByText('「unmatched」を含む付箋はありません。', { exact: false })
+      .waitFor()
+    await page.reload()
+    expect(await field.inputValue()).toBe('unmatched')
+    await follow(
+      page,
+      page.getByRole('link', { name: '検索を閉じる' }),
+      TEST_ORIGIN + '/my/sticky-notes?arrange=newest&color=green',
+    )
+    const listUrl = page.url()
+    const row = page.locator('.note-entry')
+    const edit = row.getByRole('button', { name: /メモを編集/ })
+    const memo = row.getByRole('textbox', { name: 'メモ' })
+    await openControl(edit, memo, 'Enter')
+    await page.waitForFunction(
+      () => document.activeElement?.tagName === 'TEXTAREA',
+    )
+    expect(await memo.inputValue()).toBe('Ask about the demo')
+    expect(page.url()).toBe(listUrl)
+    for (const phoneWidth of [320, 375]) {
+      await page.setViewportSize({ width: phoneWidth, height: 800 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(phoneWidth)
+    }
+    const patch = () =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().includes('/api/sticky-notes/'),
+      )
+    for (const event of ['visibilitychange', 'pagehide'] as const) {
+      const textPatch = patch()
+      const draft = event === 'pagehide' ? 'Revised demo memo' : 'Hidden draft'
+      const keepalive = await memo.evaluate(
+        (el, { event, draft }) => {
+          const textarea = el as HTMLTextAreaElement
+          textarea.value = draft
+          textarea.dispatchEvent(new Event('input', { bubbles: true }))
+          const fetch = window.fetch
+          let sent = false
+          window.fetch = (input, init) => {
+            sent = init?.method === 'PATCH' && init.keepalive === true
+            return fetch(input, init)
+          }
+          try {
+            if (event === 'pagehide') window.dispatchEvent(new Event(event))
+            else {
+              Object.defineProperty(document, 'visibilityState', {
+                configurable: true,
+                value: 'hidden',
+              })
+              document.dispatchEvent(new Event(event))
+            }
+            return sent
+          } finally {
+            Reflect.deleteProperty(document, 'visibilityState')
+            window.fetch = fetch
+          }
+        },
+        { event, draft },
+      )
+      expect(keepalive).toBe(true)
+      expect((await textPatch).ok()).toBe(true)
+      await row.locator('[role=status]', { hasText: /\S/ }).waitFor()
+    }
+    const colorPatch = patch()
+    await row.getByRole('radio', { name: '赤' }).check()
+    const colorResponse = await colorPatch
+    expect(colorResponse.ok()).toBe(true)
+    expect(colorResponse.request().postDataJSON()).toEqual({ color: 'red' })
+    await row.getByRole('radio', { name: '赤' }).press('Escape')
+    await edit.waitFor()
+    expect(await edit.textContent()).toContain('Revised demo memo')
+    await edit.click()
+    expect(await row.getByRole('status').textContent()).toBe('')
+    await memo.press('Escape')
+    expect(await row.getAttribute('class')).toContain('note-red')
+    // Wait for the navigation, or the reload below can cancel it.
+    await follow(
+      page,
+      page.getByRole('link', { name: 'すべて', exact: true }),
+      TEST_ORIGIN + '/my/sticky-notes?arrange=newest',
+    )
+    await page.reload()
+    await openControl(edit, memo)
+    expect(await memo.inputValue()).toBe('Revised demo memo')
+    expect(await row.getByRole('radio', { name: '赤' }).isChecked()).toBe(true)
+    await row.getByRole('button', { name: '閉じる' }).click()
+    await edit.waitFor()
+    const revisedList = page
+      .locator('details')
+      .filter({ hasText: 'Revised demo memo' })
+    await page.locator('.note-image').click()
+    await page.waitForURL('**/view/slides.example.org/talk')
     // Peel it off from the slide.
-    await page.goBack()
-    await list.locator('summary').click()
+    await revisedList.locator('summary').waitFor()
+    await revisedList.locator('summary').click()
     await page
       .getByRole('button', { name: /はがす/ })
       .first()
       .click()
     await page.waitForFunction(
-      () => !document.body.innerText.includes('Ask about the demo'),
+      () => !document.body.innerText.includes('Revised demo memo'),
     )
   } finally {
     await page.close()
   }
-})
+}, 90_000)

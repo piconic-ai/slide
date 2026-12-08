@@ -123,7 +123,7 @@ test('F48-AC8 F48-AC54: Given two readers, when listing one reader’s notes, th
     ),
   )
 })
-test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
+test('F48-AC9 F48-AC10 F48-AC11 F48-AC49 F48-AC53 F48-AC55: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
   await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
   await note('live', 'private-first')
   await note('live', 'private-red', OWNER_ID, 'red', 4)
@@ -134,9 +134,13 @@ test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or f
   const html = await page('?color=green')
   expect(html).toContain('private-first &lt;b&gt;memo&lt;/b&gt;\nsecond line')
   expect(html).toContain('href="/@live-author/live/3"')
-  expect(html).toContain('3 ページ · 緑')
-  expect(html).toContain('>1 枚<')
-  expect(await page('?color=navy')).toContain('>0 枚<')
+  expect(html).toContain('href="/@live-author/live"')
+  expect(html).toContain('aria-label="Current title のそのページを開く"')
+  expect(html).toContain('aria-label="メモ・題名・作者で探す"')
+  expect(html).toContain('aria-label="並び: スライドごと"')
+  expect(html).toMatch(/class="note-chip note-green"[^>]+aria-current="true"/)
+  expect(html).not.toMatch(/>\d+ (枚|ページ)/)
+  expect(await page('?color=navy')).toContain('この色の付箋はありません')
   expect(html).not.toContain('private-red')
   expect(html).not.toContain('other-reader')
   expect(html).not.toContain('/remove')
@@ -180,6 +184,10 @@ test('F48-AC28 F48-AC29 F48-AC30: Given a private deck, when hidden then republi
   expect(hidden).toContain('読めなくなりました')
   expect(hidden).toContain('surviving')
   expect(hidden).toContain('/remove')
+  const filtered = await page('?arrange=color&q=surviving&color=green')
+  expect(filtered).toContain(
+    '/surviving/remove?arrange=color&amp;q=surviving&amp;color=green',
+  )
   await db
     .update(decks)
     .set({
@@ -259,10 +267,11 @@ test('F48-AC10/AC15: Given only an external note, when opening the list in Engli
     updated_at: 1,
   })
   const html = await page('?lang=en')
-  expect(html).toContain('<h1>Notes</h1>')
+  expect(html).toMatch(/<h1[^>]*>.*?Notes.*?<\/h1>/)
   expect(html).not.toContain('You have no notes yet.')
   expect(html).toContain('External memo')
   expect(html).toContain('External title')
+  expect(html).not.toContain('@external-author')
 })
 
 test('F48-AC28: Given an unavailable note without a memo, when listed, then its remove button names the empty memo', async () => {
@@ -331,4 +340,40 @@ test('F48-AC9: Given a signed-out reader on Notes, when they follow the sign-in 
     TEST_ORIGIN,
   ).searchParams.get('to')
   expect(landingOf(to ?? undefined)).toBe(NOTES_PATH)
+})
+
+test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headings and links preserve the selected query', async () => {
+  await seedPublic(env.DB, 'arranged', 1, 'Slide title', INVITED_ID)
+  await note('arranged', 'matching')
+  await note('arranged', 'different', OWNER_ID, 'green', 4)
+  for (const arrange of ['newest', 'oldest', 'color']) {
+    const html = await page('?arrange=' + arrange + '&q=matching&color=green')
+    expect(html).toContain('matching &lt;b&gt;memo')
+    expect(html).not.toContain('different &lt;b&gt;memo')
+    expect(html).not.toContain('class="note-slide"')
+    expect(html).toContain('aria-label="Slide title のそのページを開く"')
+    if (arrange === 'color') {
+      expect(html).toMatch(/<h2>.*?community-mark-green.*?緑<\/h2>/)
+      expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
+    } else {
+      expect(html).toContain('<h2>1970年1月1日</h2>')
+      expect(html).not.toContain('<time')
+    }
+    expect(html).toContain(
+      '?arrange=' + arrange + '&amp;q=matching&amp;color=red',
+    )
+  }
+  expect(await page('?q=計測')).toContain('「計測」を含む付箋はありません')
+})
+
+test('F48-AC28/57: Given an old deck note with an empty snapshot author, its time includes the year and its heading omits the handle', async () => {
+  await note('missing', 'anonymous')
+  await db
+    .update(stickyNotes)
+    .set({ author_handle: '' })
+    .where(eq(stickyNotes.id, 'anonymous'))
+  const html = await page()
+  expect(html).toContain('Snapshot title')
+  expect(html).not.toMatch(/class="card-author">@<\/span>/)
+  expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
 })

@@ -26,3 +26,29 @@ export const dayTimeFormats: Readonly<Record<Lang, Intl.DateTimeFormat>> = {
     timeStyle: 'short',
   }),
 }
+
+const monthDayFormats: Readonly<Record<Lang, Intl.DateTimeFormat>> = {
+  ja: new Intl.DateTimeFormat('ja-JP', {
+    timeZone,
+    month: 'long',
+    day: 'numeric',
+  }),
+  en: new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+  }),
+}
+
+const tokyoYear = new Intl.DateTimeFormat('en-US', {
+  timeZone,
+  year: 'numeric',
+})
+
+export function noteDate(lang: Lang, date: number, now: number) {
+  const formats =
+    tokyoYear.format(date) === tokyoYear.format(now)
+      ? monthDayFormats
+      : dayFormats
+  return formats[lang].format(date)
+}
