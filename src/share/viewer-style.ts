@@ -368,9 +368,6 @@ export const viewerStyle = html`<style>
     color: var(--muted-foreground);
     font-size: 13px;
   }
-  .sticky-dialog-row span:empty {
-    display: none;
-  }
   .sticky-close {
     width: 44px;
     height: 44px;
@@ -392,8 +389,14 @@ export const viewerStyle = html`<style>
       aspect-ratio: auto;
     }
   }
+  /* Darker rules show focus without boxing the ruled paper in. */
   .sticky-dialog.sticky-paper textarea:focus {
     outline: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 26px,
+      var(--muted-foreground) 26px 28px
+    );
   }
   .viewer-sticky-notes .sticky-paper:not([hidden]) {
     display: grid;

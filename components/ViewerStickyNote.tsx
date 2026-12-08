@@ -31,7 +31,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [page, setPage] = createSignal<number | null>(null)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
-  let session: ReturnType<typeof createViewerNoteSession> | undefined
+  let session: ReturnType<typeof createViewerNoteSession<number>> | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
   const memo = () => dialog().querySelector('textarea')!
@@ -47,13 +47,18 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     if (dialog().open) return
     refresh()
     const current = page()
-    const active = createViewerNoteSession(current, {
+    const active = createViewerNoteSession<number>(current, {
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
       write: (action) =>
         writeCardMemo(props.endpoint, action, fetch, props.externalKey),
       feedback(value) {
         if (session !== active) return
         setSaved(value === 'savedShort')
         setMessage(value && value !== 'savedShort' ? t[value] : '')
+        // A save that fails after closing brings the memo back with the error.
+        if (value && value !== 'savedShort' && !dialog().open)
+          dialog().showModal()
       },
       saved: () =>
         root?.dispatchEvent(
@@ -81,7 +86,12 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     session?.edit({ note: memo().value, color })
   }
   function closed() {
+    root?.querySelector('button')?.focus()
     if (!dialog().open) void session?.flush()
+  }
+  function keyDown(event: KeyboardEvent) {
+    // Escape while composing cancels the conversion, not the note.
+    if (event.key === 'Escape' && event.isComposing) event.preventDefault()
   }
   onMount(() => {
     dialog().addEventListener('close', closed)
@@ -121,6 +131,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         className="sticky-dialog sticky-paper"
         data-color={selectedColor()}
         aria-labelledby="sticky-title"
+        onKeyDown={keyDown}
       >
         <span id="sticky-title" className="visually-hidden">
           {t.title(page())}

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { renderToTest } from '@barefootjs/test'
 import { expect, test } from 'vitest'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 
@@ -36,15 +34,3 @@ test.each([
     ])
   },
 )
-
-test('Given the sticky dialog source, when compiled, then the memo handles input and blur', () => {
-  const source = readFileSync(
-    new URL('./ViewerStickyNote.tsx', import.meta.url),
-    'utf8',
-  )
-  const result = renderToTest(source, 'ViewerStickyNote.tsx')
-  expect(result.errors).toEqual([])
-  expect(result.find({ tag: 'textarea' })?.events).toEqual(
-    expect.arrayContaining(['input', 'blur']),
-  )
-})

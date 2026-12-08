@@ -3,9 +3,11 @@ import type { writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
 
-export function createViewerNoteSession(
+export function createViewerNoteSession<Timer>(
   page: number | null,
   deps: {
+    schedule(callback: () => void, delay: number): Timer
+    cancel(timer: Timer | undefined): void
     write(
       action: Parameters<typeof writeCardMemo>[1],
     ): ReturnType<typeof writeCardMemo>
@@ -15,9 +17,9 @@ export function createViewerNoteSession(
   },
 ) {
   let state = freshCard(page)
-  let timer: ReturnType<typeof setTimeout>
+  let timer: Timer | undefined
   async function flush() {
-    clearTimeout(timer)
+    deps.cancel(timer)
     let step = cardSaveEvent(state, { kind: 'flush' })
     while (true) {
       state = step.state
@@ -45,8 +47,8 @@ export function createViewerNoteSession(
   function edit(draft: Memo) {
     state = cardSaveEvent(state, { kind: 'edit', draft }).state
     deps.feedback('')
-    clearTimeout(timer)
-    timer = setTimeout(() => void flush(), 700)
+    deps.cancel(timer)
+    timer = deps.schedule(() => void flush(), 700)
   }
   return { edit, flush }
 }
