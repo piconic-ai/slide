@@ -92,7 +92,9 @@ test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn,
   await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')
-  expect((await post(variant)).status).toBe(201)
+  const created = await post(variant)
+  expect(created.status).toBe(201)
+  const { note: original } = await created.json<{ note: { id: string } }>()
   const lookup = await getNotes(source, '')
   expect(lookup.status).toBe(401)
   expect(lookup.headers.get('Cache-Control')).toBe('private, no-store')
@@ -111,19 +113,28 @@ test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn,
   })
   expect((await request(view, reader)).headers.get('Location')).toBe(author)
   await controls(author)
-  expect((await post(source)).status).toBe(201)
+  const updated = await post(source, {
+    note: 'revised reader memo',
+    color: 'green',
+  })
+  expect(updated.status).toBe(200)
   for (const key of [source, variant]) {
     const response = await getNotes(key)
     expect(response.status).toBe(200)
     const { notes } = await response.json<{ notes: object[] }>()
-    expect(notes).toHaveLength(2)
+    expect(notes).toHaveLength(1)
     for (const note of notes) {
-      expect(note).toMatchObject({ kind: 'external', note: 'reader memo' })
+      expect(note).toMatchObject({
+        id: original.id,
+        kind: 'external',
+        note: 'revised reader memo',
+        color: 'green',
+      })
       expect(note).not.toHaveProperty('page')
     }
   }
   const rows = await db.select().from(stickyNotes)
-  expect(rows.map((row) => row.external_url)).toEqual([source, source])
+  expect(rows.map((row) => row.external_url)).toEqual([source])
   const list = async () => (await request('/my/sticky-notes', reader)).text()
   const claimedList = await list()
   expect(claimedList).toContain('href="' + author + '"')
@@ -138,7 +149,7 @@ test('F48-AC14 F48-AC15 F48-AC28 Given a listed source, when claimed, withdrawn,
   expect(withheld).not.toContain('Author title')
   expect(withheld).not.toContain('Organizer title')
   expect(withheld).toContain('reader memo')
-  expect(await db.select().from(stickyNotes)).toHaveLength(2)
+  expect(await db.select().from(stickyNotes)).toHaveLength(1)
   // The takedown is lifted, so releasing the registration only makes it gone.
   await db
     .update(decks)

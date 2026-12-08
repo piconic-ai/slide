@@ -93,3 +93,7 @@ export function editBody(original: ViewerNote, memo: unknown, color: unknown) {
     },
   }
 }
+
+export function noteOnPage(notes: ViewerNote[], page: number | null) {
+  return notes.find((note) => note.page === page) ?? null
+}

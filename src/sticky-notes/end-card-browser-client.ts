@@ -3,7 +3,7 @@ import {
   createEndCardController,
   type EndCardView,
 } from './end-card-controller'
-import { writeCardMemo } from './end-card-client'
+import { loadCardMemo, writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
 
 export function bindEndCard(
@@ -20,6 +20,7 @@ export function bindEndCard(
     url: props.url,
     endpoint: props.endpoint,
     write: writeCardMemo,
+    load: loadCardMemo,
     schedule: (callback, delay) => window.setTimeout(callback, delay),
     cancel: (timer) => window.clearTimeout(timer),
     href: () => location.href,
@@ -35,8 +36,8 @@ export function bindEndCard(
         new CustomEvent('sticky-note-saved', { bubbles: true }),
       ),
     markOpen: (value) => viewer?.toggleAttribute('data-end-card-open', value),
-    resetMemo: () => {
-      memo().value = ''
+    setMemo: (value) => {
+      memo().value = value
     },
     captureFocus: () => {
       const previous = document.activeElement

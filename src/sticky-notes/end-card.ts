@@ -21,11 +21,14 @@ export type CardSave = {
   busy: boolean
 }
 
-export function freshCard(page: number | null): CardSave {
+export function freshCard(
+  page: number | null,
+  existing: SavedMemo | null = null,
+): CardSave {
   return {
     page,
-    draft: { note: '', color: 'yellow' },
-    saved: null,
+    draft: { note: existing?.note ?? '', color: existing?.color ?? 'yellow' },
+    saved: existing,
     deleted: false,
     busy: false,
   }

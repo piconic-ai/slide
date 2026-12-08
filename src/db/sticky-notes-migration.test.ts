@@ -126,3 +126,30 @@ test.each([
 test('F48-AC8: Given a second note with the same id, When it is inserted, Then the primary key refuses it', async () => {
   await expect(insert(deckNote)).rejects.toThrow()
 })
+
+test('F48-AC4: Given duplicate notes before 0088, when migrated, then each page and external URL keeps its newest note with ties broken by ID', async () => {
+  await db.delete(stickyNotes)
+  for (const [prefix, row] of [
+    ['page', deckNote],
+    ['unknown', { ...deckNote, page: null }],
+    ['external', externalNote],
+  ] as const) {
+    for (const [suffix, updated_at] of [
+      ['z', 10],
+      ['a', 20],
+      ['b', 20],
+    ] as const) {
+      await insert({ ...row, id: prefix + suffix, updated_at })
+    }
+  }
+  await applyMigrations(database, {
+    after: STICKY,
+    until: '0088_sticky_notes_one_per_page.sql',
+  })
+  expect(
+    await db
+      .select({ id: stickyNotes.id })
+      .from(stickyNotes)
+      .orderBy(stickyNotes.id),
+  ).toEqual([{ id: 'externalb' }, { id: 'pageb' }, { id: 'unknownb' }])
+})

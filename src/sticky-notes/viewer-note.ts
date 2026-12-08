@@ -22,3 +22,7 @@ export function createMemoBody(
 ) {
   return key ? { key, note: body.note, color: body.color } : body
 }
+
+export function viewerNotesUrl(endpoint: string, key?: string) {
+  return key ? endpoint + '?key=' + encodeURIComponent(key) : endpoint
+}

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import {
+  noteOnPage,
   editBody,
   pageMarks,
   readViewerNotes,
@@ -80,4 +81,12 @@ test('F48-AC14 Given external notes, when read for the viewer, then they have no
   expect(() =>
     readViewerNotes({ notes: [{ ...base, kind: 'deck' }] }, true),
   ).toThrow()
+})
+
+test('Given notes on known and unknown pages, when opening a page, then only its own note is selected', () => {
+  const unknown = { ...base, page: null }
+  const notes = [base, unknown]
+  expect(noteOnPage(notes, null)).toBe(unknown)
+  expect(noteOnPage(notes, 2)).toBe(base)
+  expect(noteOnPage(notes, 1)).toBeNull()
 })

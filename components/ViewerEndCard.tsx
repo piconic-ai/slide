@@ -25,6 +25,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const notes = stickyText[props.lang]
   const share = viewerShareText[props.lang]
   const post = postPrefixes(props.title)
+  const [ready, setReady] = createSignal(false)
   const [open, setOpen] = createSignal(false)
   const [color, setColor] = createSignal<StickyColor>('yellow')
   const [url, setUrl] = createSignal(props.url)
@@ -39,6 +40,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     {
       open,
       setOpen,
+      setReady,
       setColor,
       setUrl,
       setSlide,
@@ -123,6 +125,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           aria-label={t.memo}
           placeholder={t.memo}
           readonly={!props.endpoint}
+          disabled={Boolean(props.endpoint) && !ready()}
           onClick={(event: Event) => card.requireLogin(event)}
           onKeyDown={(event: KeyboardEvent) => card.memoKey(event)}
           onInput={(event: Event) => card.input(event, color())}
@@ -140,6 +143,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
             >
               <input
                 type="radio"
+                disabled={Boolean(props.endpoint) && !ready()}
                 name="end-color"
                 value={choice}
                 aria-label={notes.colors[choice]}

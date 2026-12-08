@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { createEndCardController } from './end-card-controller'
-import type { writeCardMemo } from './end-card-client'
+import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
 function fixture(
   options: { signedOut?: boolean; returning?: boolean; page?: 1 | 2 } = {},
@@ -48,7 +48,11 @@ function fixture(
     promptLogin: vi.fn(),
     notifySaved: vi.fn(),
     markOpen: vi.fn(),
-    resetMemo: vi.fn(),
+    setMemo: vi.fn(),
+    setReady: vi.fn(),
+    load: vi
+      .fn<typeof loadCardMemo>()
+      .mockResolvedValue({ kind: 'loaded', note: null }),
     focusCard: vi.fn(),
     captureFocus: () => restoreFocus,
     open: () => open,
@@ -128,6 +132,7 @@ test('F48-AC33/42: Given a login return, when mounted and later toggling fullscr
 
 test('F48-AC36: Given a color-only edit, when text is debounced and then flushed on blur, then one note is created and patched', async () => {
   const { card, deps, advance } = fixture({ returning: true })
+  await Promise.resolve()
   card.edit('', 'red')
   advance(700)
   card.edit('a', 'red')
@@ -156,6 +161,7 @@ test('F48-AC36: Given a color-only edit, when text is debounced and then flushed
 
 test('F48-AC36: Given a pending create, when another edit is flushed, then completion writes the queued change and a 404 waits for a new edit', async () => {
   const { card, deps } = fixture({ returning: true })
+  await Promise.resolve()
   const pending =
     Promise.withResolvers<Awaited<ReturnType<typeof writeCardMemo>>>()
   deps.write
@@ -188,6 +194,7 @@ test.each([1, 2] as const)(
     const { card, deps, advance } = fixture({ page })
     const path = page === 1 ? '/talk' : '/talk/2'
     advance(1000)
+    await Promise.resolve()
     card.edit('🌸'.repeat(1001), 'red')
     await card.flush()
     expect(deps.write).not.toHaveBeenCalled()
@@ -204,7 +211,8 @@ test.each([1, 2] as const)(
 test.each([false, true])(
   'F48-AC42: Given signedOut=%s, when requesting memo input, then only a visitor opens the login prompt',
   async (signedOut) => {
-    const { card, deps } = fixture({ signedOut })
+    const { card, deps } = fixture({ signedOut, returning: true })
+    await Promise.resolve()
     const event = { preventDefault: vi.fn() }
     expect(card.requireLogin(event)).toBe(signedOut)
     expect(event.preventDefault).toHaveBeenCalledTimes(Number(signedOut))
@@ -224,4 +232,51 @@ test('F48-AC33/36: Given pending display and save timers, when cleaned up, then 
   expect(deps.write).not.toHaveBeenCalled()
   expect(deps.markOpen).toHaveBeenLastCalledWith(false)
   expect(disconnect).toHaveBeenCalledOnce()
+})
+
+test('Given a saved final-page memo, when editing and reopening the card, then its memo and color return without another POST', async () => {
+  const { card, deps, page, advance } = fixture()
+  const note = {
+    id: 'one',
+    page: 2,
+    note: 'saved',
+    color: 'green',
+    createdAt: 1,
+  } as const
+  deps.load.mockResolvedValue({ kind: 'loaded', note })
+  advance(1000)
+  await Promise.resolve()
+  expect(deps.setMemo).toHaveBeenLastCalledWith('saved')
+  expect(deps.setColor).toHaveBeenLastCalledWith('green')
+  card.edit('revised', 'green')
+  await card.flush()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: { ...note, note: 'revised' },
+  })
+  page.currentSlide = '/talk'
+  card.refresh()
+  page.currentSlide = '/talk/2'
+  card.refresh()
+  advance(1000)
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(deps.setMemo).toHaveBeenLastCalledWith('revised')
+  await card.flush()
+  expect(deps.write.mock.calls).toEqual([
+    ['/notes', { kind: 'update', id: 'one', body: { note: 'revised' } }],
+  ])
+})
+
+test('Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
+  const { card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'failed' })
+  advance(1000)
+  card.edit('too early', 'red')
+  await Promise.resolve()
+  expect(deps.setError).toHaveBeenLastCalledWith('loadError')
+  card.edit('after error', 'red')
+  await card.flush()
+  expect(deps.setReady).toHaveBeenLastCalledWith(false)
+  expect(deps.write).not.toHaveBeenCalled()
 })

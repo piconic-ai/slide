@@ -72,3 +72,15 @@ test('F48-AC36: Given a saved note, when its color changes, then only the color 
     write.action,
   )
 })
+
+test('Given an existing note, when opened and then edited, then only the changed field needs a PATCH', () => {
+  const saved = { id: 'existing', note: 'original', color: 'green' } as const
+  const state = freshCard(3, saved)
+  expect(state.draft).toEqual({ note: 'original', color: 'green' })
+  expect(nextSave(state)).toEqual({ kind: 'none' })
+  expect(nextSave({ ...state, draft: { ...state.draft, note: '' } })).toEqual({
+    kind: 'update',
+    id: 'existing',
+    body: { note: '' },
+  })
+})

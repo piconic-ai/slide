@@ -49,6 +49,7 @@ function note(
   id: string,
   userId = OWNER_ID,
   color: 'green' | 'red' = 'green',
+  page = 3,
 ) {
   return createStickyNote(env.DB, {
     id,
@@ -59,14 +60,14 @@ function note(
       title: 'Snapshot title',
       authorHandle: 'snapshot-author',
     },
-    input: { note: id + ' <b>memo</b>\nsecond line', page: 3, color },
+    input: { note: id + ' <b>memo</b>\nsecond line', page, color },
     now: 123,
   })
 }
 test('F48-AC9 F48-AC10 F48-AC11: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
   await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
   await note('live', 'private-first')
-  await note('live', 'private-red', OWNER_ID, 'red')
+  await note('live', 'private-red', OWNER_ID, 'red', 4)
   await note('live', 'other-reader', INVITED_ID)
   const guest = await page('', false)
   expect(guest).toContain('ログイン')

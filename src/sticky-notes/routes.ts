@@ -91,10 +91,16 @@ stickyNoteRoutes.post('/external', ownOrigin, jsonOnly, async (c) => {
     userId,
   )
   if (doc.kind !== 'readable') return c.json(notFound, 404)
-  return c.json(
-    { note: await createExternalNote(c.env.DB, userId, doc, body.data, now()) },
-    201,
+  const id = crypto.randomUUID()
+  const note = await createExternalNote(
+    c.env.DB,
+    userId,
+    id,
+    doc,
+    body.data,
+    now(),
   )
+  return c.json({ note }, note.id === id ? 201 : 200)
 })
 
 stickyNoteRoutes.get('/:handle/:slug', async (c) => {
@@ -114,14 +120,15 @@ stickyNoteRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   if (!body.success) return c.json(invalid, 400)
   const deck = await publicDeck(c.env.DB, c.req.param())
   if (!deck) return c.json(notFound, 404)
+  const id = crypto.randomUUID()
   const note = await createStickyNote(c.env.DB, {
-    id: crypto.randomUUID(),
+    id,
     userId: c.get('owner').userId,
     deck,
     input: body.data,
     now: now(),
   })
-  return c.json({ note }, 201)
+  return c.json({ note }, note.id === id ? 201 : 200)
 })
 
 stickyNoteRoutes.patch('/:id', ownOrigin, jsonOnly, async (c) => {

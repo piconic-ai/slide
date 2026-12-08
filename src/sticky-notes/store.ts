@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
 import {
@@ -15,6 +15,32 @@ type DeckSnapshot = {
   authorHandle: string
 }
 
+async function saveNote(
+  database: D1Database,
+  values: typeof stickyNotes.$inferInsert,
+) {
+  const deck = values.target_kind === 'deck'
+  const row = await drizzle(database)
+    .insert(stickyNotes)
+    .values(values)
+    .onConflictDoUpdate({
+      target: deck
+        ? [stickyNotes.user_id, stickyNotes.deck_id, sql`ifnull(page, 0)`]
+        : [stickyNotes.user_id, stickyNotes.external_url],
+      targetWhere: deck
+        ? sql`target_kind = 'deck'`
+        : sql`target_kind = 'external'`,
+      set: {
+        note: values.note,
+        color: values.color,
+        updated_at: values.updated_at,
+      },
+    })
+    .returning()
+    .get()
+  return toStickyNoteView(row)
+}
+
 export async function createStickyNote(
   database: D1Database,
   {
@@ -29,25 +55,20 @@ export async function createStickyNote(
     now: number
   },
 ) {
-  const row = await drizzle(database)
-    .insert(stickyNotes)
-    .values({
-      id,
-      user_id: userId,
-      target_kind: 'deck',
-      deck_id: deck.deckId,
-      slide_slug: deck.slug,
-      slide_title: deck.title,
-      author_handle: deck.authorHandle,
-      page: input.page,
-      note: input.note,
-      color: input.color,
-      created_at: now,
-      updated_at: now,
-    })
-    .returning()
-    .get()
-  return toStickyNoteView(row)
+  return saveNote(database, {
+    id,
+    user_id: userId,
+    target_kind: 'deck',
+    deck_id: deck.deckId,
+    slide_slug: deck.slug,
+    slide_title: deck.title,
+    author_handle: deck.authorHandle,
+    page: input.page,
+    note: input.note,
+    color: input.color,
+    created_at: now,
+    updated_at: now,
+  })
 }
 
 export async function listStickyNotesOfDeck(
@@ -100,27 +121,23 @@ export async function removeStickyNote(database: D1Database, owner: OwnedNote) {
 export async function createExternalNote(
   database: D1Database,
   userId: string,
+  id: string,
   document: { url: string; title: string; author: string },
   input: Pick<CreateStickyNote, 'note' | 'color'>,
   now: number,
 ) {
-  const row = await drizzle(database)
-    .insert(stickyNotes)
-    .values({
-      id: crypto.randomUUID(),
-      user_id: userId,
-      target_kind: 'external',
-      external_url: document.url,
-      slide_title: document.title,
-      author_handle: document.author,
-      note: input.note,
-      color: input.color,
-      created_at: now,
-      updated_at: now,
-    })
-    .returning()
-    .get()
-  return toStickyNoteView(row)
+  return saveNote(database, {
+    id,
+    user_id: userId,
+    target_kind: 'external',
+    external_url: document.url,
+    slide_title: document.title,
+    author_handle: document.author,
+    note: input.note,
+    color: input.color,
+    created_at: now,
+    updated_at: now,
+  })
 }
 
 export async function listExternalNotes(
@@ -132,7 +149,11 @@ export async function listExternalNotes(
     .select()
     .from(stickyNotes)
     .where(
-      and(eq(stickyNotes.user_id, userId), eq(stickyNotes.external_url, url)),
+      and(
+        sql`${stickyNotes.target_kind} = 'external'`,
+        eq(stickyNotes.user_id, userId),
+        eq(stickyNotes.external_url, url),
+      ),
     )
     .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
   return rows.map(toStickyNoteView)

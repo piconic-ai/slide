@@ -177,3 +177,30 @@ test('Given a memo still saving, when waiting before the next note, then the wai
   await wait
   expect(feedback).toHaveBeenLastCalledWith('error')
 })
+
+test('Given an existing note, when editing it, then only its ID is patched', async () => {
+  const request = vi.fn<typeof fetch>(async () =>
+    Response.json({ note: { id: 'existing' } }),
+  )
+  const session = createViewerNoteSession(
+    3,
+    {
+      schedule: () => 0,
+      cancel: () => {},
+      write: (action) => writeCardMemo('/notes', action, request),
+      feedback: vi.fn(),
+      saved: vi.fn(),
+      login: vi.fn(),
+    },
+    { id: 'existing', note: 'original', color: 'green' },
+  )
+  await session.flush()
+  session.edit({ note: 'revised', color: 'green' })
+  await session.flush()
+  expect(request.mock.calls).toEqual([
+    [
+      '/api/sticky-notes/existing',
+      expect.objectContaining({ method: 'PATCH', body: '{"note":"revised"}' }),
+    ],
+  ])
+})

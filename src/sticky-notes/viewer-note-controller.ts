@@ -1,4 +1,4 @@
-import { cardSaveEvent, freshCard, type Memo } from './end-card'
+import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import type { writeCardMemo } from './end-card-client'
 
 type Feedback = '' | 'savedShort' | 'tooLong' | 'forbidden' | 'gone' | 'error'
@@ -15,8 +15,9 @@ export function createViewerNoteSession<Timer>(
     saved(): void
     login(): void
   },
+  existing: SavedMemo | null = null,
 ) {
-  let state = freshCard(page)
+  let state = freshCard(page, existing)
   let timer: Timer | undefined
   let flushing: Promise<void> = Promise.resolve()
   type Step = ReturnType<typeof cardSaveEvent>

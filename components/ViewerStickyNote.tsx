@@ -14,8 +14,12 @@ import {
 } from '../src/sticky-notes/viewer-note'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 
+import type { SavedMemo } from '../src/sticky-notes/end-card'
 import { createViewerNoteSession } from '../src/sticky-notes/viewer-note-controller'
-import { writeCardMemo } from '../src/sticky-notes/end-card-client'
+import {
+  loadCardMemo,
+  writeCardMemo,
+} from '../src/sticky-notes/end-card-client'
 
 interface ViewerStickyNoteProps {
   externalKey?: string
@@ -31,6 +35,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [page, setPage] = createSignal<number | null>(null)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
+  const [ready, setReady] = createSignal(false)
+  let loadVersion = 0
   let session: ReturnType<typeof createViewerNoteSession<number>> | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
@@ -50,32 +56,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     if (dialog().open) return
     refresh()
     const current = page()
-    const active = createViewerNoteSession<number>(current, {
-      schedule: (callback, delay) => window.setTimeout(callback, delay),
-      cancel: (timer) => window.clearTimeout(timer),
-      write: (action) =>
-        writeCardMemo(props.endpoint, action, fetch, props.externalKey),
-      feedback(value) {
-        if (session !== active) return
-        setSaved(value === 'savedShort')
-        setMessage(value && value !== 'savedShort' ? t[value] : '')
-        // A save that fails after closing brings the memo back with the error.
-        if (value && value !== 'savedShort' && !dialog().open)
-          dialog().showModal()
-      },
-      saved: () =>
-        root?.dispatchEvent(
-          new CustomEvent('sticky-note-saved', {
-            bubbles: true,
-            detail: { page: current },
-          }),
-        ),
-      login: () =>
-        location.assign(
-          stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
-        ),
-    })
-    session = active
+    const version = ++loadVersion
+    session = undefined
+    setReady(false)
     memo().value = ''
     setSelectedColor(DEFAULT_STICKY_COLOR)
     setSaved(false)
@@ -83,8 +66,60 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     root?.querySelector('button')?.focus()
     dialog().showModal()
     memo().focus()
+    const result = await loadCardMemo(
+      props.endpoint,
+      current,
+      props.externalKey,
+    )
+    if (version !== loadVersion || !dialog().open) return
+    if (result.kind === 'login') return login()
+    if (result.kind === 'failed') {
+      setMessage(t.loadError)
+      return
+    }
+    session = startSession(current, result.note)
+    memo().value = result.note?.note ?? ''
+    setSelectedColor(result.note?.color ?? DEFAULT_STICKY_COLOR)
+    setReady(true)
+    // The memo was disabled while loading, so focus it once it can be written.
+    queueMicrotask(() => memo().focus())
+  }
+  function startSession(current: number | null, existing: SavedMemo | null) {
+    const active = createViewerNoteSession<number>(
+      current,
+      {
+        schedule: (callback, delay) => window.setTimeout(callback, delay),
+        cancel: (timer) => window.clearTimeout(timer),
+        write: (action) =>
+          writeCardMemo(props.endpoint, action, fetch, props.externalKey),
+        feedback(value) {
+          if (session !== active) return
+          setSaved(value === 'savedShort')
+          setMessage(value && value !== 'savedShort' ? t[value] : '')
+          // A save that fails after closing brings the memo back with the error.
+          if (value && value !== 'savedShort' && !dialog().open)
+            dialog().showModal()
+        },
+        saved: () =>
+          root?.dispatchEvent(
+            new CustomEvent('sticky-note-saved', {
+              bubbles: true,
+              detail: { page: current },
+            }),
+          ),
+        login,
+      },
+      existing,
+    )
+    return active
+  }
+  function login() {
+    location.assign(
+      stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
+    )
   }
   function edit(color: StickyColor) {
+    if (!ready()) return
     setSelectedColor(color)
     session?.edit({ note: memo().value, color })
   }
@@ -113,6 +148,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     }
   })
   onCleanup(() => {
+    loadVersion++
     root?.querySelector('dialog')?.removeEventListener('close', closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
   })
@@ -151,6 +187,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           </button>
         </div>
         <textarea
+          disabled={!ready()}
           name="note"
           aria-label={t.memoLabel}
           placeholder={t.placeholder}
@@ -166,6 +203,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
             {COMMUNITY_COLORS.map((color) => (
               <label key={color}>
                 <input
+                  disabled={!ready()}
                   type="radio"
                   name="color"
                   value={color}

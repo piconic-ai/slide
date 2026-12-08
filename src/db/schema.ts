@@ -220,7 +220,12 @@ export const stickyNotes = sqliteTable(
         OR (${table.target_kind} = 'external' AND ${table.external_url} IS NOT NULL AND ${table.deck_id} IS NULL AND ${table.slide_slug} IS NULL AND ${table.page} IS NULL)`,
     ),
     index('sticky_notes_deck').on(table.user_id, table.deck_id),
-    index('sticky_notes_external').on(table.user_id, table.external_url),
+    uniqueIndex('sticky_notes_one_per_deck_page')
+      .on(table.user_id, table.deck_id, sql`ifnull(${table.page}, 0)`)
+      .where(sql`${table.target_kind} = 'deck'`),
+    uniqueIndex('sticky_notes_one_per_external')
+      .on(table.user_id, table.external_url)
+      .where(sql`${table.target_kind} = 'external'`),
     index('sticky_notes_recent').on(
       table.user_id,
       sql`${table.updated_at} DESC`,
