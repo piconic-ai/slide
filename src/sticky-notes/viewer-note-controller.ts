@@ -209,21 +209,27 @@ export function createNotePlacement(deps: {
 }
 
 /**
- * Closes the note only for a press that both starts and ends on the backdrop:
- * a drag out of the card, such as selecting the memo, leaves it open.
+ * Closes the note only for a press that both starts and ends on the backdrop.
+ * A drag between the card and the backdrop, either way, leaves it open: the
+ * click then lands on the common ancestor, so the release is read on its own.
  */
 export function createBackdropPress<Press>(
   onBackdrop: (press: Press) => boolean,
   close: () => void,
 ) {
   let startedOutside = false
+  let endedOutside = false
   return {
     down(press: Press) {
       startedOutside = onBackdrop(press)
+      endedOutside = false
+    },
+    up(press: Press) {
+      endedOutside = onBackdrop(press)
     },
     click(press: Press) {
-      if (startedOutside && onBackdrop(press)) close()
-      startedOutside = false
+      if (startedOutside && endedOutside && onBackdrop(press)) close()
+      startedOutside = endedOutside = false
     },
   }
 }
@@ -258,7 +264,11 @@ export function handOffToEndCard(
     | undefined,
 ) {
   if (!viewer?.hasAttribute('data-end-card-open')) return false
-  viewer.querySelector('.end-card textarea')?.focus()
+  // While its memo is still loading (disabled), focus the card itself.
+  ;(
+    viewer.querySelector('.end-card textarea:not([disabled])') ??
+    viewer.querySelector('.end-card')
+  )?.focus()
   return true
 }
 

@@ -394,6 +394,7 @@ test.each([
       close,
     )
     press.down(start)
+    press.up(end)
     press.click(end)
     expect(close).toHaveBeenCalledTimes(closed ? 1 : 0)
   },
@@ -406,6 +407,7 @@ test('F48-AC43: Given a closing press, when a later click arrives without a pres
     close,
   )
   press.down('outside')
+  press.up('outside')
   press.click('outside')
   press.click('outside')
   expect(close).toHaveBeenCalledOnce()
@@ -437,7 +439,7 @@ test.each([
     const viewer = {
       hasAttribute: (name: string) => open && name === 'data-end-card-open',
       querySelector: (selector: string) =>
-        selector === '.end-card textarea' ? memo : null,
+        selector === '.end-card textarea:not([disabled])' ? memo : null,
     }
     expect(handOffToEndCard(viewer)).toBe(taken)
     expect(memo.focus).toHaveBeenCalledTimes(focused)
@@ -463,3 +465,27 @@ test.each([
     expect(memo.focus).toHaveBeenCalledTimes(times)
   },
 )
+
+test('F48-AC43: Given a press on the backdrop released on the card, when the click lands on the dialog, then it stays open', () => {
+  const close = vi.fn()
+  // The click of a drag goes to the common ancestor, which is the backdrop's.
+  const press = createBackdropPress(
+    (where: string) => where === 'outside',
+    close,
+  )
+  press.down('outside')
+  press.up('inside')
+  press.click('outside')
+  expect(close).not.toHaveBeenCalled()
+})
+
+test('F48-AC43: Given the end card memo still loading, when the sticky button is pressed, then the end card itself takes focus', () => {
+  const card = { focus: vi.fn() }
+  const viewer = {
+    hasAttribute: () => true,
+    querySelector: (selector: string) =>
+      selector === '.end-card' ? card : null,
+  }
+  expect(handOffToEndCard(viewer)).toBe(true)
+  expect(card.focus).toHaveBeenCalledOnce()
+})

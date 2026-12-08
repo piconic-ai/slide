@@ -65,6 +65,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       role="dialog"
       aria-labelledby="end-card-name"
       onPointerDown={backdrop.down}
+      onPointerUp={backdrop.up}
       onClick={backdrop.click}
       tabindex={-1}
       hidden={!open()}

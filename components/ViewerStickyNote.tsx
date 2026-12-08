@@ -59,7 +59,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   // The same breakpoints as the end card: below them the card stays centered
   // in the window, as the end card fills the screen there.
   const wide = () =>
-    !matchMedia('(max-width: 760px), (max-height: 540px)').matches
+    !matchMedia('(max-width: 760px), (max-height: 600px)').matches
   const place = createNotePlacement({
     isOpen: () => dialog().open,
     wide,
@@ -170,6 +170,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         aria-labelledby="sticky-title"
         onKeyDown={keyDown}
         onPointerDown={backdrop.down}
+        onPointerUp={backdrop.up}
         onClick={backdrop.click}
       >
         <span id="sticky-title" className="visually-hidden">

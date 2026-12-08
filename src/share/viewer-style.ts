@@ -950,7 +950,9 @@ export const viewerStyle = html`<style>
   @supports not (
     (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
   ) {
-    .end-card {
+    .end-card,
+    .sticky-dialog::backdrop,
+    .viewer:has(.sticky-dialog[data-placed][open]) .stage::after {
       background: color-mix(in srgb, var(--primary) 95%, transparent);
     }
   }
@@ -1102,7 +1104,9 @@ export const viewerStyle = html`<style>
     }
   }
   /* A short window cannot hold the side-by-side card in the stage's height. */
-  @media (max-width: 760px), (max-height: 540px) {
+  /* Below 601px tall the stage cannot hold the card and its close button
+     (100dvh - 214px < 386px), so the card takes the whole screen. */
+  @media (max-width: 760px), (max-height: 600px) {
     .end-card {
       position: fixed;
       z-index: 50;
