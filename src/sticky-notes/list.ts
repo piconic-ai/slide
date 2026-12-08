@@ -14,8 +14,10 @@ const groupKey = (row: ListNote) =>
   'deckId' in row ? 'deck:' + row.deckId : 'external:' + row.externalUrl
 export const colorFilter = (value: unknown) =>
   isStickyColor(value) ? value : null
+/** The reader's own list of notes. */
+export const NOTES_PATH = '/my/sticky-notes'
 export const listPath = (color: StickyColor | null) =>
-  color ? '/my/sticky-notes?color=' + color : '/my/sticky-notes'
+  color ? NOTES_PATH + '?color=' + color : NOTES_PATH
 export const notePath = (
   slide: Extract<Availability, { kind: 'readable' }>,
   page: number | null,

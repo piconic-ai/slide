@@ -14,6 +14,8 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { createStickyNote } from './store'
+import { landingOf } from '../auth/landing'
+import { NOTES_PATH } from './list'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
@@ -252,4 +254,15 @@ test('F48-AC28 F48-AC29: Given an author who is suspended, when the slide is als
   expect(hidden).not.toContain('snapshot-author')
   expect(hidden).toContain('suspended-memo')
   await db.delete(suspensions).where(eq(suspensions.user_id, INVITED_ID))
+})
+
+test('F48-AC9: Given a signed-out reader on Notes, when they follow the sign-in link, then sign-in returns them to their list', async () => {
+  const html = await page('', false)
+  const href = html.match(/href="(\/login\?to=[^"]+)"/)?.[1]
+  expect(href).toBeDefined()
+  const to = new URL(
+    href!.replaceAll('&amp;', '&'),
+    TEST_ORIGIN,
+  ).searchParams.get('to')
+  expect(landingOf(to ?? undefined)).toBe(NOTES_PATH)
 })
