@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { chromium, firefox, webkit, type Browser } from 'playwright'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type Locator,
+  type Page,
+} from 'playwright'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { addExternalTalk } from '../communities/external-talk-store'
@@ -45,8 +52,41 @@ afterAll(async () => {
   await platform.dispose()
 })
 
+// A link pressed while BarefootJS attaches its handlers can be replaced under
+// the pointer, so the press is repeated until the address is the expected one.
+async function follow(page: Page, link: Locator, url: string) {
+  await expect
+    .poll(
+      async () => {
+        if (page.url() !== url)
+          await link.click({ timeout: 2_000 }).catch(() => {})
+        return page.url()
+      },
+      { timeout: 10_000, message: `Following ${link} to ${url}` },
+    )
+    .toBe(url)
+}
+
+// Server-rendered buttons can receive input before BarefootJS attaches handlers.
+async function openControl(trigger: Locator, opened: Locator, key?: string) {
+  expect(await opened.isVisible()).toBe(false)
+  await expect
+    .poll(
+      async () => {
+        if (!(await opened.isVisible())) {
+          if (key) await trigger.press(key)
+          else await trigger.click()
+        }
+        return opened.isVisible()
+      },
+      { timeout: 10_000, message: `Opening ${opened} with ${trigger}` },
+    )
+    .toBe(true)
+}
+
 test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
+  page.setDefaultTimeout(10_000)
   try {
     await page.route('**/*', async (route) => {
       const req = route.request()
@@ -73,7 +113,10 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     const width = Number(process.env.WIDTH ?? 1280)
     await page.setViewportSize({ width, height: 800 })
     await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
-    await page.locator('.sticky-trigger').click()
+    await openControl(
+      page.locator('.sticky-trigger'),
+      page.locator('dialog[open]'),
+    )
     // The memo stays disabled until the reader's existing note has loaded.
     await page.locator('dialog[open] textarea:not([disabled])').waitFor()
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
@@ -127,8 +170,8 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       await page.locator('.note-slide .card-author-face').textContent(),
     ).toBe('🦊')
     const sort = page.getByRole('button', { name: '並び: スライドごと' })
-    await sort.press('ArrowDown')
     const selected = page.getByRole('menuitemradio', { checked: true })
+    await openControl(sort, selected, 'ArrowDown')
     await page.waitForFunction(
       () => document.activeElement?.getAttribute('aria-checked') === 'true',
     )
@@ -157,8 +200,11 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await page.keyboard.press('Space')
     await page.waitForURL('**/my/sticky-notes?arrange=newest')
     await page.getByRole('link', { name: '緑', exact: true }).click()
-    await page.getByRole('button', { name: 'メモ・題名・作者で探す' }).click()
     const field = page.getByRole('searchbox')
+    await openControl(
+      page.getByRole('button', { name: 'メモ・題名・作者で探す' }),
+      field,
+    )
     expect(
       await page.getByRole('heading', { level: 1, name: '付箋' }).count(),
     ).toBe(1)
@@ -172,13 +218,16 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       .waitFor()
     await page.reload()
     expect(await field.inputValue()).toBe('unmatched')
-    await page.getByRole('link', { name: '検索を閉じる' }).click()
-    await page.waitForURL('**/my/sticky-notes?arrange=newest&color=green')
+    await follow(
+      page,
+      page.getByRole('link', { name: '検索を閉じる' }),
+      TEST_ORIGIN + '/my/sticky-notes?arrange=newest&color=green',
+    )
     const listUrl = page.url()
     const row = page.locator('.note-entry')
     const edit = row.getByRole('button', { name: /メモを編集/ })
-    await edit.press('Enter')
     const memo = row.getByRole('textbox', { name: 'メモ' })
+    await openControl(edit, memo, 'Enter')
     await page.waitForFunction(
       () => document.activeElement?.tagName === 'TEXTAREA',
     )
@@ -243,11 +292,14 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     expect(await row.getByRole('status').textContent()).toBe('')
     await memo.press('Escape')
     expect(await row.getAttribute('class')).toContain('note-red')
-    await page.getByRole('link', { name: 'すべて', exact: true }).click()
     // Wait for the navigation, or the reload below can cancel it.
-    await page.waitForURL('**/my/sticky-notes?arrange=newest')
+    await follow(
+      page,
+      page.getByRole('link', { name: 'すべて', exact: true }),
+      TEST_ORIGIN + '/my/sticky-notes?arrange=newest',
+    )
     await page.reload()
-    await edit.click()
+    await openControl(edit, memo)
     expect(await memo.inputValue()).toBe('Revised demo memo')
     expect(await row.getByRole('radio', { name: '赤' }).isChecked()).toBe(true)
     await row.getByRole('button', { name: '閉じる' }).click()
@@ -270,4 +322,4 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
   } finally {
     await page.close()
   }
-})
+}, 90_000)
