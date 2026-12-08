@@ -18,31 +18,39 @@ export function createViewerNoteSession<Timer>(
 ) {
   let state = freshCard(page)
   let timer: Timer | undefined
+  type Step = ReturnType<typeof cardSaveEvent>
+  type Result = Awaited<ReturnType<typeof writeCardMemo>>
+  function refused(result: Exclude<Result, { kind: 'saved' }>) {
+    state = cardSaveEvent(state, {
+      kind: result.kind === 'gone' ? 'gone' : 'failed',
+    }).state
+    if (result.kind === 'login') deps.login()
+    else deps.feedback(result.kind === 'failed' ? 'error' : result.kind)
+  }
+  /** Sends the step's write, if any, and returns the step that follows it. */
+  async function send(step: Step): Promise<Step | null> {
+    state = step.state
+    const { action } = step
+    if (action.kind === 'error') deps.feedback('tooLong')
+    if (action.kind !== 'create' && action.kind !== 'update') return null
+    const sent = state.draft
+    const result = await deps.write(action)
+    if (result.kind !== 'saved') {
+      refused(result)
+      return null
+    }
+    const next = cardSaveEvent(state, {
+      kind: 'saved',
+      value: { ...sent, id: result.id },
+    })
+    deps.saved()
+    if (next.action.kind === 'none') deps.feedback('savedShort')
+    return next
+  }
   async function flush() {
     deps.cancel(timer)
-    let step = cardSaveEvent(state, { kind: 'flush' })
-    while (true) {
-      state = step.state
-      const { action } = step
-      if (action.kind === 'error') deps.feedback('tooLong')
-      if (action.kind !== 'create' && action.kind !== 'update') return
-      const sent = state.draft
-      const result = await deps.write(action)
-      if (result.kind !== 'saved') {
-        state = cardSaveEvent(state, {
-          kind: result.kind === 'gone' ? 'gone' : 'failed',
-        }).state
-        if (result.kind === 'login') deps.login()
-        else deps.feedback(result.kind === 'failed' ? 'error' : result.kind)
-        return
-      }
-      step = cardSaveEvent(state, {
-        kind: 'saved',
-        value: { ...sent, id: result.id },
-      })
-      deps.saved()
-      if (step.action.kind === 'none') deps.feedback('savedShort')
-    }
+    let step: Step | null = cardSaveEvent(state, { kind: 'flush' })
+    while (step) step = await send(step)
   }
   function edit(draft: Memo) {
     state = cardSaveEvent(state, { kind: 'edit', draft }).state
