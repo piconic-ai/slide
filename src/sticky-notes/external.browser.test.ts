@@ -53,42 +53,18 @@ afterAll(async () => {
 })
 
 // A link pressed while BarefootJS attaches its handlers can be replaced under
-// the pointer, so the press is repeated until the address is the expected one.
+// the pointer. Press once and give the navigation time to finish: pressing
+// again at once would cancel the one in flight on a slow runner.
 async function follow(page: Page, link: Locator, url: string) {
-  try {
-    await expect
-      .poll(
-        async () => {
-          if (page.url() !== url)
-            await link.click({ timeout: 2_000 }).catch(() => {})
-          return page.url()
-        },
-        { timeout: 10_000, message: `Following ${link} to ${url}` },
-      )
-      .toBe(url)
-  } catch (error) {
-    // What stopped the press, for a failure seen only on a loaded runner.
-    const state = await link
-      .evaluate(
-        (element) => {
-          const box = element.getBoundingClientRect()
-          const hit = document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          )
-          return JSON.stringify({
-            href: element.getAttribute('href'),
-            box: [box.x, box.y, box.width, box.height],
-            hit: hit?.outerHTML.slice(0, 200),
-            formHidden: element.closest('form')?.hidden,
-            ready: document.readyState,
-          })
-        },
-        { timeout: 2_000 },
-      )
-      .catch((reason) => String(reason))
-    throw new Error(`${String(error)}\n${state}`)
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await link.click({ timeout: 5_000 }).catch(() => {})
+    const arrived = await page
+      .waitForURL(url, { timeout: 8_000 })
+      .then(() => true)
+      .catch(() => false)
+    if (arrived) return
   }
+  expect(page.url(), `Following ${link}`).toBe(url)
 }
 
 // Server-rendered buttons can receive input before BarefootJS attaches handlers.
