@@ -32,6 +32,19 @@ beforeAll(async () => {
     input: { note: 'Question', page: null, color: 'green' },
     now: 123,
   })
+  await seedPublic(env.DB, 'demo-2', 1, 'Demo 2')
+  await createStickyNote(env.DB, {
+    id: 'list-look-2',
+    userId: OWNER_ID,
+    deck: {
+      deckId: 'demo-2',
+      slug: 'demo-2',
+      title: 'Demo 2',
+      authorHandle: 'author',
+    },
+    input: { note: 'Second', page: null, color: 'green' },
+    now: 124,
+  })
   browser = await openTestBrowser(chromium)
 })
 afterAll(async () => {
@@ -48,7 +61,7 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
       context,
       cookie,
     })
-    const entry = page.locator('.note-entry')
+    const entry = page.locator('.note-entry').first()
     const image = entry.locator('.note-image')
     const memo = entry.locator('button.note-memo')
     const textarea = entry.locator('textarea')
@@ -123,6 +136,16 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     await page.mouse.click(2, 790)
     await expect.poll(() => memo.isVisible()).toBe(true)
     await expect.poll(() => textarea.isVisible()).toBe(false)
+    // Pressing another note's memo below the open one opens it on the first
+    // press: the open note must not shrink under the pointer before the click.
+    const below = page.locator('.note-entry').nth(1)
+    await memo.click()
+    await expect.poll(() => textarea.isVisible()).toBe(true)
+    await below.locator('button.note-memo').click()
+    await expect.poll(() => below.locator('textarea').isVisible()).toBe(true)
+    await expect.poll(() => textarea.isVisible()).toBe(false)
+    await page.mouse.click(2, 790)
+    await expect.poll(() => below.locator('textarea').isVisible()).toBe(false)
     await page.setViewportSize({ width: 390, height: 800 })
     const contentWidth = await entry.evaluate(
       (el) =>

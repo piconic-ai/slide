@@ -75,9 +75,21 @@ export function createListNoteController<Timer>(
     leave()
     view.focusTrigger()
   }
-  /** Something outside the note was used: stop editing, keep the focus there. */
-  function outside(target: EventTarget | null) {
-    if (view.open() && !view.contains(target)) leave()
+  // A press outside ends editing only once the click lands: closing at the
+  // pointer-down would shrink the note and move the thing being pressed.
+  let pressing = false
+  let pressedOutside = false
+  /** Focus moved outside without a pointer (the keyboard): stop at once. */
+  function focusOutside(target: EventTarget | null) {
+    if (!pressing && view.open() && !view.contains(target)) leave()
+  }
+  function press(target: EventTarget | null) {
+    pressing = true
+    pressedOutside = view.open() && !view.contains(target)
+  }
+  function clicked() {
+    if (pressedOutside && view.open()) leave()
+    pressedOutside = false
   }
   return {
     show() {
@@ -107,16 +119,26 @@ export function createListNoteController<Timer>(
       const visibility = () => {
         if (doc.visibilityState === 'hidden') void session.flush()
       }
-      const press = (event: Event) => outside(event.target)
       page.addEventListener('pagehide', session.flush)
       doc.addEventListener('visibilitychange', visibility)
-      doc.addEventListener('pointerdown', press)
-      doc.addEventListener('focusin', press)
+      const down = (event: Event) => press(event.target)
+      const up = () => {
+        pressing = false
+      }
+      const focus = (event: Event) => focusOutside(event.target)
+      doc.addEventListener('pointerdown', down)
+      doc.addEventListener('pointerup', up)
+      doc.addEventListener('pointercancel', up)
+      doc.addEventListener('click', clicked)
+      doc.addEventListener('focusin', focus)
       return () => {
         page.removeEventListener('pagehide', session.flush)
         doc.removeEventListener('visibilitychange', visibility)
-        doc.removeEventListener('pointerdown', press)
-        doc.removeEventListener('focusin', press)
+        doc.removeEventListener('pointerdown', down)
+        doc.removeEventListener('pointerup', up)
+        doc.removeEventListener('pointercancel', up)
+        doc.removeEventListener('click', clicked)
+        doc.removeEventListener('focusin', focus)
       }
     },
   }
