@@ -12,8 +12,8 @@ export type LoginPromptKind =
 export const loginPromptText = messages({
   ja: {
     sticky: {
-      title: '付箋を貼るには、ログインしてください',
-      body: '付箋はあなたのアカウントに保存され、あなただけが読めます。',
+      title: '付箋でメモを残すには、ログインしてください',
+      body: '付箋を使えば、気になったページに自分だけのメモを残せます。いつでも読み返せて、どのスライドのどのページかも分かります。',
     },
     follow: {
       title: 'フォローするには、ログインしてください',
@@ -36,8 +36,8 @@ export const loginPromptText = messages({
   },
   en: {
     sticky: {
-      title: 'Sign in to stick a note',
-      body: 'Your notes are saved in your account. Only you can read them.',
+      title: 'Sign in to leave a note',
+      body: 'With notes, you can leave private notes on the pages that catch your eye. Read them back anytime, with the slide and page they came from.',
     },
     follow: {
       title: 'Sign in to follow',
