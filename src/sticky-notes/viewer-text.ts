@@ -1,7 +1,15 @@
 import { messages } from '../site/i18n'
 
+const tabJa = (page: number) => page + ' ページの付箋を開く'
+const tabEn = (page: number) => 'Open the note on page ' + page
+
 export const stickyText = messages({
   ja: {
+    tab: tabJa,
+    tabs: (pages: readonly number[]) =>
+      pages.length === 1
+        ? tabJa(pages[0])
+        : pages.join('・') + ' ページの付箋を開く',
     list: (n: number) => 'このスライドの付箋 ' + n + ' 枚',
     noPage: 'ページなし',
     edit: '直す',
@@ -35,6 +43,11 @@ export const stickyText = messages({
     editing: (label: string) => label + 'の付箋を編集しています',
   },
   en: {
+    tab: tabEn,
+    tabs: (pages: readonly number[]) =>
+      pages.length === 1
+        ? tabEn(pages[0])
+        : 'Open the notes on pages ' + pages.join(', '),
     list: (n: number) => 'Notes on these slides (' + n + ')',
     noPage: 'No page',
     edit: 'Edit',

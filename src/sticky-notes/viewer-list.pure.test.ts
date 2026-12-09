@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { stickyText } from './viewer-text'
 import {
   noteOnPage,
   editBody,
@@ -100,4 +101,24 @@ test('Given notes on known and unknown pages, when opening a page, then only its
   expect(noteOnPage(notes, null)).toBe(unknown)
   expect(noteOnPage(notes, 2)).toBe(base)
   expect(noteOnPage(notes, 1)).toBeNull()
+})
+
+test.each([
+  [
+    'ja',
+    '12 ページの付箋を開く',
+    '3・4 ページの付箋を開く',
+    '3・4・5 ページの付箋を開く',
+  ],
+  [
+    'en',
+    'Open the note on page 12',
+    'Open the notes on pages 3, 4',
+    'Open the notes on pages 3, 4, 5',
+  ],
+] as const)('names single and grouped tabs in %s', (lang, one, two, three) => {
+  expect(stickyText[lang].tab(12)).toBe(one)
+  expect(stickyText[lang].tabs([12])).toBe(one)
+  expect(stickyText[lang].tabs([3, 4])).toBe(two)
+  expect(stickyText[lang].tabs([3, 4, 5])).toBe(three)
 })
