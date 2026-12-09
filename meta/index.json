@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-05T05:46:08.312Z",
+  "generatedAt": "2026-12-09T21:10:22.019Z",
   "components": [
     {
       "name": "button",
@@ -11,6 +11,30 @@
         "aria"
       ],
       "stateful": false
+    },
+    {
+      "name": "dialog",
+      "title": "Dialog",
+      "category": "overlay",
+      "description": "Dialog Components A modal dialog that displays content in a layer above the page. Inspired by shadcn/ui with CSS variable theming support. State management uses createContext/useContext for parent-child communication. Dialog root manages open state, children consume via context. Features: - ESC key to close - Click outside (overlay) to close - Focus trap (Tab/Shift+Tab cycles within modal) - Accessibility (role=\"dialog\", aria-modal=\"true\")",
+      "tags": [
+        "stateful",
+        "multi-component",
+        "portal",
+        "context",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "DialogTrigger",
+        "DialogOverlay",
+        "DialogContent",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogFooter",
+        "DialogClose"
+      ]
     },
     {
       "name": "slot",
