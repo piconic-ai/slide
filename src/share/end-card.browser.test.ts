@@ -127,16 +127,12 @@ test.each([761, 760, 390, 320])(
       await dialog(page).waitFor()
       const layout = await dialog(page).evaluate((el) => ({
         position: getComputedStyle(el).position,
-        // Narrow: rows (follow and share, the note, then space) on a grid.
-        direction:
-          getComputedStyle(el).display === 'grid'
-            ? 'rows'
-            : getComputedStyle(el).flexDirection,
+        direction: getComputedStyle(el).flexDirection,
         overflow: el.scrollWidth - el.clientWidth,
       }))
       expect(layout).toEqual({
         position: width <= 760 ? 'fixed' : 'absolute',
-        direction: width <= 760 ? 'rows' : 'row-reverse',
+        direction: width <= 760 ? 'column' : 'row-reverse',
         overflow: 0,
       })
       expect(
@@ -491,8 +487,8 @@ test.each([1280, 390])(
         '.sticky-close',
       )
       expect(fromNote).toEqual(fromEnd)
-      // On a narrow screen both cards also sit at the same place on screen:
-      // the end card's follow and share row must not push its note down.
+      // On a narrow screen both cards also sit at the same place on screen,
+      // near the bottom where a thumb reaches the memo.
       if (width < 761) {
         const noteAt = (await page
           .locator('dialog.sticky-dialog .note-card')

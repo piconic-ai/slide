@@ -1025,26 +1025,28 @@ export const viewerStyle = html`<style>
      (about 330px with the end card's padding, against 100dvh - 254px, which
      leaves about 17px at 601px), so the card takes the whole screen. */
   @media (max-width: 760px), (max-height: 600px) {
-    /* The note sits in the middle row, so it lands where the sticky dialog
-       (centred in the viewport) puts the same card; the follow and share row
-       hangs above it in the first row. */
+    /* Like the end card, the note sits near the bottom of the screen, where a
+       thumb reaches the memo: the dialog keeps the end card's bottom padding,
+       so both cards land at the same place. */
+    .sticky-dialog:not([data-placed]) {
+      margin-top: auto;
+      margin-bottom: max(28px, env(safe-area-inset-bottom));
+    }
     .end-card {
       position: fixed;
       z-index: 50;
-      display: grid;
-      grid-template-rows: 1fr auto 1fr;
-      grid-template-columns: minmax(0, 1fr);
-      justify-items: center;
+      flex-direction: column;
+      justify-content: flex-start;
       gap: 16px;
-      padding: 16px;
+      padding: 16px 16px max(28px, env(safe-area-inset-bottom));
     }
     /* A short but wide window also lands here: keep the same 880px column as
        the sticky dialog and the list's note rather than stretch the card across
        the screen. */
     .end-actions {
-      grid-row: 1;
-      align-self: end;
+      margin-top: auto;
       width: min(880px, 100%);
+      align-self: center;
       flex: none;
       flex-direction: row;
       align-items: center;
@@ -1062,8 +1064,9 @@ export const viewerStyle = html`<style>
       gap: 8px;
     }
     .end-note {
-      grid-row: 2;
       width: min(880px, 100%);
+      align-self: center;
+      flex: none;
     }
     .end-card .note-card,
     .end-actions,
