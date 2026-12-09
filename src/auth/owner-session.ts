@@ -56,7 +56,7 @@ async function readState<E extends { Bindings: Env }>(
   const read = await readSession(auth, c.req.raw)
   if (!read) return { kind: 'signed_out' }
   const { headers, response: session } = read
-  // A renewed session comes with a cookie that lasts as long (F28-AC103).
+  // A renewed session comes with a cookie that lasts as long (F28-AC127).
   // The renewal middleware puts it on whatever response the route returns.
   const cookies = headers.getSetCookie()
   if (cookies.length > 0) renewals.set(c.req.raw, cookies)

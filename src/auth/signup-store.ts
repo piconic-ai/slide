@@ -76,7 +76,7 @@ async function readUnfinished(database: D1Database): Promise<SignupUser[]> {
 export type SignupSweep = Readonly<{
   users: number
   codes: number
-  /** Sessions past their end, of anyone (F28-AC104). */
+  /** Sessions past their end, of anyone (F28-AC128). */
   sessions: number
 }>
 
