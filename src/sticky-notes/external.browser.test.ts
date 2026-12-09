@@ -321,7 +321,8 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await openControl(edit, memo)
     expect(await memo.inputValue()).toBe('Revised demo memo')
     expect(await row.getByRole('radio', { name: '赤' }).isChecked()).toBe(true)
-    await row.getByRole('button', { name: '閉じる' }).click()
+    // The list has no close button; pressing outside the note ends editing.
+    await page.getByRole('heading', { level: 1 }).click()
     await edit.waitFor()
     const revisedList = page
       .locator('details')
