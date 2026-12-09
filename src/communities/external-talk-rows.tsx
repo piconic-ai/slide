@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
+import { MoreMenu } from '@/components/MoreMenu'
 import { externalDocumentCard } from './external-document-card'
 import { talkActionPath } from './external-talk-page'
-import { moreMenu } from '../site/more-menu'
 import { reportTitle } from '../reports/pages'
 import type { Lang } from '../site/i18n'
 import { siteNameOf } from '../links/link'
@@ -23,9 +23,8 @@ export function externalTalkMenu(
   source?: string,
 ) {
   const manage = talk.managedCommunityId
-  return moreMenu(
-    lang,
-    <>
+  return (
+    <MoreMenu lang={lang}>
       {source && (
         <a
           href={source}
@@ -47,7 +46,7 @@ export function externalTalkMenu(
         </>
       )}
       <a href={'/reports/external/' + talk.id}>{reportTitle(lang)}</a>
-    </>,
+    </MoreMenu>
   )
 }
 

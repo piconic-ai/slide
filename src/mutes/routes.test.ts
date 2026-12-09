@@ -97,7 +97,7 @@ const aliceMutedBob = { muter: OWNER_ID, muted: INVITED_ID }
 
 function menuOf(html: string) {
   const menu =
-    /<details class="action-menu more-menu" data-menu(?:="")?>([\s\S]*?)<\/details>/.exec(
+    /<details class="action-menu more-menu" data-menu(?:="")?(?: bf-s="[^"]*")?>([\s\S]*?)<\/details>/.exec(
       html,
     )?.[1]
   expect(menu).toBeDefined()

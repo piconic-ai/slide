@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
-import { moreMenu } from '../site/more-menu'
+import { MoreMenu } from '@/components/MoreMenu'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { stickyLoginHref } from '../sticky-notes/viewer-note'
@@ -104,24 +104,20 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
  * What a reader rarely needs: reporting the slides, muting or blocking their
  * author.
  */
-const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) =>
-  moreMenu(
-    lang,
-    <>
-      <a
-        data-slide-return=""
-        data-login-prompt={
-          view.controls === 'signed-out' ? 'report' : undefined
-        }
-        aria-haspopup={view.controls === 'signed-out' ? 'dialog' : undefined}
-        href={'/reports/new?slide=' + encodeURIComponent(view.slide)}
-      >
-        {text[lang].report}
-      </a>
-      {mute}
-      {blockMenuItem(view, lang)}
-    </>,
-  )
+const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
+  <MoreMenu lang={lang}>
+    <a
+      data-slide-return=""
+      data-login-prompt={view.controls === 'signed-out' ? 'report' : undefined}
+      aria-haspopup={view.controls === 'signed-out' ? 'dialog' : undefined}
+      href={'/reports/new?slide=' + encodeURIComponent(view.slide)}
+    >
+      {text[lang].report}
+    </a>
+    {mute}
+    {blockMenuItem(view, lang)}
+  </MoreMenu>
+)
 
 /**
  * The viewer's actions, right of the title: editing for the author alone,
