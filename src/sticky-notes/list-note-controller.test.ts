@@ -211,6 +211,72 @@ test('Focus moving outside without a pointer (Tab) ends editing and saves', asyn
   await vi.runAllTimersAsync()
 })
 
+test('F48-AC59: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
+  const { controller, doc, view, open, within, fetchImpl } = editor()
+  controller.connect()
+  const click = () =>
+    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+      doc.dispatchEvent(new Event(name)),
+    )
+  controller.show()
+  controller.input('😀'.repeat(301))
+  click()
+  expect(open()).toBe(true)
+  expect(view.setError).toHaveBeenLastCalledWith(t.tooLong)
+  expect(fetchImpl).not.toHaveBeenCalled()
+  click()
+  expect(open()).toBe(true)
+  // Shortening it clears the failure, and the next press saves and closes.
+  controller.input('😀'.repeat(300))
+  click()
+  expect(open()).toBe(false)
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  await vi.runAllTimersAsync()
+  // Escape closes even while the failure stands, and keeps the draft's error.
+  controller.show()
+  controller.input('😀'.repeat(301))
+  controller.key({ key: 'Escape', isComposing: false })
+  expect(open()).toBe(false)
+  expect(view.focusTrigger).toHaveBeenCalledOnce()
+  within(false)
+})
+
+test('F48-AC59: Given a save that failed on the network, when pressing outside again, then the retry closes the note once it goes through', async () => {
+  const { controller, doc, open, fetchImpl } = editor()
+  controller.connect()
+  const click = () =>
+    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+      doc.dispatchEvent(new Event(name)),
+    )
+  fetchImpl.mockRejectedValueOnce(new TypeError('offline'))
+  controller.show()
+  controller.input('typed')
+  await controller.flush()
+  expect(open()).toBe(true)
+  click()
+  expect(open()).toBe(true)
+  await vi.runAllTimersAsync()
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
+  expect(open()).toBe(false)
+})
+
+test('F48-AC59: Given a retry waiting to close the note, when the writer edits again, then the note stays open', async () => {
+  const { controller, doc, open, fetchImpl } = editor()
+  controller.connect()
+  const click = () =>
+    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+      doc.dispatchEvent(new Event(name)),
+    )
+  fetchImpl.mockRejectedValueOnce(new TypeError('offline'))
+  controller.show()
+  controller.input('typed')
+  await controller.flush()
+  click()
+  controller.input('typed more')
+  await vi.runAllTimersAsync()
+  expect(open()).toBe(true)
+})
+
 test.each(['pagehide', 'visibilitychange'])(
   '%s flushes a pending edit before debounce',
   async (event) => {

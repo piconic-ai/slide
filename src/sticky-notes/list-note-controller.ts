@@ -34,6 +34,9 @@ export function createListNoteController<Timer>(
 ) {
   const t = stickyText[lang]
   let edited = false
+  // A save that failed keeps the note open, so the failure is not walked away from.
+  let failed = false
+  let leaving = false
   const session = createViewerNoteSession<Timer>(
     null,
     {
@@ -46,6 +49,7 @@ export function createListNoteController<Timer>(
       login: () => view.assign('/login?to=' + encodeURIComponent(view.path())),
       feedback(key) {
         view.setStatus(edited && key === 'savedShort' ? t.savedShort : '')
+        failed = key === 'error' || key === 'forbidden' || key === 'tooLong'
         if (key === 'gone') view.setGone(true)
         switch (key) {
           case 'error':
@@ -65,14 +69,28 @@ export function createListNoteController<Timer>(
 
   function edit() {
     edited = true
+    leaving = false
     session.edit({ note: view.memo(), color: view.color() })
   }
-  function leave() {
-    void session.flush()
-    view.setOpen(false)
+  /** Ends editing; a failed save holds it open unless it is forced (Escape). */
+  function leave(force = false) {
+    const run = session.flush()
+    if (force || !failed) {
+      leaving = false
+      view.setOpen(false)
+      return
+    }
+    // The save is tried again; if it goes through, the note can close.
+    leaving = true
+    void run.then(() => {
+      if (leaving && !failed && view.open()) {
+        leaving = false
+        view.setOpen(false)
+      }
+    })
   }
   function close() {
-    leave()
+    leave(true)
     view.focusTrigger()
   }
   // A press outside ends editing only once the click lands: closing at the
@@ -94,6 +112,7 @@ export function createListNoteController<Timer>(
   return {
     show() {
       edited = false
+      leaving = false
       view.setStatus('')
       view.setOpen(true)
       view.focusMemo()

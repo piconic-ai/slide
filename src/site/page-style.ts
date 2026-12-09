@@ -1964,8 +1964,41 @@ export const pageStyle = html`<style>
     background: var(--card);
     color: var(--card-foreground);
     border: 1px solid var(--border);
-    border-left: 8px solid var(--note-color);
-    border-radius: 12px;
+    border-radius: 12px 12px 0 12px;
+    position: relative;
+    /* The corner past the fold is cut away, so what lies behind shows there. */
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 20px),
+      calc(100% - 20px) 100%,
+      0 100%
+    );
+  }
+  .note-card::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 20px;
+    height: 20px;
+    background: linear-gradient(
+      to bottom right,
+      var(--note-color, var(--muted-foreground)) 0 calc(50% - 1px),
+      var(--border) calc(50% - 1px) 50%,
+      transparent 50% 100%
+    );
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    .note-card::after {
+      background: linear-gradient(
+        to bottom right,
+        CanvasText 0 calc(50% - 1px),
+        CanvasText calc(50% - 1px) 50%,
+        transparent 50% 100%
+      );
+    }
   }
   .note-card textarea {
     flex: 1;
@@ -2114,12 +2147,17 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 2px;
   }
+  /* The list entry draws the box and the fold; the card inside draws neither. */
   .list-note .note-card {
     aspect-ratio: auto;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: none;
+    clip-path: none;
+  }
+  .list-note .note-card::after {
+    content: none;
   }
   .list-note .note-card textarea {
     max-width: none;
