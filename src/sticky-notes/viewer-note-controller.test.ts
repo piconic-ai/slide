@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   createBackdropPress,
+  createOpenAtPage,
   createNotePlacement,
   createStickyDialog,
   focusUnlessMoved,
@@ -280,7 +281,7 @@ test('F48-AC4: Given a page with a note, when opened and edited, then the dialog
   expect(deps.saved).toHaveBeenCalledWith(2)
 })
 
-test('F48-AC2: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
+test('F48-AC62: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
   vi.useFakeTimers()
   const { dialog, request } = dialogFixture()
   await dialog.open()
@@ -331,7 +332,7 @@ test('F48-AC16: Given an expired session, when loading the memo, then the reader
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
 })
 
-test('F48-AC2: Given a pending edit, when closing and opening again, then close flushes immediately and a failed save restores the draft', async () => {
+test('F48-AC62: Given a pending edit, when closing and opening again, then close flushes immediately and a failed save restores the draft', async () => {
   const { dialog, deps, close, request } = dialogFixture()
   const pending = Promise.withResolvers<Response>()
   request.mockReturnValueOnce(pending.promise)
@@ -485,4 +486,71 @@ test('F48-AC43: Given the end card memo still loading, when the sticky button is
   }
   expect(handOffToEndCard(viewer)).toBe(true)
   expect(card.focus).toHaveBeenCalledOnce()
+})
+
+function openRequest() {
+  vi.useFakeTimers()
+  let page: number | null = null
+  const open = vi.fn(() => page)
+  const controller = createOpenAtPage({
+    currentPage: () => page,
+    open,
+    schedule: (callback, delay) => setTimeout(callback, delay),
+    cancel: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+  })
+  function report(next: number) {
+    page = next
+    controller.pageChanged()
+  }
+  return { ...controller, report, open }
+}
+
+test('F48-AC63: opens immediately on the reported page', () => {
+  const c = openRequest()
+  c.report(3)
+  c.request(3)
+  expect(c.open).toHaveReturnedWith(3)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F48-AC63: waits through other page reports and opens once on arrival', () => {
+  const c = openRequest()
+  c.request(12)
+  c.report(4)
+  vi.advanceTimersByTime(2999)
+  expect(c.open).not.toHaveBeenCalled()
+  c.report(12)
+  c.report(12)
+  expect(c.open).toHaveReturnedWith(12)
+  expect(c.open).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F48-AC63: a report after the timeout does not open the note', () => {
+  const c = openRequest()
+  c.request(12)
+  vi.advanceTimersByTime(3000)
+  c.report(12)
+  expect(c.open).not.toHaveBeenCalled()
+})
+
+test('F48-AC63: a newer request replaces the target and starts its own timeout', () => {
+  const c = openRequest()
+  c.request(3)
+  vi.advanceTimersByTime(2900)
+  c.request(12)
+  c.report(3)
+  vi.advanceTimersByTime(100)
+  expect(c.open).not.toHaveBeenCalled()
+  c.report(12)
+  expect(c.open).toHaveReturnedWith(12)
+})
+
+test('F48-AC63: disposal cancels the timeout and pending open', () => {
+  const c = openRequest()
+  c.request(3)
+  c.dispose()
+  expect(vi.getTimerCount()).toBe(0)
+  c.report(3)
+  expect(c.open).not.toHaveBeenCalled()
 })

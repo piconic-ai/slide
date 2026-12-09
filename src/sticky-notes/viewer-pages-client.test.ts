@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { watchStickyPages } from './viewer-pages-client'
+import { connectStickyPages, watchStickyPages } from './viewer-pages-client'
 
 function view(stickyPages?: string) {
   const dataset: DOMStringMap = {}
@@ -81,4 +81,57 @@ it('ignores older responses and stops fetching or publishing after disposal', as
   await last
   expect(changed.mock.results.map((r) => r.value)).toEqual(['1', '3'])
   expect(fetchNotes).toHaveBeenCalledTimes(4)
+})
+
+it('F48-AC65: paints the reported page on navigation and note changes even without a total', async () => {
+  const { viewer } = view()
+  const paint = vi.fn()
+  viewer.dataset.currentSlide = '/@alice/talk/3'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(notes(3)).mockResolvedValueOnce(notes(4)),
+  )
+  const disconnect = connectStickyPages(viewer, '/notes', paint, vi.fn())
+  try {
+    expect(paint).toHaveBeenLastCalledWith(false)
+    await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true))
+    viewer.dataset.currentSlide = '/@alice/talk/4'
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(paint).toHaveBeenLastCalledWith(false)
+    viewer.dispatchEvent(new Event('sticky-note-saved'))
+    await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true))
+  } finally {
+    disconnect()
+    vi.unstubAllGlobals()
+  }
+  paint.mockClear()
+  viewer.dispatchEvent(new Event('viewer-page-changed'))
+  viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+  expect(paint).not.toHaveBeenCalled()
+})
+
+it('F48-AC63: a tab request opens on the matching frame report and disconnect removes the listeners', () => {
+  const { viewer } = view()
+  const open = vi.fn()
+  const request = () =>
+    viewer.dispatchEvent(
+      new CustomEvent('sticky-note-open', { detail: { page: 12 } }),
+    )
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(notes(12)))
+  const disconnect = connectStickyPages(viewer, '/notes', vi.fn(), open)
+  try {
+    request()
+    viewer.dataset.currentSlide = '/@alice/talk/3'
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(open).not.toHaveBeenCalled()
+    viewer.dataset.currentSlide = '/@alice/talk/12'
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(open).toHaveBeenCalledOnce()
+  } finally {
+    disconnect()
+    vi.unstubAllGlobals()
+  }
+  request()
+  expect(open).toHaveBeenCalledOnce()
 })

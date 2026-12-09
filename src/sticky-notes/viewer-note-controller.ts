@@ -277,3 +277,29 @@ export function focusUnlessMoved<Here>(
   if (!dialog.contains(here) || here?.classList.contains('sticky-close'))
     memo.focus()
 }
+
+export function createOpenAtPage<Timer>(deps: {
+  currentPage(): number | null
+  open(): void
+  schedule(callback: () => void, delay: number): Timer
+  cancel(timer: Timer): void
+}) {
+  let pending: { page: number; timer: Timer } | undefined
+  function clear() {
+    if (pending) deps.cancel(pending.timer)
+    pending = undefined
+  }
+  return {
+    request(page: number) {
+      clear()
+      if (page === deps.currentPage()) return deps.open()
+      pending = { page, timer: deps.schedule(clear, 3000) }
+    },
+    pageChanged() {
+      if (!pending || pending.page !== deps.currentPage()) return
+      clear()
+      deps.open()
+    },
+    dispose: clear,
+  }
+}

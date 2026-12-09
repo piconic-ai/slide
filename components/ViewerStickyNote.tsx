@@ -12,6 +12,7 @@ import {
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
+import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { NoteCard } from './NoteCard'
 
@@ -44,6 +45,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [saved, setSaved] = createSignal(false)
   const [length, setLength] = createSignal(0)
   const [ready, setReady] = createSignal(false)
+  const [hasNote, setHasNote] = createSignal(false)
+  let disconnectPages: (() => void) | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
   const memo = () => dialog().querySelector('textarea')!
@@ -125,8 +128,14 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     addEventListener('resize', place)
     // The page behind a modal dialog can still scroll and move the slide.
     addEventListener('scroll', place, { passive: true })
-    if (!props.externalKey)
-      viewer()?.addEventListener('viewer-page-changed', refresh)
+    const deck = viewer()
+    if (deck && !props.externalKey)
+      disconnectPages = connectStickyPages(
+        deck,
+        props.endpoint,
+        setHasNote,
+        controller.open,
+      )
     const url = new URL(location.href)
     if (
       props.externalKey
@@ -144,7 +153,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     root
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
-    viewer()?.removeEventListener('viewer-page-changed', refresh)
+    disconnectPages?.()
     removeEventListener('resize', place)
     removeEventListener('scroll', place)
   })
@@ -158,6 +167,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       <button
         type="button"
         className="button-secondary sticky-trigger"
+        data-has-note={hasNote() ? '' : undefined}
         aria-label={t.label}
         aria-haspopup="dialog"
         onClick={() => controller.open()}
