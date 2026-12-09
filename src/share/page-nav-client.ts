@@ -104,3 +104,34 @@ export function connectPageNav(
     },
   }
 }
+
+type SliderPointerEvent = PointerEvent & { currentTarget: HTMLDivElement }
+
+/**
+ * The row's handlers as stable functions the component can hand to its
+ * elements directly. They do nothing until `connect` finds the viewer and its
+ * frame (a viewer without a frame has no row to drive).
+ */
+export function createPageNavHandle() {
+  let connection: ReturnType<typeof connectPageNav> | undefined
+  return {
+    connect(
+      viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
+      frame: HTMLIFrameElement,
+      sinks: PageNavSinks,
+    ) {
+      connection?.dispose()
+      connection = connectPageNav(viewer, frame, sinks)
+    },
+    previous: () => connection?.turn('previous'),
+    next: () => connection?.turn('next'),
+    down: (event: PointerEvent) =>
+      connection?.down(event as SliderPointerEvent),
+    move: (event: PointerEvent) =>
+      connection?.move(event as SliderPointerEvent),
+    up: (event: PointerEvent) => connection?.up(event as SliderPointerEvent),
+    cancel: () => connection?.cancel(),
+    key: (event: KeyboardEvent) => connection?.key(event),
+    dispose: () => connection?.dispose(),
+  }
+}

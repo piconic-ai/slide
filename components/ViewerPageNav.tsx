@@ -6,15 +6,13 @@ import {
   createSignal,
   onCleanup,
 } from '@barefootjs/client'
-import { connectPageNav } from '../src/share/page-nav-client'
+import { createPageNavHandle } from '../src/share/page-nav-client'
 import {
   pageNavLabel,
   pageNavLabelChars,
   seekFraction,
   type PageNavState,
 } from '../src/share/page-nav'
-
-type SliderPointerEvent = PointerEvent & { currentTarget: HTMLDivElement }
 
 export function ViewerPageNav(props: {
   previousLabel: string
@@ -48,37 +46,28 @@ export function ViewerPageNav(props: {
     const position = String(progress())
     slider?.style.setProperty('--seek', position)
   })
-  let connection: ReturnType<typeof connectPageNav> | undefined
+  const nav = createPageNavHandle()
   const mount = (row: HTMLElement) => {
     const viewer = row.closest<HTMLElement>('.viewer')
     const frame = viewer?.querySelector<HTMLIFrameElement>(
       'iframe#deck[data-share]',
     )
     if (viewer && frame)
-      connection = connectPageNav(viewer, frame, {
-        state,
-        setState,
-        setPreview,
-        setCompact,
-      })
+      nav.connect(viewer, frame, { state, setState, setPreview, setCompact })
   }
-  onCleanup(() => connection?.dispose())
+  onCleanup(nav.dispose)
   return (
     <div className="viewer-page-controls" ref={mount}>
       <button
         type="button"
         aria-label={props.previousLabel}
-        onClick={() => connection?.turn('previous')}
+        onClick={nav.previous}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="m15 5-7 7 7 7" />
         </svg>
       </button>
-      <button
-        type="button"
-        aria-label={props.nextLabel}
-        onClick={() => connection?.turn('next')}
-      >
+      <button type="button" aria-label={props.nextLabel} onClick={nav.next}>
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="m9 5 7 7-7 7" />
         </svg>
@@ -96,15 +85,11 @@ export function ViewerPageNav(props: {
           aria-valuemin={1}
           aria-valuemax={seekTotal()}
           aria-valuenow={seekPage()}
-          onPointerDown={(event) =>
-            connection?.down(event as SliderPointerEvent)
-          }
-          onPointerMove={(event) =>
-            connection?.move(event as SliderPointerEvent)
-          }
-          onPointerUp={(event) => connection?.up(event as SliderPointerEvent)}
-          onPointerCancel={() => connection?.cancel()}
-          onKeyDown={(event) => connection?.key(event)}
+          onPointerDown={nav.down}
+          onPointerMove={nav.move}
+          onPointerUp={nav.up}
+          onPointerCancel={nav.cancel}
+          onKeyDown={nav.key}
         >
           <span className="viewer-seek-line">
             <span className="viewer-seek-fill" />

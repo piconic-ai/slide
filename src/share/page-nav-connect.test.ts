@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from './frame-page-navigation-client'
 import type { PageNavState } from './page-nav'
-import { connectPageNav } from './page-nav-client'
+import { connectPageNav, createPageNavHandle } from './page-nav-client'
 
 vi.mock('./frame-page-navigation-client', () => ({
   framePageNavigation: vi.fn(),
@@ -167,4 +167,54 @@ test('Given pending grace and release timers, disposal stops timer and listener 
   expect(sinks.setCompact).not.toHaveBeenCalled()
   expect(sinks.setPreview).not.toHaveBeenCalled()
   expect(navigation.dispose).toHaveBeenCalledOnce()
+})
+
+test('Given a handle not yet connected, When its handlers run, Then nothing happens; once connected they drive the row, and a second connection replaces the first', () => {
+  const { viewer, navigation, sinks, postMessage } = view()
+  const handle = createPageNavHandle()
+  const idle = pointer()
+  handle.previous()
+  handle.next()
+  handle.down(idle as unknown as PointerEvent)
+  handle.move(idle as unknown as PointerEvent)
+  handle.up(idle as unknown as PointerEvent)
+  handle.cancel()
+  handle.key({
+    key: 'End',
+    preventDefault: vi.fn(),
+  } as unknown as KeyboardEvent)
+  handle.dispose()
+  expect(postMessage).not.toHaveBeenCalled()
+  expect(navigation.open).not.toHaveBeenCalled()
+
+  const frame = {
+    src: 'https://frame.example/deck',
+    dataset: {},
+    contentWindow: { postMessage },
+  }
+  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks)
+  handle.next()
+  expect(postMessage).toHaveBeenCalledWith(
+    { type: 'slide:turn', turn: 'next' },
+    'https://frame.example',
+  )
+  const drag = pointer()
+  handle.down(drag as unknown as PointerEvent)
+  handle.move(drag as unknown as PointerEvent)
+  handle.up(drag as unknown as PointerEvent)
+  handle.cancel()
+  const preventDefault = vi.fn()
+  handle.key({
+    key: 'End',
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault,
+  } as unknown as KeyboardEvent)
+  expect(navigation.open).toHaveBeenCalledWith(5, true)
+  expect(preventDefault).toHaveBeenCalled()
+  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks)
+  expect(navigation.dispose).toHaveBeenCalledTimes(1)
+  handle.dispose()
+  expect(navigation.dispose).toHaveBeenCalledTimes(2)
 })
