@@ -9,20 +9,20 @@ importers:
   .:
     dependencies:
       '@barefootjs/client':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/jsx@0.41.3)
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/jsx@0.43.0)
       '@barefootjs/hono':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/client@0.41.3)(@barefootjs/jsx@0.41.3)(@barefootjs/shared@0.41.3)(@barefootjs/vite@0.41.3(@barefootjs/jsx@0.41.3)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0)))(hono@4.13.16)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/client@0.43.0)(@barefootjs/jsx@0.43.0)(@barefootjs/shared@0.43.0)(@barefootjs/vite@0.43.0(@barefootjs/jsx@0.43.0)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0)))(hono@4.13.16)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
       '@barefootjs/jsx':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
       '@barefootjs/router':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/client@0.41.3)
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/client@0.43.0)
       '@barefootjs/shared':
-        specifier: ^0.41.3
-        version: 0.41.3
+        specifier: ^0.43.0
+        version: 0.43.0
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -58,14 +58,14 @@ importers:
         version: 4.6.7
     devDependencies:
       '@barefootjs/cli':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/jsx@0.41.3)(@types/node@22.20.5)(jiti@2.7.0)
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/jsx@0.43.0)(@types/node@22.20.5)(jiti@2.7.0)
       '@barefootjs/test':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
       '@barefootjs/vite':
-        specifier: ^0.41.3
-        version: 0.41.3(@barefootjs/jsx@0.41.3)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
+        specifier: ^0.43.0
+        version: 0.43.0(@barefootjs/jsx@0.43.0)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
       '@cloudflare/puppeteer':
         specifier: 2.0.1
         version: 2.0.1
@@ -137,25 +137,25 @@ packages:
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
 
-  '@barefootjs/cli@0.41.3':
-    resolution: {integrity: sha512-toB/xzgzFigEI7Sbu42Ey288PTyCb4oYHjHub9swMX330yfonuYnYFh+1PwL+aT2J1TjMoHLyePhZsphnzcCPg==}
+  '@barefootjs/cli@0.43.0':
+    resolution: {integrity: sha512-ZUJdEm+j/GOP6pc6WYPcBxh/a8HFeg8wqczv9GZJGNrdb8loRm7xqgpfjua3eoOnME8KD/K4C1DpcUhGphI3TA==}
     engines: {node: '>=22'}
     hasBin: true
 
-  '@barefootjs/client@0.41.3':
-    resolution: {integrity: sha512-tFcZkRzfag6PjI7qm7pwvaGNjGGQZyP71ArgT1jkiq71PBuYDR8fVMa8FTxkivE22WpQpWICSjYG2HVfupMtXQ==}
+  '@barefootjs/client@0.43.0':
+    resolution: {integrity: sha512-Yev1l2MC6gCLNk/Yz5QFxE8VKSuhozZMmubNHNBUzQMi5E3a1B4x7OmO0aJsNW+2QuPyFuDarYdpc1yqx4t8Pw==}
     peerDependencies:
       '@barefootjs/jsx': '>=0.2.0'
     peerDependenciesMeta:
       '@barefootjs/jsx':
         optional: true
 
-  '@barefootjs/hono@0.41.3':
-    resolution: {integrity: sha512-R5Ee0g/bX2ZW/ApFEYVHwwbZ5+ThYH84a8O2GDFnZOtHMCo1AK1UVyn7O2MiJSBtC5/twe5vt71Hm/e2oH9wNQ==}
+  '@barefootjs/hono@0.43.0':
+    resolution: {integrity: sha512-7foNHgxqcVZryRESqinnNEerNadKGhVd2qqlL50c7ooHI/AJrr/qPEgP1W5/gM1YsDAsWFBWn5MJdCLLcHKb3A==}
     peerDependencies:
       '@barefootjs/client': '>=0.2.0'
       '@barefootjs/jsx': '>=0.2.0'
-      '@barefootjs/shared': '>=0.2.0'
+      '@barefootjs/shared': '>=0.43.0'
       '@barefootjs/vite': '>=0.2.0'
       hono: ^4.0.0
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
@@ -165,28 +165,28 @@ packages:
       vite:
         optional: true
 
-  '@barefootjs/jsx@0.41.3':
-    resolution: {integrity: sha512-rr5D2UqCAu3A3fYRQquJ9EpsqZ1UmXsbMIMyPBzJDvvaZ+u3AckCGHMPAnimvOkMgpK2hWFwx10yl43mhzCMAw==}
+  '@barefootjs/jsx@0.43.0':
+    resolution: {integrity: sha512-GX/h3aImiKuE4xert1gOr0cV1GUz9mpCvd7gzZVVtWq7AU2PnI29HyvJAY5Cjbt1yjMuWHpgSBNYJz9WZruB+g==}
     peerDependencies:
       '@barefootjs/client': '>=0.2.0'
       typescript: ^5.0.0
 
-  '@barefootjs/router@0.41.3':
-    resolution: {integrity: sha512-6JKZcqgZlgfKkhBY2HZwiy/CcfS9qPdhZGaYfmCrhsI1mJve0BiuY13B5F2R4yt617gp9IwKhTGu902+PzO8yg==}
+  '@barefootjs/router@0.43.0':
+    resolution: {integrity: sha512-/MwrjMnP8hDcmBzIdY+SNAGs6Pc/Ww8uGybRx4Ty7UOXij8g693ex4qqf9LtXJEC39ac2ggVdJbwJxMjS1Irsw==}
     peerDependencies:
       '@barefootjs/client': '>=0.14.0'
     peerDependenciesMeta:
       '@barefootjs/client':
         optional: true
 
-  '@barefootjs/shared@0.41.3':
-    resolution: {integrity: sha512-YxGlep36k7FgbLk71SJeXiwPaMMGPTSfwv+q56I5wfuseLFUOv7LgLE23Q6hy/pMQC9WNQVJI7ccW5nK6WG5XA==}
+  '@barefootjs/shared@0.43.0':
+    resolution: {integrity: sha512-7h+7ToJOUCnz5+OSBmdRXBSS3492Y1mZN2t41Aivm5m44zoeGI5DwJoNO6u5At7Or9AtuK13jMThA3+xFLx9xg==}
 
-  '@barefootjs/test@0.41.3':
-    resolution: {integrity: sha512-WvmlT6v5P3Cx4jtP3T/65NVPw4BKX1c8OVXaihgLeQ1SH2qIuMd6QyQMZ8xHCFA8NfDaRnOd4IdcVnxKSflE3Q==}
+  '@barefootjs/test@0.43.0':
+    resolution: {integrity: sha512-bl/ES2laNcZ9JUUoTRRyRKA1U0fAu8foGj9YQNXcsO6jyK+W+Dl3eV43zgdWXUtXC1uW+kf2MQIE4W8DWCh37w==}
 
-  '@barefootjs/vite@0.41.3':
-    resolution: {integrity: sha512-R2QvawzIGZNuPDq4wON59Y5L1TANZo26dvmUoAZtcUfc7Vuveo98gE9kqwm31qTFcMfoOehhtXF3YeNw+pGlsw==}
+  '@barefootjs/vite@0.43.0':
+    resolution: {integrity: sha512-qoXFHS659ni/EZka2WRcBpR2769NbQ3e1A9vvD8+UKHnRw1sidhzNfoO+khi1AK3FBBbFpenBxSPzExYJHFR8g==}
     peerDependencies:
       '@barefootjs/jsx': '>=0.2.0'
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
@@ -2311,10 +2311,10 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@barefootjs/cli@0.41.3(@barefootjs/jsx@0.41.3)(@types/node@22.20.5)(jiti@2.7.0)':
+  '@barefootjs/cli@0.43.0(@barefootjs/jsx@0.43.0)(@types/node@22.20.5)(jiti@2.7.0)':
     dependencies:
-      '@barefootjs/client': 0.41.3(@barefootjs/jsx@0.41.3)
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/client': 0.43.0(@barefootjs/jsx@0.43.0)
+      '@barefootjs/shared': 0.43.0
       esbuild: 0.25.12
       typescript: 5.9.3
       vite: 6.4.5(@types/node@22.20.5)(jiti@2.7.0)
@@ -2332,47 +2332,47 @@ snapshots:
       - tsx
       - yaml
 
-  '@barefootjs/client@0.41.3(@barefootjs/jsx@0.41.3)':
+  '@barefootjs/client@0.43.0(@barefootjs/jsx@0.43.0)':
     dependencies:
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/shared': 0.43.0
     optionalDependencies:
-      '@barefootjs/jsx': 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
+      '@barefootjs/jsx': 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
 
-  '@barefootjs/hono@0.41.3(@barefootjs/client@0.41.3)(@barefootjs/jsx@0.41.3)(@barefootjs/shared@0.41.3)(@barefootjs/vite@0.41.3(@barefootjs/jsx@0.41.3)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0)))(hono@4.13.16)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))':
+  '@barefootjs/hono@0.43.0(@barefootjs/client@0.43.0)(@barefootjs/jsx@0.43.0)(@barefootjs/shared@0.43.0)(@barefootjs/vite@0.43.0(@barefootjs/jsx@0.43.0)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0)))(hono@4.13.16)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))':
     dependencies:
-      '@barefootjs/client': 0.41.3(@barefootjs/jsx@0.41.3)
-      '@barefootjs/jsx': 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/client': 0.43.0(@barefootjs/jsx@0.43.0)
+      '@barefootjs/jsx': 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
+      '@barefootjs/shared': 0.43.0
       hono: 4.13.16
     optionalDependencies:
-      '@barefootjs/vite': 0.41.3(@barefootjs/jsx@0.41.3)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
+      '@barefootjs/vite': 0.43.0(@barefootjs/jsx@0.43.0)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))
       vite: 6.4.5(@types/node@22.20.5)(jiti@2.7.0)
 
-  '@barefootjs/jsx@0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)':
+  '@barefootjs/jsx@0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)':
     dependencies:
-      '@barefootjs/client': 0.41.3(@barefootjs/jsx@0.41.3)
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/client': 0.43.0(@barefootjs/jsx@0.43.0)
+      '@barefootjs/shared': 0.43.0
       typescript: 5.9.3
 
-  '@barefootjs/router@0.41.3(@barefootjs/client@0.41.3)':
+  '@barefootjs/router@0.43.0(@barefootjs/client@0.43.0)':
     dependencies:
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/shared': 0.43.0
     optionalDependencies:
-      '@barefootjs/client': 0.41.3(@barefootjs/jsx@0.41.3)
+      '@barefootjs/client': 0.43.0(@barefootjs/jsx@0.43.0)
 
-  '@barefootjs/shared@0.41.3': {}
+  '@barefootjs/shared@0.43.0': {}
 
-  '@barefootjs/test@0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)':
+  '@barefootjs/test@0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)':
     dependencies:
-      '@barefootjs/jsx': 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
+      '@barefootjs/jsx': 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
     transitivePeerDependencies:
       - '@barefootjs/client'
       - typescript
 
-  '@barefootjs/vite@0.41.3(@barefootjs/jsx@0.41.3)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))':
+  '@barefootjs/vite@0.43.0(@barefootjs/jsx@0.43.0)(vite@6.4.5(@types/node@22.20.5)(jiti@2.7.0))':
     dependencies:
-      '@barefootjs/jsx': 0.41.3(@barefootjs/client@0.41.3)(typescript@5.9.3)
-      '@barefootjs/shared': 0.41.3
+      '@barefootjs/jsx': 0.43.0(@barefootjs/client@0.43.0)(typescript@5.9.3)
+      '@barefootjs/shared': 0.43.0
       vite: 6.4.5(@types/node@22.20.5)(jiti@2.7.0)
 
   '@bcoe/v8-coverage@1.0.2': {}
