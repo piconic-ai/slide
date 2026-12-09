@@ -73,6 +73,12 @@ function slideHeading(row: ListNote, lang: Lang) {
   )
 }
 
+/** The URL the copied text points at: the page's shared URL, or the external slide's. */
+function copyUrl(row: ListNote, slide: Parameters<typeof notePath>[0]) {
+  if ('externalUrl' in row) return row.externalUrl
+  return notePath(slide, row.page === 1 ? null : row.page)
+}
+
 function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
   const t = listText[lang]
   const { slide, look } = row
@@ -103,11 +109,7 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
               id={row.id}
               title={slide.title}
               page={row.page}
-              url={
-                'externalUrl' in row
-                  ? row.externalUrl
-                  : notePath(slide, row.page === 1 ? null : row.page)
-              }
+              url={copyUrl(row, slide)}
               note={row.note}
               color={row.color}
               lang={lang}
