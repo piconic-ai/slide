@@ -27,7 +27,6 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const notes = stickyText[props.lang]
   const share = viewerShareText[props.lang]
   const post = postPrefixes(props.title)
-  const [pageLabel, setPageLabel] = createSignal('')
   const [ready, setReady] = createSignal(false)
   const [open, setOpen] = createSignal(false)
   const [color, setColor] = createSignal<StickyColor>('yellow')
@@ -44,7 +43,6 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     {
       open,
       setOpen,
-      setPageLabel,
       setReady,
       setColor,
       setUrl,
@@ -157,9 +155,6 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
         />
       )}
-      <span className="end-page" hidden={!pageLabel()} aria-hidden="true">
-        {pageLabel()}
-      </span>
     </div>
   )
 }

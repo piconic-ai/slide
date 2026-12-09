@@ -314,14 +314,14 @@ async function expectCloseBelow(paper: Locator, close: Locator) {
   ).toBeLessThanOrEqual(2)
 }
 
-test('F48-AC43: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
+test('F48-AC43, F03-AC216: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
   await withViewer(true, async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await report(page, 2, 2)
     const card = dialog(page)
     const memo = card.locator('textarea:not([disabled])')
     await memo.waitFor()
-    expect(await card.locator('.end-page').innerText()).toBe('2/2')
+    expect(await card.locator('.end-page').count()).toBe(0)
     await expectCloseBelow(
       card.locator('.note-card'),
       card.locator('.end-close'),
@@ -355,7 +355,7 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed 
     ).toBe(true)
   })
 })
-test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {
+test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 1, 2)
@@ -372,15 +372,14 @@ test('F48-AC43: Given a wide viewer, when the sticky card opens then it sits ove
     ).toBeLessThan(2)
     const paper = card.locator('.note-card')
     await expectCloseBelow(paper, card.locator('.sticky-close'))
-    const label = card.locator('.sticky-page')
-    expect(await label.innerText()).toBe('1/2')
-    const counter = (await label.boundingBox())!
+    expect(await card.locator('.sticky-page').count()).toBe(0)
     expect(
-      Math.abs(stage.x + stage.width - counter.x - counter.width - 16),
-    ).toBeLessThan(2)
-    expect(
-      Math.abs(stage.y + stage.height - counter.y - counter.height - 16),
-    ).toBeLessThan(2)
+      await page
+        .getByRole('dialog', {
+          name: /^(1 ページに付箋を貼る|Stick a note on page 1)$/,
+        })
+        .isVisible(),
+    ).toBe(true)
     await paper.click({ position: { x: 12, y: 12 } })
     expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
     // Selecting the memo by dragging out onto the backdrop keeps the card.

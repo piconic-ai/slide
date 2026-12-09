@@ -129,8 +129,8 @@ export const viewerStyle = html`<style>
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
-    max-height: calc(100vh - 190px);
-    max-height: calc(100dvh - 190px);
+    max-height: calc(100vh - 230px);
+    max-height: calc(100dvh - 230px);
     border: 0;
     border-radius: var(--radius);
     background: var(--stage);
@@ -138,7 +138,7 @@ export const viewerStyle = html`<style>
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {
     margin: 0;
-    max-height: calc(100dvh - 190px);
+    max-height: calc(100dvh - 230px);
   }
   /* The viewer's stage keeps no line: where the slides are is plain there. */
   .stage > .deck-cover::after {
@@ -628,6 +628,7 @@ export const viewerStyle = html`<style>
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'slide'
+      'nav'
       'title'
       'author'
       'desc'
@@ -641,6 +642,87 @@ export const viewerStyle = html`<style>
   }
   .viewer-layout > .stage {
     grid-area: slide;
+  }
+  .viewer-nav {
+    grid-area: nav;
+  }
+  .viewer-page-controls {
+    display: flex;
+    align-items: center;
+    height: 40px;
+  }
+  .viewer-page-controls button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .viewer-page-controls svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .viewer-seek-space {
+    flex: 1;
+    min-width: 0;
+    margin-inline: 8px 12px;
+  }
+  .viewer-seek {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .viewer-seek:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+  .viewer-seek-line {
+    width: 100%;
+    height: 2px;
+    background: var(--input);
+  }
+  .viewer-seek[hidden] {
+    display: none;
+  }
+  .viewer-seek-fill {
+    display: block;
+    position: relative;
+    width: calc(var(--seek, 0) * 100%);
+    height: 100%;
+    background: var(--foreground);
+  }
+  .viewer-seek-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translate(50%, -50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--foreground);
+  }
+  .viewer-page-label {
+    min-width: calc(var(--label-chars, 0) * 1ch);
+    text-align: right;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 760px) {
+    .viewer-page-label {
+      font-size: 12px;
+    }
   }
   .viewer-layout > .viewer-head {
     grid-area: title;
@@ -699,17 +781,18 @@ export const viewerStyle = html`<style>
     }
     .viewer-layout .stage > iframe:not(:fullscreen),
     .viewer-layout .stage > .deck-cover {
-      max-height: calc(100vh - 214px);
-      max-height: calc(100dvh - 214px);
+      max-height: calc(100vh - 254px);
+      max-height: calc(100dvh - 254px);
     }
     .viewer-layout .stage > iframe {
       border-radius: 0;
     }
     .viewer-layout[data-side='true'] {
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-      grid-template-rows: auto auto 1fr;
+      grid-template-rows: auto auto auto 1fr;
       grid-template-areas:
         'slide slide'
+        'nav nav'
         'title side'
         'article side';
     }
@@ -756,6 +839,7 @@ export const viewerStyle = html`<style>
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
       grid-template-areas:
         'slide slide'
+        'nav nav'
         'title title'
         'author .'
         'article .';
@@ -918,23 +1002,6 @@ export const viewerStyle = html`<style>
     width: 19px;
     fill: currentColor;
   }
-  .end-page,
-  .sticky-page {
-    position: absolute;
-    right: 16px;
-    bottom: 16px;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    color: var(--primary-foreground);
-    pointer-events: none;
-  }
-  .sticky-page {
-    position: fixed;
-  }
-  .sticky-dialog[data-placed] .sticky-page {
-    right: var(--sticky-right);
-    bottom: var(--sticky-bottom);
-  }
   .end-card .note-card,
   .end-actions {
     animation: end-rise 0.2s ease-out;
@@ -951,7 +1018,7 @@ export const viewerStyle = html`<style>
   }
   /* A short window cannot hold the side-by-side card in the stage's height. */
   /* Below 601px tall the stage cannot hold the card and its close button
-     (100dvh - 214px < 386px), so the card takes the whole screen. */
+     (100dvh - 254px < 346px), so the card takes the whole screen. */
   @media (max-width: 760px), (max-height: 600px) {
     .end-card {
       position: fixed;

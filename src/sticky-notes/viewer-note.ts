@@ -57,35 +57,3 @@ export function centerOver(
     ),
   }
 }
-
-export function pageOfTotal(page: number | null, total: string | undefined) {
-  if (page === null) return ''
-  const count = Number(total)
-  return total &&
-    /^\d+$/.test(total) &&
-    Number.isSafeInteger(count) &&
-    count >= page &&
-    count > 0
-    ? page + '/' + count
-    : String(page)
-}
-
-export function cornerOf(
-  stage: Box,
-  view: { width: number; height: number },
-  label: { width: number; height: number },
-  margin = 16,
-) {
-  return {
-    right: clamp(
-      view.width - stage.left - stage.width + margin,
-      margin,
-      view.width - label.width - margin,
-    ),
-    bottom: clamp(
-      view.height - stage.top - stage.height + margin,
-      margin,
-      view.height - label.height - margin,
-    ),
-  }
-}

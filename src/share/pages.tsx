@@ -32,6 +32,8 @@ import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ViewerLists } from '@/components/ViewerLists'
+import { ViewerPageNav } from '@/components/ViewerPageNav'
+import { pageNavText } from './page-nav-text'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
@@ -522,6 +524,18 @@ function stickyLoginPrompt(
   )
 }
 
+function pageNavRow(view: ViewerPageData, lang: Lang) {
+  if (view.coverFace) return ''
+  return (
+    <div class="viewer-nav" data-viewer-page-nav="">
+      <ViewerPageNav
+        __instanceId="ViewerPageNav_viewer"
+        {...pageNavText[lang]}
+      />
+    </div>
+  )
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -573,6 +587,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         )}
+        {pageNavRow(view, lang)}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{name}</h1>

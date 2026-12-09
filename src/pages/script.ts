@@ -13,6 +13,8 @@ export const PAGE_SCRIPT_PATH = '/_preview/pages.js'
 export const PAGE_MESSAGE = 'slide:page'
 /** The viewer's request that the slides move to a page, with its `page`. */
 export const OPEN_MESSAGE = 'slide:open'
+/** The viewer's request that the slides turn one page, with `turn` of 'previous' or 'next'. */
+export const TURN_MESSAGE = 'slide:turn'
 /** The slides' answer to OPEN_MESSAGE: they took the request, with its `id`. */
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
@@ -120,6 +122,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(TURN_MESSAGE)}) {
+      const turn = event.data.turn
+      if (turn === 'previous') press('prev')
+      else if (turn === 'next') press('next')
     } else if (type === ${JSON.stringify(OPEN_MESSAGE)}) {
       // The article's image of a page (F03-AC193). A tool is told in its own
       // way; for slides of no known tool the page goes where it is read from.
@@ -189,7 +195,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   let touch = null
   let spoiled = false
   let latched = false
-  // When the service last sent a key, by performance.now().
+  // When the touch correction last sent a key, by performance.now().
   let sentAt = -1
   const chainOf = (element) => {
     const chain = []
@@ -210,7 +216,6 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const selecting = () => String(getSelection() ?? '') !== ''
   const press = (turn) => {
     const { key, code, keyCode } = keyOf(turn)
-    sentAt = performance.now()
     const event = new KeyboardEvent('keydown', { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })
     // An engine that leaves the legacy codes out of the init is given them.
     if (event.keyCode !== keyCode) Object.defineProperty(event, 'keyCode', { value: keyCode })
@@ -240,8 +245,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (gesture.tap ? tappedForItself(chain) : scrollsAcross(chain)) return
     if (!mayTurn(tool, began.page, latched)) return
     setTimeout(() => {
-      if (afterSettling(began.page, pageOf(), sentAt > began.began) === 'send') press(gesture.turn)
-      else latched = true
+      if (afterSettling(began.page, pageOf(), sentAt > began.began) === 'send') {
+        sentAt = performance.now()
+        press(gesture.turn)
+      } else latched = true
     }, SETTLE_MS)
   }, { passive: true })
   document.addEventListener('ready', startReveal)
