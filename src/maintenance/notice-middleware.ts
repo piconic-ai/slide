@@ -15,6 +15,8 @@ export const NOTICE_TTL_SECONDS = 60
 export const NOTICE_FAILURE_TTL_SECONDS = 15
 
 type Entry = Readonly<{
+  /** The order in which the read that found it began. */
+  read: number
   at: number
   ttl: number
   notice: MaintenanceNotice | null
@@ -49,9 +51,12 @@ function withinTime<T>(read: () => Promise<T>, ms: number): Promise<T> {
  * would fail until the isolate went away. Requests that find the memory empty
  * or stale each read for themselves.
  *
- * `forget` starts a new generation. A read that began in an earlier generation
- * still answers its own request, but is not kept, so that a plan saved while
- * it was reading is not overwritten by what it found before.
+ * Reads may now overlap, so an answer is kept only when its read began after
+ * the one that found what is kept: a slow or timed-out read does not put an
+ * older plan, or "no plan", back over a newer answer. `forget` also refuses
+ * every read that began before it, so that a plan saved while one was reading
+ * is not overwritten by what it found before. Such a read still answers its
+ * own request.
  */
 export function createNoticeCache(
   read: (env: Env) => Promise<MaintenanceNotice | null>,
@@ -59,12 +64,15 @@ export function createNoticeCache(
   timeoutMs: number = NOTICE_READ_TIMEOUT_MS,
 ) {
   let entry: Entry | null = null
-  let generation = 0
+  let reads = 0
+  let forgotten = 0
 
   const load = async (env: Env): Promise<MaintenanceNotice | null> => {
-    const mine = generation
-    const keep = (kept: Entry) => {
-      if (mine === generation) entry = kept
+    reads += 1
+    const mine = reads
+    const keep = (kept: Omit<Entry, 'read'>) => {
+      if (mine > forgotten && (!entry || mine > entry.read))
+        entry = { ...kept, read: mine }
     }
     try {
       const notice = await withinTime(() => read(env), timeoutMs)
@@ -90,7 +98,7 @@ export function createNoticeCache(
     },
     /** Forgets what was read, so that the next request reads again. */
     forget() {
-      generation += 1
+      forgotten = reads
       entry = null
     },
   }
