@@ -265,8 +265,12 @@ test('given configured limits, when an upload starts, then the session records t
   const { expiresAt } = z
     .object({ expiresAt: z.number() })
     .parse(await response.json())
-  expect(expiresAt - before).toBeGreaterThanOrEqual(600)
-  expect(expiresAt - before).toBeLessThanOrEqual(601)
+  // Read the clock after the response: the server stamps the session while
+  // the request runs, so the upper bound must not come from the clock read
+  // before it.
+  const after = Math.floor(Date.now() / 1000)
+  expect(expiresAt).toBeGreaterThanOrEqual(before + 600)
+  expect(expiresAt).toBeLessThanOrEqual(after + 600)
   const replay = await start({
     ...platform.env,
     UPLOAD_LIMITS: { sessionSeconds: 60, receiveLeaseSeconds: 30 },
@@ -393,10 +397,13 @@ test('given a configured receive lease, when a file is being received, then the 
         .where(isNotNull(deployments.lease_id))
         .get()) ?? null
   }
+  // The lease was written before it was read back, so the clock read here
+  // bounds it from above no matter how long the request took to start.
+  const observedAt = Math.floor(Date.now() / 1000)
   release()
   await pending
   expect(lease?.lease_until).toBeGreaterThanOrEqual(before + 37)
-  expect(lease?.lease_until).toBeLessThanOrEqual(before + 38)
+  expect(lease?.lease_until).toBeLessThanOrEqual(observedAt + 37)
 })
 
 test.each([{ files: 0 }, { unknown: 1 }, 'invalid'])(
