@@ -1,5 +1,45 @@
 # Changelog
 
+## [v0.4.23](https://github.com/piconic-ai/slide/compare/v0.4.22...v0.4.23) - 2026-12-09
+
+- F48: 付箋のデータと API(本人だけが読み書きできる) by @kfly8 in https://github.com/piconic-ai/slide/pull/1077
+- F48: 付箋を、データの書き出しと退会に結びつける by @kfly8 in https://github.com/piconic-ai/slide/pull/1079
+- F48: viewer で付箋を貼る(貼る画面とログインからの戻り) by @kfly8 in https://github.com/piconic-ai/slide/pull/1080
+- F48: スライドの下に付箋の印と、このスライドの付箋の一覧を出す(B-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1081
+- F48: 付箋の一覧のページと、上のメニューの「付箋」(#1044) by @kfly8 in https://github.com/piconic-ai/slide/pull/1082
+- F48: 外部のスライドにも付箋を貼れるようにする(#1046) by @kfly8 in https://github.com/piconic-ai/slide/pull/1085
+- F48: 最後のページに読了カードを出す(#1045) by @kfly8 in https://github.com/piconic-ai/slide/pull/1084
+- F48: 手書きの HTML スライドでも、最後のページで読了カードを出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1086
+- F48: viewer の付箋の見た目を、読了カードの付箋のカードに揃える by @kfly8 in https://github.com/piconic-ai/slide/pull/1087
+- F48: 付箋の一覧のページを、スライドごとのカードと付箋の行に整える by @kfly8 in https://github.com/piconic-ai/slide/pull/1088
+- 付箋を貼る画面を読了カードの付箋と同じ見た目にし、自動で保存する by @kfly8 in https://github.com/piconic-ai/slide/pull/1089
+- 自分の付箋の一覧を /my/sticky-notes に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1090
+- 付箋を貼る画面のメモ欄の罫線を、フォーカスがあっても細いままにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1091
+- 付箋を 1 ページに 1 枚にし、開いたときに既にある付箋を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1092
+- 付箋を貼る画面をスライドの中央に出し、外を押して閉じ、読了カードと二重に出さない by @kfly8 in https://github.com/piconic-ai/slide/pull/1094
+- F48: 付箋の一覧を見渡しやすくし、MCP で自分の付箋を取り出せるようにする仕様 by @kfly8 in https://github.com/piconic-ai/slide/pull/1097
+- F48: 一覧の目次をやめ、言葉での絞り込みと貼った順の並びを足す仕様 by @kfly8 in https://github.com/piconic-ai/slide/pull/1100
+- F48: 一覧の絞り込みと並びを、アイコンのボタンと一覧の見出しで見せる仕様 by @kfly8 in https://github.com/piconic-ai/slide/pull/1101
+- F48: 付箋の一覧のデータに、表紙・作者のアイコン・ページの画像と、並び・絞り込みを足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1102
+- F48: 付箋の一覧を、スライドごとに見渡せ、その場でメモを直せる画面に作り直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1104
+- F48: 一覧の付箋を、右下の折り目と大きなプレビューにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1107
+- F48: 一覧のメモの文字と閉じるボタンを、モックに合わせて調整する by @kfly8 in https://github.com/piconic-ai/slide/pull/1108
+- F48: 一覧のメモは外を押すと編集を終え、貼った日を右上に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1110
+- F48: 付箋のメモを 300 文字までにし、上限に近づいたら文字数を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1111
+- F03・F48: viewer に共通のページ送りを置き、付箋の札をシークバーに載せる仕様 by @kfly8 in https://github.com/piconic-ai/slide/pull/1112
+- F48: 読了カードと付箋を貼る画面も右下の折り目にし、保存の失敗中は開いたままにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1118
+- F38: 予告の帯の読み込みを要求の間で分け合わず、取り消された要求のあとも isolate のページが 500 にならないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1116
+- F03: viewer に共通のページ送り(前・次、シークバー、ページ数)を置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1117
+- F48: 読了カードと付箋を貼る画面のカードの罫線をなくし、幅を一覧の付箋と揃える by @kfly8 in https://github.com/piconic-ai/slide/pull/1121
+- F48: 付箋の札を、共通のシークバーに色なしで載せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1120
+- F48: 保存の表示を右下に、入力欄を広げ、シークバーの札の押したときのずれと線の端を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1122
+- F48: 幅の狭い画面で、付箋を貼る画面を読了カードと同じく下に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1123
+- F48: 付箋のカードに ⋯ のメニューを置き、色、テキストをコピー、削除をまとめる仕様 by @kfly8 in https://github.com/piconic-ai/slide/pull/1124
+- F28: ログインの期限を、最後に使ってから 30 日にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1127
+- F48: 付箋のカードに ⋯ のメニューを置き、色とテキストをコピーをまとめる (#1125 1/2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1126
+- F48: 付箋を削除でき、元に戻せる。「はがす」を「削除」にそろえる (#1125 2/2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1128
+- F48: 未ログインの付箋の案内に、付箋でできることを書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1129
+
 ## [v0.4.22](https://github.com/piconic-ai/slide/compare/v0.4.21...v0.4.22) - 2026-12-07
 
 - 外部のスライドの編集画面の見出しを「スライド」にそろえ、配布元を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1075
