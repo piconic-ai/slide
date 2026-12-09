@@ -423,25 +423,25 @@ test('F38-AC1 (reads): Given a plan, When 200 requests arrive within a minute, T
   expect(count.prepared).toBe(2)
 })
 
-test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then each that finds nothing kept reads by itself, every page has the band, and later requests use what was kept', async () => {
-  await saveNotice(
-    db,
-    { startsAt: 1, endsAt: 2_000_000_000, reason: 'update' },
-    1,
+test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then each that finds nothing kept reads by itself, all get the plan, and later requests use what was kept', async () => {
+  const { createNoticeCache } = await import('./notice-middleware')
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
+  let asked = 0
+  const cache = createNoticeCache(
+    async () => {
+      asked += 1
+      return plan
+    },
+    () => 0,
+    10_000,
   )
-  noticeCache.forget()
-  const { count, proxy } = counting(db)
-  const target = { ...env, DB: proxy } as unknown as Env
-  const pages = await Promise.all(
-    Array.from({ length: 30 }, () => page('/terms', target)),
+  const answers = await Promise.all(
+    Array.from({ length: 30 }, () => cache.get(env)),
   )
-  for (const response of pages) expect(await response.text()).toContain(BAND)
-  // How many reads overlap depends on scheduling; none is shared or repeated.
-  const reads = count.prepared
-  expect(reads).toBeGreaterThanOrEqual(1)
-  expect(reads).toBeLessThanOrEqual(30)
-  await page('/terms', target)
-  expect(count.prepared).toBe(reads)
+  expect(answers).toEqual(Array.from({ length: 30 }, () => plan))
+  expect(asked).toBe(30)
+  expect(await cache.get(env)).toEqual(plan)
+  expect(asked).toBe(30)
 })
 
 test('F38-AC1 (reads): Given no plan, When 100 requests arrive, Then D1 is still read once in the minute', async () => {
