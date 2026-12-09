@@ -524,6 +524,18 @@ function stickyLoginPrompt(
   )
 }
 
+function pageNavRow(view: ViewerPageData, lang: Lang) {
+  if (view.coverFace) return ''
+  return (
+    <div class="viewer-nav" data-viewer-page-nav="">
+      <ViewerPageNav
+        __instanceId="ViewerPageNav_viewer"
+        {...pageNavText[lang]}
+      />
+    </div>
+  )
+}
+
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin
  * iframe sandboxed without top navigation, popups, downloads, or forms.
@@ -575,14 +587,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         )}
-        {!view.coverFace && (
-          <div class="viewer-nav" data-viewer-page-nav="">
-            <ViewerPageNav
-              __instanceId="ViewerPageNav_viewer"
-              {...pageNavText[lang]}
-            />
-          </div>
-        )}
+        {pageNavRow(view, lang)}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{name}</h1>

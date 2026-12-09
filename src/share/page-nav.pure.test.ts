@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   holdTotal,
+  fractionOfPointer,
   pageNavLabelChars,
   pageAtFraction,
   pageOfSlidePath,
@@ -156,5 +157,22 @@ it.each([
   'Given %j (compact %s), When sizing the label, Then it reserves %i characters',
   (state, compact, chars) => {
     expect(pageNavLabelChars(state, compact)).toBe(chars)
+  },
+)
+
+it.each([
+  [100, 100, 40, 0],
+  [110, 100, 40, 0.25],
+  [90, 100, 40, 0],
+  [150, 100, 40, 1],
+  [110, 100, 0, 0],
+  [110, 100, -1, 0],
+  [NaN, 100, 40, 0],
+  [110, NaN, 40, 0],
+  [110, 100, NaN, 0],
+])(
+  'Given pointer %s and track at %s of width %s, when measured, then the fraction is %s',
+  (x, left, width, expected) => {
+    expect(fractionOfPointer(x, left, width)).toBe(expected)
   },
 )

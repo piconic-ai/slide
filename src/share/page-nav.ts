@@ -98,3 +98,12 @@ export function pageNavLabelChars(
     ? pageNavLabel({ ...state, page: state.total }, compact).length
     : pageNavLabel(state, compact).length
 }
+
+export function fractionOfPointer(
+  clientX: number,
+  left: number,
+  width: number,
+): number {
+  const fraction = (clientX - left) / width
+  return width <= 0 || Number.isNaN(fraction) ? 0 : clamp(fraction, 0, 1)
+}
