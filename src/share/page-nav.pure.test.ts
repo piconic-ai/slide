@@ -1,6 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
+  holdTotal,
+  pageNavLabelChars,
   pageAtFraction,
+  pageOfSlidePath,
   pageNavLabel,
   pageNavState,
   seekFraction,
@@ -89,5 +92,69 @@ it.each<[PageNavState, string, string]>([
   (state, normal, compact) => {
     expect(pageNavLabel(state, false)).toBe(normal)
     expect(pageNavLabel(state, true)).toBe(compact)
+  },
+)
+
+it.each([
+  [undefined, null],
+  ['', null],
+  ['/@reader', null],
+  ['/@reader/123', 1],
+  ['/@reader/deck/12', 12],
+  ['/@reader/deck/0', null],
+  ['/@reader/deck/oops', null],
+] as const)(
+  'Given slide path %s, When reading its page, Then it yields %s',
+  (path, page) => {
+    expect(pageOfSlidePath(path)).toBe(page)
+  },
+)
+
+describe('holdTotal', () => {
+  const seek = (page: number, total: number): PageNavState => ({
+    kind: 'seek',
+    page,
+    total,
+  })
+  it.each([
+    [
+      'the total is missing for a moment',
+      seek(1, 3),
+      { kind: 'page', page: 2 },
+      seek(2, 3),
+    ],
+    [
+      'the page is past the known total',
+      seek(3, 3),
+      { kind: 'page', page: 4 },
+      { kind: 'page', page: 4 },
+    ],
+    ['the page is unknown', seek(2, 3), { kind: 'hidden' }, { kind: 'hidden' }],
+    ['the total arrives', { kind: 'page', page: 1 }, seek(2, 3), seek(2, 3)],
+    [
+      'nothing was known',
+      { kind: 'hidden' },
+      { kind: 'page', page: 1 },
+      { kind: 'page', page: 1 },
+    ],
+  ] as [string, PageNavState, PageNavState, PageNavState][])(
+    'Given a known total, When %s, Then the state is as the reader should see it',
+    (_name, previous, next, expected) => {
+      expect(holdTotal(previous, next)).toEqual(expected)
+    },
+  )
+})
+
+it.each([
+  [{ kind: 'seek', page: 3, total: 24 }, false, 7],
+  [{ kind: 'seek', page: 3, total: 24 }, true, 5],
+  [{ kind: 'seek', page: 1, total: 1 }, false, 5],
+  [{ kind: 'seek', page: 9, total: 1000 }, false, 11],
+  [{ kind: 'page', page: 12 }, false, 2],
+  [{ kind: 'hidden' }, false, 0],
+] as [PageNavState, boolean, number][])(
+  'Given %j (compact %s), When sizing the label, Then it reserves %i characters',
+  (state, compact, chars) => {
+    expect(pageNavLabelChars(state, compact)).toBe(chars)
   },
 )

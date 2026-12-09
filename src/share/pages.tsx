@@ -32,6 +32,8 @@ import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ViewerLists } from '@/components/ViewerLists'
+import { ViewerPageNav } from '@/components/ViewerPageNav'
+import { pageNavText } from './page-nav-text'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
@@ -572,6 +574,14 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           name,
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
+        )}
+        {!view.coverFace && (
+          <div class="viewer-nav" data-viewer-page-nav="">
+            <ViewerPageNav
+              __instanceId="ViewerPageNav_viewer"
+              {...pageNavText[lang]}
+            />
+          </div>
         )}
         <div class="viewer-head">
           <div class="viewer-title">

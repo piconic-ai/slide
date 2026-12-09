@@ -1,9 +1,16 @@
-import { MAX_PAGE } from './path'
+import { MAX_PAGE, parseSharePath } from './path'
 
 export type PageNavState =
   | { kind: 'hidden' }
   | { kind: 'page'; page: number }
   | { kind: 'seek'; page: number; total: number }
+
+export function pageOfSlidePath(path: string | undefined): number | null {
+  if (!path) return null
+  const slide = parseSharePath(path)
+  if (slide.kind === 'deck') return 1
+  return slide.kind === 'page' ? slide.page : null
+}
 
 export function pageNavState(
   page: number | null,
@@ -59,4 +66,35 @@ export function pageNavLabel(state: PageNavState, compact: boolean): string {
     case 'seek':
       return state.page + (compact ? '/' : ' / ') + state.total
   }
+}
+
+/**
+ * A slide may report a page without its total for a moment while it swaps
+ * one section for the next. Until the next report settles it, keep the total
+ * known before, so the bar neither disappears nor drops the reader's focus.
+ */
+export function holdTotal(
+  previous: PageNavState,
+  next: PageNavState,
+): PageNavState {
+  if (
+    previous.kind === 'seek' &&
+    next.kind === 'page' &&
+    next.page <= previous.total
+  )
+    return { kind: 'seek', page: next.page, total: previous.total }
+  return next
+}
+
+/**
+ * How many characters the label needs at most while the total stays the same,
+ * so the bar beside it keeps one length as the page's digits change.
+ */
+export function pageNavLabelChars(
+  state: PageNavState,
+  compact: boolean,
+): number {
+  return state.kind === 'seek'
+    ? pageNavLabel({ ...state, page: state.total }, compact).length
+    : pageNavLabel(state, compact).length
 }
