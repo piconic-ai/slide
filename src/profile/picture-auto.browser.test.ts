@@ -587,7 +587,14 @@ test('F28-AC123: Given an uploaded picture, When another page is opened in a fre
     const asked: string[] = []
     page.on('request', (request) => {
       const url = new URL(request.url())
-      if (url.pathname.startsWith('/avatars/')) asked.push(url.search)
+      // The settings page this one was opened on can still be asking for
+      // its own faces, and Firefox may start them after its load event.
+      // Only what the profile page asks for is checked (#1064).
+      if (
+        url.pathname.startsWith('/avatars/') &&
+        request.frame().url() === `${origin}/@reader`
+      )
+        asked.push(url.search)
     })
     await signIn(env, 'reader', { id: INVITED_ID })
     await page.goto(`${origin}/@reader`)
