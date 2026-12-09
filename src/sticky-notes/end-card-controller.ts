@@ -181,6 +181,8 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
             : draft
         empty.state = restored
         showMemo()
+        // A replacement edit already has a save waiting for the deletion.
+        if (empty !== replacement) pending = drain()
       },
     })
   }
