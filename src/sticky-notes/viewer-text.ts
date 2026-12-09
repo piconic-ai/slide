@@ -1,7 +1,15 @@
 import { messages } from '../site/i18n'
 
+const tabJa = (page: number) => page + ' ページの付箋を開く'
+const tabEn = (page: number) => 'Open the note on page ' + page
+
 export const stickyText = messages({
   ja: {
+    tab: tabJa,
+    tabs: (pages: readonly number[]) =>
+      pages.length === 1
+        ? tabJa(pages[0])
+        : pages.join('・') + ' ページの付箋を開く',
     list: (n: number) => 'このスライドの付箋 ' + n + ' 枚',
     noPage: 'ページなし',
     edit: '直す',
@@ -11,12 +19,6 @@ export const stickyText = messages({
     cancel: 'キャンセル',
     loadError: '付箋を読み込めませんでした。',
     changeError: '変更を保存できませんでした。',
-    jump: 'ページを表示',
-    page: (n: number) => n + ' ページ',
-    pageLabel: (n: number | null) =>
-      n === null ? 'ページなし' : n + ' ページ',
-    mark: (page: string, colors: string[]) =>
-      page + 'の付箋 ' + colors.length + ' 枚(' + colors.join('、') + ')',
     label: '付箋',
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
@@ -35,6 +37,11 @@ export const stickyText = messages({
     editing: (label: string) => label + 'の付箋を編集しています',
   },
   en: {
+    tab: tabEn,
+    tabs: (pages: readonly number[]) =>
+      pages.length === 1
+        ? tabEn(pages[0])
+        : 'Open the notes on pages ' + pages.join(', '),
     list: (n: number) => 'Notes on these slides (' + n + ')',
     noPage: 'No page',
     edit: 'Edit',
@@ -44,17 +51,6 @@ export const stickyText = messages({
     cancel: 'Cancel',
     loadError: 'Could not load notes.',
     changeError: 'Could not save the change.',
-    jump: 'Show page',
-    page: (n: number) => 'Page ' + n,
-    pageLabel: (n: number | null) => (n === null ? 'No page' : 'Page ' + n),
-    mark: (page: string, colors: string[]) =>
-      page +
-      ', ' +
-      colors.length +
-      (colors.length === 1 ? ' sticky note' : ' sticky notes') +
-      ' (' +
-      colors.join(', ') +
-      ')',
     label: 'Sticky note',
     title: (page: number | null) =>
       page === null

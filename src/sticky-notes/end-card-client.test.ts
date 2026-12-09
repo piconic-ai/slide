@@ -11,7 +11,7 @@ test.each([
   [create, '/notes', 'POST'],
   [update, '/api/sticky-notes/a%2Fb', 'PATCH'],
 ] as const)(
-  'F48-AC36: Given %j, when saved, then the writer sends the memo and reads the returned id',
+  'F48-AC66: Given %j, when saved, then the writer sends the memo and reads the returned id',
   async (action, path, method) => {
     const request = vi
       .fn<typeof fetch>()
@@ -38,7 +38,7 @@ test.each([
   [create, 200, 'not JSON', 'failed'],
   [update, 200, '{"note":{"id":1}}', 'failed'],
 ] as const)(
-  'F48-AC36/42: Given %j, when HTTP %i returns %j, then the outcome is %s',
+  'F48-AC66/42: Given %j, when HTTP %i returns %j, then the outcome is %s',
   async (action, status, body, kind) => {
     expect(
       await writeCardMemo(
@@ -50,7 +50,7 @@ test.each([
   },
 )
 
-test('F48-AC36: Given a network failure, when writing, then the outcome is failed', async () => {
+test('F48-AC66: Given a network failure, when writing, then the outcome is failed', async () => {
   expect(
     await writeCardMemo(
       '/notes',

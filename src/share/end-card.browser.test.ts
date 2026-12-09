@@ -118,7 +118,7 @@ test('F48-AC22/33/38: Given an unknown total or a brief final page visit, when t
   })
 })
 test.each([761, 760, 390, 320])(
-  'F48-AC33/35/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
+  'F48-AC33/64/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
   async (width) => {
     await withViewer(false, async (page) => {
       await page.setViewportSize({ width, height: width === 761 ? 800 : 320 })
@@ -150,7 +150,7 @@ test.each([761, 760, 390, 320])(
     })
   },
 )
-test('F48-AC36: Given an empty card, when the reader picks a color, types and clears, then the API has one note with the same id', async () => {
+test('F48-AC66: Given an empty card, when the reader picks a color, types and clears, then the API has one note with the same id', async () => {
   await withViewer(true, async (page) => {
     const list = () =>
       page.evaluate(async () => {
@@ -252,7 +252,7 @@ test('F48-AC33: Given a reader in fullscreen, when the last page is shown then t
     await dialog(page).waitFor({ timeout: 3000 })
   })
 })
-test('F48-AC35/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+test('F48-AC64/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
     await page.setViewportSize({ width: 844, height: 390 })
     await report(page, 3, 3)
@@ -396,7 +396,7 @@ test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then 
   })
 })
 test.each([1280, 390])(
-  'F48-AC2/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
+  'F48-AC62/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
   async (width) => {
     await withViewer(true, async (page) => {
       await page.setViewportSize({ width, height: 844 })

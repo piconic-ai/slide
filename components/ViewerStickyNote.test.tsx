@@ -5,7 +5,7 @@ test.each([
   ['ja', '付箋', ['赤', '橙', '黄', '緑', '紺']],
   ['en', 'Sticky note', ['Red', 'Orange', 'Yellow', 'Green', 'Navy']],
 ] as const)(
-  'F48-AC1/AC2/AC3/AC24: Given the %s viewer, when rendered, then the named action opens a memo with five named colors and yellow selected',
+  'F48-AC1/AC62/AC3/AC24: Given the %s viewer, when rendered, then the named action opens a memo with five named colors and yellow selected',
   (lang, label, colors) => {
     const markup = String(
       ViewerStickyNote({
@@ -15,6 +15,7 @@ test.each([
       }),
     )
     expect(markup).toMatch(new RegExp('<button[^>]+aria-label="' + label + '"'))
+    expect(markup).not.toMatch(/<button[^>]*data-has-note/)
     expect(markup).toContain('<dialog')
     expect(markup).toMatch(
       new RegExp(

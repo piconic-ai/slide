@@ -320,6 +320,11 @@ export const viewerStyle = html`<style>
     padding: 0;
     border-radius: var(--radius-full);
   }
+  .sticky-trigger[data-has-note],
+  .sticky-trigger[data-has-note]:hover {
+    background: var(--foreground);
+    color: var(--background);
+  }
   .sticky-trigger[hidden] {
     display: none;
   }
@@ -398,8 +403,7 @@ export const viewerStyle = html`<style>
     display: grid;
     gap: 12px;
   }
-  .sticky-paper :is(h2, .sticky-editing),
-  .sticky-marks h2 {
+  .sticky-paper .sticky-editing {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
@@ -445,40 +449,6 @@ export const viewerStyle = html`<style>
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .sticky-marks:not([hidden]),
-  .sticky-mark {
-    display: flex;
-    align-items: center;
-  }
-  .sticky-marks {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .sticky-mark {
-    position: relative;
-    gap: 4px;
-    padding: 0 12px;
-    min-height: 44px;
-    border: 1px solid var(--input);
-    border-radius: var(--radius-full);
-  }
-  .sticky-mark button,
-  .sticky-row-jump {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    cursor: pointer;
-  }
-  .sticky-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--note-color);
-  }
   .viewer-sticky-notes summary {
     list-style: none;
     max-width: 100%;
@@ -504,9 +474,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-sticky-notes li + li {
     border-top: 1px solid var(--border);
-  }
-  .sticky-row-jump:focus-visible {
-    outline-offset: -2px;
   }
   .sticky-content {
     flex: 1 1 12em;
@@ -650,7 +617,7 @@ export const viewerStyle = html`<style>
     align-items: center;
     height: 40px;
   }
-  .viewer-page-controls button {
+  .viewer-page-controls > button {
     display: grid;
     place-items: center;
     flex: 0 0 40px;
@@ -669,6 +636,7 @@ export const viewerStyle = html`<style>
     stroke-width: 2;
   }
   .viewer-seek-space {
+    position: relative;
     flex: 1;
     min-width: 0;
     margin-inline: 8px 12px;
@@ -680,6 +648,36 @@ export const viewerStyle = html`<style>
     cursor: pointer;
     touch-action: none;
   }
+  .viewer-seek-tab {
+    position: absolute;
+    left: var(--x);
+    bottom: calc(50% - 4px);
+    transform: translateX(-50%);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .viewer-seek-tab[data-current] {
+    color: var(--foreground);
+  }
+  .viewer-seek-tab::after,
+  .viewer-seek-tab[data-merged]::before {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    left: 10px;
+    width: 8px;
+    height: 10px;
+    background: currentColor;
+  }
+  .viewer-seek-tab[data-merged]::before {
+    transform: translate(4px, -2px);
+  }
+  .viewer-seek-tab:focus-visible,
   .viewer-seek:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;

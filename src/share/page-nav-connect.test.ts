@@ -20,8 +20,26 @@ function view() {
     'matchMedia',
     vi.fn(() => media),
   )
+  const track = {} as Element
+  const observe = vi.fn()
+  const disconnect = vi.fn()
+  let measured!: (entries: { contentRect: { width: number } }[]) => void
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = observe
+      disconnect = disconnect
+      constructor(callback: typeof measured) {
+        measured = callback
+      }
+    },
+  )
   const viewer = Object.assign(new EventTarget(), {
-    dataset: { currentSlide: '/@owner/talk/2', slideTotal: '5' },
+    dataset: {
+      currentSlide: '/@owner/talk/2',
+      slideTotal: '5',
+      stickyPages: '2,4',
+    },
   })
   const postMessage = vi.fn()
   const frame = {
@@ -37,6 +55,8 @@ function view() {
     setState: vi.fn((next: PageNavState) => {
       state = next
     }),
+    setNotePages: vi.fn(),
+    setTrackWidth: vi.fn(),
     setCompact: vi.fn(),
     setPreview: vi.fn(),
   }
@@ -44,8 +64,20 @@ function view() {
     viewer,
     frame as unknown as HTMLIFrameElement,
     sinks,
+    track,
   )
-  return { connection, viewer, media, postMessage, navigation, sinks }
+  return {
+    measured,
+    observe,
+    disconnect,
+    track,
+    connection,
+    viewer,
+    media,
+    postMessage,
+    navigation,
+    sinks,
+  }
 }
 
 function pointer() {
@@ -170,9 +202,13 @@ test('Given pending grace and release timers, disposal stops timer and listener 
 })
 
 test('Given a handle not yet connected, When its handlers run, Then nothing happens; once connected they drive the row, and a second connection replaces the first', () => {
-  const { viewer, navigation, sinks, postMessage } = view()
+  const { track, viewer, navigation, sinks, postMessage } = view()
   const handle = createPageNavHandle()
   const idle = pointer()
+  const click = {
+    target: { dataset: { page: '2' } },
+  } as unknown as MouseEvent
+  handle.openNote(click)
   handle.previous()
   handle.next()
   handle.down(idle as unknown as PointerEvent)
@@ -192,7 +228,14 @@ test('Given a handle not yet connected, When its handlers run, Then nothing happ
     dataset: {},
     contentWindow: { postMessage },
   }
-  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks)
+  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks, track)
+  const opened = vi.fn()
+  viewer.addEventListener('sticky-note-open', (event) =>
+    opened((event as CustomEvent).detail),
+  )
+  handle.openNote(click)
+  expect(opened).toHaveBeenCalledExactlyOnceWith({ page: 2 })
+  expect(navigation.open).toHaveBeenCalledExactlyOnceWith(2, true)
   handle.next()
   expect(postMessage).toHaveBeenCalledWith(
     { type: 'slide:turn', turn: 'next' },
@@ -213,8 +256,24 @@ test('Given a handle not yet connected, When its handlers run, Then nothing happ
   } as unknown as KeyboardEvent)
   expect(navigation.open).toHaveBeenCalledWith(5, true)
   expect(preventDefault).toHaveBeenCalled()
-  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks)
+  handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks, track)
   expect(navigation.dispose).toHaveBeenCalledTimes(1)
   handle.dispose()
   expect(navigation.dispose).toHaveBeenCalledTimes(2)
+})
+
+test('Given stored note pages, changes to the dataset and observed track reach the row until disposal', () => {
+  const { viewer, connection, measured, observe, disconnect, track, sinks } =
+    view()
+  expect(sinks.setNotePages).toHaveBeenLastCalledWith([2, 4])
+  viewer.dataset.stickyPages = ''
+  viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+  expect(sinks.setNotePages).toHaveBeenLastCalledWith([])
+  expect(observe).toHaveBeenCalledExactlyOnceWith(track)
+  measured([{ contentRect: { width: 201 } }])
+  expect(sinks.setTrackWidth).toHaveBeenCalledExactlyOnceWith(201)
+  connection.dispose()
+  expect(disconnect).toHaveBeenCalledOnce()
+  viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+  expect(sinks.setNotePages).toHaveBeenCalledTimes(2)
 })

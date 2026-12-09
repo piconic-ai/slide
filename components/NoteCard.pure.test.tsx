@@ -65,7 +65,7 @@ const radiosOf = (all: Node[]) => all.filter((n) => n.props.type === 'radio')
 const call = (node: Node | undefined, name: string, event?: unknown) =>
   (node?.props[name] as (event?: unknown) => void)(event)
 
-test('F48-AC2/AC43: Given the shared note card, when its memo, colors and close are used, then each reaches the caller with the event and color', () => {
+test('F48-AC62/AC43: Given the shared note card, when its memo, colors and close are used, then each reaches the caller with the event and color', () => {
   const { props, all, dispose } = render()
   try {
     const [memo] = byTag(all, 'textarea')
@@ -106,7 +106,7 @@ test('F48-AC2/AC43: Given the shared note card, when its memo, colors and close 
   }
 })
 
-test('F48-AC2: Given a caller without the optional handlers, when the memo and colors are used, then nothing throws', () => {
+test('F48-AC62: Given a caller without the optional handlers, when the memo and colors are used, then nothing throws', () => {
   const { all, dispose } = render({
     onMemoClick: undefined,
     onMemoKeyDown: undefined,

@@ -142,7 +142,6 @@ function stickyNotes(view: DocumentView, lang: Lang) {
       lang={lang}
       slide={view.sticky.slide}
       endpoint={viewerNotesUrl('/api/sticky-notes/external', key)}
-      pageless={true}
     />
   )
 }
