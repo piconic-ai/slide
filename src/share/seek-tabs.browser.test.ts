@@ -203,8 +203,8 @@ test('F48-AC63: Given a note tab, When it is pressed, Then it stays where it is 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     // A button's pressed state is a transform: wait for it to settle, then look.
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished)),
+    await tab.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
     )
     expect(Math.abs((await centre()) - before)).toBeLessThan(1)
     await page.mouse.up()

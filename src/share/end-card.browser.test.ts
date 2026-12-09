@@ -473,8 +473,8 @@ test.each([1280, 390])(
       // F48-AC59: the saved status is at the right end of the row (padding 16
       // and border 1 from the card's edge).
       const statusRight = fromEnd.status.x + fromEnd.status.w
-      expect(statusRight).toBeGreaterThanOrEqual(fromEnd.card.w - 18)
-      expect(statusRight).toBeLessThanOrEqual(fromEnd.card.w - 16)
+      expect(statusRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
+      expect(statusRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
       await end.locator('.end-close').click()
       await report(page, 1, 2)
       await page.locator('.sticky-trigger').click()

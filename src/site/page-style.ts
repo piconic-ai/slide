@@ -2033,8 +2033,12 @@ export const pageStyle = html`<style>
     margin-inline-start: auto;
   }
   .note-count {
-    margin-inline-start: 12px;
+    margin-inline-start: auto;
     font-variant-numeric: tabular-nums;
+  }
+  /* Beside the status in the card's row; the status already takes the free space. */
+  .note-card-row .note-count {
+    margin-inline-start: 12px;
   }
   /* At the limit; also past it for a note that predates the limit. */
   .note-count-full {
