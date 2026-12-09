@@ -38,15 +38,20 @@ function withinTime<T>(read: () => Promise<T>, ms: number): Promise<T> {
 
 /**
  * A short memory of the plan, so that the band does not cost a D1 read on every
- * request (F38-AC1, design: "予告の帯の読み方"). An isolate reads the row at most
- * once in `NOTICE_TTL_SECONDS`, however many requests it answers; requests that
- * arrive while it reads share that one read. A D1 that cannot be read, or does
- * not answer within `timeoutMs`, is kept as "no plan" for a shorter time: the
- * band is a courtesy and must never take a page down or hold it up.
+ * request (F38-AC1, design: "予告の帯の読み方"). An isolate keeps what it read
+ * for `NOTICE_TTL_SECONDS`. A D1 that cannot be read, or does not answer within
+ * `timeoutMs`, is kept as "no plan" for a shorter time: the band is a courtesy
+ * and must never take a page down or hold it up.
+ *
+ * Only settled answers are kept. A read still on its way is never shared with
+ * another request: Workers does not settle a promise once the request that
+ * made it has ended (a cancelled image, say), so every request that awaited it
+ * would fail until the isolate went away. Requests that find the memory empty
+ * or stale each read for themselves.
  *
  * `forget` starts a new generation. A read that began in an earlier generation
- * still answers the requests waiting for it, but is not kept, so that a plan
- * saved while it was reading is not overwritten by what it found before.
+ * still answers its own request, but is not kept, so that a plan saved while
+ * it was reading is not overwritten by what it found before.
  */
 export function createNoticeCache(
   read: (env: Env) => Promise<MaintenanceNotice | null>,
@@ -54,7 +59,6 @@ export function createNoticeCache(
   timeoutMs: number = NOTICE_READ_TIMEOUT_MS,
 ) {
   let entry: Entry | null = null
-  let loading: Promise<MaintenanceNotice | null> | null = null
   let generation = 0
 
   const load = async (env: Env): Promise<MaintenanceNotice | null> => {
@@ -82,20 +86,12 @@ export function createNoticeCache(
     get(env: Env): Promise<MaintenanceNotice | null> {
       if (entry && now() - entry.at < entry.ttl)
         return Promise.resolve(entry.notice)
-      if (loading) return loading
-      const started: Promise<MaintenanceNotice | null> = load(env).finally(
-        () => {
-          if (loading === started) loading = null
-        },
-      )
-      loading = started
-      return started
+      return load(env)
     },
     /** Forgets what was read, so that the next request reads again. */
     forget() {
       generation += 1
       entry = null
-      loading = null
     },
   }
 }

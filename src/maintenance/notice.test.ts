@@ -423,7 +423,7 @@ test('F38-AC1 (reads): Given a plan, When 200 requests arrive within a minute, T
   expect(count.prepared).toBe(2)
 })
 
-test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then they share one read', async () => {
+test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then each reads by itself, and later requests use what was kept', async () => {
   await saveNotice(
     db,
     { startsAt: 1, endsAt: 2_000_000_000, reason: 'update' },
@@ -432,8 +432,13 @@ test('F38-AC1 (reads): Given requests that arrive together, When the memory is e
   noticeCache.forget()
   const { count, proxy } = counting(db)
   const target = { ...env, DB: proxy } as unknown as Env
-  await Promise.all(Array.from({ length: 30 }, () => page('/terms', target)))
-  expect(count.prepared).toBe(1)
+  const pages = await Promise.all(
+    Array.from({ length: 30 }, () => page('/terms', target)),
+  )
+  for (const response of pages) expect(await response.text()).toContain(BAND)
+  expect(count.prepared).toBe(30)
+  await page('/terms', target)
+  expect(count.prepared).toBe(30)
 })
 
 test('F38-AC1 (reads): Given no plan, When 100 requests arrive, Then D1 is still read once in the minute', async () => {
@@ -556,7 +561,7 @@ test('F38-AC1 (reads): Given a plan saved while an older read is still on its wa
   expect(await cache.get(env)).toEqual(stored)
 })
 
-test('F38-AC1 (reads): Given a forget while a read is on its way, When requests come after it, Then they do not share the older read', async () => {
+test('F38-AC1 (reads): Given a forget while a read is on its way, When a request comes after it, Then it reads again, and the older read ending does not replace what the newer one kept', async () => {
   const { createNoticeCache } = await import('./notice-middleware')
   let asked = 0
   const releases: ((v: null) => void)[] = []
@@ -576,5 +581,26 @@ test('F38-AC1 (reads): Given a forget while a read is on its way, When requests 
   await Promise.all([a, b])
   // The older read ending does not clear the newer one's place: it is kept.
   await cache.get(env)
+  expect(asked).toBe(2)
+})
+
+test('F38-AC1 (reads): Given a read that will never settle, as when the request that began it was cancelled, When another request comes, Then it reads by itself and gets the plan', async () => {
+  const { createNoticeCache } = await import('./notice-middleware')
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
+  let asked = 0
+  const cache = createNoticeCache(
+    () => {
+      asked += 1
+      // Workers never settles a promise made by a request that has ended;
+      // awaiting it from a later request throws there and hangs here.
+      return asked === 1 ? new Promise(() => {}) : Promise.resolve(plan)
+    },
+    () => 0,
+    1_000,
+  )
+  void cache.get(env)
+  const started = performance.now()
+  expect(await cache.get(env)).toEqual(plan)
+  expect(performance.now() - started).toBeLessThan(500)
   expect(asked).toBe(2)
 })
