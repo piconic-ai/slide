@@ -127,6 +127,7 @@ export function ViewerPageNav(props: {
             className="viewer-seek-tab"
             type="button"
             aria-label={stickyText[props.lang].tabs(tab.pages)}
+            aria-current={tab.current ? 'true' : undefined}
             data-page={tab.pages[0]}
             data-current={tab.current ? '' : undefined}
             data-merged={tab.pages.length > 1 ? '' : undefined}

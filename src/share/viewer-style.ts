@@ -320,7 +320,8 @@ export const viewerStyle = html`<style>
     padding: 0;
     border-radius: var(--radius-full);
   }
-  .sticky-trigger[data-has-note] {
+  .sticky-trigger[data-has-note],
+  .sticky-trigger[data-has-note]:hover {
     background: var(--foreground);
     color: var(--background);
   }

@@ -141,6 +141,10 @@ test.each(['ja', 'en'] as const)(
           n === 3 ? '--foreground' : '--muted-foreground',
         )
         expect(colors[0]).toBe(colors[1])
+        // Only the current page's tab announces itself as current.
+        expect(await tab.getAttribute('aria-current')).toBe(
+          n === 3 ? 'true' : null,
+        )
       }
       expect(await page.locator('.viewer .viewer-sticky-notes').count()).toBe(0)
       expect(await page.locator('.viewer').innerText()).not.toMatch(
