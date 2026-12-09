@@ -3,7 +3,7 @@
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { listText } from '../src/sticky-notes/list-text'
-import type { StickyColor } from '../src/sticky-notes/note-rules'
+import { noteLength, type StickyColor } from '../src/sticky-notes/note-rules'
 import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 import { bindListNote } from '../src/sticky-notes/list-note-controller'
 import { stickyText } from '../src/sticky-notes/viewer-text'
@@ -70,6 +70,7 @@ export function StickyListNote(props: Props) {
           placeholder={t.placeholder}
           palette={t.palette}
           colorNames={t.colors}
+          memoLength={noteLength(memo())}
           status={status()}
           error={error()}
           closeLabel={t.close}

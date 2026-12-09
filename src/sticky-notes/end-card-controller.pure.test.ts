@@ -196,7 +196,7 @@ test.each([1, 2] as const)(
     const path = page === 1 ? '/talk' : '/talk/2'
     advance(1000)
     await Promise.resolve()
-    card.edit('🌸'.repeat(1001), 'red')
+    card.edit('🌸'.repeat(301), 'red')
     await card.flush()
     expect(deps.write).not.toHaveBeenCalled()
     expect(deps.setError).toHaveBeenLastCalledWith('tooLong')

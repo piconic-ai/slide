@@ -1998,6 +1998,15 @@ export const pageStyle = html`<style>
     color: var(--muted-foreground);
     font-size: 13px;
   }
+  .note-count {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  /* At the limit; also past it for a note that predates the limit. */
+  .note-count-full {
+    color: var(--destructive);
+    font-weight: 700;
+  }
   /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
   @media (max-width: 359px) {
     .note-card {

@@ -37,6 +37,7 @@ function render(overrides: Partial<NoteCardProps> = {}) {
       green: 'Green',
       navy: 'Navy',
     },
+    memoLength: 0,
     status: 'Saved',
     error: '',
     closeLabel: 'Close',
@@ -125,3 +126,38 @@ test('F48-AC2: Given a caller without the optional handlers, when the memo and c
     dispose()
   }
 })
+
+test('F48-AC61: Given a memo at 90% of the limit or less, when drawn, then there is no count to take space in the row', () => {
+  for (const memoLength of [0, 270]) {
+    const { all, dispose } = render({ memoLength })
+    try {
+      expect(
+        all.some((n) =>
+          String(n.props.className ?? '').startsWith('note-count'),
+        ),
+      ).toBe(false)
+    } finally {
+      dispose()
+    }
+  }
+})
+
+test.each([
+  [271, '271/300', 'note-count'],
+  [300, '300/300', 'note-count note-count-full'],
+  [305, '305/300', 'note-count note-count-full'],
+])(
+  'F48-AC61: Given a memo of %i characters, when drawn, then the count is %j with class %j',
+  (memoLength, text, className) => {
+    const { all, dispose } = render({ memoLength })
+    try {
+      const count = all.find((n) =>
+        String(n.props.className ?? '').startsWith('note-count'),
+      )
+      expect(count?.props.className).toBe(className)
+      expect((count?.children as unknown[]).flat(Infinity).join('')).toBe(text)
+    } finally {
+      dispose()
+    }
+  },
+)

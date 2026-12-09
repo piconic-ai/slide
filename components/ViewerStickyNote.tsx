@@ -5,6 +5,7 @@ import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
   type StickyColor,
+  noteLength,
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
@@ -43,6 +44,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [total, setTotal] = createSignal<string | undefined>(undefined)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
+  const [length, setLength] = createSignal(0)
   const [ready, setReady] = createSignal(false)
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
@@ -94,6 +96,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     setReady,
     setMemo: (text) => {
       memo().value = text
+      setLength(noteLength(text))
     },
     setColor: setSelectedColor,
     setSaved,
@@ -184,11 +187,15 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           placeholder={t.placeholder}
           palette={t.palette}
           colorNames={t.colors}
+          memoLength={length()}
           status={saved() ? t.savedShort : ''}
           error={message()}
           closeLabel={t.close}
           closeClass="sticky-close"
-          onMemoInput={() => controller.edit(memo().value, selectedColor())}
+          onMemoInput={() => {
+            setLength(noteLength(memo().value))
+            controller.edit(memo().value, selectedColor())
+          }}
           onMemoBlur={controller.flush}
           onColor={(_: Event, color: StickyColor) =>
             controller.edit(memo().value, color)

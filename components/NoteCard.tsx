@@ -1,6 +1,10 @@
 'use client'
 
-import { STICKY_COLORS, type StickyColor } from '../src/sticky-notes/note-rules'
+import {
+  STICKY_COLORS,
+  noteCount,
+  type StickyColor,
+} from '../src/sticky-notes/note-rules'
 
 export interface NoteCardProps {
   /** Extra class on the outer column, such as the end card's layout class. */
@@ -14,6 +18,8 @@ export interface NoteCardProps {
   placeholder: string
   palette: string
   colorNames: Record<StickyColor, string>
+  /** The memo's length in characters, for the count near the limit. */
+  memoLength: number
   /** The saved message, or '' while nothing has been saved. */
   status: string
   error: string
@@ -79,6 +85,17 @@ export function NoteCard(props: NoteCardProps) {
           </div>
           <span role="status">{props.status}</span>
           <span role="alert">{props.error}</span>
+          {noteCount(props.memoLength).text && (
+            <span
+              className={
+                noteCount(props.memoLength).full
+                  ? 'note-count note-count-full'
+                  : 'note-count'
+              }
+            >
+              {noteCount(props.memoLength).text}
+            </span>
+          )}
         </div>
       </div>
       {!props.hideClose && (

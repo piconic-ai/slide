@@ -58,8 +58,19 @@ test('F48-AC5 Given a saved note, when editing, then only changed fields are sen
     ['new', 'navy', { note: 'new', color: 'navy' }],
   ] as const)
     expect(editBody(base, memo, color)).toEqual({ success: true, data })
-  expect(editBody(base, '🌱'.repeat(1000), 'red').success).toBe(true)
-  expect(editBody(base, '🌱'.repeat(1001), 'red')).toEqual({
+  expect(editBody(base, '🌱'.repeat(300), 'red').success).toBe(true)
+  expect(editBody(base, '🌱'.repeat(301), 'red')).toEqual({
+    success: false,
+    field: 'note',
+  })
+})
+test('F48-AC61 Given a memo longer than the limit, when only its color is edited, then the memo is not refused', () => {
+  const legacy = { ...base, note: '🌱'.repeat(400) }
+  expect(editBody(legacy, legacy.note, 'green')).toEqual({
+    success: true,
+    data: { color: 'green' },
+  })
+  expect(editBody(legacy, legacy.note + 'a', 'red')).toEqual({
     success: false,
     field: 'note',
   })

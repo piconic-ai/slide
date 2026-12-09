@@ -82,13 +82,16 @@ export function pageMarks(notes: ViewerNote[], lang: Lang) {
 }
 
 export function editBody(original: ViewerNote, memo: unknown, color: unknown) {
-  const result = checkNewNote(memo, color, original.page)
+  // A memo left as it is is not checked again: one longer than today's limit
+  // stays readable, and its color can still change.
+  const unchanged = memo === original.note
+  const result = checkNewNote(unchanged ? '' : memo, color, original.page)
   if (!result.success) return result
   const next = result.data
   return {
     success: true as const,
     data: {
-      ...(original.note !== next.note && { note: next.note }),
+      ...(!unchanged && { note: next.note }),
       ...(original.color !== next.color && { color: next.color }),
     },
   }

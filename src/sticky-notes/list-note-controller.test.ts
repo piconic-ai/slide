@@ -233,11 +233,11 @@ test.each(['pagehide', 'visibilitychange'])(
 
 test('An overlong memo stays local and can be shortened to the Unicode limit', async () => {
   const { controller, view, fetchImpl } = editor()
-  controller.input('😀'.repeat(1001))
+  controller.input('😀'.repeat(301))
   await controller.flush()
   expect(view.setError).toHaveBeenLastCalledWith(t.tooLong)
   expect(fetchImpl).not.toHaveBeenCalled()
-  controller.input('😀'.repeat(1000))
+  controller.input('😀'.repeat(300))
   await controller.flush()
   expect(view.setStatus).toHaveBeenLastCalledWith(t.savedShort)
 })

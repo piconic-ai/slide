@@ -200,7 +200,7 @@ test('F48-AC8: Given invalid input or an unavailable slide, when a reader sends 
     { page: 10000 },
     { page: 1.5 },
     { page: '3' },
-    { page: null, note: '😀'.repeat(1001) },
+    { page: null, note: '😀'.repeat(301) },
     { page: 1, userId: INVITED_ID },
   ]) {
     expect(

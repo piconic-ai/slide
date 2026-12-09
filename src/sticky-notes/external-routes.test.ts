@@ -206,7 +206,7 @@ test('F48-AC14 Given an unknown source or invalid memo, when posted, then no not
   const before = await db.select().from(stickyNotes)
   expect((await post('https://absent.example/a')).status).toBe(404)
   expect((await post(source, { page: null })).status).toBe(400)
-  expect((await post(source, { note: '🌱'.repeat(1001) })).status).toBe(400)
+  expect((await post(source, { note: '🌱'.repeat(301) })).status).toBe(400)
   expect(await db.select().from(stickyNotes)).toEqual(before)
 })
 
