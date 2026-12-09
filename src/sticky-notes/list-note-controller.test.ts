@@ -25,6 +25,7 @@ function editor(attach = true, browser = true) {
   const field = { value: '', focus: view.focusMemo }
   const trigger = { focus: view.focusTrigger }
   const replace = vi.fn()
+  let inside = false
   const page = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   const env = {
@@ -59,6 +60,7 @@ function editor(attach = true, browser = true) {
     env as unknown as Parameters<typeof bindListNote>[3],
   )
   const root = {
+    contains: () => inside,
     closest: () => ({ classList: { replace } }),
     querySelector: (selector: string) =>
       selector === 'textarea' ? field : trigger,
@@ -74,6 +76,9 @@ function editor(attach = true, browser = true) {
     view,
     fetchImpl,
     open: () => open,
+    within: (value: boolean) => {
+      inside = value
+    },
   }
 }
 afterEach(() => {
@@ -144,6 +149,65 @@ test('A color change immediately saves, and only an open non-composing Escape cl
   expect(fetchImpl.mock.calls[0][1]?.body).toBe('{"color":"red"}')
   controller.key(escape)
   expect(open()).toBe(false)
+  await vi.runAllTimersAsync()
+})
+
+test('A press outside an open note ends editing at the click, not at the press, and saves once', async () => {
+  const { controller, doc, view, open, within, fetchImpl } = editor()
+  const disconnect = controller.connect()
+  const fire = (...events: string[]) =>
+    events.forEach((event) => doc.dispatchEvent(new Event(event)))
+  fire('pointerdown', 'pointerup', 'click')
+  expect(view.focusTrigger).not.toHaveBeenCalled()
+  controller.show()
+  controller.input('typed')
+  within(true)
+  fire('pointerdown', 'pointerup', 'click')
+  expect(open()).toBe(true)
+  within(false)
+  // The focus that follows a press, and the press itself, leave it open.
+  fire('pointerdown', 'focusin')
+  expect(open()).toBe(true)
+  expect(fetchImpl).not.toHaveBeenCalled()
+  fire('pointerup')
+  expect(open()).toBe(true)
+  fire('click')
+  expect(open()).toBe(false)
+  expect(view.focusTrigger).not.toHaveBeenCalled()
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  expect(fetchImpl.mock.calls[0][1]?.body).toBe('{"note":"typed"}')
+  await vi.runAllTimersAsync()
+  fire('pointerdown', 'pointerup', 'click', 'focusin')
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  // A press that is cancelled (a scroll) never ends editing.
+  controller.show()
+  fire('pointerdown', 'pointercancel')
+  fire('pointerdown', 'pointercancel')
+  expect(open()).toBe(true)
+  // Unlike a stale press, a click without a press outside changes nothing.
+  within(true)
+  fire('pointerdown', 'pointerup')
+  within(false)
+  fire('click')
+  expect(open()).toBe(true)
+  disconnect?.()
+  fire('pointerdown', 'pointerup', 'click')
+  expect(open()).toBe(true)
+})
+
+test('Focus moving outside without a pointer (Tab) ends editing and saves', async () => {
+  const { controller, doc, view, open, within, fetchImpl } = editor()
+  controller.connect()
+  controller.show()
+  controller.input('typed')
+  within(true)
+  doc.dispatchEvent(new Event('focusin'))
+  expect(open()).toBe(true)
+  within(false)
+  doc.dispatchEvent(new Event('focusin'))
+  expect(open()).toBe(false)
+  expect(view.focusTrigger).not.toHaveBeenCalled()
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
   await vi.runAllTimersAsync()
 })
 

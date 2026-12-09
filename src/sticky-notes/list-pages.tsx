@@ -97,25 +97,27 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
         </a>
       )}
       <div class="note-details">
-        {slide.kind === 'readable' && look.kind === 'open' ? (
-          <StickyListNote
-            id={row.id}
-            note={row.note}
-            color={row.color}
-            lang={lang}
-          />
-        ) : (
-          <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
-            {memo}
-          </div>
-        )}
-        {/* Newest and oldest carry the day in their headings. */}
-        {(query.arrange === 'slide' || query.arrange === 'color') &&
-          slide.kind !== 'hidden' && (
-            <time datetime={date.toISOString()}>
-              {noteDate(lang, date.getTime(), now)}
-            </time>
+        <div class="note-main">
+          {slide.kind === 'readable' && look.kind === 'open' ? (
+            <StickyListNote
+              id={row.id}
+              note={row.note}
+              color={row.color}
+              lang={lang}
+            />
+          ) : (
+            <div class={row.note ? 'note-memo' : 'note-memo note-muted'}>
+              {memo}
+            </div>
           )}
+          {/* Newest and oldest carry the day in their headings. */}
+          {(query.arrange === 'slide' || query.arrange === 'color') &&
+            slide.kind !== 'hidden' && (
+              <time datetime={date.toISOString()}>
+                {noteDate(lang, date.getTime(), now)}
+              </time>
+            )}
+        </div>
         {query.arrange !== 'slide' && slide.kind !== 'readable' && (
           <span class="note-status">{t.gone}</span>
         )}

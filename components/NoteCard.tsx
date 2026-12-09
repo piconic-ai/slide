@@ -18,6 +18,8 @@ export interface NoteCardProps {
   status: string
   error: string
   closeLabel: string
+  /** The list edits in place and ends on a press outside, so it has no button. */
+  hideClose?: boolean
   /** The caller's own class on the close button, kept for its layout. */
   closeClass: string
   onMemoInput(event: Event): void
@@ -79,16 +81,18 @@ export function NoteCard(props: NoteCardProps) {
           <span role="alert">{props.error}</span>
         </div>
       </div>
-      <button
-        className={'note-close ' + props.closeClass}
-        type="button"
-        aria-label={props.closeLabel}
-        onClick={() => props.onClose()}
-      >
-        <svg aria-hidden="true" viewBox="0 0 16 16">
-          <path d="M3 3l10 10M13 3 3 13" />
-        </svg>
-      </button>
+      {!props.hideClose && (
+        <button
+          className={'note-close ' + props.closeClass}
+          type="button"
+          aria-label={props.closeLabel}
+          onClick={() => props.onClose()}
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="M3 3l10 10M13 3 3 13" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }
