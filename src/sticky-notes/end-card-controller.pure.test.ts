@@ -407,3 +407,41 @@ test('deleting while a PATCH is in flight discards its queued follow-up edit', a
   expect(deps.setMemo).toHaveBeenLastCalledWith('')
   expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
 })
+
+test('typing during a failed delete patches the restored id with the latest memo', async () => {
+  const { card, deps, advance, commit } = fixture()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: { id: 'old', note: 'original', color: 'red', page: 2, createdAt: 1 },
+  })
+  advance(1000)
+  await Promise.resolve()
+  card.remove()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  card.edit('new', 'yellow')
+  const saving = card.flush()
+  card.edit('newest', 'yellow')
+  deletion.resolve('failed')
+  await saving
+  expect(deps.setMemo).toHaveBeenLastCalledWith('newest')
+  expect(deps.setColor).toHaveBeenLastCalledWith('red')
+  expect(deps.write.mock.calls).toEqual([
+    ['/notes', { kind: 'update', id: 'old', body: { note: 'newest' } }],
+  ])
+})
+
+test('end card offers saved-note actions only between successful creation and a gone response', async () => {
+  const { card, deps, advance } = fixture()
+  advance(1000)
+  await Promise.resolve()
+  card.edit('first', 'green')
+  const saving = card.flush()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+  await saving
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+  deps.write.mockResolvedValueOnce({ kind: 'gone' })
+  card.edit('updated', 'green')
+  await card.flush()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+})

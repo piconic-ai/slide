@@ -574,12 +574,19 @@ test.each(['undo', 'failure'] as const)(
     expect(deps.isOpen()).toBe(false)
     expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
     await dialog.flush()
+    expect(request).not.toHaveBeenCalled()
     if (outcome === 'undo') store.undo(existing.id)
     else {
       commit.mockResolvedValue('failed')
       await store.commitNow(existing.id)
     }
-    expect(request).not.toHaveBeenCalled()
+    expect(request).toHaveBeenCalledWith(
+      '/api/sticky-notes/existing',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ note: 'pending edit', color: 'red' }),
+      }),
+    )
     expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
     expect(deps.isOpen()).toBe(false)
   },
@@ -597,4 +604,24 @@ test('opening a pending page waits for deletion before loading the empty dialog'
   await opening
   expect(deps.setMemo).toHaveBeenLastCalledWith('')
   expect(deps.setReady).toHaveBeenLastCalledWith(true)
+})
+
+test('dialog clears saved-note actions while loading a new session and awaiting its first POST', async () => {
+  const { dialog, deps, close } = dialogFixture()
+  deps.load.mockResolvedValueOnce({ kind: 'loaded', note: existing })
+  await dialog.open()
+  close()
+  const loading =
+    Promise.withResolvers<Awaited<ReturnType<typeof loadCardMemo>>>()
+  deps.load.mockReturnValueOnce(loading.promise)
+  const opening = dialog.open()
+  await vi.waitFor(() => expect(deps.load).toHaveBeenCalledTimes(2))
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+  loading.resolve({ kind: 'loaded', note: null })
+  await opening
+  dialog.edit('new', 'red')
+  const saving = dialog.flush()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+  await saving
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
 })

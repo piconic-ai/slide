@@ -51,6 +51,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [length, setLength] = createSignal(0)
   const [ready, setReady] = createSignal(false)
   const [hasNote, setHasNote] = createSignal(false)
+  const [pageHasNote, setPageHasNote] = createSignal(false)
   let disconnectPages: (() => void) | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
@@ -152,11 +153,19 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
+    if (deck && props.externalKey) {
+      const paint = () =>
+        setPageHasNote(deck.hasAttribute('data-external-has-note'))
+      deck.addEventListener('viewer-sticky-pages-changed', paint)
+      disconnectPages = () =>
+        deck.removeEventListener('viewer-sticky-pages-changed', paint)
+      paint()
+    }
     if (deck && !props.externalKey)
       disconnectPages = connectStickyPages(
         deck,
         props.endpoint,
-        setHasNote,
+        setPageHasNote,
         controller.open,
         pendingDeletes(deleteStickyNote),
       )
@@ -192,7 +201,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       <button
         type="button"
         className="button-secondary sticky-trigger"
-        data-has-note={hasNote() ? '' : undefined}
+        data-has-note={pageHasNote() ? '' : undefined}
         aria-label={t.label}
         aria-haspopup="dialog"
         onClick={() => controller.open()}

@@ -148,6 +148,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
           const error = value === 'savedShort' ? '' : value
           deps.setSaved(value === 'savedShort')
           deps.setMessage(error)
+          if (value === 'gone') deps.setHasNote(false)
           if (error && !deps.isOpen()) deps.showModal()
         },
       },
@@ -163,6 +164,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     const page = deps.page()
     const loading = ++version
     session = undefined
+    deps.setHasNote(false)
     deps.setReady(false)
     deps.setMemo('')
     deps.setColor(DEFAULT_STICKY_COLOR)
@@ -212,7 +214,9 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
         id: note.id,
         page: active.page,
         restore() {
-          if (deps.page() === active.page) deps.setHasNote(true)
+          if (session === active && deps.page() === active.page)
+            deps.setHasNote(true)
+          void active.resume()
         },
       })
       deps.close()

@@ -68,7 +68,7 @@ test('Given a duplicate press, when undone and removed again, then the same id g
   advance(4999)
   expect(commit).not.toHaveBeenCalled()
   advance(1)
-  expect(commit).toHaveBeenCalledTimes(1)
+  expect(commit.mock.calls).toEqual([['a', { keepalive: true }]])
   await c.commitNow('a')
   expect(c.isPending('a')).toBe(false)
 })
@@ -99,7 +99,7 @@ test('Given two pending notes, when leaving the page, then both commit with keep
   commit.mockResolvedValueOnce('gone')
   c.remove(a)
   c.remove(b)
-  expect(await c.commitAll({ keepalive: true })).toEqual(['gone', 'deleted'])
+  expect(await c.commitAll()).toEqual(['gone', 'deleted'])
   advance(5000)
   expect(commit.mock.calls).toEqual([
     ['a', { keepalive: true }],
@@ -120,6 +120,7 @@ test.each(['failed', 'rejected'])(
     else commit.mockRejectedValue(new Error('offline'))
     c.remove(a)
     const first = c.commitNow('a')
+    expect(commit.mock.calls).toEqual([['a', { keepalive: true }]])
     expect(await c.commitAll()).toEqual(['failed'])
     expect(await first).toBe('failed')
     expect(a.restore).toHaveBeenCalledOnce()

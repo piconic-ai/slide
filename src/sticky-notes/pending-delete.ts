@@ -6,13 +6,13 @@ export type PendingEntry = {
   restore(): void
 }
 
-type CommitOptions = { keepalive?: boolean }
+type CommitOptions = { keepalive: true }
 
 type Dependencies<Timer> = {
   delayMs: number
   schedule(run: () => void, delayMs: number): Timer
   cancel(timer: Timer): void
-  commit(id: string, options?: CommitOptions): Promise<DeleteResult>
+  commit(id: string, options: CommitOptions): Promise<DeleteResult>
   onFailure(entry: PendingEntry): void
 }
 
@@ -27,19 +27,16 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
     for (const listener of listeners) listener(committedId)
   }
 
-  async function send(
-    id: string,
-    options?: CommitOptions,
-  ): Promise<DeleteResult> {
+  async function send(id: string): Promise<DeleteResult> {
     try {
-      return await deps.commit(id, options)
+      return await deps.commit(id, { keepalive: true })
     } catch {
       return 'failed'
     }
   }
 
-  async function finish(entry: PendingEntry, options?: CommitOptions) {
-    const result = await send(entry.id, options)
+  async function finish(entry: PendingEntry) {
+    const result = await send(entry.id)
     deletions.delete(entry.id)
     if (result === 'failed') {
       entry.restore()
@@ -49,15 +46,12 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
     return result
   }
 
-  function commitNow(
-    id: string,
-    options?: CommitOptions,
-  ): Promise<DeleteResult | undefined> {
+  function commitNow(id: string): Promise<DeleteResult | undefined> {
     const current = deletions.get(id)
     if (!current) return Promise.resolve(undefined)
     if (current.kind === 'committing') return current.result
     deps.cancel(current.timer)
-    const result = finish(current.entry, options)
+    const result = finish(current.entry)
     deletions.set(id, { kind: 'committing', entry: current.entry, result })
     notify()
     return result
@@ -81,10 +75,8 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
       notify()
     },
     commitNow,
-    commitAll(options?: CommitOptions) {
-      return Promise.all(
-        [...deletions.keys()].map((id) => commitNow(id, options)),
-      )
+    commitAll() {
+      return Promise.all([...deletions.keys()].map((id) => commitNow(id)))
     },
     isPending(id: string) {
       return deletions.has(id)

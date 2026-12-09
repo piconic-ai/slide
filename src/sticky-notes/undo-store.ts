@@ -18,7 +18,7 @@ function createUndoStore(commit: typeof deleteStickyNote) {
       // The pending controller also notifies subscribers after a failure.
     },
   })
-  const flush = () => void pending.commitAll({ keepalive: true })
+  const flush = () => void pending.commitAll()
   window.addEventListener('pagehide', flush)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush()

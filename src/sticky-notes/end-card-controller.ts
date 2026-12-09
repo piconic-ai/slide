@@ -55,6 +55,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   let pending: Promise<void> | undefined
   let ready = false
   let card = { paused: false, state: freshCard(1) }
+  let replacement: typeof card | undefined
   function requireLogin(event: Pick<Event, 'preventDefault'>) {
     if (deps.endpoint) return false
     event.preventDefault()
@@ -81,8 +82,10 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
         session.state,
         outcome.kind === 'forbidden' ? { kind: 'failed' } : outcome,
       ).state
-      if (session === card)
+      if (session === card) {
+        deps.setHasNote(session.state.saved !== null)
         setError(outcome.kind === 'gone' ? 'gone' : 'changeError')
+      }
       return
     }
     const step = cardSaveEvent(session.state, {
@@ -122,7 +125,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     if (!ready || card.state.busy) return Promise.resolve()
     const session = card
     const deletion =
-      session.state.draft.note &&
+      (session === replacement || session.state.draft.note) &&
       deps.deletes().pendingOnPage(session.state.page)
     pending = deletion
       ? deps
@@ -137,7 +140,10 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function edit(note: string, selected: StickyColor) {
     if (!ready) return
     const deletion = deps.deletes().pendingOnPage(card.state.page)
-    if (deletion && note) void deps.deletes().commitNow(deletion.id)
+    if (deletion && note) {
+      replacement = card
+      void deps.deletes().commitNow(deletion.id)
+    }
     card.state = cardSaveEvent(card.state, {
       kind: 'edit',
       draft: { note, color: selected },
@@ -168,7 +174,12 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       page,
       restore() {
         if (card !== empty) return
-        card = { paused: false, state: { ...freshCard(page, saved), draft } }
+        const restored = freshCard(page, saved)
+        restored.draft =
+          empty === replacement
+            ? { note: empty.state.draft.note, color: saved.color }
+            : draft
+        empty.state = restored
         showMemo()
       },
     })

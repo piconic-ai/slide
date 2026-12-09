@@ -120,6 +120,9 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     // The memo stays disabled until the reader's existing note has loaded.
     await page.locator('dialog[open] textarea:not([disabled])').waitFor()
     await page.locator('dialog[open] .note-actions-trigger').click()
+    expect(
+      await page.locator('dialog[open]').getByRole('menuitem').count(),
+    ).toBe(0)
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
     await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page
@@ -333,7 +336,18 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       .filter({ hasText: 'Revised demo memo' })
     await page.locator('.note-image').click()
     await page.waitForURL('**/view/slides.example.org/talk')
-    // Delete the note from the slide.
+    // The dialog and the external list share the pending deletion.
+    await revisedList.locator('summary').waitFor()
+    await openControl(
+      page.locator('.sticky-trigger'),
+      page.locator('dialog[open]'),
+    )
+    await page.locator('dialog[open] textarea:not([disabled])').waitFor()
+    await page.locator('dialog[open] .note-actions-trigger').click()
+    await page.getByRole('menuitem', { name: '付箋を削除' }).click()
+    await revisedList.locator('summary').waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    // Delete the restored note from the slide's own list.
     await revisedList.locator('summary').waitFor()
     await revisedList.locator('summary').click()
     // F48-AC61: the edit form on the slide's own list shows the count, too.
@@ -362,6 +376,28 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await page.waitForFunction(
       () => !document.body.innerText.includes('Revised demo memo'),
     )
+    const dialog = page.locator('dialog[open]')
+    await openControl(page.locator('.sticky-trigger'), dialog)
+    await dialog.locator('textarea:not([disabled])').fill('Commit this note')
+    await dialog.getByText('保存しました').waitFor()
+    await dialog.locator('.note-actions-trigger').click()
+    await page
+      .locator('.viewer-sticky-notes li', { hasText: 'Commit this note' })
+      .waitFor({ state: 'attached' })
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/api/sticky-notes/external?') &&
+        response.ok(),
+    )
+    await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
+    await page.getByRole('button', { name: '元に戻す' }).waitFor()
+    await page.locator('.viewer-sticky-notes li').waitFor({ state: 'detached' })
+    await page
+      .getByRole('button', { name: '元に戻す' })
+      .waitFor({ state: 'hidden' })
+    expect(await (await refreshed).json()).toMatchObject({ notes: [] })
+    expect(await page.locator('.viewer-sticky-notes li').count()).toBe(0)
   } finally {
     await page.close()
   }

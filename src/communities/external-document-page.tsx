@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
 import { viewerNotesUrl, stickyLoginHref } from '../sticky-notes/viewer-note'
@@ -221,6 +222,9 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
         </aside>
         {view.article}
       </div>
+      {view.sticky?.signedIn && (
+        <NoteUndoToast __instanceId="NoteUndoToast_external" lang={lang} />
+      )}
       {view.related}
       {linkCheckPrompt(lang)}
     </>
