@@ -202,18 +202,22 @@ export function listBody(
       {visible.length > 0 && query.words && (
         <p class="note-muted note-matching">{t.matching(query.words)}</p>
       )}
-      {rows.length === visible.length ? (
-        <div class="empty-state note-list-empty">
+      {rows.length === 0 ? (
+        <div class="empty-state">
           <p>{t.empty}</p>
           <a class="button-secondary" href="/">
             {t.browse}
           </a>
         </div>
       ) : (
-        <p class="note-list-empty">
-          {query.words ? t.noWords(query.words) : t.noMatch}{' '}
-          <a href={listPath({ ...query, words: '', color: null })}>{t.clear}</a>
-        </p>
+        visible.length === 0 && (
+          <p>
+            {query.words ? t.noWords(query.words) : t.noMatch}{' '}
+            <a href={listPath({ ...query, words: '', color: null })}>
+              {t.clear}
+            </a>
+          </p>
+        )
       )}
       <NoteUndoToast lang={lang} />
       {arrangement.kind === 'slide'

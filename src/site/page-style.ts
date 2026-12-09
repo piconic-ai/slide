@@ -2119,8 +2119,7 @@ export const pageStyle = html`<style>
   }
   .notes-list .note-entry[hidden],
   .note-group:not(:has(.note-entry:not([hidden]))),
-  .notes-list:not(:has(.note-entry:not([hidden]))) > .note-matching,
-  .notes-list:has(.note-entry:not([hidden])) .note-list-empty {
+  .notes-list:not(:has(.note-entry:not([hidden]))) > .note-matching {
     display: none;
   }
   .note-menu button:hover,
