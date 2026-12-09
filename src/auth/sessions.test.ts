@@ -22,6 +22,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { sweepSignups } from './signup-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -138,7 +139,7 @@ test('F28-AC127: Given an uploaded picture kept for a year under its version, Wh
   await shared.arrayBuffer()
   expect(shared.headers.get('cache-control')).toContain('public')
 
-  clockAt(start + DAY + HOUR)
+  clockAt(start + 2 * HOUR)
   const response = await visit(avatarUrl, cookie)
   await response.arrayBuffer()
   expect(response.status).toBe(200)
@@ -150,7 +151,7 @@ test('Given a session that another device ends while this request renews it, Whe
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
-  clockAt(start + DAY + HOUR)
+  clockAt(start + 2 * HOUR)
   // The renewal finds no row, as when the row went between read and write.
   const racing = new Proxy(db, {
     get(target, key) {
@@ -172,11 +173,11 @@ test('Given a session that another device ends while this request renews it, Whe
   expect(response.status).toBe(401)
 })
 
-test('F28-AC128: Given a session renewed less than a day ago, When it is used again, Then it is not renewed again', async () => {
+test('F28-AC128: Given a session renewed less than an hour ago, When it is used again, Then it is not renewed again', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
-  clockAt(start + DAY - 60 * 1000)
+  clockAt(start + 59 * 60 * 1000)
   const response = await visit('/auth/owner', cookie)
   expect(response.status).toBe(200)
   expect(ownerCookieOf(response)).toBeUndefined()
@@ -195,6 +196,18 @@ test.each([
     expect(await signedIn(cookie)).toBe(expected)
   },
 )
+
+test('F28-AC72, F28-AC127: Given a newcomer who signed in 25 hours ago and opened the welcome page 2 hours ago, When the hourly sweep runs, Then their sign-in is kept', async () => {
+  const start = Date.now()
+  clockAt(start)
+  const cookie = await signIn(env, 'newbie', { welcomed: false })
+  clockAt(start + 23 * HOUR)
+  await (await visit('/welcome', cookie)).arrayBuffer()
+  const later = start + 25 * HOUR
+  clockAt(later)
+  expect((await sweepSignups(db, Math.floor(later / 1000))).users).toBe(0)
+  expect(await orm.$count(authSession)).toBe(1)
+})
 
 test('F28-AC105: Given a person signed in on two devices, When they sign out on one, Then only that device is signed out', async () => {
   const pc = await signIn(env, 'owner')
@@ -246,7 +259,7 @@ test('F28-AC77, F28-AC127: Given a session due for renewal, When the person dele
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
-  clockAt(start + DAY + HOUR)
+  clockAt(start + 2 * HOUR)
   const response = await server.fetch(
     new Request(`${TEST_ORIGIN}/account/delete`, {
       method: 'POST',
@@ -269,7 +282,7 @@ test('F28-AC56, F28-AC127: Given a newcomer whose session is due for renewal, Wh
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'newbie', { welcomed: false })
-  clockAt(start + DAY + HOUR)
+  clockAt(start + 2 * HOUR)
   const response = await post('/welcome/leave', cookie)
   expect(response.status).toBe(303)
   expect(lastOwnerCookie(response)).toMatch(
