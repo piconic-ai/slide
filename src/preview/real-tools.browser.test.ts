@@ -568,6 +568,12 @@ test('F26-AC17: the article image remains an ordinary page link without JavaScri
     await link.evaluate((element) =>
       element.scrollIntoView({ behavior: 'instant', block: 'center' }),
     )
+    // The browser hands a click to the frame it finds in the last frame it
+    // drew. Right after the scroll, that can still be the slides' frame that
+    // was under the point before, and the click is lost (#1001). A capture
+    // needs a frame drawn after the scroll, and this page runs no script to
+    // wait with.
+    await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } })
     await link.click()
     await page.waitForURL(TEST_ORIGIN + '/@owner/piece/3')
   } finally {
