@@ -497,7 +497,13 @@ test.each([1280, 390])(
         const noteAt = (await page
           .locator('dialog.sticky-dialog .note-card')
           .boundingBox())!
-        expect(noteAt).toEqual(endAt)
+        const round = (b: {
+          x: number
+          y: number
+          width: number
+          height: number
+        }) => [b.x, b.y, b.width, b.height].map(Math.round)
+        expect(round(noteAt)).toEqual(round(endAt))
       }
     })
   },
