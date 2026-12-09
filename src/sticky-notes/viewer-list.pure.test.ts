@@ -64,6 +64,17 @@ test('F48-AC5 Given a saved note, when editing, then only changed fields are sen
     field: 'note',
   })
 })
+test('F48-AC61 Given a memo longer than the limit, when only its color is edited, then the memo is not refused', () => {
+  const legacy = { ...base, note: '🌱'.repeat(400) }
+  expect(editBody(legacy, legacy.note, 'green')).toEqual({
+    success: true,
+    data: { color: 'green' },
+  })
+  expect(editBody(legacy, legacy.note + 'a', 'red')).toEqual({
+    success: false,
+    field: 'note',
+  })
+})
 test('F48-AC7 Given a list response, when reading it, then only deck notes with valid page and color are accepted', () => {
   const row = { ...base, kind: 'deck' }
   expect(readViewerNotes({ notes: [row] })).toEqual([row])

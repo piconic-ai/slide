@@ -85,15 +85,17 @@ export function NoteCard(props: NoteCardProps) {
           </div>
           <span role="status">{props.status}</span>
           <span role="alert">{props.error}</span>
-          <span
-            className={
-              noteCount(props.memoLength).full
-                ? 'note-count note-count-full'
-                : 'note-count'
-            }
-          >
-            {noteCount(props.memoLength).text}
-          </span>
+          {noteCount(props.memoLength).text && (
+            <span
+              className={
+                noteCount(props.memoLength).full
+                  ? 'note-count note-count-full'
+                  : 'note-count'
+              }
+            >
+              {noteCount(props.memoLength).text}
+            </span>
+          )}
         </div>
       </div>
       {!props.hideClose && (

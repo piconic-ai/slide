@@ -38,7 +38,14 @@ export function nextSave(state: CardSave) {
   if (state.busy) return { kind: 'wait' } as const
   if (state.deleted) return { kind: 'none' } as const
   const { draft, saved } = state
-  const checked = checkNewNote(draft.note, draft.color, state.page)
+  // A saved memo left as it is is not checked again: one longer than today's
+  // limit stays readable, and its color can still change.
+  const unchanged = saved !== null && draft.note === saved.note
+  const checked = checkNewNote(
+    unchanged ? '' : draft.note,
+    draft.color,
+    state.page,
+  )
   if (!checked.success) return { kind: 'error' } as const
   if (!saved)
     return draft.note

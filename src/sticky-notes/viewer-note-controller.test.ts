@@ -146,7 +146,7 @@ test('Given a network failure, when saving the first memo, then the reader is to
   expect(saved).not.toHaveBeenCalled()
 })
 
-test('Given a memo over 1000 characters, when flushing, then nothing is sent and the reader is told it is too long', async () => {
+test('Given a memo over 300 characters, when flushing, then nothing is sent and the reader is told it is too long', async () => {
   const request = vi.fn<typeof fetch>()
   const feedback = vi.fn()
   const session = createViewerNoteSession(1, {

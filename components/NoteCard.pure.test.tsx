@@ -127,8 +127,22 @@ test('F48-AC2: Given a caller without the optional handlers, when the memo and c
   }
 })
 
+test('F48-AC61: Given a memo at 90% of the limit or less, when drawn, then there is no count to take space in the row', () => {
+  for (const memoLength of [0, 270]) {
+    const { all, dispose } = render({ memoLength })
+    try {
+      expect(
+        all.some((n) =>
+          String(n.props.className ?? '').startsWith('note-count'),
+        ),
+      ).toBe(false)
+    } finally {
+      dispose()
+    }
+  }
+})
+
 test.each([
-  [270, '', 'note-count'],
   [271, '271/300', 'note-count'],
   [300, '300/300', 'note-count note-count-full'],
   [305, '305/300', 'note-count note-count-full'],

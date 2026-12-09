@@ -126,7 +126,7 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     const count = entry.locator('.note-count')
     const countColor = () => count.evaluate((el) => getComputedStyle(el).color)
     await textarea.fill('あ'.repeat(270))
-    await expect.poll(() => count.textContent()).toBe('')
+    await expect.poll(() => count.count()).toBe(0)
     await textarea.fill('あ'.repeat(271))
     await expect.poll(() => count.textContent()).toBe('271/300')
     const normalCount = await countColor()

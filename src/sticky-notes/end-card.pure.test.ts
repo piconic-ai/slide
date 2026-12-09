@@ -49,12 +49,31 @@ test('F48-AC36: Given a create in flight, when the reader clears the memo, then 
     'create',
   )
 })
-test('F48-AC36: Given a memo in supplementary characters, when it crosses 1000 code points, then saving is refused', () => {
+test('F48-AC36: Given a memo in supplementary characters, when it crosses 300 code points, then saving is refused', () => {
   const state = freshCard(1)
   state.draft.note = '🌸'.repeat(300)
   expect(nextSave(state).kind).toBe('create')
   state.draft.note += 'a'
   expect(nextSave(state)).toEqual({ kind: 'error' })
+})
+
+test('F48-AC61: Given a saved memo longer than the limit, when it is left as it is, then it is not refused and only its color can change', () => {
+  const state = freshCard(2, {
+    note: 'あ'.repeat(301),
+    color: 'red',
+    id: 'one',
+  })
+  expect(nextSave(state)).toEqual({ kind: 'none' })
+  state.draft.color = 'green'
+  expect(nextSave(state)).toEqual({
+    kind: 'update',
+    id: 'one',
+    body: { color: 'green' },
+  })
+  state.draft.note += 'い'
+  expect(nextSave(state)).toEqual({ kind: 'error' })
+  state.draft.note = 'あ'.repeat(300)
+  expect(nextSave(state).kind).toBe('update')
 })
 
 test('F48-AC36: Given a saved note, when its color changes, then only the color is patched and a failed request keeps the draft', () => {
