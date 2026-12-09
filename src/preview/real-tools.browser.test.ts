@@ -723,6 +723,75 @@ test('F03-AC200: Given the slides opened at the middle of the column, When the r
   })
 }, 60000)
 
+/** Counts the keys that reach the page and its slides, to say where one went (#1002). */
+async function watchKeys(page: Page) {
+  const count = () => {
+    const w = window as unknown as { __keys?: string[] }
+    w.__keys = []
+    addEventListener('keydown', (event) => w.__keys!.push(event.key), true)
+  }
+  await page.evaluate(count).catch(() => {})
+  await page
+    .frames()
+    .find((frame) => frame.url().includes('.content.example'))
+    ?.evaluate(count)
+    .catch(() => {})
+}
+
+/**
+ * Adds where a key went and what reveal.js was doing to a failed wait, so a
+ * failure that only CI shows says whether the key reached the slides and
+ * whether they were ready for it. It only reads: the verdict is the original
+ * error (#1002).
+ */
+async function withDeckState(page: Page, error: unknown) {
+  const slides = page
+    .frames()
+    .find((frame) => frame.url().includes('.content.example'))
+  const within = <T>(read: Promise<T> | undefined) =>
+    Promise.race([
+      read ?? Promise.resolve('no frame'),
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve('unreadable in 2s'), 2000),
+      ),
+    ]).catch((reason) => `error: ${reason}`)
+  const detail = JSON.stringify({
+    url: page.url(),
+    page: await within(
+      page.evaluate(() => ({
+        keys: (window as unknown as { __keys?: string[] }).__keys,
+        focus: document.hasFocus(),
+        active: document.activeElement?.localName,
+      })),
+    ),
+    slides: await within(
+      slides?.evaluate(() => {
+        type Reveal = {
+          isReady(): boolean
+          getIndices(): unknown
+          isOverview(): boolean
+          isPaused(): boolean
+          getConfig(): { keyboard?: unknown; navigationMode?: string }
+        }
+        const reveal = (window as unknown as { Reveal?: Reveal }).Reveal
+        return {
+          keys: (window as unknown as { __keys?: string[] }).__keys,
+          focus: document.hasFocus(),
+          active: document.activeElement?.localName,
+          ready: reveal?.isReady(),
+          indices: reveal?.getIndices(),
+          overview: reveal?.isOverview(),
+          paused: reveal?.isPaused(),
+          keyboard: reveal?.getConfig().keyboard,
+          mode: reveal?.getConfig().navigationMode,
+        }
+      }),
+    ),
+  })
+  if (error instanceof Error) error.message += `\ndeck: ${detail}`
+  return error
+}
+
 test.each([
   ['the top of the column (page 2)', 2],
   ['the bottom of the column (page 4)', 4],
@@ -731,10 +800,15 @@ test.each([
   async (_where, at) => {
     await withPage(async (page) => {
       const deck = await openRevealAt(page, 'revealjs-vertical', at)
+      await watchKeys(page)
       await pressInDeck(page, 'ArrowRight')
-      await expect
-        .poll(() => revealShown(deck), { timeout: 20000 })
-        .toContain('echo')
+      try {
+        await expect
+          .poll(() => revealShown(deck), { timeout: 20000 })
+          .toContain('echo')
+      } catch (error) {
+        throw await withDeckState(page, error)
+      }
       await page.waitForURL(
         (url) => url.pathname === '/@owner/revealjs-vertical/5',
       )
