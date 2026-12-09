@@ -122,6 +122,28 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         ),
       )
     expect(await fold()).not.toBe(green)
+    // F48-AC61: the count shows past 90% of the limit and turns red at it.
+    const count = entry.locator('.note-count')
+    const countColor = () => count.evaluate((el) => getComputedStyle(el).color)
+    await textarea.fill('あ'.repeat(270))
+    await expect.poll(() => count.textContent()).toBe('')
+    await textarea.fill('あ'.repeat(271))
+    await expect.poll(() => count.textContent()).toBe('271/300')
+    const normalCount = await countColor()
+    await textarea.fill('あ'.repeat(300))
+    await expect.poll(() => count.textContent()).toBe('300/300')
+    expect(await countColor()).not.toBe(normalCount)
+    expect(await countColor()).toBe(
+      await entry.evaluate((el) => {
+        const probe = document.createElement('span')
+        el.appendChild(probe)
+        probe.style.color = 'var(--destructive)'
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      }),
+    )
+    await textarea.fill('Question')
     expect(await entry.locator('.note-close').count()).toBe(0)
     // The day stays at the top right, where a close button would have been.
     const editingDay = await dayBox()

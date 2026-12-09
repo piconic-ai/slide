@@ -58,8 +58,8 @@ test('F48-AC5 Given a saved note, when editing, then only changed fields are sen
     ['new', 'navy', { note: 'new', color: 'navy' }],
   ] as const)
     expect(editBody(base, memo, color)).toEqual({ success: true, data })
-  expect(editBody(base, '🌱'.repeat(1000), 'red').success).toBe(true)
-  expect(editBody(base, '🌱'.repeat(1001), 'red')).toEqual({
+  expect(editBody(base, '🌱'.repeat(300), 'red').success).toBe(true)
+  expect(editBody(base, '🌱'.repeat(301), 'red')).toEqual({
     success: false,
     field: 'note',
   })

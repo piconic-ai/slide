@@ -6,15 +6,27 @@ import { COMMUNITY_COLORS } from '../site/cover-pattern'
 export const STICKY_COLORS = COMMUNITY_COLORS
 export type StickyColor = (typeof STICKY_COLORS)[number]
 export const DEFAULT_STICKY_COLOR = 'yellow' satisfies StickyColor
-export const NOTE_MAX_CODE_POINTS = 1000
+export const NOTE_MAX_CODE_POINTS = 300
+/** The count appears once the memo passes 90% of the limit. */
+export const NOTE_COUNT_FROM = NOTE_MAX_CODE_POINTS * 0.9
 export const PAGE_MIN = 1
 export const PAGE_MAX = 9999
 
 export const isStickyColor = (value: unknown): value is StickyColor =>
   STICKY_COLORS.some((color) => color === value)
 
+export const noteLength = (text: string) => [...text].length
+
 export const noteFits = (text: string) =>
-  [...text].length <= NOTE_MAX_CODE_POINTS
+  noteLength(text) <= NOTE_MAX_CODE_POINTS
+
+/** The "271/300" under the memo: absent until near the limit, then red at it. */
+export function noteCount(length: number) {
+  return {
+    text: length > NOTE_COUNT_FROM ? length + '/' + NOTE_MAX_CODE_POINTS : '',
+    full: length >= NOTE_MAX_CODE_POINTS,
+  }
+}
 
 export const isStickyPage = (value: unknown): value is number =>
   typeof value === 'number' &&

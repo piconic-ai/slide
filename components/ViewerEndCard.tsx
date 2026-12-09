@@ -36,6 +36,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const [following, setFollowing] = createSignal(false)
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
+  const [length, setLength] = createSignal(0)
   let root: HTMLElement | undefined
   const card = bindEndCard(
     { url: props.url, endpoint: props.endpoint, handle: props.handle },
@@ -52,6 +53,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       setError: (key) => setError(key ? notes[key] : ''),
     },
     setFollowing,
+    setLength,
   )
   const backdrop = createBackdropPress(
     (event: MouseEvent) => event.target === root,
@@ -133,6 +135,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         placeholder={t.memo}
         palette={notes.palette}
         colorNames={notes.colors}
+        memoLength={length()}
         status={saved() ? t.saved : ''}
         error={error()}
         closeLabel={notes.close}

@@ -4,13 +4,14 @@ import {
   type EndCardView,
 } from './end-card-controller'
 import { loadCardMemo, writeCardMemo } from './end-card-client'
-import type { StickyColor } from './note-rules'
+import { noteLength, type StickyColor } from './note-rules'
 
 export function bindEndCard(
   props: { url: string; endpoint: string | null; handle: string },
   root: () => HTMLElement | undefined,
   view: EndCardView,
   setFollowing: (value: boolean) => void,
+  setLength: (value: number) => void,
 ) {
   let viewer: HTMLElement | null = null
   let relation: ReturnType<typeof connectRelationship>
@@ -38,6 +39,7 @@ export function bindEndCard(
     markOpen: (value) => viewer?.toggleAttribute('data-end-card-open', value),
     setMemo: (value) => {
       memo().value = value
+      setLength(noteLength(value))
     },
     captureFocus: () => {
       const previous = document.activeElement
@@ -88,6 +90,7 @@ export function bindEndCard(
     follow: (event: MouseEvent) =>
       relation?.activate(event, 'follow', props.handle),
     input(event: Event, color: StickyColor) {
+      setLength(noteLength(memo().value))
       if (!requireLogin(event)) controller.edit(memo().value, color)
     },
     memoKey(event: KeyboardEvent) {

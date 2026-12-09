@@ -157,7 +157,7 @@ test('Given a memo over 1000 characters, when flushing, then nothing is sent and
     login: vi.fn(),
     saved: vi.fn(),
   })
-  session.edit({ note: 'あ'.repeat(1001), color: 'red' })
+  session.edit({ note: 'あ'.repeat(301), color: 'red' })
   await session.flush()
   expect(request).not.toHaveBeenCalled()
   expect(feedback).toHaveBeenLastCalledWith('tooLong')

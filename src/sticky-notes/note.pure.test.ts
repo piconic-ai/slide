@@ -5,6 +5,7 @@ import {
   toStickyNoteView,
   updateStickyNoteSchema,
 } from './note'
+import { noteCount, noteLength } from './note-rules'
 
 test.each([null, 1, 9999])(
   'Given page %s alone, when parsed, then the note is empty and yellow',
@@ -42,15 +43,15 @@ test.each([{ color: 'pink' }, { note: 123 }, { note: '', extra: true }])(
   },
 )
 
-test.each([0, 1000, 1001])(
+test.each([0, 300, 301])(
   'Given %i emoji, when creating or updating, then the limit counts code points',
   (length) => {
     const note = '😀'.repeat(length)
     expect(createStickyNoteSchema.safeParse({ page: null, note }).success).toBe(
-      length <= 1000,
+      length <= 300,
     )
     expect(updateStickyNoteSchema.safeParse({ note }).success).toBe(
-      length <= 1000,
+      length <= 300,
     )
   },
 )
@@ -79,4 +80,23 @@ test('Given an external row, when projected, then its view omits the page', () =
     createdAt: 2,
     updatedAt: 3,
   })
+})
+
+test.each([
+  [0, '', false],
+  [270, '', false],
+  [271, '271/300', false],
+  [299, '299/300', false],
+  [300, '300/300', true],
+  [305, '305/300', true],
+])(
+  'Given a memo of %i characters, when counting, then it shows %j and is full %s',
+  (length, text, full) => {
+    expect(noteCount(length)).toEqual({ text, full })
+  },
+)
+
+test('Given emoji and combined characters, when measuring, then each code point counts once', () => {
+  expect(noteLength('😀a')).toBe(2)
+  expect(noteLength('')).toBe(0)
 })

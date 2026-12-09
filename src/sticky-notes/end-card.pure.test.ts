@@ -51,7 +51,7 @@ test('F48-AC36: Given a create in flight, when the reader clears the memo, then 
 })
 test('F48-AC36: Given a memo in supplementary characters, when it crosses 1000 code points, then saving is refused', () => {
   const state = freshCard(1)
-  state.draft.note = '🌸'.repeat(1000)
+  state.draft.note = '🌸'.repeat(300)
   expect(nextSave(state).kind).toBe('create')
   state.draft.note += 'a'
   expect(nextSave(state)).toEqual({ kind: 'error' })

@@ -25,13 +25,13 @@ test.each([
 )
 
 test('F48-AC2/AC3/AC4: Given repeated notes on one page, when preparing each request, then blank and full-length memos are valid', () => {
-  for (const note of ['', '😀'.repeat(1000)]) {
+  for (const note of ['', '😀'.repeat(300)]) {
     expect(checkNewNote(note, 'navy', 7)).toMatchObject({
       success: true,
       data: { note, color: 'navy', page: 7 },
     })
   }
-  expect(checkNewNote('😀'.repeat(1001), 'red', null).success).toBe(false)
+  expect(checkNewNote('😀'.repeat(301), 'red', null).success).toBe(false)
   expect(checkNewNote('', 'blue', null).success).toBe(false)
 })
 
@@ -77,8 +77,8 @@ test.each([
   ['ok', 'red', 10000],
   ['ok', 'red', 1.5],
   ['ok', 'blue', 3],
-  ['😀'.repeat(1000), 'green', 2],
-  ['😀'.repeat(1001), 'green', 2],
+  ['😀'.repeat(300), 'green', 2],
+  ['😀'.repeat(301), 'green', 2],
   [42, 'green', 2],
   [null, 'green', 2],
 ] as const)(

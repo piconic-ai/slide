@@ -48,6 +48,7 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
   const url = 'https://example.org/talk'
   vi.stubGlobal('location', { href: url })
   let open = false
+  const setLength = vi.fn()
   const card = bindEndCard(
     { url, endpoint: null, handle: 'alice' },
     () => root as unknown as HTMLElement,
@@ -65,6 +66,7 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
       setError: vi.fn(),
     },
     vi.fn(),
+    setLength,
   )
   card.mount()
   await vi.advanceTimersByTimeAsync(1000)
@@ -91,6 +93,10 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
   card.memoKey(key('Backspace'))
   card.colorKey(key('ArrowRight'))
   expect(prompt.click).toHaveBeenCalledTimes(4)
+  // Typing keeps the count under the memo current, even when it asks to log in.
+  memo.value = '😀a'
+  card.input(new Event('input', { cancelable: true }), 'red')
+  expect(setLength).toHaveBeenLastCalledWith(2)
   doc.dispatchEvent(key('Escape'))
   expect(open).toBe(false)
   expect(previous.focus).toHaveBeenCalledOnce()
