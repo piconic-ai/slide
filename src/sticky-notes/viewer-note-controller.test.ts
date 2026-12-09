@@ -1,3 +1,5 @@
+import { deleteFixture } from './test-pending-delete'
+import type { DeleteResult } from './pending-delete'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   createBackdropPress,
@@ -215,6 +217,7 @@ test('F48-AC4: Given an existing note, when editing it, then only its ID is patc
 })
 
 function dialogFixture() {
+  const { store, commit } = deleteFixture()
   let open = false
   const load = vi
     .fn<(page: number | null) => ReturnType<typeof loadCardMemo>>()
@@ -223,6 +226,8 @@ function dialogFixture() {
     Response.json({ note: { id: 'one' } }),
   )
   const deps = {
+    deletes: () => store,
+    close,
     handOff: vi.fn(() => false),
     page: () => 2,
     load,
@@ -253,7 +258,7 @@ function dialogFixture() {
     open = false
     dialog.closed()
   }
-  return { dialog, close, deps, request }
+  return { dialog, close, deps, request, store, commit }
 }
 
 const existing = {
@@ -556,4 +561,40 @@ test('F48-AC63: disposal cancels the timeout and pending open', () => {
   expect(vi.getTimerCount()).toBe(0)
   c.report(3)
   expect(c.open).not.toHaveBeenCalled()
+})
+
+test.each(['undo', 'failure'] as const)(
+  'removing closes and pauses the dialog, and %s refreshes its marker without reopening',
+  async (outcome) => {
+    const { dialog, deps, request, store, commit } = dialogFixture()
+    deps.load.mockResolvedValue({ kind: 'loaded', note: existing })
+    await dialog.open()
+    dialog.edit('pending edit', 'red')
+    dialog.remove()
+    expect(deps.isOpen()).toBe(false)
+    expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+    await dialog.flush()
+    if (outcome === 'undo') store.undo(existing.id)
+    else {
+      commit.mockResolvedValue('failed')
+      await store.commitNow(existing.id)
+    }
+    expect(request).not.toHaveBeenCalled()
+    expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+    expect(deps.isOpen()).toBe(false)
+  },
+)
+test('opening a pending page waits for deletion before loading the empty dialog', async () => {
+  const { dialog, deps, store, commit } = dialogFixture()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  const opening = dialog.open()
+  await Promise.resolve()
+  expect(commit).toHaveBeenCalledOnce()
+  expect(deps.load).not.toHaveBeenCalled()
+  deletion.resolve('deleted')
+  await opening
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  expect(deps.setReady).toHaveBeenLastCalledWith(true)
 })

@@ -1,3 +1,5 @@
+import { deleteFixture } from './test-pending-delete'
+import type { DeleteResult } from './pending-delete'
 import { expect, test, vi } from 'vitest'
 import { createEndCardController } from './end-card-controller'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
@@ -24,7 +26,9 @@ function fixture(
   let open = false
   const disconnect = vi.fn()
   const restoreFocus = vi.fn()
+  const { store, commit } = deleteFixture()
   const deps = {
+    deletes: () => store,
     url,
     endpoint: options.signedOut ? null : '/notes',
     href: () =>
@@ -68,7 +72,7 @@ function fixture(
   }
   const card = createEndCardController(deps)
   card.mount()
-  return { card, deps, page, advance, disconnect, restoreFocus }
+  return { card, store, commit, deps, page, advance, disconnect, restoreFocus }
 }
 
 test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and returns, then only a full second opens the card', () => {
@@ -311,4 +315,95 @@ test('F48-AC43: Given the sticky dialog opened during the wait, when the second 
   expect(deps.open()).toBe(false)
   advance(1)
   expect(deps.open()).toBe(true)
+})
+
+test.each(['undo', 'failure'] as const)(
+  'deleting cancels autosave and %s restores the draft and saved id',
+  async (outcome) => {
+    const { card, store, commit, deps, advance } = fixture()
+    deps.load.mockResolvedValue({
+      kind: 'loaded',
+      note: { id: 'old', note: 'saved', color: 'red', page: 2, createdAt: 1 },
+    })
+    advance(1000)
+    await Promise.resolve()
+    card.edit('draft', 'green')
+    card.remove()
+    expect(deps.open()).toBe(true)
+    expect(deps.setMemo).toHaveBeenLastCalledWith('')
+    expect(deps.setColor).toHaveBeenLastCalledWith('yellow')
+    expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+    advance(700)
+    expect(deps.write).not.toHaveBeenCalled()
+    if (outcome === 'undo') store.undo('old')
+    else {
+      commit.mockResolvedValue('failed')
+      await store.commitNow('old')
+    }
+    expect(deps.setMemo).toHaveBeenLastCalledWith('draft')
+    expect(deps.setColor).toHaveBeenLastCalledWith('green')
+    expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+    await card.flush()
+    expect(deps.write).toHaveBeenCalledWith('/notes', {
+      kind: 'update',
+      id: 'old',
+      body: { note: 'draft', color: 'green' },
+    })
+  },
+)
+
+test('opening and then typing on a pending page wait for DELETE before load and create', async () => {
+  const { card, store, commit, deps, advance } = fixture()
+  const first = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValueOnce(first.promise)
+  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  advance(1000)
+  expect(commit).toHaveBeenCalledOnce()
+  expect(deps.load).not.toHaveBeenCalled()
+  first.resolve('deleted')
+  await vi.waitFor(() => expect(deps.setReady).toHaveBeenLastCalledWith(true))
+  card.edit('one', 'red')
+  await card.flush()
+  card.remove()
+  const second = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValueOnce(second.promise)
+  card.edit('replacement', 'yellow')
+  const saving = card.flush()
+  expect(commit).toHaveBeenCalledTimes(2)
+  expect(deps.write).toHaveBeenCalledTimes(1)
+  second.resolve('deleted')
+  await saving
+  expect(deps.write).toHaveBeenLastCalledWith('/notes', {
+    kind: 'create',
+    body: { page: 2, note: 'replacement', color: 'yellow' },
+  })
+})
+
+test('deleting while a PATCH is in flight discards its queued follow-up edit', async () => {
+  const { card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: {
+      id: 'old',
+      page: 2,
+      note: 'original',
+      color: 'green',
+      createdAt: 1,
+    },
+  })
+  advance(1000)
+  await Promise.resolve()
+  const patch =
+    Promise.withResolvers<Awaited<ReturnType<typeof writeCardMemo>>>()
+  deps.write.mockReturnValueOnce(patch.promise)
+  card.edit('sent', 'green')
+  const writing = card.flush()
+  card.edit('queued', 'red')
+  card.remove()
+  patch.resolve({ kind: 'saved', id: 'old' })
+  await writing
+  advance(700)
+  expect(deps.write).toHaveBeenCalledTimes(1)
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
 })

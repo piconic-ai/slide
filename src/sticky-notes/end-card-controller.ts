@@ -1,3 +1,4 @@
+import type { ViewerDeletes } from './pending-delete'
 import { cardPhase, cardSaveEvent, freshCard } from './end-card'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
@@ -5,6 +6,7 @@ import type { StickyColor } from './note-rules'
 export type CardError = '' | 'tooLong' | 'gone' | 'changeError' | 'loadError'
 type CardKey = Pick<KeyboardEvent, 'key' | 'isComposing'>
 export interface EndCardView {
+  deletes(): ViewerDeletes
   open(): boolean
   setOpen(value: boolean): void
   setColor(value: StickyColor): void
@@ -52,7 +54,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   let disconnect: (() => void) | undefined
   let pending: Promise<void> | undefined
   let ready = false
-  let card = { state: freshCard(1) }
+  let card = { paused: false, state: freshCard(1) }
   function requireLogin(event: Pick<Event, 'preventDefault'>) {
     if (deps.endpoint) return false
     event.preventDefault()
@@ -111,16 +113,31 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       if (action.kind === 'error' && session === card) setError('tooLong')
       if (action.kind !== 'create' && action.kind !== 'update') return
       const sent = session.state.draft
-      step = finishWrite(session, sent, await deps.write(deps.endpoint, action))
+      const outcome = await deps.write(deps.endpoint, action)
+      if (session.paused) return
+      step = finishWrite(session, sent, outcome)
     }
   }
   function flush() {
     if (!ready || card.state.busy) return Promise.resolve()
-    pending = drain()
+    const session = card
+    const deletion =
+      session.state.draft.note &&
+      deps.deletes().pendingOnPage(session.state.page)
+    pending = deletion
+      ? deps
+          .deletes()
+          .commitNow(deletion.id)
+          .then(() => {
+            if (session === card) return drain()
+          })
+      : drain()
     return pending
   }
   function edit(note: string, selected: StickyColor) {
     if (!ready) return
+    const deletion = deps.deletes().pendingOnPage(card.state.page)
+    if (deletion && note) void deps.deletes().commitNow(deletion.id)
     card.state = cardSaveEvent(card.state, {
       kind: 'edit',
       draft: { note, color: selected },
@@ -130,6 +147,31 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     setError('')
     deps.cancel(debounce)
     debounce = deps.schedule(() => void flush(), 700)
+  }
+  function showMemo() {
+    deps.setHasNote(card.state.saved !== null)
+    deps.setMemo(card.state.draft.note)
+    setColor(card.state.draft.color)
+    setSaved(false)
+    setError('')
+  }
+  function remove() {
+    const { page, saved, draft } = card.state
+    if (!ready || !saved) return
+    deps.cancel(debounce)
+    card.paused = true
+    const empty = { paused: false, state: freshCard(page) }
+    card = empty
+    showMemo()
+    deps.deletes().remove({
+      id: saved.id,
+      page,
+      restore() {
+        if (card !== empty) return
+        card = { paused: false, state: { ...freshCard(page, saved), draft } }
+        showMemo()
+      },
+    })
   }
   function hide() {
     if (!open()) return
@@ -145,6 +187,9 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   }
   async function load(session: typeof card, endpoint: string, page: number) {
     if (pending) await pending
+    const store = deps.deletes()
+    const deletion = store.pendingOnPage(page)
+    if (deletion) await store.commitNow(deletion.id)
     const result = await deps.load(endpoint, page)
     if (session !== card || !open()) return
     // The card opens by itself, so an ended session only says it cannot load
@@ -160,7 +205,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function show(page: number) {
     returning = false
     arm = undefined
-    card = { state: freshCard(page) }
+    card = { paused: false, state: freshCard(page) }
     ready = false
     deps.setHasNote(false)
     deps.setReady(false)
@@ -222,7 +267,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     refresh()
   }
   function cleanup() {
-    card = { state: freshCard(null) }
+    card = { paused: false, state: freshCard(null) }
     ready = false
     deps.cancel(arm)
     deps.cancel(debounce)
@@ -234,6 +279,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     mount,
     cleanup,
     refresh,
+    remove,
     escape,
     edit,
     flush,

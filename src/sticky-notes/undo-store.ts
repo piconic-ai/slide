@@ -26,7 +26,7 @@ function createUndoStore(commit: typeof deleteStickyNote) {
   return {
     ...pending,
     failed: () => failureTimer !== undefined,
-    subscribe(listener: () => void) {
+    subscribe(listener: (committedId?: string) => void) {
       failureListeners.add(listener)
       const unsubscribe = pending.subscribe(listener)
       return () => {

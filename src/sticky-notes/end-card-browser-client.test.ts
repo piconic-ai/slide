@@ -53,6 +53,7 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
     { url, endpoint: null, handle: 'alice' },
     () => root as unknown as HTMLElement,
     {
+      deletes: vi.fn(),
       open: () => open,
       setOpen: (value) => {
         open = value

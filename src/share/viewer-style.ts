@@ -163,6 +163,13 @@ export const viewerStyle = html`<style>
     aspect-ratio: auto;
     border-radius: 0;
   }
+  .viewer .note-undo-toast:not([hidden]) {
+    z-index: 1002;
+    top: auto;
+    right: auto;
+    margin: 0;
+    border: 0;
+  }
   .fullscreen-exit {
     position: fixed;
     top: max(8px, env(safe-area-inset-top));

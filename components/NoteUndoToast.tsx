@@ -11,19 +11,36 @@ export function NoteUndoToast(props: { lang: Lang }) {
   const [id, setId] = createSignal('')
   const [failed, setFailed] = createSignal(false)
   let unsubscribe: (() => void) | undefined
+  let toast: HTMLElement | undefined
   onMount(() => {
     if (typeof window === 'undefined') return
     const store = pendingDeletes(deleteStickyNote)
+    function fullscreen() {
+      if (!toast) return
+      if (document.fullscreenElement && (id() || failed())) {
+        toast.popover = 'manual'
+        if (!toast.matches(':popover-open')) toast.showPopover()
+      } else toast.removeAttribute('popover')
+    }
     function update() {
       setId(store.getPending().at(-1)?.id ?? '')
       setFailed(store.failed())
+      fullscreen()
     }
-    unsubscribe = store.subscribe(update)
+    const stop = store.subscribe(update)
+    document.addEventListener('fullscreenchange', fullscreen)
+    unsubscribe = () => {
+      stop()
+      document.removeEventListener('fullscreenchange', fullscreen)
+    }
     update()
   })
   onCleanup(() => unsubscribe?.())
   return (
     <div
+      ref={(element: HTMLElement) => {
+        toast = element
+      }}
       className="note-undo-toast"
       role="status"
       aria-live="polite"

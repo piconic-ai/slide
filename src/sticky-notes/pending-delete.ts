@@ -22,9 +22,9 @@ type Deletion<Timer> =
 
 export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
   const deletions = new Map<string, Deletion<Timer>>()
-  const listeners = new Set<() => void>()
-  function notify() {
-    for (const listener of listeners) listener()
+  const listeners = new Set<(committedId?: string) => void>()
+  function notify(committedId?: string) {
+    for (const listener of listeners) listener(committedId)
   }
 
   async function send(
@@ -45,7 +45,7 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
       entry.restore()
       deps.onFailure(entry)
     }
-    notify()
+    notify(result === 'failed' ? undefined : entry.id)
     return result
   }
 
@@ -100,7 +100,7 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
         state.kind === 'waiting' ? [state.entry] : [],
       )
     },
-    subscribe(listener: () => void) {
+    subscribe(listener: (committedId?: string) => void) {
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
@@ -108,3 +108,8 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
     },
   }
 }
+
+export type ViewerDeletes = Pick<
+  ReturnType<typeof createPendingDeletes>,
+  'remove' | 'pendingOnPage' | 'commitNow'
+>

@@ -16,6 +16,8 @@ import {
 import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { NoteCard } from './NoteCard'
 
 import {
@@ -91,6 +93,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     () => dialog().close(),
   )
   const controller = createStickyDialog<number>({
+    deletes: () => pendingDeletes(deleteStickyNote),
+    close: () => dialog().close(),
     handOff: () => handOffToEndCard(viewer()),
     page() {
       refresh()
@@ -154,6 +158,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         props.endpoint,
         setHasNote,
         controller.open,
+        pendingDeletes(deleteStickyNote),
       )
     const url = new URL(location.href)
     if (
@@ -205,6 +210,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           {t.title(page())}
         </span>
         <NoteCard
+          onDelete={controller.remove}
           onMenuLift={(px: number) =>
             setNoteMenuLift(root?.querySelector('dialog'), px)
           }

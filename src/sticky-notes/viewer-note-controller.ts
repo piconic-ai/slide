@@ -1,3 +1,4 @@
+import type { ViewerDeletes } from './pending-delete'
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
 import { centerOver } from './viewer-note'
@@ -29,6 +30,7 @@ export function createViewerNoteSession<Timer>(
     state = cardSaveEvent(state, {
       kind: result.kind === 'gone' ? 'gone' : 'failed',
     }).state
+    if (paused) return
     if (result.kind === 'login') deps.login()
     else deps.feedback(result.kind === 'failed' ? 'error' : result.kind)
   }
@@ -81,6 +83,8 @@ export function createViewerNoteSession<Timer>(
     } while (seen !== flushing)
   }
   return {
+    savedNote: () => state.saved,
+    page,
     edit,
     flush,
     settled,
@@ -106,6 +110,8 @@ interface DialogDependencies<Timer> {
   schedule(callback: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
   isOpen(): boolean
+  deletes(): ViewerDeletes
+  close(): void
   showModal(): void
   setHasNote(value: boolean): void
   setReady(value: boolean): void
@@ -165,6 +171,10 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     deps.focusTrigger()
     deps.showModal()
     deps.focusMemo()
+    const store = deps.deletes()
+    const deletion = store.pendingOnPage(page)
+    if (deletion) await store.commitNow(deletion.id)
+    if (version !== loading || !deps.isOpen()) return
     const result = await deps.load(page)
     if (version !== loading || !deps.isOpen()) return
     if (result.kind === 'login') return deps.login()
@@ -192,6 +202,21 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     open,
     edit,
     closed,
+    remove() {
+      const active = session
+      const note = active?.savedNote()
+      if (!active || !note) return
+      active.pause()
+      deps.setHasNote(false)
+      deps.deletes().remove({
+        id: note.id,
+        page: active.page,
+        restore() {
+          if (deps.page() === active.page) deps.setHasNote(true)
+        },
+      })
+      deps.close()
+    },
     flush: () => session?.flush(),
     cancel: () => {
       version++
