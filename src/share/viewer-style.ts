@@ -333,7 +333,7 @@ export const viewerStyle = html`<style>
   .sticky-dialog {
     box-sizing: border-box;
     margin: auto;
-    width: min(420px, calc(100% - 32px));
+    width: min(880px, calc(100% - 32px));
     max-width: none;
     max-height: calc(100dvh - 32px);
     padding: 0;
@@ -415,7 +415,6 @@ export const viewerStyle = html`<style>
     border-radius: 0;
   }
   .sticky-paper textarea:focus {
-    border: 0;
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
@@ -935,7 +934,7 @@ export const viewerStyle = html`<style>
     overflow: hidden;
   }
   .end-note {
-    width: min(420px, 55%);
+    width: min(880px, 75%);
     pointer-events: none;
   }
   .end-note > * {
@@ -944,15 +943,13 @@ export const viewerStyle = html`<style>
   .sticky-paper textarea {
     width: 100%;
     min-height: 0;
-    border: none;
-    padding: 0;
+    /* A plain edge, not ruled lines: the field still shows where it ends. */
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
     color: inherit;
-    font: 16px/28px var(--font-sans);
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 27px,
-      var(--border) 27px 28px
-    );
+    font: 16px/1.6 var(--font-sans);
+    background: none;
   }
   .end-actions,
   .end-follow,
@@ -1018,7 +1015,8 @@ export const viewerStyle = html`<style>
   }
   /* A short window cannot hold the side-by-side card in the stage's height. */
   /* Below 601px tall the stage cannot hold the card and its close button
-     (100dvh - 254px < 346px), so the card takes the whole screen. */
+     (about 330px with the end card's padding, against 100dvh - 254px, which
+     leaves about 17px at 601px), so the card takes the whole screen. */
   @media (max-width: 760px), (max-height: 600px) {
     .end-card {
       position: fixed;
@@ -1028,11 +1026,12 @@ export const viewerStyle = html`<style>
       gap: 16px;
       padding: 16px 16px max(28px, env(safe-area-inset-bottom));
     }
-    /* A short but wide window also lands here: keep the same 420px column as
-       the sticky dialog rather than stretch the card across the screen. */
+    /* A short but wide window also lands here: keep the same 880px column as
+       the sticky dialog and the list's note rather than stretch the card across
+       the screen. */
     .end-actions {
       margin-top: auto;
-      width: min(420px, 100%);
+      width: min(880px, 100%);
       align-self: center;
       flex: none;
       flex-direction: row;
@@ -1051,7 +1050,7 @@ export const viewerStyle = html`<style>
       gap: 8px;
     }
     .end-note {
-      width: min(420px, 100%);
+      width: min(880px, 100%);
       align-self: center;
       flex: none;
     }

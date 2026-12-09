@@ -1957,7 +1957,6 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     width: 100%;
     flex: none;
-    aspect-ratio: 182 / 128;
     display: flex;
     flex-direction: column;
     padding: 16px;
@@ -2002,8 +2001,8 @@ export const pageStyle = html`<style>
   }
   .note-card textarea {
     flex: 1;
-    /* Three ruled lines stay visible when the card ratio leaves less room. */
-    min-height: 84px;
+    /* About six lines: a memo at its limit fits at the card's full width. */
+    min-height: 10em;
     width: 100%;
     box-sizing: border-box;
     display: block;
@@ -2012,14 +2011,10 @@ export const pageStyle = html`<style>
     border-radius: 0;
     padding: 0;
     color: inherit;
-    font: 16px/28px var(--font-sans);
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 27px,
-      var(--border) 27px 28px
-    );
+    font: 16px/1.6 var(--font-sans);
+    background: none;
   }
-  /* The caret shows focus; the rules stay thin. */
+  /* The caret shows focus. */
   .note-card textarea:focus {
     outline: none;
   }
@@ -2039,12 +2034,6 @@ export const pageStyle = html`<style>
   .note-count-full {
     color: var(--destructive);
     font-weight: 700;
-  }
-  /* The card ratio cannot hold the memo, colors and status on a tiny screen. */
-  @media (max-width: 359px) {
-    .note-card {
-      aspect-ratio: auto;
-    }
   }
   .sticky-colors label {
     width: 44px;
@@ -2149,7 +2138,6 @@ export const pageStyle = html`<style>
   }
   /* The list entry draws the box and the fold; the card inside draws neither. */
   .list-note .note-card {
-    aspect-ratio: auto;
     padding: 0;
     border: 0;
     border-radius: 0;
