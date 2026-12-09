@@ -124,6 +124,7 @@ function stickyControls(view: DocumentView, lang: Lang) {
   const endpoint = '/api/sticky-notes/external'
   return (
     <ViewerStickyNote
+      title={view.title}
       __instanceId="ViewerStickyNote_external"
       lang={lang}
       slide={slide}

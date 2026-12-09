@@ -119,6 +119,7 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     )
     // The memo stays disabled until the reader's existing note has loaded.
     await page.locator('dialog[open] textarea:not([disabled])').waitFor()
+    await page.locator('dialog[open] .note-actions-trigger').click()
     await page.getByRole('radio', { name: '緑' }).check({ force: true })
     await page.locator('dialog[open] textarea').fill('Ask about the demo')
     await page
@@ -299,11 +300,13 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       await row.locator('[role=status]', { hasText: /\S/ }).waitFor()
     }
     const colorPatch = patch()
+    const actions = row.locator('.note-actions-trigger')
+    await actions.click()
     await row.getByRole('radio', { name: '赤' }).check()
     const colorResponse = await colorPatch
     expect(colorResponse.ok()).toBe(true)
     expect(colorResponse.request().postDataJSON()).toEqual({ color: 'red' })
-    await row.getByRole('radio', { name: '赤' }).press('Escape')
+    await actions.press('Escape')
     await edit.waitFor()
     expect(await edit.textContent()).toContain('Revised demo memo')
     await edit.click()
@@ -319,7 +322,9 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await page.reload()
     await openControl(edit, memo)
     expect(await memo.inputValue()).toBe('Revised demo memo')
+    await actions.click()
     expect(await row.getByRole('radio', { name: '赤' }).isChecked()).toBe(true)
+    await page.keyboard.press('Escape')
     // The list has no close button; pressing outside the note ends editing.
     await page.getByRole('heading', { level: 1 }).click()
     await edit.waitFor()

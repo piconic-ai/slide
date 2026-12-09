@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { buildCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
@@ -32,6 +33,7 @@ import {
 interface ViewerStickyNoteProps {
   externalKey?: string
   endpoint: string
+  title: string
   slide: string
   lang: Lang
 }
@@ -51,12 +53,24 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const dialog = () => root!.querySelector('dialog')!
   const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
+  let notePath = props.slide
+  function copyText() {
+    return buildCopyText({
+      lang: props.lang,
+      title: props.title,
+      page: page(),
+      memo: memo().value,
+      url: new URL(props.externalKey ?? notePath, location.origin).href,
+    })
+  }
   function refresh() {
-    if (!dialog().open && !props.externalKey)
+    if (!dialog().open && !props.externalKey) {
+      notePath = viewer()?.dataset.currentSlide ?? location.pathname
       setPage(
         reportedPage(viewer()?.dataset.currentSlide) ??
           addressPage(location.pathname),
       )
+    }
   }
   // The same breakpoints as the end card: below them the card stays centered
   // in the window, as the end card fills the screen there.
@@ -92,6 +106,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       place()
     },
     setReady,
+    setHasNote,
     setMemo: (text) => {
       memo().value = text
       setLength(noteLength(text))
@@ -194,6 +209,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           disabled={!ready()}
           memoLabel={t.memoLabel}
           placeholder={t.placeholder}
+          hasNote={hasNote()}
+          menuLabels={t}
+          copyText={copyText}
           palette={t.palette}
           colorNames={t.colors}
           memoLength={length()}

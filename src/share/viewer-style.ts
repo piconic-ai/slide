@@ -335,6 +335,9 @@ export const viewerStyle = html`<style>
     background: currentColor;
     mask: url('/sticky-note.svg') center / contain no-repeat;
   }
+  .sticky-dialog:has(.note-menu:not([hidden])) {
+    overflow: visible;
+  }
   .sticky-dialog {
     box-sizing: border-box;
     margin: auto;

@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import { buildCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
@@ -36,6 +37,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   const [length, setLength] = createSignal(0)
+  const [hasNote, setHasNote] = createSignal(false)
   let root: HTMLElement | undefined
   const card = bindEndCard(
     { url: props.url, endpoint: props.endpoint, handle: props.handle },
@@ -44,6 +46,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       open,
       setOpen,
       setReady,
+      setHasNote,
       setColor,
       setUrl,
       setSlide,
@@ -53,6 +56,15 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     setFollowing,
     setLength,
   )
+  function copyText() {
+    return buildCopyText({
+      lang: props.lang,
+      title: props.title,
+      memo: root!.querySelector('textarea')!.value,
+      page: card.notePage(),
+      url: url(),
+    })
+  }
   const backdrop = createBackdropPress(
     (event: MouseEvent) => event.target === root,
     card.close,
@@ -131,6 +143,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         readonly={!props.endpoint}
         memoLabel={t.memo}
         placeholder={t.memo}
+        hasNote={hasNote()}
+        menuLabels={notes}
+        copyText={copyText}
         palette={notes.palette}
         colorNames={notes.colors}
         memoLength={length()}

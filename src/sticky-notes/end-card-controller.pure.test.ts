@@ -50,6 +50,7 @@ function fixture(
     markOpen: vi.fn(),
     setMemo: vi.fn(),
     setReady: vi.fn(),
+    setHasNote: vi.fn(),
     load: vi
       .fn<typeof loadCardMemo>()
       .mockResolvedValue({ kind: 'loaded', note: null }),

@@ -219,7 +219,7 @@ test('Focus moving outside without a pointer (Tab) ends editing and saves, once 
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC59: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
+test('F48-AC70: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
   const { controller, doc, view, open, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -250,7 +250,7 @@ test('F48-AC59: Given a memo that cannot be saved, when pressing outside, then t
   expect(view.focusTrigger).toHaveBeenCalledOnce()
 })
 
-test('F48-AC59: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
+test('F48-AC70: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
   const { controller, doc, open, view, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -272,7 +272,7 @@ test('F48-AC59: Given a press outside before the first save has answered, when t
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC59: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
+test('F48-AC70: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
   const { controller, doc, open, within, fetchImpl } = editor()
   controller.connect()
   const click = async () => {

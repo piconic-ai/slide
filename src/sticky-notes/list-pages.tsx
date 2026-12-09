@@ -101,6 +101,13 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
           {slide.kind === 'readable' && look.kind === 'open' ? (
             <StickyListNote
               id={row.id}
+              title={slide.title}
+              page={row.page}
+              url={
+                'externalUrl' in row
+                  ? row.externalUrl
+                  : notePath(slide, row.page === 1 ? null : row.page)
+              }
               note={row.note}
               color={row.color}
               lang={lang}
