@@ -34,6 +34,9 @@ export function createListNoteController<Timer>(
 ) {
   const t = stickyText[lang]
   let edited = false
+  // A save that failed keeps the note open, so the failure is not walked away from.
+  let failed = false
+  let leaving = false
   const session = createViewerNoteSession<Timer>(
     null,
     {
@@ -46,6 +49,7 @@ export function createListNoteController<Timer>(
       login: () => view.assign('/login?to=' + encodeURIComponent(view.path())),
       feedback(key) {
         view.setStatus(edited && key === 'savedShort' ? t.savedShort : '')
+        failed = key === 'error' || key === 'forbidden' || key === 'tooLong'
         if (key === 'gone') view.setGone(true)
         switch (key) {
           case 'error':
@@ -65,27 +69,52 @@ export function createListNoteController<Timer>(
 
   function edit() {
     edited = true
+    leaving = false
     session.edit({ note: view.memo(), color: view.color() })
   }
-  function leave() {
+  /**
+   * Ends editing once the save has answered: a failed save holds the note open
+   * (a press outside tries it again), unless the close is forced (Escape).
+   */
+  function leave(force = false) {
     void session.flush()
-    view.setOpen(false)
+    if (force) {
+      leaving = false
+      view.setOpen(false)
+      return
+    }
+    leaving = true
+    void session.settled().then(() => {
+      if (leaving && !failed && view.open()) {
+        leaving = false
+        view.setOpen(false)
+      }
+    })
   }
   function close() {
-    leave()
+    leave(true)
     view.focusTrigger()
   }
   // A press outside ends editing only once the click lands: closing at the
   // pointer-down would shrink the note and move the thing being pressed.
   let pressing = false
+  let focusInside = false
   let pressedOutside = false
   /** Focus moved outside without a pointer (the keyboard): stop at once. */
   function focusOutside(target: EventTarget | null) {
-    if (!pressing && view.open() && !view.contains(target)) leave()
+    if (view.contains(target)) {
+      focusInside = true
+      leaving = false
+    } else if (focusInside && !pressing && view.open()) {
+      // Once per time the focus leaves, not for every stop after it.
+      focusInside = false
+      leave()
+    }
   }
   function press(target: EventTarget | null) {
     pressing = true
     pressedOutside = view.open() && !view.contains(target)
+    if (view.contains(target)) leaving = false
   }
   function clicked() {
     if (pressedOutside && view.open()) leave()
@@ -94,6 +123,7 @@ export function createListNoteController<Timer>(
   return {
     show() {
       edited = false
+      leaving = false
       view.setStatus('')
       view.setOpen(true)
       view.focusMemo()

@@ -143,6 +143,14 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         return color
       }),
     )
+    // F48-AC59: a memo that cannot be saved holds the note open until it can.
+    await textarea.fill('あ'.repeat(301))
+    await expect
+      .poll(() => entry.locator('.note-card [role=alert]').textContent())
+      .toContain('300')
+    await page.mouse.click(2, 790)
+    await page.waitForTimeout(300)
+    expect(await textarea.isVisible()).toBe(true)
     await textarea.fill('Question')
     expect(await entry.locator('.note-close').count()).toBe(0)
     // The day stays at the top right, where a close button would have been.

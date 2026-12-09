@@ -332,6 +332,19 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     // Peel it off from the slide.
     await revisedList.locator('summary').waitFor()
     await revisedList.locator('summary').click()
+    // F48-AC61: the edit form on the slide's own list shows the count, too.
+    await page.getByRole('button', { name: /直す/ }).first().click()
+    const form = page.locator('.viewer-sticky-notes form')
+    const count = form.locator('.note-count')
+    await form.locator('textarea').fill('あ'.repeat(270))
+    await expect.poll(() => count.count()).toBe(0)
+    await form.locator('textarea').fill('あ'.repeat(271))
+    await expect.poll(() => count.textContent()).toBe('271/300')
+    await form.locator('textarea').fill('あ'.repeat(300))
+    await expect.poll(() => count.textContent()).toBe('300/300')
+    await expect
+      .poll(() => count.getAttribute('class'))
+      .toContain('note-count-full')
     await page
       .getByRole('button', { name: /はがす/ })
       .first()

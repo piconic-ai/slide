@@ -8,7 +8,11 @@ import {
 } from '@barefootjs/client'
 import { framePageNavigation } from '../src/share/frame-page-navigation-client'
 import type { Lang } from '../src/site/i18n'
-import { STICKY_COLORS } from '../src/sticky-notes/note-rules'
+import {
+  STICKY_COLORS,
+  noteCount,
+  noteLength,
+} from '../src/sticky-notes/note-rules'
 import {
   editBody,
   pageMarks,
@@ -36,6 +40,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const [editing, setEditing] = createSignal<ViewerNote | null>(null)
   const [status, setStatus] = createSignal('')
   const [busy, setBusy] = createSignal(false)
+  const [length, setLength] = createSignal(0)
   let root: HTMLElement | undefined
   let navigation: ReturnType<typeof framePageNavigation> | undefined
   let version = 0
@@ -98,6 +103,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     const form = root!.querySelector('form')!
     const memo = form.querySelector('textarea')!
     memo.value = note.note
+    setLength(noteLength(note.note))
     for (const radio of form.querySelectorAll('input'))
       radio.checked = radio.value === note.color
     memo.focus()
@@ -279,8 +285,28 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
           <p className="sticky-editing">{editingLabel()}</p>
           <label>
             {t.memo}
-            <textarea name="note" placeholder={t.placeholder} rows={4} />
+            <textarea
+              name="note"
+              placeholder={t.placeholder}
+              rows={4}
+              onInput={(event: Event) =>
+                setLength(
+                  noteLength((event.target as HTMLTextAreaElement).value),
+                )
+              }
+            />
           </label>
+          {noteCount(length()).text && (
+            <span
+              className={
+                noteCount(length()).full
+                  ? 'note-count note-count-full'
+                  : 'note-count'
+              }
+            >
+              {noteCount(length()).text}
+            </span>
+          )}
           <fieldset>
             <legend>{t.palette}</legend>
             <div className="sticky-colors">
