@@ -5,11 +5,12 @@ test.each([
   ['ja', '付箋', ['赤', '橙', '黄', '緑', '紺']],
   ['en', 'Sticky note', ['Red', 'Orange', 'Yellow', 'Green', 'Navy']],
 ] as const)(
-  'F48-AC1/AC62/AC3/AC24: Given the %s viewer, when rendered, then the named action opens a memo with five named colors and yellow selected',
+  'F48-AC1/AC71/AC3/AC24: Given the %s viewer, when rendered, then the named action opens a memo with five named colors and yellow selected',
   (lang, label, colors) => {
     const markup = String(
       ViewerStickyNote({
         lang,
+        title: 'Talk',
         slide: '/@alice/talk',
         endpoint: '/api/sticky-notes/alice/talk',
       }),

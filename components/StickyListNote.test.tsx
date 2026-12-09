@@ -11,7 +11,15 @@ test.each([
     const html = createRoot((dispose) => {
       try {
         return String(
-          StickyListNote({ lang, note, color: 'green', id: 'sample' }),
+          StickyListNote({
+            title: 'Talk',
+            page: 2,
+            url: '/@alice/talk/2',
+            lang,
+            note,
+            color: 'green',
+            id: 'sample',
+          }),
         )
       } finally {
         dispose()

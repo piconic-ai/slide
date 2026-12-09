@@ -118,7 +118,7 @@ test('F48-AC22/33/38: Given an unknown total or a brief final page visit, when t
   })
 })
 test.each([761, 760, 390, 320])(
-  'F48-AC33/64/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
+  'F48-AC33/72/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
   async (width) => {
     await withViewer(false, async (page) => {
       await page.setViewportSize({ width, height: width === 761 ? 800 : 320 })
@@ -165,6 +165,19 @@ test('F48-AC66: Given an empty card, when the reader picks a color, types and cl
     const card = dialog(page)
     // The memo stays disabled until the reader's existing note has loaded.
     await card.locator('textarea:not([disabled])').waitFor()
+    const actions = card.locator('.note-actions-trigger')
+    await actions.click()
+    const menu = card.getByRole('menu')
+    expect(await menu.getByRole('radio').count()).toBe(5)
+    expect(await menu.getByRole('menuitem').count()).toBe(0)
+    await page.keyboard.press('ArrowLeft')
+    expect(await menu.locator(':focus').getAttribute('value')).toBe('navy')
+    await page.keyboard.press('Escape')
+    expect(await actions.getAttribute('aria-expanded')).toBe('false')
+    expect(await actions.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await actions.click()
     await card.locator('input[value=red]').click()
     await page.waitForTimeout(800)
     expect(await list()).toEqual([])
@@ -173,10 +186,32 @@ test('F48-AC66: Given an empty card, when the reader picks a color, types and cl
       .poll(list)
       .toMatchObject([{ note: 'first', color: 'red', page: 2 }])
     const [first] = await list()
+    await card.locator('.note-actions-trigger').click()
     await card.locator('input[value=navy]').click()
     await expect
       .poll(list)
       .toMatchObject([{ id: first.id, color: 'navy', note: 'first' }])
+    if (browser.browserType().name() === 'chromium') {
+      await page
+        .context()
+        .grantPermissions(['clipboard-read', 'clipboard-write'], {
+          origin: TEST_ORIGIN,
+        })
+      await card.locator('textarea').fill('latest draft')
+      await actions.click()
+      await menu.getByRole('menuitem').click()
+      const japanese =
+        (await page.locator('html').getAttribute('lang')) === 'ja'
+      await expect
+        .poll(() => card.getByRole('status').textContent())
+        .toBe(japanese ? 'コピーしました' : 'Copied')
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        'latest draft\n— ' +
+          (japanese ? 'Talk 2 ページ ' : 'Talk, page 2 ') +
+          TEST_ORIGIN +
+          '/@owner/talk/2',
+      )
+    }
     await card.locator('textarea').fill('')
     await card.locator('.end-close').click()
     await expect.poll(list).toMatchObject([{ id: first.id, note: '', page: 2 }])
@@ -215,6 +250,28 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
   })
 })
 
+test.each(['mouse', 'Space', 'Enter'])(
+  'F48-AC42/67: Given a visitor on the last page, when they press a menu color with %s then the menu closes and the card login prompt opens',
+  async (input) => {
+    await withViewer(false, async (page) => {
+      await report(page, 3, 3)
+      const actions = dialog(page).locator('.note-actions-trigger')
+      await actions.click()
+      const swatch = dialog(page).getByRole('menu').locator('input[value=red]')
+      if (input === 'mouse') await swatch.click()
+      else await swatch.press(input)
+
+      const link = page.locator('dialog[open][data-login-prompt-for=card] a')
+      await link.waitFor()
+      const href = await link.getAttribute('href')
+      expect(new URL(href!, TEST_ORIGIN).searchParams.get('to')).toBe(
+        '/@owner/talk/3?sticky=card',
+      )
+      expect(await actions.getAttribute('aria-expanded')).toBe('false')
+    })
+  },
+)
+
 test('F48-AC42: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
   await withViewer(false, async (page) => {
     await report(page, 3, 3)
@@ -252,7 +309,7 @@ test('F48-AC33: Given a reader in fullscreen, when the last page is shown then t
     await dialog(page).waitFor({ timeout: 3000 })
   })
 })
-test('F48-AC64/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+test('F48-AC72/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
     await page.setViewportSize({ width: 844, height: 390 })
     await report(page, 3, 3)
@@ -396,7 +453,7 @@ test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then 
   })
 })
 test.each([1280, 390])(
-  'F48-AC62/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
+  'F48-AC71/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
   async (width) => {
     await withViewer(true, async (page) => {
       await page.setViewportSize({ width, height: 844 })
@@ -409,7 +466,7 @@ test.each([1280, 390])(
             const parts = {
               card: root,
               textarea: root.querySelector('textarea'),
-              colors: root.querySelector('.sticky-colors'),
+              actions: root.querySelector('.note-actions-trigger'),
               status: root.querySelector('[role=status]'),
               close: document.querySelector(close),
             }
@@ -454,7 +511,7 @@ test.each([1280, 390])(
       })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
       const endAt = (await page.locator('.end-card .note-card').boundingBox())!
-      // F48-AC64: no ruled lines; the card is as wide as the list's note (880px
+      // F48-AC72: no ruled lines; the card is as wide as the list's note (880px
       // at most) and its memo uses the card's width (less padding and border),
       // not the page textarea's 28em cap, so its scrollbar is at the right edge.
       const look = await page
@@ -471,11 +528,12 @@ test.each([1280, 390])(
       expect(look.memo).toBeGreaterThanOrEqual(look.card - 34)
       if (width >= 1000) expect(look.card).toBe(880)
       else expect(look.card).toBeLessThan(420)
-      // F48-AC59: the saved status is at the right end of the row (padding 16
-      // and border 1 from the card's edge).
+      // The status sits beside the actions button at the right edge.
       const statusRight = fromEnd.status.x + fromEnd.status.w
-      expect(statusRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
-      expect(statusRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
+      expect(fromEnd.actions.x - statusRight).toBe(8)
+      const actionsRight = fromEnd.actions.x + fromEnd.actions.w
+      expect(actionsRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
+      expect(actionsRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
       await end.locator('.end-close').click()
       await report(page, 1, 2)
       await page.locator('.sticky-trigger').click()
@@ -522,3 +580,48 @@ test('F48-AC43: Given the sticky card opened within a second of the last page, w
       .toBe('first')
   })
 })
+
+test.each([
+  [390, 844],
+  [320, 568],
+])(
+  'F48-AC67: at %ix%i both viewer menus fit and Escape restores the card',
+  async (width, height) => {
+    await withViewer(true, async (page) => {
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      async function checkMenu(root: Locator) {
+        await root.locator('textarea:not([disabled])').fill('menu ' + width)
+        await root.locator('[role=status]', { hasText: /\S/ }).waitFor()
+        const card = root.locator('.note-card')
+        const resting = (await card.boundingBox())!
+        const trigger = root.locator('.note-actions-trigger')
+        const button = (await trigger.boundingBox())!
+        await trigger.click()
+        const menu = root.getByRole('menu')
+        await menu.waitFor()
+        const box = (await menu.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.y).toBeGreaterThanOrEqual(0)
+        expect(box.y + box.height).toBeLessThanOrEqual(height)
+        const top = (await card.boundingBox())!.y
+        expect(top).toBeGreaterThanOrEqual(0)
+        expect(resting.y - top).toBeCloseTo(
+          Math.max(0, button.y + button.height + box.height + 8 - height),
+          0,
+        )
+        await page.keyboard.press('Escape')
+        await menu.waitFor({ state: 'hidden' })
+        expect((await card.boundingBox())!.y).toBe(resting.y)
+      }
+      await report(page, 1, 2)
+      await page.locator('.sticky-trigger').click()
+      const note = page.locator('dialog.sticky-dialog')
+      await checkMenu(note)
+      await note.locator('.sticky-close').click()
+      await report(page, 2, 2)
+      await checkMenu(dialog(page))
+    })
+  },
+)

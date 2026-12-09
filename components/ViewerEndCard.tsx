@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import { endCardCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
@@ -9,6 +10,7 @@ import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import type { StickyColor } from '../src/sticky-notes/note-rules'
+import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
 import { NoteCard } from './NoteCard'
 
 interface ViewerEndCardProps {
@@ -36,6 +38,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const [error, setError] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   const [length, setLength] = createSignal(0)
+  const [hasNote, setHasNote] = createSignal(false)
   let root: HTMLElement | undefined
   const card = bindEndCard(
     { url: props.url, endpoint: props.endpoint, handle: props.handle },
@@ -44,6 +47,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
       open,
       setOpen,
       setReady,
+      setHasNote,
       setColor,
       setUrl,
       setSlide,
@@ -53,6 +57,14 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     setFollowing,
     setLength,
   )
+  function copyText() {
+    return endCardCopyText(
+      props,
+      root!.querySelector('textarea')!.value,
+      card.notePage(),
+      url(),
+    )
+  }
   const backdrop = createBackdropPress(
     (event: MouseEvent) => event.target === root,
     card.close,
@@ -124,6 +136,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <NoteCard
+        onMenuLift={(px: number) => setNoteMenuLift(root, px)}
         className="end-note"
         name="end-color"
         color={color()}
@@ -131,6 +144,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         readonly={!props.endpoint}
         memoLabel={t.memo}
         placeholder={t.memo}
+        hasNote={hasNote()}
+        menuLabels={notes}
+        copyText={copyText}
         palette={notes.palette}
         colorNames={notes.colors}
         memoLength={length()}

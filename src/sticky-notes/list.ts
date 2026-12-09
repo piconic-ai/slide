@@ -205,3 +205,9 @@ export function arrangeNotes(
     sections: Array.from(days, ([key, notes]) => ({ key, notes })),
   }
 }
+
+/** The URL the copied text points at: the page's shared URL, or the external slide's. */
+export function copyUrl(row: ListNote, slide: Parameters<typeof notePath>[0]) {
+  if ('externalUrl' in row) return row.externalUrl
+  return notePath(slide, row.page === 1 ? null : row.page)
+}

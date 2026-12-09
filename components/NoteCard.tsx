@@ -1,5 +1,9 @@
 'use client'
 
+import { createSignal, onCleanup } from '@barefootjs/client'
+import { createNoteMenuController } from '../src/sticky-notes/note-menu-controller'
+import { createNoteMenuDom } from '../src/sticky-notes/note-menu-dom'
+import type { stickyText } from '../src/sticky-notes/viewer-text'
 import {
   STICKY_COLORS,
   noteCount,
@@ -16,6 +20,12 @@ export interface NoteCardProps {
   readonly?: boolean
   memoLabel: string
   placeholder: string
+  hasNote: boolean
+  copyText(): string
+  menuLabels: Pick<
+    typeof stickyText.en,
+    'actions' | 'copy' | 'copied' | 'copyFailed'
+  >
   palette: string
   colorNames: Record<StickyColor, string>
   /** The memo's length in characters, for the count near the limit. */
@@ -35,6 +45,7 @@ export interface NoteCardProps {
   onColor(event: Event, color: StickyColor): void
   onColorPress?(event: Event): void
   onColorKeyDown?(event: KeyboardEvent): void
+  onMenuLift?(px: number): void
   onClose(): void
 }
 
@@ -44,6 +55,23 @@ export interface NoteCardProps {
  * cannot drift apart.
  */
 export function NoteCard(props: NoteCardProps) {
+  const [open, setOpen] = createSignal(false)
+  const [feedback, setFeedback] = createSignal('')
+  let anchor: HTMLElement | undefined
+  const menu = createNoteMenuController({
+    open,
+    setOpen,
+    setFeedback,
+    ...createNoteMenuDom(() => anchor),
+    get onMenuLift() {
+      return props.onMenuLift
+    },
+    onColor: (event: Event, choice) => props.onColor(event, choice),
+    onColorPress: (event: Event) => props.onColorPress?.(event),
+    copyText: () => props.copyText(),
+    labels: () => props.menuLabels,
+  })
+  onCleanup(() => menu.cleanup())
   return (
     <div className={'note-stack ' + (props.className ?? '')}>
       <div className="note-card" data-color={props.color}>
@@ -58,32 +86,7 @@ export function NoteCard(props: NoteCardProps) {
           onBlur={() => props.onMemoBlur()}
         />
         <div className="note-card-row">
-          <div
-            className="sticky-colors"
-            role="radiogroup"
-            aria-label={props.palette}
-          >
-            {STICKY_COLORS.map((choice) => (
-              <label
-                key={choice}
-                onPointerDown={(event: Event) => props.onColorPress?.(event)}
-              >
-                <input
-                  type="radio"
-                  disabled={props.disabled}
-                  name={props.name}
-                  value={choice}
-                  aria-label={props.colorNames[choice]}
-                  checked={props.color === choice}
-                  onClick={(event: MouseEvent) => props.onColor(event, choice)}
-                  onKeyDown={(event: KeyboardEvent) =>
-                    props.onColorKeyDown?.(event)
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <span role="status">{props.status}</span>
+          <span role="status">{feedback() || props.status}</span>
           <span role="alert">{props.error}</span>
           {noteCount(props.memoLength).text && (
             <span
@@ -96,6 +99,71 @@ export function NoteCard(props: NoteCardProps) {
               {noteCount(props.memoLength).text}
             </span>
           )}
+          <div
+            className="note-actions"
+            ref={(element: HTMLElement) => {
+              anchor = element
+            }}
+            onKeyDown={(event: KeyboardEvent) => menu.key(event)}
+            onFocusOut={(event: FocusEvent) => menu.focusOut(event)}
+          >
+            <button
+              type="button"
+              className="note-actions-trigger"
+              aria-label={props.menuLabels.actions}
+              aria-haspopup="menu"
+              aria-expanded={open() ? 'true' : 'false'}
+              onClick={() => menu.toggle()}
+            >
+              ⋯
+            </button>
+            <div
+              className="note-menu"
+              role="menu"
+              aria-label={props.menuLabels.actions}
+              hidden={!open()}
+            >
+              <div
+                className="sticky-colors"
+                role="radiogroup"
+                aria-label={props.palette}
+              >
+                {STICKY_COLORS.map((choice) => (
+                  <label
+                    key={choice}
+                    onPointerDown={(event: Event) => menu.pressColor(event)}
+                  >
+                    <input
+                      type="radio"
+                      disabled={props.disabled}
+                      name={props.name}
+                      value={choice}
+                      aria-label={props.colorNames[choice]}
+                      checked={props.color === choice}
+                      onClick={(event: MouseEvent) =>
+                        menu.choose(event, choice)
+                      }
+                      onKeyDown={(event: KeyboardEvent) =>
+                        props.onColorKeyDown?.(event)
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              {props.hasNote && (
+                <div>
+                  <hr />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => menu.copy()}
+                  >
+                    {props.menuLabels.copy}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
       {!props.hideClose && (

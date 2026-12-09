@@ -50,6 +50,7 @@ function fixture(
     markOpen: vi.fn(),
     setMemo: vi.fn(),
     setReady: vi.fn(),
+    setHasNote: vi.fn(),
     load: vi
       .fn<typeof loadCardMemo>()
       .mockResolvedValue({ kind: 'loaded', note: null }),
@@ -84,6 +85,7 @@ test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and ret
   card.refresh()
   advance(1)
   expect(deps.open()).toBe(true)
+  expect(card.notePage()).toBe(2)
   expect(deps.setUrl).toHaveBeenLastCalledWith(deps.url + '/2')
   expect(deps.setSlide).toHaveBeenLastCalledWith('/talk/2')
   page.currentSlide = '/talk'

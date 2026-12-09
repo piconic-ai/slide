@@ -91,6 +91,7 @@ interface DialogDependencies<Timer> {
   cancel(timer: Timer | undefined): void
   isOpen(): boolean
   showModal(): void
+  setHasNote(value: boolean): void
   setReady(value: boolean): void
   setMemo(text: string): void
   setColor(color: StickyColor): void
@@ -116,7 +117,10 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
         cancel: deps.cancel,
         write: deps.write,
         login: deps.login,
-        saved: () => deps.saved(page),
+        saved: () => {
+          if (session === active && deps.isOpen()) deps.setHasNote(true)
+          deps.saved(page)
+        },
         feedback(value) {
           if (session !== active) return
           const error = value === 'savedShort' ? '' : value
@@ -149,6 +153,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     if (version !== loading || !deps.isOpen()) return
     if (result.kind === 'login') return deps.login()
     if (result.kind === 'failed') return deps.setMessage('loadError')
+    deps.setHasNote(result.note !== null)
     session = startSession(page, result.note)
     deps.setMemo(result.note?.note ?? '')
     deps.setColor(result.note?.color ?? DEFAULT_STICKY_COLOR)

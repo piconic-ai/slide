@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { dialogCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
@@ -14,6 +15,7 @@ import {
 } from '../src/sticky-notes/viewer-note'
 import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
+import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
 import { NoteCard } from './NoteCard'
 
 import {
@@ -32,6 +34,7 @@ import {
 interface ViewerStickyNoteProps {
   externalKey?: string
   endpoint: string
+  title: string
   slide: string
   lang: Lang
 }
@@ -51,12 +54,24 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const dialog = () => root!.querySelector('dialog')!
   const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
+  let notePath = props.slide
+  function copyText() {
+    return dialogCopyText(
+      props,
+      memo().value,
+      page(),
+      notePath,
+      location.origin,
+    )
+  }
   function refresh() {
-    if (!dialog().open && !props.externalKey)
+    if (!dialog().open && !props.externalKey) {
+      notePath = viewer()?.dataset.currentSlide ?? location.pathname
       setPage(
         reportedPage(viewer()?.dataset.currentSlide) ??
           addressPage(location.pathname),
       )
+    }
   }
   // The same breakpoints as the end card: below them the card stays centered
   // in the window, as the end card fills the screen there.
@@ -92,6 +107,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       place()
     },
     setReady,
+    setHasNote,
     setMemo: (text) => {
       memo().value = text
       setLength(noteLength(text))
@@ -189,11 +205,17 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           {t.title(page())}
         </span>
         <NoteCard
+          onMenuLift={(px: number) =>
+            setNoteMenuLift(root?.querySelector('dialog'), px)
+          }
           name="color"
           color={selectedColor()}
           disabled={!ready()}
           memoLabel={t.memoLabel}
           placeholder={t.placeholder}
+          hasNote={hasNote()}
+          menuLabels={t}
+          copyText={copyText}
           palette={t.palette}
           colorNames={t.colors}
           memoLength={length()}

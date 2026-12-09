@@ -1960,11 +1960,19 @@ export const pageStyle = html`<style>
     display: flex;
     flex-direction: column;
     padding: 16px;
-    background: var(--card);
     color: var(--card-foreground);
+    border: 1px solid transparent;
+    position: relative;
+    isolation: isolate;
+  }
+  .note-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px 12px 0 12px;
-    position: relative;
     /* The corner past the fold is cut away, so what lies behind shows there. */
     clip-path: polygon(
       0 0,
@@ -2031,6 +2039,58 @@ export const pageStyle = html`<style>
      memo's last line, whichever of them show. */
   .note-card-row [role='status'] {
     margin-inline-start: auto;
+  }
+  .note-actions {
+    position: relative;
+    margin-inline-start: 8px;
+  }
+  .note-actions-trigger {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: 20px;
+    cursor: pointer;
+  }
+  .note-menu {
+    box-sizing: border-box;
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    right: 0;
+    width: 248px;
+    padding: 6px;
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-menu);
+  }
+  .note-menu hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 4px 0;
+  }
+  .note-menu button {
+    width: 100%;
+    padding: 10px;
+    text-align: start;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .note-menu button:hover,
+  .note-menu button:focus-visible {
+    background: var(--muted);
+  }
+  .note-entry:has(.note-menu:not([hidden])),
+  .note-card:has(.note-menu:not([hidden])) {
+    z-index: 2;
   }
   .note-count {
     margin-inline-start: auto;
@@ -2154,6 +2214,7 @@ export const pageStyle = html`<style>
     background: none;
     clip-path: none;
   }
+  .list-note .note-card::before,
   .list-note .note-card::after {
     content: none;
   }

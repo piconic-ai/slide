@@ -4,6 +4,7 @@ import { handleSchema } from '../share/handle'
 import { deckSlugSchema } from '../decks/deck-id'
 import {
   arrangeNotes,
+  copyUrl,
   filterNotes,
   listPath,
   noteLook,
@@ -66,6 +67,10 @@ test('F48-AC49: Given the current share address, when opening notes with and wit
   } as const
   expect(notePath(slide, null)).toBe('/@writer/current')
   expect(notePath(slide, 7)).toBe('/@writer/current/7')
+  expect(copyUrl(rows[3], slide)).toBe('/@writer/current')
+  expect(copyUrl(rows[0], slide)).toBe('/@writer/current/3')
+  const externalUrl = 'https://external.test/deck'
+  expect(copyUrl({ ...rows[0], externalUrl }, slide)).toBe(externalUrl)
 })
 
 test('F48-AC55: Given mixed notes, when color and words are combined, then both must match', () => {

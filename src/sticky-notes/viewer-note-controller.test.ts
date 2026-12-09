@@ -237,6 +237,7 @@ function dialogFixture() {
       open = true
     },
     setReady: vi.fn(),
+    setHasNote: vi.fn(),
     setMemo: vi.fn(),
     setColor: vi.fn(),
     setSaved: vi.fn(),
@@ -281,12 +282,14 @@ test('F48-AC4: Given a page with a note, when opened and edited, then the dialog
   expect(deps.saved).toHaveBeenCalledWith(2)
 })
 
-test('F48-AC62: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
+test('F48-AC71: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
   vi.useFakeTimers()
-  const { dialog, request } = dialogFixture()
+  const { dialog, request, deps } = dialogFixture()
   await dialog.open()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
   dialog.edit('first', 'red')
   await vi.advanceTimersByTimeAsync(700)
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
   expect(request).toHaveBeenCalledWith(
     '/notes',
     expect.objectContaining({ method: 'POST' }),
@@ -332,7 +335,7 @@ test('F48-AC16: Given an expired session, when loading the memo, then the reader
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
 })
 
-test('F48-AC62: Given a pending edit, when closing and opening again, then close flushes immediately and a failed save restores the draft', async () => {
+test('F48-AC71: Given a pending edit, when closing and opening again, then close flushes immediately and a failed save restores the draft', async () => {
   const { dialog, deps, close, request } = dialogFixture()
   const pending = Promise.withResolvers<Response>()
   request.mockReturnValueOnce(pending.promise)

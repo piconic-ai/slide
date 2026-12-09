@@ -9,6 +9,7 @@ export interface EndCardView {
   setOpen(value: boolean): void
   setColor(value: StickyColor): void
   setError(value: CardError): void
+  setHasNote(value: boolean): void
   setReady(value: boolean): void
   setSaved(value: boolean): void
   setUrl(value: string): void
@@ -87,6 +88,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       value: { ...sent, id: outcome.id },
     })
     session.state = step.state
+    if (session === card) deps.setHasNote(true)
     deps.notifySaved()
     if (session === card && step.action.kind === 'none') {
       setError('')
@@ -148,6 +150,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     // The card opens by itself, so an ended session only says it cannot load
     // here: the reader is sent to sign in once they try to write.
     if (result.kind !== 'loaded') return setError('loadError')
+    deps.setHasNote(result.note !== null)
     session.state = freshCard(page, result.note)
     deps.setMemo(session.state.draft.note)
     setColor(session.state.draft.color)
@@ -159,6 +162,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     arm = undefined
     card = { state: freshCard(page) }
     ready = false
+    deps.setHasNote(false)
     deps.setReady(false)
     deps.setMemo('')
     setColor('yellow')
@@ -225,5 +229,15 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.markOpen(false)
     disconnect?.()
   }
-  return { mount, cleanup, refresh, escape, edit, flush, close, requireLogin }
+  return {
+    notePage: () => card.state.page,
+    mount,
+    cleanup,
+    refresh,
+    escape,
+    edit,
+    flush,
+    close,
+    requireLogin,
+  }
 }

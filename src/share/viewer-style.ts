@@ -335,6 +335,9 @@ export const viewerStyle = html`<style>
     background: currentColor;
     mask: url('/sticky-note.svg') center / contain no-repeat;
   }
+  .sticky-dialog:has(.note-menu:not([hidden])) {
+    overflow: visible;
+  }
   .sticky-dialog {
     box-sizing: border-box;
     margin: auto;
@@ -362,7 +365,7 @@ export const viewerStyle = html`<style>
     margin: 0;
     inset: auto;
     left: var(--sticky-left);
-    top: var(--sticky-top);
+    top: calc(var(--sticky-top) - var(--note-lift, 0px));
   }
   /* There, like the end card, only the slide's frame darkens and blurs; the
      rest of the page stays as it is behind a clear backdrop. */
@@ -941,6 +944,7 @@ export const viewerStyle = html`<style>
   }
   .end-note {
     width: min(880px, 75%);
+    margin-bottom: calc(2 * var(--note-lift, 0px));
     pointer-events: none;
   }
   .end-note > * {
@@ -1030,7 +1034,9 @@ export const viewerStyle = html`<style>
        so both cards land at the same place. */
     .sticky-dialog:not([data-placed]) {
       margin-top: auto;
-      margin-bottom: max(28px, env(safe-area-inset-bottom));
+      margin-bottom: calc(
+        max(28px, env(safe-area-inset-bottom)) + var(--note-lift, 0px)
+      );
     }
     .end-card {
       position: fixed;
@@ -1038,7 +1044,8 @@ export const viewerStyle = html`<style>
       flex-direction: column;
       justify-content: flex-start;
       gap: 16px;
-      padding: 16px 16px max(28px, env(safe-area-inset-bottom));
+      padding: 16px 16px
+        calc(max(28px, env(safe-area-inset-bottom)) + var(--note-lift, 0px));
     }
     /* A short but wide window also lands here: keep the same 880px column as
        the sticky dialog and the list's note rather than stretch the card across
@@ -1064,6 +1071,7 @@ export const viewerStyle = html`<style>
       gap: 8px;
     }
     .end-note {
+      margin-bottom: 0;
       width: min(880px, 100%);
       align-self: center;
       flex: none;

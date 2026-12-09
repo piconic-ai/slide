@@ -52,7 +52,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
+test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   })
@@ -106,6 +106,25 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         getComputedStyle(el).backgroundImage,
       ]),
     ).toEqual(['0px', 'none'])
+    const actions = entry.locator('.note-actions-trigger')
+    const beforeMenu = await entry.boundingBox()
+    await actions.click()
+    const menu = entry.getByRole('menu')
+    const menuBox = (await menu.boundingBox())!
+    const triggerBox = (await actions.boundingBox())!
+    expect(await entry.boundingBox()).toEqual(beforeMenu)
+    expect(menuBox.y).toBeCloseTo(triggerBox.y + triggerBox.height, 0)
+    expect(menuBox.x + menuBox.width).toBeCloseTo(
+      triggerBox.x + triggerBox.width,
+      0,
+    )
+    expect(menuBox.width).toBe(248)
+    await textarea.click()
+    expect(await menu.isVisible()).toBe(false)
+    expect(await actions.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await actions.click()
     const radio = (value: string) =>
       entry.locator('input[value="' + value + '"]')
     expect(green).toContain(
@@ -122,14 +141,16 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         ),
       )
     expect(await fold()).not.toBe(green)
-    // F48-AC59: the saved status is at the right end of the row, not the middle.
+    // F48-AC70: the saved status is at the right end of the row, not the middle.
     const status = entry.locator('.note-card [role=status]')
     await expect.poll(() => status.innerText()).not.toBe('')
     const row = (await entry.locator('.note-card-row').boundingBox())!
     const saved = (await status.boundingBox())!
-    expect(Math.abs(saved.x + saved.width - (row.x + row.width))).toBeLessThan(
-      2,
-    )
+    const button = (await actions.boundingBox())!
+    expect(button.x - saved.x - saved.width).toBeCloseTo(8, 0)
+    expect(
+      Math.abs(button.x + button.width - (row.x + row.width)),
+    ).toBeLessThan(2)
     // F48-AC61: the count shows past 90% of the limit and turns red at it.
     const count = entry.locator('.note-count')
     const countColor = () => count.evaluate((el) => getComputedStyle(el).color)
@@ -151,7 +172,7 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         return color
       }),
     )
-    // F48-AC59: a memo that cannot be saved holds the note open until it can.
+    // F48-AC70: a memo that cannot be saved holds the note open until it can.
     await textarea.fill('あ'.repeat(301))
     await expect
       .poll(() => entry.locator('.note-card [role=alert]').textContent())

@@ -7,6 +7,7 @@ import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
   arrangeNotes,
+  copyUrl,
   filterNotes,
   type ListQuery,
   listPath,
@@ -101,6 +102,9 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
           {slide.kind === 'readable' && look.kind === 'open' ? (
             <StickyListNote
               id={row.id}
+              title={slide.title}
+              page={row.page}
+              url={copyUrl(row, slide)}
               note={row.note}
               color={row.color}
               lang={lang}

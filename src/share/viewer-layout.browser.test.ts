@@ -314,7 +314,10 @@ test('F03-AC130, F03-AC117: Given a phone 375px wide, When the viewer opens, The
 test('F03-AC131: Given the viewer, When it opens, Then there is no layout button or menu, and nothing is kept in the browser', async () => {
   const page = await openViewer('/@owner/talk')
   expect(
-    await page.locator('[role="menu"], [role="menuitemradio"]').count(),
+    // The sticky note's own ⋯ menu (F48-AC67) is not a layout menu.
+    await page
+      .locator('[role="menu"]:not(.note-menu), [role="menuitemradio"]')
+      .count(),
   ).toBe(0)
   expect(await page.getByRole('button', { name: /レイアウト/ }).count()).toBe(0)
   expect(

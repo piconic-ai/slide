@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { listCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { listText } from '../src/sticky-notes/list-text'
 import { noteLength, type StickyColor } from '../src/sticky-notes/note-rules'
@@ -10,6 +11,9 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 import { NoteCard } from './NoteCard'
 
 interface Props {
+  title: string
+  page: number | null
+  url: string
   id: string
   note: string
   color: StickyColor
@@ -25,6 +29,9 @@ export function StickyListNote(props: Props) {
   const [status, setStatus] = createSignal('')
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
+  function copyText() {
+    return listCopyText(props, memo(), location.origin)
+  }
   const controller = bindListNote(
     props,
     {
@@ -68,6 +75,9 @@ export function StickyListNote(props: Props) {
           disabled={gone()}
           memoLabel={t.memoLabel}
           placeholder={t.placeholder}
+          hasNote={true}
+          menuLabels={t}
+          copyText={copyText}
           palette={t.palette}
           colorNames={t.colors}
           memoLength={noteLength(memo())}

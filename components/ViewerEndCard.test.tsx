@@ -22,7 +22,7 @@ test.each([
     ['Red', 'Orange', 'Yellow', 'Green', 'Navy'],
   ],
 ] as const)(
-  'F48-AC64/39/40/41: Given a %s viewer, when rendered, then its hidden named card has a memo, five swatches and named links',
+  'F48-AC72/39/40/41: Given a %s viewer, when rendered, then its hidden named card has a memo, five swatches and named links',
   (lang, title, memo, follow, x, bluesky, colors) => {
     const url = 'https://slide.example/@alice/talk'
     const html = String(

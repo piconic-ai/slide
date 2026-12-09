@@ -22,7 +22,7 @@ test.each([
   },
 )
 
-test('F48-AC62/AC3/AC4: Given a page note, when validating the memo and color, then blank and full-length memos are valid', () => {
+test('F48-AC71/AC3/AC4: Given a page note, when validating the memo and color, then blank and full-length memos are valid', () => {
   for (const note of ['', '😀'.repeat(300)]) {
     expect(checkNewNote(note, 'navy', 7)).toMatchObject({
       success: true,
@@ -80,7 +80,7 @@ test.each([
   [42, 'green', 2],
   [null, 'green', 2],
 ] as const)(
-  'F48-AC62: Given note %j, color %s and page %s, When the form and the server both check it, Then they agree',
+  'F48-AC71: Given note %j, color %s and page %s, When the form and the server both check it, Then they agree',
   (note, color, page) => {
     expect(checkNewNote(note, color, page).success).toBe(
       createStickyNoteSchema.safeParse({ note, color, page }).success,

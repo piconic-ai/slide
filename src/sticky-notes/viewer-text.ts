@@ -5,6 +5,10 @@ const tabEn = (page: number) => 'Open the note on page ' + page
 
 export const stickyText = messages({
   ja: {
+    actions: '付箋の操作',
+    copy: 'テキストをコピー',
+    copied: 'コピーしました',
+    copyFailed: 'コピーできませんでした',
     tab: tabJa,
     tabs: (pages: readonly number[]) =>
       pages.length === 1
@@ -37,6 +41,10 @@ export const stickyText = messages({
     editing: (label: string) => label + 'の付箋を編集しています',
   },
   en: {
+    actions: 'Note actions',
+    copy: 'Copy text',
+    copied: 'Copied',
+    copyFailed: 'Could not copy text',
     tab: tabEn,
     tabs: (pages: readonly number[]) =>
       pages.length === 1
