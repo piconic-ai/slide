@@ -423,17 +423,25 @@ test('F38-AC1 (reads): Given a plan, When 200 requests arrive within a minute, T
   expect(count.prepared).toBe(2)
 })
 
-test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then they share one read', async () => {
-  await saveNotice(
-    db,
-    { startsAt: 1, endsAt: 2_000_000_000, reason: 'update' },
-    1,
+test('F38-AC1 (reads): Given requests that arrive together, When the memory is empty, Then each that finds nothing kept reads by itself, all get the plan, and later requests use what was kept', async () => {
+  const { createNoticeCache } = await import('./notice-middleware')
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
+  let asked = 0
+  const cache = createNoticeCache(
+    async () => {
+      asked += 1
+      return plan
+    },
+    () => 0,
+    10_000,
   )
-  noticeCache.forget()
-  const { count, proxy } = counting(db)
-  const target = { ...env, DB: proxy } as unknown as Env
-  await Promise.all(Array.from({ length: 30 }, () => page('/terms', target)))
-  expect(count.prepared).toBe(1)
+  const answers = await Promise.all(
+    Array.from({ length: 30 }, () => cache.get(env)),
+  )
+  expect(answers).toEqual(Array.from({ length: 30 }, () => plan))
+  expect(asked).toBe(30)
+  expect(await cache.get(env)).toEqual(plan)
+  expect(asked).toBe(30)
 })
 
 test('F38-AC1 (reads): Given no plan, When 100 requests arrive, Then D1 is still read once in the minute', async () => {
@@ -556,10 +564,11 @@ test('F38-AC1 (reads): Given a plan saved while an older read is still on its wa
   expect(await cache.get(env)).toEqual(stored)
 })
 
-test('F38-AC1 (reads): Given a forget while a read is on its way, When requests come after it, Then they do not share the older read', async () => {
+test('F38-AC1 (reads): Given a forget while a read is on its way, When a request comes after it and the older read ends last, Then the older answer is not kept over the newer one', async () => {
   const { createNoticeCache } = await import('./notice-middleware')
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
   let asked = 0
-  const releases: ((v: null) => void)[] = []
+  const releases: ((v: typeof plan | null) => void)[] = []
   const cache = createNoticeCache(
     () => {
       asked += 1
@@ -568,13 +577,55 @@ test('F38-AC1 (reads): Given a forget while a read is on its way, When requests 
     () => 0,
     10_000,
   )
-  const a = cache.get(env)
+  const older = cache.get(env)
   cache.forget()
-  const b = cache.get(env)
+  const newer = cache.get(env)
   expect(asked).toBe(2)
-  releases.forEach((r) => r(null))
-  await Promise.all([a, b])
-  // The older read ending does not clear the newer one's place: it is kept.
-  await cache.get(env)
+  releases[1](null)
+  expect(await newer).toBeNull()
+  releases[0](plan)
+  expect(await older).toEqual(plan)
+  expect(await cache.get(env)).toBeNull()
+  expect(asked).toBe(2)
+})
+
+test('F38-AC1 (reads): Given two reads on their way, When the later one answers with the plan and the earlier one then times out, Then the plan stays kept', async () => {
+  const { createNoticeCache } = await import('./notice-middleware')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
+  let asked = 0
+  const cache = createNoticeCache(
+    () => {
+      asked += 1
+      return asked === 1 ? new Promise(() => {}) : Promise.resolve(plan)
+    },
+    () => 0,
+    30,
+  )
+  const earlier = cache.get(env)
+  expect(await cache.get(env)).toEqual(plan)
+  expect(await earlier).toBeNull()
+  expect(await cache.get(env)).toEqual(plan)
+  expect(asked).toBe(2)
+})
+
+test('F38-AC1 (reads): Given a read that will never settle, as when the request that began it was cancelled, When another request comes, Then it reads by itself and gets the plan', async () => {
+  const { createNoticeCache } = await import('./notice-middleware')
+  const plan = { startsAt: 1, endsAt: 2, reason: 'update' } as const
+  let asked = 0
+  const cache = createNoticeCache(
+    () => {
+      asked += 1
+      // Workers never settles a promise made by a request that has ended;
+      // awaiting it from a later request throws there and hangs here.
+      return asked === 1 ? new Promise(() => {}) : Promise.resolve(plan)
+    },
+    () => 0,
+    1_000,
+  )
+  void cache.get(env)
+  const started = performance.now()
+  expect(await cache.get(env)).toEqual(plan)
+  expect(performance.now() - started).toBeLessThan(500)
   expect(asked).toBe(2)
 })
