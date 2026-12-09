@@ -415,7 +415,6 @@ export const viewerStyle = html`<style>
     border-radius: 0;
   }
   .sticky-paper textarea:focus {
-    border: 0;
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
@@ -944,8 +943,10 @@ export const viewerStyle = html`<style>
   .sticky-paper textarea {
     width: 100%;
     min-height: 0;
-    border: none;
-    padding: 0;
+    /* A plain edge, not ruled lines: the field still shows where it ends. */
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
     color: inherit;
     font: 16px/1.6 var(--font-sans);
     background: none;
@@ -1014,7 +1015,8 @@ export const viewerStyle = html`<style>
   }
   /* A short window cannot hold the side-by-side card in the stage's height. */
   /* Below 601px tall the stage cannot hold the card and its close button
-     (100dvh - 254px < 346px), so the card takes the whole screen. */
+     (about 330px with the end card's padding, against 100dvh - 254px, which
+     leaves about 17px at 601px), so the card takes the whole screen. */
   @media (max-width: 760px), (max-height: 600px) {
     .end-card {
       position: fixed;

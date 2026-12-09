@@ -2138,7 +2138,6 @@ export const pageStyle = html`<style>
   }
   /* The list entry draws the box and the fold; the card inside draws neither. */
   .list-note .note-card {
-    aspect-ratio: auto;
     padding: 0;
     border: 0;
     border-radius: 0;
