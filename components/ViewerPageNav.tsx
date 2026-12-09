@@ -22,6 +22,8 @@ import {
 
 /** How long a slide's missing total is held back while it swaps pages. */
 const TOTAL_GRACE_MS = 400
+/** How long a released thumb waits for the slide to report its page. */
+const RELEASE_MS = 800
 
 export function ViewerPageNav(props: {
   previousLabel: string
@@ -45,6 +47,8 @@ export function ViewerPageNav(props: {
   const progress = createMemo(() => preview() ?? seekFraction(state()))
   // The page's CSP refuses a style attribute, so the position goes through
   // the CSSOM as a custom property.
+  let dragging = false
+  let release: ReturnType<typeof setTimeout> | undefined
   let slider: HTMLElement | undefined
   let label: HTMLElement | undefined
   createEffect(() => {
@@ -79,11 +83,10 @@ export function ViewerPageNav(props: {
       setState(shown)
       // A total that stays missing is believed after a moment.
       if (shown !== next)
-        settle = setTimeout(() => {
-          if (next.kind !== 'seek') setPreview(null)
-          setState(next)
-        }, TOTAL_GRACE_MS)
-      else if (next.kind !== 'seek') setPreview(null)
+        settle = setTimeout(() => setState(next), TOTAL_GRACE_MS)
+      // A drag in progress keeps its own position; a released one gives way
+      // to the page the slide reports.
+      if (!dragging) setPreview(null)
     }
     const media = matchMedia('(max-width: 760px)')
     const resize = () => setCompact(media.matches)
@@ -94,6 +97,7 @@ export function ViewerPageNav(props: {
   }
   onCleanup(() => {
     listeners?.abort()
+    clearTimeout(release)
     navigation?.dispose()
   })
   const turn = (direction: 'previous' | 'next') => {
@@ -101,6 +105,7 @@ export function ViewerPageNav(props: {
   }
   const fraction = (event: PointerEvent, track: HTMLElement) => {
     const { left, width } = track.getBoundingClientRect()
+    if (width <= 0) return 0
     return Math.max(0, Math.min(1, (event.clientX - left) / width))
   }
   const down = (event: PointerEvent) => {
@@ -112,6 +117,8 @@ export function ViewerPageNav(props: {
     )
       return
     track.setPointerCapture(event.pointerId)
+    dragging = true
+    clearTimeout(release)
     setPreview(fraction(event, track))
   }
   const move = (event: PointerEvent) => {
@@ -126,15 +133,22 @@ export function ViewerPageNav(props: {
     const track = event.currentTarget
     if (
       !(track instanceof HTMLElement) ||
-      !track.hasPointerCapture(event.pointerId) ||
-      !seekable()
+      !track.hasPointerCapture(event.pointerId)
     )
       return
+    dragging = false
+    if (!seekable()) return setPreview(null)
     navigation?.open(pageAtFraction(fraction(event, track), seekTotal()), true)
+    // The thumb stays where it was let go until the slide reports the page
+    // (or a moment passes, if it never does).
+    release = setTimeout(() => setPreview(null), RELEASE_MS)
+  }
+  const cancel = () => {
+    dragging = false
     setPreview(null)
   }
   const key = (event: KeyboardEvent) => {
-    if (!seekable()) return
+    if (!seekable() || event.altKey || event.ctrlKey || event.metaKey) return
     const target = seekKeyTarget(event.key, seekPage(), seekTotal())
     if (target === null) return
     event.preventDefault()
@@ -176,7 +190,7 @@ export function ViewerPageNav(props: {
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
-          onPointerCancel={() => setPreview(null)}
+          onPointerCancel={cancel}
           onKeyDown={key}
         >
           <span className="viewer-seek-line">

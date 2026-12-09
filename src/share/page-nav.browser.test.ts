@@ -306,6 +306,44 @@ test('F03-AC214, F03-AC212: Given page 12 of 24, when the viewport narrows to 39
   })
 })
 
+test('F03-AC213: Given the slider focused on page 1, When the reader presses a browser shortcut with a modifier, Then the slider leaves it to the browser', async () => {
+  await withViewer('revealjs', 'en', async (page) => {
+    const slider = page.getByRole('slider')
+    await slider.waitFor()
+    await expectPage(page, 'revealjs', 1, 5)
+    await slider.focus()
+    const keys = await slider.evaluate(
+      (el) =>
+        new Promise<boolean[]>((resolve) => {
+          const seen: boolean[] = []
+          el.addEventListener('keydown', (event) => {
+            queueMicrotask(() => {
+              seen.push(event.defaultPrevented)
+              if (seen.length === 2) resolve(seen)
+            })
+          })
+          el.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'ArrowRight',
+              ctrlKey: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+          el.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'ArrowRight',
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        }),
+    )
+    // The shortcut is not taken; the plain arrow is.
+    expect(keys).toEqual([false, true])
+  })
+})
+
 test('F03-AC214: Given page 9 of 24, When the page turns to 10, Then the bar keeps its length although the label gains a digit', async () => {
   await withViewer('handwritten/9', 'ja', async (page) => {
     await expectPage(page, 'handwritten', 9, 24)
