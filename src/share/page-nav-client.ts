@@ -1,3 +1,11 @@
+import { framePageNavigation } from './frame-page-navigation-client'
+import {
+  fractionOfPointer,
+  pageOfSlidePath,
+  type PageNavState,
+} from './page-nav'
+import { createPageNavController } from './page-nav-controller'
+
 /** The viewer's request that the slides turn one page (see TURN_MESSAGE in src/pages/script.ts, which the test keeps in step). */
 export const TURN_TYPE = 'slide:turn'
 
@@ -12,4 +20,87 @@ export function turnFrame(frame: TurnFrame, turn: 'previous' | 'next') {
     { type: TURN_TYPE, turn },
     new URL(frame.dataset.origin ?? frame.src).origin,
   )
+}
+
+interface TrackPointer {
+  currentTarget: {
+    getBoundingClientRect(): { left: number; width: number }
+    setPointerCapture(id: number): void
+    hasPointerCapture(id: number): boolean
+  }
+  pointerId: number
+  isPrimary: boolean
+  button: number
+  clientX: number
+}
+
+function fraction(event: TrackPointer) {
+  const { left, width } = event.currentTarget.getBoundingClientRect()
+  return fractionOfPointer(event.clientX, left, width)
+}
+
+interface PageNavSinks {
+  state(): PageNavState
+  setState(state: PageNavState): void
+  setPreview(fraction: number | null): void
+  setCompact(compact: boolean): void
+}
+
+export function connectPageNav(
+  viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
+  frame: HTMLIFrameElement,
+  sinks: PageNavSinks,
+) {
+  const navigation = framePageNavigation(frame)
+  const controller = createPageNavController<number>({
+    ...sinks,
+    read: () => ({
+      page: pageOfSlidePath(viewer.dataset.currentSlide),
+      total: viewer.dataset.slideTotal,
+    }),
+    open: (page) => navigation.open(page, true),
+    schedule: (callback, delay) => window.setTimeout(callback, delay),
+    cancel: (timer) => window.clearTimeout(timer),
+  })
+  const listeners = new AbortController()
+  const options = { signal: listeners.signal }
+  const media = matchMedia('(max-width: 760px)')
+  const resize = () => sinks.setCompact(media.matches)
+  viewer.addEventListener('viewer-page-changed', controller.update, options)
+  media.addEventListener('change', resize, options)
+  resize()
+  controller.update()
+
+  return {
+    turn(direction: 'previous' | 'next') {
+      turnFrame(frame, direction)
+    },
+    down(event: TrackPointer) {
+      if (!event.isPrimary || event.button !== 0) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      controller.down(fraction(event))
+    },
+    move(event: TrackPointer) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        controller.move(fraction(event))
+    },
+    up(event: TrackPointer) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        controller.up(fraction(event))
+    },
+    cancel: controller.cancel,
+    key(
+      event: Pick<
+        KeyboardEvent,
+        'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'preventDefault'
+      >,
+    ) {
+      if (controller.key(event.key, event)) event.preventDefault()
+    },
+    dispose() {
+      listeners.abort()
+      controller.dispose()
+      navigation.dispose()
+    },
+  }
 }

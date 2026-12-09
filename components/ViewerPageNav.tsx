@@ -6,18 +6,15 @@ import {
   createSignal,
   onCleanup,
 } from '@barefootjs/client'
-import { framePageNavigation } from '../src/share/frame-page-navigation-client'
-import { turnFrame } from '../src/share/page-nav-client'
+import { connectPageNav } from '../src/share/page-nav-client'
 import {
-  fractionOfPointer,
   pageNavLabel,
   pageNavLabelChars,
-  pageOfSlidePath,
   seekFraction,
   type PageNavState,
 } from '../src/share/page-nav'
 
-import { createPageNavController } from '../src/share/page-nav-controller'
+type SliderPointerEvent = PointerEvent & { currentTarget: HTMLDivElement }
 
 export function ViewerPageNav(props: {
   previousLabel: string
@@ -51,88 +48,27 @@ export function ViewerPageNav(props: {
     const position = String(progress())
     slider?.style.setProperty('--seek', position)
   })
-  let frame: HTMLIFrameElement | null = null
-  let navigation: ReturnType<typeof framePageNavigation> | undefined
-  let listeners: AbortController | undefined
-  let controller: ReturnType<typeof createPageNavController> | undefined
+  let connection: ReturnType<typeof connectPageNav> | undefined
   const mount = (row: HTMLElement) => {
     const viewer = row.closest<HTMLElement>('.viewer')
-    frame =
-      viewer?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]') ??
-      null
-    if (!viewer || !frame) return
-    navigation = framePageNavigation(frame)
-    listeners = new AbortController()
-    const options = { signal: listeners.signal }
-    controller = createPageNavController({
-      read: () => ({
-        page: pageOfSlidePath(viewer.dataset.currentSlide),
-        total: viewer.dataset.slideTotal,
-      }),
-      state,
-      setState,
-      setPreview,
-      open: (page) => navigation?.open(page, true),
-      schedule: (callback, delay) => window.setTimeout(callback, delay),
-      cancel: (timer: number | undefined) => window.clearTimeout(timer),
-    })
-    const media = matchMedia('(max-width: 760px)')
-    const resize = () => setCompact(media.matches)
-    viewer.addEventListener('viewer-page-changed', controller.update, options)
-    media.addEventListener('change', resize, options)
-    resize()
-    controller.update()
-  }
-  onCleanup(() => {
-    listeners?.abort()
-    controller?.dispose()
-    navigation?.dispose()
-  })
-  const turn = (direction: 'previous' | 'next') => {
-    if (frame) turnFrame(frame, direction)
-  }
-  const fraction = (event: PointerEvent, track: HTMLElement) => {
-    const { left, width } = track.getBoundingClientRect()
-    return fractionOfPointer(event.clientX, left, width)
-  }
-  const down = (event: PointerEvent) => {
-    const track = event.currentTarget
-    if (
-      !(track instanceof HTMLElement) ||
-      !event.isPrimary ||
-      event.button !== 0
+    const frame = viewer?.querySelector<HTMLIFrameElement>(
+      'iframe#deck[data-share]',
     )
-      return
-    track.setPointerCapture(event.pointerId)
-    controller?.down(fraction(event, track))
+    if (viewer && frame)
+      connection = connectPageNav(viewer, frame, {
+        state,
+        setState,
+        setPreview,
+        setCompact,
+      })
   }
-  const move = (event: PointerEvent) => {
-    const track = event.currentTarget
-    if (
-      track instanceof HTMLElement &&
-      track.hasPointerCapture(event.pointerId)
-    )
-      controller?.move(fraction(event, track))
-  }
-  const up = (event: PointerEvent) => {
-    const track = event.currentTarget
-    if (
-      !(track instanceof HTMLElement) ||
-      !track.hasPointerCapture(event.pointerId)
-    )
-      return
-    controller?.up(fraction(event, track))
-  }
-  const cancel = () => controller?.cancel()
-  const key = (event: KeyboardEvent) => {
-    if (controller?.key(event.key, event)) event.preventDefault()
-  }
+  onCleanup(() => connection?.dispose())
   return (
     <div className="viewer-page-controls" ref={mount}>
       <button
         type="button"
         aria-label={props.previousLabel}
-        onClick={() => turn('previous')}
+        onClick={() => connection?.turn('previous')}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="m15 5-7 7 7 7" />
@@ -141,7 +77,7 @@ export function ViewerPageNav(props: {
       <button
         type="button"
         aria-label={props.nextLabel}
-        onClick={() => turn('next')}
+        onClick={() => connection?.turn('next')}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="m9 5 7 7-7 7" />
@@ -160,11 +96,15 @@ export function ViewerPageNav(props: {
           aria-valuemin={1}
           aria-valuemax={seekTotal()}
           aria-valuenow={seekPage()}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={cancel}
-          onKeyDown={key}
+          onPointerDown={(event) =>
+            connection?.down(event as SliderPointerEvent)
+          }
+          onPointerMove={(event) =>
+            connection?.move(event as SliderPointerEvent)
+          }
+          onPointerUp={(event) => connection?.up(event as SliderPointerEvent)}
+          onPointerCancel={() => connection?.cancel()}
+          onKeyDown={(event) => connection?.key(event)}
         >
           <span className="viewer-seek-line">
             <span className="viewer-seek-fill" />
