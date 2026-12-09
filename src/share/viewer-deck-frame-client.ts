@@ -17,11 +17,21 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
   let shown = frameLocation(frame) === 'deck'
   let restored = false
   let away = false
+  // The deck's address is put in place once per page show: asked again while
+  // that is under way, the frame would start the same navigation twice.
+  let replacing = false
   const restore = () => {
-    if (frame.hasAttribute('src') && frameLocation(frame) === 'service')
-      frame.contentWindow?.location.replace(frame.src)
+    if (
+      replacing ||
+      !frame.hasAttribute('src') ||
+      frameLocation(frame) !== 'service'
+    )
+      return
+    replacing = true
+    frame.contentWindow?.location.replace(frame.src)
   }
   const loaded = () => {
+    replacing = false
     if (frameLocation(frame) === 'deck') shown = true
   }
   const leave = () => {
@@ -30,6 +40,7 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
   }
   const resume = () => {
     away = false
+    replacing = false
     if (!frame.isConnected) return
     if (frameLocation(frame) === 'deck') shown = true
     else restore()
