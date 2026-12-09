@@ -199,7 +199,9 @@ test('F48-AC66: Given an empty card, when the reader picks a color, types and cl
         })
       await card.locator('textarea').fill('latest draft')
       await actions.click()
-      await menu.getByRole('menuitem').click()
+      await menu
+        .getByRole('menuitem', { name: /テキストをコピー|Copy text/ })
+        .click()
       const japanese =
         (await page.locator('html').getAttribute('lang')) === 'ja'
       await expect

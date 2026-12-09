@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
 import { deckCover } from '../site/deck-card'
@@ -199,25 +200,22 @@ export function listBody(
         ))}
       </nav>
       {visible.length > 0 && query.words && (
-        <p class="note-muted">{t.matching(query.words)}</p>
+        <p class="note-muted note-matching">{t.matching(query.words)}</p>
       )}
-      {rows.length === 0 ? (
-        <div class="empty-state">
+      {rows.length === visible.length ? (
+        <div class="empty-state note-list-empty">
           <p>{t.empty}</p>
           <a class="button-secondary" href="/">
             {t.browse}
           </a>
         </div>
       ) : (
-        visible.length === 0 && (
-          <p>
-            {query.words ? t.noWords(query.words) : t.noMatch}{' '}
-            <a href={listPath({ ...query, words: '', color: null })}>
-              {t.clear}
-            </a>
-          </p>
-        )
+        <p class="note-list-empty">
+          {query.words ? t.noWords(query.words) : t.noMatch}{' '}
+          <a href={listPath({ ...query, words: '', color: null })}>{t.clear}</a>
+        </p>
       )}
+      <NoteUndoToast lang={lang} />
       {arrangement.kind === 'slide'
         ? arrangement.groups.map(({ latest, notes }) => (
             <section class="note-group">

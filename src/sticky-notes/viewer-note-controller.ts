@@ -20,6 +20,7 @@ export function createViewerNoteSession<Timer>(
   existing: SavedMemo | null = null,
 ) {
   let state = freshCard(page, existing)
+  let paused = false
   let timer: Timer | undefined
   let flushing: Promise<void> = Promise.resolve()
   type Step = ReturnType<typeof cardSaveEvent>
@@ -43,10 +44,12 @@ export function createViewerNoteSession<Timer>(
       refused(result)
       return null
     }
-    const next = cardSaveEvent(state, {
-      kind: 'saved',
-      value: { ...sent, id: result.id },
-    })
+    const value = { ...sent, id: result.id }
+    if (paused) {
+      state = { ...state, busy: false, saved: value }
+      return null
+    }
+    const next = cardSaveEvent(state, { kind: 'saved', value })
     deps.saved?.()
     if (next.action.kind === 'none') deps.feedback('savedShort')
     return next
@@ -57,6 +60,7 @@ export function createViewerNoteSession<Timer>(
   }
   function flush() {
     deps.cancel(timer)
+    if (paused) return Promise.resolve()
     // A flush while a write is in flight only waits; the running one continues.
     const run = drain()
     flushing = Promise.all([flushing, run]).then(() => {})
@@ -76,7 +80,19 @@ export function createViewerNoteSession<Timer>(
       await seen
     } while (seen !== flushing)
   }
-  return { edit, flush, settled }
+  return {
+    edit,
+    flush,
+    settled,
+    pause() {
+      paused = true
+      deps.cancel(timer)
+    },
+    resume() {
+      paused = false
+      return flush()
+    },
+  }
 }
 
 interface DialogDependencies<Timer> {

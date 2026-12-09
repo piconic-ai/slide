@@ -1,3 +1,4 @@
+import type { PendingEntry } from './pending-delete'
 import type { SavedMemo } from './end-card'
 import type { writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
@@ -36,6 +37,7 @@ export function createListNoteController<Timer>(
   let edited = false
   // A save that failed keeps the note open, so the failure is not walked away from.
   let failed = false
+  let hidden = false
   let leaving = false
   const session = createViewerNoteSession<Timer>(
     null,
@@ -46,8 +48,11 @@ export function createListNoteController<Timer>(
         action.kind === 'update'
           ? view.patch(action, { keepalive: true })
           : Promise.resolve({ kind: 'gone' }),
-      login: () => view.assign('/login?to=' + encodeURIComponent(view.path())),
+      login() {
+        if (!hidden) view.assign('/login?to=' + encodeURIComponent(view.path()))
+      },
       feedback(key) {
+        if (hidden) return
         view.setStatus(edited && key === 'savedShort' ? t.savedShort : '')
         failed = key === 'error' || key === 'forbidden' || key === 'tooLong'
         if (key === 'gone') view.setGone(true)
@@ -121,6 +126,16 @@ export function createListNoteController<Timer>(
     pressedOutside = false
   }
   return {
+    hideForDelete() {
+      hidden = true
+      leaving = false
+      session.pause()
+      view.setOpen(false)
+      return () => {
+        hidden = false
+        void session.resume()
+      }
+    },
     show() {
       edited = false
       leaving = false
@@ -188,7 +203,7 @@ type NoteSignals = Pick<
 >
 
 export function bindListNote(
-  props: SavedMemo & { lang: Lang },
+  props: SavedMemo & { lang: Lang; page: number | null },
   signals: NoteSignals,
   write: typeof writeCardMemo,
   env: Pick<
@@ -227,6 +242,20 @@ export function bindListNote(
   })
   return {
     ...controller,
+    remove(enqueue: (entry: PendingEntry) => void) {
+      const entry = root?.closest<HTMLElement>('.note-entry')
+      if (!entry || entry.hidden) return
+      const resume = controller.hideForDelete()
+      entry.hidden = true
+      enqueue({
+        id: props.id,
+        page: props.page,
+        restore() {
+          entry.hidden = false
+          resume()
+        },
+      })
+    },
     /** Starts the page listeners; returns the undo (nothing outside a window). */
     connect() {
       return env.window

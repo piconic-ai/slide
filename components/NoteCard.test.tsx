@@ -31,6 +31,7 @@ function render(overrides: Partial<NoteCardProps> = {}) {
     placeholder: 'A memo only you can see',
     hasNote: true,
     menuLabels: {
+      deleteNote: 'Delete note',
       actions: 'Note actions',
       copy: 'Copy text',
       copied: 'Copied',
@@ -164,6 +165,26 @@ test.each([
       )
       expect(count?.props.className).toBe(className)
       expect((count?.children as unknown[]).flat(Infinity).join('')).toBe(text)
+    } finally {
+      dispose()
+    }
+  },
+)
+
+test.each([false, true])(
+  'Given hasNote=%s, saved notes expose Copy followed by Delete',
+  (hasNote) => {
+    const onDelete = vi.fn()
+    const { all, dispose } = render({ hasNote, onDelete })
+    try {
+      const items = all.filter((node) => node.props.role === 'menuitem')
+      expect(items.map((node) => node.children.flat(Infinity).at(-1))).toEqual(
+        hasNote ? ['Copy text', 'Delete note'] : [],
+      )
+      if (hasNote) {
+        call(items[1], 'onClick')
+        expect(onDelete).toHaveBeenCalledOnce()
+      }
     } finally {
       dispose()
     }
