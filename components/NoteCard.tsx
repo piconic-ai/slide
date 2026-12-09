@@ -2,6 +2,7 @@
 
 import { createSignal, onCleanup } from '@barefootjs/client'
 import { createNoteMenuController } from '../src/sticky-notes/note-menu-controller'
+import { createNoteMenuDom } from '../src/sticky-notes/note-menu-dom'
 import type { stickyText } from '../src/sticky-notes/viewer-text'
 import {
   STICKY_COLORS,
@@ -57,75 +58,18 @@ export function NoteCard(props: NoteCardProps) {
   const [open, setOpen] = createSignal(false)
   const [feedback, setFeedback] = createSignal('')
   let anchor: HTMLElement | undefined
-  const menuElement = () => anchor?.querySelector<HTMLElement>('.note-menu')
-  function trigger() {
-    return anchor?.querySelector('button')
-  }
-  function items() {
-    return Array.from(
-      anchor?.querySelectorAll<HTMLElement>(
-        '[role="menu"] input:enabled, [role="menuitem"]',
-      ) ?? [],
-    )
-  }
   const menu = createNoteMenuController({
     open,
     setOpen,
     setFeedback,
-    trigger,
-    items,
-    contains: (target) => !!anchor?.contains(target as Node),
-    defer: (callback) => queueMicrotask(callback),
-    listen(hold, outside) {
-      document.addEventListener('pointerdown', hold, true)
-      document.addEventListener('click', outside, true)
-      return () => {
-        document.removeEventListener('pointerdown', hold, true)
-        document.removeEventListener('click', outside, true)
-      }
-    },
-    watchResize(update) {
-      const observer = new ResizeObserver(update)
-      const element = menuElement()
-      if (element) observer.observe(element)
-      window.addEventListener('resize', update)
-      window.visualViewport?.addEventListener('resize', update)
-      return () => {
-        observer.disconnect()
-        window.removeEventListener('resize', update)
-        window.visualViewport?.removeEventListener('resize', update)
-      }
-    },
+    ...createNoteMenuDom(() => anchor),
     get onMenuLift() {
       return props.onMenuLift
-    },
-    menuVisible: () => !!menuElement()?.getClientRects().length,
-    bounds() {
-      const button = trigger()
-      const element = menuElement()
-      const card = anchor?.closest('.note-card')
-      if (!button || !element || !card) return
-      const viewport = window.visualViewport
-      const top = viewport?.offsetTop ?? 0
-      const bottom = top + (viewport?.height ?? innerHeight)
-      const frame = card.closest('.end-card')?.getBoundingClientRect()
-      return {
-        buttonBottom: button.getBoundingClientRect().bottom,
-        menuHeight: element.getBoundingClientRect().height,
-        viewportHeight: Math.min(bottom, frame?.bottom ?? bottom),
-        cardTop:
-          card.getBoundingClientRect().top - Math.max(top, frame?.top ?? top),
-        gap: 8,
-      }
     },
     onColor: (event: Event, choice) => props.onColor(event, choice),
     onColorPress: (event: Event) => props.onColorPress?.(event),
     copyText: () => props.copyText(),
-    writeClipboard: (text) => navigator.clipboard.writeText(text),
     labels: () => props.menuLabels,
-    schedule: (callback, delay) => setTimeout(callback, delay),
-    cancel: (timer: ReturnType<typeof setTimeout> | undefined) =>
-      clearTimeout(timer),
   })
   onCleanup(() => menu.cleanup())
   return (

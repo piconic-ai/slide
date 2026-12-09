@@ -1,7 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { buildCopyText } from '../src/sticky-notes/copy-text'
+import { listCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { listText } from '../src/sticky-notes/list-text'
 import { noteLength, type StickyColor } from '../src/sticky-notes/note-rules'
@@ -30,13 +30,7 @@ export function StickyListNote(props: Props) {
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
   function copyText() {
-    return buildCopyText({
-      lang: props.lang,
-      title: props.title,
-      page: props.page,
-      url: new URL(props.url, location.origin).href,
-      memo: memo(),
-    })
+    return listCopyText(props, memo(), location.origin)
   }
   const controller = bindListNote(
     props,

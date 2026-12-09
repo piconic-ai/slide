@@ -1,7 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { buildCopyText } from '../src/sticky-notes/copy-text'
+import { dialogCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import {
   DEFAULT_STICKY_COLOR,
@@ -15,6 +15,7 @@ import {
 } from '../src/sticky-notes/viewer-note'
 import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
+import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
 import { NoteCard } from './NoteCard'
 
 import {
@@ -55,13 +56,13 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   let notePath = props.slide
   function copyText() {
-    return buildCopyText({
-      lang: props.lang,
-      title: props.title,
-      page: page(),
-      memo: memo().value,
-      url: new URL(props.externalKey ?? notePath, location.origin).href,
-    })
+    return dialogCopyText(
+      props,
+      memo().value,
+      page(),
+      notePath,
+      location.origin,
+    )
   }
   function refresh() {
     if (!dialog().open && !props.externalKey) {
@@ -205,9 +206,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         </span>
         <NoteCard
           onMenuLift={(px: number) =>
-            root
-              ?.querySelector('dialog')
-              ?.style.setProperty('--note-lift', px + 'px')
+            setNoteMenuLift(root?.querySelector('dialog'), px)
           }
           name="color"
           color={selectedColor()}

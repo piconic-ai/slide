@@ -284,10 +284,12 @@ test('F48-AC4: Given a page with a note, when opened and edited, then the dialog
 
 test('F48-AC71: Given an empty page, when typing pauses, then the dialog POSTs the new memo', async () => {
   vi.useFakeTimers()
-  const { dialog, request } = dialogFixture()
+  const { dialog, request, deps } = dialogFixture()
   await dialog.open()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
   dialog.edit('first', 'red')
   await vi.advanceTimersByTimeAsync(700)
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
   expect(request).toHaveBeenCalledWith(
     '/notes',
     expect.objectContaining({ method: 'POST' }),

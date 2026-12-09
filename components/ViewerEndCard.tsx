@@ -1,7 +1,7 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
-import { buildCopyText } from '../src/sticky-notes/copy-text'
+import { endCardCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
@@ -10,6 +10,7 @@ import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import type { StickyColor } from '../src/sticky-notes/note-rules'
+import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
 import { NoteCard } from './NoteCard'
 
 interface ViewerEndCardProps {
@@ -57,13 +58,12 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     setLength,
   )
   function copyText() {
-    return buildCopyText({
-      lang: props.lang,
-      title: props.title,
-      memo: root!.querySelector('textarea')!.value,
-      page: card.notePage(),
-      url: url(),
-    })
+    return endCardCopyText(
+      props,
+      root!.querySelector('textarea')!.value,
+      card.notePage(),
+      url(),
+    )
   }
   const backdrop = createBackdropPress(
     (event: MouseEvent) => event.target === root,
@@ -136,9 +136,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <NoteCard
-        onMenuLift={(px: number) =>
-          root?.style.setProperty('--note-lift', px + 'px')
-        }
+        onMenuLift={(px: number) => setNoteMenuLift(root, px)}
         className="end-note"
         name="end-color"
         color={color()}

@@ -7,6 +7,7 @@ import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
   arrangeNotes,
+  copyUrl,
   filterNotes,
   type ListQuery,
   listPath,
@@ -71,12 +72,6 @@ function slideHeading(row: ListNote, lang: Lang) {
       </div>
     </a>
   )
-}
-
-/** The URL the copied text points at: the page's shared URL, or the external slide's. */
-function copyUrl(row: ListNote, slide: Parameters<typeof notePath>[0]) {
-  if ('externalUrl' in row) return row.externalUrl
-  return notePath(slide, row.page === 1 ? null : row.page)
 }
 
 function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
