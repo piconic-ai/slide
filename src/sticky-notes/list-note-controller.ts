@@ -72,17 +72,19 @@ export function createListNoteController<Timer>(
     leaving = false
     session.edit({ note: view.memo(), color: view.color() })
   }
-  /** Ends editing; a failed save holds it open unless it is forced (Escape). */
+  /**
+   * Ends editing once the save has answered: a failed save holds the note open
+   * (a press outside tries it again), unless the close is forced (Escape).
+   */
   function leave(force = false) {
-    const run = session.flush()
-    if (force || !failed) {
+    void session.flush()
+    if (force) {
       leaving = false
       view.setOpen(false)
       return
     }
-    // The save is tried again; if it goes through, the note can close.
     leaving = true
-    void run.then(() => {
+    void session.settled().then(() => {
       if (leaving && !failed && view.open()) {
         leaving = false
         view.setOpen(false)
@@ -96,14 +98,23 @@ export function createListNoteController<Timer>(
   // A press outside ends editing only once the click lands: closing at the
   // pointer-down would shrink the note and move the thing being pressed.
   let pressing = false
+  let focusInside = false
   let pressedOutside = false
   /** Focus moved outside without a pointer (the keyboard): stop at once. */
   function focusOutside(target: EventTarget | null) {
-    if (!pressing && view.open() && !view.contains(target)) leave()
+    if (view.contains(target)) {
+      focusInside = true
+      leaving = false
+    } else if (focusInside && !pressing && view.open()) {
+      // Once per time the focus leaves, not for every stop after it.
+      focusInside = false
+      leave()
+    }
   }
   function press(target: EventTarget | null) {
     pressing = true
     pressedOutside = view.open() && !view.contains(target)
+    if (view.contains(target)) leaving = false
   }
   function clicked() {
     if (pressedOutside && view.open()) leave()

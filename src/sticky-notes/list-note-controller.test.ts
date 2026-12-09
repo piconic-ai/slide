@@ -157,6 +157,7 @@ test('A press outside an open note ends editing at the click, not at the press, 
   const disconnect = controller.connect()
   const fire = (...events: string[]) =>
     events.forEach((event) => doc.dispatchEvent(new Event(event)))
+  const answered = () => vi.advanceTimersByTimeAsync(0)
   fire('pointerdown', 'pointerup', 'click')
   expect(view.focusTrigger).not.toHaveBeenCalled()
   controller.show()
@@ -172,12 +173,14 @@ test('A press outside an open note ends editing at the click, not at the press, 
   fire('pointerup')
   expect(open()).toBe(true)
   fire('click')
+  await answered()
   expect(open()).toBe(false)
   expect(view.focusTrigger).not.toHaveBeenCalled()
   expect(fetchImpl).toHaveBeenCalledTimes(1)
   expect(fetchImpl.mock.calls[0][1]?.body).toBe('{"note":"typed"}')
   await vi.runAllTimersAsync()
   fire('pointerdown', 'pointerup', 'click', 'focusin')
+  await answered()
   expect(fetchImpl).toHaveBeenCalledTimes(1)
   // A press that is cancelled (a scroll) never ends editing.
   controller.show()
@@ -195,16 +198,21 @@ test('A press outside an open note ends editing at the click, not at the press, 
   expect(open()).toBe(true)
 })
 
-test('Focus moving outside without a pointer (Tab) ends editing and saves', async () => {
+test('Focus moving outside without a pointer (Tab) ends editing and saves, once per time it leaves', async () => {
   const { controller, doc, view, open, within, fetchImpl } = editor()
   controller.connect()
+  const focus = () => doc.dispatchEvent(new Event('focusin'))
   controller.show()
   controller.input('typed')
-  within(true)
-  doc.dispatchEvent(new Event('focusin'))
+  // Outside before the focus ever entered the note: nothing to end.
+  focus()
+  await vi.advanceTimersByTimeAsync(0)
   expect(open()).toBe(true)
+  within(true)
+  focus()
   within(false)
-  doc.dispatchEvent(new Event('focusin'))
+  focus()
+  await vi.advanceTimersByTimeAsync(0)
   expect(open()).toBe(false)
   expect(view.focusTrigger).not.toHaveBeenCalled()
   expect(fetchImpl).toHaveBeenCalledTimes(1)
@@ -212,66 +220,84 @@ test('Focus moving outside without a pointer (Tab) ends editing and saves', asyn
 })
 
 test('F48-AC59: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
-  const { controller, doc, view, open, within, fetchImpl } = editor()
+  const { controller, doc, view, open, fetchImpl } = editor()
   controller.connect()
-  const click = () =>
-    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+  const click = async () => {
+    ;['pointerdown', 'pointerup', 'click'].forEach((name) =>
       doc.dispatchEvent(new Event(name)),
     )
+    await vi.advanceTimersByTimeAsync(0)
+  }
   controller.show()
   controller.input('😀'.repeat(301))
-  click()
+  await click()
   expect(open()).toBe(true)
   expect(view.setError).toHaveBeenLastCalledWith(t.tooLong)
   expect(fetchImpl).not.toHaveBeenCalled()
-  click()
+  await click()
   expect(open()).toBe(true)
   // Shortening it clears the failure, and the next press saves and closes.
   controller.input('😀'.repeat(300))
-  click()
+  await click()
   expect(open()).toBe(false)
   expect(fetchImpl).toHaveBeenCalledTimes(1)
   await vi.runAllTimersAsync()
-  // Escape closes even while the failure stands, and keeps the draft's error.
+  // Escape closes even while the failure stands.
   controller.show()
   controller.input('😀'.repeat(301))
   controller.key({ key: 'Escape', isComposing: false })
   expect(open()).toBe(false)
   expect(view.focusTrigger).toHaveBeenCalledOnce()
-  within(false)
 })
 
-test('F48-AC59: Given a save that failed on the network, when pressing outside again, then the retry closes the note once it goes through', async () => {
-  const { controller, doc, open, fetchImpl } = editor()
+test('F48-AC59: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
+  const { controller, doc, open, view, fetchImpl } = editor()
   controller.connect()
-  const click = () =>
-    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+  const click = async () => {
+    ;['pointerdown', 'pointerup', 'click'].forEach((name) =>
       doc.dispatchEvent(new Event(name)),
     )
+    await vi.advanceTimersByTimeAsync(0)
+  }
   fetchImpl.mockRejectedValueOnce(new TypeError('offline'))
   controller.show()
   controller.input('typed')
-  await controller.flush()
+  // Pressed inside the debounce, so no failure has been seen yet.
+  await click()
   expect(open()).toBe(true)
-  click()
-  expect(open()).toBe(true)
-  await vi.runAllTimersAsync()
+  expect(view.setError).toHaveBeenLastCalledWith(t.changeError)
+  await click()
   expect(fetchImpl).toHaveBeenCalledTimes(2)
   expect(open()).toBe(false)
+  await vi.runAllTimersAsync()
 })
 
-test('F48-AC59: Given a retry waiting to close the note, when the writer edits again, then the note stays open', async () => {
-  const { controller, doc, open, fetchImpl } = editor()
+test('F48-AC59: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
+  const { controller, doc, open, within, fetchImpl } = editor()
   controller.connect()
-  const click = () =>
-    ['pointerdown', 'pointerup', 'click'].forEach((name) =>
+  const click = async () => {
+    ;['pointerdown', 'pointerup', 'click'].forEach((name) =>
       doc.dispatchEvent(new Event(name)),
     )
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  let answer: (response: Response) => void = () => {}
   fetchImpl.mockRejectedValueOnce(new TypeError('offline'))
   controller.show()
   controller.input('typed')
-  await controller.flush()
-  click()
+  await click()
+  expect(open()).toBe(true)
+  fetchImpl.mockImplementationOnce(
+    () => new Promise<Response>((resolve) => (answer = resolve)),
+  )
+  await click()
+  // Back inside without typing, before the retry answers.
+  within(true)
+  doc.dispatchEvent(new Event('pointerdown'))
+  answer(saved())
+  await vi.advanceTimersByTimeAsync(0)
+  expect(open()).toBe(true)
+  within(false)
   controller.input('typed more')
   await vi.runAllTimersAsync()
   expect(open()).toBe(true)
