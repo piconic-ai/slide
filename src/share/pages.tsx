@@ -509,6 +509,7 @@ function pageNavRow(view: ViewerPageData, lang: Lang) {
     <div class="viewer-nav" data-viewer-page-nav="">
       <ViewerPageNav
         __instanceId="ViewerPageNav_viewer"
+        lang={lang}
         {...pageNavText[lang]}
       />
     </div>

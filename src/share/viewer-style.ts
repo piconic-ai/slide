@@ -617,7 +617,7 @@ export const viewerStyle = html`<style>
     align-items: center;
     height: 40px;
   }
-  .viewer-page-controls button {
+  .viewer-page-controls > button {
     display: grid;
     place-items: center;
     flex: 0 0 40px;
@@ -636,6 +636,7 @@ export const viewerStyle = html`<style>
     stroke-width: 2;
   }
   .viewer-seek-space {
+    position: relative;
     flex: 1;
     min-width: 0;
     margin-inline: 8px 12px;
@@ -647,6 +648,36 @@ export const viewerStyle = html`<style>
     cursor: pointer;
     touch-action: none;
   }
+  .viewer-seek-tab {
+    position: absolute;
+    left: var(--x);
+    bottom: calc(50% - 4px);
+    transform: translateX(-50%);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .viewer-seek-tab[data-current] {
+    color: var(--foreground);
+  }
+  .viewer-seek-tab::after,
+  .viewer-seek-tab[data-merged]::before {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    left: 10px;
+    width: 8px;
+    height: 10px;
+    background: currentColor;
+  }
+  .viewer-seek-tab[data-merged]::before {
+    transform: translate(4px, -2px);
+  }
+  .viewer-seek-tab:focus-visible,
   .viewer-seek:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;

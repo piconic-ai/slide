@@ -129,6 +129,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page behind a modal dialog can still scroll and move the slide.
     addEventListener('scroll', place, { passive: true })
     const deck = viewer()
+    // The page the dialog is for follows the page the slide reports.
+    if (!props.externalKey)
+      deck?.addEventListener('viewer-page-changed', refresh)
     if (deck && !props.externalKey)
       disconnectPages = connectStickyPages(
         deck,
@@ -153,6 +156,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     root
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
+    viewer()?.removeEventListener('viewer-page-changed', refresh)
     disconnectPages?.()
     removeEventListener('resize', place)
     removeEventListener('scroll', place)

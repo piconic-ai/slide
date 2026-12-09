@@ -1,3 +1,4 @@
+import { parseStickyPages } from '../sticky-notes/sticky-page-data'
 import { framePageNavigation } from './frame-page-navigation-client'
 import {
   fractionOfPointer,
@@ -40,6 +41,8 @@ function fraction(event: TrackPointer) {
 }
 
 interface PageNavSinks {
+  setNotePages(pages: number[]): void
+  setTrackWidth(width: number): void
   state(): PageNavState
   setState(state: PageNavState): void
   setPreview(fraction: number | null): void
@@ -47,9 +50,10 @@ interface PageNavSinks {
 }
 
 export function connectPageNav(
-  viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
+  viewer: Pick<HTMLElement, 'dataset' | 'addEventListener' | 'dispatchEvent'>,
   frame: HTMLIFrameElement,
   sinks: PageNavSinks,
+  track: Element,
 ) {
   const navigation = framePageNavigation(frame)
   const controller = createPageNavController<number>({
@@ -67,11 +71,25 @@ export function connectPageNav(
   const media = matchMedia('(max-width: 760px)')
   const resize = () => sinks.setCompact(media.matches)
   viewer.addEventListener('viewer-page-changed', controller.update, options)
+  const readPages = () =>
+    sinks.setNotePages(parseStickyPages(viewer.dataset.stickyPages))
+  viewer.addEventListener('viewer-sticky-pages-changed', readPages, options)
+  readPages()
+  const observer = new ResizeObserver(([entry]) =>
+    sinks.setTrackWidth(entry.contentRect.width),
+  )
+  observer.observe(track)
   media.addEventListener('change', resize, options)
   resize()
   controller.update()
 
   return {
+    openNote(page: number) {
+      navigation.open(page, true)
+      viewer.dispatchEvent(
+        new CustomEvent('sticky-note-open', { detail: { page } }),
+      )
+    },
     turn(direction: 'previous' | 'next') {
       turnFrame(frame, direction)
     },
@@ -98,6 +116,7 @@ export function connectPageNav(
       if (controller.key(event.key, event)) event.preventDefault()
     },
     dispose() {
+      observer.disconnect()
       listeners.abort()
       controller.dispose()
       navigation.dispose()
@@ -116,13 +135,21 @@ export function createPageNavHandle() {
   let connection: ReturnType<typeof connectPageNav> | undefined
   return {
     connect(
-      viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
+      viewer: Pick<
+        HTMLElement,
+        'dataset' | 'addEventListener' | 'dispatchEvent'
+      >,
       frame: HTMLIFrameElement,
       sinks: PageNavSinks,
+      track: Element,
     ) {
       connection?.dispose()
-      connection = connectPageNav(viewer, frame, sinks)
+      connection = connectPageNav(viewer, frame, sinks, track)
     },
+    openNote: (event: MouseEvent) =>
+      connection?.openNote(
+        Number((event.target as HTMLButtonElement).dataset.page),
+      ),
     previous: () => connection?.turn('previous'),
     next: () => connection?.turn('next'),
     down: (event: PointerEvent) =>
@@ -132,6 +159,9 @@ export function createPageNavHandle() {
     up: (event: PointerEvent) => connection?.up(event as SliderPointerEvent),
     cancel: () => connection?.cancel(),
     key: (event: KeyboardEvent) => connection?.key(event),
-    dispose: () => connection?.dispose(),
+    dispose: () => {
+      connection?.dispose()
+      connection = undefined
+    },
   }
 }
