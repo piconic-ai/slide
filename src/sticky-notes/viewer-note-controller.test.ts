@@ -108,7 +108,7 @@ test.each([
   },
 )
 
-test('Given a note that was peeled elsewhere, when the memo changes again, then a new note is stuck', async () => {
+test('Given a note that was deleted elsewhere, when the memo changes again, then a new note is stuck', async () => {
   const { session, request } = failing(() =>
     request.mock.calls.length === 2
       ? new Response(null, { status: 404 })

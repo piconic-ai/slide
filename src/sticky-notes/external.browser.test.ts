@@ -84,7 +84,7 @@ async function openControl(trigger: Locator, opened: Locator, key?: string) {
     .toBe(true)
 }
 
-test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and peeled off', async () => {
+test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and deleted', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
   page.setDefaultTimeout(10_000)
   try {
@@ -333,7 +333,7 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       .filter({ hasText: 'Revised demo memo' })
     await page.locator('.note-image').click()
     await page.waitForURL('**/view/slides.example.org/talk')
-    // Peel it off from the slide.
+    // Delete the note from the slide.
     await revisedList.locator('summary').waitFor()
     await revisedList.locator('summary').click()
     // F48-AC61: the edit form on the slide's own list shows the count, too.
@@ -358,10 +358,7 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await expect
       .poll(() => count.getAttribute('class'))
       .toContain('note-count-full')
-    await page
-      .getByRole('button', { name: /はがす/ })
-      .first()
-      .click()
+    await page.getByRole('button', { name: /削除/ }).first().click()
     await page.waitForFunction(
       () => !document.body.innerText.includes('Revised demo memo'),
     )
