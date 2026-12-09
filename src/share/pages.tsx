@@ -24,6 +24,7 @@ import { viewerAuthor } from './viewer-author'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
+import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerEndCard } from '@/components/ViewerEndCard'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
@@ -486,20 +487,20 @@ function relationshipControl(
   )
 }
 
-/** The sign-in prompt of the sticky button: only a signed-out reader of public slides. */
-function stickyLoginPrompt(
+function stickyFeedback(
   publicDeck: boolean,
   controls: ViewerPageData['controls'],
   slide: string,
   lang: Lang,
 ) {
-  return publicDeck && controls === 'signed-out' ? (
+  if (!publicDeck) return ''
+  if (controls !== 'signed-out')
+    return <NoteUndoToast __instanceId="NoteUndoToast_public" lang={lang} />
+  return (
     <>
       {loginPrompt('sticky', slide, lang)}
       {loginPrompt('card', slide, lang)}
     </>
-  ) : (
-    ''
   )
 }
 
@@ -612,7 +613,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         </div>
         {viewerArticleFrame(view.article, lang)}
       </div>
-      {stickyLoginPrompt(publicDeck, controls, slide, lang)}
+      {stickyFeedback(publicDeck, controls, slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
       {controls === 'signed-out' && launch === null && (
         <>

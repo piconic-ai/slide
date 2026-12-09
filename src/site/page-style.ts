@@ -2084,6 +2084,44 @@ export const pageStyle = html`<style>
     font: inherit;
     cursor: pointer;
   }
+  .note-menu button.note-delete {
+    color: var(--destructive);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .note-undo-toast:not([hidden]) {
+    position: fixed;
+    z-index: 100;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .note-undo-toast button {
+    min-height: 44px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .notes-list .note-entry[hidden],
+  .note-group:not(:has(.note-entry:not([hidden]))),
+  .notes-list:not(:has(.note-entry:not([hidden]))) > .note-matching {
+    display: none;
+  }
   .note-menu button:hover,
   .note-menu button:focus-visible {
     background: var(--muted);

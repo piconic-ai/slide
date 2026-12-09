@@ -24,7 +24,7 @@ export interface NoteCardProps {
   copyText(): string
   menuLabels: Pick<
     typeof stickyText.en,
-    'actions' | 'copy' | 'copied' | 'copyFailed'
+    'actions' | 'copy' | 'copied' | 'copyFailed' | 'deleteNote'
   >
   palette: string
   colorNames: Record<StickyColor, string>
@@ -46,6 +46,7 @@ export interface NoteCardProps {
   onColorPress?(event: Event): void
   onColorKeyDown?(event: KeyboardEvent): void
   onMenuLift?(px: number): void
+  onDelete?(): void
   onClose(): void
 }
 
@@ -68,6 +69,7 @@ export function NoteCard(props: NoteCardProps) {
     },
     onColor: (event: Event, choice) => props.onColor(event, choice),
     onColorPress: (event: Event) => props.onColorPress?.(event),
+    onDelete: () => props.onDelete?.(),
     copyText: () => props.copyText(),
     labels: () => props.menuLabels,
   })
@@ -159,6 +161,24 @@ export function NoteCard(props: NoteCardProps) {
                     onClick={() => menu.copy()}
                   >
                     {props.menuLabels.copy}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="note-delete"
+                    onClick={() => menu.remove()}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                    >
+                      <path d="M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10M7 6v6m2-6v6" />
+                    </svg>
+                    {props.menuLabels.deleteNote}
                   </button>
                 </div>
               )}

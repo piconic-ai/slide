@@ -13,9 +13,12 @@ import {
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
+import { watchExternalNoteMarker } from '../src/sticky-notes/external-note-list-client'
 import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { NoteCard } from './NoteCard'
 
 import {
@@ -49,6 +52,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [length, setLength] = createSignal(0)
   const [ready, setReady] = createSignal(false)
   const [hasNote, setHasNote] = createSignal(false)
+  const [pageHasNote, setPageHasNote] = createSignal(false)
   let disconnectPages: (() => void) | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
@@ -91,6 +95,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     () => dialog().close(),
   )
   const controller = createStickyDialog<number>({
+    deletes: () => pendingDeletes(deleteStickyNote),
+    close: () => dialog().close(),
     handOff: () => handOffToEndCard(viewer()),
     page() {
       refresh()
@@ -148,12 +154,15 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
+    if (deck && props.externalKey)
+      disconnectPages = watchExternalNoteMarker(deck, setPageHasNote)
     if (deck && !props.externalKey)
       disconnectPages = connectStickyPages(
         deck,
         props.endpoint,
-        setHasNote,
+        setPageHasNote,
         controller.open,
+        pendingDeletes(deleteStickyNote),
       )
     const url = new URL(location.href)
     if (
@@ -187,7 +196,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       <button
         type="button"
         className="button-secondary sticky-trigger"
-        data-has-note={hasNote() ? '' : undefined}
+        data-has-note={pageHasNote() ? '' : undefined}
         aria-label={t.label}
         aria-haspopup="dialog"
         onClick={() => controller.open()}
@@ -205,6 +214,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           {t.title(page())}
         </span>
         <NoteCard
+          onDelete={controller.remove}
           onMenuLift={(px: number) =>
             setNoteMenuLift(root?.querySelector('dialog'), px)
           }

@@ -1,7 +1,9 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import { listCopyText } from '../src/sticky-notes/copy-text'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import type { Lang } from '../src/site/i18n'
 import { listText } from '../src/sticky-notes/list-text'
 import { noteLength, type StickyColor } from '../src/sticky-notes/note-rules'
@@ -89,6 +91,9 @@ export function StickyListNote(props: Props) {
           onMemoInput={controller.memoInput}
           onMemoBlur={controller.flush}
           onColor={controller.selectColor}
+          onDelete={() =>
+            controller.remove(pendingDeletes(deleteStickyNote).remove)
+          }
           onClose={controller.close}
         />
       </div>

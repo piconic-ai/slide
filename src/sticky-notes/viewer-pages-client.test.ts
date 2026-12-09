@@ -1,3 +1,4 @@
+import { deleteFixture } from './test-pending-delete'
 import { expect, it, vi } from 'vitest'
 import { connectStickyPages, watchStickyPages } from './viewer-pages-client'
 
@@ -134,4 +135,30 @@ it('F48-AC63: a tab request opens on the matching frame report and disconnect re
   }
   request()
   expect(open).toHaveBeenCalledOnce()
+})
+
+it('filters pending ids immediately, restores them on undo and drops committed ids from cached pages', async () => {
+  const { viewer, changed } = view()
+  const { store } = deleteFixture()
+  const watcher = watchStickyPages(
+    viewer,
+    '/notes',
+    vi.fn().mockResolvedValueOnce(notes(2, 4)).mockResolvedValueOnce(notes(4)),
+    store,
+  )
+  await vi.waitFor(() => expect(changed).toHaveReturnedWith('2,4'))
+  const entry = { id: '0', page: 2, restore: vi.fn() }
+  store.remove(entry)
+  expect(viewer.dataset.stickyPages).toBe('4')
+  store.undo('0')
+  expect(viewer.dataset.stickyPages).toBe('2,4')
+  store.remove(entry)
+  await store.commitNow('0')
+  expect(changed.mock.results.map((r) => r.value)).toEqual([
+    '2,4',
+    '4',
+    '2,4',
+    '4',
+  ])
+  watcher.dispose()
 })

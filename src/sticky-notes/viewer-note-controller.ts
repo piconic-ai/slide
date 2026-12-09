@@ -1,3 +1,4 @@
+import type { ViewerDeletes } from './pending-delete'
 import { cardSaveEvent, freshCard, type Memo, type SavedMemo } from './end-card'
 import { DEFAULT_STICKY_COLOR, type StickyColor } from './note-rules'
 import { centerOver } from './viewer-note'
@@ -20,6 +21,7 @@ export function createViewerNoteSession<Timer>(
   existing: SavedMemo | null = null,
 ) {
   let state = freshCard(page, existing)
+  let paused = false
   let timer: Timer | undefined
   let flushing: Promise<void> = Promise.resolve()
   type Step = ReturnType<typeof cardSaveEvent>
@@ -28,6 +30,7 @@ export function createViewerNoteSession<Timer>(
     state = cardSaveEvent(state, {
       kind: result.kind === 'gone' ? 'gone' : 'failed',
     }).state
+    if (paused) return
     if (result.kind === 'login') deps.login()
     else deps.feedback(result.kind === 'failed' ? 'error' : result.kind)
   }
@@ -43,10 +46,12 @@ export function createViewerNoteSession<Timer>(
       refused(result)
       return null
     }
-    const next = cardSaveEvent(state, {
-      kind: 'saved',
-      value: { ...sent, id: result.id },
-    })
+    const value = { ...sent, id: result.id }
+    if (paused) {
+      state = { ...state, busy: false, saved: value }
+      return null
+    }
+    const next = cardSaveEvent(state, { kind: 'saved', value })
     deps.saved?.()
     if (next.action.kind === 'none') deps.feedback('savedShort')
     return next
@@ -57,6 +62,7 @@ export function createViewerNoteSession<Timer>(
   }
   function flush() {
     deps.cancel(timer)
+    if (paused) return Promise.resolve()
     // A flush while a write is in flight only waits; the running one continues.
     const run = drain()
     flushing = Promise.all([flushing, run]).then(() => {})
@@ -76,7 +82,21 @@ export function createViewerNoteSession<Timer>(
       await seen
     } while (seen !== flushing)
   }
-  return { edit, flush, settled }
+  return {
+    savedNote: () => state.saved,
+    page,
+    edit,
+    flush,
+    settled,
+    pause() {
+      paused = true
+      deps.cancel(timer)
+    },
+    resume() {
+      paused = false
+      return flush()
+    },
+  }
 }
 
 interface DialogDependencies<Timer> {
@@ -90,6 +110,8 @@ interface DialogDependencies<Timer> {
   schedule(callback: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
   isOpen(): boolean
+  deletes(): ViewerDeletes
+  close(): void
   showModal(): void
   setHasNote(value: boolean): void
   setReady(value: boolean): void
@@ -126,6 +148,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
           const error = value === 'savedShort' ? '' : value
           deps.setSaved(value === 'savedShort')
           deps.setMessage(error)
+          if (value === 'gone') deps.setHasNote(false)
           if (error && !deps.isOpen()) deps.showModal()
         },
       },
@@ -141,6 +164,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     const page = deps.page()
     const loading = ++version
     session = undefined
+    deps.setHasNote(false)
     deps.setReady(false)
     deps.setMemo('')
     deps.setColor(DEFAULT_STICKY_COLOR)
@@ -149,6 +173,10 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     deps.focusTrigger()
     deps.showModal()
     deps.focusMemo()
+    const store = deps.deletes()
+    const deletion = store.pendingOnPage(page)
+    if (deletion) await store.commitNow(deletion.id)
+    if (version !== loading || !deps.isOpen()) return
     const result = await deps.load(page)
     if (version !== loading || !deps.isOpen()) return
     if (result.kind === 'login') return deps.login()
@@ -176,6 +204,23 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     open,
     edit,
     closed,
+    remove() {
+      const active = session
+      const note = active?.savedNote()
+      if (!active || !note) return
+      active.pause()
+      deps.setHasNote(false)
+      deps.deletes().remove({
+        id: note.id,
+        page: active.page,
+        restore() {
+          if (session === active && deps.page() === active.page)
+            deps.setHasNote(true)
+          void active.resume()
+        },
+      })
+      deps.close()
+    },
     flush: () => session?.flush(),
     cancel: () => {
       version++

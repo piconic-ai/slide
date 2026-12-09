@@ -40,7 +40,7 @@ function editor(attach = true, browser = true) {
     queueMicrotask: (callback: () => void) => callback(),
   }
   const controller = bindListNote(
-    { id: 'note/1', note: memo, color, lang: 'en' },
+    { id: 'note/1', note: memo, color, lang: 'en', page: null },
     {
       ...view,
       open: () => open,
@@ -59,9 +59,10 @@ function editor(attach = true, browser = true) {
     writeCardMemo,
     env as unknown as Parameters<typeof bindListNote>[3],
   )
+  const entry = { hidden: false, classList: { replace } }
   const root = {
     contains: () => inside,
-    closest: () => ({ classList: { replace } }),
+    closest: () => entry,
     querySelector: (selector: string) =>
       selector === 'textarea' ? field : trigger,
   }
@@ -71,6 +72,7 @@ function editor(attach = true, browser = true) {
     page,
     doc,
     root,
+    entry,
     field,
     replace,
     view,
@@ -391,4 +393,40 @@ test('Mounting without a window skips page listeners', () => {
   const listen = vi.spyOn(doc, 'addEventListener')
   expect(controller.connect()).toBeUndefined()
   expect(listen).not.toHaveBeenCalled()
+})
+
+test('Given a PATCH in flight and a newer draft, deletion stops further writes until undo', async () => {
+  const { controller, fetchImpl, open, page, view } = editor()
+  controller.connect()
+  controller.show()
+  const saving = Promise.withResolvers<Response>()
+  fetchImpl.mockReturnValueOnce(saving.promise)
+  controller.input('first')
+  const flush = controller.flush()
+  controller.input('latest')
+  const restore = controller.hideForDelete()
+  page.dispatchEvent(new Event('pagehide'))
+  expect(open()).toBe(false)
+  saving.resolve(saved())
+  await flush
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  expect(view.setError).not.toHaveBeenCalledWith(t.changeError)
+  restore()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
+  expect(fetchImpl.mock.lastCall?.[1]?.body).toBe('{"note":"latest"}')
+})
+
+test('Given a list entry, removing it queues its own id and page and undo reveals the same element', () => {
+  const { controller, entry } = editor()
+  const enqueue = vi.fn<Parameters<typeof controller.remove>[0]>()
+  controller.remove(enqueue)
+  controller.remove(enqueue)
+  expect(entry.hidden).toBe(true)
+  expect(enqueue).toHaveBeenCalledOnce()
+  const [pending] = enqueue.mock.calls[0]
+  expect(pending).toMatchObject({ id: 'note/1', page: null })
+  pending.restore()
+  expect(entry.hidden).toBe(false)
 })

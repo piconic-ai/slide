@@ -163,7 +163,7 @@ test('F48-AC28 F48-AC29 F48-AC30: Given a private deck, when hidden then republi
     '@snapshot-author',
     '読めなくなりました',
     'surviving',
-    'はがす',
+    '削除',
   ])
     expect(gone).toContain(text)
   expect(gone).not.toContain('/@live-author/restored')
@@ -221,7 +221,7 @@ test('F48-AC28: Given deleted slides and a withdrawn author, when listed, then e
   expect(html).not.toContain('/@departing/withdrawn')
   expect(html).not.toContain('/@live-author/deleted')
 })
-test('F48-AC28: Given unavailable notes, when peeling, then only a same-origin form removes the caller’s own row and keeps the filter', async () => {
+test('F48-AC28: Given unavailable notes, when deleting one, then only a same-origin form removes the caller’s own row and keeps the filter', async () => {
   await note('missing', 'mine')
   await note('missing', 'theirs', INVITED_ID)
   function remove(
@@ -282,10 +282,10 @@ test('F48-AC28: Given an unavailable note without a memo, when listed, then its 
     .where(eq(stickyNotes.id, 'empty-memo'))
   const html = await page()
   expect(html).toContain('>メモなし<')
-  expect(html).toContain('aria-label="はがす: メモなし"')
+  expect(html).toContain('aria-label="削除: メモなし"')
 })
 
-test('F48-AC28: Given a signed-out request, when posting a peel-off, then it is refused and the note stays', async () => {
+test('F48-AC28: Given a signed-out request, when posting a deletion, then it is refused and the note stays', async () => {
   await note('missing', 'mine')
   const res = await request('/mine/remove', {
     method: 'POST',

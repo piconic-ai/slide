@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
 import { deckCover } from '../site/deck-card'
@@ -199,7 +200,7 @@ export function listBody(
         ))}
       </nav>
       {visible.length > 0 && query.words && (
-        <p class="note-muted">{t.matching(query.words)}</p>
+        <p class="note-muted note-matching">{t.matching(query.words)}</p>
       )}
       {rows.length === 0 ? (
         <div class="empty-state">
@@ -218,6 +219,7 @@ export function listBody(
           </p>
         )
       )}
+      <NoteUndoToast lang={lang} />
       {arrangement.kind === 'slide'
         ? arrangement.groups.map(({ latest, notes }) => (
             <section class="note-group">

@@ -57,6 +57,7 @@ function fixture(lift = true) {
       cardTop: 50,
       gap: 8,
     })),
+    onDelete: vi.fn(),
     onColor: vi.fn(),
     onColorPress: vi.fn(),
     copyText: () => 'my note',
@@ -243,4 +244,13 @@ test('Given no enabled items or trigger, when opening and closing, then focus is
   show()
   menu.toggle()
   expect(deps.open()).toBe(false)
+})
+
+test('Given an open menu, when deleting, then it closes without focusing its trigger', () => {
+  const { menu, deps, trigger, show } = fixture()
+  show()
+  menu.remove()
+  expect(deps.open()).toBe(false)
+  expect(deps.onDelete).toHaveBeenCalledOnce()
+  expect(trigger.focus).not.toHaveBeenCalled()
 })

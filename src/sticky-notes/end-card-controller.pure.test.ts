@@ -1,4 +1,6 @@
-import { expect, test, vi } from 'vitest'
+import { deleteFixture } from './test-pending-delete'
+import type { DeleteResult } from './pending-delete'
+import { describe, expect, test, vi } from 'vitest'
 import { createEndCardController } from './end-card-controller'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 
@@ -24,7 +26,9 @@ function fixture(
   let open = false
   const disconnect = vi.fn()
   const restoreFocus = vi.fn()
+  const { store, commit } = deleteFixture()
   const deps = {
+    deletes: () => store,
     url,
     endpoint: options.signedOut ? null : '/notes',
     href: () =>
@@ -68,7 +72,7 @@ function fixture(
   }
   const card = createEndCardController(deps)
   card.mount()
-  return { card, deps, page, advance, disconnect, restoreFocus }
+  return { card, store, commit, deps, page, advance, disconnect, restoreFocus }
 }
 
 test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and returns, then only a full second opens the card', () => {
@@ -311,4 +315,165 @@ test('F48-AC43: Given the sticky dialog opened during the wait, when the second 
   expect(deps.open()).toBe(false)
   advance(1)
   expect(deps.open()).toBe(true)
+})
+
+describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
+  test.each([
+    { edit: 'color', note: 'saved', color: 'green', body: { color: 'green' } },
+    { edit: 'text', note: 'draft', color: 'red', body: { note: 'draft' } },
+    { edit: 'none', note: 'saved', color: 'red', body: null },
+  ] as const)(
+    'Given a $edit edit before delete, restoration saves only pending changes',
+    async ({ note, color, body }) => {
+      const { card, store, commit, deps, advance } = fixture()
+      deps.load.mockResolvedValue({
+        kind: 'loaded',
+        note: { id: 'old', note: 'saved', color: 'red', page: 2, createdAt: 1 },
+      })
+      advance(1000)
+      await Promise.resolve()
+      if (body) card.edit(note, color)
+      card.remove()
+      expect(deps.open()).toBe(true)
+      expect(deps.setMemo).toHaveBeenLastCalledWith('')
+      expect(deps.setColor).toHaveBeenLastCalledWith('yellow')
+      expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+      advance(700)
+      expect(deps.write).not.toHaveBeenCalled()
+      if (outcome === 'undo') store.undo('old')
+      else {
+        commit.mockResolvedValue('failed')
+        await store.commitNow('old')
+      }
+      expect(deps.setMemo).toHaveBeenLastCalledWith(note)
+      expect(deps.setColor).toHaveBeenLastCalledWith(color)
+      expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+      advance(701)
+      expect(deps.write.mock.calls).toEqual(
+        body ? [['/notes', { kind: 'update', id: 'old', body }]] : [],
+      )
+    },
+  )
+})
+
+test('opening and then typing on a pending page wait for DELETE before load and create', async () => {
+  const { card, store, commit, deps, advance } = fixture()
+  const first = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValueOnce(first.promise)
+  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  advance(1000)
+  expect(commit).toHaveBeenCalledOnce()
+  expect(deps.load).not.toHaveBeenCalled()
+  first.resolve('deleted')
+  await vi.waitFor(() => expect(deps.setReady).toHaveBeenLastCalledWith(true))
+  card.edit('one', 'red')
+  await card.flush()
+  card.remove()
+  const second = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValueOnce(second.promise)
+  card.edit('replacement', 'yellow')
+  const saving = card.flush()
+  expect(commit).toHaveBeenCalledTimes(2)
+  expect(deps.write).toHaveBeenCalledTimes(1)
+  second.resolve('deleted')
+  await saving
+  expect(deps.write).toHaveBeenLastCalledWith('/notes', {
+    kind: 'create',
+    body: { page: 2, note: 'replacement', color: 'yellow' },
+  })
+})
+
+test('deleting while a PATCH is in flight discards its queued follow-up edit', async () => {
+  const { card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: {
+      id: 'old',
+      page: 2,
+      note: 'original',
+      color: 'green',
+      createdAt: 1,
+    },
+  })
+  advance(1000)
+  await Promise.resolve()
+  const patch =
+    Promise.withResolvers<Awaited<ReturnType<typeof writeCardMemo>>>()
+  deps.write.mockReturnValueOnce(patch.promise)
+  card.edit('sent', 'green')
+  const writing = card.flush()
+  card.edit('queued', 'red')
+  card.remove()
+  patch.resolve({ kind: 'saved', id: 'old' })
+  await writing
+  advance(700)
+  expect(deps.write).toHaveBeenCalledTimes(1)
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+})
+
+test('typing during a failed delete patches the restored id with the latest memo', async () => {
+  const { card, deps, advance, commit } = fixture()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: { id: 'old', note: 'original', color: 'red', page: 2, createdAt: 1 },
+  })
+  advance(1000)
+  await Promise.resolve()
+  card.remove()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  card.edit('new', 'yellow')
+  const saving = card.flush()
+  card.edit('newest', 'yellow')
+  deletion.resolve('failed')
+  await saving
+  expect(deps.setMemo).toHaveBeenLastCalledWith('newest')
+  expect(deps.setColor).toHaveBeenLastCalledWith('red')
+  expect(deps.write.mock.calls).toEqual([
+    ['/notes', { kind: 'update', id: 'old', body: { note: 'newest' } }],
+  ])
+})
+
+test('end card offers saved-note actions only between successful creation and a gone response', async () => {
+  const { card, deps, advance } = fixture()
+  advance(1000)
+  await Promise.resolve()
+  card.edit('first', 'green')
+  const saving = card.flush()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+  await saving
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+  deps.write.mockResolvedValueOnce({ kind: 'gone' })
+  card.edit('updated', 'green')
+  await card.flush()
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+})
+
+test('Given a replacement draft awaiting DELETE, when the card is disposed before failure, then restoration and the waiting flush leave the disposed view alone', async () => {
+  const { card, deps, advance, commit } = fixture()
+  card.remove()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: {
+      id: 'old',
+      note: 'original',
+      color: 'green',
+      page: 2,
+      createdAt: 1,
+    },
+  })
+  advance(1000)
+  await Promise.resolve()
+  card.remove()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  card.edit('replacement', 'red')
+  const saving = card.flush()
+  card.cleanup()
+  deps.setMemo.mockClear()
+  deletion.resolve('failed')
+  await saving
+  expect(deps.setMemo).not.toHaveBeenCalled()
+  expect(deps.write).not.toHaveBeenCalled()
 })

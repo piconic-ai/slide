@@ -37,6 +37,8 @@ const OUTBOUND: Readonly<Record<string, string>> = {
     'the same origin, from the author’s browser (session and upload requests)',
   'src/sticky-notes/end-card-client.ts':
     'the same origin, from the reader’s browser (the note on the end card, F48)',
+  'src/sticky-notes/delete-client.ts':
+    'the same origin, from the reader’s browser (deleting the reader’s own note, F48-AC69)',
   'src/sticky-notes/viewer-pages-client.ts':
     'the same origin, from the reader’s browser (the pages of the reader’s own notes, F48-AC63)',
   'src/feeds/luma-client.ts': 'api.luma.com (Luma calendar feeds, D-60–D-69)',

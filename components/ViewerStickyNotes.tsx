@@ -1,6 +1,9 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { createExternalNoteList } from '../src/sticky-notes/external-note-list-client'
 import type { Lang } from '../src/site/i18n'
 import {
   STICKY_COLORS,
@@ -32,8 +35,17 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const [busy, setBusy] = createSignal(false)
   const [length, setLength] = createSignal(0)
   let root: HTMLElement | undefined
+  let unsubscribe: (() => void) | undefined
   let version = 0
   const viewer = () => root?.closest<HTMLElement>('.viewer')
+  const list = createExternalNoteList(
+    () => pendingDeletes(deleteStickyNote),
+    viewer,
+    setNotes,
+    editing,
+    setEditing,
+    () => void refresh(true),
+  )
   function login() {
     location.assign(
       stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
@@ -48,9 +60,9 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       if (request !== version) return
       if (response.status === 401) return login()
       if (!response.ok) throw Error()
-      const list = readViewerNotes(await response.json(), true)
+      const rows = readViewerNotes(await response.json(), true)
       if (request === version) {
-        setNotes(list)
+        list.replace(rows)
         if (status() === t.loadError) setStatus('')
       }
     } catch {
@@ -104,15 +116,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         return
       }
       ++version
-      setNotes(
-        notes().flatMap((row) =>
-          row.id !== note.id
-            ? [row]
-            : patch && !gone
-              ? [{ ...row, ...patch }]
-              : [],
-        ),
-      )
+      list.change(note.id, gone ? undefined : patch)
       if (editing()?.id === note.id) setEditing(null)
       if (!patch) setStatus(t.removed)
       else if (gone) setStatus(t.gone)
@@ -141,11 +145,13 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     void change(note, patch.data)
   }
   onMount(() => {
+    unsubscribe = list.connect()
     viewer()?.addEventListener('sticky-note-saved', onSaved)
     void refresh()
   })
   onCleanup(() => {
     ++version
+    unsubscribe?.()
     viewer()?.removeEventListener('sticky-note-saved', onSaved)
   })
   return (

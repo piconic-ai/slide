@@ -26,6 +26,7 @@ interface Dependencies<Timer, E extends ColorEvent> {
   bounds(): Parameters<typeof menuLift>[0] | undefined
   onColor(event: E, color: StickyColor): void
   onColorPress(event: E): void
+  onDelete(): void
   copyText(): string
   writeClipboard(text: string): Promise<void>
   labels(): { copied: string; copyFailed: string }
@@ -148,6 +149,10 @@ export function createNoteMenuController<Timer, E extends ColorEvent>(
     key,
     choose,
     pressColor,
+    remove() {
+      closeWithoutFocus()
+      deps.onDelete()
+    },
     copy,
     outside,
     holdFocus,

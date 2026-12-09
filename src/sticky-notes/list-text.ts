@@ -23,7 +23,7 @@ export const listText = messages({
     browse: 'スライド一覧へ',
     all: 'すべて',
     gone: '読めなくなりました',
-    remove: 'はがす',
+    remove: '削除',
     signIn: '付箋を見るにはログインしてください。',
   },
   en: {
@@ -49,7 +49,7 @@ export const listText = messages({
     browse: 'Browse slides',
     all: 'All',
     gone: 'No longer available',
-    remove: 'Remove',
+    remove: 'Delete',
     signIn: 'Sign in to see your notes.',
   },
 })

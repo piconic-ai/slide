@@ -13,28 +13,45 @@ export function watchStickyPages(
   viewer: EventTarget & { dataset: DOMStringMap },
   endpoint: string,
   fetchNotes = fetch,
+  deletes?: Pick<
+    ReturnType<typeof import('./pending-delete').createPendingDeletes>,
+    'subscribe' | 'isPending'
+  >,
 ) {
   let version = 0
   let disposed = false
+  let notes: ReturnType<typeof readViewerNotes> = []
+  function publish() {
+    const value = formatStickyPages(
+      notePages(notes.filter((note) => !deletes?.isPending(note.id))),
+    )
+    if (viewer.dataset.stickyPages === value) return
+    if (value === undefined) delete viewer.dataset.stickyPages
+    else viewer.dataset.stickyPages = value
+    viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+  }
+  const unsubscribe = deletes?.subscribe((committedId) => {
+    if (committedId) {
+      notes = notes.filter((note) => note.id !== committedId)
+      void refresh()
+    }
+    publish()
+  })
   async function refresh() {
     if (disposed) return
     const request = ++version
-    let value: string | undefined
+    let loaded: typeof notes = []
     try {
       const response = await fetchNotes(endpoint, {
         credentials: 'same-origin',
       })
-      if (response.ok)
-        value = formatStickyPages(
-          notePages(readViewerNotes(await response.json())),
-        )
+      if (response.ok) loaded = readViewerNotes(await response.json())
     } catch {
       // Signed-out readers and unavailable notes both have no tabs.
     }
-    if (request !== version || viewer.dataset.stickyPages === value) return
-    if (value === undefined) delete viewer.dataset.stickyPages
-    else viewer.dataset.stickyPages = value
-    viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+    if (request !== version) return
+    notes = loaded
+    publish()
   }
   viewer.addEventListener('sticky-note-saved', refresh)
   void refresh()
@@ -42,6 +59,7 @@ export function watchStickyPages(
     refresh,
     dispose() {
       disposed = true
+      unsubscribe?.()
       version++
       viewer.removeEventListener('sticky-note-saved', refresh)
     },
@@ -53,6 +71,7 @@ export function connectStickyPages(
   endpoint: string,
   setHasNote: (value: boolean) => void,
   open: () => void,
+  deletes?: Parameters<typeof watchStickyPages>[3],
 ) {
   const currentPage = () => reportedPage(viewer.dataset.currentSlide)
   const paint = () =>
@@ -65,29 +84,23 @@ export function connectStickyPages(
     schedule: (callback, delay) => window.setTimeout(callback, delay),
     cancel: (timer: number) => window.clearTimeout(timer),
   })
-  const listeners = new AbortController()
-  const options = { signal: listeners.signal }
-  viewer.addEventListener('viewer-sticky-pages-changed', paint, options)
-  viewer.addEventListener(
-    'viewer-page-changed',
-    () => {
-      paint()
-      requested.pageChanged()
-    },
-    options,
-  )
-  viewer.addEventListener(
-    'sticky-note-open',
-    (event) => {
-      const page = event instanceof CustomEvent && event.detail?.page
-      if (isStickyPage(page)) requested.request(page)
-    },
-    options,
-  )
+  function pageChanged() {
+    paint()
+    requested.pageChanged()
+  }
+  function openRequested(event: Event) {
+    const page = event instanceof CustomEvent && event.detail?.page
+    if (isStickyPage(page)) requested.request(page)
+  }
+  viewer.addEventListener('viewer-sticky-pages-changed', paint)
+  viewer.addEventListener('viewer-page-changed', pageChanged)
+  viewer.addEventListener('sticky-note-open', openRequested)
   paint()
-  const watcher = watchStickyPages(viewer, endpoint)
+  const watcher = watchStickyPages(viewer, endpoint, fetch, deletes)
   return () => {
-    listeners.abort()
+    viewer.removeEventListener('viewer-sticky-pages-changed', paint)
+    viewer.removeEventListener('viewer-page-changed', pageChanged)
+    viewer.removeEventListener('sticky-note-open', openRequested)
     requested.dispose()
     watcher.dispose()
   }

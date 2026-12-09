@@ -11,6 +11,8 @@ import { cardText } from '../src/sticky-notes/end-card-text'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import type { StickyColor } from '../src/sticky-notes/note-rules'
 import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { NoteCard } from './NoteCard'
 
 interface ViewerEndCardProps {
@@ -44,6 +46,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
     { url: props.url, endpoint: props.endpoint, handle: props.handle },
     () => root,
     {
+      deletes: () => pendingDeletes(deleteStickyNote),
       open,
       setOpen,
       setReady,
@@ -136,6 +139,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <NoteCard
+        onDelete={card.remove}
         onMenuLift={(px: number) => setNoteMenuLift(root, px)}
         className="end-note"
         name="end-color"
