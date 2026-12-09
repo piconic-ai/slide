@@ -1,0 +1,29 @@
+import { expect, it, vi } from 'vitest'
+import { TURN_MESSAGE } from '../pages/script'
+import { TURN_TYPE, turnFrame } from './page-nav-client'
+
+it('Given the slide script, When it names the turn request, Then the viewer sends the same type', () => {
+  expect(TURN_TYPE).toBe(TURN_MESSAGE)
+})
+
+it.each([
+  ['previous', 'https://slides.example', 'https://slides.example'],
+  ['next', undefined, 'https://frame.example'],
+] as const)(
+  'Given a frame, When turning %s, Then the message targets its origin',
+  (turn, origin, expected) => {
+    const postMessage = vi.fn()
+    turnFrame(
+      {
+        src: 'https://frame.example/deck',
+        dataset: { origin },
+        contentWindow: { postMessage },
+      },
+      turn,
+    )
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'slide:turn', turn },
+      expected,
+    )
+  },
+)
