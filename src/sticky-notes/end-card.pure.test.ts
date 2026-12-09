@@ -14,7 +14,7 @@ test.each([
   },
 )
 
-test('F48-AC36: Given a fresh card, when a color and then a character are entered, then only the character creates a note at the last page', () => {
+test('F48-AC66: Given a fresh card, when a color and then a character are entered, then only the character creates a note at the last page', () => {
   const state = freshCard(5)
   state.draft.color = 'red'
   expect(nextSave(state)).toEqual({ kind: 'none' })
@@ -24,7 +24,7 @@ test('F48-AC36: Given a fresh card, when a color and then a character are entere
     body: { note: 'a', color: 'red', page: 5 },
   })
 })
-test('F48-AC36: Given a create in flight, when the reader clears the memo, then completion allows one patch of the same note', () => {
+test('F48-AC66: Given a create in flight, when the reader clears the memo, then completion allows one patch of the same note', () => {
   const state = freshCard(3)
   state.draft.note = 'first'
   let step = cardSaveEvent(state, { kind: 'flush' })
@@ -49,7 +49,7 @@ test('F48-AC36: Given a create in flight, when the reader clears the memo, then 
     'create',
   )
 })
-test('F48-AC36: Given a memo in supplementary characters, when it crosses 300 code points, then saving is refused', () => {
+test('F48-AC66: Given a memo in supplementary characters, when it crosses 300 code points, then saving is refused', () => {
   const state = freshCard(1)
   state.draft.note = '🌸'.repeat(300)
   expect(nextSave(state).kind).toBe('create')
@@ -76,7 +76,7 @@ test('F48-AC61: Given a saved memo longer than the limit, when it is left as it 
   expect(nextSave(state).kind).toBe('update')
 })
 
-test('F48-AC36: Given a saved note, when its color changes, then only the color is patched and a failed request keeps the draft', () => {
+test('F48-AC66: Given a saved note, when its color changes, then only the color is patched and a failed request keeps the draft', () => {
   const state = freshCard(2)
   state.saved = { note: 'memo', color: 'red', id: 'one' }
   state.draft = { note: 'memo', color: 'navy' }

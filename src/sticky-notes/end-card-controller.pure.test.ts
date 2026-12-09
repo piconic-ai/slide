@@ -130,7 +130,7 @@ test('F48-AC33/42: Given a login return, when mounted and later toggling fullscr
   expect(deps.open()).toBe(true)
 })
 
-test('F48-AC36: Given a color-only edit, when text is debounced and then flushed on blur, then one note is created and patched', async () => {
+test('F48-AC66: Given a color-only edit, when text is debounced and then flushed on blur, then one note is created and patched', async () => {
   const { card, deps, advance } = fixture({ returning: true })
   await Promise.resolve()
   card.edit('', 'red')
@@ -159,7 +159,7 @@ test('F48-AC36: Given a color-only edit, when text is debounced and then flushed
   expect(deps.setSaved).toHaveBeenLastCalledWith(true)
 })
 
-test('F48-AC36: Given a pending create, when another edit is flushed, then completion writes the queued change and a 404 waits for a new edit', async () => {
+test('F48-AC66: Given a pending create, when another edit is flushed, then completion writes the queued change and a 404 waits for a new edit', async () => {
   const { card, deps } = fixture({ returning: true })
   await Promise.resolve()
   const pending =
@@ -189,7 +189,7 @@ test('F48-AC36: Given a pending create, when another edit is flushed, then compl
 })
 
 test.each([1, 2] as const)(
-  'F48-AC36/42: Given page %i and an overlong memo, when shortened and the writer requires login, then the redirect preserves the page',
+  'F48-AC66/42: Given page %i and an overlong memo, when shortened and the writer requires login, then the redirect preserves the page',
   async (page) => {
     const { card, deps, advance } = fixture({ page })
     const path = page === 1 ? '/talk' : '/talk/2'
@@ -223,7 +223,7 @@ test.each([false, true])(
   },
 )
 
-test('F48-AC33/36: Given pending display and save timers, when cleaned up, then no timer fires and the viewer is unmarked and disconnected', () => {
+test('F48-AC33/66: Given pending display and save timers, when cleaned up, then no timer fires and the viewer is unmarked and disconnected', () => {
   const { card, deps, advance, disconnect } = fixture()
   card.edit('memo', 'red')
   card.cleanup()
@@ -234,7 +234,7 @@ test('F48-AC33/36: Given pending display and save timers, when cleaned up, then 
   expect(disconnect).toHaveBeenCalledOnce()
 })
 
-test('F48-AC36: Given a saved final-page memo, when editing and reopening the card, then its memo and color return without another POST', async () => {
+test('F48-AC66: Given a saved final-page memo, when editing and reopening the card, then its memo and color return without another POST', async () => {
   const { card, deps, page, advance } = fixture()
   const note = {
     id: 'one',
@@ -268,7 +268,7 @@ test('F48-AC36: Given a saved final-page memo, when editing and reopening the ca
   ])
 })
 
-test('F48-AC36: Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
+test('F48-AC66: Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
   const { card, deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'failed' })
   advance(1000)
@@ -281,7 +281,7 @@ test('F48-AC36: Given a pending or failed load, when trying to edit, then the ca
   expect(deps.write).not.toHaveBeenCalled()
 })
 
-test('F48-AC36: Given an ended session, when the card opens by itself and cannot load, then it says so without leaving the page', async () => {
+test('F48-AC66: Given an ended session, when the card opens by itself and cannot load, then it says so without leaving the page', async () => {
   const { deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'login' })
   advance(1000)
