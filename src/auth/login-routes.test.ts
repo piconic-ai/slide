@@ -144,7 +144,7 @@ test('F28-AC3: Given a person who has a handle, When they enter the right code, 
     'Secure',
     'HttpOnly',
     'SameSite=Lax',
-    'Max-Age=86400',
+    'Max-Age=2592000',
   ])
     expect(
       entered.headers

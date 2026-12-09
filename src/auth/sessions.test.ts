@@ -22,6 +22,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { sweepSignups } from './signup-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -29,6 +30,8 @@ const orm = drizzle(db)
 const env = testEnv(platform.env)
 
 const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+const LIFETIME = /Max-Age=2592000/
 
 beforeAll(() => applyMigrations(db))
 beforeEach(() => resetTables(db), 30_000)
@@ -74,25 +77,25 @@ test('F28-AC102: Given a person signed in on a PC, When they also sign in on a p
   expect(await orm.$count(authSession)).toBe(2)
 })
 
-test('F28-AC103: Given a person who keeps using the service every 23 hours, When three days pass since signing in, Then they are still signed in and the cookie is renewed', async () => {
+test('F28-AC127: Given a person who keeps using the service every 29 days, When 87 days pass since signing in, Then they are still signed in and the cookie is renewed', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
   for (let step = 1; step <= 3; step++) {
-    clockAt(start + step * 23 * HOUR)
+    clockAt(start + step * 29 * DAY)
     const response = await visit('/auth/owner', cookie)
-    expect(response.status, `after ${step * 23} hours`).toBe(200)
-    expect(ownerCookieOf(response)).toMatch(/Max-Age=86400/)
+    expect(response.status, `after ${step * 29} days`).toBe(200)
+    expect(ownerCookieOf(response)).toMatch(LIFETIME)
   }
 })
 
 test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
-  'F28-AC103: Given a session last renewed 23 hours ago, When %s is opened, Then the renewed cookie comes back with it',
+  'F28-AC127: Given a session last renewed 29 days ago, When %s is opened, Then the renewed cookie comes back with it',
   async (path) => {
     const start = Date.now()
     clockAt(start)
     const cookie = await signIn(env, 'owner')
-    clockAt(start + 23 * HOUR)
+    clockAt(start + 29 * DAY)
     const response = await visit(path, cookie)
     // A person with no picture gets 404 (their initial); that answer counts too.
     await response.arrayBuffer()
@@ -100,7 +103,7 @@ test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
       .getSetCookie()
       .filter((value) => value.startsWith('__Host-slide_owner='))
     expect(renewed).toHaveLength(1)
-    expect(renewed[0]).toMatch(/Max-Age=86400/)
+    expect(renewed[0]).toMatch(LIFETIME)
     const cacheControl = response.headers.get('cache-control') ?? ''
     expect(cacheControl).toContain('private, no-store')
     if (response.headers.get('content-type')?.startsWith('text/html'))
@@ -108,7 +111,7 @@ test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
   },
 )
 
-test('F28-AC103: Given an uploaded picture kept for a year under its version, When it is fetched with a session due for renewal, Then the renewed cookie comes with no shared caching', async () => {
+test('F28-AC127: Given an uploaded picture kept for a year under its version, When it is fetched with a session due for renewal, Then the renewed cookie comes with no shared caching', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner', { name: 'Owner' })
@@ -140,7 +143,7 @@ test('F28-AC103: Given an uploaded picture kept for a year under its version, Wh
   const response = await visit(avatarUrl, cookie)
   await response.arrayBuffer()
   expect(response.status).toBe(200)
-  expect(ownerCookieOf(response)).toMatch(/Max-Age=86400/)
+  expect(ownerCookieOf(response)).toMatch(LIFETIME)
   expect(response.headers.get('cache-control')).toBe('private, no-store')
 })
 
@@ -170,7 +173,7 @@ test('Given a session that another device ends while this request renews it, Whe
   expect(response.status).toBe(401)
 })
 
-test('F28-AC104: Given a session renewed less than an hour ago, When it is used again, Then it is not renewed again', async () => {
+test('F28-AC128: Given a session renewed less than an hour ago, When it is used again, Then it is not renewed again', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
@@ -181,10 +184,10 @@ test('F28-AC104: Given a session renewed less than an hour ago, When it is used 
 })
 
 test.each([
-  [24 * HOUR + 1000, false],
-  [24 * HOUR - 1000, true],
+  [30 * DAY + 1000, false],
+  [30 * DAY - 1000, true],
 ])(
-  'F28-AC104: Given a session left unused, When %i ms pass since it was last extended, Then signed in is %s',
+  'F28-AC128: Given a session left unused, When %i ms pass since it was last extended, Then signed in is %s',
   async (idle, expected) => {
     const start = Date.now()
     clockAt(start)
@@ -193,6 +196,18 @@ test.each([
     expect(await signedIn(cookie)).toBe(expected)
   },
 )
+
+test('F28-AC72, F28-AC127: Given a newcomer who signed in 25 hours ago and opened the welcome page 2 hours ago, When the hourly sweep runs, Then their sign-in is kept', async () => {
+  const start = Date.now()
+  clockAt(start)
+  const cookie = await signIn(env, 'newbie', { welcomed: false })
+  clockAt(start + 23 * HOUR)
+  await (await visit('/welcome', cookie)).arrayBuffer()
+  const later = start + 25 * HOUR
+  clockAt(later)
+  expect((await sweepSignups(db, Math.floor(later / 1000))).users).toBe(0)
+  expect(await orm.$count(authSession)).toBe(1)
+})
 
 test('F28-AC105: Given a person signed in on two devices, When they sign out on one, Then only that device is signed out', async () => {
   const pc = await signIn(env, 'owner')
@@ -240,7 +255,7 @@ const lastOwnerCookie = (response: Response) =>
     .filter((value) => value.startsWith('__Host-slide_owner='))
     .at(-1)
 
-test('F28-AC77, F28-AC103: Given a session due for renewal, When the person deletes their account, Then the response ends the cookie instead of renewing it', async () => {
+test('F28-AC77, F28-AC127: Given a session due for renewal, When the person deletes their account, Then the response ends the cookie instead of renewing it', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'owner')
@@ -263,7 +278,7 @@ test('F28-AC77, F28-AC103: Given a session due for renewal, When the person dele
   )
 })
 
-test('F28-AC56, F28-AC103: Given a newcomer whose session is due for renewal, When they leave before signing up, Then the response ends the cookie instead of renewing it', async () => {
+test('F28-AC56, F28-AC127: Given a newcomer whose session is due for renewal, When they leave before signing up, Then the response ends the cookie instead of renewing it', async () => {
   const start = Date.now()
   clockAt(start)
   const cookie = await signIn(env, 'newbie', { welcomed: false })

@@ -3,7 +3,7 @@ import { OWNER_COOKIE, renewedSessionCookies } from './owner-session'
 
 /**
  * Puts a renewed session's cookie on the response, whichever way the route
- * built it (F28-AC103). Routes that return a Response of their own drop
+ * built it (F28-AC127). Routes that return a Response of their own drop
  * headers set through the context, so this adds them after the route ran.
  */
 export const carrySessionRenewal: MiddlewareHandler = async (c, next) => {
