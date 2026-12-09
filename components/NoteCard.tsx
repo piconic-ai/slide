@@ -107,13 +107,14 @@ export function NoteCard(props: NoteCardProps) {
     trigger()?.focus()
   }
   function holdFocus(event: Event) {
+    if (!event.isTrusted) return
     if (!anchor?.contains(event.target as Node)) {
       event.preventDefault()
       event.stopPropagation()
     }
   }
   function outside(event: Event) {
-    if (anchor?.contains(event.target as Node)) return
+    if (!event.isTrusted || anchor?.contains(event.target as Node)) return
     event.preventDefault()
     event.stopPropagation()
     close()

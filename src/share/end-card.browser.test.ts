@@ -250,6 +250,28 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
   })
 })
 
+test.each(['mouse', 'Space', 'Enter'])(
+  'F48-AC42/67: Given a visitor on the last page, when they press a menu color with %s then the menu closes and the card login prompt opens',
+  async (input) => {
+    await withViewer(false, async (page) => {
+      await report(page, 3, 3)
+      const actions = dialog(page).locator('.note-actions-trigger')
+      await actions.click()
+      const swatch = dialog(page).getByRole('menu').locator('input[value=red]')
+      if (input === 'mouse') await swatch.click()
+      else await swatch.press(input)
+
+      const link = page.locator('dialog[open][data-login-prompt-for=card] a')
+      await link.waitFor()
+      const href = await link.getAttribute('href')
+      expect(new URL(href!, TEST_ORIGIN).searchParams.get('to')).toBe(
+        '/@owner/talk/3?sticky=card',
+      )
+      expect(await actions.getAttribute('aria-expanded')).toBe('false')
+    })
+  },
+)
+
 test('F48-AC42: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
   await withViewer(false, async (page) => {
     await report(page, 3, 3)
