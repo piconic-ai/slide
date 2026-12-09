@@ -204,6 +204,11 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           {t.title(page())}
         </span>
         <NoteCard
+          onMenuLift={(px: number) =>
+            root
+              ?.querySelector('dialog')
+              ?.style.setProperty('--note-lift', px + 'px')
+          }
           name="color"
           color={selectedColor()}
           disabled={!ready()}

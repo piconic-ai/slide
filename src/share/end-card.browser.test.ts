@@ -558,3 +558,48 @@ test('F48-AC43: Given the sticky card opened within a second of the last page, w
       .toBe('first')
   })
 })
+
+test.each([
+  [390, 844],
+  [320, 568],
+])(
+  'F48-AC67: at %ix%i both viewer menus fit and Escape restores the card',
+  async (width, height) => {
+    await withViewer(true, async (page) => {
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      async function checkMenu(root: Locator) {
+        await root.locator('textarea:not([disabled])').fill('menu ' + width)
+        await root.locator('[role=status]', { hasText: /\S/ }).waitFor()
+        const card = root.locator('.note-card')
+        const resting = (await card.boundingBox())!
+        const trigger = root.locator('.note-actions-trigger')
+        const button = (await trigger.boundingBox())!
+        await trigger.click()
+        const menu = root.getByRole('menu')
+        await menu.waitFor()
+        const box = (await menu.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.y).toBeGreaterThanOrEqual(0)
+        expect(box.y + box.height).toBeLessThanOrEqual(height)
+        const top = (await card.boundingBox())!.y
+        expect(top).toBeGreaterThanOrEqual(0)
+        expect(resting.y - top).toBeCloseTo(
+          Math.max(0, button.y + button.height + box.height + 8 - height),
+          0,
+        )
+        await page.keyboard.press('Escape')
+        await menu.waitFor({ state: 'hidden' })
+        expect((await card.boundingBox())!.y).toBe(resting.y)
+      }
+      await report(page, 1, 2)
+      await page.locator('.sticky-trigger').click()
+      const note = page.locator('dialog.sticky-dialog')
+      await checkMenu(note)
+      await note.locator('.sticky-close').click()
+      await report(page, 2, 2)
+      await checkMenu(dialog(page))
+    })
+  },
+)

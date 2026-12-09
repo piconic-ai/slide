@@ -1,7 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup } from '@barefootjs/client'
-import { nextMenuIndex } from '../src/sticky-notes/note-menu'
+import { menuLift, nextMenuIndex } from '../src/sticky-notes/note-menu'
 import type { stickyText } from '../src/sticky-notes/viewer-text'
 import {
   STICKY_COLORS,
@@ -44,6 +44,7 @@ export interface NoteCardProps {
   onColor(event: Event, color: StickyColor): void
   onColorPress?(event: Event): void
   onColorKeyDown?(event: KeyboardEvent): void
+  onMenuLift?(px: number): void
   onClose(): void
 }
 
@@ -67,7 +68,36 @@ export function NoteCard(props: NoteCardProps) {
       ) ?? [],
     )
   }
+  let observer: ResizeObserver | undefined
+  function updateLift() {
+    const menu = anchor?.querySelector<HTMLElement>('.note-menu')
+    const card = anchor?.closest('.note-card')
+    const button = trigger()
+    if (!open() || !props.onMenuLift || !card || !button || !menu) return
+    if (!menu.getClientRects().length) return closeWithoutFocus()
+
+    // Measure the resting position again after a resize or a layout breakpoint.
+    props.onMenuLift(0)
+    const viewport = window.visualViewport
+    const top = viewport?.offsetTop ?? 0
+    const bottom = top + (viewport?.height ?? innerHeight)
+    const frame = card.closest('.end-card')?.getBoundingClientRect()
+    props.onMenuLift(
+      menuLift({
+        buttonBottom: button.getBoundingClientRect().bottom,
+        menuHeight: menu.getBoundingClientRect().height,
+        viewportHeight: Math.min(bottom, frame?.bottom ?? bottom),
+        cardTop:
+          card.getBoundingClientRect().top - Math.max(top, frame?.top ?? top),
+        gap: 8,
+      }),
+    )
+  }
   function closeWithoutFocus() {
+    observer?.disconnect()
+    window.removeEventListener('resize', updateLift)
+    window.visualViewport?.removeEventListener('resize', updateLift)
+    props.onMenuLift?.(0)
     setOpen(false)
     document.removeEventListener('click', outside, true)
     document.removeEventListener('pointerdown', holdFocus, true)
@@ -93,7 +123,18 @@ export function NoteCard(props: NoteCardProps) {
     setOpen(true)
     document.addEventListener('pointerdown', holdFocus, true)
     document.addEventListener('click', outside, true)
-    queueMicrotask(() => items()[0]?.focus())
+    queueMicrotask(() => {
+      if (!open()) return
+      if (props.onMenuLift) {
+        updateLift()
+        if (!open()) return
+        observer = new ResizeObserver(updateLift)
+        observer.observe(anchor!.querySelector('.note-menu')!)
+        window.addEventListener('resize', updateLift)
+        window.visualViewport?.addEventListener('resize', updateLift)
+      }
+      items()[0]?.focus({ preventScroll: true })
+    })
   }
   function key(event: KeyboardEvent) {
     if (!open()) return

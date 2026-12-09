@@ -12,3 +12,19 @@ export function nextMenuIndex(key: string, index: number, count: number) {
       return null
   }
 }
+
+/** Reserve the missing space below the trigger, up to the space above the card. */
+export function menuLift(bounds: {
+  buttonBottom: number
+  menuHeight: number
+  viewportHeight: number
+  cardTop: number
+  gap: number
+}): number {
+  const { buttonBottom, menuHeight, viewportHeight, cardTop, gap } = bounds
+  if (menuHeight <= 0 || viewportHeight <= 0) return 0
+  return Math.max(
+    0,
+    Math.min(cardTop, buttonBottom + menuHeight + gap - viewportHeight),
+  )
+}

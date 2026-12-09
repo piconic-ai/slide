@@ -136,6 +136,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <NoteCard
+        onMenuLift={(px: number) =>
+          root?.style.setProperty('--note-lift', px + 'px')
+        }
         className="end-note"
         name="end-color"
         color={color()}
