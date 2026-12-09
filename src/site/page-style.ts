@@ -696,6 +696,8 @@ export const pageStyle = html`<style>
     margin: 0 0 12px;
     font-size: 20px;
     line-height: 1.4;
+    /* A long Japanese title breaks into even lines, not mid-phrase. */
+    text-wrap: balance;
   }
   .login-prompt-panel p,
   .link-check-panel p {
