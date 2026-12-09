@@ -304,17 +304,15 @@ test('F42-AC19: Given slides the new author put up and then deleted, When they s
   expect((await browserNew()).status).toBe(429)
 })
 
-test('F42-AC33: Given first uploads that failed, When a new author starts again 30 times and then a 31st time, Then the 31st is made, and no slide is left over', async () => {
-  for (let round = 0; round < LIMIT; round++) {
+test('F42-AC33: Given first uploads that failed, When a new author starts again 30 times and then a 31st time, Then the 31st is made, and no slide is left over', async ({
+  signal,
+}) => {
+  for (let round = 0; round < LIMIT + 1; round++) {
+    // A test that ran out of time must not go on writing into the next one.
+    signal.throwIfAborted()
     expect((await browserNew()).status).toBe(201)
+    signal.throwIfAborted()
     // The content was refused: the upload failed and nothing was put up.
-    await db.update(deployments).set({
-      state: 'failed',
-      failure_reason: 'content_refused',
-    })
-  }
-  for (let i = 0; i < LIMIT + 1; i++) {
-    expect((await browserNew()).status).toBe(201)
     await db.update(deployments).set({
       state: 'failed',
       failure_reason: 'content_refused',
@@ -323,9 +321,13 @@ test('F42-AC33: Given first uploads that failed, When a new author starts again 
   expect(await db.$count(decks, isNull(decks.deleted_at))).toBe(1)
 })
 
-test('F42-AC33: Given first uploads that expired because the browser was closed, When a new author starts again, Then the expired ones do not count', async () => {
+test('F42-AC33: Given first uploads that expired because the browser was closed, When a new author starts again, Then the expired ones do not count', async ({
+  signal,
+}) => {
   for (let round = 0; round < LIMIT; round++) {
+    signal.throwIfAborted()
     expect((await browserNew()).status).toBe(201)
+    signal.throwIfAborted()
     await db.update(deployments).set({ state: 'expired' })
   }
   await browserNewMany(LIMIT)
