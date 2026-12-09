@@ -453,6 +453,7 @@ test.each([1280, 390])(
         el.style.removeProperty('--primary-foreground')
       })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
+      const endAt = (await page.locator('.end-card .note-card').boundingBox())!
       // F48-AC64: no ruled lines; the card is as wide as the list's note (880px
       // at most) and its memo uses the card's width (less padding and border),
       // not the page textarea's 28em cap, so its scrollbar is at the right edge.
@@ -486,6 +487,20 @@ test.each([1280, 390])(
         '.sticky-close',
       )
       expect(fromNote).toEqual(fromEnd)
+      // On a narrow screen both cards also sit at the same place on screen,
+      // near the bottom where a thumb reaches the memo.
+      if (width < 761) {
+        const noteAt = (await page
+          .locator('dialog.sticky-dialog .note-card')
+          .boundingBox())!
+        const round = (b: {
+          x: number
+          y: number
+          width: number
+          height: number
+        }) => [b.x, b.y, b.width, b.height].map(Math.round)
+        expect(round(noteAt)).toEqual(round(endAt))
+      }
     })
   },
 )

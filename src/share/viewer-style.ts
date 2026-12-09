@@ -1025,6 +1025,13 @@ export const viewerStyle = html`<style>
      (about 330px with the end card's padding, against 100dvh - 254px, which
      leaves about 17px at 601px), so the card takes the whole screen. */
   @media (max-width: 760px), (max-height: 600px) {
+    /* Like the end card, the note sits near the bottom of the screen, where a
+       thumb reaches the memo: the dialog keeps the end card's bottom padding,
+       so both cards land at the same place. */
+    .sticky-dialog:not([data-placed]) {
+      margin-top: auto;
+      margin-bottom: max(28px, env(safe-area-inset-bottom));
+    }
     .end-card {
       position: fixed;
       z-index: 50;
