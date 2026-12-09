@@ -1,0 +1,62 @@
+import { MAX_PAGE } from './path'
+
+export type PageNavState =
+  | { kind: 'hidden' }
+  | { kind: 'page'; page: number }
+  | { kind: 'seek'; page: number; total: number }
+
+export function pageNavState(
+  page: number | null,
+  total: string | undefined,
+): PageNavState {
+  if (page === null || !Number.isInteger(page) || page < 1)
+    return { kind: 'hidden' }
+  const count = Number(total)
+  if (total && /^\d+$/.test(total) && count >= page && count <= MAX_PAGE)
+    return { kind: 'seek', page, total: count }
+  return { kind: 'page', page }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+export function seekFraction(state: PageNavState): number {
+  if (state.kind !== 'seek' || state.total === 1) return 0
+  return clamp((state.page - 1) / (state.total - 1), 0, 1)
+}
+
+export function pageAtFraction(fraction: number, total: number): number {
+  if (Number.isNaN(fraction)) return 1
+  return Math.round(clamp(fraction, 0, 1) * (total - 1)) + 1
+}
+
+export function seekKeyTarget(
+  key: string,
+  page: number,
+  total: number,
+): number | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return clamp(page - 1, 1, total)
+    case 'ArrowRight':
+      return clamp(page + 1, 1, total)
+    case 'Home':
+      return 1
+    case 'End':
+      return total
+    default:
+      return null
+  }
+}
+
+export function pageNavLabel(state: PageNavState, compact: boolean): string {
+  switch (state.kind) {
+    case 'hidden':
+      return ''
+    case 'page':
+      return String(state.page)
+    case 'seek':
+      return state.page + (compact ? '/' : ' / ') + state.total
+  }
+}
