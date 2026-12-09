@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto'
+import { handwritten, serve, store } from './test-page-nav-browser'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { drizzle } from 'drizzle-orm/d1'
 import {
   chromium,
   firefox,
@@ -9,12 +8,9 @@ import {
   type Browser,
   type Locator,
   type Page,
-  type Route,
 } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
-import server from '../app/routes'
-import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -35,42 +31,6 @@ const env = {
 } as unknown as Env
 let browser: Browser
 
-const sections = Array.from(
-  { length: 24 },
-  (_, i) => `<section ${i ? 'hidden' : ''}>Page ${i + 1}</section>`,
-).join('')
-const handwritten = `<!doctype html><html><body>${sections}<script>
-const current = () => Number(location.hash.slice(1)) || 1
-const show = () => document.querySelectorAll('section').forEach((section,i) => section.hidden = current() !== i+1)
-addEventListener('hashchange', show)
-addEventListener('keydown', event => {
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-    location.hash = Math.max(1, Math.min(24, current() + (event.key === 'ArrowLeft' ? -1 : 1)))
-})
-show()
-</script></body></html>`
-
-async function store(id: string, path: string, bytes: Buffer) {
-  const key = id + '/' + path
-  const digest = createHash('sha256').update(bytes).digest('hex')
-  await platform.env.UPLOADS.put(key, bytes)
-  await drizzle(db)
-    .insert(uploadFiles)
-    .values({
-      deployment_id: id,
-      id: path,
-      path,
-      size: bytes.length,
-      sha256: digest,
-      media_type: path.endsWith('.css')
-        ? 'text/css'
-        : path.endsWith('.js')
-          ? 'text/javascript'
-          : 'text/html; charset=utf-8',
-      object_key: key,
-    })
-}
-
 beforeAll(async () => {
   await applyMigrations(db)
   await signIn(env)
@@ -81,6 +41,7 @@ beforeAll(async () => {
     silent: '<h1>No page report</h1>',
   })) {
     await store(
+      platform.env,
       await seedPublic(db, slug, 1, slug),
       'index.html',
       Buffer.from(html),
@@ -91,7 +52,7 @@ beforeAll(async () => {
     const dir = join('scripts/fixtures/tools', slug, 'dist')
     for (const path of await readdir(dir, { recursive: true })) {
       if (/\.(html|js|css)$/.test(path))
-        await store(id, path, await readFile(join(dir, path)))
+        await store(platform.env, id, path, await readFile(join(dir, path)))
     }
   }
   const engine = { chromium, firefox, webkit }[
@@ -105,32 +66,6 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-async function serve(route: Route) {
-  const request = route.request()
-  const url = new URL(request.url())
-  if (url.origin !== TEST_ORIGIN && !url.hostname.endsWith('.content.example'))
-    return route.abort()
-  const headers = await request.allHeaders()
-  if (url.origin === TEST_ORIGIN && request.resourceType() === 'script')
-    delete headers.origin
-  if (request.isNavigationRequest() && request.frame().parentFrame())
-    headers['sec-fetch-dest'] ??= 'iframe'
-  const response = await server.fetch(
-    new Request(url, {
-      headers,
-      method: request.method(),
-      body: request.postData(),
-      redirect: 'manual',
-    }),
-    env,
-  )
-  await route.fulfill({
-    status: response.status,
-    headers: Object.fromEntries(response.headers),
-    body: Buffer.from(await response.arrayBuffer()),
-  })
-}
-
 async function withViewer(
   path: string,
   lang: 'ja' | 'en',
@@ -141,7 +76,7 @@ async function withViewer(
     viewport: { width: 1280, height: 800 },
   })
   try {
-    await page.route('**/*', serve)
+    await page.route('**/*', (route) => serve(route, env))
     await page.goto(TEST_ORIGIN + '/@owner/' + path + '?lang=' + lang)
     await use(page)
   } finally {
