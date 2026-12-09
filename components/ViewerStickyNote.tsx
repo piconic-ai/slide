@@ -9,7 +9,6 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   addressPage,
-  pageOfTotal,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
@@ -41,7 +40,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [selectedColor, setSelectedColor] =
     createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
   const [page, setPage] = createSignal<number | null>(null)
-  const [total, setTotal] = createSignal<string | undefined>(undefined)
   const [message, setMessage] = createSignal('')
   const [saved, setSaved] = createSignal(false)
   const [length, setLength] = createSignal(0)
@@ -51,7 +49,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const memo = () => dialog().querySelector('textarea')!
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   function refresh() {
-    setTotal(viewer()?.dataset.slideTotal)
     if (!dialog().open && !props.externalKey)
       setPage(
         reportedPage(viewer()?.dataset.currentSlide) ??
@@ -66,8 +63,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     isOpen: () => dialog().open,
     wide,
     stage: () => viewer()?.querySelector('.stage')?.getBoundingClientRect(),
-    label: () =>
-      dialog().querySelector('.sticky-page')!.getBoundingClientRect(),
     card: () => dialog().getBoundingClientRect(),
     view: () => ({ width: innerWidth, height: innerHeight }),
     put: (at) => putPlacement(dialog(), at),
@@ -202,13 +197,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           }
           onClose={() => dialog().close()}
         />
-        <span
-          className="sticky-page"
-          aria-hidden="true"
-          hidden={!pageOfTotal(page(), total())}
-        >
-          {pageOfTotal(page(), total())}
-        </span>
       </dialog>
     </div>
   )

@@ -358,12 +358,12 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed,
 })
 
 test.each([
-  [true, true, true, { left: 370, top: 202, right: 236, bottom: 196 }],
+  [true, true, true, { left: 370, top: 202 }],
   [false, true, true, null],
   [true, false, true, null],
   [true, true, false, null],
 ])(
-  'F48-AC43: Given open %s, wide %s and a slide %s, when placed, then the card goes to %j',
+  'F48-AC43, F03-AC216: Given open %s, wide %s and a slide %s, when placed, then the card goes to %j',
   (open, wide, hasStage, at) => {
     const put = vi.fn()
     createNotePlacement({
@@ -371,7 +371,6 @@ test.each([
       wide: () => wide,
       stage: () =>
         hasStage ? { left: 100, top: 80, width: 960, height: 540 } : undefined,
-      label: () => ({ width: 20, height: 16 }),
       card: () => ({ left: 0, top: 0, width: 420, height: 296 }),
       view: () => ({ width: 1280, height: 800 }),
       put,
@@ -413,20 +412,18 @@ test('F48-AC43: Given a closing press, when a later click arrives without a pres
   expect(close).toHaveBeenCalledOnce()
 })
 
-test('F48-AC43: Given a placement, when it is written and then cleared, then the dialog gets the four sides and loses the mark', () => {
+test('F48-AC43, F03-AC216: Given a placement, when it is written and then cleared, then the dialog gets the centered position and loses the mark', () => {
   const style = { setProperty: vi.fn() }
   const box = { toggleAttribute: vi.fn(), style }
-  putPlacement(box, { left: 1, top: 2, right: 3, bottom: 4 })
+  putPlacement(box, { left: 1, top: 2 })
   expect(box.toggleAttribute).toHaveBeenLastCalledWith('data-placed', true)
   expect(style.setProperty.mock.calls).toEqual([
     ['--sticky-left', '1px'],
-    ['--sticky-right', '3px'],
-    ['--sticky-bottom', '4px'],
     ['--sticky-top', '2px'],
   ])
   putPlacement(box, null)
   expect(box.toggleAttribute).toHaveBeenLastCalledWith('data-placed', false)
-  expect(style.setProperty).toHaveBeenCalledTimes(4)
+  expect(style.setProperty).toHaveBeenCalledTimes(2)
 })
 
 test.each([

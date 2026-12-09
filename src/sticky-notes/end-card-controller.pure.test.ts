@@ -61,7 +61,6 @@ function fixture(
     },
     setColor: vi.fn(),
     setUrl: vi.fn(),
-    setPageLabel: vi.fn(),
     setSlide: vi.fn(),
     setSaved: vi.fn(),
     setError: vi.fn(),
@@ -293,10 +292,10 @@ test('F48-AC36: Given an ended session, when the card opens by itself and cannot
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
 })
 
-test('F48-AC43: Given the final page, when the card opens, then it displays the page and total', () => {
+test('F03-AC216: Given the final page, when the card opens, then its memo still belongs to that page', () => {
   const { deps, advance } = fixture()
   advance(1000)
-  expect(deps.setPageLabel).toHaveBeenCalledWith('2/2')
+  expect(deps.load).toHaveBeenCalledWith('/notes', 2)
 })
 
 test('F48-AC43: Given the sticky dialog opened during the wait, when the second passes then the card waits, and once the dialog closes it opens a second later', () => {
