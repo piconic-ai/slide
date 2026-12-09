@@ -28,6 +28,8 @@ export function createListNoteController<Timer>(
     setError(text: string): void
     focusMemo(): void
     focusTrigger(): void
+    /** Whether the node is inside this note, its memo, colours and all. */
+    contains(target: EventTarget | null): boolean
   },
 ) {
   const t = stickyText[lang]
@@ -65,10 +67,17 @@ export function createListNoteController<Timer>(
     edited = true
     session.edit({ note: view.memo(), color: view.color() })
   }
-  function close() {
+  function leave() {
     void session.flush()
     view.setOpen(false)
+  }
+  function close() {
+    leave()
     view.focusTrigger()
+  }
+  /** Something outside the note was used: stop editing, keep the focus there. */
+  function outside(target: EventTarget | null) {
+    if (view.open() && !view.contains(target)) leave()
   }
   return {
     show() {
@@ -98,11 +107,16 @@ export function createListNoteController<Timer>(
       const visibility = () => {
         if (doc.visibilityState === 'hidden') void session.flush()
       }
+      const press = (event: Event) => outside(event.target)
       page.addEventListener('pagehide', session.flush)
       doc.addEventListener('visibilitychange', visibility)
+      doc.addEventListener('pointerdown', press)
+      doc.addEventListener('focusin', press)
       return () => {
         page.removeEventListener('pagehide', session.flush)
         doc.removeEventListener('visibilitychange', visibility)
+        doc.removeEventListener('pointerdown', press)
+        doc.removeEventListener('focusin', press)
       }
     },
   }
@@ -157,6 +171,7 @@ export function bindListNote(
       env.queueMicrotask(() =>
         root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
       ),
+    contains: (target) => !!target && !!root?.contains(target as Node),
   })
   return {
     ...controller,

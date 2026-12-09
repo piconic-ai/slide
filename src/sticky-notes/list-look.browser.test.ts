@@ -70,6 +70,16 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     ).toBe('20px')
     expect((await image.boundingBox())?.width).toBe(208)
     const green = await fold()
+    const day = entry.locator('time')
+    const dayBox = async () => {
+      const box = (await entry.boundingBox())!
+      const at = (await day.boundingBox())!
+      return {
+        top: at.y - box.y,
+        right: box.x + box.width - at.x - at.width,
+      }
+    }
+    const viewingDay = await dayBox()
     await expect
       .poll(async () => {
         if (!(await textarea.isVisible())) await memo.press('Enter')
@@ -99,25 +109,20 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         ),
       )
     expect(await fold()).not.toBe(green)
-    const close = entry.locator('.note-close')
-    const box = (await entry.boundingBox())!
-    const button = (await close.boundingBox())!
-    expect(button.width).toBe(32)
-    expect(button.height).toBe(32)
-    for (const inset of [
-      button.y - box.y,
-      box.x + box.width - button.x - button.width,
-    ]) {
-      expect(inset).toBeGreaterThanOrEqual(6)
-      expect(inset).toBeLessThanOrEqual(16)
-    }
-    for (const size of await close.evaluate((el) => {
-      const hit = getComputedStyle(el, '::before')
-      return [parseFloat(hit.width), parseFloat(hit.height)]
-    }))
-      expect(size).toBeGreaterThanOrEqual(44)
-    await close.click()
+    expect(await entry.locator('.note-close').count()).toBe(0)
+    // The day stays at the top right, where a close button would have been.
+    const editingDay = await dayBox()
+    expect(editingDay).toEqual(viewingDay)
+    expect(editingDay.top).toBeGreaterThanOrEqual(14)
+    expect(editingDay.top).toBeLessThanOrEqual(24)
+    expect(editingDay.right).toBeGreaterThanOrEqual(14)
+    expect(editingDay.right).toBeLessThanOrEqual(24)
+    expect((await textarea.boundingBox())!.height).toBeGreaterThanOrEqual(100)
+    expect((await entry.boundingBox())!.width).toBeGreaterThan(800)
+    // A press outside the note ends editing; no button is needed.
+    await page.mouse.click(2, 790)
     await expect.poll(() => memo.isVisible()).toBe(true)
+    await expect.poll(() => textarea.isVisible()).toBe(false)
     await page.setViewportSize({ width: 390, height: 800 })
     const contentWidth = await entry.evaluate(
       (el) =>
@@ -130,11 +135,12 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
     expect((await memo.boundingBox())!.y).toBeGreaterThanOrEqual(
       preview.y + preview.height,
     )
-    // Editing on a phone: the close button sits with the text, not on the image.
+    // Editing on a phone: the memo field sits under the image, not over it.
     await memo.click()
     await expect.poll(() => textarea.isVisible()).toBe(true)
-    const phoneClose = (await close.boundingBox())!
-    expect(phoneClose.y).toBeGreaterThanOrEqual(preview.y + preview.height)
+    expect((await textarea.boundingBox())!.y).toBeGreaterThanOrEqual(
+      preview.y + preview.height,
+    )
   } finally {
     await context.close()
   }

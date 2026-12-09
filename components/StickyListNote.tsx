@@ -74,6 +74,7 @@ export function StickyListNote(props: Props) {
           error={error()}
           closeLabel={t.close}
           closeClass=""
+          hideClose
           onMemoInput={controller.memoInput}
           onMemoBlur={controller.flush}
           onColor={controller.selectColor}

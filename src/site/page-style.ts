@@ -1757,7 +1757,7 @@ export const pageStyle = html`<style>
     display: none;
   }
   .notes-list {
-    max-width: 760px;
+    max-width: 880px;
     margin: 40px auto;
     overflow-wrap: anywhere;
   }
@@ -2105,23 +2105,6 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 2px;
   }
-  .list-note .note-close {
-    position: absolute;
-    top: 12px;
-    right: 14px;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    display: grid;
-    place-items: center;
-    color: inherit;
-    background: var(--muted);
-  }
-  .list-note .note-close::before {
-    content: '';
-    position: absolute;
-    inset: -6px;
-  }
   .list-note .note-card {
     aspect-ratio: auto;
     padding: 0;
@@ -2131,11 +2114,9 @@ export const pageStyle = html`<style>
   }
   .list-note .note-card textarea {
     max-width: none;
-    /* Two lines, so the colour row sits close under the memo. */
-    min-height: 3.2em;
-    /* A margin, not padding, so a scrollbar also stays clear of the button. */
-    width: calc(100% - 40px);
-    padding-right: 0;
+    /* Four lines: room to write, wider than the memo it replaces. */
+    min-height: 6.4em;
+    width: 100%;
     background: none;
     font-family: inherit;
   }
@@ -2161,6 +2142,22 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
+  /* The memo, with the day at the top right where a close button would be. */
+  .note-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .note-main > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .note-main > time {
+    flex: none;
+    white-space: nowrap;
+    /* Sits on the first line of the 16px/1.6 memo. */
+    margin-top: 2px;
+  }
   .list-note .note-card textarea,
   .note-memo {
     white-space: pre-wrap;
@@ -2184,13 +2181,6 @@ export const pageStyle = html`<style>
     .note-entry {
       flex-direction: column;
       align-items: stretch;
-    }
-    .note-details {
-      position: relative;
-    }
-    .list-note .note-close {
-      top: 0;
-      right: 0;
     }
     .note-image {
       flex: none;
