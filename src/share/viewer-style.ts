@@ -333,7 +333,7 @@ export const viewerStyle = html`<style>
   .sticky-dialog {
     box-sizing: border-box;
     margin: auto;
-    width: min(420px, calc(100% - 32px));
+    width: min(880px, calc(100% - 32px));
     max-width: none;
     max-height: calc(100dvh - 32px);
     padding: 0;
@@ -935,7 +935,7 @@ export const viewerStyle = html`<style>
     overflow: hidden;
   }
   .end-note {
-    width: min(420px, 55%);
+    width: min(880px, 75%);
     pointer-events: none;
   }
   .end-note > * {
@@ -947,12 +947,8 @@ export const viewerStyle = html`<style>
     border: none;
     padding: 0;
     color: inherit;
-    font: 16px/28px var(--font-sans);
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 27px,
-      var(--border) 27px 28px
-    );
+    font: 16px/1.6 var(--font-sans);
+    background: none;
   }
   .end-actions,
   .end-follow,
@@ -1028,11 +1024,12 @@ export const viewerStyle = html`<style>
       gap: 16px;
       padding: 16px 16px max(28px, env(safe-area-inset-bottom));
     }
-    /* A short but wide window also lands here: keep the same 420px column as
-       the sticky dialog rather than stretch the card across the screen. */
+    /* A short but wide window also lands here: keep the same 880px column as
+       the sticky dialog and the list's note rather than stretch the card across
+       the screen. */
     .end-actions {
       margin-top: auto;
-      width: min(420px, 100%);
+      width: min(880px, 100%);
       align-self: center;
       flex: none;
       flex-direction: row;
@@ -1051,7 +1048,7 @@ export const viewerStyle = html`<style>
       gap: 8px;
     }
     .end-note {
-      width: min(420px, 100%);
+      width: min(880px, 100%);
       align-self: center;
       flex: none;
     }
