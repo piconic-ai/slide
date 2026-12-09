@@ -1,7 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup } from '@barefootjs/client'
-import { menuLift, nextMenuIndex } from '../src/sticky-notes/note-menu'
+import { createNoteMenuController } from '../src/sticky-notes/note-menu-controller'
 import type { stickyText } from '../src/sticky-notes/viewer-text'
 import {
   STICKY_COLORS,
@@ -57,7 +57,7 @@ export function NoteCard(props: NoteCardProps) {
   const [open, setOpen] = createSignal(false)
   const [feedback, setFeedback] = createSignal('')
   let anchor: HTMLElement | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const menuElement = () => anchor?.querySelector<HTMLElement>('.note-menu')
   function trigger() {
     return anchor?.querySelector('button')
   }
@@ -68,117 +68,66 @@ export function NoteCard(props: NoteCardProps) {
       ) ?? [],
     )
   }
-  let observer: ResizeObserver | undefined
-  function updateLift() {
-    const menu = anchor?.querySelector<HTMLElement>('.note-menu')
-    const card = anchor?.closest('.note-card')
-    const button = trigger()
-    if (!open() || !props.onMenuLift || !card || !button || !menu) return
-    if (!menu.getClientRects().length) return closeWithoutFocus()
-
-    // Measure the resting position again after a resize or a layout breakpoint.
-    props.onMenuLift(0)
-    const viewport = window.visualViewport
-    const top = viewport?.offsetTop ?? 0
-    const bottom = top + (viewport?.height ?? innerHeight)
-    const frame = card.closest('.end-card')?.getBoundingClientRect()
-    props.onMenuLift(
-      menuLift({
+  const menu = createNoteMenuController({
+    open,
+    setOpen,
+    setFeedback,
+    trigger,
+    items,
+    contains: (target) => !!anchor?.contains(target as Node),
+    defer: (callback) => queueMicrotask(callback),
+    listen(hold, outside) {
+      document.addEventListener('pointerdown', hold, true)
+      document.addEventListener('click', outside, true)
+      return () => {
+        document.removeEventListener('pointerdown', hold, true)
+        document.removeEventListener('click', outside, true)
+      }
+    },
+    watchResize(update) {
+      const observer = new ResizeObserver(update)
+      const element = menuElement()
+      if (element) observer.observe(element)
+      window.addEventListener('resize', update)
+      window.visualViewport?.addEventListener('resize', update)
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('resize', update)
+        window.visualViewport?.removeEventListener('resize', update)
+      }
+    },
+    get onMenuLift() {
+      return props.onMenuLift
+    },
+    menuVisible: () => !!menuElement()?.getClientRects().length,
+    bounds() {
+      const button = trigger()
+      const element = menuElement()
+      const card = anchor?.closest('.note-card')
+      if (!button || !element || !card) return
+      const viewport = window.visualViewport
+      const top = viewport?.offsetTop ?? 0
+      const bottom = top + (viewport?.height ?? innerHeight)
+      const frame = card.closest('.end-card')?.getBoundingClientRect()
+      return {
         buttonBottom: button.getBoundingClientRect().bottom,
-        menuHeight: menu.getBoundingClientRect().height,
+        menuHeight: element.getBoundingClientRect().height,
         viewportHeight: Math.min(bottom, frame?.bottom ?? bottom),
         cardTop:
           card.getBoundingClientRect().top - Math.max(top, frame?.top ?? top),
         gap: 8,
-      }),
-    )
-  }
-  function closeWithoutFocus() {
-    observer?.disconnect()
-    window.removeEventListener('resize', updateLift)
-    window.visualViewport?.removeEventListener('resize', updateLift)
-    props.onMenuLift?.(0)
-    setOpen(false)
-    document.removeEventListener('click', outside, true)
-    document.removeEventListener('pointerdown', holdFocus, true)
-  }
-  function close() {
-    closeWithoutFocus()
-    trigger()?.focus()
-  }
-  function holdFocus(event: Event) {
-    if (!event.isTrusted) return
-    if (!anchor?.contains(event.target as Node)) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-  }
-  function outside(event: Event) {
-    if (!event.isTrusted || anchor?.contains(event.target as Node)) return
-    event.preventDefault()
-    event.stopPropagation()
-    close()
-  }
-  function toggle() {
-    if (open()) return close()
-    setOpen(true)
-    document.addEventListener('pointerdown', holdFocus, true)
-    document.addEventListener('click', outside, true)
-    queueMicrotask(() => {
-      if (!open()) return
-      if (props.onMenuLift) {
-        updateLift()
-        if (!open()) return
-        observer = new ResizeObserver(updateLift)
-        observer.observe(anchor!.querySelector('.note-menu')!)
-        window.addEventListener('resize', updateLift)
-        window.visualViewport?.addEventListener('resize', updateLift)
       }
-      items()[0]?.focus({ preventScroll: true })
-    })
-  }
-  function key(event: KeyboardEvent) {
-    if (!open()) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-    } else if (!event.defaultPrevented) {
-      const choices = items()
-      const next = nextMenuIndex(
-        event.key,
-        choices.indexOf(event.target as HTMLElement),
-        choices.length,
-      )
-      if (next === null) return
-      event.preventDefault()
-      event.stopPropagation()
-      choices[next]?.focus()
-    }
-  }
-  function choose(event: Event, choice: StickyColor) {
-    props.onColor(event, choice)
-    if (open()) close()
-  }
-  function pressColor(event: Event) {
-    props.onColorPress?.(event)
-    if (open() && event.defaultPrevented) close()
-  }
-  async function copy() {
-    close()
-    try {
-      await navigator.clipboard.writeText(props.copyText())
-      setFeedback(props.menuLabels.copied)
-    } catch {
-      setFeedback(props.menuLabels.copyFailed)
-    }
-    clearTimeout(timer)
-    timer = setTimeout(() => setFeedback(''), 2000)
-  }
-  onCleanup(() => {
-    clearTimeout(timer)
-    if (open()) closeWithoutFocus()
+    },
+    onColor: (event: Event, choice) => props.onColor(event, choice),
+    onColorPress: (event: Event) => props.onColorPress?.(event),
+    copyText: () => props.copyText(),
+    writeClipboard: (text) => navigator.clipboard.writeText(text),
+    labels: () => props.menuLabels,
+    schedule: (callback, delay) => setTimeout(callback, delay),
+    cancel: (timer: ReturnType<typeof setTimeout> | undefined) =>
+      clearTimeout(timer),
   })
+  onCleanup(() => menu.cleanup())
   return (
     <div className={'note-stack ' + (props.className ?? '')}>
       <div className="note-card" data-color={props.color}>
@@ -211,16 +160,8 @@ export function NoteCard(props: NoteCardProps) {
             ref={(element: HTMLElement) => {
               anchor = element
             }}
-            onKeyDown={key}
-            onFocusOut={(event: FocusEvent) => {
-              if (
-                open() &&
-                event.relatedTarget &&
-                !anchor?.contains(event.relatedTarget as Node)
-              ) {
-                closeWithoutFocus()
-              }
-            }}
+            onKeyDown={(event: KeyboardEvent) => menu.key(event)}
+            onFocusOut={(event: FocusEvent) => menu.focusOut(event)}
           >
             <button
               type="button"
@@ -228,7 +169,7 @@ export function NoteCard(props: NoteCardProps) {
               aria-label={props.menuLabels.actions}
               aria-haspopup="menu"
               aria-expanded={open() ? 'true' : 'false'}
-              onClick={toggle}
+              onClick={() => menu.toggle()}
             >
               ⋯
             </button>
@@ -246,7 +187,7 @@ export function NoteCard(props: NoteCardProps) {
                 {STICKY_COLORS.map((choice) => (
                   <label
                     key={choice}
-                    onPointerDown={(event: Event) => pressColor(event)}
+                    onPointerDown={(event: Event) => menu.pressColor(event)}
                   >
                     <input
                       type="radio"
@@ -255,7 +196,9 @@ export function NoteCard(props: NoteCardProps) {
                       value={choice}
                       aria-label={props.colorNames[choice]}
                       checked={props.color === choice}
-                      onClick={(event: MouseEvent) => choose(event, choice)}
+                      onClick={(event: MouseEvent) =>
+                        menu.choose(event, choice)
+                      }
                       onKeyDown={(event: KeyboardEvent) =>
                         props.onColorKeyDown?.(event)
                       }
@@ -266,7 +209,11 @@ export function NoteCard(props: NoteCardProps) {
               {props.hasNote && (
                 <div>
                   <hr />
-                  <button type="button" role="menuitem" onClick={copy}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => menu.copy()}
+                  >
                     {props.menuLabels.copy}
                   </button>
                 </div>
