@@ -4,13 +4,13 @@ test.each([
   ['ja', 'このスライドの付箋', '保存'],
   ['en', 'Notes on these slides', 'Save'],
 ] as const)(
-  'F48-AC6/AC7/AC24 Given the %s viewer, when notes have not arrived, then the localized list is hidden and has no marks or rows',
+  'F48-AC61/AC24 Given the %s external slide, when notes have not arrived, then the localized list is hidden and has no rows',
   (lang, title, save) => {
     const html = String(
       ViewerStickyNotes({
         lang,
-        slide: '/@alice/talk',
-        endpoint: '/api/sticky-notes/alice/talk',
+        slide: '/view/example.org/talk',
+        endpoint: '/api/sticky-notes/external?key=example.org%2Ftalk',
       }),
     )
     expect(html).toMatch(/<div[^>]*class="viewer-sticky-notes"[^>]*hidden/)

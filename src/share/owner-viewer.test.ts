@@ -717,7 +717,7 @@ test('F02-AC69: Given a public deck, When its author opens the viewer, Then no b
   expect(page).not.toContain('編集に戻る')
 })
 
-test('F48-AC1/AC7/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
+test('F48-AC1/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   const preview = await view('/@owner/draft', owner)
@@ -731,7 +731,7 @@ test('F48-AC1/AC7/AC16: Given a private preview and then a public deck, when ope
   const signedIn = await (await view('/@owner/talk/3', reader, readers)).text()
   expect(signedIn).toContain('class="end-card"')
   expect(signedIn).toMatch(/<button[^>]*sticky-trigger/)
-  expect(signedIn).toContain('class="viewer-sticky-notes"')
+  expect(signedIn).not.toContain('class="viewer-sticky-notes"')
   expect(signedIn).toMatch(/<dialog[^>]*sticky-dialog/)
   const signedOut = await (await view('/@owner/talk/3')).text()
   expect(signedOut).toContain('class="end-card"')

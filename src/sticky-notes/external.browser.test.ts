@@ -137,7 +137,6 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       await page.screenshot({
         path: process.env.SHOT.replace('.png', '-viewer.png'),
       })
-    expect(await page.locator('.sticky-marks, .sticky-mark').count()).toBe(0)
     expect(await list.getByText('ページなし · 緑').isVisible()).toBe(true)
     expect(
       await page.getByRole('button', { name: /ページを表示/ }).count(),

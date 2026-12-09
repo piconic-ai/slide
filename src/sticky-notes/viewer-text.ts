@@ -19,12 +19,6 @@ export const stickyText = messages({
     cancel: 'キャンセル',
     loadError: '付箋を読み込めませんでした。',
     changeError: '変更を保存できませんでした。',
-    jump: 'ページを表示',
-    page: (n: number) => n + ' ページ',
-    pageLabel: (n: number | null) =>
-      n === null ? 'ページなし' : n + ' ページ',
-    mark: (page: string, colors: string[]) =>
-      page + 'の付箋 ' + colors.length + ' 枚(' + colors.join('、') + ')',
     label: '付箋',
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
@@ -57,17 +51,6 @@ export const stickyText = messages({
     cancel: 'Cancel',
     loadError: 'Could not load notes.',
     changeError: 'Could not save the change.',
-    jump: 'Show page',
-    page: (n: number) => 'Page ' + n,
-    pageLabel: (n: number | null) => (n === null ? 'No page' : 'Page ' + n),
-    mark: (page: string, colors: string[]) =>
-      page +
-      ', ' +
-      colors.length +
-      (colors.length === 1 ? ' sticky note' : ' sticky notes') +
-      ' (' +
-      colors.join(', ') +
-      ')',
     label: 'Sticky note',
     title: (page: number | null) =>
       page === null

@@ -25,7 +25,6 @@ import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
 import { ViewerEndCard } from '@/components/ViewerEndCard'
-import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
@@ -487,26 +486,6 @@ function relationshipControl(
   )
 }
 
-/** A signed-in reader's marks and list of notes under the slides of a public deck. */
-function stickyNotes(
-  publicDeck: boolean,
-  controls: ViewerPageData['controls'],
-  handle: string,
-  slug: string,
-  slide: string,
-  lang: Lang,
-) {
-  if (!publicDeck || controls === 'signed-out') return ''
-  return (
-    <ViewerStickyNotes
-      __instanceId="ViewerStickyNotes_viewer"
-      lang={lang}
-      slide={slide}
-      endpoint={'/api/sticky-notes/' + handle + '/' + slug}
-    />
-  )
-}
-
 /** The sign-in prompt of the sticky button: only a signed-out reader of public slides. */
 function stickyLoginPrompt(
   publicDeck: boolean,
@@ -609,7 +588,6 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             lang,
             relationshipControl('mute', controls, handle, slide, lang),
           )}
-          {stickyNotes(publicDeck, controls, handle, view.slug, slide, lang)}
         </div>
         <div class="viewer-side" data-viewer-side="">
           {viewerAuthor(

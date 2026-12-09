@@ -1,12 +1,6 @@
 'use client'
 
-import {
-  createMemo,
-  createSignal,
-  onMount,
-  onCleanup,
-} from '@barefootjs/client'
-import { framePageNavigation } from '../src/share/frame-page-navigation-client'
+import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import {
   STICKY_COLORS,
@@ -15,9 +9,7 @@ import {
 } from '../src/sticky-notes/note-rules'
 import {
   editBody,
-  pageMarks,
   readViewerNotes,
-  targetPage,
   type ViewerNote,
 } from '../src/sticky-notes/viewer-list'
 import { stickyLoginHref } from '../src/sticky-notes/viewer-note'
@@ -26,14 +18,12 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 interface ViewerStickyNotesProps {
   lang: Lang
   slide: string
-  pageless?: boolean
   endpoint: string
 }
 
 export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const t = stickyText[props.lang]
   const [notes, setNotes] = createSignal<ViewerNote[]>([])
-  const marks = createMemo(() => pageMarks(notes(), props.lang))
   const [editColor, setEditColor] = createSignal<
     ViewerNote['color'] | undefined
   >(undefined)
@@ -42,7 +32,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   const [busy, setBusy] = createSignal(false)
   const [length, setLength] = createSignal(0)
   let root: HTMLElement | undefined
-  let navigation: ReturnType<typeof framePageNavigation> | undefined
   let version = 0
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   function login() {
@@ -50,7 +39,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
     )
   }
-  async function refresh(quiet = false, savedPage?: number | null) {
+  async function refresh(quiet = false) {
     const request = ++version
     try {
       const response = await fetch(props.endpoint, {
@@ -59,42 +48,21 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
       if (request !== version) return
       if (response.status === 401) return login()
       if (!response.ok) throw Error()
-      const list = readViewerNotes(await response.json(), props.pageless)
+      const list = readViewerNotes(await response.json(), true)
       if (request === version) {
         setNotes(list)
-        if (savedPage != null) {
-          requestAnimationFrame(() => {
-            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-            root
-              ?.querySelector(`[data-mark-page="${savedPage}"]`)
-              ?.animate(
-                [
-                  { transform: 'scale(1)' },
-                  { transform: 'scale(1.08)' },
-                  { transform: 'scale(1)' },
-                ],
-                300,
-              )
-          })
-        }
         if (status() === t.loadError) setStatus('')
       }
     } catch {
       if (request === version && !quiet) setStatus(t.loadError)
     }
   }
-  const onSaved = (event: Event) =>
-    void refresh(
-      true,
-      (event as CustomEvent<{ page: number | null }>).detail?.page,
-    )
+  const onSaved = () => void refresh(true)
   const editingLabel = () => {
     const note = editing()
-    return note ? t.editing(rowName(note)) : ''
+    return note ? t.editing(t.noPage) : ''
   }
   const summary = () => root?.querySelector('summary')?.focus()
-  const rowName = (note: ViewerNote) =>
-    note.page === null ? t.noPage : t.page(note.page)
   function edit(note: ViewerNote) {
     if (busy()) return
     setEditColor(note.color)
@@ -172,18 +140,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
     }
     void change(note, patch.data)
   }
-  // The slides' frame may be hydrated after this component, so it is looked up
-  // when the reader first asks for a page.
-  function frameNavigation() {
-    if (navigation) return navigation
-    const frame = viewer()?.querySelector<HTMLIFrameElement>(
-      'iframe#deck[data-share]',
-    )
-    if (frame) navigation = framePageNavigation(frame)
-    return navigation
-  }
-  const jump = (note: ViewerNote) =>
-    frameNavigation()?.open(targetPage(note), true)
   onMount(() => {
     viewer()?.addEventListener('sticky-note-saved', onSaved)
     void refresh()
@@ -191,7 +147,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
   onCleanup(() => {
     ++version
     viewer()?.removeEventListener('sticky-note-saved', onSaved)
-    navigation?.dispose()
   })
   return (
     <div
@@ -201,36 +156,6 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
         root = el
       }}
     >
-      {!props.pageless && (
-        <div className="sticky-marks" hidden={marks().length === 0}>
-          <h2>{t.label}</h2>
-          {marks().map((mark) => (
-            <span
-              className="sticky-mark"
-              key={mark.page}
-              data-mark-page={mark.page}
-            >
-              <span aria-hidden="true">{mark.page}</span>
-              {mark.dots.map((note) => (
-                <span
-                  key={note.id}
-                  className="sticky-dot"
-                  data-color={note.color}
-                  aria-hidden="true"
-                />
-              ))}
-              {mark.count > 3 && (
-                <span aria-hidden="true">+{mark.count - 3}</span>
-              )}
-              <button
-                type="button"
-                aria-label={mark.label}
-                onClick={() => jump(mark.dots[0])}
-              />
-            </span>
-          ))}
-        </div>
-      )}
       <details hidden={notes().length === 0}>
         <summary className="button-secondary">{t.list(notes().length)}</summary>
         <ul>
@@ -238,7 +163,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
             <li key={note.id} data-color={note.color}>
               <div className="sticky-content">
                 <span>
-                  {rowName(note)} · {t.colors[note.color]}
+                  {t.noPage} · {t.colors[note.color]}
                 </span>
                 <time datetime={new Date(note.createdAt * 1000).toISOString()}>
                   {new Date(note.createdAt * 1000).toLocaleDateString(
@@ -248,18 +173,10 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
                 <p>{note.note}</p>
               </div>
               <div className="sticky-actions">
-                {!props.pageless && (
-                  <button
-                    type="button"
-                    className="sticky-row-jump"
-                    aria-label={t.jump + ' (' + rowName(note) + ')'}
-                    onClick={() => jump(note)}
-                  />
-                )}
                 <button
                   type="button"
                   className="button-secondary"
-                  aria-label={t.edit + ' (' + rowName(note) + ')'}
+                  aria-label={t.edit + ' (' + t.noPage + ')'}
                   onClick={() => edit(note)}
                 >
                   {t.edit}
@@ -267,7 +184,7 @@ export function ViewerStickyNotes(props: ViewerStickyNotesProps) {
                 <button
                   type="button"
                   className="button-danger"
-                  aria-label={t.remove + ' (' + rowName(note) + ')'}
+                  aria-label={t.remove + ' (' + t.noPage + ')'}
                   onClick={() => change(note)}
                 >
                   {t.remove}

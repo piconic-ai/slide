@@ -320,6 +320,10 @@ export const viewerStyle = html`<style>
     padding: 0;
     border-radius: var(--radius-full);
   }
+  .sticky-trigger[data-has-note] {
+    background: var(--foreground);
+    color: var(--background);
+  }
   .sticky-trigger[hidden] {
     display: none;
   }
@@ -398,8 +402,7 @@ export const viewerStyle = html`<style>
     display: grid;
     gap: 12px;
   }
-  .sticky-paper :is(h2, .sticky-editing),
-  .sticky-marks h2 {
+  .sticky-paper .sticky-editing {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
@@ -446,40 +449,6 @@ export const viewerStyle = html`<style>
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .sticky-marks:not([hidden]),
-  .sticky-mark {
-    display: flex;
-    align-items: center;
-  }
-  .sticky-marks {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .sticky-mark {
-    position: relative;
-    gap: 4px;
-    padding: 0 12px;
-    min-height: 44px;
-    border: 1px solid var(--input);
-    border-radius: var(--radius-full);
-  }
-  .sticky-mark button,
-  .sticky-row-jump {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    cursor: pointer;
-  }
-  .sticky-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--note-color);
-  }
   .viewer-sticky-notes summary {
     list-style: none;
     max-width: 100%;
@@ -505,9 +474,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-sticky-notes li + li {
     border-top: 1px solid var(--border);
-  }
-  .sticky-row-jump:focus-visible {
-    outline-offset: -2px;
   }
   .sticky-content {
     flex: 1 1 12em;
