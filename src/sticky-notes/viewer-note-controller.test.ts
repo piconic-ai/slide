@@ -625,3 +625,17 @@ test('dialog clears saved-note actions while loading a new session and awaiting 
   await saving
   expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
 })
+
+test('Given a pending deletion, when the newly opened dialog closes before DELETE settles, then it skips loading the abandoned page', async () => {
+  const { dialog, deps, store, commit, close } = dialogFixture()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  const opening = dialog.open()
+  await vi.waitFor(() => expect(commit).toHaveBeenCalledOnce())
+  close()
+  deletion.resolve('deleted')
+  await opening
+  expect(deps.load).not.toHaveBeenCalled()
+  expect(deps.isOpen()).toBe(false)
+})

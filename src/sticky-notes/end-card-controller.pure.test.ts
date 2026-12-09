@@ -445,3 +445,31 @@ test('end card offers saved-note actions only between successful creation and a 
   await card.flush()
   expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
 })
+
+test('Given a replacement draft awaiting DELETE, when the card is disposed before failure, then restoration and the waiting flush leave the disposed view alone', async () => {
+  const { card, deps, advance, commit } = fixture()
+  card.remove()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: {
+      id: 'old',
+      note: 'original',
+      color: 'green',
+      page: 2,
+      createdAt: 1,
+    },
+  })
+  advance(1000)
+  await Promise.resolve()
+  card.remove()
+  const deletion = Promise.withResolvers<DeleteResult>()
+  commit.mockReturnValue(deletion.promise)
+  card.edit('replacement', 'red')
+  const saving = card.flush()
+  card.cleanup()
+  deps.setMemo.mockClear()
+  deletion.resolve('failed')
+  await saving
+  expect(deps.setMemo).not.toHaveBeenCalled()
+  expect(deps.write).not.toHaveBeenCalled()
+})

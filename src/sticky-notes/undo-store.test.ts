@@ -1,3 +1,4 @@
+import { createUndoToast } from './undo-toast-client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deleteStickyNote } from './delete-client'
 import { pendingDeletes } from './undo-store'
@@ -61,4 +62,69 @@ test('Given a failed timed delete, subscribers observe restoration, failure and 
   unsubscribe()
   store.remove({ id: 'b', page: null, restore })
   expect(update).toHaveBeenCalledOnce()
+})
+
+test('Given two pending notes in fullscreen, when undoing the newest then failing twice, then the toast shows the previous note and expires four seconds after the last failure', async () => {
+  const { store, doc, fetch } = page()
+  Object.assign(doc, { fullscreenElement: {} })
+  let shown = false
+  const element = {
+    popover: '',
+    matches: () => shown,
+    showPopover: vi.fn(() => {
+      shown = true
+    }),
+    removeAttribute: vi.fn(() => {
+      shown = false
+    }),
+  }
+  const id = vi.fn()
+  const failed = vi.fn()
+  const toast = createUndoToast(
+    () => store,
+    () => element as unknown as HTMLElement,
+    id,
+    failed,
+  )
+  const restore = vi.fn()
+  store.remove({ id: 'a', page: null, restore })
+  toast.connect()
+  store.remove({ id: 'b', page: null, restore })
+  expect(id).toHaveBeenLastCalledWith('b')
+  expect(element.popover).toBe('manual')
+  expect(element.showPopover).toHaveBeenCalledOnce()
+  toast.undo('b')
+  expect(id).toHaveBeenLastCalledWith('a')
+  expect(restore).toHaveBeenCalledOnce()
+  Object.assign(doc, { fullscreenElement: null })
+  doc.dispatchEvent(new Event('fullscreenchange'))
+  expect(shown).toBe(false)
+  fetch.mockRejectedValue(Error('offline'))
+  await store.commitNow('a')
+  expect(id).toHaveBeenLastCalledWith('')
+  expect(failed).toHaveBeenLastCalledWith(true)
+  Object.assign(doc, { fullscreenElement: {} })
+  doc.dispatchEvent(new Event('fullscreenchange'))
+  expect(shown).toBe(true)
+  await vi.advanceTimersByTimeAsync(2000)
+  store.remove({ id: 'c', page: null, restore })
+  await store.commitNow('c')
+  await vi.advanceTimersByTimeAsync(3999)
+  expect(failed).toHaveBeenLastCalledWith(true)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(failed).toHaveBeenLastCalledWith(false)
+  expect(shown).toBe(false)
+  toast.disconnect()
+  store.remove({ id: 'd', page: null, restore })
+  doc.dispatchEvent(new Event('fullscreenchange'))
+  expect(shown).toBe(false)
+  expect(id).toHaveBeenLastCalledWith('')
+})
+
+test('Given no browser, when connecting and cleaning up a toast, then it never accesses the page store', () => {
+  const store = vi.fn()
+  const toast = createUndoToast(store, () => undefined, vi.fn(), vi.fn())
+  toast.connect()
+  toast.disconnect()
+  expect(store).not.toHaveBeenCalled()
 })

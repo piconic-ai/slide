@@ -13,6 +13,7 @@ import {
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
+import { watchExternalNoteMarker } from '../src/sticky-notes/external-note-list-client'
 import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
@@ -153,14 +154,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
-    if (deck && props.externalKey) {
-      const paint = () =>
-        setPageHasNote(deck.hasAttribute('data-external-has-note'))
-      deck.addEventListener('viewer-sticky-pages-changed', paint)
-      disconnectPages = () =>
-        deck.removeEventListener('viewer-sticky-pages-changed', paint)
-      paint()
-    }
+    if (deck && props.externalKey)
+      disconnectPages = watchExternalNoteMarker(deck, setPageHasNote)
     if (deck && !props.externalKey)
       disconnectPages = connectStickyPages(
         deck,
