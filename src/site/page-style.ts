@@ -2001,6 +2001,8 @@ export const pageStyle = html`<style>
   }
   .note-card textarea {
     flex: 1;
+    /* The page's textarea is capped at 28em; the card's memo uses its width. */
+    max-width: none;
     /* About six lines: a memo at its limit fits at the card's full width. */
     min-height: 10em;
     width: 100%;
@@ -2021,14 +2023,22 @@ export const pageStyle = html`<style>
   .note-card-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
     color: var(--muted-foreground);
     font-size: 13px;
   }
+  /* The status, the error and the count gather at the right end, under the
+     memo's last line, whichever of them show. */
+  .note-card-row [role='status'] {
+    margin-inline-start: auto;
+  }
   .note-count {
     margin-inline-start: auto;
     font-variant-numeric: tabular-nums;
+  }
+  /* Beside the status in the card's row; the status already takes the free space. */
+  .note-card-row .note-count {
+    margin-inline-start: 12px;
   }
   /* At the limit; also past it for a note that predates the limit. */
   .note-count-full {

@@ -339,6 +339,15 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     await expect.poll(() => count.count()).toBe(0)
     await form.locator('textarea').fill('あ'.repeat(271))
     await expect.poll(() => count.textContent()).toBe('271/300')
+    // The count's text stays at the right end, under the memo's right edge
+    // (its box spans the row either way, so the text itself is measured).
+    const memoBox = (await form.locator('textarea').boundingBox())!
+    const textRight = await count.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().right
+    })
+    expect(Math.abs(textRight - (memoBox.x + memoBox.width))).toBeLessThan(2)
     await form.locator('textarea').fill('あ'.repeat(300))
     await expect.poll(() => count.textContent()).toBe('300/300')
     await expect

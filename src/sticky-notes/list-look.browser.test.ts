@@ -122,6 +122,14 @@ test('F48-AC58 F48-AC59: Given a list note, when editing and resizing, then its 
         ),
       )
     expect(await fold()).not.toBe(green)
+    // F48-AC59: the saved status is at the right end of the row, not the middle.
+    const status = entry.locator('.note-card [role=status]')
+    await expect.poll(() => status.innerText()).not.toBe('')
+    const row = (await entry.locator('.note-card-row').boundingBox())!
+    const saved = (await status.boundingBox())!
+    expect(Math.abs(saved.x + saved.width - (row.x + row.width))).toBeLessThan(
+      2,
+    )
     // F48-AC61: the count shows past 90% of the limit and turns red at it.
     const count = entry.locator('.note-count')
     const countColor = () => count.evaluate((el) => getComputedStyle(el).color)

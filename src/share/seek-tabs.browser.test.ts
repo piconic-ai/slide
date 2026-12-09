@@ -110,8 +110,15 @@ test.each(['ja', 'en'] as const)(
       await painted(page)
       const tabs = page.locator('.viewer-seek-tab')
       await expect.poll(() => tabs.count()).toBe(3)
+      const track = await page.getByRole('slider').boundingBox()
       const line = await page.locator('.viewer-seek-line').boundingBox()
-      if (!line) throw new Error('Missing seek line')
+      if (!track || !line) throw new Error('Missing seek track')
+      // The line reaches past the track by the thumb's radius at each end, so
+      // a tab or the thumb at either end stands on the line, not on its tip.
+      expect(Math.abs(line.x - (track.x - 5))).toBeLessThan(0.5)
+      expect(
+        Math.abs(line.x + line.width - (track.x + track.width + 5)),
+      ).toBeLessThan(0.5)
       for (const n of [3, 12, 18]) {
         const tab = page.getByRole('button', {
           name:
@@ -124,7 +131,7 @@ test.each(['ja', 'en'] as const)(
         if (!bounds) throw new Error('Missing tab ' + n)
         expect(bounds).toMatchObject({ width: 28, height: 28 })
         expect(
-          Math.abs(bounds.x + 14 - line.x - (line.width * (n - 1)) / 23),
+          Math.abs(bounds.x + 14 - track.x - (track.width * (n - 1)) / 23),
         ).toBeLessThan(1)
         const colors = await tab.evaluate(
           (el, token) => {
@@ -152,7 +159,7 @@ test.each(['ja', 'en'] as const)(
       )
       await page
         .getByRole('slider')
-        .click({ position: { x: (line.width * 6) / 23, y: 20 } })
+        .click({ position: { x: (track.width * 6) / 23, y: 20 } })
       await expect
         .poll(() => page.locator('.viewer-page-label').innerText())
         .toBe('7 / 24')
@@ -165,6 +172,44 @@ test.each(['ja', 'en'] as const)(
     })
   },
 )
+
+test('F48-AC63: Given the current page has a tab, When the page changes, Then the thumb and the tab share one position', async () => {
+  await withPage('handwritten/3', 'ja', reader, async (page) => {
+    const tab = page.locator('.viewer-seek-tab[data-current]')
+    await tab.waitFor()
+    const track = (await page.getByRole('slider').boundingBox())!
+    const fill = (await page.locator('.viewer-seek-fill').boundingBox())!
+    const at = (await tab.boundingBox())!
+    // The fill ends where the thumb sits; the tab is centered on that point.
+    expect(Math.abs(fill.x + fill.width - (at.x + at.width / 2))).toBeLessThan(
+      1,
+    )
+    expect(
+      Math.abs(fill.x + fill.width - (track.x + (track.width * 2) / 23)),
+    ).toBeLessThan(1)
+  })
+})
+
+test('F48-AC63: Given a note tab, When it is pressed, Then it stays where it is until released', async () => {
+  await withPage('handwritten/3', 'ja', reader, async (page) => {
+    const tab = page.locator('.viewer-seek-tab').nth(1)
+    await tab.waitFor()
+    const centre = async () => {
+      const box = (await tab.boundingBox())!
+      return box.x + box.width / 2
+    }
+    const before = await centre()
+    const box = (await tab.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    // A button's pressed state is a transform: wait for it to settle, then look.
+    await tab.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
+    )
+    expect(Math.abs((await centre()) - before)).toBeLessThan(1)
+    await page.mouse.up()
+  })
+})
 
 test('F48-AC63: adjacent notes regroup on resize and open the first saved page', async () => {
   await withPage('adjacent', 'ja', reader, async (page) => {

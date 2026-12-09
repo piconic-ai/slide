@@ -453,6 +453,28 @@ test.each([1280, 390])(
         el.style.removeProperty('--primary-foreground')
       })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
+      // F48-AC64: no ruled lines; the card is as wide as the list's note (880px
+      // at most) and its memo uses the card's width (less padding and border),
+      // not the page textarea's 28em cap, so its scrollbar is at the right edge.
+      const look = await page
+        .locator('.end-card .note-card')
+        .evaluate((card) => {
+          const memo = card.querySelector('textarea')!
+          return {
+            ruled: getComputedStyle(memo).backgroundImage,
+            memo: memo.getBoundingClientRect().width,
+            card: card.getBoundingClientRect().width,
+          }
+        })
+      expect(look.ruled).toBe('none')
+      expect(look.memo).toBeGreaterThanOrEqual(look.card - 34)
+      if (width >= 1000) expect(look.card).toBe(880)
+      else expect(look.card).toBeLessThan(420)
+      // F48-AC59: the saved status is at the right end of the row (padding 16
+      // and border 1 from the card's edge).
+      const statusRight = fromEnd.status.x + fromEnd.status.w
+      expect(statusRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
+      expect(statusRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
       await end.locator('.end-close').click()
       await report(page, 1, 2)
       await page.locator('.sticky-trigger').click()

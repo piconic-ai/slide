@@ -652,7 +652,9 @@ export const viewerStyle = html`<style>
     position: absolute;
     left: var(--x);
     bottom: calc(50% - 4px);
-    transform: translateX(-50%);
+    /* Not transform: a button's pressed state scales it with transform, which
+       would drop a translateX here and throw the tab 14px to the right. */
+    translate: -50% 0;
     width: 28px;
     height: 28px;
     padding: 0;
@@ -684,7 +686,12 @@ export const viewerStyle = html`<style>
     border-radius: 4px;
   }
   .viewer-seek-line {
-    width: 100%;
+    /* Reaches past the track by the thumb's radius at each end, so the line
+       starts at the thumb's edge and a tab at either end does not hang off
+       the line's middle. The pointer still maps the track alone. */
+    flex: none;
+    width: calc(100% + 10px);
+    margin-inline: -5px;
     height: 2px;
     background: var(--input);
   }
@@ -694,7 +701,8 @@ export const viewerStyle = html`<style>
   .viewer-seek-fill {
     display: block;
     position: relative;
-    width: calc(var(--seek, 0) * 100%);
+    /* Starts 5px before the track: its end is at --seek of the track. */
+    width: calc(5px + var(--seek, 0) * (100% - 10px));
     height: 100%;
     background: var(--foreground);
   }
@@ -940,6 +948,7 @@ export const viewerStyle = html`<style>
   }
   .sticky-paper textarea {
     width: 100%;
+    max-width: none;
     min-height: 0;
     /* A plain edge, not ruled lines: the field still shows where it ends. */
     border: 1px solid var(--border);
