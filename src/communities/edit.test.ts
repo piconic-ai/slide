@@ -329,7 +329,9 @@ describe('the color', () => {
     expect(response.status).toBe(303)
     expect(await colorOf()).toBe('navy')
     for (const visit of [1, 2]) {
-      const page = await flat(await request('/@kanagawapm', {}, ''))
+      const page = withoutBfMarks(
+        await flat(await request('/@kanagawapm', {}, '')),
+      )
       expect(page, `visit ${visit}`).toMatch(
         /class="community-logo community-logo-96 tone-navy tone-text-background"/,
       )

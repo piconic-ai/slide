@@ -136,7 +136,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 | viewer のカード、件数、見出し、CSP、なくした経路 | `src/citations/routes.test.ts`(ローカルの HTTP・D1・R2) |
 | 記事の中のリンクの引用が、両側の viewer に出ることと、出し分け | `src/articles/citations.test.ts`(ローカルの HTTP・D1) |
 | ミュートした作者のカードが、その人の画面からだけ外れる | `src/share/mutes.test.ts` |
-| イベントの行の順と中身 | `src/share/viewer-events-frame.pure.test.ts`、`src/share/viewer-events.test.ts`(ローカルの HTTP・D1) |
+| イベントの行の順と中身 | `src/share/viewer-events-frame.integration.test.ts`、`src/share/viewer-events.test.ts`(ローカルの HTTP・D1) |
 | 節の出し分け(3 本と 4 本の境目、コミュニティの無いイベント、8 本、重なり) | `src/share/viewer-talks.integration.test.ts`、`src/share/viewer-talks.test.ts`(ローカルの HTTP・D1) |
 | スライドの中のリンクでの移動と、移動しない場合。ミュートの後の一覧の差し替え | `src/share/viewer.browser.test.ts`(Chromium・Firefox・WebKit) |
 

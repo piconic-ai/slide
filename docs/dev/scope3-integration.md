@@ -97,7 +97,7 @@
 
 | 部品 | 点検の結果 |
 | --- | --- |
-| ロゴ | 描く部品は `communityLogo` の 1 つだったが、アップロードしたロゴの URL を選ぶ処理が、コミュニティのページの `logoOf` と viewer のイベントの行に 2 つあった。`logoOf` を `src/communities/logo.tsx` に移し、viewer もそれを使う |
-| カバー画像の模様 | 模様は `coverPattern` の 1 つだった。アップロードした画像と模様を選んで描く処理が、コミュニティのページとイベントのページに別々にあった。`src/site/cover-pattern.tsx` の `coverOf` と `src/communities/community.ts` の `communityCoverOf` にまとめた。コミュニティのページのカバー画像にも、イベントのページと同じく `referrerpolicy="no-referrer"` が付く |
+| ロゴ | 描く部品は `communityLogo` の 1 つだったが、アップロードしたロゴの URL を選ぶ処理が、コミュニティのページの `logoOf` と viewer のイベントの行に 2 つあった。`logoOf` を `src/communities/logo.tsx` に移し、viewer もそれを使う(いまは、描く部品は `components/CommunityLogo.tsx`、props を作る処理は `logoInput`) |
+| カバー画像の模様 | 模様は `coverPattern` の 1 つだった。アップロードした画像と模様を選んで描く処理が、コミュニティのページとイベントのページに別々にあった。`src/site/cover-pattern.tsx` の `coverOf`(いまは `components/CoverArt.tsx`)と `src/communities/community.ts` の `communityCoverOf` にまとめた。コミュニティのページのカバー画像にも、イベントのページと同じく `referrerpolicy="no-referrer"` が付く |
 | フォローのボタン | 人とコミュニティのボタンは、どちらも `src/follows/pages.ts` の `followButton` を使っていた。重なりなし |
 | URL の判定 | イベントの URL(`src/events/event-url.ts`)とコミュニティの紐づけ用リンク(`src/communities/link-rules.ts`)が、グループのホストを読む `groupOf` を別々に持っていた。コミュニティの側は、Luma のカレンダーの番号の形と配信の URL の組み立ても、`src/feeds/luma-url.ts` と別に持っていた。どちらも 1 つにまとめた |
