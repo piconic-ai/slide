@@ -24,20 +24,6 @@ export const deckCover = (name: string, coverUrl: string | null) => (
   </span>
 )
 
-/** A normal link for covers that have no page images to preview. */
-export function compactCoverLink(
-  name: string,
-  href: string,
-  image: string | null,
-  id?: string,
-) {
-  return (
-    <a id={id} class="card-cover compact-slide" href={href} aria-label={name}>
-      {deckCover(name, image)}
-    </a>
-  )
-}
-
 /**
  * One deck in a list: its cover and name as one link, then a line about it.
  * The top page, profiles, the viewer's citations and a deck's own page all
