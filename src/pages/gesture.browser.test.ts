@@ -166,6 +166,22 @@ async function serve(route: Route, article: string) {
   })
 }
 
+/**
+ * Waits until every frame, from the innermost out, has drawn two frames. The
+ * browser routes a touch to the frame under it by the drawn output of the
+ * frames; until the slides' frame has been drawn and its parents have drawn
+ * after it, a touch over the slides lands on the parent and is lost (#1083).
+ */
+async function drawn(page: Page) {
+  for (const frame of [...page.frames()].reverse())
+    await frame.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+}
+
 type Setting = {
   page: Page
   cdp: CDPSession
@@ -207,6 +223,7 @@ async function onPhone(
     await expect
       .poll(async () => (await outer.boundingBox())?.width ?? 0)
       .toBeGreaterThan(300)
+    await drawn(page)
     const frame = async () => {
       // For the article, the slides' frame is inside the embed's frame.
       const box =

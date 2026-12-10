@@ -91,3 +91,22 @@ test('Given a private frame launched by POST, restoring the view never reuses it
   expect(v.replace).not.toHaveBeenCalled()
   expect(v.assign).not.toHaveBeenCalled()
 })
+
+test('Given a frame restored to the viewer’s address, When the page shows and the frame then forwards its link, Then the deck’s address is put in place once, and again on the next page show', () => {
+  const v = viewer(false)
+  v.place('service')
+  v.window.dispatchEvent(new Event('pageshow'))
+  expect(v.replace.mock.calls).toEqual([[v.frame.src]])
+  // The same restoration asked again while it is under way would start the
+  // same navigation twice, and Firefox then loses the frame to automation
+  // (#1003).
+  v.message()
+  expect(v.replace).toHaveBeenCalledOnce()
+  // Another page show is a new restoration, even if the first never loaded.
+  v.window.dispatchEvent(new Event('pageshow'))
+  expect(v.replace).toHaveBeenCalledTimes(2)
+  v.place('deck')
+  v.place('service')
+  v.window.dispatchEvent(new Event('pageshow'))
+  expect(v.replace).toHaveBeenCalledTimes(3)
+})

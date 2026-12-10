@@ -234,19 +234,78 @@ test('F26-AC106, F26-AC36, F26-AC42: Given a wide window, When the author previe
   await page.close()
 })
 
+/**
+ * Adds the page's layout to a failed measurement, so a failure that only CI
+ * shows says what the page looked like then and a moment later. It only
+ * reads: the verdict is the original error (#1105).
+ */
+async function withLayout(page: Page, error: unknown) {
+  const read = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const element = document.querySelector(selector)
+        if (!element) return null
+        const { x, y, width } = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return {
+          x,
+          y,
+          width,
+          display: style.display,
+          marginLeft: style.marginLeft,
+          paddingLeft: style.paddingLeft,
+          transform: style.transform,
+        }
+      }
+      return {
+        article: box('.viewer-article'),
+        description: box('.viewer-description'),
+        side: box('.viewer-side'),
+        layout: box('.viewer-layout'),
+        main: box('main'),
+        body: box('body'),
+        innerWidth,
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        narrow: matchMedia('(max-width: 760px)').matches,
+        readyState: document.readyState,
+        fonts: document.fonts.status,
+        sheets: [...document.styleSheets].map((sheet) => sheet.cssRules.length),
+        animations: document.getAnimations().length,
+      }
+    })
+  const detail = await read()
+    .then(async (now) => {
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      )
+      return JSON.stringify({ now, later: await read() })
+    })
+    .catch((reason) => `the page could not be read: ${reason}`)
+  if (error instanceof Error) error.message += `\nlayout: ${detail}`
+  return error
+}
+
 test('F26-AC42: Given a narrow window, When the author previews, Then the parts stand in one column and nothing runs off the side', async () => {
   const page = await openPreview(375)
-  const at = async (selector: string) =>
-    (await page.locator(selector).first().boundingBox())!
-  const article = await at('.viewer-article')
-  const description = await at('.viewer-description')
-  expect(Math.abs(description.x - article.x)).toBeLessThan(2)
-  expect(description.y).toBeLessThan(article.y)
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true)
+  try {
+    const at = async (selector: string) =>
+      (await page.locator(selector).first().boundingBox())!
+    const article = await at('.viewer-article')
+    const description = await at('.viewer-description')
+    expect(Math.abs(description.x - article.x)).toBeLessThan(2)
+    expect(description.y).toBeLessThan(article.y)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+  } catch (error) {
+    throw await withLayout(page, error)
+  }
   await page.close()
 })
 

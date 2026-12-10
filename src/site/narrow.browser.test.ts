@@ -808,6 +808,58 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
   await page.close()
 }, 20000)
 
+/**
+ * Adds what the page looked like to a failed check of the tab row, so a
+ * failure that only CI shows says whether the stylesheet applied, which
+ * element was read and how it changed a moment later. It only reads: the
+ * verdict is the original error (#1138).
+ */
+async function withTabsState(page: Page, path: string, error: unknown) {
+  const read = () =>
+    page.evaluate(() => {
+      const navs = [...document.querySelectorAll('nav[data-profile-tabs]')]
+      return {
+        path: location.pathname,
+        navs: navs.map((nav) => ({
+          display: getComputedStyle(nav).display,
+          className: nav.className,
+          connected: nav.isConnected,
+          current: nav
+            .querySelector('[aria-current="page"]')
+            ?.getAttribute('href'),
+        })),
+        links: [
+          ...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]'),
+        ].map((link) => ({
+          href: link.getAttribute('href'),
+          loaded: link.sheet !== null,
+          service: link.hasAttribute('data-service-stylesheet'),
+        })),
+        rules: [...document.styleSheets].map((sheet) => {
+          try {
+            return sheet.cssRules.length
+          } catch {
+            return -1
+          }
+        }),
+        readyState: document.readyState,
+      }
+    })
+  const detail = await read()
+    .then(async (now) => {
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      )
+      return JSON.stringify({ clicked: path, now, later: await read() })
+    })
+    .catch((reason) => `the page could not be read: ${reason}`)
+  if (error instanceof Error) error.message += `\ntabs: ${detail}`
+  return error
+}
+
 test.each([375, 1280])(
   'F21-AC9, F21-AC66: Given a direct profile at %ipx, When a reader leaves and returns through the people tabs, Then the styled header, current link and cover fallback remain usable',
   async (width) => {
@@ -850,9 +902,13 @@ test.each([375, 1280])(
           .toBe(path)
         expect(await css.count()).toBe(1)
         expect(await css.getAttribute('href')).toBe(stylesheet)
-        expect(
-          await tabs.evaluate((nav) => getComputedStyle(nav).display),
-        ).toBe('flex')
+        try {
+          expect(
+            await tabs.evaluate((nav) => getComputedStyle(nav).display),
+          ).toBe('flex')
+        } catch (error) {
+          throw await withTabsState(page, path, error)
+        }
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width)

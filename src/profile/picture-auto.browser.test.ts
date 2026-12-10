@@ -587,7 +587,14 @@ test('F28-AC123: Given an uploaded picture, When another page is opened in a fre
     const asked: string[] = []
     page.on('request', (request) => {
       const url = new URL(request.url())
-      if (url.pathname.startsWith('/avatars/')) asked.push(url.search)
+      // The settings page this one was opened on can still be asking for
+      // its own faces, and Firefox may start them after its load event.
+      // Only what the profile page asks for is checked (#1064).
+      if (
+        url.pathname.startsWith('/avatars/') &&
+        request.frame().url() === `${origin}/@reader`
+      )
+        asked.push(url.search)
     })
     await signIn(env, 'reader', { id: INVITED_ID })
     await page.goto(`${origin}/@reader`)
@@ -682,6 +689,63 @@ const rowBoxes = (page: Page) =>
     }
   })
 
+/**
+ * Adds the row's boxes and fonts to a failed measurement, so a failure that
+ * only CI shows says what the row looked like then and a moment later. It
+ * only reads: the verdict is the original error (#1109).
+ */
+async function withRow(page: Page, width: number, error: unknown) {
+  const read = () =>
+    page.evaluate(() => {
+      const part = (selector: string) => {
+        const element = document.querySelector(selector)
+        if (!element) return null
+        const { top, height } = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return {
+          top,
+          height,
+          display: style.display,
+          alignItems: style.alignItems,
+          alignSelf: style.alignSelf,
+          lineHeight: style.lineHeight,
+          fontSize: style.fontSize,
+          font: style.fontFamily,
+          marginTop: style.marginTop,
+          marginBottom: style.marginBottom,
+          transform: style.transform,
+          text: element.textContent?.trim(),
+        }
+      }
+      return {
+        row: part('.picture-row'),
+        face: part('.picture-row .settings-face'),
+        pick: part('.picture-row .picture-pick'),
+        remove: part('.picture-row button[form="picture-remove"]'),
+        notice: part('.picture-row + .notice-success'),
+        innerWidth,
+        fonts: document.fonts.status,
+        faces: [...document.fonts].map(
+          (font) => `${font.family}:${font.status}`,
+        ),
+        animations: document.getAnimations().length,
+      }
+    })
+  const detail = await read()
+    .then(async (now) => {
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      )
+      return JSON.stringify({ width, now, later: await read() })
+    })
+    .catch((reason) => `the page could not be read: ${reason}`)
+  if (error instanceof Error) error.message += `\nrow: ${detail}`
+  return error
+}
+
 test('F28-AC90: Given an uploaded profile picture and the notice under it, When the row is laid out, Then the picture and the buttons on one line share one centre line, the buttons beside each other are one height, and the notice stands 16px from the row', async () => {
   await forget()
   const { page, context } = await settingsPage()
@@ -690,20 +754,24 @@ test('F28-AC90: Given an uploaded profile picture and the notice under it, When 
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 900 })
       const { face, pick: choose, remove, row, notice } = await rowBoxes(page)
-      // On a phone the parts may wrap onto a second line; compare the ones
-      // that share a line.
-      const sameLine = (a: { top: number }, b: { top: number }) =>
-        Math.abs(a.top - b.top) < 60
-      if (sameLine(face, choose))
-        expect(Math.abs(face.middle - choose.middle)).toBeLessThanOrEqual(1)
-      if (sameLine(choose, remove))
-        expect(Math.abs(choose.middle - remove.middle)).toBeLessThanOrEqual(1)
-      // A long label may take two lines when the button wraps onto a line of
-      // its own on a phone; beside the other button the two are one height.
-      if (sameLine(choose, remove))
-        expect(Math.abs(choose.height - remove.height)).toBeLessThanOrEqual(1)
-      expect(choose.height).toBeGreaterThanOrEqual(44)
-      expect(Math.abs(notice.top - row.bottom - 16)).toBeLessThanOrEqual(1)
+      try {
+        // On a phone the parts may wrap onto a second line; compare the ones
+        // that share a line.
+        const sameLine = (a: { top: number }, b: { top: number }) =>
+          Math.abs(a.top - b.top) < 60
+        if (sameLine(face, choose))
+          expect(Math.abs(face.middle - choose.middle)).toBeLessThanOrEqual(1)
+        if (sameLine(choose, remove))
+          expect(Math.abs(choose.middle - remove.middle)).toBeLessThanOrEqual(1)
+        // A long label may take two lines when the button wraps onto a line of
+        // its own on a phone; beside the other button the two are one height.
+        if (sameLine(choose, remove))
+          expect(Math.abs(choose.height - remove.height)).toBeLessThanOrEqual(1)
+        expect(choose.height).toBeGreaterThanOrEqual(44)
+        expect(Math.abs(notice.top - row.bottom - 16)).toBeLessThanOrEqual(1)
+      } catch (error) {
+        throw await withRow(page, width, error)
+      }
     }
   } finally {
     await context.close()
