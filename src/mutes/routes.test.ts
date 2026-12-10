@@ -251,7 +251,7 @@ test.each([
     expect(response.headers.get('Content-Security-Policy')).toContain(
       "form-action 'self'",
     )
-    const page = await response.text()
+    const page = withoutBfMarks(await response.text())
     expect(page).toContain(`<h1>${heading}</h1>`)
     const explanation = /<h1>[^<]+<\/h1>\s*<p>([^<]+)<\/p>/.exec(page)?.[1]
     for (const part of [lists, direct, settings])

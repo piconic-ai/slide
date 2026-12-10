@@ -1,8 +1,6 @@
 /** @jsxImportSource hono/jsx */
-import {
-  RelationshipForm,
-  RelationshipSignIn,
-} from '../site/relationship-pages'
+import { RelationshipForm } from '@/components/RelationshipForm'
+import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
@@ -325,7 +323,7 @@ export function followSignInBody(
   const t = text[lang]
   return (
     <RelationshipSignIn
-      class="narrow"
+      layout="narrow"
       heading={t.follow}
       explanation={t.signIn}
       back={slide}

@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { RelationshipSignIn } from '../site/relationship-pages'
+import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
 import { initialOf } from '../follows/people'
 import { faceImage } from '../profile/face'
@@ -123,7 +123,7 @@ export function blockSignInBody(back: string, lang: Lang) {
   const t = text[lang]
   return (
     <RelationshipSignIn
-      class="block-confirm"
+      layout="block-confirm"
       heading={t.title}
       explanation={t.signIn}
       back={back}
