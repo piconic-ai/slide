@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import { LANGS } from '../site/i18n'
 import { findArticle } from './catalog'
 import { HELP_CATALOG } from './default-catalog'
-import { frameHelpLink, frameHelpMark } from './frame-links'
 import {
   FRAME_HELP,
   FRAME_MARKS,
@@ -30,17 +29,6 @@ describe('the places that lead to the help', () => {
     },
   )
 
-  test.each(LANGS)(
-    'F36-AC41: Given a place in %s, When its link is drawn, Then it is one link in a note, tall enough to press',
-    async (lang) => {
-      const html = String(await frameHelpLink('settings-leave', lang))
-      expect(html.match(/<a /g)).toHaveLength(1)
-      expect(html).toContain('class="help-link"')
-      expect(html).toContain('href="/help/account/before-leaving"')
-      expect(html).toContain('class="field-note"')
-    },
-  )
-
   test('F36-AC41: Given the places of the table, When their articles are counted, Then every article is one a reader wants at that place', () => {
     expect(
       new Set(places.map((place) => FRAME_HELP[place].slug)).size,
@@ -64,25 +52,6 @@ describe('the ? marks in the corner of a block', () => {
         expect(label.length).toBeGreaterThan(0)
       }
       expect(FRAME_MARKS[mark].en).not.toMatch(/[぀-ヿ一-鿿]/u)
-    },
-  )
-
-  test.each([
-    ['deck-slide', '/help/slides'],
-    ['deck-article', '/help/articles'],
-    ['deck-links', '/help/articles/related-links'],
-  ] as const)(
-    'F36-AC50: Given the block %s, When its mark is drawn, Then it is one link to %s that a screen reader names',
-    async (mark, href) => {
-      for (const lang of LANGS) {
-        const html = String(await frameHelpMark(mark, lang))
-        expect(html.match(/<a[\s>]/g)).toHaveLength(1)
-        expect(html).toContain(`href="${href}"`)
-        expect(html).toContain('class="help-mark"')
-        expect(html).toContain(
-          `aria-label="${frameMarkTarget(mark, lang).label}"`,
-        )
-      }
     },
   )
 })

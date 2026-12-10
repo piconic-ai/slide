@@ -15,7 +15,7 @@ import {
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { ownerViewerPath } from '../share/path'
-import { frameHelpMark } from '../help/frame-links'
+import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckSlug } from './deck-id'
@@ -191,7 +191,8 @@ export function slideFrame(
       aria-labelledby="slide-heading"
     >
       <h2 id="slide-heading">{t.heading}</h2>
-      {frameHelpMark('deck-slide', lang)} {publicationNotices(view, lang)}
+      <FrameHelpMark mark="deck-slide" lang={lang} />{' '}
+      {publicationNotices(view, lang)}
       {shown.length ? (
         <ul class="version-rows">
           {shown.map((_, index) =>

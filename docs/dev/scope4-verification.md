@@ -133,7 +133,7 @@
 | `src/help/moved-content.pure.test.ts` | F36-AC10, F36-AC11, F26-AC23, F26-AC24 |  | 0 | Tests  21 passed (21) |
 | `src/help/search.pure.test.ts` | F36-AC14, F36-AC15, F36-AC16, F36-AC17, F36-AC18, F36-AC19, F36-AC20, F36-AC21, F36-AC49 |  | 0 | Tests  91 passed (91) |
 | `src/help/fourth-scope-articles.pure.test.ts` | F36-AC11, F36-AC30, F36-AC31, F36-AC32, F36-AC33, F36-AC34, F36-AC35, F36-AC36, F36-AC37, F36-AC38 |  | 0 | Tests  24 passed (24) |
-| `src/help/frame-links.pure.test.ts` | F36-AC41, F36-AC48 |  | 0 | Tests  22 passed (22) |
+| `src/help/frame-links.pure.test.ts`(のちに `src/help/frame-places.pure.test.ts` と、部品のテスト 2 本に分けた) | F36-AC41, F36-AC48 |  | 0 | Tests  22 passed (22)(分ける前の記録) |
 | `src/help/open-signup.test.ts` | F42-AC5 |  | 0 | Tests  4 passed (4) |
 | `src/site/help-bot-page.pure.test.ts` | F33-AC18, F33-AC19 |  | 0 | Tests  6 passed (6) |
 | `src/site/settings-help-links.pure.test.ts` | F36-AC40, F36-AC41, F36-AC45 |  | 0 | Tests  5 passed (5) |

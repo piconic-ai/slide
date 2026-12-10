@@ -2,7 +2,7 @@
 import type { DeviceSession } from '../auth/sessions-store'
 import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from './i18n'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
@@ -141,7 +141,7 @@ export const settingsAccountFrame = (account: AccountView, lang: Lang) => {
   return (
     <section class="panel" id="account">
       <h2>{t.heading}</h2>
-      {frameHelpLink('settings-account', lang)}
+      <FrameHelpLink place="settings-account" lang={lang} />
       <dl class="account-facts">
         <div>
           <dt>{t.handle}</dt>

@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -136,7 +137,7 @@ test.each([
   'F36-AC43: Given the list of communities in %s, When it opens, Then one link under the heading leads to the article on running a community',
   async (_lang, path, label) => {
     await seedThree()
-    const main = mainOf(await flat(await open(path, owner)))
+    const main = withoutBfMarks(mainOf(await flat(await open(path, owner))))
     const links = [...main.matchAll(/<a class="help-link" href="([^"]+)">/g)]
     expect(links.map((link) => link[1])).toEqual([
       '/help/community/community-admins',

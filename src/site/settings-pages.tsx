@@ -19,7 +19,7 @@ import {
   type ProfileFormView,
 } from './settings-profile-frame'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
@@ -70,7 +70,7 @@ const mutesSection = (owner: SettingsOwner, lang: Lang) => {
   return (
     <section class="panel" id="mutes">
       <h2>{t.muted}</h2>
-      {frameHelpLink('settings-mutes', lang)}{' '}
+      <FrameHelpLink place="settings-mutes" lang={lang} />{' '}
       {owner.muted.length === 0 ? (
         <p>{t.noneMuted}</p>
       ) : (
@@ -115,7 +115,7 @@ const languageSection = (lang: Lang, url: URL) => (
 const leaveSection = (owner: SettingsOwner, lang: Lang) => (
   <section class="panel" id="leave">
     <h2>{text[lang].leave}</h2>
-    {frameHelpLink('settings-leave', lang)}{' '}
+    <FrameHelpLink place="settings-leave" lang={lang} />{' '}
     {accountDeletion(
       owner.login,
       lang,

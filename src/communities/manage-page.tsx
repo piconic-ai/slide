@@ -2,7 +2,7 @@
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import type { CommunityColor } from '../site/cover-pattern'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 import { messages, type Lang } from '../site/i18n'
 import { logoOf } from './logo'
 import { NEW_COMMUNITY_LANDING } from './new-landing'
@@ -87,7 +87,7 @@ export function communityManageBody(
   return (
     <>
       <h1>{t.title}</h1>
-      {frameHelpLink('community-manage', lang)}
+      <FrameHelpLink place="community-manage" lang={lang} />
       {createFrame(lang)}
       {managed.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>

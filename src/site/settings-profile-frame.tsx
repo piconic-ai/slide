@@ -11,7 +11,7 @@ import { initialOf } from '../follows/people'
 import { ProfilePictureField } from '@/components/ProfilePictureField'
 import type { PictureRefusal } from '../profile/picture-policy'
 import { messages, type Lang } from './i18n'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const urlRefusal = (lang: 'ja' | 'en') =>
   ({
@@ -190,7 +190,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
     <section class="panel" id="profile">
       <h2>{t.heading}</h2>
       <p class="field-note">{t.intro}</p>
-      {frameHelpLink('settings-profile', lang)}{' '}
+      <FrameHelpLink place="settings-profile" lang={lang} />{' '}
       {view.saved ? (
         <p class="notice-success" role="status">
           {t.saved}

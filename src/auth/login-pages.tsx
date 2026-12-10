@@ -5,7 +5,7 @@ import type { servicePage } from '../site/service-page'
 import { CODE_ATTEMPTS, CODE_LENGTH, CODE_SECONDS } from './login-policy'
 import type { SignupMode } from './signup-mode'
 import { messages, type Lang } from '../site/i18n'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
 
@@ -155,7 +155,7 @@ const pausedNotice = (words: string, paused: boolean, lang: Lang) =>
       <p class="notice-warning" role="status">
         {words}
       </p>
-      {frameHelpLink('sign-up-refused', lang)}
+      <FrameHelpLink place="sign-up-refused" lang={lang} />
     </>
   )
 
@@ -254,9 +254,11 @@ export const loginPage = (
           <p class="notice-danger" role="alert">
             {problemText(lang, input.problem)}
           </p>
-          {input.problem.kind === 'busy' || input.problem.kind === 'limited'
-            ? frameHelpLink('sign-in-refused', lang)
-            : ''}
+          {input.problem.kind === 'busy' || input.problem.kind === 'limited' ? (
+            <FrameHelpLink place="sign-in-refused" lang={lang} />
+          ) : (
+            ''
+          )}
         </>
       ) : (
         ''
