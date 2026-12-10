@@ -1,3 +1,4 @@
+import { withoutBfMarks } from './test-bf-marks'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -46,7 +47,7 @@ test.each([
 )
 
 test('F03-AC5: Given the built top page, When it is opened, Then nothing on it leads to /start or /my/slides/new', async () => {
-  const page = await (await get('/')).text()
+  const page = withoutBfMarks(await (await get('/')).text())
   expect(page).not.toContain('/start')
   expect(page).not.toContain('/my/slides/new')
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')

@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -653,7 +654,7 @@ test('F28-AC30: Given an agent’s connection waiting for sign-in, When the pers
 })
 
 test('F28-AC31: Given a visitor, When any page is opened, Then the header’s fallback link is the login page', async () => {
-  const page = await (await send('/help')).text()
+  const page = withoutBfMarks(await (await send('/help')).text())
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
 })
 
