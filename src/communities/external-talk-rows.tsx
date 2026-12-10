@@ -24,7 +24,7 @@ export function externalTalkMenu(
 ) {
   const manage = talk.managedCommunityId
   return (
-    <MoreMenu __instanceId={'MoreMenu_external_' + talk.id} lang={lang}>
+    <MoreMenu lang={lang}>
       {source && (
         <a
           href={source}

@@ -11,12 +11,7 @@ const text = messages({
  * a list of links. It holds no state of its own (the page's own script opens
  * and closes every `data-menu`), so it is written without `'use client'`.
  */
-export function MoreMenu(props: {
-  lang: Lang
-  /** Names the scope so the page renders the same ids on every response. */
-  __instanceId?: string
-  children?: Child
-}) {
+export function MoreMenu(props: { lang: Lang; children?: Child }) {
   const label = text[props.lang].more
   return (
     <details className="action-menu more-menu" data-menu="">
