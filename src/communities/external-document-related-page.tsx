@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
 import type { Lang } from '../site/i18n'
-import { externalDocumentCard } from './external-document-card'
+import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import type { externalDocumentRelated } from './external-document-related-store'
 
 export function externalDocumentRelatedSection(
@@ -19,7 +19,9 @@ export function externalDocumentRelatedSection(
         {related.decks.map((talk, index) =>
           compactDeckCard(compactDeckOf(talk, contentBase), `related-${index}`),
         )}
-        {related.external.map((talk) => externalDocumentCard(talk))}
+        {related.external.map((talk) => (
+          <ExternalDocumentCard key={talk.id} talk={talk} />
+        ))}
       </ul>
     </section>
   )
