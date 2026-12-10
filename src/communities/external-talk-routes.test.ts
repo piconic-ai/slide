@@ -5,6 +5,7 @@ import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   decks,
   externalTalks,
@@ -636,7 +637,9 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       const html = await (
         await get('/link/connpass.com/event/123', cookie)
       ).text()
-      const rows = html.split('class="deck-grid"')[1].split('</ul>')[0]
+      const rows = withoutBfMarks(
+        html.split('class="deck-grid"')[1].split('</ul>')[0],
+      )
       expect(rows.match(/<li class="deck-card">/g)).toHaveLength(4)
       expect(rows).toMatch(
         /Hosted slide[\s\S]+Earlier[\s\S]+First[\s\S]+Second/u,
@@ -754,7 +757,7 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
   const open = async (source: string, hosted: number, external: number) => {
     const res = await get(page, '')
     expect(res.status).toBe(200)
-    const html = (await res.text()).replace(/\s+/gu, ' ')
+    const html = withoutBfMarks((await res.text()).replace(/\s+/gu, ' '))
     expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
     expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(
       hosted + external,
@@ -1285,7 +1288,7 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
     [all, gathering, 4],
     [preview, '/@team', 3],
   ] as const) {
-    const items = html.split('<li class="deck-card">').slice(1)
+    const items = withoutBfMarks(html).split('<li class="deck-card">').slice(1)
     expect(items).toHaveLength(size)
     expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(
       size,

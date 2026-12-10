@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { externalDocumentCard } from '../communities/external-document-card'
+import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import {
   NEW_COMMUNITY_PATH,
   type EventCommunityView,
@@ -169,13 +169,15 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
                 ),
               ),
             )}
-            {view.externalTalks.map((talk, index) =>
-              externalDocumentCard(
-                talk,
-                externalTalkMenu(talk, lang, view.path),
-                index === 0 ? 'external-talks' : undefined,
-              ),
-            )}
+            {view.externalTalks.map((talk, index) => (
+              <ExternalDocumentCard
+                key={talk.id}
+                talk={talk}
+                anchor={index === 0 ? 'external-talks' : undefined}
+              >
+                {externalTalkMenu(talk, lang, view.path)}
+              </ExternalDocumentCard>
+            ))}
           </ul>
         </section>
       </div>

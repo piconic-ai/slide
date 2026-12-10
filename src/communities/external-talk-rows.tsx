@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { MoreMenu } from '@/components/MoreMenu'
-import { externalDocumentCard } from './external-document-card'
+import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import { talkActionPath } from './external-talk-page'
 import { reportTitle } from '../reports/pages'
 import type { Lang } from '../site/i18n'
@@ -55,9 +55,8 @@ export function communityExternalCard(
   lang: Lang,
   returnTo: string,
 ) {
-  return externalDocumentCard(
-    talk,
-    <>
+  return (
+    <ExternalDocumentCard talk={talk}>
       {talk.presenterPostUrl && (
         <a
           class="external-presenter-post"
@@ -73,6 +72,6 @@ export function communityExternalCard(
         </a>
       )}
       {externalTalkMenu(talk, lang, returnTo, talk.url)}
-    </>,
+    </ExternalDocumentCard>
   )
 }
