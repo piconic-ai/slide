@@ -103,7 +103,7 @@ test('F45-AC17: Given an event in a community, When its page opens, Then its hea
     /\.community-logo-28\s*\{\s*width:\s*28px;\s*height:\s*28px;/,
   )
   const initial = head(page)
-  expect(initial).toMatch(
+  expect(withoutBfMarks(initial)).toMatch(
     /class="community-logo community-logo-28 [^"]*"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
   )
   await orm.update(communities).set({ logo_at: 4321 })

@@ -1,7 +1,8 @@
 /** @jsxImportSource hono/jsx */
 import { adminBadge } from '../communities/admin-badge'
 import type { ProfileCommunityTalk } from './communities-store'
-import { logoOf } from '../communities/logo'
+import { CommunityLogo } from '@/components/CommunityLogo'
+import { logoInput } from '../communities/logo'
 import { communityFollowForm } from '../communities/follow-frames'
 import type { FollowState } from '../follows/pages'
 import { neighbourPages, type PeopleReader } from '../follows/people'
@@ -79,7 +80,7 @@ function communityRow(
   return (
     <li class="followed-community">
       <div class="followed-community-head">
-        {logoOf(community, 48)}
+        <CommunityLogo {...logoInput(community, 48)} />
         <span class="followed-community-name">
           <a href={profilePath(community.handle)}>{community.name}</a>
           {community.admin && <> {adminBadge(lang)}</>}

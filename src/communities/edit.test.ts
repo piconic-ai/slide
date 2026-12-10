@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -462,7 +463,7 @@ describe('the logo and the cover', () => {
     )
     const page = await flat(await request('/@kanagawapm'))
     expect(page).toContain('class="cover-pattern"')
-    expect(page).toMatch(
+    expect(withoutBfMarks(page)).toMatch(
       /class="community-logo community-logo-96 [^"]*"[^>]*aria-hidden="true">K</,
     )
     expect(await bucket.get(imageKey(ID, 'logo'))).toBeNull()

@@ -4,7 +4,8 @@ import { profilePath } from '../share/path'
 import type { CommunityColor } from '../site/cover-pattern'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
 import { messages, type Lang } from '../site/i18n'
-import { logoOf } from './logo'
+import { CommunityLogo } from '@/components/CommunityLogo'
+import { logoInput } from './logo'
 import { NEW_COMMUNITY_LANDING } from './new-landing'
 
 const text = messages({
@@ -60,7 +61,7 @@ const communityRow = (community: ManagedCommunity, lang: Lang) => {
   return (
     <li class="deck-row community-row" key={community.id}>
       <a class="deck-row-cover" href={page} tabindex={-1} aria-hidden="true">
-        {logoOf(community, 48)}
+        <CommunityLogo {...logoInput(community, 48)} />
       </a>
       <div class="deck-row-text">
         <p class="deck-row-name">
