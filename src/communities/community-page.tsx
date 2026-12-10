@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { ExternalAddLink } from '@/components/ExternalAddLink'
 import type { Child } from 'hono/jsx'
 import { ProfileTabs } from '@/components/ProfileTabs'
 import {
@@ -7,7 +8,7 @@ import {
 } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check-prompt'
 import {
-  externalAddLink,
+  externalAddEntry,
   externalAddPath,
   talkActionPath,
 } from './external-talk-page'
@@ -226,12 +227,15 @@ function linkRow(
         <h2>
           <a href={href}>{name}</a>
         </h2>
-        {event.addTo &&
-          externalAddLink(event.addTo.communityId, lang, {
-            ...event.addTo,
-            returnTo,
-            appearance: 'text',
-          })}
+        {event.addTo && (
+          <ExternalAddLink
+            {...externalAddEntry(event.addTo.communityId, lang, {
+              ...event.addTo,
+              returnTo,
+              appearance: 'text',
+            })}
+          />
+        )}
       </div>
       <ul class="deck-grid" aria-label={t.region(name)}>
         {shown.map((talk) => (
