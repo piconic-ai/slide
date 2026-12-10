@@ -1,5 +1,3 @@
-/** @jsxImportSource hono/jsx */
-
 /** The five colors of a community (D-45), named as their tokens are. */
 export const COMMUNITY_COLORS = [
   'red',
@@ -11,7 +9,7 @@ export const COMMUNITY_COLORS = [
 export type CommunityColor = (typeof COMMUNITY_COLORS)[number]
 
 /** The three shades of a color, as the suffixes of its tokens. */
-const SHADES = ['-light', '', '-dark'] as const
+export const SHADES = ['-light', '', '-dark'] as const
 
 /** How many squares the pattern has: two rows of sixteen on a wide screen. */
 export const COVER_SQUARES = 32
@@ -40,38 +38,9 @@ export const coverShades = (seed: number): readonly number[] => {
 }
 
 /**
- * The default cover (D-46): rounded squares in the three shades of one color,
- * two rows of sixteen, or of eight on a screen 600px wide or less (the page's
- * style hides the rest). The squares are decoration: the whole is one image
- * named by `label`.
- */
-export const coverPattern = (
-  input: Readonly<{ color: CommunityColor; seed: number; label: string }>,
-) => (
-  <div class="cover-pattern" role="img" aria-label={input.label}>
-    {coverShades(input.seed).map((shade) => (
-      <span class={`tone-${input.color}${SHADES[shade] ?? ''}`}></span>
-    ))}
-  </div>
-)
-
-/**
  * A cover as a page shows it: the default pattern of a color and a seed, or
  * an uploaded image. A community's page and an event's page both draw it.
  */
 export type Cover =
   | Readonly<{ kind: 'pattern'; color: CommunityColor; seed: number }>
   | Readonly<{ kind: 'image'; url: string }>
-
-/** Draws a cover, the whole named by `label`. */
-export const coverOf = (cover: Cover, label: string) =>
-  cover.kind === 'pattern' ? (
-    coverPattern({ ...cover, label })
-  ) : (
-    <img
-      class="cover-image"
-      src={cover.url}
-      alt={label}
-      referrerpolicy="no-referrer"
-    />
-  )

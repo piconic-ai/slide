@@ -1,4 +1,3 @@
-/** @jsxImportSource hono/jsx */
 import type { CommunityColor } from '../site/cover-pattern'
 import { designTokensCss } from '../site/design-tokens'
 import { logoPath, type Community } from './community'
@@ -64,50 +63,14 @@ export function initialOf(name: string): string {
 /** The sizes a logo is drawn at: the community's page, a list, a row. */
 export type LogoSize = 96 | 48 | 28
 
-/**
- * A community's logo: the uploaded one, or the initial of its name on its
- * middle shade (D-48). It stands beside the name, which says the same, so
- * it is hidden from screen readers.
- */
-export function communityLogo(
-  input: Readonly<{
-    name: string
-    color: CommunityColor
-    logoUrl: string | null
-    size: LogoSize
-  }>,
-) {
-  if (input.logoUrl !== null)
-    return (
-      <img
-        class={`community-logo community-logo-${input.size}`}
-        src={input.logoUrl}
-        alt=""
-        width={input.size}
-        height={input.size}
-      />
-    )
-  return (
-    <span
-      class={`community-logo community-logo-${input.size} tone-${input.color} tone-text-${letterTone(input.color)}`}
-      aria-hidden="true"
-    >
-      {initialOf(input.name)}
-    </span>
-  )
-}
-
 /** A community's logo at a size: its uploaded one, or its initial. */
-export const logoOf = (
+export const logoInput = (
   community: Pick<Community, 'id' | 'name' | 'color' | 'logoAt'>,
   size: LogoSize,
-) =>
-  communityLogo({
-    name: community.name,
-    color: community.color,
-    logoUrl:
-      community.logoAt === null
-        ? null
-        : logoPath(community.id, community.logoAt),
-    size,
-  })
+) => ({
+  name: community.name,
+  color: community.color,
+  logoUrl:
+    community.logoAt === null ? null : logoPath(community.id, community.logoAt),
+  size,
+})

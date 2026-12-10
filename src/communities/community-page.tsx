@@ -20,7 +20,7 @@ import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import type { EventTalk } from '../links/link-page-store'
 import { profilePath, sharePath } from '../share/path'
-import { coverOf } from '../site/cover-pattern'
+import { CoverArt } from '@/components/CoverArt'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { compactDeckOf } from '../site/compact-deck-page'
 import { DeckCard } from '@/components/DeckCard'
@@ -32,7 +32,8 @@ import {
   type CommunityRole,
   type CommunityTalk,
 } from './community'
-import { logoOf } from './logo'
+import { CommunityLogo } from '@/components/CommunityLogo'
+import { logoInput } from './logo'
 
 /** The parts of a community's page, each its own tab. */
 export const COMMUNITY_TABS = ['links', 'slides', 'followers'] as const
@@ -80,8 +81,12 @@ export const communityEditPath = (handle: Handle) =>
   `${profilePath(handle)}/edit`
 
 /** A community's cover: the uploaded one, or the default pattern (D-46). */
-export const communityCover = (community: Community, lang: Lang) =>
-  coverOf(communityCoverOf(community), text[lang].cover(community.name))
+export const communityCover = (community: Community, lang: Lang) => (
+  <CoverArt
+    cover={communityCoverOf(community)}
+    label={text[lang].cover(community.name)}
+  />
+)
 
 const outside = (href: string, label: string) => (
   <a href={href} rel="nofollow noopener noreferrer ugc">
@@ -126,7 +131,7 @@ function communityHead(
 ) {
   return (
     <div class="profile-head community-head">
-      {logoOf(community, 96)}
+      <CommunityLogo {...logoInput(community, 96)} />
       <div class="profile-body">
         <h1>{community.name}</h1>
         {community.description && (

@@ -13,13 +13,15 @@ import {
   externalAddEntry,
   talkActionPath,
 } from '../communities/external-talk-page'
-import { logoOf } from '../communities/logo'
+import { CommunityLogo } from '@/components/CommunityLogo'
+import { logoInput } from '../communities/logo'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { compactDeckOf } from '../site/compact-deck-page'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
 import { linkCheckPrompt } from '../share/link-check-prompt'
-import { coverOf, type Cover } from '../site/cover-pattern'
+import { CoverArt } from '@/components/CoverArt'
+import type { Cover } from '../site/cover-pattern'
 import { messages, type Lang } from '../site/i18n'
 import { headingOf, type NamedEvent } from './link-heading'
 import type { EventTalk } from './link-page-store'
@@ -103,9 +105,12 @@ const communityHead = (view: LinkPageView, lang: Lang) =>
     ''
   ) : (
     <>
-      {coverOf(view.community.cover, text[lang].cover(view.community.name))}
+      <CoverArt
+        cover={view.community.cover}
+        label={text[lang].cover(view.community.name)}
+      />
       <p class="event-community">
-        {logoOf(view.community, 28)}
+        <CommunityLogo {...logoInput(view.community, 28)} />
         <a href={view.community.href}>{view.community.name}</a>
       </p>
     </>

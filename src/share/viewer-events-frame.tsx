@@ -3,7 +3,8 @@ import {
   communityHref,
   type EventCommunityView,
 } from '../communities/community'
-import { logoOf } from '../communities/logo'
+import { CommunityLogo } from '@/components/CommunityLogo'
+import { logoInput } from '../communities/logo'
 import { eventPagePath } from '../links/link-address'
 import { headingOf, type NamedEvent } from '../links/link-heading'
 import { messages, type Lang } from '../site/i18n'
@@ -51,7 +52,7 @@ function eventLine(event: ViewerEvent, lang: Lang) {
   const { community } = event
   return (
     <li class="viewer-event">
-      {community && logoOf(community, 28)}
+      {community && <CommunityLogo {...logoInput(community, 28)} />}
       {presentedAt(event, lang)}
       {community && (
         <>
