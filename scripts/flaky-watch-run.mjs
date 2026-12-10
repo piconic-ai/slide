@@ -36,6 +36,21 @@ function setState(issue, state) {
   api(`issues/${issue.number}`, '-X', 'PATCH', '-f', `state=${state}`)
 }
 
+// Whether the attempt failed on the commit the event's attempt ran.
+function failedOnSameCommit(path, run, attempt) {
+  if (attempt === run.run_attempt) return true
+  const prior = JSON.parse(api(`${path}/attempts/${attempt}`))
+  return prior.conclusion === 'failure' && prior.head_sha === run.head_sha
+}
+
+function record(ids, body) {
+  for (const issue of matchIssue(issues('all'), ids)) {
+    if (comments(issue).some((entry) => entry.body === body)) continue
+    if (issue.state === 'closed') setState(issue, 'open')
+    comment(issue, body)
+  }
+}
+
 function reproduced(id, eventAttempt) {
   if (!/^\d+$/.test(id) || (eventAttempt && !/^\d+$/.test(eventAttempt)))
     throw Error('Invalid run or attempt')
@@ -44,30 +59,23 @@ function reproduced(id, eventAttempt) {
     api(eventAttempt ? `${path}/attempts/${eventAttempt}` : path),
   )
   for (const attempt of candidateAttempts(run)) {
-    if (attempt !== run.run_attempt) {
-      const prior = JSON.parse(api(`${path}/attempts/${attempt}`))
-      if (prior.conclusion !== 'failure' || prior.head_sha !== run.head_sha)
-        continue
-    }
-    const ids = failedTestIds(
-      gh(
-        'run',
-        'view',
-        id,
-        '--repo',
-        repo,
-        '--attempt',
-        String(attempt),
-        '--log-failed',
-      ),
+    if (!failedOnSameCommit(path, run, attempt)) continue
+    const log = gh(
+      'run',
+      'view',
+      id,
+      '--repo',
+      repo,
+      '--attempt',
+      String(attempt),
+      '--log-failed',
     )
-    if (!ids.length) continue
-    const body = `${marker}\nCI で再現しました。 ${run.html_url}/attempts/${attempt}`
-    for (const issue of matchIssue(issues('all'), ids)) {
-      if (comments(issue).some((entry) => entry.body === body)) continue
-      if (issue.state === 'closed') setState(issue, 'open')
-      comment(issue, body)
-    }
+    const ids = failedTestIds(log)
+    if (ids.length)
+      record(
+        ids,
+        `${marker}\nCI で再現しました。 ${run.html_url}/attempts/${attempt}`,
+      )
   }
 }
 
