@@ -142,3 +142,12 @@ lockfile は手で編集せず、workflow と一緒にコミットする。CI �
 Dependabot が GitHub Actions の更新を毎週確認し、action のバージョンと対応する lockfile を同じ PR で更新する。lockfile の `commit` の変更をレビューし、`owner_id` や `repo_id` が変わる場合はリポジトリの移転などの理由を確認する。外部の reusable workflow を追加する場合、呼び出し先自体は lockfile の対象外なので `jobs.<job_id>.uses` を引き続き完全な SHA で固定する。
 
 仕様と更新方法は [GitHub の workflow lockfile 導入手順](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies)を参照する。
+
+## 不安定なテストの issue を追跡する
+
+担当者が `flaky` ラベルを作り、題名が `flaky:` で始まる既存の issue に付ける。
+題名または本文には、対象テストの受け入れ条件 ID または `src/` からのテストファイルのパスを書く。
+「Flaky watch」は main への push で CI が失敗したときと、PR の同じコミットで失敗した CI の再実行が成功したときに、失敗ログと一致する issue に実行 URL と `<!-- flaky-watch:reproduced -->` をコメントする。閉じていれば再開する。
+
+毎日、最後のマーカー付きコメント（初回は issue の作成時刻）から丸 7 日が過ぎた issue を閉じる。
+手動でこの確認を実行するには、GitHub の Actions で「Flaky watch」を開き、「Run workflow」で main を選んで実行する。

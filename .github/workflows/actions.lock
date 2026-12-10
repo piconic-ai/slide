@@ -10,6 +10,8 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'moznion/cccc-action@v1.1.2'
         - 'pnpm/action-setup@v6.1.1'
+    '.github/workflows/flaky-watch.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/pullfrog.yml':
         - 'actions/checkout@v7.0.1'
         - 'pullfrog/pullfrog@v0.1.143'
