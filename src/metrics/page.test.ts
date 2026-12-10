@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { metricDaily, metricDays } from '../db/schema'
 import { placeFiles } from '../exports/test-upload'
 import { ACCESS_TOKEN_HEADER } from '../operator/access'
@@ -275,7 +276,7 @@ test('F40-AC22: Given no dataset bound, When the page is opened, Then it says AN
   const bare = { ...env, ANALYTICS: undefined } as unknown as Env
   const response = await admin('/metrics', await team.sign(), bare)
   expect(response.status).toBe(200)
-  const page = (await response.text()).replace(/\s+/g, ' ')
+  const page = withoutBfMarks(await response.text()).replace(/\s+/g, ' ')
   expect(page).toContain('未設定:')
   expect(page).toContain('<code>ANALYTICS</code>')
   expect(page).not.toContain('<code>ANALYTICS_READ_TOKEN</code>')
@@ -290,9 +291,9 @@ test('F40-AC23: Given no read token, When the page is opened, Then it says the t
     ANALYTICS_READ_TOKEN: undefined,
     ANALYTICS_ACCOUNT_ID: undefined,
   } as unknown as Env
-  const page = await (
-    await admin('/metrics', await team.sign(), noToken)
-  ).text()
+  const page = withoutBfMarks(
+    await (await admin('/metrics', await team.sign(), noToken)).text(),
+  )
   expect(page).toContain('<code>ANALYTICS_READ_TOKEN</code>')
   expect(page).toContain('<code>ANALYTICS_ACCOUNT_ID</code>')
   expect((await admin('/metrics.csv', await team.sign(), noToken)).status).toBe(

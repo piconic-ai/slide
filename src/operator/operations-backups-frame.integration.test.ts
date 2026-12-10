@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   BACKUP_STEPS,
   backupsFrame,
@@ -20,7 +21,8 @@ const ready = (changes: Partial<Ready> = {}): Ready => ({
   lastRunFailed: 0,
   ...changes,
 })
-const drawn = (view: BackupsFrameView) => String(backupsFrame(view))
+const drawn = (view: BackupsFrameView) =>
+  withoutBfMarks(String(backupsFrame(view)))
 
 test('F39-AC30: Given no backup bucket, When the frame is drawn, Then it says 未設定, what to set and where the steps are, under its heading', () => {
   const page = drawn({ kind: 'not_configured' })

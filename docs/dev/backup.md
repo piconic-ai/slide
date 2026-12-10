@@ -125,7 +125,7 @@ lifecycle は、元から消されたかどうかを知らないので、30 日�
 | F39-AC26 | 同上: 写したものの書き込みが 0 回。巡回の時刻でない実行は、一覧も読まない |
 | F39-AC27、AC28 | 同上: 消したファイルのコピーが、30 日の前は残り、後に消える。時刻は `at` を差し替える。1 回分(`expireBatch`)より多いコピーが、予算のある 1 回の実行で消し切られること、予算や時間が尽きた残りが、巡回をしない次の時間の実行で消えること、その実行が記録を書かず、失敗を知らせないこと |
 | F39-AC29 | 同上: 1 回の予算を小さくして、回を重ねると全部が写る。例外で止めても、`cursor` から進む |
-| F39-AC30 | 同上: バケットが無いと何も書かない。`src/backups/backup-frame.test.ts`、`src/operator/operations-backups-frame.pure.test.ts`: 運営の画面が「未設定」と出す |
+| F39-AC30 | 同上: バケットが無いと何も書かない。`src/backups/backup-frame.test.ts`、`src/operator/operations-backups-frame.integration.test.ts`: 運営の画面が「未設定」と出す |
 | F39-AC31 | `src/backups/backup-retention.test.ts`: 失敗が通知の口に 1 件出る。失敗が続いても 20 時間は繰り返さない。2 日進まないときは日数を知らせる。実際の通知の口と翌日のメールを通して、メールにバックアップの失敗が入り、キーが入らない |
 | F39-AC32 | `src/backups/backup-frame.test.ts`(運営の画面の経路)、`src/backups/backup-frame.browser.test.ts`(幅 1280 と 375 で、横にはみ出さない) |
 | F39-AC33 | [戻し方](deploy.md#r2-をバックアップから戻す)が書かれている |
