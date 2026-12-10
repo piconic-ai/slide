@@ -23,7 +23,7 @@ import { profilePath, sharePath } from '../share/path'
 import { coverOf } from '../site/cover-pattern'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { compactDeckOf } from '../site/compact-deck-page'
-import { deckCard } from '../site/deck-card'
+import { DeckCard } from '@/components/DeckCard'
 import { messages, type Lang } from '../site/i18n'
 import {
   communityCoverOf,
@@ -178,19 +178,22 @@ function communityTabs(
 const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
   const name = talk.title ?? talk.slug
   const at = new Date(talk.publishedAt * 1000)
-  return deckCard(
-    {
-      name,
-      href: sharePath(talk.handle, talk.slug),
-      coverUrl: contentBase
-        ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-        : null,
-    },
-    <>
-      <a href={profilePath(talk.handle)}>@{talk.handle}</a>
-      {' · '}
-      <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
-    </>,
+  return (
+    <DeckCard
+      deck={{
+        name,
+        href: sharePath(talk.handle, talk.slug),
+        coverUrl: contentBase
+          ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+          : null,
+      }}
+    >
+      <>
+        <a href={profilePath(talk.handle)}>@{talk.handle}</a>
+        {' · '}
+        <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+      </>
+    </DeckCard>
   )
 }
 

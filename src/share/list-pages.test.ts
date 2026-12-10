@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -173,7 +174,7 @@ test("Given decks of two authors, When an author's profile is opened, Then only 
     ),
   ).toEqual([200, 100].map((epoch) => new Date(epoch * 1000).toISOString()))
   // Covers load from the service shot path under the top-page img policy.
-  expect(page).toMatch(
+  expect(withoutBfMarks(page)).toMatch(
     /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>[^<]+<\/span>\s*<img\s+data-cover(?:="")?\s+src="\/covers\/[0-9a-f-]{36}\.jpg"/,
   )
   expect(response.headers.get('Content-Security-Policy')?.split('; ')).toEqual(

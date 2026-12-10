@@ -640,7 +640,9 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       const rows = withoutBfMarks(
         html.split('class="deck-grid"')[1].split('</ul>')[0],
       )
-      expect(rows.match(/<li class="deck-card">/g)).toHaveLength(4)
+      expect(
+        withoutBfMarks(rows).match(/<li class="deck-card">/g),
+      ).toHaveLength(4)
       expect(rows).toMatch(
         /Hosted slide[\s\S]+Earlier[\s\S]+First[\s\S]+Second/u,
       )
@@ -759,9 +761,9 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
     expect(res.status).toBe(200)
     const html = withoutBfMarks((await res.text()).replace(/\s+/gu, ' '))
     expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
-    expect(html.match(/<li class="deck-card">/g) ?? []).toHaveLength(
-      hosted + external,
-    )
+    expect(
+      withoutBfMarks(html).match(/<li class="deck-card">/g) ?? [],
+    ).toHaveLength(hosted + external)
     expect(
       html.match(/src="\/covers\/external-talk\/\d+"/gu) ?? [],
     ).toHaveLength(external)

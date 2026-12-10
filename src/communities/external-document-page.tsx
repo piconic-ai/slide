@@ -6,7 +6,7 @@ import { viewerNotesUrl, stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { loginPrompt } from '../site/login-prompt'
 import { externalNoteKey } from '../sticky-notes/external-key'
-import { deckCover } from '../site/deck-card'
+import { DeckCover } from '@/components/DeckCover'
 import { viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
@@ -82,7 +82,7 @@ const originalLabel = (lang: Lang) =>
 
 function documentStage(view: DocumentView, lang: Lang) {
   const original = originalLabel(lang)
-  if (view.cover) return deckCover(view.title, null)
+  if (view.cover) return <DeckCover name={view.title} coverUrl={null} />
   if (!view.player)
     return (
       <div class="source-fallback">

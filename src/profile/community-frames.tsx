@@ -9,7 +9,7 @@ import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { communitiesPath, profilePath, sharePath } from '../share/path'
-import { deckCard } from '../site/deck-card'
+import { DeckCard } from '@/components/DeckCard'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt } from '../site/login-prompt'
 import type { ProfileCommunity } from './communities-store'
@@ -50,18 +50,21 @@ const talkCard = (
   lang: Lang,
 ) => {
   const at = new Date(talk.publishedAt * 1000)
-  return deckCard(
-    {
-      name: talk.title ?? talk.slug,
-      href: sharePath(talk.handle, talk.slug),
-      coverUrl: contentBase
-        ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
-        : null,
-    },
-    <>
-      <a href={profilePath(talk.handle)}>@{talk.handle}</a> ·{' '}
-      <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
-    </>,
+  return (
+    <DeckCard
+      deck={{
+        name: talk.title ?? talk.slug,
+        href: sharePath(talk.handle, talk.slug),
+        coverUrl: contentBase
+          ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+          : null,
+      }}
+    >
+      <>
+        <a href={profilePath(talk.handle)}>@{talk.handle}</a> ·{' '}
+        <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+      </>
+    </DeckCard>
   )
 }
 

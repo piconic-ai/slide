@@ -2,7 +2,7 @@
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
-import { deckCover } from '../site/deck-card'
+import { DeckCover } from '@/components/DeckCover'
 import { noteDate } from '../share/dates'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
@@ -63,10 +63,10 @@ function slideHeading(row: ListNote, lang: Lang) {
     )
   return (
     <a class="note-slide" href={notePath(slide, null)}>
-      {deckCover(
-        slide.title,
-        look.cover.kind === 'image' ? look.cover.url : null,
-      )}
+      <DeckCover
+        name={slide.title}
+        coverUrl={look.cover.kind === 'image' ? look.cover.url : null}
+      />
       <div>
         <h2>{slide.title}</h2>
         {author}
@@ -92,10 +92,12 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
               : t.openPage(slide.title)
           }
         >
-          {deckCover(
-            slide.title,
-            look.pageImage.kind === 'image' ? look.pageImage.url : null,
-          )}
+          <DeckCover
+            name={slide.title}
+            coverUrl={
+              look.pageImage.kind === 'image' ? look.pageImage.url : null
+            }
+          />
         </a>
       )}
       <div class="note-details">
