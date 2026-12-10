@@ -365,7 +365,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 フッターの切り替えは `/link?to=<正規の path>&lang=…` を経由して戻る(F45-AC34)。
 
-- サーバーは、`servicePage` に渡すフッターの URL を `/link?to=…` にする。`langHref` と `siteFooter` は変えていない。
+- サーバーは、`servicePage` に渡すフッターの URL を `/link?to=…` にする。`langHref` と `SiteFooter`(`components/SiteFooter.tsx`)は変えていない。
 - `public/share.js` は、フッターの切り替えを押したとき、行き先を「いま開いているページに `lang` を付けたもの」に書き換える。`/link/…` では、これが `lang` をリンク先のクエリに足してしまう(別の URL のページになる)ので、`/link?to=<いまの path とクエリ>&lang=…` に書き換える。
 - `GET /link` は、言語の middleware が `?lang=` を cookie に書いたあと、`to` を `/link/` の後ろとして `parseLinkPath` で読み、その正規の path へ 302 で戻す。`to` が `/link/` で始まらない、または読めなければ、共通の 404。転送先は必ず `/link/<ホスト名>` で始まるので、ほかのサイトへは転送されない(`//evil.example`、`/link/../…`、`\\` は 404 か、このサイトの `/link/evil.example/…` になる)。
 - Hono では `/link/*` が `/link` にも当たるので、`/link` を先に登録している。

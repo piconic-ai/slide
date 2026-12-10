@@ -46,7 +46,7 @@ pnpm test src/site/home-timeline-component.test.ts
 | `src/site/home-cover` | 4 | 表紙画像・代替表示とリンクの親子関係は IR。生成画像と指定画像の取得、破損時のフォールバック、寸法、ページ全体でのリクエストと遷移は Chromium。 |
 | `src/site/home-shift`(F44 で、場所を保つ決まりとともに削除した) | 16 | 到着前後の CLS とフッター位置をビューポート別に実測する。IR の空き枠から移動量は求められない。 |
 | `src/site/account-link` | 20 | ヘッダーは Hono、セッション取得後の DOM は `share.js` が作る。キャッシュ・ログアウト・フォーカスと当たり判定は Chromium。 |
-| `src/site/footer-github` | 14 | Hono のリンク属性は `footer.pure.test.ts` で検証済み。各ページでの表示、読み上げ名、Tab、クリック後の遷移はブラウザー。 |
+| `src/site/footer-github` | 14 | Hono のリンク属性は `src/site/site-footer.integration.test.tsx` で検証済み。各ページでの表示、読み上げ名、Tab、クリック後の遷移はブラウザー。 |
 | `src/site/login-prompt` | 11 | ダイアログのテンプレートは Hono。開いた際のフォーカス、背景の操作制限、復帰先を確認する。 |
 | `src/site/narrow` | 44 | 各画面の375px・1280pxでの折り返し、横あふれ、タッチ領域は実寸で確認する。 |
 | `src/site/router` | 24 | Barefoot のカードを待つ箇所は、遷移後の計測を始める条件。履歴、フォーカス、DOM の再利用、CLS はブラウザーで確認する。 |
