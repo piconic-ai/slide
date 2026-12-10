@@ -7,7 +7,7 @@ import {
 import { failureMessage } from '../drops/text'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
-import { deckCover } from '../site/deck-card'
+import { DeckCover } from '@/components/DeckCover'
 import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
 import { ownDeckName, ownDeckSharePath, type OwnDeck } from './own-decks'
@@ -82,7 +82,7 @@ const deckRow = (
         tabindex={-1}
         aria-hidden="true"
       >
-        {deckCover(name, cover)}
+        <DeckCover name={name} coverUrl={cover} />
       </a>
       <div class="deck-row-text">
         <p class="deck-row-name">

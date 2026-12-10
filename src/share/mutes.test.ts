@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from './viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -111,7 +112,7 @@ async function expectRecommendations(
         `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div data-reader-lists|</main>)`,
       ).exec(page)?.[1] ?? ''
     const cards = [
-      ...list.matchAll(
+      ...withoutBfMarks(list).matchAll(
         /<a class="card-title" href="([^"]+)">[\s\S]*?<img\s[^>]*src="([^"]+)"/g,
       ),
     ]

@@ -1,6 +1,6 @@
-import { deckCover } from '../src/site/deck-card'
+import { DeckCover } from './DeckCover'
 
-// deckCover owns the cover markup. CompactSlideCover keeps its own copy
+// DeckCover owns the cover markup. CompactSlideCover keeps its own copy
 // because a client component cannot import a server component (BF003).
 export function CoverLink(props: {
   name: string
@@ -15,7 +15,7 @@ export function CoverLink(props: {
       href={props.href}
       aria-label={props.name}
     >
-      {deckCover(props.name, props.image)}
+      <DeckCover name={props.name} coverUrl={props.image} />
     </a>
   )
 }

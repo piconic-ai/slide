@@ -17,7 +17,7 @@
 | `store.ts` | store | `citations` の読み書き。公開の状態、非表示、停止、ミュートの条件は SQL に含める |
 | `citation-store.ts` | store | 版の HTML を R2 から読み、引用を保存する(`recordCitations`) |
 
-画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.tsx`)だけで、`cards.tsx` の格子と、共通の表紙のカード(`src/site/deck-card.tsx`)を使う。
+画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.tsx`)だけで、`cards.tsx` の格子と、共通の表紙のカード(`components/DeckCard.tsx`)を使う。
 
 ## 検出
 
@@ -137,7 +137,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 | 記事の中のリンクの引用が、両側の viewer に出ることと、出し分け | `src/articles/citations.test.ts`(ローカルの HTTP・D1) |
 | ミュートした作者のカードが、その人の画面からだけ外れる | `src/share/mutes.test.ts` |
 | イベントの行の順と中身 | `src/share/viewer-events-frame.pure.test.ts`、`src/share/viewer-events.test.ts`(ローカルの HTTP・D1) |
-| 節の出し分け(3 本と 4 本の境目、コミュニティの無いイベント、8 本、重なり) | `src/share/viewer-talks.pure.test.ts`、`src/share/viewer-talks.test.ts`(ローカルの HTTP・D1) |
+| 節の出し分け(3 本と 4 本の境目、コミュニティの無いイベント、8 本、重なり) | `src/share/viewer-talks.integration.test.ts`、`src/share/viewer-talks.test.ts`(ローカルの HTTP・D1) |
 | スライドの中のリンクでの移動と、移動しない場合。ミュートの後の一覧の差し替え | `src/share/viewer.browser.test.ts`(Chromium・Firefox・WebKit) |
 
 ローカルで動かすときは、[verify-slide の対応表](../../.agents/skills/verify-slide/features/README.md)の引用の行に従う。引用する側には `scripts/fixtures/verify-slide/citing` を使う。
