@@ -266,7 +266,7 @@
 | `src/maintenance/switch.pure.test.ts` | F38-AC13, F38-AC14, F38-AC15, F38-AC16, F38-AC23 |  | 0 | Tests  55 passed (55) |
 | `src/maintenance/notice.pure.test.ts` | F38-AC1, F38-AC4, F38-AC6, F38-AC7 |  | 0 | Tests  43 passed (43) |
 | `src/maintenance/pass-token.pure.test.ts` | F38-AC19 |  | 0 | Tests  29 passed (29) |
-| `src/maintenance/maintenance-page.pure.test.ts` | F38-AC9, F38-AC10, F38-AC12, F38-AC28 |  | 0 | Tests  6 passed (6) |
+| `src/maintenance/maintenance-page.pure.test.ts`(のちに `*.integration.test.ts` に改名) | F38-AC9, F38-AC10, F38-AC12, F38-AC28 |  | 0 | Tests  6 passed (6)(改名する前の記録) |
 | `src/operator/operations-maintenance-frame.pure.test.ts` | F38-AC1, F38-AC7, F38-AC8, F38-AC19 |  | 0 | Tests  15 passed (15) |
 
 ### 14. 登録を開く

@@ -5,7 +5,7 @@ import { HELP_PATH } from '../help/paths'
 import { legalPath } from '../site/legal-paths'
 import { messages, type Lang } from '../site/i18n'
 import { SiteFooter } from '@/components/SiteFooter'
-import { siteHeader } from '../site/header'
+import { SiteHeader } from '@/components/SiteHeader'
 import { SERVICE_NAME } from '../site/service'
 import { maintenanceStyle } from './maintenance-style'
 import { formatJst, formatUtc, reasonSentence } from './maintenance-text'
@@ -72,7 +72,7 @@ export const maintenancePage = (
         <style>{maintenanceStyle}</style>
       </head>
       <body>
-        {siteHeader(lang, 'none')}
+        <SiteHeader lang={lang} account="none" />
         <main>
           <h1>{t.title}</h1>
           <p>{t.message}</p>

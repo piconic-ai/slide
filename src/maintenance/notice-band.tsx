@@ -7,9 +7,9 @@ import { formatUntil } from './switch'
 /**
  * The response middleware inserts the notice before the shared header. Its
  * rules are in the shared stylesheet (scripts/service-css.mjs), which every
- * page with that header links.
+ * page with that header links. BarefootJS adds attributes after the class.
  */
-export const HEADER_MARKER = '<header class="site-header">'
+export const HEADER_MARKER = '<header class="site-header"'
 
 export function maintenanceBand(
   notice: MaintenanceNotice,

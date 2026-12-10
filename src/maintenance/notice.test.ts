@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   afterAll,
   afterEach,
@@ -154,7 +155,7 @@ test('F38-AC1 F38-AC2 F38-AC8: Given the operator puts a plan in, When the opera
     '/contact',
     '/no-such-page',
   ]) {
-    const text = await (await page(path)).text()
+    const text = withoutBfMarks(await (await page(path)).text())
     expect(text, path).toContain(BAND)
     // Over the header, before it.
     expect(text.indexOf(BAND), path).toBeLessThan(
@@ -182,7 +183,7 @@ test('F38-AC1: Given a plan, When the top page is opened, Then the band is over 
   const headers: Record<string, string> = etag ? { 'If-None-Match': etag } : {}
   const after = await page('/', env, headers)
   expect(after.status).toBe(200)
-  const text = await after.text()
+  const text = withoutBfMarks(await after.text())
   expect(text).toContain(BAND)
   expect(text.indexOf(BAND)).toBeLessThan(
     text.indexOf('<header class="site-header">'),

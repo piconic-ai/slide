@@ -356,7 +356,7 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   expect(actions).toContain('aria-label="そのほかの操作"')
   expect(actions).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
   // The header is the one every page shares.
-  expect(page).toContain('<header class="site-header">')
+  expect(page).toContain('<header class="site-header"')
   expect(page).not.toContain('class="langs"')
 })
 

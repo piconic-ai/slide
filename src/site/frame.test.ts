@@ -93,9 +93,9 @@ test.each(PAGES)(
 )
 
 test('Given a page as written, When no script has run, Then the header link is empty and the way in is offered without scripts', async () => {
-  const page = await (
-    await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
-  ).text()
+  const page = withoutBfMarks(
+    await (await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)).text(),
+  )
   const root = parseDocument(page)
   const account = DomUtils.findOne(
     (element) => Object.hasOwn(element.attribs, 'data-account-menu'),
