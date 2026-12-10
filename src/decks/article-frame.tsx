@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { StatusChip } from '@/components/StatusChip'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { dayFormats } from '../share/dates'
 import { FrameHelpMark } from '@/components/FrameHelpMark'
@@ -21,18 +22,12 @@ const numbers = new Intl.NumberFormat('en-US')
 const stateChips = (state: ArticleState, lang: Lang) =>
   state === 'none' ? null : (
     <>
-      <span
-        class={`status-chip ${state === 'draft' ? 'status-draft' : 'status-public'}`}
-      >
+      <StatusChip state={state === 'draft' ? 'draft' : 'public'}>
         {state === 'draft' ? text[lang].draft : text[lang].published}
-      </span>
-      <span
-        class="status-chip status-paused"
-        data-pending-chip
-        hidden={state !== 'pending'}
-      >
+      </StatusChip>
+      <StatusChip state="paused" pendingChip hidden={state !== 'pending'}>
         {text[lang].pending}
-      </span>
+      </StatusChip>
     </>
   )
 

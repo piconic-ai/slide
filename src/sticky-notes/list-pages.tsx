@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyState } from '@/components/EmptyState'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
@@ -205,12 +206,12 @@ export function listBody(
         <p class="note-muted note-matching">{t.matching(query.words)}</p>
       )}
       {rows.length === 0 ? (
-        <div class="empty-state">
+        <EmptyState>
           <p>{t.empty}</p>
           <a class="button-secondary" href="/">
             {t.browse}
           </a>
-        </div>
+        </EmptyState>
       ) : (
         visible.length === 0 && (
           <p>

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { StatusChip } from '@/components/StatusChip'
 import { raw } from 'hono/html'
 import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
 import { messages, type Lang } from '../site/i18n'
@@ -39,7 +40,7 @@ export const viewerArticleSection = (
     >
       {article.status === 'draft' && (
         <div class="viewer-article-head">
-          <span class="status-chip status-draft">{text[lang].draft}</span>
+          <StatusChip state="draft">{text[lang].draft}</StatusChip>
         </div>
       )}
       <div class="article-text">{raw(article.html)}</div>

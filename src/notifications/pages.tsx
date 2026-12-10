@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyState } from '@/components/EmptyState'
 import { dayFormats } from '../share/dates'
 import { deckName } from '../share/list-pages'
 import { profilePath, sharePath } from '../share/path'
@@ -109,14 +110,14 @@ export function notificationsBody(items: readonly Notification[], lang: Lang) {
           </p>
         </>
       ) : (
-        <div class="empty-state">
+        <EmptyState>
           <p>{t.empty}</p>
           <p>
             <a class="cta" href="/settings#notifications">
               {t.preferences}
             </a>
           </p>
-        </div>
+        </EmptyState>
       )}
     </div>
   )
