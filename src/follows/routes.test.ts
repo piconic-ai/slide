@@ -5,6 +5,7 @@ import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   follows,
   mutes,
@@ -181,7 +182,7 @@ test.each([
     )
     const link = confirmLink(author ?? '', start)
     expect(link).toBe(confirmPath('bob', slide))
-    const confirm = await pageAt(`${link}&lang=${lang}`)
+    const confirm = withoutBfMarks(await pageAt(`${link}&lang=${lang}`))
     expect(confirm).toContain(`<title>${start} - slide.community</title>`)
     if (lang === 'ja')
       expect(confirm).toContain(
@@ -198,7 +199,7 @@ test.each([
     expect(followedViewer).not.toContain('class="end-follow"')
     const again = confirmLink(followedViewer, following)
     expect(again).toBe(link)
-    const confirmation = await pageAt(`${again}&lang=${lang}`)
+    const confirmation = withoutBfMarks(await pageAt(`${again}&lang=${lang}`))
     expect(confirmation).toContain(
       lang === 'ja'
         ? '<title>フォローの解除 - slide.community</title>'
