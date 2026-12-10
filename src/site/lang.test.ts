@@ -1,3 +1,4 @@
+import { withoutBfMarks } from './test-bf-marks'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { applyMigrations } from '../db/test-migrations'
@@ -126,7 +127,7 @@ test.each(['/terms', '/privacy', '/contact', '/missing'])(
 )
 
 test('Given a page in Japanese, When the footer is shown, Then it links to the same page in English', async () => {
-  const page = await (await get('/terms?x=1')).text()
+  const page = withoutBfMarks(await (await get('/terms?x=1')).text())
   expect(page).toContain('href="/terms?x=1&amp;lang=en"')
   expect(page).toMatch(
     /<strong lang="ja" aria-current="true"\s*>日本語<\/strong/,

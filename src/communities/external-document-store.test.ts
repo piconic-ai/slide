@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { normalizedUrlOf } from '../links/normalize'
@@ -132,7 +133,7 @@ test('F46-AC44: a document keeps its own lang query when the reader switches the
       env,
     )
   const page = await open(path)
-  const body = await page.text()
+  const body = withoutBfMarks(await page.text())
   expect(page.status).toBe(200)
   expect(body).toContain('<html lang="ja"')
   expect(page.headers.get('Set-Cookie')).toBeNull()
