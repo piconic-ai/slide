@@ -18,7 +18,7 @@ import {
   settingsProfileFrame,
   type ProfileFormView,
 } from './settings-profile-frame'
-import { peopleList } from './settings-people'
+import { SettingsPeopleList } from '@/components/SettingsPeopleList'
 import { frameHelpLink } from '../help/frame-links'
 
 const text = messages({
@@ -71,11 +71,17 @@ const mutesSection = (owner: SettingsOwner, lang: Lang) => {
     <section class="panel" id="mutes">
       <h2>{t.muted}</h2>
       {frameHelpLink('settings-mutes', lang)}{' '}
-      {peopleList(
-        owner.muted.map(({ handle }) => handle),
-        '/mutes',
-        t.release,
-        t.noneMuted,
+      {owner.muted.length === 0 ? (
+        <p>{t.noneMuted}</p>
+      ) : (
+        <SettingsPeopleList
+          rows={owner.muted.map(({ handle }) => ({
+            handle,
+            releaseName: t.release.name(handle),
+          }))}
+          action="/mutes"
+          releaseLabel={t.release.label}
+        />
       )}
     </section>
   )
