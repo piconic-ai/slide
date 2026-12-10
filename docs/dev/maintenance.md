@@ -136,7 +136,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 予告があり、終了の見込みを過ぎていないあいだ(`isShown`: `now < ends_at`)、すべてのページのヘッダーの上に帯が出る(F38-AC1、AC4)。開始より前からも出る。前もって知らせるためである。
 
-帯は、`src/maintenance/notice-middleware.ts` の `noticeBand` が、ページが作られた後に、`<header class="site-header">` の前へ差し込む。ページの作り方は変えない。すべてのページが `siteHeader` を使い、トップページも同じ目印を持つので、差し込む場所は 1 つで、ページごとに帯を足す必要がない。差し込まないもの:
+帯は、`src/maintenance/notice-middleware.ts` の `noticeBand` が、ページが作られた後に、`<header class="site-header"` の前へ差し込む(目印は、開始タグの途中までにしている。ヘッダーはサーバーコンポーネント `SiteHeader`(`components/SiteHeader.tsx`)で、`class` のあとに `bf-s` などの属性が付くため、末尾の `>` まで合わせると、帯が出なくなる)。ページの作り方は変えない。すべてのページが `SiteHeader` を使い、トップページも同じ目印を持つので、差し込む場所は 1 つで、ページごとに帯を足す必要がない。差し込まないもの:
 
 - HTML でない応答(JSON、画像、`/robots.txt`)。
 - `503`。メンテナンス中のページは、それ自体が知らせる。
