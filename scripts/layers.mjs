@@ -52,6 +52,11 @@ const RULES = {
     uses: [BINDINGS, HANDLES, CLOCK, RANDOM],
     layers: ['store', 'client', 'routes'],
   },
+  component: {
+    packages: [DATABASE, AUTH],
+    uses: [BINDINGS, HANDLES, NETWORK, CLOCK, RANDOM],
+    layers: ['store', 'client', 'routes'],
+  },
   schema: {
     packages: [HTTP, AUTH],
     uses: [BINDINGS, HANDLES, NETWORK, CLOCK, RANDOM],
@@ -103,16 +108,32 @@ function typesOnly(declaration) {
  * The top-level `import` and `export ... from` declarations of a file, read
  * with the TypeScript parser rather than guessed from the text.
  */
-function moduleDeclarations(path, source) {
+function parseSource(path, source) {
   // The extension decides the grammar: `<T>(value: T) => value` is a generic
   // arrow in .ts and the start of an element in .tsx.
-  const file = ts.createSourceFile(
+  return ts.createSourceFile(
     path,
     source,
     ts.ScriptTarget.Latest,
     false,
     path.endsWith('sx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
+}
+
+export function isServerComponent(path, file) {
+  const first = file.statements[0]
+  return (
+    path.startsWith('components/') &&
+    !(
+      first &&
+      ts.isExpressionStatement(first) &&
+      ts.isStringLiteral(first.expression) &&
+      first.expression.getText(file).slice(1, -1) === 'use client'
+    )
+  )
+}
+
+function moduleDeclarations(file) {
   return file.statements
     .filter(
       (statement) =>
@@ -131,14 +152,18 @@ function moduleDeclarations(path, source) {
 
 /** The modules a file loads when it runs. */
 export function runtimeImports(path, source) {
-  return moduleDeclarations(path, source)
+  return runtimeModules(moduleDeclarations(parseSource(path, source)))
+}
+
+function runtimeModules(declarations) {
+  return declarations
     .filter((declaration) => !declaration.typesOnly)
     .map((declaration) => declaration.module)
 }
 
 /** The source without its module declarations, which are judged by name. */
-function body(path, source) {
-  return moduleDeclarations(path, source)
+function body(declarations, source) {
+  return declarations
     .toReversed()
     .reduce(
       (text, { start, end }) => text.slice(0, start) + text.slice(end),
@@ -148,9 +173,13 @@ function body(path, source) {
 
 /** The labels of what the file uses although its layer forbids it. */
 export function violations(path, source) {
-  const rules = RULES[layerOf(path)]
-  const modules = runtimeImports(path, source)
-  const code = withoutComments(body(path, source))
+  const file = parseSource(path, source)
+  const component = isServerComponent(path, file)
+  if (path.startsWith('components/') && !component) return []
+  const rules = component ? RULES.component : RULES[layerOf(path)]
+  const declarations = moduleDeclarations(file)
+  const modules = runtimeModules(declarations)
+  const code = withoutComments(body(declarations, source))
   const relative = modules.filter((module) => module.startsWith('.'))
   return [
     ...rules.packages

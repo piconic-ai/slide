@@ -274,3 +274,55 @@ describe('violations', () => {
     expect(violations('src/x/empty.ts', '')).toEqual([])
   })
 })
+
+describe('components', () => {
+  const path = 'components/Probe.tsx'
+  it.each([
+    ['fetch(url)', ['fetch']],
+    ['Date.now()', ['clock']],
+    ['new Date()', ['clock']],
+    ['Math.random()', ['random']],
+    ['crypto.randomUUID()', ['random']],
+    ['c.env.DB', ['env']],
+    ['let db: D1Database', ['binding']],
+    ['let bucket: R2Bucket', ['binding']],
+    ["import { eq } from 'drizzle-orm'", ['drizzle-orm']],
+    ["import { betterAuth } from 'better-auth'", ['better-auth']],
+    ["import { x } from '../src/decks/store'", ['store']],
+    ["import { x } from '../src/site/account-menu-client'", ['client']],
+    ["import { x } from '../src/site/settings-routes'", ['routes']],
+    ["import type { x } from '../src/decks/store'", []],
+    [
+      "import { messages, type Lang } from '../src/site/i18n'\nimport type { Child } from '../types'",
+      [],
+    ],
+    ["import { Hono } from 'hono'", []],
+    ['/* fetch(url) Date.now() c.env.DB D1Database Math.random() */', []],
+    [`const element = <span>{'&<"'}</span>`, []],
+    ['', []],
+  ])(
+    'Given a component containing %j, when checked, then only the server reports %j',
+    (source, labels) => {
+      expect(violations(path, source)).toEqual(labels)
+      for (const directive of [
+        "'use client'",
+        '"use client"',
+        "/* header */\n'use client'",
+      ]) {
+        expect(violations(path, directive + '\n' + source)).toEqual([])
+      }
+    },
+  )
+
+  it('Given a directive after an import, when the component fetches, then fetch is reported', () => {
+    expect(
+      violations(path, "import './setup'\n'use client'\nfetch(url)"),
+    ).toEqual(['fetch'])
+  })
+
+  it('Given a directive under src, when a pure file fetches, then fetch is reported', () => {
+    expect(violations('src/x/logic.ts', "'use client'\nfetch(url)")).toEqual([
+      'fetch',
+    ])
+  })
+})

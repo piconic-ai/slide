@@ -27,12 +27,17 @@ const KNOWN = {
 }
 
 describe('the source tree', () => {
-  const files = readdirSync(join(ROOT, 'src'), { recursive: true })
+  const sources = readdirSync(join(ROOT, 'src'), { recursive: true })
     .map((file) => `src/${String(file).replaceAll('\\', '/')}`)
     .filter((path) => /\.tsx?$/.test(path))
     .filter((path) => !/\.test\.|\.d\.ts$|\/test-[^/]*$/.test(path))
   const found = Object.fromEntries(
-    files
+    sources
+      .concat(
+        readdirSync(join(ROOT, 'components'), { recursive: true })
+          .map((file) => `components/${String(file).replaceAll('\\', '/')}`)
+          .filter((path) => path.endsWith('.tsx') && !path.includes('.test.')),
+      )
       .map((path) => [
         path,
         violations(path, readFileSync(join(ROOT, path), 'utf8')),
@@ -40,7 +45,7 @@ describe('the source tree', () => {
       .filter(([, labels]) => labels.length > 0),
   )
 
-  it('When every source file is judged by its name, then only the known files reach outside their layer, and exactly as recorded', () => {
+  it('Given the source tree, when src files and server components are checked, then only the recorded layer violations are found', () => {
     expect(found).toEqual(KNOWN)
   })
 })
