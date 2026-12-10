@@ -143,6 +143,36 @@ test('Given a reader without JavaScript, when navigating from the community list
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 
+test('F44-AC27: Given a published slide on a community page, When the mouse moves across its cover and leaves, Then the page preview appears and hides again', async () => {
+  const page = await open('/@kanagawapm', 1280)
+  try {
+    const cover = page.locator('a.compact-slide[href="/@owner/single"]')
+    const preview = cover.locator('[data-preview-image]')
+    await page.route('**/covers/*/*.jpg', (route) =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kv7QAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      }),
+    )
+    await cover.scrollIntoViewIfNeeded()
+    const bounds = (await cover.boundingBox())!
+    expect(await preview.isHidden()).toBe(true)
+    await page.mouse.move(bounds.x + bounds.width * 0.1, bounds.y + 10)
+    await page.mouse.move(bounds.x + bounds.width * 0.9, bounds.y + 10)
+    await expect
+      .poll(() => preview.getAttribute('src'))
+      .toMatch(/^\/covers\/[^/]+\/3\.jpg$/)
+    await expect.poll(() => preview.isVisible()).toBe(true)
+    await page.mouse.move(1, 1)
+    await expect.poll(() => preview.isHidden()).toBe(true)
+  } finally {
+    await page.close()
+  }
+})
+
 test.each([1280, 375])(
   'F30-AC41, F30-AC72: Given the community page and the page that makes one, When they settle at %ipx, Then nothing runs past the screen, and the link to the help is tall enough to press',
   async (width) => {

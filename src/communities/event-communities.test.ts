@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { blocks, communities, events, relatedLinks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -186,10 +187,14 @@ test('F45-AC15: F32-AC22: Given a reader who blocked the author of a talk, When 
   const path = EVENT_PAGE
   const mine = await flat(path, owner)
   expect(mine).not.toContain('Bob talk')
-  expect(mine.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(mine).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
   const theirs = await flat(path)
   expect(theirs).toContain('Bob talk')
-  expect(theirs.match(/<li class="deck-card">/g) ?? []).toHaveLength(2)
+  expect(
+    withoutBfMarks(theirs).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(2)
 })
 
 test('Given the group’s address only on a private deck and a public talk without a group, When the event page opens, Then no community shows', async () => {

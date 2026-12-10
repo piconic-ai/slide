@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   blocks,
   communityLinks,
@@ -124,7 +125,9 @@ test('F45-AC14: Given one deck with two links to the same event, When the page o
   await add('talk', 'https://connpass.com/event/410635/')
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Talk'])
-  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
 })
 
 test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an event, When its page of links and its number open, Then both are not found; once one is public, only that one is listed', async () => {
@@ -148,7 +151,9 @@ test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an ev
   await add('public', KANAGAWA)
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Public'])
-  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
 })
 
 test('F45-AC14: Given an event with slides of a suspended author and another, When its page opens, Then the suspended author’s is neither listed nor counted; with that author alone, there is no page', async () => {
@@ -165,7 +170,9 @@ test('F45-AC14: Given an event with slides of a suspended author and another, Wh
   })
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Owner talk'])
-  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
   expect((await get('/link/luma.com/alone')).status).toBe(404)
 })
 
@@ -432,7 +439,9 @@ test("F19-AC2: Given a viewer who muted one author of an event, When they open i
   const id = await eventIdOf(KANAGAWA_KEY)
   const asOwner = await flat(`/events/${id}`, { Cookie: owner })
   expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
-  expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(asOwner).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
   expect(compactCardNames(await flat(`/events/${id}`))).toEqual([
     'Bob talk',
     'Owner talk',
@@ -486,12 +495,16 @@ test("F32-AC22: F45-AC15: Given a viewer who blocked one author, When they open 
 
   const asOwner = await flat(KANAGAWA_PAGE, { Cookie: owner })
   expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
-  expect(asOwner.match(/<li class="deck-card">/g) ?? []).toHaveLength(1)
+  expect(
+    withoutBfMarks(asOwner).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(1)
   const alone = await get(SOLO_PAGE, { Cookie: owner })
   expect(alone.status).toBe(200)
   const none = (await alone.text()).replace(/\s+/g, ' ')
   expect(compactCardNames(none)).toEqual([])
-  expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
+  expect(
+    withoutBfMarks(none).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(0)
   // The number of the event leads there for the blocker as for anyone.
   const solo = await eventIdOf('https://connpass.com/event/999')
   const moved = await get(`/events/${solo}`, { Cookie: owner })
@@ -570,7 +583,9 @@ test('F45-AC1: F45-AC2: F45-AC41: Given a link that is no event, When slides of 
     'Bob talk',
     'Owner talk',
   ])
-  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(3)
+  expect(
+    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(3)
   expect(body).toContain('<h1>A post</h1>')
   expect(sourceOf(body)).toBe(POST)
   expect(body).toContain(
@@ -643,7 +658,9 @@ test.each([
     expect(linkPagePath(theirs)).toBe(page)
     const body = await flat(page)
     expect(compactCardNames(body)).toEqual(['Bob talk', 'Owner talk'])
-    expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(2)
+    expect(
+      withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+    ).toHaveLength(2)
   },
 )
 
@@ -679,7 +696,9 @@ test('F45-AC14: F45-AC15: Given a link of two authors, When one is suspended, Th
   expect(blocked.status).toBe(200)
   const none = (await blocked.text()).replace(/\s+/g, ' ')
   expect(compactCardNames(none)).toEqual([])
-  expect(none.match(/<li class="deck-card">/g) ?? []).toHaveLength(0)
+  expect(
+    withoutBfMarks(none).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(0)
   expect(compactCardNames(await flat(POST_PAGE))).toHaveLength(2)
 
   await orm.insert(suspensions).values({
@@ -864,7 +883,9 @@ test('F45-AC38: Given one address added as an event on one public slide and unde
     'More 1',
     'As event',
   ])
-  expect(body.match(/<li class="deck-card">/g) ?? []).toHaveLength(8)
+  expect(
+    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
+  ).toHaveLength(8)
   // Blocking an author leaves only that author's slides out.
   await orm
     .insert(blocks)

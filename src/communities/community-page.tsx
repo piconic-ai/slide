@@ -20,7 +20,8 @@ import type { Handle } from '../share/handle'
 import type { EventTalk } from '../links/link-page-store'
 import { profilePath, sharePath } from '../share/path'
 import { coverOf } from '../site/cover-pattern'
-import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
+import { CompactDeckCard } from '@/components/CompactDeckCard'
+import { compactDeckOf } from '../site/compact-deck-page'
 import { deckCard } from '../site/deck-card'
 import { messages, type Lang } from '../site/i18n'
 import {
@@ -206,7 +207,6 @@ type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
 }
 function linkRow(
   event: ShownMeeting,
-  meetingIndex: number,
   returnTo: string,
   contentBase: URL | null,
   lang: Lang,
@@ -234,11 +234,12 @@ function linkRow(
           })}
       </div>
       <ul class="deck-grid" aria-label={t.region(name)}>
-        {shown.map((talk, index) =>
-          compactDeckCard(
-            compactDeckOf(talk, contentBase),
-            `community-${meetingIndex}-${index}`,
-            talk.removeLink ? (
+        {shown.map((talk) => (
+          <CompactDeckCard
+            key={`${talk.handle}/${talk.slug}`}
+            deck={compactDeckOf(talk, contentBase)}
+          >
+            {talk.removeLink && (
               <a
                 href={talkActionPath(
                   talk.removeLink.communityId,
@@ -249,11 +250,9 @@ function linkRow(
               >
                 {lang === 'ja' ? '紐づけを外す' : 'Remove association'}
               </a>
-            ) : (
-              ''
-            ),
-          ),
-        )}
+            )}
+          </CompactDeckCard>
+        ))}
         {event.externalTalks.map((talk) =>
           communityExternalCard(talk, lang, returnTo),
         )}
@@ -289,9 +288,7 @@ function tabBody(
           {view.links.length === 0 ? (
             <p class="empty">{t.noLinks}</p>
           ) : (
-            view.links.map((link, index) =>
-              linkRow(link, index, returnTo, contentBase, lang),
-            )
+            view.links.map((link) => linkRow(link, returnTo, contentBase, lang))
           )}
           {managedCommunityId !== null && (
             <p class="community-add-unlisted">

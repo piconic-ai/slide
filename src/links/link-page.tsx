@@ -13,7 +13,8 @@ import {
   talkActionPath,
 } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
-import { compactDeckCard, compactDeckOf } from '../site/compact-deck-page'
+import { CompactDeckCard } from '@/components/CompactDeckCard'
+import { compactDeckOf } from '../site/compact-deck-page'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
 import { linkCheckPrompt } from '../share/link-check-prompt'
@@ -149,11 +150,12 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             )}
           </header>
           <ul class="deck-grid" aria-label={t.talks}>
-            {view.talks.map((talk, index) =>
-              compactDeckCard(
-                compactDeckOf(talk, view.contentBase),
-                `gathering-${index}`,
-                talk.removeLink ? (
+            {view.talks.map((talk) => (
+              <CompactDeckCard
+                key={`${talk.handle}/${talk.slug}`}
+                deck={compactDeckOf(talk, view.contentBase)}
+              >
+                {talk.removeLink && (
                   <a
                     href={talkActionPath(
                       talk.removeLink.communityId,
@@ -164,11 +166,9 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
                   >
                     {lang === 'ja' ? '紐づけを外す' : 'Remove association'}
                   </a>
-                ) : (
-                  ''
-                ),
-              ),
-            )}
+                )}
+              </CompactDeckCard>
+            ))}
             {view.externalTalks.map((talk, index) => (
               <ExternalDocumentCard
                 key={talk.id}
