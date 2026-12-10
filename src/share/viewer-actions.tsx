@@ -105,7 +105,7 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
  * author.
  */
 const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
-  <MoreMenu lang={lang}>
+  <MoreMenu __instanceId="MoreMenu_viewer" lang={lang}>
     <a
       data-slide-return=""
       data-login-prompt={view.controls === 'signed-out' ? 'report' : undefined}
