@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { ExternalAddLink } from '@/components/ExternalAddLink'
 import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import {
   NEW_COMMUNITY_PATH,
@@ -9,7 +10,7 @@ import {
   type ShownExternalTalk,
 } from '../communities/external-talk-rows'
 import {
-  externalAddLink,
+  externalAddEntry,
   talkActionPath,
 } from '../communities/external-talk-page'
 import { logoOf } from '../communities/logo'
@@ -139,15 +140,18 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
         </header>
         <section class="event-talks">
           <header class="external-talks-heading">
-            {view.addTo.map((community) =>
-              externalAddLink(community.id, lang, {
-                meetingUrl: community.meetingUrl,
-                fromGathered: community.fromGathered,
-                communityName:
-                  view.addTo.length > 1 ? community.name : undefined,
-                returnTo: view.path,
-              }),
-            )}
+            {view.addTo.map((community) => (
+              <ExternalAddLink
+                key={community.id}
+                {...externalAddEntry(community.id, lang, {
+                  meetingUrl: community.meetingUrl,
+                  fromGathered: community.fromGathered,
+                  communityName:
+                    view.addTo.length > 1 ? community.name : undefined,
+                  returnTo: view.path,
+                })}
+              />
+            ))}
           </header>
           <ul class="deck-grid" aria-label={t.talks}>
             {view.talks.map((talk) => (
