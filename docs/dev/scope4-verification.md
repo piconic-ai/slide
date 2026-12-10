@@ -138,7 +138,7 @@
 | `src/site/help-bot-page.pure.test.ts` | F33-AC18, F33-AC19 |  | 0 | Tests  6 passed (6) |
 | `src/site/settings-help-links.pure.test.ts` | F36-AC40, F36-AC41, F36-AC45 |  | 0 | Tests  5 passed (5) |
 | `src/drops/help-place.pure.test.ts` | F36-AC46 |  | 0 | Tests  23 passed (23) |
-| `src/auth/login-help-links.pure.test.ts` | F36-AC46 |  | 0 | Tests  13 passed (13) |
+| `src/auth/login-help-links.pure.test.ts`(のちに `*.integration.test.ts` に改名) | F36-AC46 |  | 0 | Tests  13 passed (13)(改名する前の記録) |
 | `scripts/help-registry.test.mjs` | F36-AC12 |  | 0 | Tests  3 passed (3) |
 | `src/help/help.browser.test.ts` | F36-AC1, F36-AC6, F36-AC29, F36-AC41 | chromium | 0 | Tests  17 passed (17) |
 
