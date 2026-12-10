@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { accounts, blocks, follows, mutes } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -274,7 +275,7 @@ test('F32-AC10, F32-AC13: Given Alice blocked Bob and muted Carol, When she open
     created_at: 10,
   })
 
-  const html = await page('/settings')
+  const html = withoutBfMarks(await page('/settings'))
 
   const blocked =
     /<section class="panel" id="blocks">([\s\S]*?)<\/section>/.exec(

@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { messages, type Lang } from './i18n'
-import { peopleList } from './settings-people'
+import { SettingsPeopleList } from '@/components/SettingsPeopleList'
 import { frameHelpLink } from '../help/frame-links'
 
 const text = messages({
@@ -41,11 +41,17 @@ export function settingsBlocksFrame(
       <h2>{t.blocked}</h2>
       <p class="field-note">{t.blockedNote}</p>
       {frameHelpLink('settings-blocks', lang)}{' '}
-      {peopleList(
-        blocked.map(({ handle }) => handle),
-        '/blocks',
-        t.unblock,
-        t.noneBlocked,
+      {blocked.length === 0 ? (
+        <p>{t.noneBlocked}</p>
+      ) : (
+        <SettingsPeopleList
+          rows={blocked.map(({ handle }) => ({
+            handle,
+            releaseName: t.unblock.name(handle),
+          }))}
+          action="/blocks"
+          releaseLabel={t.unblock.label}
+        />
       )}
     </section>
   )

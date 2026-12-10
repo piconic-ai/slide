@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { accounts, follows, mutes, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -374,7 +375,7 @@ test.each([
     const url = `/settings?lang=${lang}`
     for (const handle of ['bob', 'carol'])
       expectRedirect(await post('/mutes', { handle, slide }), slide)
-    const page = await (await get(url)).text()
+    const page = withoutBfMarks(await (await get(url)).text())
     expect(page).toContain(`<h2>${title}</h2>`)
     for (const handle of ['bob', 'carol']) {
       expect(page).toContain(`href="/@${handle}">@${handle}</a>`)
