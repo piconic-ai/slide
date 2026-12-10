@@ -1,7 +1,8 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
 import { initialOf } from '../follows/people'
-import { followsYouBadge } from '../follows/pages'
+import { FollowsYouBadge } from '@/components/FollowsYouBadge'
+import { followsYouLabel } from '../follows/pages'
 import { FaceImage } from '@/components/FaceImage'
 import { messages, type Lang } from '../site/i18n'
 import { websiteLabel } from './profile-lines'
@@ -51,7 +52,7 @@ export function profileCard(
         <h1>{name}</h1>
         <p class="card-meta">
           @{handle}
-          {followsYou && followsYouBadge(lang)}
+          {followsYou && <FollowsYouBadge label={followsYouLabel(lang)} />}
         </p>
         {profile?.bio && <p class="profile-bio">{profile.bio}</p>}
         {hasFacts && (

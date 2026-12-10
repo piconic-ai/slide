@@ -6,7 +6,7 @@ import { FaceImage } from '@/components/FaceImage'
 import { FACE_SHOWN } from '../profile/face-size'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
-import { helpArticleLink } from '../help/links'
+import { HelpArticleLink } from '@/components/HelpArticleLink'
 import { messages, type Lang } from '../site/i18n'
 
 const text = messages({
@@ -115,7 +115,7 @@ export function blockFormBody(target: BlockTarget, back: string, lang: Lang) {
       </div>
       <p class="field-note">{t.note}</p>
       <p class="field-note">
-        {helpArticleLink('safety', 'block-user', t.help)}
+        <HelpArticleLink aim="safety" slug="block-user" label={t.help} />
       </p>
     </div>
   )
