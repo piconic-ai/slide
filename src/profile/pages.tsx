@@ -2,7 +2,7 @@
 import type { Child } from 'hono/jsx'
 import { initialOf } from '../follows/people'
 import { followsYouBadge } from '../follows/pages'
-import { faceImage } from './face'
+import { FaceImage } from '@/components/FaceImage'
 import { messages, type Lang } from '../site/i18n'
 import { websiteLabel } from './profile-lines'
 import type { StoredProfile } from './store'
@@ -43,8 +43,9 @@ export function profileCard(
     <div class="profile-head">
       <span class="portrait portrait-initial" aria-hidden="true">
         {initialOf(profile?.name ?? handle)}
-        {profile?.avatarUrl &&
-          faceImage(profile.avatarUrl, { className: 'portrait-image' })}
+        {profile?.avatarUrl && (
+          <FaceImage src={profile.avatarUrl} className="portrait-image" />
+        )}
       </span>
       <div class="profile-body">
         <h1>{name}</h1>
