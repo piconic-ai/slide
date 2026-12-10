@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import {
   linkLabelOf,
   MAX_LINKS,
@@ -166,9 +167,9 @@ export const linksFrame = (
         </ul>
       ) : null}
       {view.notice ? (
-        <p class="notice-danger" role="alert">
+        <Notice tone="danger" role="alert">
           {t.notices[view.notice]}
-        </p>
+        </Notice>
       ) : null}
       <form
         method="post"

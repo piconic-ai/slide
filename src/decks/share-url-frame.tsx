@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
 import { PrefixedField } from '@/components/PrefixedField'
@@ -78,12 +79,12 @@ export const shareUrlFrame = (
   return (
     <section class="panel panel-compact" data-deck-frame="share-url">
       {view.notice ? (
-        <p
-          class={view.notice === 'renamed' ? 'notice-success' : 'notice-danger'}
+        <Notice
+          tone={view.notice === 'renamed' ? 'success' : 'danger'}
           role={view.notice === 'renamed' ? 'status' : 'alert'}
         >
           {t.notices[view.notice]}
-        </p>
+        </Notice>
       ) : null}
       {view.renamable ? changeForm(view, prefix, t) : null}
     </section>

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { ExternalSlidePreview } from '@/components/ExternalSlidePreview'
 import type { Lang } from '../site/i18n'
 import type {
@@ -98,9 +99,9 @@ export function externalAddBody(
     <div class="community-form-page">
       <h1>{t.add}</h1>
       {notice === 'saved' && (
-        <p role="status" class="notice-success">
+        <Notice role="status" tone="success">
           {t.saved}
-        </p>
+        </Notice>
       )}
       {notice === 'full' && (
         <p role="alert" class="field-error">

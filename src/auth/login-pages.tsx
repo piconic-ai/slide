@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { SERVICE_NAME } from '../site/service'
 import type { Child } from 'hono/jsx'
 import type { servicePage } from '../site/service-page'
@@ -152,9 +153,9 @@ export const loginText = messages({
 const pausedNotice = (words: string, paused: boolean, lang: Lang) =>
   paused && (
     <>
-      <p class="notice-warning" role="status">
+      <Notice tone="warning" role="status">
         {words}
-      </p>
+      </Notice>
       <FrameHelpLink place="sign-up-refused" lang={lang} />
     </>
   )
@@ -251,9 +252,9 @@ export const loginPage = (
       {pausedNotice(t.paused, input.paused, lang)}
       {input.problem ? (
         <>
-          <p class="notice-danger" role="alert">
+          <Notice tone="danger" role="alert">
             {problemText(lang, input.problem)}
-          </p>
+          </Notice>
           {input.problem.kind === 'busy' || input.problem.kind === 'limited' ? (
             <FrameHelpLink place="sign-in-refused" lang={lang} />
           ) : (
@@ -315,11 +316,11 @@ export const codePage = (
       {pausedNotice(t.paused, input.paused, lang)}
       {input.problem ? (
         <>
-          <p class="notice-danger" role="alert">
+          <Notice tone="danger" role="alert">
             {input.problem.kind === 'wrong'
               ? t.wrongCode(input.problem.left)
               : t.deadCode}
-          </p>
+          </Notice>
         </>
       ) : (
         ''

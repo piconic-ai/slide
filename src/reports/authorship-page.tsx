@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
+import { NoticeBlock } from '@/components/NoticeBlock'
 import { CopyField } from '@/components/CopyField'
 import { failureMessage } from '../drops/text'
 import { registrationWords } from '../external-slides/notice'
@@ -126,7 +128,7 @@ function checkNotices(view: AuthorshipView, lang: Lang) {
   const t = words[lang]
   if (view.result?.kind === 'refused')
     return (
-      <div class="notice-warning notice-stack" role="alert">
+      <NoticeBlock tone="warning" stack role="alert">
         <p>{t.refused}</p>
         <p>
           {view.result.reason === 'new_author_limit' &&
@@ -140,17 +142,17 @@ function checkNotices(view: AuthorshipView, lang: Lang) {
               )
             : registrationWords[lang][view.result.reason]}
         </p>
-      </div>
+      </NoticeBlock>
     )
   if (view.result?.kind === 'wait' && view.waitSeconds > 0)
     return (
-      <p class="notice-warning" role="alert">
+      <Notice tone="warning" role="alert">
         {t.wait(view.waitSeconds)}
-      </p>
+      </Notice>
     )
   if (view.result?.kind !== 'missing') return null
   return (
-    <div class="notice-warning notice-stack" role="alert">
+    <NoticeBlock tone="warning" stack role="alert">
       <p>{t.missing}</p>
       <p>{t.reasons}</p>
       <ul>
@@ -158,7 +160,7 @@ function checkNotices(view: AuthorshipView, lang: Lang) {
           <li>{reason}</li>
         ))}
       </ul>
-    </div>
+    </NoticeBlock>
   )
 }
 
@@ -184,14 +186,14 @@ function codeSection(
       </div>
       {checkNotices(view, lang)}
       {claim.kind === 'requested' && (
-        <div class="notice-success notice-stack" role="status">
+        <NoticeBlock tone="success" stack role="status">
           <p>{t.requested}</p>
           <ul>
             {t.requestedSteps.map((step) => (
               <li>{step}</li>
             ))}
           </ul>
-        </div>
+        </NoticeBlock>
       )}
       <div class="block-actions">
         {postButton(

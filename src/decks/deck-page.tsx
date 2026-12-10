@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { deckTitles } from './pages'
 import {
   hiddenRevision,
@@ -131,9 +132,9 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
       )}
     </div>
     {view.authorshipVerified && (
-      <p class="notice-success" role="status">
+      <Notice tone="success" role="status">
         {text[lang].verified}
-      </p>
+      </Notice>
     )}
     {view.frameWarning && <p role="status">{view.frameWarning}</p>}
     {view.source === 'hosted' ? (
@@ -220,7 +221,7 @@ export function deletionMismatchBody(deck: string, lang: Lang) {
   return (
     <>
       <h1>{t.deleteFailedTitle}</h1>
-      <p class="notice-danger">{t.deleteMismatch}</p>
+      <Notice tone="danger">{t.deleteMismatch}</Notice>
       <p>
         <a href={`/my/slides/${deck}`}>{t.backToDeck}</a>
       </p>
