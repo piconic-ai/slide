@@ -6,10 +6,10 @@ import {
   type Row,
 } from '../metrics/table'
 import type { Operator } from './access'
-import { notConfigured } from './not-configured'
+import { NotConfigured } from '@/components/NotConfigured'
 import { operatorDocument } from './operator-document'
 import { operatorFrame } from './operator-frame'
-import { operatorNav } from './operator-nav'
+import { OperatorNav } from '@/components/OperatorNav'
 
 /** Where the steps to set what the metrics need are (D-08, F40-AC22). */
 export const METRICS_STEPS = 'docs/dev/deploy.md#計測作業-a'
@@ -116,11 +116,12 @@ const copyNote = (lastCopy: MetricsFrameView['lastCopy']) =>
   )
 
 const weeklyFrame = (view: MetricsFrameView) => {
-  const [first, ...rest] = view.missing
   return operatorFrame(
     { id: 'weekly', heading: '週ごとの数' },
     <>
-      {first !== undefined && notConfigured([first, ...rest], METRICS_STEPS)}
+      {view.missing.length > 0 && (
+        <NotConfigured missing={view.missing} doc={METRICS_STEPS} />
+      )}
       <p>
         直近 12 週です。日は UTC
         で数え、週は月曜に始まります。いまの週は途中です。 Analytics Engine
@@ -141,7 +142,7 @@ export const metricsPage = (view: MetricsView) =>
   operatorDocument(
     '計測',
     <>
-      {operatorNav('/metrics')}
+      <OperatorNav current="/metrics" />
       <h1>計測</h1>
       <p>{view.operator.email} として操作しています。</p>
       {weeklyFrame(view.weekly)}

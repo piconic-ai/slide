@@ -1,8 +1,8 @@
 /** @jsxImportSource hono/jsx */
 import { alertLabel, stateLabel, type AlertState } from '../alerts/notice-text'
-import { notConfigured } from './not-configured'
+import { NotConfigured } from '@/components/NotConfigured'
 import { operatorFrame } from './operator-frame'
-import { timeTag } from './operator-time'
+import { TimeTag } from '@/components/TimeTag'
 
 /** An alert as the operations page lists it. */
 export type RecentAlert = Readonly<{
@@ -34,7 +34,7 @@ const row = (alert: RecentAlert) => {
     <tr>
       <td>
         <span class="cell-label">日時</span>
-        {timeTag(alert.raisedAt)}
+        <TimeTag seconds={alert.raisedAt} />
       </td>
       <td>
         <span class="cell-label">種類</span>
@@ -77,7 +77,7 @@ export const alertsFrame = (view: AlertsFrameView) =>
     { id: 'alerts', heading: '通知' },
     <>
       {view.kind === 'not_configured' ? (
-        notConfigured(['DISCORD_WEBHOOK_URL'], WEBHOOK_STEPS)
+        <NotConfigured missing={['DISCORD_WEBHOOK_URL']} doc={WEBHOOK_STEPS} />
       ) : (
         <p>すぐ知らせる通知の送り先(Discord)は、設定されています。</p>
       )}
