@@ -6,7 +6,8 @@ import { LANGS, type Lang } from '../site/i18n'
 import { HELP_CATALOG } from './default-catalog'
 import { helpNumbers } from './numbers'
 import { plainText } from './search'
-import { siteFooter } from '../site/footer'
+import { jsx } from 'hono/jsx/jsx-runtime'
+import { SiteFooter } from '@/components/SiteFooter'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -45,7 +46,9 @@ const squash = (text: string) =>
  * the operator's name in the footer. They are read off the pages, not typed.
  */
 const drawn = LANGS.map((lang) =>
-  plainText(String(siteFooter(lang, new URL('https://example.test/')))),
+  plainText(
+    String(jsx(SiteFooter, { lang, url: new URL('https://example.test/') })),
+  ),
 ).join('\n')
 
 const haystack = squash(

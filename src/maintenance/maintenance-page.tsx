@@ -4,7 +4,7 @@ import type { Child } from 'hono/jsx'
 import { HELP_PATH } from '../help/paths'
 import { legalPath } from '../site/legal-paths'
 import { messages, type Lang } from '../site/i18n'
-import { siteFooter } from '../site/footer'
+import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
 import { SERVICE_NAME } from '../site/service'
 import { maintenanceStyle } from './maintenance-style'
@@ -103,7 +103,7 @@ export const maintenancePage = (
             </li>
           </ul>
         </main>
-        {siteFooter(lang, url, false)}
+        <SiteFooter lang={lang} url={url} routed={false} />
       </body>
     </html>
   )
