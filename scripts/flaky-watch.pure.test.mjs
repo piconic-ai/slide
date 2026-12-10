@@ -11,13 +11,32 @@ import {
 test('Given failed and passing tests, When reading the log, Then only failed identifiers are retained', () => {
   const log =
     '✓ src/a/pass.test.ts F1-AC1\n FAIL  src/a/b.browser.test.ts > F2-AC3\n FAIL src/a/c.test.ts > F2-AC4'
-  expect(failedTestIds(log)).toEqual([
-    'src/a/b.browser.test.ts',
-    'F2-AC3',
-    'src/a/c.test.ts',
-    'F2-AC4',
-  ])
+  expect(failedTestIds(log)).toEqual(['F2-AC3', 'F2-AC4'])
   expect(failedTestIds('')).toEqual([])
+})
+
+test('Given a FAIL line without an id, When reading the log, Then the file stands for the test', () => {
+  expect(
+    failedTestIds(' FAIL  src/a/b.browser.test.ts > a test with no id'),
+  ).toEqual(['src/a/b.browser.test.ts'])
+})
+
+test('Given a log whose colour codes are kept as ^[, When reading it, Then the id is still found', () => {
+  const log =
+    '^[[41m^[[1m FAIL ^[[22m^[[49m src/uploads/new-author.test.ts^[[2m > ^[[22mF42-AC33: timeout'
+  expect(failedTestIds(log)).toEqual(['F42-AC33'])
+})
+
+test('Given a failure of one test, When an issue names only another test of the same file, Then it does not match', () => {
+  const ids = failedTestIds(
+    ' FAIL  src/uploads/new-author.test.ts > F42-AC33: timeout',
+  )
+  expect(
+    matchIssue(
+      [{ title: 'flaky: F42-AC17', body: 'src/uploads/new-author.test.ts' }],
+      ids,
+    ),
+  ).toEqual([])
 })
 
 test('Given open and closed issues, When matching, Then complete identifiers in either field count', () => {

@@ -8,13 +8,28 @@ function identifiers(text) {
   )
 }
 
+// `gh run view --log-failed` keeps the escape byte of a colour code as the
+// two characters `^[`, which stripVTControlCharacters does not remove.
+const colourCode = /(?:\u001b|\^\[)\[[0-9;]*m/g
+
 export function failedTestIds(logText) {
   // Failed steps also print the command line and passing tests. Vitest's
   // failure summaries name the file and the test together on a FAIL line.
-  const lines = stripVTControlCharacters(logText).split('\n')
+  // A line names a test by its acceptance-criterion id when it has one, so
+  // another test of the same file is not taken for it; the file stands for
+  // the test only when the line carries no id.
+  const lines = stripVTControlCharacters(logText)
+    .replace(colourCode, '')
+    .split('\n')
   return [
     ...new Set(
-      lines.filter((line) => /(?:^|\s)FAIL\s/.test(line)).flatMap(identifiers),
+      lines
+        .filter((line) => /(?:^|\s)FAIL\s/.test(line))
+        .flatMap((line) => {
+          const found = identifiers(line)
+          const ids = found.filter((id) => !id.includes('/'))
+          return ids.length ? ids : found
+        }),
     ),
   ]
 }
