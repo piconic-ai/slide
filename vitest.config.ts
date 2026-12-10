@@ -66,6 +66,9 @@ export default mergeConfig(
           // scripts/release-deploy.test.mjs; their logic is in the modules they call.
           '**/scripts/release-deploy.mjs',
           '**/scripts/post-deploy-check.mjs',
+          // The GitHub calls around flaky-watch.mjs, whose logic is tested there.
+          // It runs only in the Flaky watch workflow, against the real repository.
+          '**/scripts/flaky-watch-run.mjs',
           // The command line around er-generate.mjs; its logic is tested there.
           '**/scripts/db-er.mjs',
           // The command line around db-export-plan.mjs, run as a child process
