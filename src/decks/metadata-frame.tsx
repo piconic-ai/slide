@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { messages, type Lang } from '../site/i18n'
 import {
   DESCRIPTION_MAX,
@@ -94,13 +95,15 @@ const sourceNote = (
   </p>
 )
 
-const noticeClass = (notice: MetadataNotice) =>
-  ({
-    saved: 'notice-success',
-    reverted: 'notice-success',
-    unchanged: 'notice-warning',
-    invalid: 'notice-danger',
-  })[notice]
+const noticeTone = (notice: MetadataNotice) =>
+  (
+    {
+      saved: 'success',
+      reverted: 'success',
+      unchanged: 'warning',
+      invalid: 'danger',
+    } as const
+  )[notice]
 
 /**
  * The slide's title and description, always open for editing in one form
@@ -122,17 +125,17 @@ export const metadataFrame = (
     <section class="panel deck-meta" data-deck-meta>
       <h2>{t.heading}</h2>
       {notice && (
-        <p
-          class={noticeClass(notice)}
+        <Notice
+          tone={noticeTone(notice)}
           role={notice === 'invalid' ? 'alert' : 'status'}
         >
           {t.notices[notice]}
-        </p>
+        </Notice>
       )}
       {registeredTitle && notice !== 'invalid' && (
-        <p class="notice-warning" role="status">
+        <Notice tone="warning" role="status">
           {t.registeredTitle}
-        </p>
+        </Notice>
       )}
       <form
         method="post"

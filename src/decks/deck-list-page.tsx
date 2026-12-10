@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { NoticeBlock } from '@/components/NoticeBlock'
 import {
   ownershipDisputePath,
   registrationWords,
@@ -131,7 +132,7 @@ export function deckListBody(
       {deckListDropFrame(lang)}
       {registration && (
         // Under the URL field, as the app's other warnings look (F47-AC50).
-        <div class="notice-warning notice-stack" role="alert">
+        <NoticeBlock tone="warning" stack role="alert">
           <p>
             {registration === 'new_author_limit' && availableAt !== undefined
               ? failureMessage(
@@ -151,7 +152,7 @@ export function deckListBody(
                 : registrationWords[lang].dispute}
             </a>
           )}
-        </div>
+        </NoticeBlock>
       )}
       {decks.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>

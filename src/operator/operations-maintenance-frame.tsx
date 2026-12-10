@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { formatJst, reasonLabel } from '../maintenance/maintenance-text'
 import {
   EMPTY_FORM,
@@ -91,9 +92,9 @@ const problemFor = (
   field: 'starts_at' | 'ends_at' | 'reason',
 ) =>
   view.problem !== null && FIELD_OF[view.problem] === field ? (
-    <p class="notice-danger" id={'notice-' + field + '-problem'} role="alert">
+    <Notice tone="danger" id={'notice-' + field + '-problem'} role="alert">
       {PROBLEM_TEXT[view.problem]}
-    </p>
+    </Notice>
   ) : (
     ''
   )
@@ -116,8 +117,8 @@ const current = (view: MaintenanceFrameView) => {
   )
 }
 
-const noticeClass = (result: NoticeResult) =>
-  result === 'saved_soon' ? 'notice-warning' : 'notice-success'
+const noticeTone = (result: NoticeResult) =>
+  result === 'saved_soon' ? 'warning' : 'success'
 
 /**
  * The frame "メンテナンスの予定" of the operations page (02-PAGES 16.1): the
@@ -130,9 +131,9 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
     { id: 'maintenance', heading: 'メンテナンスの予定' },
     <>
       {view.result !== null && (
-        <p class={noticeClass(view.result)} role="status">
+        <Notice tone={noticeTone(view.result)} role="status">
           {RESULT_TEXT[view.result]}
-        </p>
+        </Notice>
       )}
       <h3>いま出している予告</h3>
       {current(view)}

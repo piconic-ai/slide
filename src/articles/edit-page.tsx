@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { ArticleEditor } from '@/components/ArticleEditor'
 import { editorText as text } from './editor-text'
 import type { HtmlEscapedString } from 'hono/utils/html'
@@ -53,12 +54,9 @@ function notice(view: EditView, lang: Lang) {
     view.notice === 'empty' ||
     view.notice === 'stale'
   return (
-    <p
-      class={bad ? 'notice-danger' : 'notice-success'}
-      role={bad ? 'alert' : 'status'}
-    >
+    <Notice tone={bad ? 'danger' : 'success'} role={bad ? 'alert' : 'status'}>
       {words}
-    </p>
+    </Notice>
   )
 }
 
@@ -182,9 +180,9 @@ export const refusalBody = (
 ) => (
   <>
     <h1>{refusalText[lang].title}</h1>
-    <p class="notice-danger" role="alert">
+    <Notice tone="danger" role="alert">
       {refusalText[lang][reason]}
-    </p>
+    </Notice>
     <p>
       <a href={`/my/slides/${slug}`}>{refusalText[lang].back}</a>
     </p>

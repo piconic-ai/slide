@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
+import { NoticeBlock } from '@/components/NoticeBlock'
 import { dayFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckPublication } from './state'
@@ -107,15 +109,13 @@ export function pointedId(deck: DeckPublication): string | null {
 export const publicationAction = (deck: string) =>
   `/my/slides/${deck}/publication`
 
-const resultClass = (result: ResultMessage) =>
-  result === 'applied' || result === 'unchanged'
-    ? 'notice-success'
-    : 'notice-danger'
+const resultTone = (result: ResultMessage) =>
+  result === 'applied' || result === 'unchanged' ? 'success' : 'danger'
 
 function takedownNotice(t: PanelText, takedown: Takedown, lang: Lang) {
   const at = new Date(takedown.hiddenAt * 1000)
   return (
-    <div class="notice-danger" role="alert">
+    <NoticeBlock tone="danger" role="alert">
       <p>
         <strong class="status-chip status-hidden">{t.takedown.title}</strong>
       </p>
@@ -128,7 +128,7 @@ function takedownNotice(t: PanelText, takedown: Takedown, lang: Lang) {
         {t.takedown.at}:
         <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
       </p>
-    </div>
+    </NoticeBlock>
   )
 }
 
@@ -147,17 +147,17 @@ export function publicationNotices(view: PanelView, lang: Lang) {
   return (
     <>
       {view.result ? (
-        <p class={resultClass(view.result)} role="status">
+        <Notice tone={resultTone(view.result)} role="status">
           {t.results[view.result]}
-        </p>
+        </Notice>
       ) : null}
       {view.takedown ? takedownNotice(t, view.takedown, lang) : null}
       {view.delivery ? (
         ''
       ) : (
-        <p class="notice-warning" role="note">
+        <Notice tone="warning" role="note">
           {t.noDelivery}
-        </p>
+        </Notice>
       )}
     </>
   )

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { SignupConsent } from '@/components/SignupConsent'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { PrefixedField } from '@/components/PrefixedField'
@@ -42,9 +43,9 @@ export const welcomePage = (
       <p class="field-note">{t.welcomeIntro}</p>
       {problem?.paused ? (
         <>
-          <p class="notice-warning" role="alert">
+          <Notice tone="warning" role="alert">
             {t.pausedWelcome}
-          </p>
+          </Notice>
         </>
       ) : (
         ''
@@ -70,9 +71,9 @@ export const welcomePage = (
           </PrefixedField>
           {handleError ? (
             <>
-              <p class="notice-danger field-error" role="alert">
+              <Notice tone="danger" fieldError role="alert">
                 {handleError}
-              </p>
+              </Notice>
             </>
           ) : (
             ''
@@ -94,9 +95,9 @@ export const welcomePage = (
           />
           {nameError ? (
             <>
-              <p class="notice-danger field-error" role="alert">
+              <Notice tone="danger" fieldError role="alert">
                 {nameError}
-              </p>
+              </Notice>
             </>
           ) : (
             ''

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
 import {
   BIO_MAX,
@@ -151,9 +152,9 @@ export function problemMessage(problem: ProfileProblem, t: Text): string {
 
 const errorOf = (id: string, message: string | undefined) =>
   message ? (
-    <p class="notice-danger field-error" role="alert" id={id}>
+    <Notice tone="danger" fieldError role="alert" id={id}>
       {message}
-    </p>
+    </Notice>
   ) : (
     ''
   )
@@ -192,16 +193,16 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
       <p class="field-note">{t.intro}</p>
       <FrameHelpLink place="settings-profile" lang={lang} />{' '}
       {view.saved ? (
-        <p class="notice-success" role="status">
+        <Notice tone="success" role="status">
           {t.saved}
-        </p>
+        </Notice>
       ) : (
         ''
       )}{' '}
       {problems.length > 0 ? (
-        <p class="notice-danger" role="alert">
+        <Notice tone="danger" role="alert">
           {t.failed}
-        </p>
+        </Notice>
       ) : (
         ''
       )}

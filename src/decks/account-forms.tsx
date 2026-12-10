@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import type { Lang } from '../site/i18n'
 import { accountTitles } from './pages'
 
@@ -57,7 +58,7 @@ export const accountMismatchBody = (lang: Lang) => {
   return (
     <>
       <h1>{t.deleteAccountFailedTitle}</h1>
-      <p class="notice-danger">{t.deleteAccountMismatch}</p>
+      <Notice tone="danger">{t.deleteAccountMismatch}</Notice>
       <p>
         <a href="/settings">{t.backToSettings}</a>
       </p>

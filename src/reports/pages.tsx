@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { eventPagePath } from '../links/link-address'
 import { messages, type Lang } from '../site/i18n'
 import { reportReasonSchema, type ParseReportResult } from './report'
@@ -86,9 +87,9 @@ export const reportReceivedBody = (
   return (
     <>
       <h1>{t.title}</h1>
-      <p class="notice-success" role="status">
+      <Notice tone="success" role="status">
         {t.received}
-      </p>
+      </Notice>
       <p>
         <a class="button-secondary" href={slide}>
           {t[back]}
@@ -128,9 +129,9 @@ export function reportFormBody(
     <>
       <h1>{t.title}</h1>
       {view.error && (
-        <p class="notice-danger" role="alert">
+        <Notice tone="danger" role="alert">
           {t.errors[view.error]}
-        </p>
+        </Notice>
       )}
       {'embed' in view ? (
         <div class="report-slide">

@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import server from '../app/routes'
 import { markAccountDeleted, markDeckDeleted } from '../decks/deletion-store'
 import { relatedLinks } from '../db/schema'
@@ -329,7 +330,7 @@ test('F27-AC44: Given a deck with a link, When the author adds the same address 
   )
   expect((await rows()).map((row) => row.title)).toEqual(['The recording'])
   const page = await text(get('/my/slides/talk?links=duplicate', owner))
-  expect(page).toMatch(
+  expect(withoutBfMarks(page)).toMatch(
     /<p class="notice-danger" role="alert">\s*すでに足してあります。\s*<\/p>/,
   )
   expect(
