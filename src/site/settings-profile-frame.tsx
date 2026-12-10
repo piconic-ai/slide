@@ -294,7 +294,6 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
           )}
         </div>
         <ProfilePictureField
-          __instanceId="ProfilePictureField_settings"
           initial={initialOf(fields.name)}
           imageUrl={picture.src}
           uploaded={picture.uploaded}

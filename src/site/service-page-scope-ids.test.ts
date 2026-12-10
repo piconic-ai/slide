@@ -48,6 +48,12 @@ test.each([
       expect(id).toMatch(/^[A-Z][A-Za-z]*_[a-z0-9_-]+(\.[A-Za-z0-9_.:-]+)?$/)
     }
     if (path === '/settings') {
+      expect(ids.filter((id) => id.startsWith('CopyField_'))).toHaveLength(1)
+      expect(
+        ids.filter((id) => id.startsWith('ProfilePictureField_')),
+      ).toHaveLength(1)
+      expect(ids).not.toContain('CopyField_mcp')
+      expect(ids).not.toContain('ProfilePictureField_settings')
       expect(ids).toContainEqual(
         expect.stringMatching(/^NotificationPreference_/),
       )

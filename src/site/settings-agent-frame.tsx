@@ -70,7 +70,6 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
       {frameHelpLink('settings-agents', lang)}
       <label for="mcp-url">{t.url}</label>
       <CopyField
-        __instanceId="CopyField_mcp"
         id="mcp-url"
         value={view.mcpUrl}
         label={t.copy}
