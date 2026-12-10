@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { messages, type Lang } from '../site/i18n'
-import { downloadLinks, type DownloadLink } from '../site/download-links'
+import { DownloadLinks } from '@/components/DownloadLinks'
+import type { DownloadLink } from '../site/download-links'
 import { FrameHelpMark } from '@/components/FrameHelpMark'
 
 const text = messages({
@@ -27,6 +28,7 @@ export const downloadFrame = (links: readonly DownloadLink[], lang: Lang) =>
     <section class="panel panel-with-help" data-deck-frame="downloads">
       <h2>{text[lang].heading}</h2>
       <p>{text[lang].note}</p>
-      <FrameHelpMark mark="deck-download" lang={lang} /> {downloadLinks(links)}
+      <FrameHelpMark mark="deck-download" lang={lang} />{' '}
+      <DownloadLinks links={links} />
     </section>
   )

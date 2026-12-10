@@ -1,8 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { html } from 'hono/html'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
-import { prefixedField } from '../site/prefixed-field'
+import { PrefixedField } from '@/components/PrefixedField'
 import type { SlugNotice } from './slug-name'
 
 const text = messages({
@@ -143,5 +142,5 @@ const nameField = (prefix: string | null, control: JSX.Element) =>
   prefix === null ? (
     <div class="prefixed-field">{control}</div>
   ) : (
-    prefixedField(prefix, html`${control}`)
+    <PrefixedField prefix={prefix}>{control}</PrefixedField>
   )

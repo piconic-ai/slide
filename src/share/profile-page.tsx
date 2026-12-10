@@ -5,7 +5,7 @@ import { dayFormats } from './dates'
 import { coverUrl } from './cover'
 import { citedNote } from '../citations/cards'
 import { citedKey } from '../citations/cited-count'
-import { deckCard } from '../site/deck-card'
+import { DeckCard } from '@/components/DeckCard'
 import { listedSlidePath } from './listed-source'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
@@ -52,23 +52,25 @@ const profileDeck = (
   lang: Lang,
   contentBase: URL | null,
   citedBy: number,
-) =>
-  deckCard(
-    {
+) => (
+  <DeckCard
+    deck={{
       name: deckName(deck),
       href: listedSlidePath(deck),
       coverUrl:
         contentBase && deck.deploymentId
           ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
           : null,
-    },
+    }}
+  >
     <>
       <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
         {dayFormats[lang].format(deck.readyAt * 1000)}
       </time>
       {citedNote(citedBy, lang)}
-    </>,
-  )
+    </>
+  </DeckCard>
+)
 
 /** What a profile shows under its tabs: the slides, or one of its lists. */
 export type ProfileView =

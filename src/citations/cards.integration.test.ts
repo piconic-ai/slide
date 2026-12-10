@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
@@ -56,7 +57,9 @@ test('Given cards, When the grid is drawn in each language, Then every card link
   expect(String(await citationCardGrid(cards, 'ja', 'cites', 4))).toContain(
     'class="deck-grid deck-grid-4"',
   )
-  expect(ja).toContain('<a class="card-title" href="/@reader/reply">')
+  expect(withoutBfMarks(ja)).toContain(
+    '<a class="card-title" href="/@reader/reply">',
+  )
   expect(ja).toContain('<a href="/@reader">@reader</a>')
   expect(ja).toContain('datetime="2027-01-15T08:00:00.000Z"')
   expect(ja).toContain('2027年1月15日')

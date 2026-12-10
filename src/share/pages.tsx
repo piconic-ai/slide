@@ -13,7 +13,7 @@ import { SERVICE_NAME } from '../site/service'
 import { langOf } from '../site/lang'
 import { SERVICE_PAGE_POLICY } from '../site/shell'
 import { embedCodeOf } from '../embed/code'
-import { deckCover } from '../site/deck-card'
+import { DeckCover } from '@/components/DeckCover'
 import { oembedUrl } from '../embed/oembed'
 import {
   viewerActions,
@@ -390,7 +390,11 @@ function viewerStage(
   return (
     <div class="stage">
       {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
-      {view.coverFace ? deckCover(name, view.coverFace.imageUrl) : ''}
+      {view.coverFace ? (
+        <DeckCover name={name} coverUrl={view.coverFace.imageUrl} />
+      ) : (
+        ''
+      )}
       {view.coverFace ? (
         ''
       ) : (
