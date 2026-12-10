@@ -6,7 +6,8 @@ import {
   siteNameOf,
   type LinkNotice,
 } from '../links/link'
-import { kindNames, linkIcon } from '../links/link-parts'
+import { LinkIcon } from '@/components/LinkIcon'
+import { kindNames } from '../links/link-parts'
 import type { ShownLink } from '../links/link-page-store'
 import type { StoredLink } from '../links/store'
 import { FrameHelpMark } from '@/components/FrameHelpMark'
@@ -137,7 +138,7 @@ export const linksFrame = (
           {view.links.map((link) => (
             <li class="link-row">
               <span class="link-row-kind">
-                {linkIcon(link.kind)} {kindNames[lang][link.kind]}
+                <LinkIcon kind={link.kind} /> {kindNames[lang][link.kind]}
               </span>
               <span class="link-row-body">
                 <span class="link-row-title">{linkLabelOf(link)}</span>
