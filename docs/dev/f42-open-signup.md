@@ -235,7 +235,7 @@ D-130 は「1 日に 3 本」と書き、「1 日」の数え方を書いてい�
 | F42-AC1〜AC4 | `src/auth/signup-mode.pure.test.ts`(値の読み方、判断)、`src/auth/open-signup.test.ts`(ローカルの D1 と HTTP) |
 | F42-AC5 | `src/auth/open-signup.test.ts`(ログインの画面、断る画面)、`src/help/open-signup.test.ts`(ヘルプ) |
 | F42-AC25〜AC29、AC22(全体の上限。既定で無効、設定で有効) | `src/auth/login-policy.pure.test.ts`(上限の判断)、`src/auth/mail-total.test.ts`(ローカルの D1 と HTTP。画面の同一性、通知、窓が過ぎたあと、設定、無効のとき) |
-| F42-AC11〜AC16(新しい登録を止める) | `src/auth/signup-mode.pure.test.ts`(判断の全組み合わせ)、`src/auth/signup-pause.test.ts`(ログイン、画面の同一性、`/welcome`、押す順序と同時の押下)、`src/operator/operations-signups-frame.pure.test.ts`(枠、ボタンの位置)、`src/operator/operations-signups.test.ts`(押す経路、Origin、操作者の記録、数) |
+| F42-AC11〜AC16(新しい登録を止める) | `src/auth/signup-mode.pure.test.ts`(判断の全組み合わせ)、`src/auth/signup-pause.test.ts`(ログイン、画面の同一性、`/welcome`、押す順序と同時の押下)、`src/operator/operations-signups-frame.integration.test.ts`(枠、ボタンの位置)、`src/operator/operations-signups.test.ts`(押す経路、Origin、操作者の記録、数) |
 | F42-AC23(通報から非表示と停止まで) | `src/operator/abuse-flow.test.ts`(登録、通報、翌日のメール、非表示、停止を通す) |
 | F42-AC19〜AC22、AC31〜AC33(置く量) | `src/uploads/new-author-limits.pure.test.ts`(設定、新しい人か、窓、本数の判断、いつから置けるか、境界)、`src/uploads/new-author.test.ts`(画面の経路と AI エージェントの道具に同じにかかる、30 本は置け 31 本目は断る、同時に 80 本始めても 30 本まで、いつから置けるか、新しい版・再送・消したスライド、失敗・期限切れ・続いている最初のアップロード、外部のスライドの登録も数える、7 日を過ぎた人、設定)、`src/drops/text.pure.test.ts`・`src/drops/send.test.ts`(ドロップの画面の文と、再試行しないこと)、`src/mcp/refusal.pure.test.ts`・`src/mcp/put-slide.test.ts`(AI エージェントの断りと時刻)、`src/help/fourth-scope-articles.pure.test.ts`(F36-AC37) |
 | F42-AC10、AC22(登録の急増) | `src/alerts/signup-notices.pure.test.ts`(境界)、`src/alerts/thresholds.pure.test.ts`(設定)、`src/auth/mail-total.test.ts`(登録から通知まで) |

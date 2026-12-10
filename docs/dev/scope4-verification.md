@@ -224,7 +224,7 @@
 | `src/auth/signup-store.test.ts` | F28-AC67, F28-AC69, F28-AC71, F28-AC72, F28-AC74, F28-AC111 |  | 0 | Tests  6 passed (6) |
 | `src/operator/invites.test.ts` | F28-AC24, F28-AC25, F28-AC26 |  | 0 | Tests  10 passed (10) |
 | `src/operator/routes.test.ts` | F17-AC12, F17-AC19, F17-AC20, F17-AC21 |  | 0 | Tests  11 passed (11) |
-| `src/operator/operations-pages.pure.test.ts` | (ID なし。「運用」の枠が 4 つで、決めた順に並ぶ) |  | 0 | Tests  2 passed (2) |
+| `src/operator/operations-pages.pure.test.ts`(のちに `*.integration.test.ts` に改名) | (ID なし。「運用」の枠が 4 つで、決めた順に並ぶ) |  | 0 | Tests  2 passed (2)(改名する前の記録) |
 | `src/operator/places.browser.test.ts` | (ID なし。「運用」の見出しが 4 つ) | chromium | 0 | Tests  4 passed (4) |
 | `src/auth/email-traces.test.ts` | F43-AC8, F43-AC10(作業 C のテストから、鍵に関わらない守りを残したもの) |  | 0 | Tests  4 passed (4) |
 | `src/mail/login-code-mail.pure.test.ts` | F28-AC2(と、件名と本文に宛先のアドレスが入らないこと) |  | 0 | Tests  4 passed (4) |
@@ -279,7 +279,7 @@
 | `src/auth/signup-mode.pure.test.ts` | F42-AC1, F42-AC2, F42-AC4, F42-AC12, F42-AC13 |  | 0 | Tests  39 passed (39) |
 | `src/auth/signup-sweep.pure.test.ts` | F28-AC69, F28-AC71, F28-AC74 |  | 0 | Tests  4 passed (4) |
 | `src/operator/operations-signups.test.ts` | F42-AC11, F42-AC12, F42-AC15 |  | 0 | Tests  5 passed (5) |
-| `src/operator/operations-signups-frame.pure.test.ts` | F42-AC11, F42-AC12, F42-AC15, F42-AC16 |  | 0 | Tests  6 passed (6) |
+| `src/operator/operations-signups-frame.pure.test.ts`(のちに `*.integration.test.ts` に改名) | F42-AC11, F42-AC12, F42-AC15, F42-AC16 |  | 0 | Tests  6 passed (6)(改名する前の記録) |
 | `src/uploads/new-author.test.ts` | F42-AC17, F42-AC18, F42-AC19, F42-AC20, F42-AC21, F42-AC22 |  | 0 | Tests  13 passed (13) |
 | `src/uploads/new-author-limits.pure.test.ts` | D-130, F42-AC17, F42-AC18, F42-AC19, F42-AC21, F42-AC22 |  | 0 | Tests  30 passed (30) |
 | `src/drops/text.pure.test.ts` | F22-AC6, F22-AC38, F42-AC18 |  | 0 | Tests  34 passed (34) |

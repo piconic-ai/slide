@@ -8,7 +8,7 @@ import type { ReportedSlide } from '../reports/store'
 import type { Invite } from '../auth/invites-store'
 import type { HiddenDeck, SuspendedAccount } from './store'
 import { authorshipSection } from './authorship-section'
-import { operatorNav } from './operator-nav'
+import { OperatorNav } from '@/components/OperatorNav'
 import { isoOf } from './operator-time'
 import { operatorCommunitiesSection } from '../communities/operator-page'
 import { stoppedFeedsSection } from '../feeds/operator-page'
@@ -259,7 +259,7 @@ export const operatorHomeBody = (
   notice: { style: string; message: string } | null,
 ) => (
   <>
-    {operatorNav('/')}
+    <OperatorNav current="/" />
     <h1>運営</h1>
     <p>{view.operator.email} として操作しています。</p>
     {notice ? (

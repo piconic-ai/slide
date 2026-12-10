@@ -53,7 +53,7 @@
 | `maintenance` が、経路の最初の語(`/maintenance/enter`)なのに、予約語の一覧に無かった | `ROUTE_HANDLES` に足した。`src/auth/handle-rules.test.ts` が、経路の一覧と予約語の一覧の一致として、これを見つけた |
 | `scripts/distribution.test.mjs` が、workflow の一覧に D の `tagpr.yml` を入れていなかった | 期待の一覧に `tagpr.yml` を足した |
 | CI の Cognitive complexity が、B の `walk`(23)と C の `parseEmailCrypto`(21)で 15 を超えた | 補助の関数に出した(`walkPage`、`nextStep`、`readKeys`、`readCurrent`、`readLookupKey`)。動作は変えていない。C の分は、作業 C を外したときに、ファイルごと無くなった |
-| 運営の画面の時刻が、4 つのファイルで同じ式(`new Date(seconds * 1000).toISOString()`)を別々に持っていた | `src/operator/operator-time.tsx` の `isoOf` と `timeTag` にまとめた |
+| 運営の画面の時刻が、4 つのファイルで同じ式(`new Date(seconds * 1000).toISOString()`)を別々に持っていた | `src/operator/operator-time.tsx` の `isoOf` と `timeTag`(いまは `components/TimeTag.tsx`)にまとめた |
 | viewer のページと、viewer が保存する殻のページが、同じ帯の style を別々に持っていた | `src/share/viewer-notice-style.ts` にまとめた |
 | 運営の画面の枠が指す手順の場所が、作業ごとのファイルにばらけていた | `docs/dev/deploy.md` の「運用の手順」に節をそろえ、枠の指す場所を直した(下の「文書」) |
 
@@ -250,7 +250,7 @@ D の「反映が途中で止まった」通知(`stopped at:` の段階)は、�
 
 | 部品 | 点検の結果 |
 | --- | --- |
-| 「未設定」の表示 | 運営の画面は、`src/operator/not-configured.tsx` の `notConfigured` の 1 つだけを、計測、バックアップ、通知の 3 つの枠が使う。ログインの画面の `notConfigured` は、メールを送れないときの別の文言で、重ならない |
+| 「未設定」の表示 | 運営の画面は、`src/operator/not-configured.tsx` の `notConfigured`(いまは `components/NotConfigured.tsx`)の 1 つだけを、計測、バックアップ、通知の 3 つの枠が使う。ログインの画面の `notConfigured` は、メールを送れないときの別の文言で、重ならない |
 | 運営の枠 | `src/operator/operator-frame.tsx` の `operatorFrame` の 1 つ。運用のページの 4 つの枠と、計測の枠が使う |
 | 帯 | メンテナンスの予告(`src/maintenance/notice-band.tsx`。ヘッダーの上)と、保存した版の帯(viewer の枠の上)は、置く場所と役目が違う。保存した版の帯の style が、viewer のページと、viewer が保存する殻のページに 1 つずつあったので、`src/share/viewer-notice-style.ts` にまとめた |
 | 時刻の表示 | 運営の画面の時刻は、4 つの場所で同じ式を持っていたので、`src/operator/operator-time.tsx` にまとめた。利用者向けの時刻は、`src/share/dates.ts`(日本時間)と、メンテナンスの帯(`src/maintenance/maintenance-text.ts`。日本時間と UTC)で、役目が違う。1 日の区切りは、通知の翌日のメールが日本時間、計測の集計と cron の時刻が UTC である(役目の違い。混ぜていない) |

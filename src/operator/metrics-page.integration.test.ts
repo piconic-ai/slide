@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { metricsTable, type DailyTotal } from '../metrics/table'
 import { lastWeeks } from '../metrics/weeks'
 import {
@@ -35,7 +36,7 @@ const frame = (
 })
 
 const draw = async (weekly: MetricsFrameView, email = 'op@example.com') =>
-  String(await metricsPage({ operator: { email }, weekly }))
+  withoutBfMarks(String(await metricsPage({ operator: { email }, weekly })))
 
 const flatten = (text: string) =>
   text.replace(/[ \t\r\n]+/g, ' ').replace(/> </g, '><')

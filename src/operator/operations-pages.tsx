@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import type { Operator } from './access'
 import { operatorDocument } from './operator-document'
-import { operatorNav } from './operator-nav'
+import { OperatorNav } from '@/components/OperatorNav'
 import { alertsFrame, type AlertsFrameView } from './operations-alerts-frame'
 import { backupsFrame, type BackupsFrameView } from './operations-backups-frame'
 import {
@@ -28,7 +28,7 @@ export const operationsPage = (view: OperationsView) =>
   operatorDocument(
     '運用',
     <>
-      {operatorNav('/operations')}
+      <OperatorNav current="/operations" />
       <h1>運用</h1>
       <p>{view.operator.email} として操作しています。</p>
       {maintenanceFrame(view.maintenance)}

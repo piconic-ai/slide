@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { notConfigured } from './not-configured'
+import { NotConfigured } from '@/components/NotConfigured'
 import { operatorFrame } from './operator-frame'
-import { timeTag } from './operator-time'
+import { TimeTag } from '@/components/TimeTag'
 
 /** Where the steps to create the backup bucket and add its binding are (D-08, F39-AC30). */
 export const BACKUP_STEPS = 'docs/dev/deploy.md#バックアップ作業-b'
@@ -37,25 +37,30 @@ const failure = (view: Ready) => {
   if (view.lastFailedAt === null) return 'ありません'
   return view.lastRunFailed > 0 ? (
     <>
-      直近の実行で {view.lastRunFailed} 件({timeTag(view.lastFailedAt)})
+      直近の実行で {view.lastRunFailed} 件(
+      <TimeTag seconds={view.lastFailedAt} />)
     </>
   ) : (
-    <>直近の実行は成功(最後の失敗は {timeTag(view.lastFailedAt)})</>
+    <>
+      直近の実行は成功(最後の失敗は <TimeTag seconds={view.lastFailedAt} />)
+    </>
   )
 }
 
 const rows = (view: Ready) => [
-  ['最後に写した日時', timeTag(view.lastCopiedAt)],
+  ['最後に写した日時', <TimeTag seconds={view.lastCopiedAt} />],
   ['最後の巡回で写した数', <>{view.copiedInLastPass} 件</>],
   [
     '巡回',
     view.passInProgress ? (
       '途中です(次の実行で続きから進みます)'
     ) : (
-      <>最後に終えたのは {timeTag(view.lastCompletedAt)}</>
+      <>
+        最後に終えたのは <TimeTag seconds={view.lastCompletedAt} />
+      </>
     ),
   ],
-  ['最後の実行', timeTag(view.lastRunAt)],
+  ['最後の実行', <TimeTag seconds={view.lastRunAt} />],
   ['失敗', failure(view)],
   ['バックアップにあるファイル', <>{view.kept} 件</>],
   [
@@ -69,7 +74,7 @@ export const backupsFrame = (view: BackupsFrameView) =>
   operatorFrame(
     { id: 'backups', heading: 'バックアップ' },
     view.kind === 'not_configured' ? (
-      notConfigured(['UPLOADS_BACKUP'], BACKUP_STEPS)
+      <NotConfigured missing={['UPLOADS_BACKUP']} doc={BACKUP_STEPS} />
     ) : (
       <div class="table-scroll">
         <table class="data-table" aria-label="バックアップの状態">

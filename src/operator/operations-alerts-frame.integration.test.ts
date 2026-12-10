@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   alertsFrame,
   WEBHOOK_STEPS,
@@ -15,7 +16,7 @@ const recent = (over: Partial<RecentAlert> = {}): RecentAlert => ({
   ...over,
 })
 const drawn = (view: Parameters<typeof alertsFrame>[0]) =>
-  String(alertsFrame(view))
+  withoutBfMarks(String(alertsFrame(view)))
 
 test('F39-AC11: Given no usable webhook, When the frame is drawn, Then it says 未設定, what to set and where the steps are, under its heading', () => {
   const page = drawn({ kind: 'not_configured', recent: [] })

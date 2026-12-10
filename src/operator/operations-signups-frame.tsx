@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import type { SignupMode } from '../auth/signup-mode'
 import { operatorFrame } from './operator-frame'
-import { timeTag } from './operator-time'
+import { TimeTag } from '@/components/TimeTag'
 
 /** Where the steps to open, close and stop sign-up are. */
 const GUIDE = 'docs/dev/deploy.md#登録を開く作業-r'
@@ -59,7 +59,11 @@ export const signupsFrame = (view: SignupsFrameView) => {
           {view.pausedSince === null ? (
             '受け付けている'
           ) : (
-            <>止めている({timeTag(view.pausedSince)}から)</>
+            <>
+              止めている(
+              <TimeTag seconds={view.pausedSince} />
+              から)
+            </>
           )}
         </dd>
         <dt>直近 1 時間の登録</dt>

@@ -31,7 +31,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | --- | --- | --- |
 | / | operatorHome。通報、取り下げ、利用停止、招待、コミュニティなどの一覧と操作結果 | src/operator/routes.test.ts、src/operator/takedowns.browser.test.ts |
 | /operations | operationsPage。告知や保守などの状態を合成し、告知フォームのエラーでも同じ文書を描画 | src/operator/places.browser.test.ts |
-| /metrics | metricsPage。運営者向けの週別集計 | src/operator/metrics-page.pure.test.ts |
+| /metrics | metricsPage。運営者向けの週別集計 | src/operator/metrics-page.integration.test.ts |
 | /metrics.csv | 同じ集計を CSV でダウンロード | src/operator/metrics-routes.ts |
 | /robots.txt | クローラー向けテキスト。Access 照合前に応答 | src/operator/routes.test.ts |
 
