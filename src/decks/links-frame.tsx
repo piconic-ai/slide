@@ -9,7 +9,7 @@ import {
 import { kindNames, linkIcon } from '../links/link-parts'
 import type { ShownLink } from '../links/link-page-store'
 import type { StoredLink } from '../links/store'
-import { frameHelpMark } from '../help/frame-links'
+import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckEvent } from '../events/deck-event'
 
@@ -130,7 +130,7 @@ export const linksFrame = (
   return (
     <section class="panel panel-with-help" data-deck-frame="links" id="links">
       <h2>{t.heading}</h2>
-      {frameHelpMark('deck-links', lang)}
+      <FrameHelpMark mark="deck-links" lang={lang} />
       <p class="field-note">{t.note}</p>
       {view.links.length ? (
         <ul class="link-rows">

@@ -11,7 +11,7 @@ import { isLoopback } from './client-registration'
 import { AUTHORIZE_PATH } from './oauth-metadata'
 import { scopeText, type Scope } from './scope'
 import type { PreviousGrant } from './oauth-store'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 /**
  * The form field that says which permissions the page listed. Allowing
@@ -159,7 +159,7 @@ export function consentBody(
       )}
       {group(t.previous, previousScopes)}
       <p>{t.cannot}</p>
-      {frameHelpLink('agent-consent', lang)}
+      <FrameHelpLink place="agent-consent" lang={lang} />
       <p>
         {t.claimedName}
         <br />

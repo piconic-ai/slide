@@ -4,7 +4,7 @@ import { messages, type Lang } from '../site/i18n'
 import type { DeckPublication } from './state'
 import type { PointedVersion } from './store'
 import type { Takedown } from './takedown'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 /** What the deck page shows about publication. */
 export type PanelView = Readonly<{
@@ -120,7 +120,7 @@ function takedownNotice(t: PanelText, takedown: Takedown, lang: Lang) {
         <strong class="status-chip status-hidden">{t.takedown.title}</strong>
       </p>
       <p>{t.takedown.body}</p>
-      {frameHelpLink('deck-hidden', lang)}
+      <FrameHelpLink place="deck-hidden" lang={lang} />
       <p>
         {t.takedown.reason}: {takedown.reason}
       </p>
