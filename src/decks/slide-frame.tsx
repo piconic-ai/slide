@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { StatusChip } from '@/components/StatusChip'
 import {
   hiddenRevision,
   panelText,
@@ -135,9 +136,7 @@ function versionItem(
         <span class="version-row-name">
           <span class="version-row-kind">{t.kinds[row.kind]}</span>{' '}
           {index === 0 ? (
-            <span class={`status-chip status-${kind}`}>
-              {panelText[lang].states[kind]}
-            </span>
+            <StatusChip state={kind}>{panelText[lang].states[kind]}</StatusChip>
           ) : null}
         </span>
         <span class="version-row-date">

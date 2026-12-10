@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { NoticeBlock } from '@/components/NoticeBlock'
+import { StatusChip } from '@/components/StatusChip'
 import {
   ownershipDisputePath,
   registrationWords,
@@ -42,14 +43,6 @@ export const deckListTitle = (lang: Lang) => text[lang].title
 export const deckListDropFrame = (lang: Lang) => (
   <DropZone lang={lang} placement="list" title={text[lang].dropTitle} />
 )
-
-/** The tag saying whether readers can open a slide now. */
-export const visibilityChip = (isPublic: boolean, lang: Lang) =>
-  isPublic ? (
-    <span class="status-chip status-public">{text[lang].public}</span>
-  ) : (
-    <span class="status-chip status-draft">{text[lang].authorOnly}</span>
-  )
 
 /**
  * Where a row's cover and name lead: the slide's viewer, which the author
@@ -96,7 +89,9 @@ const deckRow = (
           </time>
         </p>
       </div>
-      {visibilityChip(deck.isPublic, lang)}
+      <StatusChip state={deck.isPublic ? 'public' : 'draft'}>
+        {deck.isPublic ? text[lang].public : text[lang].authorOnly}
+      </StatusChip>
       <a
         class="deck-row-edit"
         href={`/my/slides/${deck.slug}`}

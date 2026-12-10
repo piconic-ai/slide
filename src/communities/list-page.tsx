@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyNote } from '@/components/EmptyNote'
 import { neighbourPages } from '../follows/people'
 import { messages, type Lang } from '../site/i18n'
 import { NEW_COMMUNITIES_PATH } from '../site/home-shape'
@@ -50,7 +51,7 @@ export function newCommunitiesBody(
       {list.cards.length ? (
         <ul class="community-grid">{list.cards.map(communityCard)}</ul>
       ) : (
-        <p class="empty">{list.total === 0 ? t.none : t.pastEnd}</p>
+        <EmptyNote>{list.total === 0 ? t.none : t.pastEnd}</EmptyNote>
       )}
       {(previous !== null || next !== null) && (
         <nav class="people-pages" aria-label={t.pages}>

@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { expect, test } from 'vitest'
 import { deckListBody, deckViewHref } from './deck-list-page'
 import type { OwnDeck } from './own-decks'
@@ -56,6 +57,8 @@ test.each([
   'F03-AC37: Given the %s list and public=%s, When its row is drawn, Then it shows %s with the label %s',
   (lang, isPublic, state, label) => {
     const row = String(deckListBody([deck({ isPublic })], lang, null, 'owner'))
-    expect(row).toContain(`<span class="status-chip ${state}">${label}</span>`)
+    expect(withoutBfMarks(row)).toContain(
+      `<span class="status-chip ${state}">${label}</span>`,
+    )
   },
 )

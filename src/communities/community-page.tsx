@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyNote } from '@/components/EmptyNote'
 import { ExternalAddLink } from '@/components/ExternalAddLink'
 import type { Child } from 'hono/jsx'
 import { ProfileTabs } from '@/components/ProfileTabs'
@@ -298,7 +299,7 @@ function tabBody(
       return (
         <>
           {view.links.length === 0 ? (
-            <p class="empty">{t.noLinks}</p>
+            <EmptyNote>{t.noLinks}</EmptyNote>
           ) : (
             view.links.map((link) => linkRow(link, returnTo, contentBase, lang))
           )}
@@ -319,7 +320,7 @@ function tabBody(
       )
     case 'slides':
       return view.slides.length === 0 ? (
-        <p class="empty">{t.noSlides}</p>
+        <EmptyNote>{t.noSlides}</EmptyNote>
       ) : (
         <ul class="deck-grid deck-grid-4" aria-label={t.slides}>
           {view.slides.map((talk) => talkCard(talk, contentBase, lang))}

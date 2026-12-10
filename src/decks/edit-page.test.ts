@@ -121,8 +121,8 @@ test.each([
       new RegExp(
         `<span class="version-row-kind">[^<]*</span>\\s*<span class="status-chip status-${kind}"\\s*>\\s*${text}\\s*</span\\s*>`,
       )
-    expect(firstRowOf(await page())).toMatch(tag(ja))
-    expect(firstRowOf(await page('en'))).toMatch(tag(en))
+    expect(withoutBfMarks(firstRowOf(await page()))).toMatch(tag(ja))
+    expect(withoutBfMarks(firstRowOf(await page('en')))).toMatch(tag(en))
   },
 )
 

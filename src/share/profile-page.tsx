@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyState } from '@/components/EmptyState'
 import { deckName } from './list-pages'
 import { messages, type Lang } from '../site/i18n'
 import { dayFormats } from './dates'
@@ -161,9 +162,9 @@ function openPart(
               )}
             </ul>
           ) : (
-            <div class="empty-state">
+            <EmptyState>
               <p>{text[lang].none}</p>
-            </div>
+            </EmptyState>
           )}
         </section>
       )

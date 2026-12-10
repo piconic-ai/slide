@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { EmptyNote } from '@/components/EmptyNote'
 import { adminBadge } from '../communities/admin-badge'
 import type { ProfileCommunityTalk } from './communities-store'
 import { CommunityLogo } from '@/components/CommunityLogo'
@@ -147,7 +148,7 @@ export function communitiesListFrame(list: CommunitiesList, lang: Lang) {
             )}
           </ul>
         ) : (
-          <p class="empty">{list.total === 0 ? t.none : t.pastEnd}</p>
+          <EmptyNote>{list.total === 0 ? t.none : t.pastEnd}</EmptyNote>
         )}
         {(previous !== null || next !== null) && (
           <nav class="people-pages" aria-label={t.pages}>

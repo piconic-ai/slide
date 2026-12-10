@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -488,10 +489,10 @@ describe("a community's page", () => {
       handle: 'empty',
       links: ['https://empty.connpass.com/'],
     })
-    expect(await flat(await open('/@empty'))).toContain(
+    expect(withoutBfMarks(await flat(await open('/@empty')))).toContain(
       '<p class="empty">まだリンクはありません。</p>',
     )
-    expect(await flat(await open('/@empty?lang=en'))).toContain(
+    expect(withoutBfMarks(await flat(await open('/@empty?lang=en')))).toContain(
       '<p class="empty">No links yet.</p>',
     )
   })
