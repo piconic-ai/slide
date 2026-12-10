@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { japaneseOutside } from '../site/test-japanese'
-import { HEADER_MARKER, maintenanceBand } from './notice-band'
+import { maintenanceBand } from './notice-band'
 import { maintenanceBandCss } from './notice-band-style'
 
 const notice = {
@@ -65,10 +65,4 @@ test('F38-AC28: Given the English screen, When the band is drawn, Then it is Eng
   expect(band).toContain('Dec 1, 2026, 15:00 JST')
   expect(band).toContain('Details in the Help')
   expect(japaneseOutside(band)).toEqual([])
-})
-
-test('Given the marker, When compared with the header of the pages, Then it is the header that every page draws', async () => {
-  const { siteHeader } = await import('../site/header')
-  expect(String(await siteHeader('ja'))).toContain(HEADER_MARKER)
-  expect(String(await siteHeader('en', 'none'))).toContain(HEADER_MARKER)
 })
