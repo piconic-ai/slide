@@ -4,7 +4,8 @@ import { FACE_SHOWN } from '../profile/face-size'
 import type { Handle } from '../share/handle'
 import { peoplePath, profilePath, type PeopleList } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
-import { followForm, followsYouBadge } from './pages'
+import { FollowsYouBadge } from '@/components/FollowsYouBadge'
+import { followForm, followsYouLabel } from './pages'
 import {
   initialOf,
   neighbourPages,
@@ -74,10 +75,10 @@ const personRow = (
         {person.name !== null ? (
           <span class="person-handle">
             @{person.handle}
-            {followsYou && followsYouBadge(lang)}
+            {followsYou && <FollowsYouBadge label={followsYouLabel(lang)} />}
           </span>
         ) : (
-          followsYou && followsYouBadge(lang)
+          followsYou && <FollowsYouBadge label={followsYouLabel(lang)} />
         )}
       </span>
       {followForm(state, person.handle, back, lang, true, followsYou)}

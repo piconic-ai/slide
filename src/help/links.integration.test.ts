@@ -8,14 +8,21 @@ import type { Handle } from '../share/handle'
 import { pageStyle } from '../site/page-style'
 import { findArticle } from './catalog'
 import { HELP_CATALOG } from './default-catalog'
-import { helpArticleLink } from './links'
+import { globSync, readFileSync } from 'node:fs'
+import { jsx } from 'hono/jsx/jsx-runtime'
+import { HelpArticleLink } from '@/components/HelpArticleLink'
+import { withoutBfMarks } from '../site/test-bf-marks'
 
 const squash = (text: string) => text.replace(/\s+/g, '')
 
 test('F36-AC26: Given a link to an article, When it is made, Then it points at the article’s URL and has room to press', () => {
-  expect(String(helpArticleLink('safety', 'block-user', 'x'))).toBe(
-    '<a class="help-link" href="/help/safety/block-user">x</a>',
-  )
+  expect(
+    withoutBfMarks(
+      String(
+        jsx(HelpArticleLink, { aim: 'safety', slug: 'block-user', label: 'x' }),
+      ),
+    ),
+  ).toBe('<a class="help-link" href="/help/safety/block-user">x</a>')
 })
 
 test.each(['ja', 'en'] as const)(
@@ -49,4 +56,19 @@ test.each(['ja', 'en'] as const)(
 test('F36-AC41: Given the shared page style, When a link to the help stands alone, Then it is at least 44px tall to press', async () => {
   const style = squash(String(await pageStyle))
   expect(style).toMatch(/\.help-link\{[^}]*min-height:44px/)
+})
+
+test('F36-AC26: Given article links in screens, When checked against the catalog, Then every link points to an existing article', () => {
+  const calls = globSync('src/**/*.tsx', {
+    exclude: ['**/*.test.tsx'],
+  }).flatMap(
+    (path) =>
+      readFileSync(path, 'utf8').match(/<HelpArticleLink\b[^>]*\/>/g) ?? [],
+  )
+  expect(calls.length).toBeGreaterThan(0)
+  for (const call of calls) {
+    const aim = /\baim="([^"]+)"/.exec(call)?.[1] ?? ''
+    const slug = /\bslug="([^"]+)"/.exec(call)?.[1] ?? ''
+    expect(findArticle(HELP_CATALOG, aim, slug), call).not.toBeNull()
+  }
 })

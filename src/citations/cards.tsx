@@ -2,7 +2,7 @@
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import { profilePath, sharePath } from '../share/path'
-import { deckCard } from '../site/deck-card'
+import { DeckCard } from '@/components/DeckCard'
 import type { Lang } from '../site/i18n'
 import { citedCountText } from './cited-count'
 import { shorten, type Shortened } from './citing'
@@ -75,14 +75,17 @@ export const citationCardGrid = (
   >
     {cards.map((card) => {
       const at = new Date(card.publishedAt * 1000)
-      return deckCard(
-        card,
-        <>
-          <a href={card.authorHref}>@{card.handle}</a>
-          {' · '}
-          <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
-          {citedNote(card.citedBy, lang)}
-        </>,
+      return (
+        <DeckCard deck={card}>
+          <>
+            <a href={card.authorHref}>@{card.handle}</a>
+            {' · '}
+            <time datetime={at.toISOString()}>
+              {dayFormats[lang].format(at)}
+            </time>
+            {citedNote(card.citedBy, lang)}
+          </>
+        </DeckCard>
       )
     })}
   </ul>

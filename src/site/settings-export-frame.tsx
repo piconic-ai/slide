@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
-import { downloadLinks, type DownloadLink } from './download-links'
+import { DownloadLinks } from '@/components/DownloadLinks'
+import type { DownloadLink } from './download-links'
 import { messages, type Lang } from './i18n'
 import { panelText } from '../publication/panel'
 import type { ExportSlideRow } from '../exports/list-view'
@@ -61,7 +62,7 @@ const slideRow = (row: ExportSlideRow, lang: Lang) => (
   <li class="export-slide">
     <p class="export-slide-name">{row.name}</p>
     <p class="export-slide-state">{stateLabel(row, lang)}</p>
-    {downloadLinks(row.links)}
+    {row.links.length > 0 && <DownloadLinks links={row.links} />}
   </li>
 )
 
@@ -108,7 +109,7 @@ export const settingsExportFrame = (
       <h2>{headings[lang].heading}</h2>
       <p>{text[lang].note}</p>
       <h3>{text[lang].account}</h3>
-      {downloadLinks(view.account)}
+      {view.account.length > 0 && <DownloadLinks links={view.account} />}
       <h3>{text[lang].slides}</h3>
       {view.slides.length === 0 ? (
         <p class="field-note">{text[lang].none}</p>

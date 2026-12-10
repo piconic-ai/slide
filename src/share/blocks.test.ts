@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from './viewer-lists-test-support'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -109,9 +110,11 @@ async function readerList(cookie: string, name: 'cites' | 'cited-by') {
       `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div data-reader-lists|</main>)`,
     ).exec(page)?.[1] ?? ''
   return {
-    cards: [...list.matchAll(/<a class="card-title" href="([^"]+)">/g)].map(
-      (card) => card[1],
-    ),
+    cards: [
+      ...withoutBfMarks(list).matchAll(
+        /<a class="card-title" href="([^"]+)">/g,
+      ),
+    ].map((card) => card[1]),
     more: Number(
       /<p class="citations-more">\s*ほか (\d+) 件\s*<\/p>/.exec(list)?.[1] ??
         '0',

@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -346,7 +347,7 @@ test('F24-AC33, F24-AC34: Given Bob’s deck cites Alice’s, When Alice’s pro
   const bobs = await (await get('/@bob')).text()
 
   const card = (page: string, slug: string) =>
-    page.match(
+    withoutBfMarks(page).match(
       new RegExp(
         `<li class="deck-card">(?:(?!</li>).)*?/@\\w+/${slug}"(?:(?!</li>).)*</li>`,
         's',

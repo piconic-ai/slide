@@ -1,3 +1,4 @@
+import { withoutBfMarks } from './test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -39,7 +40,7 @@ const html = async (path: string) => {
 /** The cover layers in a page: the name face, then the image over it. */
 const covers = (page: string) =>
   [
-    ...page.matchAll(
+    ...withoutBfMarks(page).matchAll(
       /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>([^<]*)<\/span>\s*<img\s+data-cover(?:="")?\s+src="([^"]+)"/g,
     ),
   ].map(([, name, src]) => ({ name, src }))

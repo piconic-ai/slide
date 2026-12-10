@@ -9,7 +9,7 @@ import {
   sharePath,
   type CitationList,
 } from '../share/path'
-import { deckCover } from '../site/deck-card'
+import { DeckCover } from '@/components/DeckCover'
 import { messages, type Lang } from '../site/i18n'
 import type { PairRow } from './pair-store'
 
@@ -82,12 +82,14 @@ const pairRow = (
   return (
     <li class="citation-row">
       <a class="citation-cover" href={href} aria-label={name}>
-        {deckCover(
-          name,
-          contentBase === null
-            ? null
-            : coverUrl(contentBase, row.deploymentId, row.coverPath),
-        )}
+        <DeckCover
+          name={name}
+          coverUrl={
+            contentBase === null
+              ? null
+              : coverUrl(contentBase, row.deploymentId, row.coverPath)
+          }
+        />
       </a>
       <div class="citation-body">
         <p class="citation-deck">

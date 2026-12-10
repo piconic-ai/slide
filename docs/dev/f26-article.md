@@ -113,7 +113,7 @@ HTML は本文から取らない。次の 3 重の守りを重ねる。
 
 ページが、いまの版にあるかは判定しない。サービスは版の総ページ数を確かには知れないので、どのページも「ある」ものとして画像にする(F26-AC23、F26-AC24 は削除した)。
 
-画像の `<img>` には `data-cover` を付ける。壊れた画像の印を出さないための、`/share.js` の `hideBrokenCovers` に乗せる。画像の下の面には、題名とページ番号を出す(`deckCover` と同じ 2 層)。
+画像の `<img>` には `data-cover` を付ける。壊れた画像の印を出さないための、`/share.js` の `hideBrokenCovers` に乗せる。画像の下の面には、題名とページ番号を出す(`components/DeckCover.tsx` と同じ 2 層)。
 
 自分の資料のページ画像を含む記事には `ArticlePageNavigation` を置く。部品が `a[data-article-jump]` からページ番号を読み、表示中の iframe の版の origin に `slide:open` を送り、枠の位置までスクロールする。最後の要求に対して同じ iframe・origin から `slide:opened` が届けば、その位置を保つ。500ms以内に応答しない場合だけ、版の `/#<ページ>` に移る。次の画像を選んだ時・ページを離れた時に以前の待ち時間を破棄する。JS が動かない時と修飾キーで押した時は、通常の `href` がそのページの viewer を開く。旧版文書の `data-article-page` は旧資産との互換のため `/share.js` で扱う。
 
