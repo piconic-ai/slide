@@ -1,8 +1,6 @@
 /** @jsxImportSource hono/jsx */
-import {
-  RelationshipForm,
-  RelationshipSignIn,
-} from '../site/relationship-pages'
+import { RelationshipForm } from '@/components/RelationshipForm'
+import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
@@ -47,7 +45,7 @@ export function muteSignInBody(slide: string, lang: Lang) {
   const t = text[lang]
   return (
     <RelationshipSignIn
-      class="narrow"
+      layout="narrow"
       heading={t.title}
       explanation={t.signIn}
       back={slide}
