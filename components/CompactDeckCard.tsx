@@ -2,7 +2,8 @@ import type { Child } from '../types'
 import { CompactSlideCover } from './CompactSlideCover'
 import { CoverLink } from './CoverLink'
 import { pageShotPath } from '../src/covers/shot'
-import { faceSizes, faceSrcset, FACE_SHOWN } from '../src/profile/face-size'
+import { FACE_SHOWN } from '../src/profile/face-size'
+import { FaceImage } from './FaceImage'
 
 export function CompactDeckCard(props: {
   deck: Readonly<{
@@ -38,15 +39,7 @@ export function CompactDeckCard(props: {
         <a className="card-author" href={deck.authorHref}>
           <span className="card-author-face" aria-hidden="true">
             {initial}
-            <img
-              data-cover=""
-              src={deck.avatarUrl}
-              srcset={faceSrcset(deck.avatarUrl)}
-              sizes={faceSizes(FACE_SHOWN.card)}
-              alt=""
-              loading="lazy"
-              referrerpolicy="no-referrer"
-            />
+            <FaceImage src={deck.avatarUrl} shown={FACE_SHOWN.card} />
           </span>
           @{deck.handle}
         </a>
