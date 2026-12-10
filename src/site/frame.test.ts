@@ -1,3 +1,4 @@
+import { withoutBfMarks } from './test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -110,7 +111,9 @@ test('F03-AC6: Given the shared footer, When a page is opened in Japanese, Then 
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
-  const footer = page.slice(page.indexOf('<footer class="site-footer"'))
+  const footer = withoutBfMarks(
+    page.slice(page.indexOf('<footer class="site-footer"')),
+  )
   expect(footer).toContain('<a href="/help">ヘルプ</a>')
   expect(footer).toContain('<a href="/terms">規約</a>')
   expect(footer).toContain('<a href="/privacy">プライバシー</a>')

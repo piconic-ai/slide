@@ -6,7 +6,7 @@ import { RequestContext } from 'hono/jsx-renderer'
 import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
-import { siteFooter } from './footer'
+import { SiteFooter } from '@/components/SiteFooter'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { langOf } from './lang'
@@ -61,7 +61,7 @@ export async function servicePage(
               {await body}
             </div>
           </main>
-          {await siteFooter(lang, url, !options.fullNavigation)}
+          <SiteFooter lang={lang} url={url} routed={!options.fullNavigation} />
           <BfScripts />
         </body>
       </html>

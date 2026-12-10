@@ -3,7 +3,7 @@ import { raw } from 'hono/html'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { HomeTabs } from '@/components/HomeTabs'
-import { siteFooter } from './footer'
+import { SiteFooter } from '@/components/SiteFooter'
 import { serviceHeader } from './service-header'
 import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
 import { HomeDropFrame } from './home-drop-frame'
@@ -42,7 +42,7 @@ const homePage = (lang: Lang) => (
           {raw(HOME_TABS_END)}
         </div>
       </main>
-      {siteFooter(lang, topUrl)}
+      <SiteFooter lang={lang} url={topUrl} />
       <BfScripts />
     </body>
   </html>
