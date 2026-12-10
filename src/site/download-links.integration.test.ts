@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { downloadFrame } from '../decks/download-frame'
-import { downloadLinks } from './download-links'
+import { jsx } from 'hono/jsx/jsx-runtime'
+import { DownloadLinks } from '@/components/DownloadLinks'
+import type { DownloadLink } from './download-links'
 import { settingsExportFrame } from './settings-export-frame'
 
 const url = new URL('https://slide.example/settings')
@@ -8,11 +10,12 @@ const zip = { label: 'Published version (zip)', href: '/my/slides/talk/zip' }
 const info = { label: 'Slide information (JSON)', href: '/my/slides/talk/info' }
 
 test('Given no links, When the list is drawn, Then nothing is drawn', () => {
-  expect(downloadLinks([])).toBe('')
+  const links: DownloadLink[] = []
+  expect(links.length ? jsx(DownloadLinks, { links }) : '').toBe('')
 })
 
 test('Given links, When drawn, Then each is a download link in a list, in order', async () => {
-  const out = String(await downloadLinks([zip, info]))
+  const out = String(await jsx(DownloadLinks, { links: [zip, info] }))
   expect(out.match(/<a /g)).toHaveLength(2)
   expect(out.match(/ data-bf-router="false"/g)).toHaveLength(2)
   expect(out).not.toMatch(/ download(?:=|>)/)
@@ -22,9 +25,9 @@ test('Given links, When drawn, Then each is a download link in a list, in order'
 
 test('Given a label and a path with markup, When drawn, Then they are escaped', async () => {
   const out = String(
-    await downloadLinks([
-      { label: '<img src=x onerror=1>', href: '"><script>1</script>' },
-    ]),
+    await jsx(DownloadLinks, {
+      links: [{ label: '<img src=x onerror=1>', href: '"><script>1</script>' }],
+    }),
   )
   expect(out).not.toContain('<img')
   expect(out).not.toContain('<script>')

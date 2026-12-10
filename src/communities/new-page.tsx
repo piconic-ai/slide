@@ -1,9 +1,9 @@
 /** @jsxImportSource hono/jsx */
 import { NEW_COMMUNITY_PATH } from './community'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
-import { helpArticleLink } from '../help/links'
+import { HelpArticleLink } from '@/components/HelpArticleLink'
 import { messages, type Lang } from '../site/i18n'
-import { prefixedField } from '../site/prefixed-field'
+import { PrefixedField } from '@/components/PrefixedField'
 import { SERVICE_NAME } from '../site/service'
 import { NAME_MAX, type NameRefusal } from './community-input'
 import {
@@ -83,14 +83,17 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
       <h1>{t.title}</h1>
       <p class="field-note">{t.lead}</p>
       <p class="field-note">
-        {helpArticleLink('community', 'create-community', t.help)}
+        <HelpArticleLink
+          aim="community"
+          slug="create-community"
+          label={t.help}
+        />
       </p>
       <form class="community-form" method="post" action={NEW_COMMUNITY_PATH}>
         {defaultSubmit(t.create)}
         <div class="field">
           <label for="community-handle">{t.handle}</label>
-          {prefixedField(
-            `${SERVICE_NAME}/@`,
+          <PrefixedField prefix={`${SERVICE_NAME}/@`}>
             <input
               id="community-handle"
               name="handle"
@@ -107,8 +110,8 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
                   ? 'community-handle-error community-handle-note'
                   : 'community-handle-note'
               }
-            />,
-          )}
+            />
+          </PrefixedField>
           {problems.handle && (
             <p class="field-error" id="community-handle-error">
               {handleRefusalText(lang, problems.handle)}

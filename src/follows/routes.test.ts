@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { drizzle } from 'drizzle-orm/d1'
 import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
@@ -709,20 +710,24 @@ const bobFollowsAlice = () =>
 test('F21-AC68: Given Bob follows Alice, When Alice opens Bob’s profile before and after she follows back, Then it says he follows her and the button reads Follow back, then Following', async () => {
   await bobFollowsAlice()
   const before = await (await get(profile)).text()
-  expect(before).toContain('class="follows-you">フォローされています')
+  expect(withoutBfMarks(before)).toContain(
+    'class="follows-you">フォローされています',
+  )
   expect(before).toContain('aria-label="@bob さんをフォローバックする"')
   const form = submittedForm(before, '/follows', 'フォローバック')
   expect(form.values).toEqual({ handle: 'bob', slide: profile })
   expectRedirect(await post(form.action, form.values), profile)
   const after = await (await get(profile)).text()
-  expect(after).toContain('class="follows-you">フォローされています')
+  expect(withoutBfMarks(after)).toContain(
+    'class="follows-you">フォローされています',
+  )
   submittedForm(after, releaseBob, 'フォロー中')
 })
 
 test('F21-AC68: Given Bob follows Alice and she reads in English, When she opens his profile, Then the mark and the button are in English', async () => {
   await bobFollowsAlice()
   const page = await (await get(profile, `${alice}; ${LANG_COOKIE}=en`)).text()
-  expect(page).toContain('class="follows-you">Follows you')
+  expect(withoutBfMarks(page)).toContain('class="follows-you">Follows you')
   expect(page).toContain('aria-label="Follow @bob back"')
 })
 

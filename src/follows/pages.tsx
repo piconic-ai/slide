@@ -128,14 +128,7 @@ const hiddenFields = (fields: Readonly<Record<string, string>>) =>
     <input type="hidden" name={name} value={value} />
   ))
 
-/**
- * The mark beside a person who follows the reader. It is drawn only for a
- * reader who may follow them, so it never tells a blocked or muted reader
- * anything.
- */
-export const followsYouBadge = (lang: Lang) => (
-  <span class="follows-you">{text[lang].followsYou}</span>
-)
+export const followsYouLabel = (lang: Lang) => text[lang].followsYou
 
 /**
  * The button that follows or unfollows at once, without a page between,

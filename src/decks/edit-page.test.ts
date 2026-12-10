@@ -1,3 +1,4 @@
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -249,7 +250,7 @@ test.each(['ja', 'en'] as const)(
     )
     expect(frame).not.toMatch(/<details[^>]*\sopen/)
     expect(frame).toMatch(/<label for="url-name">URL<\/label>/)
-    expect(frame).toMatch(
+    expect(withoutBfMarks(frame)).toMatch(
       /<div class="prefixed-field">\s*<span aria-hidden="true">slide\.example\/@owner\/<\/span>\s*<input\s+id="url-name"[^>]*value="talk"/,
     )
     expect(frame).toContain(

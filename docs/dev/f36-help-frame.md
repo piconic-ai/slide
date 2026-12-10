@@ -21,7 +21,7 @@
 | `src/help/default-catalog.ts` | 純粋 | 生成した一覧から作る実際の目録 |
 | `src/help/numbers.ts` | 純粋 | コードの定数を本文へ差し込む(`helpNumbers`) |
 | `src/help/search.ts` | 純粋 | 語の読み取り、索引、順位、抜き出し |
-| `src/help/links.tsx` | 純粋 | 画面から記事へ単独で置くリンク(`helpArticleLink`) |
+| `components/HelpArticleLink.tsx` | サーバーコンポーネント | 画面から記事へ単独で置くリンク(`HelpArticleLink`) |
 | `src/help/paths.ts` | 純粋 | URL の組み立てと `HELP_BOT_PATH` |
 | `src/help/pages.tsx` | pages | 入口、一覧、記事、検索の結果の HTML |
 | `src/help/routes.ts` | routes | 経路と、索引を 1 度だけ作ること |
@@ -212,7 +212,7 @@ URL も内容も変えない。`src/site/help-bot-page.ts` はそのままで、
 | ブロックの確認のページ | `/help#block` | `/help/safety/block-user` |
 | コミュニティを作るページ | `/help#communities` | `/help/community/create-community` |
 
-単独で置くリンクは `helpArticleLink(狙い, 記事, 文言)`(押せる高さ 44px の `help-link`)で作る。`links.test.ts` が、ソースの中に `/help#` が残っていないこと、`/help/…` と書かれた URL とこの関数の引数が、実際の記事を指すことを確かめる(F36-AC26、F36-AC48)。
+単独で置くリンクは `<HelpArticleLink aim slug label />`(押せる高さ 44px の `help-link`)で作る。`links.integration.test.ts` が、ソースの中に `/help#` が残っていないこと、`/help/…` と書かれた URL とこの部品の props が、実際の記事を指すことを確かめる(F36-AC26、F36-AC48)。
 
 ## 作業 H2 が記事を足すとき
 

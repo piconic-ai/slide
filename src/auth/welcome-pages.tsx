@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { SignupConsent } from '@/components/SignupConsent'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
-import { prefixedField } from '../site/prefixed-field'
+import { PrefixedField } from '@/components/PrefixedField'
 import type { Lang } from '../site/i18n'
 import { loginText, loginFrame, carried, type Carry } from './login-pages'
 
@@ -53,8 +53,7 @@ export const welcomePage = (
         {carried(input.carry)}
         <div class="field">
           <label for="welcome-handle">{t.handle}</label>
-          {prefixedField(
-            'slide.community/@',
+          <PrefixedField prefix="slide.community/@">
             <input
               id="welcome-handle"
               name="handle"
@@ -67,8 +66,8 @@ export const welcomePage = (
               title={t.handleNote}
               aria-describedby="welcome-handle-note"
               value={input.handle ?? ''}
-            />,
-          )}
+            />
+          </PrefixedField>
           {handleError ? (
             <>
               <p class="notice-danger field-error" role="alert">
