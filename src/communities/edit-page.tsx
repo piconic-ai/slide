@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Notice } from '@/components/Notice'
 import { CommunityAppearance } from '@/components/CommunityAppearance'
 import type { CommunityPicture } from '../../components/CommunityPictureField'
 import { ModeratorPanel } from '@/components/ModeratorPanel'
@@ -191,11 +192,11 @@ function noticeLine(notice: EditNotice | AdminNotice, lang: Lang) {
     ? edit.endsWith('refused')
     : isRefusal(notice as AdminNotice)
   return (
-    <p class={refused ? 'notice-danger' : 'notice-success'} role="status">
+    <Notice tone={refused ? 'danger' : 'success'} role="status">
       {edit
         ? text[lang].notices[edit]
         : adminNoticeText(notice as AdminNotice, lang)}
-    </p>
+    </Notice>
   )
 }
 
