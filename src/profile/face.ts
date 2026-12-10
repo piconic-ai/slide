@@ -1,4 +1,3 @@
-export { faceImage } from './face-image'
 import { z } from 'zod'
 import type { FaceSize } from './face-size'
 import { GRAVATAR_KEEP_SECONDS } from './gravatar'

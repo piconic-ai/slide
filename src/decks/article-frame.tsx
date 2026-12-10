@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { dayFormats } from '../share/dates'
-import { frameHelpMark } from '../help/frame-links'
+import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { messages, type Lang } from '../site/i18n'
 import { stateOf, type ArticleState } from '../articles/article'
 import { editorText as text } from '../articles/editor-text'
@@ -54,7 +54,7 @@ export function articleFrame(
       class="panel panel-compact panel-with-help"
       data-deck-frame="article"
     >
-      {frameHelpMark('deck-article', lang)}
+      <FrameHelpMark mark="deck-article" lang={lang} />
       <div class="article-frame-head">
         <h2>{t.heading}</h2>
         {stateChips(state, lang)}

@@ -2,7 +2,7 @@
 // What a person reads when an export is refused. The refusals of a link they
 // pressed show a page (a download that failed would only say "failed").
 import { messages, type Lang } from '../site/i18n'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 export type ExportRefusal = 'busy' | 'too_large' | 'unavailable'
 
@@ -51,7 +51,7 @@ export const exportRefusalBody = (
   <>
     <h1>{text[lang][refusal].title}</h1>
     <p>{text[lang][refusal].note}</p>
-    {frameHelpLink('export-refused', lang)}
+    <FrameHelpLink place="export-refused" lang={lang} />
     <p>
       <a href={back}>{text[lang].back}</a>
     </p>

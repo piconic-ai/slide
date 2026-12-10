@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { exportRefusalBody } from '../exports/export-pages'
 import { LANGS } from '../site/i18n'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { loginPage } from './login-pages'
 
 const login = async (
@@ -52,9 +53,11 @@ describe('the sign-in page leads a refusal to its article', () => {
       problem: { kind: 'busy' },
       email: 'b@y.example',
     })
-    expect(a.replaceAll('a@x.example', '').replaceAll('b@y.example', '')).toBe(
-      b.replaceAll('a@x.example', '').replaceAll('b@y.example', ''),
-    )
+    const plain = (html: string) =>
+      withoutBfMarks(html)
+        .replaceAll('a@x.example', '')
+        .replaceAll('b@y.example', '')
+    expect(plain(a)).toBe(plain(b))
   })
 })
 

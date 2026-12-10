@@ -2,7 +2,7 @@
 import { dayFormats } from '../share/dates'
 import { CopyField } from '@/components/CopyField'
 import { messages, type Lang } from './i18n'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
@@ -67,7 +67,7 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
     <section class="panel" id="agents" data-settings-frame="agents">
       <h2>{t.heading}</h2>
       <p>{t.intro}</p>
-      {frameHelpLink('settings-agents', lang)}
+      <FrameHelpLink place="settings-agents" lang={lang} />
       <label for="mcp-url">{t.url}</label>
       <CopyField
         id="mcp-url"

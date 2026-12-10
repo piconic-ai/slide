@@ -38,7 +38,7 @@ import {
 } from './image-policy'
 import { linkFields } from './link-fields'
 import { defaultSubmit } from './new-page'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 /** What the last action on the editing page left to say. */
 export type EditNotice =
@@ -295,7 +295,8 @@ export function editPageBody(
         <a href={path}>‹ {community.name}</a>
       </p>
       <h1>{t.title}</h1>
-      {frameHelpLink('community-edit', lang)} {noticeLine(input.notice, lang)}
+      <FrameHelpLink place="community-edit" lang={lang} />{' '}
+      {noticeLine(input.notice, lang)}
       <form
         id="community-logo-form"
         method="post"

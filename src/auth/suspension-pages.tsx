@@ -7,7 +7,7 @@ import type { Suspension } from '../publication/suspension'
 import { messages } from '../site/i18n'
 import { CONTACT_ADDRESS } from '../site/legal-paths'
 import { SHELL_SOURCES } from '../site/shell'
-import { frameHelpLink } from '../help/frame-links'
+import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 export const SUSPENSION_PAGE_POLICY = `default-src 'none'; ${SHELL_SOURCES}; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
 
@@ -55,7 +55,7 @@ export function suspensionPage(
       <p>
         <a href="/contact">{t.contact}</a>: {CONTACT_ADDRESS}
       </p>
-      {frameHelpLink('suspended', lang)} {logoutForm(lang)}
+      <FrameHelpLink place="suspended" lang={lang} /> {logoutForm(lang)}
       <h2>{t.leave}</h2>
       {accountDeletion(login, lang)}
     </>,

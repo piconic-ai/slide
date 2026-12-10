@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { faceImage } from '../profile/face'
+import { FaceImage } from '@/components/FaceImage'
 import { FACE_SHOWN } from '../profile/face-size'
 import type { Handle } from '../share/handle'
 import { peoplePath, profilePath, type PeopleList } from '../share/path'
@@ -44,8 +44,9 @@ const text = messages({
 const face = (person: Person) => (
   <span class="person-face" aria-hidden="true">
     {initialOf(person.name ?? person.handle)}
-    {person.avatarUrl &&
-      faceImage(person.avatarUrl, { shown: FACE_SHOWN.list })}
+    {person.avatarUrl && (
+      <FaceImage src={person.avatarUrl} shown={FACE_SHOWN.list} />
+    )}
   </span>
 )
 

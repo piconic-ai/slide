@@ -60,13 +60,13 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 | 場所 | 出し方 |
 | --- | --- |
 | ヘッダーのアイコン | `GET /api/session` が `avatarUrl` として版つきの経路を返し、`/share.js` が画像を重ねる |
-| プロフィール、viewer の作者、フォローの一覧、設定 | サーバーが描く HTML に、頭文字の上へ `faceImage`(`src/profile/face.ts`)で画像を重ねる。どこも同じ部品を使う |
+| プロフィール、viewer の作者、フォローの一覧、設定 | サーバーが描く HTML に、頭文字の上へ `<FaceImage>`(`components/FaceImage.tsx`)で画像を重ねる。サーバーが描く画面はどこも同じ部品を使う(`'use client'` の部品は、サーバーコンポーネントを読み込めないので、同じ `<img>` を自分で持つ) |
 
 プロフィール画像を小さく出す場所は、`srcset` で縮小版(96×96)も示す(F28-AC123。`faceSrcset`、`src/profile/face-size.ts`)。`src` は今までどおり版つきの経路で、`srcset` は `<経路>&s=96 96w, <経路> 256w`、`sizes` は出す大きさ(`FACE_SHOWN`)。表示の大きさに画面の画素の密度を掛けて 96 以下なら、ブラウザは縮小版を読む。同じ版の 256×256 をすでに覚えているブラウザは、それを使うことがある(Chromium)。
 
 | 場所 | CSS の幅 | 出す画像 |
 | --- | --- | --- |
-| カード(作者)、引用 | 20 px | `srcset`(`faceImage(…, { shown })`、`components/DeckMeta.tsx`) |
+| カード(作者)、引用 | 20 px | `srcset`(`<FaceImage shown>`、`components/FaceImage.tsx`。`components/DeckMeta.tsx` は自分で持つ) |
 | viewer の作者 | 36 px | `srcset` |
 | ヘッダー | 44 px | `srcset`(`/share.js` と `components/AccountMenu.tsx`) |
 | 人の一覧(フォロー、ブロック、トップのカルーセル、選ぶ欄) | 48 px | `srcset` |
