@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { compactCoverLink } from './deck-card'
+import { CoverLink } from '@/components/CoverLink'
 import { faceImage } from '../profile/face'
 import { FACE_SHOWN } from '../profile/face-size'
 import { coverUrl } from '../share/cover'
@@ -35,7 +35,7 @@ export function compactDeckCard(
           previewPages={[1, 2, 3].map((page) => pageShotPath(deployment, page))}
         />
       ) : (
-        compactCoverLink(deck.name, deck.href, null)
+        <CoverLink name={deck.name} href={deck.href} image={null} />
       )}
       <p class="card-meta">
         <a class="card-author" href={deck.authorHref}>

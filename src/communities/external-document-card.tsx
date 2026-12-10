@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
-import { compactCoverLink } from '../site/deck-card'
+import { CoverLink } from '@/components/CoverLink'
 import { externalDocumentPath } from './external-document'
 
 export function externalDocumentCard(
@@ -10,12 +10,12 @@ export function externalDocumentCard(
 ) {
   return (
     <li class="deck-card">
-      {compactCoverLink(
-        talk.title,
-        externalDocumentPath(talk.url),
-        '/covers/external-talk/' + talk.id,
-        anchor,
-      )}
+      <CoverLink
+        name={talk.title}
+        href={externalDocumentPath(talk.url)}
+        image={'/covers/external-talk/' + talk.id}
+        id={anchor}
+      />
       {talk.presenter && <p class="card-meta">{talk.presenter}</p>}
       {actions}
     </li>
