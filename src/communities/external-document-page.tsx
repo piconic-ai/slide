@@ -12,7 +12,7 @@ import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
-import { xPostFrame } from '../share/x-post-page'
+import { XPostFrame } from '@/components/XPostFrame'
 import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
@@ -202,15 +202,20 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                   </a>
                 </li>
               ))}
-              {view.posts.map((post) => (
-                <li>
-                  {xPostFrame(post, lang)}
-                  {outbound(
-                    post,
-                    lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
-                  )}
-                </li>
-              ))}
+              {view.posts.map((post) => {
+                const postId = xPostId(post)
+                return (
+                  <li>
+                    {postId !== null && (
+                      <XPostFrame postId={postId} lang={lang} />
+                    )}
+                    {outbound(
+                      post,
+                      lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
+                    )}
+                  </li>
+                )
+              })}
               {view.player && (
                 <li>{outbound(view.source, originalLabel(lang))}</li>
               )}

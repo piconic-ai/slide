@@ -1,7 +1,9 @@
 /** @jsxImportSource hono/jsx */
-import { xPostFrame } from './x-post-page'
+import { xPostId } from './x-post'
+import { XPostFrame } from '@/components/XPostFrame'
 import { linkLabelOf, siteNameOf } from '../links/link'
-import { kindNames, linkIcon } from '../links/link-parts'
+import { LinkIcon } from '@/components/LinkIcon'
+import { kindNames } from '../links/link-parts'
 import { messages, type Lang } from '../site/i18n'
 import type { ViewerLink } from './viewer-parts-store'
 
@@ -35,29 +37,32 @@ export const viewerLinksFrame = (links: readonly ViewerLink[], lang: Lang) =>
     <section class="related-links" data-viewer-frame="links">
       <h2 id="related-links">{text[lang].heading}</h2>
       <ul aria-labelledby="related-links">
-        {links.map((link) => (
-          <li>
-            {xPostFrame(link.href, lang)}
-            <a
-              class="related-link"
-              href={link.href}
-              rel="noopener nofollow ugc"
-              data-link-check=""
-              aria-haspopup="dialog"
-              title={linkLabelOf(link)}
-            >
-              {linkIcon(link.kind)}
-              <span class="related-link-kind">
-                {kindNames[lang][link.kind]}
-              </span>
-              <span class="related-link-title">{linkLabelOf(link)}</span>
-              {link.title !== null && (
-                <span class="related-link-site">{siteNameOf(link.href)}</span>
-              )}
-            </a>
-            {viewerLinkPage(link.pagePath, lang)}
-          </li>
-        ))}
+        {links.map((link) => {
+          const postId = xPostId(link.href)
+          return (
+            <li>
+              {postId !== null && <XPostFrame postId={postId} lang={lang} />}
+              <a
+                class="related-link"
+                href={link.href}
+                rel="noopener nofollow ugc"
+                data-link-check=""
+                aria-haspopup="dialog"
+                title={linkLabelOf(link)}
+              >
+                <LinkIcon kind={link.kind} />
+                <span class="related-link-kind">
+                  {kindNames[lang][link.kind]}
+                </span>
+                <span class="related-link-title">{linkLabelOf(link)}</span>
+                {link.title !== null && (
+                  <span class="related-link-site">{siteNameOf(link.href)}</span>
+                )}
+              </a>
+              {viewerLinkPage(link.pagePath, lang)}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
