@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Browser } from 'playwright'
+import { componentStarted } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 import { applyMigrations } from '../db/test-migrations'
 import { openPage } from '../drops/test-browser'
@@ -45,16 +46,8 @@ test.each([true, false])(
         .locator('form')
         .filter({ has: page.locator('[name="kind"][value="followed"]') })
       if (javaScriptEnabled) {
-        // The component starts when its module has run, and the page shows no
-        // sign of that. Before then the button posts the form as a plain page
-        // navigation, and the failure below never appears (#1093). Importing
-        // the same URL settles once the module has run. (A plain `import()`
-        // is rewritten by the test runner, so the page builds its own.)
-        const src = await page.locator(module).getAttribute('src')
-        await page.evaluate(
-          (url) => new Function('url', 'return import(url)')(url),
-          src,
-        )
+        // Before hydration the button submits the form as a page navigation (#1093).
+        await componentStarted(page, 'NotificationPreference')
         await page.evaluate(() => {
           document.body.dataset.beforeSubmit = 'yes'
         })
