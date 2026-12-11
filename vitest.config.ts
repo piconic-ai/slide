@@ -37,6 +37,10 @@ export default mergeConfig(
       // scripts/slow-test-reporter.mjs instead (#546).
       // HOOK_TIMEOUT_MS in scripts/slow-tests.mjs.
       hookTimeout: 60_000,
+      // A poll without its own timeout fails only when it is stuck: a POST
+      // round trip or a redraw can take over Vitest's default second on a
+      // busy runner. A poll ends as soon as its expectation holds.
+      expect: { poll: { timeout: 10_000 } },
       reporters: ['default', './scripts/slow-test-reporter.mjs'],
       globalSetup: ['./src/test-browser-server.ts'],
       setupFiles: ['./src/test-browser-setup.ts'],
