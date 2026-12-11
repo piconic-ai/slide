@@ -1,10 +1,6 @@
 import { expect, test } from 'vitest'
 import { stickyText } from './viewer-text'
-import {
-  noteOnPage,
-  readViewerNotes,
-  type ViewerNote,
-} from './viewer-list'
+import { noteOnPage, readViewerNotes, type ViewerNote } from './viewer-list'
 
 const base = {
   id: 'a',

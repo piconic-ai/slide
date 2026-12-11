@@ -1,8 +1,4 @@
-import {
-  isStickyColor,
-  isStickyPage,
-  type StickyColor,
-} from './note-rules'
+import { isStickyColor, isStickyPage, type StickyColor } from './note-rules'
 
 export interface ViewerNote {
   id: string
