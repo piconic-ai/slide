@@ -8,7 +8,12 @@ import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { publicationAction } from '../publication/panel'
 import { authorBand } from '../share/pages'
-import { listViewerLinks } from '../share/viewer-parts-store'
+import { listDeckEvents } from '../events/store'
+import { linkLabelOf } from '../links/link'
+import {
+  listLinksWithCommunities,
+  listViewerLinks,
+} from '../share/viewer-parts-store'
 import { contentBaseOf } from '../preview/config'
 import { ownershipDisputePath } from './notice'
 import { externalCoverHead } from './cover-routes'
@@ -142,12 +147,14 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   },
 ) {
   const lang = langOf(c)
-  const [links, playerUrl] = await Promise.all([
+  const [links, events, playerUrl] = await Promise.all([
     listViewerLinks(c.env.DB, doc.id),
+    listDeckEvents(c.env.DB, doc.id),
     (doc.visible || view.ownerSlidePreview) && !doc.refusal
       ? documentPlayer({ url: doc.source, playerUrl: null }, c.env)
       : null,
   ])
+  const viewerLinks = await listLinksWithCommunities(c.env.DB, links, events)
   const player = playerUrl
     ? { kind: 'external' as const, url: playerUrl }
     : null
@@ -162,10 +169,16 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       source: doc.source,
       refused: !!doc.refusal,
       player,
-      links: links.map((link) => ({
+      links: viewerLinks.map((link) => ({
         href: link.href,
-        label: link.title ?? link.href,
+        // A card shows the site name for a link with no title (F45-AC45);
+        // the plain link shows the address.
+        label:
+          link.community && link.pagePath
+            ? linkLabelOf(link)
+            : (link.title ?? link.href),
         pagePath: link.pagePath,
+        community: link.community,
       })),
       meetings: [],
       posts: [],
