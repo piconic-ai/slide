@@ -144,5 +144,5 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 | workflow の依存を lockfile で固定する | CI の `Workflow lockfile` |
 | 自分で通信を始めるファイルは、行き先を記録したものだけ | CI の `pnpm test:coverage`(`scripts/outbound.test.mjs`)。行き先と、外部の URL を取りに行く口を通るかは、レビューで見る |
 | 本番の Worker の名前・経路・D1・R2・Access の値を、意図せず変えない。`release` を進める job はタグのときだけ動き、force を使わない | CI の `pnpm test:coverage`(`scripts/release-flow.test.mjs`) |
-| テストに、固定の時間を待つ処理(`waitForTimeout`、`setTimeout` を包んだ `Promise`)を足さない(既知の箇所は減らすだけ) | CI の `pnpm test:coverage`(`scripts/fixed-sleeps.test.mjs`)。結果を待つ書き方になっているかは、レビューで見る |
+| 固定の待ちを足さない(既知の一覧は減らすだけ) | CI の `pnpm test:coverage`(`scripts/fixed-sleeps.test.mjs`)。`src/`・`components/`・`scripts/`・`watcher/` のテストと補助ファイル(`test-*.ts`、`*-test-support.ts`)で、`waitForTimeout`、タイマーだけで解決する `Promise`、`timers/promises` の `setTimeout` を数える。自作の待ち関数は定義で一度だけ数える。`page['waitForTimeout']` などの別表記と、同じファイルで待ちを一つ消して別の待ちを足す変更は検出できない。これらはレビューで確かめる。 |
 | viewer が Chromium・Firefox・WebKit で動く | CI の `pnpm test` と `Viewer on firefox`・`Viewer on webkit` |

@@ -9,7 +9,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 /**
  * Fixed sleeps present when this check was added. The numbers only go down.
  * When a sleep is replaced with a wait for an observable result, lower the
- * count and delete the entry at zero. Never add an entry or raise a count.
+ * count and delete the entry at zero. On a rename or split, move the entry
+ * to the new file name(s). Keep or lower the total; never raise it.
  * Wait for the result instead (see docs/dev/architecture.md).
  */
 const KNOWN = {
@@ -40,13 +41,17 @@ const KNOWN = {
 }
 
 it('Given the test tree, when fixed sleeps are counted, then only the recorded counts are found', () => {
-  const paths = ['src', 'components', 'scripts']
+  const paths = ['src', 'components', 'scripts', 'watcher']
     .flatMap((dir) =>
       readdirSync(join(ROOT, dir), { recursive: true }).map(
         (file) => dir + '/' + file.replaceAll('\\', '/'),
       ),
     )
-    .filter((path) => /\.test\.(?:tsx?|m?js)$|\/test-[^/]*\.ts$/.test(path))
+    .filter((path) =>
+      /\.test\.(?:[jt]sx?|[mc][jt]s)$|\/(?:test-[^/]*|[^/]*-test-support)\.ts$/.test(
+        path,
+      ),
+    )
     .filter(
       (path) =>
         !path.startsWith('scripts/fixtures/') &&

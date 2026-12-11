@@ -2,6 +2,26 @@ import { expect, it } from 'vitest'
 import { fixedSleeps } from './fixed-sleeps.mjs'
 
 it.each([
+  ['new Promise((resolve) => { setTimeout(resolve, 100) })', 1],
+  ['new Promise(function (resolve) { setTimeout(resolve, 100) })', 1],
+  ['new Promise((resolve, reject) => setTimeout(resolve, 100))', 1],
+  ['new Promise((resolve: () => void) => setTimeout(resolve, 100))', 1],
+  ['new Promise(async (resolve) => setTimeout(resolve, 100))', 1],
+  ['new Promise((resolve) => setTimeout(() => resolve(), 100))', 1],
+  ['new Promise((resolve) => window.setTimeout(resolve, 100))', 1],
+  ['new Promise((resolve) => globalThis.setTimeout(resolve, 100))', 1],
+  [
+    "import { setTimeout as delay } from 'node:timers/promises'; await delay(100); await delay(10)",
+    2,
+  ],
+  [
+    "import { setTimeout } from 'node:timers/promises'; await setTimeout(100)",
+    1,
+  ],
+  [
+    "import { setTimeout as delay } from 'timers/promises'; await delay(100)",
+    1,
+  ],
   ['page.waitForTimeout(600)', 1],
   ['target.page().waitForTimeout(600)', 1],
   ['await new Promise((resolve) => setTimeout(resolve, 1500))', 1],
