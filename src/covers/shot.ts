@@ -190,22 +190,28 @@ export const shotHeaders = (deploymentId: string) =>
 export type ShotRequest = Readonly<{
   url: string
   method: string
+  preflightFor: string | null
   navigation: boolean
   mainFrame: boolean
 }>
 
+function effectiveMethod(request: ShotRequest) {
+  const method = request.method.toUpperCase()
+  return method === 'OPTIONS' ? request.preflightFor?.toUpperCase() : method
+}
+
 /**
  * Whether the browser may send a request while it draws a shot (F05-AC25).
  * Decks load scripts, fonts and images from anywhere, so a GET or HEAD goes
- * out. Refused are other methods, the page itself leaving the deck's origin,
- * and literal or loopback addresses other than the deck's own: no picture
- * needs them.
+ * out, and so does its CORS preflight. Refused are other methods, the page
+ * itself leaving the deck's origin, and literal or loopback addresses other
+ * than the deck's own: no picture needs them.
  */
 export function shotRequestAllowed(
   request: ShotRequest,
   deckOrigin: string,
 ): boolean {
-  const method = request.method.toUpperCase()
+  const method = effectiveMethod(request)
   if (method !== 'GET' && method !== 'HEAD') return false
   let url: URL
   try {

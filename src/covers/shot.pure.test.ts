@@ -174,7 +174,7 @@ test('Given a deployment, When its shot is kept, Then it is immutable and tagged
   })
 })
 
-const deckOrigin = 'http://localhost:8787'
+const deckOrigin = 'http://d-1.localhost:8787'
 const externalImage = 'https://cdn.example/image.png'
 test.each([
   [externalImage, 'get', true],
@@ -199,7 +199,7 @@ test.each([
   (url, method, allowed) => {
     expect(
       shotRequestAllowed(
-        { url, method, navigation: false, mainFrame: true },
+        { url, method, preflightFor: null, navigation: false, mainFrame: true },
         deckOrigin,
       ),
     ).toBe(allowed)
@@ -215,7 +215,31 @@ test.each([
   (url, mainFrame, allowed) => {
     expect(
       shotRequestAllowed(
-        { url, method: 'GET', navigation: true, mainFrame },
+        { url, method: 'GET', preflightFor: null, navigation: true, mainFrame },
+        deckOrigin,
+      ),
+    ).toBe(allowed)
+  },
+)
+
+test.each([
+  [externalImage, 'GET', true],
+  [externalImage, 'head', true],
+  [externalImage, 'POST', false],
+  [externalImage, null, false],
+  ['http://127.0.0.1', 'GET', false],
+] as const)(
+  'F05-AC25: Given %s, When OPTIONS requests permission for %s, Then permission is %s',
+  (url, preflightFor, allowed) => {
+    expect(
+      shotRequestAllowed(
+        {
+          url,
+          method: 'OPTIONS',
+          preflightFor,
+          navigation: false,
+          mainFrame: true,
+        },
         deckOrigin,
       ),
     ).toBe(allowed)

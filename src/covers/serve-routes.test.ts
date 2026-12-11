@@ -327,18 +327,24 @@ test('F05-AC18: Given a deck that opens a dialog, When it is taken, Then the dia
   expect(dismissed).toBe(1)
 })
 
-test('F05-AC25: Given a deck that fetches resources and navigates away, When its cover is taken, Then interception aborts the POST and navigation and continues both GETs', async () => {
+test('F05-AC25: Given a deck that fetches resources and navigates away, When its cover is taken, Then interception aborts the POST and navigation and continues both GETs and the GET preflight', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   const env = envWith(image)
   const browser = env.BROWSER as unknown as FakeBrowserBinding
   const post = 'https://elsewhere.example/submit'
   const navigation = 'https://elsewhere.example'
+  const apiUrl = 'https://api.example/data'
   const imageUrl = 'https://cdn.example/image.png'
   const deckUrl = `https://d-${id}.content.example/`
   browser.requests = [
     { url: post, method: 'POST' },
     { url: navigation, navigation: true, mainFrame: true },
     { url: imageUrl },
+    {
+      url: apiUrl,
+      method: 'OPTIONS',
+      headers: { 'access-control-request-method': 'GET' },
+    },
     { url: deckUrl, navigation: true, mainFrame: true },
   ]
 
@@ -347,5 +353,5 @@ test('F05-AC25: Given a deck that fetches resources and navigates away, When its
   expect(shot.status).toBe(200)
   expect(browser.seen?.interception).toBe(true)
   expect(browser.aborted).toEqual([post, navigation])
-  expect(browser.continued).toEqual([imageUrl, deckUrl])
+  expect(browser.continued).toEqual([imageUrl, apiUrl, deckUrl])
 })

@@ -14,6 +14,7 @@ export type FakeBrowserBinding = {
   requests?: Array<{
     url: string
     method?: string
+    headers?: Record<string, string>
     navigation?: boolean
     mainFrame?: boolean
   }>
@@ -43,6 +44,7 @@ vi.mock('@cloudflare/puppeteer', () => ({
         | ((request: {
             url(): string
             method(): string
+            headers(): Record<string, string>
             isNavigationRequest(): boolean
             frame(): object
             isInterceptResolutionHandled(): boolean
@@ -72,6 +74,7 @@ vi.mock('@cloudflare/puppeteer', () => ({
               await onRequest?.({
                 url: () => request.url,
                 method: () => request.method ?? 'GET',
+                headers: () => request.headers ?? {},
                 isNavigationRequest: () => request.navigation ?? false,
                 frame: () => (request.mainFrame ? mainFrame : {}),
                 isInterceptResolutionHandled: () => false,

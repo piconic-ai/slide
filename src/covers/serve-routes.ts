@@ -48,6 +48,8 @@ async function drawShot(
       {
         url: request.url(),
         method: request.method(),
+        preflightFor:
+          request.headers()['access-control-request-method'] ?? null,
         navigation: request.isNavigationRequest(),
         mainFrame: request.frame() === page.mainFrame(),
       },
