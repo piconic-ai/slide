@@ -155,6 +155,25 @@ test.each([375, 1280])(
   },
 )
 
+test('Given two accounts with portraits, selecting each shows its own portrait and responsive sources', async () => {
+  const people = accounts.map((person) => ({
+    ...person,
+    avatarUrl: '/avatars/' + person.userId,
+  }))
+  await page.route(origin + '/accounts?*', (route) =>
+    route.fulfill({ json: people }),
+  )
+  for (const person of people) {
+    await page.getByRole('combobox').fill('har')
+    await page.getByRole('option').filter({ hasText: person.name }).click()
+    const image = page.locator('.account-card img')
+    expect(await image.getAttribute('src')).toBe(person.avatarUrl)
+    expect(await image.getAttribute('srcset')).toBe(
+      person.avatarUrl + '?s=96 96w, ' + person.avatarUrl + ' 256w',
+    )
+  }
+})
+
 test('Given a highlighted account, when Enter is held, only activating the appointment button submits the form', async () => {
   await page.route(origin + '/accounts?*', (route) =>
     route.fulfill({ json: accounts }),

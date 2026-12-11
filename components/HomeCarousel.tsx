@@ -1,6 +1,8 @@
 'use client'
 
-import { FACE_SHOWN, faceSizes, faceSrcset } from '../src/profile/face-size'
+import { FaceImage } from './FaceImage'
+
+import { FACE_SHOWN } from '../src/profile/face-size'
 import {
   createMutation,
   createSignal,
@@ -194,14 +196,9 @@ export function HomeCarousel(props: HomeCarouselProps) {
                   >
                     {person.initial}
                     {person.avatarUrl ? (
-                      <img
-                        data-cover
+                      <FaceImage
                         src={person.avatarUrl}
-                        srcset={faceSrcset(person.avatarUrl)}
-                        sizes={faceSizes(FACE_SHOWN.list)}
-                        alt=""
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
+                        shown={FACE_SHOWN.list}
                       />
                     ) : null}
                   </span>

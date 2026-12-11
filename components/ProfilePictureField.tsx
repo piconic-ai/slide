@@ -1,5 +1,7 @@
 'use client'
 
+import { FaceImage } from './FaceImage'
+
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import {
   canShrinkPictures,
@@ -88,13 +90,7 @@ export function ProfilePictureField(props: {
       <div className="picture-row">
         <span className="settings-face" aria-hidden="true">
           {props.initial}
-          <img
-            data-cover=""
-            src={props.imageUrl}
-            alt=""
-            loading="lazy"
-            referrerpolicy="no-referrer"
-          />
+          <FaceImage src={props.imageUrl} />
         </span>
         <label className="button-secondary picture-pick">
           {props.pick}
