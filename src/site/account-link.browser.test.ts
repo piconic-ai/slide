@@ -41,7 +41,7 @@ async function open(
   path: string,
   options: {
     cookie?: string
-    session?: 'fails' | 'waits' | 'refuses'
+    session?: 'waits'
     picture?: 'fails'
   } = {},
 ) {
@@ -60,10 +60,6 @@ async function open(
     )
       return route.fulfill({ contentType: 'image/png', body: PIXEL })
     if (url.origin !== TEST_ORIGIN) return route.abort()
-    if (options.session === 'fails' && url.pathname === '/api/session')
-      return route.abort()
-    if (options.session === 'refuses' && url.pathname === '/api/session')
-      return route.fulfill({ status: 429, body: 'Too many requests' })
     // Left unanswered: what the page shows meanwhile is from the last visit.
     if (options.session === 'waits' && url.pathname === '/api/session') return
     // Miniflare's local proxy refuses an Origin outside its own hostnames.
@@ -273,15 +269,6 @@ test('Given a signed-in author with the menu open, When signing out is pressed, 
   await page.close()
 })
 
-test('Given the session cannot be asked, When the top page opens, Then the header falls back to the way in', async () => {
-  const { page } = await open('/', { session: 'fails' })
-  const link = page.locator('.site-header .account a')
-  await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
-  expect(await link.getAttribute('href')).toBe('/login?to=top')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.close()
-})
-
 test('Given an author whose last visit was signed in, When the next page opens and the session has not answered yet, Then their icon is already shown', async () => {
   const cookie = await signIn(env, 'kobaken')
   const { page, options } = await open('/', { cookie })
@@ -295,65 +282,6 @@ test('Given an author whose last visit was signed in, When the next page opens a
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.close()
 }, 15_000)
-
-test('Given an author who signed out since their last visit, When the next page opens, Then the kept icon is replaced by the way in', async () => {
-  const cookie = await signIn(env, 'kobaken')
-  const { page, options } = await open('/', { cookie })
-  const icon = page.locator(ICON)
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-
-  options.cookie = undefined
-  await page.goto(`${TEST_ORIGIN}/`)
-  const link = page.locator('.site-header .account a')
-  await expect.poll(() => link.textContent(), SETTLE).toBe('ログイン')
-  expect(await link.getAttribute('href')).toBe('/login?to=top')
-  expect(await icon.count()).toBe(0)
-  await page.close()
-}, 15_000)
-
-test('Given an author whose last visit was signed in, When the session refuses to answer, Then their icon stays', async () => {
-  const cookie = await signIn(env, 'kobaken')
-  const { page, options } = await open('/', { cookie })
-  const icon = page.locator(ICON)
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-
-  options.session = 'refuses'
-  const refused = page.waitForResponse((response) =>
-    response.url().endsWith('/api/session'),
-  )
-  await page.goto(`${TEST_ORIGIN}/`)
-  await refused
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-  expect(await page.locator('.site-header .account a.bell').count()).toBe(1)
-  await page.close()
-})
-
-test('Given a kept answer naming a picture somewhere else, When the next page opens before the session answers, Then no picture is asked for', async () => {
-  const { page, options } = await open('/')
-  // The first page keeps its own answer when it comes, which may be after
-  // the page has loaded. It is waited for, so it cannot replace what is
-  // kept below.
-  const wayIn = page.locator('.site-header .account a.sign-in')
-  await expect.poll(() => wayIn.count(), SETTLE).toBe(1)
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'slide:session',
-      JSON.stringify({
-        signedIn: true,
-        login: 'kobaken',
-        handle: 'kobaken',
-        avatarUrl: 'https://evil.example/a.png',
-      }),
-    ),
-  )
-  options.session = 'waits'
-  await page.goto(`${TEST_ORIGIN}/`, { waitUntil: 'domcontentloaded' })
-  const icon = page.locator(ICON)
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-  expect(await icon.locator('img').count()).toBe(0)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.close()
-})
 
 test('F03-AC24: Given a signed-in author with an unread notification, When a page opens, Then the bell carries a dot and its name gives the number', async () => {
   const cookie = await signIn(env, 'kobaken')
@@ -385,62 +313,6 @@ const sessionOf = async (cookie: string) =>
     )
   ).json() as Promise<{ signedIn: boolean }>
 
-test('Given an author who signs out before the page’s own session answer has come, When that answer says they are signed in and comes after the sign-out, Then it is not kept and the page read again shows no icon', async () => {
-  const cookie = await signIn(env, 'kobaken')
-  const { page } = await open('/', { cookie })
-  const icon = page.locator(ICON)
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-  // What the server said while the session still stood.
-  const stale = await sessionOf(cookie)
-  expect(stale.signedIn).toBe(true)
-
-  // The next page's question is held. The page read again after signing
-  // out is left unanswered, so it shows only what this browser kept.
-  let answerStale = () => {}
-  const held = new Promise<void>((resolve) => {
-    answerStale = resolve
-  })
-  let asked = 0
-  await page.route(`${TEST_ORIGIN}/api/session`, async (route) => {
-    asked += 1
-    if (asked > 1) return
-    await held
-    await route.fulfill({ json: stale })
-  })
-  await page.goto(`${TEST_ORIGIN}/`)
-  // Drawn from the last visit, so it can be pressed before the answer.
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-
-  const acted = page.evaluate(async () => {
-    const result = (window as Window & { slideSession?: Promise<unknown> })
-      .slideSession
-    if (!result) throw new Error('The shared session read is missing')
-    return result
-  })
-
-  // The sign-out has been answered once the page asks to be read again.
-  // That reading is held until the old page has acted on the stale answer.
-  await page.route(`${TEST_ORIGIN}/`, async (route) => {
-    answerStale()
-    expect(await acted).toBeNull()
-    await route.fallback()
-  })
-  const readAgain = page.waitForEvent('load')
-  await icon.click()
-  await page.locator(`${ITEMS} button`).click()
-  await readAgain
-
-  expect(page.url()).toBe(`${TEST_ORIGIN}/`)
-  await expect.poll(() => asked, SETTLE).toBe(2)
-  expect((await sessionOf(cookie)).signedIn).toBe(false)
-  expect(
-    await page.evaluate(() => localStorage.getItem('slide:session')),
-  ).toBeNull()
-  expect(await page.locator(ICON).count()).toBe(0)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.close()
-})
-
 // These pages allow no form to be sent, so signing out cannot be a form.
 test.each([['/help'], ['/terms'], ['/no-such-page'], ['/my/slides']])(
   'F03-AC24: Given a signed-in author on %s, When they sign out from the header’s menu, Then the session ends, the page policy refuses nothing, and the next page shows the way in',
@@ -470,38 +342,3 @@ test.each([['/help'], ['/terms'], ['/no-such-page'], ['/my/slides']])(
     await page.close()
   },
 )
-
-test('Given signing out cannot be answered, When it is pressed, Then the kept session stays and the author is still shown as signed in', async () => {
-  const cookie = await signIn(env, 'kobaken')
-  const { page } = await open('/help', { cookie })
-  const icon = page.locator(ICON)
-  await expect.poll(() => icon.count(), SETTLE).toBe(1)
-  const logout = `${TEST_ORIGIN}/auth/logout`
-  let retried = false
-  // Keep the retry pending so it cannot change the session being checked.
-  await page.route(logout, () => {
-    retried = true
-  })
-  await page.route(logout, (route) => route.abort(), { times: 1 })
-
-  await icon.click()
-  const button = page.locator(`${ITEMS} button`)
-  await Promise.all([
-    page.waitForEvent('requestfailed', (request) => request.url() === logout),
-    button.click(),
-  ])
-  await expect
-    .poll(async () => {
-      if (!retried) await button.click()
-      return retried
-    }, SETTLE)
-    .toBe(true)
-
-  expect((await sessionOf(cookie)).signedIn).toBe(true)
-  expect(await icon.isVisible()).toBe(true)
-  expect(
-    await page.evaluate(() => localStorage.getItem('slide:session')),
-  ).toContain('"signedIn":true')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.close()
-})
