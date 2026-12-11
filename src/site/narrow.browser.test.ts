@@ -1,4 +1,3 @@
-import { pageReady, stylesApplied } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
@@ -20,6 +19,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { pageReady, stylesApplied } from '../test-page-ready'
 
 // The top page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -942,6 +942,9 @@ test.each([375, 1280])(
             tabs.locator('[aria-current="page"]').getAttribute('href'),
           )
           .toBe(path)
+        // Each tab loads a new document, whose tabs can be current before
+        // its stylesheet applies (#1138).
+        await stylesApplied(page)
         expect(await css.count()).toBe(1)
         expect(await css.getAttribute('href')).toBe(stylesheet)
         try {
