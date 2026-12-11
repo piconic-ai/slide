@@ -14,12 +14,18 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 - 見つけられないもの: 別名を通した呼び出し(`const scope = self as Scope; scope.fetch(...)`)、動的な読み込み、jose 以外のライブラリの中で起きる通信。
 - 一覧に載るのはファイルで、行き先ではない。載っているファイルに、新しい行き先を足しても落ちない。
+- 自分で `function fetch` を宣言したファイル(Worker の入口の `src/app/routes.tsx`)では、素の `fetch(...)` はその関数を呼ぶので、数えない。そこでグローバルの `fetch` を使うには `globalThis.fetch` と書くことになり、それは数える。
+- binding を通した通信は数えない。ほとんどは Worker の中で閉じるが、Browser Rendering(`env.BROWSER`)は別である(下)。
+
+### Browser Rendering
+
+表紙の画像は、`src/covers/serve-routes.ts` が Browser Rendering で作者のデッキを開いて撮る。開くのはサービスの配信元のアドレスだけだが、デッキの script は、ページ自身を別のアドレスへ移せる(配信の CSP の `connect-src 'none'` は、ページの移動を止めない)。つまり、作者は Browser Rendering に、任意の公開アドレスを開かせられる。Browser Rendering はインターネット側から通信し、Cookie も持たないので、届く先は誰でも開ける場所に限られる。運営者用ホストは Access で守られる。移った先が表紙に写るかは、確かめていない。
 
 ## 外部の URL を取りに行く口
 
 作者やコミュニティが登録した URL を読むのは、`src/communities/external-oembed-client.ts` だけである(外部のスライドの登録、表紙、題名と説明、プレーヤーの検出、枠に入れてよいかの確認、所有の確認)。どの読み取りも、宛先を 1 つずつ次の順で確かめる。
 
-1. `publicEmbedUrl`(`src/communities/external-oembed.ts`): `https` だけを受け付ける(登録した URL が `http` のときだけ `http`)。ユーザー情報、ポートの指定、IP アドレスの直書き、`.local`・`.internal` などの私的な名前を断る。サービス自身のホスト(`serviceOrigins`。公開サイト、作者のファイルの配信元、運営者用ホスト)と、そのサブドメインを断る(F47-AC60)。
+1. `publicEmbedUrl`(`src/communities/external-oembed.ts`): `https` だけを受け付ける。`http` を受け付けるのは、`http` で登録した URL を読むときと、枠に入れてよいかを確かめるとき(`discoverFrameRefusal`。リダイレクト先の `http` も追う)である。ユーザー情報、ポートの指定、IP アドレスの直書き、`.local`・`.internal` などの私的な名前を断る。サービス自身のホスト(`serviceOrigins`。公開サイト、作者のファイルの配信元、運営者用ホスト)と、そのサブドメインを断る(F47-AC60)。
 2. `publicAddress`: 名前を DNS で引き、得たアドレスが**すべて**インターネットで使われる unicast(IPv6 は `2000::/3`)でなければ断る。
 3. リダイレクトは自動で追わない(`redirect: 'manual'`)。`Location` の宛先を、1 からやり直して確かめる。3 回までに限る。
 4. 時間は 4 秒、本文は HTML が 128 KiB、oEmbed が 64 KiB までに限る。
