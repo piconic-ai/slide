@@ -46,7 +46,9 @@ test.each([true, false])(
         .locator('form')
         .filter({ has: page.locator('[name="kind"][value="followed"]') })
       if (javaScriptEnabled) {
-        // Before hydration the button submits the form as a page navigation (#1093).
+        // Before hydration the button submits the form as a page navigation
+        // (#1093). The router changes the address once the modules are loaded.
+        await page.waitForURL((url) => url.pathname === '/settings')
         await componentStarted(page, 'NotificationPreference')
         await page.evaluate(() => {
           document.body.dataset.beforeSubmit = 'yes'

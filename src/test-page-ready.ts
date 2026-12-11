@@ -1,9 +1,11 @@
 import type { Page } from 'playwright'
 
 /**
- * Waits for the component to handle input because hydration leaves no visible sign in the DOM.
- * Call only with JavaScript enabled. After a router move, first use page.waitForURL
- * because the router changes the address only after the new page's modules have loaded.
+ * Settles once the named component's client module has run in the page, so
+ * the component handles clicks and input from here on. Hydration may leave no
+ * change in the DOM to wait on. Call only with JavaScript enabled. After a move
+ * through the router, wait for the new address first (`page.waitForURL`): the
+ * router changes it only after the new page's modules have loaded.
  */
 export async function componentStarted(
   page: Page,
