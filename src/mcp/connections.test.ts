@@ -49,13 +49,12 @@ const settings = async (cookie = alice, lang = 'ja') => {
   )
   return { status: response.status, page: await response.text() }
 }
+const agentsHtml = (page: string) =>
+  /<section class="panel" id="agents"[\s\S]*?<\/section>/.exec(page)?.[0] ?? ''
 /** The part of the settings page about agents, tags removed. */
 const agentsOf = (page: string) =>
   decodeHTML(
-    (
-      /<section class="panel" id="agents"[\s\S]*?<\/section>/.exec(page)?.[0] ??
-      ''
-    )
+    agentsHtml(page)
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' '),
   )
@@ -81,15 +80,29 @@ const today = (lang: 'ja' | 'en') => dayFormats[lang].format(Date.now())
 test('Given an author with no agent connected, When they open the settings, Then the frame shows the MCP URL to copy and says no agent is connected', async () => {
   const { status, page } = await settings()
   expect(status).toBe(200)
-  const input = page.match(/<input\b[^>]*\bid="mcp-url"[^>]*>/)?.[0]
+  const html = agentsHtml(page)
+  const input = html.match(/<input\b[^>]*\bid="mcp-url"[^>]*>/)?.[0]
   expect(input).toMatch(/\sreadonly(?:[=\s>])/)
   expect(input).toContain(`value="${TEST_ORIGIN}/mcp"`)
-  expect(page).toContain('for="mcp-url"')
+  expect(html).toMatch(
+    /<label\b[^>]*\sfor="mcp-url"[^>]*>(?:\s|<!--.*?-->)*MCP サーバーの URL/,
+  )
   const frame = agentsOf(page)
   expect(frame).toContain('AI エージェントから置く')
-  expect(frame).toContain('MCP サーバーの URL')
   expect(frame).toContain('公開するまで自分だけが見られます。')
   expect(frame).toContain('接続済みのエージェントはありません。')
+})
+
+test('Given the author’s settings as served, When no script has run, Then the MCP URL copy button is hidden', async () => {
+  const { page } = await settings()
+  const row = agentsHtml(page).match(
+    /<div\b[^>]*\sclass="copy-row"[^>]*>([\s\S]*?)<\/div>/,
+  )?.[1]
+  const button = row?.match(
+    /<input\b[^>]*\sid="mcp-url"[^>]*\/?>\s*(?:<!--[\s\S]*?-->\s*)*(<button\b[^>]*>)/,
+  )?.[1]
+  expect(button).toMatch(/\stype="button"/)
+  expect(button).toMatch(/\shidden(?=[\s=>])/)
 })
 
 test('F23-AC11: Given an agent the author connected, When they open the settings, Then it is listed by its name with the day it was connected, and, once used, the day it was last used', async () => {
