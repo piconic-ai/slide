@@ -1,0 +1,141 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { outboundUses } from './outbound.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+/**
+ * Every source file that sends a request by itself, where it runs and where
+ * the request may go. A Worker that requests an address someone else chose
+ * can be pointed at what only the Worker can reach (SSRF), so such a file
+ * goes through the guard in src/communities/external-oembed.ts. Adding a
+ * file here is a decision: write down where its requests go and why that is
+ * safe. See docs/dev/outbound-requests.md.
+ */
+const RECORDED = {
+  // The Worker. Each request goes to a fixed host, or through the guard.
+  'src/communities/external-oembed-client.ts': {
+    runs: 'worker',
+    to: 'Speaker Deck’s fixed oEmbed endpoint, or a public page an author or a community registered and what it advertises, only through publicEmbedUrl and publicAddress (F46-AC14, F46-AC30, F47-AC8, F47-AC60)',
+    uses: ['fetch'],
+  },
+  'src/alerts/discord-client.ts': {
+    runs: 'worker',
+    to: 'discord.com (the alert webhook, D-58; no personal data in the body)',
+    uses: ['fetch'],
+  },
+  'src/auth/turnstile-client.ts': {
+    runs: 'worker',
+    to: 'challenges.cloudflare.com (Turnstile)',
+    uses: ['fetch'],
+  },
+  'src/feeds/luma-client.ts': {
+    runs: 'worker',
+    to: 'api.luma.com (Luma calendar feeds, D-60–D-69)',
+    uses: ['fetch'],
+  },
+  'src/mail/mail-client.ts': {
+    runs: 'worker',
+    to: 'api.cloudflare.com (Email Sending)',
+    uses: ['fetch'],
+  },
+  'src/metrics/analytics-client.ts': {
+    runs: 'worker',
+    to: 'api.cloudflare.com (Analytics Engine SQL API: reads the counts of the day, F40; the query holds no personal data)',
+    uses: ['fetch'],
+  },
+  'src/operator/access-client.ts': {
+    runs: 'worker',
+    to: 'the certificates of the configured Cloudflare Access team',
+    uses: ['remote-keys'],
+  },
+  'src/profile/gravatar-client.ts': {
+    runs: 'worker',
+    to: 'gravatar.com (second scope)',
+    uses: ['fetch'],
+  },
+  'src/profile/face-routes.ts': {
+    runs: 'worker',
+    to: 'gravatar.com, by handing the global fetch to gravatar-client',
+    uses: ['fetch'],
+  },
+  'watcher/src/index.ts': {
+    runs: 'worker',
+    to: 'the watcher’s Discord webhook',
+    uses: ['fetch'],
+  },
+  // The browser. Requests go to the service, from the person’s own page.
+  'src/articles/editor-session-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (the article preview, F26)',
+    uses: ['fetch'],
+  },
+  'src/drops/browser-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (session and upload requests)',
+    uses: ['fetch'],
+  },
+  'src/share/viewer-relationship-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (follow and mute from the viewer)',
+    uses: ['fetch'],
+  },
+  'src/site/router-entry.ts': {
+    runs: 'browser',
+    to: 'the same origin (page navigation)',
+    uses: ['fetch'],
+  },
+  'src/sticky-notes/delete-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (deleting the reader’s own note, F48-AC69)',
+    uses: ['fetch'],
+  },
+  'src/sticky-notes/end-card-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (the note on the end card, F48)',
+    uses: ['fetch'],
+  },
+  'src/sticky-notes/viewer-pages-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (the pages of the reader’s own notes, F48-AC63)',
+    uses: ['fetch'],
+  },
+}
+
+const SKIPPED = /\.test\.|\.d\.ts$|(^|\/)test-[^/]*$/
+const CLIENT_COMPONENT = /^\s*['"]use client['"]/
+
+function sourcesUnder(dir, keep) {
+  return readdirSync(join(ROOT, dir), { recursive: true })
+    .map((file) => `${dir}/${String(file).replaceAll('\\', '/')}`)
+    .filter((path) => /\.tsx?$/.test(path) && !SKIPPED.test(path))
+    .map((path) => [path, readFileSync(join(ROOT, path), 'utf8')])
+    .filter(([path, source]) => keep(path, source))
+}
+
+describe('the source tree', () => {
+  // Client components run in the reader's browser, not in the Worker.
+  const sources = [
+    ...sourcesUnder('src', () => true),
+    ...sourcesUnder('watcher/src', () => true),
+    ...sourcesUnder(
+      'components',
+      (_, source) => !CLIENT_COMPONENT.test(source),
+    ),
+  ]
+  const found = Object.fromEntries(
+    sources
+      .map(([path, source]) => [path, outboundUses(path, source)])
+      .filter(([, uses]) => uses.length > 0),
+  )
+
+  it('D-02: Given the Worker and browser sources, when their own requests are read, then only the recorded files send any', () => {
+    expect(found).toEqual(
+      Object.fromEntries(
+        Object.entries(RECORDED).map(([path, { uses }]) => [path, uses]),
+      ),
+    )
+  })
+})
