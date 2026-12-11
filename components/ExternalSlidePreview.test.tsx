@@ -84,7 +84,7 @@ test('Given a saved hosted slide, When the form hydrates unchanged, Then the ext
   }
 })
 
-test('Given a typed hosted slide URL, When typing pauses, Then only the latest URL without its query is looked up', async () => {
+test('F46-AC41: Given a typed hosted slide URL, When typing pauses, Then only the latest URL without its query is looked up', async () => {
   const { dispose, fetch, type } = mountPreview('')
   try {
     fetch.mockResolvedValue(Response.json({ title: 'Deck', author: 'alice' }))
@@ -118,7 +118,7 @@ test('Given a hosted slide URL, When its lookup answers, Then the preview names 
   }
 })
 
-test('Given a pending lookup, When the URL changes, Then its late answer is dropped and the external fields come back required', async () => {
+test('F46-AC41: Given a pending lookup, When the URL changes, Then its late answer is dropped and the external fields come back required', async () => {
   const { dispose, fetch, fields, label, title, type } = mountPreview('')
   try {
     const late = Promise.withResolvers<Response>()
@@ -126,6 +126,7 @@ test('Given a pending lookup, When the URL changes, Then its late answer is drop
     type('https://slide.example/@alice/deck')
     await vi.advanceTimersByTimeAsync(250)
     expect(fields.hidden).toBe(true)
+    expect([title.disabled, title.required]).toEqual([true, false])
     type('https://speakerdeck.com/alice/deck')
     expect(fields.hidden).toBe(false)
     expect([title.disabled, title.required]).toEqual([false, true])
@@ -133,6 +134,54 @@ test('Given a pending lookup, When the URL changes, Then its late answer is drop
     await vi.advanceTimersByTimeAsync(1000)
     expect(fetch).toHaveBeenCalledOnce()
     expect(label()).toBe('')
+  } finally {
+    dispose()
+  }
+})
+
+test('F46-AC41: Given a late answer was dropped, When the same hosted slide is typed again with a query and fragment, Then it is looked up again without them and the preview names the slide', async () => {
+  const { dispose, fetch, label, type } = mountPreview('')
+  try {
+    const slide = 'https://slide.example/@owner/single'
+    const late = Promise.withResolvers<Response>()
+    fetch.mockReturnValueOnce(late.promise)
+    type(slide)
+    await vi.advanceTimersByTimeAsync(250)
+    type('https://example.org/external')
+    late.resolve(Response.json({ title: 'Old', author: 'owner' }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(label()).toBe('')
+    expect(fetch).toHaveBeenCalledOnce()
+
+    fetch.mockResolvedValueOnce(
+      Response.json({ title: 'Single', author: 'owner' }),
+    )
+    type(slide + '?from=card#page')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const [url] = fetch.mock.calls[1]!
+    expect(new URL(url, slide).searchParams.get('url')).toBe(slide)
+    expect(label()).toBe('Single · @owner')
+  } finally {
+    dispose()
+  }
+})
+
+test('F46-AC41: Given an abandoned lookup still in flight, When the same hosted slide is typed again and the answer arrives, Then the preview names the slide', async () => {
+  const { dispose, fetch, fields, label, type } = mountPreview('')
+  try {
+    const slide = 'https://slide.example/@owner/single'
+    const late = Promise.withResolvers<Response>()
+    fetch.mockImplementation(async () => (await late.promise).clone())
+    type(slide)
+    await vi.advanceTimersByTimeAsync(250)
+    type('https://example.org/external')
+    type(slide)
+    await vi.advanceTimersByTimeAsync(250)
+    late.resolve(Response.json({ title: 'Single', author: 'owner' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(label()).toBe('Single · @owner')
+    expect(fields.hidden).toBe(true)
   } finally {
     dispose()
   }

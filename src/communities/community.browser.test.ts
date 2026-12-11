@@ -402,40 +402,19 @@ test('F46-AC36: Given a listed gathering with no external slides, When an admin 
   await page.close()
 })
 
-test('F46-AC41: Given a local slide lookup in flight, When the editor switches back to an external URL, Then the old title is discarded and the external fields can be submitted', async () => {
+test('F46-AC41: Given the form for an external slide, When an editor types a slide hosted here and then an external URL, Then the hosted slide is named and the external fields come back with what was typed', async () => {
   const page = await open('/communities/3/external-talks/new', 375)
   const input = page.getByLabel('スライドの URL')
   const title = page.getByLabel('題名')
+  const preview = page.locator('[data-local-slide-preview]')
   await title.fill('External title')
-  const requested = Promise.withResolvers<void>()
-  const release = Promise.withResolvers<void>()
-  const previews: string[] = []
-  await page.route('**/external-talks/new/preview?*', async (route) => {
-    previews.push(new URL(route.request().url()).searchParams.get('url')!)
-    requested.resolve()
-    await release.promise
-    await route.fallback()
-  })
-  await input.fill(TEST_ORIGIN + '/@owner/single')
-  await requested.promise
-  try {
-    expect(await title.isDisabled()).toBe(true)
-    await input.fill('https://example.org/external')
-    expect(await title.isEnabled()).toBe(true)
-    expect(await title.inputValue()).toBe('External title')
-  } finally {
-    release.resolve()
-  }
-  await page.waitForLoadState('networkidle')
-  expect(await page.locator('[data-local-slide-preview]').textContent()).toBe(
-    '',
-  )
-  expect(previews).toEqual([TEST_ORIGIN + '/@owner/single'])
   await input.fill(TEST_ORIGIN + '/@owner/single?from=card#page')
-  await expect
-    .poll(() => page.locator('[data-local-slide-preview]').innerText())
-    .toBe('Single · @owner')
-  expect(previews).toHaveLength(2)
+  await expect.poll(() => preview.textContent()).toBe('Single · @owner')
+  await expect.poll(() => title.isDisabled()).toBe(true)
+  await input.fill('https://example.org/external')
+  await expect.poll(() => title.isEnabled()).toBe(true)
+  await expect.poll(() => title.inputValue()).toBe('External title')
+  await expect.poll(() => preview.textContent()).toBe('')
   await page.close()
 }, 20000)
 

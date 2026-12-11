@@ -1348,6 +1348,26 @@ test('F46-AC32: Given a gathering containing only one external slide, When the a
   expect((await get('/link/connpass.com/event/123')).status).toBe(404)
 })
 
+test('F46-AC41: Given a public slide, an unpublished slide and an external URL, When the form asks for a preview, Then only the public slide is named, and the answer is not stored', async () => {
+  await seedPublic(database, 'single', 200, 'Single')
+  const endpoint = path + '/preview?url='
+  const hosted = endpoint + encodeURIComponent(TEST_ORIGIN + '/@owner/single')
+  const response = await get(hosted)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ title: 'Single', author: 'owner' })
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+
+  await db
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'single'))
+  expect((await get(hosted)).status).toBe(404)
+  expect(
+    (await get(endpoint + encodeURIComponent('https://example.org/external')))
+      .status,
+  ).toBe(404)
+})
+
 test('F46-AC41: Given a public deck by another author, When a manager links it by URL, Then both lists show it once and it disappears when unpublished', async () => {
   await seedPublic(database, 'curated-native', 200, 'Public deck', '2')
   const url = TEST_ORIGIN + '/@bob/curated-native/2'
