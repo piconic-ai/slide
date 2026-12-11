@@ -1,4 +1,7 @@
 /** @jsxImportSource hono/jsx */
+import { CommunityLogo } from '@/components/CommunityLogo'
+import type { EventCommunityView } from '../communities/community'
+import { logoInput } from '../communities/logo'
 import { xPostId } from './x-post'
 import { XPostFrame } from '@/components/XPostFrame'
 import { linkLabelOf, siteNameOf } from '../links/link'
@@ -19,17 +22,61 @@ export const viewerLinkPage = (path: string | undefined, lang: Lang) =>
     </a>
   )
 
-/**
- * Where the viewer shows a deck's related links (video, article, other),
- * under the description and above the article: one round link each, in the
- * order they were added, wrapping onto more lines. With none it holds
- * nothing at all, heading and white space included. Each link is `rel="noopener
- * nofollow ugc"` and opens in the same tab; it sends no `noreferrer`, so the
- * page it leaves is known to the target as for any other link. With scripts,
- * pressing one first shows the whole address it leads to (`link-check.ts`).
- * A link whose page of links shows has, beside it, a second link to that
- * page on this site (F45-AC18); the others have none.
- */
+function linkChip(link: ViewerLink, lang: Lang) {
+  const postId = xPostId(link.href)
+  return (
+    <li>
+      {postId !== null && <XPostFrame postId={postId} lang={lang} />}
+      <a
+        class="related-link"
+        href={link.href}
+        rel="noopener nofollow ugc"
+        data-link-check=""
+        aria-haspopup="dialog"
+        title={linkLabelOf(link)}
+      >
+        <LinkIcon kind={link.kind} />
+        <span class="related-link-kind">{kindNames[lang][link.kind]}</span>
+        <span class="related-link-title">{linkLabelOf(link)}</span>
+        {link.title !== null && (
+          <span class="related-link-site">{siteNameOf(link.href)}</span>
+        )}
+      </a>
+      {viewerLinkPage(link.pagePath, lang)}
+    </li>
+  )
+}
+
+function communityCard(
+  community: EventCommunityView,
+  path: string,
+  label: string,
+) {
+  return (
+    <li class="related-link-card-row">
+      <a class="related-link-card" href={path}>
+        <CommunityLogo {...logoInput(community, 48)} />
+        <span class="related-link-card-text">
+          <small>{community.name}</small>
+          <strong>{label}</strong>
+        </span>
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+        >
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </a>
+    </li>
+  )
+}
+
+/** Community cards lead to the shown page. Other links keep their chip (F45-AC44..47). */
 export const viewerLinksFrame = (links: readonly ViewerLink[], lang: Lang) =>
   links.length === 0 ? (
     ''
@@ -37,32 +84,11 @@ export const viewerLinksFrame = (links: readonly ViewerLink[], lang: Lang) =>
     <section class="related-links" data-viewer-frame="links">
       <h2 id="related-links">{text[lang].heading}</h2>
       <ul aria-labelledby="related-links">
-        {links.map((link) => {
-          const postId = xPostId(link.href)
-          return (
-            <li>
-              {postId !== null && <XPostFrame postId={postId} lang={lang} />}
-              <a
-                class="related-link"
-                href={link.href}
-                rel="noopener nofollow ugc"
-                data-link-check=""
-                aria-haspopup="dialog"
-                title={linkLabelOf(link)}
-              >
-                <LinkIcon kind={link.kind} />
-                <span class="related-link-kind">
-                  {kindNames[lang][link.kind]}
-                </span>
-                <span class="related-link-title">{linkLabelOf(link)}</span>
-                {link.title !== null && (
-                  <span class="related-link-site">{siteNameOf(link.href)}</span>
-                )}
-              </a>
-              {viewerLinkPage(link.pagePath, lang)}
-            </li>
-          )
-        })}
+        {links.map((link) =>
+          link.community && link.pagePath
+            ? communityCard(link.community, link.pagePath, linkLabelOf(link))
+            : linkChip(link, lang),
+        )}
       </ul>
     </section>
   )

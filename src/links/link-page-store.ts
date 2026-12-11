@@ -590,7 +590,7 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
 
 /**
  * The related links of a deck whose page of links shows, whoever is looking
- * (F29-AC29, F29-AC30, F45-AC18), each with the path of the page its slide
+ * (F29-AC29, F29-AC30, F45-AC44, F45-AC45), each with the path of the page its slide
  * is listed on: the links to an event with a public talk, this deck's or
  * another's, and the other links, on the page of the event with the same
  * address or on the page of their key (`pathOfKey`). The remaining keys can also be pages of external slides (F45-AC39).
