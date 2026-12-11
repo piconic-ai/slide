@@ -55,6 +55,10 @@ URL は、ブラウザの履歴、途中の機器のログ、Cloudflare のロ�
 | メンテナンス中の運営の入口の値(`?t=`) | 60 秒 | [メンテナンスの実装設計](maintenance.md) |
 | Discord の webhook の URL(行き先。traces に残りうる) | 取り消すまで | [AI エージェントからの書き出しの実装設計](f35-agent-export.md#残るリスクコードでは直せないもの) |
 
-Workers Logs の呼び出しの記録と traces を止めるか(`wrangler.jsonc` の `observability`)は、依頼者が決めることとして残っている。
+Workers Logs の呼び出しの記録と traces(`wrangler.jsonc` の `observability`)は、止めない(2026-12-11 に決めた)。アラートが来たあとの原因の調査に使うためである([通知の仕組み](alerts.md))。上の表の値は、どれも Workers Logs と traces に残りうる前提で扱う。AI エージェントの URL とメンテナンスの値は、すぐ切れる。webhook の URL は取り消すまで切れないが、記録を読めるのは Cloudflare のアカウントに入れる人(いまは運営者 1 人)だけである。次のときに、traces を止めるか、webhook を作り直すかを見直す。
+
+- アカウントに人を足すとき。
+- Logpush などで、記録をサービスの外へ送るとき。
+- webhook の URL が漏れた疑いが出たとき([作り直す手順](alerts-runbook.md#discord-webhook-の-url-が記録に残ったとき))。
 
 URL に新しい秘密を載せるときは、上の表に足し、有効な間を短くし、使ったあとすぐ別のアドレスへ送る。
