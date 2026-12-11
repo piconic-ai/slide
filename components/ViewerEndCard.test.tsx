@@ -53,3 +53,20 @@ test.each([
     expect(html).not.toMatch(/<h[1-6]\b|最初から読む/)
   },
 )
+
+test('Given an avatar address, when rendered, then the face image is marked so a failed load is hidden and the initial stays', () => {
+  const html = String(
+    ViewerEndCard({
+      lang: 'ja',
+      title: 'Talk',
+      url: 'https://slide.example/@alice/talk',
+      slide: '/@alice/talk',
+      handle: 'alice',
+      avatar: '/avatars/1234?v=g',
+      follow: true,
+      endpoint: null,
+    }),
+  )
+  expect(html).toMatch(/<img[^>]+data-cover=""[^>]+src="\/avatars\/1234\?v=g"/)
+  expect(html).toContain('>a<')
+})

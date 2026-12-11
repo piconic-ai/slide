@@ -96,7 +96,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           <div className="end-follow" hidden={following()}>
             <span className="author-face" aria-hidden="true">
               {props.handle.slice(0, 1)}
-              {props.avatar && <img src={props.avatar} alt="" />}
+              {props.avatar && <img data-cover="" src={props.avatar} alt="" />}
             </span>
             <a
               href={
