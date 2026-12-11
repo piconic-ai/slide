@@ -1,4 +1,4 @@
-import { withoutBfMarks } from '../site/test-bf-marks'
+import { withoutClientData } from '../site/test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { drizzle } from 'drizzle-orm/d1'
@@ -95,7 +95,7 @@ test('given a slide whose title holds markup, when the list of slides renders, t
     '<a href="/@owner/talk">&lt;b&gt;Bold&lt;/b&gt; &quot;talk&quot;</a>',
   )
   expect(body).toContain('href="/@owner/talk"')
-  expect(withoutBfMarks(body)).toMatch(
+  expect(withoutClientData(body)).toMatch(
     /<span class="status-chip status-draft"\s*>作者のみ<\/span\s*>/,
   )
 })

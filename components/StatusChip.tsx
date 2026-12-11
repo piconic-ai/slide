@@ -1,3 +1,5 @@
+'use client'
+
 import type { Child } from '../types'
 import type { Publication } from '../src/publication/state'
 

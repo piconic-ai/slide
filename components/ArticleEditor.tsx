@@ -7,6 +7,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import { StatusChip } from './StatusChip'
 import type { Child } from '../types'
 import type { ArticleState } from '../src/articles/article'
 import type { Lang } from '../src/site/i18n'
@@ -56,24 +57,14 @@ export function ArticleEditor(props: ArticleEditorProps) {
       <div className="article-toolbar">
         <span className="article-state" data-state-chips="">
           {props.state !== 'none' && (
-            <span
-              className={
-                props.state === 'draft'
-                  ? 'status-chip status-draft'
-                  : 'status-chip status-public'
-              }
-            >
+            <StatusChip state={props.state === 'draft' ? 'draft' : 'public'}>
               {props.state === 'draft' ? t.draft : t.published}
-            </span>
+            </StatusChip>
           )}
           {props.state !== 'none' && (
-            <span
-              className="status-chip status-paused"
-              data-pending-chip=""
-              hidden={!pending()}
-            >
+            <StatusChip state="paused" pendingChip hidden={!pending()}>
               {t.pending}
-            </span>
+            </StatusChip>
           )}
         </span>
         <span className="article-saved" data-autosave-status="" role="status">
