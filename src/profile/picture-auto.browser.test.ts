@@ -1,6 +1,10 @@
 import { openTestBrowser } from '../test-open-browser'
 import { readFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { getPlatformProxy } from 'wrangler'
@@ -51,6 +55,9 @@ afterAll(async () => {
   // A connection the browser left open would keep the close waiting.
   http.closeAllConnections()
   await new Promise((done) => http.close(done))
+  // A request the browser sent just before it closed may still be on its way
+  // to the Worker; disposing under it rejects with a poisoned stub (#1003).
+  await Promise.allSettled(answering)
   await platform.dispose()
 })
 
@@ -60,15 +67,33 @@ const SETTLE = { timeout: 15000 }
 const uploads: Buffer[] = []
 let holdPictureResponse: Promise<void> | undefined
 
+/** The requests the bridge below is still answering. */
+const answering = new Set<Promise<void>>()
+
 /**
  * The Worker, answering the browser over real HTTP on this machine. Requests
  * are not intercepted in the browser: WebKit leaves a chosen file out of an
  * intercepted request's body. Each request is passed on as one to the
  * service's own origin, carrying the owner's session.
  */
-const http = createServer(async (incoming, outgoing) => {
+const http = createServer((incoming, outgoing) => {
+  const answer = respond(incoming, outgoing)
+  answering.add(answer)
+  void answer.finally(() => answering.delete(answer))
+})
+
+async function respond(
+  incoming: IncomingMessage,
+  outgoing: ServerResponse,
+): Promise<void> {
   const chunks: Buffer[] = []
-  for await (const chunk of incoming) chunks.push(chunk as Buffer)
+  try {
+    for await (const chunk of incoming) chunks.push(chunk as Buffer)
+  } catch (error) {
+    // A browser that closed while sending the request needs no answer.
+    if (incoming.destroyed) return
+    throw error
+  }
   const body = Buffer.concat(chunks)
   const method = incoming.method ?? 'GET'
   const url = new URL(incoming.url ?? '/', TEST_ORIGIN)
@@ -98,7 +123,7 @@ const http = createServer(async (incoming, outgoing) => {
     await holdPictureResponse
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
   outgoing.end(Buffer.from(await response.arrayBuffer()))
-})
+}
 let origin = ''
 
 /** Opens settings with the Worker answering the browser. */
