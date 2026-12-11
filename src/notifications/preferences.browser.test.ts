@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import type { Browser } from 'playwright'
-import { componentStarted } from '../test-page-ready'
+import { pageReady } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 import { applyMigrations } from '../db/test-migrations'
 import { openPage } from '../drops/test-browser'
@@ -46,10 +46,9 @@ test.each([true, false])(
         .locator('form')
         .filter({ has: page.locator('[name="kind"][value="followed"]') })
       if (javaScriptEnabled) {
-        // Before hydration the button submits the form as a page navigation
-        // (#1093). The router changes the address once the modules are loaded.
-        await page.waitForURL((url) => url.pathname === '/settings')
-        await componentStarted(page, 'NotificationPreference')
+        // The link loads a new page, whose heading shows before its component
+        // starts; until then the button submits the form as a page load (#1093).
+        await pageReady(page)
         await page.evaluate(() => {
           document.body.dataset.beforeSubmit = 'yes'
         })

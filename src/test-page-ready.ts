@@ -1,25 +1,18 @@
 import type { Page } from 'playwright'
 
 /**
- * Settles once the named component's client module has run in the page, so
- * the component handles clicks and input from here on. Hydration may leave no
- * change in the DOM to wait on. Call only with JavaScript enabled. After a move
- * through the router, wait for the new address first (`page.waitForURL`): the
- * router changes it only after the new page's modules have loaded.
+ * Settles once the components of the page now shown have started, so they
+ * handle clicks and input from here on. Hydration may leave no change in the
+ * DOM to wait on, and a page's heading shows before its components start.
+ * After a page load, component modules have run by `DOMContentLoaded`. After
+ * a move through the router, they start before the router removes
+ * `data-bf-navigating` from the document, which it sets when the move begins.
+ * Call it once the new page shows (its heading, say), so the load state read
+ * is the new page's and not the one the click left.
  */
-export async function componentStarted(
-  page: Page,
-  name: string,
-): Promise<void> {
-  const script = page.locator(
-    `script[type="module"][src*="/components/assets/components/${name}.tsx-"]`,
-  )
-  try {
-    await script.waitFor({ state: 'attached' })
-  } catch (cause) {
-    throw new Error(`Could not find the module script for ${name}`, { cause })
-  }
-  const src = await script.getAttribute('src')
-  if (!src) throw new Error(`Missing module src for ${name}`)
-  await page.evaluate(`import(${JSON.stringify(src)}).then(() => {})`)
+export async function pageReady(page: Page): Promise<void> {
+  await page.waitForLoadState('domcontentloaded')
+  await page
+    .locator('html:not([data-bf-navigating])')
+    .waitFor({ state: 'attached' })
 }
