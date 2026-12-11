@@ -19,3 +19,28 @@ test('F49-AC3 F49-AC17: Given a new viewer, When rendered, Then the reading scre
   expect(html).toContain('data-reading-pages')
   expect(html).not.toContain('<iframe')
 })
+
+test.each([
+  ['F49-AC35', 'ja', '縦読み', 'ビューアーに戻る', '{n} ページ目'],
+  [
+    'F49-AC36 provisional',
+    'en',
+    'Vertical reading',
+    'Back to the viewer',
+    'Page {n}',
+  ],
+] as const)(
+  '%s: Given the %s reading labels, When the component renders, Then both buttons have their localized accessible names',
+  (_, _lang, label, backLabel, pageTitle) => {
+    const html = withoutBfMarks(
+      String(ViewerReading({ label, backLabel, pageTitle, title: 'Talk' })),
+    )
+    const buttons = html.match(/<button\b[^>]*>/g) ?? []
+    expect(
+      buttons.find((tag) => tag.includes('viewer-vertical-trigger')),
+    ).toContain(`aria-label="${label}"`)
+    expect(buttons.find((tag) => tag.includes('reading-back'))).toContain(
+      `aria-label="${backLabel}"`,
+    )
+  },
+)

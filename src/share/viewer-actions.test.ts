@@ -227,3 +227,29 @@ test('F49-AC1: Given an author preview, When rendered, Then only full screen is 
   expect(html).not.toContain('viewer-vertical-trigger')
   expect(html).not.toContain('data-reading')
 })
+
+test.each([
+  ['F49-AC35', 'ja', '縦読み', 'ビューアーに戻る', '{n} ページ目'],
+  [
+    'F49-AC36 provisional',
+    'en',
+    'Vertical reading',
+    'Back to the viewer',
+    'Page {n}',
+  ],
+] as const)(
+  '%s: Given the %s viewer, When actions render, Then reading controls use the localized labels and page title template',
+  (_, lang, label, back, pageTitle) => {
+    const html = actionsOf({}, lang)
+    expect(
+      valueOf(
+        tagWith(html, 'class="button-secondary viewer-vertical-trigger"'),
+        'aria-label',
+      ),
+    ).toBe(label)
+    expect(valueOf(tagWith(html, 'class="reading-back"'), 'aria-label')).toBe(
+      back,
+    )
+    expect(html).toContain(pageTitle)
+  },
+)

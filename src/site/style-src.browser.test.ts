@@ -15,6 +15,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { pageReady } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 
 // These service pages allow the service's stylesheet and no inline style:
@@ -71,11 +72,22 @@ async function visit(
   path: string,
   signedIn: boolean,
   noFullscreen = false,
-): Promise<Visit> {
+  mobileReading = false,
+) {
   const page = await browser.newPage({
     locale: 'ja-JP',
-    viewport: { width: 1280, height: 900 },
+    viewport: mobileReading
+      ? { width: 390, height: 844 }
+      : { width: 1280, height: 900 },
   })
+  const errors: string[] = []
+  const viewerPolicies: (string | null)[] = []
+  if (mobileReading) {
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('pageerror', (error) => errors.push(error.message))
+  }
   opened.push(page)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   if (noFullscreen)
@@ -102,6 +114,17 @@ async function visit(
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
+    if (
+      mobileReading &&
+      request.isNavigationRequest() &&
+      request.frame() !== page.mainFrame() &&
+      (url.origin === env.CONTENT_ORIGIN ||
+        url.hostname.endsWith('.content.example'))
+    )
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Talk</title>',
+      })
     if (url.origin !== TEST_ORIGIN) return route.abort()
     const { origin: _origin, ...headers } = await request.allHeaders()
     const post = request.method() !== 'GET'
@@ -119,6 +142,12 @@ async function visit(
       env,
     )
     const policy = response.headers.get('content-security-policy')
+    if (
+      mobileReading &&
+      request.isNavigationRequest() &&
+      request.frame() === page.mainFrame()
+    )
+      viewerPolicies.push(policy)
     if (request.isNavigationRequest() && policy)
       styleSources.push(/style-src [^;]*/.exec(policy)?.[0] ?? policy)
     const location = response.headers.get('location')
@@ -136,9 +165,9 @@ async function visit(
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}${path}`)
+  const response = await page.goto(`${TEST_ORIGIN}${path}`)
   await page.waitForLoadState('networkidle')
-  return { page, styleSources, violations }
+  return { page, styleSources, violations, response, errors, viewerPolicies }
 }
 
 /** The page allowed the stylesheet alone, and nothing on it was blocked. */
@@ -322,3 +351,73 @@ test('Given an author making a community, When they fill the form, add a link an
   await expect.poll(() => page.url(), SETTLE).toContain('/@styletest')
   await expectNoInlineStyle(seen)
 })
+
+test.each([
+  ['F49-AC35', 'ja', '縦読み', 'ビューアーに戻る', '1 ページ目'],
+  [
+    'F49-AC36 provisional',
+    'en',
+    'Vertical reading',
+    'Back to the viewer',
+    'Page 1',
+  ],
+])(
+  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading and returns, Then the frames keep the viewer protections without errors',
+  async (_, lang, label, back, firstTitle) => {
+    const seen = await visit('/@owner/talk?lang=' + lang, false, false, true)
+    const { page, response, viewerPolicies } = seen
+    if (!response) throw new Error('Missing viewer response')
+    const policy = await response.headerValue('content-security-policy')
+    expect(policy).toBeTruthy()
+    const html = await response.text()
+    expect(
+      await page.evaluate((source) => {
+        const root = new DOMParser()
+          .parseFromString(source, 'text/html')
+          .querySelector('.viewer-reading')
+        if (!root) throw new Error('Missing reading controls')
+        return (
+          root.hasAttribute('style') || Boolean(root.querySelector('[style]'))
+        )
+      }, html),
+    ).toBe(false)
+
+    await pageReady(page)
+    const trigger = page.getByRole('button', { name: label, exact: true })
+    // Earlier errors include test avatar 404s, so check only errors added during vertical reading.
+    const before = seen.errors.length
+    await trigger.click()
+    const root = page.locator('.viewer-reading')
+    const frames = root.locator('iframe.reading-frame')
+    await frames.first().waitFor(SETTLE)
+    expect(await frames.first().getAttribute('title')).toBe(firstTitle)
+    const deck = page.locator('iframe#deck')
+    for (const attribute of ['sandbox', 'allow', 'referrerpolicy']) {
+      const expected = await deck.getAttribute(attribute)
+      expect(expected).toBeTruthy()
+      for (const frame of await frames.all())
+        expect(await frame.getAttribute(attribute)).toBe(expected)
+    }
+    await expect
+      .poll(
+        () =>
+          root
+            .locator('.reading-pages')
+            .evaluate((el) =>
+              el instanceof HTMLElement ? Array.from(el.style) : [],
+            ),
+        SETTLE,
+      )
+      .toEqual(['--reading-scale'])
+    expect(await root.getAttribute('style')).toBeNull()
+    expect(await root.locator('[style]:not(.reading-pages)').count()).toBe(0)
+    expect(viewerPolicies).toEqual([policy])
+    const exit = root.getByRole('button', { name: back, exact: true })
+    expect(await exit.getAttribute('aria-label')).toBe(back)
+    await exit.click()
+    await root.locator('.reading-screen').waitFor({ state: 'hidden' })
+    await trigger.waitFor(SETTLE)
+    await expectNoInlineStyle(seen)
+    expect(seen.errors.slice(before)).toEqual([])
+  },
+)
