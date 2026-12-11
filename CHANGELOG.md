@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.4.25](https://github.com/piconic-ai/slide/compare/v0.4.24...v0.4.25) - 2026-12-11
+
+- 顔画像の写しをやめ、FaceImage を client の部品からも使う by @kfly8 in https://github.com/piconic-ai/slide/pull/1178
+- 外部の URL を取りに行く口の守りを固める(運営者用ホストを断る、通信の検査、前提の文書) by @kfly8 in https://github.com/piconic-ai/slide/pull/1180
+- 状態のラベルの写しをやめ、StatusChip を記事の編集画面からも使う by @kfly8 in https://github.com/piconic-ai/slide/pull/1181
+- 通知の写しをやめ、Notice を client の部品からも使う by @kfly8 in https://github.com/piconic-ai/slide/pull/1182
+- Bump actions/setup-node from 7.1.0 to 7.2.0 by @dependabot[bot] in https://github.com/piconic-ai/slide/pull/1177
+- Bump pullfrog/pullfrog from 0.1.168 to 0.1.171 by @dependabot[bot] in https://github.com/piconic-ai/slide/pull/1176
+- Workers Logs と traces を止めない決定と、見直す条件を書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1185
+- 表紙を撮るブラウザが、写り方に関わらない通信を送らないようにする(F05-AC25) by @kfly8 in https://github.com/piconic-ai/slide/pull/1186
+- テストを確かめる層の表と、ブラウザーテストを揺れにくく書く決まりを文書にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1188
+
 ## [v0.4.24](https://github.com/piconic-ai/slide/compare/v0.4.23...v0.4.24) - 2026-12-11
 
 - flaky: 受け取りの lease のテストの上限を、観測のあとの時刻から求める by @kfly8 in https://github.com/piconic-ai/slide/pull/1134
