@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.27](https://github.com/piconic-ai/slide/compare/v0.4.26...v0.4.27) - 2026-12-11
+
+- MCP の URL のコピー欄のテストを、部品のテストと HTTP のテストへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1197
+- ヘルプの検索欄とパンくずのテストを、ブラウザーから HTTP の層へ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1198
+- アカウントメニューのログイン状態ごとの分岐を、ブラウザーなしのテストへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1199
+- 外部資料の閲覧ページの関連リンクも、コミュニティのカードにする(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/1202
+- 仕様: スマホで、スライドを縦に並べて読む(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1205
+- 外部資料の閲覧ページの関連リンクも、コミュニティのカードにする(F45)(#1202 の main への反映) by @kfly8 in https://github.com/piconic-ai/slide/pull/1204
+- 設計: 縦読みの実現方式を試して決める(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1211
+
 ## [v0.4.26](https://github.com/piconic-ai/slide/compare/v0.4.25...v0.4.26) - 2026-12-11
 
 - テストに固定の待ちが増えたら CI で落とす by @kfly8 in https://github.com/piconic-ai/slide/pull/1189
