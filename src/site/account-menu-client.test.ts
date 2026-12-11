@@ -177,3 +177,50 @@ test.each(['/auth/logout', '/account/delete'])(
     h.dispose()
   },
 )
+
+test('Given a signed-in hint, When the session answers signed out, Then sign-in replaces the account on screen and in storage', async () => {
+  const h = header(JSON.stringify(member))
+  expect(h.show).toHaveBeenCalledExactlyOnceWith(member)
+  const signedOut = { signedIn: false }
+  h.read.resolve(signedOut)
+  await h.host.slideSession
+  expect(h.show).toHaveBeenLastCalledWith(signedOut)
+  expect(JSON.parse(h.stored.get(SESSION_HINT_KEY)!)).toEqual(signedOut)
+  h.dispose()
+})
+
+test('Given a hint with a foreign picture URL, When the header opens, Then it draws the stored account without a picture', () => {
+  const h = header(
+    JSON.stringify({ ...member, avatarUrl: 'https://evil.example/a.png' }),
+  )
+  expect(h.show).toHaveBeenCalledExactlyOnceWith({ ...member, avatarUrl: null })
+  h.dispose()
+})
+
+test('Given a pending session read, When it answers after logout has finished, Then it returns no account and leaves the hint absent', async () => {
+  const h = header(JSON.stringify(member))
+  const pending = h.host.slideSession
+  h.end.mockResolvedValueOnce(undefined)
+  h.submit('/auth/logout')
+  await Promise.resolve()
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  h.read.resolve(member)
+  expect(await pending).toBeNull()
+  expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
+  h.dispose()
+})
+
+test('Given a network failure during logout, When the author retries, Then the account stays visible and stored while the retry is pending', async () => {
+  const hint = JSON.stringify(member)
+  const h = header(hint)
+  h.end
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockReturnValueOnce(Promise.withResolvers<unknown>().promise)
+  h.submit('/auth/logout')
+  await Promise.resolve()
+  h.submit('/auth/logout')
+  expect(h.end).toHaveBeenCalledTimes(2)
+  expect(h.show).toHaveBeenCalledExactlyOnceWith(member)
+  expect(h.stored.get(SESSION_HINT_KEY)).toBe(hint)
+  h.dispose()
+})
