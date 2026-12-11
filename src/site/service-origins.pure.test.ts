@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { publicEmbedUrl } from '../communities/external-oembed'
 import { serviceOrigins } from './service-origins'
 
 const base = {
@@ -25,4 +26,14 @@ test('F47-AC60: Given no operator host or a blank one, When the service origins 
     'https://slide.example',
     'https://content.example',
   ])
+})
+
+test('F47-AC60: Given a blank public or content origin, When a candidate is checked against the service origins, Then nothing is accepted', () => {
+  for (const config of [
+    { ...base, CONTENT_ORIGIN: '' },
+    { ...base, PUBLIC_ORIGIN: '' },
+  ])
+    expect(
+      publicEmbedUrl('https://talks.example/deck', serviceOrigins(config)),
+    ).toBeNull()
 })

@@ -12,7 +12,13 @@ export type ServiceOriginConfig = {
  * the service reads on an author's behalf cannot point it back at itself.
  */
 export function serviceOrigins(config: ServiceOriginConfig): readonly string[] {
-  return [config.PUBLIC_ORIGIN, config.CONTENT_ORIGIN, config.OPERATOR_ORIGIN]
-    .map((origin) => origin?.trim() ?? '')
-    .filter((origin) => origin !== '')
+  // The public and content origins are always listed, even when blank: an
+  // origin that cannot be read makes the guard refuse everything. Only the
+  // operator host is optional.
+  const operator = config.OPERATOR_ORIGIN?.trim()
+  return [
+    config.PUBLIC_ORIGIN,
+    config.CONTENT_ORIGIN,
+    ...(operator ? [operator] : []),
+  ]
 }
