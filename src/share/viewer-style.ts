@@ -367,6 +367,7 @@ export const viewerStyle = html`<style>
     margin: 16px 0 0;
     white-space: pre-line;
   }
+  .viewer-vertical-trigger,
   .viewer-fullscreen-trigger,
   .sticky-trigger {
     display: inline-grid;
@@ -384,6 +385,7 @@ export const viewerStyle = html`<style>
   .sticky-trigger[hidden] {
     display: none;
   }
+  .viewer-vertical-trigger::before,
   .viewer-fullscreen-trigger::before,
   .sticky-trigger::before {
     content: '';
@@ -568,6 +570,65 @@ export const viewerStyle = html`<style>
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+  }
+  .viewer-reading {
+    display: contents;
+  }
+  .viewer-vertical-trigger {
+    display: none;
+  }
+  .viewer-vertical-trigger::before {
+    mask: url('/vertical-reading.svg') center / contain no-repeat;
+  }
+  html.reading-open {
+    overflow: hidden;
+  }
+  .reading-screen {
+    position: fixed;
+    inset: 0;
+    /* Cover the site header and viewer notices, including the undo toast at 1002. */
+    z-index: 1003;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--background);
+  }
+  .reading-screen[hidden] {
+    display: none;
+  }
+  .reading-header {
+    box-sizing: border-box;
+    flex: 0 0 56px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .reading-back {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .reading-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .reading-pages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .viewer-actions button[hidden] {
     display: none;
@@ -790,6 +851,12 @@ export const viewerStyle = html`<style>
     font-variant-numeric: tabular-nums;
   }
   @media (max-width: 760px) {
+    .viewer-actions[data-reading] .viewer-vertical-trigger:not([hidden]) {
+      display: inline-grid;
+    }
+    .viewer-actions[data-reading] .viewer-fullscreen-trigger {
+      display: none;
+    }
     .viewer-page-label {
       font-size: 12px;
     }

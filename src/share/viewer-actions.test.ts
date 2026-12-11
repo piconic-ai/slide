@@ -181,7 +181,7 @@ test('F03-AC30: Given the author’s page for the slides, When “edit” is dra
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31 F03-AC32 F03-AC34: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
+  'F03-AC31 F03-AC32 F49-AC1: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
   (controls) => {
     const actions = actionsOf({ controls, editPath: null })
     expect(actions).not.toContain('編集する')
@@ -206,3 +206,24 @@ test.each([
     )
   },
 )
+
+test('F49-AC1 F49-AC9 F49-AC11: Given the author viewer, When rendered, Then the named icon follows full screen and precedes both menus', () => {
+  const html = withoutBfMarks(actionsOf({ editPath: '/my/slides/talk' }))
+  expect(html).toContain('data-reading=""')
+  expect(html).toMatch(/<button[^>]*aria-label="縦読み"[^>]*>\s*<\/button>/)
+  const order = [
+    '>編集する</a',
+    'data-viewer-fullscreen',
+    'viewer-vertical-trigger',
+    'action-menu share-menu',
+    'action-menu more-menu',
+  ].map((marker) => html.indexOf(marker))
+  expect(order[0]).toBeGreaterThanOrEqual(0)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+})
+test('F49-AC1: Given an author preview, When rendered, Then only full screen is offered for reading', () => {
+  const html = withoutBfMarks(actionsOf({ preview: true }))
+  expect(html).toContain('data-viewer-fullscreen')
+  expect(html).not.toContain('viewer-vertical-trigger')
+  expect(html).not.toContain('data-reading')
+})
