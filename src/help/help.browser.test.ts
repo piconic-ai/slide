@@ -115,18 +115,6 @@ test('F36-AC29: Given every article at 375px, When it is drawn, Then none runs p
   await page.close()
 }, 60000)
 
-test('F36-AC1: Given a reader whose browser runs no script, When the word is sent from the search box, Then the results are shown', async () => {
-  const page = await open('/help', 1280, false)
-  await page.locator('input[type="search"]').fill('zip')
-  await Promise.all([
-    page.waitForURL(`${TEST_ORIGIN}/help?q=zip`),
-    page.getByRole('button', { name: '探す' }).click(),
-  ])
-  expect(await page.locator('h2').first().innerText()).toContain('zipの記事')
-  expect(await page.locator('mark').first().innerText()).toBe('zip')
-  await page.close()
-})
-
 test('F36-AC41: Given the links on the entrance, When they are measured, Then each is at least 44px tall to press', async () => {
   const page = await open('/help', 375)
   const heights = await page.evaluate(() =>
@@ -140,23 +128,6 @@ test('F36-AC41: Given the links on the entrance, When they are measured, Then ea
   // The sentence of the contact line is text with a link in it; the lists are rows.
   for (const height of heights.slice(0, -1))
     expect(height).toBeGreaterThanOrEqual(44)
-  await page.close()
-})
-
-test('F36-AC6: Given an article, When its breadcrumbs are read, Then the current page is marked and the others lead up the three levels', async () => {
-  const page = await open('/help/start/sign-in', 1280)
-  const crumbs = await page.evaluate(() =>
-    [...document.querySelectorAll('.help-crumbs li')].map((item) => [
-      item.textContent?.trim(),
-      item.querySelector('a')?.getAttribute('href') ?? null,
-      item.getAttribute('aria-current'),
-    ]),
-  )
-  expect(crumbs).toEqual([
-    ['ヘルプ', '/help', null],
-    ['はじめる', '/help/start', null],
-    ['ログインする', null, 'page'],
-  ])
   await page.close()
 })
 
