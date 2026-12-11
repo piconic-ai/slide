@@ -90,7 +90,7 @@ jobs:
         with:
           version: 12.16.1
       - if: env.CODE == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -143,7 +143,7 @@ jobs:
         if: env.CODE == 'true'
         with:
           version: 12.16.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         if: env.CODE == 'true'
         with:
           node-version: 24
@@ -190,7 +190,7 @@ jobs:
         with:
           version: 12.16.1
       - if: env.CODE == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
