@@ -11,6 +11,7 @@ import {
   shotHeaders,
   shotLocation,
   shotOptions,
+  shotRequestAllowed,
   shotTag,
   shotUrl,
   type ShotTarget,
@@ -172,3 +173,75 @@ test('Given a deployment, When its shot is kept, Then it is immutable and tagged
     'Cache-Tag': `deployment-${ID}`,
   })
 })
+
+const deckOrigin = 'http://d-1.localhost:8787'
+const externalImage = 'https://cdn.example/image.png'
+test.each([
+  [externalImage, 'get', true],
+  [externalImage, 'hEaD', true],
+  [externalImage, 'POST', false],
+  [externalImage, 'PUT', false],
+  [externalImage, 'DELETE', false],
+  [deckOrigin, 'POST', false],
+  [deckOrigin, 'GET', true],
+  ['http://127.0.0.1', 'GET', false],
+  ['http://[::1]', 'GET', false],
+  ['http://10.0.0.1', 'GET', false],
+  ['http://localhost', 'GET', false],
+  ['http://a.localhost', 'GET', false],
+  ['data:text/plain,slide', 'GET', true],
+  ['blob:https://cdn.example/slide', 'GET', true],
+  ['ftp://cdn.example/file', 'GET', false],
+  ['file:///slide', 'GET', false],
+  ['invalid URL', 'GET', false],
+] as const)(
+  'F05-AC25: Given %s, When the deck sends %s, Then permission is %s',
+  (url, method, allowed) => {
+    expect(
+      shotRequestAllowed(
+        { url, method, preflightFor: null, navigation: false, mainFrame: true },
+        deckOrigin,
+      ),
+    ).toBe(allowed)
+  },
+)
+
+test.each([
+  [externalImage, true, false],
+  [deckOrigin, true, true],
+  [externalImage, false, true],
+] as const)(
+  'F05-AC25: Given %s, When navigating with mainFrame=%s, Then permission is %s',
+  (url, mainFrame, allowed) => {
+    expect(
+      shotRequestAllowed(
+        { url, method: 'GET', preflightFor: null, navigation: true, mainFrame },
+        deckOrigin,
+      ),
+    ).toBe(allowed)
+  },
+)
+
+test.each([
+  [externalImage, 'GET', true],
+  [externalImage, 'head', true],
+  [externalImage, 'POST', false],
+  [externalImage, null, false],
+  ['http://127.0.0.1', 'GET', false],
+] as const)(
+  'F05-AC25: Given %s, When OPTIONS requests permission for %s, Then permission is %s',
+  (url, preflightFor, allowed) => {
+    expect(
+      shotRequestAllowed(
+        {
+          url,
+          method: 'OPTIONS',
+          preflightFor,
+          navigation: false,
+          mainFrame: true,
+        },
+        deckOrigin,
+      ),
+    ).toBe(allowed)
+  },
+)

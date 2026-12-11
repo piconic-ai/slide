@@ -19,7 +19,19 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 ### Browser Rendering
 
-表紙の画像は、`src/covers/serve-routes.ts` が Browser Rendering で作者のデッキを開いて撮る。開くのはサービスの配信元のアドレスだけだが、デッキの script は、ページ自身を別のアドレスへ移せる(配信の CSP の `connect-src 'none'` は、ページの移動を止めない)。つまり、作者は Browser Rendering に、任意の公開アドレスを開かせられる。Browser Rendering はインターネット側から通信し、Cookie も持たないので、届く先は誰でも開ける場所に限られる。運営者用ホストは Access で守られる。移った先が表紙に写るかは、確かめていない。
+表紙とページの画像は、`src/covers/serve-routes.ts` が Browser Rendering で作者のデッキを開いて撮る。開くのはその版の配信元のアドレスだけだが、配信の CSP(`src/preview/content-routes.ts` の `contentPolicy`)は、デッキの通信先を制限しない。デッキは CDN・フォント・外部の画像を読むためである。そのため、撮影の間、作者のデッキは Cloudflare のブラウザから任意の URL へ通信できる。
+
+撮影の間は request interception で、写り方に関わらない通信を断る(F05-AC25、判断は `src/covers/shot.ts` の `shotRequestAllowed`)。
+
+- GET と HEAD 以外の要求。ただし、GET と HEAD のための CORS の事前確認(`OPTIONS`)は送る。送らないと、ヘッダーを付けた外部への GET が出ない。
+- 配信元以外へのページ全体の移動。iframe の中の移動は通す。
+- IP アドレスを直接書いた宛先と `localhost`(配信元自身は除く。ローカルの起動では、配信元が `http://d-<deployment ID>.localhost:8787` になる)。
+
+残るもの:
+
+- 任意の公開 URL への GET は、Cloudflare のブラウザから出る。届く先は、クローラーと同じく誰でも開ける場所である。ブラウザは Cookie を持たない。運営者用ホストは Access で守られる。
+- 名前で書いた宛先は、DNS を引いた先のアドレスを確かめない(ブラウザの中の通信は、Browser Rendering が Cloudflare の網から出す)。
+- WebSocket など、request interception に現れない通信は断れない。
 
 ## 外部の URL を取りに行く口
 

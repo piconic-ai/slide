@@ -185,3 +185,49 @@ export const shotHeaders = (deploymentId: string) =>
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Cache-Tag': `deployment-${deploymentId}`,
   }) as const
+
+/** A request the browser is about to send while it draws a shot. */
+export type ShotRequest = Readonly<{
+  url: string
+  method: string
+  preflightFor: string | null
+  navigation: boolean
+  mainFrame: boolean
+}>
+
+function effectiveMethod(request: ShotRequest) {
+  const method = request.method.toUpperCase()
+  return method === 'OPTIONS' ? request.preflightFor?.toUpperCase() : method
+}
+
+/**
+ * Whether the browser may send a request while it draws a shot (F05-AC25).
+ * Decks load scripts, fonts and images from anywhere, so a GET or HEAD goes
+ * out, and so does its CORS preflight. Refused are other methods, the page
+ * itself leaving the deck's origin, and literal or loopback addresses other
+ * than the deck's own: no picture needs them.
+ */
+export function shotRequestAllowed(
+  request: ShotRequest,
+  deckOrigin: string,
+): boolean {
+  const method = effectiveMethod(request)
+  if (method !== 'GET' && method !== 'HEAD') return false
+  let url: URL
+  try {
+    url = new URL(request.url)
+  } catch {
+    return false
+  }
+  if (request.navigation && request.mainFrame && url.origin !== deckOrigin)
+    return false
+  if (url.protocol === 'data:' || url.protocol === 'blob:') return true
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  if (url.origin === deckOrigin) return true
+  const host = url.hostname.replace(/\.$/, '')
+  return !(
+    /^(?:\d+\.){3}\d+$/.test(host) ||
+    host.startsWith('[') ||
+    /(?:^|\.)localhost$/.test(host)
+  )
+}
