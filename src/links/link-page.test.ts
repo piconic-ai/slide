@@ -935,8 +935,9 @@ test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one author�
   expect(body).not.toContain('このグループのコミュニティはまだありません')
   // The row of the link names the community (F29-AC29).
   expect(await manage()).toContain('Example のページに並びます。')
+  // A link in a community is a card to its page (F45-AC45).
   expect(await flat('/@owner/talk')).toContain(
-    `<a class="related-link-page" href="${POST_PAGE}"`,
+    `<a class="related-link-card" href="${POST_PAGE}"`,
   )
   // `www.` is another host: its link is in no community (F30-AC65).
   expect((await get('/link/example.com/else')).status).toBe(404)
