@@ -7,6 +7,7 @@ import { externalDocumentRelated } from './external-document-related-store'
 import { externalDocumentRelatedSection } from './external-document-related-page'
 import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
+import { readLinkCard } from '../links/link-card-store'
 import { eventPagePath } from '../links/link-address'
 import {
   externalDocumentKey,
@@ -59,6 +60,9 @@ async function redirectClaimedDocument<E extends { Bindings: Env }>(
   }
   return null
 }
+
+/** How many meetings of one document are read for a community card (F45-AC50). */
+const MAX_MEETING_CARDS = 10
 
 export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
 // The source owns the viewer query, so the footer changes language on /view.
@@ -128,6 +132,22 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   for (const { href, label } of related.nativeMeetings) {
     if (!meetings.has(href)) meetings.set(href, label)
   }
+  const meetingLinks = await Promise.all(
+    [...meetings].map(async ([href, label], index) => {
+      // Reading a page for its card is the heavy part of this page, so only
+      // the first few meetings are asked; the rest stay plain links. A card
+      // is an extra: a page that cannot be read leaves the plain link.
+      const card =
+        index < MAX_MEETING_CARDS && href.startsWith('/link/')
+          ? await readLinkCard(c.env.DB, href.slice('/link/'.length)).catch(
+              () => null,
+            )
+          : null
+      return card
+        ? { href, label: card.label, community: card.community }
+        : { href, label }
+    }),
+  )
   const lang = langOf(c)
   return c.html(
     await servicePage(
@@ -143,7 +163,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
           presenter: first.presenter,
           source: document.registered.url,
           player,
-          meetings: [...meetings].map(([href, label]) => ({ href, label })),
+          meetings: meetingLinks,
           posts: [...posts],
           related: externalDocumentRelatedSection(related, contentBase, lang),
         },

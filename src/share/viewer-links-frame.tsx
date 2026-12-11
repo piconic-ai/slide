@@ -47,7 +47,7 @@ function linkChip(link: ViewerLink, lang: Lang) {
   )
 }
 
-function communityCard(
+export function communityCard(
   community: EventCommunityView,
   path: string,
   label: string,

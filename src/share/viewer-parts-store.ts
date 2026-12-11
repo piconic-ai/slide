@@ -5,6 +5,7 @@ import { withCommunities } from '../links/link-community'
 import { listShownLinks } from '../links/link-page-store'
 import { listLinks, type StoredLink } from '../links/store'
 import { readProfile } from '../profile/store'
+import type { DeckEvent } from '../events/deck-event'
 import { listDeckEvents } from '../events/store'
 
 /**
@@ -31,15 +32,11 @@ export async function listViewerLinks(
   })
 }
 
-export async function readViewerParts(
+export async function listLinksWithCommunities(
   database: D1Database,
-  deck: Readonly<{ deckId: string; ownerUserId: string }>,
-) {
-  const [author, links, events] = await Promise.all([
-    readProfile(database, deck.ownerUserId),
-    listViewerLinks(database, deck.deckId),
-    listDeckEvents(database, deck.deckId),
-  ])
+  links: readonly ViewerLink[],
+  events: readonly DeckEvent[],
+): Promise<readonly ViewerLink[]> {
   const eventCommunities = new Map<number, EventCommunityView>()
   for (const event of events) {
     if (event.community) eventCommunities.set(event.id, event.community)
@@ -52,9 +49,21 @@ export async function readViewerParts(
   const hostCommunities = hosts.size
     ? await listHostCommunities(database, [...hosts])
     : new Map<string, EventCommunityView>()
+  return withCommunities(links, eventCommunities, hostCommunities)
+}
+
+export async function readViewerParts(
+  database: D1Database,
+  deck: Readonly<{ deckId: string; ownerUserId: string }>,
+) {
+  const [author, links, events] = await Promise.all([
+    readProfile(database, deck.ownerUserId),
+    listViewerLinks(database, deck.deckId),
+    listDeckEvents(database, deck.deckId),
+  ])
   return {
     author,
-    links: withCommunities(links, eventCommunities, hostCommunities),
+    links: await listLinksWithCommunities(database, links, events),
     events,
   }
 }
