@@ -7,6 +7,7 @@ import { externalDocumentRelated } from './external-document-related-store'
 import { externalDocumentRelatedSection } from './external-document-related-page'
 import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
+import { readLinkCard } from '../links/link-card-store'
 import { eventPagePath } from '../links/link-address'
 import {
   externalDocumentKey,
@@ -128,6 +129,16 @@ externalDocumentRoutes.get('/view/*', async (c) => {
   for (const { href, label } of related.nativeMeetings) {
     if (!meetings.has(href)) meetings.set(href, label)
   }
+  const meetingLinks = await Promise.all(
+    [...meetings].map(async ([href, label]) => {
+      const card = href.startsWith('/link/')
+        ? await readLinkCard(c.env.DB, href.slice('/link/'.length))
+        : null
+      return card
+        ? { href, label: card.label, community: card.community }
+        : { href, label }
+    }),
+  )
   const lang = langOf(c)
   return c.html(
     await servicePage(
@@ -143,7 +154,7 @@ externalDocumentRoutes.get('/view/*', async (c) => {
           presenter: first.presenter,
           source: document.registered.url,
           player,
-          meetings: [...meetings].map(([href, label]) => ({ href, label })),
+          meetings: meetingLinks,
           posts: [...posts],
           related: externalDocumentRelatedSection(related, contentBase, lang),
         },

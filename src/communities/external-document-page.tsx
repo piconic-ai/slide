@@ -7,7 +7,8 @@ import { stickyText } from '../sticky-notes/viewer-text'
 import { loginPrompt } from '../site/login-prompt'
 import { externalNoteKey } from '../sticky-notes/external-key'
 import { DeckCover } from '@/components/DeckCover'
-import { viewerLinkPage } from '../share/viewer-links-frame'
+import type { EventCommunityView } from './community'
+import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
@@ -27,8 +28,18 @@ type DocumentView = {
   disputePath?: string
   shareUrl?: string
   refused?: boolean
-  links?: readonly { href: string; label: string; pagePath?: string }[]
-  meetings: readonly { href: string; label: string }[]
+  links?: readonly {
+    href: string
+    label: string
+    pagePath?: string
+    community?: EventCommunityView
+  }[]
+  meetings: readonly {
+    href: string
+    label: string
+    /** When set, label is the heading of the linked page. */
+    community?: EventCommunityView
+  }[]
   cover?: boolean
   previewBand?: Child
   article?: Child
@@ -189,19 +200,27 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
           <section class="related-links">
             <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
             <ul>
-              {view.links?.map((link) => (
-                <li>
-                  {outbound(link.href, link.label)}
-                  {viewerLinkPage(link.pagePath, lang)}
-                </li>
-              ))}
-              {view.meetings.map((link) => (
-                <li>
-                  <a class="related-link" href={link.href}>
-                    {link.label}
-                  </a>
-                </li>
-              ))}
+              {view.links?.map((link) =>
+                link.community && link.pagePath ? (
+                  communityCard(link.community, link.pagePath, link.label)
+                ) : (
+                  <li>
+                    {outbound(link.href, link.label)}
+                    {viewerLinkPage(link.pagePath, lang)}
+                  </li>
+                ),
+              )}
+              {view.meetings.map((link) =>
+                link.community ? (
+                  communityCard(link.community, link.href, link.label)
+                ) : (
+                  <li>
+                    <a class="related-link" href={link.href}>
+                      {link.label}
+                    </a>
+                  </li>
+                ),
+              )}
               {view.posts.map((post) => {
                 const postId = xPostId(post)
                 return (
