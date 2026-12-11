@@ -15,6 +15,9 @@ export const PAGE_MESSAGE = 'slide:page'
 export const OPEN_MESSAGE = 'slide:open'
 /** The viewer's request that the slides turn one page, with `turn` of 'previous' or 'next'. */
 export const TURN_MESSAGE = 'slide:turn'
+/** The viewer's notice that the slides are one page of a vertical-reading column,
+ * with `on` true or false. While on, the touch correction does not turn pages. */
+export const READING_MESSAGE = 'slide:reading'
 /** The slides' answer to OPEN_MESSAGE: they took the request, with its `id`. */
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
@@ -115,6 +118,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!viewed) return
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
+  let reading = false
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -122,6 +126,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
+      reading = event.data.on === true
     } else if (type === ${JSON.stringify(TURN_MESSAGE)}) {
       const turn = event.data.turn
       if (turn === 'previous') press('prev')
@@ -240,11 +246,12 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const last = event.changedTouches[0]
     if (!began || !alone || !last) return
     const gesture = gestureOf(began, { x: last.clientX, y: last.clientY, t: event.timeStamp }, innerWidth)
-    if (!gesture || zoomed() || selecting()) return
+    if (reading || !gesture || zoomed() || selecting()) return
     const chain = chainOf(began.element)
     if (gesture.tap ? tappedForItself(chain) : scrollsAcross(chain)) return
     if (!mayTurn(tool, began.page, latched)) return
     setTimeout(() => {
+      if (reading) return
       if (afterSettling(began.page, pageOf(), sentAt > began.began) === 'send') {
         sentAt = performance.now()
         press(gesture.turn)

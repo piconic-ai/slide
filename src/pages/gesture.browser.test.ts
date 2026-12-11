@@ -282,6 +282,51 @@ const within = (
 /** Long enough for a missing second turn to show: the wait, and more. */
 const SETTLED = 600
 
+async function setReading(page: Page, on: boolean) {
+  await page.locator('iframe#deck').evaluate(async (frame, on) => {
+    if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow)
+      throw new Error('Missing slides frame')
+    const slides = frame.contentWindow
+    const origin = new URL(frame.src).origin
+    // The reply to the following request confirms the notice was delivered first.
+    const received = new Promise<void>((resolve) => {
+      const receive = (event: MessageEvent) => {
+        if (
+          event.source !== slides ||
+          event.origin !== origin ||
+          event.data?.type !== 'slide:page'
+        )
+          return
+        window.removeEventListener('message', receive)
+        resolve()
+      }
+      window.addEventListener('message', receive)
+    })
+    slides.postMessage({ type: 'slide:reading', on }, origin)
+    slides.postMessage({ type: 'slide:page-request' }, origin)
+    await received
+  }, on)
+}
+
+test('Given a frame told "reading on" by the viewer When the reader taps its right third Then the page does not turn', async () => {
+  await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
+    await setReading(page, true)
+    await page.clock.install()
+    await touch(cdp, [within(await frame(), 0.9, 0.6)])
+    await page.clock.runFor(SETTLED)
+    expect(await page_()).toBe('1')
+  })
+}, 60000)
+
+test('Given a frame told "reading on" then "reading off" When the reader taps its right third Then the page turns', async () => {
+  await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
+    await setReading(page, true)
+    await setReading(page, false)
+    await touch(cdp, [within(await frame(), 0.9, 0.6)])
+    await expect.poll(page_).toBe('2')
+  })
+}, 60000)
+
 test.each(['viewer', 'article'] as const)(
   'F03-AC202, F03-AC204: Given slides that know only the keyboard, in the %s, When the reader swipes left and then right, Then the next and the previous page show',
   async (where) => {
