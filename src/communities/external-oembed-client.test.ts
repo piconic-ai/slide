@@ -10,6 +10,8 @@ import {
 
 const publicOrigin = 'https://slide.example'
 const contentOrigin = 'https://content.example'
+const operatorOrigin = 'https://admin.operator.example'
+const own = [publicOrigin, contentOrigin, operatorOrigin]
 const page = 'https://talks.example/deck/'
 const endpoint = 'https://talks.example/deck/info.json'
 const player = 'https://players.example/view'
@@ -28,7 +30,7 @@ const discovery = (
   fetch: (req: Request) => Promise<Response>,
   lookup: (hostname: string) => Promise<string[]> = addresses,
 ) =>
-  discoverExternalPlayer(page, publicOrigin, contentOrigin, {
+  discoverExternalPlayer(page, own, {
     fetch,
     addresses: lookup,
   })
@@ -199,14 +201,16 @@ test('F46-AC30: Given a public host with records in only one family, When the Wo
   )
   vi.stubGlobal('fetch', send)
   try {
-    expect(
-      await discoverExternalPlayer(page, publicOrigin, contentOrigin),
-    ).toEqual({ sourceUrl: page, playerUrl: player })
+    expect(await discoverExternalPlayer(page, own)).toEqual({
+      sourceUrl: page,
+      playerUrl: player,
+    })
     expect(send).toHaveBeenCalledTimes(2)
     vi.mocked(resolve4).mockRejectedValue(new Error('Network unavailable'))
-    expect(
-      await discoverExternalPlayer(page, publicOrigin, contentOrigin),
-    ).toEqual({ sourceUrl: page, playerUrl: null })
+    expect(await discoverExternalPlayer(page, own)).toEqual({
+      sourceUrl: page,
+      playerUrl: null,
+    })
     expect(send).toHaveBeenCalledTimes(2)
   } finally {
     vi.unstubAllGlobals()
@@ -225,12 +229,10 @@ test.each([
         ? redirect(location)
         : html('<title>No player</title>'),
     )
-    const result = await discoverExternalPlayer(
-      page + '#/7',
-      publicOrigin,
-      contentOrigin,
-      { fetch: send, addresses },
-    )
+    const result = await discoverExternalPlayer(page + '#/7', own, {
+      fetch: send,
+      addresses,
+    })
     expect(send.mock.calls.map(([request]) => request.url)).toEqual([
       page,
       'https://published.example/talk/',
@@ -272,12 +274,10 @@ test('F46-AC30: Given a restricted destination, When resolving a redirect, Then 
   ).toEqual(refused)
   expect(send).toHaveBeenCalledTimes(1)
   expect(
-    await discoverExternalPlayer(
-      'https://localhost/private',
-      publicOrigin,
-      contentOrigin,
-      { addresses, fetch: send },
-    ),
+    await discoverExternalPlayer('https://localhost/private', own, {
+      addresses,
+      fetch: send,
+    }),
   ).toEqual(refused)
   expect(send).toHaveBeenCalledTimes(1)
   const open = { sourceUrl: page, playerUrl: null }
@@ -464,7 +464,7 @@ test('F46-AC43: discovery reads the redirected document and returns its cover wi
       : html('<meta property="og:image" content="cover.png">'),
   )
   expect(
-    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+    await discoverExternalCover(page, own, {
       fetch,
       addresses,
     }),
@@ -481,13 +481,13 @@ test('F46-AC43: a cover with a non-public destination or a non-HTML document yie
   const lookup = async (host: string) =>
     host === 'images.example' ? ['127.0.0.1'] : addresses()
   expect(
-    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+    await discoverExternalCover(page, own, {
       fetch,
       addresses: lookup,
     }),
   ).toBeNull()
   expect(
-    await discoverExternalCover(page, publicOrigin, contentOrigin, {
+    await discoverExternalCover(page, own, {
       fetch: async () => new Response('text'),
       addresses,
     }),
@@ -504,7 +504,7 @@ test('F47-AC8: Given a public HTTP slide redirecting to HTTPS, When the final re
     await discoverFrameRefusal(
       'http://talks.example/deck/',
       publicOrigin,
-      contentOrigin,
+      own,
       { fetch, addresses },
     ),
   ).toBe('x-frame-options')
@@ -523,7 +523,7 @@ test.each([
     const fetch = vi.fn()
     const addresses = vi.fn()
     expect(
-      await discoverFrameRefusal(source, publicOrigin, contentOrigin, {
+      await discoverFrameRefusal(source, publicOrigin, own, {
         fetch,
         addresses,
       }),
@@ -539,7 +539,7 @@ test.each([404, 503])(
     const fetch = async () =>
       new Response(null, { status, headers: { 'X-Frame-Options': 'DENY' } })
     expect(
-      await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+      await discoverFrameRefusal(page, publicOrigin, own, {
         fetch,
         addresses,
       }),
@@ -550,7 +550,7 @@ test.each([404, 503])(
 test('F47-AC8: Given a document redirects repeatedly, When the frame check reaches its redirect limit, Then registration continues without a framing warning', async () => {
   const fetch = vi.fn(async () => Response.redirect(page, 302))
   expect(
-    await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+    await discoverFrameRefusal(page, publicOrigin, own, {
       fetch,
       addresses,
     }),
@@ -566,7 +566,7 @@ test('F47-AC8: Given a source streams a document of unknown size, When the respo
       headers: { 'Content-Security-Policy': "frame-ancestors 'none'" },
     })
   expect(
-    await discoverFrameRefusal(page, publicOrigin, contentOrigin, {
+    await discoverFrameRefusal(page, publicOrigin, own, {
       fetch,
       addresses,
     }),
@@ -588,12 +588,10 @@ test.each([
         : html(`<meta property="og:image" content="${image}">`),
     )
     expect(
-      await discoverExternalCover(
-        'http://talks.example/talk',
-        publicOrigin,
-        contentOrigin,
-        { fetch, addresses },
-      ),
+      await discoverExternalCover('http://talks.example/talk', own, {
+        fetch,
+        addresses,
+      }),
     ).toBe(expected)
     expect(fetch).toHaveBeenCalledTimes(2)
   },
@@ -608,7 +606,7 @@ test('F47-AC39: one read of an external page gives its cover, title and descript
   const lookup = async (host: string) =>
     host === 'images.example' ? ['127.0.0.1'] : addresses()
   expect(
-    await discoverExternalPage(page, publicOrigin, contentOrigin, {
+    await discoverExternalPage(page, own, {
       fetch,
       addresses: lookup,
     }),
@@ -626,7 +624,7 @@ test('F47-AC58: a read of an external page gives every description of its head i
     html(`<head><meta property="og:description" content="${long}">
       <meta name="twitter:description" content="Short"></head>
       <body><meta name="description" content="slide-body"></body>`)
-  const read = await discoverExternalPage(page, publicOrigin, contentOrigin, {
+  const read = await discoverExternalPage(page, own, {
     fetch,
     addresses,
   })
@@ -639,9 +637,36 @@ test('F47-AC41: an external page that cannot be read gives nothing, so the slide
     new Response('%PDF', { headers: { 'Content-Type': 'application/pdf' } })
   for (const fetch of [missing, pdf])
     expect(
-      await discoverExternalPage(page, publicOrigin, contentOrigin, {
+      await discoverExternalPage(page, own, {
         fetch,
         addresses,
       }),
     ).toBeNull()
+})
+
+test('F47-AC60: Given an external page that redirects or points its cover or player at the operator host, When it is read, Then no request reaches that host', async () => {
+  const admin = operatorOrigin + '/queue'
+  const send = vi.fn(async (request: Request) =>
+    request.url === page
+      ? html(`<head><meta property="og:image" content="${admin}">
+          <link rel="alternate" type="application/json+oembed" href="${admin}"></head>`)
+      : html('unexpected'),
+  )
+  expect(
+    await discoverExternalPage(page, own, { fetch: send, addresses }),
+  ).toMatchObject({ image: null })
+  expect(
+    await discoverExternalPlayer(page, own, { fetch: send, addresses }),
+  ).toEqual({ sourceUrl: page, playerUrl: null })
+  const redirecting = vi.fn(async (_request: Request) =>
+    Response.redirect(admin, 302),
+  )
+  expect(
+    await discoverExternalPage(page, own, { fetch: redirecting, addresses }),
+  ).toBeNull()
+  const requested = [...send.mock.calls, ...redirecting.mock.calls].map(
+    ([request]) => new URL(request.url).hostname,
+  )
+  expect(requested).not.toContain(new URL(operatorOrigin).hostname)
+  expect(redirecting).toHaveBeenCalledTimes(1)
 })

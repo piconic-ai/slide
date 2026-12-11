@@ -3,12 +3,8 @@ import { publicEmbedUrl } from './external-oembed'
 export const EXTERNAL_VIEWER_PATH = '/embed/external-talk/'
 
 /** Known providers keep their existing player rules. Direct file downloads stay links. */
-export function externalHtmlSource(
-  raw: string,
-  publicOrigin: string,
-  contentOrigin: string,
-) {
-  const source = publicEmbedUrl(raw, publicOrigin, contentOrigin)
+export function externalHtmlSource(raw: string, own: readonly string[]) {
+  const source = publicEmbedUrl(raw, own)
   if (!source) return null
   if (/^(?:www\.)?(?:speakerdeck\.com|docswell\.com)$/iu.test(source.hostname))
     return null

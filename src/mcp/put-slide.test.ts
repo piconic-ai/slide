@@ -50,8 +50,12 @@ vi.mock('../communities/external-oembed-client', async (original) => {
     await original<typeof import('../communities/external-oembed-client')>()
   return {
     ...client,
-    discoverFrameRefusal: (source: string, parent: string, content: string) =>
-      client.discoverFrameRefusal(source, parent, content, {
+    discoverFrameRefusal: (
+      source: string,
+      parent: string,
+      own: readonly string[],
+    ) =>
+      client.discoverFrameRefusal(source, parent, own, {
         addresses: async () => ['1.1.1.1'],
         fetch: sourceFetch,
       }),

@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import { discoverExternalPage } from '../communities/external-oembed-client'
 import { takeOverSource } from '../external-slides/registration-api'
 import { codeInDescriptions, nextCheckAt } from './authorship-check'
@@ -46,11 +47,7 @@ export async function checkAuthorship(
       kind: 'wait',
       availableAt: nextCheckAt(await readLastCheckedAt(env.DB, claimant), now),
     }
-  const page = await discoverExternalPage(
-    target.source,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
+  const page = await discoverExternalPage(target.source, serviceOrigins(env))
   if (!page || !codeInDescriptions(page.descriptions, target.code))
     return { kind: 'missing' }
   // Deleting the earlier registration and drafting the claimant's happen

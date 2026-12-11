@@ -250,8 +250,7 @@ test('F46-AC30 F46-AC31: Given a reveal.js deck with an HTTP Link player, When s
   )
   const view = await discoverExternalPlayer(
     url,
-    service,
-    'https://content.example',
+    [service, 'https://content.example'],
     {
       addresses: async () => ['1.1.1.1'],
       fetch: async (request) =>

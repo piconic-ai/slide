@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import {
   discoverExternalPage,
   discoverFrameRefusal,
@@ -62,11 +63,10 @@ async function completeDraft(
   read?: { page: ExternalPage | null },
 ) {
   // Both reads of the page run together, so registering waits for the slower one only.
+  const own = serviceOrigins(env)
   const [frameRefusal, page] = await Promise.all([
-    discoverFrameRefusal(url, env.PUBLIC_ORIGIN, env.CONTENT_ORIGIN),
-    read
-      ? read.page
-      : discoverExternalPage(url, env.PUBLIC_ORIGIN, env.CONTENT_ORIGIN),
+    discoverFrameRefusal(url, env.PUBLIC_ORIGIN, own),
+    read ? read.page : discoverExternalPage(url, own),
   ])
   if (frameRefusal) await recordFrameRefusal(env.DB, created.id, frameRefusal)
   // Without a readable page the address stays the title (F47-AC41).

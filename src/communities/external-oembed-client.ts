@@ -166,15 +166,14 @@ async function advertisedPlayer(
 }
 
 function publicResources(
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   network: DiscoveryNetwork,
   signal: AbortSignal,
   allowHttp = false,
 ) {
   async function destination(raw: string) {
     signal.throwIfAborted()
-    const url = publicEmbedUrl(raw, publicOrigin, contentOrigin, allowHttp)
+    const url = publicEmbedUrl(raw, own, allowHttp)
     if (!url) throw new RefusedDestination()
     const addresses = await network.addresses(url.hostname)
     signal.throwIfAborted()
@@ -216,12 +215,12 @@ function publicResources(
 export async function discoverFrameRefusal(
   source: string,
   parent: string,
-  content: string,
+  own: readonly string[],
   network: DiscoveryNetwork = internet,
 ) {
   if (speakerDeckSourceUrl(source) || docswellPlayerUrl(source)) return null
   const signal = AbortSignal.timeout(TIMEOUT_MS)
-  const resources = publicResources(parent, content, network, signal, true)
+  const resources = publicResources(own, network, signal, true)
   async function inspect() {
     const { url, response } = await resources.get(
       source,
@@ -260,14 +259,12 @@ export type ExternalPage = {
  */
 export async function discoverExternalPage(
   slideUrl: string,
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   network: DiscoveryNetwork = internet,
 ): Promise<ExternalPage | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const { get, destination } = publicResources(
-    publicOrigin,
-    contentOrigin,
+    own,
     network,
     signal,
     URL.parse(slideUrl)?.protocol === 'http:',
@@ -314,33 +311,21 @@ export async function discoverExternalPage(
 
 export async function discoverExternalCover(
   slideUrl: string,
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   network: DiscoveryNetwork = internet,
 ): Promise<string | null> {
-  const page = await discoverExternalPage(
-    slideUrl,
-    publicOrigin,
-    contentOrigin,
-    network,
-  )
+  const page = await discoverExternalPage(slideUrl, own, network)
   return page?.image ?? null
 }
 
 async function discover(
   slideUrl: string,
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   network: DiscoveryNetwork,
   signal: AbortSignal,
   progress: DiscoveryProgress,
 ) {
-  const { destination, get } = publicResources(
-    publicOrigin,
-    contentOrigin,
-    network,
-    signal,
-  )
+  const { destination, get } = publicResources(own, network, signal)
   const page = await get(slideUrl, 'text/html, application/xhtml+xml')
   const type = page.response.headers
     .get('Content-Type')
@@ -367,8 +352,7 @@ type PlayerDiscovery =
 
 export async function discoverExternalPlayer(
   slideUrl: string,
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   network: DiscoveryNetwork = internet,
 ): Promise<PlayerDiscovery> {
   const progress: DiscoveryProgress = { headerPlayer: null }
@@ -383,14 +367,7 @@ export async function discoverExternalPlayer(
   let playerUrl: string | null = null
   try {
     playerUrl = await Promise.race([
-      discover(
-        slideUrl,
-        publicOrigin,
-        contentOrigin,
-        network,
-        controller.signal,
-        progress,
-      ),
+      discover(slideUrl, own, network, controller.signal, progress),
       timeout,
     ])
   } catch (error) {

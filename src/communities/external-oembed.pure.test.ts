@@ -66,7 +66,7 @@ test('F46-AC30: Given oEmbed JSON, When reading rich or video output, Then only 
 
 test('F46-AC30: Given a candidate, When choosing a frame or fetch destination, Then it must be an external HTTPS hostname on the standard port', () => {
   const accept = (raw: string) =>
-    publicEmbedUrl(raw, 'https://slide.example', 'https://content.example')
+    publicEmbedUrl(raw, ['https://slide.example', 'https://content.example'])
   expect(accept(page)?.href).toBe(page)
   for (const raw of [
     'http://talks.example/',
@@ -85,6 +85,33 @@ test('F46-AC30: Given a candidate, When choosing a frame or fetch destination, T
     expect(publicAddress(ip)).toBe(false)
   expect(publicAddress('1.1.1.1')).toBe(true)
   expect(publicAddress('2606:4700:4700::1111')).toBe(true)
+})
+
+test('F47-AC60: Given the operator host among the service origins, When a URL on it, a subdomain or a trailing-dot spelling is a candidate, Then it is refused', () => {
+  const own = [
+    'https://slide.example',
+    'https://content.example',
+    'https://admin.operator.example',
+  ]
+  expect(publicEmbedUrl(page, own)?.href).toBe(page)
+  for (const raw of [
+    'https://admin.operator.example/',
+    'https://ADMIN.operator.example./queue',
+    'https://x.admin.operator.example/',
+    'http://admin.operator.example/',
+  ])
+    expect(publicEmbedUrl(raw, own, true)).toBeNull()
+  // A sibling of the operator host is someone else's.
+  expect(publicEmbedUrl('https://operator.example/', own)?.href).toBe(
+    'https://operator.example/',
+  )
+})
+
+test('F47-AC60: Given no service origin or one that cannot be read, When a candidate is checked, Then nothing is accepted', () => {
+  expect(publicEmbedUrl(page, [])).toBeNull()
+  expect(
+    publicEmbedUrl(page, ['https://slide.example', 'not a url']),
+  ).toBeNull()
 })
 
 test('F46-AC30: Given an XML oEmbed response, When the provider encodes HTML as text or CDATA, Then only a rich/video iframe source is used', () => {
