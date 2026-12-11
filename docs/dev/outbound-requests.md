@@ -1,0 +1,54 @@
+# 外への通信
+
+Worker が、他人の選んだ宛先へ通信すると、Worker からしか届かない場所に向けられることがある(SSRF)。はてなブログでは、外部の URL を取りに行く機能の守りに抜け道があり、そこから社内の、認証のないページに届き、URL に入っていたセッションが漏れた([はてなの報告](https://hatena-announce.hatenastaff.com/entry/2026/12/11/163000)、2026-12-11)。この文書は、slide がどこへ通信するか、外部の URL を取りに行く口をどう守るか、その守りが何を前提にしているかを書く。
+
+## 通信してよいファイル
+
+自分で通信を始めてよいファイルは、`scripts/outbound.test.mjs` の `RECORDED` に載せたものだけである。一覧が正本で、ファイルごとに、どこで動くか(Worker かブラウザか)と、行き先を書く。一覧に無いファイルが通信を始めると、CI の `pnpm test:coverage` が落ちる(D-02)。
+
+- 一覧に足すことは、判断である。行き先が固定か、外部の URL を取りに行く口(下)を通るかを書く。利用者が選んだ宛先へ、口を通さずに通信するファイルは足さない。
+- `scripts/outbound.mjs` が、TypeScript の parser で次のものを探す。グローバルの `fetch` の呼び出しと、値としての受け渡し(`send = fetch`、`{ fetch }`)、`globalThis.fetch`・`self.fetch`・`window.fetch`、`createRemoteJWKSet`(jose が鍵を取りに行く)、`cloudflare:sockets`。binding や entrypoint の `fetch`(`env.ASSETS.fetch`、`async fetch(request)`)は Worker の中で閉じるので、数えない。
+- 対象は `src/`、`watcher/src/` と、`components/` の `'use client'` のないファイルである。`'use client'` の部品は、読者のブラウザで同じ origin に通信するだけなので、見ない。
+
+網の目は粗い。次のことは、レビューで確かめる。
+
+- 見つけられないもの: 別名を通した呼び出し(`const scope = self as Scope; scope.fetch(...)`)、動的な読み込み、jose 以外のライブラリの中で起きる通信。
+- 一覧に載るのはファイルで、行き先ではない。載っているファイルに、新しい行き先を足しても落ちない。
+
+## 外部の URL を取りに行く口
+
+作者やコミュニティが登録した URL を読むのは、`src/communities/external-oembed-client.ts` だけである(外部のスライドの登録、表紙、題名と説明、プレーヤーの検出、枠に入れてよいかの確認、所有の確認)。どの読み取りも、宛先を 1 つずつ次の順で確かめる。
+
+1. `publicEmbedUrl`(`src/communities/external-oembed.ts`): `https` だけを受け付ける(登録した URL が `http` のときだけ `http`)。ユーザー情報、ポートの指定、IP アドレスの直書き、`.local`・`.internal` などの私的な名前を断る。サービス自身のホスト(`serviceOrigins`。公開サイト、作者のファイルの配信元、運営者用ホスト)と、そのサブドメインを断る(F47-AC60)。
+2. `publicAddress`: 名前を DNS で引き、得たアドレスが**すべて**インターネットで使われる unicast(IPv6 は `2000::/3`)でなければ断る。
+3. リダイレクトは自動で追わない(`redirect: 'manual'`)。`Location` の宛先を、1 からやり直して確かめる。3 回までに限る。
+4. 時間は 4 秒、本文は HTML が 128 KiB、oEmbed が 64 KiB までに限る。
+5. 応答をそのまま返さない。使うのは、表紙の画像の URL、題名、説明、プレーヤーの URL、枠を断る見出しだけで、画像の URL とプレーヤーの URL も、1 と 2 で確かめ直す。
+
+### 守りの前提と、残る隙
+
+- **通信路は、Workers のグローバルの `fetch` である。** 本番では、これはインターネットにしか出ない。Workers VPC や Tunnel のような内部への経路は、binding(`env.X.fetch()`)としてしか使えないので、この口からは届かない。内部への binding を足すときも、この口に渡さない。通信路を変えるときは、この前提から見直す。
+- **DNS の検査と、接続は別々に名前を引く。** 2 で確かめたアドレスと、`fetch` が実際につなぐアドレスが同じである保証はない(DNS rebinding)。本番には、届いて困る内部の宛先がないので、受け入れている。
+- **ローカルの起動では、通信が開発機から出る。** 開発機の LAN やループバックには届きうるので、ローカルで知らない人の URL を登録しない。読者がビューアーを開いたときのプレーヤーの検出は、本番でしか外部の HTML に問い合わせない(`process.env.NODE_ENV`)。
+
+## 内部から来たことを信用しない
+
+はてなの件で漏れたのは、「内部からなら認証なしで見られる」ページだった。slide では、どの経路も、通信の出どころで人を信用しない。
+
+- 運営者用ホストは、Cloudflare Access の手前の守りに加えて、アプリ自身が Access の JWT を検証する(`src/operator/access.ts`)。
+- `https://cover-shots.internal` などの `.internal` のアドレスは、Workers の cache の鍵に使う名前で、通信先ではない。
+- 外部の URL を取りに行く口は、サービス自身のホストを断る(上の 1)。
+
+## URL に載る秘密
+
+URL は、ブラウザの履歴、途中の機器のログ、Cloudflare のログに残りうる。ログインのコードは本文で送り、session は Cookie に置くので、URL に載らない。URL に載る値と、その扱いは次のとおりである。
+
+| 値 | 有効な間 | 文書 |
+| --- | --- | --- |
+| AI エージェントがファイルを取り出す URL(`/mcp/files/<値>`) | 1 時間、1 ファイル、接続の取り消しですぐ切れる | [AI エージェントからの書き出しの実装設計](f35-agent-export.md#ログに残さないものf35-ac41) |
+| メンテナンス中の運営の入口の値(`?t=`) | 60 秒 | [メンテナンスの実装設計](maintenance.md) |
+| Discord の webhook の URL(行き先。traces に残りうる) | 取り消すまで | [AI エージェントからの書き出しの実装設計](f35-agent-export.md#残るリスクコードでは直せないもの) |
+
+Workers Logs の呼び出しの記録と traces を止めるか(`wrangler.jsonc` の `observability`)は、依頼者が決めることとして残っている。
+
+URL に新しい秘密を載せるときは、上の表に足し、有効な間を短くし、使ったあとすぐ別のアドレスへ送る。
