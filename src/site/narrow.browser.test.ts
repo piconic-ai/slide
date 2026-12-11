@@ -1,4 +1,3 @@
-import { pageReady, stylesApplied } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
@@ -20,7 +19,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { stylesApplied } from '../test-page-ready'
+import { pageReady, stylesApplied } from '../test-page-ready'
 
 // The top page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
