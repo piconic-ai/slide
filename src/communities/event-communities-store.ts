@@ -106,6 +106,39 @@ export async function findHostCommunity(
   )
 }
 
+/** Match each host to the community whose matching link was added first. */
+export async function listHostCommunities(
+  database: D1Database,
+  hosts: readonly string[],
+): Promise<ReadonlyMap<string, EventCommunityView>> {
+  if (hosts.length === 0) return new Map()
+  const matches = await drizzle(database)
+    .select({
+      host: communityLinks.host,
+      communityId: communityLinks.community_id,
+    })
+    .from(communityLinks)
+    .where(
+      inArray(
+        communityLinks.host,
+        [...new Set(hosts)].slice(0, MAX_EVENTS_ASKED),
+      ),
+    )
+    .orderBy(communityLinks.id)
+    .all()
+  const first = new Map<string, number>()
+  for (const { host, communityId } of matches) {
+    if (host !== null && !first.has(host)) first.set(host, communityId)
+  }
+  const views = await readViews(database, [...new Set(first.values())])
+  const result = new Map<string, EventCommunityView>()
+  for (const [host, id] of first) {
+    const community = views.get(id)
+    if (community) result.set(host, community)
+  }
+  return result
+}
+
 /** The communities of the numbers as they are shown, those that stand. */
 export async function readViews(
   database: D1Database,
