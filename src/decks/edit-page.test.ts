@@ -1,4 +1,4 @@
-import { withoutBfMarks } from '../site/test-bf-marks'
+import { withoutBfMarks, withoutClientData } from '../site/test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -121,8 +121,8 @@ test.each([
       new RegExp(
         `<span class="version-row-kind">[^<]*</span>\\s*<span class="status-chip status-${kind}"\\s*>\\s*${text}\\s*</span\\s*>`,
       )
-    expect(withoutBfMarks(firstRowOf(await page()))).toMatch(tag(ja))
-    expect(withoutBfMarks(firstRowOf(await page('en')))).toMatch(tag(en))
+    expect(withoutClientData(firstRowOf(await page()))).toMatch(tag(ja))
+    expect(withoutClientData(firstRowOf(await page('en')))).toMatch(tag(en))
   },
 )
 

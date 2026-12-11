@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { StatusChip } from '@/components/StatusChip'
 import { EmptyState } from '@/components/EmptyState'
 import { EmptyNote } from '@/components/EmptyNote'
-import { withoutBfMarks } from './test-bf-marks'
+import { withoutClientData } from './test-bf-marks'
 
 const text = 'a & <b>"'
 test.each([
@@ -69,6 +69,6 @@ test.each([
     const html = String(node)
     expect(html).not.toContain('display:contents')
     expect(html).not.toContain('style=')
-    expect(withoutBfMarks(html)).toBe(expected)
+    expect(withoutClientData(html)).toBe(expected)
   },
 )
