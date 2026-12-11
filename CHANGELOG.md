@@ -1,5 +1,43 @@
 # Changelog
 
+## [v0.4.24](https://github.com/piconic-ai/slide/compare/v0.4.23...v0.4.24) - 2026-12-11
+
+- flaky: 受け取りの lease のテストの上限を、観測のあとの時刻から求める by @kfly8 in https://github.com/piconic-ai/slide/pull/1134
+- flaky: 手ぶりのテストで、すべての frame が描画されてからタッチを送る by @kfly8 in https://github.com/piconic-ai/slide/pull/1135
+- flaky: 記事の画像のクリックを、スクロールのあとに描画されたフレームを待ってから行う by @kfly8 in https://github.com/piconic-ai/slide/pull/1139
+- flaky: 通知の設定のテストを、コンポーネントの module が動いてから操作する by @kfly8 in https://github.com/piconic-ai/slide/pull/1140
+- flaky: ヘッダーの顔のテストが、確かめるページの request だけを数える by @kfly8 in https://github.com/piconic-ai/slide/pull/1141
+- flaky: F26-AC42 と F28-AC90 が落ちたときだけ、配置を出力する診断 by @kfly8 in https://github.com/piconic-ai/slide/pull/1142
+- flaky: 戻ったあとの deck の差し替えを、重ならないようにする(F24-AC9) by @kfly8 in https://github.com/piconic-ai/slide/pull/1143
+- flaky: new-author の F42-AC33 の時間切れが、次のテストへ連鎖しないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1144
+- flaky: 人のタブと右キーのテストが落ちたときだけ、状態を出力する診断(#1138・#1002) by @kfly8 in https://github.com/piconic-ai/slide/pull/1145
+- BarefootJS を 0.43.0 に更新する by @kfly8 in https://github.com/piconic-ai/slide/pull/1133
+- flaky の issue を、7 日再現しなければ自動で閉じ、再現したら開き直す(#1148) by @kfly8 in https://github.com/piconic-ai/slide/pull/1149
+- #1013: components/ の置き場所と、サーバーコンポーネントの決まり(案) by @kfly8 in https://github.com/piconic-ai/slide/pull/1147
+- #1013: 「そのほかの操作」のメニューを、サーバーコンポーネント(MoreMenu)にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1146
+- テストの補助 withoutBfMarks を足す(#1013 手順 1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1152
+- サーバーコンポーネントを層の検査に入れる(#1013 手順 7) by @kfly8 in https://github.com/piconic-ai/slide/pull/1153
+- 設定の画面の __instanceId 2 か所をやめる(#1013 手順 8) by @kfly8 in https://github.com/piconic-ai/slide/pull/1154
+- 表紙のリンクをサーバーコンポーネント CoverLink にする(#1013 手順 2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1155
+- 設定の「人の一覧」をサーバーコンポーネントにする(#1013 手順 4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1156
+- 外部スライドのカードをサーバーコンポーネントにする(#1013 手順 3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1157
+- コンパクトなスライドのカードをサーバーコンポーネントにする(#1013 手順 5) by @kfly8 in https://github.com/piconic-ai/slide/pull/1158
+- 「外部スライドを足す」リンクをサーバーコンポーネントにする(#1013 手順 6) by @kfly8 in https://github.com/piconic-ai/slide/pull/1160
+- 画面のヘルプへのリンクをサーバーコンポーネントにする(#1013 手順 9) by @kfly8 in https://github.com/piconic-ai/slide/pull/1161
+- 人の顔の画像をサーバーコンポーネントにする(#1013 手順 10) by @kfly8 in https://github.com/piconic-ai/slide/pull/1162
+- フォロー・ミュート・ブロックの確認の画面をサーバーコンポーネントにする(#1013 手順 12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1163
+- 小さな共通 markup 4 つをサーバーコンポーネントにする(#1013 手順 13a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1165
+- スライドの表紙とカードをサーバーコンポーネントにする(#1013 手順 11) by @kfly8 in https://github.com/piconic-ai/slide/pull/1164
+- コミュニティのロゴとカバーの絵をサーバーコンポーネントにする(#1013 手順 13b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1167
+- 運営の画面の小さな部品 4 つをサーバーコンポーネントにする(#1013 手順 13c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1168
+- リンクのアイコンと X の投稿の枠をサーバーコンポーネントにする(#1013 手順 13d) by @kfly8 in https://github.com/piconic-ai/slide/pull/1169
+- サイトのヘッダーをサーバーコンポーネントにする(#1013 手順 14a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1170
+- サイトのフッターをサーバーコンポーネントにする(#1013 手順 14b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1171
+- 通知の帯をサーバーコンポーネント Notice にする(#1013 手順 15a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1173
+- 状態のラベルと空の状態をサーバーコンポーネントにする(#1013 手順 15b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1174
+- Bump pullfrog/pullfrog from 0.1.143 to 0.1.168 by @dependabot[bot] in https://github.com/piconic-ai/slide/pull/1009
+- 読了カードの作者アイコンが画像切れになるのを直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1175
+
 ## [v0.4.23](https://github.com/piconic-ai/slide/compare/v0.4.22...v0.4.23) - 2026-12-09
 
 - F48: 付箋のデータと API(本人だけが読み書きできる) by @kfly8 in https://github.com/piconic-ai/slide/pull/1077
