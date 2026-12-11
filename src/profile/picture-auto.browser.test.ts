@@ -22,6 +22,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { stylesApplied } from '../test-page-ready'
 
 /**
  * The browser engine, chosen with BROWSER (chromium, webkit or firefox). The
@@ -751,6 +752,9 @@ test('F28-AC90: Given an uploaded profile picture and the notice under it, When 
   const { page, context } = await settingsPage()
   try {
     await chooseAndWait(page, file(png(300, 200), 'face.png', 'image/png'))
+    // Saving loads the settings again; its notice can show before the new
+    // document's stylesheet applies (#1109).
+    await stylesApplied(page)
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 900 })
       const { face, pick: choose, remove, row, notice } = await rowBoxes(page)
