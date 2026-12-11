@@ -126,6 +126,7 @@ test('F46-AC41: Given a pending lookup, When the URL changes, Then its late answ
     type('https://slide.example/@alice/deck')
     await vi.advanceTimersByTimeAsync(250)
     expect(fields.hidden).toBe(true)
+    expect([title.disabled, title.required]).toEqual([true, false])
     type('https://speakerdeck.com/alice/deck')
     expect(fields.hidden).toBe(false)
     expect([title.disabled, title.required]).toEqual([false, true])
@@ -148,7 +149,7 @@ test('F46-AC41: Given a late answer was dropped, When the same hosted slide is t
     await vi.advanceTimersByTimeAsync(250)
     type('https://example.org/external')
     late.resolve(Response.json({ title: 'Old', author: 'owner' }))
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
     expect(label()).toBe('')
     expect(fetch).toHaveBeenCalledOnce()
 
