@@ -1,5 +1,7 @@
 'use client'
 
+import { FaceImage } from './FaceImage'
+
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import { endCardCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
@@ -96,7 +98,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           <div className="end-follow" hidden={following()}>
             <span className="author-face" aria-hidden="true">
               {props.handle.slice(0, 1)}
-              {props.avatar && <img data-cover="" src={props.avatar} alt="" />}
+              {props.avatar && <FaceImage src={props.avatar} />}
             </span>
             <a
               href={

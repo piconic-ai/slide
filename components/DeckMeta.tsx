@@ -1,6 +1,8 @@
 'use client'
 
-import { FACE_SHOWN, faceSizes, faceSrcset } from '../src/profile/face-size'
+import { FaceImage } from './FaceImage'
+
+import { FACE_SHOWN } from '../src/profile/face-size'
 import { citedCountText } from '../src/citations/cited-count'
 import type { Lang } from '../src/site/i18n'
 import type { DeckSource } from '../src/site/home-timeline'
@@ -35,15 +37,7 @@ export function DeckMeta(props: DeckMetaProps) {
       <a className="card-author" href={props.authorHref}>
         <span className="card-author-face" aria-hidden="true">
           {props.handle.slice(0, 1).toUpperCase()}
-          <img
-            data-cover
-            src={props.authorAvatarUrl}
-            srcset={faceSrcset(props.authorAvatarUrl)}
-            sizes={faceSizes(FACE_SHOWN.card)}
-            alt=""
-            loading="lazy"
-            referrerpolicy="no-referrer"
-          />
+          <FaceImage src={props.authorAvatarUrl} shown={FACE_SHOWN.card} />
         </span>
         @{props.handle}
       </a>

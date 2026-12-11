@@ -49,8 +49,9 @@ test.each([
     }
     if (path === '/settings') {
       expect(ids.filter((id) => id.startsWith('CopyField_'))).toHaveLength(1)
+      // A client child adds a scope id with a slot suffix.
       expect(
-        ids.filter((id) => id.startsWith('ProfilePictureField_')),
+        ids.filter((id) => /^ProfilePictureField_[a-z0-9-]+$/.test(id)),
       ).toHaveLength(1)
       expect(ids).not.toContain('CopyField_mcp')
       expect(ids).not.toContain('ProfilePictureField_settings')

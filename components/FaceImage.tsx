@@ -1,3 +1,5 @@
+'use client'
+
 import { faceSizes, faceSrcset } from '../src/profile/face-size'
 
 export function FaceImage(props: {
@@ -6,15 +8,13 @@ export function FaceImage(props: {
   shown?: number
 }) {
   const className = props.className || undefined
-  const srcset = props.shown === undefined ? undefined : faceSrcset(props.src)
-  const sizes = props.shown === undefined ? undefined : faceSizes(props.shown)
   return (
     <img
       data-cover=""
       className={className}
       src={props.src}
-      srcset={srcset}
-      sizes={sizes}
+      srcset={props.shown === undefined ? undefined : faceSrcset(props.src)}
+      sizes={props.shown === undefined ? undefined : faceSizes(props.shown)}
       alt=""
       loading="lazy"
       referrerpolicy="no-referrer"

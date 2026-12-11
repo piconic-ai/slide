@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { expect, test } from 'vitest'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
-import { withoutBfMarks } from './test-bf-marks'
+import { withoutClientData } from './test-bf-marks'
 
 const base = {
   name: 'Talk',
@@ -82,6 +82,6 @@ test.each(cases)(
         expect(raw).toContain(`/covers/v1/${page}.jpg`)
     }
     const expected = `<li class="deck-card">${cover}<p class="card-meta"><a class="card-author" href="/@alice"><span class="card-author-face" aria-hidden="true">${initial}<img data-cover="" src="/face" srcset="/face?s=96 96w, /face 256w" sizes="20px" alt="" loading="lazy" referrerpolicy="no-referrer"/></span>@${deck.handle}</a>${action ? '<a href="/remove">Remove</a>' : ''}</p></li>`
-    expect(withoutBfMarks(raw)).toBe(expected)
+    expect(withoutClientData(raw)).toBe(withoutClientData(expected))
   },
 )
