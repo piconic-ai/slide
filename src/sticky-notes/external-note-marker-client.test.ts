@@ -30,12 +30,26 @@ function watch(fetchNotes: typeof fetch) {
   return { store, paint, dispose, saved }
 }
 
+it('Given a marked slide, when a save refresh finds no notes, then the icon clears', async () => {
+  const fetchNotes = vi
+    .fn()
+    .mockResolvedValueOnce(notes('a'))
+    .mockResolvedValueOnce(notes())
+  const { paint, saved, dispose } = watch(fetchNotes)
+  await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true))
+  expect(fetchNotes).toHaveBeenCalledWith('/notes?key=example.org%2Ftalk', {
+    credentials: 'same-origin',
+  })
+  saved()
+  await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(false))
+  dispose()
+})
+
 it.each([
-  ['no notes', () => notes()],
   ['an unsuccessful response', () => new Response(null, { status: 503 })],
   ['a network failure', () => Promise.reject(new Error('offline'))],
 ] as const)(
-  'Given a marked slide, when a save refresh returns %s, then the icon clears',
+  'Given a marked slide, when a save refresh returns %s, then the icon stays filled',
   async (_, response) => {
     const fetchNotes = vi
       .fn()
@@ -43,11 +57,10 @@ it.each([
       .mockImplementationOnce(response)
     const { paint, saved, dispose } = watch(fetchNotes)
     await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true))
-    expect(fetchNotes).toHaveBeenCalledWith('/notes?key=example.org%2Ftalk', {
-      credentials: 'same-origin',
-    })
     saved()
-    await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(false))
+    await vi.waitFor(() => expect(fetchNotes).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(paint).not.toHaveBeenCalledWith(false)
     dispose()
   },
 )

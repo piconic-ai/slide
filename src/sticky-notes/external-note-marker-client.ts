@@ -24,16 +24,16 @@ export function watchExternalNoteMarker({
   }
   async function refresh() {
     const request = ++version
-    let loaded: ViewerNote[] = []
+    let loaded: ViewerNote[] | undefined
     try {
       const response = await fetchNotes(viewerNotesUrl(endpoint, key), {
         credentials: 'same-origin',
       })
       if (response.ok) loaded = readViewerNotes(await response.json(), true)
     } catch {
-      // Unavailable notes leave the icon unfilled.
+      // A failed refresh keeps what was last known; before any load, no note.
     }
-    if (request !== version) return
+    if (request !== version || !loaded) return
     notes = loaded
     publish()
   }
