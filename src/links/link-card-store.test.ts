@@ -82,7 +82,7 @@ test('F45-AC50: Given only an external talk at a group event, When its canonical
   expect(added.kind).toBe('added')
   expect(await readLinkCard(db, eventRest)).toMatchObject({
     community,
-    label: 'connpass https://connpass.com/event/42/',
+    label: 'connpass',
   })
 })
 
@@ -106,12 +106,12 @@ test.each([
   },
 )
 
-test('F45-AC50: Given a community page without a title, When its card is read, Then its label contains the site and URL', async () => {
+test('F45-AC50: Given a community page without a title, When its card is read, Then its label is the site name, not the address', async () => {
   await addCommunity()
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedTalkLink(db, { deckId: 'talk', url: eventUrl })
   expect(await readLinkCard(db, eventRest)).toMatchObject({
     community,
-    label: 'connpass https://connpass.com/event/42/',
+    label: 'connpass',
   })
 })

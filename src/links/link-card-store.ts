@@ -1,6 +1,6 @@
 import type { EventCommunityView } from '../communities/community'
 import { readViews } from '../communities/event-communities-store'
-import { headingOf } from './link-heading'
+import { siteNameOf } from './link-heading'
 import { readLinkPage } from './link-page-resolution-store'
 
 export type LinkCard = Readonly<{
@@ -20,5 +20,12 @@ export async function readLinkCard(
     (first
       ? (await readViews(database, [first.communityId])).get(first.communityId)
       : null)
-  return community ? { community, label: headingOf(page.read.event) } : null
+  if (!community) return null
+  // The page's own heading, but the site name where the page has no title,
+  // never the address (F45-AC50).
+  const { event } = page.read
+  return {
+    community,
+    label: event.name ?? event.firstTitle ?? siteNameOf(event),
+  }
 }

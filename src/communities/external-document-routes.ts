@@ -61,6 +61,9 @@ async function redirectClaimedDocument<E extends { Bindings: Env }>(
   return null
 }
 
+/** How many meetings of one document are read for a community card (F45-AC50). */
+const MAX_MEETING_CARDS = 10
+
 export const externalDocumentRoutes = new Hono<{ Bindings: Env }>()
 // The source owns the viewer query, so the footer changes language on /view.
 externalDocumentRoutes.get('/view', (c) => {
@@ -130,10 +133,16 @@ externalDocumentRoutes.get('/view/*', async (c) => {
     if (!meetings.has(href)) meetings.set(href, label)
   }
   const meetingLinks = await Promise.all(
-    [...meetings].map(async ([href, label]) => {
-      const card = href.startsWith('/link/')
-        ? await readLinkCard(c.env.DB, href.slice('/link/'.length))
-        : null
+    [...meetings].map(async ([href, label], index) => {
+      // Reading a page for its card is the heavy part of this page, so only
+      // the first few meetings are asked; the rest stay plain links. A card
+      // is an extra: a page that cannot be read leaves the plain link.
+      const card =
+        index < MAX_MEETING_CARDS && href.startsWith('/link/')
+          ? await readLinkCard(c.env.DB, href.slice('/link/'.length)).catch(
+              () => null,
+            )
+          : null
       return card
         ? { href, label: card.label, community: card.community }
         : { href, label }

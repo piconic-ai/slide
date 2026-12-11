@@ -125,7 +125,17 @@ test('F45-AC49: Given an author-registered external slide with links inside and 
     url: 'https://notes.example/alone',
     title: 'Other notes',
   })
+  await seedTalkLink(db, {
+    deckId: 'talk',
+    kind: 'article',
+    url: 'https://group.connpass.com/untitled',
+  })
   const section = await relatedLinks('/@owner/slides.example/one')
+  // With no title, the card shows the site name, not the address (F45-AC45).
+  expect(section).toContain('<strong>group.connpass.com</strong>')
+  expect(section.replace(/<[^>]*>/g, '')).not.toContain(
+    'https://group.connpass.com/untitled',
+  )
   expect(section).toContain(
     '<a class="related-link-card" href="/link/group.connpass.com/notes" title="Readers Reading notes">',
   )
@@ -135,5 +145,26 @@ test('F45-AC49: Given an author-registered external slide with links inside and 
   expect(section).not.toContain(article.url)
   expect(section).toMatch(
     /<a class="related-link" href="https:\/\/notes\.example\/alone"[^>]*>Other notes ↗<\/a>/,
+  )
+})
+
+test('F45-AC50: Given a document listed at twelve meetings of a community, When its external viewer opens, Then only the first ten become cards and the rest stay plain links', async () => {
+  for (let index = 1; index <= 12; index++) {
+    const added = await addExternalTalk(db, {
+      communityId: 77,
+      addedBy: OWNER_ID,
+      now: 100 + index,
+      meetingUrl: `https://group.connpass.com/event/${index}/`,
+      url: source,
+      title: 'Talk',
+      presenter: '',
+      playerUrl: null,
+    })
+    expect(added.kind).toBe('added')
+  }
+  const section = await relatedLinks(externalDocumentPath(source))
+  expect(section.match(/class="related-link-card"/g)).toHaveLength(10)
+  expect(section.match(/<a class="related-link" href="\/link\//g)).toHaveLength(
+    2,
   )
 })

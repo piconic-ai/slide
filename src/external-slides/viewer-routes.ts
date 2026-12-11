@@ -9,6 +9,7 @@ import { homePagePolicy } from '../decks/pages'
 import { publicationAction } from '../publication/panel'
 import { authorBand } from '../share/pages'
 import { listDeckEvents } from '../events/store'
+import { linkLabelOf } from '../links/link'
 import {
   listLinksWithCommunities,
   listViewerLinks,
@@ -170,7 +171,12 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       player,
       links: viewerLinks.map((link) => ({
         href: link.href,
-        label: link.title ?? link.href,
+        // A card shows the site name for a link with no title (F45-AC45);
+        // the plain link shows the address.
+        label:
+          link.community && link.pagePath
+            ? linkLabelOf(link)
+            : (link.title ?? link.href),
         pagePath: link.pagePath,
         community: link.community,
       })),
