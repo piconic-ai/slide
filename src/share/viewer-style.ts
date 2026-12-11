@@ -442,118 +442,9 @@ export const viewerStyle = html`<style>
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
-  .viewer-sticky-notes .sticky-paper {
-    border: 1px solid var(--border);
-    border-left: 8px solid var(--note-color);
-    border-radius: 12px;
-    background: var(--card);
-  }
-  .sticky-paper {
-    box-sizing: border-box;
-    max-width: 480px;
-    padding: 16px;
-  }
   .sticky-dialog[open] {
     display: flex;
     flex-direction: column;
-  }
-  .viewer-sticky-notes .sticky-paper:not([hidden]) {
-    display: grid;
-    gap: 12px;
-  }
-  .sticky-paper .sticky-editing {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .sticky-paper > label,
-  .sticky-paper > p {
-    margin: 0;
-  }
-  .sticky-paper textarea {
-    box-sizing: border-box;
-    resize: none;
-    display: block;
-    border-radius: 0;
-  }
-  .sticky-paper textarea:focus {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
-  .sticky-paper fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  .sticky-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
-  .sticky-actions {
-    justify-content: flex-end;
-    gap: 8px;
-  }
-  .sticky-paper .sticky-actions {
-    flex-wrap: nowrap;
-  }
-  .sticky-paper .sticky-actions button {
-    width: auto;
-    white-space: nowrap;
-  }
-  .viewer-sticky-notes {
-    flex: 1 1 100%;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .viewer-sticky-notes summary {
-    list-style: none;
-    max-width: 100%;
-  }
-  .viewer-sticky-notes summary::-webkit-details-marker {
-    display: none;
-  }
-  .viewer-sticky-notes ul {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0;
-    list-style: none;
-  }
-  .viewer-sticky-notes li {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 12px;
-    border-left: 8px solid var(--note-color);
-  }
-  .viewer-sticky-notes li + li {
-    border-top: 1px solid var(--border);
-  }
-  .sticky-content {
-    flex: 1 1 12em;
-    min-width: 0;
-  }
-  .sticky-content time {
-    margin-inline-start: 8px;
-    font-size: 13px;
-    color: var(--muted-foreground);
-  }
-  .sticky-content p {
-    margin: 0;
-    white-space: pre-wrap;
-  }
-  .viewer-sticky-notes li .sticky-actions {
-    align-self: flex-end;
-    margin-inline-start: auto;
-  }
-  .viewer-sticky-notes li :is(.button-secondary, .button-danger) {
-    position: relative;
-    padding-inline: 12px;
-    font-size: 14px;
   }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-actions {
@@ -1004,18 +895,6 @@ export const viewerStyle = html`<style>
   }
   .end-note > * {
     pointer-events: auto;
-  }
-  .sticky-paper textarea {
-    width: 100%;
-    max-width: none;
-    min-height: 0;
-    /* A plain edge, not ruled lines: the field still shows where it ends. */
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    color: inherit;
-    font: 16px/1.6 var(--font-sans);
-    background: none;
   }
   .end-actions,
   .end-follow,

@@ -84,7 +84,7 @@ async function openControl(trigger: Locator, opened: Locator, key?: string) {
     .toBe(true)
 }
 
-test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then it is listed, editable and deleted', async () => {
+test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then the icon is filled and the note can be edited, deleted and restored', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
   page.setDefaultTimeout(10_000)
   try {
@@ -130,18 +130,12 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
       .filter({ hasText: '保存しました' })
       .waitFor({ state: 'attached' })
     await page.getByRole('button', { name: '閉じる', exact: true }).click()
-    const list = page.locator('.viewer-sticky-notes details, details').filter({
-      hasText: 'Ask about the demo',
-    })
-    await list.locator('summary').click()
-    expect(await page.getByText('Ask about the demo').count()).toBeGreaterThan(
-      0,
-    )
+    const marked = page.locator('.sticky-trigger[data-has-note]')
+    await marked.waitFor()
     if (process.env.SHOT)
       await page.screenshot({
         path: process.env.SHOT.replace('.png', '-viewer.png'),
       })
-    expect(await list.getByText('ページなし · 緑').isVisible()).toBe(true)
     expect(
       await page.getByRole('button', { name: /ページを表示/ }).count(),
     ).toBe(0)
@@ -331,59 +325,23 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     // The list has no close button; pressing outside the note ends editing.
     await page.getByRole('heading', { level: 1 }).click()
     await edit.waitFor()
-    const revisedList = page
-      .locator('details')
-      .filter({ hasText: 'Revised demo memo' })
     await page.locator('.note-image').click()
     await page.waitForURL('**/view/slides.example.org/talk')
-    // The dialog and the external list share the pending deletion.
-    await revisedList.locator('summary').waitFor()
-    await openControl(
-      page.locator('.sticky-trigger'),
-      page.locator('dialog[open]'),
-    )
-    await page.locator('dialog[open] textarea:not([disabled])').waitFor()
-    await page.locator('dialog[open] .note-actions-trigger').click()
-    await page.getByRole('menuitem', { name: '付箋を削除' }).click()
-    await revisedList.locator('summary').waitFor({ state: 'hidden' })
-    await page.getByRole('button', { name: '元に戻す' }).click()
-    // Delete the restored note from the slide's own list.
-    await revisedList.locator('summary').waitFor()
-    await revisedList.locator('summary').click()
-    // F48-AC61: the edit form on the slide's own list shows the count, too.
-    await page.getByRole('button', { name: /直す/ }).first().click()
-    const form = page.locator('.viewer-sticky-notes form')
-    const count = form.locator('.note-count')
-    await form.locator('textarea').fill('あ'.repeat(270))
-    await expect.poll(() => count.count()).toBe(0)
-    await form.locator('textarea').fill('あ'.repeat(271))
-    await expect.poll(() => count.textContent()).toBe('271/300')
-    // The count's text stays at the right end, under the memo's right edge
-    // (its box spans the row either way, so the text itself is measured).
-    const memoBox = (await form.locator('textarea').boundingBox())!
-    const textRight = await count.evaluate((el) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      return range.getBoundingClientRect().right
-    })
-    expect(Math.abs(textRight - (memoBox.x + memoBox.width))).toBeLessThan(2)
-    await form.locator('textarea').fill('あ'.repeat(300))
-    await expect.poll(() => count.textContent()).toBe('300/300')
-    await expect
-      .poll(() => count.getAttribute('class'))
-      .toContain('note-count-full')
-    await page.getByRole('button', { name: /削除/ }).first().click()
-    await page.waitForFunction(
-      () => !document.body.innerText.includes('Revised demo memo'),
-    )
     const dialog = page.locator('dialog[open]')
-    await openControl(page.locator('.sticky-trigger'), dialog)
-    await dialog.locator('textarea:not([disabled])').fill('Commit this note')
-    await dialog.getByText('保存しました').waitFor()
+    const memoField = dialog.locator('textarea:not([disabled])')
+    await marked.waitFor()
+    await openControl(marked, dialog)
+    await memoField.waitFor()
+    expect(await memoField.inputValue()).toBe('Revised demo memo')
     await dialog.locator('.note-actions-trigger').click()
-    await page
-      .locator('.viewer-sticky-notes li', { hasText: 'Commit this note' })
-      .waitFor({ state: 'attached' })
+    await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
+    await marked.waitFor({ state: 'detached' })
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await marked.waitFor()
+    await openControl(marked, dialog)
+    await memoField.waitFor()
+    expect(await memoField.inputValue()).toBe('Revised demo memo')
+    await dialog.locator('.note-actions-trigger').click()
     const refreshed = page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
@@ -392,12 +350,12 @@ test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external 
     )
     await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
     await page.getByRole('button', { name: '元に戻す' }).waitFor()
-    await page.locator('.viewer-sticky-notes li').waitFor({ state: 'detached' })
+    await marked.waitFor({ state: 'detached' })
     await page
       .getByRole('button', { name: '元に戻す' })
       .waitFor({ state: 'hidden' })
     expect(await (await refreshed).json()).toMatchObject({ notes: [] })
-    expect(await page.locator('.viewer-sticky-notes li').count()).toBe(0)
+    expect(await marked.count()).toBe(0)
   } finally {
     await page.close()
   }
