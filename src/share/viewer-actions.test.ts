@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { postPrefixes, postUrl } from './share-links'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import type { Lang } from '../site/i18n'
 import { viewerActions, type ViewerActionsView } from './viewer-actions'
 
@@ -188,5 +189,20 @@ test.each(['none', 'can-follow', 'following', 'muted'] as const)(
       actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
     ).toHaveLength(1)
     expect(actions.match(/<summary\b/g)).toHaveLength(2)
+  },
+)
+
+test.each([
+  ['ja', '全画面'],
+  ['en', 'Full screen'],
+] as const)(
+  'F49-AC8 F49-AC10: Given the %s viewer, When actions render, Then the full screen button has a localized name and no text',
+  (lang, label) => {
+    const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    const button = tagWith(html, 'data-viewer-fullscreen="deck"')
+    expect(valueOf(button, 'aria-label')).toBe(label)
+    expect(html.slice(html.indexOf(button) + button.length)).toMatch(
+      /^\s*<\/button\s*>/,
+    )
   },
 )

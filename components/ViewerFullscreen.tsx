@@ -16,7 +16,8 @@ export function ViewerFullscreen(props: { label: string }) {
   return (
     <button
       type="button"
-      className="button-secondary"
+      className="button-secondary viewer-fullscreen-trigger"
+      aria-label={props.label}
       data-viewer-fullscreen="deck"
       hidden={!ready()}
       ref={(element: HTMLButtonElement) => {
@@ -25,8 +26,6 @@ export function ViewerFullscreen(props: { label: string }) {
       onClick={() => {
         void controls?.open()
       }}
-    >
-      {props.label}
-    </button>
+    />
   )
 }

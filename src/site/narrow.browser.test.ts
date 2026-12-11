@@ -1,3 +1,4 @@
+import { pageReady, stylesApplied } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
@@ -321,6 +322,25 @@ test('F29-AC31: Given a slide with an event link on a 375px screen, When its pag
 }, 20000)
 
 test.each([1280, 375])(
+  'F49-AC8 F49-AC13: Given a %ipx viewer, When actions appear, Then the full screen button has no text and measures at least 44px on each side',
+  async (width) => {
+    const page = await open('/@owner/talk', width, false)
+    try {
+      await pageReady(page)
+      await stylesApplied(page)
+      const button = page.locator('[data-viewer-fullscreen]')
+      await button.waitFor()
+      expect((await button.textContent())?.trim()).toBe('')
+      const box = await button.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    } finally {
+      await page.close()
+    }
+  },
+)
+
+test.each([1280, 375])(
   'F03-AC34: Given the viewer on a %ipx screen, When the reader uses the three actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
   async (width) => {
     const page = await open('/@owner/talk', width, false)
@@ -330,9 +350,12 @@ test.each([1280, 375])(
     expect(
       await actions.locator(':scope > button, :scope > details').count(),
     ).toBe(3)
+    await actions.locator('[data-viewer-fullscreen]').waitFor()
     expect(
-      (await actions.locator(':scope > button').textContent())?.trim(),
-    ).toBe('全画面')
+      await actions
+        .getByRole('button', { name: '全画面', exact: true })
+        .count(),
+    ).toBe(1)
     const expanded = (menu: typeof share) =>
       menu.locator('summary').getAttribute('aria-expanded')
     const onScreen = async (menu: typeof share) => {

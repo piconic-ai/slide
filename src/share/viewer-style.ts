@@ -367,6 +367,7 @@ export const viewerStyle = html`<style>
     margin: 16px 0 0;
     white-space: pre-line;
   }
+  .viewer-fullscreen-trigger,
   .sticky-trigger {
     display: inline-grid;
     place-items: center;
@@ -383,11 +384,17 @@ export const viewerStyle = html`<style>
   .sticky-trigger[hidden] {
     display: none;
   }
+  .viewer-fullscreen-trigger::before,
   .sticky-trigger::before {
     content: '';
     width: 20px;
     height: 20px;
     background: currentColor;
+  }
+  .viewer-fullscreen-trigger::before {
+    mask: url('/fullscreen.svg') center / contain no-repeat;
+  }
+  .sticky-trigger::before {
     mask: url('/sticky-note.svg') center / contain no-repeat;
   }
   .sticky-dialog:has(.note-menu:not([hidden])) {
