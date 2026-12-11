@@ -264,7 +264,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 - 問い合わせは、そのスライドのリンクの読み出しのほかに、イベントの分が 1 回、イベントでないリンクの分が 1 回で、リンクの数によらない(スライドを開くときの問い合わせの数は変わらない。`src/cost/per-use.test.ts`)。イベントでないリンクの分は、`gather_key IN (…)` を、鍵とイベントで `GROUP BY` し、イベントの行(イベントの番号と URL)と、イベントでないリンクの行(本数と作者の数)を、1 回で取る。
 - 保存された鍵のうち、`linkTargetOf(鍵).gatherKey` が鍵と同じでないものは、鍵のページには数えない。`/link/…` の path から、その鍵に戻れないからである。ページへ進むリンクが 404 を指さないようにしている。
 - 「ページあり」と、そのページに自分のスライドが載ることは、一致する。これまでは、同じ URL をほかの人が種類「イベント」にしていると、イベントでないリンクは、スライドの並ばないイベントのページへ案内されていた(#746)。
-- viewer(`readViewerParts`、`src/share/viewer-parts-store.ts`)は、この結果の `path` を `pagePath` に付ける。`viewerLinksFrame` は、その行に、外へのリンクとは別の `<a class="related-link-page">`「このリンクを添えたスライド」(Slides with this link)を添える(F45-AC18)。イベントのリンクにも付く。正規の形が HTML に出るのは、この href だけである(F27-AC89)。
+- viewer(`readViewerParts`、`src/share/viewer-parts-store.ts`)は、この結果の `path` を `pagePath` に付ける。`viewerLinksFrame` は、その行に、外へのリンクとは別の `<a class="related-link-page">`「このリンクを添えたスライド」(Slides with this link)を添える(F45-AC44)。イベントのリンクにも付く。ただし、コミュニティに属するリンクは、この 2 つの代わりに、1 つのカード(`<a class="related-link-card">`。コミュニティのロゴ、名前、リンクの題名)になり、行き先はそのページだけである(F45-AC45〜F45-AC47)。属するコミュニティは、`readViewerParts` が付ける(`ViewerLink.community`。`pagePath` のあるリンクだけ)。イベントのリンクは、すでに読んでいるイベントのコミュニティ、ほかのリンクは、ホスト名の紐づけ(`listHostCommunities`。ページの出るリンクがあるときだけ 2 回の問い合わせ)から決める(`communityOfLink`)。正規の形が HTML に出るのは、この href だけである(F27-AC89)。
 - 1 本の管理の行の下の文(`linkPlacesOf`)は、イベントでないリンクにも「リンクのページに並びます。」を出す。「このスライドが並ぶページ」の枠は、`placedPagesOf`(`src/decks/placed-pages-frame.tsx`)が、関連リンクの順に、`path` ごとに 1 度ずつ並べる。イベントでないリンクの見出しは、そのスライド自身のリンクの題名、無ければホスト名と鍵である。ページの見出し(イベント名、または最初に保存された題名)とは、違うことがある。
 
 ### connpass の番号の先頭の 0
