@@ -66,12 +66,12 @@ describe('the entrance', () => {
     const ja = squash(
       await page(helpEntryPage(pageContext('ja', '/help'), small)),
     )
-    expect(ja).toContain(
+    const form = ja.match(/<formclass="help-search"[^>]*>[\s\S]*?<\/form>/)?.[0]
+    expect(form).toContain(
       squash('<form class="help-search" method="get" action="/help"'),
     )
-    expect(ja).toContain(squash('type="search"'))
-    expect(ja).toContain(squash('name="q"'))
-    expect(ja).toContain(squash('>探す</button>'))
+    expect(form).toMatch(/<input[^>]*type="search"[^>]*name="q"[^>]*>/)
+    expect(form).toMatch(/<button[^>]*type="submit"[^>]*>探す<\/button>/)
     const en = squash(
       await page(helpEntryPage(pageContext('en', '/help'), small)),
     )

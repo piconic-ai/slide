@@ -76,7 +76,9 @@ describe('the help’s pages', () => {
   test('F36-AC6: Given an article, When it is requested, Then its title and its lead are in the page', async () => {
     const page = await (await get('/help/start/sign-in')).text()
     expect(page).toContain('<h1>ログインする</h1>')
-    expect(page).toContain('aria-current="page"')
+    expect(page).toContain(
+      '<nav class="help-crumbs" aria-label="パンくず"><ol><li><a href="/help">ヘルプ</a></li><li><a href="/help/start">はじめる</a></li><li aria-current="page">ログインする</li></ol>',
+    )
     expect(page).toContain('class="help-lead"')
     expect(page).toContain('<a href="/contact">')
   })
@@ -137,9 +139,11 @@ describe('what the help is, to search engines', () => {
 describe('the search', () => {
   test('F36-AC14: Given a word, When it is searched, Then the articles that hold it are listed with the word marked', async () => {
     const page = await (await get('/help?q=zip')).text()
-    expect(page).toContain('zipの記事')
+    expect(page.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/)?.[1]).toContain(
+      'zipの記事',
+    )
     expect(page).toContain('href="/help/slides/accepted-files"')
-    expect(page).toMatch(/<mark>zip<\/mark>/i)
+    expect(page.match(/<mark>(.*?)<\/mark>/s)?.[1]).toBe('zip')
     expect(page).toContain('value="zip"')
   })
 
