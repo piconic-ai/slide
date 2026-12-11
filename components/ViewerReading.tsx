@@ -5,6 +5,7 @@ import {
   readingPageSources,
   readingPageTitle,
 } from '../src/share/reading-geometry'
+import { observeReadingScroll } from '../src/share/reading-scroll-client'
 import { observeReadingPages } from '../src/share/reading-pages-client'
 import { createReadingHistory } from '../src/share/reading-history'
 import { createReadingHistoryPort } from '../src/share/reading-screen-client'
@@ -21,6 +22,7 @@ export function ViewerReading(props: {
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   const [sources, setSources] = createSignal<string[]>([])
+  const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let unsubscribe: (() => void) | undefined
   let trigger: HTMLButtonElement
@@ -35,13 +37,21 @@ export function ViewerReading(props: {
         setScreen(next)
         const open = next.kind === 'vertical'
         if (open) {
-          unsubscribe = observeReadingPages(pages, ({ url, count }) => {
+          let total: number | null = null
+          const stopPages = observeReadingPages(pages, ({ url, count }) => {
+            total = count
             // Show only page one until the handling of decks without a total is decided.
             setSources(readingPageSources(url, count ?? 1))
           })
           pages.scrollTop = 0
+          const stopScroll = observeReadingScroll(pages, () => total, setLabel)
+          unsubscribe = () => {
+            stopScroll()
+            stopPages?.()
+          }
         } else {
           unsubscribe?.()
+          setLabel('')
           setSources([])
         }
         document.documentElement.classList.toggle('reading-open', open)
@@ -112,6 +122,13 @@ export function ViewerReading(props: {
               ></iframe>
             </div>
           ))}
+        </div>
+        <div
+          className="reading-page-number"
+          hidden={label() === ''}
+          aria-hidden="true"
+        >
+          {label()}
         </div>
       </div>
     </div>

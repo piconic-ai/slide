@@ -594,6 +594,24 @@ export const viewerStyle = html`<style>
     overflow: hidden;
     background: var(--background);
   }
+  .reading-page-number {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 2;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--background) 90%, transparent);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .reading-page-number[hidden],
   .reading-screen[hidden] {
     display: none;
   }

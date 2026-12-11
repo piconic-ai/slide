@@ -1015,3 +1015,49 @@ test.each(['suraido', 'revealjs', 'marp'])(
   },
   60000,
 )
+
+test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When the reader scrolls Then the current page stays visible until 1200ms after the last scroll', async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    await page.goto(TEST_ORIGIN + '/@owner/suraido')
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const area = page.locator('.reading-pages')
+    const boxes = area.locator('.reading-page')
+    const label = page.locator('.reading-page-number')
+    await expect.poll(() => boxes.count()).toBe(5)
+    await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
+    const scrollToSecond = () =>
+      boxes.nth(1).evaluate((box) => {
+        const area = box.parentElement!
+        area.scrollTop +=
+          box.getBoundingClientRect().top - area.getBoundingClientRect().top
+      })
+    const expectPage = async (value: string) => {
+      await expect.poll(() => label.innerText()).toBe(value)
+      expect(await label.isVisible()).toBe(true)
+    }
+    await scrollToSecond()
+    await expectPage('2/5')
+    await page.clock.runFor(1199)
+    await expectPage('2/5')
+    await page.clock.runFor(1)
+    expect(await label.getAttribute('hidden')).not.toBeNull()
+
+    await area.evaluate((el) => {
+      el.scrollTop -= 1
+    })
+    await expectPage('2/5')
+    await page.clock.runFor(1000)
+    await area.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await expectPage('1/5')
+    await page.clock.runFor(1199)
+    await expectPage('1/5')
+    await page.clock.runFor(1)
+    expect(await label.getAttribute('hidden')).not.toBeNull()
+  })
+}, 60000)
