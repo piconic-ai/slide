@@ -168,7 +168,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 - テストは、取り出すための経路を、成功、期限切れ、書き換え、接続がない、R2 が失敗する、のすべてで動かし、`console` の全部の呼び出しと、応答の本文を集めて、値が一度も含まれないことを確かめる。
 - Cloudflare の Workers Logs が、呼び出しの記録(invocation logs)に要求の URL を残すかどうかは、公式の文書(2026-11-26 に確認。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/))に書いていない。「要求の URL を含む」と読める。この Worker は `observability.enabled` が真なので、取り出すための URL(値)が、Workers Logs に 7 日ほど残る可能性がある。サービスのコードでは防げない。次の備えをする。
   - 値は 1 時間で使えなくなる。接続の取り消しですぐ使えなくなる。署名は 1 ファイル、1 版に限られ、ほかのファイルに使えない。
-  - 依頼者が決めること(人の確認に挙げる): `wrangler.jsonc` の `observability.logs.invocation_logs` と `observability.traces` をどうするか。M の 5xx アラートの条件に使うログの項目(`src/alerts/response-log.ts` が出す `http_5xx` などの行。パスを持たない)に影響しないかを確かめた上で決める。この PR は、`wrangler.jsonc` の設定を変えない。
+  - `wrangler.jsonc` の `observability.logs.invocation_logs` と `observability.traces` は、止めない(2026-12-11 に決めた。理由と見直す条件は[外へ出る通信](outbound-requests.md#url-に載る秘密))。
 
 ### 残るリスク(コードでは直せないもの)
 
@@ -182,7 +182,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | Workers の traces(上と同じ設定)に残る、Discord の webhook の URL | 通知を送る `fetch`(`src/alerts/discord-client.ts`)の span の URL の属性。`https://discord.com/api/webhooks/<数字>/<トークン>` の、パスにトークンが入っている | 取り出すための URL と同じ。fetch の span の属性に `url.full`、`url.path` が載っていると読めるが、伏せる記載は見つからず、実際の値が残るかは、本番で確かめていない。入る前提で扱う。URL を自分のログとエラーに出さないことと、基盤の traces が URL を記録することは、別の話である |
 | 依頼者の手元の記録(エージェントの会話の記録、シェルの履歴) | 道具の答えに入った URL | エージェント側のもの。道具の説明で、URL を利用者に見せない、ログに書かないよう伝えている |
 
-どれも、値が 1 時間で切れ、1 つのファイルにしか使えず、接続の取り消しですぐ止まる(上)ことで、残った記録からの被害を小さくしている。決めてほしいのは、`invocation_logs` と `traces`(と、zone の Logpush を使っているなら、その `ClientRequestURI`)をどうするか。**Discord の webhook の URL も同じである。** traces と `invocation_logs` の判断は、取り出すための URL と webhook を合わせて行う。webhook のトークンが記録に残ったら、webhook を作り直す([手順](alerts-runbook.md#discord-webhook-の-url-が記録に残ったとき))。
+どれも、値が 1 時間で切れ、1 つのファイルにしか使えず、接続の取り消しですぐ止まる(上)ことで、残った記録からの被害を小さくしている。`invocation_logs` と `traces` は、取り出すための URL と Discord の webhook の URL を合わせて考え、止めないと決めた(2026-12-11、[外へ出る通信](outbound-requests.md#url-に載る秘密))。zone の Logpush を設定するときは、`ClientRequestURI` に値が残ることを含めて見直す。webhook のトークンが記録に残ったら、webhook を作り直す([手順](alerts-runbook.md#discord-webhook-の-url-が記録に残ったとき))。
   - 値をヘッダー(`Authorization`)に移す案は採らない。D-38 と F35-AC39 が URL に値を含むとしていること、URL だけで取れるほうが、エージェントの道具(`curl`、ブラウザの取得)を選ばずに動くため。
 
 ### 守りの確認(F35-AC36〜F35-AC39)
@@ -237,7 +237,6 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 ## 人の確認として残るもの
 
 - 実際の AI エージェント(Claude Code、Claude のアプリなど)が、道具の説明だけで、通しの書き出しを終えられること。道具の説明を読ませ、`get(account)` から順に呼ばせて確かめる(エージェントごとの登録の手順は F23 の未決事項)。
-- 本番の Workers Logs、traces、zone 側のリクエストの記録に、取り出すための URL が残るか。残るなら、`invocation_logs` と `traces` をどうするか(M の 5xx アラートの条件に使うログの項目に影響しないかを確かめた上で。上の「残るリスク」)。
 - 本番の Worker で、数百ファイルの版を `get(slide_files)` で取り出し、取り出すための URL で取れること(subrequest の上限、R2 の応答の遅さ)。
 - 古い接続を持つ利用者が、会話から追加の許可に進めること。
 

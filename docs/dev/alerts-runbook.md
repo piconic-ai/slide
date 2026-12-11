@@ -35,7 +35,7 @@
 
 <a id="discord-webhook-の-url-が記録に残ったとき"></a>
 
-**URL が記録に残るかもしれない。** 通知を送るときの `fetch` の URL には、トークンが入っている。サービスの Worker は `observability.traces.enabled: true` なので、fetch の span の URL の属性(公式の文書の一覧に `url.full`、`url.path` が載っている。2026-11-26 に読んだ)に、トークンが残るかもしれない。残るかは、本番で確かめていない。伏せる設定は、文書に見つからなかった。コードと `wrangler.jsonc` は変えていない。判断は、取り出すための URL と合わせて行う([残るリスク](f35-agent-export.md#残るリスクコードでは直せないもの))。
+**URL が記録に残るかもしれない。** 通知を送るときの `fetch` の URL には、トークンが入っている。サービスの Worker は `observability.traces.enabled: true` なので、fetch の span の URL の属性(公式の文書の一覧に `url.full`、`url.path` が載っている。2026-11-26 に読んだ)に、トークンが残るかもしれない。残るかは、本番で確かめていない。伏せる設定は、文書に見つからなかった。コードと `wrangler.jsonc` は変えていない。traces は止めないと決めた(2026-12-11、[外へ出る通信](outbound-requests.md#url-に載る秘密))。
 
 webhook のトークンが Workers Logs や traces に残ったと分かったら、webhook を作り直す。
 
