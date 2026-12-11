@@ -48,7 +48,7 @@ it('Given the test tree, when fixed sleeps are counted, then only the recorded c
       ),
     )
     .filter((path) =>
-      /\.test\.(?:[jt]sx?|[mc][jt]s)$|\/(?:test-[^/]*|[^/]*-test-support)\.ts$/.test(
+      /\.(?:test|spec)\.(?:[jt]sx?|[mc][jt]s)$|\/(?:test-[^/]*|[^/]*-test-support)\.ts$/.test(
         path,
       ),
     )
@@ -64,7 +64,7 @@ it('Given the test tree, when fixed sleeps are counted, then only the recorded c
     paths
       .map((path) => [
         path,
-        fixedSleeps(readFileSync(join(ROOT, path), 'utf8')),
+        fixedSleeps(readFileSync(join(ROOT, path), 'utf8'), path),
       ])
       .filter(([, count]) => count > 0),
   )

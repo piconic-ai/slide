@@ -53,3 +53,19 @@ it.each([
     expect(fixedSleeps(source)).toBe(count)
   },
 )
+
+const sleep = 'await new Promise((resolve) => setTimeout(resolve, 100))'
+const generic =
+  'const json = async <T>(res: Response): Promise<T> => res.json()'
+const jsx = 'const view = <div>{1}</div>'
+
+it.each([
+  ['src/a.test.ts', `${generic}\n${sleep}`, 1],
+  ['src/a.test.tsx', `${jsx}\n${sleep}`, 1],
+  ['src/a.test.mjs', sleep, 1],
+])(
+  'Given a sleep after syntax only valid in %s, when checked, then it is found',
+  (path, source, count) => {
+    expect(fixedSleeps(source, path)).toBe(count)
+  },
+)

@@ -73,9 +73,21 @@ function timerImports(file) {
   return names
 }
 
-function promiseSleeps(source) {
+// A `.ts` generic arrow such as `async <T>() =>` is JSX in TSX mode, and the
+// rest of the file would then be misparsed, so parse by the file's extension.
+function scriptKind(path) {
+  return /\.[jt]sx$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+}
+
+function promiseSleeps(source, path) {
   if (!source.includes('setTimeout')) return 0
-  const file = ts.createSourceFile('test.tsx', source, ts.ScriptTarget.Latest)
+  const file = ts.createSourceFile(
+    path,
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    scriptKind(path),
+  )
   const imports = timerImports(file)
   let count = 0
   function visit(node) {
@@ -87,15 +99,15 @@ function promiseSleeps(source) {
     )
       count++
     if (ts.isStringLiteralLike(node) && node.text.includes('Promise'))
-      count += promiseSleeps(node.text)
+      count += promiseSleeps(node.text, 'script.js')
     ts.forEachChild(node, visit)
   }
   visit(file)
   return count
 }
 
-/** How many fixed sleeps a test source contains. */
-export function fixedSleeps(source) {
+/** How many fixed sleeps a test source at `path` contains. */
+export function fixedSleeps(source, path = 'test.ts') {
   // Keep quoted source (including route globs and page scripts) intact.
   const tokens =
     /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g
@@ -103,5 +115,5 @@ export function fixedSleeps(source) {
     token.startsWith('/') ? ' ' : token,
   )
   const waits = /\bwaitForTimeout\s*\(/g
-  return [...code.matchAll(waits)].length + promiseSleeps(source)
+  return [...code.matchAll(waits)].length + promiseSleeps(source, path)
 }
