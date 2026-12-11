@@ -8,7 +8,7 @@
 | --- | --- |
 | migration が足すだけで、第三スコープの最後(0058)のデータが残り、番号に隙間がない | `src/db/scope4-migrations.test.ts`、`src/db/migration-numbers.test.ts`、`src/db/destructive-migrations.test.ts` |
 | 新しい経路が、既存の経路やハンドルのページに隠れない。予約語の一覧と経路の一覧が一致する | `src/app/scope4-routes.test.ts`、`src/auth/handle-rules.test.ts` |
-| 外への通信が決まった行き先だけ | `src/app/outbound-fetch.test.ts` |
+| 外への通信が決まった行き先だけ | `scripts/outbound.test.mjs`(当時は `src/app/outbound-fetch.test.ts`) |
 | 足した binding、secret、vars を全部外しても、第三スコープと同じに動く | `src/app/scope4-unset.test.ts`、`src/env-optional.pure.test.ts` |
 | 通知の種類が D-56 の表と一致し、本文に個人の情報が入らない | `src/alerts/notice.pure.test.ts`、`src/alerts/notice-text.pure.test.ts`、`src/alerts/digest-text.pure.test.ts` |
 | メールアドレスが、ページ、書き出し、計測、ログ、通知、運営の画面に出ない。読む場所と出る場所が宣言のとおり(F43) | `src/site/no-email-leak.test.ts`、`scripts/email-exposure.test.mjs`(読む場所、列、GET の経路の宣言) |
@@ -106,7 +106,7 @@
 
 ## 外への通信
 
-サービスの Worker で、グローバルの `fetch` を使うのは、次の 7 か所だけである(`src/app/outbound-fetch.test.ts` が、一覧に無いファイルが増えたら落ちる)。binding や entrypoint の `fetch`(`env.ASSETS.fetch`、`ContentFiles`、`CoverShots`、MCP の handler)は Worker の中で閉じる。第三スコープの表([第三スコープの統合の点検](scope3-integration.md#外への通信))に、第四スコープで足したものを加えた。
+サービスの Worker で、グローバルの `fetch` を使うのは、次の 7 か所だけである(当時は `src/app/outbound-fetch.test.ts`、いまは `scripts/outbound.test.mjs` が、一覧に無いファイルが増えたら落ちる。いまの一覧は [外への通信](outbound-requests.md))。binding や entrypoint の `fetch`(`env.ASSETS.fetch`、`ContentFiles`、`CoverShots`、MCP の handler)は Worker の中で閉じる。第三スコープの表([第三スコープの統合の点検](scope3-integration.md#外への通信))に、第四スコープで足したものを加えた。
 
 | ファイル | 行き先 | 止まる設定(無いとき) | いつから |
 | --- | --- | --- | --- |

@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import { playerForTalk } from './external-player'
 import {
   discoverExternalPlayer,
@@ -13,16 +14,9 @@ export async function documentPlayer(
   if (stored) return stored
   const speakerDeck = speakerDeckDocument(talk.url)
   if (speakerDeck) return resolveSpeakerDeckPlayer(speakerDeck)
-  const source = externalHtmlSource(
-    talk.url,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
+  const own = serviceOrigins(env)
+  const source = externalHtmlSource(talk.url, own)
   if (!source || process.env.NODE_ENV !== 'production') return null
-  const discovered = await discoverExternalPlayer(
-    source,
-    env.PUBLIC_ORIGIN,
-    env.CONTENT_ORIGIN,
-  )
+  const discovered = await discoverExternalPlayer(source, own)
   return discovered.playerUrl ?? discovered.sourceUrl
 }

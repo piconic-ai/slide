@@ -63,11 +63,11 @@ test('F46-AC30 F46-AC31: Given a published external HTML talk, When its player i
       "frame-ancestors 'self'",
     )
     expect(await player.text()).toContain('src="' + frame + '"')
-    expect(resolve).toHaveBeenCalledWith(
-      url,
+    expect(resolve).toHaveBeenCalledWith(url, [
       env.PUBLIC_ORIGIN,
       env.CONTENT_ORIGIN,
-    )
+      env.OPERATOR_ORIGIN,
+    ])
     resolve.mockResolvedValue({ sourceUrl: url, playerUrl: null })
     const simple = await get(path)
     expect(await simple.text()).toContain('src="' + url + '"')

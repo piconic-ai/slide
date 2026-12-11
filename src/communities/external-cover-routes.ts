@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import { saveExternalCover } from './external-cover-store'
 import { Hono } from 'hono'
 import { discoverExternalCover } from './external-oembed-client'
@@ -13,8 +14,8 @@ externalCoverRoutes.get('/covers/external-talk/:id{[1-9][0-9]*}', async (c) => {
   if (!Number.isSafeInteger(id)) return c.notFound()
   const talk = await readPublicExternalTalk(c.env.DB, id)
   if (!talk) return c.notFound()
-  const { PUBLIC_ORIGIN, CONTENT_ORIGIN } = c.env
-  const source = publicEmbedUrl(talk.url, PUBLIC_ORIGIN, CONTENT_ORIGIN)
+  const own = serviceOrigins(c.env)
+  const source = publicEmbedUrl(talk.url, own)
   if (!source) return c.notFound()
 
   const now = Date.now()
@@ -24,10 +25,9 @@ externalCoverRoutes.get('/covers/external-talk/:id{[1-9][0-9]*}', async (c) => {
     talk.coverExpires > now
   const image = fresh
     ? talk.coverImage
-    : await discoverExternalCover(source.href, PUBLIC_ORIGIN, CONTENT_ORIGIN)
+    : await discoverExternalCover(source.href, own)
   if (!fresh && !(await saveExternalCover(c.env.DB, id, talk.url, image, now)))
     return c.notFound()
-  const destination =
-    image && publicEmbedUrl(image, PUBLIC_ORIGIN, CONTENT_ORIGIN)
+  const destination = image && publicEmbedUrl(image, own)
   return destination ? c.redirect(destination.href, 302) : c.notFound()
 })

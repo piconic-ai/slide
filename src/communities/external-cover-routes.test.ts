@@ -74,11 +74,11 @@ test('F46-AC43: a public listing reuses its cached cover URL, and hiding it imme
       .where(eq(externalTalks.id, listing.id))
     discover.mockResolvedValue(image)
     expect((await get(path)).headers.get('Location')).toBe(image)
-    expect(discover).toHaveBeenLastCalledWith(
-      changed,
+    expect(discover).toHaveBeenLastCalledWith(changed, [
       env.PUBLIC_ORIGIN,
       env.CONTENT_ORIGIN,
-    )
+      env.OPERATOR_ORIGIN,
+    ])
     await drizzle(env.DB)
       .update(externalTalks)
       .set({ hidden_at: 2 })

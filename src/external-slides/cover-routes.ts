@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import { html } from 'hono/html'
 import { publicEmbedUrl } from '../communities/external-oembed'
 import { discoverExternalPage } from '../communities/external-oembed-client'
@@ -18,18 +19,14 @@ export async function externalCoverHead(
   env: Env,
   doc: Document,
 ): Promise<{ head: ReturnType<typeof html>; doc: Document }> {
-  const { PUBLIC_ORIGIN, CONTENT_ORIGIN } = env
-  const source = publicEmbedUrl(doc.source, PUBLIC_ORIGIN, CONTENT_ORIGIN, true)
+  const own = serviceOrigins(env)
+  const source = publicEmbedUrl(doc.source, own, true)
   if (!source) return { head: html``, doc }
   const now = Date.now()
   let image = doc.coverImage
   if (doc.coverExpires === null || doc.coverExpires <= now) {
     // One read of the page refreshes the cover and what it says (F47-AC40).
-    const page = await discoverExternalPage(
-      source.href,
-      PUBLIC_ORIGIN,
-      CONTENT_ORIGIN,
-    )
+    const page = await discoverExternalPage(source.href, own)
     image = page?.image ?? null
     await saveSlideCover(
       env.DB,
@@ -52,7 +49,7 @@ export async function externalCoverHead(
     image = saved.document.coverImage
     doc = saved.document
   }
-  const url = image && publicEmbedUrl(image, PUBLIC_ORIGIN, CONTENT_ORIGIN)
+  const url = image && publicEmbedUrl(image, own)
   const head = url
     ? html`<meta property="og:image" content="${url.href}" />
         <meta name="twitter:card" content="summary_large_image" />`

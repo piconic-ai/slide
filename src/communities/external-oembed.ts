@@ -8,10 +8,14 @@ const PRIVATE_SUFFIX =
 const DNS_NAME =
   /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/i
 
+/**
+ * The external URL a page may be fetched from or framed at, or null. `own`
+ * lists the service's own origins (src/site/service-origins.ts): none of
+ * them, nor a subdomain of one, is ever taken for an external source.
+ */
 export function publicEmbedUrl(
   raw: string,
-  publicOrigin: string,
-  contentOrigin: string,
+  own: readonly string[],
   allowHttp = false,
 ): URL | null {
   const http = allowHttp && URL.parse(raw)?.protocol === 'http:'
@@ -24,9 +28,11 @@ export function publicEmbedUrl(
   const url = new URL(parsed.url)
   const host = url.hostname.replace(/\.$/, '')
   if (url.port || !DNS_NAME.test(host) || PRIVATE_SUFFIX.test(host)) return null
-  for (const origin of [publicOrigin, contentOrigin]) {
-    const own = URL.parse(origin)?.hostname.replace(/\.$/, '')
-    if (!own || host === own || host.endsWith('.' + own)) return null
+  if (!own.length) return null
+  for (const origin of own) {
+    const ownHost = URL.parse(origin)?.hostname.replace(/\.$/, '')
+    if (!ownHost || host === ownHost || host.endsWith('.' + ownHost))
+      return null
   }
   if (http) url.protocol = 'http:'
   url.hostname = host

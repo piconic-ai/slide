@@ -1,3 +1,4 @@
+import { serviceOrigins } from '../site/service-origins'
 import { Hono } from 'hono'
 import { langOf } from '../site/lang'
 import {
@@ -26,7 +27,7 @@ externalViewerRoutes.get(
     if (!Number.isSafeInteger(id)) return c.notFound()
     const talk = await readPublicExternalTalk(c.env.DB, id)
     if (!talk) return c.notFound()
-    const { PUBLIC_ORIGIN, CONTENT_ORIGIN } = c.env
+    const own = serviceOrigins(c.env)
     const documentUrl = speakerDeckDocument(talk.url)
     if (documentUrl) {
       const player = await resolveSpeakerDeckPlayer(documentUrl)
@@ -36,16 +37,12 @@ externalViewerRoutes.get(
         return c.redirect(player)
       }
     }
-    const sourceUrl = externalHtmlSource(
-      talk.url,
-      PUBLIC_ORIGIN,
-      CONTENT_ORIGIN,
-    )
+    const sourceUrl = externalHtmlSource(talk.url, own)
     if (!documentUrl && !sourceUrl) return c.notFound()
     // Locally only the fixed Speaker Deck endpoint can be contacted.
     const sources =
       sourceUrl && process.env.NODE_ENV === 'production'
-        ? await discoverExternalPlayer(sourceUrl, PUBLIC_ORIGIN, CONTENT_ORIGIN)
+        ? await discoverExternalPlayer(sourceUrl, own)
         : { sourceUrl, playerUrl: null }
     const view = { ...sources, originalUrl: talk.url, title: talk.title }
     c.set('framedBySelf', true)

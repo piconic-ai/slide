@@ -9,7 +9,7 @@
 | migration が足すだけで、`main` のデータが残る | `src/db/scope3-migrations.test.ts` |
 | 新しい経路が、既存の経路やハンドルのページに隠れない | `src/app/scope3-routes.test.ts` |
 | 予約語の一覧と経路の一覧が一致する | `src/auth/handle-rules.test.ts`、`src/auth/handle-rules.pure.test.ts` |
-| 外への通信が決まった行き先だけ | `src/app/outbound-fetch.test.ts`、`src/feeds/one-fetch.test.ts` |
+| 外への通信が決まった行き先だけ | `scripts/outbound.test.mjs`(当時は `src/app/outbound-fetch.test.ts`)、`src/feeds/one-fetch.test.ts` |
 | ブロックの除外の付け忘れがない | `src/share/takedown-readers.test.ts` ほか(下の表) |
 | 新しい画面が日本語と英語の両方で出る | `src/app/scope3-routes.test.ts` |
 
