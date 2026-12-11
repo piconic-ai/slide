@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.4.26](https://github.com/piconic-ai/slide/compare/v0.4.25...v0.4.26) - 2026-12-11
+
+- テストに固定の待ちが増えたら CI で落とす by @kfly8 in https://github.com/piconic-ai/slide/pull/1189
+- expect.poll の既定の上限を 10 秒にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1191
+- 部品が動き始めたことを待つ補助 pageReady を、テストで共有する by @kfly8 in https://github.com/piconic-ai/slide/pull/1192
+- F46-AC41 の問い合わせの競合を、部品のテストと HTTP のテストへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1195
+- コミュニティに属する関連リンクを、ロゴと名前のカードにする(F45) by @kfly8 in https://github.com/piconic-ai/slide/pull/1194
+- 記事のプレビューを、スタイルシートが当たってから測る by @kfly8 in https://github.com/piconic-ai/slide/pull/1196
+
 ## [v0.4.25](https://github.com/piconic-ai/slide/compare/v0.4.24...v0.4.25) - 2026-12-11
 
 - 顔画像の写しをやめ、FaceImage を client の部品からも使う by @kfly8 in https://github.com/piconic-ai/slide/pull/1178
