@@ -19,3 +19,14 @@ export function withoutBfMarks(html: string): string {
     )
   })
 }
+
+/** For tests that read the markup of a part that is a client component. */
+export function withoutClientData(html: string): string {
+  return withoutBfMarks(html).replace(commentOrStartTag, (markup) =>
+    markup.startsWith('<!--')
+      ? markup
+      : markup.replace(attribute, (token, name: string) =>
+          name === 'bf-p' || name === 'bf-r' ? '' : token,
+        ),
+  )
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { withoutBfMarks } from './test-bf-marks'
+import { withoutBfMarks, withoutClientData } from './test-bf-marks'
 
 test.each([
   [
@@ -72,3 +72,23 @@ test('Given normalized HTML, When marks are removed again, Then the result is id
   const once = withoutBfMarks('<li data-key="bob"><!--bf:s1-->bob<!--/--></li>')
   expect(withoutBfMarks(once)).toBe(once)
 })
+
+test.each([
+  [
+    'encoded props',
+    '<img bf-s="FaceImage_a" bf-p="{&quot;src&quot;:&quot;/face&quot;}"/>',
+    '<img/>',
+  ],
+  ['an empty root mark', '<img bf-r="" alt=""/>', '<img alt=""/>'],
+  [
+    'ordinary markup',
+    '<span bf-region="page">A</span>',
+    '<span bf-region="page">A</span>',
+  ],
+  ['text containing bf-p=', '<p> bf-p="value" </p>', '<p> bf-p="value" </p>'],
+])(
+  'Given %s, When client data is removed, Then the expected markup remains',
+  (_, html, expected) => {
+    expect(withoutClientData(html)).toBe(expected)
+  },
+)
