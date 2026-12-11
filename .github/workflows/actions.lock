@@ -14,7 +14,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/pullfrog.yml':
         - 'actions/checkout@v7.0.1'
-        - 'pullfrog/pullfrog@v0.1.168'
+        - 'pullfrog/pullfrog@v0.1.171'
     '.github/workflows/tagpr.yml':
         - 'actions/checkout@v7.0.1'
         - 'songmu/tagpr@v1.22.0'
@@ -56,9 +56,9 @@ dependencies:
         commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
         owner_id: 21320719
         repo_id: 262289747
-    'pullfrog/pullfrog@v0.1.168':
-        ref: 'v0.1.168'
-        commit: 'sha1-fc2bd4f6df921d1f77adb150f73cdba1caa85b30'
+    'pullfrog/pullfrog@v0.1.171':
+        ref: 'v0.1.171'
+        commit: 'sha1-54e7bec06394ece168b8f40ad3eacd1262390226'
         owner_id: 223181266
         repo_id: 1032749534
     'songmu/tagpr@v1.22.0':
