@@ -7,7 +7,7 @@ import {
   readingDeckUrl,
   readingPageSources,
   readingPageTitle,
-} from './reading-pages'
+} from './reading-geometry'
 
 test('F49-AC16: Given a reported count, When parsed, Then only canonical page counts are accepted', () => {
   for (const input of [

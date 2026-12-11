@@ -3,7 +3,7 @@ import {
   readingPageCount,
   readingScale,
   readingTotal,
-} from './reading-pages'
+} from './reading-geometry'
 import { MAX_PAGE } from './path'
 
 export const READING_TYPE = 'slide:reading'
@@ -17,7 +17,6 @@ export function observeReadingPages(
   if (!viewer || !deck) return
   const url = readingDeckUrl({ src: deck.src, origin: deck.dataset.origin })
   const origin = new URL(url).origin
-  const told = new WeakSet<HTMLIFrameElement>()
   let reported: number | null = null
   let previous: number | null | undefined
   const refresh = () => {
@@ -47,17 +46,20 @@ export function observeReadingPages(
       event.data.page > MAX_PAGE
     )
       return
-    for (const frame of pages.querySelectorAll<HTMLIFrameElement>(
+    const frames = pages.querySelectorAll<HTMLIFrameElement>(
       'iframe.reading-frame',
-    )) {
+    )
+    for (const frame of frames) {
       const source = frame.contentWindow
       if (!source || source !== event.source) continue
-      if (!told.has(frame)) {
-        told.add(frame)
-        source.postMessage({ type: READING_TYPE, on: true }, origin)
-      }
+      source.postMessage({ type: READING_TYPE, on: true }, origin)
       const { total, page } = event.data
-      if (Number.isInteger(total) && total >= page && total <= MAX_PAGE) {
+      if (
+        frame === frames[0] &&
+        Number.isInteger(total) &&
+        total >= page &&
+        total <= MAX_PAGE
+      ) {
         reported = total
         refresh()
       }

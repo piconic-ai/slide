@@ -4,7 +4,7 @@ import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import {
   readingPageSources,
   readingPageTitle,
-} from '../src/share/reading-pages'
+} from '../src/share/reading-geometry'
 import { observeReadingPages } from '../src/share/reading-pages-client'
 import { createReadingHistory } from '../src/share/reading-history'
 import { createReadingHistoryPort } from '../src/share/reading-screen-client'
@@ -21,7 +21,7 @@ export function ViewerReading(props: {
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   const [sources, setSources] = createSignal<string[]>([])
-  let pages: HTMLDivElement
+  let pages: HTMLElement
   let unsubscribe: (() => void) | undefined
   let trigger: HTMLButtonElement
   let backButton: HTMLButtonElement
@@ -95,7 +95,7 @@ export function ViewerReading(props: {
         <div
           className="reading-pages"
           data-reading-pages=""
-          ref={(element: HTMLDivElement) => {
+          ref={(element: HTMLElement) => {
             pages = element
           }}
         >

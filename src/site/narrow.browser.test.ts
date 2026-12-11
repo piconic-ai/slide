@@ -1072,8 +1072,9 @@ test('F49-AC3 F49-AC4 F49-AC13 F49-AC15 F49-AC18: Given a narrow viewer, When re
     const top = (await header.boundingBox())?.y
     const scroll = await screen.locator('.reading-pages').evaluate((el) => {
       const filler = document.createElement('div')
-      for (let i = 0; i < 200; i++) filler.append(document.createElement('br'))
-      el.append(filler)
+      for (let i = 0; i < 200; i++)
+        filler.appendChild(document.createElement('br'))
+      el.appendChild(filler)
       el.scrollTop = 300
       return el.scrollTop
     })

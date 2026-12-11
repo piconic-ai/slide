@@ -1,5 +1,5 @@
 import { html, raw } from 'hono/html'
-import { READING_FRAME_WIDTH, READING_FRAME_HEIGHT } from './reading-pages'
+import { READING_FRAME_WIDTH, READING_FRAME_HEIGHT } from './reading-geometry'
 import { viewerNoticeCss } from './viewer-notice-style'
 
 /**

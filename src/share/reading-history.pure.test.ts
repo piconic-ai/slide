@@ -9,7 +9,7 @@ import {
 function setup() {
   let screen: ReadingScreen = { kind: 'viewer' }
   let pop = () => {}
-  const push = vi.fn()
+  const push = vi.fn(() => true)
   const back = vi.fn()
   const dispatch = vi.fn((action: ReadingAction) => {
     screen = nextReadingScreen(screen, action)
@@ -48,11 +48,15 @@ test('F49-AC4: Given vertical reading, When back is requested, Then only popstat
   const s = setup()
   s.history.open()
   s.history.back()
+  s.history.back()
   expect(s.back).toHaveBeenCalledTimes(1)
   expect(s.screen()).toEqual({ kind: 'vertical' })
   s.pop()
   expect(s.dispatch).toHaveBeenLastCalledWith({ kind: 'back' })
   expect(s.screen()).toEqual({ kind: 'viewer' })
+  s.history.open()
+  s.history.back()
+  expect(s.back).toHaveBeenCalledTimes(2)
 })
 test('F49-AC4: Given the viewer or a removed listener, When history changes, Then no action is dispatched', () => {
   const s = setup()
@@ -64,4 +68,15 @@ test('F49-AC4: Given the viewer or a removed listener, When history changes, The
   s.history.dispose()
   s.pop()
   expect(s.screen()).toEqual({ kind: 'vertical' })
+})
+
+test('F49-AC4: Given history rejects the entry, When the reader goes back, Then the viewer returns directly', () => {
+  const s = setup()
+  s.push.mockReturnValue(false)
+  s.history.open()
+  expect(s.screen()).toEqual({ kind: 'vertical' })
+  s.history.back()
+  expect(s.dispatch).toHaveBeenLastCalledWith({ kind: 'back' })
+  expect(s.screen()).toEqual({ kind: 'viewer' })
+  expect(s.back).not.toHaveBeenCalled()
 })

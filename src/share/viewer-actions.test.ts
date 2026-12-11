@@ -181,7 +181,7 @@ test('F03-AC30: Given the author’s page for the slides, When “edit” is dra
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31 F03-AC32 F49-AC1: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
+  'F03-AC31 F03-AC32 F03-AC218: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
   (controls) => {
     const actions = actionsOf({ controls, editPath: null })
     expect(actions).not.toContain('編集する')
