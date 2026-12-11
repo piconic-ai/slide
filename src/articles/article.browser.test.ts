@@ -21,6 +21,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { keepArticle } from './store'
+import { stylesApplied } from '../test-page-ready'
 
 // Typing, waiting for saves and two tabs take longer than the default 5 seconds.
 vi.setConfig({ testTimeout: 60_000 })
@@ -214,6 +215,7 @@ async function openPreview(width: number) {
   await type(page, 'Paragraph of the article.')
   await page.getByRole('button', { name: 'ビューアーで見る' }).click()
   await page.locator('[data-article-preview]').waitFor()
+  await stylesApplied(page)
   return page
 }
 
