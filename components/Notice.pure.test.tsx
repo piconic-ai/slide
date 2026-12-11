@@ -16,3 +16,9 @@ test('Given a field error, When rendered, Then its ID and text are escaped', () 
     '<p class="notice-danger field-error" id="a&quot;" role="alert">a &amp; &lt;b&gt;</p>',
   )
 })
+
+test('Given a hidden notice, When rendered, Then the paragraph has the hidden attribute', () => {
+  expect(String(<Notice tone="danger" hidden />)).toBe(
+    '<p class="notice-danger" hidden=""></p>',
+  )
+})

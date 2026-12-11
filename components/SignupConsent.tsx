@@ -1,5 +1,7 @@
 'use client'
 
+import { Notice } from './Notice'
+
 import { createSignal, onMount } from '@barefootjs/client'
 
 interface ConsentProps {
@@ -47,9 +49,9 @@ export function SignupConsent(props: ConsentProps) {
           </span>
         </label>
         {props.error && (
-          <p className="notice-danger field-error" role="alert">
+          <Notice tone="danger" role="alert" fieldError>
             {props.error}
-          </p>
+          </Notice>
         )}
       </div>
       <button

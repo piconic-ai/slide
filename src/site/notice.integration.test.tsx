@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest'
 import { Notice } from '@/components/Notice'
 import { NoticeBlock } from '@/components/NoticeBlock'
-import { withoutBfMarks } from './test-bf-marks'
+import { withoutClientData } from './test-bf-marks'
 
 test.each([
   [
@@ -89,6 +89,6 @@ test.each([
   (notice, expected) => {
     const html = String(notice)
     expect(html).not.toMatch(/display:contents|\sstyle=/i)
-    expect(withoutBfMarks(html)).toBe(expected)
+    expect(withoutClientData(html)).toBe(expected)
   },
 )

@@ -1,5 +1,7 @@
 'use client'
 
+import { Notice } from './Notice'
+
 import { FaceImage } from './FaceImage'
 
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
@@ -116,27 +118,28 @@ export function ProfilePictureField(props: {
         ) : null}
       </div>
       {props.notice?.kind === 'error' ? (
-        <p className="notice-danger field-error" role="alert">
+        <Notice tone="danger" role="alert" fieldError>
           {props.notice.message}
-        </p>
+        </Notice>
       ) : props.notice ? (
-        <p className="notice-success" role="status">
+        <Notice tone="success" role="status">
           {props.notice.message}
-        </p>
+        </Notice>
       ) : null}
       <noscript>
         <p className="notice-warning" id="picture-no-script">
           {props.choice.noScript}
         </p>
       </noscript>
-      <p
-        className="notice-danger field-error"
+      <Notice
+        tone="danger"
+        fieldError
         role="alert"
         id="picture-client-error"
         hidden={!problem()}
       >
         {error()}
-      </p>
+      </Notice>
       <label className="check-row">
         <input type="hidden" name="gravatar" value="0" />
         <input
