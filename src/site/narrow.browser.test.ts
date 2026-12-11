@@ -1099,3 +1099,66 @@ test('F49-AC3 F49-AC4 F49-AC13 F49-AC15 F49-AC18: Given a narrow viewer, When re
     await page.close()
   }
 }, 20000)
+
+test('F49-AC16 F49-AC17 F49-AC18: Given a phone viewer, When the total changes during reading, Then uncaptioned frames fit one column and close together', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.route('https://*.content.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<script>
+      addEventListener('message',event=>{
+        if(event.source===parent && event.data?.type==='slide:reading' && event.data.on===true) document.title='Reading'
+      })
+      parent.postMessage({type:'slide:page',page:1},'*')
+    </script>`,
+      }),
+    )
+    const trigger = page.getByRole('button', { name: '縦読み' })
+    await trigger.click()
+    const pages = page.locator('.reading-pages')
+    const frames = pages.locator('iframe')
+    await expect.poll(() => frames.count()).toBe(1)
+    await frames
+      .first()
+      .contentFrame()
+      .locator('title')
+      .waitFor({ state: 'attached' })
+    await expect
+      .poll(() => frames.first().contentFrame().locator('title').textContent())
+      .toBe('Reading')
+    const total = (n: number) =>
+      page.locator('.viewer').evaluate((viewer, n) => {
+        viewer.setAttribute('data-slide-total', String(n))
+        viewer.dispatchEvent(new Event('viewer-page-changed'))
+      }, n)
+    await total(4)
+    await expect.poll(() => frames.count()).toBe(4)
+    expect((await pages.innerText()).trim()).toBe('')
+    const boxes = await frames.evaluateAll((elements) =>
+      elements.map((el) => {
+        const { left, right, bottom, top } = el.getBoundingClientRect()
+        return { left, right, bottom, top }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBe(boxes[0].left)
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(390)
+      if (index) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1].bottom)
+    }
+    await total(2)
+    await expect.poll(() => frames.count()).toBe(2)
+    await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
+    await expect.poll(() => frames.count()).toBe(0)
+    expect(await page.locator('#deck').count()).toBe(1)
+    await trigger.click()
+    await expect.poll(() => frames.count()).toBe(2)
+    expect(await frames.first().getAttribute('title')).toBe('1 ページ目')
+  } finally {
+    await page.close()
+  }
+})

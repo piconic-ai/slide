@@ -1,4 +1,5 @@
 import { html, raw } from 'hono/html'
+import { READING_FRAME_WIDTH, READING_FRAME_HEIGHT } from './reading-pages'
 import { viewerNoticeCss } from './viewer-notice-style'
 
 /**
@@ -624,7 +625,26 @@ export const viewerStyle = html`<style>
     font-size: 15px;
     font-weight: 600;
   }
+  .reading-page {
+    position: relative;
+    margin: 0 0 12px;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--secondary);
+  }
+  .reading-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: ${READING_FRAME_WIDTH}px;
+    height: ${READING_FRAME_HEIGHT}px;
+    transform-origin: 0 0;
+    transform: scale(var(--reading-scale, 0.28));
+    border: 0;
+  }
   .reading-pages {
+    padding: 12px 16px 56px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;

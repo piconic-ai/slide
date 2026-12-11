@@ -1,3 +1,4 @@
+import { pageReady, stylesApplied } from '../test-page-ready'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { openTestBrowser } from '../test-open-browser'
@@ -961,6 +962,55 @@ test.each([
       await expect
         .poll(() => viewer.getAttribute('data-slide-total'))
         .toBe(total)
+    })
+  },
+  60000,
+)
+
+test.each(['suraido', 'revealjs', 'marp'])(
+  'F49-AC16: Given the real output of %s on a phone, When the reader opens vertical reading, Then it stacks one frame per page in order and each frame shows its own page',
+  async (slug) => {
+    await withPage(async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(TEST_ORIGIN + '/@owner/' + slug)
+      await pageReady(page)
+      await stylesApplied(page)
+      await page.getByRole('button', { name: '縦読み' }).click()
+      const frames = page.locator('.reading-pages iframe')
+      await expect.poll(() => frames.count()).toBe(WORDS.length)
+      for (const [index, word] of WORDS.entries()) {
+        const frame = frames.nth(index)
+        expect(new URL((await frame.getAttribute('src'))!).hash).toBe(
+          '#' + (index + 1),
+        )
+        await frame.scrollIntoViewIfNeeded()
+        expect(
+          await frame.evaluate((el: HTMLIFrameElement) => [
+            el.offsetWidth,
+            el.offsetHeight,
+          ]),
+        ).toEqual([1280, 720])
+        await expect
+          .poll(() =>
+            frame.evaluate((el) =>
+              Math.abs(
+                el.getBoundingClientRect().width -
+                  el.parentElement!.getBoundingClientRect().width,
+              ),
+            ),
+          )
+          .toBeLessThanOrEqual(2)
+        const deck = frame.contentFrame()
+        if (slug === 'revealjs')
+          await expect.poll(() => revealShown(deck)).toContain(word)
+        else if (slug === 'marp')
+          await expect
+            .poll(() =>
+              deck.locator('.bespoke-marp-active section').innerText(),
+            )
+            .toContain(word)
+        else await expect.poll(() => wordsShown(deck)).toEqual([word])
+      }
     })
   },
   60000,

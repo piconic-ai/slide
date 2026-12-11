@@ -1,6 +1,11 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import {
+  readingPageSources,
+  readingPageTitle,
+} from '../src/share/reading-pages'
+import { observeReadingPages } from '../src/share/reading-pages-client'
 import { createReadingHistory } from '../src/share/reading-history'
 import { createReadingHistoryPort } from '../src/share/reading-screen-client'
 import {
@@ -10,10 +15,14 @@ import {
 
 export function ViewerReading(props: {
   label: string
+  pageTitle: string
   backLabel: string
   title: string
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
+  const [sources, setSources] = createSignal<string[]>([])
+  let pages: HTMLDivElement
+  let unsubscribe: (() => void) | undefined
   let trigger: HTMLButtonElement
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
@@ -25,12 +34,23 @@ export function ViewerReading(props: {
         const next = nextReadingScreen(screen(), action)
         setScreen(next)
         const open = next.kind === 'vertical'
+        if (open) {
+          unsubscribe = observeReadingPages(pages, ({ url, count }) => {
+            // Show only page one until the handling of decks without a total is decided.
+            setSources(readingPageSources(url, count ?? 1))
+          })
+          pages.scrollTop = 0
+        } else {
+          unsubscribe?.()
+          setSources([])
+        }
         document.documentElement.classList.toggle('reading-open', open)
         queueMicrotask(() => (open ? backButton : trigger).focus())
       },
     )
   })
   onCleanup(() => {
+    unsubscribe?.()
     history?.dispose()
     document.documentElement.classList.remove('reading-open')
   })
@@ -72,7 +92,27 @@ export function ViewerReading(props: {
           </button>
           <span className="reading-title">{props.title}</span>
         </header>
-        <div className="reading-pages" data-reading-pages=""></div>
+        <div
+          className="reading-pages"
+          data-reading-pages=""
+          ref={(element: HTMLDivElement) => {
+            pages = element
+          }}
+        >
+          {sources().map((src, index) => (
+            <div className="reading-page" key={index + 1}>
+              <iframe
+                className="reading-frame"
+                src={src}
+                title={readingPageTitle(props.pageTitle, index + 1)}
+                sandbox="allow-scripts allow-same-origin"
+                allow="fullscreen"
+                referrerpolicy="no-referrer"
+                loading="lazy"
+              ></iframe>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

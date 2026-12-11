@@ -16,6 +16,7 @@ const text = messages({
     edit: '編集する',
     fullscreen: '全画面',
     reading: '縦読み',
+    readingPage: '{n} ページ目',
     readingBack: 'ビューアーに戻る',
     report: '通報する',
     mute: 'この作者をミュート',
@@ -31,6 +32,7 @@ const text = messages({
     fullscreen: 'Full screen',
     // Provisional English labels pending F49 decision G.
     reading: 'Vertical reading',
+    readingPage: 'Page {n}',
     readingBack: 'Back to the viewer',
     report: 'Report',
     mute: 'Mute this author',
@@ -157,6 +159,7 @@ export const viewerActions = (
           <ViewerReading
             __instanceId="ViewerReading_viewer"
             label={t.reading}
+            pageTitle={t.readingPage}
             backLabel={t.readingBack}
             title={view.title}
           />
