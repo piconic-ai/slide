@@ -1,3 +1,7 @@
+import type { EventCommunityView } from '../communities/community'
+import { listHostCommunities } from '../communities/event-communities-store'
+import { linkHostOf } from '../links/gather'
+import { withCommunities } from '../links/link-community'
 import { listShownLinks } from '../links/link-page-store'
 import { listLinks, type StoredLink } from '../links/store'
 import { readProfile } from '../profile/store'
@@ -5,9 +9,13 @@ import { listDeckEvents } from '../events/store'
 
 /**
  * A related link as the viewer shows it: with the path of the page of links
- * its slide is listed on, while that page shows (F45-AC18).
+ * its slide is listed on. Only links with a pagePath can carry a community (F45-AC47).
  */
-export type ViewerLink = StoredLink & Readonly<{ pagePath?: string }>
+export type ViewerLink = StoredLink &
+  (
+    | Readonly<{ pagePath?: undefined; community?: never }>
+    | Readonly<{ pagePath: string; community?: EventCommunityView }>
+  )
 
 export async function listViewerLinks(
   database: D1Database,
@@ -32,5 +40,21 @@ export async function readViewerParts(
     listViewerLinks(database, deck.deckId),
     listDeckEvents(database, deck.deckId),
   ])
-  return { author, links, events }
+  const eventCommunities = new Map<number, EventCommunityView>()
+  for (const event of events) {
+    if (event.community) eventCommunities.set(event.id, event.community)
+  }
+  const hosts = new Set(
+    links.flatMap((link) =>
+      link.pagePath && link.kind !== 'event' ? [linkHostOf(link.href)] : [],
+    ),
+  )
+  const hostCommunities = hosts.size
+    ? await listHostCommunities(database, [...hosts])
+    : new Map<string, EventCommunityView>()
+  return {
+    author,
+    links: withCommunities(links, eventCommunities, hostCommunities),
+    events,
+  }
 }

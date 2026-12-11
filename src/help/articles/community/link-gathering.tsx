@@ -48,7 +48,8 @@ export default defineArticle({
         <ol>
           <li>
             viewer
-            の「関連リンク」の行の「このリンクを添えたスライド」を押します。ページが出ているリンクにだけ、出ます。
+            の「関連リンク」で、コミュニティに属するリンクは、ロゴと名前の
+            カードを押します。ほかのリンクは、行の下の「このリンクを添えたスライド」を押します。どちらも、ページが出ているリンクにだけ、あります。
           </li>
           <li>
             URL から開くときは、その URL の前に{' '}
@@ -121,8 +122,10 @@ export default defineArticle({
         <h2>How to open the page</h2>
         <ol>
           <li>
-            In the viewer, press “Slides with this link” on the row under
-            “Related links”. It is there only on a link whose page shows.
+            In the viewer, under “Related links”, press the card with the
+            community’s logo and name if the link belongs to a community; for
+            any other link, press “Slides with this link” under its row. Both
+            are there only on a link whose page shows.
           </li>
           <li>
             To open it from a URL, put <code>{SERVICE_NAME}/link/</code> before

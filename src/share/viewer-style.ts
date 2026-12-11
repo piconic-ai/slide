@@ -49,6 +49,46 @@ export const viewerStyle = html`<style>
     max-width: 100%;
     min-width: 0;
   }
+  .related-links .related-link-card-row {
+    width: 100%;
+    max-width: 560px;
+    margin-inline-end: max(0px, calc(100% - 560px));
+  }
+  .related-link-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 20px;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 76px;
+    padding: 14px 16px;
+    gap: 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .related-link-card:hover {
+    border-color: var(--input);
+    background: var(--secondary);
+  }
+  .related-link-card:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .related-link-card small,
+  .related-link-card svg {
+    color: var(--muted-foreground);
+  }
+  .related-link-card small {
+    font-size: 13px;
+  }
+  .related-link-card-text > * {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .related-links li:has(.x-post) {
     width: min(100%, 550px);
   }
@@ -231,19 +271,27 @@ export const viewerStyle = html`<style>
   .viewer-event-dot {
     color: var(--muted-foreground);
   }
-  .viewer-event .community-logo {
+  .viewer-event .community-logo,
+  .related-link-card .community-logo {
     display: grid;
     place-items: center;
     flex: none;
     box-sizing: border-box;
-    width: 28px;
-    height: 28px;
     border-radius: 22%;
-    font-size: 14px;
     font-weight: 700;
     line-height: 1;
     object-fit: cover;
     overflow: hidden;
+  }
+  .viewer-event .community-logo {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  .related-link-card .community-logo {
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
   }
   .viewer-author {
     display: flex;
