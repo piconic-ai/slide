@@ -14,6 +14,7 @@ import {
   shotLocation,
   SHOT_DEADLINE_MS,
   shotOptions,
+  shotRequestAllowed,
   type ShotTarget,
 } from './shot'
 
@@ -39,6 +40,21 @@ async function drawShot(
   const page = await browser.newPage()
   page.on('dialog', (dialog) => void dialog.dismiss().catch(() => {}))
   await page.setViewport(options.viewport)
+  const deckOrigin = new URL(options.url).origin
+  await page.setRequestInterception(true)
+  page.on('request', (request) => {
+    if (request.isInterceptResolutionHandled()) return
+    const allowed = shotRequestAllowed(
+      {
+        url: request.url(),
+        method: request.method(),
+        navigation: request.isNavigationRequest(),
+        mainFrame: request.frame() === page.mainFrame(),
+      },
+      deckOrigin,
+    )
+    return (allowed ? request.continue() : request.abort()).catch(() => {})
+  })
   await page.goto(options.url, options.gotoOptions)
   return (await page.screenshot(
     options.screenshotOptions,

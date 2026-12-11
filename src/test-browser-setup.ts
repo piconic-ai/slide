@@ -11,11 +11,20 @@ export type FakeBrowserBinding = {
   launchFails?: boolean
   /** Closing the browser fails. */
   closeFails?: boolean
+  requests?: Array<{
+    url: string
+    method?: string
+    navigation?: boolean
+    mainFrame?: boolean
+  }>
+  continued?: string[]
+  aborted?: string[]
   opened?: number
   closed?: number
   /** The viewport, load options and screenshot options the browser was given. */
   seen?: {
     onDialog?: (dialog: { dismiss: () => Promise<void> }) => void
+    interception?: boolean
     viewport?: unknown
     goto?: unknown
     screenshot?: unknown
@@ -29,12 +38,29 @@ vi.mock('@cloudflare/puppeteer', () => ({
     launch: async (binding: FakeBrowserBinding) => {
       if (binding.launchFails) throw new Error('429 too many browsers')
       binding.opened = (binding.opened ?? 0) + 1
+      const mainFrame = {}
+      let onRequest:
+        | ((request: {
+            url(): string
+            method(): string
+            isNavigationRequest(): boolean
+            frame(): object
+            isInterceptResolutionHandled(): boolean
+            continue(): Promise<void>
+            abort(): Promise<void>
+          }) => unknown)
+        | undefined
       let url = ''
       const seen: NonNullable<FakeBrowserBinding['seen']> = (binding.seen = {})
       return {
         newPage: async () => ({
           on: (event: string, handler: never) => {
+            if (event === 'request') onRequest = handler
             if (event === 'dialog') seen.onDialog = handler
+          },
+          mainFrame: () => mainFrame,
+          setRequestInterception: async (flag: boolean) => {
+            seen.interception = flag
           },
           setViewport: async (viewport: unknown) => {
             seen.viewport = viewport
@@ -42,6 +68,21 @@ vi.mock('@cloudflare/puppeteer', () => ({
           goto: async (target: string, options: unknown) => {
             url = target
             seen.goto = options
+            for (const request of binding.requests ?? []) {
+              await onRequest?.({
+                url: () => request.url,
+                method: () => request.method ?? 'GET',
+                isNavigationRequest: () => request.navigation ?? false,
+                frame: () => (request.mainFrame ? mainFrame : {}),
+                isInterceptResolutionHandled: () => false,
+                continue: async () => {
+                  ;(binding.continued ??= []).push(request.url)
+                },
+                abort: async () => {
+                  ;(binding.aborted ??= []).push(request.url)
+                },
+              })
+            }
           },
           screenshot: async (options: unknown) => {
             seen.screenshot = options
