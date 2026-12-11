@@ -23,9 +23,9 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 撮影の間は request interception で、写り方に関わらない通信を断る(F05-AC25、判断は `src/covers/shot.ts` の `shotRequestAllowed`)。
 
-- GET と HEAD 以外の要求。
+- GET と HEAD 以外の要求。ただし、GET と HEAD のための CORS の事前確認(`OPTIONS`)は送る。送らないと、ヘッダーを付けた外部への GET が出ない。
 - 配信元以外へのページ全体の移動。iframe の中の移動は通す。
-- IP アドレスを直接書いた宛先と `localhost`(配信元自身は除く。ローカルの起動では、配信元が `localhost` になる)。
+- IP アドレスを直接書いた宛先と `localhost`(配信元自身は除く。ローカルの起動では、配信元が `http://d-<deployment ID>.localhost:8787` になる)。
 
 残るもの:
 
