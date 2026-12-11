@@ -16,3 +16,17 @@ export async function pageReady(page: Page): Promise<void> {
     .locator('html:not([data-bf-navigating])')
     .waitFor({ state: 'attached' })
 }
+
+/**
+ * Settles once every stylesheet the document links has loaded, so a
+ * measurement sees the styled page. After a click or a form submission loads
+ * a new document, its elements can be visible before the external stylesheet
+ * applies, and a box measured then is the unstyled one (#1105).
+ */
+export async function stylesApplied(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [
+      ...document.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]'),
+    ].every((link) => link.sheet !== null),
+  )
+}
