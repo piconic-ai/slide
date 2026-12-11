@@ -76,7 +76,7 @@ test('F45-AC45: Given a community host and a shown link page, When the viewer op
   await sharedArticle()
   const section = await viewerLinks()
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
-    `<a class="related-link-card" href="${pagePath}">`,
+    `<a class="related-link-card" href="${pagePath}" title="Readers Reading notes">`,
   ])
   expect(section).toMatch(/>Readers<[^]*>Reading notes<[^]*<\/a>/)
   expect(section.replace(/<[^>]*>/g, '')).not.toContain(host)
@@ -97,7 +97,7 @@ test('F45-AC45: Given an event in a community, When the viewer opens, Then its r
   })
   const section = await viewerLinks()
   expect(section).toContain(
-    '<a class="related-link-card" href="/link/connpass.com/event/42">',
+    '<a class="related-link-card" href="/link/connpass.com/event/42" title="Readers Reading meetup">',
   )
   expect(section).toMatch(/>Readers<[^]*>Reading meetup<[^]*<\/a>/)
 })
@@ -149,4 +149,17 @@ test('F45-AC44: Given a shared article in no community, When the viewer opens, T
     `<a class="related-link-page" href="${pagePath}">`,
   ])
   expect(section).toContain('このリンクを添えたスライド')
+})
+
+test('F45-AC45: Given a community link with no title, When the viewer opens, Then the card shows the site name where the title would be, once', async () => {
+  await community()
+  await seedTalkLink(db, {
+    deckId: 'talk',
+    kind: 'article',
+    url: `https://${host}/notes`,
+  })
+  const section = await viewerLinks()
+  expect(section).toContain('class="related-link-card"')
+  expect(section).toContain(`<strong>${host}</strong>`)
+  expect(section.replace(/<[^>]*>/g, '').split(host)).toHaveLength(2)
 })

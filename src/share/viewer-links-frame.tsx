@@ -54,7 +54,11 @@ function communityCard(
 ) {
   return (
     <li class="related-link-card-row">
-      <a class="related-link-card" href={path}>
+      <a
+        class="related-link-card"
+        href={path}
+        title={`${community.name} ${label}`}
+      >
         <CommunityLogo {...logoInput(community, 48)} />
         <span class="related-link-card-text">
           <small>{community.name}</small>

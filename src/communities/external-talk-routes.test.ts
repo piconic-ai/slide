@@ -797,7 +797,7 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
   expect(await missing.text()).toContain('この URL の集まりは、まだありません')
 })
 
-test('F45-AC18 F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
+test('F45-AC44 F45-AC39 F45-AC42 F46-AC1 F46-AC10: Given a single author at the canonical host and an external slide from www, When their gathered page opens, Then it lists both and uses the public link first', async () => {
   const written = 'https://www.group.example/conf/?utm_source=group'
   const hosted = 'https://group.example/conf?utm_source=public'
   await db.insert(communityLinks).values({
