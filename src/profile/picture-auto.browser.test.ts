@@ -82,19 +82,25 @@ const http = createServer((incoming, outgoing) => {
   void answer.finally(() => answering.delete(answer))
 })
 
-async function respond(
-  incoming: IncomingMessage,
-  outgoing: ServerResponse,
-): Promise<void> {
+/** The request's body, or null when the browser closed while sending it. */
+async function bodyOf(incoming: IncomingMessage): Promise<Buffer | null> {
   const chunks: Buffer[] = []
   try {
     for await (const chunk of incoming) chunks.push(chunk as Buffer)
   } catch (error) {
-    // A browser that closed while sending the request needs no answer.
-    if (incoming.destroyed) return
+    if (incoming.destroyed) return null
     throw error
   }
-  const body = Buffer.concat(chunks)
+  return Buffer.concat(chunks)
+}
+
+async function respond(
+  incoming: IncomingMessage,
+  outgoing: ServerResponse,
+): Promise<void> {
+  const body = await bodyOf(incoming)
+  // A browser that closed while sending the request needs no answer.
+  if (!body) return
   const method = incoming.method ?? 'GET'
   const url = new URL(incoming.url ?? '/', TEST_ORIGIN)
   if (method === 'POST' && url.pathname === '/settings/picture')
