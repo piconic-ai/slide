@@ -1208,7 +1208,7 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
   })
 }, 60000)
 
-test('F49-AC23 F49-AC24 F49-AC25 F49-AC29: Given a fullscreen suraido deck, When the reader taps the slide and rotates the phone, Then the header toggles at the top and no turn buttons exist', async () => {
+test('F49-AC23 F49-AC24 F49-AC25 F49-AC29 F49-AC44 F49-AC45 F49-AC46: Given a fullscreen suraido deck, When the header folds into the button and the reader taps the slide, presses the button and rotates the phone, Then the header and the button behave as specified', async () => {
   await withPage(
     async (page) => {
       await page.addInitScript(() => {
@@ -1232,6 +1232,7 @@ test('F49-AC23 F49-AC24 F49-AC25 F49-AC29: Given a fullscreen suraido deck, When
           }
         })
       })
+      await page.clock.install()
       await page.goto(TEST_ORIGIN + '/@owner/suraido')
       await pageReady(page)
       await stylesApplied(page)
@@ -1251,13 +1252,34 @@ test('F49-AC23 F49-AC24 F49-AC25 F49-AC29: Given a fullscreen suraido deck, When
         .toBe('fullscreen')
       const screen = page.locator('.fullscreen-screen')
       const turns = screen.locator('.fullscreen-turn, .fullscreen-turns')
+      const toggle = screen.locator('.fullscreen-controls-toggle')
+      const controls = () => screen.getAttribute('data-controls')
+      await expect.poll(controls).toBe('shown')
       expect((await header.boundingBox())?.y).toBe(0)
+      await expect.poll(() => toggle.isVisible()).toBe(false)
       expect(await turns.count()).toBe(0)
-      await page.touchscreen.tap(195, 422)
-      await header.waitFor({ state: 'hidden' })
+
+      await page.clock.runFor(3000)
+      await expect.poll(controls).toBe('hidden')
+      await expect.poll(() => header.isVisible()).toBe(false)
+      await expect.poll(() => toggle.isVisible()).toBe(true)
+      expect(await toggle.getAttribute('aria-label')).toBe('ヘッダーを出す')
       expect(await turns.count()).toBe(0)
+
       await page.touchscreen.tap(195, 422)
+      await page.clock.runFor(100)
+      await expect.poll(controls).toBe('hidden')
+
+      await toggle.tap()
+      await expect.poll(controls).toBe('shown')
       await header.waitFor()
+      expect((await header.boundingBox())?.y).toBe(0)
+      await expect.poll(() => toggle.isVisible()).toBe(false)
+      await page.clock.runFor(3000)
+      await expect.poll(controls).toBe('hidden')
+
+      await toggle.tap()
+      await expect.poll(controls).toBe('shown')
       await page.setViewportSize({ width: 844, height: 390 })
       await screen.waitFor()
       expect((await header.boundingBox())?.y).toBe(0)

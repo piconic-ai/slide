@@ -7,7 +7,11 @@ export type ReadingAction =
   | { kind: 'open-vertical' }
   | { kind: 'open-fullscreen' }
   | { kind: 'back' }
-  | { kind: 'toggle-controls' }
+  | { kind: 'show-controls' }
+  | { kind: 'hide-controls' }
+
+// How long fullscreen controls stay visible, in milliseconds.
+export const CONTROLS_AUTO_HIDE_MS = 3000
 
 const FULLSCREEN_ENTRY_CONTROLS = 'shown'
 
@@ -24,11 +28,12 @@ export function nextReadingScreen(
         : screen
     case 'back':
       return screen.kind === 'viewer' ? screen : { kind: 'viewer' }
-    case 'toggle-controls':
-      if (screen.kind !== 'fullscreen') return screen
-      return {
-        kind: 'fullscreen',
-        controls: screen.controls === 'shown' ? 'hidden' : 'shown',
-      }
+    case 'show-controls':
+    case 'hide-controls': {
+      const controls = action.kind === 'show-controls' ? 'shown' : 'hidden'
+      if (screen.kind !== 'fullscreen' || screen.controls === controls)
+        return screen
+      return { kind: 'fullscreen', controls }
+    }
   }
 }

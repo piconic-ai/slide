@@ -11,8 +11,7 @@ function setup(connected = true, origin?: string) {
     dataset: { origin },
     contentWindow: source,
   } as unknown as HTMLIFrameElement
-  const onTap = vi.fn()
-  const stop = observeReadingFullscreen(deck, { onTap })
+  const stop = observeReadingFullscreen(deck)
   const send = (
     data: unknown,
     from: unknown = source,
@@ -25,13 +24,10 @@ function setup(connected = true, origin?: string) {
         origin: senderOrigin,
       }),
     )
-  return { send, postMessage, onTap, stop }
+  return { send, postMessage, stop }
 }
 test('F49-AC23: Given an observed deck, When messages have a different source, origin or type, Then they are ignored', () => {
-  const { send, postMessage, onTap } = setup(
-    true,
-    'https://original.example/slides',
-  )
+  const { send, postMessage } = setup(true, 'https://original.example/slides')
   for (const type of ['slide:page', 'slide:tap']) {
     send({ type }, {})
     send({ type }, undefined, 'https://deck.example')
@@ -40,19 +36,22 @@ test('F49-AC23: Given an observed deck, When messages have a different source, o
   expect(postMessage.mock.calls).toEqual([
     [{ type: 'slide:reading', mode: 'fullscreen' }, 'https://original.example'],
   ])
-  expect(onTap).not.toHaveBeenCalled()
+})
+test('F49-AC44: Given an observed deck, When a slide tap arrives, Then no error or reply is produced', () => {
+  const { send, postMessage } = setup()
+  postMessage.mockClear()
+  expect(() => send({ type: 'slide:tap' })).not.toThrow()
+  expect(postMessage).not.toHaveBeenCalled()
 })
 test('F49-AC24: Given an observed deck, When pages and taps arrive before and after cleanup, Then only active messages count and off is sent once', () => {
-  const { send, postMessage, onTap, stop } = setup()
+  const { send, postMessage, stop } = setup()
   send({ type: 'slide:page' })
   send({ type: 'slide:page' })
   send({ type: 'slide:tap' })
-  expect(onTap).toHaveBeenCalledTimes(1)
   stop()
   stop()
   send({ type: 'slide:page' })
   send({ type: 'slide:tap' })
-  expect(onTap).toHaveBeenCalledTimes(1)
   expect(postMessage.mock.calls).toEqual(
     ['fullscreen', 'fullscreen', 'fullscreen', 'off'].map((mode) => [
       { type: 'slide:reading', mode },
@@ -61,9 +60,9 @@ test('F49-AC24: Given an observed deck, When pages and taps arrive before and af
   )
 })
 test('F49-AC23: Given a missing content window, When observing, receiving and stopping, Then no message or tap is delivered', () => {
-  const { send, postMessage, onTap, stop } = setup(false)
+  const { send, postMessage, stop } = setup(false)
+  send({ type: 'slide:page' })
   send({ type: 'slide:tap' })
   stop()
   expect(postMessage).not.toHaveBeenCalled()
-  expect(onTap).not.toHaveBeenCalled()
 })

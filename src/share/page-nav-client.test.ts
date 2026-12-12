@@ -8,19 +8,16 @@ it('Given the slide script, When it names the turn request, Then the viewer send
   expect(TURN_TYPE).toBe(TURN_MESSAGE)
 })
 
-it('F49-AC23: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer handles the tap', () => {
+it('F49-AC44: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer ignores it', () => {
   expect(TAP_MESSAGE).toBe('slide:tap')
   const win = new EventTarget()
   const origin = 'https://slides.example'
   const source = { postMessage: vi.fn() }
   const deck = { src: origin, dataset: {}, contentWindow: source }
-  const onTap = vi.fn()
   vi.stubGlobal('window', win)
   try {
-    const stop = observeReadingFullscreen(
-      deck as unknown as HTMLIFrameElement,
-      { onTap },
-    )
+    const stop = observeReadingFullscreen(deck as unknown as HTMLIFrameElement)
+    const callsBeforeTap = source.postMessage.mock.calls.length
     win.dispatchEvent(
       Object.assign(new Event('message'), {
         source,
@@ -28,7 +25,7 @@ it('F49-AC23: Given a fullscreen viewer, When the deck sends the slide script ta
         data: { type: TAP_MESSAGE },
       }),
     )
-    expect(onTap).toHaveBeenCalledOnce()
+    expect(source.postMessage).toHaveBeenCalledTimes(callsBeforeTap)
     stop()
   } finally {
     vi.unstubAllGlobals()

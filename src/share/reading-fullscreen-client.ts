@@ -1,10 +1,7 @@
 import { readingDeckUrl } from './reading-geometry'
 import { READING_TYPE } from './reading-pages-client'
 
-export function observeReadingFullscreen(
-  deck: HTMLIFrameElement,
-  ports: { onTap(): void },
-) {
+export function observeReadingFullscreen(deck: HTMLIFrameElement) {
   const origin = new URL(
     readingDeckUrl({ src: deck.src, origin: deck.dataset.origin }),
   ).origin
@@ -17,14 +14,7 @@ export function observeReadingFullscreen(
       event.origin !== origin
     )
       return
-    switch (event.data?.type) {
-      case 'slide:page':
-        send('fullscreen')
-        break
-      case 'slide:tap':
-        ports.onTap()
-        break
-    }
+    if (event.data?.type === 'slide:page') send('fullscreen')
   }
   window.addEventListener('message', receive)
   send('fullscreen')

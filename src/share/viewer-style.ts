@@ -486,12 +486,17 @@ export const viewerStyle = html`<style>
     visibility: hidden;
   }
   .fullscreen-screen {
+    --controls-dur: 250ms;
     position: fixed;
     inset: 0;
     z-index: 1004;
     pointer-events: none;
   }
   .fullscreen-header {
+    clip-path: inset(0 0 0 0 round 0);
+    transition:
+      clip-path var(--controls-dur) cubic-bezier(0.3, 0.7, 0.2, 1),
+      visibility 0s;
     position: absolute;
     inset: 0 0 auto;
     box-sizing: content-box;
@@ -504,6 +509,53 @@ export const viewerStyle = html`<style>
     display: flex;
     align-items: center;
     gap: 4px;
+  }
+  .fullscreen-header > * {
+    transition: opacity calc(var(--controls-dur) * 0.5) ease;
+  }
+  .fullscreen-screen[data-controls='hidden'] .fullscreen-header {
+    clip-path: inset(
+      calc(6px + env(safe-area-inset-top))
+        calc(100% - 48px - env(safe-area-inset-left)) 6px
+        calc(4px + env(safe-area-inset-left)) round 22px
+    );
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      clip-path var(--controls-dur) cubic-bezier(0.3, 0.7, 0.2, 1),
+      visibility 0s linear var(--controls-dur);
+  }
+  .fullscreen-screen[data-controls='hidden'] .fullscreen-header > * {
+    opacity: 0;
+  }
+  .fullscreen-controls-toggle {
+    position: absolute;
+    left: calc(4px + env(safe-area-inset-left));
+    top: calc(6px + env(safe-area-inset-top));
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--primary) 88%, transparent);
+    color: var(--primary-foreground);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      opacity calc(var(--controls-dur) * 0.6) ease,
+      visibility 0s linear calc(var(--controls-dur) * 0.6);
+  }
+  .fullscreen-screen[data-controls='hidden'] .fullscreen-controls-toggle {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transition-delay: calc(var(--controls-dur) * 0.55), 0s;
+  }
+  .fullscreen-controls-toggle svg {
+    display: block;
   }
   .reading-switch svg {
     width: 20px;
@@ -543,7 +595,6 @@ export const viewerStyle = html`<style>
   }
   .reading-page-number[hidden],
   .fullscreen-screen[hidden],
-  .fullscreen-header[hidden],
   .reading-screen[hidden] {
     display: none;
   }
@@ -1193,6 +1244,9 @@ export const viewerStyle = html`<style>
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .fullscreen-screen {
+      --controls-dur: 0ms;
+    }
     .end-card,
     .end-card .note-card,
     .end-actions,
