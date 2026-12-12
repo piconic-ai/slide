@@ -263,25 +263,15 @@ test('F46-AC49: Given external covers, When their image is pending, fails or loa
   expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
     false,
   )
-  // A request that stays unanswered shows the name after 3s.
-  await expect
-    .poll(() => link(pending).locator('.deck-cover-name').isVisible(), {
-      timeout: 6000,
-    })
-    .toBe(true)
   await pending.close()
 
+  // Without script a failed image cannot be seen, so the name is repeated in noscript.
   const noScript = await open('/@kanagawapm', 1280, false, (route) =>
     route.fulfill({ status: 404, body: '' }),
   )
-  expect(await link(noScript).locator('.deck-cover-name').isVisible()).toBe(
-    false,
-  )
-  await expect
-    .poll(() => link(noScript).locator('.deck-cover-name').isVisible(), {
-      timeout: 6000,
-    })
-    .toBe(true)
+  expect(
+    await link(noScript).locator('.deck-cover-name').last().isVisible(),
+  ).toBe(true)
   await noScript.close()
 
   const failed = await open('/@kanagawapm', 1280, true, (route) =>

@@ -11,6 +11,13 @@ export function DeckCover(props: {
       <span className="deck-cover-name" aria-hidden="true">
         {props.name}
       </span>
+      {props.holdName && props.coverUrl && (
+        <noscript>
+          <span className="deck-cover-name" aria-hidden="true">
+            {props.name}
+          </span>
+        </noscript>
+      )}
       {props.coverUrl && (
         <img
           data-cover=""

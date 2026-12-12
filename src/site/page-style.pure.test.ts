@@ -53,15 +53,12 @@ test('Given the styles of the pages and the viewer, When their shadows are read,
 test('F46-AC49: Given an external cover, When its image is pending or has failed, Then the name is hidden or visible respectively', () => {
   const rules = rulesOf(String(pageStyle))
   expect(rules).toContainEqual({
-    selectors: '.deck-cover[data-hold-name] .deck-cover-name',
+    selectors: '.deck-cover[data-hold-name] > .deck-cover-name',
     body: expect.stringContaining('visibility: hidden;'),
   })
-  expect(String(pageStyle)).toMatch(
-    /\.deck-cover\[data-hold-name\] \.deck-cover-name \{[^}]*animation: cover-name-late 0s linear 3s forwards/,
-  )
   expect(rules).toContainEqual({
     selectors:
-      '.deck-cover[data-hold-name]:has(> img[hidden]) .deck-cover-name',
+      '.deck-cover[data-hold-name]:has(> img[hidden]) > .deck-cover-name',
     body: expect.stringContaining('visibility: visible;'),
   })
 })
