@@ -47,7 +47,7 @@ export async function gatheringSlides(
       WHERE NOT EXISTS (SELECT 1 FROM related_link_events e WHERE e.link_id = l.id)
     ), public AS MATERIALIZED (
       SELECT m.key, decks.id, coalesce(d.title, decks.slug) AS title, decks.slug,
-        coalesce(decks.first_published_at, d.ready_at) AS publishedAt, l.link_host AS host,
+        coalesce(decks.first_published_at, d.ready_at) AS publishedAt, l.link_host AS host, l.repo_url AS repoUrl,
         ${and(notMutedBy(viewer), notBlockedBy(viewer)) ?? sql`1`} AS visible
       FROM members m JOIN related_links l ON l.id = m.id ${publicLinkedDeck}
     ), slides AS (
@@ -57,8 +57,13 @@ export async function gatheringSlides(
         row_number() OVER (PARTITION BY key ORDER BY publishedAt DESC, slug, id) AS position FROM slides
     )
     SELECT p.key, coalesce(r.total, 0) AS count, r.title,
-      (SELECT c.community_id FROM public a JOIN community_links c ON c.host = a.host
-       WHERE p.eventId IS NULL AND a.key = p.key ORDER BY c.id LIMIT 1) AS communityId
+      (SELECT community_id FROM (
+        SELECT c.community_id, 0 AS source, c.id FROM public a JOIN community_links c ON c.host = a.host
+        WHERE p.eventId IS NULL AND a.key = p.key
+        UNION ALL
+        SELECT cr.community_id, 1, cr.id FROM public a JOIN community_repo_links cr ON cr.url = a.repoUrl
+        WHERE p.eventId IS NULL AND a.key = p.key
+      ) ORDER BY source, id LIMIT 1) AS communityId
     FROM pages p LEFT JOIN ranked r ON r.key = p.key AND r.position <= 2 ORDER BY r.position`)
   const slides = new Map<
     string,
