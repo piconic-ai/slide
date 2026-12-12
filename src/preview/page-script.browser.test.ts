@@ -122,6 +122,17 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
       ),
     },
     open: { 'index.html': page(inline) },
+    marp: {
+      'index.html': `<!doctype html><meta charset="utf-8">
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="1"><h1>一ページ目</h1></section></foreignObject></svg>
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="2"><h1>二ページ目</h1><p>本文と <b>強調</b> と 2026</p>
+            <pre><code>const 変数 = 1</code></pre><p translate="no">固有の名前</p>
+            <svg viewBox="0 0 10 10"><text>図の文字</text></svg><p> </p><p>42</p></section></foreignObject></svg>
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="3"><h1>三ページ目</h1></section></foreignObject></svg>`,
+    },
     slidev: {
       'index.html': `<!doctype html><html><head><meta property="slidev:version" content="1"></head><body>
         <div class="slidev-page" data-slidev-no="1"><div><span>1</span><span> / 100</span></div></div>
@@ -289,6 +300,100 @@ const violations = (frame: Frame) =>
   )
 
 const CSP_MESSAGE = /Content.Security.Policy|Refused to/i
+
+async function askForText(page: Page, ids: string[]) {
+  await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
+  const frame = await deckFrame(page)
+  const origin = new URL(frame.url()).origin
+  return page.evaluate(
+    ({ origin, ids }) =>
+      new Promise<unknown[]>((resolve) => {
+        const deck =
+          document.querySelector<HTMLIFrameElement>(
+            'iframe#deck',
+          )?.contentWindow
+        if (!deck) throw new Error('Missing deck frame')
+        const replies: unknown[] = []
+        const receive = (event: MessageEvent) => {
+          if (event.source !== deck || event.origin !== origin) return
+          if (event.data?.type === 'slide:page' && event.data.page === 2) {
+            for (const id of ids)
+              deck.postMessage({ type: 'slide:text-request', id }, origin)
+            removeEventListener('message', receive)
+          }
+        }
+        const collect = (event: MessageEvent) => {
+          if (
+            event.source !== deck ||
+            event.origin !== origin ||
+            event.data?.type !== 'slide:text'
+          )
+            return
+          replies.push(event.data)
+          if (event.data.id === 'ask-1') {
+            removeEventListener('message', collect)
+            resolve(replies)
+          }
+        }
+        addEventListener('message', collect)
+        addEventListener('message', receive)
+        deck.postMessage({ type: 'slide:page-request' }, origin)
+      }),
+    { origin, ids },
+  )
+}
+
+const secondPageText = {
+  type: 'slide:text',
+  id: 'ask-1',
+  page: 2,
+  texts: ['二ページ目', '本文と ', '強調', ' と 2026'],
+}
+
+test('F50-AC7 F50-AC8: Given slides on their second page, When the viewer asks for the text, Then the sentences of that page come back in order, with the id and the page, and none of another page', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('Given a page with code, a part marked not to translate, text of a figure and text without letters, When the viewer asks for the text, Then none of them is among the sentences', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('Given a request whose id is not letters, digits and hyphens, When it is posted, Then the slides answer nothing, and a valid request after it is answered', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['bad!', 'ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('F50-AC21: Given slides opened as the top document, as a page image is shot, When a text request reaches them, Then they post nothing', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
+    const frame = await deckFrame(page)
+    await page.goto(frame.url())
+    await page
+      .locator('svg[data-marpit-svg]')
+      .first()
+      .waitFor({ state: 'attached' })
+    const count = await page.evaluate((origin) => {
+      let calls = 0
+      window.postMessage = () => {
+        calls++
+      }
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'slide:text-request', id: 'ask-1' },
+          origin,
+          source: window,
+        }),
+      )
+      return calls
+    }, TEST_ORIGIN)
+    expect(count).toBe(0)
+  })
+}, 30000)
 
 test('F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100", When the viewer tells the frame vertical reading, Then the total is the one of the controls label', async () => {
   await withPage(async (page) => {

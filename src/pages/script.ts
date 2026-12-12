@@ -5,6 +5,7 @@ import {
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
 import { READING_SOURCE } from './reading'
+import { TEXT_MESSAGE, TEXT_REQUEST, TRANSLATION_SOURCE } from './translation'
 
 /** Where a slide loads the script that tells the viewer its page. */
 export const PAGE_SCRIPT_PATH = '/_preview/pages.js'
@@ -68,6 +69,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   ${STORED_AT_PLACEHOLDER}
   ${READING_SOURCE}
   ${GESTURE_SOURCE}
+  ${TRANSLATION_SOURCE}
   // What a slide tool shows, once the script has recognised the tool by its
   // own API (see the readers below). Until then, and for slides of no known
   // tool, the page is what the address says.
@@ -96,6 +98,26 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  const pageRoot = () => {
+    const page = pageOf()
+    if (tool) return tool.rootOf(page)
+    const marp = document.querySelectorAll('svg[data-marpit-svg]')
+    if (marp.length) return marp[page - 1] ?? null
+    const roots = sections()
+    return page === told && roots.length === toldTotal ? roots[page - 1] ?? null : null
+  }
+  const textNodesIn = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const nodes = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (parent?.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue
+      if (root.contains(parent.closest(SKIPPED))) continue
+      if (parent.checkVisibility && !parent.checkVisibility()) continue
+      if (translatable(node.data)) nodes.push(node)
+    }
+    return nodes
+  }
   const tell = () => {
     if (!viewed) return
     const page = pageOf()
@@ -121,6 +143,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
+  let asked = null
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -128,6 +151,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(TEXT_REQUEST)}) {
+      const id = translationId(event.data.id)
+      if (id === null) return
+      const page = pageOf()
+      const root = page === null ? null : pageRoot()
+      const nodes = root ? textNodesIn(root) : []
+      asked = { id, nodes }
+      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map((node) => node.data) }
+      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode
@@ -174,6 +206,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!deck) return
     tool = {
       totalOf: () => totalOfColumns(columnsOf()),
+      rootOf: () => deck.getCurrentSlide?.() ?? null,
       pageOf: () => {
         const at = deck.getIndices()
         return pageOfSlide(columnsOf(), at.h, at.v)
@@ -292,6 +325,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         return slidevTotal(page, label, numbers)
       },
       pageOf: () => slidevPageIn(location.pathname, location.hash),
+      rootOf: (page) => document.querySelector('.slidev-page[data-slidev-no="' + page + '"]'),
       // Its router reads the path. Before it runs, the path is enough (it
       // sends '/' on to '/1', so the page asked for is set first); once it
       // runs, it is told of the new path as it is of the back button: an
@@ -347,6 +381,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         return pagers.length === 1 ? suraidoTotal(page, pagers[0].textContent) : null
       },
       pageOf: () => suraidoPageIn(location.hash),
+      rootOf: () => document.querySelector('#root > .deck'),
       open: (page) => {
         if (suraidoPageIn(location.hash) === page) return
         ours = suraidoHashOf(page)
