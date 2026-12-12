@@ -14,6 +14,10 @@ function readingArea(tops = [-100, 10], onRemove = () => {}) {
     scrollTop: 0,
     clientHeight: 600,
     scrollHeight: 1000,
+    querySelector: (selector: string) =>
+      selector === '.reading-page' && tops.length
+        ? { getBoundingClientRect: () => ({ height: 188 }) }
+        : null,
     querySelectorAll: (selector: string) =>
       selector === '.reading-page'
         ? tops.map((top) => ({ getBoundingClientRect: () => ({ top }) }))
@@ -31,6 +35,14 @@ function readingArea(tops = [-100, 10], onRemove = () => {}) {
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('window', { setTimeout, clearTimeout })
+  vi.stubGlobal('getComputedStyle', () => ({ marginBottom: '12px' }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
 })
 
 afterEach(() => {
@@ -106,7 +118,7 @@ it('F49-AC21: Given a pending hide When stopped Then ignore later scrolls and ca
 
 it('F49-AC20: Given a column When the total arrives Then update the sources and scroll label', () => {
   const { pages, scroll } = readingArea()
-  const ports = { setSources: vi.fn(), setLabel: vi.fn() }
+  const ports = { setSources: vi.fn(), setLabel: vi.fn(), setMounted: vi.fn() }
   const stop = observeReadingColumn(pages, ports)
   const [observedPages, update] = vi.mocked(observeReadingPages).mock.calls[0]
   expect(observedPages).toBe(pages)
@@ -127,7 +139,11 @@ it.each([
   'F49-AC40: Given five frames and reported total %s When scrolling to page three Then show %s',
   (total, label) => {
     const { pages, scroll } = readingArea([-390, -190, 10, 210, 410])
-    const ports = { setSources: vi.fn(), setLabel: vi.fn() }
+    const ports = {
+      setSources: vi.fn(),
+      setLabel: vi.fn(),
+      setMounted: vi.fn(),
+    }
     const stop = observeReadingColumn(pages, ports)
     const url = 'https://example.org/deck'
     vi.mocked(observeReadingPages).mock.calls[0][1]({ url, count: 5, total })
@@ -150,6 +166,7 @@ it('F49-AC19: Given an observed column When stopped Then remove scrolling, stop 
   })
   const stop = observeReadingColumn(pages, {
     setSources: vi.fn(),
+    setMounted: vi.fn(),
     setLabel: (label) => {
       calls.push(label)
     },
@@ -162,7 +179,55 @@ it('F49-AC19: Given no viewer When the column stops Then clear the label', () =>
   vi.mocked(observeReadingPages).mockReturnValue(undefined)
   const { pages } = readingArea()
   const setLabel = vi.fn()
-  const stop = observeReadingColumn(pages, { setSources: vi.fn(), setLabel })
+  const stop = observeReadingColumn(pages, {
+    setSources: vi.fn(),
+    setLabel,
+    setMounted: vi.fn(),
+  })
   stop()
   expect(setLabel.mock.calls).toEqual([['']])
+})
+
+it('F49-AC48: Given 1000 pages When scrolling and resizing Then publish only changed ranges until observation stops', () => {
+  const { pages, scroll } = readingArea()
+  let resize!: () => void
+  const disconnect = vi.fn()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+      observe() {}
+      disconnect = disconnect
+    },
+  )
+  const setMounted = vi.fn()
+  const stop = observeReadingColumn(pages, {
+    setMounted,
+    setSources: vi.fn(),
+    setLabel: vi.fn(),
+  })
+  const update = vi.mocked(observeReadingPages).mock.calls[0][1]
+  const url = 'https://example.org/deck'
+  update({ url, count: 1000, total: 1000 })
+  scroll()
+  pages.scrollTop = 20001
+  scroll()
+  pages.scrollTop++
+  scroll()
+  Object.assign(pages, { clientHeight: 200 })
+  resize()
+  update({ url, count: 103, total: 103 })
+  stop()
+  pages.scrollTop = 0
+  scroll()
+  expect(disconnect).toHaveBeenCalledTimes(1)
+  expect(setMounted.mock.calls).toEqual([
+    [{ first: 1, last: 6 }],
+    [{ first: 99, last: 107 }],
+    [{ first: 99, last: 105 }],
+    [{ first: 99, last: 103 }],
+    [null],
+  ])
 })
