@@ -23,6 +23,7 @@ afterAll(() => platform.dispose())
 
 const ports = (ask: TranslationPorts['ask']): TranslationPorts => ({
   find: (key) => findPageTranslation(database, key),
+  reserve: async () => true,
   save: (key, translation) =>
     savePageTranslation(database, { key, translation, now: 1 }),
   ask,

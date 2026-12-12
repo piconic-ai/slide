@@ -8,6 +8,8 @@ import type { StoredTranslation } from './store'
 /** What translating a page needs from outside: the store and the model. */
 export type TranslationPorts = Readonly<{
   find: (key: PageKey) => Promise<StoredTranslation | null>
+  /** Counts one new translation of these sentences. False when a limit leaves no room. */
+  reserve: (sentences: readonly string[]) => Promise<boolean>
   save: (key: PageKey, translation: StoredTranslation) => Promise<void>
   /** The model's answer as text. Rejects when the model cannot be reached. */
   ask: (messages: readonly ChatMessage[]) => Promise<string>
@@ -15,7 +17,7 @@ export type TranslationPorts = Readonly<{
 
 export type PageTranslation =
   | Readonly<{ kind: 'translated'; texts: readonly string[] }>
-  | Readonly<{ kind: 'untranslated'; reason: 'language' | 'failed' }>
+  | Readonly<{ kind: 'untranslated'; reason: 'language' | 'failed' | 'limit' }>
 
 function pageResult(translation: StoredTranslation): PageTranslation {
   return translation.kind === 'translated'
@@ -39,6 +41,8 @@ export async function translatePage(
   const key = await pageKeyOf(input)
   const stored = await ports.find(key)
   if (stored) return pageResult(stored)
+  if (!(await ports.reserve(sentences)))
+    return { kind: 'untranslated', reason: 'limit' }
 
   let raw: string
   try {

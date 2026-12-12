@@ -18,6 +18,7 @@ function fakePorts() {
   const rows = new Map<string, StoredTranslation>()
   return {
     find: vi.fn(async (key: PageKey) => rows.get(JSON.stringify(key)) ?? null),
+    reserve: vi.fn(async (_sentences: readonly string[]) => true),
     save: vi.fn(async (key: PageKey, value: StoredTranslation) => {
       rows.set(JSON.stringify(key), value)
     }),
@@ -26,6 +27,57 @@ function fakePorts() {
       .mockResolvedValue(JSON.stringify({ source: 'ja', texts })),
   }
 }
+
+// F50-AC16: D1 counts the short-term limit per author. Both limits return false here.
+test('F50-AC14: Given no room left, When a page with no stored translation is asked for, Then the page stays, and the model is not asked and nothing is saved', async () => {
+  const ports = fakePorts()
+  ports.reserve.mockResolvedValue(false)
+  expect(await translatePage(ports, page)).toEqual({
+    kind: 'untranslated',
+    reason: 'limit',
+  })
+  expect(ports.ask).not.toHaveBeenCalled()
+  expect(ports.save).not.toHaveBeenCalled()
+})
+
+test('F50-AC15: Given no room left, When a page translated before is asked for, Then its stored texts come back and no room is asked for', async () => {
+  const ports = fakePorts()
+  ports.find.mockResolvedValue({ kind: 'translated', texts })
+  ports.reserve.mockResolvedValue(false)
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.reserve).not.toHaveBeenCalled()
+})
+
+test('F50-AC17: Given no room left, When a page stored as untranslatable is asked for, Then the page stays and no room is asked for', async () => {
+  const ports = fakePorts()
+  ports.find.mockResolvedValue({ kind: 'untranslatable' })
+  ports.reserve.mockResolvedValue(false)
+  expect(await translatePage(ports, page)).toEqual(language)
+  expect(ports.reserve).not.toHaveBeenCalled()
+})
+
+test("Given a page the reader's language rules out, When asked for, Then no room is asked for", async () => {
+  const ports = fakePorts()
+  expect(await translatePage(ports, { ...page, target: 'ja' })).toEqual(
+    language,
+  )
+  expect(ports.reserve).not.toHaveBeenCalled()
+})
+
+test("Given room, When a page is translated, Then room was asked for once, with the page's sentences, before the model was asked", async () => {
+  const ports = fakePorts()
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.reserve).toHaveBeenCalledTimes(1)
+  expect(ports.reserve).toHaveBeenCalledWith(page.sentences)
+  expect(ports.reserve).toHaveBeenCalledBefore(ports.ask)
+})
+
+test('Given room and a model that fails, When a page is asked for, Then room was taken and the page stays', async () => {
+  const ports = fakePorts()
+  ports.ask.mockRejectedValue(new Error('Model unavailable'))
+  expect(await translatePage(ports, page)).toEqual(failed)
+  expect(ports.reserve).toHaveBeenCalledTimes(1)
+})
 
 test('Given a Japanese page and an English reader, When translated, Then the texts the model wrote come back and are saved under the key of the page', async () => {
   const ports = fakePorts()
