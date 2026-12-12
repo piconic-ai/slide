@@ -17,7 +17,7 @@ export const VERTICAL_READING_MESSAGE = {
 type ProbeFrame = Pick<HTMLIFrameElement, 'contentWindow' | 'remove'>
 type ReadingDeck = { url: string; count: number | null; total: number | null }
 
-function openProbeFrame(
+export function openProbeFrame(
   host: HTMLElement,
   src: string,
   like: HTMLIFrameElement,
@@ -30,6 +30,7 @@ function openProbeFrame(
   frame.className = 'reading-probe'
   frame.setAttribute('aria-hidden', 'true')
   frame.tabIndex = -1
+  frame.inert = true
   frame.title = ''
   frame.src = src
   return host.appendChild(frame)

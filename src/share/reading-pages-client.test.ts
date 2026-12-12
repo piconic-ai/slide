@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { observeReadingPages } from './reading-pages-client'
+import { observeReadingPages, openProbeFrame } from './reading-pages-client'
 
 const origin = 'https://deck.example'
 function setup(slideTotal: string | null = '2') {
@@ -72,6 +72,76 @@ function setup(slideTotal: string | null = '2') {
 }
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+test.each(['fullscreen', null])(
+  'F49-AC38: Given a deck with allow %s When opening a probe Then append an inert iframe with the deck permissions',
+  (allow) => {
+    const attributes = new Map([
+      ['sandbox', 'allow-scripts allow-same-origin'],
+      ['referrerpolicy', 'no-referrer'],
+    ])
+    if (allow !== null) attributes.set('allow', allow)
+    const like = {
+      getAttribute: (name: string) => attributes.get(name) ?? null,
+    }
+    const copied = new Map<string, string>()
+    const frame = {
+      setAttribute: (name: string, value: string) => copied.set(name, value),
+      style: Object.freeze({}),
+    }
+    const createElement = vi.fn(() => frame)
+    vi.stubGlobal('document', { createElement })
+    const appended = {}
+    const appendChild = vi.fn(() => appended)
+    const src = origin + '/talk/#9999'
+    expect(
+      openProbeFrame(
+        { appendChild } as unknown as HTMLElement,
+        src,
+        like as HTMLIFrameElement,
+      ),
+    ).toBe(appended)
+    expect(createElement).toHaveBeenCalledWith('iframe')
+    expect(appendChild).toHaveBeenCalledWith(frame)
+    expect(frame.style).toEqual({})
+    expect(copied).toEqual(new Map([...attributes, ['aria-hidden', 'true']]))
+    expect(frame).toMatchObject({
+      className: 'reading-probe',
+      tabIndex: -1,
+      title: '',
+      inert: true,
+      src,
+    })
+  },
+)
+
+test('F49-AC38: Given an open probe When the viewer reports a total Then remove the probe and ignore its late page report', () => {
+  const { first, report, viewer, probeWindow, remove, update } = setup(null)
+  report(first, null)
+  viewer.dataset.slideTotal = '7'
+  viewer.dispatchEvent(new Event('viewer-page-changed'))
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({
+    url: origin + '/talk/',
+    count: 7,
+    total: 7,
+  })
+  const calls = update.mock.calls.length
+  report(probeWindow, null, origin, 9999)
+  expect(update).toHaveBeenCalledTimes(calls)
+  expect(update.mock.lastCall?.[0].count).toBe(7)
+})
+
+test('F49-AC38: Given no known count When the first frame reports a total below its page Then open a probe and keep the count unknown', () => {
+  const { first, report, probe, update } = setup(null)
+  report(first, 2, origin, 3)
+  expect(probe).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({
+    url: origin + '/talk/',
+    count: null,
+    total: null,
+  })
 })
 
 test('F49-AC38: Given no total When the first frame reports repeatedly Then open one probe at the maximum page', () => {
