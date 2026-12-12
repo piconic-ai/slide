@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.30](https://github.com/piconic-ai/slide/compare/v0.4.29...v0.4.30) - 2026-12-12
+
+- docs: F50 スライドを、読者の言語で読む(仕様) by @kfly8 in https://github.com/piconic-ai/slide/pull/1234
+- 全画面のヘッダーを、3 秒で左上のボタンに縮める(F49-AC23・AC24・AC44〜AC46) by @kfly8 in https://github.com/piconic-ai/slide/pull/1244
+
 ## [v0.4.29](https://github.com/piconic-ai/slide/compare/v0.4.28...v0.4.29) - 2026-12-12
 
 - プロフィール画像のテストで、処理中のリクエストを待ってから Worker の環境を閉じる by @kfly8 in https://github.com/piconic-ai/slide/pull/1218
