@@ -26,7 +26,7 @@ function setup(connected = true, origin?: string) {
     )
   return { send, postMessage, stop }
 }
-test('F49-AC23: Given an observed deck, When messages have a different source, origin or type, Then they are ignored', () => {
+test('provisional H: Given an observed deck, When messages have a different source, origin or type, Then they are ignored', () => {
   const { send, postMessage } = setup(true, 'https://original.example/slides')
   for (const type of ['slide:page', 'slide:tap']) {
     send({ type }, {})
@@ -43,7 +43,7 @@ test('F49-AC44: Given an observed deck, When a slide tap arrives, Then no error 
   expect(() => send({ type: 'slide:tap' })).not.toThrow()
   expect(postMessage).not.toHaveBeenCalled()
 })
-test('F49-AC24: Given an observed deck, When pages and taps arrive before and after cleanup, Then only active messages count and off is sent once', () => {
+test('provisional H: Given an observed deck, When slide:page arrives, Then the frame receives fullscreen until cleanup sends off once', () => {
   const { send, postMessage, stop } = setup()
   send({ type: 'slide:page' })
   send({ type: 'slide:page' })
@@ -59,7 +59,7 @@ test('F49-AC24: Given an observed deck, When pages and taps arrive before and af
     ]),
   )
 })
-test('F49-AC23: Given a missing content window, When observing, receiving and stopping, Then no message or tap is delivered', () => {
+test('provisional H: Given a missing content window, When observation starts, messages arrive and observation stops, Then no reading mode is sent', () => {
   const { send, postMessage, stop } = setup(false)
   send({ type: 'slide:page' })
   send({ type: 'slide:tap' })

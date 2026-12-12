@@ -56,7 +56,7 @@ test.each([
   },
 )
 
-test('F49-AC5 F49-AC6 F49-AC7 F49-AC25 F49-AC45 F49-AC46: Given a viewer, When rendered, Then both headers expose their navigation labels and fullscreen has no turn buttons', () => {
+test('F49-AC5 F49-AC6 F49-AC7 F49-AC25 F49-AC45: Given a viewer, When rendered, Then both headers expose their navigation labels and fullscreen has no turn buttons', () => {
   const html = withoutBfMarks(
     String(
       ViewerReading({

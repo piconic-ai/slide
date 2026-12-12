@@ -35,15 +35,20 @@ export function ViewerReading(props: {
   let pages: HTMLElement
   let trigger: HTMLButtonElement
   let fullscreenBack: HTMLButtonElement | undefined
+  let toggleButton: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
   let controlsTimer: ReturnType<typeof createControlsAutoHide>
   onMount(() => {
     const port = createReadingHistoryPort(window)
-    controlsTimer = createControlsAutoHide(port, () =>
-      setScreen(nextReadingScreen(screen(), { kind: 'hide-controls' })),
-    )
+    controlsTimer = createControlsAutoHide(port, () => {
+      const headerHasFocus = fullscreenBack
+        ?.closest('.fullscreen-header')
+        ?.contains(document.activeElement)
+      setScreen(nextReadingScreen(screen(), { kind: 'hide-controls' }))
+      if (headerHasFocus) queueMicrotask(() => toggleButton?.focus())
+    })
     effects = createReadingScreenEffects({
       observe: () => observeReadingColumn(pages, { setSources, setLabel }),
       observeFullscreen: () => {
@@ -226,6 +231,9 @@ export function ViewerReading(props: {
           type="button"
           className="fullscreen-controls-toggle"
           aria-label={props.showControlsLabel}
+          ref={(element: HTMLButtonElement) => {
+            toggleButton = element
+          }}
           onClick={() => {
             setScreen(nextReadingScreen(screen(), { kind: 'show-controls' }))
             controlsTimer.arm()

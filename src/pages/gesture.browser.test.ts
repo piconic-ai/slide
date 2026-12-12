@@ -349,7 +349,7 @@ test('F49-AC31: Given fullscreen slides, When the reader taps the right third an
   })
 }, 60000)
 
-test('F49-AC44: Given a frame in vertical mode, When the reader taps its right third, Then neither a tap notice nor a page turn occurs', async () => {
+test('provisional H: Given a frame in vertical mode, When the reader taps its right third, Then neither a tap notice nor a page turn occurs', async () => {
   await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
     const taps = await observeTaps(page)
     await setReading(page, 'vertical')

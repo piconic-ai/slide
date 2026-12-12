@@ -1208,42 +1208,66 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
   })
 }, 60000)
 
+async function observeTaps(page: Page) {
+  const deck = page.locator('iframe#deck')
+  await deck.evaluate((frame) => {
+    if (!(frame instanceof HTMLIFrameElement))
+      throw new Error('Missing slides frame')
+    const origin = new URL(frame.src).origin
+    let count = 0
+    frame.dataset.taps = '0'
+    window.addEventListener('message', (event) => {
+      if (
+        event.source === frame.contentWindow &&
+        event.origin === origin &&
+        event.data?.type === 'slide:tap'
+      )
+        frame.dataset.taps = String(++count)
+    })
+  })
+  return () => deck.getAttribute('data-taps')
+}
+
+async function enterFullscreenDeck(page: Page) {
+  await page.addInitScript(() => {
+    window.addEventListener('message', (event) => {
+      if (
+        window === window.top &&
+        event.source ===
+          document.querySelector<HTMLIFrameElement>('iframe#deck')
+            ?.contentWindow &&
+        event.data?.type === 'slide:page'
+      ) {
+        document.documentElement.dataset.deckReportedPage = 'true'
+      }
+      if (
+        window !== window.top &&
+        event.source === parent &&
+        event.data?.type === 'slide:reading'
+      ) {
+        document.documentElement.dataset.observedReadingMode = event.data.mode
+      }
+    })
+  })
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+  await page.goto(TEST_ORIGIN + '/@owner/suraido')
+  await pageReady(page)
+  await stylesApplied(page)
+  await expect
+    .poll(() => page.locator('html').getAttribute('data-deck-reported-page'))
+    .toBe('true')
+  const trigger = page.locator('.viewer-vertical-trigger')
+  await trigger.click()
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
+  await page.locator('.reading-header .reading-switch').click()
+  return trigger
+}
+
 test('F49-AC23 F49-AC24 F49-AC25 F49-AC29 F49-AC44 F49-AC45 F49-AC46: Given a fullscreen suraido deck, When the header folds into the button and the reader taps the slide, presses the button and rotates the phone, Then the header and the button behave as specified', async () => {
   await withPage(
     async (page) => {
-      await page.addInitScript(() => {
-        window.addEventListener('message', (event) => {
-          if (
-            window === window.top &&
-            event.source ===
-              document.querySelector<HTMLIFrameElement>('iframe#deck')
-                ?.contentWindow &&
-            event.data?.type === 'slide:page'
-          ) {
-            document.documentElement.dataset.deckReportedPage = 'true'
-          }
-          if (
-            window !== window.top &&
-            event.source === parent &&
-            event.data?.type === 'slide:reading'
-          ) {
-            document.documentElement.dataset.observedReadingMode =
-              event.data.mode
-          }
-        })
-      })
-      await page.clock.install()
-      await page.goto(TEST_ORIGIN + '/@owner/suraido')
-      await pageReady(page)
-      await stylesApplied(page)
-      await expect
-        .poll(() =>
-          page.locator('html').getAttribute('data-deck-reported-page'),
-        )
-        .toBe('true')
-      const trigger = page.locator('.viewer-vertical-trigger')
-      await trigger.click()
-      await page.locator('.reading-header .reading-switch').click()
+      const trigger = await enterFullscreenDeck(page)
+      const taps = await observeTaps(page)
       const header = page.locator('.fullscreen-header')
       await header.waitFor()
       const deck = page.frameLocator('iframe#deck').locator('html')
@@ -1259,14 +1283,33 @@ test('F49-AC23 F49-AC24 F49-AC25 F49-AC29 F49-AC44 F49-AC45 F49-AC46: Given a fu
       await expect.poll(() => toggle.isVisible()).toBe(false)
       expect(await turns.count()).toBe(0)
 
-      await page.clock.runFor(3000)
+      const duration = () =>
+        header.evaluate((el) => getComputedStyle(el).transitionDuration)
+      expect(await duration()).toMatch(/^0\.25s, 0s/)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      expect(await duration()).toBe('0s, 0s')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+      await page.clock.runFor(2000)
+      await page.touchscreen.tap(195, 422)
+      await expect.poll(taps).toBe('1')
+      await expect.poll(controls).toBe('shown')
+      // The slide tap can move focus into the iframe.
+      await header.getByRole('button', { name: 'ビューアーに戻る' }).focus()
+      await page.clock.runFor(999)
+      await expect.poll(controls).toBe('shown')
+      await page.clock.runFor(1)
       await expect.poll(controls).toBe('hidden')
+      await expect
+        .poll(() => toggle.evaluate((el) => el === document.activeElement))
+        .toBe(true)
       await expect.poll(() => header.isVisible()).toBe(false)
       await expect.poll(() => toggle.isVisible()).toBe(true)
       expect(await toggle.getAttribute('aria-label')).toBe('ヘッダーを出す')
       expect(await turns.count()).toBe(0)
 
       await page.touchscreen.tap(195, 422)
+      await expect.poll(taps).toBe('2')
       await page.clock.runFor(100)
       await expect.poll(controls).toBe('hidden')
 
@@ -1291,6 +1334,25 @@ test('F49-AC23 F49-AC24 F49-AC25 F49-AC29 F49-AC44 F49-AC45 F49-AC46: Given a fu
       await page.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
       expect(await page.locator('.reading-screen').isHidden()).toBe(true)
       expect(await trigger.isVisible()).toBe(true)
+    },
+    { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  )
+}, 60000)
+
+test('F49-AC23: Given the fullscreen header armed for 2 seconds, When the reader leaves fullscreen and returns, Then the 3 seconds count again from the new entry', async () => {
+  await withPage(
+    async (page) => {
+      await enterFullscreenDeck(page)
+      const controls = () =>
+        page.locator('.fullscreen-screen').getAttribute('data-controls')
+      await expect.poll(controls).toBe('shown')
+      await page.clock.runFor(2000)
+      await page.locator('.fullscreen-header .reading-switch').click()
+      await page.locator('.reading-header .reading-switch').click()
+      await page.clock.runFor(1500)
+      await expect.poll(controls).toBe('shown')
+      await page.clock.runFor(1500)
+      await expect.poll(controls).toBe('hidden')
     },
     { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
   )
