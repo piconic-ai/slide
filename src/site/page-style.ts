@@ -1180,8 +1180,61 @@ export const pageStyle = html`<style>
   .deck-cover[data-hold-name] > .deck-cover-name {
     visibility: hidden;
   }
-  .deck-cover[data-hold-name]:has(> img[hidden]) > .deck-cover-name {
+  .deck-cover[data-hold-name]:has(> img[data-cover][hidden])
+    > .deck-cover-name {
     visibility: visible;
+  }
+  /*
+   * While the held image is on its way the cover shows a pale face that
+   * breathes, not the black stage with a name that the image would replace.
+   * The image paints over it as soon as it arrives, and the script marks a
+   * loaded cover (data-loaded) so the pulse stops behind a transparent image
+   * and the stage shows there as before. A failed image gives the black face
+   * and the name back.
+   */
+  .deck-cover[data-hold-name] {
+    background: var(--secondary);
+  }
+  .deck-cover[data-hold-name]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    opacity: 0;
+  }
+  .deck-cover[data-hold-name]:is(
+      [data-loaded],
+      :has(> img[data-cover][hidden])
+    ) {
+    background: var(--stage);
+  }
+  .deck-cover[data-hold-name]:is(
+      [data-loaded],
+      :has(> img[data-cover][hidden])
+    )::before {
+    display: none;
+  }
+  /* Without script a failed image cannot be seen, so the name stays shown. */
+  @media (scripting: none) {
+    .deck-cover[data-hold-name] {
+      background: var(--stage);
+    }
+    .deck-cover[data-hold-name]::before {
+      display: none;
+    }
+    .deck-cover[data-hold-name] > .deck-cover-name {
+      visibility: visible;
+    }
+  }
+  @keyframes cover-pulse {
+    50% {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .deck-cover[data-hold-name]::before {
+      animation: cover-pulse 1.6s ease-in-out infinite;
+    }
   }
   .deck-cover img {
     position: absolute;

@@ -319,7 +319,7 @@ test('Given a cover fails before hydration, the title remains and the same image
   }
 }, 20_000)
 
-test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on its way and a supplied cover, When both images load, Then they fill their covers, the card keeps its size, and each card’s link opens its viewer through its cover, F44-AC27', async () => {
+test('F03-AC42, F03-AC48, F03-AC177, F03-AC219: Given a generated cover still on its way and a supplied cover, When both images load, Then they fill their covers, the card keeps its size, and each card’s link opens its viewer through its cover, F44-AC27', async () => {
   shotFails = false
   let arrive = () => {}
   holdCovers = new Promise<void>((resolve) => (arrive = resolve))
@@ -331,9 +331,19 @@ test('F03-AC42, F03-AC46, F03-AC48, F03-AC177: Given a generated cover still on 
     const face = card.locator('.deck-cover-name')
     await expect.poll(() => face.textContent(), SETTLE).toBe('Talk')
     const image = cover.locator('img[data-cover]')
-    // Waiting: the face shows and the image has drawn nothing.
-    expect(await face.isVisible()).toBe(true)
+    // Waiting: the pale pulsing face shows, not the name on the black stage.
+    expect(await face.isVisible()).toBe(false)
     expect(await drawnWidth(image)).toBe(0)
+    const waiting = await cover.evaluate((el) => ({
+      held: el.hasAttribute('data-hold-name'),
+      background: getComputedStyle(el).backgroundColor,
+      pulse: getComputedStyle(el, '::before').animationName,
+    }))
+    expect(waiting).toEqual({
+      held: true,
+      background: 'rgb(247, 247, 245)',
+      pulse: 'cover-pulse',
+    })
     const before = await card.boundingBox()
 
     arrive()

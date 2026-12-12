@@ -250,7 +250,7 @@ const PIXEL = Buffer.from(
   'base64',
 )
 
-test('F46-AC49: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
+test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
   let asked = 0
   const pending = await open('/@kanagawapm', 1280, true, () => {
     asked++
@@ -259,10 +259,23 @@ test('F46-AC49: Given external covers, When their image is pending, fails or loa
     page.getByRole('link', { name: 'External mixed 1', exact: true })
   await link(pending).scrollIntoViewIfNeeded()
   await expect.poll(() => asked).toBeGreaterThan(0)
-  expect(await pending.locator('.deck-cover[data-hold-name]').count()).toBe(3)
+  expect(
+    await pending
+      .locator('a[href^="/view/"] > .deck-cover[data-hold-name]')
+      .count(),
+  ).toBe(3)
   expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
     false,
   )
+  // F46-AC50: the pale pulsing face stands in, not the black stage.
+  expect(
+    await link(pending)
+      .locator('.deck-cover')
+      .evaluate((el) => ({
+        background: getComputedStyle(el).backgroundColor,
+        pulse: getComputedStyle(el, '::before').animationName,
+      })),
+  ).toEqual({ background: 'rgb(247, 247, 245)', pulse: 'cover-pulse' })
   await pending.close()
 
   // Without script a failed image cannot be seen, so the name is repeated in noscript.
@@ -295,6 +308,18 @@ test('F46-AC49: Given external covers, When their image is pending, fails or loa
     )
     .toBe(1)
   expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(false)
+  // F03-AC219: a loaded cover is marked, so the pulse stops behind a transparent image.
+  await expect
+    .poll(() =>
+      link(loaded)
+        .locator('.deck-cover')
+        .evaluate((el) => ({
+          loaded: el.hasAttribute('data-loaded'),
+          background: getComputedStyle(el).backgroundColor,
+          before: getComputedStyle(el, '::before').display,
+        })),
+    )
+    .toEqual({ loaded: true, background: 'rgb(0, 0, 0)', before: 'none' })
   await loaded.close()
 }, 30000)
 
