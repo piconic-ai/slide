@@ -1,4 +1,6 @@
 import { pageNavLabel } from './page-nav'
+import { readingPageSources } from './reading-geometry'
+import { observeReadingPages } from './reading-pages-client'
 import { createReadingScrollLabel, currentReadingPage } from './reading-scroll'
 
 export function observeReadingScroll(
@@ -33,5 +35,29 @@ export function observeReadingScroll(
   return () => {
     pages.removeEventListener('scroll', scroll)
     label.dispose()
+  }
+}
+
+export function observeReadingColumn(
+  pages: HTMLElement,
+  {
+    setSources,
+    setLabel,
+  }: {
+    setSources(sources: string[]): void
+    setLabel(label: string): void
+  },
+): () => void {
+  let total: number | null = null
+  const stopPages = observeReadingPages(pages, ({ url, count }) => {
+    total = count
+    // Show only page one until the handling of decks without a total is decided.
+    setSources(readingPageSources(url, count ?? 1))
+  })
+  const stopScroll = observeReadingScroll(pages, () => total, setLabel)
+  return () => {
+    stopScroll()
+    stopPages?.()
+    setLabel('')
   }
 }

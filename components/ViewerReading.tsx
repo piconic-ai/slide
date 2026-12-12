@@ -1,12 +1,8 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
-import {
-  readingPageSources,
-  readingPageTitle,
-} from '../src/share/reading-geometry'
-import { observeReadingScroll } from '../src/share/reading-scroll-client'
-import { observeReadingPages } from '../src/share/reading-pages-client'
+import { readingPageTitle } from '../src/share/reading-geometry'
+import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { createReadingHistory } from '../src/share/reading-history'
 import {
   createReadingHistoryPort,
@@ -33,20 +29,7 @@ export function ViewerReading(props: {
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     effects = createReadingScreenEffects({
-      observe: () => {
-        let total: number | null = null
-        const stopPages = observeReadingPages(pages, ({ url, count }) => {
-          total = count
-          // Show only page one until the handling of decks without a total is decided.
-          setSources(readingPageSources(url, count ?? 1))
-        })
-        const stopScroll = observeReadingScroll(pages, () => total, setLabel)
-        return () => {
-          stopScroll()
-          stopPages?.()
-          setLabel('')
-        }
-      },
+      observe: () => observeReadingColumn(pages, { setSources, setLabel }),
       resetScroll: () => {
         pages.scrollTop = 0
       },
