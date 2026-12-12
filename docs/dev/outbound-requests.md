@@ -15,7 +15,7 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 - 見つけられないもの: 別名を通した呼び出し(`const scope = self as Scope; scope.fetch(...)`)、動的な読み込み、jose 以外のライブラリの中で起きる通信。
 - 一覧に載るのはファイルで、行き先ではない。載っているファイルに、新しい行き先を足しても落ちない。
 - 自分で `function fetch` を宣言したファイル(Worker の入口の `src/app/routes.tsx`)では、素の `fetch(...)` はその関数を呼ぶので、数えない。そこでグローバルの `fetch` を使うには `globalThis.fetch` と書くことになり、それは数える。
-- binding を通した通信は数えない。ほとんどは Worker の中で閉じるが、Browser Rendering(`env.BROWSER`)は別である(下)。
+- binding を通した通信は数えない。ほとんどは Worker の中で閉じるが、Browser Rendering(`env.BROWSER`)と Workers AI(`env.AI`)は別である(下)。
 
 ### Browser Rendering
 
@@ -32,6 +32,16 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 - 任意の公開 URL への GET は、Cloudflare のブラウザから出る。届く先は、クローラーと同じく誰でも開ける場所である。ブラウザは Cookie を持たない。運営者用ホストは Access で守られる。
 - 名前で書いた宛先は、DNS を引いた先のアドレスを確かめない(ブラウザの中の通信は、Browser Rendering が Cloudflare の網から出す)。
 - WebSocket など、request interception に現れない通信は断れない。
+
+### Workers AI
+
+[スライドを、読者の言語で読む](../features/f50-auto-translation.md)(F50)は、スライドの 1 ページの文字を、Workers AI(`env.AI`)に送って訳す。呼ぶのは `src/translations/workers-ai-client.ts` だけで、binding は引数で受ける。
+
+- 送るもの: いま読者が見ているページから取り出した文の列と、訳す言語。スライドの題名、作者、読者についての情報は送らない。
+- 送り先: Cloudflare のアカウントの Workers AI。AI Gateway は通さない。ほかの翻訳の事業者には送らない。
+- 送る対象: 公開中のスライドだけ(`src/share/store.ts` の `readSharedDeployment` が返すもの)。外部スライドと、作者だけが開ける版は送らない。
+- 同じ文の列・同じ言語・同じ翻訳の版の訳は D1 に保存し、次からは送らない。
+- テストは、Workers AI に接続しない(`src/test-local-bindings.ts`)。
 
 ## 外部の URL を取りに行く口
 
