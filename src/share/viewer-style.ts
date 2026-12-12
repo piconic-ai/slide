@@ -647,6 +647,9 @@ export const viewerStyle = html`<style>
     transform: scale(var(--reading-scale, 0.28));
     border: 0;
   }
+  .reading-frame[data-verifying] {
+    visibility: hidden;
+  }
   .reading-probe {
     position: absolute;
     top: 0;

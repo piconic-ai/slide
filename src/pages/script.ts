@@ -32,6 +32,10 @@ export const TAP_MESSAGE = 'slide:tap'
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
 export const PAGE_REQUEST = 'slide:page-request'
+/** The viewer asks for the signature of the visible page. */
+export const SIGN_REQUEST = 'slide:sign-request'
+/** The slides return the signature with the request id. */
+export const SIGN_MESSAGE = 'slide:sign'
 
 /** Marks a document whose page script already runs, so a second one stands down. */
 const RUNNING = 'slide.page-script'
@@ -167,6 +171,34 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
+  // Hash the full value so changes in the middle of long data URLs affect
+  // the signature while the media array holds only short tokens.
+  const mediaToken = (value) => textHash(value) + '.' + value.length
+  const collectMedia = (element, media) => {
+    let source
+    if (element instanceof HTMLImageElement) {
+      // Avoid currentSrc because it changes when the image finishes loading,
+      // making the same page appear to have changed.
+      if (element.src) media.push(mediaToken(element.src))
+      source = element.getAttribute('srcset')
+    }
+    if (element instanceof SVGImageElement) source = element.href.baseVal || element.getAttribute('xlink:href')
+    if (source) media.push(mediaToken(source))
+    const background = getComputedStyle(element).backgroundImage
+    if (background !== 'none') media.push(mediaToken(background))
+  }
+  const visiblePageSignature = () => {
+    const root = document.body ?? document.documentElement
+    let count = 0
+    const media = []
+    for (const element of root.querySelectorAll('*')) {
+      const visible = element.checkVisibility ? element.checkVisibility() : element.getClientRects().length > 0
+      if (!visible) continue
+      count++
+      collectMedia(element, media)
+    }
+    return pageSignature(root.innerText, count, media)
+  }
   let askedText = null
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
@@ -175,6 +207,14 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(SIGN_REQUEST)}) {
+      const id = event.data.id
+      if (!Number.isInteger(id) || id < 0 || id > 2147483647) return
+      // Let the page settle. Animation frames can stop in an offscreen frame.
+      setTimeout(() => {
+        const signature = visiblePageSignature()
+        if (signature !== null) parent.postMessage({ type: ${JSON.stringify(SIGN_MESSAGE)}, id, signature }, ${JSON.stringify(viewerOrigin)})
+      }, 150)
     } else if (type === ${JSON.stringify(TEXT_REQUEST)}) {
       const id = translationId(event.data.id)
       if (id === null) return

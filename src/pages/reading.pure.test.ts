@@ -3,6 +3,8 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  textHash,
+  pageSignature,
   totalForAddress,
   sectionTotal,
   totalOfColumns,
@@ -19,8 +21,14 @@ const {
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { textHash, pageSignature, totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  textHash: (text: string) => string
+  pageSignature: (
+    text: unknown,
+    visibleCount: unknown,
+    media?: unknown,
+  ) => string | null
   totalForAddress: (
     search: string,
     countPages: () => number | null,
@@ -47,6 +55,73 @@ const {
     page: number,
   ) => { h: number; v: number } | null
 }
+
+it('F49-AC49: Given a string, When hashed repeatedly, Then only a change in its content changes the hash', () => {
+  expect(textHash('red')).toBe(textHash('red'))
+  expect(textHash('red')).not.toBe(textHash('rod'))
+  expect(textHash('')).toBe((0x811c9dc5).toString(36))
+})
+
+it('F49-AC49: Given two 600-character strings, When only the middle character differs, Then their hashes differ', () => {
+  const prefix = 'a'.repeat(300)
+  const suffix = 'b'.repeat(299)
+  expect(textHash(prefix + 'x' + suffix)).not.toBe(
+    textHash(prefix + 'y' + suffix),
+  )
+})
+
+it('F49-AC49: Given a known page, When signed, Then its original signature is preserved', () => {
+  expect(pageSignature('hello', 1)).toBe('m3bicr:1')
+})
+
+it('F49-AC49: Given identical words, When signed repeatedly with varying whitespace, Then the signature stays equal and omits the words', () => {
+  const signature = pageSignature('private words', 2)
+  expect(signature).toMatch(/^[a-z0-9]+:2$/)
+  expect(signature).not.toContain('private')
+  expect(pageSignature('private words', 2)).toBe(signature)
+  expect(pageSignature('  private\n   words\t', 2)).toBe(signature)
+})
+
+it('F49-AC49: Given a page, When its text or visible count changes, Then its signature changes', () => {
+  const signature = pageSignature('first', 1)
+  expect(pageSignature('second', 1)).not.toBe(signature)
+  expect(pageSignature('first', 2)).not.toBe(signature)
+})
+
+it('F49-AC49: Given image-only pages, When signed, Then the signature distinguishes the images and their order without exposing their URLs', () => {
+  const first = '/first.svg'
+  const second = '/second.svg'
+  const signature = pageSignature('', 1, [first])
+  expect(signature).toMatch(/^[a-z0-9]+:1$/)
+  expect(signature).not.toContain(first)
+  expect(pageSignature('', 1, [first])).toBe(signature)
+  expect(pageSignature('', 1, [second])).not.toBe(signature)
+  expect(pageSignature('', 2, [first, second])).not.toBe(
+    pageSignature('', 2, [second, first]),
+  )
+  expect(pageSignature('', 1, [])).toBe(pageSignature('', 1))
+})
+
+it('F49-AC49: Given invalid media, When signed, Then the result is null', () => {
+  expect(pageSignature('', 1, 'first.svg')).toBeNull()
+  expect(pageSignature('', 1, ['first.svg', 2])).toBeNull()
+})
+
+it('F49-AC49: Given empty or blank text, When signed, Then the empty hash and count are returned', () => {
+  const empty = (0x811c9dc5).toString(36) + ':0'
+  expect(pageSignature('', 0)).toBe(empty)
+  expect(pageSignature(' \n ', 0)).toBe(empty)
+})
+
+it.each([
+  [null, 0],
+  ['', -1],
+  ['', 1.5],
+  ['', NaN],
+])(
+  'F49-AC49: Given text %j and invalid input in the pair with count %s, When signed, Then the result is null',
+  (text, count) => expect(pageSignature(text, count)).toBeNull(),
+)
 
 describe('pageIn: the page of a slide that gives no sign of its tool', () => {
   it.each([
