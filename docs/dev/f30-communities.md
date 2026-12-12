@@ -4,13 +4,14 @@
 
 ## 表
 
-migration は 0056(`migrations/0056_communities.sql`)。足すだけで、既存の表と列は変えない(D-04)。
+migration は 0056(`migrations/0056_communities.sql`)。足すだけで、既存の表と列は変えない(D-04)。GitHub のリポジトリのために、0089(`migrations/0089_github_repo_links.sql`)が `community_repo_links` と `related_links.repo_url` を足す(下の「GitHub のリポジトリ」)。
 
 | 表 | 列 | 役割 |
 | --- | --- | --- |
 | `communities` | `id`(主キー、正の整数)、`name`、`description`、`color`、`sites`、`logo_at`、`cover_at`、`created_at` | コミュニティ。ハンドルは持たず、`handles`(`owner_kind = 'community'`、`owner_id` は `id` の文字列)から引く |
 | `community_admins` | `community_id`、`user_id`、`added_at`(主キーは前の 2 つ) | 管理者。`user_id` の索引で、人の管理しているコミュニティを引く |
 | `community_links` | `id`、`community_id`、`url`(一意)、`kind`、`host`、`created_at` | 紐づけ用リンク。`url` はそろえた綴りで、一意の索引が 1 つのリンクを 1 つのコミュニティに限る(D-34)。`host` は照らし合わせに使うホスト名で、Luma のカレンダーだけが NULL(CHECK) |
+| `community_repo_links` | `id`、`community_id`、`url`(一意)、`created_at` | 紐づけ用リンクのうち GitHub のリポジトリ。`url` は `https://github.com/<owner>/<repo>` の小文字で、1 つのリポジトリを 1 つのコミュニティに限る(F30-AC91)。`community_links` には入れない |
 | `community_feed_events` | `link_id`、`event_key`、`added_at` | Luma のカレンダーの配信に並ぶイベントの鍵。作業 L が書く |
 
 - `id` は、作る経路が乱数で選ぶ(`crypto.getRandomValues` で 1〜2^53-1)。ハンドルを取る batch で、コミュニティの行より先に `handles` の行を書くため、自動の番号は使えない。`id` は既定のカバー画像の模様の種でもある(D-46 の「コミュニティの番号から決まる乱数」)。
@@ -21,17 +22,18 @@ migration は 0056(`migrations/0056_communities.sql`)。足すだけで、既存
 
 ## 紐づけ用リンクの判定
 
-`src/communities/link-rules.ts` の `checkCommunityLink` が、入力された 1 本を読む(D-32、F30-AC11、F30-AC12)。リンク先には取りに行かない(D-02)。
+`src/communities/link-rules.ts` の `checkCommunityLink` が、入力された 1 本を読む(D-32、F30-AC82、F30-AC83)。リンク先には取りに行かない(D-02)。
 
 | 種類 | 形 | そろえた綴り | `host` |
 | --- | --- | --- | --- |
 | connpass | `https://<グループ>.connpass.com/` | 同じ | `<グループ>.connpass.com` |
 | Doorkeeper | `https://<グループ>.doorkeeper.jp/` | 同じ | `<グループ>.doorkeeper.jp` |
 | Luma | `https://api.luma.com/ics/get?entity=calendar&id=cal-…`(D-05) | `entity` と `id` だけを残す | なし |
+| GitHub のリポジトリ | `https://github.com/<owner>/<repo>` | 小文字にそろえる(F30-AC85) | なし(`community_repo_links` に入る。下の「GitHub のリポジトリ」) |
 | 自前のサイト | `https://<ホスト名>/` | 同じ | `<ホスト名>` |
 
 - `http` も受け取り、`https` にそろえる。ホスト名は小文字にし、末尾の `.` を外す。クエリとフラグメントは捨てる。
-- パスはトップ(`/`)だけ。イベントの URL やグループの下のページは `not_top` で断る。
+- パスはトップ(`/`)だけ(GitHub のリポジトリは `/<owner>/<repo>` だけ)。イベントの URL やグループの下のページは `not_top` で断る。
 - ユーザー名、パスワード、ポートのある URL、ホスト名の形でないもの(`localhost` など、`.` のないもの)は `invalid` で断る。
 - `luma.com`、`www.luma.com`、`lu.ma` のページと、形の違う `api.luma.com` の URL は `luma_calendar` で断る(カレンダーの iCal の URL を入れてもらう)。カレンダーの番号の形(`LUMA_CALENDAR_ID`)、パス(`LUMA_FEED_PATH`)、そろえた綴りの組み立て(`lumaFeedUrl`)は、配信の取得の側(`src/feeds/luma-url.ts`)と同じものを使う。
 - connpass と Doorkeeper のグループは、イベントの URL の判定と同じ `groupOf`(`src/events/event-url.ts`)で読む。
@@ -39,9 +41,9 @@ migration は 0056(`migrations/0056_communities.sql`)。足すだけで、既存
 
 ### だれでも使うサイトのホスト名
 
-次のホスト名と、その下のすべてのサブドメイン(`sites.google.com`、`gist.github.com`、`ja.wikipedia.org`、`us02web.zoom.us`、`<グループ>.peatix.com` など)は、自前のサイトとして断る(`public_host`)。一覧は `PUBLIC_HOSTS`、判定は `isPublicHost`(`endsWith` で見る)にある。
+次のホスト名と、その下のすべてのサブドメイン(`sites.google.com`、`gist.github.com`(`github.com` と `www.github.com` はここに入れず、リポジトリとして読む。ほかの `*.github.com` は断る)、`ja.wikipedia.org`、`us02web.zoom.us`、`<グループ>.peatix.com` など)は、自前のサイトとして断る(`public_host`)。一覧は `PUBLIC_HOSTS`、判定は `isPublicHost`(`endsWith` で見る)にある。
 
-`connpass.com`、`doorkeeper.jp`、`luma.com`、`lu.ma`、`api.luma.com`、`peatix.com`、`techplay.jp`、`github.com`、`gitlab.com`、`x.com`、`twitter.com`、`facebook.com`、`instagram.com`、`threads.net`、`bsky.app`、`linkedin.com`、`youtube.com`、`youtu.be`、`tiktok.com`、`discord.com`、`discord.gg`、`slack.com`、`meetup.com`、`eventbrite.com`、`eventbrite.co.jp`、`zoom.us`、`speakerdeck.com`、`slideshare.net`、`docs.google.com`、`google.com`、`forms.gle`、`notion.so`、`notion.site`、`note.com`、`qiita.com`、`zenn.dev`、`medium.com`、`hatenablog.com`、`wikipedia.org`、`slide.community`、`microsoft.com`、`live.com`、`office.com`、`sharepoint.com`、`apple.com`、`icloud.com`、`amazon.com`、`amazon.co.jp`、`yahoo.co.jp`、`line.me`、`mixi.jp`、`hatena.ne.jp`、`scrapbox.io`、`cosense.io`、`canva.com`、`figma.com`、`miro.com`、`reddit.com`、`pixiv.net`、`nicovideo.jp`、`twitch.tv`、`vimeo.com`、`wordpress.com`、`blogspot.com`、`tumblr.com`、`substack.com`、`dev.to`、`stackoverflow.com`
+`connpass.com`、`doorkeeper.jp`、`luma.com`、`lu.ma`、`api.luma.com`、`peatix.com`、`techplay.jp`、`gitlab.com`、`x.com`、`twitter.com`、`facebook.com`、`instagram.com`、`threads.net`、`bsky.app`、`linkedin.com`、`youtube.com`、`youtu.be`、`tiktok.com`、`discord.com`、`discord.gg`、`slack.com`、`meetup.com`、`eventbrite.com`、`eventbrite.co.jp`、`zoom.us`、`speakerdeck.com`、`slideshare.net`、`docs.google.com`、`google.com`、`forms.gle`、`notion.so`、`notion.site`、`note.com`、`qiita.com`、`zenn.dev`、`medium.com`、`hatenablog.com`、`wikipedia.org`、`slide.community`、`microsoft.com`、`live.com`、`office.com`、`sharepoint.com`、`apple.com`、`icloud.com`、`amazon.com`、`amazon.co.jp`、`yahoo.co.jp`、`line.me`、`mixi.jp`、`hatena.ne.jp`、`scrapbox.io`、`cosense.io`、`canva.com`、`figma.com`、`miro.com`、`reddit.com`、`pixiv.net`、`nicovideo.jp`、`twitch.tv`、`vimeo.com`、`wordpress.com`、`blogspot.com`、`tumblr.com`、`substack.com`、`dev.to`、`stackoverflow.com`
 
 短縮 URL のホスト名も断る: `t.co`、`bit.ly`、`goo.gl`、`tinyurl.com`、`ow.ly`、`buff.ly`、`is.gd`、`amzn.to`、`lnkd.in`、`x.gd`
 
@@ -51,7 +53,68 @@ connpass と Doorkeeper のサブドメインのうち、サービスが自分�
 
 ### 重複
 
-1 つのリンクは 1 つのコミュニティにだけ属する(D-34、F30-AC13)。保存の前に `findLinkOwners` で、ほかのコミュニティが持つリンクとそのハンドルを引き、欄の下に「このリンクは slide.community/@(ハンドル) がすでに使っています。」を出す。確かめてから書くまでの間にほかのコミュニティが取ったときは、`community_links.url` の一意の索引で書き込みが止まり、batch 全体(外すリンクの削除を含む)が巻き戻る。作るときは `takeHandle` の `precondition` で、ハンドルも含めて何も書かない。
+1 つのリンクは 1 つのコミュニティにだけ属する(D-34、F30-AC13)。保存の前に `findLinkOwners` で、ほかのコミュニティが持つリンク(リポジトリも含む。書き方が違っても同じ)とそのハンドルを引き、欄の下に「このリンクは slide.community/@(ハンドル) がすでに使っています。」を出す。確かめてから書くまでの間にほかのコミュニティが取ったときは、`community_links.url` の一意の索引で書き込みが止まり、batch 全体(外すリンクの削除を含む)が巻き戻る。作るときは `takeHandle` の `precondition` で、ハンドルも含めて何も書かない。
+
+## GitHub のリポジトリ
+
+GitHub のリポジトリを、紐づけ用リンクにできる(F30-AC82〜F30-AC96、[#1232](https://github.com/piconic-ai/slide/issues/1232))。ホスト名で照らす 4 種類とは、保存と照らし方が違う。
+
+### 形と断る理由
+
+`checkCommunityLink` は、ホスト名が `github.com` か `www.github.com` の URL を `checkGithubRepo`(`src/communities/github-repo-rules.ts`、純粋)に回す。ほかの `*.github.com`(`gist.github.com`、`api.github.com`)は、これまでどおり `public_host` で断る(F30-AC84)。
+
+- 通る形は `/<owner>/<repo>` だけ。末尾の `/` は可。owner は英数字と `-` の 1〜39 文字で、先頭と末尾が `-` でない。repo は英数字と `.`、`_`、`-` の 1〜100 文字で、`.` と `..` でなく、末尾が `.git` でない(F30-AC84、F30-AC88)。
+- 断る理由は 3 つで、見る順は予約語、区間の数、名前の順である。
+  - `github_reserved`: 1 つ目の区間を小文字にしたものが予約語(`/orgs/<名前>`、`/features/<名前>` など。F30-AC87)。
+  - `github_not_repo`: 区間が 2 つでない(オーナーだけ、リポジトリの下のページ、空の区間。F30-AC86)。`URL` が `.` と `..` の区間(`%2e` も)を先に畳むので、`/o/..` もここで断る。
+  - `github_name`: owner か repo が名前の決まりに合わない(F30-AC88)。
+- 断る文は `src/communities/link-fields.tsx` にある(日本語と英語。文面は作った人が決めた案で、依頼者が PR で読む)。
+
+### そろえ方
+
+`githubRepoUrlOf(href)`(`src/links/github-repo.ts`、純粋)が、`http`、`www.`、末尾の `/`、クエリ、フラグメント、大文字と小文字を畳み、`https://github.com/<owner>/<repo>`(小文字)にする(F30-AC85)。紐づけ用リンクの保存と、関連リンクの `repo_url` が、同じ関数を使う。`githubRepoUrlOf` は形だけを見て、名前の決まりと予約語は見ない。決まりに合わない関連リンクの `repo_url` は、どのコミュニティの `url` とも等しくならないので、照らし合わせの結果は同じである。決まりを関連リンクの側に入れないので、migration の SQL が単純になり、予約語の一覧を後で変えても、保存済みの `repo_url` を作り直さなくてよい。
+
+### 保存
+
+migration 0089(`migrations/0089_github_repo_links.sql`)は、足すだけである(D-04。`DROP`、`DELETE`、表の作り直しを含まない)。
+
+| 場所 | 内容 |
+| --- | --- |
+| `community_repo_links`(新しい表) | `id`、`community_id`、`url`(一意、`https://github.com/<owner>/<repo>` の小文字。CHECK で長さ 1〜300、小文字、形)、`created_at`。コミュニティの索引つき。1 つのリポジトリは 1 つのコミュニティにだけ属する(F30-AC91)。`url` の一意の索引が、確かめてから書くまでの競合を止める(`community_links.url` と同じ守り) |
+| `related_links.repo_url`(新しい列) | 関連リンクの URL がちょうどリポジトリのページなら、そろえた綴り。ほかは NULL。索引 `related_links_repo_url` つき。新しい行は `addLinkStatements` が `githubRepoUrlOf` で書き、保存済みの行は migration の SQL が同じ規則で埋める(`src/db/repo-url-migration.test.ts` が、2 つの結果が同じことを確かめる) |
+
+- `community_links` は変えない。CHECK(4 種類と、Luma 以外は `host` あり)を変えるには表を作り直す必要があり、migration は足すだけにする決まり([デプロイ](deploy.md))に反するからである。このため `COMMUNITY_LINK_KINDS` は「`community_links` に入る種類」の 4 つのままで、`CommunityLink` の union に `kind: 'github'`(`host: null`)を足し、リポジトリは `community_repo_links` に入る。
+- 紐づけ用リンクの読み出し(`listCommunityLinks`)と、重複の確かめ(`findLinkOwners`)は、2 つの表を **1 つの SQL**(UNION ALL)で読む。D1 の問い合わせの数は変わらない(`src/cost/per-use.test.ts`)。並びは、`community_links` の行、次に `community_repo_links` の行(どちらも `id` の順)。
+- 0089 を当ててから新しい Worker が動くまでの間(と、Worker を 1 つ前の版に戻している間)に足された関連リンクの `repo_url` は NULL のままで、集まらない([f45 の「NULL の行」](f45-link-gathering.md#null-の行)と同じ扱い)。
+- 1 つ前の版の Worker は、新しい表を読まず、新しい列を書かないので、新しいスキーマでも動く。ただし、リポジトリを持つコミュニティを、1 つ前の版の Worker が削除すると、`community_repo_links` の外部キーで失敗する(1 つ前の版の `deleteCommunity` はこの表を消さない)。Worker を戻している間は、リポジトリを持つコミュニティを削除しない。
+
+### 照らし合わせ
+
+ホスト名で照らしている場所すべてに、「`related_links.repo_url` が `community_repo_links.url` と等しい」枝を足した。ホスト名の枝は変えていない。`community_repo_links` が空なら、どの結果も以前と同じである。リポジトリは、ホスト名ではなく、リポジトリの URL で照らし、イベントの形のリンクも含む(F30-AC89)。リポジトリの下のページ、同じ owner の別のリポジトリ、`<repo>-other` は入らない(F30-AC90)。
+
+| 場所 | 足したもの |
+| --- | --- |
+| `linksIn`、`linkInCommunity`(`src/communities/store.ts`) | イベントでないリンクの枝(`community_repo_links` と `related_links.repo_url`) |
+| `inCommunity`(同) | イベントの枝(`related_link_events` から `related_links` を経て `repo_url`)。一般公開中のスライドのリンクだけ |
+| `listMatches`(`src/communities/event-communities-store.ts`) | 同じイベントの枝。ホストと配信の枝を先、リポジトリの枝を後にして、既存の結果の並びを変えない。D1 は 1 文に束縛できる値が 100 個までなので、イベントの番号は JSON の 1 つの値として渡す |
+| `findLinkCommunity`、`listLinkCommunities`(同) | ホストの集合とリポジトリの URL の集合を、1 回の問い合わせ(UNION ALL)で引く。ホスト名で当たるものを先にする。ホストだけを引いていた以前の関数を、この名前に替えた |
+| `communityOfLink`(`src/links/link-community.ts`) | イベントでないリンクは、ホストのコミュニティ、なければ `githubRepoUrlOf(href)` のコミュニティ |
+| `readGatheredPage`、`linkCommunityName`、`held`(`src/links/link-page-store.ts`) | `repo_url` でも当たる(1 人のスライドだけでもページが出る。F45-AC4) |
+| `home-gatherings-store.ts`、`home-gathering-slides-store.ts`(`src/site/`) | トップの「最近の集まり」も、リポジトリで入ったリンクをコミュニティに入ったものとして数える(F45-AC4 と食い違わないため) |
+| `meetingInCommunity`(`src/communities/external-membership-store.ts`) | F46 の外部のスライドの回。回の URL がコミュニティのリポジトリである場合と、その回に集まる公開スライドの関連リンクがリポジトリを指す場合(F46-AC3、F46-AC4)。保存済みの行は、`meeting_url` から SQL でリポジトリの URL を作る(`meetingRepoUrl`。`githubRepoUrlOf` と同じ結果であることをテストで確かめる)。関連リンクの 2 つの枝(ホストとリポジトリ)は 1 つの EXISTS にまとめ、回の鍵が追加の文に束縛される数を増やさない |
+
+- 書き方違いの 1 つのリポジトリの関連リンクは、リンクのページと「リンク」のタブでは別の項目になる。集める鍵(F45-AC23)と、リポジトリで入る規則は別だからである。
+- `.git`、`/tree`、`/issues`、ポート付きの形の関連リンクは入らない。
+
+### 予約語の一覧と出典
+
+F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-reserved-owners.ts`)に、空白で区切った 1 つの文字列を `split` した `Set` として置く。アプリは通信しない(定数。`scripts/outbound.test.mjs` に触れない)。
+
+- 出典: `https://github.com/Mottie/github-reserved-names` の `reserved-names.json`。GitHub は予約語の公式の一覧を出していないので、この一覧を使う。
+- 版: commit `1a017f43777cc5c2ed2992a3d81862fbe325c21b`。2026-12-12 に取り出した。302 語。ライセンスは MIT。
+- 取り直す手順: `gh api "repos/Mottie/github-reserved-names/contents/reserved-names.json?ref=<commit>" --jq .content | base64 -d`。取り直したら、定数と、`src/communities/github-repo-rules.pure.test.ts` の語の数を直す。
+- 一覧は小文字で、owner の形に合い、重複がなく、仕様の例(`orgs`、`topics`、`sponsors`、`features`、`marketplace`、`settings`)を含むことを、純粋なテストが確かめる。一覧は取り出したままにしてあり、手で足したり減らしたりしていない。
+- 2026-12-12 に `gh api users/<語>` で、例の 6 語を引いた。`ghost` を除いて利用者はいなかった(`ghost` は公開リポジトリ 0 の GitHub の特別な利用者で、一覧にあるのが正しい)。
 
 ## 照らし合わせ
 
@@ -62,7 +125,7 @@ connpass と Doorkeeper のサブドメインのうち、サービスが自分�
 - Luma: 配信に並ぶイベントの鍵(`community_feed_events.event_key`)が `events.key` と一致すれば入る。作業 L は、`listFeedLinks` でカレンダーの一覧を読み、`addFeedEvents(db, { linkId, keys, now })` で鍵を入れる。鍵は `eventRefOf(url).key`。スライドがまだ無いイベントの鍵も入れてよい(後から関連リンクが保存されたときに入る)。配信から消えた鍵は外さない(D-68)。
 - 紐づけ用リンクを外すと(`replaceCommunityLinks`)、そのリンクの行と、Luma ならその配信の鍵が消え、そのリンクで入っていたリンクが外れる(F30-AC66)。
 
-1 つのイベントが 2 つ以上のコミュニティに入ることがある(グループの違うリンクが混ざった connpass のイベント)。リンクのページの頭と、viewer のイベントの行のコミュニティには、紐づけ用リンクがいちばん先に足されたコミュニティを出す(`listEventCommunities`、`findHostCommunity`。`src/communities/event-communities-store.ts`)。
+1 つのイベントが 2 つ以上のコミュニティに入ることがある(グループの違うリンクが混ざった connpass のイベント)。リンクのページの頭と、viewer のイベントの行のコミュニティには、紐づけ用リンクがいちばん先に足されたコミュニティを出す(`listEventCommunities`、`findLinkCommunity`。`src/communities/event-communities-store.ts`)。
 
 ## 管理者の判定
 
@@ -103,7 +166,7 @@ connpass と Doorkeeper のサブドメインのうち、サービスが自分�
 
 管理者が、ハンドルを入れて削除する(D-39、F30-AC32、F30-AC71)。入力がハンドルと一致しないときは、サービスが断る。
 
-1 つの batch で、`releaseHandleSteps`(ハンドルを 90 日の保留へ、F30-AC8)、配信の鍵、紐づけ用リンク、管理者、コミュニティの行を消す。R2 のロゴとカバー画像は、batch の後に消す。スライド、関連リンク、イベントは触らない。紐づけ用リンクが無くなるので、コミュニティに入ったことだけで出ていたリンクのページは、「まだありません」のページになる(F30-AC71)。コミュニティのフォローの行も、同じ batch で消す([コミュニティのフォローの実装設計](f31-community-follow.md))。
+1 つの batch で、`releaseHandleSteps`(ハンドルを 90 日の保留へ、F30-AC8)、配信の鍵、紐づけ用リンク(リポジトリの `community_repo_links` の行も)、管理者、コミュニティの行を消す。R2 のロゴとカバー画像は、batch の後に消す。スライド、関連リンク、イベントは触らない。紐づけ用リンクが無くなるので、コミュニティに入ったことだけで出ていたリンクのページは、「まだありません」のページになる(F30-AC71)。コミュニティのフォローの行も、同じ batch で消す([コミュニティのフォローの実装設計](f31-community-follow.md))。
 
 ## 運営の画面
 
@@ -117,5 +180,6 @@ connpass と Doorkeeper のサブドメインのうち、サービスが自分�
 
 - 紐づけ用リンクの判定: `src/communities/link-rules.pure.test.ts`。
 - 作る、照らし合わせ、配信の鍵: `src/communities/store.test.ts`(ローカルの D1)。
+- GitHub のリポジトリ: 形と名前の決まりは `src/links/github-repo.pure.test.ts`、`src/communities/github-repo-rules.pure.test.ts`、`src/communities/github-repo-links.pure.test.ts`。migration は `src/db/repo-url-migration.test.ts`、`src/links/repo-url-store.test.ts`。保存と重複は `src/communities/github-repo-links.test.ts`、照らし合わせは `src/communities/github-repo-membership.test.ts`、リンクのページと viewer とトップは `src/links/github-repo-pages.test.ts`、`src/links/link-community-repo.pure.test.ts`、外部のスライドの回は `src/communities/github-repo-external.test.ts`、欄の説明とヘルプは `src/communities/github-repo-form-text.test.ts`、`src/help/github-repo-help.pure.test.ts`。
 
 コミュニティの「リンク」タブでは、管理者が掲載した外部資料を作者が公開すると、同じ資料を作者のカードとして各回に表示する。先頭の6件と残り件数は、この置き換えと重複の除外を済ませた後に計算する。[外部資料の照合](f47-author-external-slides.md#コミュニティに掲載された資料)

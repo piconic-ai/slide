@@ -236,14 +236,20 @@ describe('what the help said before, now in its articles', () => {
     expect(await everything('ja')).toMatch(JAPANESE)
   })
 
-  test('F36-AC10: Given the help in both languages, When GitHub is named, Then it is named only to say it is not a way to sign in', async () => {
+  test('F36-AC10: Given the help in both languages, When GitHub is named, Then it is named only to say it is not a way to sign in, and in the link-rules article as a repository to enter (F30-AC96)', async () => {
     for (const [lang, said] of [
       ['ja', 'GitHub などほかのアカウントでのログインはありません'],
       ['en', 'no sign-in with GitHub or another account'],
     ] as const) {
       const text = await everything(lang)
+      // The link-rules article names GitHub as a repository to enter as a link.
+      const rules = await articleText('community/link-rules', lang)
+      expect(rules).toContain('GitHub')
       expect(text).toContain(squash(said))
-      expect(text.replace(squash(said), '')).not.toContain('GitHub')
+      expect(text).toContain(rules)
+      expect(text.replace(squash(said), '').replace(rules, '')).not.toContain(
+        'GitHub',
+      )
     }
   })
 

@@ -24,11 +24,13 @@ const text = messages({
   ja: {
     label: 'スライドの自動紐づけ用リンク',
     intro:
-      'イベントを募集しているグループのページの URL を入れてください。そのグループのイベントで発表されたスライドが、このコミュニティに自動で集まります。',
+      'イベントを募集しているグループのページか、コミュニティで作っている GitHub のリポジトリの URL を入れてください。そのグループのイベントで発表されたスライドや、関連リンクにそのリポジトリを入れたスライドが、このコミュニティに自動で集まります。',
     forms: 'サービスごとの URL の形',
     connpass: 'https://グループ名.connpass.com/',
     luma: 'カレンダーの「iCal で購読」の URL(https://api.luma.com/ics/get?entity=calendar&id=cal-…)',
     doorkeeper: 'https://グループ名.doorkeeper.jp/',
+    github: 'GitHub のリポジトリ',
+    githubForm: 'https://github.com/<owner>/<repo>',
     own: '自前のサイト',
     ownForm: 'https://ホスト名/',
     field: (n: number) => `紐づけ用リンク ${n}`,
@@ -61,11 +63,13 @@ const text = messages({
   en: {
     label: 'Links that gather slides',
     intro:
-      'Enter the page of the group that holds your events. Slides given at that group’s events gather in this community by themselves.',
+      'Enter the page of the group that holds your events, or your community’s GitHub repository. Slides given at that group’s events, and slides with the repository among their related links, gather in this community by themselves.',
     forms: 'The address for each service',
     connpass: 'https://group-name.connpass.com/',
     luma: 'The calendar’s “Subscribe with iCal” address (https://api.luma.com/ics/get?entity=calendar&id=cal-…)',
     doorkeeper: 'https://group-name.doorkeeper.jp/',
+    github: 'GitHub repository',
+    githubForm: 'https://github.com/<owner>/<repo>',
     own: 'Your own site',
     ownForm: 'https://host-name/',
     field: (n: number) => `Link ${n}`,
@@ -177,6 +181,10 @@ export function linkFields(
         <dt>Doorkeeper</dt>
         <dd>
           <code>{t.doorkeeper}</code>
+        </dd>
+        <dt>{t.github}</dt>
+        <dd>
+          <code>{t.githubForm}</code>
         </dd>
         <dt>{t.own}</dt>
         <dd>
