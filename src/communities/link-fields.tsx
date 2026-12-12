@@ -43,6 +43,12 @@ const text = messages({
         'だれでも使うサイトのリンクは入れられません。グループのページか、自前のサイトのトップを入れてください。',
       luma_calendar:
         'Luma は、カレンダーの「iCal で購読」の URL を入れてください。',
+      github_not_repo:
+        'GitHub は、リポジトリの URL(https://github.com/<owner>/<repo>)を入れてください。',
+      github_reserved:
+        'GitHub のサービスのページの URL は、リポジトリではないので入れられません。',
+      github_name:
+        'GitHub のリポジトリの名前として使えない形です(<owner> は 39 文字まで、<repo> は 100 文字まで、末尾に .git を付けない)。',
     } satisfies Record<LinkRefusal, string>,
     taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
       <>このリンクは {link} がすでに使っています。</>
@@ -74,6 +80,12 @@ const text = messages({
         'A site everyone uses cannot be a link. Enter your group’s page or the top of your own site.',
       luma_calendar:
         'For Luma, enter the calendar’s “Subscribe with iCal” address.',
+      github_not_repo:
+        'For GitHub, enter a repository’s address (https://github.com/<owner>/<repo>).',
+      github_reserved:
+        'A page of GitHub’s own is not a repository and cannot be a link.',
+      github_name:
+        'This is not a name a GitHub repository can have (an owner of up to 39 characters, a repository of up to 100, with no .git at the end).',
     } satisfies Record<LinkRefusal, string>,
     taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
       <>{link} already uses this link.</>

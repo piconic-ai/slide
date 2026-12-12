@@ -186,7 +186,7 @@ describe('making a community', () => {
       'Luma は、カレンダーの「iCal で購読」の URL を入れてください。',
     ],
   ])(
-    'F30-AC11: F30-AC12: F30-AC39: Given the link %s, When the form is sent, Then the field is marked, the reason shows under it, and what was typed stays',
+    'F30-AC82: F30-AC83: F30-AC39: Given the link %s, When the form is sent, Then the field is marked, the reason shows under it, and what was typed stays',
     async (link, reason) => {
       const response = await make('kanagawapm', ['https://kanagawa.pm/', link])
       expect(response.status).toBe(400)
