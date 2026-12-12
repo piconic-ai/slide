@@ -57,6 +57,7 @@ Cloudflare の [Workers AI の data-usage](https://developers.cloudflare.com/wor
 - 「**No training:** Cloudflare does not use Customer Content processed by Workers AI to train AI models.」
 - 「**Zero data retention:** … Cloudflare does not retain inputs or outputs after they are no longer needed to process the request and deliver the response, subject to the limited exceptions below.」
 - 例外は、利用者が指示する保存(R2 などの組み合わせ、AI Gateway のログとキャッシュ、アプリケーションのログ)と、運用のメタデータ(token 数や大きさなど。内容を含まない)。AI Gateway で別の事業者へ送る場合は、その事業者の規約になる。
+- **「学習に使わない」と「保持しない」は、別の約束である。** 「学習に使わない」は、例外なく書かれている(法的な義務などのために内容を解析・保持する場合も、「AI のモデルの学習にも、Cloudflare や第三者の製品の改善にも使わない」と書かれている。[Safety, security, and legal exceptions](https://developers.cloudflare.com/workers-ai/platform/data-usage/#safety-security-and-legal-exceptions))。「保持しない」は、法的な義務や約款に基づいて、Cloudflare が内容を解析・保持する場合を除く。#1243 の文面は、「学習に使われない」だけを書く。「保持されない」とは書かない。
 
 この実装は、Workers AI だけを使い、AI Gateway も、アプリケーションのログへの訳文の書き出しも作らない。これは外部の主張なので、規約が変わったときは、この確認をやり直す。「外部への送信」の文面(#1243 で案を作る。文面の方針は [規約のページの実装設計](f34-legal-pages.md) にある)は、この確認を前提にしている。
 
@@ -228,7 +229,7 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 
 ## 人が確かめること
 
-- 訳の読み比べと、モデルの承認。比べる材料は、上の「結果」の表と、同じ指示の文・同じ 14 ページの出力(`gpt-oss-120b` と `Qwen3.8 default`)。質で選ぶなら Qwen3.8 default、時間と費用で選ぶなら gpt-oss-120b である。
+- 訳の読み比べと、モデルの承認。比べる材料は、上の「結果」の表と、[#1236 のコメント](https://github.com/piconic-ai/slide/issues/1236#issuecomment-7647972880)(原文、基準の訳、`gpt-oss-120b` と `Qwen3.8 default` の出力を、10 ページ分、並べてある)。質で選ぶなら Qwen3.8 default、時間と費用で選ぶなら gpt-oss-120b である。
 - 実機のスマホでの、訳した後のはみ出しの確認。
 - 本番に入れる `TRANSLATION_LIMITS` の値(`yenPerMillionChars` の 450 を含む)。
 - 退会のとき、台帳 `translation_usage` の行を消すか。
