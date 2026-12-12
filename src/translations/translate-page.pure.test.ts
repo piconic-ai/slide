@@ -116,3 +116,54 @@ test('Given a store that cannot save, When translated, Then the translation stil
   expect(await translatePage(ports, page)).toEqual(translated)
   expect(ports.save).toHaveBeenCalledTimes(1)
 })
+
+test('Given a store that cannot be read, When translated, Then the failure reaches the caller and neither the model nor the store is asked to write', async () => {
+  const ports = fakePorts()
+  ports.find.mockRejectedValue(new Error('Store unavailable'))
+  await expect(translatePage(ports, page)).rejects.toThrow('Store unavailable')
+  expect(ports.ask).not.toHaveBeenCalled()
+  expect(ports.save).not.toHaveBeenCalled()
+})
+
+test('Given an English page and a Japanese reader, When translated, Then the model is asked for Japanese and its answer is checked against Japanese', async () => {
+  const ports = fakePorts()
+  const sentences = ['Hello', 'World']
+  ports.ask.mockResolvedValue(
+    JSON.stringify({ source: 'en', texts: ['こんにちは', '世界'] }),
+  )
+  expect(
+    await translatePage(ports, { ...page, sentences, target: 'ja' }),
+  ).toEqual({
+    kind: 'translated',
+    texts: ['こんにちは', '世界'],
+  })
+  expect(ports.ask).toHaveBeenCalledWith(translationMessages(sentences, 'ja'))
+})
+
+test.each([['Only one'], ['One', 'Two', 'Three']])(
+  'F50-AC18: Given a page of %j sentences, When the model answers with as many texts, Then they come back, and one text less fails (count is the number of sentences)',
+  async (...sentences) => {
+    const ports = fakePorts()
+    const write = (answer: readonly string[]) =>
+      JSON.stringify({ source: 'en', texts: answer })
+    const answers = sentences.map((sentence) => `JA: ${sentence}`)
+    ports.ask.mockResolvedValueOnce(write(answers.slice(1)))
+    expect(
+      await translatePage(ports, { ...page, sentences, target: 'ja' }),
+    ).toEqual(failed)
+    ports.ask.mockResolvedValueOnce(write(answers))
+    expect(
+      await translatePage(ports, { ...page, sentences, target: 'ja' }),
+    ).toEqual({ kind: 'translated', texts: answers })
+  },
+)
+
+test.each([['Sorry, I cannot help'], [JSON.stringify({ texts: 'x' })]])(
+  'F50-AC18: Given a model that answers %j, When translated, Then the page stays and nothing is saved',
+  async (answer) => {
+    const ports = fakePorts()
+    ports.ask.mockResolvedValue(answer)
+    expect(await translatePage(ports, page)).toEqual(failed)
+    expect(ports.save).not.toHaveBeenCalled()
+  },
+)
