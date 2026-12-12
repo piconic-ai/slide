@@ -681,6 +681,23 @@ test.each([
   60000,
 )
 
+test('F50-AC8: Given the real output of suraido showing its overview of every slide, When the viewer asks for the text, Then no sentence is sent', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/suraido/3`)
+    const deck = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => deck.locator('.deck').innerText(), { timeout: 20000 })
+      .toMatch(/charlie/i)
+    await deck.locator('.deck').press('o')
+    await expect
+      .poll(() => deck.locator('.overview').count(), { timeout: 20000 })
+      .toBeGreaterThan(0)
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ texts: [] })
+  })
+}, 60000)
+
 test.each(
   TOOLS.filter(({ slug }) => slug === 'peitho').map(({ slug, shown }) => [
     slug,

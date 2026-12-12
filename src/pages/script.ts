@@ -62,6 +62,11 @@ const RUNNING = 'slide.page-script'
  * which the version's worker says by putting a time in `storedAt` as it
  * serves the copy, it tells the viewer, so the viewer can say so. A page
  * that cannot tell is never served from the disk.
+ *
+ * For automatic translation (F50) it answers the viewer's request for the
+ * sentences of the page on screen, writes the translation the viewer hands
+ * back into those text nodes (as characters, never as HTML), and puts the
+ * original back when asked. It sends nothing on its own and never calls out.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
   const running = Symbol.for(${JSON.stringify(RUNNING)})
@@ -105,6 +110,14 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  // What the script wrote into a text node: its original, and the text it put there.
+  // The original counts only while the node still holds what was written, so a
+  // tool that rewrites the node in place (a reactive counter) is not overwritten.
+  const originals = new Map()
+  const currentOriginal = (node) => {
+    const entry = originals.get(node)
+    return entry && node.data === entry.written ? entry.original : node.data
+  }
   const pageRoot = () => {
     const page = pageOf()
     if (tool) return tool.rootOf(page)
@@ -119,10 +132,13 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement
       if (parent?.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue
-      if (root.contains(parent.closest(SKIPPED))) continue
+      // A marking on an ancestor outside the root (translate="no" on the body) counts too.
+      if (parent.closest(SKIPPED)) continue
+      // Hidden text (display:none) is left out. Text kept by visibility or opacity is not, and
+      // neither is text under display:contents, which has no box; browsers without the method keep all.
       if (parent.checkVisibility && !parent.checkVisibility()) continue
-      // A node already translated is judged by its own text, so a translation without letters cannot drop it.
-      if (translatable(originals.get(node) ?? node.data)) nodes.push(node)
+      // A translated node is judged by its original, so a translation without letters cannot drop it.
+      if (translatable(currentOriginal(node))) nodes.push(node)
     }
     return nodes
   }
@@ -151,8 +167,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
-  let asked = null
-  const originals = new Map()
+  let askedText = null
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -166,26 +181,28 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       const page = pageOf()
       const root = page === null ? null : pageRoot()
       const nodes = root ? textNodesIn(root) : []
-      asked = { id, nodes }
-      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map((node) => originals.get(node) ?? node.data) }
+      askedText = { id, nodes }
+      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map(currentOriginal) }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
-      if (!asked || translationId(event.data.id) !== asked.id) return
-      const texts = fittingTexts(event.data.texts, asked.nodes.length)
+      if (!askedText || translationId(event.data.id) !== askedText.id) return
+      const texts = fittingTexts(event.data.texts, askedText.nodes.length)
       if (texts === null) return
-      asked.nodes.forEach((node, i) => {
-        if (!originals.has(node)) originals.set(node, node.data)
-        const next = withEdges(originals.get(node), texts[i])
+      askedText.nodes.forEach((node, i) => {
+        if (!node.isConnected) return
+        const original = currentOriginal(node)
+        const next = withEdges(original, texts[i])
         if (node.data !== next) node.data = next
+        originals.set(node, { original, written: next })
       })
-      const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: asked.id }
+      const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: askedText.id }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(ORIGINAL_MESSAGE)}) {
-      for (const [node, original] of originals) {
-        if (node.data !== original) node.data = original
+      for (const [node, entry] of originals) {
+        if (node.data === entry.written && node.data !== entry.original) node.data = entry.original
       }
       originals.clear()
-      asked = null
+      askedText = null
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode
@@ -407,7 +424,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         return pagers.length === 1 ? suraidoTotal(page, pagers[0].textContent) : null
       },
       pageOf: () => suraidoPageIn(location.hash),
-      rootOf: () => document.querySelector('#root > .deck'),
+      // The overview (the 'o' key) draws every slide at once: no page is the one on screen.
+      rootOf: () => {
+        const deck = document.querySelector('#root > .deck')
+        return deck && !deck.querySelector('.overview') ? deck : null
+      },
       open: (page) => {
         if (suraidoPageIn(location.hash) === page) return
         ours = suraidoHashOf(page)

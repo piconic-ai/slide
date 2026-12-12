@@ -129,6 +129,8 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
         <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
           <section id="2"><h1>二ページ目</h1><p>本文と <b>強調</b> と 2026</p>
             <pre><code>const 変数 = 1</code></pre><p translate="no">固有の名前</p>
+            <p class="notranslate">訳さない印</p><aside class="notes">発表者のメモ</aside>
+            <kbd>押す鍵</kbd><p style="display:none">隠れた文</p>
             <svg viewBox="0 0 10 10"><text>図の文字</text></svg><p> </p><p>42</p></section></foreignObject></svg>
         <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
           <section id="3"><h1>三ページ目</h1></section></foreignObject></svg>`,
@@ -404,6 +406,38 @@ test('F50-AC7: Given the sentences of a page were asked for, When the viewer han
       'Body and bold and 2026',
     )
     expect(await second.locator('code').textContent()).toBe('const 変数 = 1')
+  })
+}, 30000)
+
+test('Given a translated node that the slide then rewrites in place, When the sentences are asked for and the original is asked for, Then the new text counts as the original and is not overwritten', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await send(translation(english), textRequest())
+    await second.locator('h1').evaluate((heading) => {
+      if (heading.firstChild instanceof Text)
+        heading.firstChild.data = '書き換え'
+    })
+    const [again] = (await send(textRequest('again'))) as {
+      texts: string[]
+    }[]
+    expect(again?.texts[0]).toBe('書き換え')
+    await send({ type: 'slide:original' }, textRequest('last'))
+    expect(await second.locator('h1').textContent()).toBe('書き換え')
+  })
+}, 30000)
+
+test('F50-AC10: Given the original was asked for, When a translation with the old id is handed over, Then the page stays and the slides say nothing', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await send(translation(english), textRequest())
+    expect(
+      await send(
+        { type: 'slide:original' },
+        translation(english),
+        textRequest('after'),
+      ),
+    ).toEqual([{ ...secondPageText, id: 'after' }])
+    expect(await second.locator('h1').textContent()).toBe('二ページ目')
   })
 }, 30000)
 
