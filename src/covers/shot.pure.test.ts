@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   COVER_SHOT_REVISION,
+  isFlatShot,
   coverShotPath,
   MAX_SHOT_PAGE,
   PAGE_SHOT_REVISION,
@@ -113,8 +114,8 @@ test('F05-AC12: Given a cover, pages and deployments, When their internal URLs a
 
 test('Given the pages’ revision, When a page’s key is made, Then the cover’s key keeps its own revision and is as it was', () => {
   expect(PAGE_SHOT_REVISION).not.toBe(COVER_SHOT_REVISION)
-  expect(shotUrl(cover)).toBe(`https://cover-shots.internal/v1/${ID}`)
-  expect(shotTag(cover)).toBe(`cover-v1-${ID}`)
+  expect(shotUrl(cover)).toBe(`https://cover-shots.internal/v2/${ID}`)
+  expect(shotTag(cover)).toBe(`cover-v2-${ID}`)
   expect(shotUrl(page(6))).toBe(`https://cover-shots.internal/p2/${ID}/6`)
   expect(shotTag(page(6))).toBe(`page-p2-${ID}-6`)
 })
@@ -164,6 +165,11 @@ test('Given a deck URL, When the shot is described, Then it is a 16:9 JPEG of th
   expect(options.viewport.width / options.viewport.height).toBe(16 / 9)
   expect(options.screenshotOptions.type).toBe('jpeg')
   expect(options.gotoOptions.timeout).toBeLessThanOrEqual(30000)
+})
+
+test('Given pictures of different sizes, When they are checked, Then only one too small for any slide is flat', () => {
+  expect(isFlatShot(6158)).toBe(true)
+  expect(isFlatShot(22996)).toBe(false)
 })
 
 test('Given a deployment, When its shot is kept, Then it is immutable and tagged with that deployment', () => {

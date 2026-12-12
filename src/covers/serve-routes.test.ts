@@ -6,7 +6,7 @@ import { decks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { resetTables, seedPublic, testEnv } from '../publication/test-support'
 import { takeCoverShot } from './serve-routes'
-import { SHOT_DEADLINE_MS, shotUrl } from './shot'
+import { FLAT_SHOT_BYTES, SHOT_DEADLINE_MS, shotUrl } from './shot'
 import type { FakeBrowserBinding } from '../test-browser-setup'
 
 const coverShotUrl = (deploymentId: string) =>
@@ -23,8 +23,12 @@ const envWith = (answer: () => Response | Promise<Response>) =>
     CONTENT_ORIGIN: 'https://content.example',
     BROWSER: { shoot: async () => answer() },
   }) as unknown as Env
-const image = () =>
-  new Response('jpeg bytes', { headers: { 'Content-Type': 'image/jpeg' } })
+// Large enough not to be taken for a flat frame.
+const PICTURE = 'p'.repeat(FLAT_SHOT_BYTES)
+const FLAT = 'f'.repeat(FLAT_SHOT_BYTES / 2)
+const jpeg = (body: string) =>
+  new Response(body, { headers: { 'Content-Type': 'image/jpeg' } })
+const image = () => jpeg(PICTURE)
 
 beforeEach(() => resetTables(db))
 afterAll(() => platform.dispose())
@@ -43,7 +47,31 @@ test('Given a public deployment, When its cover is taken, Then the image may be 
     'public, max-age=31536000, immutable',
   )
   expect(shot.headers.get('Cache-Tag')).toBe(`deployment-${id}`)
-  expect(await shot.text()).toBe('jpeg bytes')
+  expect(await shot.text()).toBe(PICTURE)
+})
+
+test('Given a deck that has not painted at first, When its cover is taken, Then the browser takes it again and the later picture is kept', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  const answers = [FLAT, PICTURE]
+  const env = envWith(() => jpeg(answers.shift()!))
+
+  const shot = await takeCoverShot(env, new Request(coverShotUrl(id)))
+
+  expect(shot.status).toBe(200)
+  expect(await shot.text()).toBe(PICTURE)
+  expect(answers).toEqual([])
+})
+
+test('Given a deck that stays one flat colour, When its cover is taken, Then it is not kept for good but tried again in a minute', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+
+  const shot = await takeCoverShot(
+    envWith(() => jpeg(FLAT)),
+    new Request(coverShotUrl(id)),
+  )
+
+  expect(shot.status).toBe(503)
+  expect(shot.headers.get('Cache-Control')).toBe('public, max-age=60')
 })
 
 test.each([
@@ -275,7 +303,7 @@ test('F05-AC18: Given a browser that fails to close, When a cover is taken, Then
   const shot = await takeCoverShot(env, new Request(coverShotUrl(id)))
 
   expect(shot.status).toBe(200)
-  expect(await shot.text()).toBe('jpeg bytes')
+  expect(await shot.text()).toBe(PICTURE)
   expect(bindingOf(env).closed).toBe(1)
   expect(warn).toHaveBeenCalledOnce()
   warn.mockRestore()
