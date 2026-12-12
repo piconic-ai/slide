@@ -265,6 +265,7 @@ test.each(['ja', 'en'] as const)(
   'F49-AC25: Given the %s mobile viewer, When actions render, Then fullscreen has no turn buttons',
   (lang) => {
     const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    expect(html).toContain('class="fullscreen-header"')
     expect(html).not.toMatch(/class="[^"]*\bfullscreen-turn\b/)
   },
 )
