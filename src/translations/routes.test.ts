@@ -42,6 +42,7 @@ const env = {
   ...testEnv(platform.env),
   AI: { run } as unknown as Env['AI'],
   TRANSLATION_LIMITS: {
+    uncheckedSentencesAccepted: true,
     monthlyBudgetYen: 1000,
     yenPerMillionChars: 100,
     authorWindowSeconds: 3600,

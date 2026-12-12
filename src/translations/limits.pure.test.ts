@@ -15,7 +15,7 @@ const policy = {
   authorPagesPerWindow: 100,
 }
 const caps = { maxSentences: 2, maxSentenceChars: 3, maxTotalChars: 5 }
-const setting = { ...policy, ...caps }
+const setting = { ...policy, ...caps, uncheckedSentencesAccepted: true }
 const limits = { kind: 'on', ...policy, caps } as const
 const input = { ownerUserId: 'alice', sentences: ['hi', '🌍'], now: 10_000 }
 
@@ -29,6 +29,17 @@ test.each([undefined, null, {}])(
 test('Given a setting with every value, When parsed, Then translation is on with those values', () => {
   expect(parseTranslationLimits(setting)).toEqual(limits)
 })
+
+test.each([
+  { ...setting, uncheckedSentencesAccepted: undefined },
+  { ...setting, uncheckedSentencesAccepted: false },
+  { ...setting, uncheckedSentencesAccepted: 'yes' },
+])(
+  'Given a setting without the acknowledgement that sentences are not checked, When parsed, Then translation is off',
+  (value) => {
+    expect(parseTranslationLimits(value)).toEqual({ kind: 'off' })
+  },
+)
 
 test.each([
   { ...policy, maxSentences: 2, maxSentenceChars: 3 },

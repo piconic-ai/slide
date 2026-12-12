@@ -4,6 +4,11 @@ const maximum = 1_000_000_000
 const nonnegativeInteger = z.number().int().nonnegative().max(maximum)
 const positiveInteger = z.number().int().positive().max(maximum)
 const schema = z.strictObject({
+  // The service does not check that posted sentences belong to the slide
+  // (undecided in the spec), so anyone can spend a public author's window.
+  // Without this explicit acknowledgement the feature stays off, so that
+  // setting a budget alone cannot switch it on.
+  uncheckedSentencesAccepted: z.literal(true),
   monthlyBudgetYen: nonnegativeInteger,
   yenPerMillionChars: z.number().positive().max(maximum),
   authorWindowSeconds: positiveInteger,
@@ -59,8 +64,13 @@ export function parseTranslationLimits(input: unknown): TranslationLimits {
     !Number.isSafeInteger(monthlyCharsOf(monthlyBudgetYen, yenPerMillionChars))
   )
     return { kind: 'off' }
-  const { maxSentences, maxSentenceChars, maxTotalChars, ...policy } =
-    parsed.data
+  const {
+    uncheckedSentencesAccepted: _accepted,
+    maxSentences,
+    maxSentenceChars,
+    maxTotalChars,
+    ...policy
+  } = parsed.data
   return {
     kind: 'on',
     ...policy,
