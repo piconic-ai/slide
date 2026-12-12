@@ -1,6 +1,7 @@
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import type { ChatMessage } from '../translations/prompt'
 import {
   chromium,
   devices,
@@ -227,6 +228,7 @@ type Observed = {
 }
 
 type Serving = Readonly<{
+  environment?: Env
   /** Use the browser cookie jar for first-party reader requests hidden by WebKit's interceptor. */
   firstPartyReader?: boolean
   /** Holds the viewer script while the slides load or turn a page. */
@@ -360,7 +362,7 @@ function serve(observed: Observed, serving: Serving) {
           body && request.method() !== 'GET' ? new Uint8Array(body) : undefined,
         redirect: 'manual',
       }),
-      env,
+      serving.environment ?? env,
     )
     if (isConfirmationPost(request))
       observed.confirmationPosts.push({
@@ -2405,3 +2407,72 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
     }
   })
 }, 20000)
+
+// The model is a stand-in; this test does not show that Workers AI works.
+test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+  await seedPage(
+    'translated',
+    1,
+    `<!doctype html><html lang="ja"><head><meta charset="utf-8">
+    <script src="/_preview/pages.js"></script>
+    <style>
+      svg:nth-of-type(2), body:has(section[id="2"]:target) svg:first-of-type { display: none }
+      body:has(section[id="2"]:target) svg:nth-of-type(2) { display: block }
+    </style></head><body>
+    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="1"><h1>一ページ目</h1></section></foreignObject></svg>
+    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>二ページ目</h1></section></foreignObject></svg>
+    <button onclick="location.hash = '#2'">次へ</button></body></html>`,
+  )
+  const run = vi.fn(
+    async (_model: string, input: { messages: readonly ChatMessage[] }) => {
+      const user = input.messages.find((message) => message.role === 'user')
+      if (!user) throw new Error('Missing user message')
+      const { texts } = JSON.parse(user.content) as { texts: string[] }
+      const content = JSON.stringify({
+        source: 'ja',
+        texts: texts.map((text) => '<b>EN</b> ' + text),
+      })
+      return { choices: [{ message: { content } }] }
+    },
+  )
+  const environment = {
+    ...env,
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetYen: 1000,
+      yenPerMillionChars: 100,
+      authorWindowSeconds: 3600,
+      authorPagesPerWindow: 100,
+      maxSentences: 50,
+      maxSentenceChars: 200,
+      maxTotalChars: 2000,
+    },
+    AI: { run },
+  } as unknown as Env
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/translated?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    const first = frame.locator('section[id="1"] h1')
+    const notice = page.locator('[data-viewer-translation] .viewer-notice')
+    await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
+    expect(await first.locator('*').count()).toBe(0)
+    await notice
+      .getByText('This page is machine-translated.', { exact: true })
+      .waitFor({ state: 'visible' })
+    await notice
+      .getByRole('button', { name: 'Original language', exact: true })
+      .click()
+    await expect.poll(() => first.textContent()).toBe('一ページ目')
+    await notice.waitFor({ state: 'hidden' })
+
+    await frame.getByRole('button', { name: '次へ' }).click()
+    const second = frame.locator('section[id="2"] h1')
+    await second.waitFor({ state: 'visible' })
+    await page.waitForURL(`${TEST_ORIGIN}/@owner/translated/2?lang=en`)
+    expect(await second.textContent()).toBe('二ページ目')
+    expect(await notice.isVisible()).toBe(false)
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+}, 30000)
