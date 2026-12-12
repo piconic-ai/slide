@@ -18,6 +18,7 @@ export function ViewerTranslation(props: {
   let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
   let observer: MutationObserver | undefined
+  let deck: HTMLIFrameElement | undefined
   const reading = () => document.querySelector('.reading-screen')
   const paused = () =>
     document.querySelector('.reading-screen:not([hidden])') !== null
@@ -27,6 +28,7 @@ export function ViewerTranslation(props: {
       .closest('.stage')
       ?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]')
     if (!frame) return
+    deck = frame
     controls = watchViewerTranslation(frame, {
       endpoint: props.endpoint,
       target: props.target,
@@ -65,7 +67,11 @@ export function ViewerTranslation(props: {
         <button
           type="button"
           className="button-secondary"
-          onClick={() => controls?.showOriginal()}
+          onClick={() => {
+            controls?.showOriginal()
+            // The notice hides with this button, so keep the focus on the slides.
+            deck?.focus()
+          }}
         >
           {props.original}
         </button>

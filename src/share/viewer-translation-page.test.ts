@@ -20,6 +20,7 @@ const env = {
   ...testEnv(platform.env),
   CONTENT_ORIGIN: 'https://content.example',
   TRANSLATION_LIMITS: {
+    uncheckedSentencesAccepted: true,
     monthlyBudgetYen: 100,
     yenPerMillionChars: 1,
     authorWindowSeconds: 60,
@@ -71,9 +72,9 @@ test("F50-AC9: Given public slides and translation switched on, When a reader op
 })
 
 test('F50-AC9: Given the same slides, When a reader opens them in Japanese, Then the texts are 自動翻訳です and 元の言語', async () => {
-  const text = DomUtils.textContent(
-    translationPart(await view('/@owner/talk?lang=ja')),
-  )
+  const part = translationPart(await view('/@owner/talk?lang=ja'))
+  expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({ target: 'ja' })
+  const text = DomUtils.textContent(part)
   expect(text).toContain('自動翻訳です')
   expect(text).toContain('元の言語')
 })

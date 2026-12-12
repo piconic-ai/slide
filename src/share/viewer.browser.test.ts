@@ -2466,6 +2466,8 @@ test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an Eng
       .click()
     await expect.poll(() => first.textContent()).toBe('一ページ目')
     await notice.waitFor({ state: 'hidden' })
+    // The button hid with the notice: the focus moved to the slides, not to the page.
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('deck')
 
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
