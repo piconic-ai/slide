@@ -83,7 +83,9 @@ const http = createServer((incoming, outgoing) => {
 })
 
 /** The request's body, or null when the browser closed while sending it. */
-async function bodyOf(incoming: IncomingMessage): Promise<Buffer | null> {
+async function bodyOf(
+  incoming: IncomingMessage,
+): Promise<ReturnType<typeof Buffer.concat> | null> {
   const chunks: Buffer[] = []
   try {
     for await (const chunk of incoming) chunks.push(chunk as Buffer)
