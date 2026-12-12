@@ -248,6 +248,18 @@ describe('stored translations and usage', () => {
     await translated(await post({ body }), expected)
     expect((await ledger.all()).results).toEqual(rows)
   })
+
+  // Known gap, left to the owner: sentences are not checked against the
+  // slide, so anyone can charge their translations to a public slide's author.
+  // When the check is decided, this test changes to expect a refusal.
+  test("Given sentences the slide does not hold, When they are posted to the slide's URL, Then they are translated and charged to the slide's author", async () => {
+    const body = page(['このスライドには無い文'])
+    await translated(await post({ body }), ['EN: このスライドには無い文'])
+    const ledger = await env.DB.prepare(
+      'SELECT owner_user_id FROM translation_usage',
+    ).all()
+    expect(ledger.results).toEqual([{ owner_user_id: OWNER_ID }])
+  })
 })
 
 function throwingDatabase() {
