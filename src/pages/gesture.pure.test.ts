@@ -13,6 +13,7 @@ type Node = {
 
 // The text the page script holds, run with plain values.
 const {
+  tapOf,
   gestureOf,
   tappedForItself,
   scrollsAcross,
@@ -20,8 +21,9 @@ const {
   mayTurn,
   keyOf,
 } = new Function(
-  `${GESTURE_SOURCE}; return { gestureOf, tappedForItself, scrollsAcross, afterSettling, mayTurn, keyOf }`,
+  `${GESTURE_SOURCE}; return { tapOf, gestureOf, tappedForItself, scrollsAcross, afterSettling, mayTurn, keyOf }`,
 )() as {
+  tapOf: (start: Point, end: Point) => boolean
   gestureOf: (
     start: Point,
     end: Point,
@@ -47,6 +49,23 @@ const {
 }
 
 const at = (x: number, y: number, t = 0): Point => ({ x, y, t })
+
+it.each([
+  [at(9, 0), true],
+  [at(10, 0), false],
+  [at(0, -10), false],
+  [at(-9, 9, 500), true],
+  [at(0, 0, 501), false],
+  [at(0, 0, -1), true],
+  [at(NaN, 0), false],
+  [at(0, NaN), false],
+  [at(0, 0, NaN), false],
+] as const)(
+  'F49-AC23: Given a touch starting at the origin, When it ends at %j, Then tap recognition is %s',
+  (end, expected) => {
+    expect(tapOf(at(0, 0), end)).toBe(expected)
+  },
+)
 
 describe('gestureOf: swipes', () => {
   it.each([

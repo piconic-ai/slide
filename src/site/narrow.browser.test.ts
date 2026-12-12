@@ -1115,7 +1115,7 @@ test('F49-AC16 F49-AC17 F49-AC18: Given a phone viewer, When the total changes d
         contentType: 'text/html',
         body: `<script>
       addEventListener('message',event=>{
-        if(event.source===parent && event.data?.type==='slide:reading' && event.data.on===true) document.title='Reading'
+        if(event.source===parent && event.data?.type==='slide:reading' && event.data.mode==='vertical') document.title='Reading'
       })
       parent.postMessage({type:'slide:page',page:1},'*')
     </script>`,

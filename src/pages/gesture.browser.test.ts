@@ -98,6 +98,10 @@ const deck = (script: string) =>
 const DECKS: Record<string, string> = {
   // Knows the keyboard only: the slides of the report (F03-AC202).
   keys: deck(COMMON),
+  'keys-link': deck(COMMON).replace(
+    '<script>',
+    '<a id="link" href="#7" style="position:fixed;left:10%;top:50%;min-width:44px;min-height:44px">Details</a><script>',
+  ),
   // Has a touch of its own, and shows the page in the fragment.
   own: deck(COMMON + OWN_TOUCH),
   // Has a code block that scrolls sideways, along the bottom (F03-AC207).
@@ -282,8 +286,8 @@ const within = (
 /** Long enough for a missing second turn to show: the wait, and more. */
 const SETTLED = 600
 
-async function setReading(page: Page, on: boolean) {
-  await page.locator('iframe#deck').evaluate(async (frame, on) => {
+async function setReading(page: Page, mode: 'vertical' | 'fullscreen' | 'off') {
+  await page.locator('iframe#deck').evaluate(async (frame, mode) => {
     if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow)
       throw new Error('Missing slides frame')
     const slides = frame.contentWindow
@@ -302,28 +306,77 @@ async function setReading(page: Page, on: boolean) {
       }
       window.addEventListener('message', receive)
     })
-    slides.postMessage({ type: 'slide:reading', on }, origin)
+    slides.postMessage({ type: 'slide:reading', mode }, origin)
     slides.postMessage({ type: 'slide:page-request' }, origin)
     await received
-  }, on)
+  }, mode)
 }
 
-test('Given a frame told "reading on" by the viewer When the reader taps its right third Then the page does not turn', async () => {
-  await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
-    await setReading(page, true)
+async function observeTaps(page: Page) {
+  const deck = page.locator('iframe#deck')
+  await deck.evaluate((frame) => {
+    if (!(frame instanceof HTMLIFrameElement))
+      throw new Error('Missing slides frame')
+    const origin = new URL(frame.src).origin
+    let count = 0
+    frame.dataset.taps = '0'
+    window.addEventListener('message', (event) => {
+      if (
+        event.source === frame.contentWindow &&
+        event.origin === origin &&
+        event.data?.type === 'slide:tap'
+      )
+        frame.dataset.taps = String(++count)
+    })
+  })
+  return () => deck.getAttribute('data-taps')
+}
+
+test('F49-AC23, F49-AC24, F49-AC31: Given fullscreen slides, When the reader taps the right third and then a link, Then only the first tap reaches the viewer and the link opens', async () => {
+  await onPhone('viewer', 'keys-link', async ({ page, cdp, frame, page_ }) => {
+    const taps = await observeTaps(page)
+    await setReading(page, 'fullscreen')
     await page.clock.install()
     await touch(cdp, [within(await frame(), 0.9, 0.6)])
     await page.clock.runFor(SETTLED)
+    await expect.poll(taps).toBe('1')
+    expect(await page_()).toBe('1')
+    const link = page.frameLocator('#deck').locator('#link')
+    await link.tap()
+    await expect.poll(() => link.evaluate(() => location.hash)).toBe('#7')
+    await setReading(page, 'fullscreen')
+    expect(await taps()).toBe('1')
+  })
+}, 60000)
+
+test('F49-AC23: Given a frame in vertical mode, When the reader taps its right third, Then neither a tap notice nor a page turn occurs', async () => {
+  await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
+    const taps = await observeTaps(page)
+    await setReading(page, 'vertical')
+    await page.clock.install()
+    await touch(cdp, [within(await frame(), 0.9, 0.6)])
+    await page.clock.runFor(SETTLED)
+    await setReading(page, 'vertical')
+    expect(await taps()).toBe('0')
     expect(await page_()).toBe('1')
   })
 }, 60000)
 
-test('Given a frame told "reading on" then "reading off" When the reader taps its right third Then the page turns', async () => {
+test('F03-AC203: Given a frame switched from fullscreen to off When the reader taps its right third Then the page turns', async () => {
   await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
-    await setReading(page, true)
-    await setReading(page, false)
+    await setReading(page, 'fullscreen')
+    await setReading(page, 'off')
     await touch(cdp, [within(await frame(), 0.9, 0.6)])
     await expect.poll(page_).toBe('2')
+  })
+}, 60000)
+
+test('F03-AC203: Given a frame without a reading notice, When the reader taps its right third, Then it turns without notifying the viewer of a tap', async () => {
+  await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
+    const taps = await observeTaps(page)
+    await touch(cdp, [within(await frame(), 0.9, 0.6)])
+    await expect.poll(page_).toBe('2')
+    expect(await taps()).toBe('0')
   })
 }, 60000)
 

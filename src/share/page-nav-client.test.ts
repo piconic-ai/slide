@@ -1,4 +1,4 @@
-import { READING_TYPE } from './reading-pages-client'
+import { VERTICAL_READING_MESSAGE } from './reading-pages-client'
 import { expect, it, vi } from 'vitest'
 import { READING_MESSAGE, TURN_MESSAGE } from '../pages/script'
 import { TURN_TYPE, turnFrame } from './page-nav-client'
@@ -29,6 +29,9 @@ it.each([
   },
 )
 
-it('F49-AC16: Given the slide script, When enabling vertical reading, Then both use the same message type', () => {
-  expect(READING_TYPE).toBe(READING_MESSAGE)
+it('F49-AC16: Given the slide script, When enabling vertical reading, Then the viewer sends the vertical mode with the slide script’s message type', () => {
+  expect(VERTICAL_READING_MESSAGE).toEqual({
+    type: READING_MESSAGE,
+    mode: 'vertical',
+  })
 })

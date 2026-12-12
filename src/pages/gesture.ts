@@ -22,6 +22,11 @@ export const GESTURE_SOURCE = `
   // The tags of what a tap on it is meant for.
   const TAPPED_TAGS = ['a', 'button', 'input', 'select', 'textarea', 'label', 'summary', 'video', 'audio']
 
+  const tapOf = (start, end) =>
+    Math.abs(end.x - start.x) < TAP_MOVE_PX &&
+    Math.abs(end.y - start.y) < TAP_MOVE_PX &&
+    end.t - start.t <= TAP_MAX_MS
+
   // What a touch from start to end asks for: { turn: 'next' | 'prev',
   // tap: boolean }, or null when it asks for nothing. A point is
   // { x, y, t } (t in ms); width is the frame's width.
@@ -31,7 +36,7 @@ export const GESTURE_SOURCE = `
     const across = Math.abs(dx)
     if (across >= SWIPE_MIN_PX && across > SWIPE_AXIS_FACTOR * Math.abs(dy))
       return { turn: dx < 0 ? 'next' : 'prev', tap: false }
-    if (across < TAP_MOVE_PX && Math.abs(dy) < TAP_MOVE_PX && end.t - start.t <= TAP_MAX_MS && width > 0) {
+    if (tapOf(start, end) && width > 0) {
       if (start.x < width / 3) return { turn: 'prev', tap: true }
       if (start.x > (width * 2) / 3) return { turn: 'next', tap: true }
     }

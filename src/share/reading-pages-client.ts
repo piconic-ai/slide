@@ -7,6 +7,10 @@ import {
 import { MAX_PAGE } from './path'
 
 export const READING_TYPE = 'slide:reading'
+export const VERTICAL_READING_MESSAGE = {
+  type: READING_TYPE,
+  mode: 'vertical',
+} as const
 
 export function observeReadingPages(
   pages: HTMLElement,
@@ -52,7 +56,7 @@ export function observeReadingPages(
     for (const frame of frames) {
       const source = frame.contentWindow
       if (!source || source !== event.source) continue
-      source.postMessage({ type: READING_TYPE, on: true }, origin)
+      source.postMessage(VERTICAL_READING_MESSAGE, origin)
       const { total, page } = event.data
       if (
         frame === frames[0] &&
