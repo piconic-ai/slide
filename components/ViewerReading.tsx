@@ -6,10 +6,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
-import {
-  observeReadingFullscreen,
-  turnReadingDeck,
-} from '../src/share/reading-fullscreen-client'
+import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { createReadingHistory } from '../src/share/reading-history'
@@ -26,8 +23,6 @@ export function ViewerReading(props: {
   label: string
   fullscreenLabel: string
   pageTitle: string
-  previousLabel: string
-  nextLabel: string
   backLabel: string
   title: string
 }) {
@@ -226,48 +221,6 @@ export function ViewerReading(props: {
             </svg>
           </button>
         </header>
-        <div className="fullscreen-turns" hidden={!controlsShown()}>
-          <button
-            type="button"
-            className="fullscreen-turn"
-            aria-label={props.previousLabel}
-            onClick={() => turnReadingDeck(pages, 'previous')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="fullscreen-turn"
-            aria-label={props.nextLabel}
-            onClick={() => turnReadingDeck(pages, 'next')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        </div>
       </div>
     </div>
   )
