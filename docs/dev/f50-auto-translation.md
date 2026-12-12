@@ -58,7 +58,7 @@ Cloudflare の [Workers AI の data-usage](https://developers.cloudflare.com/wor
 - 「**Zero data retention:** … Cloudflare does not retain inputs or outputs after they are no longer needed to process the request and deliver the response, subject to the limited exceptions below.」
 - 例外は、利用者が指示する保存(R2 などの組み合わせ、AI Gateway のログとキャッシュ、アプリケーションのログ)と、運用のメタデータ(token 数や大きさなど。内容を含まない)。AI Gateway で別の事業者へ送る場合は、その事業者の規約になる。
 
-この実装は、Workers AI だけを使い、AI Gateway も、アプリケーションのログへの訳文の書き出しも作らない。これは外部の主張なので、規約が変わったときは、この確認をやり直す。「外部への送信」の文面(#1243 で案を作る。文面の方針は [法務ページの実装設計](f34-legal-pages.md) にある)は、この確認を前提にしている。
+この実装は、Workers AI だけを使い、AI Gateway も、アプリケーションのログへの訳文の書き出しも作らない。これは外部の主張なので、規約が変わったときは、この確認をやり直す。「外部への送信」の文面(#1243 で案を作る。文面の方針は [規約のページの実装設計](f34-legal-pages.md) にある)は、この確認を前提にしている。
 
 ### 試験の材料と方法
 
