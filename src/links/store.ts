@@ -4,6 +4,7 @@ import { decks, relatedLinkEvents, relatedLinks } from '../db/schema'
 import type { EventRef } from '../events/event-url'
 import { MAX_LINKS, type LinkInput, type LinkKind } from './link'
 import { gatherKeyOf, linkHostOf } from './gather'
+import { githubRepoUrlOf } from './github-repo'
 import { normalizedUrlOf } from './normalize'
 import { sanitizedUrlOf } from './sanitize'
 
@@ -152,10 +153,10 @@ export function addLinkStatements(database: D1Database, input: AddLinkInput) {
   const normalized = normalizedUrlOf(link.url)
   const insert = database
     .prepare(
-      `INSERT INTO related_links (id, deck_id, kind, url, normalized_url, sanitized_url, title, position, created_at, gather_key, link_host)
+      `INSERT INTO related_links (id, deck_id, kind, url, normalized_url, sanitized_url, title, position, created_at, gather_key, link_host, repo_url)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7,
         (SELECT coalesce(max(position), 0) + 1 FROM related_links WHERE deck_id = ?2),
-        ?8, ?11, ?12
+        ?8, ?11, ?12, ?13
       WHERE EXISTS (
         SELECT 1 FROM decks
         WHERE id = ?2 AND owner_user_id = ?9 AND deleted_at IS NULL)
@@ -176,6 +177,7 @@ export function addLinkStatements(database: D1Database, input: AddLinkInput) {
       MAX_LINKS,
       gatherKeyOf(link.url),
       linkHostOf(link.url),
+      githubRepoUrlOf(link.url),
     )
   return [
     insert,

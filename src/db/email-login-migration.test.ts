@@ -24,7 +24,13 @@ test('F28-AC32: Given an empty D1, When every migration is applied, Then no tabl
   expect(definitions.length).toBeGreaterThan(10)
   for (const { name, sql: text } of definitions) {
     expect(name.toLowerCase(), name).not.toContain('github')
-    expect((text ?? '').toLowerCase(), name).not.toContain('github')
+    // community_repo_links keeps GitHub repository addresses (F30-AC82), so
+    // its CHECK names the address prefix and nothing else of GitHub.
+    const definition =
+      name === 'community_repo_links'
+        ? (text ?? '').replaceAll('https://github.com/', '')
+        : (text ?? '')
+    expect(definition.toLowerCase(), name).not.toContain('github')
   }
 })
 
