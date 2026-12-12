@@ -13,11 +13,11 @@ const base = {
   handle: 'alice',
 }
 const published =
-  '<a class="card-cover compact-slide" href="/talk" aria-label="Talk" bf-r="" bf-p="{&quot;href&quot;:&quot;/talk&quot;,&quot;name&quot;:&quot;Talk&quot;,&quot;coverUrl&quot;:&quot;/cover&quot;,&quot;previewPages&quot;:[&quot;/covers/v1/1.jpg&quot;,&quot;/covers/v1/2.jpg&quot;,&quot;/covers/v1/3.jpg&quot;]}"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">Talk</span><img data-cover="true" src="/cover" alt="" loading="lazy" referrerpolicy="no-referrer"/><img data-preview-image="true" hidden="" alt=""/></span></a>'
+  '<a class="card-cover compact-slide" href="/talk" aria-label="Talk" bf-r="" bf-p="{&quot;href&quot;:&quot;/talk&quot;,&quot;name&quot;:&quot;Talk&quot;,&quot;coverUrl&quot;:&quot;/cover&quot;,&quot;previewPages&quot;:[&quot;/covers/v1/1.jpg&quot;,&quot;/covers/v1/2.jpg&quot;,&quot;/covers/v1/3.jpg&quot;]}"><span class="deck-cover" data-hold-name=""><span class="deck-cover-name" aria-hidden="true">Talk</span><img data-cover="true" src="/cover" alt="" loading="lazy" referrerpolicy="no-referrer"/><img data-preview-image="true" hidden="" alt=""/></span></a>'
 const plain =
   '<a class="card-cover compact-slide" href="/talk" aria-label="Talk"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">Talk</span></span></a>'
 const escaped =
-  '<a class="card-cover compact-slide" href="/talk" aria-label="A &amp; &lt;&quot;B&quot;&gt;" bf-r="" bf-p="{&quot;href&quot;:&quot;/talk&quot;,&quot;name&quot;:&quot;A &amp; &lt;\\&quot;B\\&quot;&gt;&quot;,&quot;coverUrl&quot;:&quot;/cover&quot;,&quot;previewPages&quot;:[&quot;/covers/v1/1.jpg&quot;,&quot;/covers/v1/2.jpg&quot;,&quot;/covers/v1/3.jpg&quot;]}"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">A &amp; &lt;&quot;B&quot;&gt;</span><img data-cover="true" src="/cover" alt="" loading="lazy" referrerpolicy="no-referrer"/><img data-preview-image="true" hidden="" alt=""/></span></a>'
+  '<a class="card-cover compact-slide" href="/talk" aria-label="A &amp; &lt;&quot;B&quot;&gt;" bf-r="" bf-p="{&quot;href&quot;:&quot;/talk&quot;,&quot;name&quot;:&quot;A &amp; &lt;\\&quot;B\\&quot;&gt;&quot;,&quot;coverUrl&quot;:&quot;/cover&quot;,&quot;previewPages&quot;:[&quot;/covers/v1/1.jpg&quot;,&quot;/covers/v1/2.jpg&quot;,&quot;/covers/v1/3.jpg&quot;]}"><span class="deck-cover" data-hold-name=""><span class="deck-cover-name" aria-hidden="true">A &amp; &lt;&quot;B&quot;&gt;</span><img data-cover="true" src="/cover" alt="" loading="lazy" referrerpolicy="no-referrer"/><img data-preview-image="true" hidden="" alt=""/></span></a>'
 const cases = [
   {
     given: 'a published cover',

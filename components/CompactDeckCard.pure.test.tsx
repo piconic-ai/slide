@@ -29,6 +29,8 @@ test('F44-AC27: Given a published cover, When rendered, Then the cover carries t
     '<li class="deck-card"><a class="card-cover compact-slide" href="/talk"',
   )
   expect(html).toContain('data-preview-image="true"')
+  // F03-AC219: the name waits behind the pulse.
+  expect(html).toContain('<span class="deck-cover" data-hold-name="">')
   expect(html).toContain('<img data-cover="true" src="/cover"')
   expect(html).toContain('<a class="card-author" href="/@alice">')
   expect(html).toContain('>A<img data-cover="" src="/face"')

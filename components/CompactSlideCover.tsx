@@ -57,7 +57,10 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
       onPointerMove={moved}
       onPointerLeave={clear}
     >
-      <span className="deck-cover">
+      <span
+        className="deck-cover"
+        data-hold-name={props.coverUrl ? '' : undefined}
+      >
         <span className="deck-cover-name" aria-hidden="true">
           {props.name}
         </span>
