@@ -1059,6 +1059,74 @@ test.each(['suraido', 'revealjs', 'marp'])(
   60000,
 )
 
+async function waitForTwoAnimationFrames(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+}
+
+test('F49-AC37 F49-AC38 F49-AC39 F49-AC40: Given the real output of peitho, which reports no total, When the reader opens vertical reading on a phone, Then it stacks one frame per page up to the last page and no frame beyond it, and the scroll label is a bare number', async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(TEST_ORIGIN + '/@owner/peitho')
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const pages = page.locator('.reading-pages')
+    const frames = pages.locator('iframe')
+    await expect.poll(() => frames.count()).toBe(WORDS.length)
+    const probe = page.locator('iframe.reading-probe')
+    await probe.waitFor({ state: 'attached' })
+    expect(await probe.getAttribute('aria-hidden')).toBe('true')
+    expect(await probe.getAttribute('tabindex')).toBe('-1')
+    expect(await probe.getAttribute('inert')).not.toBeNull()
+    const probeFrame = await (await probe.elementHandle()).contentFrame()
+    if (!probeFrame) throw new Error('Missing peitho probe frame')
+    await probeFrame.waitForLoadState('load')
+    await waitForTwoAnimationFrames(page)
+    expect(await frames.count()).toBe(WORDS.length)
+    expect(
+      await frames.evaluateAll((elements: HTMLIFrameElement[]) =>
+        elements.map((frame) => new URL(frame.src).hash),
+      ),
+    ).toEqual(WORDS.map((_, index) => '#' + (index + 1)))
+    await pages.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    const label = page.locator('.reading-page-number')
+    await label.waitFor({ state: 'visible' })
+    await expect.poll(() => label.textContent()).toBe(String(WORDS.length))
+    expect(
+      await page.locator('.reading-screen [style]:not(.reading-pages)').count(),
+    ).toBe(0)
+  })
+}, 60000)
+
+test('F49-AC39: Given the real output of Slidev, which gives no end signal, When the reader opens vertical reading on a phone, Then it stays at the first frame and no frame is added (provisional handling of open item F)', async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(TEST_ORIGIN + '/@owner/slidev')
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const frames = page.locator('.reading-pages iframe')
+    await expect.poll(() => frames.count()).toBe(1)
+    const probe = page.locator('iframe.reading-probe')
+    await probe.waitFor({ state: 'attached' })
+    const probeFrame = await (await probe.elementHandle()).contentFrame()
+    if (!probeFrame) throw new Error('Missing Slidev probe frame')
+    await probeFrame.waitForURL((url) => url.origin !== 'null', {
+      waitUntil: 'commit',
+    })
+    await probeFrame.waitForLoadState('load')
+    await waitForTwoAnimationFrames(page)
+    expect(await frames.count()).toBe(1)
+  })
+}, 60000)
+
 test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When the reader scrolls Then the current page stays visible until 1200ms after the last scroll', async () => {
   await withPage(async (page) => {
     await page.setViewportSize({ width: 390, height: 844 })

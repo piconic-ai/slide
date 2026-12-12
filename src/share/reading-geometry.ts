@@ -1,4 +1,4 @@
-import { parsePage } from './path'
+import { MAX_PAGE, parsePage } from './path'
 
 export const READING_FRAME_WIDTH = 1280
 export const READING_FRAME_HEIGHT = 720
@@ -9,11 +9,39 @@ export function readingScale(boxWidth: number): number | null {
     : null
 }
 
+export type ProbeReport = { page: number; total: number | null }
+
+export function probedTotal(
+  requested: number,
+  reports: readonly ProbeReport[],
+): number | null {
+  if (!Number.isInteger(requested) || requested < 1 || requested > MAX_PAGE)
+    return null
+
+  let reported: number | null = null
+  let highestClampedPage: number | null = null
+  for (const { page, total } of reports) {
+    if (!Number.isInteger(page) || page < 1) continue
+    if (
+      total !== null &&
+      Number.isInteger(total) &&
+      total >= page &&
+      total <= MAX_PAGE
+    ) {
+      reported = total
+    }
+    if (page < requested)
+      highestClampedPage = Math.max(highestClampedPage ?? 0, page)
+  }
+  return reported ?? highestClampedPage
+}
+
 export function readingTotal(
   viewerTotal: number | null,
   reported: number | null,
+  probed: number | null = null,
 ): number | null {
-  return reported ?? viewerTotal
+  return reported ?? viewerTotal ?? probed
 }
 
 export function readingPageCount(

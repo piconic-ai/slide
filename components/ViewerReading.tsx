@@ -32,6 +32,7 @@ export function ViewerReading(props: {
   title: string
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
+  // A deck with no total and no end signal shows page one only (open item F).
   const [sources, setSources] = createSignal<string[]>([])
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement

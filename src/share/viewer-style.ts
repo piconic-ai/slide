@@ -618,6 +618,16 @@ export const viewerStyle = html`<style>
     transform: scale(var(--reading-scale, 0.28));
     border: 0;
   }
+  .reading-probe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: ${READING_FRAME_WIDTH}px;
+    height: ${READING_FRAME_HEIGHT}px;
+    border: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
   .reading-pages {
     padding: 12px 16px 56px;
     flex: 1;
