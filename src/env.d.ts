@@ -18,6 +18,8 @@ interface Env {
   LOGIN_CODE_LIMITS?: unknown
   // What a newly registered person may put up; see src/uploads/new-author-limits.ts.
   NEW_AUTHOR_LIMITS?: unknown
+  // Budget, author window, and request caps for translation. Without this setting, translation is off.
+  TRANSLATION_LIMITS?: unknown
   // "on" answers every management request with 503. Toggle it with
   // `wrangler secret put MAINTENANCE` and `wrangler secret delete MAINTENANCE`.
   MAINTENANCE?: string
