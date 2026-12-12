@@ -4,6 +4,16 @@ import { ViewerReading as ReadingSource } from './ViewerReading'
 import { ViewerReading } from '@/components/ViewerReading'
 import { withoutBfMarks } from '../src/site/test-bf-marks'
 
+const labels = {
+  menuLabel: 'メニュー',
+  menuBackLabel: 'ビューアーに戻る',
+  menuVerticalLabel: '縦読み表示に切り替える',
+  pagingShowLabel: 'ページングを表示する',
+  pagingHideLabel: 'ページングを隠す',
+  previousLabel: '前のページ',
+  nextLabel: '次のページ',
+}
+
 const sources = vi.hoisted(() => [] as string[])
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
@@ -25,7 +35,7 @@ test.each([true, false])(
           ReadingSource({
             label: 'Read',
             fullscreenLabel: 'Full screen',
-            showControlsLabel: 'Show',
+            ...labels,
             pageTitle: 'Page {n}',
             backLabel: 'Back',
             title: 'Talk',
@@ -72,7 +82,7 @@ test.each([false, true])(
           }),
           label: '縦読み',
           fullscreenLabel: '全画面',
-          showControlsLabel: 'Reveal controls',
+          ...labels,
           backLabel: 'ビューアーに戻る',
           title: 'Talk',
           pageTitle: '{n} ページ目',
@@ -104,7 +114,7 @@ test.each([
         ViewerReading({
           label,
           fullscreenLabel: _lang === 'ja' ? '全画面' : 'Full screen',
-          showControlsLabel: 'Reveal controls',
+          ...labels,
           backLabel,
           pageTitle,
           title: 'Talk',
@@ -121,40 +131,69 @@ test.each([
   },
 )
 
-test('F49-AC5 F49-AC6 F49-AC7 F49-AC25 F49-AC45: Given a viewer, When rendered, Then both headers expose their navigation labels and fullscreen has no turn buttons', () => {
-  const html = withoutBfMarks(
-    String(
-      ViewerReading({
-        label: '縦読み',
-        fullscreenLabel: '全画面',
-        showControlsLabel: 'Reveal controls',
-        backLabel: 'ビューアーに戻る',
-        title: 'Talk',
-        pageTitle: '{n} ページ目',
-      }),
-    ),
-  )
-  expect(html).toMatch(/class="fullscreen-screen"[^>]*hidden/)
-  const fullscreen = html.split('class="fullscreen-screen"')[1] ?? ''
-  const header = fullscreen.match(
-    /<header\b[^>]*class="fullscreen-header"[^>]*>/,
-  )?.[0]
-  expect(header).toBeDefined()
-  expect(header).not.toMatch(/\shidden(?:[\s=>])/)
-  const toggle = fullscreen.match(
-    /<button\b[^>]*class="fullscreen-controls-toggle"[^>]*>[\s\S]*?<\/button>/,
-  )?.[0]
-  expect(toggle).toContain('aria-label="Reveal controls"')
-  expect(toggle?.match(/<circle\b/g) ?? []).toHaveLength(3)
-  expect(html).not.toMatch(/class="[^"]*\bfullscreen-turns\b/)
-  expect(html).not.toMatch(/<button\b[^>]*class="[^"]*\bfullscreen-turn\b/)
-  const headers = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/g) ?? []
-  expect(
-    headers.map((header) =>
-      Array.from(header.matchAll(/aria-label="([^"]+)"/g), (match) => match[1]),
-    ),
-  ).toEqual([
-    ['ビューアーに戻る', '全画面'],
-    ['ビューアーに戻る', '縦読み'],
-  ])
-})
+test.each([
+  ['ja', labels],
+  [
+    'en',
+    {
+      menuLabel: 'Menu',
+      menuBackLabel: 'Back to the viewer',
+      menuVerticalLabel: 'Switch to vertical reading',
+      pagingShowLabel: 'Show paging',
+      pagingHideLabel: 'Hide paging',
+      previousLabel: 'Previous page',
+      nextLabel: 'Next page',
+    },
+  ],
+] as const)(
+  'F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given %s labels, When rendered, Then the fullscreen menu and paging start closed with localized controls',
+  (_, localized) => {
+    const html = withoutBfMarks(
+      String(
+        ViewerReading({
+          ...localized,
+          label: 'Read',
+          fullscreenLabel: 'Full screen',
+          backLabel: 'Back',
+          title: 'Talk',
+          pageTitle: 'Page {n}',
+        }),
+      ),
+    )
+    expect(html).toMatch(/class="fullscreen-screen"[^>]*hidden/)
+    expect(html).not.toMatch(/fullscreen-header|fullscreen-controls-toggle/)
+    const button = html.match(
+      /<button\b[^>]*class="fullscreen-menu-button"[^>]*>/,
+    )?.[0]
+    expect(button).toContain(`aria-label="${localized.menuLabel}"`)
+    expect(button).toContain('aria-haspopup="menu"')
+    expect(button).toContain('aria-expanded="false"')
+    const menu = html.match(
+      /<div\b([^>]*class="fullscreen-menu"[^>]*)>([\s\S]*?)<\/div>/,
+    )
+    expect(menu?.[1]).toContain('role="menu"')
+    expect(menu?.[1]).toMatch(/\shidden\b/)
+    expect(
+      Array.from(
+        (menu?.[2] ?? '').matchAll(
+          /<button\b[^>]*role="menuitem"[^>]*>([^<]*)<\/button>/g,
+        ),
+        (match) => match[1],
+      ),
+    ).toEqual([
+      localized.menuBackLabel,
+      localized.menuVerticalLabel,
+      localized.pagingShowLabel,
+    ])
+    const turns = html.match(
+      /<div\b([^>]*class="fullscreen-turns"[^>]*)>([\s\S]*?)<\/div>/,
+    )
+    expect(turns?.[1]).toMatch(/\shidden\b/)
+    expect(
+      Array.from(
+        (turns?.[2] ?? '').matchAll(/<button\b[^>]*aria-label="([^"]+)"/g),
+        (match) => match[1],
+      ),
+    ).toEqual([localized.previousLabel, localized.nextLabel])
+  },
+)

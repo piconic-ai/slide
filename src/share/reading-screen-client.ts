@@ -8,7 +8,7 @@ export function createReadingScreenEffects(ports: {
   setOpenClass(open: boolean): void
   observeFullscreen(): (() => void) | undefined
   setFullscreenClass(on: boolean): void
-  focus(target: 'back' | 'trigger' | 'fullscreen-back'): void
+  focus(target: 'back' | 'trigger' | 'fullscreen-menu'): void
 }) {
   let unsubscribe: (() => void) | undefined
   let current: ReadingScreen['kind'] = 'viewer'
@@ -31,7 +31,7 @@ export function createReadingScreenEffects(ports: {
       if (screen.kind === 'fullscreen') {
         unsubscribe = ports.observeFullscreen()
         ports.setFullscreenClass(true)
-        ports.focus('fullscreen-back')
+        ports.focus('fullscreen-menu')
       } else {
         ports.setFullscreenClass(false)
         ports.focus('trigger')

@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import * as readingComponent from '@/components/ViewerReading'
 import { postPrefixes, postUrl } from './share-links'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import type { Lang } from '../site/i18n'
@@ -264,15 +265,35 @@ test.each([
 )
 
 test.each(['ja', 'en'] as const)(
-  'F49-AC25 F49-AC45: Given the %s mobile viewer, When actions render, Then fullscreen has a localized header toggle and no turn buttons',
+  'F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given the %s mobile viewer, When actions render, Then fullscreen receives localized menu and paging labels',
   (lang) => {
+    const reading = vi.spyOn(readingComponent, 'ViewerReading')
     const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
-    const toggle = tagWith(html, 'class="fullscreen-controls-toggle"')
-    expect(toggle).toMatch(/^<button\b/)
-    expect(valueOf(toggle, 'aria-label')).toBe(
-      lang === 'ja' ? 'ヘッダーを出す' : 'Show header',
+    const props = reading.mock.calls[0]?.[0]
+    reading.mockRestore()
+    expect(props).toMatchObject({
+      menuLabel: lang === 'ja' ? 'メニュー' : 'Menu',
+      menuBackLabel: lang === 'ja' ? 'ビューアーに戻る' : 'Back to the viewer',
+      menuVerticalLabel:
+        lang === 'ja' ? '縦読み表示に切り替える' : 'Switch to vertical reading',
+      pagingShowLabel: lang === 'ja' ? 'ページングを表示する' : 'Show paging',
+      pagingHideLabel: lang === 'ja' ? 'ページングを隠す' : 'Hide paging',
+      previousLabel: lang === 'ja' ? '前のページ' : 'Previous page',
+      nextLabel: lang === 'ja' ? '次のページ' : 'Next page',
+    })
+    expect(props).not.toHaveProperty('showControlsLabel')
+    expect(html).not.toContain('class="fullscreen-header"')
+    const screen = tagWith(html, 'class="fullscreen-screen"')
+    expect(valueOf(screen, 'data-menu')).toBe('closed')
+    expect(valueOf(screen, 'data-paging')).toBe('hidden')
+    const button = tagWith(html, 'class="fullscreen-menu-button"')
+    expect(valueOf(button, 'aria-haspopup')).toBe('menu')
+    expect(valueOf(button, 'aria-expanded')).toBe('false')
+    expect(valueOf(tagWith(html, 'class="fullscreen-menu"'), 'role')).toBe(
+      'menu',
     )
-    expect(html).toContain('class="fullscreen-header"')
-    expect(html).not.toMatch(/class="[^"]*\bfullscreen-turn\b/)
+    expect(tagWith(html, 'class="fullscreen-backdrop"')).toMatch(/\shidden\b/)
+    expect(tagWith(html, 'class="fullscreen-turns"')).toMatch(/\shidden\b/)
+    expect(html.match(/class="fullscreen-turn"/g)).toHaveLength(2)
   },
 )

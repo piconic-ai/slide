@@ -10,8 +10,10 @@ import {
   observeReadingLaunches,
   type ReadingPreviewLaunch,
 } from '../src/share/reading-launch-client'
-import { createControlsAutoHide } from '../src/share/reading-controls'
-import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
+import {
+  observeReadingFullscreen,
+  turnReadingDeck,
+} from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { READING_WINDOW_AFTER } from '../src/share/reading-window'
@@ -28,7 +30,13 @@ import {
 export function ViewerReading(props: {
   label: string
   fullscreenLabel: string
-  showControlsLabel: string
+  menuLabel: string
+  menuBackLabel: string
+  menuVerticalLabel: string
+  pagingShowLabel: string
+  pagingHideLabel: string
+  previousLabel: string
+  nextLabel: string
   pageTitle: string
   backLabel: string
   title: string
@@ -41,21 +49,13 @@ export function ViewerReading(props: {
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
-  let fullscreenBack: HTMLButtonElement | undefined
-  let toggleButton: HTMLButtonElement | undefined
+  let firstItem: HTMLButtonElement | undefined
+  let menuButton: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
-  let controlsTimer: ReturnType<typeof createControlsAutoHide>
   onMount(() => {
     const port = createReadingHistoryPort(window)
-    controlsTimer = createControlsAutoHide(port, () => {
-      const headerHasFocus = fullscreenBack
-        ?.closest('.fullscreen-header')
-        ?.contains(document.activeElement)
-      setScreen(nextReadingScreen(screen(), { kind: 'hide-controls' }))
-      if (headerHasFocus) queueMicrotask(() => toggleButton?.focus())
-    })
     effects = createReadingScreenEffects({
       observe: () => {
         const stopColumn = observeReadingColumn(pages, {
@@ -90,7 +90,7 @@ export function ViewerReading(props: {
         document.documentElement.classList.toggle('reading-open', open),
       focus: (target) =>
         queueMicrotask(() => {
-          if (target === 'fullscreen-back') fullscreenBack?.focus()
+          if (target === 'fullscreen-menu') menuButton?.focus()
           else (target === 'back' ? backButton : trigger).focus()
         }),
     })
@@ -98,20 +98,29 @@ export function ViewerReading(props: {
       const next = nextReadingScreen(screen(), action)
       setScreen(next)
       effects.apply(next)
-      if (next.kind === 'fullscreen' && next.controls === 'shown')
-        controlsTimer.arm()
-      else controlsTimer.cancel()
     })
   })
   onCleanup(() => {
-    controlsTimer?.cancel()
     effects?.dispose()
     history?.dispose()
   })
-  const controlsShown = createMemo(() => {
+  const menuOpen = createMemo(() => {
     const s = screen()
-    return s.kind === 'fullscreen' && s.controls === 'shown'
+    return s.kind === 'fullscreen' && s.menu === 'open'
   })
+  const pagingShown = createMemo(() => {
+    const s = screen()
+    return s.kind === 'fullscreen' && s.paging === 'shown'
+  })
+  const closeMenu = (kind: 'close-menu' | 'toggle-paging') => {
+    setScreen(nextReadingScreen(screen(), { kind }))
+    queueMicrotask(() => menuButton?.focus())
+  }
+  const toggleMenu = () => {
+    if (menuOpen()) return closeMenu('close-menu')
+    setScreen(nextReadingScreen(screen(), { kind: 'open-menu' }))
+    queueMicrotask(() => firstItem?.focus())
+  }
   return (
     <div className="viewer-reading">
       <button
@@ -211,68 +220,28 @@ export function ViewerReading(props: {
       </div>
       <div
         className="fullscreen-screen"
-        data-controls={controlsShown() ? 'shown' : 'hidden'}
+        data-menu={menuOpen() ? 'open' : 'closed'}
+        data-paging={pagingShown() ? 'shown' : 'hidden'}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === 'Escape' && menuOpen()) closeMenu('close-menu')
+        }}
         hidden={screen().kind !== 'fullscreen'}
       >
-        <header className="fullscreen-header">
-          <button
-            type="button"
-            className="reading-back"
-            aria-label={props.backLabel}
-            ref={(element: HTMLButtonElement) => {
-              fullscreenBack = element
-            }}
-            onClick={() => history.back()}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="24"
-              height="24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-          <span className="reading-title">{props.title}</span>
-          <button
-            type="button"
-            className="reading-switch"
-            aria-label={props.label}
-            onClick={() => history.switchTo('vertical')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="4" y="3" width="16" height="9" rx="1.5" />
-              <path d="M4 22v-4.5a1.5 1.5 0 0 1 1.5-1.5h13a1.5 1.5 0 0 1 1.5 1.5V22" />
-            </svg>
-          </button>
-        </header>
+        <div
+          className="fullscreen-backdrop"
+          hidden={!menuOpen()}
+          onClick={() => closeMenu('close-menu')}
+        ></div>
         <button
           type="button"
-          className="fullscreen-controls-toggle"
-          aria-label={props.showControlsLabel}
+          className="fullscreen-menu-button"
+          aria-label={props.menuLabel}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen() ? 'true' : 'false'}
           ref={(element: HTMLButtonElement) => {
-            toggleButton = element
+            menuButton = element
           }}
-          onClick={() => {
-            setScreen(nextReadingScreen(screen(), { kind: 'show-controls' }))
-            controlsTimer.arm()
-            queueMicrotask(() => fullscreenBack?.focus())
-          }}
+          onClick={toggleMenu}
         >
           <svg
             viewBox="0 0 24 24"
@@ -290,6 +259,79 @@ export function ViewerReading(props: {
             <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
           </svg>
         </button>
+        <div
+          className="fullscreen-menu"
+          role="menu"
+          aria-label={props.menuLabel}
+          hidden={!menuOpen()}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            ref={(element: HTMLButtonElement) => {
+              firstItem = element
+            }}
+            onClick={() => history.back()}
+          >
+            {props.menuBackLabel}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => history.switchTo('vertical')}
+          >
+            {props.menuVerticalLabel}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => closeMenu('toggle-paging')}
+          >
+            {pagingShown() ? props.pagingHideLabel : props.pagingShowLabel}
+          </button>
+        </div>
+        <div className="fullscreen-turns" hidden={!pagingShown()}>
+          <button
+            type="button"
+            className="fullscreen-turn"
+            aria-label={props.previousLabel}
+            onClick={() => turnReadingDeck(pages, 'previous')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="fullscreen-turn"
+            aria-label={props.nextLabel}
+            onClick={() => turnReadingDeck(pages, 'next')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   )

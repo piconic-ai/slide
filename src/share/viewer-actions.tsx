@@ -10,12 +10,19 @@ import { stickyText } from '../sticky-notes/viewer-text'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
 
+import { pageNavText } from './page-nav-text'
+
 const text = messages({
   ja: {
     actions: '操作',
     edit: '編集する',
     fullscreen: '全画面',
-    showControls: 'ヘッダーを出す',
+    menu: 'メニュー',
+    menuVertical: '縦読み表示に切り替える',
+    pagingShow: 'ページングを表示する',
+    pagingHide: 'ページングを隠す',
+    previous: pageNavText.ja.previousLabel,
+    next: pageNavText.ja.nextLabel,
     reading: '縦読み',
     readingPage: '{n} ページ目',
     readingBack: 'ビューアーに戻る',
@@ -31,7 +38,12 @@ const text = messages({
     actions: 'Actions',
     edit: 'Edit',
     fullscreen: 'Full screen',
-    showControls: 'Show header',
+    menu: 'Menu',
+    menuVertical: 'Switch to vertical reading',
+    pagingShow: 'Show paging',
+    pagingHide: 'Hide paging',
+    previous: pageNavText.en.previousLabel,
+    next: pageNavText.en.nextLabel,
     // Provisional English labels pending F49 decision G.
     reading: 'Vertical reading',
     readingPage: 'Page {n}',
@@ -162,7 +174,13 @@ export const viewerActions = (
         __instanceId="ViewerReading_viewer"
         label={t.reading}
         fullscreenLabel={t.fullscreen}
-        showControlsLabel={t.showControls}
+        menuLabel={t.menu}
+        menuBackLabel={t.readingBack}
+        menuVerticalLabel={t.menuVertical}
+        pagingShowLabel={t.pagingShow}
+        pagingHideLabel={t.pagingHide}
+        previousLabel={t.previous}
+        nextLabel={t.next}
         pageTitle={t.readingPage}
         backLabel={t.readingBack}
         title={view.title}

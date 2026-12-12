@@ -1,5 +1,13 @@
+import { turnFrame } from './page-nav-client'
 import { readingDeckUrl } from './reading-geometry'
 import { READING_TYPE } from './reading-pages-client'
+
+export function turnReadingDeck(from: HTMLElement, turn: 'previous' | 'next') {
+  const frame = from
+    .closest('.viewer')
+    ?.querySelector<HTMLIFrameElement>('iframe#deck')
+  if (frame) turnFrame(frame, turn)
+}
 
 export function observeReadingFullscreen(deck: HTMLIFrameElement) {
   const origin = new URL(
