@@ -10,6 +10,7 @@ import { createControlsAutoHide } from '../src/share/reading-controls'
 import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
+import { READING_WINDOW_AFTER } from '../src/share/reading-window'
 import { createReadingHistory } from '../src/share/reading-history'
 import {
   createReadingHistoryPort,
@@ -31,6 +32,10 @@ export function ViewerReading(props: {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   // A deck with no total and no end signal shows page one only (open item F).
   const [sources, setSources] = createSignal<string[]>([])
+  const [mounted, setMounted] = createSignal<{
+    first: number
+    last: number
+  } | null>(null)
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
@@ -50,7 +55,8 @@ export function ViewerReading(props: {
       if (headerHasFocus) queueMicrotask(() => toggleButton?.focus())
     })
     effects = createReadingScreenEffects({
-      observe: () => observeReadingColumn(pages, { setSources, setLabel }),
+      observe: () =>
+        observeReadingColumn(pages, { setSources, setLabel, setMounted }),
       observeFullscreen: () => {
         const deck = pages
           .closest('.viewer')
@@ -155,15 +161,18 @@ export function ViewerReading(props: {
         >
           {sources().map((src, index) => (
             <div className="reading-page" key={index + 1}>
-              <iframe
-                className="reading-frame"
-                src={src}
-                title={readingPageTitle(props.pageTitle, index + 1)}
-                sandbox="allow-scripts allow-same-origin"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-                loading="lazy"
-              ></iframe>
+              {index + 1 >= (mounted()?.first ?? 1) &&
+                index + 1 <= (mounted()?.last ?? READING_WINDOW_AFTER + 1) && (
+                  <iframe
+                    className="reading-frame"
+                    src={src}
+                    title={readingPageTitle(props.pageTitle, index + 1)}
+                    sandbox="allow-scripts allow-same-origin"
+                    allow="fullscreen"
+                    referrerpolicy="no-referrer"
+                    loading="lazy"
+                  ></iframe>
+                )}
             </div>
           ))}
         </div>

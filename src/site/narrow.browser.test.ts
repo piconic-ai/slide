@@ -1284,3 +1284,57 @@ test('F49-AC16 F49-AC17 F49-AC18: Given a phone viewer, When the total changes d
     await page.close()
   }
 })
+
+test('F49-AC48: Given a phone viewer whose deck has 1000 pages, When reading opens and the reader scrolls to the middle and the end, Then only the frames near the screen exist', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.route('https://*.content.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<script>parent.postMessage({type:'slide:page',page:1},'*')</script>`,
+      }),
+    )
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const pages = page.locator('.reading-pages')
+    const boxes = pages.locator('.reading-page')
+    const frames = pages.locator('iframe.reading-frame')
+    const total = (n: number) =>
+      page.locator('.viewer').evaluate((viewer, n) => {
+        viewer.setAttribute('data-slide-total', String(n))
+        viewer.dispatchEvent(new Event('viewer-page-changed'))
+      }, n)
+    await total(1000)
+    await expect.poll(() => boxes.count()).toBe(1000)
+
+    const frameTitles = () =>
+      frames.evaluateAll((elements) =>
+        elements.map((el) => el.getAttribute('title')),
+      )
+    const expectFramesNear = (pageNumber: number) =>
+      expect
+        .poll(frameTitles)
+        .toSatisfy(
+          (titles: (string | null)[]) =>
+            titles.length >= 1 &&
+            titles.length <= 10 &&
+            titles.includes(`${pageNumber} ページ目`) &&
+            (pageNumber === 1 || !titles.includes('1 ページ目')),
+        )
+    await expectFramesNear(1)
+    await pages.evaluate((el) => {
+      el.scrollTop =
+        el.querySelectorAll<HTMLElement>('.reading-page')[499].offsetTop
+    })
+    await expectFramesNear(500)
+    await pages.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expectFramesNear(1000)
+    expect(await boxes.count()).toBe(1000)
+  } finally {
+    await page.close()
+  }
+})

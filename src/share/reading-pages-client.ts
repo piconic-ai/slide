@@ -99,7 +99,6 @@ export function observeReadingPages(
     )
     if (!frame) return
     frame.contentWindow?.postMessage(VERTICAL_READING_MESSAGE, origin)
-    if (frame !== frames[0]) return
     if (Number.isInteger(total) && total >= page && total <= MAX_PAGE)
       reported = total
     refresh()
