@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.28](https://github.com/piconic-ai/slide/compare/v0.4.27...v0.4.28) - 2026-12-12
+
+- プロフィールのタブの表示を、新しいページのスタイルシートが当たってから読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1212
+- プロフィール画像の行を、保存後のページのスタイルシートが当たってから測る by @kfly8 in https://github.com/piconic-ai/slide/pull/1213
+- 外部スライドの viewer の下の付箋の一覧をやめる (F48-AC73) by @kfly8 in https://github.com/piconic-ai/slide/pull/1214
+- お知らせの帯のテストでは、CI が混んでも間に合う時間まで予定の読み込みを待つ by @kfly8 in https://github.com/piconic-ai/slide/pull/1217
+
 ## [v0.4.27](https://github.com/piconic-ai/slide/compare/v0.4.26...v0.4.27) - 2026-12-11
 
 - MCP の URL のコピー欄のテストを、部品のテストと HTTP のテストへ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1197

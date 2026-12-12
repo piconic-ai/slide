@@ -1,9 +1,4 @@
-import {
-  checkNewNote,
-  isStickyColor,
-  isStickyPage,
-  type StickyColor,
-} from './note-rules'
+import { isStickyColor, isStickyPage, type StickyColor } from './note-rules'
 
 export interface ViewerNote {
   id: string
@@ -53,22 +48,6 @@ export function readViewerNotes(
       return { ...row, page: row.page }
     throw new Error('Invalid note')
   })
-}
-
-export function editBody(original: ViewerNote, memo: unknown, color: unknown) {
-  // A memo left as it is is not checked again: one longer than today's limit
-  // stays readable, and its color can still change.
-  const unchanged = memo === original.note
-  const result = checkNewNote(unchanged ? '' : memo, color, original.page)
-  if (!result.success) return result
-  const next = result.data
-  return {
-    success: true as const,
-    data: {
-      ...(!unchanged && { note: next.note }),
-      ...(original.color !== next.color && { color: next.color }),
-    },
-  }
 }
 
 export function noteOnPage(notes: ViewerNote[], page: number | null) {
