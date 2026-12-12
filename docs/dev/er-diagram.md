@@ -36,6 +36,7 @@ erDiagram
     community_follows
     community_links
     community_moderators
+    community_repo_links
     content_sessions
     decks
     deployments
@@ -88,6 +89,7 @@ erDiagram
     communities ||--o{ community_links : "community_id"
     accounts ||--o{ community_moderators : "user_id"
     communities ||--o{ community_moderators : "community_id"
+    communities ||--o{ community_repo_links : "community_id"
     deployments ||--o{ content_sessions : "deployment_id"
     deployments |o--o{ decks : "resume_deployment_id"
     deployments |o--o{ decks : "public_deployment_id"
@@ -494,6 +496,7 @@ erDiagram
         TEXT sanitized_url
         TEXT gather_key
         TEXT link_host
+        TEXT repo_url
     }
     decks
     deployments
@@ -561,9 +564,9 @@ erDiagram
 
 ## コミュニティ
 
-コミュニティ、その管理者とモデレーター、スライドの自動紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。
+コミュニティ、その管理者とモデレーター、スライドの自動紐づけ用リンク、GitHub のリポジトリの紐づけ用リンク、Luma のカレンダーの配信に並ぶイベントの鍵と、コミュニティのフォロー。
 
-表: `communities`、`community_admins`、`community_moderators`、`external_talks`、`community_links`、`community_feed_events`、`community_follows`
+表: `communities`、`community_admins`、`community_moderators`、`external_talks`、`community_links`、`community_repo_links`、`community_feed_events`、`community_follows`
 
 ```mermaid
 erDiagram
@@ -605,6 +608,12 @@ erDiagram
         TEXT user_id PK, FK
         INTEGER added_at
     }
+    community_repo_links {
+        INTEGER id PK
+        INTEGER community_id FK
+        TEXT url UK "CHECK"
+        INTEGER created_at
+    }
     external_talks {
         INTEGER id PK
         INTEGER community_id FK
@@ -632,6 +641,7 @@ erDiagram
     communities ||--o{ community_links : "community_id"
     accounts ||--o{ community_moderators : "user_id"
     communities ||--o{ community_moderators : "community_id"
+    communities ||--o{ community_repo_links : "community_id"
     decks |o--o{ external_talks : "linked_deck_id"
     communities ||--o{ external_talks : "community_id"
 ```

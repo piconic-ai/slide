@@ -732,6 +732,11 @@ export const relatedLinks = sqliteTable(
      * a row a Worker before migration 0071 added.
      */
     link_host: text(),
+    /**
+     * The GitHub repository the address names (githubRepoUrlOf), or null.
+     * Null also on a row a Worker before migration 0089 added.
+     */
+    repo_url: text(),
     /** Null when none was typed: the link shows its site name. */
     title: text(),
     /** Grows with every link added and is never reused: the order of adding. */
@@ -750,6 +755,7 @@ export const relatedLinks = sqliteTable(
     uniqueIndex('related_links_order').on(table.deck_id, table.position),
     index('related_links_gather_key').on(table.gather_key),
     index('related_links_link_host').on(table.link_host),
+    index('related_links_repo_url').on(table.repo_url),
   ],
 )
 
@@ -1070,6 +1076,26 @@ export const communityLinks = sqliteTable(
     check(
       'community_link_host',
       sql`(${table.kind} = 'luma') = (${table.host} IS NULL)`,
+    ),
+  ],
+)
+
+/** A GitHub repository held by one community (migration 0089, F30-AC82). */
+export const communityRepoLinks = sqliteTable(
+  'community_repo_links',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    community_id: integer()
+      .notNull()
+      .references(() => communities.id),
+    url: text().notNull().unique(),
+    created_at: integer().notNull(),
+  },
+  (table) => [
+    index('community_repo_links_community').on(table.community_id),
+    check(
+      'community_repo_link_url',
+      sql`length(${table.url}) BETWEEN 1 AND 300 AND ${table.url} = lower(${table.url}) AND ${table.url} LIKE 'https://github.com/%/%'`,
     ),
   ],
 )
