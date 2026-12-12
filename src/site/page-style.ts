@@ -1187,8 +1187,10 @@ export const pageStyle = html`<style>
   /*
    * While the held image is on its way the cover shows a pale face that
    * breathes, not the black stage with a name that the image would replace.
-   * The image paints over it as soon as it arrives. A failed image gives the
-   * black face and the name back.
+   * The image paints over it as soon as it arrives, and the script marks a
+   * loaded cover (data-loaded) so the pulse stops behind a transparent image
+   * and the stage shows there as before. A failed image gives the black face
+   * and the name back.
    */
   .deck-cover[data-hold-name] {
     background: var(--secondary);
@@ -1200,10 +1202,16 @@ export const pageStyle = html`<style>
     background: var(--border);
     opacity: 0;
   }
-  .deck-cover[data-hold-name]:has(> img[data-cover][hidden]) {
+  .deck-cover[data-hold-name]:is(
+      [data-loaded],
+      :has(> img[data-cover][hidden])
+    ) {
     background: var(--stage);
   }
-  .deck-cover[data-hold-name]:has(> img[data-cover][hidden])::before {
+  .deck-cover[data-hold-name]:is(
+      [data-loaded],
+      :has(> img[data-cover][hidden])
+    )::before {
     display: none;
   }
   /* Without script a failed image cannot be seen, so the name stays shown. */

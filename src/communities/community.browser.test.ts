@@ -308,6 +308,18 @@ test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fa
     )
     .toBe(1)
   expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(false)
+  // F03-AC219: a loaded cover is marked, so the pulse stops behind a transparent image.
+  await expect
+    .poll(() =>
+      link(loaded)
+        .locator('.deck-cover')
+        .evaluate((el) => ({
+          loaded: el.hasAttribute('data-loaded'),
+          background: getComputedStyle(el).backgroundColor,
+          before: getComputedStyle(el, '::before').display,
+        })),
+    )
+    .toEqual({ loaded: true, background: 'rgb(0, 0, 0)', before: 'none' })
   await loaded.close()
 }, 30000)
 

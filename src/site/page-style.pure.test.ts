@@ -16,7 +16,10 @@ const rulesOf = (css: string) =>
 const flatRulesOf = (css: string) =>
   rulesOf(css).map((rule) => ({
     ...rule,
-    selectors: rule.selectors.replace(/\s+/g, ' '),
+    selectors: rule.selectors
+      .replace(/\s+/g, ' ')
+      .replace(/\( /g, '(')
+      .replace(/ \)/g, ')'),
   }))
 
 const sheets = [String(pageStyle), String(viewerStyle)]
@@ -78,12 +81,13 @@ test('F03-AC219: Given a held cover, When its image is pending or has failed, Th
     body: expect.stringContaining('background: var(--secondary);'),
   })
   expect(rules).toContainEqual({
-    selectors: '.deck-cover[data-hold-name]:has(> img[data-cover][hidden])',
+    selectors:
+      '.deck-cover[data-hold-name]:is([data-loaded], :has(> img[data-cover][hidden]))',
     body: expect.stringContaining('background: var(--stage);'),
   })
   expect(rules).toContainEqual({
     selectors:
-      '.deck-cover[data-hold-name]:has(> img[data-cover][hidden])::before',
+      '.deck-cover[data-hold-name]:is([data-loaded], :has(> img[data-cover][hidden]))::before',
     body: expect.stringContaining('display: none;'),
   })
   // Without script a failed image cannot be seen, so the name is shown.
