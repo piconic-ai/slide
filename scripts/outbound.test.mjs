@@ -82,6 +82,11 @@ const RECORDED = {
     to: 'the same origin (follow and mute from the viewer)',
     uses: ['fetch'],
   },
+  'src/share/viewer-translation-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (the translation of the page on screen, F50)',
+    uses: ['fetch'],
+  },
   'src/site/router-entry.ts': {
     runs: 'browser',
     to: 'the same origin (page navigation)',
