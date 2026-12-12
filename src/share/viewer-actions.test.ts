@@ -261,20 +261,11 @@ test.each([
   },
 )
 
-test.each([
-  ['ja', '前のページ', '次のページ'],
-  ['en', 'Previous page', 'Next page'],
-] as const)(
-  'F49-AC25: Given the %s viewer, When actions render, Then the fullscreen turn buttons have localized names',
-  (lang, previous, next) => {
+test.each(['ja', 'en'] as const)(
+  'F49-AC25: Given the %s mobile viewer, When actions render, Then fullscreen has no turn buttons',
+  (lang) => {
     const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
-    expect(
-      Array.from(
-        html.matchAll(
-          /<button[^>]*class="fullscreen-turn"[^>]*aria-label="([^"]+)"/g,
-        ),
-        (match) => match[1],
-      ),
-    ).toEqual([previous, next])
+    expect(html).toContain('class="fullscreen-header"')
+    expect(html).not.toMatch(/class="[^"]*\bfullscreen-turn\b/)
   },
 )

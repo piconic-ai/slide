@@ -1,8 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import {
-  observeReadingFullscreen,
-  turnReadingDeck,
-} from './reading-fullscreen-client'
+import { observeReadingFullscreen } from './reading-fullscreen-client'
 afterEach(() => vi.unstubAllGlobals())
 function setup(connected = true, origin?: string) {
   const win = new EventTarget()
@@ -70,34 +67,3 @@ test('F49-AC23: Given a missing content window, When observing, receiving and st
   expect(postMessage).not.toHaveBeenCalled()
   expect(onTap).not.toHaveBeenCalled()
 })
-
-test.each(['previous', 'next'] as const)(
-  'F49-AC26 F49-AC27: Given a viewer deck, When turning %s, Then its window receives the direction at its origin',
-  (turn) => {
-    const postMessage = vi.fn()
-    const frame = {
-      src: 'https://deck.example/slides',
-      dataset: {},
-      contentWindow: { postMessage },
-    }
-    const querySelector = vi.fn().mockReturnValue(frame)
-    const closest = vi.fn().mockReturnValue({ querySelector })
-    turnReadingDeck({ closest } as unknown as HTMLElement, turn)
-    expect(closest).toHaveBeenCalledWith('.viewer')
-    expect(querySelector).toHaveBeenCalledWith('iframe#deck')
-    expect(postMessage.mock.calls).toEqual([
-      [{ type: 'slide:turn', turn }, 'https://deck.example'],
-    ])
-  },
-)
-test.each([null, { querySelector: () => null }])(
-  'F49-AC26: Given no viewer or deck, When turning a page, Then the action is harmless',
-  (viewer) => {
-    expect(() =>
-      turnReadingDeck(
-        { closest: () => viewer } as unknown as HTMLElement,
-        'next',
-      ),
-    ).not.toThrow()
-  },
-)
