@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.34](https://github.com/piconic-ai/slide/compare/v0.4.33...v0.4.34) - 2026-12-12
+
+- 「外部への送信」に、自動翻訳のための送信を書く案(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1275
+- 仕様: スマホの全画面は「⋯」のメニューだけにする(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1284
+- スマホの全画面を「⋯」のメニューだけにする(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1286
+- 未ログインの付箋の案内の英語を、notes の重なりがない文にする(F48-AC42) by @kfly8 in https://github.com/piconic-ai/slide/pull/1277
+
 ## [v0.4.33](https://github.com/piconic-ai/slide/compare/v0.4.32...v0.4.33) - 2026-12-12
 
 - 縦読みで、一度見たページの枠を、スクロールで戻っても作り直さない(F49-AC51) by @kfly8 in https://github.com/piconic-ai/slide/pull/1282
