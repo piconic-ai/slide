@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-// These run scripts/release-deploy.mjs as a real process. wrangler is a stub
-// that records how it was called, and `fetch` is replaced by a preloaded
+// These run scripts/release-deploy.mjs as a real process. wrangler and cf are
+// one stub that records how it was called, and `fetch` is replaced by a preloaded
 // module that answers like a healthy release and records every Discord post:
 // nothing here reaches Cloudflare, Discord or the production site.
 
@@ -21,6 +21,7 @@ let preload
 const STUB = `#!/bin/sh
 echo "$*" >> "$STUB_LOG"
 echo "webhook-in-env=\${DISCORD_WEBHOOK_URL:+yes}" >> "$STUB_LOG"
+echo "account-in-env=$CLOUDFLARE_ACCOUNT_ID" >> "$STUB_LOG"
 echo "token $CLOUDFLARE_API_TOKEN" >&2
 if [ "$CHECK_BUILD_TARGET" = yes ]; then
   case "$*" in
@@ -32,6 +33,7 @@ case "$STUB_FAIL" in
   "$1 $2"|"$1") exit 1 ;;
 esac
 if [ "$1 $2" = "d1 time-travel" ]; then echo '{"bookmark":"bk-test-1"}'; fi
+if [ "$1 $2 $3" = "r2 objects list" ]; then echo '[]'; fi
 `
 
 const GIT_STUB = `#!/bin/sh
@@ -115,6 +117,8 @@ async function release({ env = {}, args = [] } = {}) {
         'scripts/release-deploy.mjs',
         '--wrangler',
         stub,
+        '--cf',
+        stub,
         '--git',
         gitStub,
         ...args,
@@ -144,7 +148,10 @@ async function release({ env = {}, args = [] } = {}) {
     output: result.stdout + result.stderr,
     calls: (await read(files.STUB_LOG))
       .split('\n')
-      .filter((line) => line && !line.startsWith('webhook-in-env')),
+      .filter((line) => line && !/^(webhook|account)-in-env/u.test(line)),
+    accountLines: (await read(files.STUB_LOG))
+      .split('\n')
+      .filter((line) => line.startsWith('account-in-env')),
     stubEnvLines: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('webhook-in-env')),
@@ -165,13 +172,25 @@ test('REL-AC6: Given Workers Builds building the release branch with a healthy s
     'd1 time-travel info slide --json',
     'd1 migrations apply slide --remote',
   ])
-  const archived = run.calls.slice(2, -2)
-  expect(archived.length).toBeGreaterThan(1)
+  const [listing, ...uploads] = run.calls.slice(2, -2)
+  expect(listing).toBe(
+    'r2 objects list --bucket-name slide-service-asset-archive --per-page 1000',
+  )
+  expect(uploads.length).toBeGreaterThan(1)
   expect(
-    archived.every((call) =>
-      call.startsWith('r2 object put slide-service-asset-archive/'),
+    uploads.every((call) =>
+      /^r2 objects put \S+ --bucket-name slide-service-asset-archive --file dist\/service-assets\/components\/assets\/\S+$/u.test(
+        call,
+      ),
     ),
   ).toBe(true)
+  expect(run.output).toContain(
+    `archive: ${uploads.length} of ${uploads.length} files to upload`,
+  )
+  // cf has no configuration file: the account comes from wrangler.jsonc.
+  expect(new Set(run.accountLines)).toContain(
+    'account-in-env=e680616185a3b617a32987a6571991b7',
+  )
   expect(run.calls.slice(-2)).toEqual([
     'deploy --config wrangler.assets.jsonc',
     'deploy',

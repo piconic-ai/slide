@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import {
+  accountIdOfWranglerConfig,
   parseArgs,
   redacted,
   refusal,
@@ -83,4 +84,13 @@ test('REL-AC10: Given the configuration text with comments and trailing commas, 
     PUBLIC_ORIGIN: 'https://slide.community',
   })
   expect(varsOfWranglerConfig('{}')).toEqual({})
+})
+
+test('Given the checked-in configuration, When reading the account, Then comments are skipped and a missing account is undefined', () => {
+  expect(
+    accountIdOfWranglerConfig(
+      '{\n  // the account\n  "account_id": "abc123",\n}',
+    ),
+  ).toBe('abc123')
+  expect(accountIdOfWranglerConfig('{}')).toBeUndefined()
 })

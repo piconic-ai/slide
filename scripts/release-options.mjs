@@ -48,8 +48,14 @@ export const redacted = (text, secrets) =>
     .filter(Boolean)
     .reduce((out, secret) => out.split(secret).join('[redacted]'), text)
 
-/** The `vars` of the checked-in configuration, whose text holds comments. */
-export function varsOfWranglerConfig(text) {
-  const json = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  return JSON.parse(json).vars ?? {}
-}
+/** The checked-in configuration, whose text holds comments. */
+const parseWranglerConfig = (text) =>
+  JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'))
+
+/** The `vars` of the checked-in configuration. */
+export const varsOfWranglerConfig = (text) =>
+  parseWranglerConfig(text).vars ?? {}
+
+/** The Cloudflare account the Worker belongs to; `cf` has no config file to read it from. */
+export const accountIdOfWranglerConfig = (text) =>
+  parseWranglerConfig(text).account_id
