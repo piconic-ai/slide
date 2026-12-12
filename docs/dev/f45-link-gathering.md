@@ -21,7 +21,7 @@
 | `src/events/routes.ts` | routes | `GET /events/:id` の 301 |
 | `src/events/store.ts` | store | 1 本のスライドの入っているイベント(`listDeckEvents`) |
 | `src/communities/store.ts` | store | コミュニティに入るリンクとスライドの条件(`linkInCommunity`、`deckInCommunity`)。イベントだけの条件(`inCommunity`)も残る |
-| `src/communities/event-communities-store.ts` | store | イベントでないリンクのページに出すコミュニティ(`findHostCommunity`) |
+| `src/communities/event-communities-store.ts` | store | イベントでないリンクのページに出すコミュニティ(`findLinkCommunity`) |
 
 `src/links/link-address.ts` は、イベントの形の判定と鍵に `src/events/event-url.ts` の `isEventAddress`、`eventRefOf` を使う。どちらも純粋なファイルで、`src/links/kind.ts` がすでに同じ向きで読み込んでいる。
 
@@ -261,10 +261,10 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | イベントでないリンクで、`gather_key` の同じイベントのリンクが一般公開中のスライドにある | そのイベントのページ(2 つあれば、番号の小さいほう) | 上と同じ。`readEventPage` が、このリンクのスライドも並べる(F45-AC38) |
 | そのほかのイベントでないリンク | `/link/<正規の形>` | その `gather_key` で `pageShown` が true |
 
-- 問い合わせは、そのスライドのリンクの読み出しのほかに、イベントの分が 1 回、イベントでないリンクの分が 1 回で、リンクの数によらない(`src/cost/per-use.test.ts`)。viewer は、これに加えて、ページの出るイベントでないリンクがあるときだけ、コミュニティの分を 1〜2 回問い合わせる(下の `listHostCommunities`。ホスト名が紐づけ用リンクに合わなければ 1 回で終わる)。この回数も、リンクの数によらない。イベントでないリンクの分は、`gather_key IN (…)` を、鍵とイベントで `GROUP BY` し、イベントの行(イベントの番号と URL)と、イベントでないリンクの行(本数と作者の数)を、1 回で取る。
+- 問い合わせは、そのスライドのリンクの読み出しのほかに、イベントの分が 1 回、イベントでないリンクの分が 1 回で、リンクの数によらない(`src/cost/per-use.test.ts`)。viewer は、これに加えて、ページの出るイベントでないリンクがあるときだけ、コミュニティの分を 1〜2 回問い合わせる(下の `listLinkCommunities`。ホスト名とリポジトリの URL の両方が紐づけ用リンクに合わなければ 1 回で終わる。ホストとリポジトリは、1 回の問い合わせ(UNION ALL)で引く)。この回数も、リンクの数によらない。イベントでないリンクの分は、`gather_key IN (…)` を、鍵とイベントで `GROUP BY` し、イベントの行(イベントの番号と URL)と、イベントでないリンクの行(本数と作者の数)を、1 回で取る。
 - 保存された鍵のうち、`linkTargetOf(鍵).gatherKey` が鍵と同じでないものは、鍵のページには数えない。`/link/…` の path から、その鍵に戻れないからである。ページへ進むリンクが 404 を指さないようにしている。
 - 「ページあり」と、そのページに自分のスライドが載ることは、一致する。これまでは、同じ URL をほかの人が種類「イベント」にしていると、イベントでないリンクは、スライドの並ばないイベントのページへ案内されていた(#746)。
-- viewer(`readViewerParts`、`src/share/viewer-parts-store.ts`)は、この結果の `path` を `pagePath` に付ける。`viewerLinksFrame` は、その行に、外へのリンクとは別の `<a class="related-link-page">`「このリンクを添えたスライド」(Slides with this link)を添える(F45-AC44)。イベントのリンクにも付く。ただし、コミュニティに属するリンクは、この 2 つの代わりに、1 つのカード(`<a class="related-link-card">`。コミュニティのロゴ、名前、リンクの題名)になり、行き先はそのページだけである(F45-AC45〜F45-AC47)。属するコミュニティは、`readViewerParts` が付ける(`ViewerLink.community`。`pagePath` のあるリンクだけ)。イベントのリンクは、すでに読んでいるイベントのコミュニティ、ほかのリンクは、ホスト名の紐づけ(`listHostCommunities`。ページの出るイベントでないリンクがあるときだけ、1〜2 回の問い合わせ)から決める(`communityOfLink`)。正規の形が HTML に出るのは、この href だけである(F27-AC89)。外部の閲覧ページにも、同じカードを出す(F45-AC49〜F45-AC51)。作者が登録した外部のスライド(`src/external-slides/viewer-routes.ts`)は、関連リンクに `listLinksWithCommunities` で同じコミュニティを付ける。コミュニティが足した外部資料(`/view/…`。`src/communities/external-document-routes.ts`)は、「関連リンク」の回のページへのリンクごとに `readLinkCard`(`src/links/link-card-store.ts`)を読み、そのページの所属コミュニティと見出し(`headingOf`)でカードにする。所属が分からないページへのリンクは、これまでどおりの URL のリンクである。`readLinkCard` は、`/link/…` のページを読むので軽くない(1 つにつき 10 回ほどの問い合わせで、ページの全員の発表も読む)。そのため、カードにするのは先頭の 10 件(`MAX_MEETING_CARDS`)までで、残りと、読めなかったページは、これまでどおりのリンクである(F45-AC50)。題名のないページのカードは、サイト名を出す(`siteNameOf`)。
+- viewer(`readViewerParts`、`src/share/viewer-parts-store.ts`)は、この結果の `path` を `pagePath` に付ける。`viewerLinksFrame` は、その行に、外へのリンクとは別の `<a class="related-link-page">`「このリンクを添えたスライド」(Slides with this link)を添える(F45-AC44)。イベントのリンクにも付く。ただし、コミュニティに属するリンクは、この 2 つの代わりに、1 つのカード(`<a class="related-link-card">`。コミュニティのロゴ、名前、リンクの題名)になり、行き先はそのページだけである(F45-AC45〜F45-AC47)。属するコミュニティは、`readViewerParts` が付ける(`ViewerLink.community`。`pagePath` のあるリンクだけ)。イベントのリンクは、すでに読んでいるイベントのコミュニティ、ほかのリンクは、ホスト名かリポジトリの紐づけ(`listLinkCommunities`。ページの出るイベントでないリンクがあるときだけ、1〜2 回の問い合わせ)から決める(`communityOfLink`)。正規の形が HTML に出るのは、この href だけである(F27-AC89)。外部の閲覧ページにも、同じカードを出す(F45-AC49〜F45-AC51)。作者が登録した外部のスライド(`src/external-slides/viewer-routes.ts`)は、関連リンクに `listLinksWithCommunities` で同じコミュニティを付ける。コミュニティが足した外部資料(`/view/…`。`src/communities/external-document-routes.ts`)は、「関連リンク」の回のページへのリンクごとに `readLinkCard`(`src/links/link-card-store.ts`)を読み、そのページの所属コミュニティと見出し(`headingOf`)でカードにする。所属が分からないページへのリンクは、これまでどおりの URL のリンクである。`readLinkCard` は、`/link/…` のページを読むので軽くない(1 つにつき 10 回ほどの問い合わせで、ページの全員の発表も読む)。そのため、カードにするのは先頭の 10 件(`MAX_MEETING_CARDS`)までで、残りと、読めなかったページは、これまでどおりのリンクである(F45-AC50)。題名のないページのカードは、サイト名を出す(`siteNameOf`)。
 - 1 本の管理の行の下の文(`linkPlacesOf`)は、イベントでないリンクにも「リンクのページに並びます。」を出す。「このスライドが並ぶページ」の枠は、`placedPagesOf`(`src/decks/placed-pages-frame.tsx`)が、関連リンクの順に、`path` ごとに 1 度ずつ並べる。イベントでないリンクの見出しは、そのスライド自身のリンクの題名、無ければホスト名と鍵である。ページの見出し(イベント名、または最初に保存された題名)とは、違うことがある。
 
 ### connpass の番号の先頭の 0
@@ -278,7 +278,9 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | リンク | コミュニティに入る条件 |
 | --- | --- |
 | イベントのリンク(`related_link_events` に行がある) | これまでどおり、そのイベントが入っていること(`inCommunity`)。一般公開中のスライドのリンクのどれかの `related_link_events.host` が `community_links.host` と同じか、Luma のカレンダーの配信(`community_feed_events`)にある |
-| ほかのリンク | そのリンクの `related_links.link_host` が `community_links.host` と同じ |
+| ほかのリンク | そのリンクの `related_links.link_host` が `community_links.host` と同じ。または `related_links.repo_url` が `community_repo_links.url` と同じ(GitHub のリポジトリ。F30-AC89) |
+
+リポジトリの規則は、集める鍵(F45-AC23)とは別である。集める鍵は書かれた URL ごとに別のページと「リンク」のタブの項目を作るので、書き方違いの 1 つのリポジトリの関連リンクは、コミュニティには入っても、別の項目になる。`.git`、`/tree`、`/issues`、ポート付きの形の関連リンクは、コミュニティに入らない。イベントの形のリンクも、リポジトリで入る(`inCommunity`)。詳しくは [コミュニティの実装設計](f30-communities.md#github-のリポジトリ)に書いた。
 
 - 条件は `src/communities/store.ts` の 1 つの SQL(`linksIn`)にあり、リンクの id の条件 `linkInCommunity(communityId, linkId)` と、スライドの id の条件 `deckInCommunity(communityId, deckId)` が、それを使う。スライドは、入っているリンクを 1 つでも持てば入る。
 - `link_host` は書かれたとおりのホスト名なので、`www.example.com` は `example.com` のコミュニティに入らない。サブドメインも入らない。大文字のホスト名、ポート、末尾の `.` は、`linkHostOf` が保存のときにそろえているので、入る(`https://EXAMPLE.com:8443/a` は `example.com`)。`link_host` が NULL の行は、どのコミュニティにも入らない。
@@ -302,7 +304,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ### リンクのページ
 
-`readGatheredPage` は、一般公開中のスライドのリンク(見る人を当てない)の `link_host` の集合を `findHostCommunity` に渡す。そのホスト名のどれかを持つコミュニティのうち、紐づけ用リンクを最初に足したものが返り、あれば `pageShown` の `inCommunity` が true になる。1 人のスライドだけでも、ページが出る(F45-AC4)。ページの頭には、そのコミュニティが出る(F45-AC17)。`LinkPage` に `community` を足し、イベントのページも、`readEventPage` が `listEventCommunities` で引いたものを同じ項目で返す。
+`readGatheredPage` は、一般公開中のスライドのリンク(見る人を当てない)の `link_host` の集合と `repo_url` の集合を `findLinkCommunity` に渡す。そのホスト名のどれか、またはそのリポジトリのどれかを持つコミュニティのうち(ホスト名で当たるものを先にする)、紐づけ用リンクを最初に足したものが返り、あれば `pageShown` の `inCommunity` が true になる。1 人のスライドだけでも、ページが出る(F45-AC4)。ページの頭には、そのコミュニティが出る(F45-AC17)。`LinkPage` に `community` を足し、イベントのページも、`readEventPage` が `listEventCommunities` で引いたものを同じ項目で返す。
 
 `listShownLinks` は、イベントでないリンクの問い合わせ(`gather_key` ごとの集計)に、「その鍵の一般公開中のスライドのリンクのどれかの `link_host` を、コミュニティが持つか」を足した。問い合わせの数は変わらない。1 本の管理の文にコミュニティの名前を出すことは、下の「1 本の管理の文と枠のコミュニティ名」に書いた。
 
