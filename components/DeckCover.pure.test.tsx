@@ -47,3 +47,18 @@ test('F03-AC10: Given a deck without a cover image, When its cover is drawn, The
   expect(cover).toContain('>My talk</span>')
   expect(cover).not.toContain('<img')
 })
+
+test('F46-AC49: Given holdName and a cover URL, When rendered, Then the cover holds its name', () => {
+  const cover = String(<DeckCover name="My talk" coverUrl="/cover" holdName />)
+  expect(cover).toContain('<span class="deck-cover" data-hold-name="">')
+  expect(cover).toContain(
+    '<noscript><span class="deck-cover-name" aria-hidden="true">My talk</span></noscript>',
+  )
+})
+
+test('F46-AC49: Given holdName without a cover URL, When rendered, Then the cover shows its name', () => {
+  const cover = String(<DeckCover name="My talk" coverUrl={null} holdName />)
+  expect(cover).not.toContain('data-hold-name')
+  expect(cover).not.toContain('<noscript>')
+  expect(cover).toContain('>My talk</span>')
+})

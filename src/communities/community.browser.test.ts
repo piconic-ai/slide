@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from 'playwright'
+import { chromium, type Browser, type Page, type Route } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
@@ -78,6 +78,7 @@ async function open(
   path: string,
   width: number,
   javaScriptEnabled = true,
+  cover?: (route: Route) => Promise<void> | void,
 ): Promise<Page> {
   const page = await browser.newPage({
     javaScriptEnabled,
@@ -87,6 +88,8 @@ async function open(
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== TEST_ORIGIN) return route.abort()
+    if (cover && url.pathname.startsWith('/covers/external-talk/'))
+      return cover(route)
     const { origin: _origin, ...headers } = await route.request().allHeaders()
     headers.cookie = cookie
     const method = route.request().method()
@@ -102,7 +105,8 @@ async function open(
     })
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
-  await page.waitForLoadState('networkidle')
+  // A cover request that never answers keeps the network busy.
+  await page.waitForLoadState(cover ? 'domcontentloaded' : 'networkidle')
   return page
 }
 
@@ -240,6 +244,59 @@ test.each([1280, 375])(
     await page.close()
   },
 )
+
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('F46-AC49: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
+  let asked = 0
+  const pending = await open('/@kanagawapm', 1280, true, () => {
+    asked++
+  })
+  const link = (page: Page) =>
+    page.getByRole('link', { name: 'External mixed 1', exact: true })
+  await link(pending).scrollIntoViewIfNeeded()
+  await expect.poll(() => asked).toBeGreaterThan(0)
+  expect(await pending.locator('.deck-cover[data-hold-name]').count()).toBe(3)
+  expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
+    false,
+  )
+  await pending.close()
+
+  // Without script a failed image cannot be seen, so the name is repeated in noscript.
+  const noScript = await open('/@kanagawapm', 1280, false, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  )
+  expect(
+    await link(noScript).locator('.deck-cover-name').last().isVisible(),
+  ).toBe(true)
+  await noScript.close()
+
+  const failed = await open('/@kanagawapm', 1280, true, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  )
+  await link(failed).scrollIntoViewIfNeeded()
+  await expect
+    .poll(() => link(failed).locator('.deck-cover-name').isVisible())
+    .toBe(true)
+  await failed.close()
+
+  const loaded = await open('/@kanagawapm', 1280, true, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }),
+  )
+  await link(loaded).scrollIntoViewIfNeeded()
+  await expect
+    .poll(() =>
+      link(loaded)
+        .locator('img')
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBe(1)
+  expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(false)
+  await loaded.close()
+}, 30000)
 
 test.each([
   [1280, 16],

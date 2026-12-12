@@ -1171,6 +1171,18 @@ export const pageStyle = html`<style>
     line-height: 1.5;
     text-align: center;
   }
+  /*
+   * An external cover holds its name until the image shows. The image covers
+   * the name once it loads; a failed image (hidden by the script) gives the
+   * name back. Without script, the name is repeated inside noscript, which
+   * is not a direct child and so is not held.
+   */
+  .deck-cover[data-hold-name] > .deck-cover-name {
+    visibility: hidden;
+  }
+  .deck-cover[data-hold-name]:has(> img[hidden]) > .deck-cover-name {
+    visibility: visible;
+  }
   .deck-cover img {
     position: absolute;
     inset: 0;
