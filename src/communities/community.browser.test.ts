@@ -106,7 +106,7 @@ async function open(
   })
   await page.goto(`${TEST_ORIGIN}${path}`)
   // A cover request that never answers keeps the network busy.
-  await page.waitForLoadState(cover ? 'load' : 'networkidle')
+  await page.waitForLoadState(cover ? 'domcontentloaded' : 'networkidle')
   return page
 }
 
@@ -263,7 +263,26 @@ test('F46-AC49: Given external covers, When their image is pending, fails or loa
   expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
     false,
   )
+  // A request that stays unanswered shows the name after 3s.
+  await expect
+    .poll(() => link(pending).locator('.deck-cover-name').isVisible(), {
+      timeout: 6000,
+    })
+    .toBe(true)
   await pending.close()
+
+  const noScript = await open('/@kanagawapm', 1280, false, (route) =>
+    route.fulfill({ status: 404, body: '' }),
+  )
+  expect(await link(noScript).locator('.deck-cover-name').isVisible()).toBe(
+    false,
+  )
+  await expect
+    .poll(() => link(noScript).locator('.deck-cover-name').isVisible(), {
+      timeout: 6000,
+    })
+    .toBe(true)
+  await noScript.close()
 
   const failed = await open('/@kanagawapm', 1280, true, (route) =>
     route.fulfill({ status: 404, body: '' }),
@@ -287,7 +306,7 @@ test('F46-AC49: Given external covers, When their image is pending, fails or loa
     .toBe(1)
   expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(false)
   await loaded.close()
-})
+}, 30000)
 
 test.each([
   [1280, 16],

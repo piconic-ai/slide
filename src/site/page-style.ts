@@ -1171,8 +1171,19 @@ export const pageStyle = html`<style>
     line-height: 1.5;
     text-align: center;
   }
+  /*
+   * An external cover holds its name until the image shows. The image covers
+   * the name once it loads. When it has not shown after 3s (no script to
+   * catch a failed image, or a stalled request), the name appears.
+   */
   .deck-cover[data-hold-name] .deck-cover-name {
     visibility: hidden;
+    animation: cover-name-late 0s linear 3s forwards;
+  }
+  @keyframes cover-name-late {
+    to {
+      visibility: visible;
+    }
   }
   .deck-cover[data-hold-name]:has(> img[hidden]) .deck-cover-name {
     visibility: visible;
