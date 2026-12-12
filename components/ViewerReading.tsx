@@ -8,7 +8,10 @@ import {
 import { observeReadingScroll } from '../src/share/reading-scroll-client'
 import { observeReadingPages } from '../src/share/reading-pages-client'
 import { createReadingHistory } from '../src/share/reading-history'
-import { createReadingHistoryPort } from '../src/share/reading-screen-client'
+import {
+  createReadingHistoryPort,
+  createReadingScreenEffects,
+} from '../src/share/reading-screen-client'
 import {
   nextReadingScreen,
   type ReadingScreen,
@@ -24,45 +27,50 @@ export function ViewerReading(props: {
   const [sources, setSources] = createSignal<string[]>([])
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
-  let unsubscribe: (() => void) | undefined
   let trigger: HTMLButtonElement
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
+  let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
+    effects = createReadingScreenEffects({
+      observe: () => {
+        let total: number | null = null
+        const stopPages = observeReadingPages(pages, ({ url, count }) => {
+          total = count
+          // Show only page one until the handling of decks without a total is decided.
+          setSources(readingPageSources(url, count ?? 1))
+        })
+        const stopScroll = observeReadingScroll(pages, () => total, setLabel)
+        return () => {
+          stopScroll()
+          stopPages?.()
+          setLabel('')
+        }
+      },
+      resetScroll: () => {
+        pages.scrollTop = 0
+      },
+      setSources,
+      setOpenClass: (open) =>
+        document.documentElement.classList.toggle('reading-open', open),
+      focus: (target) =>
+        queueMicrotask(() =>
+          (target === 'back' ? backButton : trigger).focus(),
+        ),
+    })
     history = createReadingHistory(
       createReadingHistoryPort(window),
       screen,
       (action) => {
         const next = nextReadingScreen(screen(), action)
         setScreen(next)
-        const open = next.kind === 'vertical'
-        if (open) {
-          let total: number | null = null
-          const stopPages = observeReadingPages(pages, ({ url, count }) => {
-            total = count
-            // Show only page one until the handling of decks without a total is decided.
-            setSources(readingPageSources(url, count ?? 1))
-          })
-          pages.scrollTop = 0
-          const stopScroll = observeReadingScroll(pages, () => total, setLabel)
-          unsubscribe = () => {
-            stopScroll()
-            stopPages?.()
-          }
-        } else {
-          unsubscribe?.()
-          setLabel('')
-          setSources([])
-        }
-        document.documentElement.classList.toggle('reading-open', open)
-        queueMicrotask(() => (open ? backButton : trigger).focus())
+        effects.apply(next)
       },
     )
   })
   onCleanup(() => {
-    unsubscribe?.()
+    effects?.dispose()
     history?.dispose()
-    document.documentElement.classList.remove('reading-open')
   })
   return (
     <div className="viewer-reading">
