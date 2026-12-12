@@ -35,7 +35,7 @@ import { linkHostOf, newestFirst } from './gather'
 import { sanitizedUrlOf } from './sanitize'
 import type { EventCommunityView } from '../communities/community'
 import {
-  findHostCommunity,
+  findLinkCommunity,
   listEventCommunities,
 } from '../communities/event-communities-store'
 import {
@@ -378,6 +378,7 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,
       linkHost: relatedLinks.link_host,
+      repoUrl: relatedLinks.repo_url,
     })
     .from(relatedLinks)
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
@@ -399,7 +400,7 @@ const gatheredBy = (keys: readonly string[]) =>
  * the public slides with such a link, the most recently published first.
  * Null unless the page shows (`pageShown`): an address only one author's
  * slides carry answers as one nobody added (F45-AC2), unless a community
- * holds its host (F45-AC4). The heading and the
+ * holds its host or repository (F45-AC4). The heading and the
  * way out follow the oldest link (F45-AC10, F45-AC42); the viewer's mutes
  * and blocks only leave slides out of the list (F45-AC15).
  */
@@ -425,9 +426,13 @@ export async function readGatheredPage(
       .all(),
   ])
   // Any of the links puts the page into a community (F45-AC4), by the host
-  // it was written with: `www.` is another host (F30-AC65).
+  // it was written with (`www.` is another host, F30-AC65), or an exact repository URL (F30-AC89).
   const hosts = new Set(links.flatMap((link) => link.linkHost ?? []))
-  const community = await findHostCommunity(database, [...hosts])
+  const repoUrls = new Set(links.flatMap((link) => link.repoUrl ?? []))
+  const community = await findLinkCommunity(database, {
+    hosts: [...hosts],
+    repoUrls: [...repoUrls],
+  })
   const facts = {
     publicDecks: new Set(links.map((link) => link.deckId)).size,
     authors: new Set(links.map((link) => link.author)).size,
@@ -504,11 +509,12 @@ export type ShownLink = Readonly<{
   community: string | null
 }>
 
-/** For a row of `related_links`: the name of the community holding its host. */
-const hostCommunityName = sql<string | null>`(
+/** For a row of `related_links`: the name of the community holding its host or repository. */
+const linkCommunityName = sql<string | null>`coalesce((
   SELECT c.name FROM community_links AS cl
   JOIN communities AS c ON c.id = cl.community_id
-  WHERE cl.host = ${relatedLinks.link_host} ORDER BY cl.id LIMIT 1)`
+  WHERE cl.host = ${relatedLinks.link_host} ORDER BY cl.id LIMIT 1), (SELECT c.name FROM community_repo_links AS cr
+  JOIN communities AS c ON c.id = cr.community_id WHERE cr.url = ${relatedLinks.repo_url}))`
 
 /** What is known of the public slides that carry one gathered key. */
 type KeyRow = Readonly<{
@@ -518,7 +524,7 @@ type KeyRow = Readonly<{
   eventUrl: string | null
   publicDecks: number
   authors: number
-  /** 1 when a community holds the host of any of the links (F45-AC4). */
+  /** 1 when a community holds the host or repository of any of the links (F45-AC4). */
   held: number
 }>
 
@@ -605,7 +611,7 @@ export async function listShownLinks(
       linkId: relatedLinks.id,
       eventId: relatedLinkEvents.event_id,
       key: relatedLinks.gather_key,
-      community: hostCommunityName,
+      community: linkCommunityName,
     })
     .from(relatedLinks)
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
@@ -648,9 +654,10 @@ export async function listShownLinks(
             eventUrl: events.url,
             publicDecks: sql<number>`count(DISTINCT ${decks.id})`,
             authors: sql<number>`count(DISTINCT ${decks.owner_user_id})`,
-            // Whether a community holds the host of any of them (F45-AC4).
+            // Whether a community holds the host or repository of any of them (F45-AC4).
             held: sql<number>`max(EXISTS (SELECT 1 FROM ${communityLinks}
-              WHERE ${communityLinks.host} = ${relatedLinks.link_host}))`,
+              WHERE ${communityLinks.host} = ${relatedLinks.link_host}) OR EXISTS (SELECT 1 FROM community_repo_links
+              WHERE url = ${relatedLinks.repo_url}))`,
           })
           .from(relatedLinks)
           .leftJoin(

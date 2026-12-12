@@ -101,60 +101,67 @@ export async function listEventCommunities(
   )
 }
 
-/**
- * The community a link that is no event is shown with (F45-AC17): of those
- * holding one of the hosts the link was written with on public slides, the
- * one whose link was added first. Null when none holds any (F30-AC65).
- */
-export async function findHostCommunity(
+type LinkKeys = Readonly<{
+  hosts: readonly string[]
+  repoUrls: readonly string[]
+}>
+
+function boundKeys(keys: readonly string[]) {
+  return sql.join(
+    [...new Set(keys)].slice(0, MAX_EVENTS_ASKED).map((key) => sql`${key}`),
+    sql`, `,
+  )
+}
+
+/** Prefer the first host match, then the first repository match (F30-AC94, F45-AC17, F45-AC45). */
+export async function findLinkCommunity(
   database: D1Database,
-  hosts: readonly string[],
+  links: LinkKeys,
 ): Promise<EventCommunityView | null> {
-  if (hosts.length === 0) return null
-  const first = await drizzle(database)
-    .select({ communityId: communityLinks.community_id })
-    .from(communityLinks)
-    .where(inArray(communityLinks.host, hosts.slice(0, MAX_EVENTS_ASKED)))
-    .orderBy(communityLinks.id)
-    .get()
+  if (!links.hosts.length && !links.repoUrls.length) return null
+  const first = await drizzle(database).get<{ community_id: number }>(sql`
+    SELECT community_id, 0 AS source, id FROM community_links WHERE host IN (${boundKeys(links.hosts)})
+    UNION ALL
+    SELECT community_id, 1, id FROM community_repo_links WHERE url IN (${boundKeys(links.repoUrls)})
+    ORDER BY source, id LIMIT 1`)
   if (!first) return null
   return (
-    (await readViews(database, [first.communityId])).get(first.communityId) ??
+    (await readViews(database, [first.community_id])).get(first.community_id) ??
     null
   )
 }
 
-/** Match each host to the community whose matching link was added first. */
-export async function listHostCommunities(
+/** Match viewer links by host or repository (F30-AC94, F45-AC17, F45-AC45). */
+export async function listLinkCommunities(
   database: D1Database,
-  hosts: readonly string[],
-): Promise<ReadonlyMap<string, EventCommunityView>> {
-  if (hosts.length === 0) return new Map()
-  const matches = await drizzle(database)
-    .select({
-      host: communityLinks.host,
-      communityId: communityLinks.community_id,
-    })
-    .from(communityLinks)
-    .where(
-      inArray(
-        communityLinks.host,
-        [...new Set(hosts)].slice(0, MAX_EVENTS_ASKED),
-      ),
-    )
-    .orderBy(communityLinks.id)
-    .all()
-  const first = new Map<string, number>()
-  for (const { host, communityId } of matches) {
-    if (host !== null && !first.has(host)) first.set(host, communityId)
+  links: LinkKeys,
+): Promise<
+  Readonly<{
+    byHost: ReadonlyMap<string, EventCommunityView>
+    byRepo: ReadonlyMap<string, EventCommunityView>
+  }>
+> {
+  const byHost = new Map<string, EventCommunityView>()
+  const byRepo = new Map<string, EventCommunityView>()
+  if (!links.hosts.length && !links.repoUrls.length) return { byHost, byRepo }
+  const matches = await drizzle(database).all<{
+    community_id: number
+    source: number
+    key: string
+  }>(sql`
+    SELECT community_id, 0 AS source, host AS key, id FROM community_links WHERE host IN (${boundKeys(links.hosts)})
+    UNION ALL
+    SELECT community_id, 1, url, id FROM community_repo_links WHERE url IN (${boundKeys(links.repoUrls)})
+    ORDER BY source, id`)
+  const views = await readViews(database, [
+    ...new Set(matches.map((row) => row.community_id)),
+  ])
+  for (const { community_id, source, key } of matches) {
+    const map = source === 0 ? byHost : byRepo
+    const view = views.get(community_id)
+    if (view && !map.has(key)) map.set(key, view)
   }
-  const views = await readViews(database, [...new Set(first.values())])
-  const result = new Map<string, EventCommunityView>()
-  for (const [host, id] of first) {
-    const community = views.get(id)
-    if (community) result.set(host, community)
-  }
-  return result
+  return { byHost, byRepo }
 }
 
 /** The communities of the numbers as they are shown, those that stand. */
