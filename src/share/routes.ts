@@ -549,6 +549,21 @@ async function routeByHolder<E extends { Bindings: Env }>(
  * Whether the viewer carries the band and the shell for offline reading
  * (F37): only the public view, never the author's own preview.
  */
+/** The reader's view of public slides is translated when translation is on (F50). */
+function translationOf(
+  preview: unknown,
+  setting: unknown,
+  path: { handle: string; slug: string },
+) {
+  if (preview !== null) return null
+  const limits = parseTranslationLimits(setting)
+  if (limits.kind === 'off') return null
+  return {
+    endpoint: '/api/public/translations/' + path.handle + '/' + path.slug,
+    caps: limits.caps,
+  }
+}
+
 const offlineOf = (preview: unknown, contentBase: URL) =>
   preview === null ? { contentBase: contentBase.origin } : null
 
@@ -711,8 +726,6 @@ shareRoutes.get('*', async (c, next) => {
       base,
     ),
   ])
-  const limits =
-    preview === null ? parseTranslationLimits(c.env.TRANSLATION_LIMITS) : null
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
@@ -747,14 +760,7 @@ shareRoutes.get('*', async (c, next) => {
         events,
         article,
         articlePreview: null,
-        translation:
-          limits?.kind === 'on'
-            ? {
-                endpoint:
-                  '/api/public/translations/' + path.handle + '/' + path.slug,
-                caps: limits.caps,
-              }
-            : null,
+        translation: translationOf(preview, c.env.TRANSLATION_LIMITS, path),
         coverFace: null,
         offline: offlineOf(preview, base),
       },
