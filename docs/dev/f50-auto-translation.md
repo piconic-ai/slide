@@ -13,7 +13,7 @@
 | 印 | 決めたこと | 状態 |
 | --- | --- | --- |
 | `MODEL_ID` | `@cf/openai/gpt-oss-120b` | 試して決めた(暫定)。依頼者の読み比べで承認を受ける |
-| `SYSTEM_PROMPT` | 下の「指示の文」(v2) | 試して決めた |
+| `SYSTEM_PROMPT` | 下の「指示の文」(v3) | 試して決めた |
 | `AI_INPUT_OPTIONS` | `{"temperature":0,"max_tokens":4096,"reasoning_effort":"low"}` | 試して決めた |
 | `AI_ANSWER_PATH` | `choices[0].message.content`(JSON の文字列) | 4 つのモデルすべてで同じ形を確かめた |
 | `AI_SAMPLE_RESPONSE` | 下の「応答の例」 | 実際の応答 |
@@ -76,7 +76,9 @@ reasoning を弱める指定は、モデルごとに違った。
 
 ### 結果
 
-指示の文は 2 回(v1 = 初版、v2 = 下の文)試した。構造の成功は、14 ページのうちの数。
+指示の文は、v1(初版)、v2(例と `source` の意味の明記を足した)で、全候補を試した。構造の成功は、14 ページのうちの数。下の表の v1・v2 の列は、この 2 つの結果である。
+
+v3 は、v2 の「`source` は訳す言語ではない」という言い方が、「すでに訳す言語のときは `source` に訳す言語を書く」という規則と食い違うという見直しの指摘を受けて、1 文だけ直したもの(「訳す言語と同じなのは、入力がすでに訳す言語のときだけ」)。選んだ設定(gpt-oss-120b、`reasoning_effort: low`)だけを、同じ 14 ページで 3 回試し、どれも 14/14 だった(中央値 2.7〜3.9 秒、最大 21 秒)。ほかのモデルは、v3 では試していない。
 
 | モデルと設定 | v1 | v2 | 時間(v2 の中央値 / 最大) | 費用(円 / 原文 100 万字。日→英、英→日) | 質(意味・自然さ。5 段階) |
 | --- | --- | --- | --- | --- | --- |
@@ -96,7 +98,7 @@ reasoning を弱める指定は、モデルごとに違った。
 
 ### 選んだモデル: `@cf/openai/gpt-oss-120b`(reasoning_effort: low)
 
-- 構造の成功が、4 回の試行(v1、v2、繰り返し 2 回)のすべてで 14/14 だった。v2 で構造の失敗が残らなかった設定は、ほかに Qwen3.8 default と gpt-oss-120b default だけである。
+- 構造の成功が、7 回の試行(v1、v2、v2 の繰り返し 2 回、v3 の 3 回)のすべてで 14/14 だった。v2 で構造の失敗が残らなかった設定は、ほかに Qwen3.8 default と gpt-oss-120b default だけである。
 - 質の採点では、Qwen3.8 default(4.80、4.50)が、選んだもの(4.60、4.10)より高い。それでも選ばなかったのは、Qwen3.8 default が、時間(中央値 9.0 s、最大 41.5 s)と費用(約 3.7 倍)で、読者が開いたページを待つ使い方に向かないため。**これは、「質が高いものを選ぶ」という計画の決め方から外れた判断なので、依頼者の読み比べで確かめてほしい。** 翻訳の版にモデルが入っているので、替えても古い訳は使われない。
 - 弱めない設定(default)は、質も時間も良くならなかった(質は低く、費用は高い)。
 - Gemma 4 weak は、費用が最も低い(約 6 分の 1)が、インラインで切れた文を結合した。指示の文を 1 回直しても残ったので、外した。
@@ -108,7 +110,7 @@ reasoning を弱める指定は、モデルごとに違った。
 ```text
 You translate the text of one presentation slide page between Japanese and English.
 The user message is a JSON object {"target":"en"|"ja","texts":[...]}. "texts" holds the page's text fragments in reading order. Read them together as the context of one page.
-First decide which language the page is written in. "source" is the language the input texts are written in, never the target.
+First decide which language the page is written in. "source" is the language the input texts are written in: it equals the target only when the input is already in the target language.
 - If the input is already in the target language, answer {"source":"<the target>","texts":[]}.
 - If the input is neither Japanese nor English (French or Chinese, for example), answer {"source":"other","texts":[]}.
 - Otherwise answer {"source":"ja"|"en","texts":[...]}: "texts" has exactly as many items as the input, in the same order, and item i is input item i translated into the target language.
@@ -206,7 +208,7 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 
 ## 鍵と保存、上限の数え方
 
-- 鍵: 正規化した文の列の SHA-256(`JSON.stringify` の UTF-8)、原文の言語、訳す言語、翻訳の版(`<モデル ID>#<PROMPT_REVISION>`)。スライド、版、ページ番号は入れない。
+- 鍵: 正規化した文の列の SHA-256(`JSON.stringify` の UTF-8)、原文の言語、訳す言語、翻訳の版(`<モデル ID>#<PROMPT_REVISION>`)。スライド、版、ページ番号は入れない。モデル、指示の文、呼び出しの引数(`temperature`、`max_tokens`、`reasoning_effort`)のどれかを変えたのに `PROMPT_REVISION` を上げ忘れると、固定のテスト(`prompt.pure.test.ts`)が落ちる。
 - 表 `page_translations`: 鍵の 4 つ、`outcome`(`translated` か `untranslatable`)、`texts`(訳文の JSON 配列)、`created_at`。原文は保存しない。
 - 台帳 `translation_usage`: 新しく訳したページごとに 1 行(作者、原文の文字数、時刻)。保存した訳で答えたときは足さない。
 - 運用設定 `TRANSLATION_LIMITS`(JSON)。設定が無い、または 1 つでも読めないときは、翻訳が動かない(`off`)。月の上限は円で持ち、原文の文字数で数える(月は UTC の暦月)。使える文字数は、月の上限 ÷ `yenPerMillionChars` × 100 万。上の `YEN_PER_MILLION_CHARS`(450)は、**本番に入れる値の案**で、決めるのは依頼者である。
