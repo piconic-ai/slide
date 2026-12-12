@@ -8,7 +8,7 @@ const endpoint = '/api/translation'
 const texts = ['こんにちは']
 const translated = ['Hello']
 
-function view() {
+function view(paused = () => false) {
   const window = new EventTarget()
   const postMessage = vi.fn()
   const frame = {
@@ -30,13 +30,14 @@ function view() {
   vi.stubGlobal('window', window)
   vi.stubGlobal('fetch', fetch)
   vi.stubGlobal('crypto', { randomUUID: () => 'request-' + ++sequence })
-  const { dispose } = watchViewerTranslation(
+  const { dispose, showOriginal } = watchViewerTranslation(
     frame as unknown as HTMLIFrameElement,
     {
       endpoint,
       target: 'en',
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },
       onShown,
+      paused,
     },
   )
   const report = (data: unknown, overrides = {}) =>
@@ -62,6 +63,7 @@ function view() {
     answer,
     shown,
     dispose,
+    showOriginal,
   }
 }
 
@@ -207,3 +209,106 @@ test('Given the watch was disposed, When the slides tell a page, Then nothing is
   v.page()
   expect(v.postMessage).toHaveBeenCalledTimes(1)
 })
+
+test('F50-AC10: Given a translated page, When the reader asks for the original language, Then the frame is told to show every page as it was, at its own origin, and the notice hides', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.showOriginal()
+  expect(v.postMessage).toHaveBeenLastCalledWith(
+    { type: 'slide:original' },
+    origin,
+  )
+  expect(v.onShown.mock.calls).toEqual([[true], [false]])
+})
+
+test('F50-AC10: Given the reader asked for the original language, When the slides tell another page, Then nothing is asked for and nothing is sent', () => {
+  const v = view()
+  v.page()
+  v.showOriginal()
+  v.postMessage.mockClear()
+  v.page(3)
+  v.answer()
+  expect(v.postMessage).not.toHaveBeenCalled()
+  expect(v.fetch).not.toHaveBeenCalled()
+})
+
+test('F50-AC10: Given the reader asked for the original language while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
+  const v = view()
+  v.page()
+  v.answer()
+  v.showOriginal()
+  await v.fetch.mock.results[0]!.value
+  await v.json.mock.results[0]!.value
+  expect(v.postMessage).toHaveBeenLastCalledWith(
+    { type: 'slide:original' },
+    origin,
+  )
+})
+
+test('F50-AC21: Given the reader reads in the vertical screen, When the slides tell a page, Then nothing is asked for, and once the screen is closed the next page told is asked for', () => {
+  let paused = true
+  const v = view(() => paused)
+  v.page()
+  expect(v.postMessage).toHaveBeenCalledTimes(1)
+  paused = false
+  v.page(3)
+  expect(v.postMessage).toHaveBeenLastCalledWith(
+    { type: 'slide:text-request', id: 'request-1' },
+    origin,
+  )
+})
+
+test('Given a page translated before, When the slides tell it again, Then its sentences are asked for again, the service is not, and the same texts are handed over', async () => {
+  const v = view()
+  v.page()
+  v.answer()
+  await vi.waitFor(() =>
+    expect(v.postMessage).toHaveBeenLastCalledWith(
+      { type: 'slide:translation', id: 'request-1', texts: translated },
+      origin,
+    ),
+  )
+  v.page()
+  expect(v.postMessage).toHaveBeenLastCalledWith(
+    { type: 'slide:text-request', id: 'request-2' },
+    origin,
+  )
+  v.answer(texts, 'request-2')
+  await vi.waitFor(() =>
+    expect(v.postMessage).toHaveBeenLastCalledWith(
+      { type: 'slide:translation', id: 'request-2', texts: translated },
+      origin,
+    ),
+  )
+  expect(v.fetch).toHaveBeenCalledOnce()
+})
+
+test('Given a page the service did not translate, When the slides tell it again, Then the service is not asked again', async () => {
+  const v = view()
+  v.json.mockResolvedValueOnce({ translated: false })
+  v.page()
+  v.answer()
+  await v.fetch.mock.results[0]!.value
+  await v.json.mock.results[0]!.value
+  v.page()
+  v.answer(texts, 'request-2')
+  expect(v.fetch).toHaveBeenCalledOnce()
+  expect(v.postMessage).toHaveBeenCalledTimes(3)
+})
+
+test.each(['offline', 'http error'])(
+  'Given the service could not be reached for a page, When the slides tell it again, Then the service is asked again (%s)',
+  async (failure) => {
+    const v = view()
+    if (failure === 'offline')
+      v.fetch.mockRejectedValueOnce(new Error('offline'))
+    else v.fetch.mockResolvedValueOnce({ ok: false, json: v.json })
+    v.page()
+    v.answer()
+    await Promise.allSettled([v.fetch.mock.results[0]!.value])
+    v.page()
+    v.answer(texts, 'request-2')
+    expect(v.fetch).toHaveBeenCalledTimes(2)
+  },
+)

@@ -1,3 +1,4 @@
+import { ORIGINAL_MESSAGE } from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/limits'
 import {
@@ -14,6 +15,8 @@ export type ViewerTranslationOptions = Readonly<{
   /** The reader's language. */
   target: Lang
   caps: ReceiveCaps
+  /** True while the reader reads in the vertical screen: nothing is asked for then. */
+  paused: () => boolean
   /** Told true when the page on screen is a translation, false when it stops being one. */
   onShown: (shown: boolean) => void
 }>
@@ -26,13 +29,16 @@ export type ViewerTranslationOptions = Readonly<{
 export function watchViewerTranslation(
   frame: HTMLIFrameElement,
   options: ViewerTranslationOptions,
-): Readonly<{ dispose: () => void }> {
+): Readonly<{ showOriginal: () => void; dispose: () => void }> {
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   const listeners = new AbortController()
+  const answers = new Map<string, readonly string[] | null>()
+  let original = false
   let pending: Pending | null = null
   let shownPage: number | null = null
 
   const ask = (page: number) => {
+    if (original || options.paused()) return
     if (shownPage !== null && shownPage !== page) {
       shownPage = null
       options.onShown(false)
@@ -45,6 +51,12 @@ export function watchViewerTranslation(
   }
 
   const translate = async (request: Pending, texts: readonly string[]) => {
+    const key = JSON.stringify(texts)
+    const cached = answers.get(key)
+    if (cached !== undefined) {
+      handOver(request, cached)
+      return
+    }
     let body: unknown
     try {
       const response = await fetch(options.endpoint, {
@@ -57,9 +69,16 @@ export function watchViewerTranslation(
     } catch {
       return
     }
-    if (pending !== request) return
     const translation = textsOfResponse(body, texts.length)
-    if (translation !== null) {
+    answers.set(key, translation)
+    handOver(request, translation)
+  }
+
+  const handOver = (
+    request: Pending,
+    translation: readonly string[] | null,
+  ) => {
+    if (pending === request && translation !== null) {
       frame.contentWindow?.postMessage(
         { type: 'slide:translation', id: request.id, texts: translation },
         origin,
@@ -84,6 +103,13 @@ export function watchViewerTranslation(
   window.addEventListener('message', receive, { signal: listeners.signal })
   frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
   return {
+    showOriginal() {
+      original = true
+      pending = null
+      shownPage = null
+      frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
+      options.onShown(false)
+    },
     dispose() {
       listeners.abort()
       pending = null
