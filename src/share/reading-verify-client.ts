@@ -2,6 +2,7 @@ import { TURN_TYPE } from './page-nav-client'
 import { flipsToPage } from './reading-flip'
 import { SIGN_REQUEST_TYPE, SIGN_TYPE } from './reading-flip-client'
 
+const PAGE_REQUEST_TYPE = 'slide:page-request'
 export const VERIFY_READY_TIMEOUT_MS = 10000
 export const VERIFY_REQUEST_TIMEOUT_MS = 5000
 
@@ -75,6 +76,7 @@ function verifyFrame(
   }
 
   window.addEventListener('message', receive)
+  frame.contentWindow?.postMessage({ type: PAGE_REQUEST_TYPE }, origin)
   return finish
 }
 

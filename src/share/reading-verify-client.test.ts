@@ -22,6 +22,11 @@ class Frame {
   querySelectorAll() {
     return []
   }
+  verificationCalls() {
+    return this.contentWindow.postMessage.mock.calls.filter(
+      ([message]) => message.type !== 'slide:page-request',
+    )
+  }
   requestId() {
     const [message, target] = this.contentWindow.postMessage.mock.lastCall ?? []
     expect(target).toBe(origin)
@@ -91,7 +96,7 @@ function setup(...frames: Frame[]) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-test('F49-AC49: Given a newly added frame, When it waits for its first page message, Then it stays hidden and sends nothing until ready', () => {
+test('F49-AC49: Given a newly added frame that ignores the page request, When it later reports its page twice, Then verification starts only once', () => {
   const f = new Frame(3)
   const { frames, notify, send, tasks } = setup()
   frames.push(f)
@@ -101,11 +106,31 @@ test('F49-AC49: Given a newly added frame, When it waits for its first page mess
   send(f, sign(1, 'a'))
   expect(tasks).toHaveLength(1)
   expect(f.dataset.verifying).toBe('')
-  expect(f.contentWindow.postMessage).not.toHaveBeenCalled()
+  expect(f.contentWindow.postMessage.mock.calls).toEqual([
+    [{ type: 'slide:page-request' }, origin],
+  ])
+  expect(f.verificationCalls()).toHaveLength(0)
   send(f, ready)
   send(f, ready)
   f.requestId()
-  expect(f.contentWindow.postMessage).toHaveBeenCalledTimes(1)
+  expect(f.verificationCalls()).toHaveLength(1)
+})
+
+test('F49-AC49: Given an already loaded frame, When it answers the page request and its signature matches, Then it appears without a timeout', () => {
+  const f = new Frame(1)
+  const { frames, notify, send } = setup()
+  f.contentWindow.postMessage.mockImplementation((message, target) => {
+    if (message.type === 'slide:page-request' && target === origin) {
+      expect(f.dataset.verifying).toBe('')
+      send(f, ready)
+    }
+  })
+  frames.push(f)
+  notify([{ addedNodes: [f], removedNodes: [] }])
+  send(f, sign(f.requestId(), 'a'))
+  expect(f.dataset.verifying).toBeUndefined()
+  send(f, ready)
+  expect(f.verificationCalls()).toHaveLength(1)
 })
 
 test.each([
@@ -120,7 +145,7 @@ test.each([
     send(f, ready)
     send(f, sign(f.requestId(), signature))
     expect(f.dataset.verifying).toBeUndefined()
-    expect(f.contentWindow.postMessage).toHaveBeenCalledTimes(1)
+    expect(f.verificationCalls()).toHaveLength(1)
   },
 )
 
@@ -144,7 +169,7 @@ test.each(['c', 'a'])(
     }
     send(f, sign(id, last))
     expect(f.dataset.verifying).toBeUndefined()
-    expect(f.contentWindow.postMessage).toHaveBeenCalledTimes(5)
+    expect(f.verificationCalls()).toHaveLength(5)
   },
 )
 
@@ -161,10 +186,10 @@ test.each(['ready', 'signature'])(
     expect(task.delay).toBe(phase === 'ready' ? 10000 : 5000)
     task.callback()
     expect(f.dataset.verifying).toBeUndefined()
-    const count = f.contentWindow.postMessage.mock.calls.length
+    const count = f.verificationCalls().length
     send(f, ready)
     if (count) send(f, sign(f.requestId(), 'a'))
-    expect(f.contentWindow.postMessage).toHaveBeenCalledTimes(count)
+    expect(f.verificationCalls()).toHaveLength(count)
   },
 )
 
@@ -214,7 +239,7 @@ test.each(['removed', 'stopped'])(
     expect(b.dataset.verifying).toBeUndefined()
     send(b, ready)
     send(a, sign(id, 'a'))
-    expect(a.contentWindow.postMessage).toHaveBeenCalledTimes(1)
-    expect(b.contentWindow.postMessage).not.toHaveBeenCalled()
+    expect(a.verificationCalls()).toHaveLength(1)
+    expect(b.verificationCalls()).toHaveLength(0)
   },
 )
