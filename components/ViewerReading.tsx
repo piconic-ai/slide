@@ -251,8 +251,9 @@ export function ViewerReading(props: {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <rect x="3" y="4" width="18" height="16" rx="2.5" />
-            <path d="M3 9.5h18" />
+            <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+            <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
           </svg>
         </button>
       </div>
