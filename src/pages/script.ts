@@ -171,21 +171,21 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
-  // Bound the memory used for long URLs (such as data URLs); only the hash is sent.
-  const compactMedia = (value) => value.length <= 256 ? value :
-    value.slice(0, 128) + value.length + value.slice(-128)
+  // Hash the full value so changes in the middle of long data URLs affect
+  // the signature while the media array holds only short tokens.
+  const mediaToken = (value) => textHash(value) + '.' + value.length
   const collectMedia = (element, media) => {
     let source
     if (element instanceof HTMLImageElement) {
       // Avoid currentSrc because it changes when the image finishes loading,
       // making the same page appear to have changed.
-      if (element.src) media.push(compactMedia(element.src))
+      if (element.src) media.push(mediaToken(element.src))
       source = element.getAttribute('srcset')
     }
     if (element instanceof SVGImageElement) source = element.href.baseVal || element.getAttribute('xlink:href')
-    if (source) media.push(compactMedia(source))
+    if (source) media.push(mediaToken(source))
     const background = getComputedStyle(element).backgroundImage
-    if (background !== 'none') media.push(compactMedia(background))
+    if (background !== 'none') media.push(mediaToken(background))
   }
   const visiblePageSignature = () => {
     const root = document.body ?? document.documentElement

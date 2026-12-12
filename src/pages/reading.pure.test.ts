@@ -3,6 +3,7 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  textHash,
   pageSignature,
   totalForAddress,
   sectionTotal,
@@ -20,8 +21,9 @@ const {
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { pageSignature, totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { textHash, pageSignature, totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  textHash: (text: string) => string
   pageSignature: (
     text: unknown,
     visibleCount: unknown,
@@ -53,6 +55,24 @@ const {
     page: number,
   ) => { h: number; v: number } | null
 }
+
+it('F49-AC49: Given a string, When hashed repeatedly, Then only a change in its content changes the hash', () => {
+  expect(textHash('red')).toBe(textHash('red'))
+  expect(textHash('red')).not.toBe(textHash('rod'))
+  expect(textHash('')).toBe((0x811c9dc5).toString(36))
+})
+
+it('F49-AC49: Given two 600-character strings, When only the middle character differs, Then their hashes differ', () => {
+  const prefix = 'a'.repeat(300)
+  const suffix = 'b'.repeat(299)
+  expect(textHash(prefix + 'x' + suffix)).not.toBe(
+    textHash(prefix + 'y' + suffix),
+  )
+})
+
+it('F49-AC49: Given a known page, When signed, Then its original signature is preserved', () => {
+  expect(pageSignature('hello', 1)).toBe('m3bicr:1')
+})
 
 it('F49-AC49: Given identical words, When signed repeatedly with varying whitespace, Then the signature stays equal and omits the words', () => {
   const signature = pageSignature('private words', 2)

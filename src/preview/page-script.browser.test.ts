@@ -139,6 +139,16 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
           })
         </script></body>`,
     },
+    'signature-long-images': {
+      'index.html': `<!doctype html><body><img id="shot" width="16" height="16"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3C!--${'a'.repeat(200)}--%3E%3Crect width='16' height='16' fill='red'/%3E%3C!--${'b'.repeat(200)}--%3E%3C/svg%3E">
+        <script>
+          const shot = document.querySelector('#shot')
+          addEventListener('keydown', event => {
+            if (event.key === 'ArrowRight') shot.src = shot.src.replace('red', 'tan')
+          })
+        </script></body>`,
+    },
     marp: {
       'index.html': `<!doctype html><meta charset="utf-8">
         <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
@@ -382,6 +392,16 @@ test('F49-AC49: Given a slide that shows another text after the next page is ask
 test('F49-AC49: Given a slide whose pages differ only by the image shown, When the viewer asks for the signature before and after the turn, Then the two signatures differ', async () => {
   await withPage(async (page) => {
     await page.goto(`${TEST_ORIGIN}/@owner/signature-images`)
+    const frame = await deckFrame(page)
+    await frame.locator('#shot').waitFor({ state: 'visible' })
+    const [first, , next] = await signaturesAcrossTurn(page, frame)
+    expect(next.signature).not.toBe(first.signature)
+  })
+})
+
+test('F49-AC49: Given two pages whose images are long data URLs that differ only in the middle, When the viewer asks for the signature before and after the turn, Then the two signatures differ', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/signature-long-images`)
     const frame = await deckFrame(page)
     await frame.locator('#shot').waitFor({ state: 'visible' })
     const [first, , next] = await signaturesAcrossTurn(page, frame)
