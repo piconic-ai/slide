@@ -364,3 +364,12 @@ test('Given the watch was disposed while the service was answering, When the ans
     origin,
   )
 })
+
+test('F50-AC21: Given the reader opened the vertical screen after the slides were asked, When the sentences arrive, Then nothing is sent to the service', () => {
+  let paused = false
+  const v = view(() => paused)
+  v.page()
+  paused = true
+  v.answer()
+  expect(v.fetch).not.toHaveBeenCalled()
+})

@@ -105,7 +105,7 @@ export function watchViewerTranslation(
       return
     }
     const texts = sentencesToSend(event.data, pending, options)
-    if (texts !== null) void translate(pending, texts)
+    if (texts !== null && !options.paused()) void translate(pending, texts)
   }
 
   window.addEventListener('message', receive, { signal: listeners.signal })
