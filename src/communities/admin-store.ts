@@ -6,6 +6,7 @@ import {
   communityFeedEvents,
   communityFollows,
   communityLinks,
+  communityRepoLinks,
   handles,
   notifications,
   profiles,
@@ -139,7 +140,7 @@ export async function deleteCommunity(
     .select({ id: communityLinks.id })
     .from(communityLinks)
     .where(eq(communityLinks.community_id, communityId))
-  const [, , , , , , , gone] = await db.batch([
+  const [, , , , , , , , gone] = await db.batch([
     ...releaseHandleSteps(db, {
       owner: communityOwner(communityId),
       now: input.now,
@@ -150,6 +151,9 @@ export async function deleteCommunity(
     db
       .delete(communityLinks)
       .where(eq(communityLinks.community_id, communityId)),
+    db
+      .delete(communityRepoLinks)
+      .where(eq(communityRepoLinks.community_id, communityId)),
     db
       .delete(communityAdmins)
       .where(eq(communityAdmins.community_id, communityId)),
