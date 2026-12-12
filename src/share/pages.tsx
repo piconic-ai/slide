@@ -541,6 +541,21 @@ function pageNavRow(view: ViewerPageData, lang: Lang) {
  * narrow layout lays them out as if it were not there, and shows the article
  * before the citations.
  */
+/**
+ * What each vertical-reading frame of an author-only version needs to open
+ * itself: the route that issues its launch token, the version, and the
+ * launch address. Null for a public viewer.
+ */
+function previewLaunchOf(view: ViewerPageData) {
+  const { launch, preview } = view
+  if (!launch || preview?.publish.source !== 'hosted') return undefined
+  return {
+    mintPath: `/api/slides/${view.slug}/preview-launch`,
+    deploymentId: preview.publish.deploymentId,
+    action: launch.action,
+  }
+}
+
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
@@ -589,14 +604,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               controls,
               stickySlug: publicDeck ? view.slug : undefined,
               preview: launch !== null,
-              ...(launch &&
-                view.preview?.publish.source === 'hosted' && {
-                  previewLaunch: {
-                    mintPath: `/api/slides/${view.slug}/preview-launch`,
-                    deploymentId: view.preview.publish.deploymentId,
-                    action: launch.action,
-                  },
-                }),
+              previewLaunch: previewLaunchOf(view),
               editPath,
             },
             lang,
