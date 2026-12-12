@@ -5,6 +5,7 @@ import {
   communityFeedEvents,
   communityFollows,
   communityLinks,
+  communityRepoLinks,
   notifications,
 } from '../db/schema'
 import { addLink } from '../links/store'
@@ -22,6 +23,7 @@ export async function resetCommunities(db: D1Database) {
     orm.delete(communityFollows),
     orm.delete(communityFeedEvents),
     orm.delete(communityLinks),
+    orm.delete(communityRepoLinks),
     orm.delete(communityAdmins),
     orm.delete(communities),
   ])

@@ -6,7 +6,7 @@ import {
   PUBLIC_HOSTS,
 } from './link-rules'
 
-describe('F30-AC11: the four kinds of link', () => {
+describe('F30-AC82: group, calendar and site links', () => {
   test.each([
     [
       'https://kanagawapm.connpass.com/',
@@ -123,7 +123,7 @@ describe('F30-AC11: the four kinds of link', () => {
   )
 })
 
-describe('F30-AC12: sites anyone uses', () => {
+describe('F30-AC83: sites anyone uses', () => {
   test.each([
     'https://connpass.com/',
     'https://doorkeeper.jp/',
@@ -132,8 +132,6 @@ describe('F30-AC12: sites anyone uses', () => {
     'https://peatix.com/',
     'https://kanagawapm.peatix.com/',
     'https://techplay.jp/',
-    'https://github.com/',
-    'https://www.github.com/',
     'https://x.com/',
     'https://slide.community/',
   ])('Given %s, When it is checked, Then it is refused', (input) => {
@@ -144,7 +142,7 @@ describe('F30-AC12: sites anyone uses', () => {
     )
   })
 
-  test('Given the list of sites anyone uses, When it is read, Then it holds the hosts D-32 names', () => {
+  test('F30-AC83: Given the list of sites anyone uses, When it is read, Then it holds the hosts the spec names, and not github.com', () => {
     for (const host of [
       'connpass.com',
       'doorkeeper.jp',
@@ -152,10 +150,10 @@ describe('F30-AC12: sites anyone uses', () => {
       'lu.ma',
       'peatix.com',
       'techplay.jp',
-      'github.com',
       'x.com',
     ])
       expect(PUBLIC_HOSTS.has(host), host).toBe(true)
+    expect(PUBLIC_HOSTS.has('github.com')).toBe(false)
   })
 })
 
@@ -218,7 +216,7 @@ describe('F30-AC17: the list of links', () => {
   })
 })
 
-describe('F30-AC16: F30-AC12: the service subdomains of connpass and Doorkeeper', () => {
+describe('F30-AC16: F30-AC83: the service subdomains of connpass and Doorkeeper', () => {
   test.each([
     'https://www.connpass.com/',
     'https://api.connpass.com/',
@@ -237,7 +235,7 @@ describe('F30-AC16: F30-AC12: the service subdomains of connpass and Doorkeeper'
   )
 })
 
-describe('F30-AC12: every subdomain of a site anyone uses, and shortened addresses', () => {
+describe('F30-AC83: every subdomain of a site anyone uses, and shortened addresses', () => {
   test.each([
     'https://sites.google.com/',
     'https://m.facebook.com/',

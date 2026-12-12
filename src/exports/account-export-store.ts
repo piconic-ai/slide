@@ -12,6 +12,7 @@ import {
   communityAdmins,
   communityFollows,
   communityLinks,
+  communityRepoLinks,
   follows,
   handles,
   mutes,
@@ -210,8 +211,21 @@ async function readCommunityLinks(database: D1Database, userId: string) {
       ),
     )
     .orderBy(asc(communityLinks.id))
+  const repositories = await drizzle(database)
+    .select({
+      communityId: communityRepoLinks.community_id,
+      kind: sql<string>`'github'`,
+      url: communityRepoLinks.url,
+    })
+    .from(communityRepoLinks)
+    .innerJoin(
+      communityAdmins,
+      eq(communityAdmins.community_id, communityRepoLinks.community_id),
+    )
+    .where(eq(communityAdmins.user_id, userId))
+    .orderBy(asc(communityRepoLinks.id))
   const links = new Map<number, { kind: string; url: string }[]>()
-  for (const { communityId, ...link } of rows)
+  for (const { communityId, ...link } of [...rows, ...repositories])
     links.set(communityId, [...(links.get(communityId) ?? []), link])
   return links
 }
