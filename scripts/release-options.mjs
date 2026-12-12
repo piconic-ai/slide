@@ -48,8 +48,21 @@ export const redacted = (text, secrets) =>
     .filter(Boolean)
     .reduce((out, secret) => out.split(secret).join('[redacted]'), text)
 
-/** The `vars` of the checked-in configuration, whose text holds comments. */
-export function varsOfWranglerConfig(text) {
-  const json = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  return JSON.parse(json).vars ?? {}
+/** The checked-in configuration, whose text holds comments. */
+const parseWranglerConfig = (text) =>
+  JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'))
+
+/** The `vars` of the checked-in configuration. */
+export const varsOfWranglerConfig = (text) =>
+  parseWranglerConfig(text).vars ?? {}
+
+/** The Cloudflare account the Worker belongs to; `cf` has no config file to read it from. */
+export const accountIdOfWranglerConfig = (text) =>
+  parseWranglerConfig(text).account_id
+
+/** What the release cannot go on without, or null: the origins to check and the account cf needs. */
+export function missingSetting(origins, accountId) {
+  if (!origins.site || !origins.content || !origins.admin)
+    return 'an origin to check is missing or is not an origin'
+  return accountId ? null : 'wrangler.jsonc has no account_id for cf'
 }

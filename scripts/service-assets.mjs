@@ -5,9 +5,11 @@ import {
   mkdtemp,
   rename,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { archiveFiles } from './archive-upload.mjs'
 
 // Pages from older releases can still refer to these stable URLs.
 export const fixedServiceFiles = [
@@ -60,31 +62,30 @@ export async function stageServiceAssets(root) {
   }
 }
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 /** Archive the bytes before either Worker can start serving documents that use them. */
 export async function archiveServiceAssets(
   run,
-  directory = 'dist/service-assets/components/assets',
+  {
+    directory = 'dist/service-assets/components/assets',
+    sleep = pause,
+    log = () => {},
+  } = {},
 ) {
-  const files = []
+  const names = []
   for await (const file of glob('**/*', { cwd: directory })) {
-    if (archivedAsset(file)) files.push(file)
+    if (archivedAsset(file)) names.push(file)
   }
   if (
-    !files.some((file) => file.endsWith('.css')) ||
-    !files.some((file) => file.endsWith('.js'))
+    !names.some((file) => file.endsWith('.css')) ||
+    !names.some((file) => file.endsWith('.js'))
   )
     return false
-  for (const file of files.sort()) {
-    const result = await run([
-      'r2',
-      'object',
-      'put',
-      'slide-service-asset-archive/' + file,
-      '--file',
-      join(directory, file),
-      '--remote',
-    ])
-    if (result.code !== 0) return false
+  const files = []
+  for (const key of names.sort()) {
+    const path = join(directory, key)
+    files.push({ key, path, size: (await stat(path)).size })
   }
-  return true
+  return archiveFiles(run, files, { sleep, log })
 }

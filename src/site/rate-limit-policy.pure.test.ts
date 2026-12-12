@@ -39,6 +39,7 @@ test.each([
   ['/api/home/communities/', 'management'],
   ['/api/homepage', 'management'],
   ['/api/public/slides', 'viewer'],
+  ['/api/public/translations/alice/talk', 'viewer'],
   ['/reports', 'management'],
   ['/reports/new', 'management'],
   ['/follows', 'management'],
