@@ -1,0 +1,75 @@
+'use client'
+
+import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { watchViewerTranslation } from '../src/share/viewer-translation-client'
+
+export function ViewerTranslation(props: {
+  /** Where this slide's sentences are posted for translation. */
+  endpoint: string
+  /** The reader's language. */
+  target: 'ja' | 'en'
+  maxSentences: number
+  maxSentenceChars: number
+  maxTotalChars: number
+  notice: string
+  original: string
+}) {
+  const [shown, setShown] = createSignal(false)
+  let root: HTMLDivElement
+  let controls: ReturnType<typeof watchViewerTranslation> | undefined
+  let observer: MutationObserver | undefined
+  const reading = () => document.querySelector('.reading-screen')
+  const paused = () =>
+    document.querySelector('.reading-screen:not([hidden])') !== null
+
+  onMount(() => {
+    const frame = root
+      .closest('.stage')
+      ?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]')
+    if (!frame) return
+    controls = watchViewerTranslation(frame, {
+      endpoint: props.endpoint,
+      target: props.target,
+      caps: {
+        maxSentences: props.maxSentences,
+        maxSentenceChars: props.maxSentenceChars,
+        maxTotalChars: props.maxTotalChars,
+      },
+      paused,
+      onShown: setShown,
+    })
+    // The slides tell a page only once, so ask again when the vertical screen closes.
+    const screen = reading()
+    if (!screen) return
+    observer = new MutationObserver(() => {
+      if (!paused()) controls?.resume()
+    })
+    observer.observe(screen, { attributes: true, attributeFilter: ['hidden'] })
+  })
+  onCleanup(() => {
+    observer?.disconnect()
+    controls?.dispose()
+  })
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-viewer-translation=""
+      ref={(element: HTMLDivElement) => {
+        root = element
+      }}
+    >
+      <div className="viewer-notice" hidden={!shown()}>
+        <p>{props.notice}</p>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => controls?.showOriginal()}
+        >
+          {props.original}
+        </button>
+      </div>
+    </div>
+  )
+}
