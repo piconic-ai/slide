@@ -141,9 +141,10 @@ export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const
 /**
  * How long the browser may work on one image, from opening the page to the
  * picture: the 15 seconds the page may take to settle, a few more to
- * draw it, and the wait before a flat frame is taken once more. A deck that never answers the browser (a dialog, a loop that
- * never yields) is then given up on and its browser closed, instead of held
- * until puppeteer's own limit of minutes.
+ * draw it, and the wait before a flat frame is taken once more. A deck that
+ * never answers the browser (a dialog, a loop that never yields) is then
+ * given up on and its browser closed, instead of held until puppeteer's own
+ * limit of minutes.
  */
 export const SHOT_DEADLINE_MS = 25000
 
