@@ -6,6 +6,10 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import {
+  observeReadingLaunches,
+  type ReadingPreviewLaunch,
+} from '../src/share/reading-launch-client'
 import { createControlsAutoHide } from '../src/share/reading-controls'
 import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
@@ -28,6 +32,7 @@ export function ViewerReading(props: {
   pageTitle: string
   backLabel: string
   title: string
+  previewLaunch?: ReadingPreviewLaunch
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   // A deck with no total and no end signal shows page one only (open item F).
@@ -55,8 +60,23 @@ export function ViewerReading(props: {
       if (headerHasFocus) queueMicrotask(() => toggleButton?.focus())
     })
     effects = createReadingScreenEffects({
-      observe: () =>
-        observeReadingColumn(pages, { setSources, setLabel, setMounted }),
+      observe: () => {
+        const stopColumn = observeReadingColumn(pages, {
+          setSources,
+          setLabel,
+          setMounted,
+        })
+        const stopLaunches =
+          props.previewLaunch &&
+          observeReadingLaunches(
+            pages.closest<HTMLElement>('.reading-screen') ?? pages,
+            props.previewLaunch,
+          )
+        return () => {
+          stopLaunches?.()
+          stopColumn()
+        }
+      },
       observeFullscreen: () => {
         const deck = pages
           .closest('.viewer')
@@ -165,7 +185,15 @@ export function ViewerReading(props: {
                 index + 1 <= (mounted()?.last ?? READING_WINDOW_AFTER + 1) && (
                   <iframe
                     className="reading-frame"
-                    src={src}
+                    src={props.previewLaunch ? undefined : src}
+                    name={
+                      props.previewLaunch
+                        ? `reading-frame-${index + 1}`
+                        : undefined
+                    }
+                    data-launch-page={
+                      props.previewLaunch ? String(index + 1) : undefined
+                    }
                     title={readingPageTitle(props.pageTitle, index + 1)}
                     sandbox="allow-scripts allow-same-origin"
                     allow="fullscreen"

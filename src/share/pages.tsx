@@ -589,6 +589,14 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               controls,
               stickySlug: publicDeck ? view.slug : undefined,
               preview: launch !== null,
+              ...(launch &&
+                view.preview?.publish.source === 'hosted' && {
+                  previewLaunch: {
+                    mintPath: `/api/slides/${view.slug}/preview-launch`,
+                    deploymentId: view.preview.publish.deploymentId,
+                    action: launch.action,
+                  },
+                }),
               editPath,
             },
             lang,

@@ -1,26 +1,91 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { createRoot } from '@barefootjs/client'
+import { ViewerReading as ReadingSource } from './ViewerReading'
 import { ViewerReading } from '@/components/ViewerReading'
 import { withoutBfMarks } from '../src/site/test-bf-marks'
 
-test('F49-AC3 F49-AC17: Given a new viewer, When rendered, Then the reading screen is hidden with a title, back button and empty pages', () => {
-  const html = withoutBfMarks(
-    String(
-      ViewerReading({
-        label: '縦読み',
-        fullscreenLabel: '全画面',
-        showControlsLabel: 'Reveal controls',
-        backLabel: 'ビューアーに戻る',
-        title: 'Talk',
-        pageTitle: '{n} ページ目',
-      }),
-    ),
-  )
-  expect(html).toMatch(/<div[^>]*class="reading-screen"[^>]*hidden/)
-  expect(html).toContain('aria-label="ビューアーに戻る"')
-  expect(html).toMatch(/class="reading-title"[^>]*>Talk</)
-  expect(html).toContain('data-reading-pages')
-  expect(html).not.toContain('<iframe')
+const sources = vi.hoisted(() => [] as string[])
+vi.mock('@barefootjs/client', async (original) => {
+  const client = await original<typeof import('@barefootjs/client')>()
+  return {
+    ...client,
+    onMount: () => {},
+    createSignal: <T,>(value: T) =>
+      client.createSignal(Array.isArray(value) ? [...sources] : value),
+  }
 })
+
+test.each([true, false])(
+  'F49-AC47: Given preview launch %s, When page sources are available, Then the frame uses the matching navigation attributes',
+  (preview) => {
+    sources.push('https://deck.example/#1')
+    try {
+      const html = createRoot((dispose) => {
+        const output = String(
+          ReadingSource({
+            label: 'Read',
+            fullscreenLabel: 'Full screen',
+            showControlsLabel: 'Show',
+            pageTitle: 'Page {n}',
+            backLabel: 'Back',
+            title: 'Talk',
+            ...(preview && {
+              previewLaunch: {
+                mintPath: '/mint',
+                deploymentId: 'version',
+                action: 'https://deck.example/_preview/launch',
+              },
+            }),
+          }),
+        )
+        dispose()
+        return output
+      })
+      const tag = html.match(/<iframe\b[^>]*>/)?.[0]
+      expect(tag).toContain('reading-frame')
+      if (preview) {
+        expect(tag).toContain('name="reading-frame-1"')
+        expect(tag).toContain('data-launch-page="1"')
+        expect(tag).not.toContain(' src=')
+      } else {
+        expect(tag).toContain('src="https://deck.example/#1"')
+        expect(tag).not.toMatch(/ (?:name|data-launch-page)=/)
+      }
+    } finally {
+      sources.length = 0
+    }
+  },
+)
+
+test.each([false, true])(
+  'F49-AC3 F49-AC17 F49-AC47: Given a new viewer with preview %s, When rendered, Then the reading screen is hidden with a title, back button and empty pages',
+  (preview) => {
+    const html = withoutBfMarks(
+      String(
+        ViewerReading({
+          ...(preview && {
+            previewLaunch: {
+              mintPath: '/mint',
+              deploymentId: 'version',
+              action: 'https://deck.example/_preview/launch',
+            },
+          }),
+          label: '縦読み',
+          fullscreenLabel: '全画面',
+          showControlsLabel: 'Reveal controls',
+          backLabel: 'ビューアーに戻る',
+          title: 'Talk',
+          pageTitle: '{n} ページ目',
+        }),
+      ),
+    )
+    expect(html).toMatch(/<div[^>]*class="reading-screen"[^>]*hidden/)
+    expect(html).toContain('aria-label="ビューアーに戻る"')
+    expect(html).toMatch(/class="reading-title"[^>]*>Talk</)
+    expect(html).toContain('data-reading-pages')
+    expect(html).not.toContain('<iframe')
+  },
+)
 
 test.each([
   ['F49-AC35', 'ja', '縦読み', 'ビューアーに戻る', '{n} ページ目'],

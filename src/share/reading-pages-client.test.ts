@@ -83,6 +83,7 @@ test.each(['fullscreen', null])(
     ])
     if (allow !== null) attributes.set('allow', allow)
     const like = {
+      src: origin,
       getAttribute: (name: string) => attributes.get(name) ?? null,
     }
     const copied = new Map<string, string>()
@@ -115,6 +116,25 @@ test.each(['fullscreen', null])(
     })
   },
 )
+
+test('F49-AC47: Given an owner deck, When a probe opens, Then the named frame requests page 9999 without a source', () => {
+  const frame = { dataset: {}, setAttribute: vi.fn() }
+  vi.stubGlobal('document', { createElement: () => frame })
+  openProbeFrame(
+    { appendChild: (child: unknown) => child } as HTMLElement,
+    origin + '/#9999',
+    {
+      src: '',
+      dataset: { origin },
+      getAttribute: () => null,
+    } as unknown as HTMLIFrameElement,
+  )
+  expect(frame).toMatchObject({
+    name: 'reading-probe',
+    dataset: { launchPage: '9999' },
+  })
+  expect(frame).not.toHaveProperty('src')
+})
 
 test('F49-AC38: Given an open probe When the viewer reports a total Then remove the probe and ignore its late page report', () => {
   const { first, report, viewer, probeWindow, remove, update } = setup(null)
