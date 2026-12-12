@@ -65,6 +65,10 @@ export function createReadingHistoryPort(win: Window): ReadingHistoryPort {
       }
     },
     back: () => win.history.back(),
+    after(delay, callback) {
+      const timer = win.setTimeout(callback, delay)
+      return () => win.clearTimeout(timer)
+    },
     subscribe(listener) {
       win.addEventListener('popstate', listener)
       return () => win.removeEventListener('popstate', listener)

@@ -1,7 +1,9 @@
 export function currentReadingPage(
   boxTops: readonly number[],
   areaTop: number,
+  atBottom: boolean,
 ): number | null {
+  if (atBottom) return boxTops.some(Number.isFinite) ? boxTops.length : null
   let page: number | null = null
   let nearest = Infinity
   for (const [index, top] of boxTops.entries()) {

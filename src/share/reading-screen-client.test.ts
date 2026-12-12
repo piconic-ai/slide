@@ -6,10 +6,24 @@ import {
 
 function setup() {
   const history = { pushState: vi.fn(), replaceState: vi.fn(), back: vi.fn() }
-  const win = Object.assign(new EventTarget(), { history })
+  const win = Object.assign(new EventTarget(), {
+    history,
+    setTimeout: vi.fn(() => 17),
+    clearTimeout: vi.fn(),
+  })
   const port = createReadingHistoryPort(win as unknown as Window)
   return { history, win, port }
 }
+
+test('F49-AC7: Given a scheduled fallback, When its cancellation function runs, Then the window clears that timer', () => {
+  const { port, win } = setup()
+  const callback = vi.fn()
+  const cancel = port.after(300, callback)
+  expect(win.setTimeout).toHaveBeenCalledWith(callback, 300)
+  expect(win.clearTimeout).not.toHaveBeenCalled()
+  cancel()
+  expect(win.clearTimeout).toHaveBeenCalledWith(17)
+})
 
 test('F49-AC3: Given writable history, When push is called, Then it adds the state with an empty title and returns true', () => {
   const { history, port } = setup()

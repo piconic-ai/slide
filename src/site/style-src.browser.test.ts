@@ -171,14 +171,11 @@ async function visit(
 }
 
 /** The page allowed the stylesheet alone, and nothing on it was blocked. */
-async function expectNoInlineStyle(
-  { page, styleSources, violations }: Visit,
-  since = 0,
-) {
+async function expectNoInlineStyle({ page, styleSources, violations }: Visit) {
   await page.waitForLoadState('networkidle')
   expect(styleSources.length).toBeGreaterThan(0)
   expect(new Set(styleSources)).toEqual(new Set(["style-src 'self'"]))
-  expect(violations.slice(since)).toEqual([])
+  expect(violations).toEqual([])
 }
 
 /** A file input is enabled once its component has started. */
@@ -389,7 +386,6 @@ test.each([
     const trigger = page.getByRole('button', { name: label, exact: true })
     // Earlier errors include test avatar 404s, so check only errors added during vertical reading.
     const before = seen.errors.length
-    const violationsBefore = seen.violations.length
     await trigger.click()
     const root = page.locator('.viewer-reading')
     const frames = root.locator('iframe.reading-frame')
@@ -426,7 +422,7 @@ test.each([
     await root.locator('.reading-screen').waitFor({ state: 'hidden' })
     await root.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
     await trigger.waitFor(SETTLE)
-    await expectNoInlineStyle(seen, violationsBefore)
+    await expectNoInlineStyle(seen)
     expect(seen.errors.slice(before)).toEqual([])
   },
 )
