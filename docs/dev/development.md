@@ -42,7 +42,7 @@ pnpm run deploy
 
 D1 へのアクセスには [Drizzle ORM の D1 driver](https://orm.drizzle.team/docs/connect-cloudflare-d1) を使う。テーブル定義は `src/db/schema.ts` に置き、行の型は `$inferSelect` から導出する。保存データは `drizzle-zod` の `createSelectSchema` で同じ定義から検証スキーマを導出し、読み取り時に解析する。API ではリクエストの `env.DB` を `drizzle()` に渡す。
 
-スキーマを変更するときは、テーブル定義を更新し、`pnpm exec wrangler d1 migrations create slide <name>` で追加した SQL に同じ変更を書く。migration は引き続き `migrations/` で管理し、Wrangler で適用する。適用済みの migration と適用履歴は変更しない。SQLite の CHECK 制約を変えるときは、`0002_session_states.sql` のように `PRAGMA defer_foreign_keys` の中でテーブルを作り直す。`decks` と `deployments` は互いを外部キーで参照するので、どちらかを作り直すときも同じ PRAGMA の中で行う。
+スキーマを変更するときは、テーブル定義を更新し、`pnpm exec cf d1 migrations create <name>` で追加した SQL に同じ変更を書く。migration は引き続き `migrations/` で管理し、Wrangler で適用する。適用済みの migration と適用履歴は変更しない。SQLite の CHECK 制約を変えるときは、`0002_session_states.sql` のように `PRAGMA defer_foreign_keys` の中でテーブルを作り直す。`decks` と `deployments` は互いを外部キーで参照するので、どちらかを作り直すときも同じ PRAGMA の中で行う。
 
 容量制限を伴う作成、受信 lease の取得、ファイル確定、finalize は、条件を SQL 内に含めて更新する。条件の確認を事前の SELECT に分けると、同時リクエストによって制限を超える可能性がある。
 
@@ -56,7 +56,7 @@ Drizzle 0.45.4 の D1 driver は、パラメーター付きの `SQLiteRaw` を `
 
 [データベースの ER 図](er-diagram.md)は、`migrations/` から生成する。手で編集しない。
 
-1. `pnpm exec wrangler d1 migrations create slide <name>` で migration を足す。
+1. `pnpm exec cf d1 migrations create <name>` で migration を足す。
 2. 新しい表は、`scripts/er-domains.mjs` の `DOMAINS` で、どの図に入れるかを決める。どの図にも入らない表があると、生成もテストも失敗する。
 3. `pnpm db:er` で図を生成し直す。
 4. 変わった `docs/dev/er-diagram.md` を、migration と同じ commit に入れる。
