@@ -31,6 +31,7 @@ const env = {
 let browser: Browser
 let keysId: string
 let hashId: string
+let imagesId: string
 
 async function putFiles(id: string, files: Record<string, [string, string]>) {
   for (const [index, [path, [type, body]]] of Object.entries(files).entries()) {
@@ -53,6 +54,29 @@ beforeAll(async () => {
   await signIn(env)
   keysId = await seedPublic(db, 'keys', 1, 'keys')
   hashId = await seedPublic(db, 'hash', 1, 'hash')
+  imagesId = await seedPublic(db, 'images', 1, 'images')
+  const images: Record<string, [string, string]> = {}
+  for (const [index, color] of ['red', 'blue', 'green', 'orange'].entries()) {
+    images[`${index + 1}.svg`] = [
+      'image/svg+xml',
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${color}"/></svg>`,
+    ]
+  }
+  await putFiles(imagesId, {
+    'index.html': [
+      'text/html; charset=utf-8',
+      `<!doctype html><body><img id="shot" src="/1.svg" width="64" height="64">
+        <script>
+          let n = 1
+          document.addEventListener('keydown', event => {
+            if (event.key === 'ArrowRight') n = Math.min(n + 1, 4)
+            if (event.key === 'ArrowLeft') n = Math.max(n - 1, 1)
+            document.querySelector('#shot').src = '/' + n + '.svg'
+          })
+        </script></body>`,
+    ],
+    ...images,
+  })
   await putFiles(keysId, {
     'index.html': [
       'text/html; charset=utf-8',
@@ -178,7 +202,8 @@ async function withPhoneContext(
       if (
         url.origin !== TEST_ORIGIN &&
         url.origin !== `https://d-${keysId}.content.example` &&
-        url.origin !== `https://d-${hashId}.content.example`
+        url.origin !== `https://d-${hashId}.content.example` &&
+        url.origin !== `https://d-${imagesId}.content.example`
       )
         return route.abort()
       const response = await server.fetch(
@@ -204,6 +229,7 @@ async function withPhoneContext(
 test.each([
   { slug: 'keys', label: 'Keys', count: 5 },
   { slug: 'hash', label: 'Hash', count: 4 },
+  { slug: 'images', count: 4 },
 ])(
   'F49-AC49: Given a public $slug deck without a total or end signal, When a phone reader opens vertical reading, Then all $count frames show their own page',
   async ({ slug, label, count }) => {
@@ -230,13 +256,22 @@ test.each([
           .elementHandle()
         const frame = await handle.contentFrame()
         if (!frame) throw new Error(`Missing frame for page ${index + 1}`)
+        if (slug === 'images') {
+          await expectLocator(frame.locator('#shot')).toHaveAttribute(
+            'src',
+            new RegExp('/' + (index + 1) + '[.]svg$'),
+            { timeout: 30_000 },
+          )
+          continue
+        }
         await expectLocator(frame.locator('#page')).toHaveText(
           `${label} ${index + 1}`,
           { timeout: 30_000 },
         )
       }
+      // A frame that was already loaded must not stay hidden until the 10 s wait for its first page message runs out.
       await expectLocator(page.locator('[data-verifying]')).toHaveCount(0, {
-        timeout: 30_000,
+        timeout: 5_000,
       })
       expect(await pages.count()).toBe(count)
       expect(violations).toEqual([])

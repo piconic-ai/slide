@@ -171,13 +171,33 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
+  // Bound the memory used for long URLs (such as data URLs); only the hash is sent.
+  const compactMedia = (value) => value.length <= 256 ? value :
+    value.slice(0, 128) + value.length + value.slice(-128)
+  const collectMedia = (element, media) => {
+    let source
+    if (element instanceof HTMLImageElement) {
+      // Avoid currentSrc because it changes when the image finishes loading,
+      // making the same page appear to have changed.
+      if (element.src) media.push(compactMedia(element.src))
+      source = element.getAttribute('srcset')
+    }
+    if (element instanceof SVGImageElement) source = element.href.baseVal || element.getAttribute('xlink:href')
+    if (source) media.push(compactMedia(source))
+    const background = getComputedStyle(element).backgroundImage
+    if (background !== 'none') media.push(compactMedia(background))
+  }
   const visiblePageSignature = () => {
     const root = document.body ?? document.documentElement
     let count = 0
+    const media = []
     for (const element of root.querySelectorAll('*')) {
-      if (element.checkVisibility ? element.checkVisibility() : element.getClientRects().length > 0) count++
+      const visible = element.checkVisibility ? element.checkVisibility() : element.getClientRects().length > 0
+      if (!visible) continue
+      count++
+      collectMedia(element, media)
     }
-    return pageSignature(root.innerText, count)
+    return pageSignature(root.innerText, count, media)
   }
   let askedText = null
   addEventListener('message', (event) => {

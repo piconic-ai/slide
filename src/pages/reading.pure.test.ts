@@ -22,7 +22,11 @@ const {
 } = new Function(
   `${READING_SOURCE}; return { pageSignature, totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
-  pageSignature: (text: unknown, visibleCount: unknown) => string | null
+  pageSignature: (
+    text: unknown,
+    visibleCount: unknown,
+    media?: unknown,
+  ) => string | null
   totalForAddress: (
     search: string,
     countPages: () => number | null,
@@ -62,6 +66,25 @@ it('F49-AC49: Given a page, When its text or visible count changes, Then its sig
   const signature = pageSignature('first', 1)
   expect(pageSignature('second', 1)).not.toBe(signature)
   expect(pageSignature('first', 2)).not.toBe(signature)
+})
+
+it('F49-AC49: Given image-only pages, When signed, Then the signature distinguishes the images and their order without exposing their URLs', () => {
+  const first = '/first.svg'
+  const second = '/second.svg'
+  const signature = pageSignature('', 1, [first])
+  expect(signature).toMatch(/^[a-z0-9]+:1$/)
+  expect(signature).not.toContain(first)
+  expect(pageSignature('', 1, [first])).toBe(signature)
+  expect(pageSignature('', 1, [second])).not.toBe(signature)
+  expect(pageSignature('', 2, [first, second])).not.toBe(
+    pageSignature('', 2, [second, first]),
+  )
+  expect(pageSignature('', 1, [])).toBe(pageSignature('', 1))
+})
+
+it('F49-AC49: Given invalid media, When signed, Then the result is null', () => {
+  expect(pageSignature('', 1, 'first.svg')).toBeNull()
+  expect(pageSignature('', 1, ['first.svg', 2])).toBeNull()
 })
 
 it('F49-AC49: Given empty or blank text, When signed, Then the empty hash and count are returned', () => {
