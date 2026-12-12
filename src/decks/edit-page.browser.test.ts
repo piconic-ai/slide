@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import { once } from 'node:events'
 import { createServer } from 'node:http'

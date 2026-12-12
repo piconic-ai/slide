@@ -2,7 +2,7 @@ import { withoutBfMarks } from './test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import {

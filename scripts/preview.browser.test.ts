@@ -1,6 +1,6 @@
 import { openTestBrowser } from '../src/test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../src/test-platform'
 import server from '../src/app/routes'
 import { applyMigrations } from '../src/db/test-migrations'
 import { sha256Hex } from '../src/exports/test-upload'

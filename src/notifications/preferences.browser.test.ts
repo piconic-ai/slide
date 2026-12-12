@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import type { Browser } from 'playwright'
 import { pageReady } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'

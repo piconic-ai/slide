@@ -8,7 +8,7 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments, uploadFiles } from '../db/schema'

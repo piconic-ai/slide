@@ -10,7 +10,7 @@ import {
   vi,
 } from 'vitest'
 import type { Browser, Dialog, Page } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { articleCitations, articles, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'

@@ -75,6 +75,8 @@ Drizzle 0.45.4 の D1 driver は、パラメーター付きの `SQLiteRaw` を `
 | トップページのブラウザー操作 | `pnpm test src/site/home.browser.test.ts` |
 | ドキュメントの構成とリンク | `python3 scripts/check-docs.py` |
 
+D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、設定(`wrangler.jsonc`)のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。設定の値を読むテストは、同じファイルの `readWorkerConfig()` を使う。この設定に、このファイルが作らない種類のバインディング(KV、Queue、サービスなど)を足すと、テストはその名前を出して止まる。
+
 BarefootJS の IR テストは、コンポーネントの TSX をコンパイルし、読み込み中と取得後の各分岐にどの要素や属性があるかを確かめる。どの層で何を確かめるかと、ブラウザーテストの書き方は、[設計の決まり](architecture.md#どの層で確かめるか) にある。
 
 複数の worktree で同時に作業できるように、ローカルの既定の並列数は Vitest の起動1回につき、`pnpm test:pure` は最大2ワーカー、`pnpm test`・`test:non-pure`・`test:coverage` は最大1ワーカーとする。上限設定が入っていない worktree でも、たとえば `VITEST_MAX_WORKERS=1 pnpm test src/preview/stored-file-store.test.ts` でその実行を1ワーカーにできる。GitHub Actions はランナーごとに Vitest の既定の並列数を使う。

@@ -15,7 +15,7 @@ import {
   type Request as PlaywrightRequest,
   type Route,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { accounts, citations, mutes, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { chromium, type Browser } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { openPage } from '../drops/test-browser'
 import { applyMigrations } from '../db/test-migrations'
 import { openTestBrowser } from '../test-open-browser'

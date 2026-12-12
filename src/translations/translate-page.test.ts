@@ -1,6 +1,6 @@
 // The model is a stand-in. This suite shows that stored translations are reused through D1; it does not show that Workers AI works.
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { z } from 'zod'
 import { applyMigrations } from '../db/test-migrations'
 import { findPageTranslation, savePageTranslation } from './store'

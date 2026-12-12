@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import {

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { externalSlides } from '../db/schema'
 import { saveDeckMetadata } from '../decks/metadata-store'
 import { applyMigrations } from '../db/test-migrations'

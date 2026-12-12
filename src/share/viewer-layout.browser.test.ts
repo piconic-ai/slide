@@ -10,7 +10,7 @@ import {
   type Page,
   type Request as PlaywrightRequest,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { eq } from 'drizzle-orm'
 import { keepArticle } from '../articles/store'

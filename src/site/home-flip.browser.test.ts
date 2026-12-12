@@ -1,7 +1,7 @@
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { applyMigrations } from '../db/test-migrations'

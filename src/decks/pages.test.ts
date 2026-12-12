@@ -1,6 +1,6 @@
 import { withoutClientData } from '../site/test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments, uploadFiles } from '../db/schema'
 import { authSession } from '../db/auth-schema'

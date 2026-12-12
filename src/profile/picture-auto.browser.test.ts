@@ -7,7 +7,7 @@ import {
 } from 'node:http'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { PICTURE_MAX_BYTES } from './picture-policy'

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../src/test-platform'
 import { applyMigrations } from '../src/db/test-migrations'
 import { readProfile } from '../src/profile/store'
 import { DEMO_PROFILES, profileSql } from './demo-profiles.mjs'

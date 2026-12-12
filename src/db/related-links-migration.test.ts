@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { resetTables, seedDeck } from '../publication/test-support'
 import { relatedLinks } from './schema'
 import { applyMigrations } from './test-migrations'
