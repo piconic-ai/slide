@@ -1,11 +1,8 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
-import {
-  readingPageSources,
-  readingPageTitle,
-} from '../src/share/reading-geometry'
-import { observeReadingPages } from '../src/share/reading-pages-client'
+import { readingPageTitle } from '../src/share/reading-geometry'
+import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { createReadingHistory } from '../src/share/reading-history'
 import {
   createReadingHistoryPort,
@@ -24,6 +21,7 @@ export function ViewerReading(props: {
 }) {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   const [sources, setSources] = createSignal<string[]>([])
+  const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
   let backButton: HTMLButtonElement
@@ -31,11 +29,7 @@ export function ViewerReading(props: {
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     effects = createReadingScreenEffects({
-      observe: () =>
-        observeReadingPages(pages, ({ url, count }) => {
-          // Show only page one until the handling of decks without a total is decided.
-          setSources(readingPageSources(url, count ?? 1))
-        }),
+      observe: () => observeReadingColumn(pages, { setSources, setLabel }),
       resetScroll: () => {
         pages.scrollTop = 0
       },
@@ -119,6 +113,13 @@ export function ViewerReading(props: {
               ></iframe>
             </div>
           ))}
+        </div>
+        <div
+          className="reading-page-number"
+          hidden={label() === ''}
+          aria-hidden="true"
+        >
+          {label()}
         </div>
       </div>
     </div>
