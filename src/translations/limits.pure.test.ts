@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import {
   charsOf,
+  MIN_CHARS_PER_PAGE,
+  maxBodyBytes,
   parseTranslationLimits,
   reservationOf,
   withinCaps,
@@ -97,8 +99,8 @@ test('F50-AC16: Given a window in seconds, When a reservation is made, Then the 
   })
 })
 
-test('Given sentences, When a reservation is made, Then it counts their characters', () => {
-  expect(reservationOf(limits, input).chars).toBe(3)
+test('F50-AC14: Given a page shorter than the minimum, When a reservation is made, Then it is counted as the minimum', () => {
+  expect(reservationOf(limits, input).chars).toBe(MIN_CHARS_PER_PAGE)
 })
 
 test.each([
@@ -112,3 +114,21 @@ test.each([
     expect(reservationOf(on, input).monthlyChars).toBe(monthlyChars)
   },
 )
+
+test('F50-AC14: Given a page longer than the minimum, When a reservation is made, Then it is counted by its own characters', () => {
+  const length = MIN_CHARS_PER_PAGE + 1
+  expect(
+    reservationOf(limits, { ...input, sentences: ['🌍'.repeat(length)] }).chars,
+  ).toBe(length)
+})
+
+test('F50-AC19: Given caps, When the largest body is worked out, Then a body of the worst case still fits', () => {
+  const json = JSON.stringify({
+    target: 'en',
+    texts: ['🌍'.repeat(3), '🌍'.repeat(2)],
+  })
+  const escaped = json.replaceAll('🌍', '\\ud83c\\udf0d')
+  expect(new TextEncoder().encode(escaped).length).toBeLessThanOrEqual(
+    maxBodyBytes(caps),
+  )
+})

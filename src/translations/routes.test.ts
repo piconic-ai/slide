@@ -15,11 +15,13 @@ import {
   INVITED_ID,
   OWNER_ID,
   seedDeck,
+  seedDeployment,
   seedPublic,
   signIn,
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { maxBodyBytes, MIN_CHARS_PER_PAGE } from './limits'
 import type { ChatMessage } from './prompt'
 
 const run = vi.fn(
@@ -56,7 +58,9 @@ beforeAll(async () => {
   await seedPublic(env.DB, 'talk', 1, 'Talk')
   await seedDeck(env.DB, 'draft')
 })
-beforeEach(() => {
+beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM page_translations').run()
+  await env.DB.prepare('DELETE FROM translation_usage').run()
   run.mockClear()
 })
 afterAll(() => platform.dispose())
@@ -68,13 +72,22 @@ async function post({
   body = page(['こんにちは']),
   origin = TEST_ORIGIN,
   contentType = 'application/json',
-  bindings = env as Env,
+  bindings = env,
+  headers = {},
+}: {
+  path?: string
+  origin?: string
+  contentType?: string
+  body?: string | ReadableStream<Uint8Array>
+  bindings?: Env
+  headers?: Record<string, string>
 } = {}) {
   const url = new URL('/api/public/translations/' + path, TEST_ORIGIN)
   const response = await server.fetch(
     new Request(url, {
+      ...{ duplex: 'half' },
       method: 'POST',
-      headers: { Origin: origin, 'Content-Type': contentType },
+      headers: { Origin: origin, 'Content-Type': contentType, ...headers },
       body,
     }),
     bindings,
@@ -94,7 +107,7 @@ async function untranslated(response: Response) {
   expect(await response.json()).toEqual({ translated: false })
 }
 
-test('Given a public Japanese page and an English reader, When its sentences are posted, Then the translation comes back, never to be cached', async () => {
+test('F50-AC7: Given a public Japanese page and an English reader, When its sentences are posted, Then the translation comes back, never to be cached', async () => {
   const response = await post({ body: page(['最初の文', '次の文']) })
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({
@@ -112,7 +125,7 @@ test.each([
     texts: ['一'.repeat(20), '二'.repeat(20), '三'],
   },
 ])(
-  'F50-AC19 F50-AC20: Given $condition, When posted, Then the request is refused with 413 and the model is not asked',
+  'F50-AC19: Given $condition, When posted, Then the request is refused with 413 and the model is not asked',
   async ({ texts }) => {
     await refused(await post({ body: page(texts) }), 413)
   },
@@ -179,10 +192,6 @@ describe('stored translations and usage', () => {
     await seedPublic(env.DB, 'bob-talk', 1, 'Bob Talk', INVITED_ID)
   })
 
-  beforeEach(async () => {
-    await env.DB.prepare('DELETE FROM translation_usage').run()
-  })
-
   test('F50-AC11: Given a page translated for one slide, When another public slide posts the same sentences, Then the same texts come back and the model was asked once', async () => {
     const body = page(['共通', '次'])
     const expected = ['EN: 共通', 'EN: 次']
@@ -227,16 +236,131 @@ describe('stored translations and usage', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
-  test("Given a new page translated, When the ledger is read, Then it holds one row with the slide's author and the characters of the page, and a page answered from the store adds none", async () => {
+  test("Given a new page translated, When the ledger is read, Then it holds one row with the slide's author and the charged characters, and a page answered from the store adds none", async () => {
     const body = page(['台帳', 'の記録'])
     const expected = ['EN: 台帳', 'EN: の記録']
     const ledger = env.DB.prepare(
       'SELECT owner_user_id, chars FROM translation_usage',
     )
-    const rows = [{ owner_user_id: OWNER_ID, chars: 5 }]
+    const rows = [{ owner_user_id: OWNER_ID, chars: MIN_CHARS_PER_PAGE }]
     await translated(await post({ body }), expected)
     expect((await ledger.all()).results).toEqual(rows)
     await translated(await post({ body }), expected)
     expect((await ledger.all()).results).toEqual(rows)
   })
+})
+
+function throwingDatabase() {
+  const prepare = vi.fn(() => {
+    throw new Error('Database unavailable')
+  })
+  const db = new Proxy(env.DB, {
+    get(target, key) {
+      return key === 'prepare' ? prepare : Reflect.get(target, key)
+    },
+  })
+  return { bindings: { ...env, DB: db }, prepare }
+}
+
+test('F50-AC19: Given a body larger than the largest the caps allow, When posted with its length, Then it is refused with 413 without reading it', async () => {
+  const { bindings, prepare } = throwingDatabase()
+  const pull = vi.fn(
+    (controller: ReadableStreamDefaultController<Uint8Array>) =>
+      controller.close(),
+  )
+  const body = new ReadableStream({ pull }, { highWaterMark: 0 })
+  const headers = {
+    'Content-Length': String(maxBodyBytes(env.TRANSLATION_LIMITS) + 1),
+  }
+  await refused(await post({ bindings, headers, body }), 413)
+  expect(pull).not.toHaveBeenCalled()
+  expect(prepare).not.toHaveBeenCalled()
+})
+
+test('F50-AC19: Given a body of a stream with no length that grows past the largest allowed, When posted, Then it is refused with 413', async () => {
+  const limit = maxBodyBytes(env.TRANSLATION_LIMITS)
+  const cancel = vi.fn()
+  const chunks = [new Uint8Array(limit), new Uint8Array(1)]
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const chunk = chunks.shift()
+        if (chunk) controller.enqueue(chunk)
+        else controller.close()
+      },
+      cancel,
+    },
+    { highWaterMark: 0 },
+  )
+  await refused(await post({ body }), 413)
+  expect(cancel).toHaveBeenCalledTimes(1)
+})
+
+test('Given another origin and a body that is not JSON, When posted, Then the answer is 403, not 400', async () => {
+  await refused(
+    await post({ origin: 'https://another.example', body: '{' }),
+    403,
+  )
+})
+
+test('Given another origin and a content type that is not JSON, When posted, Then the answer is 403, not 415', async () => {
+  await refused(
+    await post({
+      origin: 'https://another.example',
+      contentType: 'text/plain',
+    }),
+    403,
+  )
+})
+
+test('Given no TRANSLATION_LIMITS and a body that is not JSON and a database that throws, When posted, Then the answer is 200 with no translation', async () => {
+  const { bindings, prepare } = throwingDatabase()
+  const pull = vi.fn(
+    (controller: ReadableStreamDefaultController<Uint8Array>) => {
+      controller.enqueue(new TextEncoder().encode('{'))
+      controller.close()
+    },
+  )
+  const body = new ReadableStream({ pull }, { highWaterMark: 0 })
+  await untranslated(
+    await post({
+      body,
+      bindings: { ...bindings, TRANSLATION_LIMITS: undefined },
+    }),
+  )
+  expect(pull).not.toHaveBeenCalled()
+  expect(prepare).not.toHaveBeenCalled()
+  expect(run).not.toHaveBeenCalled()
+})
+
+test('F50-AC19: Given a body over the caps and a database that throws, When posted, Then the answer is 413', async () => {
+  const { bindings, prepare } = throwingDatabase()
+  await refused(await post({ bindings, body: page(['文'.repeat(21)]) }), 413)
+  expect(prepare).not.toHaveBeenCalled()
+})
+
+test('Given a slide whose version is ready but not public, When its page is posted, Then nothing is translated and the model is not asked', async () => {
+  await seedDeck(env.DB, 'unpublished')
+  await seedDeployment(env.DB, 'unpublished', 'ready')
+  await untranslated(await post({ path: 'alice/unpublished' }))
+  expect(run).not.toHaveBeenCalled()
+})
+
+test('F50-AC18: Given a database that throws when the slide is looked up, When a page is posted, Then the answer is 200 with no translation', async () => {
+  const { bindings, prepare } = throwingDatabase()
+  await untranslated(await post({ bindings }))
+  expect(prepare).toHaveBeenCalled()
+  expect(run).not.toHaveBeenCalled()
+})
+
+test('Given a model that fails, When a page is posted, Then the log holds only the fixed line, no sentence and no error text', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    run.mockRejectedValueOnce(new Error('Private model error'))
+    await untranslated(await post({ body: page(['秘密の文']) }))
+    expect(log).toHaveBeenCalledWith('Translation failed')
+    expect(log.mock.calls).toEqual([['Translation failed']])
+  } finally {
+    log.mockRestore()
+  }
 })

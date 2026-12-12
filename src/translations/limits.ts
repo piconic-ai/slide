@@ -20,6 +20,14 @@ export type ReceiveCaps = Readonly<{
   maxTotalChars: number
 }>
 
+/**
+ * Bound the JSON body before reading it. A non-BMP character escaped as
+ * \uXXXX\uXXXX takes 12 bytes, plus two quotes and a comma per sentence.
+ */
+export function maxBodyBytes(caps: ReceiveCaps): number {
+  return 64 + caps.maxSentences * 3 + caps.maxTotalChars * 12
+}
+
 /** TRANSLATION_LIMITS as read. Off until every value is set and valid. */
 export type TranslationLimits =
   | Readonly<{ kind: 'off' }>
@@ -83,8 +91,14 @@ export function withinCaps(
   return true
 }
 
+/** Every translation has fixed prompt and output costs, so the monthly budget
+ * counts even a short page as at least this many characters.
+ */
+export const MIN_CHARS_PER_PAGE = 100
+
 export type Reservation = Readonly<{
   ownerUserId: string
+  /** Charged characters: the greater of the source length and the minimum. */
   chars: number
   now: number
   monthStart: number
@@ -105,7 +119,7 @@ export function reservationOf(
   const date = new Date(now * 1000)
   return {
     ownerUserId,
-    chars: charsOf(sentences),
+    chars: Math.max(charsOf(sentences), MIN_CHARS_PER_PAGE),
     now,
     monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
     monthlyChars: monthlyCharsOf(

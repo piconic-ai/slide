@@ -4,6 +4,7 @@ import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
 import {
+  maxBodyBytes,
   parseTranslationLimits,
   reservationOf,
   type TranslationLimitsOn,
@@ -67,21 +68,57 @@ function translationPorts(
   }
 }
 
+type JsonBody = { kind: 'ok'; body: unknown } | { kind: 'too-large' }
+
+async function readJsonWithin(
+  request: Request,
+  limit: number,
+): Promise<JsonBody> {
+  if (Number(request.headers.get('Content-Length')) > limit)
+    return { kind: 'too-large' }
+
+  const reader = request.body?.getReader()
+  if (!reader) return { kind: 'ok', body: null }
+
+  let bytes = 0
+  const chunks: Uint8Array[] = []
+  try {
+    while (true) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      bytes += chunk.value.byteLength
+      if (bytes > limit) {
+        await reader.cancel().catch(() => {})
+        return { kind: 'too-large' }
+      }
+      if (chunk.value.byteLength) chunks.push(chunk.value)
+    }
+    const decoder = new TextDecoder('utf-8', { fatal: true })
+    const parts = chunks.map((chunk) => decoder.decode(chunk, { stream: true }))
+    parts.push(decoder.decode())
+    return { kind: 'ok', body: JSON.parse(parts.join('')) }
+  } catch {
+    return { kind: 'ok', body: null }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
   if (limits.kind === 'off') return c.json({ translated: false })
 
-  const body = await c.req.json().catch(() => null)
-  const request = parseTranslationRequest(body, limits.caps)
+  const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
+  const request =
+    json.kind === 'ok' ? parseTranslationRequest(json.body, limits.caps) : json
   if (request.kind === 'malformed')
     return c.json({ error: 'Invalid translation request' }, 400)
   if (request.kind === 'too-large')
     return c.json({ error: 'Translation request exceeds limits' }, 413)
 
-  const shared = await publicDeck(c.env.DB, c.req.param())
-  if (!shared) return c.json({ translated: false })
-
   try {
+    const shared = await publicDeck(c.env.DB, c.req.param())
+    if (!shared) return c.json({ translated: false })
     const ports = translationPorts(c.env, limits, shared.ownerUserId)
     const result = await translatePage(ports, {
       sentences: request.sentences,
@@ -90,6 +127,7 @@ translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
     })
     if (result.kind === 'translated')
       return c.json({ translated: true, texts: result.texts })
+    if (result.reason === 'failed') console.error('Translation failed')
   } catch {
     console.error('Translation failed')
   }
