@@ -33,7 +33,12 @@ async function before() {
   platforms.push(platform)
   const database = platform.env.DB
   await applyMigrations(database, { until: BEFORE })
-  return { env: testEnv(platform.env), database, orm: drizzle(database) }
+  // The links these tests add go through the current Worker, which writes
+  // related_links.repo_url (migration 0089, after this one): give the older
+  // schema the column the Worker needs.
+  const orm = drizzle(database)
+  await orm.run(sql`ALTER TABLE related_links ADD COLUMN repo_url TEXT`)
+  return { env: testEnv(platform.env), database, orm }
 }
 
 const RULED = /(^|\.)(speakerdeck|docswell)\.com\.?$/u
