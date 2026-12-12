@@ -29,7 +29,11 @@ export function observeReadingScroll(
       pages.querySelectorAll('.reading-page'),
       (box) => box.getBoundingClientRect().top,
     )
-    label.scrolled(currentReadingPage(tops, pages.getBoundingClientRect().top))
+    const atBottom =
+      pages.scrollTop + pages.clientHeight >= pages.scrollHeight - 1
+    label.scrolled(
+      currentReadingPage(tops, pages.getBoundingClientRect().top, atBottom),
+    )
   }
   pages.addEventListener('scroll', scroll, { passive: true })
   return () => {
