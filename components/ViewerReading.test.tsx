@@ -8,6 +8,7 @@ test('F49-AC3 F49-AC17: Given a new viewer, When rendered, Then the reading scre
       ViewerReading({
         label: '縦読み',
         fullscreenLabel: '全画面',
+        showControlsLabel: 'Reveal controls',
         backLabel: 'ビューアーに戻る',
         title: 'Talk',
         pageTitle: '{n} ページ目',
@@ -38,6 +39,7 @@ test.each([
         ViewerReading({
           label,
           fullscreenLabel: _lang === 'ja' ? '全画面' : 'Full screen',
+          showControlsLabel: 'Reveal controls',
           backLabel,
           pageTitle,
           title: 'Talk',
@@ -54,12 +56,13 @@ test.each([
   },
 )
 
-test('F49-AC5 F49-AC6 F49-AC7 F49-AC25: Given a viewer, When rendered, Then both headers expose their navigation labels and fullscreen has no turn buttons', () => {
+test('F49-AC5 F49-AC6 F49-AC7 F49-AC25 F49-AC45: Given a viewer, When rendered, Then both headers expose their navigation labels and fullscreen has no turn buttons', () => {
   const html = withoutBfMarks(
     String(
       ViewerReading({
         label: '縦読み',
         fullscreenLabel: '全画面',
+        showControlsLabel: 'Reveal controls',
         backLabel: 'ビューアーに戻る',
         title: 'Talk',
         pageTitle: '{n} ページ目',
@@ -67,7 +70,16 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC25: Given a viewer, When rendered, Then both
     ),
   )
   expect(html).toMatch(/class="fullscreen-screen"[^>]*hidden/)
-  expect(html).toMatch(/class="fullscreen-header"[^>]*hidden/)
+  const fullscreen = html.split('class="fullscreen-screen"')[1] ?? ''
+  const header = fullscreen.match(
+    /<header\b[^>]*class="fullscreen-header"[^>]*>/,
+  )?.[0]
+  expect(header).toBeDefined()
+  expect(header).not.toMatch(/\shidden(?:[\s=>])/)
+  const toggle = fullscreen.match(
+    /<button\b[^>]*class="fullscreen-controls-toggle"[^>]*>/,
+  )?.[0]
+  expect(toggle).toContain('aria-label="Reveal controls"')
   expect(html).not.toMatch(/class="[^"]*\bfullscreen-turns\b/)
   expect(html).not.toMatch(/<button\b[^>]*class="[^"]*\bfullscreen-turn\b/)
   const headers = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/g) ?? []

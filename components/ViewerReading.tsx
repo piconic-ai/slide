@@ -6,6 +6,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import { createControlsAutoHide } from '../src/share/reading-controls'
 import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
@@ -22,6 +23,7 @@ import {
 export function ViewerReading(props: {
   label: string
   fullscreenLabel: string
+  showControlsLabel: string
   pageTitle: string
   backLabel: string
   title: string
@@ -33,24 +35,27 @@ export function ViewerReading(props: {
   let pages: HTMLElement
   let trigger: HTMLButtonElement
   let fullscreenBack: HTMLButtonElement | undefined
+  let toggleButton: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
+  let controlsTimer: ReturnType<typeof createControlsAutoHide>
   onMount(() => {
+    const port = createReadingHistoryPort(window)
+    controlsTimer = createControlsAutoHide(port, () => {
+      const headerHasFocus = fullscreenBack
+        ?.closest('.fullscreen-header')
+        ?.contains(document.activeElement)
+      setScreen(nextReadingScreen(screen(), { kind: 'hide-controls' }))
+      if (headerHasFocus) queueMicrotask(() => toggleButton?.focus())
+    })
     effects = createReadingScreenEffects({
       observe: () => observeReadingColumn(pages, { setSources, setLabel }),
       observeFullscreen: () => {
         const deck = pages
           .closest('.viewer')
           ?.querySelector<HTMLIFrameElement>('iframe#deck')
-        return deck
-          ? observeReadingFullscreen(deck, {
-              onTap: () =>
-                setScreen(
-                  nextReadingScreen(screen(), { kind: 'toggle-controls' }),
-                ),
-            })
-          : undefined
+        return deck ? observeReadingFullscreen(deck) : undefined
       },
       setFullscreenClass: (on) =>
         document.documentElement.classList.toggle('reading-fullscreen', on),
@@ -66,17 +71,17 @@ export function ViewerReading(props: {
           else (target === 'back' ? backButton : trigger).focus()
         }),
     })
-    history = createReadingHistory(
-      createReadingHistoryPort(window),
-      screen,
-      (action) => {
-        const next = nextReadingScreen(screen(), action)
-        setScreen(next)
-        effects.apply(next)
-      },
-    )
+    history = createReadingHistory(port, screen, (action) => {
+      const next = nextReadingScreen(screen(), action)
+      setScreen(next)
+      effects.apply(next)
+      if (next.kind === 'fullscreen' && next.controls === 'shown')
+        controlsTimer.arm()
+      else controlsTimer.cancel()
+    })
   })
   onCleanup(() => {
+    controlsTimer?.cancel()
     effects?.dispose()
     history?.dispose()
   })
@@ -172,9 +177,10 @@ export function ViewerReading(props: {
       </div>
       <div
         className="fullscreen-screen"
+        data-controls={controlsShown() ? 'shown' : 'hidden'}
         hidden={screen().kind !== 'fullscreen'}
       >
-        <header className="fullscreen-header" hidden={!controlsShown()}>
+        <header className="fullscreen-header">
           <button
             type="button"
             className="reading-back"
@@ -221,6 +227,34 @@ export function ViewerReading(props: {
             </svg>
           </button>
         </header>
+        <button
+          type="button"
+          className="fullscreen-controls-toggle"
+          aria-label={props.showControlsLabel}
+          ref={(element: HTMLButtonElement) => {
+            toggleButton = element
+          }}
+          onClick={() => {
+            setScreen(nextReadingScreen(screen(), { kind: 'show-controls' }))
+            controlsTimer.arm()
+            queueMicrotask(() => fullscreenBack?.focus())
+          }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path d="M3 9.5h18" />
+          </svg>
+        </button>
       </div>
     </div>
   )

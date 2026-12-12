@@ -332,7 +332,7 @@ async function observeTaps(page: Page) {
   return () => deck.getAttribute('data-taps')
 }
 
-test('F49-AC23, F49-AC24, F49-AC31: Given fullscreen slides, When the reader taps the right third and then a link, Then only the first tap reaches the viewer and the link opens', async () => {
+test('F49-AC31: Given fullscreen slides, When the reader taps the right third and then a link, Then only the first tap reaches the viewer and the link opens', async () => {
   await onPhone('viewer', 'keys-link', async ({ page, cdp, frame, page_ }) => {
     const taps = await observeTaps(page)
     await setReading(page, 'fullscreen')
@@ -349,7 +349,7 @@ test('F49-AC23, F49-AC24, F49-AC31: Given fullscreen slides, When the reader tap
   })
 }, 60000)
 
-test('F49-AC23: Given a frame in vertical mode, When the reader taps its right third, Then neither a tap notice nor a page turn occurs', async () => {
+test('provisional H: Given a frame in vertical mode, When the reader taps its right third, Then neither a tap notice nor a page turn occurs', async () => {
   await onPhone('viewer', 'keys', async ({ page, cdp, frame, page_ }) => {
     const taps = await observeTaps(page)
     await setReading(page, 'vertical')

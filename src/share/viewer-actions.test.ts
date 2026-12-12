@@ -262,9 +262,14 @@ test.each([
 )
 
 test.each(['ja', 'en'] as const)(
-  'F49-AC25: Given the %s mobile viewer, When actions render, Then fullscreen has no turn buttons',
+  'F49-AC25 F49-AC45: Given the %s mobile viewer, When actions render, Then fullscreen has a localized header toggle and no turn buttons',
   (lang) => {
     const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    const toggle = tagWith(html, 'class="fullscreen-controls-toggle"')
+    expect(toggle).toMatch(/^<button\b/)
+    expect(valueOf(toggle, 'aria-label')).toBe(
+      lang === 'ja' ? 'ヘッダーを出す' : 'Show header',
+    )
     expect(html).toContain('class="fullscreen-header"')
     expect(html).not.toMatch(/class="[^"]*\bfullscreen-turn\b/)
   },
