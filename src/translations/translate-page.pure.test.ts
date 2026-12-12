@@ -219,3 +219,11 @@ test.each([['Sorry, I cannot help'], [JSON.stringify({ texts: 'x' })]])(
     expect(ports.save).not.toHaveBeenCalled()
   },
 )
+
+test('Given a limit ledger that cannot be reached, When translated, Then the failure reaches the caller and neither the model nor the store is asked to write', async () => {
+  const ports = fakePorts()
+  ports.reserve.mockRejectedValue(new Error('Ledger unavailable'))
+  await expect(translatePage(ports, page)).rejects.toThrow('Ledger unavailable')
+  expect(ports.ask).not.toHaveBeenCalled()
+  expect(ports.save).not.toHaveBeenCalled()
+})

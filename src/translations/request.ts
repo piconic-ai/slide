@@ -25,5 +25,7 @@ export function parseTranslationRequest(
   if (!withinCaps(texts, caps)) return { kind: 'too-large' }
   const sentences = normalizeSentences(texts)
   if (sentences === null) return { kind: 'malformed' }
+  // Normalizing can lengthen text (some characters decompose), so the caps hold for what is sent on.
+  if (!withinCaps(sentences, caps)) return { kind: 'too-large' }
   return { kind: 'ok', target, sentences }
 }

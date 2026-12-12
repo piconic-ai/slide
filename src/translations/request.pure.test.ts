@@ -81,3 +81,19 @@ test('Given a body with a key nobody asked for, When parsed, Then it is ok and t
     sentences: ['text'],
   })
 })
+
+test('F50-AC19: Given too many sentences and a sentence of white space only, When parsed, Then it is too large, not malformed', () => {
+  expect(
+    parseTranslationRequest(
+      { target: 'en', texts: ['a', 'b', 'c', '  '] },
+      caps,
+    ),
+  ).toEqual({ kind: 'too-large' })
+})
+
+test('F50-AC19: Given a sentence that normalizing makes longer than its cap, When parsed, Then it is too large', () => {
+  // U+FB2C (a Hebrew letter with two points) becomes three code points in NFC.
+  expect(
+    parseTranslationRequest({ target: 'en', texts: ['שּׁ'.repeat(4)] }, caps),
+  ).toEqual({ kind: 'too-large' })
+})
