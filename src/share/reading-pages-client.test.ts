@@ -144,10 +144,10 @@ test('F49-AC38: Given no known count When the first frame reports a total below 
   })
 })
 
-test('F49-AC38: Given no total When the first frame reports repeatedly Then open one probe at the maximum page', () => {
+test('F49-AC38: Given no total When reading frames report repeatedly Then open one probe at the maximum page', () => {
   const { first, second, report, probe, host, deck } = setup(null)
   report(second, null)
-  expect(probe).not.toHaveBeenCalled()
+  expect(probe).toHaveBeenCalledTimes(1)
   report(first, null)
   report(first, null)
   expect(probe.mock.calls).toEqual([[host, origin + '/talk/#9999', deck]])
@@ -200,11 +200,15 @@ test('F49-AC16: Given a reading frame, When it reports twice, Then both reports 
   )
 })
 
-test('F49-AC16: Given two reading frames, When their totals differ, Then only the first frame updates the count', () => {
+test('F49-AC16/F49-AC48: Given two reading frames When page two reports a new total Then update the count and reply to the frame', () => {
   const { first, second, report, update } = setup()
   report(first, 5)
-  report(second, 3)
-  expect(update.mock.calls.map(([deck]) => deck.count)).toEqual([2, 5])
+  report(second, 3, origin, 2)
+  expect(update.mock.calls.map(([deck]) => deck.count)).toEqual([2, 5, 3])
+  expect(second.postMessage).toHaveBeenCalledWith(
+    { type: 'slide:reading', mode: 'vertical' },
+    origin,
+  )
 })
 
 test('F49-AC16: Given a different origin or an outside window, When it reports a page, Then it receives no reply', () => {
