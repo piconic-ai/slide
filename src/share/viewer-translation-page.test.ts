@@ -1,0 +1,107 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import server from '../app/routes'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  seedDeck,
+  seedDeployment,
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import { japaneseOutside } from '../site/test-japanese'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const db = platform.env.DB
+const caps = { maxSentences: 5, maxSentenceChars: 80, maxTotalChars: 200 }
+const env = {
+  ...testEnv(platform.env),
+  CONTENT_ORIGIN: 'https://content.example',
+  TRANSLATION_LIMITS: {
+    uncheckedSentencesAccepted: true,
+    monthlyBudgetYen: 100,
+    yenPerMillionChars: 1,
+    authorWindowSeconds: 60,
+    authorPagesPerWindow: 10,
+    ...caps,
+  },
+} as unknown as Env
+let owner = ''
+
+beforeAll(async () => {
+  await applyMigrations(db)
+  owner = await signIn(env)
+  await seedPublic(db, 'talk', 1, 'Talk')
+  await seedDeck(db, 'draft')
+  await seedDeployment(db, 'draft')
+})
+afterAll(() => platform.dispose())
+
+async function view(path: string, environment = env, cookie = '') {
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+    environment,
+  )
+  expect(response.status).toBe(200)
+  return response.text()
+}
+
+function translationPart(page: string) {
+  const part = DomUtils.findOne(
+    (element) => 'data-viewer-translation' in element.attribs,
+    parseDocument(page).children,
+  )
+  if (!part) throw new Error('Missing translation part')
+  return part
+}
+
+test("F50-AC9: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
+  const page = await view('/@owner/talk?lang=en')
+  const part = translationPart(page)
+  expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({
+    endpoint: '/api/public/translations/owner/talk',
+    target: 'en',
+    ...caps,
+  })
+  const text = DomUtils.textContent(part)
+  expect(text).toContain('This page is machine-translated.')
+  expect(text).toContain('Original language')
+  expect(japaneseOutside(page).join(' ')).not.toMatch(/自動翻訳です|元の言語/)
+})
+
+test('F50-AC9: Given the same slides, When a reader opens them in Japanese, Then the texts are 自動翻訳です and 元の言語', async () => {
+  const part = translationPart(await view('/@owner/talk?lang=ja'))
+  expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({ target: 'ja' })
+  const text = DomUtils.textContent(part)
+  expect(text).toContain('自動翻訳です')
+  expect(text).toContain('元の言語')
+})
+
+test('Given no TRANSLATION_LIMITS, When a reader opens public slides, Then the page holds no translation part', async () => {
+  const page = await view('/@owner/talk', {
+    ...env,
+    TRANSLATION_LIMITS: undefined,
+  })
+  expect(page).not.toContain('data-viewer-translation')
+})
+
+test('Given the author opens their own slides that are not public, When the viewer is shown, Then the page holds no translation part', async () => {
+  const page = await view('/@owner/draft', env, owner)
+  expect(page).toContain('data-owner-launch')
+  expect(page).not.toContain('data-viewer-translation')
+})
+
+test('F50-AC21: Given public slides and translation switched on, When their embed page is opened, Then it holds no translation part', async () => {
+  expect(await view('/embed/@owner/talk')).not.toContain(
+    'data-viewer-translation',
+  )
+})
+
+test('Given the translation part, When the page is read, Then the part comes before the frame of the slides', async () => {
+  const page = await view('/@owner/talk')
+  const part = page.indexOf('data-viewer-translation')
+  expect(part).toBeGreaterThanOrEqual(0)
+  expect(part).toBeLessThan(page.indexOf('id="deck"'))
+})
