@@ -30,6 +30,7 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
   }
   const previous = new Element()
   const doc = Object.assign(new EventTarget(), {
+    documentElement: { classList: { contains: () => false } },
     activeElement: previous,
     fullscreenElement: {},
     querySelector: () => null,
@@ -107,4 +108,83 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
     'data-end-card-open',
     false,
   )
+})
+
+test('F48-AC38: Given an open end card, When reading fullscreen starts and ends, Then the card hides and opens again', async () => {
+  vi.useFakeTimers()
+  const classes = new Set<string>()
+  const html = { classList: { contains: (name: string) => classes.has(name) } }
+  let classChanged: (() => void) | undefined
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      constructor(private refresh: () => void) {}
+      observe(target: unknown, options: MutationObserverInit) {
+        if (
+          target === html &&
+          options.attributes &&
+          options.attributeFilter?.includes('class')
+        )
+          classChanged = this.refresh
+      }
+      disconnect() {
+        classChanged = undefined
+      }
+    },
+  )
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), {
+      documentElement: html,
+      querySelector: () => null,
+    }),
+  )
+  vi.stubGlobal('window', globalThis)
+  const url = 'https://example.org/talk'
+  vi.stubGlobal('location', { href: url })
+  const viewer = Object.assign(new EventTarget(), {
+    dataset: { currentSlide: '/talk', slideTotal: '1' },
+    querySelector: () => null,
+    toggleAttribute: vi.fn(),
+  })
+  const root = {
+    closest: () => viewer,
+    querySelector: () => ({}),
+    focus: vi.fn(),
+  }
+  vi.stubGlobal('HTMLElement', class {})
+  let open = false
+  const card = bindEndCard(
+    { url, endpoint: null, handle: 'alice' },
+    () => root as unknown as HTMLElement,
+    {
+      deletes: vi.fn(),
+      open: () => open,
+      setOpen: (value) => {
+        open = value
+      },
+      setColor: vi.fn(),
+      setReady: vi.fn(),
+      setHasNote: vi.fn(),
+      setSaved: vi.fn(),
+      setUrl: vi.fn(),
+      setSlide: vi.fn(),
+      setError: vi.fn(),
+    },
+    vi.fn(),
+    vi.fn(),
+  )
+  card.mount()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(open).toBe(true)
+  classes.add('reading-fullscreen')
+  classChanged?.()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(open).toBe(false)
+  classes.delete('reading-fullscreen')
+  classChanged?.()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(open).toBe(true)
+  card.cleanup()
+  expect(classChanged).toBeUndefined()
 })
