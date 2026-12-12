@@ -5,7 +5,14 @@ import {
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
 import { READING_SOURCE } from './reading'
-import { TEXT_MESSAGE, TEXT_REQUEST, TRANSLATION_SOURCE } from './translation'
+import {
+  ORIGINAL_MESSAGE,
+  TEXT_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATED_MESSAGE,
+  TRANSLATION_MESSAGE,
+  TRANSLATION_SOURCE,
+} from './translation'
 
 /** Where a slide loads the script that tells the viewer its page. */
 export const PAGE_SCRIPT_PATH = '/_preview/pages.js'
@@ -114,7 +121,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       if (parent?.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue
       if (root.contains(parent.closest(SKIPPED))) continue
       if (parent.checkVisibility && !parent.checkVisibility()) continue
-      if (translatable(node.data)) nodes.push(node)
+      // A node already translated is judged by its own text, so a translation without letters cannot drop it.
+      if (translatable(originals.get(node) ?? node.data)) nodes.push(node)
     }
     return nodes
   }
@@ -144,6 +152,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let readingMode = 'off'
   let asked = null
+  const originals = new Map()
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -158,8 +167,25 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       const root = page === null ? null : pageRoot()
       const nodes = root ? textNodesIn(root) : []
       asked = { id, nodes }
-      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map((node) => node.data) }
+      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map((node) => originals.get(node) ?? node.data) }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+    } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
+      if (!asked || translationId(event.data.id) !== asked.id) return
+      const texts = fittingTexts(event.data.texts, asked.nodes.length)
+      if (texts === null) return
+      asked.nodes.forEach((node, i) => {
+        if (!originals.has(node)) originals.set(node, node.data)
+        const next = withEdges(originals.get(node), texts[i])
+        if (node.data !== next) node.data = next
+      })
+      const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: asked.id }
+      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+    } else if (type === ${JSON.stringify(ORIGINAL_MESSAGE)}) {
+      for (const [node, original] of originals) {
+        if (node.data !== original) node.data = original
+      }
+      originals.clear()
+      asked = null
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode
