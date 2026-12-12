@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
 import {

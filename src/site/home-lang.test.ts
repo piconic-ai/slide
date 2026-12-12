@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import server from '../app/routes'
 import { TEST_ORIGIN, testEnv } from '../publication/test-support'

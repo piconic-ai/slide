@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { normalizedUrlOf } from '../links/normalize'
 import { seedDeck } from '../publication/test-support'
 import { parseHttpsUrl } from '../share/https-url'

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { decks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { resetTables, seedPublic, testEnv } from '../publication/test-support'

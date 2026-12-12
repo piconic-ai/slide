@@ -7,7 +7,7 @@ import {
   type Locator,
   type Page,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { pageScript } from '../pages/script'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'

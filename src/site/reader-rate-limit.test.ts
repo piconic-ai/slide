@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy, unstable_readConfig } from 'wrangler'
+import { getPlatformProxy, readWorkerConfig } from '../test-platform'
 import server from '../app/routes'
 import { DECKS_SHOWN } from '../citations/citing'
 import { MAX_SHOT_PAGE } from '../covers/shot'
@@ -64,7 +64,7 @@ const ARTICLE_IMAGES = MAX_SHOT_PAGE + 1 + OTHER_DECKS
 const COVER_FILES = VIEWER_CARDS + 1 + OTHER_DECKS
 
 const budgets = () => {
-  const { ratelimits } = unstable_readConfig({ config: 'wrangler.jsonc' })
+  const { ratelimits } = readWorkerConfig('wrangler.jsonc')
   return (name: string) =>
     ratelimits?.find((binding: { name: string }) => binding.name === name)
       ?.simple

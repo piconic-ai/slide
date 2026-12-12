@@ -1,7 +1,7 @@
 import { eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import * as discovery from '../communities/external-oembed-client'
 import { accounts, decks, deployments } from '../db/schema'

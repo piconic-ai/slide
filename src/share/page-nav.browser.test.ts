@@ -10,7 +10,7 @@ import {
   type Page,
 } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,

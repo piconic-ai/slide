@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 afterAll(() => platform.dispose())

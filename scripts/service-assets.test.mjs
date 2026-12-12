@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
-import { unstable_readConfig } from 'wrangler'
+import { readWorkerConfig } from '../src/test-worker-config'
 import { globSync } from 'node:fs'
 import { fixedServiceFiles } from './service-assets.mjs'
 
 test('F17-AC19: Given service assets, when their route is installed, only the public service host can reach the asset Worker', () => {
-  const config = unstable_readConfig({ config: 'wrangler.assets.jsonc' })
+  const config = readWorkerConfig('wrangler.assets.jsonc')
   expect(config.routes).toEqual([
     {
       pattern: 'slide.community/components/assets/*',
