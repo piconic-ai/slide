@@ -6,6 +6,8 @@ import {
   BROWSER_BUSY_HEADERS,
   CLOSE_DEADLINE_MS,
   FAILED_SHOT_HEADERS,
+  FLAT_SHOT_RETRY_MS,
+  isFlatShot,
   NO_STORE_HEADERS,
   OVER_BUDGET_HEADERS,
   pageShotBudgetKey,
@@ -58,9 +60,16 @@ async function drawShot(
     return (allowed ? request.continue() : request.abort()).catch(() => {})
   })
   await page.goto(options.url, options.gotoOptions)
-  return (await page.screenshot(
-    options.screenshotOptions,
-  )) as Uint8Array<ArrayBuffer>
+  const take = async () =>
+    (await page.screenshot(
+      options.screenshotOptions,
+    )) as Uint8Array<ArrayBuffer>
+  const first = await take()
+  if (!isFlatShot(first.byteLength)) return first
+  // The deck had not painted yet (an entrance animation, late fonts): give
+  // it a moment and take it again, so a blank frame is not kept for good.
+  await new Promise((resolve) => setTimeout(resolve, FLAT_SHOT_RETRY_MS))
+  return take()
 }
 
 /**
@@ -149,7 +158,10 @@ export async function takeCoverShot(
   } catch {
     return browserBusy()
   }
-  if (!shot || shot.byteLength === 0) return failed()
+  // A flat frame after the second try is not the slide; it is not kept, so
+  // the cover shows the deck's name and is tried again in a minute.
+  if (!shot || shot.byteLength === 0 || isFlatShot(shot.byteLength))
+    return failed()
   // A deck stopped or replaced while the browser was open answered it with
   // an error page; that picture must not be kept as the deployment's image.
   if (!(await isPublicDeployment(env.DB, deploymentId))) {

@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Bumped whenever the image taken of the same deployment would change, so
  * old cache entries are never read again.
  */
-export const COVER_SHOT_REVISION = 'v1'
+export const COVER_SHOT_REVISION = 'v2'
 
 /**
  * The same for the image of one page. Pages have a revision of their own,
@@ -140,12 +140,29 @@ export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const
 
 /**
  * How long the browser may work on one image, from opening the page to the
- * picture: the 15 seconds the page may take to settle, and a few more to
- * draw it. A deck that never answers the browser (a dialog, a loop that
- * never yields) is then given up on and its browser closed, instead of held
- * until puppeteer's own limit of minutes.
+ * picture: the 15 seconds the page may take to settle, a few more to
+ * draw it, and the wait before a flat frame is taken once more. A deck that
+ * never answers the browser (a dialog, a loop that never yields) is then
+ * given up on and its browser closed, instead of held until puppeteer's own
+ * limit of minutes.
  */
-export const SHOT_DEADLINE_MS = 20000
+export const SHOT_DEADLINE_MS = 25000
+
+/**
+ * A frame of one flat colour, as when the picture is taken before the deck
+ * has painted. A 1280x720 JPEG at the shot's quality is 6158 or 6159 bytes
+ * whatever the colour (measured in Chromium for black, white and off-white),
+ * and one dot of text makes it 6201. A slide with a few words is above that:
+ * "Fin" at 48px is 7020 bytes and "Q&A" at 32px is 7585. So the limit sits
+ * just above the flat size, and a sparse slide is never taken for a blank one.
+ */
+export const FLAT_SHOT_BYTES = 6180
+
+/** The wait before a flat frame is taken again. */
+export const FLAT_SHOT_RETRY_MS = 2000
+
+/** Whether a picture of this size shows no more than one flat colour. */
+export const isFlatShot = (byteLength: number) => byteLength < FLAT_SHOT_BYTES
 
 /** How long closing the browser may take before it is left to expire. */
 export const CLOSE_DEADLINE_MS = 5000

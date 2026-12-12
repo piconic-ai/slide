@@ -1,3 +1,4 @@
+import { FLAT_SHOT_BYTES } from '../covers/shot'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, Locator } from 'playwright'
@@ -39,7 +40,9 @@ const env = {
     shoot: async () =>
       shotFails
         ? new Response('{}', { status: 500 })
-        : new Response(IMAGE, { headers: { 'Content-Type': 'image/jpeg' } }),
+        : new Response(Buffer.concat([IMAGE, Buffer.alloc(FLAT_SHOT_BYTES)]), {
+            headers: { 'Content-Type': 'image/jpeg' },
+          }),
   },
 } as unknown as Env
 

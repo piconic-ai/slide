@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
+import { FLAT_SHOT_BYTES } from './shot'
 import server from '../app/routes'
 import { decks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -36,7 +37,9 @@ function browserOf(answer: () => Response | Promise<Response>) {
   return { env, asked }
 }
 const image = () =>
-  new Response('jpeg bytes', { headers: { 'Content-Type': 'image/jpeg' } })
+  new Response('jpeg bytes'.padEnd(FLAT_SHOT_BYTES, ' '), {
+    headers: { 'Content-Type': 'image/jpeg' },
+  })
 const cover = (env: Env, id: string, init?: RequestInit) =>
   server.fetch(new Request(`${TEST_ORIGIN}/covers/${id}.jpg`, init), env)
 
@@ -52,9 +55,9 @@ test('Given a public deck, When its cover is asked for, Then the browser is show
   expect(response.status).toBe(200)
   expect(response.headers.get('Content-Type')).toBe('image/jpeg')
   expect(response.headers.get('Cache-Control')).toBe('no-cache')
-  expect(response.headers.get('ETag')).toBe(`W/"cover-v1-${id}"`)
+  expect(response.headers.get('ETag')).toBe(`W/"cover-v2-${id}"`)
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
-  expect(await response.text()).toBe('jpeg bytes')
+  expect(await response.text()).toBe('jpeg bytes'.padEnd(FLAT_SHOT_BYTES, ' '))
   expect(asked.map((options) => options.url)).toEqual([
     `https://d-${id}.content.example/`,
   ])
@@ -77,7 +80,7 @@ test('F05-AC22: Given a public deck whose cover a reader holds, When it is reval
   const { env } = browserOf(image)
 
   const revalidated = await cover(env, id, {
-    headers: { 'If-None-Match': `W/"cover-v1-${id}"` },
+    headers: { 'If-None-Match': `W/"cover-v2-${id}"` },
   })
   const head = await cover(env, id, { method: 'HEAD' })
 

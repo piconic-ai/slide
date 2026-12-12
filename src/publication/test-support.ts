@@ -8,6 +8,7 @@ import {
   authVerification,
 } from '../db/auth-schema'
 import type { EmailAddress } from '../mail/address'
+import { FLAT_SHOT_BYTES } from '../covers/shot'
 import { readOutbox } from '../mail/outbox-store'
 import {
   accounts,
@@ -75,7 +76,12 @@ const STUB_COVER = Buffer.from(
 )
 /** Stands in for a cover a browser would take; no test starts a browser. */
 const stubCover = () =>
-  new Response(STUB_COVER, { headers: { 'Content-Type': 'image/jpeg' } })
+  new Response(
+    // Trailing bytes keep it from being taken for a flat frame; a browser
+    // draws the PNG and ignores them.
+    Buffer.concat([STUB_COVER, Buffer.alloc(FLAT_SHOT_BYTES)]),
+    { headers: { 'Content-Type': 'image/jpeg' } },
+  )
 
 export const emailOf = (login: string) => `${login}@mail.example`
 

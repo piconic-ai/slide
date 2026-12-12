@@ -16,6 +16,7 @@ import {
 import { takeCoverShot } from './serve-routes'
 import {
   coverShotPath,
+  FLAT_SHOT_BYTES,
   MAX_SHOT_PAGE,
   PAGE_SHOTS_PER_MINUTE,
   pageShotPath,
@@ -55,9 +56,11 @@ function browserOf(answer: Answer) {
   return { env, asked }
 }
 const image: Answer = (url) =>
-  new Response(`jpeg of ${new URL(url).hash || 'the cover'}`, {
+  new Response(picture(`jpeg of ${new URL(url).hash || 'the cover'}`), {
     headers: { 'Content-Type': 'image/jpeg' },
   })
+// Padded so that it is not taken for a flat frame, which is taken again.
+const picture = (label: string) => label.padEnd(FLAT_SHOT_BYTES, ' ')
 const broken = () => new Response('{}', { status: 500 })
 /** A browser that takes the first slide but no numbered page. */
 const coverOnly: Answer = (url) => (new URL(url).hash ? broken() : image(url))
@@ -97,7 +100,7 @@ test('F05-AC5: Given a public deck, When the image of its page 6 is asked for, T
   expect(response.headers.get('Cache-Control')).toBe('no-cache')
   expect(response.headers.get('ETag')).toBe(`W/"page-p2-${id}-6"`)
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
-  expect(await response.text()).toBe('jpeg of #6')
+  expect(await response.text()).toBe(picture('jpeg of #6'))
   expect(asked).toEqual([`https://d-${id}.content.example/#6`])
 })
 
@@ -166,7 +169,7 @@ test('F05-AC10: Given a browser that cannot take a page, When its image is asked
 
   expect(response.status).toBe(200)
   expect(response.headers.get('Content-Type')).toBe('image/jpeg')
-  expect(await response.text()).toBe('jpeg of the cover')
+  expect(await response.text()).toBe(picture('jpeg of the cover'))
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(response.headers.get('ETag')).toBeNull()
   expect(asked).toEqual([
@@ -428,7 +431,7 @@ test('Given a deck whose pages used up its budget of new images, When a page of 
 
   const response = await pageImage(env, other, 6)
 
-  expect(await response.text()).toBe('jpeg of #6')
+  expect(await response.text()).toBe(picture('jpeg of #6'))
   expect(asked).toContain(`https://d-${other}.content.example/#6`)
 })
 
@@ -444,7 +447,7 @@ test('Given a deck whose pages used up its budget of new images, When its cover 
   )
 
   expect(response.status).toBe(200)
-  expect(await response.text()).toBe('jpeg of the cover')
+  expect(await response.text()).toBe(picture('jpeg of the cover'))
 })
 
 test('F05-AC19, F05-AC20: Given the internal cache and a deck whose pages used up its budget, When a page already taken is asked for again, Then it comes from the cache and a page refused for the budget is not kept as failed', async () => {
@@ -457,7 +460,7 @@ test('F05-AC19, F05-AC20: Given the internal cache and a deck whose pages used u
 
   const again = await pageImage(env, id, 1, undefined, context)
 
-  expect(await again.text()).toBe('jpeg of #1')
+  expect(await again.text()).toBe(picture('jpeg of #1'))
   expect(asked).toHaveLength(before)
   expect(stored()).not.toContain(`/p2/${id}/${PAGE_SHOTS_PER_MINUTE + 1}`)
 })
