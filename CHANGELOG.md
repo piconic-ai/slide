@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.4.31](https://github.com/piconic-ai/slide/compare/v0.4.30...v0.4.31) - 2026-12-12
+
+- Workers AI の binding を足し、テストが Cloudflare に接続しないようにする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1247
+- Read GitHub repository addresses for community links (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1246
+- 表紙の画像を待つあいだ、黒い面と題名ではなく、薄い明滅の表示を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1245
+- 自動翻訳のモデルと文字の置き換え方式を試して決めた記録(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1251
+- Keep GitHub repositories of related links and communities (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1248
+- 全画面の「ヘッダーを出す」ボタンを、右上の ⋯ にする(F49-AC23・AC24・AC45・AC46) by @kfly8 in https://github.com/piconic-ai/slide/pull/1254
+- 訳の鍵と、呼ぶ前のふるいの部品を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1253
+- 翻訳の指示、答えの解析、Workers AI を呼ぶ口を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1256
+- Take GitHub repositories as community links (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1249
+- Gather slides by a community's GitHub repository (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1252
+- Show a GitHub repository's community on link pages and the viewer (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1255
+- F30-AC89, F30-AC90, F30-AC93 を外部のスライドの回に広げる(#1232 の 6 本目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1257
+- GitHub のリポジトリを欄の説明とヘルプに載せ、設計の文書を直す(#1232 の 7 本目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1258
+- 訳したページを保存する表と、保存・読み出しを足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1259
+- 1 ページを訳す手順を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1261
+
 ## [v0.4.30](https://github.com/piconic-ai/slide/compare/v0.4.29...v0.4.30) - 2026-12-12
 
 - docs: F50 スライドを、読者の言語で読む(仕様) by @kfly8 in https://github.com/piconic-ai/slide/pull/1234
