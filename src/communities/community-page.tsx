@@ -98,9 +98,14 @@ const outside = (href: string, label: string) => (
 /** Where the community is elsewhere: its links, then its other links. */
 function places(community: Community, lang: Lang) {
   const links = community.links.map((link) =>
-    link.host === null
+    link.kind === 'luma'
       ? outside(link.url, text[lang].luma)
-      : outside(link.url, link.host),
+      : outside(
+          link.url,
+          link.kind === 'github'
+            ? link.url.slice('https://'.length)
+            : link.host,
+        ),
   )
   const sites = community.sites.map((site) => outside(site, websiteLabel(site)))
   return (
