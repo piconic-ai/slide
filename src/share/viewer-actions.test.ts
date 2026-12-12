@@ -247,7 +247,14 @@ test.each([
         'aria-label',
       ),
     ).toBe(label)
-    expect(valueOf(tagWith(html, 'class="reading-back"'), 'aria-label')).toBe(
+    const header =
+      html.match(
+        /<header[^>]*class="reading-header"[^>]*>[\s\S]*?<\/header>/,
+      )?.[0] ?? ''
+    expect(
+      valueOf(tagWith(header, 'class="reading-switch"'), 'aria-label'),
+    ).toBe(lang === 'ja' ? '全画面' : 'Full screen')
+    expect(valueOf(tagWith(header, 'class="reading-back"'), 'aria-label')).toBe(
       back,
     )
     expect(html).toContain(pageTitle)

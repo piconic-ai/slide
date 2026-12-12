@@ -581,6 +581,45 @@ export const viewerStyle = html`<style>
   .viewer-vertical-trigger::before {
     mask: url('/vertical-reading.svg') center / contain no-repeat;
   }
+  html.reading-fullscreen .stage > iframe#deck {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+    z-index: 1003;
+  }
+  html.reading-fullscreen .viewer-page-label {
+    visibility: hidden;
+  }
+  .fullscreen-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1004;
+    pointer-events: none;
+  }
+  .fullscreen-header {
+    position: absolute;
+    inset: 0 0 auto;
+    box-sizing: content-box;
+    height: 56px;
+    padding: env(safe-area-inset-top) calc(4px + env(safe-area-inset-right)) 0
+      calc(4px + env(safe-area-inset-left));
+    pointer-events: auto;
+    background: color-mix(in srgb, var(--primary) 88%, transparent);
+    color: var(--primary-foreground);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .reading-switch svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+  html.reading-fullscreen,
   html.reading-open {
     overflow: hidden;
   }
@@ -612,6 +651,8 @@ export const viewerStyle = html`<style>
     pointer-events: none;
   }
   .reading-page-number[hidden],
+  .fullscreen-screen[hidden],
+  .fullscreen-header[hidden],
   .reading-screen[hidden] {
     display: none;
   }
@@ -624,7 +665,9 @@ export const viewerStyle = html`<style>
     padding: 0 4px;
     border-bottom: 1px solid var(--border);
   }
+  .reading-switch,
   .reading-back {
+    flex: none;
     width: 44px;
     height: 44px;
     display: grid;

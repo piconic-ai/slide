@@ -321,6 +321,75 @@ test('F29-AC31: Given a slide with an event link on a 375px screen, When its pag
   )
 }, 20000)
 
+test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone viewer, When switching reading modes, rotating and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    const portrait = { width: 390, height: 844 }
+    await page.setViewportSize(portrait)
+    await pageReady(page)
+    await stylesApplied(page)
+    const deck = page.locator('iframe#deck')
+    const trigger = page.locator('.viewer-vertical-trigger')
+    const vertical = page.locator('.reading-screen')
+    const full = page.locator('.fullscreen-screen')
+    const enter = vertical.getByRole('button', { name: '全画面' })
+    const leave = full.getByRole('button', { name: '縦読み' })
+    const back = full.getByRole('button', { name: 'ビューアーに戻る' })
+    const original = await deck.boundingBox()
+    const url = page.url()
+    const length = () => page.evaluate(() => history.length)
+    const fullscreenClass = () =>
+      page
+        .locator('html')
+        .evaluate((el) => el.classList.contains('reading-fullscreen'))
+    const targetSize = async (button: typeof enter) => {
+      const box = await button.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+    await trigger.click()
+    await enter.waitFor()
+    const entries = await length()
+    await targetSize(enter)
+    await enter.click()
+    await full.waitFor()
+    expect(await vertical.isHidden()).toBe(true)
+    expect(await fullscreenClass()).toBe(true)
+    expect(await length()).toBe(entries)
+    await targetSize(leave)
+    await targetSize(back)
+    expect(await page.locator('.reading-page-number').isHidden()).toBe(true)
+    expect(await page.locator('.viewer-page-label').isHidden()).toBe(true)
+    for (const size of [portrait, { width: 844, height: 390 }, portrait]) {
+      await page.setViewportSize(size)
+      await expect
+        .poll(() => deck.boundingBox())
+        .toEqual({ x: 0, y: 0, ...size })
+      await expect
+        .poll(() => full.locator('header').boundingBox())
+        .toMatchObject({ x: 0, y: 0, width: size.width })
+    }
+    await leave.click()
+    await vertical.waitFor()
+    expect(await full.isHidden()).toBe(true)
+    expect(await length()).toBe(entries)
+    for (const exit of ['button', 'device']) {
+      await enter.click()
+      await full.waitFor()
+      if (exit === 'button') await back.click()
+      else await page.goBack()
+      await full.waitFor({ state: 'hidden' })
+      expect(await vertical.isHidden()).toBe(true)
+      expect(await fullscreenClass()).toBe(false)
+      expect(page.url()).toBe(url)
+      await expect.poll(() => deck.boundingBox()).toEqual(original)
+      if (exit === 'button') await trigger.click()
+    }
+  } finally {
+    await page.close()
+  }
+}, 20000)
+
 test.each([1280, 375])(
   'F49-AC8 F49-AC9 F49-AC13: Given a %ipx viewer, When actions appear, Then the visible reading or full screen button has no text and measures at least 44px on each side',
   async (width) => {

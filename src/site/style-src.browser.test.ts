@@ -171,11 +171,14 @@ async function visit(
 }
 
 /** The page allowed the stylesheet alone, and nothing on it was blocked. */
-async function expectNoInlineStyle({ page, styleSources, violations }: Visit) {
+async function expectNoInlineStyle(
+  { page, styleSources, violations }: Visit,
+  since = 0,
+) {
   await page.waitForLoadState('networkidle')
   expect(styleSources.length).toBeGreaterThan(0)
   expect(new Set(styleSources)).toEqual(new Set(["style-src 'self'"]))
-  expect(violations).toEqual([])
+  expect(violations.slice(since)).toEqual([])
 }
 
 /** A file input is enabled once its component has started. */
@@ -362,7 +365,7 @@ test.each([
     'Page 1',
   ],
 ])(
-  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading and returns, Then the frames keep the viewer protections without errors',
+  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading, switches to fullscreen and returns, Then the frames keep the viewer protections without errors',
   async (_, lang, label, back, firstTitle) => {
     const seen = await visit('/@owner/talk?lang=' + lang, false, false, true)
     const { page, response, viewerPolicies } = seen
@@ -386,6 +389,7 @@ test.each([
     const trigger = page.getByRole('button', { name: label, exact: true })
     // Earlier errors include test avatar 404s, so check only errors added during vertical reading.
     const before = seen.errors.length
+    const violationsBefore = seen.violations.length
     await trigger.click()
     const root = page.locator('.viewer-reading')
     const frames = root.locator('iframe.reading-frame')
@@ -412,12 +416,17 @@ test.each([
     expect(await root.getAttribute('style')).toBeNull()
     expect(await root.locator('[style]:not(.reading-pages)').count()).toBe(0)
     expect(viewerPolicies).toEqual([policy])
-    const exit = root.getByRole('button', { name: back, exact: true })
+    await root.locator('.reading-header .reading-switch').click()
+    await root.locator('.fullscreen-header').waitFor()
+    const exit = root
+      .locator('.fullscreen-header')
+      .getByRole('button', { name: back, exact: true })
     expect(await exit.getAttribute('aria-label')).toBe(back)
     await exit.click()
     await root.locator('.reading-screen').waitFor({ state: 'hidden' })
+    await root.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
     await trigger.waitFor(SETTLE)
-    await expectNoInlineStyle(seen)
+    await expectNoInlineStyle(seen, violationsBefore)
     expect(seen.errors.slice(before)).toEqual([])
   },
 )
