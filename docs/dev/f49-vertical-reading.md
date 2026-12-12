@@ -147,6 +147,12 @@ viewer の側で全画面にし、ページ側の script が「リンク・ボ�
 
 実機の端末の「戻る」(Android のジェスチャー、iOS の画面端のスワイプ)、bfcache、viewer 自身の `replaceState`(`src/share/viewer-page-location-client.ts`。ページ追従で、縦読みの間も呼ばれる)との組み合わせ。URL を持たない決め方(仮置き E)は、依頼者の確認が要る。
 
+## 実装で分かったこと
+
+- 縦読みの枠の上から始まるスワイプは、reveal.js が自分で処理して、親の縦読みの領域がスクロールしなかった(レビューで分かり、実際の reveal.js の出力で再現した)。枠に `pointer-events: none` を付けて、タッチを親へ渡した。縦読みでは、スライドの中のリンクやボタンが押せなくなる(仮置き D に書いた)。
+- 全画面のヘッダーの右のアイコンを、CSS の `mask: url(...)` で描くと、ブラウザーテストで `networkidle` に届かなくなった(`/fullscreen.svg` を足した規則を消すと通る。理由は調べていない)。ヘッダーのアイコンは、インラインの svg で描く。
+- 全画面の枠は、`slide:page` を送るたびに `slide:reading`(`mode: 'fullscreen'`)を返してもらう。枠の script は、いつ `slide:page` を送るか分からないため、viewer は、購読を始めたときと、`slide:page` を受けるたびに送る。
+
 ## 実装の単位への影響
 
 - 縦に並べる画面の実装は、論点 1 の B に決まった。公開中の版で作れる(issue の「縦読みの画面」「ページ番号」)。
