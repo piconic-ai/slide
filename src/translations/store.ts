@@ -62,6 +62,12 @@ export async function savePageTranslation(
   }>,
 ): Promise<void> {
   const { key, translation, now } = input
+  // A row this module could not read back would block the key for good.
+  if (
+    translation.kind === 'translated' &&
+    !sentences.safeParse(translation.texts).success
+  )
+    throw new Error('A translation must hold at least one non-empty text')
   await drizzle(db)
     .insert(pageTranslations)
     .values({

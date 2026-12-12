@@ -56,6 +56,29 @@ test('Given a saved translation, When found by a key of the other target languag
   expect(await findPageTranslation(db, changed)).toBeNull()
 })
 
+test('Given a saved translation, When found by a key that differs only in the target language, Then nothing is found', async () => {
+  await savePageTranslation(db, input)
+  expect(await findPageTranslation(db, { ...key, targetLang: 'ja' })).toBeNull()
+})
+
+test('Given a saved translation, When found by a key that differs only in the source language, Then nothing is found', async () => {
+  await savePageTranslation(db, input)
+  expect(await findPageTranslation(db, { ...key, sourceLang: 'en' })).toBeNull()
+})
+
+test.each([[[]], [['']]])(
+  'Given a translation that holds no usable text, When saved, Then it is refused and nothing is stored (%j)',
+  async (texts) => {
+    await expect(
+      savePageTranslation(db, {
+        ...input,
+        translation: { kind: 'translated', texts },
+      }),
+    ).rejects.toThrow('at least one non-empty text')
+    expect(await findPageTranslation(db, key)).toBeNull()
+  },
+)
+
 test('Given a saved translation, When the same key is saved again with other texts, Then the first texts stay', async () => {
   await savePageTranslation(db, input)
   await savePageTranslation(db, {
