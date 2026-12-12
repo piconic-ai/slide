@@ -9,15 +9,20 @@ import {
   LUMA_FEED_PATH,
   lumaFeedUrl,
 } from '../feeds/luma-url'
+import { GITHUB_REPO_HOSTS } from '../links/github-repo'
+import { checkGithubRepo, type GithubRepoRefusal } from './github-repo-rules'
 
-/** The kinds of link a community may hold; `web` is the top of its own site. */
+/**
+ * The kinds community_links keeps (migration 0056).
+ * A GitHub repository is kept in community_repo_links (migration 0089).
+ */
 export const COMMUNITY_LINK_KINDS = [
   'connpass',
   'doorkeeper',
   'luma',
   'web',
 ] as const
-export type CommunityLinkKind = (typeof COMMUNITY_LINK_KINDS)[number]
+export type CommunityLinkKind = CommunityLink['kind']
 
 /** How many links one community may hold (D-31). */
 export const MAX_COMMUNITY_LINKS = 10
@@ -34,6 +39,7 @@ export type CommunityLink =
       host: string
     }>
   | Readonly<{ kind: 'luma'; url: string; host: null }>
+  | Readonly<{ kind: 'github'; url: string; host: null }>
 
 /** Why a typed link is refused. */
 export type LinkRefusal =
@@ -45,6 +51,7 @@ export type LinkRefusal =
   | 'public_host'
   /** A Luma address that is not a calendar's iCal feed (D-05). */
   | 'luma_calendar'
+  | GithubRepoRefusal
 
 export type LinkCheck =
   | Readonly<{ ok: true; link: CommunityLink }>
@@ -53,7 +60,8 @@ export type LinkCheck =
 /**
  * Sites anyone uses, whose host names nobody's group (D-32): a link to one
  * would gather every event on it. `www.` in front of one is the same site.
- * The design document lists the same.
+ * github.com and www.github.com are checked as repositories. Other GitHub
+ * subdomains are refused before isPublicHost.
  */
 export const PUBLIC_HOSTS: ReadonlySet<string> = new Set([
   'connpass.com',
@@ -64,7 +72,6 @@ export const PUBLIC_HOSTS: ReadonlySet<string> = new Set([
   'api.lu.ma',
   'peatix.com',
   'techplay.jp',
-  'github.com',
   'gitlab.com',
   'x.com',
   'twitter.com',
@@ -177,7 +184,7 @@ const isHostName = (host: string) =>
 
 /**
  * Whether a host is a site anyone uses or under one: any subdomain of a
- * listed host counts (`sites.google.com`, `gist.github.com`), so no community
+ * listed host counts (`sites.google.com`, `m.facebook.com`), so no community
  * gathers the events of everyone on it.
  */
 export const isPublicHost = (host: string) =>
@@ -219,6 +226,12 @@ function lumaLink(url: URL): LinkCheck {
   }
 }
 
+function githubLink(url: URL): LinkCheck {
+  const check = checkGithubRepo(url)
+  if (!check.ok) return refused(check.reason)
+  return { ok: true, link: { kind: 'github', url: check.url, host: null } }
+}
+
 /** The top of a group's or a site's page, its query and fragment dropped. */
 function topLink(url: URL, host: string): LinkCheck {
   if (url.pathname !== '/') return refused('not_top')
@@ -236,9 +249,9 @@ function topLink(url: URL, host: string): LinkCheck {
 }
 
 /**
- * Reads one typed link (D-32): a connpass group (`https://<group>.connpass.com/`),
+ * Reads one typed link (D-32, F30-AC82): a connpass group (`https://<group>.connpass.com/`),
  * a Doorkeeper group (`https://<group>.doorkeeper.jp/`), a Luma calendar's iCal
- * feed (D-05), or the top of a site of one's own (`https://<host>/`). It is
+ * feed (D-05), a GitHub repository, or the top of a site of one's own (`https://<host>/`). It is
  * kept in https, its host in lower case, and without a query or a fragment
  * (a Luma feed keeps its calendar alone). An address with a user, a password
  * or a port is not a link anyone shares, and is refused as invalid.
@@ -254,6 +267,10 @@ export function checkCommunityLink(input: string): LinkCheck {
   if (host === 'api.luma.com' || host === 'api.lu.ma') return lumaLink(url)
   if (host === 'luma.com' || host === 'lu.ma' || host === 'www.luma.com')
     return refused('luma_calendar')
+  if (GITHUB_REPO_HOSTS.has(host)) return githubLink(url)
+  // Every other host under github.com is GitHub's own (gist, api, …):
+  // a site anyone uses (F30-AC84).
+  if (host.endsWith('.github.com')) return refused('public_host')
   return topLink(url, host)
 }
 

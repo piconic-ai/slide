@@ -23,7 +23,10 @@ const community: EventCommunityView = {
 }
 const events = new Map([[42, community]])
 const hostCommunity = { ...community, id: 2 }
-const hosts = new Map([['group.connpass.com', hostCommunity]])
+const hosts = {
+  byHost: new Map([['group.connpass.com', hostCommunity]]),
+  byRepo: new Map<string, typeof community>(),
+}
 
 it('F45-AC45: event links use the event community even when their host matches', () => {
   expect(communityOfLink(event, events, hosts)).toBe(community)
@@ -43,7 +46,12 @@ it('F45-AC45: other links with event URLs use their case-normalized host and pre
 
 it('F45-AC45: empty maps give neither kind a community', () => {
   for (const link of [event, other])
-    expect(communityOfLink(link, new Map(), new Map())).toBeNull()
+    expect(
+      communityOfLink(link, new Map(), {
+        byHost: new Map(),
+        byRepo: new Map(),
+      }),
+    ).toBeNull()
 })
 
 it('F45-AC45: only links with both a page and a match receive a community', () => {

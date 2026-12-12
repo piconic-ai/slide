@@ -11,7 +11,10 @@ export default defineArticle({
   ja: {
     title: '紐づけ用リンクを決める',
     lead: () => (
-      <>紐づけ用リンクは、イベントを募集しているグループのページの URL です。</>
+      <>
+        紐づけ用リンクは、イベントを募集しているグループのページか、GitHub
+        のリポジトリの URL です。
+      </>
     ),
     body: (n) => (
       <>
@@ -29,6 +32,11 @@ export default defineArticle({
             ではありません。
           </li>
           <li>
+            GitHub のリポジトリ:{' '}
+            <code>https://github.com/オーナー名/リポジトリ名</code>
+            (リポジトリのトップだけ)
+          </li>
+          <li>
             自前のサイト: <code>https://ホスト名/</code>(トップだけ)
           </li>
         </ul>
@@ -37,6 +45,12 @@ export default defineArticle({
             関連リンクの URL
             のホスト名が、紐づけ用リンクのホスト名と同じなら、種類を問わず、そのリンクとスライドがコミュニティに入ります。コミュニティを作る前からあるリンクも入ります。
             <code>www.</code> の有無は、別のホスト名です。
+          </li>
+          <li>
+            GitHub のリポジトリは、ホスト名ではなく、リポジトリの URL
+            で照らします。関連リンクがそのリポジトリのトップの URL
+            なら、種類を問わず入ります(大文字と小文字、末尾の /、? の後ろ、www.
+            の有無は問いません)。リポジトリの下のページ(issue、プルリクエスト、ファイルなど)や、同じ持ち主の別のリポジトリのリンクは入りません。
           </li>
           <li>
             Luma は、{SERVICE_NAME}{' '}
@@ -52,7 +66,8 @@ export default defineArticle({
           <li>
             <code>connpass.com</code>、<code>doorkeeper.jp</code>、
             <code>x.com</code>{' '}
-            など、だれでも使うサイトのリンクは入れられません。グループのページか、自前のサイトのトップを入れます。
+            など、だれでも使うサイトのリンクは入れられません。グループのページ、GitHub
+            のリポジトリ、自前のサイトのトップのどれかを入れます。
           </li>
           <li>
             1 つのリンクは、1
@@ -71,7 +86,7 @@ export default defineArticle({
     lead: () => (
       <>
         The links that gather talks are the URLs of the pages of the groups that
-        hold your events.
+        hold your events, or the URLs of GitHub repositories.
       </>
     ),
     body: (n) => (
@@ -89,6 +104,10 @@ export default defineArticle({
             <code>{LUMA_FEED_FORM}</code>), not the calendar’s page.
           </li>
           <li>
+            GitHub repository: <code>https://github.com/owner/repository</code>{' '}
+            (the repository’s top page only)
+          </li>
+          <li>
             Your own site: <code>https://host-name/</code> (the top only)
           </li>
         </ul>
@@ -98,6 +117,13 @@ export default defineArticle({
             link, that related link and its slides join the community, whatever
             its kind, including links from before the community was made. With
             and without <code>www.</code> are different host names.
+          </li>
+          <li>
+            A GitHub repository is matched by its address, not by the host. A
+            related link at the repository’s top page joins, whatever its kind
+            (upper or lower case, a final /, what follows ?, and www. do not
+            matter). Pages under the repository (issues, pull requests, files)
+            and other repositories of the same owner do not join.
           </li>
           <li>
             For Luma, {SERVICE_NAME} reads the calendar’s feed and adds the
@@ -113,7 +139,8 @@ export default defineArticle({
           <li>
             A site everyone uses, such as <code>connpass.com</code>,{' '}
             <code>doorkeeper.jp</code> or <code>x.com</code>, cannot be a link.
-            Enter your group’s page or the top of your own site.
+            Enter your group’s page, a GitHub repository, or the top of your own
+            site.
           </li>
           <li>
             A link belongs to one community only. A link another community uses

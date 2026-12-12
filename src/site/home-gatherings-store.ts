@@ -50,12 +50,13 @@ function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
     WITH local AS MATERIALIZED (
       SELECT coalesce(events.key, l.gather_key) AS key, decks.owner_user_id AS author,
         max(coalesce(decks.first_published_at, d.ready_at), l.created_at) AS linkedAt,
-        e.created_at AS eventAt, c.created_at AS communityAt, l.gather_key AS gatherKey,
+        e.created_at AS eventAt, coalesce(min(c.created_at, cr.created_at), c.created_at, cr.created_at) AS communityAt, l.gather_key AS gatherKey,
         ${and(notMutedBy(viewer), notBlockedBy(viewer)) ?? sql`1`} AS visible
       FROM related_links l ${publicLinkedDeck}
       LEFT JOIN related_link_events e ON e.link_id = l.id
       LEFT JOIN events ON events.id = e.event_id
       LEFT JOIN community_links c ON c.host = l.link_host
+      LEFT JOIN community_repo_links cr ON cr.url = l.repo_url
     ), authors AS (
       SELECT key, min(linkedAt) AS firstAt,
         row_number() OVER (PARTITION BY key ORDER BY min(linkedAt), author) AS position

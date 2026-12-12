@@ -3,6 +3,7 @@ import {
   decks,
   deployments,
   communityLinks,
+  communityRepoLinks,
   communityFeedEvents,
   relatedLinks,
   relatedLinkEvents,
@@ -22,23 +23,49 @@ const afterScheme = sql`substr(${externalTalks.meeting_url}, instr(${externalTal
 const authority = sql`substr(${afterScheme}, 1, instr(${afterScheme}, '/') - 1)`
 const meetingHost = sql<string>`rtrim(substr(${authority}, 1, instr(${authority} || ':', ':') - 1), '.')`
 
+const meetingHead = sql`substr(rest, 1, min(instr(rest || '?', '?'), instr(rest || '#', '#')) - 1)`
+const meetingPath = sql`substr(head, instr(head, '/') + 1)`
+const trimmedPath = sql`CASE WHEN substr(path, -1) = '/' THEN substr(path, 1, length(path) - 1) ELSE path END`
+
+export const meetingRepoUrl = sql<string | null>`(
+  WITH bare(rest) AS (SELECT ${afterScheme}),
+    cut(head) AS (SELECT ${meetingHead} FROM bare),
+    split(path) AS (SELECT ${meetingPath} FROM cut),
+    trimmed(path) AS (SELECT ${trimmedPath} FROM split)
+  SELECT 'https://github.com/' || lower(path) FROM trimmed
+  WHERE ${authority} IN ('github.com', 'github.com.', 'www.github.com', 'www.github.com.')
+    AND instr(path, '/') > 1 AND instr(path, '/') < length(path)
+    AND instr(substr(path, instr(path, '/') + 1), '/') = 0
+)`
+
+type MeetingAddress = Readonly<{
+  host: string | SQL<string>
+  /** githubRepoUrlOf of the meeting URL, or null (F30-AC89). */
+  repoUrl: string | null | SQL<string | null>
+}>
+
 /** A matching address or calendar also admits a meeting before the first local talk. */
 export const meetingInCommunity = (
   communityId: number | AnyColumn,
-  host: string | SQL<string>,
+  address: MeetingAddress,
   ...meetingKeys: [SQL<string>, ...SQL<string>[]]
 ) => {
   const keys = sql.join(meetingKeys, sql`, `)
   return sql`(EXISTS (SELECT 1 FROM ${communityLinks}
     LEFT JOIN ${communityFeedEvents} ON ${communityFeedEvents.link_id} = ${communityLinks.id}
     WHERE ${communityLinks.community_id} = ${communityId}
-      AND (${communityLinks.host} = ${host} OR ${communityFeedEvents.event_key} IN (${keys})))
+      AND (${communityLinks.host} = ${address.host} OR ${communityFeedEvents.event_key} IN (${keys})))
     OR EXISTS (SELECT 1 FROM ${events} WHERE ${events.key} IN (${keys}) AND ${inCommunity(communityId)})
-    OR EXISTS (SELECT 1 FROM ${relatedLinks} JOIN ${communityLinks}
-      ON ${relatedLinks.link_host} = ${communityLinks.host}
-      WHERE ${communityLinks.community_id} = ${communityId} AND ${relatedLinks.gather_key} IN (${keys})
+    OR EXISTS (SELECT 1 FROM ${communityRepoLinks}
+      WHERE ${communityRepoLinks.community_id} = ${communityId} AND ${communityRepoLinks.url} = ${address.repoUrl})
+    OR EXISTS (SELECT 1 FROM ${relatedLinks}
+      WHERE ${relatedLinks.gather_key} IN (${keys})
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} WHERE ${relatedLinkEvents.link_id} = ${relatedLinks.id})
-        AND ${onPublicDeck(relatedLinks.id)}))`
+        AND ${onPublicDeck(relatedLinks.id)}
+        AND (EXISTS (SELECT 1 FROM ${communityLinks}
+            WHERE ${communityLinks.community_id} = ${communityId} AND ${communityLinks.host} = ${relatedLinks.link_host})
+          OR EXISTS (SELECT 1 FROM ${communityRepoLinks}
+            WHERE ${communityRepoLinks.community_id} = ${communityId} AND ${communityRepoLinks.url} = ${relatedLinks.repo_url}))))`
 }
 
 // Stored root gathering keys omit the final slash; root event keys include it.
@@ -64,7 +91,7 @@ export const visibleStoredTalk = (
     ))`,
     meetingInCommunity(
       externalTalks.community_id,
-      meetingHost,
+      { host: meetingHost, repoUrl: meetingRepoUrl },
       key,
       otherRootKey(key),
     ),

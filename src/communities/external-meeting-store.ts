@@ -6,6 +6,7 @@ import {
   handles,
   lumaEventAliases,
 } from '../db/schema'
+import { githubRepoUrlOf } from '../links/github-repo'
 import { linkHostOf } from '../links/gather'
 import { linkTargetOf, type LinkTarget } from '../links/link-address'
 import { mayManageExternalTalks } from './role-store'
@@ -101,7 +102,14 @@ export const externalTalkDestinations = (
   return choices
     .crossJoin(page)
     .where(
-      and(allowed, meetingInCommunity(communities.id, linkHostOf(url), key)),
+      and(
+        allowed,
+        meetingInCommunity(
+          communities.id,
+          { host: linkHostOf(url), repoUrl: githubRepoUrlOf(url) },
+          key,
+        ),
+      ),
     )
     .orderBy(communities.id)
     .all()

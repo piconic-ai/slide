@@ -20,7 +20,7 @@ import {
   decks,
   deployments,
   events,
-  handles,
+  communityRepoLinks,
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
@@ -54,33 +54,35 @@ export async function findLinkOwners(
   except: number | null = null,
 ): Promise<LinkConflicts> {
   if (urls.length === 0) return new Map()
-  const rows = await drizzle(database)
-    .select({ url: communityLinks.url, handle: handles.handle })
-    .from(communityLinks)
-    .innerJoin(
-      handles,
-      and(
-        eq(handles.owner_kind, 'community'),
-        eq(handles.owner_id, sql`CAST(${communityLinks.community_id} AS TEXT)`),
-      ),
+  const placeholders = urls.map(() => '?').join(', ')
+  const rows = await database
+    .prepare(
+      `SELECT links.url, handles.handle
+       FROM (
+         SELECT community_id, url FROM community_links
+         UNION ALL
+         SELECT community_id, url FROM community_repo_links
+       ) AS links
+       JOIN handles ON handles.owner_kind = 'community'
+         AND handles.owner_id = CAST(links.community_id AS TEXT)
+       WHERE links.url IN (${placeholders})
+         AND (? IS NULL OR links.community_id <> ?)`,
     )
-    .where(
-      and(
-        inArray(communityLinks.url, [...urls]),
-        except === null
-          ? undefined
-          : sql`${communityLinks.community_id} <> ${except}`,
-      ),
-    )
-    .all()
-  return new Map(rows.map((row) => [row.url, handleSchema.parse(row.handle)]))
+    .bind(...urls, except, except)
+    .all<{ url: string; handle: string }>()
+  return new Map(
+    rows.results.map((row) => [row.url, handleSchema.parse(row.handle)]),
+  )
 }
 
-const noneHeld = (urls: readonly string[]): SQL =>
-  sql`NOT EXISTS (SELECT 1 FROM ${communityLinks} WHERE ${communityLinks.url} IN (${sql.join(
+const noneHeld = (urls: readonly string[]): SQL => {
+  const values = sql.join(
     urls.map((url) => sql`${url}`),
     sql`, `,
-  )}))`
+  )
+  return sql`NOT EXISTS (SELECT 1 FROM ${communityLinks} WHERE url IN (${values}))
+    AND NOT EXISTS (SELECT 1 FROM ${communityRepoLinks} WHERE url IN (${values}))`
+}
 
 const insertLink = (
   communityId: number,
@@ -88,7 +90,10 @@ const insertLink = (
   now: number,
   guard: SQL,
 ): SQL =>
-  sql`INSERT INTO ${communityLinks} (community_id, url, kind, host, created_at)
+  link.kind === 'github'
+    ? sql`INSERT INTO ${communityRepoLinks} (community_id, url, created_at)
+        SELECT ${communityId}, ${link.url}, ${now} WHERE ${guard}`
+    : sql`INSERT INTO ${communityLinks} (community_id, url, kind, host, created_at)
     SELECT ${communityId}, ${link.url}, ${link.kind}, ${link.host}, ${now} WHERE ${guard}`
 
 export type CreateCommunityResult =
@@ -152,25 +157,23 @@ export async function createCommunity(
 /** A community's link as it is kept. */
 export type StoredCommunityLink = CommunityLink & Readonly<{ id: number }>
 
-/** A community's links, in the order they were added. */
+/** A community's links, ordered by id within each table, repositories last. */
 export async function listCommunityLinks(
   database: D1Database,
   communityId: number,
 ): Promise<readonly StoredCommunityLink[]> {
-  const rows = await drizzle(database)
-    .select({
-      id: communityLinks.id,
-      kind: communityLinks.kind,
-      url: communityLinks.url,
-      host: communityLinks.host,
-    })
-    .from(communityLinks)
-    .where(eq(communityLinks.community_id, communityId))
-    .orderBy(asc(communityLinks.id))
-    .all()
-  return rows.flatMap((row): StoredCommunityLink[] =>
-    row.kind === 'luma'
-      ? [{ id: row.id, kind: 'luma', url: row.url, host: null }]
+  const rows = await database
+    .prepare(
+      `SELECT id, kind, url, host, 0 AS source FROM community_links WHERE community_id = ?
+       UNION ALL
+       SELECT id, 'github', url, NULL, 1 FROM community_repo_links WHERE community_id = ?
+       ORDER BY source, id`,
+    )
+    .bind(communityId, communityId)
+    .all<Pick<StoredCommunityLink, 'id' | 'kind' | 'url' | 'host'>>()
+  return rows.results.flatMap((row): StoredCommunityLink[] =>
+    row.kind === 'luma' || row.kind === 'github'
+      ? [{ id: row.id, kind: row.kind, url: row.url, host: null }]
       : row.host === null
         ? []
         : [{ id: row.id, kind: row.kind, url: row.url, host: row.host }],
@@ -201,16 +204,24 @@ export async function replaceCommunityLinks(
   const conflicts = await findLinkOwners(database, urls, communityId)
   if (conflicts.size > 0) return { kind: 'links', conflicts }
   const db = drizzle(database)
+  const siteUrls = input.links
+    .filter((link) => link.kind !== 'github')
+    .map((link) => link.url)
+  const repoUrls = input.links
+    .filter((link) => link.kind === 'github')
+    .map((link) => link.url)
   const kept = and(
     eq(communityLinks.community_id, communityId),
-    urls.length === 0 ? undefined : notInArray(communityLinks.url, urls),
+    siteUrls.length === 0
+      ? undefined
+      : notInArray(communityLinks.url, siteUrls),
   )
   const gone = db
     .select({ id: communityLinks.id })
     .from(communityLinks)
     .where(kept)
   // Prepared statements, so that a link another community took in the
-  // meantime fails its insert on the unique url and undoes the whole batch.
+  // meantime fails its insert on the unique url in either table and undoes the whole batch.
   const prepared = (query: {
     toSQL: () => { sql: string; params: unknown[] }
   }) => {
@@ -218,14 +229,22 @@ export async function replaceCommunityLinks(
     return database.prepare(text).bind(...params)
   }
   const inserts = input.links.map((link) =>
-    database
-      .prepare(
-        `INSERT INTO community_links (community_id, url, kind, host, created_at)
+    link.kind === 'github'
+      ? database
+          .prepare(
+            `INSERT INTO community_repo_links (community_id, url, created_at)
+           SELECT ?1, ?2, ?3 WHERE NOT EXISTS (
+             SELECT 1 FROM community_repo_links WHERE url = ?2 AND community_id = ?1)`,
+          )
+          .bind(communityId, link.url, now)
+      : database
+          .prepare(
+            `INSERT INTO community_links (community_id, url, kind, host, created_at)
         SELECT ?1, ?2, ?3, ?4, ?5
         WHERE NOT EXISTS (
           SELECT 1 FROM community_links WHERE url = ?2 AND community_id = ?1)`,
-      )
-      .bind(communityId, link.url, link.kind, link.host, now),
+          )
+          .bind(communityId, link.url, link.kind, link.host, now),
   )
   try {
     await database.batch([
@@ -235,6 +254,18 @@ export async function replaceCommunityLinks(
           .where(inArray(communityFeedEvents.link_id, gone)),
       ),
       prepared(db.delete(communityLinks).where(kept)),
+      prepared(
+        db
+          .delete(communityRepoLinks)
+          .where(
+            and(
+              eq(communityRepoLinks.community_id, communityId),
+              repoUrls.length === 0
+                ? undefined
+                : notInArray(communityRepoLinks.url, repoUrls),
+            ),
+          ),
+      ),
       ...inserts,
     ])
   } catch (error) {
@@ -287,7 +318,13 @@ export const inCommunity = (
     SELECT fed.id FROM ${events} AS fed
       JOIN ${communityFeedEvents} ON ${communityFeedEvents.event_key} = fed.key
       JOIN ${communityLinks} ON ${communityLinks.id} = ${communityFeedEvents.link_id}
-      WHERE ${communityLinks.community_id} = ${communityId})`
+      WHERE ${communityLinks.community_id} = ${communityId}
+    UNION
+    SELECT repo_tie.event_id FROM ${relatedLinkEvents} AS repo_tie
+      JOIN ${relatedLinks} AS repo_link ON repo_link.id = repo_tie.link_id
+      JOIN ${communityRepoLinks} AS repo ON repo.url = repo_link.repo_url
+      WHERE repo.community_id = ${communityId}
+        AND ${onPublicDeck(sql.raw('repo_tie.link_id'))})`
 
 /**
  * The related links in a community, as the rows of a subquery that gives
@@ -298,6 +335,9 @@ export const inCommunity = (
  * `www.` is another host, and a link kept without its host (added by the
  * Worker before the column) is in none. Read when asked, so a community's
  * link added or taken away counts at once (F30-AC66).
+ * A community holding a GitHub repository includes links whose
+ * related_links.repo_url equals its repository URL (F30-AC89).
+ * Repository membership never compares hostnames.
  */
 const linksIn = (
   communityId: number | AnyColumn,
@@ -310,6 +350,12 @@ const linksIn = (
     SELECT ${sql.raw(`in_link.${column}`)} FROM ${communityLinks}
       JOIN ${relatedLinks} AS in_link ON in_link.link_host = ${communityLinks.host}
       WHERE ${communityLinks.community_id} = ${communityId}
+        AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} AS in_tie
+          WHERE in_tie.link_id = in_link.id)
+    UNION
+    SELECT ${sql.raw(`in_link.${column}`)} FROM ${communityRepoLinks} AS in_repo
+      JOIN ${relatedLinks} AS in_link ON in_link.repo_url = in_repo.url
+      WHERE in_repo.community_id = ${communityId}
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} AS in_tie
           WHERE in_tie.link_id = in_link.id)`
 

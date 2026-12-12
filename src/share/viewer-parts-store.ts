@@ -1,5 +1,6 @@
 import type { EventCommunityView } from '../communities/community'
-import { listHostCommunities } from '../communities/event-communities-store'
+import { listLinkCommunities } from '../communities/event-communities-store'
+import { githubRepoUrlOf } from '../links/github-repo'
 import { linkHostOf } from '../links/gather'
 import { withCommunities } from '../links/link-community'
 import { listShownLinks } from '../links/link-page-store'
@@ -41,15 +42,19 @@ export async function listLinksWithCommunities(
   for (const event of events) {
     if (event.community) eventCommunities.set(event.id, event.community)
   }
-  const hosts = new Set(
-    links.flatMap((link) =>
-      link.pagePath && link.kind !== 'event' ? [linkHostOf(link.href)] : [],
-    ),
-  )
-  const hostCommunities = hosts.size
-    ? await listHostCommunities(database, [...hosts])
-    : new Map<string, EventCommunityView>()
-  return withCommunities(links, eventCommunities, hostCommunities)
+  const hosts = new Set<string>()
+  const repoUrls = new Set<string>()
+  for (const link of links) {
+    if (!link.pagePath || link.kind === 'event') continue
+    hosts.add(linkHostOf(link.href))
+    const repo = githubRepoUrlOf(link.href)
+    if (repo !== null) repoUrls.add(repo)
+  }
+  const linkCommunities = await listLinkCommunities(database, {
+    hosts: [...hosts],
+    repoUrls: [...repoUrls],
+  })
+  return withCommunities(links, eventCommunities, linkCommunities)
 }
 
 export async function readViewerParts(
