@@ -1,0 +1,66 @@
+import { TEXT_MESSAGE, TRANSLATED_MESSAGE } from '../pages/translation'
+import type { Lang } from '../site/i18n'
+import { type ReceiveCaps, withinCaps } from '../translations/limits'
+import { normalizeSentences } from '../translations/sentences'
+import { worthAsking } from '../translations/source-language'
+import { MAX_PAGE } from './path'
+
+export type Pending = Readonly<{ id: string; page: number }>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isStringList(value: unknown): value is readonly string[] {
+  if (!Array.isArray(value)) return false
+  for (const text of value) {
+    if (typeof text !== 'string') return false
+  }
+  return true
+}
+
+export function pageOfMessage(data: unknown): number | null {
+  if (!isRecord(data) || data.type !== 'slide:page') return null
+  const page = data.page
+  return typeof page === 'number' &&
+    Number.isInteger(page) &&
+    page >= 1 &&
+    page <= MAX_PAGE
+    ? page
+    : null
+}
+
+export function sentencesToSend(
+  data: unknown,
+  pending: Pending,
+  options: Readonly<{ caps: ReceiveCaps; target: Lang }>,
+): readonly string[] | null {
+  if (
+    !isRecord(data) ||
+    data.type !== TEXT_MESSAGE ||
+    data.id !== pending.id ||
+    data.page !== pending.page
+  )
+    return null
+  const texts = data.texts
+  if (!isStringList(texts) || !withinCaps(texts, options.caps)) return null
+  const normalized = normalizeSentences(texts)
+  return normalized !== null && worthAsking(normalized, options.target)
+    ? texts
+    : null
+}
+
+export function saysTranslated(data: unknown, pending: Pending): boolean {
+  return (
+    isRecord(data) && data.type === TRANSLATED_MESSAGE && data.id === pending.id
+  )
+}
+
+export function textsOfResponse(
+  body: unknown,
+  count: number,
+): readonly string[] | null {
+  if (!isRecord(body) || body.translated !== true) return null
+  const texts = body.texts
+  return isStringList(texts) && texts.length === count ? texts : null
+}
