@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { FLAT_SHOT_BYTES } from '../covers/shot'
 import { deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -27,7 +28,9 @@ const env = {
   BROWSER: {
     shoot: async () => {
       shots += 1
-      return new Response('jpeg', { headers: { 'Content-Type': 'image/jpeg' } })
+      return new Response('jpeg'.padEnd(FLAT_SHOT_BYTES, ' '), {
+        headers: { 'Content-Type': 'image/jpeg' },
+      })
     },
   },
 } as unknown as Env

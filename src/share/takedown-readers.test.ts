@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
+import { FLAT_SHOT_BYTES } from '../covers/shot'
 import { applyMigrations } from '../db/test-migrations'
 import { applyOperatorCommand } from '../publication/takedown-store'
 import {
@@ -19,7 +20,9 @@ const env = {
   CONTENT_ORIGIN: 'https://content.example',
   BROWSER: {
     shoot: async () =>
-      new Response('jpeg bytes', { headers: { 'Content-Type': 'image/jpeg' } }),
+      new Response('jpeg bytes'.padEnd(FLAT_SHOT_BYTES, ' '), {
+        headers: { 'Content-Type': 'image/jpeg' },
+      }),
   },
 } as unknown as Env
 
