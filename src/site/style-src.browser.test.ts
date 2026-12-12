@@ -362,7 +362,7 @@ test.each([
     'Page 1',
   ],
 ])(
-  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading, switches to fullscreen and returns, Then the frames keep the viewer protections without errors',
+  'F49-AC32 F49-AC33 F49-AC50 %s: Given the %s mobile viewer, When the reader opens vertical reading, switches to fullscreen and returns, Then the frames keep the viewer protections without errors',
   async (_, lang, label, back, firstTitle) => {
     const seen = await visit('/@owner/talk?lang=' + lang, false, false, true)
     const { page, response, viewerPolicies } = seen
