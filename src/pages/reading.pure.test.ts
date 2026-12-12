@@ -33,7 +33,10 @@ const {
   suraidoHashOf: (page: number) => string
   slidevPageIn: (pathname: string, hash: string) => number | null
   slidevPathOf: (page: number) => string
-  slidevTotal: (numbers: readonly (string | null)[]) => number | null
+  slidevTotal: (
+    label: string | null,
+    numbers: readonly (string | null)[],
+  ) => number | null
   numberOf: (text: string) => number | null
   pageIn: (search: string, hash: string) => number | null
   requestedIn: (hash: string) => number | null
@@ -244,7 +247,28 @@ it.each([
 ] as const)(
   'F49-AC38: Given Slidev page attributes %j, When read vertically, Then the total is %s',
   (numbers, total) => {
-    expect(slidevTotal(numbers)).toBe(total)
+    expect(slidevTotal(null, numbers)).toBe(total)
+  },
+)
+
+it.each([
+  [' 1 / 5', []],
+  ['3 / 5', []],
+  ['1/5', []],
+  ['1 / 5', ['1', '2']],
+  ['1 / 3', ['5']],
+] as const)(
+  'F49-AC38: Given label %j and page attributes %j, When read vertically, Then the total is 5',
+  (label, numbers) => {
+    expect(slidevTotal(label, numbers)).toBe(5)
+  },
+)
+
+it.each(['x', '1 / 0', '1 / 10000', '1 / 1e3', '', 'a 1 / 5 b', '1 / 5 / 6'])(
+  'F49-AC38: Given invalid label %j, When read vertically, Then only page attributes determine the total',
+  (label) => {
+    expect(slidevTotal(label, ['2'])).toBe(2)
+    expect(slidevTotal(label, [])).toBeNull()
   },
 )
 
