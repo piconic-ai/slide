@@ -1,7 +1,7 @@
 import type { Lang } from '../site/i18n'
 
 /**
- * What a stored translation is found by. It names no slide, version or page
+ * What a stored translation is found by. It names no slide, deployment or page
  * number: pages with the same sentences share a translation.
  */
 export type PageKey = Readonly<{

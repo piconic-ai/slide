@@ -38,6 +38,14 @@ it('F50-AC6: Given a Russian page and a Japanese reader, When asked, Then it is 
   expect(worthAsking(['Введение'], 'ja')).toBe(false)
 })
 
+it('F50-AC6: Given a page that mixes Latin and Cyrillic words and a Japanese reader, When asked, Then it is not worth asking', () => {
+  expect(worthAsking(['API', 'Введение'], 'ja')).toBe(false)
+})
+
+it('Given an English page with letters of the common script and a Japanese reader, When asked, Then it is worth asking', () => {
+  expect(worthAsking(['Latency 10 µs', '5 ℓ of water'], 'ja')).toBe(true)
+})
+
 // Even a single Japanese quote can exclude an otherwise English page.
 it('Given an English page that quotes one Japanese word and a Japanese reader, When asked, Then it is not worth asking', () => {
   expect(worthAsking(['Kaizen (改善) in practice'], 'ja')).toBe(false)

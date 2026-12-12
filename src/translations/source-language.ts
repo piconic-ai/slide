@@ -16,6 +16,10 @@ export function worthAsking(
   if (hasKanaOrKanji) return false
 
   const hasLatin = /\p{Script=Latin}/u.test(text)
-  const hasNonLatinLetter = /(?!\p{Script=Latin})\p{L}/u.test(text)
+  // Letters of the common script (µ, ℓ, ー) belong to no one language, so they do not count.
+  const hasNonLatinLetter =
+    /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}/u.test(
+      text,
+    )
   return hasLatin && !hasNonLatinLetter
 }

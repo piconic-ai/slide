@@ -21,9 +21,11 @@ it('Given sentences, When the list is normalized, Then their count and order are
 })
 
 it('Given two lists that differ only in white space, When normalized, Then they are equal', () => {
+  const expected = ['Hello world', 'また 明日']
   expect(normalizeSentences([' Hello\tworld', ' また　明日 '])).toEqual(
-    normalizeSentences(['Hello world', 'また 明日']),
+    expected,
   )
+  expect(normalizeSentences(['Hello world', 'また 明日'])).toEqual(expected)
 })
 
 it('Given a list with a sentence of white space only, When normalized, Then the list is refused', () => {
