@@ -282,7 +282,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 - 条件は `src/communities/store.ts` の 1 つの SQL(`linksIn`)にあり、リンクの id の条件 `linkInCommunity(communityId, linkId)` と、スライドの id の条件 `deckInCommunity(communityId, deckId)` が、それを使う。スライドは、入っているリンクを 1 つでも持てば入る。
 - `link_host` は書かれたとおりのホスト名なので、`www.example.com` は `example.com` のコミュニティに入らない。サブドメインも入らない。大文字のホスト名、ポート、末尾の `.` は、`linkHostOf` が保存のときにそろえているので、入る(`https://EXAMPLE.com:8443/a` は `example.com`)。`link_host` が NULL の行は、どのコミュニティにも入らない。
-- グループ名の無い `https://connpass.com/event/<番号>/` は、種類がイベントでもほかでも、入らない(F30-AC16)。`connpass.com` を紐づけ用リンクにできないためである(F30-AC12)。
+- グループ名の無い `https://connpass.com/event/<番号>/` は、種類がイベントでもほかでも、入らない(F30-AC16)。`connpass.com` を紐づけ用リンクにできないためである(F30-AC83)。
 - イベントでないリンクは、リンクごとに照らす。イベントは、イベントごとである(グループ名の無い URL のリンクも、ほかのスライドがグループ名つきで同じイベントを入れていれば入る)。そのため、`https://example.com/post` と `https://www.example.com/post` を別々のスライドが持つとき、2 本は同じリンクのページに並ぶが、コミュニティの「スライド」のタブに出るのは、前者だけである。
 - 一般公開中かどうかは、この条件に入れていない。使う側の一覧が、それぞれ絞る。
 
