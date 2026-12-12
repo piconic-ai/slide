@@ -53,10 +53,10 @@ export function observeReadingColumn(
   },
 ): () => void {
   let total: number | null = null
-  const stopPages = observeReadingPages(pages, ({ url, count }) => {
-    total = count
-    // Show only page one until the handling of decks without a total is decided.
-    setSources(readingPageSources(url, count ?? 1))
+  const stopPages = observeReadingPages(pages, (deck) => {
+    total = deck.total
+    // A deck with no total and no end signal shows page one only (open item F).
+    setSources(readingPageSources(deck.url, deck.count ?? 1))
   })
   const stopScroll = observeReadingScroll(pages, () => total, setLabel)
   return () => {

@@ -111,14 +111,34 @@ it('F49-AC20: Given a column When the total arrives Then update the sources and 
   const [observedPages, update] = vi.mocked(observeReadingPages).mock.calls[0]
   expect(observedPages).toBe(pages)
   const url = 'https://example.org/deck'
-  update({ url, count: null })
+  update({ url, count: null, total: null })
   expect(ports.setSources).toHaveBeenLastCalledWith(readingPageSources(url, 1))
-  update({ url, count: 5 })
+  update({ url, count: 5, total: 5 })
   expect(ports.setSources).toHaveBeenLastCalledWith(readingPageSources(url, 5))
   scroll()
   expect(ports.setLabel).toHaveBeenLastCalledWith('2/5')
   stop()
 })
+
+it.each([
+  [null, '3'],
+  [5, '3/5'],
+] as const)(
+  'F49-AC40: Given five frames and reported total %s When scrolling to page three Then show %s',
+  (total, label) => {
+    const { pages, scroll } = readingArea([-390, -190, 10, 210, 410])
+    const ports = { setSources: vi.fn(), setLabel: vi.fn() }
+    const stop = observeReadingColumn(pages, ports)
+    const url = 'https://example.org/deck'
+    vi.mocked(observeReadingPages).mock.calls[0][1]({ url, count: 5, total })
+    expect(ports.setSources).toHaveBeenLastCalledWith(
+      [1, 2, 3, 4, 5].map((page) => url + '#' + page),
+    )
+    scroll()
+    expect(ports.setLabel).toHaveBeenLastCalledWith(label)
+    stop()
+  },
+)
 
 it('F49-AC19: Given an observed column When stopped Then remove scrolling, stop observing pages and clear the label in order', () => {
   const calls: string[] = []

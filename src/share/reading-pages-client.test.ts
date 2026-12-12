@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { observeReadingPages } from './reading-pages-client'
 
 const origin = 'https://deck.example'
-function setup() {
+function setup(slideTotal: string | null = '2') {
   const win = new EventTarget()
   vi.stubGlobal('window', win)
   vi.stubGlobal(
@@ -12,26 +12,56 @@ function setup() {
       disconnect() {}
     },
   )
+  const deck = { src: origin + '/talk/', dataset: {} }
   const viewer = Object.assign(new EventTarget(), {
-    dataset: { slideTotal: '2' },
-    querySelector: () => ({ src: origin + '/talk/', dataset: {} }),
+    dataset: { slideTotal: slideTotal ?? undefined },
+    querySelector: () => deck,
   })
   const frames = Array.from({ length: 2 }, () => ({
     contentWindow: { postMessage: vi.fn() },
   }))
-  const pages = { closest: () => viewer, querySelectorAll: () => frames }
+  const host = {}
+  const pages = {
+    parentElement: host,
+    closest: () => viewer,
+    querySelectorAll: () => frames,
+  }
   const update = vi.fn()
-  const dispose = observeReadingPages(pages as unknown as HTMLElement, update)
-  function report(source: object, total = 5, from = origin) {
+  const probeWindow = { postMessage: vi.fn() }
+  const remove = vi.fn()
+  const probe = vi.fn(() => ({
+    contentWindow: probeWindow as unknown as Window,
+    remove,
+  }))
+  const dispose = observeReadingPages(
+    pages as unknown as HTMLElement,
+    update,
+    probe,
+  )
+  function report(
+    source: object,
+    total: number | null = 5,
+    from = origin,
+    page = 1,
+  ) {
     win.dispatchEvent(
       Object.assign(new Event('message'), {
         source,
         origin: from,
-        data: { type: 'slide:page', page: 1, total },
+        data: {
+          type: 'slide:page',
+          page,
+          ...(total === null ? {} : { total }),
+        },
       }),
     )
   }
   return {
+    probe,
+    probeWindow,
+    remove,
+    host,
+    deck,
     viewer,
     first: frames[0].contentWindow,
     second: frames[1].contentWindow,
@@ -42,6 +72,53 @@ function setup() {
 }
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+test('F49-AC38: Given no total When the first frame reports repeatedly Then open one probe at the maximum page', () => {
+  const { first, second, report, probe, host, deck } = setup(null)
+  report(second, null)
+  expect(probe).not.toHaveBeenCalled()
+  report(first, null)
+  report(first, null)
+  expect(probe.mock.calls).toEqual([[host, origin + '/talk/#9999', deck]])
+})
+
+test('F49-AC39: Given an open probe When only the requested page is echoed Then the count stays unknown until the probe reports its last page', () => {
+  const { first, report, probeWindow, update, remove, dispose } = setup(null)
+  const url = origin + '/talk/'
+  report(first, null)
+  report(probeWindow, null, origin, 9999)
+  report({}, null, origin, 4)
+  report(probeWindow, null, 'https://other.example', 4)
+  expect(update.mock.calls).toEqual([[{ url, count: null, total: null }]])
+  report(probeWindow, null, origin, 5)
+  expect(update).toHaveBeenLastCalledWith({ url, count: 5, total: null })
+  expect(probeWindow.postMessage).not.toHaveBeenCalled()
+  expect(remove).not.toHaveBeenCalled()
+  report(first, 5)
+  expect(update).toHaveBeenLastCalledWith({ url, count: 5, total: 5 })
+  expect(remove).toHaveBeenCalledTimes(1)
+  dispose?.()
+  expect(remove).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['2', null],
+  [null, 5],
+] as const)(
+  'F49-AC38: Given viewer total %s When the first frame reports total %s Then skip the probe',
+  (viewerTotal, total) => {
+    const { first, report, probe } = setup(viewerTotal)
+    report(first, total)
+    expect(probe).not.toHaveBeenCalled()
+  },
+)
+
+test('F49-AC38: Given an open probe When observation ends Then remove the probe', () => {
+  const { first, report, remove, dispose } = setup(null)
+  report(first, null)
+  dispose?.()
+  expect(remove).toHaveBeenCalledTimes(1)
 })
 
 test('F49-AC16: Given a reading frame, When it reports twice, Then both reports receive reading mode', () => {
