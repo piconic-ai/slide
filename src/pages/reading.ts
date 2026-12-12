@@ -10,6 +10,15 @@
  * lines there: one that tells which page is on show, one that opens a page.
  */
 export const READING_SOURCE = `
+  const pageSignature = (text, visibleCount) => {
+    // Missing text or an invalid count cannot describe the current page.
+    if (typeof text !== 'string' || !Number.isInteger(visibleCount) || visibleCount < 0) return null
+    const normalized = text.replace(/\\s+/g, ' ').trim()
+    let hash = 0x811c9dc5
+    for (let i = 0; i < normalized.length; i++)
+      hash = Math.imul(hash ^ normalized.charCodeAt(i), 0x01000193)
+    return (hash >>> 0).toString(36) + ':' + visibleCount
+  }
   const numberOf = (text) => {
     const spelled = /^([1-9][0-9]{0,3})$/.exec(text)
     return spelled ? Number(spelled[1]) : null

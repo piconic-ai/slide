@@ -122,6 +122,13 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
       ),
     },
     open: { 'index.html': page(inline) },
+    signature: {
+      'index.html': `<!doctype html><head><script>
+        addEventListener('keydown', event => {
+          if (event.key === 'ArrowRight') document.body.textContent = 'Second page'
+        })
+      </script></head><body>First page</body>`,
+    },
     marp: {
       'index.html': `<!doctype html><meta charset="utf-8">
         <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
@@ -344,6 +351,56 @@ async function askForText(page: Page, ids: string[]) {
     { origin, ids },
   )
 }
+
+test('F49-AC49: Given a slide that shows another text after the next page is asked, When the viewer asks for the signature before and after the turn, Then the two signatures differ and each answer carries the id of its request', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/signature`)
+    const frame = await deckFrame(page)
+    await expect
+      .poll(() => frame.locator('body').innerText())
+      .toBe('First page')
+    const replies = await page.evaluate(
+      (origin) =>
+        new Promise<{ id: number; signature: string }[]>((resolve) => {
+          const deck =
+            document.querySelector<HTMLIFrameElement>(
+              'iframe#deck',
+            )?.contentWindow
+          if (!deck) throw new Error('Missing deck frame')
+          const replies: { id: number; signature: string }[] = []
+          const ask = (id: number) =>
+            deck.postMessage({ type: 'slide:sign-request', id }, origin)
+          const receive = (event: MessageEvent) => {
+            if (
+              event.source !== deck ||
+              event.origin !== origin ||
+              event.data?.type !== 'slide:sign'
+            )
+              return
+            replies.push(event.data)
+            if (event.data.id === 1) {
+              deck.postMessage({ type: 'slide:turn', turn: 'next' }, origin)
+              ask(2147483647)
+            } else if (event.data.id === 2147483647) {
+              removeEventListener('message', receive)
+              resolve(replies)
+            }
+          }
+          addEventListener('message', receive)
+          ask(0.5)
+          ask(0)
+          ask(1)
+        }),
+      new URL(frame.url()).origin,
+    )
+    expect(replies.map((reply) => reply.id)).toEqual([0, 1, 2147483647])
+    const [first, repeat, next] = replies
+    expect(first.signature).toMatch(/^[a-z0-9]+:0$/)
+    expect(repeat.signature).toBe(first.signature)
+    expect(next.signature).toMatch(/^[a-z0-9]+:0$/)
+    expect(next.signature).not.toBe(first.signature)
+  })
+})
 
 const secondPageText = {
   type: 'slide:text',

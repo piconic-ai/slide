@@ -3,6 +3,7 @@ import { READING_SOURCE } from './reading'
 
 // The text the page script holds, run with plain values.
 const {
+  pageSignature,
   totalForAddress,
   sectionTotal,
   totalOfColumns,
@@ -19,8 +20,9 @@ const {
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { pageSignature, totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
+  pageSignature: (text: unknown, visibleCount: unknown) => string | null
   totalForAddress: (
     search: string,
     countPages: () => number | null,
@@ -47,6 +49,36 @@ const {
     page: number,
   ) => { h: number; v: number } | null
 }
+
+it('F49-AC49: Given identical words, When signed repeatedly with varying whitespace, Then the signature stays equal and omits the words', () => {
+  const signature = pageSignature('private words', 2)
+  expect(signature).toMatch(/^[a-z0-9]+:2$/)
+  expect(signature).not.toContain('private')
+  expect(pageSignature('private words', 2)).toBe(signature)
+  expect(pageSignature('  private\n   words\t', 2)).toBe(signature)
+})
+
+it('F49-AC49: Given a page, When its text or visible count changes, Then its signature changes', () => {
+  const signature = pageSignature('first', 1)
+  expect(pageSignature('second', 1)).not.toBe(signature)
+  expect(pageSignature('first', 2)).not.toBe(signature)
+})
+
+it('F49-AC49: Given empty or blank text, When signed, Then the empty hash and count are returned', () => {
+  const empty = (0x811c9dc5).toString(36) + ':0'
+  expect(pageSignature('', 0)).toBe(empty)
+  expect(pageSignature(' \n ', 0)).toBe(empty)
+})
+
+it.each([
+  [null, 0],
+  ['', -1],
+  ['', 1.5],
+  ['', NaN],
+])(
+  'F49-AC49: Given text %j and invalid input in the pair with count %s, When signed, Then the result is null',
+  (text, count) => expect(pageSignature(text, count)).toBeNull(),
+)
 
 describe('pageIn: the page of a slide that gives no sign of its tool', () => {
   it.each([
