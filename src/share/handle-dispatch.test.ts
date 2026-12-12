@@ -611,3 +611,68 @@ test('F47-AC49: Given another author registered the same document as a draft, Wh
     expect(await response.text()).not.toContain('Bob draft')
   }
 })
+
+test('F50-AC3 F50-AC4: Given a slide an author registered from another place and translation switched on, When its page is opened in Japanese and in English, Then the page holds no translation notice and no way back to an original language', async () => {
+  const bindings = {
+    ...env,
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetYen: 1000,
+      yenPerMillionChars: 100,
+      authorWindowSeconds: 3600,
+      authorPagesPerWindow: 100,
+      maxSentences: 50,
+      maxSentenceChars: 200,
+      maxTotalChars: 2000,
+    },
+  } satisfies Env
+  const source = 'https://slides.example/keynote'
+  await seedDeck(database, 'external-id', OWNER_ID, 'external-keynote')
+  await database
+    .prepare(
+      'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at, frame_refusal) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .bind(
+      'external-id',
+      source,
+      source,
+      'External keynote',
+      123,
+      'x-frame-options',
+    )
+    .run()
+  const hosted = await server.fetch(
+    new Request(TEST_ORIGIN + '/@alice/talk'),
+    bindings,
+  )
+  expect(await hosted.text()).toContain('data-viewer-translation')
+  const path = '/@alice/slides.example/keynote'
+  for (const lang of ['ja', 'en']) {
+    const change = await server.fetch(
+      new Request(
+        TEST_ORIGIN + '/view?to=' + encodeURIComponent(path) + '&lang=' + lang,
+      ),
+      bindings,
+    )
+    expect(change.headers.get('Location')).toBe(path)
+    const cookie = change.headers.get('Set-Cookie')?.split(';')[0]
+    if (!cookie) throw new Error('Missing language cookie')
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      bindings,
+    )
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain(`<html lang="${lang}"`)
+    expect(html).toContain('External keynote')
+    for (const marker of [
+      'data-viewer-translation',
+      '自動翻訳です',
+      '元の言語',
+      'This page is machine-translated.',
+      'Original language',
+    ]) {
+      expect(html).not.toContain(marker)
+    }
+  }
+})
