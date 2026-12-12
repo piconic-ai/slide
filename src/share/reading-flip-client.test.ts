@@ -73,10 +73,10 @@ it('F49-AC49: Given three pages, When the last signature repeats, Then report ea
   expect(s.open).toHaveBeenCalledWith(s.host, url + '#1', s.like)
   s.replies('a', 'a', 'b', 'c', 'c')
   expect(s.report.mock.calls.flat()).toEqual([
-    { kind: 'pages', count: 1 },
-    { kind: 'pages', count: 2 },
-    { kind: 'pages', count: 3 },
-    { kind: 'done', count: 3 },
+    { kind: 'pages', count: 1, signatures: ['a'] },
+    { kind: 'pages', count: 2, signatures: ['a', 'b'] },
+    { kind: 'pages', count: 3, signatures: ['a', 'b', 'c'] },
+    { kind: 'done', count: 3, signatures: ['a', 'b', 'c'] },
   ])
   expect(s.source.postMessage.mock.calls).toEqual(
     [
@@ -105,7 +105,11 @@ it('F49-AC49: Given three pages, When the last signature repeats, Then report ea
 it('F49-AC49: Given two pages, When the deck wraps to the first, Then finish at two', () => {
   const s = setup()
   s.replies('a', 'a', 'b', 'a')
-  expect(s.report).toHaveBeenLastCalledWith({ kind: 'done', count: 2 })
+  expect(s.report).toHaveBeenLastCalledWith({
+    kind: 'done',
+    count: 2,
+    signatures: ['a', 'b'],
+  })
 })
 
 it('F49-AC49: Given an unstable deck, When the second signature differs, Then fail before turning', () => {
@@ -141,7 +145,13 @@ it('F49-AC49: Given MAX_PAGE distinct pages, When one more appears, Then fail af
   for (let page = 2; page <= MAX_PAGE + 1; page++)
     s.send(sign(page, String(page)))
   expect(s.report.mock.calls.slice(-2)).toEqual([
-    [{ kind: 'pages', count: MAX_PAGE }],
+    [
+      {
+        kind: 'pages',
+        count: MAX_PAGE,
+        signatures: Array.from({ length: MAX_PAGE }, (_, i) => String(i + 1)),
+      },
+    ],
     [{ kind: 'failed' }],
   ])
   expect(s.remove).toHaveBeenCalledTimes(1)

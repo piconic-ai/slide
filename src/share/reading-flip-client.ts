@@ -9,8 +9,8 @@ export const FLIP_READY_TIMEOUT_MS = 10000
 
 export type FlipFrame = Pick<HTMLIFrameElement, 'contentWindow' | 'remove'>
 export type FlipReport =
-  | { kind: 'pages'; count: number }
-  | { kind: 'done'; count: number }
+  | { kind: 'pages'; count: number; signatures: readonly string[] }
+  | { kind: 'done'; count: number; signatures: readonly string[] }
   | { kind: 'failed' }
 export type FlipPorts = {
   open(host: HTMLElement, src: string, like: HTMLIFrameElement): FlipFrame
@@ -99,10 +99,10 @@ export function startFlipCount(
   function count(signature: string) {
     const step = flipStep(known, signature, MAX_PAGE)
     if (step.kind === 'end')
-      return finish({ kind: 'done', count: known.length })
+      return finish({ kind: 'done', count: known.length, signatures: known })
     if (step.kind === 'overflow') return finish({ kind: 'failed' })
     known = step.signatures
-    report({ kind: 'pages', count: known.length })
+    report({ kind: 'pages', count: known.length, signatures: known })
     if (phase.kind === 'stopped') return
     frame.contentWindow?.postMessage(
       { type: TURN_TYPE, turn: 'next' },

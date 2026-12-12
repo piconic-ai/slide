@@ -3,6 +3,8 @@ import type { startFlipCount } from './reading-flip-client'
 import { FLIP_START_DELAY_MS } from './reading-pages-client'
 import { observeReadingPages, openProbeFrame } from './reading-pages-client'
 
+import type { verifyReadingFrames } from './reading-verify-client'
+
 const origin = 'https://deck.example'
 function setup(slideTotal: string | null = '2') {
   const win = new EventTarget()
@@ -32,6 +34,8 @@ function setup(slideTotal: string | null = '2') {
   const probeWindow = { postMessage: vi.fn() }
   const remove = vi.fn()
   const stopFlip = vi.fn()
+  const stopVerify = vi.fn()
+  const verify = vi.fn<typeof verifyReadingFrames>(() => stopVerify)
   const cancel = vi.fn()
   const schedule = vi.fn((_callback: () => void, _delayMs: number) => cancel)
   const flip = vi.fn<typeof startFlipCount>(() => stopFlip)
@@ -45,6 +49,7 @@ function setup(slideTotal: string | null = '2') {
     probe,
     flip,
     schedule,
+    verify,
   )
   function report(
     source: object,
@@ -65,6 +70,9 @@ function setup(slideTotal: string | null = '2') {
     )
   }
   return {
+    pages,
+    verify,
+    stopVerify,
     schedule,
     cancel,
     flip,
@@ -250,6 +258,56 @@ function setupFlipping() {
   return state
 }
 
+test('F49-AC49: Given a pending flip When counting starts Then verify frames once with the latest signatures through completion', () => {
+  const { pages, verify, stopVerify, schedule, flip } = setupEcho()
+  expect(verify).not.toHaveBeenCalled()
+  schedule.mock.calls[0][0]()
+  expect(verify).toHaveBeenCalledTimes(1)
+  expect(verify).toHaveBeenCalledWith(pages, origin, expect.any(Function))
+  const signatures = verify.mock.calls[0][2]
+  const onFlip = flip.mock.calls[0][2]
+  onFlip({ kind: 'pages', count: 1, signatures: ['a'] })
+  expect(signatures()).toEqual(['a'])
+  onFlip({ kind: 'pages', count: 2, signatures: ['a', 'b'] })
+  expect(signatures()).toEqual(['a', 'b'])
+  const finalSignatures = ['a', 'b']
+  onFlip({ kind: 'done', count: 2, signatures: finalSignatures })
+  expect(signatures()).toBe(finalSignatures)
+  expect(stopVerify).not.toHaveBeenCalled()
+})
+
+test.each([
+  'flipping fails',
+  'a total arrives',
+  'the probe reaches its last page',
+  'observation ends',
+])(
+  'F49-AC49: Given active frame verification When %s Then stop verification and clear the signatures',
+  (event) => {
+    const { flip, verify, stopVerify, first, report, probeWindow, dispose } =
+      setupFlipping()
+    const signatures = verify.mock.calls[0][2]
+    const onFlip = flip.mock.calls[0][2]
+    onFlip({ kind: 'pages', count: 1, signatures: ['a'] })
+    switch (event) {
+      case 'flipping fails':
+        onFlip({ kind: 'failed' })
+        break
+      case 'a total arrives':
+        report(first, 7)
+        break
+      case 'the probe reaches its last page':
+        report(probeWindow, null, origin, 5)
+        break
+      case 'observation ends':
+        dispose?.()
+        break
+    }
+    expect(stopVerify).toHaveBeenCalledTimes(1)
+    expect(signatures()).toEqual([])
+  },
+)
+
 test('F49-AC49: Given a pending flip When the probe reports its last page Then cancel the flip and use the probe count', () => {
   const { report, probeWindow, update, deck, cancel, schedule, flip } =
     setupEcho()
@@ -303,12 +361,14 @@ test('F49-AC49: Given a flip frame When pages arrive and counting finishes Then 
   const { flip, update, deck, remove } = setupFlipping()
   const onFlip = flip.mock.calls[0][2]
   update.mockClear()
-  for (const count of [1, 2, 3]) onFlip({ kind: 'pages', count })
+  const signatures = ['s1', 's2', 's3']
+  for (const count of [1, 2, 3])
+    onFlip({ kind: 'pages', count, signatures: signatures.slice(0, count) })
   expect(update.mock.calls).toEqual(
     [1, 2, 3].map((count) => [{ url: deck.src, count, total: null }]),
   )
   expect(remove).not.toHaveBeenCalled()
-  onFlip({ kind: 'done', count: 3 })
+  onFlip({ kind: 'done', count: 3, signatures })
   expect(remove).toHaveBeenCalledTimes(1)
   expect(update).toHaveBeenLastCalledWith({
     url: deck.src,
@@ -320,7 +380,7 @@ test('F49-AC49: Given a flip frame When pages arrive and counting finishes Then 
 test('F49-AC49: Given a partial count When flipping fails Then discard the count', () => {
   const { flip, update, deck, remove } = setupFlipping()
   const onFlip = flip.mock.calls[0][2]
-  onFlip({ kind: 'pages', count: 2 })
+  onFlip({ kind: 'pages', count: 2, signatures: ['s1', 's2'] })
   update.mockClear()
   onFlip({ kind: 'failed' })
   expect(remove).toHaveBeenCalledTimes(1)
@@ -334,7 +394,7 @@ test('F49-AC49: Given a partial count When flipping fails Then discard the count
 test('F49-AC49: Given a partial count When a reading frame reports its total Then stop flipping and use the reported total', () => {
   const { flip, update, deck, report, first, stopFlip, remove } =
     setupFlipping()
-  flip.mock.calls[0][2]({ kind: 'pages', count: 2 })
+  flip.mock.calls[0][2]({ kind: 'pages', count: 2, signatures: ['s1', 's2'] })
   report(first, 7)
   expect(stopFlip).toHaveBeenCalledTimes(1)
   expect(remove).toHaveBeenCalledTimes(1)
@@ -346,7 +406,7 @@ test('F49-AC49: Given an active flip frame When observation ends Then stop flipp
   dispose?.()
   expect(stopFlip).toHaveBeenCalledTimes(1)
   update.mockClear()
-  flip.mock.calls[0][2]({ kind: 'pages', count: 2 })
+  flip.mock.calls[0][2]({ kind: 'pages', count: 2, signatures: ['s1', 's2'] })
   expect(update).not.toHaveBeenCalled()
 })
 

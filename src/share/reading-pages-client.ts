@@ -6,6 +6,7 @@ import {
   readingScale,
   readingTotal,
 } from './reading-geometry'
+import { verifyReadingFrames } from './reading-verify-client'
 import { MAX_PAGE } from './path'
 import { startFlipCount, type FlipReport } from './reading-flip-client'
 
@@ -55,6 +56,7 @@ export function observeReadingPages(
     const timer = setTimeout(callback, delayMs)
     return () => clearTimeout(timer)
   },
+  verify = verifyReadingFrames,
 ) {
   const viewer = pages.closest<HTMLElement>('.viewer')
   const deck = viewer?.querySelector<HTMLIFrameElement>('iframe#deck')
@@ -67,11 +69,19 @@ export function observeReadingPages(
   let probed: number | null = null
   let flipCount: number | null = null
   let stopFlip: (() => void) | undefined
+  let flipSignatures: readonly string[] = []
+  let stopVerify: (() => void) | undefined
   let flipStarted = false
   let cancelPending: (() => void) | undefined
   let disposed = false
   const reports: ProbeReport[] = []
+  const stopVerification = () => {
+    flipSignatures = []
+    stopVerify?.()
+    stopVerify = undefined
+  }
   const stopCounting = () => {
+    stopVerification()
     cancelPending?.()
     cancelPending = undefined
     stopFlip?.()
@@ -99,7 +109,13 @@ export function observeReadingPages(
   const onFlip = (report: FlipReport) => {
     if (disposed || probed !== null || previous?.total != null) return
     if (report.kind !== 'pages') removeProbe()
-    flipCount = report.kind === 'failed' ? null : report.count
+    if (report.kind === 'failed') {
+      stopVerification()
+      flipCount = null
+    } else {
+      flipSignatures = report.signatures
+      flipCount = report.count
+    }
     refresh()
   }
   const needsFlip = () =>
@@ -113,6 +129,7 @@ export function observeReadingPages(
     cancelPending = undefined
     if (!needsFlip() || !pages.parentElement) return
     flipStarted = true
+    stopVerify = verify(pages, origin, () => flipSignatures)
     stopFlip = flip(pages.parentElement, { url, origin, like: deck }, onFlip)
   }
   const resize = new ResizeObserver(([entry]) => {
