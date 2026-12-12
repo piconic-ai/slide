@@ -98,3 +98,12 @@ test('F50-AC24: Given a translation that holds tags and entities, When parsed, T
     }),
   ).toEqual({ kind: 'translated', texts })
 })
+
+test('Given a translation that holds curly braces, When parsed, Then the answer is cut at the outermost braces and the texts come back unchanged', () => {
+  const texts = ['if (x) { y }', '{}']
+  const raw = `Here it is:\n${JSON.stringify({ source: 'ja', texts })}\nAll done.`
+  expect(parseTranslationAnswer(raw, { count: 2, target: 'en' })).toEqual({
+    kind: 'translated',
+    texts,
+  })
+})

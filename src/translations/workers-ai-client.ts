@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { TRANSLATION_MODEL, type ChatMessage } from './prompt'
+import {
+  TRANSLATION_CALL_OPTIONS,
+  TRANSLATION_MODEL,
+  type ChatMessage,
+} from './prompt'
 
 /** The part of the Workers AI binding this file uses. */
 export type AiBinding = Readonly<{
@@ -27,9 +31,7 @@ export function askWorkersAi(
   return async (messages) => {
     const answer = await ai.run(TRANSLATION_MODEL, {
       messages,
-      temperature: 0,
-      max_tokens: 4096,
-      reasoning_effort: 'low',
+      ...TRANSLATION_CALL_OPTIONS,
     })
     const result = answerSchema.safeParse(answer)
     if (!result.success)

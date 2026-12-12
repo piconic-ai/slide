@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PROMPT_REVISION,
+  TRANSLATION_CALL_OPTIONS,
   TRANSLATION_MODEL,
   TRANSLATION_VERSION,
   translationMessages,
@@ -32,16 +33,20 @@ describe('translationMessages', () => {
     expect(TRANSLATION_VERSION).toBe(`${TRANSLATION_MODEL}#${PROMPT_REVISION}`)
   })
 
-  // When this fails, the instruction or the model changed: raise PROMPT_REVISION, then pin the new revision and digest here.
-  it('F50-AC13: Given the instruction and the model, When either is changed without raising the revision, Then this test fails', async () => {
+  // When this fails, the instruction, the model or the call options changed: raise PROMPT_REVISION, then pin the new revision and digest here.
+  it('F50-AC13: Given the instruction, the model and the call options, When any is changed without raising the revision, Then this test fails', async () => {
     const PINNED = {
       revision: 'r1',
       digest:
-        '9d3cff7626cc6ab332b9baced03a19b319ebb5ae50c6d1039e2e553c7a2ccd12',
+        'ba084271638f8c0003e389c212b38250ab57c89f5012f6de398b72ef740f5b48',
     } as const
     const [system] = translationMessages([], 'ja')
     const input = new TextEncoder().encode(
-      TRANSLATION_MODEL + '\n' + system.content,
+      TRANSLATION_MODEL +
+        '\n' +
+        system.content +
+        '\n' +
+        JSON.stringify(TRANSLATION_CALL_OPTIONS),
     )
     const hash = await crypto.subtle.digest('SHA-256', input)
     const digest = Array.from(new Uint8Array(hash), (byte) =>

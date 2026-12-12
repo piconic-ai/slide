@@ -3,6 +3,16 @@ import type { Lang } from '../site/i18n'
 /** The Workers AI model that translates. Changing it changes the version. */
 export const TRANSLATION_MODEL = '@cf/openai/gpt-oss-120b'
 
+/**
+ * What the model is called with besides the messages. They change what it
+ * answers, so they are part of the version too (see the pinned test).
+ */
+export const TRANSLATION_CALL_OPTIONS = {
+  temperature: 0,
+  max_tokens: 4096,
+  reasoning_effort: 'low',
+} as const
+
 /** Raised whenever the instruction below changes, so older translations are not reused (F50-AC13). */
 export const PROMPT_REVISION = 'r1'
 
@@ -11,7 +21,7 @@ export const TRANSLATION_VERSION = `${TRANSLATION_MODEL}#${PROMPT_REVISION}`
 
 const INSTRUCTION = `You translate the text of one presentation slide page between Japanese and English.
 The user message is a JSON object {"target":"en"|"ja","texts":[...]}. "texts" holds the page's text fragments in reading order. Read them together as the context of one page.
-First decide which language the page is written in. "source" is the language the input texts are written in, never the target.
+First decide which language the page is written in. "source" is the language the input texts are written in: it equals the target only when the input is already in the target language.
 - If the input is already in the target language, answer {"source":"<the target>","texts":[]}.
 - If the input is neither Japanese nor English (French or Chinese, for example), answer {"source":"other","texts":[]}.
 - Otherwise answer {"source":"ja"|"en","texts":[...]}: "texts" has exactly as many items as the input, in the same order, and item i is input item i translated into the target language.
