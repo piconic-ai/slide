@@ -1105,11 +1105,18 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
   })
 }, 60000)
 
-test('F49-AC23 F49-AC24: Given a fullscreen suraido deck on a phone, When the reader taps the slide twice and then taps back, Then the header hides, reappears and returns to the viewer', async () => {
+test('F49-AC23 F49-AC24 F49-AC25 F49-AC26 F49-AC27 F49-AC29: Given a fullscreen suraido deck, When the reader turns pages, taps the slide and rotates the phone, Then the bottom-left controls navigate and toggle with the top header', async () => {
   await withPage(
     async (page) => {
       await page.addInitScript(() => {
         window.addEventListener('message', (event) => {
+          if (
+            event.source ===
+              document.querySelector<HTMLIFrameElement>('iframe#deck')
+                ?.contentWindow &&
+            event.data?.type === 'slide:tap'
+          )
+            document.documentElement.dataset.deckTapped = 'true'
           if (
             window === window.top &&
             event.source ===
@@ -1146,10 +1153,50 @@ test('F49-AC23 F49-AC24: Given a fullscreen suraido deck on a phone, When the re
       await expect
         .poll(() => deck.getAttribute('data-observed-reading-mode'))
         .toBe('fullscreen')
+      const screen = page.locator('.fullscreen-screen')
+      const previous = screen.getByRole('button', { name: '前のページ' })
+      const next = screen.getByRole('button', { name: '次のページ' })
+      const checkLayout = async (height: number) => {
+        const left = await previous.boundingBox()
+        const right = await next.boundingBox()
+        if (!left || !right) throw new Error('Missing fullscreen turn buttons')
+        for (const box of [left, right]) {
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.height).toBeGreaterThanOrEqual(44)
+          expect(
+            Math.abs(height - box.y - box.height - 12),
+          ).toBeLessThanOrEqual(1)
+        }
+        expect(Math.abs(left.x - 12)).toBeLessThanOrEqual(1)
+        expect(right.x - left.x - left.width).toBeCloseTo(8)
+        expect((await header.boundingBox())?.y).toBe(0)
+      }
+      await checkLayout(844)
+      const current = () =>
+        page.locator('.viewer').getAttribute('data-current-slide')
+      const first = '/@owner/suraido'
+      await expect.poll(current).toBe(first)
+      await next.tap()
+      await expect.poll(current).toBe(first + '/2')
+      await previous.tap()
+      await expect.poll(current).toBe(first)
+      await previous.tap()
+      await expect.poll(current).toBe(first)
+      expect(await header.isVisible()).toBe(true)
+      expect(
+        await page.locator('html').getAttribute('data-deck-tapped'),
+      ).toBeNull()
       await page.touchscreen.tap(195, 422)
       await header.waitFor({ state: 'hidden' })
+      expect(await previous.isHidden()).toBe(true)
+      expect(await next.isHidden()).toBe(true)
       await page.touchscreen.tap(195, 422)
       await header.waitFor()
+      await previous.waitFor()
+      await next.waitFor()
+      await page.setViewportSize({ width: 844, height: 390 })
+      await checkLayout(390)
+      await page.setViewportSize({ width: 390, height: 844 })
       await header.getByRole('button', { name: 'ビューアーに戻る' }).tap()
       await page.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
       expect(await page.locator('.reading-screen').isHidden()).toBe(true)
