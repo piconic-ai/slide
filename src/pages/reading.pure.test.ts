@@ -14,11 +14,12 @@ const {
   slideOfPage,
   slidevPageIn,
   slidevPathOf,
+  slidevTotal,
   suraidoPageIn,
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
   totalForAddress: (
     search: string,
@@ -32,6 +33,11 @@ const {
   suraidoHashOf: (page: number) => string
   slidevPageIn: (pathname: string, hash: string) => number | null
   slidevPathOf: (page: number) => string
+  slidevTotal: (
+    page: number,
+    label: string | null,
+    numbers: readonly (string | null)[],
+  ) => number | null
   numberOf: (text: string) => number | null
   pageIn: (search: string, hash: string) => number | null
   requestedIn: (hash: string) => number | null
@@ -231,6 +237,49 @@ describe('slidevPageIn and slidevPathOf: Slidev keeps the page in the path', () 
   it('F03-AC191: Given a page asked for, When its path is made, Then it is the path Slidev reads', () => {
     expect(slidevPathOf(3)).toBe('/3')
   })
+})
+
+it.each([
+  [['1', '2', '3', '4', '5'], 5],
+  [['10', '2', '10', '1'], 10],
+  [[], null],
+  [[null, '', 'x', '0', '10000', '1e3', ' 5'], null],
+  [[null, '9999', '10000', '4', 'x'], 9999],
+] as const)(
+  'F49-AC38: Given Slidev page attributes %j, When read vertically, Then the total is %s',
+  (numbers, total) => {
+    expect(slidevTotal(1, null, numbers)).toBe(total)
+  },
+)
+
+it.each([
+  [1, ' 1 / 5', []],
+  [3, '3 / 5', []],
+  [1, '1/5', []],
+  [1, '1 / 5', ['1', '2']],
+  [1, '1 / 3', ['5']],
+] as const)(
+  'F49-AC38: Given page %i, label %j and page attributes %j, When read vertically, Then the total is 5',
+  (page, label, numbers) => {
+    expect(slidevTotal(page, label, numbers)).toBe(5)
+  },
+)
+
+it.each(['x', '1 / 0', '1 / 10000', '1 / 1e3', '', 'a 1 / 5 b', '1 / 5 / 6'])(
+  'F49-AC38: Given invalid label %j, When read vertically, Then only page attributes determine the total',
+  (label) => {
+    expect(slidevTotal(1, label, ['2'])).toBe(2)
+    expect(slidevTotal(1, label, [])).toBeNull()
+  },
+)
+
+it('F49-AC38: Given a label for page 1, When reading page 3, Then only page attributes determine the total', () => {
+  expect(slidevTotal(3, '1 / 100', ['1', '2', '3', '4', '5'])).toBe(5)
+  expect(slidevTotal(3, '1 / 100', [])).toBeNull()
+})
+
+it('F49-AC38: Given body text normally excluded by script.ts, When supplied as a matching label, Then the total is 100', () => {
+  expect(slidevTotal(1, '1 / 100', ['1', '2', '3', '4', '5'])).toBe(100)
 })
 
 describe('suraidoPageIn and suraidoHashOf: suraido.js counts from 0 in the fragment', () => {

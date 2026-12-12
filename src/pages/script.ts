@@ -130,7 +130,9 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       announce()
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
+      const previous = readingMode
       readingMode = mode === 'vertical' || mode === 'fullscreen' ? mode : 'off'
+      if (readingMode !== previous) tell()
     } else if (type === ${JSON.stringify(TURN_MESSAGE)}) {
       const turn = event.data.turn
       if (turn === 'previous') press('prev')
@@ -281,7 +283,14 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const startSlidev = () => {
     if (tool || !document.querySelector('meta[property="slidev:version"]')) return
     tool = {
-      totalOf: () => null,
+      totalOf: (page) => {
+        if (readingMode !== 'vertical') return null
+        const label = Array.from(document.querySelectorAll('div')).find((el) =>
+          !el.closest('.slidev-page') && el.children.length === 2 && /^\\s*\\d+\\s*\\/\\s*\\d+\\s*$/.test(el.textContent ?? '')
+        )?.textContent ?? null
+        const numbers = Array.from(document.querySelectorAll('.slidev-page[data-slidev-no]'), (el) => el.getAttribute('data-slidev-no'))
+        return slidevTotal(page, label, numbers)
+      },
       pageOf: () => slidevPageIn(location.pathname, location.hash),
       // Its router reads the path. Before it runs, the path is enough (it
       // sends '/' on to '/1', so the page asked for is set first); once it
@@ -291,6 +300,17 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         history.replaceState(history.state, '', slidevPathOf(page) + location.search)
         dispatchEvent(new PopStateEvent('popstate', { state: null }))
       },
+    }
+    if (viewed) {
+      const reportVertical = () => {
+        if (readingMode === 'vertical') tell()
+      }
+      const observePages = () => {
+        new MutationObserver(reportVertical).observe(document.body, { childList: true, subtree: true })
+        reportVertical()
+      }
+      if (document.body) observePages()
+      else addEventListener('DOMContentLoaded', observePages, { once: true })
     }
     startTool()
   }

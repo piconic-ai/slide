@@ -122,6 +122,14 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
       ),
     },
     open: { 'index.html': page(inline) },
+    slidev: {
+      'index.html': `<!doctype html><html><head><meta property="slidev:version" content="1"></head><body>
+        <div class="slidev-page" data-slidev-no="1"><div><span>1</span><span> / 100</span></div></div>
+        <div class="slidev-page" data-slidev-no="2"></div>
+        <div class="slidev-page" data-slidev-no="3"></div>
+        <div><span>1</span><span> / 3</span></div>
+      </body></html>`,
+    },
     // Loads the page script from its file too, and has no policy.
     loading: {
       'index.html': page('<script src="/_preview/pages.js"></script>' + inline),
@@ -281,6 +289,44 @@ const violations = (frame: Frame) =>
   )
 
 const CSP_MESSAGE = /Content.Security.Policy|Refused to/i
+
+test('F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100", When the viewer tells the frame vertical reading, Then the total is the one of the controls label', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/slidev`)
+    const frame = await deckFrame(page)
+    const origin = new URL(frame.url()).origin
+    await frame.goto(`${origin}/index.html#1`)
+    await frame.waitForURL(`${origin}/1`)
+    const reports = await page.evaluate(async (origin) => {
+      const deck =
+        document.querySelector<HTMLIFrameElement>('iframe#deck')?.contentWindow
+      if (!deck) throw new Error('Missing deck frame')
+      const reportAfter = (message: { type: string; mode?: string }) =>
+        new Promise<unknown>((resolve) => {
+          const receive = (event: MessageEvent) => {
+            if (
+              event.source !== deck ||
+              event.origin !== origin ||
+              event.data?.type !== 'slide:page'
+            )
+              return
+            removeEventListener('message', receive)
+            resolve(event.data)
+          }
+          addEventListener('message', receive)
+          deck.postMessage(message, origin)
+        })
+      const before = await reportAfter({ type: 'slide:page-request' })
+      const vertical = await reportAfter({
+        type: 'slide:reading',
+        mode: 'vertical',
+      })
+      return { before, vertical }
+    }, origin)
+    expect(reports.before).toEqual({ type: 'slide:page', page: 1 })
+    expect(reports.vertical).toMatchObject({ page: 1, total: 3 })
+  })
+}, 30000)
 
 // The viewer asks every frame to load the service's offline script
 // (F37, docs/dev/f37-offline-reading.md). A policy of the author's that does
