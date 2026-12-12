@@ -34,6 +34,7 @@ import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerPageNav } from '@/components/ViewerPageNav'
 import { pageNavText } from './page-nav-text'
+import { ViewerTranslation } from '@/components/ViewerTranslation'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
@@ -47,6 +48,8 @@ const text = messages({
   ja: {
     articlePreview: 'プレビューです。まだ保存していません。',
     backToEditing: '編集に戻る',
+    translationNotice: '自動翻訳です',
+    translationOriginal: '元の言語',
     exitFullscreen: '全画面を閉じる',
     previewDraft: 'まだ公開していません。いまはあなただけが見ています。',
     previewPaused: '公開を止めています。いま読者には見えません。',
@@ -69,6 +72,8 @@ const text = messages({
   en: {
     articlePreview: 'This is a preview. It is not saved yet.',
     backToEditing: 'Back to editing',
+    translationNotice: 'This page is machine-translated.',
+    translationOriginal: 'Original language',
     exitFullscreen: 'Exit full screen',
     previewDraft: 'Not public yet. Only you can see this now.',
     previewPaused: 'Publishing is paused. Readers cannot see this now.',
@@ -334,6 +339,19 @@ type ViewerPageData = {
    */
   coverFace: Readonly<{ imageUrl: string | null }> | null
   /**
+   * Set when the page of the slides on screen may be translated for the
+   * reader (F50): public slides, with translation switched on. Null for the
+   * author's own views and while TRANSLATION_LIMITS is off.
+   */
+  translation: Readonly<{
+    endpoint: string
+    caps: Readonly<{
+      maxSentences: number
+      maxSentenceChars: number
+      maxTotalChars: number
+    }>
+  }> | null
+  /**
    * Set when the viewer is of public slides that run in a frame: the page
    * carries the band for a stored version and the shell the viewer keeps
    * for reading them offline (F37). Null for the author's own views.
@@ -399,6 +417,20 @@ function viewerStage(
         ''
       ) : (
         <>
+          {view.translation ? (
+            <ViewerTranslation
+              __instanceId="ViewerTranslation_viewer"
+              endpoint={view.translation.endpoint}
+              target={lang}
+              maxSentences={view.translation.caps.maxSentences}
+              maxSentenceChars={view.translation.caps.maxSentenceChars}
+              maxTotalChars={view.translation.caps.maxTotalChars}
+              notice={text[lang].translationNotice}
+              original={text[lang].translationOriginal}
+            />
+          ) : (
+            ''
+          )}
           <iframe
             id="deck"
             data-viewer-page-source=""

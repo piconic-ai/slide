@@ -160,6 +160,7 @@ export async function showViewerPreview(
           revision: known,
         },
         // Only the slides readers can open run in a frame.
+        translation: null,
         coverFace: faceOf(version ?? null, base, isPublic),
         offline: null,
         controls: 'none',

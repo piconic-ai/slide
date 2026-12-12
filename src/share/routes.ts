@@ -27,6 +27,7 @@ import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
+import { parseTranslationLimits } from '../translations/limits'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
 import {
@@ -710,6 +711,8 @@ shareRoutes.get('*', async (c, next) => {
       base,
     ),
   ])
+  const limits =
+    preview === null ? parseTranslationLimits(c.env.TRANSLATION_LIMITS) : null
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
@@ -744,6 +747,14 @@ shareRoutes.get('*', async (c, next) => {
         events,
         article,
         articlePreview: null,
+        translation:
+          limits?.kind === 'on'
+            ? {
+                endpoint:
+                  '/api/public/translations/' + path.handle + '/' + path.slug,
+                caps: limits.caps,
+              }
+            : null,
         coverFace: null,
         offline: offlineOf(preview, base),
       },

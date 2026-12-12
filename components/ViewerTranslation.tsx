@@ -15,7 +15,7 @@ export function ViewerTranslation(props: {
   original: string
 }) {
   const [shown, setShown] = createSignal(false)
-  let root: HTMLDivElement
+  let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
   let observer: MutationObserver | undefined
   const reading = () => document.querySelector('.reading-screen')
@@ -56,7 +56,7 @@ export function ViewerTranslation(props: {
       role="status"
       aria-live="polite"
       data-viewer-translation=""
-      ref={(element: HTMLDivElement) => {
+      ref={(element: HTMLElement) => {
         root = element
       }}
     >
