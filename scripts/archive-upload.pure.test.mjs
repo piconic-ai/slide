@@ -18,14 +18,21 @@ const entries = (...pairs) =>
 const noSleep = async () => {}
 
 /**
- * A fake `cf`: it answers `list` pages from `listing` (key to size, ordered)
- * and fails `put` for a key as many times as `failures` says. Every call is
- * recorded, with how many puts ran at once.
+ * A fake `cf` with a bucket in it. `listing` is what it holds at the start
+ * (key to size, ordered); a put stores the file under its key at size 10 unless
+ * `misnames` says the API files it under another name. `failures` makes a put
+ * fail that many times. Every call is recorded, with how many puts ran at once.
  */
-function fakeCf({ listing = [], failures = {}, listFails = false } = {}) {
+function fakeCf({
+  listing = [],
+  failures = {},
+  listFails = false,
+  misnames = false,
+} = {}) {
   const calls = []
   const left = { ...failures }
   const live = { now: 0, most: 0 }
+  const bucket = new Map(listing)
   const run = async (args) => {
     calls.push(args.join(' '))
     if (args[2] === 'list') {
@@ -33,7 +40,8 @@ function fakeCf({ listing = [], failures = {}, listFails = false } = {}) {
       const after = args.includes('--start-after')
         ? args[args.indexOf('--start-after') + 1]
         : ''
-      const page = listing
+      const page = [...bucket]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
         .filter(([key]) => key > after)
         .slice(0, LIST_PAGE_SIZE)
       return { code: 0, stdout: entries(...page) }
@@ -48,9 +56,10 @@ function fakeCf({ listing = [], failures = {}, listFails = false } = {}) {
       left[key]--
       return { code: 1, stdout: '' }
     }
+    bucket.set(misnames ? key.replace('/', '%2F') : key, 10)
     return { code: 0, stdout: '{}' }
   }
-  return { run, calls, live }
+  return { run, calls, live, bucket }
 }
 
 test('Given a cf listing page, When it is parsed, Then keys and sizes come out and anything else is null', () => {
@@ -186,6 +195,7 @@ test('Given an archive that holds most files, When archiving, Then only the miss
   expect(puts.map((call) => call.split(' ')[3]).sort()).toEqual(['c', 'e'])
   expect(live.most).toBeLessThanOrEqual(UPLOAD_CONCURRENCY)
   expect(logs).toEqual(['archive: 2 of 5 files to upload'])
+  expect(calls.filter((call) => call.includes(' list '))).toHaveLength(2)
 })
 
 test('Given a fully archived release, When archiving, Then nothing is put', async () => {
@@ -200,6 +210,22 @@ test('Given a fully archived release, When archiving, Then nothing is put', asyn
     true,
   )
   expect(calls).toHaveLength(1)
+})
+
+test('Given a put that exits 0 but files the object under another name, When archiving, Then the check after the upload names it and the archive fails', async () => {
+  const files = [file('components/a-12345678.js'), file('b-12345678.js')]
+  const { run, bucket } = fakeCf({ misnames: true })
+  const logs = []
+  const ok = await archiveFiles(run, files, {
+    sleep: noSleep,
+    log: (line) => logs.push(line),
+  })
+  expect(ok).toBe(false)
+  expect(bucket.has('components%2Fa-12345678.js')).toBe(true)
+  expect(logs).toContain(
+    'archive: not found after upload: components/a-12345678.js',
+  )
+  expect(logs).not.toContain('archive: not found after upload: b-12345678.js')
 })
 
 test('Given the bucket cannot be listed, When archiving, Then every file is put and the log says so', async () => {
@@ -217,6 +243,7 @@ test('Given the bucket cannot be listed, When archiving, Then every file is put 
   expect(logs).toEqual([
     'archive: the bucket could not be listed, uploading all',
     'archive: 3 of 3 files to upload',
+    'archive: the bucket could not be read back, trusting the uploads',
   ])
 })
 

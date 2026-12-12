@@ -96,13 +96,28 @@ export async function inPool(items, limit, task) {
   return ok
 }
 
-/** Puts the files that are missing from the archive there; true when all of them are in. */
+/**
+ * Puts the files that are missing from the archive there, then reads the bucket
+ * again: a put that exits 0 under another name than the one the archive Worker
+ * looks up would otherwise pass. True when every file is archived under its name
+ * (or, when the bucket cannot be read back, when every upload succeeded).
+ */
 export async function archiveFiles(run, files, { sleep, log }) {
   const archived = await listArchive(run)
   if (!archived) log('archive: the bucket could not be listed, uploading all')
   const missing = selectMissing(files, archived)
   log(`archive: ${missing.length} of ${files.length} files to upload`)
-  return inPool(missing, UPLOAD_CONCURRENCY, (file) =>
+  const uploaded = await inPool(missing, UPLOAD_CONCURRENCY, (file) =>
     putWithRetry(run, file, sleep),
   )
+  if (!uploaded) return false
+  if (missing.length === 0) return true
+  const after = await listArchive(run)
+  if (!after) {
+    log('archive: the bucket could not be read back, trusting the uploads')
+    return true
+  }
+  const absent = selectMissing(missing, after)
+  for (const { key } of absent) log(`archive: not found after upload: ${key}`)
+  return absent.length === 0
 }

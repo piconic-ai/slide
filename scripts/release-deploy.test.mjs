@@ -33,7 +33,13 @@ case "$STUB_FAIL" in
   "$1 $2"|"$1") exit 1 ;;
 esac
 if [ "$1 $2" = "d1 time-travel" ]; then echo '{"bookmark":"bk-test-1"}'; fi
-if [ "$1 $2 $3" = "r2 objects list" ]; then echo '[]'; fi
+# A bucket that remembers what was put, for the listing the script reads back.
+if [ "$1 $2 $3" = "r2 objects put" ]; then
+  printf '{"key":"%s","size":%s}\\n' "$4" "$(wc -c < "$8" | tr -d ' ')" >> "$STUB_LOG.bucket"
+fi
+if [ "$1 $2 $3" = "r2 objects list" ]; then
+  printf '['; paste -sd, "$STUB_LOG.bucket" 2>/dev/null; printf ']\\n'
+fi
 `
 
 const GIT_STUB = `#!/bin/sh
@@ -172,10 +178,13 @@ test('REL-AC6: Given Workers Builds building the release branch with a healthy s
     'd1 time-travel info slide --json',
     'd1 migrations apply slide --remote',
   ])
-  const [listing, ...uploads] = run.calls.slice(2, -2)
-  expect(listing).toBe(
-    'r2 objects list --bucket-name slide-service-asset-archive --per-page 1000',
-  )
+  const [listing, ...rest] = run.calls.slice(2, -2)
+  const uploads = rest.slice(0, -1)
+  const list =
+    'r2 objects list --bucket-name slide-service-asset-archive --per-page 1000'
+  expect(listing).toBe(list)
+  // The archive is read again after the uploads, to see that every name is in.
+  expect(rest.at(-1)).toBe(list)
   expect(uploads.length).toBeGreaterThan(1)
   expect(
     uploads.every((call) =>
