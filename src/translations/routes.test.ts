@@ -1,9 +1,19 @@
 // The model is a stand-in; this suite does not show that Workers AI works.
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  INVITED_ID,
+  OWNER_ID,
   seedDeck,
   seedPublic,
   signIn,
@@ -26,7 +36,7 @@ const run = vi.fn(
 )
 
 const platform = await getPlatformProxy<Env>({ persist: false })
-const env: Env = {
+const env = {
   ...testEnv(platform.env),
   AI: { run } as unknown as Env['AI'],
   TRANSLATION_LIMITS: {
@@ -38,7 +48,7 @@ const env: Env = {
     maxSentenceChars: 20,
     maxTotalChars: 40,
   },
-}
+} satisfies Env
 
 beforeAll(async () => {
   await applyMigrations(env.DB)
@@ -58,7 +68,7 @@ async function post({
   body = page(['こんにちは']),
   origin = TEST_ORIGIN,
   contentType = 'application/json',
-  bindings = env,
+  bindings = env as Env,
 } = {}) {
   const url = new URL('/api/public/translations/' + path, TEST_ORIGIN)
   const response = await server.fetch(
@@ -148,4 +158,85 @@ test('F50-AC18: Given no AI binding, When a page is posted, Then the answer is 2
   const { AI, ...bindings } = env
   await untranslated(await post({ bindings: bindings as Env }))
   expect(run).not.toHaveBeenCalled()
+})
+
+async function translated(response: Response, texts: string[]) {
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ translated: true, texts })
+}
+
+function withLimits(overrides: Partial<typeof env.TRANSLATION_LIMITS>): Env {
+  return {
+    ...env,
+    TRANSLATION_LIMITS: { ...env.TRANSLATION_LIMITS, ...overrides },
+  }
+}
+
+describe('stored translations and usage', () => {
+  beforeAll(async () => {
+    await seedPublic(env.DB, 'second', 1, 'Second')
+    await signIn(env, 'bob', { id: INVITED_ID })
+    await seedPublic(env.DB, 'bob-talk', 1, 'Bob Talk', INVITED_ID)
+  })
+
+  beforeEach(async () => {
+    await env.DB.prepare('DELETE FROM translation_usage').run()
+  })
+
+  test('F50-AC11: Given a page translated for one slide, When another public slide posts the same sentences, Then the same texts come back and the model was asked once', async () => {
+    const body = page(['共通', '次'])
+    const expected = ['EN: 共通', 'EN: 次']
+    await translated(await post({ body }), expected)
+    await translated(await post({ path: 'alice/second', body }), expected)
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  test('F50-AC14: Given a month whose budget is used up, When a new page is posted, Then nothing is translated and the model is not asked', async () => {
+    const bindings = withLimits({ monthlyBudgetYen: 0 })
+    await untranslated(await post({ body: page(['月の新規']), bindings }))
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  test('F50-AC15: Given a month whose budget is used up, When a page translated before is posted, Then its translation comes back', async () => {
+    const body = page(['月の保存分'])
+    await translated(await post({ body }), ['EN: 月の保存分'])
+    const bindings = withLimits({ monthlyBudgetYen: 0 })
+    await translated(await post({ body, bindings }), ['EN: 月の保存分'])
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  test("F50-AC16: Given an author at the cap of the window, When a new page of a slide of theirs is posted, Then nothing is translated, and a new page of another author's slide is translated", async () => {
+    const bindings = withLimits({ authorPagesPerWindow: 1 })
+    await translated(await post({ body: page(['一枚目']), bindings }), [
+      'EN: 一枚目',
+    ])
+    const body = page(['二枚目'])
+    await untranslated(await post({ path: 'alice/second', body, bindings }))
+    expect(run).toHaveBeenCalledTimes(1)
+    await translated(await post({ path: 'bob/bob-talk', body, bindings }), [
+      'EN: 二枚目',
+    ])
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  test('F50-AC17: Given an author at the cap of the window, When a page of theirs translated before is posted, Then its translation comes back', async () => {
+    const bindings = withLimits({ authorPagesPerWindow: 1 })
+    const body = page(['作者の保存分'])
+    await translated(await post({ body, bindings }), ['EN: 作者の保存分'])
+    await translated(await post({ body, bindings }), ['EN: 作者の保存分'])
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  test("Given a new page translated, When the ledger is read, Then it holds one row with the slide's author and the characters of the page, and a page answered from the store adds none", async () => {
+    const body = page(['台帳', 'の記録'])
+    const expected = ['EN: 台帳', 'EN: の記録']
+    const ledger = env.DB.prepare(
+      'SELECT owner_user_id, chars FROM translation_usage',
+    )
+    const rows = [{ owner_user_id: OWNER_ID, chars: 5 }]
+    await translated(await post({ body }), expected)
+    expect((await ledger.all()).results).toEqual(rows)
+    await translated(await post({ body }), expected)
+    expect((await ledger.all()).results).toEqual(rows)
+  })
 })
