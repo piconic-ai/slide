@@ -634,6 +634,7 @@ export const viewerStyle = html`<style>
     background: var(--secondary);
   }
   .reading-frame {
+    pointer-events: none;
     position: absolute;
     top: 0;
     left: 0;
