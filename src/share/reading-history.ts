@@ -2,10 +2,13 @@ import type { ReadingAction, ReadingScreen } from './reading-screen'
 
 type ReadingMode = 'vertical' | 'fullscreen'
 
+export const LEAVE_FALLBACK_MS = 300
+
 export type ReadingHistoryPort = {
   push(state: { reading: ReadingMode }): boolean
   replace(state: { reading: ReadingMode }): void
   back(): void
+  after(delay: number, callback: () => void): () => void
   subscribe(listener: () => void): () => void
 }
 
@@ -16,11 +19,15 @@ export function createReadingHistory(
 ) {
   let navigation:
     | { kind: 'idle' }
-    | { kind: 'leaving' }
+    | { kind: 'leaving'; cancel: () => void }
     | { kind: 'without-entry' } = { kind: 'idle' }
-  const dispose = port.subscribe(() => {
+  function finishBack() {
     navigation = { kind: 'idle' }
     if (screen().kind !== 'viewer') dispatch({ kind: 'back' })
+  }
+  const unsubscribe = port.subscribe(() => {
+    if (navigation.kind === 'leaving') navigation.cancel()
+    finishBack()
   })
   return {
     open() {
@@ -44,9 +51,15 @@ export function createReadingHistory(
         dispatch({ kind: 'back' })
         return
       }
-      navigation = { kind: 'leaving' }
+      navigation = {
+        kind: 'leaving',
+        cancel: port.after(LEAVE_FALLBACK_MS, finishBack),
+      }
       port.back()
     },
-    dispose,
+    dispose() {
+      if (navigation.kind === 'leaving') navigation.cancel()
+      unsubscribe()
+    },
   }
 }

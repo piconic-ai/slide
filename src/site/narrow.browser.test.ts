@@ -390,6 +390,55 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone
   }
 }, 20000)
 
+test('F49-AC7: Given a phone deck with frame history, When returning from fullscreen or vertical reading, Then the viewer and deck position are restored', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.route('https://*.content.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<main>Slide</main>',
+      }),
+    )
+    await page.reload()
+    await pageReady(page)
+    await stylesApplied(page)
+    const deck = page.locator('iframe#deck')
+    const slide = deck.contentFrame().locator('main')
+    await slide.waitFor()
+    const original = await deck.boundingBox()
+    const full = page.locator('.fullscreen-screen')
+    const vertical = page.locator('.reading-screen')
+    for (const mode of ['fullscreen', 'vertical']) {
+      await page.locator('.viewer-vertical-trigger').click()
+      await vertical.getByRole('button', { name: '全画面' }).click()
+      await full.waitFor()
+      const hash = mode === 'fullscreen' ? '#7' : '#8'
+      await slide.evaluate((_, hash) => {
+        location.hash = hash
+      }, hash)
+      await expect.poll(() => slide.evaluate(() => location.hash)).toBe(hash)
+      if (mode === 'vertical')
+        await full.getByRole('button', { name: '縦読み' }).click()
+      const current = mode === 'vertical' ? vertical : full
+      await current.getByRole('button', { name: 'ビューアーに戻る' }).click()
+      await current.waitFor({ state: 'hidden' })
+      expect(await full.isHidden()).toBe(true)
+      expect(await vertical.isHidden()).toBe(true)
+      await expect
+        .poll(() =>
+          page
+            .locator('html')
+            .evaluate((el) => el.classList.contains('reading-fullscreen')),
+        )
+        .toBe(false)
+      await expect.poll(() => deck.boundingBox()).toEqual(original)
+    }
+  } finally {
+    await page.close()
+  }
+}, 20000)
+
 test.each([1280, 375])(
   'F49-AC8 F49-AC9 F49-AC13: Given a %ipx viewer, When actions appear, Then the visible reading or full screen button has no text and measures at least 44px on each side',
   async (width) => {

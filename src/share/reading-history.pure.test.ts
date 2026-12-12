@@ -12,6 +12,7 @@ function setup() {
   const push = vi.fn(() => true)
   const replace = vi.fn()
   const back = vi.fn()
+  const pending: (() => void)[] = []
   const dispatch = vi.fn((action: ReadingAction) => {
     screen = nextReadingScreen(screen, action)
   })
@@ -20,6 +21,11 @@ function setup() {
       push,
       replace,
       back,
+      after(delay, callback) {
+        expect(delay).toBe(300)
+        pending.push(callback)
+        return () => pending.splice(pending.indexOf(callback), 1)
+      },
       subscribe(listener) {
         pop = listener
         return () => {
@@ -37,6 +43,7 @@ function setup() {
     back,
     dispatch,
     pop: () => pop(),
+    pending,
     screen: () => screen,
   }
 }
@@ -47,7 +54,7 @@ test('F49-AC3: Given the viewer, When reading opens twice, Then one entry is pus
   expect(s.push.mock.calls).toEqual([[{ reading: 'vertical' }]])
   expect(s.screen()).toEqual({ kind: 'vertical' })
 })
-test('F49-AC4: Given vertical reading, When back is requested, Then only popstate closes it', () => {
+test('F49-AC4: Given vertical reading, When popstate follows a back request, Then reading closes', () => {
   const s = setup()
   s.history.open()
   s.history.back()
@@ -105,14 +112,56 @@ test('F49-AC5: Given the viewer, When switching modes or selecting the current m
   ])
   expect(s.push).toHaveBeenCalledTimes(1)
 })
-test('F49-AC7: Given fullscreen reading, When back is requested twice and popstate arrives, Then one back request returns to the viewer', () => {
-  const s = setup()
-  s.history.open()
-  s.history.switchTo('fullscreen')
-  s.history.back()
-  s.history.back()
-  expect(s.back).toHaveBeenCalledTimes(1)
-  s.pop()
-  expect(s.dispatch).toHaveBeenLastCalledWith({ kind: 'back' })
-  expect(s.screen()).toEqual({ kind: 'viewer' })
-})
+test.each(['vertical', 'fullscreen'] as const)(
+  'F49-AC7: Given %s reading, When back is requested twice and popstate arrives, Then one request closes reading and cancels the fallback',
+  (mode) => {
+    const s = setup()
+    s.history.open()
+    s.history.switchTo(mode)
+    s.dispatch.mockClear()
+    s.history.back()
+    s.history.back()
+    expect(s.back).toHaveBeenCalledTimes(1)
+    expect(s.pending).toHaveLength(1)
+    s.pop()
+    expect(s.pending).toHaveLength(0)
+    expect(s.dispatch).toHaveBeenCalledTimes(1)
+    expect(s.dispatch).toHaveBeenLastCalledWith({ kind: 'back' })
+    expect(s.screen()).toEqual({ kind: 'viewer' })
+  },
+)
+
+test.each(['vertical', 'fullscreen'] as const)(
+  'F49-AC7: Given %s reading, When popstate arrives after the fallback, Then reading closes once and can reopen and go back again',
+  (mode) => {
+    const s = setup()
+    s.history.open()
+    s.history.switchTo(mode)
+    s.dispatch.mockClear()
+    s.history.back()
+    expect(s.pending).toHaveLength(1)
+    s.pending.shift()!()
+    expect(s.screen()).toEqual({ kind: 'viewer' })
+    s.pop()
+    expect(s.dispatch.mock.calls).toEqual([[{ kind: 'back' }]])
+    s.history.open()
+    expect(s.screen()).toEqual({ kind: 'vertical' })
+    s.history.back()
+    expect(s.back).toHaveBeenCalledTimes(2)
+  },
+)
+
+test.each(['vertical', 'fullscreen'] as const)(
+  'F49-AC7: Given a pending back request in %s, When disposed, Then the pending fallback and listener are removed',
+  (mode) => {
+    const s = setup()
+    s.history.open()
+    s.history.switchTo(mode)
+    s.history.back()
+    expect(s.pending).toHaveLength(1)
+    s.history.dispose()
+    expect(s.pending).toHaveLength(0)
+    s.pop()
+    expect(s.screen().kind).toBe(mode)
+  },
+)
