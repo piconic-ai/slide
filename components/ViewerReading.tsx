@@ -37,10 +37,7 @@ export function ViewerReading(props: {
   const [screen, setScreen] = createSignal<ReadingScreen>({ kind: 'viewer' })
   // A deck with no total and no end signal shows page one only (open item F).
   const [sources, setSources] = createSignal<string[]>([])
-  const [mounted, setMounted] = createSignal<{
-    first: number
-    last: number
-  } | null>(null)
+  const [mounted, setMounted] = createSignal<readonly number[] | null>(null)
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
@@ -181,26 +178,26 @@ export function ViewerReading(props: {
         >
           {sources().map((src, index) => (
             <div className="reading-page" key={index + 1}>
-              {index + 1 >= (mounted()?.first ?? 1) &&
-                index + 1 <= (mounted()?.last ?? READING_WINDOW_AFTER + 1) && (
-                  <iframe
-                    className="reading-frame"
-                    src={props.previewLaunch ? undefined : src}
-                    name={
-                      props.previewLaunch
-                        ? `reading-frame-${index + 1}`
-                        : undefined
-                    }
-                    data-launch-page={
-                      props.previewLaunch ? String(index + 1) : undefined
-                    }
-                    title={readingPageTitle(props.pageTitle, index + 1)}
-                    sandbox="allow-scripts allow-same-origin"
-                    allow="fullscreen"
-                    referrerpolicy="no-referrer"
-                    loading="lazy"
-                  ></iframe>
-                )}
+              {(mounted()?.includes(index + 1) ??
+                index + 1 <= READING_WINDOW_AFTER + 1) && (
+                <iframe
+                  className="reading-frame"
+                  src={props.previewLaunch ? undefined : src}
+                  name={
+                    props.previewLaunch
+                      ? `reading-frame-${index + 1}`
+                      : undefined
+                  }
+                  data-launch-page={
+                    props.previewLaunch ? String(index + 1) : undefined
+                  }
+                  title={readingPageTitle(props.pageTitle, index + 1)}
+                  sandbox="allow-scripts allow-same-origin"
+                  allow="fullscreen"
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                ></iframe>
+              )}
             </div>
           ))}
         </div>

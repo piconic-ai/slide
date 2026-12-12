@@ -2,7 +2,7 @@ import { pageNavLabel } from './page-nav'
 import { readingPageSources } from './reading-geometry'
 import { observeReadingPages } from './reading-pages-client'
 import { createReadingScrollLabel, currentReadingPage } from './reading-scroll'
-import { readingWindow } from './reading-window'
+import { readingWindow, retainReadingFrames } from './reading-window'
 
 export function observeReadingScroll(
   pages: HTMLElement,
@@ -54,12 +54,12 @@ export function observeReadingColumn(
   }: {
     setSources(sources: string[]): void
     setLabel(label: string): void
-    setMounted(range: ReturnType<typeof readingWindow>): void
+    setMounted(pages: readonly number[] | null): void
   },
 ): () => void {
   let total: number | null = null
   let count = 0
-  let mounted: ReturnType<typeof readingWindow> = null
+  let retained: readonly number[] = []
   const updateWindow = () => {
     const box = pages.querySelector('.reading-page')
     if (!box) return
@@ -71,9 +71,18 @@ export function observeReadingColumn(
         box.getBoundingClientRect().height +
         Number.parseFloat(getComputedStyle(box).marginBottom),
     })
-    if (mounted?.first === next?.first && mounted?.last === next?.last) return
-    mounted = next
-    setMounted(next)
+    if (!next) return
+    const frames = retainReadingFrames(
+      retained.filter((page) => page <= count),
+      next,
+    )
+    if (
+      frames.length === retained.length &&
+      frames.every((page, index) => page === retained[index])
+    )
+      return
+    retained = frames
+    setMounted(frames)
   }
   const stopPages = observeReadingPages(pages, (deck) => {
     total = deck.total
@@ -94,7 +103,10 @@ export function observeReadingColumn(
     stopScroll()
     resize.disconnect()
     stopPages?.()
-    if (mounted !== null) setMounted(null)
+    if (retained.length) {
+      retained = []
+      setMounted(null)
+    }
     setLabel('')
   }
 }

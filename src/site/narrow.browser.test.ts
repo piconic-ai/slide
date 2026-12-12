@@ -1314,15 +1314,14 @@ test('F49-AC48: Given a phone viewer whose deck has 1000 pages, When reading ope
         elements.map((el) => el.getAttribute('title')),
       )
     const expectFramesNear = (pageNumber: number) =>
-      expect
-        .poll(frameTitles)
-        .toSatisfy(
-          (titles: (string | null)[]) =>
-            titles.length >= 1 &&
-            titles.length <= 10 &&
-            titles.includes(`${pageNumber} ページ目`) &&
-            (pageNumber === 1 || !titles.includes('1 ページ目')),
-        )
+      expect.poll(frameTitles).toSatisfy(
+        (titles: (string | null)[]) =>
+          titles.length >= 1 &&
+          titles.length <= 20 &&
+          titles.includes(`${pageNumber} ページ目`) &&
+          // F49-AC51 retains up to 10 previously shown frames, so nearer frames displace page 1 by page 1000.
+          (pageNumber < 1000 || !titles.includes('1 ページ目')),
+      )
     await expectFramesNear(1)
     await pages.evaluate((el) => {
       el.scrollTop =
@@ -1334,6 +1333,54 @@ test('F49-AC48: Given a phone viewer whose deck has 1000 pages, When reading ope
     })
     await expectFramesNear(1000)
     expect(await boxes.count()).toBe(1000)
+  } finally {
+    await page.close()
+  }
+})
+
+test('F49-AC51: Given a phone viewer whose deck has 1000 pages, When the reader scrolls down a few pages and back to the top, Then the frames that were shown stay the same elements', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.route('https://*.content.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<script>parent.postMessage({type:'slide:page',page:1},'*')</script>`,
+      }),
+    )
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const pages = page.locator('.reading-pages')
+    const boxes = pages.locator('.reading-page')
+    const frames = pages.locator('iframe.reading-frame')
+    const total = (n: number) =>
+      page.locator('.viewer').evaluate((viewer, n) => {
+        viewer.setAttribute('data-slide-total', String(n))
+        viewer.dispatchEvent(new Event('viewer-page-changed'))
+      }, n)
+    await total(1000)
+    await expect.poll(() => boxes.count()).toBe(1000)
+
+    const frame = (n: number) =>
+      frames.and(page.getByTitle(`${n} ページ目`, { exact: true }))
+    await expect.poll(() => frame(2).count()).toBe(1)
+    await expect.poll(() => frame(1).count()).toBe(1)
+    await frames.evaluateAll((elements) => {
+      for (const el of elements) el.setAttribute('data-kept', '1')
+    })
+    await pages.evaluate((el) => {
+      el.scrollTop =
+        el.querySelectorAll<HTMLElement>('.reading-page')[7].offsetTop
+    })
+    await expect.poll(() => frame(8).count()).toBe(1)
+    await pages.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await expect.poll(() => frame(1).count()).toBe(1)
+    for (const n of [1, 2]) {
+      await expect.poll(() => frame(n).getAttribute('data-kept')).toBe('1')
+    }
   } finally {
     await page.close()
   }

@@ -188,7 +188,7 @@ it('F49-AC19: Given no viewer When the column stops Then clear the label', () =>
   expect(setLabel.mock.calls).toEqual([['']])
 })
 
-it('F49-AC48: Given 1000 pages When scrolling and resizing Then publish only changed ranges until observation stops', () => {
+it('F49-AC48: Given 1000 pages When scrolling and resizing Then publish only changed frame lists until observation stops', () => {
   const { pages, scroll } = readingArea()
   let resize!: () => void
   const disconnect = vi.fn()
@@ -224,10 +224,36 @@ it('F49-AC48: Given 1000 pages When scrolling and resizing Then publish only cha
   scroll()
   expect(disconnect).toHaveBeenCalledTimes(1)
   expect(setMounted.mock.calls).toEqual([
-    [{ first: 1, last: 6 }],
-    [{ first: 99, last: 107 }],
-    [{ first: 99, last: 105 }],
-    [{ first: 99, last: 103 }],
+    [[1, 2, 3, 4, 5, 6]],
+    [[1, 2, 3, 4, 5, 6, 99, 100, 101, 102, 103, 104, 105, 106, 107]],
+    [[1, 2, 3, 4, 5, 6, 99, 100, 101, 102, 103]],
+    [null],
+  ])
+})
+
+it('F49-AC51: Given shown frames When scrolling down and back and reducing the count Then keep the nearest ten outside the window and discard missing pages', () => {
+  const { pages, scroll } = readingArea()
+  const setMounted = vi.fn()
+  const stop = observeReadingColumn(pages, {
+    setMounted,
+    setSources: vi.fn(),
+    setLabel: vi.fn(),
+  })
+  const update = vi.mocked(observeReadingPages).mock.calls[0][1]
+  const url = 'https://example.org/deck'
+  update({ url, count: 100, total: 100 })
+  for (const top of [1200, 3000, 0]) {
+    pages.scrollTop = top
+    scroll()
+  }
+  update({ url, count: 9, total: 9 })
+  stop()
+  expect(setMounted.mock.calls).toEqual([
+    [[1, 2, 3, 4, 5, 6]],
+    [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
+    [[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21]],
+    [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17]],
+    [[1, 2, 3, 4, 5, 6, 7, 8, 9]],
     [null],
   ])
 })
