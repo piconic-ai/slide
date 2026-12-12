@@ -1,0 +1,118 @@
+import { expect, test, vi } from 'vitest'
+import { pageKeyOf, type PageKey } from './page-key'
+import { translationMessages } from './prompt'
+import type { StoredTranslation } from './store'
+import { translatePage, type TranslationPorts } from './translate-page'
+
+const page = {
+  sentences: ['こんにちは', '世界'],
+  target: 'en',
+  version: 'v1',
+} as const
+const texts = ['Hello', 'World']
+const translated = { kind: 'translated', texts }
+const language = { kind: 'untranslated', reason: 'language' }
+const failed = { kind: 'untranslated', reason: 'failed' }
+
+function fakePorts() {
+  const rows = new Map<string, StoredTranslation>()
+  return {
+    find: vi.fn(async (key: PageKey) => rows.get(JSON.stringify(key)) ?? null),
+    save: vi.fn(async (key: PageKey, value: StoredTranslation) => {
+      rows.set(JSON.stringify(key), value)
+    }),
+    ask: vi
+      .fn<TranslationPorts['ask']>()
+      .mockResolvedValue(JSON.stringify({ source: 'ja', texts })),
+  }
+}
+
+test('Given a Japanese page and an English reader, When translated, Then the texts the model wrote come back and are saved under the key of the page', async () => {
+  const ports = fakePorts()
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.ask).toHaveBeenCalledWith(
+    translationMessages(page.sentences, page.target),
+  )
+  expect(await ports.find(await pageKeyOf(page))).toEqual(translated)
+})
+
+test('F50-AC11: Given a page translated once, When the same sentences are asked for again, Then the saved texts come back and the model is not asked', async () => {
+  const ports = fakePorts()
+  await translatePage(ports, page)
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.ask).toHaveBeenCalledTimes(1)
+})
+
+test('F50-AC12: Given a page translated once, When one sentence has changed, Then the model is asked again and the new texts come back', async () => {
+  const ports = fakePorts()
+  await translatePage(ports, page)
+  const updated = ['Hello', 'Japan']
+  ports.ask.mockResolvedValue(JSON.stringify({ source: 'ja', texts: updated }))
+  expect(
+    await translatePage(ports, { ...page, sentences: ['こんにちは', '日本'] }),
+  ).toEqual({
+    kind: 'translated',
+    texts: updated,
+  })
+  expect(ports.ask).toHaveBeenCalledTimes(2)
+})
+
+test('F50-AC13: Given a page translated under one version, When asked for under another version, Then the model is asked again', async () => {
+  const ports = fakePorts()
+  await translatePage(ports, page)
+  expect(await translatePage(ports, { ...page, version: 'v2' })).toEqual(
+    translated,
+  )
+  expect(ports.ask).toHaveBeenCalledTimes(2)
+})
+
+test('F50-AC5: Given a Japanese page and a Japanese reader, When translated, Then neither the store nor the model is asked and the page stays', async () => {
+  const ports = fakePorts()
+  expect(await translatePage(ports, { ...page, target: 'ja' })).toEqual(
+    language,
+  )
+  expect(ports.find).not.toHaveBeenCalled()
+  expect(ports.ask).not.toHaveBeenCalled()
+  expect(ports.save).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['F50-AC5', "in the reader's language", 'en', 'Welcome to 東京'],
+  ['F50-AC6', 'neither Japanese nor English', 'other', '欢迎'],
+])(
+  '%s: Given a page the model says is %s, When translated, Then the page stays, and the next time the model is not asked',
+  async (_id, _description, source, sentence) => {
+    const ports = fakePorts()
+    const input = { ...page, sentences: [sentence] }
+    ports.ask.mockResolvedValue(JSON.stringify({ source, texts: [] }))
+    expect(await translatePage(ports, input)).toEqual(language)
+    expect(ports.save).toHaveBeenCalledWith(await pageKeyOf(input), {
+      kind: 'untranslatable',
+    })
+    expect(await translatePage(ports, input)).toEqual(language)
+    expect(ports.ask).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('F50-AC18: Given a model that cannot be reached, When translated, Then the page stays and nothing is saved', async () => {
+  const ports = fakePorts()
+  ports.ask.mockRejectedValue(new Error('Model unavailable'))
+  expect(await translatePage(ports, page)).toEqual(failed)
+  expect(ports.save).not.toHaveBeenCalled()
+})
+
+test('F50-AC18: Given a model that answers with the wrong number of texts, When translated, Then the page stays and nothing is saved, so the next request asks again', async () => {
+  const ports = fakePorts()
+  ports.ask.mockResolvedValueOnce(JSON.stringify({ source: 'ja', texts: [] }))
+  expect(await translatePage(ports, page)).toEqual(failed)
+  expect(ports.save).not.toHaveBeenCalled()
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.ask).toHaveBeenCalledTimes(2)
+})
+
+test('Given a store that cannot save, When translated, Then the translation still comes back', async () => {
+  const ports = fakePorts()
+  ports.save.mockRejectedValue(new Error('Store unavailable'))
+  expect(await translatePage(ports, page)).toEqual(translated)
+  expect(ports.save).toHaveBeenCalledTimes(1)
+})
