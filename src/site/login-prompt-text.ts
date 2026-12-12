@@ -37,7 +37,7 @@ export const loginPromptText = messages({
   en: {
     sticky: {
       title: 'Sign in to leave a note',
-      body: 'With notes, you can leave private notes on the pages that catch your eye. Read them back anytime, with the slide and page they came from.',
+      body: 'Leave private notes on pages that catch your eye. Revisit them anytime and see which slide and page each note belongs to.',
     },
     follow: {
       title: 'Sign in to follow',

@@ -15,8 +15,8 @@ test('Given the sticky prompt in English, When read, Then the title names the ac
   const { title, body } = loginPromptText.en.sticky
   expect(title).toBe('Sign in to leave a note')
   expect(body).toContain('private notes')
-  expect(body).toContain('Read them back')
-  expect(body).toContain('the slide and page')
+  expect(body).toContain('Revisit them anytime')
+  expect(body).toContain('which slide and page')
 })
 
 test.each(['ja', 'en'] as const)(
