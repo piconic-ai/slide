@@ -1316,3 +1316,33 @@ export const metricDays = sqliteTable('metric_days', {
   row_count: integer().notNull(),
   was_cut: integer().notNull(),
 })
+
+export const pageTranslations = sqliteTable(
+  'page_translations',
+  {
+    /** Hash of the page's ordered source texts. */
+    page_hash: text().notNull(),
+    source_lang: text().notNull(),
+    target_lang: text().notNull(),
+    /** Version of the translation process. */
+    version: text().notNull(),
+    outcome: text({ enum: ['translated', 'untranslatable'] }).notNull(),
+    /** JSON array of translated texts, or null for an untranslatable page. */
+    texts: text(),
+    created_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.page_hash,
+        table.source_lang,
+        table.target_lang,
+        table.version,
+      ],
+    }),
+    check(
+      'page_translation_texts',
+      sql`(${table.outcome} = 'translated') = (${table.texts} IS NOT NULL)`,
+    ),
+  ],
+)
