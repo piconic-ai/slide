@@ -2160,40 +2160,35 @@ export const pageStyle = html`<style>
     border: 1px solid var(--muted-foreground);
   }
   .sticky-dialog[data-color='red'],
-  .note-card[data-color='red'],
-  .viewer-sticky-notes [data-color='red'] {
+  .note-card[data-color='red'] {
     --note-color: var(--community-red);
   }
   .sticky-colors input[value='red'] {
     background: var(--community-red);
   }
   .sticky-dialog[data-color='orange'],
-  .note-card[data-color='orange'],
-  .viewer-sticky-notes [data-color='orange'] {
+  .note-card[data-color='orange'] {
     --note-color: var(--community-orange);
   }
   .sticky-colors input[value='orange'] {
     background: var(--community-orange);
   }
   .sticky-dialog[data-color='yellow'],
-  .note-card[data-color='yellow'],
-  .viewer-sticky-notes [data-color='yellow'] {
+  .note-card[data-color='yellow'] {
     --note-color: var(--community-yellow);
   }
   .sticky-colors input[value='yellow'] {
     background: var(--community-yellow);
   }
   .sticky-dialog[data-color='green'],
-  .note-card[data-color='green'],
-  .viewer-sticky-notes [data-color='green'] {
+  .note-card[data-color='green'] {
     --note-color: var(--community-green);
   }
   .sticky-colors input[value='green'] {
     background: var(--community-green);
   }
   .sticky-dialog[data-color='navy'],
-  .note-card[data-color='navy'],
-  .viewer-sticky-notes [data-color='navy'] {
+  .note-card[data-color='navy'] {
     --note-color: var(--community-navy);
   }
   .sticky-colors input[value='navy'] {

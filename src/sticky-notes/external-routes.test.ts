@@ -84,7 +84,7 @@ async function controls(path: string) {
   expect(page.status).toBe(200)
   const html = await page.text()
   expect(html).toContain('sticky-trigger')
-  expect(html).toContain('viewer-sticky-notes')
+  expect(html).not.toContain('viewer-sticky-notes')
   const guest = await server.fetch(new Request(new URL(path, TEST_ORIGIN)), env)
   expect(guest.status).toBe(200)
   expect(await guest.text()).toContain('data-login-prompt="sticky"')

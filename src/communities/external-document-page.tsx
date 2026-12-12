@@ -1,8 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
-import { ViewerStickyNotes } from '@/components/ViewerStickyNotes'
-import { viewerNotesUrl, stickyLoginHref } from '../sticky-notes/viewer-note'
+import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { loginPrompt } from '../site/login-prompt'
 import { externalNoteKey } from '../sticky-notes/external-key'
@@ -146,19 +145,6 @@ function stickyControls(view: DocumentView, lang: Lang) {
   )
 }
 
-function stickyNotes(view: DocumentView, lang: Lang) {
-  if (!view.sticky?.signedIn) return null
-  const key = externalNoteKey(view.source, view.title, view.presenter).url
-  return (
-    <ViewerStickyNotes
-      __instanceId="ViewerStickyNotes_external"
-      lang={lang}
-      slide={view.sticky.slide}
-      endpoint={viewerNotesUrl('/api/sticky-notes/external', key)}
-    />
-  )
-}
-
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   return (
     <>
@@ -190,7 +176,6 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
               {disputeMenu(view.disputePath, lang)}
             </div>
           )}
-          {stickyNotes(view, lang)}
         </div>
         <aside class="viewer-side">
           {view.description && (

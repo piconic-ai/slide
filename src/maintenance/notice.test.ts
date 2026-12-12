@@ -22,6 +22,29 @@ import { TEST_ORIGIN, testEnv } from '../publication/test-support'
 import { noticeCache } from './notice-middleware'
 import { clearNotice, readNotice, saveNotice } from './notice-store'
 
+// On a busy CI runner a read of D1 can take longer than the service's 400 ms
+// deadline, and the band is then left out of every page for 15 s (#1172).
+// These tests are about the band; the deadline and the failure memory are
+// checked with createNoticeCache below. The app here reads with a deadline a
+// slow runner does not miss.
+vi.mock('./notice-middleware', async (original) => {
+  const actual = await original<typeof import('./notice-middleware')>()
+  const { readNotice } = await import('./notice-store')
+  const noticeCache = actual.createNoticeCache(
+    (env) => readNotice(env.DB),
+    () => Math.floor(Date.now() / 1000),
+    10_000,
+  )
+  return {
+    ...actual,
+    noticeCache,
+    noticeBand: (
+      cache: ReturnType<typeof actual.createNoticeCache> = noticeCache,
+      now?: () => number,
+    ) => actual.noticeBand(cache, now),
+  }
+})
+
 const team = await accessTeam()
 // The keys come from the stand-in team instead of the network.
 vi.mock('../operator/access-client', () => ({ accessKeys: () => team.keys }))

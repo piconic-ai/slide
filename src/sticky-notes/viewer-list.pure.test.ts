@@ -1,11 +1,6 @@
 import { expect, test } from 'vitest'
 import { stickyText } from './viewer-text'
-import {
-  noteOnPage,
-  editBody,
-  readViewerNotes,
-  type ViewerNote,
-} from './viewer-list'
+import { noteOnPage, readViewerNotes, type ViewerNote } from './viewer-list'
 
 const base = {
   id: 'a',
@@ -14,31 +9,6 @@ const base = {
   note: 'memo',
   createdAt: 10,
 } satisfies ViewerNote
-test('F48-AC5 Given a saved note, when editing, then only changed fields are sent and the memo limit counts code points', () => {
-  for (const [memo, color, data] of [
-    ['memo', 'red', {}],
-    ['', 'red', { note: '' }],
-    ['memo', 'green', { color: 'green' }],
-    ['new', 'navy', { note: 'new', color: 'navy' }],
-  ] as const)
-    expect(editBody(base, memo, color)).toEqual({ success: true, data })
-  expect(editBody(base, '🌱'.repeat(300), 'red').success).toBe(true)
-  expect(editBody(base, '🌱'.repeat(301), 'red')).toEqual({
-    success: false,
-    field: 'note',
-  })
-})
-test('F48-AC61 Given a memo longer than the limit, when only its color is edited, then the memo is not refused', () => {
-  const legacy = { ...base, note: '🌱'.repeat(400) }
-  expect(editBody(legacy, legacy.note, 'green')).toEqual({
-    success: true,
-    data: { color: 'green' },
-  })
-  expect(editBody(legacy, legacy.note + 'a', 'red')).toEqual({
-    success: false,
-    field: 'note',
-  })
-})
 test('F48-AC63 Given a list response, when reading it, then only deck notes with valid page and color are accepted', () => {
   const row = { ...base, kind: 'deck' }
   expect(readViewerNotes({ notes: [row] })).toEqual([row])
