@@ -43,7 +43,10 @@ export default mergeConfig(
       expect: { poll: { timeout: 10_000 } },
       reporters: ['default', './scripts/slow-test-reporter.mjs'],
       globalSetup: ['./src/test-browser-server.ts'],
-      setupFiles: ['./src/test-browser-setup.ts'],
+      setupFiles: [
+        './src/test-browser-setup.ts',
+        './src/test-local-bindings.ts',
+      ],
       coverage: {
         provider: 'v8',
         // Vitest matches these against absolute paths, so the patterns must
