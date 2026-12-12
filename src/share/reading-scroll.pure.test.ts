@@ -14,7 +14,19 @@ test.each([
 ])(
   'F49-AC19: Given box tops $tops When the area starts at $area Then the current page is $page',
   ({ tops, area, page }) => {
-    expect(currentReadingPage(tops, area)).toBe(page)
+    expect(currentReadingPage(tops, area, false)).toBe(page)
+  },
+)
+
+test.each([
+  { tops: [-400, -200, 0, 200, 400], page: 5 },
+  { tops: [0, NaN], page: 2 },
+  { tops: [NaN, Infinity], page: null },
+  { tops: [], page: null },
+])(
+  'F49-AC19: Given box tops $tops When at the bottom Then the current page is $page',
+  ({ tops, page }) => {
+    expect(currentReadingPage(tops, 0, true)).toBe(page)
   },
 )
 

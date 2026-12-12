@@ -1102,5 +1102,10 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
     await expectPage('1/5')
     await page.clock.runFor(1)
     expect(await label.getAttribute('hidden')).not.toBeNull()
+
+    await area.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expectPage('5/5')
   })
 }, 60000)

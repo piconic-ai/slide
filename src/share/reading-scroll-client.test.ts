@@ -11,6 +11,9 @@ vi.mock('./reading-pages-client', () => ({ observeReadingPages: vi.fn() }))
 function readingArea(tops = [-100, 10], onRemove = () => {}) {
   const events = new EventTarget()
   const pages = {
+    scrollTop: 0,
+    clientHeight: 600,
+    scrollHeight: 1000,
     querySelectorAll: (selector: string) =>
       selector === '.reading-page'
         ? tops.map((top) => ({ getBoundingClientRect: () => ({ top }) }))
@@ -50,6 +53,20 @@ it.each([
     stop()
   },
 )
+
+it('F49-AC19: Given page three nearest the top When scrolling within one pixel of the bottom Then show page five', () => {
+  const { pages, scroll } = readingArea([-390, -190, 10, 210, 410])
+  const setLabel = vi.fn()
+  const stop = observeReadingScroll(pages, () => 5, setLabel)
+  pages.scrollTop = 398
+  scroll()
+  pages.scrollTop = 399
+  scroll()
+  pages.scrollTop = 400
+  scroll()
+  expect(setLabel.mock.calls).toEqual([['3/5'], ['5/5'], ['5/5']])
+  stop()
+})
 
 it('F49-AC21/F49-AC22: Given a visible label When scrolling again Then hide it 1200 ms after the latest scroll', () => {
   const { pages, scroll } = readingArea()
