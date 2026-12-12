@@ -6,6 +6,7 @@ export function CoverLink(props: {
   name: string
   href: string
   image: string | null
+  holdName?: boolean
   id?: string
 }) {
   return (
@@ -15,7 +16,11 @@ export function CoverLink(props: {
       href={props.href}
       aria-label={props.name}
     >
-      <DeckCover name={props.name} coverUrl={props.image} />
+      <DeckCover
+        name={props.name}
+        coverUrl={props.image}
+        holdName={props.holdName}
+      />
     </a>
   )
 }

@@ -1,6 +1,13 @@
-export function DeckCover(props: { name: string; coverUrl: string | null }) {
+export function DeckCover(props: {
+  name: string
+  coverUrl: string | null
+  holdName?: boolean
+}) {
   return (
-    <span className="deck-cover">
+    <span
+      className="deck-cover"
+      data-hold-name={props.holdName && props.coverUrl ? '' : undefined}
+    >
       <span className="deck-cover-name" aria-hidden="true">
         {props.name}
       </span>

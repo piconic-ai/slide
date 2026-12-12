@@ -13,6 +13,7 @@ export function ExternalDocumentCard(props: {
         name={props.talk.title}
         href={externalDocumentPath(props.talk.url)}
         image={'/covers/external-talk/' + props.talk.id}
+        holdName
         id={props.anchor}
       />
       {props.talk.presenter && (

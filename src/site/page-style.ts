@@ -1171,6 +1171,12 @@ export const pageStyle = html`<style>
     line-height: 1.5;
     text-align: center;
   }
+  .deck-cover[data-hold-name] .deck-cover-name {
+    visibility: hidden;
+  }
+  .deck-cover[data-hold-name]:has(> img[hidden]) .deck-cover-name {
+    visibility: visible;
+  }
   .deck-cover img {
     position: absolute;
     inset: 0;
