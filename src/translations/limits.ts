@@ -34,9 +34,23 @@ export type TranslationLimits =
 
 export type TranslationLimitsOn = Extract<TranslationLimits, { kind: 'on' }>
 
+/** The source characters a budget pays for, rounded down. */
+function monthlyCharsOf(
+  monthlyBudgetYen: number,
+  yenPerMillionChars: number,
+): number {
+  return Math.floor((monthlyBudgetYen * 1_000_000) / yenPerMillionChars)
+}
+
 export function parseTranslationLimits(input: unknown): TranslationLimits {
   const parsed = schema.safeParse(input)
   if (!parsed.success) return { kind: 'off' }
+  // A price so small that the month's characters overflow would lift the limit.
+  const { monthlyBudgetYen, yenPerMillionChars } = parsed.data
+  if (
+    !Number.isSafeInteger(monthlyCharsOf(monthlyBudgetYen, yenPerMillionChars))
+  )
+    return { kind: 'off' }
   const { maxSentences, maxSentenceChars, maxTotalChars, ...policy } =
     parsed.data
   return {
@@ -94,8 +108,9 @@ export function reservationOf(
     chars: charsOf(sentences),
     now,
     monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
-    monthlyChars: Math.floor(
-      (limits.monthlyBudgetYen / limits.yenPerMillionChars) * 1_000_000,
+    monthlyChars: monthlyCharsOf(
+      limits.monthlyBudgetYen,
+      limits.yenPerMillionChars,
     ),
     windowStart: now - limits.authorWindowSeconds,
     pagesPerWindow: limits.authorPagesPerWindow,

@@ -36,6 +36,10 @@ test.each([
   { ...setting, yenPerMillionChars: 0 },
   { ...setting, extra: 1 },
   { ...setting, maxTotalChars: 1_000_000_001 },
+  { ...setting, authorWindowSeconds: 0 },
+  { ...setting, authorPagesPerWindow: -1 },
+  { ...setting, maxSentenceChars: 1.5 },
+  { ...setting, yenPerMillionChars: 1e-310 },
 ])(
   'Given a setting with one mistaken value, When parsed, Then translation is off',
   (value) => {
@@ -96,3 +100,15 @@ test('F50-AC16: Given a window in seconds, When a reservation is made, Then the 
 test('Given sentences, When a reservation is made, Then it counts their characters', () => {
   expect(reservationOf(limits, input).chars).toBe(3)
 })
+
+test.each([
+  [1, 3, 333_333],
+  [21, 0.07, 300_000_000],
+  [99, 1.1, 90_000_000],
+])(
+  'F50-AC14: Given a budget of %i yen and a price of %d yen, When a reservation is made, Then the month pays for %i characters, rounded down',
+  (monthlyBudgetYen, yenPerMillionChars, monthlyChars) => {
+    const on = { ...limits, monthlyBudgetYen, yenPerMillionChars }
+    expect(reservationOf(on, input).monthlyChars).toBe(monthlyChars)
+  },
+)

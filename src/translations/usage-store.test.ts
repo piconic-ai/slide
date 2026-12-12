@@ -104,3 +104,10 @@ test('F50-AC16: Given a window that allows no page, When reserved, Then it is re
     false,
   )
 })
+
+test('Given a page without characters, When reserved, Then it is refused and no row is added', async () => {
+  expect(await reserveTranslation(db, reservation({ chars: 0 }))).toBe(false)
+  expect(
+    await db.prepare('SELECT COUNT(*) AS n FROM translation_usage').first('n'),
+  ).toBe(0)
+})

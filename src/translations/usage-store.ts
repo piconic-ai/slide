@@ -10,6 +10,8 @@ export async function reserveTranslation(
   db: D1Database,
   reservation: Reservation,
 ): Promise<boolean> {
+  // A page without characters is no translation to pay for.
+  if (reservation.chars <= 0) return false
   const result = await db
     .prepare(
       `INSERT INTO translation_usage (owner_user_id, chars, created_at)
