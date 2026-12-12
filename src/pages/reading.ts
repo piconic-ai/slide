@@ -60,6 +60,14 @@ export const READING_SOURCE = `
     return spelled ? Number(spelled[1]) : null
   }
   const slidevPathOf = (page) => '/' + page
+  const slidevTotal = (numbers) => {
+    let total = null
+    for (const text of numbers) {
+      const page = numberOf(text)
+      if (page !== null && (total === null || page > total)) total = page
+    }
+    return total
+  }
 
   // suraido.js: the page is the fragment, counted from 0 (#2 is the third
   // page, #0 the first). A name (#intro) or a step (#2.1) tells no page.

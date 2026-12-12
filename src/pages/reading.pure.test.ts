@@ -14,11 +14,12 @@ const {
   slideOfPage,
   slidevPageIn,
   slidevPathOf,
+  slidevTotal,
   suraidoPageIn,
   suraidoHashOf,
   suraidoTotal,
 } = new Function(
-  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
+  `${READING_SOURCE}; return { totalForAddress, sectionTotal, totalOfColumns, reportableTotal, numberOf, pageIn, requestedIn, pageOfSlide, slideOfPage, slidevPageIn, slidevPathOf, slidevTotal, suraidoPageIn, suraidoHashOf, suraidoTotal }`,
 )() as {
   totalForAddress: (
     search: string,
@@ -32,6 +33,7 @@ const {
   suraidoHashOf: (page: number) => string
   slidevPageIn: (pathname: string, hash: string) => number | null
   slidevPathOf: (page: number) => string
+  slidevTotal: (numbers: readonly (string | null)[]) => number | null
   numberOf: (text: string) => number | null
   pageIn: (search: string, hash: string) => number | null
   requestedIn: (hash: string) => number | null
@@ -232,6 +234,19 @@ describe('slidevPageIn and slidevPathOf: Slidev keeps the page in the path', () 
     expect(slidevPathOf(3)).toBe('/3')
   })
 })
+
+it.each([
+  [['1', '2', '3', '4', '5'], 5],
+  [['10', '2', '10', '1'], 10],
+  [[], null],
+  [[null, '', 'x', '0', '10000', '1e3', ' 5'], null],
+  [[null, '9999', '10000', '4', 'x'], 9999],
+] as const)(
+  'F49-AC38: Given Slidev page attributes %j, When read vertically, Then the total is %s',
+  (numbers, total) => {
+    expect(slidevTotal(numbers)).toBe(total)
+  },
+)
 
 describe('suraidoPageIn and suraidoHashOf: suraido.js counts from 0 in the fragment', () => {
   it.each([

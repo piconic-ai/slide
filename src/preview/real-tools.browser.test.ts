@@ -1105,25 +1105,55 @@ test('F49-AC37 F49-AC38 F49-AC39 F49-AC40: Given the real output of peitho, whic
   })
 }, 60000)
 
-test('F49-AC39: Given the real output of Slidev, which gives no end signal, When the reader opens vertical reading on a phone, Then it stays at the first frame and no frame is added (provisional handling of open item F)', async () => {
+test("F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame script counts pages of, When the reader opens vertical reading on a phone, Then it stacks one frame per page up to the last page and no frame beyond it, and the viewer's own page navigation is unchanged", async () => {
   await withPage(async (page) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(TEST_ORIGIN + '/@owner/slidev')
     await pageReady(page)
     await stylesApplied(page)
+    const deck = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => wordsShown(deck), { timeout: 20000 })
+      .toEqual(['alpha'])
+    await page.getByRole('button', { name: '次のページ', exact: true }).click()
+    await page.waitForURL((url) => url.pathname === '/@owner/slidev/2')
+    expect(
+      await page.locator('.viewer').getAttribute('data-slide-total'),
+    ).toBeNull()
     await page.getByRole('button', { name: '縦読み' }).click()
-    const frames = page.locator('.reading-pages iframe')
-    await expect.poll(() => frames.count()).toBe(1)
+    const pages = page.locator('.reading-pages')
+    const frames = pages.locator('iframe')
+    await expect.poll(() => frames.count()).toBe(WORDS.length)
     const probe = page.locator('iframe.reading-probe')
-    await probe.waitFor({ state: 'attached' })
-    const probeFrame = await (await probe.elementHandle()).contentFrame()
-    if (!probeFrame) throw new Error('Missing Slidev probe frame')
-    await probeFrame.waitForURL((url) => url.origin !== 'null', {
-      waitUntil: 'commit',
-    })
-    await probeFrame.waitForLoadState('load')
+    if ((await probe.count()) !== 0) {
+      const [handle] = await probe.elementHandles()
+      const probeFrame = await handle?.contentFrame()
+      if (probeFrame) {
+        try {
+          await probeFrame.waitForURL((url) => url.origin !== 'null', {
+            waitUntil: 'load',
+          })
+        } catch (error) {
+          if (!probeFrame.isDetached()) throw error
+        }
+      }
+    }
     await waitForTwoAnimationFrames(page)
-    expect(await frames.count()).toBe(1)
+    expect(await frames.count()).toBe(WORDS.length)
+    expect(
+      await frames.evaluateAll((elements: HTMLIFrameElement[]) =>
+        elements.map((frame) => new URL(frame.src).hash),
+      ),
+    ).toEqual(WORDS.map((_, index) => '#' + (index + 1)))
+    await pages.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    const label = page.locator('.reading-page-number')
+    await label.waitFor({ state: 'visible' })
+    await expect.poll(() => label.textContent()).toBe('5/5')
+    expect(
+      await page.locator('.viewer').getAttribute('data-slide-total'),
+    ).toBeNull()
   })
 }, 60000)
 
