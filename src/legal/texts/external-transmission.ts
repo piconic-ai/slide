@@ -20,7 +20,7 @@ export const externalTransmission = {
       destination: 'Cloudflare, Inc.(米国)',
       information: '本サービスで扱うすべての情報',
       purpose:
-        '本サービスの配信と保存、ログインのコードとお知らせのメールの送信、不正な利用を防ぐための確認',
+        '本サービスの配信と保存、ログインのコードとお知らせのメールの送信、不正な利用を防ぐための確認、スライドの文字を読者の言語に自動で翻訳するための AI(Cloudflare Workers AI)への送信。翻訳のために送った内容は、AI の学習には使われません。',
       policy: {
         label: 'プライバシーポリシー',
         url: 'https://www.cloudflare.com/privacypolicy/',
@@ -53,5 +53,6 @@ export const externalTransmission = {
       date: '2026年12月8日',
       summary: '付箋の取り扱いと外部への送信について追記',
     },
+    { date: '2026年12月12日', summary: '自動翻訳のための送信について追記' },
   ],
 } as const satisfies TransmissionText
