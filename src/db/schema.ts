@@ -1317,6 +1317,20 @@ export const metricDays = sqliteTable('metric_days', {
   was_cut: integer().notNull(),
 })
 
+export const translationUsage = sqliteTable(
+  'translation_usage',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    owner_user_id: text().notNull(),
+    chars: integer().notNull(),
+    created_at: integer().notNull(),
+  },
+  (table) => [
+    index('translation_usage_recent').on(table.created_at),
+    index('translation_usage_owner').on(table.owner_user_id, table.created_at),
+  ],
+)
+
 export const pageTranslations = sqliteTable(
   'page_translations',
   {

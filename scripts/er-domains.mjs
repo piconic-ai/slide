@@ -155,8 +155,8 @@ export const DOMAINS = [
   {
     id: 'translations',
     title: '自動翻訳',
-    summary: '読者の言語に訳したページの保存。',
-    tables: ['page_translations'],
+    summary: '読者の言語に訳したページの保存と、新しい訳の台帳。',
+    tables: ['page_translations', 'translation_usage'],
   },
 ]
 
