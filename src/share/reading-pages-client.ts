@@ -7,8 +7,10 @@ import {
   readingTotal,
 } from './reading-geometry'
 import { MAX_PAGE } from './path'
+import { startFlipCount, type FlipReport } from './reading-flip-client'
 
 export const READING_TYPE = 'slide:reading'
+export const FLIP_START_DELAY_MS = 1500
 export const VERTICAL_READING_MESSAGE = {
   type: READING_TYPE,
   mode: 'vertical',
@@ -45,6 +47,14 @@ export function observeReadingPages(
   pages: HTMLElement,
   update: (deck: ReadingDeck) => void,
   probe = openProbeFrame,
+  flip = startFlipCount,
+  schedule: (callback: () => void, delayMs: number) => () => void = (
+    callback,
+    delayMs,
+  ) => {
+    const timer = setTimeout(callback, delayMs)
+    return () => clearTimeout(timer)
+  },
 ) {
   const viewer = pages.closest<HTMLElement>('.viewer')
   const deck = viewer?.querySelector<HTMLIFrameElement>('iframe#deck')
@@ -55,20 +65,55 @@ export function observeReadingPages(
   let previous: ReadingDeck | undefined
   let probeFrame: ProbeFrame | null | undefined
   let probed: number | null = null
+  let flipCount: number | null = null
+  let stopFlip: (() => void) | undefined
+  let flipStarted = false
+  let cancelPending: (() => void) | undefined
+  let disposed = false
   const reports: ProbeReport[] = []
+  const stopCounting = () => {
+    cancelPending?.()
+    cancelPending = undefined
+    stopFlip?.()
+    stopFlip = undefined
+    flipCount = null
+  }
   const removeProbe = () => {
     if (!probeFrame) return
     probeFrame.remove()
     probeFrame = null
   }
   const refresh = () => {
+    if (disposed) return
     const viewerTotal = readingPageCount(viewer.dataset.slideTotal)
     const total = readingTotal(viewerTotal, reported)
-    const count = readingTotal(viewerTotal, reported, probed)
-    if (total !== null) removeProbe()
+    const count = readingTotal(viewerTotal, reported, probed ?? flipCount)
+    if (total !== null) {
+      removeProbe()
+      stopCounting()
+    }
     if (count === previous?.count && total === previous.total) return
     previous = { url, count, total }
     update(previous)
+  }
+  const onFlip = (report: FlipReport) => {
+    if (disposed || probed !== null || previous?.total != null) return
+    if (report.kind !== 'pages') removeProbe()
+    flipCount = report.kind === 'failed' ? null : report.count
+    refresh()
+  }
+  const needsFlip = () =>
+    !disposed &&
+    !flipStarted &&
+    probed === null &&
+    reported === null &&
+    readingPageCount(viewer.dataset.slideTotal) === null
+  const startFlip = () => {
+    if (!cancelPending) return
+    cancelPending = undefined
+    if (!needsFlip() || !pages.parentElement) return
+    flipStarted = true
+    stopFlip = flip(pages.parentElement, { url, origin, like: deck }, onFlip)
   }
   const resize = new ResizeObserver(([entry]) => {
     const width =
@@ -79,6 +124,19 @@ export function observeReadingPages(
       pages.style.setProperty('--reading-scale', String(scale))
   })
   resize.observe(pages)
+  const handleProbeReport = (page: number, total: unknown) => {
+    reports.push({
+      page,
+      total:
+        typeof total === 'number' && Number.isInteger(total) ? total : null,
+    })
+    probed = probedTotal(MAX_PAGE, reports)
+    if (probed !== null) stopCounting()
+    refresh()
+    if (needsFlip() && !cancelPending && pages.parentElement) {
+      cancelPending = schedule(startFlip, FLIP_START_DELAY_MS)
+    }
+  }
   const receive = (event: MessageEvent) => {
     if (
       event.origin !== origin ||
@@ -90,9 +148,7 @@ export function observeReadingPages(
       return
     const { page, total } = event.data
     if (event.source && event.source === probeFrame?.contentWindow) {
-      reports.push({ page, total: Number.isInteger(total) ? total : null })
-      probed = probedTotal(MAX_PAGE, reports)
-      refresh()
+      handleProbeReport(page, total)
       return
     }
     const frames = pages.querySelectorAll<HTMLIFrameElement>(
@@ -119,7 +175,9 @@ export function observeReadingPages(
   window.addEventListener('message', receive)
   refresh()
   return () => {
+    disposed = true
     removeProbe()
+    stopCounting()
     resize.disconnect()
     viewer.removeEventListener('viewer-page-changed', refresh)
     window.removeEventListener('message', receive)

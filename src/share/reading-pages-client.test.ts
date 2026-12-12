@@ -1,4 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import type { startFlipCount } from './reading-flip-client'
+import { FLIP_START_DELAY_MS } from './reading-pages-client'
 import { observeReadingPages, openProbeFrame } from './reading-pages-client'
 
 const origin = 'https://deck.example'
@@ -29,6 +31,10 @@ function setup(slideTotal: string | null = '2') {
   const update = vi.fn()
   const probeWindow = { postMessage: vi.fn() }
   const remove = vi.fn()
+  const stopFlip = vi.fn()
+  const cancel = vi.fn()
+  const schedule = vi.fn((_callback: () => void, _delayMs: number) => cancel)
+  const flip = vi.fn<typeof startFlipCount>(() => stopFlip)
   const probe = vi.fn(() => ({
     contentWindow: probeWindow as unknown as Window,
     remove,
@@ -37,6 +43,8 @@ function setup(slideTotal: string | null = '2') {
     pages as unknown as HTMLElement,
     update,
     probe,
+    flip,
+    schedule,
   )
   function report(
     source: object,
@@ -57,6 +65,10 @@ function setup(slideTotal: string | null = '2') {
     )
   }
   return {
+    schedule,
+    cancel,
+    flip,
+    stopFlip,
     probe,
     probeWindow,
     remove,
@@ -203,6 +215,140 @@ test.each([
     expect(probe).not.toHaveBeenCalled()
   },
 )
+
+function setupEcho() {
+  const state = setup(null)
+  state.report(state.first, null)
+  state.report(state.probeWindow, null, origin, 9999)
+  return state
+}
+
+test('F49-AC49: Given repeated echoes When the scheduled callback runs Then start one flip and keep the probe', () => {
+  const { report, probeWindow, flip, stopFlip, remove, host, deck, schedule } =
+    setupEcho()
+  report(probeWindow, null, origin, 9999)
+  expect(schedule).toHaveBeenCalledTimes(1)
+  expect(schedule).toHaveBeenCalledWith(
+    expect.any(Function),
+    FLIP_START_DELAY_MS,
+  )
+  expect(flip).not.toHaveBeenCalled()
+  schedule.mock.calls[0][0]()
+  expect(remove).not.toHaveBeenCalled()
+  expect(flip).toHaveBeenCalledTimes(1)
+  expect(flip).toHaveBeenCalledWith(
+    host,
+    { url: deck.src, origin, like: deck },
+    expect.any(Function),
+  )
+  expect(stopFlip).not.toHaveBeenCalled()
+})
+
+function setupFlipping() {
+  const state = setupEcho()
+  state.schedule.mock.calls[0][0]()
+  return state
+}
+
+test('F49-AC49: Given a pending flip When the probe reports its last page Then cancel the flip and use the probe count', () => {
+  const { report, probeWindow, update, deck, cancel, schedule, flip } =
+    setupEcho()
+  report(probeWindow, null, origin, 5)
+  expect(cancel).toHaveBeenCalledTimes(1)
+  schedule.mock.calls[0][0]()
+  expect(flip).not.toHaveBeenCalled()
+  expect(update).toHaveBeenLastCalledWith({
+    url: deck.src,
+    count: 5,
+    total: null,
+  })
+})
+
+test('F49-AC49: Given an active flip When the probe reports its last page Then stop flipping and use the probe count', () => {
+  const { report, probeWindow, update, deck, stopFlip } = setupFlipping()
+  report(probeWindow, null, origin, 5)
+  expect(stopFlip).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({
+    url: deck.src,
+    count: 5,
+    total: null,
+  })
+})
+
+test('F49-AC49: Given a pending flip When observation ends Then cancel the callback', () => {
+  const { dispose, cancel, schedule, flip } = setupEcho()
+  dispose?.()
+  expect(cancel).toHaveBeenCalledTimes(1)
+  schedule.mock.calls[0][0]()
+  expect(flip).not.toHaveBeenCalled()
+})
+
+test('F49-AC49: Given a viewer total When a frame reports Then skip the probe and the scheduled flip', () => {
+  const { first, report, probe, schedule } = setup()
+  report(first, null)
+  expect(probe).not.toHaveBeenCalled()
+  expect(schedule).not.toHaveBeenCalled()
+})
+
+test('F49-AC49: Given a pending flip When a frame reports its total Then cancel the flip and remove the probe', () => {
+  const { first, report, cancel, schedule, flip, remove } = setupEcho()
+  report(first, 7)
+  expect(cancel).toHaveBeenCalledTimes(1)
+  schedule.mock.calls[0][0]()
+  expect(flip).not.toHaveBeenCalled()
+  expect(remove).toHaveBeenCalledTimes(1)
+})
+
+test('F49-AC49: Given a flip frame When pages arrive and counting finishes Then publish each count with an unknown total', () => {
+  const { flip, update, deck, remove } = setupFlipping()
+  const onFlip = flip.mock.calls[0][2]
+  update.mockClear()
+  for (const count of [1, 2, 3]) onFlip({ kind: 'pages', count })
+  expect(update.mock.calls).toEqual(
+    [1, 2, 3].map((count) => [{ url: deck.src, count, total: null }]),
+  )
+  expect(remove).not.toHaveBeenCalled()
+  onFlip({ kind: 'done', count: 3 })
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({
+    url: deck.src,
+    count: 3,
+    total: null,
+  })
+})
+
+test('F49-AC49: Given a partial count When flipping fails Then discard the count', () => {
+  const { flip, update, deck, remove } = setupFlipping()
+  const onFlip = flip.mock.calls[0][2]
+  onFlip({ kind: 'pages', count: 2 })
+  update.mockClear()
+  onFlip({ kind: 'failed' })
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenCalledWith({
+    url: deck.src,
+    count: null,
+    total: null,
+  })
+})
+
+test('F49-AC49: Given a partial count When a reading frame reports its total Then stop flipping and use the reported total', () => {
+  const { flip, update, deck, report, first, stopFlip, remove } =
+    setupFlipping()
+  flip.mock.calls[0][2]({ kind: 'pages', count: 2 })
+  report(first, 7)
+  expect(stopFlip).toHaveBeenCalledTimes(1)
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({ url: deck.src, count: 7, total: 7 })
+})
+
+test('F49-AC49: Given an active flip frame When observation ends Then stop flipping and ignore late counts', () => {
+  const { flip, update, dispose, stopFlip } = setupFlipping()
+  dispose?.()
+  expect(stopFlip).toHaveBeenCalledTimes(1)
+  update.mockClear()
+  flip.mock.calls[0][2]({ kind: 'pages', count: 2 })
+  expect(update).not.toHaveBeenCalled()
+})
 
 test('F49-AC38: Given an open probe When observation ends Then remove the probe', () => {
   const { first, report, remove, dispose } = setup(null)
