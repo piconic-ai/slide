@@ -8,6 +8,8 @@ test('F49-AC3 F49-AC17: Given a new viewer, When rendered, Then the reading scre
       ViewerReading({
         label: '縦読み',
         fullscreenLabel: '全画面',
+        previousLabel: '前のページ',
+        nextLabel: '次のページ',
         backLabel: 'ビューアーに戻る',
         title: 'Talk',
         pageTitle: '{n} ページ目',
@@ -38,6 +40,8 @@ test.each([
         ViewerReading({
           label,
           fullscreenLabel: _lang === 'ja' ? '全画面' : 'Full screen',
+          previousLabel: _lang === 'ja' ? '前のページ' : 'Previous page',
+          nextLabel: _lang === 'ja' ? '次のページ' : 'Next page',
           backLabel,
           pageTitle,
           title: 'Talk',
@@ -54,12 +58,14 @@ test.each([
   },
 )
 
-test('F49-AC5 F49-AC6 F49-AC7: Given a viewer, When rendered, Then the hidden fullscreen screen and both headers expose their navigation labels', () => {
+test('F49-AC5 F49-AC6 F49-AC7 F49-AC25: Given a viewer, When rendered, Then the hidden fullscreen screen and both headers expose their navigation labels', () => {
   const html = withoutBfMarks(
     String(
       ViewerReading({
         label: '縦読み',
         fullscreenLabel: '全画面',
+        previousLabel: '前のページ',
+        nextLabel: '次のページ',
         backLabel: 'ビューアーに戻る',
         title: 'Talk',
         pageTitle: '{n} ページ目',
@@ -68,6 +74,15 @@ test('F49-AC5 F49-AC6 F49-AC7: Given a viewer, When rendered, Then the hidden fu
   )
   expect(html).toMatch(/class="fullscreen-screen"[^>]*hidden/)
   expect(html).toMatch(/class="fullscreen-header"[^>]*hidden/)
+  expect(html).toMatch(/class="fullscreen-turns"[^>]*hidden/)
+  expect(
+    Array.from(
+      html.matchAll(
+        /<button[^>]*class="fullscreen-turn"[^>]*aria-label="([^"]+)"/g,
+      ),
+      (match) => match[1],
+    ),
+  ).toEqual(['前のページ', '次のページ'])
   const headers = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/g) ?? []
   expect(
     headers.map((header) =>

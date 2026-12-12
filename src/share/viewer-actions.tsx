@@ -15,6 +15,8 @@ const text = messages({
     actions: '操作',
     edit: '編集する',
     fullscreen: '全画面',
+    previous: '前のページ',
+    next: '次のページ',
     reading: '縦読み',
     readingPage: '{n} ページ目',
     readingBack: 'ビューアーに戻る',
@@ -30,6 +32,8 @@ const text = messages({
     actions: 'Actions',
     edit: 'Edit',
     fullscreen: 'Full screen',
+    previous: 'Previous page',
+    next: 'Next page',
     // Provisional English labels pending F49 decision G.
     reading: 'Vertical reading',
     readingPage: 'Page {n}',
@@ -160,6 +164,8 @@ export const viewerActions = (
             __instanceId="ViewerReading_viewer"
             label={t.reading}
             fullscreenLabel={t.fullscreen}
+            previousLabel={t.previous}
+            nextLabel={t.next}
             pageTitle={t.readingPage}
             backLabel={t.readingBack}
             title={view.title}

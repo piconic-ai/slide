@@ -505,6 +505,27 @@ export const viewerStyle = html`<style>
     align-items: center;
     gap: 4px;
   }
+  .fullscreen-turns {
+    position: absolute;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .fullscreen-turn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--primary) 88%, transparent);
+    color: var(--primary-foreground);
+  }
+  .fullscreen-turn svg,
   .reading-switch svg {
     width: 20px;
     height: 20px;
@@ -544,6 +565,7 @@ export const viewerStyle = html`<style>
   .reading-page-number[hidden],
   .fullscreen-screen[hidden],
   .fullscreen-header[hidden],
+  .fullscreen-turns[hidden],
   .reading-screen[hidden] {
     display: none;
   }
