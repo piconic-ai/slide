@@ -167,8 +167,12 @@ test('Given a deck URL, When the shot is described, Then it is a 16:9 JPEG of th
   expect(options.gotoOptions.timeout).toBeLessThanOrEqual(30000)
 })
 
-test('Given pictures of different sizes, When they are checked, Then only one too small for any slide is flat', () => {
+test('Given pictures of different sizes, When they are checked, Then only one the size of a flat frame is flat', () => {
   expect(isFlatShot(6158)).toBe(true)
+  expect(isFlatShot(6159)).toBe(true)
+  // Sparse slides measured in Chromium: "Fin" at 48px and "Q&A" at 32px.
+  expect(isFlatShot(7020)).toBe(false)
+  expect(isFlatShot(7585)).toBe(false)
   expect(isFlatShot(22996)).toBe(false)
 })
 

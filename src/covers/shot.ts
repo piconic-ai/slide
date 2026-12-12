@@ -150,10 +150,13 @@ export const SHOT_DEADLINE_MS = 25000
 
 /**
  * A frame of one flat colour, as when the picture is taken before the deck
- * has painted, is far smaller than any slide with content: a 1280x720 JPEG
- * of flat black is about 6 KB, and a plain title slide about 20 KB.
+ * has painted. A 1280x720 JPEG at the shot's quality is 6158 or 6159 bytes
+ * whatever the colour (measured in Chromium for black, white and off-white),
+ * and one dot of text makes it 6201. A slide with a few words is above that:
+ * "Fin" at 48px is 7020 bytes and "Q&A" at 32px is 7585. So the limit sits
+ * just above the flat size, and a sparse slide is never taken for a blank one.
  */
-export const FLAT_SHOT_BYTES = 8000
+export const FLAT_SHOT_BYTES = 6180
 
 /** The wait before a flat frame is taken again. */
 export const FLAT_SHOT_RETRY_MS = 2000
