@@ -32,7 +32,12 @@ export function openProbeFrame(
   frame.tabIndex = -1
   frame.inert = true
   frame.title = ''
-  frame.src = src
+  if (!like.src && like.dataset.origin) {
+    frame.name = 'reading-probe'
+    frame.dataset.launchPage = String(MAX_PAGE)
+  } else {
+    frame.src = src
+  }
   return host.appendChild(frame)
 }
 

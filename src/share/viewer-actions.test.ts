@@ -221,11 +221,13 @@ test('F49-AC1 F49-AC9 F49-AC11: Given the author viewer, When rendered, Then the
   expect(order[0]).toBeGreaterThanOrEqual(0)
   expect(order).toEqual([...order].sort((a, b) => a - b))
 })
-test('F49-AC1: Given an author preview, When rendered, Then only full screen is offered for reading', () => {
+test('F49-AC41: Given an author preview, When rendered, Then vertical reading is offered without sharing or reporting', () => {
   const html = withoutBfMarks(actionsOf({ preview: true }))
   expect(html).toContain('data-viewer-fullscreen')
-  expect(html).not.toContain('viewer-vertical-trigger')
-  expect(html).not.toContain('data-reading')
+  expect(html).toContain('viewer-vertical-trigger')
+  expect(html).toContain('data-reading=""')
+  expect(html).not.toContain('share-menu')
+  expect(html).not.toContain('/reports/new')
 })
 
 test.each([

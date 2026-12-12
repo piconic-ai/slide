@@ -9,6 +9,7 @@ import { currentOwner, requireOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
 import { recordPublished } from '../metrics/published-routes'
 import { resolveDeck } from '../decks/store'
+import { issueLaunch } from '../preview/store'
 import { readHandle } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
 import { applyAuthorCommand, type AuthorResult } from './author'
@@ -137,6 +138,32 @@ publicationApi.post(
       })
     const [payload, status] = respond(result)
     return c.json(payload, status)
+  },
+)
+
+const previewLaunchSchema = z.strictObject({ deploymentId: z.uuid() })
+
+publicationApi.post(
+  '/:deck/preview-launch',
+  ownOrigin,
+  requireOwner,
+  async (c) => {
+    const ownerUserId = c.get('owner').userId
+    const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
+    if (!deck) return c.json({ error: 'Deck not found' }, 404)
+    const body = previewLaunchSchema.safeParse(
+      await c.req.json().catch(() => null),
+    )
+    if (!body.success)
+      return c.json({ error: 'Invalid preview launch request' }, 400)
+    const token = await issueLaunch(c.env.DB, {
+      deckId: deck.id,
+      deploymentId: body.data.deploymentId,
+      ownerUserId,
+      now: now(),
+    })
+    if (token === null) return c.json({ error: 'Version not found' }, 404)
+    return c.json({ token })
   },
 )
 

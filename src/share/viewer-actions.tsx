@@ -59,7 +59,8 @@ export type ViewerActionsView = Readonly<{
   embedCode: string | null
   stickySlug?: string | undefined
   controls: ViewerAuthorState
-  /** Slides not yet public: only full screen, with no sharing or reporting. */
+  previewLaunch?: import('./reading-launch-client').ReadingPreviewLaunch
+  /** Slides not yet public have no sharing or reporting. */
   preview?: boolean
   /** The author's own page for these slides; null for everyone else. */
   editPath: string | null
@@ -143,7 +144,7 @@ export const viewerActions = (
   return (
     <div
       class="viewer-actions"
-      data-reading={view.preview ? undefined : ''}
+      data-reading=""
       role="group"
       aria-label={t.actions}
     >
@@ -156,17 +157,18 @@ export const viewerActions = (
         __instanceId="ViewerFullscreen_viewer"
         label={t.fullscreen}
       />
+      <ViewerReading
+        {...(view.previewLaunch && { previewLaunch: view.previewLaunch })}
+        __instanceId="ViewerReading_viewer"
+        label={t.reading}
+        fullscreenLabel={t.fullscreen}
+        showControlsLabel={t.showControls}
+        pageTitle={t.readingPage}
+        backLabel={t.readingBack}
+        title={view.title}
+      />
       {!view.preview && (
         <>
-          <ViewerReading
-            __instanceId="ViewerReading_viewer"
-            label={t.reading}
-            fullscreenLabel={t.fullscreen}
-            showControlsLabel={t.showControls}
-            pageTitle={t.readingPage}
-            backLabel={t.readingBack}
-            title={view.title}
-          />
           {view.stickySlug &&
             (view.controls === 'signed-out' ? (
               <a

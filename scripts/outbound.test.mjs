@@ -77,6 +77,11 @@ const RECORDED = {
     to: 'the same origin (session and upload requests)',
     uses: ['fetch'],
   },
+  'src/share/reading-launch-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (one launch token per preview frame in vertical reading, F49-AC47)',
+    uses: ['fetch'],
+  },
   'src/share/viewer-relationship-client.ts': {
     runs: 'browser',
     to: 'the same origin (follow and mute from the viewer)',
