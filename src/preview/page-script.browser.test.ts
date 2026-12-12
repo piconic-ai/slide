@@ -122,6 +122,19 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
       ),
     },
     open: { 'index.html': page(inline) },
+    marp: {
+      'index.html': `<!doctype html><meta charset="utf-8">
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="1"><h1>一ページ目</h1></section></foreignObject></svg>
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="2"><h1>二ページ目</h1><p>本文と <b>強調</b> と 2026</p>
+            <pre><code>const 変数 = 1</code></pre><p translate="no">固有の名前</p>
+            <p class="notranslate">訳さない印</p><aside class="notes">発表者のメモ</aside>
+            <kbd>押す鍵</kbd><p style="display:none">隠れた文</p>
+            <svg viewBox="0 0 10 10"><text>図の文字</text></svg><p> </p><p>42</p></section></foreignObject></svg>
+        <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
+          <section id="3"><h1>三ページ目</h1></section></foreignObject></svg>`,
+    },
     slidev: {
       'index.html': `<!doctype html><html><head><meta property="slidev:version" content="1"></head><body>
         <div class="slidev-page" data-slidev-no="1"><div><span>1</span><span> / 100</span></div></div>
@@ -289,6 +302,278 @@ const violations = (frame: Frame) =>
   )
 
 const CSP_MESSAGE = /Content.Security.Policy|Refused to/i
+
+async function askForText(page: Page, ids: string[]) {
+  await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
+  const frame = await deckFrame(page)
+  const origin = new URL(frame.url()).origin
+  return page.evaluate(
+    ({ origin, ids }) =>
+      new Promise<unknown[]>((resolve) => {
+        const deck =
+          document.querySelector<HTMLIFrameElement>(
+            'iframe#deck',
+          )?.contentWindow
+        if (!deck) throw new Error('Missing deck frame')
+        const replies: unknown[] = []
+        const receive = (event: MessageEvent) => {
+          if (event.source !== deck || event.origin !== origin) return
+          if (event.data?.type === 'slide:page' && event.data.page === 2) {
+            for (const id of ids)
+              deck.postMessage({ type: 'slide:text-request', id }, origin)
+            removeEventListener('message', receive)
+          }
+        }
+        const collect = (event: MessageEvent) => {
+          if (
+            event.source !== deck ||
+            event.origin !== origin ||
+            event.data?.type !== 'slide:text'
+          )
+            return
+          replies.push(event.data)
+          if (event.data.id === 'ask-1') {
+            removeEventListener('message', collect)
+            resolve(replies)
+          }
+        }
+        addEventListener('message', collect)
+        addEventListener('message', receive)
+        deck.postMessage({ type: 'slide:page-request' }, origin)
+      }),
+    { origin, ids },
+  )
+}
+
+const secondPageText = {
+  type: 'slide:text',
+  id: 'ask-1',
+  page: 2,
+  texts: ['二ページ目', '本文と ', '強調', ' と 2026'],
+}
+
+const english = ['Page two', 'Body and', 'bold', 'and 2026']
+const translation = (texts: string[], id = 'ask-1') => ({
+  type: 'slide:translation',
+  id,
+  texts,
+})
+const textRequest = (id = 'ask-1') => ({ type: 'slide:text-request', id })
+
+async function translationFixture(page: Page) {
+  expect(await askForText(page, ['ask-1'])).toEqual([secondPageText])
+  const frame = await deckFrame(page)
+  const origin = new URL(frame.url()).origin
+  // The final text request marks when the frame has handled the whole batch.
+  const send = (...messages: Record<string, unknown>[]) =>
+    page.evaluate(
+      ({ origin, messages }) =>
+        new Promise<unknown[]>((resolve) => {
+          const deck =
+            document.querySelector<HTMLIFrameElement>(
+              'iframe#deck',
+            )?.contentWindow
+          if (!deck) throw new Error('Missing deck frame')
+          const replies: unknown[] = []
+          const receive = (event: MessageEvent) => {
+            if (event.source !== deck || event.origin !== origin) return
+            if (event.data?.type === 'slide:translated')
+              replies.push(event.data)
+            if (event.data?.type !== 'slide:text') return
+            replies.push(event.data)
+            removeEventListener('message', receive)
+            resolve(replies)
+          }
+          addEventListener('message', receive)
+          for (const message of messages) deck.postMessage(message, origin)
+        }),
+      { origin, messages },
+    )
+  return { send, frame, second: frame.locator('section[id="2"]') }
+}
+
+const translated = { type: 'slide:translated', id: 'ask-1' }
+
+test('F50-AC7: Given the sentences of a page were asked for, When the viewer hands over their translation, Then the page shows it, white space at the ends kept, and the slides say so with the same id', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    expect(await send(translation(english), textRequest())).toEqual([
+      translated,
+      secondPageText,
+    ])
+    expect(await second.locator('h1').textContent()).toBe('Page two')
+    expect(await second.locator('p').first().textContent()).toBe(
+      'Body and bold and 2026',
+    )
+    expect(await second.locator('code').textContent()).toBe('const 変数 = 1')
+  })
+}, 30000)
+
+test('Given a translated node that the slide then rewrites in place, When the sentences are asked for and the original is asked for, Then the new text counts as the original and is not overwritten', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await send(translation(english), textRequest())
+    await second.locator('h1').evaluate((heading) => {
+      if (heading.firstChild instanceof Text)
+        heading.firstChild.data = '書き換え'
+    })
+    const [again] = (await send(textRequest('again'))) as {
+      texts: string[]
+    }[]
+    expect(again?.texts[0]).toBe('書き換え')
+    await send({ type: 'slide:original' }, textRequest('last'))
+    expect(await second.locator('h1').textContent()).toBe('書き換え')
+  })
+}, 30000)
+
+test('Given a node the slide rewrote after its sentences were asked for, When the translation of the old text is handed over, Then the page keeps the new text and the slides say nothing', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await second.locator('h1').evaluate((heading) => {
+      if (heading.firstChild instanceof Text)
+        heading.firstChild.data = '書き換え'
+    })
+    const replies = (await send(
+      translation(english),
+      textRequest('after'),
+    )) as {
+      type: string
+      texts?: string[]
+    }[]
+    expect(replies.map((reply) => reply.type)).toEqual(['slide:text'])
+    expect(replies[0]?.texts?.[0]).toBe('書き換え')
+    expect(await second.locator('h1').textContent()).toBe('書き換え')
+  })
+}, 30000)
+
+test('F50-AC10: Given the original was asked for, When a translation with the old id is handed over, Then the page stays and the slides say nothing', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await send(translation(english), textRequest())
+    expect(
+      await send(
+        { type: 'slide:original' },
+        translation(english),
+        textRequest('after'),
+      ),
+    ).toEqual([{ ...secondPageText, id: 'after' }])
+    expect(await second.locator('h1').textContent()).toBe('二ページ目')
+  })
+}, 30000)
+
+test('F50-AC24: Given a translation that holds tags, When it is handed over, Then the tags are shown as characters and no element is made', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    const tags = '<img src=x onerror=alert(1)><b>太字</b>'
+    await send(translation([tags, ...english.slice(1)]), textRequest())
+    const heading = second.locator('h1')
+    expect(await heading.textContent()).toBe(tags)
+    expect(await heading.evaluate((el) => el.children.length)).toBe(0)
+  })
+}, 30000)
+
+test('Given a translation with another id, or with another number of texts, When it is handed over, Then the page stays as it is and the slides say nothing', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    const before = await second.textContent()
+    for (const invalid of [translation(english, 'other'), translation([])]) {
+      expect(await send(invalid, textRequest())).toEqual([secondPageText])
+      expect(await second.textContent()).toBe(before)
+    }
+    expect(await send(translation(english), textRequest())).toEqual([
+      translated,
+      secondPageText,
+    ])
+  })
+}, 30000)
+
+test('F50-AC10: Given two pages were translated, When the viewer asks for the original language, Then both pages show their own text again', async () => {
+  await withPage(async (page) => {
+    const { send, frame, second } = await translationFixture(page)
+    await send(translation(english), textRequest())
+    expect(await second.locator('h1').textContent()).toBe('Page two')
+    await frame.evaluate(() => {
+      location.hash = '3'
+    })
+    const thirdPageText = {
+      type: 'slide:text',
+      page: 3,
+      texts: ['三ページ目'],
+      id: 'ask-3',
+    }
+    expect(await send(textRequest('ask-3'))).toEqual([thirdPageText])
+    await send(translation(['Page three'], 'ask-3'), textRequest('ask-3'))
+    const third = frame.locator('section[id="3"] h1')
+    expect(await third.textContent()).toBe('Page three')
+    await send({ type: 'slide:original' }, textRequest())
+    expect(await second.locator('h1').textContent()).toBe('二ページ目')
+    expect(await third.textContent()).toBe('三ページ目')
+  })
+}, 30000)
+
+test('Given a translated page, When its sentences are asked for again, Then the original sentences come back, not the translation', async () => {
+  await withPage(async (page) => {
+    const { send } = await translationFixture(page)
+    expect(await send(translation(english), textRequest('again'))).toEqual([
+      translated,
+      { ...secondPageText, id: 'again' },
+    ])
+  })
+}, 30000)
+
+test('Given a translation that holds no letter, When the sentences are asked for again, Then every original sentence still comes back', async () => {
+  await withPage(async (page) => {
+    const { send } = await translationFixture(page)
+    expect(
+      await send(translation(['→', '…', '・', '2026']), textRequest('again')),
+    ).toEqual([translated, { ...secondPageText, id: 'again' }])
+  })
+}, 30000)
+
+test('F50-AC7 F50-AC8: Given slides on their second page, When the viewer asks for the text, Then the sentences of that page come back in order, with the id and the page, and none of another page', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('Given a page with code, a part marked not to translate, text of a figure and text without letters, When the viewer asks for the text, Then none of them is among the sentences', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('Given a request whose id is not letters, digits and hyphens, When it is posted, Then the slides answer nothing, and a valid request after it is answered', async () => {
+  await withPage(async (page) => {
+    expect(await askForText(page, ['bad!', 'ask-1'])).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('F50-AC21: Given slides opened as the top document, as a page image is shot, When a text request reaches them, Then they post nothing', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
+    const frame = await deckFrame(page)
+    await page.goto(frame.url())
+    await page
+      .locator('svg[data-marpit-svg]')
+      .first()
+      .waitFor({ state: 'attached' })
+    const count = await page.evaluate((origin) => {
+      let calls = 0
+      window.postMessage = () => {
+        calls++
+      }
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'slide:text-request', id: 'ask-1' },
+          origin,
+          source: window,
+        }),
+      )
+      return calls
+    }, TEST_ORIGIN)
+    expect(count).toBe(0)
+  })
+}, 30000)
 
 test('F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100", When the viewer tells the frame vertical reading, Then the total is the one of the controls label', async () => {
   await withPage(async (page) => {

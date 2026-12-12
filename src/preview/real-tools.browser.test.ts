@@ -614,6 +614,112 @@ const OPENS_AT_THREE = [
   ['Slidev', 'slidev'],
 ]
 
+async function exchangeText(
+  page: Page,
+  message:
+    | { type: 'slide:text-request' }
+    | { type: 'slide:translation'; texts: string[] },
+) {
+  return page
+    .locator('iframe#deck')
+    .evaluate((frame: HTMLIFrameElement, message) => {
+      const target = frame.contentWindow!
+      const origin = new URL(frame.src).origin
+      const id = 'third-page'
+      const reply =
+        message.type === 'slide:text-request'
+          ? 'slide:text'
+          : 'slide:translated'
+      return new Promise<unknown>((resolve) => {
+        const receive = (event: MessageEvent) => {
+          if (
+            event.source !== target ||
+            event.origin !== origin ||
+            event.data?.id !== id ||
+            event.data?.type !== reply
+          )
+            return
+          window.removeEventListener('message', receive)
+          resolve(event.data)
+        }
+        window.addEventListener('message', receive)
+        target.postMessage({ ...message, id }, origin)
+      })
+    }, message)
+}
+
+test.each([
+  ...SURAIDO.map(({ slug }) => [slug, '#root > .deck']),
+  ...REVEAL.map(({ slug }) => [slug, '.reveal .slides section.present']),
+  ...SLIDEV.map(({ slug }) => [slug, '.slidev-page[data-slidev-no="3"]']),
+  ...TOOLS.filter(({ slug }) => slug === 'marp').map(({ slug, shown }) => [
+    slug,
+    shown,
+  ]),
+])(
+  "F50-AC7 F50-AC8: Given the real output of %s open at page 3, When the viewer asks for the text and hands a translation back, Then only the third page's sentences are asked for and replaced",
+  async (slug, shown) => {
+    await withPage(async (page) => {
+      await page.goto(`${TEST_ORIGIN}/@owner/${slug}/3`)
+      const current = page.frameLocator('iframe#deck').locator(shown).last()
+      await expect
+        .poll(() => current.innerText(), { timeout: 20000 })
+        .toMatch(/charlie/i)
+      const reply = await exchangeText(page, { type: 'slide:text-request' })
+      expect(reply).toMatchObject({ page: 3, texts: expect.any(Array) })
+      const { texts } = reply as { texts: string[] }
+      const words = texts.join(' ')
+      expect(words).toContain('charlie')
+      expect(words).not.toMatch(/alpha|bravo|delta|echo/)
+      await exchangeText(page, {
+        type: 'slide:translation',
+        texts: texts.map((text) => 'EN ' + text),
+      })
+      expect(await current.innerText()).toMatch(/EN [^\n]*charlie/i)
+    })
+  },
+  60000,
+)
+
+test('F50-AC8: Given the real output of suraido showing its overview of every slide, When the viewer asks for the text, Then no sentence is sent', async () => {
+  await withPage(async (page) => {
+    await page.goto(`${TEST_ORIGIN}/@owner/suraido/3`)
+    const deck = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => deck.locator('.deck').innerText(), { timeout: 20000 })
+      .toMatch(/charlie/i)
+    await deck.locator('.deck').press('o')
+    await expect
+      .poll(() => deck.locator('.overview').count(), { timeout: 20000 })
+      .toBeGreaterThan(0)
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ texts: [] })
+  })
+}, 60000)
+
+test.each(
+  TOOLS.filter(({ slug }) => slug === 'peitho').map(({ slug, shown }) => [
+    slug,
+    shown,
+  ]),
+)(
+  'F50-AC8: Given the real output of %s, whose page the script cannot find in the document, When the viewer asks for the text, Then no sentence is sent',
+  async (slug, shown) => {
+    await withPage(async (page) => {
+      await page.goto(`${TEST_ORIGIN}/@owner/${slug}/3`)
+      const current = page.frameLocator('iframe#deck').locator(shown)
+      await expect
+        .poll(() => current.innerText(), { timeout: 20000 })
+        .toContain('charlie')
+      expect(
+        await exchangeText(page, { type: 'slide:text-request' }),
+      ).toMatchObject({ texts: [] })
+    })
+  },
+  60000,
+)
+
 /** Which pages' words are on show in a frame. */
 async function wordsIn(frame: Frame) {
   const text = await frame

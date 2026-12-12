@@ -5,6 +5,14 @@ import {
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
 import { READING_SOURCE } from './reading'
+import {
+  ORIGINAL_MESSAGE,
+  TEXT_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATED_MESSAGE,
+  TRANSLATION_MESSAGE,
+  TRANSLATION_SOURCE,
+} from './translation'
 
 /** Where a slide loads the script that tells the viewer its page. */
 export const PAGE_SCRIPT_PATH = '/_preview/pages.js'
@@ -54,6 +62,11 @@ const RUNNING = 'slide.page-script'
  * which the version's worker says by putting a time in `storedAt` as it
  * serves the copy, it tells the viewer, so the viewer can say so. A page
  * that cannot tell is never served from the disk.
+ *
+ * For automatic translation (F50) it answers the viewer's request for the
+ * sentences of the page on screen, writes the translation the viewer hands
+ * back into those text nodes (as characters, never as HTML), and puts the
+ * original back when asked. It sends nothing on its own and never calls out.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
   const running = Symbol.for(${JSON.stringify(RUNNING)})
@@ -68,6 +81,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   ${STORED_AT_PLACEHOLDER}
   ${READING_SOURCE}
   ${GESTURE_SOURCE}
+  ${TRANSLATION_SOURCE}
   // What a slide tool shows, once the script has recognised the tool by its
   // own API (see the readers below). Until then, and for slides of no known
   // tool, the page is what the address says.
@@ -96,6 +110,38 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  // What the script wrote into a text node: its original, and the text it put there.
+  // The original counts only while the node still holds what was written, so a
+  // tool that rewrites the node in place (a reactive counter) is not overwritten.
+  const originals = new Map()
+  const currentOriginal = (node) => {
+    const entry = originals.get(node)
+    return entry && node.data === entry.written ? entry.original : node.data
+  }
+  const pageRoot = () => {
+    const page = pageOf()
+    if (tool) return tool.rootOf(page)
+    const marp = document.querySelectorAll('svg[data-marpit-svg]')
+    if (marp.length) return marp[page - 1] ?? null
+    const roots = sections()
+    return page === told && roots.length === toldTotal ? roots[page - 1] ?? null : null
+  }
+  const textNodesIn = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const nodes = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (parent?.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue
+      // A marking on an ancestor outside the root (translate="no" on the body) counts too.
+      if (parent.closest(SKIPPED)) continue
+      // Hidden text (display:none) is left out. Text kept by visibility or opacity is not, and
+      // neither is text under display:contents, which has no box; browsers without the method keep all.
+      if (parent.checkVisibility && !parent.checkVisibility()) continue
+      // A translated node is judged by its original, so a translation without letters cannot drop it.
+      if (translatable(currentOriginal(node))) nodes.push(node)
+    }
+    return nodes
+  }
   const tell = () => {
     if (!viewed) return
     const page = pageOf()
@@ -121,6 +167,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
   let readingMode = 'off'
+  let askedText = null
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -128,6 +175,37 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       told = 0
       tell()
       announce()
+    } else if (type === ${JSON.stringify(TEXT_REQUEST)}) {
+      const id = translationId(event.data.id)
+      if (id === null) return
+      const page = pageOf()
+      const root = page === null ? null : pageRoot()
+      const nodes = root ? textNodesIn(root) : []
+      const texts = nodes.map(currentOriginal)
+      askedText = { id, nodes, texts }
+      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
+      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+    } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
+      if (!askedText || translationId(event.data.id) !== askedText.id) return
+      const texts = fittingTexts(event.data.texts, askedText.nodes.length)
+      if (texts === null) return
+      // A node the slide changed since it was asked for gets no translation of the old text.
+      if (askedText.nodes.some((node, i) => node.isConnected && currentOriginal(node) !== askedText.texts[i])) return
+      askedText.nodes.forEach((node, i) => {
+        if (!node.isConnected) return
+        const original = currentOriginal(node)
+        const next = withEdges(original, texts[i])
+        if (node.data !== next) node.data = next
+        originals.set(node, { original, written: next })
+      })
+      const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: askedText.id }
+      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+    } else if (type === ${JSON.stringify(ORIGINAL_MESSAGE)}) {
+      for (const [node, entry] of originals) {
+        if (node.data === entry.written && node.data !== entry.original) node.data = entry.original
+      }
+      originals.clear()
+      askedText = null
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode
@@ -174,6 +252,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!deck) return
     tool = {
       totalOf: () => totalOfColumns(columnsOf()),
+      rootOf: () => deck.getCurrentSlide?.() ?? null,
       pageOf: () => {
         const at = deck.getIndices()
         return pageOfSlide(columnsOf(), at.h, at.v)
@@ -292,6 +371,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         return slidevTotal(page, label, numbers)
       },
       pageOf: () => slidevPageIn(location.pathname, location.hash),
+      rootOf: (page) => document.querySelector('.slidev-page[data-slidev-no="' + page + '"]'),
       // Its router reads the path. Before it runs, the path is enough (it
       // sends '/' on to '/1', so the page asked for is set first); once it
       // runs, it is told of the new path as it is of the back button: an
@@ -347,6 +427,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         return pagers.length === 1 ? suraidoTotal(page, pagers[0].textContent) : null
       },
       pageOf: () => suraidoPageIn(location.hash),
+      // The overview (the 'o' key) draws every slide at once: no page is the one on screen.
+      rootOf: () => {
+        const deck = document.querySelector('#root > .deck')
+        return deck && !deck.querySelector('.overview') ? deck : null
+      },
       open: (page) => {
         if (suraidoPageIn(location.hash) === page) return
         ours = suraidoHashOf(page)
