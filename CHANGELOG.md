@@ -1,5 +1,21 @@
 # Changelog
 
+## [v0.4.29](https://github.com/piconic-ai/slide/compare/v0.4.28...v0.4.29) - 2026-12-12
+
+- プロフィール画像のテストで、処理中のリクエストを待ってから Worker の環境を閉じる by @kfly8 in https://github.com/piconic-ai/slide/pull/1218
+- 縦読み: スマホの viewer に「縦読み」の画面を置く(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1215
+- flaky のテストが再現したとき、開き直す issue を 1 つにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1222
+- 縦読みのスクロール中に、いまのページ番号を右下に出す(F49-AC19〜AC22) by @kfly8 in https://github.com/piconic-ai/slide/pull/1223
+- スマホで、縦読みから全画面へ移れるようにする(F49-AC5〜AC7、AC23、AC24、AC28〜AC31) by @kfly8 in https://github.com/piconic-ai/slide/pull/1224
+- Retake flat cover frames and drop cached black covers by @kfly8 in https://github.com/piconic-ai/slide/pull/1225
+- スマホの全画面に「前のページ」「次のページ」を置く(F49-AC25〜AC27) by @kfly8 in https://github.com/piconic-ai/slide/pull/1226
+- 縦読みで、終わりの合図があるスライド(peitho など)の全ページを並べる(F49-AC37〜AC40) by @kfly8 in https://github.com/piconic-ai/slide/pull/1227
+- 外部スライドの表紙で、画像を読み込むまで題名を出さない(F46-AC49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1228
+- 縦読みで、Slidev の全ページを並べる(F49-AC37〜AC40) by @kfly8 in https://github.com/piconic-ai/slide/pull/1229
+- 縦読み(F49)の文書の古い状態の記述を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1230
+- 全画面の左下の「前のページ」「次のページ」を無くし、PC に揃える(F49-AC25) by @kfly8 in https://github.com/piconic-ai/slide/pull/1231
+- Specify GitHub repositories as community linking links (F30) by @kfly8 in https://github.com/piconic-ai/slide/pull/1233
+
 ## [v0.4.28](https://github.com/piconic-ai/slide/compare/v0.4.27...v0.4.28) - 2026-12-12
 
 - プロフィールのタブの表示を、新しいページのスタイルシートが当たってから読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1212
