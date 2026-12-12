@@ -377,3 +377,22 @@ test('Given a model that fails, When a page is posted, Then the log holds only t
     log.mockRestore()
   }
 })
+
+test('F50-AC3: Given a slide an author registered from another place, When sentences are posted under its address, Then nothing is translated and the model is not asked', async () => {
+  const source = 'https://slides.example/keynote'
+  await seedDeck(env.DB, 'external-id', OWNER_ID, 'external-keynote')
+  await env.DB.prepare(
+    'INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at, frame_refusal) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+    .bind(
+      'external-id',
+      source,
+      source,
+      'External keynote',
+      123,
+      'x-frame-options',
+    )
+    .run()
+  await untranslated(await post({ path: 'alice/external-keynote' }))
+  expect(run).not.toHaveBeenCalled()
+})

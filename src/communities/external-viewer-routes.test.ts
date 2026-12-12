@@ -147,3 +147,59 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
     provider.mockRestore()
   }
 })
+
+test('F50-AC3 F50-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page holds no translation notice and no way back to an original language', async () => {
+  const bindings = {
+    ...env,
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetYen: 1000,
+      yenPerMillionChars: 100,
+      authorWindowSeconds: 3600,
+      authorPagesPerWindow: 100,
+      maxSentences: 50,
+      maxSentenceChars: 200,
+      maxTotalChars: 2000,
+    },
+  } satisfies Env
+  const path = '/view/talks.openwebconf.org/external-keynote'
+  const talk = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 1,
+    meetingUrl: 'https://events.openwebconf.org/2026',
+    url: 'https://talks.openwebconf.org/external-keynote',
+    title: 'External keynote',
+    presenter: '',
+    playerUrl: null,
+  })
+  if (talk.kind !== 'added') throw new Error('Could not list fixture')
+  for (const lang of ['ja', 'en']) {
+    const change = await server.fetch(
+      new Request(
+        TEST_ORIGIN + '/view?to=' + encodeURIComponent(path) + '&lang=' + lang,
+      ),
+      bindings,
+    )
+    expect(change.headers.get('Location')).toBe(path)
+    const cookie = change.headers.get('Set-Cookie')?.split(';')[0]
+    if (!cookie) throw new Error('Missing language cookie')
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      bindings,
+    )
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain(`<html lang="${lang}"`)
+    expect(html).toContain('External keynote')
+    for (const marker of [
+      'data-viewer-translation',
+      '自動翻訳です',
+      '元の言語',
+      'This page is machine-translated.',
+      'Original language',
+    ]) {
+      expect(html).not.toContain(marker)
+    }
+  }
+})
