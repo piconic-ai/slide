@@ -43,7 +43,7 @@ it.each([repo + '/issues/1', repo + '-other'])(
   },
 )
 
-it('Given a matching host and repository, When the link community is read, Then the host community is shown', () => {
+it('F30-AC94: F45-AC45: Given a matching host and repository, When the link community is read, Then the host community is shown', () => {
   const host = { ...community, id: 2 }
   expect(
     communityOfLink(other(repo), new Map(), {
@@ -53,7 +53,7 @@ it('Given a matching host and repository, When the link community is read, Then 
   ).toBe(host)
 })
 
-it('Given an event link to a held repository, When its community is read, Then the event community is shown', () => {
+it('F30-AC94: F45-AC45: Given an event link to a held repository, When its community is read, Then the event community is shown', () => {
   const event = { ...community, id: 3 }
   expect(
     communityOfLink(
