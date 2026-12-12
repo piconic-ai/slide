@@ -77,9 +77,10 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC25 F49-AC45: Given a viewer, When rendered, 
   expect(header).toBeDefined()
   expect(header).not.toMatch(/\shidden(?:[\s=>])/)
   const toggle = fullscreen.match(
-    /<button\b[^>]*class="fullscreen-controls-toggle"[^>]*>/,
+    /<button\b[^>]*class="fullscreen-controls-toggle"[^>]*>[\s\S]*?<\/button>/,
   )?.[0]
   expect(toggle).toContain('aria-label="Reveal controls"')
+  expect(toggle?.match(/<circle\b/g) ?? []).toHaveLength(3)
   expect(html).not.toMatch(/class="[^"]*\bfullscreen-turns\b/)
   expect(html).not.toMatch(/<button\b[^>]*class="[^"]*\bfullscreen-turn\b/)
   const headers = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/g) ?? []

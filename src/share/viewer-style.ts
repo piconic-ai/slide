@@ -516,8 +516,8 @@ export const viewerStyle = html`<style>
   .fullscreen-screen[data-controls='hidden'] .fullscreen-header {
     clip-path: inset(
       calc(6px + env(safe-area-inset-top))
-        calc(100% - 48px - env(safe-area-inset-left)) 6px
-        calc(4px + env(safe-area-inset-left)) round 22px
+        calc(4px + env(safe-area-inset-right)) 6px
+        calc(100% - 48px - env(safe-area-inset-right)) round 22px
     );
     pointer-events: none;
     visibility: hidden;
@@ -530,7 +530,7 @@ export const viewerStyle = html`<style>
   }
   .fullscreen-controls-toggle {
     position: absolute;
-    left: calc(4px + env(safe-area-inset-left));
+    right: calc(4px + env(safe-area-inset-right));
     top: calc(6px + env(safe-area-inset-top));
     width: 44px;
     height: 44px;
