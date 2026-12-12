@@ -426,6 +426,26 @@ test('Given a translated node that the slide then rewrites in place, When the se
   })
 }, 30000)
 
+test('Given a node the slide rewrote after its sentences were asked for, When the translation of the old text is handed over, Then the page keeps the new text and the slides say nothing', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await second.locator('h1').evaluate((heading) => {
+      if (heading.firstChild instanceof Text)
+        heading.firstChild.data = '書き換え'
+    })
+    const replies = (await send(
+      translation(english),
+      textRequest('after'),
+    )) as {
+      type: string
+      texts?: string[]
+    }[]
+    expect(replies.map((reply) => reply.type)).toEqual(['slide:text'])
+    expect(replies[0]?.texts?.[0]).toBe('書き換え')
+    expect(await second.locator('h1').textContent()).toBe('書き換え')
+  })
+}, 30000)
+
 test('F50-AC10: Given the original was asked for, When a translation with the old id is handed over, Then the page stays and the slides say nothing', async () => {
   await withPage(async (page) => {
     const { send, second } = await translationFixture(page)

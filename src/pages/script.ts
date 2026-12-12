@@ -181,13 +181,16 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       const page = pageOf()
       const root = page === null ? null : pageRoot()
       const nodes = root ? textNodesIn(root) : []
-      askedText = { id, nodes }
-      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts: nodes.map(currentOriginal) }
+      const texts = nodes.map(currentOriginal)
+      askedText = { id, nodes, texts }
+      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
       if (!askedText || translationId(event.data.id) !== askedText.id) return
       const texts = fittingTexts(event.data.texts, askedText.nodes.length)
       if (texts === null) return
+      // A node the slide changed since it was asked for gets no translation of the old text.
+      if (askedText.nodes.some((node, i) => node.isConnected && currentOriginal(node) !== askedText.texts[i])) return
       askedText.nodes.forEach((node, i) => {
         if (!node.isConnected) return
         const original = currentOriginal(node)
