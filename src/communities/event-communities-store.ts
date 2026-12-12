@@ -5,9 +5,11 @@ import {
   communities,
   communityFeedEvents,
   communityLinks,
+  communityRepoLinks,
   events,
   handles,
   relatedLinkEvents,
+  relatedLinks,
 } from '../db/schema'
 import { handleSchema } from '../share/handle'
 import { COMMUNITY_COLORS } from '../site/cover-pattern'
@@ -31,20 +33,30 @@ async function listMatches(database: D1Database, eventIds: readonly number[]) {
   return drizzle(database).all<{
     eventId: number
     communityId: number
+    source: number
     linkId: number
   }>(
     sql`SELECT ${relatedLinkEvents.event_id} AS eventId,
         ${communityLinks.community_id} AS communityId, ${communityLinks.id} AS linkId
+        , 0 AS source
       FROM ${relatedLinkEvents}
       JOIN ${communityLinks} ON ${communityLinks.host} = ${relatedLinkEvents.host}
       WHERE ${relatedLinkEvents.event_id} IN (${list})
         AND ${onPublicDeck(relatedLinkEvents.link_id)}
     UNION
     SELECT ${events.id}, ${communityLinks.community_id}, ${communityLinks.id}
+        , 0
       FROM ${events}
       JOIN ${communityFeedEvents} ON ${communityFeedEvents.event_key} = ${events.key}
       JOIN ${communityLinks} ON ${communityLinks.id} = ${communityFeedEvents.link_id}
-      WHERE ${events.id} IN (${list})`,
+      WHERE ${events.id} IN (${list})
+    UNION
+    SELECT repo_tie.event_id, repo.community_id, repo.id, 1
+      FROM ${relatedLinkEvents} AS repo_tie
+      JOIN ${relatedLinks} AS repo_link ON repo_link.id = repo_tie.link_id
+      JOIN ${communityRepoLinks} AS repo ON repo.url = repo_link.repo_url
+      WHERE repo_tie.event_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+        AND ${onPublicDeck(sql.raw('repo_tie.link_id'))}`,
   )
 }
 
@@ -59,7 +71,8 @@ const viewRow = z.object({
 
 /**
  * The community each event is shown with, by the event's number: of the
- * communities it is in, the one whose matching link was added first. An
+ * communities it is in, prefer a host or feed match, then the earliest
+ * matching link within that source. An
  * event in none has no entry.
  */
 export async function listEventCommunities(
@@ -67,10 +80,15 @@ export async function listEventCommunities(
   eventIds: readonly number[],
 ): Promise<ReadonlyMap<number, EventCommunityView>> {
   const matches = await listMatches(database, eventIds)
-  const first = new Map<number, { communityId: number; linkId: number }>()
+  const first = new Map<number, (typeof matches)[number]>()
   for (const match of matches) {
     const kept = first.get(match.eventId)
-    if (!kept || match.linkId < kept.linkId) first.set(match.eventId, match)
+    if (
+      !kept ||
+      match.source < kept.source ||
+      (match.source === kept.source && match.linkId < kept.linkId)
+    )
+      first.set(match.eventId, match)
   }
   const byId = await readViews(database, [
     ...new Set([...first.values()].map((m) => m.communityId)),
