@@ -318,7 +318,13 @@ export const inCommunity = (
     SELECT fed.id FROM ${events} AS fed
       JOIN ${communityFeedEvents} ON ${communityFeedEvents.event_key} = fed.key
       JOIN ${communityLinks} ON ${communityLinks.id} = ${communityFeedEvents.link_id}
-      WHERE ${communityLinks.community_id} = ${communityId})`
+      WHERE ${communityLinks.community_id} = ${communityId}
+    UNION
+    SELECT repo_tie.event_id FROM ${relatedLinkEvents} AS repo_tie
+      JOIN ${relatedLinks} AS repo_link ON repo_link.id = repo_tie.link_id
+      JOIN ${communityRepoLinks} AS repo ON repo.url = repo_link.repo_url
+      WHERE repo.community_id = ${communityId}
+        AND ${onPublicDeck(sql.raw('repo_tie.link_id'))})`
 
 /**
  * The related links in a community, as the rows of a subquery that gives
@@ -329,6 +335,9 @@ export const inCommunity = (
  * `www.` is another host, and a link kept without its host (added by the
  * Worker before the column) is in none. Read when asked, so a community's
  * link added or taken away counts at once (F30-AC66).
+ * A community holding a GitHub repository includes links whose
+ * related_links.repo_url equals its repository URL (F30-AC89).
+ * Repository membership never compares hostnames.
  */
 const linksIn = (
   communityId: number | AnyColumn,
@@ -341,6 +350,12 @@ const linksIn = (
     SELECT ${sql.raw(`in_link.${column}`)} FROM ${communityLinks}
       JOIN ${relatedLinks} AS in_link ON in_link.link_host = ${communityLinks.host}
       WHERE ${communityLinks.community_id} = ${communityId}
+        AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} AS in_tie
+          WHERE in_tie.link_id = in_link.id)
+    UNION
+    SELECT ${sql.raw(`in_link.${column}`)} FROM ${communityRepoLinks} AS in_repo
+      JOIN ${relatedLinks} AS in_link ON in_link.repo_url = in_repo.url
+      WHERE in_repo.community_id = ${communityId}
         AND NOT EXISTS (SELECT 1 FROM ${relatedLinkEvents} AS in_tie
           WHERE in_tie.link_id = in_link.id)`
 
