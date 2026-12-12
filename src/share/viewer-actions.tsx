@@ -159,6 +159,7 @@ export const viewerActions = (
           <ViewerReading
             __instanceId="ViewerReading_viewer"
             label={t.reading}
+            fullscreenLabel={t.fullscreen}
             pageTitle={t.readingPage}
             backLabel={t.readingBack}
             title={view.title}

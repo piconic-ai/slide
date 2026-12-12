@@ -7,6 +7,7 @@ test('F49-AC3 F49-AC17: Given a new viewer, When rendered, Then the reading scre
     String(
       ViewerReading({
         label: '縦読み',
+        fullscreenLabel: '全画面',
         backLabel: 'ビューアーに戻る',
         title: 'Talk',
         pageTitle: '{n} ページ目',
@@ -33,7 +34,15 @@ test.each([
   '%s: Given the %s reading labels, When the component renders, Then both buttons have their localized accessible names',
   (_, _lang, label, backLabel, pageTitle) => {
     const html = withoutBfMarks(
-      String(ViewerReading({ label, backLabel, pageTitle, title: 'Talk' })),
+      String(
+        ViewerReading({
+          label,
+          fullscreenLabel: _lang === 'ja' ? '全画面' : 'Full screen',
+          backLabel,
+          pageTitle,
+          title: 'Talk',
+        }),
+      ),
     )
     const buttons = html.match(/<button\b[^>]*>/g) ?? []
     expect(
@@ -44,3 +53,28 @@ test.each([
     )
   },
 )
+
+test('F49-AC5 F49-AC6 F49-AC7: Given a viewer, When rendered, Then the hidden fullscreen screen and both headers expose their navigation labels', () => {
+  const html = withoutBfMarks(
+    String(
+      ViewerReading({
+        label: '縦読み',
+        fullscreenLabel: '全画面',
+        backLabel: 'ビューアーに戻る',
+        title: 'Talk',
+        pageTitle: '{n} ページ目',
+      }),
+    ),
+  )
+  expect(html).toMatch(/class="fullscreen-screen"[^>]*hidden/)
+  expect(html).toMatch(/class="fullscreen-header"[^>]*hidden/)
+  const headers = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/g) ?? []
+  expect(
+    headers.map((header) =>
+      Array.from(header.matchAll(/aria-label="([^"]+)"/g), (match) => match[1]),
+    ),
+  ).toEqual([
+    ['ビューアーに戻る', '全画面'],
+    ['ビューアーに戻る', '縦読み'],
+  ])
+})

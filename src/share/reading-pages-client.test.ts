@@ -49,7 +49,7 @@ test('F49-AC16: Given a reading frame, When it reports twice, Then both reports 
   report(first)
   report(first)
   expect(first.postMessage.mock.calls).toEqual(
-    Array(2).fill([{ type: 'slide:reading', on: true }, origin]),
+    Array(2).fill([{ type: 'slide:reading', mode: 'vertical' }, origin]),
   )
 })
 

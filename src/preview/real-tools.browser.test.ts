@@ -1109,3 +1109,57 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
     await expectPage('5/5')
   })
 }, 60000)
+
+test('F49-AC23 F49-AC24: Given a fullscreen suraido deck on a phone, When the reader taps the slide twice and then taps back, Then the header hides, reappears and returns to the viewer', async () => {
+  await withPage(
+    async (page) => {
+      await page.addInitScript(() => {
+        window.addEventListener('message', (event) => {
+          if (
+            window === window.top &&
+            event.source ===
+              document.querySelector<HTMLIFrameElement>('iframe#deck')
+                ?.contentWindow &&
+            event.data?.type === 'slide:page'
+          ) {
+            document.documentElement.dataset.deckReportedPage = 'true'
+          }
+          if (
+            window !== window.top &&
+            event.source === parent &&
+            event.data?.type === 'slide:reading'
+          ) {
+            document.documentElement.dataset.observedReadingMode =
+              event.data.mode
+          }
+        })
+      })
+      await page.goto(TEST_ORIGIN + '/@owner/suraido')
+      await pageReady(page)
+      await stylesApplied(page)
+      await expect
+        .poll(() =>
+          page.locator('html').getAttribute('data-deck-reported-page'),
+        )
+        .toBe('true')
+      const trigger = page.locator('.viewer-vertical-trigger')
+      await trigger.click()
+      await page.locator('.reading-header .reading-switch').click()
+      const header = page.locator('.fullscreen-header')
+      await header.waitFor()
+      const deck = page.frameLocator('iframe#deck').locator('html')
+      await expect
+        .poll(() => deck.getAttribute('data-observed-reading-mode'))
+        .toBe('fullscreen')
+      await page.touchscreen.tap(195, 422)
+      await header.waitFor({ state: 'hidden' })
+      await page.touchscreen.tap(195, 422)
+      await header.waitFor()
+      await header.getByRole('button', { name: 'ビューアーに戻る' }).tap()
+      await page.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
+      expect(await page.locator('.reading-screen').isHidden()).toBe(true)
+      expect(await trigger.isVisible()).toBe(true)
+    },
+    { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  )
+}, 60000)

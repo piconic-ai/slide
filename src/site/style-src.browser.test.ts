@@ -362,7 +362,7 @@ test.each([
     'Page 1',
   ],
 ])(
-  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading and returns, Then the frames keep the viewer protections without errors',
+  'F49-AC32 F49-AC33 F49-AC34 %s: Given the %s mobile viewer, When the reader opens vertical reading, switches to fullscreen and returns, Then the frames keep the viewer protections without errors',
   async (_, lang, label, back, firstTitle) => {
     const seen = await visit('/@owner/talk?lang=' + lang, false, false, true)
     const { page, response, viewerPolicies } = seen
@@ -412,10 +412,15 @@ test.each([
     expect(await root.getAttribute('style')).toBeNull()
     expect(await root.locator('[style]:not(.reading-pages)').count()).toBe(0)
     expect(viewerPolicies).toEqual([policy])
-    const exit = root.getByRole('button', { name: back, exact: true })
+    await root.locator('.reading-header .reading-switch').click()
+    await root.locator('.fullscreen-header').waitFor()
+    const exit = root
+      .locator('.fullscreen-header')
+      .getByRole('button', { name: back, exact: true })
     expect(await exit.getAttribute('aria-label')).toBe(back)
     await exit.click()
     await root.locator('.reading-screen').waitFor({ state: 'hidden' })
+    await root.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
     await trigger.waitFor(SETTLE)
     await expectNoInlineStyle(seen)
     expect(seen.errors.slice(before)).toEqual([])

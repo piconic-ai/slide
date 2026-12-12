@@ -15,9 +15,11 @@ export const PAGE_MESSAGE = 'slide:page'
 export const OPEN_MESSAGE = 'slide:open'
 /** The viewer's request that the slides turn one page, with `turn` of 'previous' or 'next'. */
 export const TURN_MESSAGE = 'slide:turn'
-/** The viewer's notice that the slides are one page of a vertical-reading column,
- * with `on` true or false. While on, the touch correction does not turn pages. */
+/** The viewer's reading mode: off, vertical, or fullscreen. */
 export const READING_MESSAGE = 'slide:reading'
+/** The slides' notice to the viewer that the reader tapped something of the page
+ * that is not its own, while the viewer shows the slides full screen. */
+export const TAP_MESSAGE = 'slide:tap'
 /** The slides' answer to OPEN_MESSAGE: they took the request, with its `id`. */
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
@@ -118,7 +120,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!viewed) return
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
-  let reading = false
+  let readingMode = 'off'
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -127,7 +129,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       tell()
       announce()
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
-      reading = event.data.on === true
+      const mode = event.data.mode
+      readingMode = mode === 'vertical' || mode === 'fullscreen' ? mode : 'off'
     } else if (type === ${JSON.stringify(TURN_MESSAGE)}) {
       const turn = event.data.turn
       if (turn === 'previous') press('prev')
@@ -245,13 +248,20 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     else spoiled = true
     const last = event.changedTouches[0]
     if (!began || !alone || !last) return
-    const gesture = gestureOf(began, { x: last.clientX, y: last.clientY, t: event.timeStamp }, innerWidth)
-    if (reading || !gesture || zoomed() || selecting()) return
+    const end = { x: last.clientX, y: last.clientY, t: event.timeStamp }
+    if (readingMode !== 'off') {
+      if (viewed && readingMode === 'fullscreen' && tapOf(began, end) &&
+          !zoomed() && !selecting() && !tappedForItself(chainOf(began.element)))
+        parent.postMessage({ type: ${JSON.stringify(TAP_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
+      return
+    }
+    const gesture = gestureOf(began, end, innerWidth)
+    if (!gesture || zoomed() || selecting()) return
     const chain = chainOf(began.element)
     if (gesture.tap ? tappedForItself(chain) : scrollsAcross(chain)) return
     if (!mayTurn(tool, began.page, latched)) return
     setTimeout(() => {
-      if (reading) return
+      if (readingMode !== 'off') return
       if (afterSettling(began.page, pageOf(), sentAt > began.began) === 'send') {
         sentAt = performance.now()
         press(gesture.turn)

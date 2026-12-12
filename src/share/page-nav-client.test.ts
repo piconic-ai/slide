@@ -1,10 +1,38 @@
-import { READING_TYPE } from './reading-pages-client'
+import { VERTICAL_READING_MESSAGE } from './reading-pages-client'
 import { expect, it, vi } from 'vitest'
-import { READING_MESSAGE, TURN_MESSAGE } from '../pages/script'
+import { READING_MESSAGE, TAP_MESSAGE, TURN_MESSAGE } from '../pages/script'
+import { observeReadingFullscreen } from './reading-fullscreen-client'
 import { TURN_TYPE, turnFrame } from './page-nav-client'
 
 it('Given the slide script, When it names the turn request, Then the viewer sends the same type', () => {
   expect(TURN_TYPE).toBe(TURN_MESSAGE)
+})
+
+it('F49-AC23: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer handles the tap', () => {
+  expect(TAP_MESSAGE).toBe('slide:tap')
+  const win = new EventTarget()
+  const origin = 'https://slides.example'
+  const source = { postMessage: vi.fn() }
+  const deck = { src: origin, dataset: {}, contentWindow: source }
+  const onTap = vi.fn()
+  vi.stubGlobal('window', win)
+  try {
+    const stop = observeReadingFullscreen(
+      deck as unknown as HTMLIFrameElement,
+      { onTap },
+    )
+    win.dispatchEvent(
+      Object.assign(new Event('message'), {
+        source,
+        origin,
+        data: { type: TAP_MESSAGE },
+      }),
+    )
+    expect(onTap).toHaveBeenCalledOnce()
+    stop()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 it.each([
@@ -29,6 +57,9 @@ it.each([
   },
 )
 
-it('F49-AC16: Given the slide script, When enabling vertical reading, Then both use the same message type', () => {
-  expect(READING_TYPE).toBe(READING_MESSAGE)
+it('F49-AC16: Given the slide script, When enabling vertical reading, Then the viewer sends the vertical mode with the slide script’s message type', () => {
+  expect(VERTICAL_READING_MESSAGE).toEqual({
+    type: READING_MESSAGE,
+    mode: 'vertical',
+  })
 })

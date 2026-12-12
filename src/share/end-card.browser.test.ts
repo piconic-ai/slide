@@ -311,6 +311,38 @@ test('F48-AC33: Given a reader in fullscreen, when the last page is shown then t
     await dialog(page).waitFor({ timeout: 3000 })
   })
 })
+test('F48-AC33: Given a reader in the reading fullscreen of a phone, when the last page is shown then the card opens on exit and closes on re-entry', async () => {
+  await withViewer(false, async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install()
+    const viewer = page.locator('.viewer')
+    const deck = page.locator('.stage > iframe#deck')
+    const filter = () => deck.evaluate((el) => getComputedStyle(el).filter)
+    const enterFullscreen = () =>
+      page.evaluate(() =>
+        document.documentElement.classList.add('reading-fullscreen'),
+      )
+    const expectCardClosed = async () => {
+      await dialog(page).waitFor({ state: 'hidden' })
+      expect(await viewer.getAttribute('data-end-card-open')).toBeNull()
+      await expect.poll(filter).toBe('none')
+    }
+
+    await enterFullscreen()
+    await report(page, 3, 3)
+    await page.clock.runFor(1300)
+    await expectCardClosed()
+
+    await page.evaluate(() =>
+      document.documentElement.classList.remove('reading-fullscreen'),
+    )
+    await dialog(page).waitFor({ timeout: 3000 })
+    await expect.poll(filter).toContain('blur(')
+
+    await enterFullscreen()
+    await expectCardClosed()
+  })
+})
 test('F48-AC72/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
     await page.setViewportSize({ width: 844, height: 390 })

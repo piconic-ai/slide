@@ -1,6 +1,12 @@
 'use client'
 
-import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import {
+  createMemo,
+  createSignal,
+  onMount,
+  onCleanup,
+} from '@barefootjs/client'
+import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { createReadingHistory } from '../src/share/reading-history'
@@ -15,6 +21,7 @@ import {
 
 export function ViewerReading(props: {
   label: string
+  fullscreenLabel: string
   pageTitle: string
   backLabel: string
   title: string
@@ -24,12 +31,28 @@ export function ViewerReading(props: {
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
+  let fullscreenBack: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     effects = createReadingScreenEffects({
       observe: () => observeReadingColumn(pages, { setSources, setLabel }),
+      observeFullscreen: () => {
+        const deck = pages
+          .closest('.viewer')
+          ?.querySelector<HTMLIFrameElement>('iframe#deck')
+        return deck
+          ? observeReadingFullscreen(deck, {
+              onTap: () =>
+                setScreen(
+                  nextReadingScreen(screen(), { kind: 'toggle-controls' }),
+                ),
+            })
+          : undefined
+      },
+      setFullscreenClass: (on) =>
+        document.documentElement.classList.toggle('reading-fullscreen', on),
       resetScroll: () => {
         pages.scrollTop = 0
       },
@@ -37,9 +60,10 @@ export function ViewerReading(props: {
       setOpenClass: (open) =>
         document.documentElement.classList.toggle('reading-open', open),
       focus: (target) =>
-        queueMicrotask(() =>
-          (target === 'back' ? backButton : trigger).focus(),
-        ),
+        queueMicrotask(() => {
+          if (target === 'fullscreen-back') fullscreenBack?.focus()
+          else (target === 'back' ? backButton : trigger).focus()
+        }),
     })
     history = createReadingHistory(
       createReadingHistoryPort(window),
@@ -54,6 +78,10 @@ export function ViewerReading(props: {
   onCleanup(() => {
     effects?.dispose()
     history?.dispose()
+  })
+  const controlsShown = createMemo(() => {
+    const s = screen()
+    return s.kind === 'fullscreen' && s.controls === 'shown'
   })
   return (
     <div className="viewer-reading">
@@ -92,6 +120,25 @@ export function ViewerReading(props: {
             </svg>
           </button>
           <span className="reading-title">{props.title}</span>
+          <button
+            type="button"
+            className="reading-switch"
+            aria-label={props.fullscreenLabel}
+            onClick={() => history.switchTo('fullscreen')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6" />
+            </svg>
+          </button>
         </header>
         <div
           className="reading-pages"
@@ -121,6 +168,58 @@ export function ViewerReading(props: {
         >
           {label()}
         </div>
+      </div>
+      <div
+        className="fullscreen-screen"
+        hidden={screen().kind !== 'fullscreen'}
+      >
+        <header className="fullscreen-header" hidden={!controlsShown()}>
+          <button
+            type="button"
+            className="reading-back"
+            aria-label={props.backLabel}
+            ref={(element: HTMLButtonElement) => {
+              fullscreenBack = element
+            }}
+            onClick={() => history.back()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <span className="reading-title">{props.title}</span>
+          <button
+            type="button"
+            className="reading-switch"
+            aria-label={props.label}
+            onClick={() => history.switchTo('vertical')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="3" width="16" height="9" rx="1.5" />
+              <path d="M4 22v-4.5a1.5 1.5 0 0 1 1.5-1.5h13a1.5 1.5 0 0 1 1.5 1.5V22" />
+            </svg>
+          </button>
+        </header>
       </div>
     </div>
   )

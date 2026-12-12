@@ -51,6 +51,7 @@ export function bindEndCard(
     focusCard: () => queueMicrotask(() => root()?.focus()),
     fullscreen: () =>
       document.fullscreenElement != null ||
+      document.documentElement.classList.contains('reading-fullscreen') ||
       viewer?.querySelector('[data-pseudo-fullscreen]') != null,
     dialogOpen: () => document.querySelector('dialog[open]') != null,
     listen(refresh, escape, path) {
@@ -68,6 +69,10 @@ export function bindEndCard(
       // A dialog's close does not bubble; capture it to arm a deferred card.
       document.addEventListener('close', refresh, true)
       const watch = new MutationObserver(refresh)
+      watch.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      })
       if (viewer)
         watch.observe(viewer, {
           subtree: true,

@@ -6,27 +6,43 @@ export function createReadingScreenEffects(ports: {
   resetScroll(): void
   setSources(sources: string[]): void
   setOpenClass(open: boolean): void
-  focus(target: 'back' | 'trigger'): void
+  observeFullscreen(): (() => void) | undefined
+  setFullscreenClass(on: boolean): void
+  focus(target: 'back' | 'trigger' | 'fullscreen-back'): void
 }) {
   let unsubscribe: (() => void) | undefined
+  let current: ReadingScreen['kind'] = 'viewer'
   return {
     apply(screen: ReadingScreen) {
-      const open = screen.kind === 'vertical'
       unsubscribe?.()
-      if (open) {
+      unsubscribe = undefined
+      const previous = current
+      current = screen.kind
+      if (screen.kind === 'vertical') {
+        if (previous === 'fullscreen') ports.setFullscreenClass(false)
         unsubscribe = ports.observe()
         ports.resetScroll()
-      } else {
-        unsubscribe = undefined
-        ports.setSources([])
+        ports.setOpenClass(true)
+        ports.focus('back')
+        return
       }
-      ports.setOpenClass(open)
-      ports.focus(open ? 'back' : 'trigger')
+      ports.setSources([])
+      ports.setOpenClass(false)
+      if (screen.kind === 'fullscreen') {
+        unsubscribe = ports.observeFullscreen()
+        ports.setFullscreenClass(true)
+        ports.focus('fullscreen-back')
+      } else {
+        ports.setFullscreenClass(false)
+        ports.focus('trigger')
+      }
     },
     dispose() {
       unsubscribe?.()
       unsubscribe = undefined
+      current = 'viewer'
       ports.setOpenClass(false)
+      ports.setFullscreenClass(false)
     },
   }
 }
@@ -41,7 +57,18 @@ export function createReadingHistoryPort(win: Window): ReadingHistoryPort {
         return false
       }
     },
+    replace(state) {
+      try {
+        win.history.replaceState(state, '')
+      } catch {
+        // Reading can still switch modes when the browser denies history access.
+      }
+    },
     back: () => win.history.back(),
+    after(delay, callback) {
+      const timer = win.setTimeout(callback, delay)
+      return () => win.clearTimeout(timer)
+    },
     subscribe(listener) {
       win.addEventListener('popstate', listener)
       return () => win.removeEventListener('popstate', listener)

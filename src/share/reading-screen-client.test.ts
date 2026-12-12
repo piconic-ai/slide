@@ -5,11 +5,25 @@ import {
 } from './reading-screen-client'
 
 function setup() {
-  const history = { pushState: vi.fn(), back: vi.fn() }
-  const win = Object.assign(new EventTarget(), { history })
+  const history = { pushState: vi.fn(), replaceState: vi.fn(), back: vi.fn() }
+  const win = Object.assign(new EventTarget(), {
+    history,
+    setTimeout: vi.fn(() => 17),
+    clearTimeout: vi.fn(),
+  })
   const port = createReadingHistoryPort(win as unknown as Window)
   return { history, win, port }
 }
+
+test('F49-AC7: Given a scheduled fallback, When its cancellation function runs, Then the window clears that timer', () => {
+  const { port, win } = setup()
+  const callback = vi.fn()
+  const cancel = port.after(300, callback)
+  expect(win.setTimeout).toHaveBeenCalledWith(callback, 300)
+  expect(win.clearTimeout).not.toHaveBeenCalled()
+  cancel()
+  expect(win.clearTimeout).toHaveBeenCalledWith(17)
+})
 
 test('F49-AC3: Given writable history, When push is called, Then it adds the state with an empty title and returns true', () => {
   const { history, port } = setup()
@@ -57,6 +71,11 @@ function setupEffects(canObserve = true) {
       calls.push(['observe', id])
       return canObserve ? () => calls.push(['unsubscribe', id]) : undefined
     },
+    observeFullscreen() {
+      calls.push(['observeFullscreen'])
+      return canObserve ? () => calls.push(['stopFullscreen']) : undefined
+    },
+    setFullscreenClass: (on) => calls.push(['setFullscreenClass', on]),
     resetScroll: () => calls.push(['resetScroll']),
     setSources: (sources) => calls.push(['setSources', sources]),
     setOpenClass: (open) => calls.push(['setOpenClass', open]),
@@ -68,6 +87,7 @@ function setupEffects(canObserve = true) {
 const closedCalls = [
   ['setSources', []],
   ['setOpenClass', false],
+  ['setFullscreenClass', false],
   ['focus', 'trigger'],
 ]
 const openCalls = (id: number) => [
@@ -89,27 +109,9 @@ test('F49-AC3: Given a closed screen, When vertical reading opens twice, Then ea
     ...openCalls(2),
     ['unsubscribe', 2],
     ['setOpenClass', false],
+    ['setFullscreenClass', false],
   ])
 })
-
-test.each([
-  { kind: 'viewer' },
-  { kind: 'fullscreen', controls: 'shown' },
-] as const)(
-  'F49-AC4: Given vertical reading, When switching to $kind, Then the observer stops once and focus returns to the trigger',
-  (screen) => {
-    const { effects, calls } = setupEffects()
-    effects.apply({ kind: 'vertical' })
-    effects.apply(screen)
-    effects.apply({ kind: 'viewer' })
-    expect(calls).toEqual([
-      ...openCalls(1),
-      ['unsubscribe', 1],
-      ...closedCalls,
-      ...closedCalls,
-    ])
-  },
-)
 
 test('F49-AC4: Given observation is unavailable, When closing vertical reading, Then sources clear and focus returns to the trigger', () => {
   const { effects, calls } = setupEffects(false)
@@ -127,12 +129,88 @@ test('F49-AC4: Given an open screen, When disposed twice, Then the observer stop
     ...openCalls(1),
     ['unsubscribe', 1],
     ['setOpenClass', false],
+    ['setFullscreenClass', false],
     ['setOpenClass', false],
+    ['setFullscreenClass', false],
   ])
 })
 
 test('F49-AC4: Given a screen that never opened, When disposed, Then it clears the open class', () => {
   const { effects, calls } = setupEffects()
   effects.dispose()
-  expect(calls).toEqual([['setOpenClass', false]])
+  expect(calls).toEqual([
+    ['setOpenClass', false],
+    ['setFullscreenClass', false],
+  ])
+})
+
+const fullscreen = { kind: 'fullscreen', controls: 'shown' } as const
+const fullscreenCalls = [
+  ['setSources', []],
+  ['setOpenClass', false],
+  ['observeFullscreen'],
+  ['setFullscreenClass', true],
+  ['focus', 'fullscreen-back'],
+]
+test('F49-AC6: Given the viewer, When switching through both modes and back, Then each observer stops before the next screen opens', () => {
+  const { effects, calls } = setupEffects()
+  effects.apply({ kind: 'viewer' })
+  effects.apply({ kind: 'vertical' })
+  effects.apply(fullscreen)
+  effects.apply({ kind: 'vertical' })
+  effects.apply({ kind: 'viewer' })
+  expect(calls).toEqual([
+    ...closedCalls,
+    ...openCalls(1),
+    ['unsubscribe', 1],
+    ...fullscreenCalls,
+    ['stopFullscreen'],
+    ['setFullscreenClass', false],
+    ...openCalls(2),
+    ['unsubscribe', 2],
+    ...closedCalls,
+  ])
+})
+test.each([true, false])(
+  'F49-AC7: Given fullscreen observation availability %s, When reopening and returning to the viewer, Then each observer stops once',
+  (available) => {
+    const { effects, calls } = setupEffects(available)
+    effects.apply(fullscreen)
+    effects.apply(fullscreen)
+    effects.apply({ kind: 'viewer' })
+    const stop = available ? [['stopFullscreen']] : []
+    expect(calls).toEqual([
+      ...fullscreenCalls,
+      ...stop,
+      ...fullscreenCalls,
+      ...stop,
+      ...closedCalls,
+    ])
+  },
+)
+test('F49-AC5: Given fullscreen, When disposed twice, Then observation ends once and classes clear', () => {
+  const { effects, calls } = setupEffects()
+  effects.apply(fullscreen)
+  effects.dispose()
+  effects.dispose()
+  const clear = [
+    ['setOpenClass', false],
+    ['setFullscreenClass', false],
+  ]
+  expect(calls).toEqual([
+    ...fullscreenCalls,
+    ['stopFullscreen'],
+    ...clear,
+    ...clear,
+  ])
+})
+test('F49-AC5: Given browser history, When replacing the entry, Then the state is forwarded and denied access is tolerated', () => {
+  const { history, port } = setup()
+  const state = { reading: 'fullscreen' } as const
+  port.replace(state)
+  expect(history.replaceState.mock.calls).toEqual([[state, '']])
+  history.replaceState.mockImplementation(() => {
+    throw new Error('Denied')
+  })
+  expect(() => port.replace(state)).not.toThrow()
 })
