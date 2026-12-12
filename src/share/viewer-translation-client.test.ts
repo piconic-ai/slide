@@ -30,7 +30,7 @@ function view(paused = () => false) {
   vi.stubGlobal('window', window)
   vi.stubGlobal('fetch', fetch)
   vi.stubGlobal('crypto', { randomUUID: () => 'request-' + ++sequence })
-  const { dispose, showOriginal } = watchViewerTranslation(
+  const { dispose, showOriginal, resume } = watchViewerTranslation(
     frame as unknown as HTMLIFrameElement,
     {
       endpoint,
@@ -64,6 +64,7 @@ function view(paused = () => false) {
     shown,
     dispose,
     showOriginal,
+    resume,
   }
 }
 
@@ -312,3 +313,54 @@ test.each(['offline', 'http error'])(
     expect(v.fetch).toHaveBeenCalledTimes(2)
   },
 )
+
+test("F50-AC21: Given the vertical screen was opened and closed, When the reader resumes, Then the slides are asked to tell their page again, at the frame's own origin", () => {
+  const v = view()
+  v.postMessage.mockClear()
+  v.resume()
+  expect(v.postMessage.mock.calls).toEqual([
+    [{ type: 'slide:page-request' }, origin],
+  ])
+})
+
+test('F50-AC10: Given the reader asked for the original language, When the reader resumes, Then the slides are not asked for anything', () => {
+  const v = view()
+  v.showOriginal()
+  v.postMessage.mockClear()
+  v.resume()
+  expect(v.postMessage).not.toHaveBeenCalled()
+})
+
+test('F50-AC21: Given the reader opened the vertical screen while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
+  let paused = false
+  const v = view(() => paused)
+  v.page()
+  v.answer()
+  paused = true
+  await vi.waitFor(() => expect(v.json).toHaveBeenCalled())
+  await vi.waitFor(() => expect(v.fetch).toHaveBeenCalledTimes(1))
+  expect(v.postMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'slide:translation' }),
+    origin,
+  )
+})
+
+test('F50-AC9: Given a translated page, When the slides tell the same page again, Then the notice stays', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.page()
+  expect(v.onShown.mock.calls).toEqual([[true]])
+})
+
+test('Given the watch was disposed while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
+  const v = view()
+  v.page()
+  v.answer()
+  v.dispose()
+  await vi.waitFor(() => expect(v.json).toHaveBeenCalled())
+  expect(v.postMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'slide:translation' }),
+    origin,
+  )
+})

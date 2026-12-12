@@ -1,4 +1,8 @@
-import { ORIGINAL_MESSAGE } from '../pages/translation'
+import {
+  ORIGINAL_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATION_MESSAGE,
+} from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/limits'
 import {
@@ -29,7 +33,11 @@ export type ViewerTranslationOptions = Readonly<{
 export function watchViewerTranslation(
   frame: HTMLIFrameElement,
   options: ViewerTranslationOptions,
-): Readonly<{ showOriginal: () => void; dispose: () => void }> {
+): Readonly<{
+  showOriginal: () => void
+  resume: () => void
+  dispose: () => void
+}> {
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   const listeners = new AbortController()
   const answers = new Map<string, readonly string[] | null>()
@@ -45,7 +53,7 @@ export function watchViewerTranslation(
     }
     pending = { id: crypto.randomUUID(), page }
     frame.contentWindow?.postMessage(
-      { type: 'slide:text-request', id: pending.id },
+      { type: TEXT_REQUEST, id: pending.id },
       origin,
     )
   }
@@ -78,9 +86,9 @@ export function watchViewerTranslation(
     request: Pending,
     translation: readonly string[] | null,
   ) => {
-    if (pending === request && translation !== null) {
+    if (pending === request && translation !== null && !options.paused()) {
       frame.contentWindow?.postMessage(
-        { type: 'slide:translation', id: request.id, texts: translation },
+        { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
         origin,
       )
     }
@@ -109,6 +117,11 @@ export function watchViewerTranslation(
       shownPage = null
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       options.onShown(false)
+    },
+    // The slides tell a page once, so after a pause the page on screen is asked for again.
+    resume() {
+      if (!original)
+        frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
     },
     dispose() {
       listeners.abort()
