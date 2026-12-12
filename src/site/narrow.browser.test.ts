@@ -19,7 +19,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { stylesApplied } from '../test-page-ready'
+import { pageReady, stylesApplied } from '../test-page-ready'
 
 // The top page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -322,18 +322,56 @@ test('F29-AC31: Given a slide with an event link on a 375px screen, When its pag
 }, 20000)
 
 test.each([1280, 375])(
-  'F03-AC34: Given the viewer on a %ipx screen, When the reader uses the three actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
+  'F49-AC8 F49-AC9 F49-AC13: Given a %ipx viewer, When actions appear, Then the visible reading or full screen button has no text and measures at least 44px on each side',
+  async (width) => {
+    const page = await open('/@owner/talk', width, false)
+    try {
+      await pageReady(page)
+      await stylesApplied(page)
+      const button = page.locator(
+        width === 375 ? '.viewer-vertical-trigger' : '[data-viewer-fullscreen]',
+      )
+      await button.waitFor()
+      expect((await button.textContent())?.trim()).toBe('')
+      const box = await button.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    } finally {
+      await page.close()
+    }
+  },
+)
+
+test.each([1280, 375])(
+  'F49-AC1 F49-AC2 F03-AC218: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
   async (width) => {
     const page = await open('/@owner/talk', width, false)
     const actions = page.locator('.viewer-actions')
     const share = actions.locator('details.share-menu')
     const more = actions.locator('details.more-menu')
-    expect(
-      await actions.locator(':scope > button, :scope > details').count(),
-    ).toBe(3)
-    expect(
-      (await actions.locator(':scope > button').textContent())?.trim(),
-    ).toBe('全画面')
+    await pageReady(page)
+    await stylesApplied(page)
+    const visible =
+      width === 375 ? '.viewer-vertical-trigger' : '.viewer-fullscreen-trigger'
+    const hidden =
+      width === 375 ? '.viewer-fullscreen-trigger' : '.viewer-vertical-trigger'
+    await actions.locator(visible).waitFor()
+    expect(await actions.locator(hidden + ':visible').count()).toBe(0)
+    const order = await actions
+      .locator(
+        visible +
+          ':visible, .share-menu > summary:visible, .more-menu > summary:visible',
+      )
+      .evaluateAll((elements) =>
+        elements.map(
+          (el) => el.getAttribute('aria-label') ?? el.textContent?.trim(),
+        ),
+      )
+    expect(order).toEqual([
+      width === 375 ? '縦読み' : '全画面',
+      '共有',
+      'そのほかの操作',
+    ])
     const expanded = (menu: typeof share) =>
       menu.locator('summary').getAttribute('aria-expanded')
     const onScreen = async (menu: typeof share) => {
@@ -354,6 +392,9 @@ test.each([1280, 375])(
     await expect.poll(() => expanded(share)).toBe('false')
     const report = more.getByRole('link', { name: '通報する' })
     expect(await report.isVisible()).toBe(true)
+    expect(
+      await more.getByRole('link', { name: 'この作者をミュート' }).isVisible(),
+    ).toBe(true)
     expect((await report.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     expect(await onScreen(more)).toBe(true)
 
@@ -1011,3 +1052,117 @@ test.each([['the new communities', '/communities']])(
   },
   20000,
 )
+
+test('F49-AC3 F49-AC4 F49-AC13 F49-AC15 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
+  const page = await open('/@owner/talk', 375, false)
+  try {
+    await pageReady(page)
+    await stylesApplied(page)
+    const url = page.url()
+    const trigger = page.getByRole('button', { name: '縦読み' })
+    const back = page.getByRole('button', { name: 'ビューアーに戻る' })
+    const screen = page.locator('.reading-screen')
+    await trigger.click()
+    await screen.waitFor()
+    expect(page.url()).toBe(url)
+    expect(await back.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    const backBox = await back.boundingBox()
+    expect(backBox?.width).toBeGreaterThanOrEqual(44)
+    expect(backBox?.height).toBeGreaterThanOrEqual(44)
+    const header = screen.locator('header')
+    const top = (await header.boundingBox())?.y
+    const scroll = await screen.locator('.reading-pages').evaluate((el) => {
+      const filler = document.createElement('div')
+      for (let i = 0; i < 200; i++)
+        filler.appendChild(document.createElement('br'))
+      el.appendChild(filler)
+      el.scrollTop = 300
+      return el.scrollTop
+    })
+    expect(scroll).toBeGreaterThan(0)
+    expect((await header.boundingBox())?.y).toBe(top)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true)
+    await back.click()
+    await screen.waitFor({ state: 'hidden' })
+    expect(page.url()).toBe(url)
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await trigger.click()
+    await screen.waitFor()
+    await page.goBack()
+    await screen.waitFor({ state: 'hidden' })
+    expect(page.url()).toBe(url)
+  } finally {
+    await page.close()
+  }
+}, 20000)
+
+test('F49-AC16 F49-AC17 F49-AC18: Given a phone viewer, When the total changes during reading, Then uncaptioned frames fit one column and close together', async () => {
+  const page = await open('/@owner/talk', 390, false)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.route('https://*.content.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<script>
+      addEventListener('message',event=>{
+        if(event.source===parent && event.data?.type==='slide:reading' && event.data.on===true) document.title='Reading'
+      })
+      parent.postMessage({type:'slide:page',page:1},'*')
+    </script>`,
+      }),
+    )
+    const trigger = page.getByRole('button', { name: '縦読み' })
+    await trigger.click()
+    const pages = page.locator('.reading-pages')
+    const frames = pages.locator('iframe')
+    await expect.poll(() => frames.count()).toBe(1)
+    await frames
+      .first()
+      .contentFrame()
+      .locator('title')
+      .waitFor({ state: 'attached' })
+    await expect
+      .poll(() => frames.first().contentFrame().locator('title').textContent())
+      .toBe('Reading')
+    const total = (n: number) =>
+      page.locator('.viewer').evaluate((viewer, n) => {
+        viewer.setAttribute('data-slide-total', String(n))
+        viewer.dispatchEvent(new Event('viewer-page-changed'))
+      }, n)
+    await total(4)
+    await expect.poll(() => frames.count()).toBe(4)
+    expect((await pages.innerText()).trim()).toBe('')
+    const boxes = await frames.evaluateAll((elements) =>
+      elements.map((el) => {
+        const { left, right, bottom, top } = el.getBoundingClientRect()
+        return { left, right, bottom, top }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBe(boxes[0].left)
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(390)
+      if (index) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1].bottom)
+    }
+    await total(2)
+    await expect.poll(() => frames.count()).toBe(2)
+    await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
+    await expect.poll(() => frames.count()).toBe(0)
+    expect(await page.locator('#deck').count()).toBe(1)
+    await trigger.click()
+    await expect.poll(() => frames.count()).toBe(2)
+    expect(await frames.first().getAttribute('title')).toBe('1 ページ目')
+  } finally {
+    await page.close()
+  }
+})

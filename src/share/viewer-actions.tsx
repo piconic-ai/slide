@@ -3,6 +3,7 @@ import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { MoreMenu } from '@/components/MoreMenu'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
+import { ViewerReading } from '@/components/ViewerReading'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
@@ -14,6 +15,9 @@ const text = messages({
     actions: '操作',
     edit: '編集する',
     fullscreen: '全画面',
+    reading: '縦読み',
+    readingPage: '{n} ページ目',
+    readingBack: 'ビューアーに戻る',
     report: '通報する',
     mute: 'この作者をミュート',
     muted: 'ミュート中',
@@ -26,6 +30,10 @@ const text = messages({
     actions: 'Actions',
     edit: 'Edit',
     fullscreen: 'Full screen',
+    // Provisional English labels pending F49 decision G.
+    reading: 'Vertical reading',
+    readingPage: 'Page {n}',
+    readingBack: 'Back to the viewer',
     report: 'Report',
     mute: 'Mute this author',
     muted: 'Muted',
@@ -131,7 +139,12 @@ export const viewerActions = (
 ) => {
   const t = text[lang]
   return (
-    <div class="viewer-actions" role="group" aria-label={t.actions}>
+    <div
+      class="viewer-actions"
+      data-reading={view.preview ? undefined : ''}
+      role="group"
+      aria-label={t.actions}
+    >
       {view.editPath && (
         <a class="button-secondary" href={view.editPath}>
           {t.edit}
@@ -143,6 +156,13 @@ export const viewerActions = (
       />
       {!view.preview && (
         <>
+          <ViewerReading
+            __instanceId="ViewerReading_viewer"
+            label={t.reading}
+            pageTitle={t.readingPage}
+            backLabel={t.readingBack}
+            title={view.title}
+          />
           {view.stickySlug &&
             (view.controls === 'signed-out' ? (
               <a

@@ -1,3 +1,4 @@
+import { pageReady, stylesApplied } from '../test-page-ready'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { openTestBrowser } from '../test-open-browser'
@@ -6,6 +7,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import {
   chromium,
   type Browser,
+  type BrowserContextOptions,
   type Frame,
   type FrameLocator,
   type Page,
@@ -267,8 +269,11 @@ async function serve(route: Route) {
   })
 }
 
-async function withPage(use: (page: Page) => Promise<void>) {
-  const context = await browser.newContext()
+async function withPage(
+  use: (page: Page) => Promise<void>,
+  options?: BrowserContextOptions,
+) {
+  const context = await browser.newContext(options)
   try {
     await context.route('**/*', serve)
     await use(await context.newPage())
@@ -961,6 +966,94 @@ test.each([
       await expect
         .poll(() => viewer.getAttribute('data-slide-total'))
         .toBe(total)
+    })
+  },
+  60000,
+)
+
+test('F49-AC20: Given a real reveal.js deck in vertical reading on a phone, When the reader swipes up from the center of the second frame, Then the reading pages scroll down', async () => {
+  await withPage(
+    async (page) => {
+      await page.goto(TEST_ORIGIN + '/@owner/revealjs')
+      await pageReady(page)
+      await stylesApplied(page)
+      await page.getByRole('button', { name: '縦読み' }).tap()
+      const pages = page.locator('.reading-pages')
+      const second = pages.locator('.reading-frame').nth(1)
+      await expect
+        .poll(() => revealShown(second.contentFrame()))
+        .toContain('bravo')
+      const { x, y } = await second.evaluate((frame) => {
+        const rect = frame.getBoundingClientRect()
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      })
+      const scrollTop = () => pages.evaluate((el) => el.scrollTop)
+      const before = await scrollTop()
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      })
+      for (const distance of [30, 60, 90, 120]) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y - distance }],
+        })
+      }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await expect.poll(scrollTop).toBeGreaterThan(before)
+    },
+    { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  )
+}, 60000)
+
+test.each(['suraido', 'revealjs', 'marp'])(
+  'F49-AC16: Given the real output of %s on a phone, When the reader opens vertical reading, Then it stacks one frame per page in order and each frame shows its own page',
+  async (slug) => {
+    await withPage(async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(TEST_ORIGIN + '/@owner/' + slug)
+      await pageReady(page)
+      await stylesApplied(page)
+      await page.getByRole('button', { name: '縦読み' }).click()
+      const frames = page.locator('.reading-pages iframe')
+      await expect.poll(() => frames.count()).toBe(WORDS.length)
+      for (const [index, word] of WORDS.entries()) {
+        const frame = frames.nth(index)
+        expect(new URL((await frame.getAttribute('src'))!).hash).toBe(
+          '#' + (index + 1),
+        )
+        await frame.scrollIntoViewIfNeeded()
+        expect(
+          await frame.evaluate((el: HTMLIFrameElement) => [
+            el.offsetWidth,
+            el.offsetHeight,
+          ]),
+        ).toEqual([1280, 720])
+        await expect
+          .poll(() =>
+            frame.evaluate((el) =>
+              Math.abs(
+                el.getBoundingClientRect().width -
+                  el.parentElement!.getBoundingClientRect().width,
+              ),
+            ),
+          )
+          .toBeLessThanOrEqual(2)
+        const deck = frame.contentFrame()
+        if (slug === 'revealjs')
+          await expect.poll(() => revealShown(deck)).toContain(word)
+        else if (slug === 'marp')
+          await expect
+            .poll(() =>
+              deck.locator('.bespoke-marp-active section').innerText(),
+            )
+            .toContain(word)
+        else await expect.poll(() => wordsShown(deck)).toEqual([word])
+      }
     })
   },
   60000,

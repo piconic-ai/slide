@@ -726,10 +726,10 @@ test.each([
 )
 
 test.each([
-  [390, 844],
+  [800, 1000],
   [844, 390],
 ])(
-  'F03-AC183: Given a %ix%i browser that cannot fullscreen an iframe, When the reader presses full screen, Then the deck fills the window and the exit button or Escape restores it',
+  'F03-AC217: Given a %ix%i browser that cannot fullscreen an iframe, When the reader presses full screen, Then the deck fills the window and the exit button or Escape restores it',
   async (width, height) => {
     await withContext({ viewport: { width, height } }, async (context) => {
       await context.addInitScript(() => {
@@ -786,7 +786,7 @@ test.each([
   20000,
 )
 
-test('F03-AC183: native fullscreen uses the current iframe and exits with the browser', async () => {
+test('F03-AC217: native fullscreen uses the current iframe and exits with the browser', async () => {
   await withContext({}, async (context) => {
     const page = await context.newPage()
     await page.goto(`${TEST_ORIGIN}/@owner/talk`)

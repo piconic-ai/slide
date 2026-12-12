@@ -323,7 +323,7 @@ test('Given the same published version, when the reader opens its viewer twice, 
   expect(await listsAnchor()).toBe(await listsAnchor())
 })
 
-test('F03-AC8: Given a public deck, When its viewer is opened, Then under the slides come the title and the actions, the author, the description and the places for citations, in that order', async () => {
+test('F03-AC218: Given a public deck, When its viewer is opened, Then under the slides come the title and the actions, the author, the description and the places for citations, in that order', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await db
@@ -360,7 +360,7 @@ test('F03-AC8: Given a public deck, When its viewer is opened, Then under the sl
   expect(page).not.toContain('class="langs"')
 })
 
-test('F03-AC8: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
+test('F03-AC218: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const invited = withInvited(env)

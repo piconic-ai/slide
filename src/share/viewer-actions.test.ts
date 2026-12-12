@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { postPrefixes, postUrl } from './share-links'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import type { Lang } from '../site/i18n'
 import { viewerActions, type ViewerActionsView } from './viewer-actions'
 
@@ -180,7 +181,7 @@ test('F03-AC30: Given the author’s page for the slides, When “edit” is dra
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31 F03-AC32 F03-AC34: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
+  'F03-AC31 F03-AC32 F03-AC218: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
   (controls) => {
     const actions = actionsOf({ controls, editPath: null })
     expect(actions).not.toContain('編集する')
@@ -188,5 +189,67 @@ test.each(['none', 'can-follow', 'following', 'muted'] as const)(
       actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
     ).toHaveLength(1)
     expect(actions.match(/<summary\b/g)).toHaveLength(2)
+  },
+)
+
+test.each([
+  ['ja', '全画面'],
+  ['en', 'Full screen'],
+] as const)(
+  'F49-AC8 F49-AC10: Given the %s viewer, When actions render, Then the full screen button has a localized name and no text',
+  (lang, label) => {
+    const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    const button = tagWith(html, 'data-viewer-fullscreen="deck"')
+    expect(valueOf(button, 'aria-label')).toBe(label)
+    expect(html.slice(html.indexOf(button) + button.length)).toMatch(
+      /^\s*<\/button\s*>/,
+    )
+  },
+)
+
+test('F49-AC1 F49-AC9 F49-AC11: Given the author viewer, When rendered, Then the named icon follows full screen and precedes both menus', () => {
+  const html = withoutBfMarks(actionsOf({ editPath: '/my/slides/talk' }))
+  expect(html).toContain('data-reading=""')
+  expect(html).toMatch(/<button[^>]*aria-label="縦読み"[^>]*>\s*<\/button>/)
+  const order = [
+    '>編集する</a',
+    'data-viewer-fullscreen',
+    'viewer-vertical-trigger',
+    'action-menu share-menu',
+    'action-menu more-menu',
+  ].map((marker) => html.indexOf(marker))
+  expect(order[0]).toBeGreaterThanOrEqual(0)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+})
+test('F49-AC1: Given an author preview, When rendered, Then only full screen is offered for reading', () => {
+  const html = withoutBfMarks(actionsOf({ preview: true }))
+  expect(html).toContain('data-viewer-fullscreen')
+  expect(html).not.toContain('viewer-vertical-trigger')
+  expect(html).not.toContain('data-reading')
+})
+
+test.each([
+  ['F49-AC35', 'ja', '縦読み', 'ビューアーに戻る', '{n} ページ目'],
+  [
+    'F49-AC36 provisional',
+    'en',
+    'Vertical reading',
+    'Back to the viewer',
+    'Page {n}',
+  ],
+] as const)(
+  '%s: Given the %s viewer, When actions render, Then reading controls use the localized labels and page title template',
+  (_, lang, label, back, pageTitle) => {
+    const html = actionsOf({}, lang)
+    expect(
+      valueOf(
+        tagWith(html, 'class="button-secondary viewer-vertical-trigger"'),
+        'aria-label',
+      ),
+    ).toBe(label)
+    expect(valueOf(tagWith(html, 'class="reading-back"'), 'aria-label')).toBe(
+      back,
+    )
+    expect(html).toContain(pageTitle)
   },
 )
