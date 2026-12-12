@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.4.32](https://github.com/piconic-ai/slide/compare/v0.4.31...v0.4.32) - 2026-12-12
+
+- 翻訳の上限の設定と、新しい訳の台帳を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1262
+- 仕様: 作者の下見の縦読み、総ページ数に寄らない縦読み、警告の扱い(F49-AC34・AC47〜AC49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1263
+- 新しく訳す前の上限の予約と、翻訳の要求の検査を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1266
+- 縦読みの枠を、画面の近くのページにだけ作る(F49-AC48) by @kfly8 in https://github.com/piconic-ai/slide/pull/1267
+- 差し込む script が、いまのページの文を答え、訳文を文字として入れるようにする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1264
+- 作者だけが開ける版でも縦読みを使えるようにする(F49-AC41・AC47) by @kfly8 in https://github.com/piconic-ai/slide/pull/1269
+- viewer が、いまのページの訳を求めて枠に渡す配線を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1270
+- リリースの資産アーカイブを、無いものだけ・2並列・リトライ付きで置く(cf) by @kfly8 in https://github.com/piconic-ai/slide/pull/1272
+- 公開中のスライドのページを訳す API を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1268
+- 公開中のスライドを、読者の言語で読めるようにする画面を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1276
+- 総ページ数も終わりの合図もない資料の縦読みを、めくって数えて並べる(F49-AC49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1274
+- 外部スライドが訳されないことを、テストで固定する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1278
+
 ## [v0.4.31](https://github.com/piconic-ai/slide/compare/v0.4.30...v0.4.31) - 2026-12-12
 
 - Workers AI の binding を足し、テストが Cloudflare に接続しないようにする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1247
