@@ -165,7 +165,7 @@ test('F30-AC71: Given a community holding a repository, When it is deleted, Then
   expect(await repositories()).toEqual([{ url: repo }])
 })
 
-test('Given a community holding a repository and a site, When the edit keeps the site and drops the repository, Then community_repo_links has no row of it and community_links keeps the site', async () => {
+test('Given a community holding a site, When the edit adds a repository, spells it another way, and then drops it, Then community_repo_links follows each step and community_links keeps the site', async () => {
   await seedCommunity(db, { id: 10, handle: 'group', links: [site] })
   const original = await orm.select().from(communityLinks)
   expect((await edit([site, repo])).status).toBe(303)
@@ -178,6 +178,19 @@ test('Given a community holding a repository and a site, When the edit keeps the
   expect((await edit([site])).status).toBe(303)
   expect(await repositories()).toEqual([])
   expect(await orm.select().from(communityLinks)).toEqual(original)
+})
+
+test('Given a community holding a repository, When one edit keeps it and adds another, and the next swaps them, Then community_repo_links holds exactly the repositories of the last save', async () => {
+  const other = 'https://github.com/kfly8/other'
+  await seedCommunity(db, { id: 10, handle: 'group', links: [site, repo] })
+  const urls = async () => (await repositories()).map((row) => row.url).sort()
+  expect((await edit([site, repo, other])).status).toBe(303)
+  expect(await urls()).toEqual([other, repo])
+  expect((await edit([site, 'https://github.com/KFLY8/Other/'])).status).toBe(
+    303,
+  )
+  expect(await urls()).toEqual([other])
+  expect(await sites()).toEqual([{ url: site }])
 })
 
 test('Given an account export of a community admin, Then the repository is among the community’s links with the kind github', async () => {
