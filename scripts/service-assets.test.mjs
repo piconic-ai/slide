@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
-import { readWorkerConfig } from '../src/test-platform'
+import { readWorkerConfig } from '../src/test-worker-config'
 import { globSync } from 'node:fs'
 import { fixedServiceFiles } from './service-assets.mjs'
 

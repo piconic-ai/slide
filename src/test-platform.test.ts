@@ -1,12 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
-import {
-  getPlatformProxy,
-  jsoncToJson,
-  readWorkerConfig,
-} from './test-platform'
+import { getPlatformProxy, readWorkerConfig } from './test-platform'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true }))))
@@ -54,7 +50,7 @@ test('Given a configuration with comments and trailing commas, When it is read, 
   expect(config.routes).toEqual([{ pattern: 'https://a.example/*' }])
 })
 
-test('Given a configuration with a binding this helper does not build, When the bindings are opened, Then it stops and names the binding', async () => {
+test('Given a configuration with a binding this helper does not build, When the bindings are opened, Then it stops and names the key', async () => {
   const path = await configFile(
     '{ "name": "x", "kv_namespaces": [{ "binding": "KV", "id": "1" }] }',
   )
@@ -75,38 +71,35 @@ test('Given a configuration of its own, When the bindings are opened, Then only 
   await proxy.dispose()
 })
 
-test.each([
-  [
-    'a line comment after a value',
-    '{"a": 1, // note\n "b": 2}',
-    { a: 1, b: 2 },
-  ],
-  ['a block comment', '{"a": /* x */ 1}', { a: 1 }],
-  [
-    'a URL in a string',
-    '{"a": "https://x.example/a//b"}',
-    { a: 'https://x.example/a//b' },
-  ],
-  [
-    'comment marks and a comma in a string',
-    '{"a": "/* , ] */"}',
-    { a: '/* , ] */' },
-  ],
-  [
-    'an escaped quote in a string',
-    '{"a": "say \\"//\\" ok"}',
-    { a: 'say "//" ok' },
-  ],
-  [
-    'trailing commas',
-    '{"a": [1, 2,], "b": {"c": 1,},}',
-    { a: [1, 2], b: { c: 1 } },
-  ],
-  ['a trailing comma before a comment', '{"a": [1,\n // last\n ]}', { a: [1] }],
-  ['an unterminated block comment', '{"a": 1} /* never closed', { a: 1 }],
-])(
-  'Given %s, When the JSONC is converted, Then the JSON has its value',
-  (_name, text, value) => {
-    expect(JSON.parse(jsoncToJson(text))).toEqual(value)
-  },
-)
+test("Given a configuration with assets in its own folder, When the bindings are opened from another folder, Then the assets are read from the configuration's folder", async () => {
+  const path = await configFile(
+    '{ "name": "x", "assets": { "directory": "./pub", "binding": "A" } }',
+  )
+  const folder = dirname(path)
+  await mkdir(join(folder, 'pub'))
+  await writeFile(join(folder, 'pub', 'hello.txt'), 'hi')
+  const proxy = await getPlatformProxy<{ A: Fetcher }>({
+    configPath: path,
+    persist: false,
+  })
+  const response = await proxy.env.A.fetch('https://x.example/hello.txt')
+  expect(await response.text()).toBe('hi')
+  await proxy.dispose()
+})
+
+test('Given assets whose folder is missing, When the bindings are opened, Then it stops and names the folder', async () => {
+  const path = await configFile(
+    '{ "name": "x", "assets": { "directory": "./nope", "binding": "A" } }',
+  )
+  await expect(
+    getPlatformProxy({ configPath: path, persist: false }),
+  ).rejects.toThrow(/assets directory .*nope is missing/)
+})
+
+test('Given a configuration with empty lists of unbuilt kinds, When the bindings are opened, Then it opens', async () => {
+  const path = await configFile(
+    '{ "name": "x", "kv_namespaces": [], "durable_objects": { "bindings": [] } }',
+  )
+  const proxy = await getPlatformProxy({ configPath: path, persist: false })
+  await proxy.dispose()
+})

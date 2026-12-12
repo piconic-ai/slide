@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { readWorkerConfig } from '../../src/test-platform'
+import { readWorkerConfig } from '../../src/test-worker-config'
 import { parseTargets } from './watch-config'
 
 /** The watcher's own source files, tests left out. */
