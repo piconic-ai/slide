@@ -144,13 +144,17 @@ test('F49-AC4: Given a screen that never opened, When disposed, Then it clears t
   ])
 })
 
-const fullscreen = { kind: 'fullscreen', controls: 'shown' } as const
+const fullscreen = {
+  kind: 'fullscreen',
+  menu: 'closed',
+  paging: 'hidden',
+} as const
 const fullscreenCalls = [
   ['setSources', []],
   ['setOpenClass', false],
   ['observeFullscreen'],
   ['setFullscreenClass', true],
-  ['focus', 'fullscreen-back'],
+  ['focus', 'fullscreen-menu'],
 ]
 test('F49-AC6: Given the viewer, When switching through both modes and back, Then each observer stops before the next screen opens', () => {
   const { effects, calls } = setupEffects()

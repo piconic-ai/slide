@@ -102,7 +102,11 @@ test('F49-AC5: Given the viewer, When switching modes or selecting the current m
   expect(s.dispatch).toHaveBeenCalledTimes(1)
   s.history.switchTo('fullscreen')
   s.history.switchTo('fullscreen')
-  expect(s.screen()).toEqual({ kind: 'fullscreen', controls: 'shown' })
+  expect(s.screen()).toEqual({
+    kind: 'fullscreen',
+    menu: 'closed',
+    paging: 'hidden',
+  })
   expect(s.dispatch).toHaveBeenCalledTimes(2)
   s.history.switchTo('vertical')
   expect(s.screen()).toEqual({ kind: 'vertical' })

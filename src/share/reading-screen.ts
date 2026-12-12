@@ -1,19 +1,23 @@
 export type ReadingScreen =
   | { kind: 'viewer' }
   | { kind: 'vertical' }
-  | { kind: 'fullscreen'; controls: 'shown' | 'hidden' }
+  | { kind: 'fullscreen'; menu: 'open' | 'closed'; paging: 'shown' | 'hidden' }
 
 export type ReadingAction =
   | { kind: 'open-vertical' }
   | { kind: 'open-fullscreen' }
   | { kind: 'back' }
-  | { kind: 'show-controls' }
-  | { kind: 'hide-controls' }
+  | { kind: 'open-menu' }
+  | { kind: 'close-menu' }
+  | { kind: 'toggle-paging' }
 
-// How long fullscreen controls stay visible, in milliseconds.
-export const CONTROLS_AUTO_HIDE_MS = 3000
-
-const FULLSCREEN_ENTRY_CONTROLS = 'shown'
+function setMenu(
+  screen: ReadingScreen,
+  menu: 'open' | 'closed',
+): ReadingScreen {
+  if (screen.kind !== 'fullscreen' || screen.menu === menu) return screen
+  return { ...screen, menu }
+}
 
 export function nextReadingScreen(
   screen: ReadingScreen,
@@ -24,16 +28,20 @@ export function nextReadingScreen(
       return screen.kind === 'vertical' ? screen : { kind: 'vertical' }
     case 'open-fullscreen':
       return screen.kind === 'vertical'
-        ? { kind: 'fullscreen', controls: FULLSCREEN_ENTRY_CONTROLS }
+        ? { kind: 'fullscreen', menu: 'closed', paging: 'hidden' }
         : screen
     case 'back':
       return screen.kind === 'viewer' ? screen : { kind: 'viewer' }
-    case 'show-controls':
-    case 'hide-controls': {
-      const controls = action.kind === 'show-controls' ? 'shown' : 'hidden'
-      if (screen.kind !== 'fullscreen' || screen.controls === controls)
-        return screen
-      return { kind: 'fullscreen', controls }
-    }
+    case 'open-menu':
+      return setMenu(screen, 'open')
+    case 'close-menu':
+      return setMenu(screen, 'closed')
+    case 'toggle-paging':
+      if (screen.kind !== 'fullscreen') return screen
+      return {
+        kind: 'fullscreen',
+        menu: 'closed',
+        paging: screen.paging === 'hidden' ? 'shown' : 'hidden',
+      }
   }
 }

@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { observeReadingFullscreen } from './reading-fullscreen-client'
+import {
+  observeReadingFullscreen,
+  turnReadingDeck,
+} from './reading-fullscreen-client'
 afterEach(() => vi.unstubAllGlobals())
 function setup(connected = true, origin?: string) {
   const win = new EventTarget()
@@ -37,7 +40,7 @@ test('provisional H: Given an observed deck, When messages have a different sour
     [{ type: 'slide:reading', mode: 'fullscreen' }, 'https://original.example'],
   ])
 })
-test('F49-AC44: Given an observed deck, When a slide tap arrives, Then no error or reply is produced', () => {
+test('F49-AC52: Given an observed deck, When a slide tap arrives, Then no error or reply is produced', () => {
   const { send, postMessage } = setup()
   postMessage.mockClear()
   expect(() => send({ type: 'slide:tap' })).not.toThrow()
@@ -65,4 +68,34 @@ test('provisional H: Given a missing content window, When observation starts, me
   send({ type: 'slide:tap' })
   stop()
   expect(postMessage).not.toHaveBeenCalled()
+})
+
+test.each(['previous', 'next'] as const)(
+  'Given a viewer deck, When turning %s, Then the deck receives the requested turn',
+  (turn) => {
+    const postMessage = vi.fn()
+    const deck = {
+      src: 'https://deck.example/slides',
+      dataset: {},
+      contentWindow: { postMessage },
+    }
+    const viewer = {
+      querySelector: (selector: string) =>
+        selector === 'iframe#deck' ? deck : null,
+    }
+    const from = {
+      closest: (selector: string) => (selector === '.viewer' ? viewer : null),
+    } as unknown as HTMLElement
+    turnReadingDeck(from, turn)
+    expect(postMessage.mock.calls).toEqual([
+      [{ type: 'slide:turn', turn }, 'https://deck.example'],
+    ])
+  },
+)
+
+test('Given no viewer or deck, When turning a page, Then the request is ignored', () => {
+  for (const viewer of [null, { querySelector: () => null }]) {
+    const from = { closest: () => viewer } as unknown as HTMLElement
+    expect(() => turnReadingDeck(from, 'next')).not.toThrow()
+  }
 })

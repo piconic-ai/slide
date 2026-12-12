@@ -1,6 +1,6 @@
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { getPlatformProxy } from 'wrangler'
@@ -321,7 +321,17 @@ test('F29-AC31: Given a slide with an event link on a 375px screen, When its pag
   )
 }, 20000)
 
-test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone viewer, When switching reading modes, rotating and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
+const openMenu = async (full: Locator) => {
+  await full.locator('.fullscreen-menu-button').click()
+  await full.locator('.fullscreen-menu').waitFor({ state: 'visible' })
+}
+
+const chooseItem = async (full: Locator, name: string) => {
+  await openMenu(full)
+  await full.getByRole('menuitem', { name, exact: true }).click()
+}
+
+test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a phone viewer, When rotating, switching modes through the fullscreen ellipsis menu and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
   const page = await open('/@owner/talk', 390, false)
   try {
     const portrait = { width: 390, height: 844 }
@@ -333,8 +343,15 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone
     const vertical = page.locator('.reading-screen')
     const full = page.locator('.fullscreen-screen')
     const enter = vertical.getByRole('button', { name: '全画面' })
-    const leave = full.getByRole('button', { name: '縦読み' })
-    const back = full.getByRole('button', { name: 'ビューアーに戻る' })
+    const menuButton = full.locator('.fullscreen-menu-button')
+    const leave = full.getByRole('menuitem', {
+      name: '縦読み表示に切り替える',
+      exact: true,
+    })
+    const back = full.getByRole('menuitem', {
+      name: 'ビューアーに戻る',
+      exact: true,
+    })
     const original = await deck.boundingBox()
     const url = page.url()
     const length = () => page.evaluate(() => history.length)
@@ -356,8 +373,12 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone
     expect(await vertical.isHidden()).toBe(true)
     expect(await fullscreenClass()).toBe(true)
     expect(await length()).toBe(entries)
+    await openMenu(full)
     await targetSize(leave)
     await targetSize(back)
+    await targetSize(menuButton)
+    await page.keyboard.press('Escape')
+    await full.locator('.fullscreen-menu').waitFor({ state: 'hidden' })
     expect(await page.locator('.reading-page-number').isHidden()).toBe(true)
     expect(await page.locator('.viewer-page-label').isHidden()).toBe(true)
     for (const size of [portrait, { width: 844, height: 390 }, portrait]) {
@@ -366,17 +387,20 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone
         .poll(() => deck.boundingBox())
         .toEqual({ x: 0, y: 0, ...size })
       await expect
-        .poll(() => full.locator('header').boundingBox())
-        .toMatchObject({ x: 0, y: 0, width: size.width })
+        .poll(async () => {
+          const box = await menuButton.boundingBox()
+          return box && { ...box, right: box.x + box.width }
+        })
+        .toMatchObject({ right: size.width - 4, y: 6, width: 44, height: 44 })
     }
-    await leave.click()
+    await chooseItem(full, '縦読み表示に切り替える')
     await vertical.waitFor()
     expect(await full.isHidden()).toBe(true)
     expect(await length()).toBe(entries)
     for (const exit of ['button', 'device']) {
       await enter.click()
       await full.waitFor()
-      if (exit === 'button') await back.click()
+      if (exit === 'button') await chooseItem(full, 'ビューアーに戻る')
       else await page.goBack()
       await full.waitFor({ state: 'hidden' })
       expect(await vertical.isHidden()).toBe(true)
@@ -390,7 +414,7 @@ test('F49-AC5 F49-AC6 F49-AC7 F49-AC14 F49-AC28 F49-AC29 F49-AC30: Given a phone
   }
 }, 20000)
 
-test('F49-AC7: Given a phone deck with frame history, When returning from fullscreen or vertical reading, Then the viewer and deck position are restored', async () => {
+test('F49-AC54: Given a phone deck with frame history, When returning from fullscreen or vertical reading, Then the viewer and deck position are restored', async () => {
   const page = await open('/@owner/talk', 390, false)
   try {
     await page.setViewportSize({ width: 390, height: 844 })
@@ -418,10 +442,13 @@ test('F49-AC7: Given a phone deck with frame history, When returning from fullsc
         location.hash = hash
       }, hash)
       await expect.poll(() => slide.evaluate(() => location.hash)).toBe(hash)
-      if (mode === 'vertical')
-        await full.getByRole('button', { name: '縦読み' }).click()
       const current = mode === 'vertical' ? vertical : full
-      await current.getByRole('button', { name: 'ビューアーに戻る' }).click()
+      if (mode === 'fullscreen') {
+        await chooseItem(full, 'ビューアーに戻る')
+      } else {
+        await chooseItem(full, '縦読み表示に切り替える')
+        await current.getByRole('button', { name: 'ビューアーに戻る' }).click()
+      }
       await current.waitFor({ state: 'hidden' })
       expect(await full.isHidden()).toBe(true)
       expect(await vertical.isHidden()).toBe(true)

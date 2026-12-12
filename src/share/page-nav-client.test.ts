@@ -20,7 +20,7 @@ it('F49-AC49: Given the slide script, When exchanging signatures, Then the viewe
   expect(SIGN_TYPE).toBe(SIGN_MESSAGE)
 })
 
-it('F49-AC44: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer ignores it', () => {
+it('F49-AC52: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer ignores it', () => {
   expect(TAP_MESSAGE).toBe('slide:tap')
   const win = new EventTarget()
   const origin = 'https://slides.example'
