@@ -34,13 +34,27 @@ export function failedTestIds(logText) {
   ]
 }
 
+/**
+ * The issues that record the failed tests, one for each test. Several issues
+ * may name a test (an old one that was fixed, a newer one about the same
+ * test); the failure goes to the open one, or else to the newest, so that a
+ * reproduction reopens a single issue.
+ */
 export function matchIssue(issues, ids) {
-  const wanted = new Set(ids)
-  return issues.filter((issue) =>
-    identifiers(`${issue.title}\n${issue.body ?? ''}`).some((id) =>
-      wanted.has(id),
-    ),
-  )
+  const named = (id) =>
+    issues.filter((issue) =>
+      identifiers(`${issue.title}\n${issue.body ?? ''}`).includes(id),
+    )
+  const newest = (found) =>
+    found.reduce((best, issue) => (issue.number > best.number ? issue : best))
+  const chosen = new Set()
+  for (const id of new Set(ids)) {
+    const found = named(id)
+    if (!found.length) continue
+    const open = found.filter((issue) => issue.state === 'open')
+    chosen.add(newest(open.length ? open : found))
+  }
+  return issues.filter((issue) => chosen.has(issue))
 }
 
 export function isQuiet(lastReproducedAt, now, days) {

@@ -41,14 +41,39 @@ test('Given a failure of one test, When an issue names only another test of the 
 
 test('Given open and closed issues, When matching, Then complete identifiers in either field count', () => {
   const issues = [
-    { title: 'F2-AC3', state: 'closed' },
-    { title: 'test', body: 'src/a/c.test.ts' },
-    { title: 'F2-AC30' },
+    { number: 1, title: 'F2-AC3', state: 'closed' },
+    { number: 2, title: 'test', body: 'src/a/c.test.ts', state: 'open' },
+    { number: 3, title: 'F2-AC30', state: 'open' },
   ]
   expect(matchIssue(issues, ['F2-AC3', 'src/a/c.test.ts'])).toEqual(
     issues.slice(0, 2),
   )
   expect(matchIssue(issues, ['F3-AC1'])).toEqual([])
+})
+
+test('Given several closed issues naming a failed test, When matching, Then only the newest is chosen', () => {
+  const issues = [
+    { number: 638, title: 'flaky: F37-AC8', state: 'closed' },
+    { number: 1221, title: 'flaky: F37-AC8 and F37-AC9', state: 'closed' },
+    { number: 645, title: 'flaky: F37-AC9', state: 'closed' },
+  ]
+  expect(matchIssue(issues, ['F37-AC8', 'F37-AC9'])).toEqual([issues[1]])
+})
+
+test('Given an open issue and a newer closed one naming a failed test, When matching, Then the open one is chosen', () => {
+  const issues = [
+    { number: 10, title: 'flaky: F1-AC1', state: 'open' },
+    { number: 20, title: 'flaky: F1-AC1', state: 'closed' },
+  ]
+  expect(matchIssue(issues, ['F1-AC1'])).toEqual([issues[0]])
+})
+
+test('Given two failed tests named by different issues, When matching, Then each test keeps its own issue', () => {
+  const issues = [
+    { number: 1, title: 'flaky: F1-AC1', state: 'closed' },
+    { number: 2, title: 'flaky: F1-AC2', state: 'closed' },
+  ]
+  expect(matchIssue(issues, ['F1-AC1', 'F1-AC2'])).toEqual(issues)
 })
 
 test('Given a seven-day limit, When checking elapsed time, Then exactly seven days qualifies', () => {
