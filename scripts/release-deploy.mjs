@@ -24,6 +24,7 @@ import { tell } from './discord-notice.mjs'
 import {
   accountIdOfWranglerConfig,
   inWorkersBuilds,
+  missingSetting,
   parseArgs,
   redacted,
   refusal,
@@ -95,10 +96,6 @@ async function main() {
   const config = await readFile('wrangler.jsonc', 'utf8')
   const vars = varsOfWranglerConfig(config)
   const accountId = accountIdOfWranglerConfig(config)
-  if (!accountId) {
-    console.error('refused: wrangler.jsonc has no account_id for cf')
-    return 2
-  }
   const origins = {
     site: parseOrigin(options.site ?? vars.PUBLIC_ORIGIN),
     content: parseOrigin(options['content-origin'] ?? vars.CONTENT_ORIGIN),
@@ -107,8 +104,9 @@ async function main() {
       options['access-team-domain'] ?? vars.ACCESS_TEAM_DOMAIN,
     ),
   }
-  if (!origins.site || !origins.content || !origins.admin) {
-    console.error('refused: an origin to check is missing or is not an origin')
+  const missing = missingSetting(origins, accountId)
+  if (missing) {
+    console.error(`refused: ${missing}`)
     return 2
   }
   const repo = parseRepo(options.repo ?? DEFAULT_REPOSITORY)

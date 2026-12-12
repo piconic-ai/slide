@@ -59,3 +59,10 @@ export const varsOfWranglerConfig = (text) =>
 /** The Cloudflare account the Worker belongs to; `cf` has no config file to read it from. */
 export const accountIdOfWranglerConfig = (text) =>
   parseWranglerConfig(text).account_id
+
+/** What the release cannot go on without, or null: the origins to check and the account cf needs. */
+export function missingSetting(origins, accountId) {
+  if (!origins.site || !origins.content || !origins.admin)
+    return 'an origin to check is missing or is not an origin'
+  return accountId ? null : 'wrangler.jsonc has no account_id for cf'
+}

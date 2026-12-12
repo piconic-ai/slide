@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   accountIdOfWranglerConfig,
+  missingSetting,
   parseArgs,
   redacted,
   refusal,
@@ -94,3 +95,18 @@ test('Given the checked-in configuration, When reading the account, Then comment
   ).toBe('abc123')
   expect(accountIdOfWranglerConfig('{}')).toBeUndefined()
 })
+
+test.each([
+  [{ site: 'a', content: 'b', admin: 'c' }, 'acct', null],
+  [{ site: null, content: 'b', admin: 'c' }, 'acct', 'origin'],
+  [{ site: 'a', content: 'b', admin: null }, 'acct', 'origin'],
+  [{ site: 'a', content: 'b', admin: 'c' }, undefined, 'account_id'],
+  [{ site: 'a', content: 'b', admin: 'c' }, '', 'account_id'],
+])(
+  'Given origins %j and account %j, When checking the settings, Then the problem is %j',
+  (origins, accountId, problem) => {
+    const found = missingSetting(origins, accountId)
+    if (problem === null) expect(found).toBeNull()
+    else expect(found).toContain(problem)
+  },
+)
