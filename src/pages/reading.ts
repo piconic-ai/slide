@@ -60,9 +60,9 @@ export const READING_SOURCE = `
     return spelled ? Number(spelled[1]) : null
   }
   const slidevPathOf = (page) => '/' + page
-  const slidevTotal = (label, numbers) => {
-    const match = /^\\s*[1-9][0-9]*\\s*\\/\\s*([1-9][0-9]*)\\s*$/.exec(label ?? '')
-    let total = match ? numberOf(match[1]) : null
+  const slidevTotal = (page, label, numbers) => {
+    const match = /^\\s*([1-9][0-9]*)\\s*\\/\\s*([1-9][0-9]*)\\s*$/.exec(label ?? '')
+    let total = match && numberOf(match[1]) === page ? numberOf(match[2]) : null
     for (const text of numbers) {
       const page = numberOf(text)
       if (page !== null && (total === null || page > total)) total = page

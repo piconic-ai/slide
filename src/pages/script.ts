@@ -283,13 +283,13 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const startSlidev = () => {
     if (tool || !document.querySelector('meta[property="slidev:version"]')) return
     tool = {
-      totalOf: () => {
+      totalOf: (page) => {
         if (readingMode !== 'vertical') return null
         const label = Array.from(document.querySelectorAll('div')).find((el) =>
-          el.children.length === 2 && /^\\s*\\d+\\s*\\/\\s*\\d+\\s*$/.test(el.textContent ?? '')
+          !el.closest('.slidev-page') && el.children.length === 2 && /^\\s*\\d+\\s*\\/\\s*\\d+\\s*$/.test(el.textContent ?? '')
         )?.textContent ?? null
         const numbers = Array.from(document.querySelectorAll('.slidev-page[data-slidev-no]'), (el) => el.getAttribute('data-slidev-no'))
-        return slidevTotal(label, numbers)
+        return slidevTotal(page, label, numbers)
       },
       pageOf: () => slidevPageIn(location.pathname, location.hash),
       // Its router reads the path. Before it runs, the path is enough (it
