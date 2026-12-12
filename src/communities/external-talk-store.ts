@@ -11,6 +11,7 @@ import {
   relatedLinks,
 } from '../db/schema'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
+import { githubRepoUrlOf } from '../links/github-repo'
 import { linkHostOf } from '../links/gather'
 import { notHidden } from '../publication/takedown-store'
 import { normalizedUrlOf } from '../links/normalize'
@@ -65,7 +66,10 @@ export async function addExternalTalk(
   const allowed = mayManageExternalTalks(input.communityId, input.addedBy)
   const direct = meetingInCommunity(
     input.communityId,
-    linkHostOf(input.meetingUrl),
+    {
+      host: linkHostOf(input.meetingUrl),
+      repoUrl: githubRepoUrlOf(input.meetingUrl),
+    },
     key,
   )
   const matches = fromGathered
