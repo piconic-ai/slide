@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.33](https://github.com/piconic-ai/slide/compare/v0.4.32...v0.4.33) - 2026-12-12
+
+- 縦読みで、一度見たページの枠を、スクロールで戻っても作り直さない(F49-AC51) by @kfly8 in https://github.com/piconic-ai/slide/pull/1282
+
 ## [v0.4.32](https://github.com/piconic-ai/slide/compare/v0.4.31...v0.4.32) - 2026-12-12
 
 - 翻訳の上限の設定と、新しい訳の台帳を足す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1262
