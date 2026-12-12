@@ -65,6 +65,88 @@ function setup(...frames: HTMLIFrameElement[]) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
+function retryScheduler() {
+  const tasks: {
+    callback: () => void
+    delayMs: number
+    cancel: ReturnType<typeof vi.fn>
+  }[] = []
+  function schedule(callback: () => void, delayMs: number) {
+    const cancel = vi.fn()
+    tasks.push({ callback, delayMs, cancel })
+    return cancel
+  }
+  return { tasks, schedule }
+}
+
+test.each(['null', 'exception'])(
+  'F49-AC47: Given a mint failure (%s), When the scheduled retry succeeds, Then the frame submits its new token',
+  async (failure) => {
+    const f = frame(1)
+    const { root } = setup(f)
+    const { tasks, schedule } = retryScheduler()
+    const mint = vi.fn().mockResolvedValue('fresh')
+    if (failure === 'null') mint.mockResolvedValueOnce(null)
+    else
+      mint.mockImplementationOnce(() => {
+        throw new Error('offline')
+      })
+    const submit = vi.fn()
+    observeReadingLaunches(root, launch, { mint, submit, schedule })
+    await Promise.resolve()
+    expect(tasks.map((task) => task.delayMs)).toEqual([1000])
+    expect(mint).toHaveBeenCalledOnce()
+    tasks[0].callback()
+    await Promise.resolve()
+    expect(mint).toHaveBeenCalledTimes(2)
+    expect(submit.mock.calls).toEqual([[f, launch.action, 1, 'fresh']])
+    expect(tasks).toHaveLength(1)
+  },
+)
+
+test('F49-AC47: Given a failing mint, When all three retries fail, Then the frame stays blank without further retries', async () => {
+  const { root } = setup(frame(1))
+  const { tasks, schedule } = retryScheduler()
+  const mint = vi.fn().mockResolvedValue(null)
+  const submit = vi.fn()
+  observeReadingLaunches(root, launch, { mint, submit, schedule })
+  for (const [index, delay] of [1000, 3000, 9000].entries()) {
+    await Promise.resolve()
+    expect(tasks).toHaveLength(index + 1)
+    expect(tasks[index].delayMs).toBe(delay)
+    tasks[index].callback()
+  }
+  await Promise.resolve()
+  expect(tasks).toHaveLength(3)
+  expect(mint).toHaveBeenCalledTimes(4)
+  expect(submit).not.toHaveBeenCalled()
+})
+
+test.each(['removed', 'disposed'])(
+  'F49-AC47: Given pending retries, When frames are %s, Then their retries are cancelled and late callbacks do nothing',
+  async (reason) => {
+    const { root, frames, notify } = setup(frame(1), frame(2))
+    const { tasks, schedule } = retryScheduler()
+    const mint = vi.fn().mockResolvedValue(null)
+    const stop = observeReadingLaunches(root, launch, {
+      mint,
+      submit: vi.fn(),
+      schedule,
+    })
+    await expect.poll(() => tasks.length).toBe(2)
+    if (reason === 'removed') {
+      frames.shift()
+      notify()
+      expect(tasks[1].cancel).not.toHaveBeenCalled()
+    } else stop()
+    for (const task of reason === 'removed' ? tasks.slice(0, 1) : tasks) {
+      expect(task.cancel).toHaveBeenCalledOnce()
+      task.callback()
+    }
+    expect(mint).toHaveBeenCalledTimes(2)
+  },
+)
+
 test('F49-AC47: Given two added frames, When tokens arrive, Then each submits once in order with its page, action and token', async () => {
   const { frames, root, notify } = setup()
   let release!: (token: string) => void
@@ -101,8 +183,11 @@ test.each(['null', 'exception'])(
     if (failure === 'null') mint.mockResolvedValueOnce(null)
     else mint.mockRejectedValueOnce(new Error('offline'))
     const submit = vi.fn()
-    observeReadingLaunches(root, launch, { mint, submit })
+    const { tasks, schedule } = retryScheduler()
+    observeReadingLaunches(root, launch, { mint, submit, schedule })
     await expect.poll(() => submit.mock.calls.length).toBe(1)
+    expect(tasks.map((task) => task.delayMs)).toEqual([1000])
+    expect(submit.mock.calls[0][0]).toBe(frames[1])
     notify()
     expect(mint).toHaveBeenCalledTimes(2)
     frames[0] = frame(1)

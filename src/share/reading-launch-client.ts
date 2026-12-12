@@ -1,5 +1,7 @@
 import { createReadingLaunchQueue } from './reading-launch'
 
+export const READING_LAUNCH_RETRY_MS = [1000, 3000, 9000] as const
+
 export type ReadingPreviewLaunch = {
   mintPath: string
   deploymentId: string
@@ -55,17 +57,45 @@ function submit(
   }
 }
 
+function schedule(callback: () => void, delayMs: number): () => void {
+  const timer = setTimeout(callback, delayMs)
+  return () => clearTimeout(timer)
+}
+
+const defaultPorts = { mint, submit, schedule }
+
 export function observeReadingLaunches(
   pages: HTMLElement,
   launch: ReadingPreviewLaunch,
-  ports = { mint, submit },
+  overrides: Partial<typeof defaultPorts> = {},
 ): () => void {
+  const ports = { ...defaultPorts, ...overrides }
   const root = pages.closest<HTMLElement>('.reading-screen') ?? pages
-  type Entry = { frame: HTMLIFrameElement; page: number }
+  type Entry = {
+    frame: HTMLIFrameElement
+    page: number
+    failures: number
+    cancelRetry?: () => void
+  }
   const queue = createReadingLaunchQueue<Entry>()
   const known = new Map<HTMLIFrameElement, Entry>()
   let stopped = false
   let running = false
+  function isCurrent(entry: Entry) {
+    return (
+      !stopped && root.contains(entry.frame) && known.get(entry.frame) === entry
+    )
+  }
+  function retry(entry: Entry) {
+    const delayMs = READING_LAUNCH_RETRY_MS[entry.failures++]
+    if (delayMs === undefined) return
+    entry.cancelRetry = ports.schedule(() => {
+      if (!isCurrent(entry)) return
+      delete entry.cancelRetry
+      queue.enqueue(entry)
+      void drain()
+    }, delayMs)
+  }
   async function drain() {
     if (running) return
     running = true
@@ -73,17 +103,22 @@ export function observeReadingLaunches(
       let entry
       while (!stopped && (entry = queue.next())) {
         const { frame, page } = entry
+        let token: string | null
         try {
-          const token = await ports.mint(launch.mintPath, launch.deploymentId)
-          if (
-            token === null ||
-            stopped ||
-            !root.contains(frame) ||
-            known.get(frame) !== entry
-          ) {
-            queue.fail(entry)
-            continue
-          }
+          token = await ports.mint(launch.mintPath, launch.deploymentId)
+        } catch {
+          token = null
+        }
+        if (!isCurrent(entry)) {
+          queue.fail(entry)
+          continue
+        }
+        if (token === null) {
+          queue.fail(entry)
+          retry(entry)
+          continue
+        }
+        try {
           ports.submit(frame, launch.action, page, token)
           frame.dataset.launched = ''
           queue.done(entry)
@@ -105,7 +140,7 @@ export function observeReadingLaunches(
       !root.contains(frame)
     )
       return
-    const entry = { frame, page: Number(value) }
+    const entry = { frame, page: Number(value), failures: 0 }
     known.set(frame, entry)
     queue.enqueue(entry)
   }
@@ -121,6 +156,7 @@ export function observeReadingLaunches(
     if (!entry) return
     queue.forget(entry)
     known.delete(frame)
+    entry.cancelRetry?.()
     delete frame.dataset.launched
   }
   const observer = new MutationObserver((records) => {
@@ -138,5 +174,7 @@ export function observeReadingLaunches(
   return () => {
     stopped = true
     observer.disconnect()
+    for (const entry of known.values()) entry.cancelRetry?.()
+    known.clear()
   }
 }
