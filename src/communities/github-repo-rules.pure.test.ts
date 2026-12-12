@@ -46,6 +46,8 @@ describe('F30-AC86: github_not_repo', () => {
     '/kfly8/slide/tree/main',
     '//slide',
     '/kfly8/..',
+    '/kfly8/.',
+    '/kfly8/%2e%2e',
     '/kfly8//',
   ])(
     'F30-AC86: Given %s, When checked, Then the reason is github_not_repo',
