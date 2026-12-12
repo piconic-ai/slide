@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { pageNavLabel } from './page-nav'
 import { createReadingScrollLabel, currentReadingPage } from './reading-scroll'
 
@@ -35,57 +35,84 @@ test('F49-AC20: Given a current page When formatting the compact label Then only
   expect(pageNavLabel({ kind: 'page', page: 3 }, true)).toBe('3')
 })
 
+type Timer = { at: number; callback: () => void }
+
+function createClock() {
+  let now = 0
+  const pending = new Set<Timer>()
+  return {
+    get count() {
+      return pending.size
+    },
+    schedule(callback: () => void, delay: number) {
+      const timer = { at: now + delay, callback }
+      pending.add(timer)
+      return timer
+    },
+    cancel(timer: Timer | undefined) {
+      if (timer) pending.delete(timer)
+    },
+    advance(ms: number) {
+      const end = now + ms
+      while (pending.size) {
+        const [next] = [...pending].sort((a, b) => a.at - b.at)
+        if (next.at > end) break
+        now = next.at
+        pending.delete(next)
+        next.callback()
+      }
+      now = end
+    },
+  }
+}
+
 function setup() {
-  vi.useFakeTimers()
+  const clock = createClock()
   const show = vi.fn()
   const hide = vi.fn()
   const label = createReadingScrollLabel({
     show,
     hide,
-    schedule: setTimeout,
-    cancel: clearTimeout,
+    schedule: clock.schedule,
+    cancel: clock.cancel,
   })
-  return { show, hide, label }
+  return { show, hide, label, clock }
 }
 
-afterEach(() => {
-  vi.useRealTimers()
-})
-
 test('F49-AC19 F49-AC21: Given a scroll When 1200ms elapse Then the shown page disappears', () => {
-  const { show, hide, label } = setup()
+  const { show, hide, label, clock } = setup()
   label.scrolled(3)
   expect(show).toHaveBeenCalledWith(3)
-  vi.advanceTimersByTime(1199)
+  clock.advance(1199)
   expect(hide).not.toHaveBeenCalled()
-  vi.advanceTimersByTime(1)
+  clock.advance(1)
   expect(hide).toHaveBeenCalledTimes(1)
 })
 
 test('F49-AC22: Given a pending hide When scrolling again Then the latest page stays for another 1200ms', () => {
-  const { show, hide, label } = setup()
+  const { show, hide, label, clock } = setup()
   label.scrolled(2)
-  vi.advanceTimersByTime(1000)
+  clock.advance(1000)
   label.scrolled(1)
   expect(show).toHaveBeenLastCalledWith(1)
-  vi.advanceTimersByTime(1199)
+  clock.advance(1199)
   expect(hide).not.toHaveBeenCalled()
-  vi.advanceTimersByTime(1)
+  clock.advance(1)
   expect(hide).toHaveBeenCalledTimes(1)
 })
 
 test('F49-AC19: Given no current page When scrolling Then nothing is shown or scheduled', () => {
-  const { show, label } = setup()
+  const { show, label, clock } = setup()
   label.scrolled(null)
   expect(show).not.toHaveBeenCalled()
-  expect(vi.getTimerCount()).toBe(0)
+  expect(clock.count).toBe(0)
 })
 
 test('F49-AC21: Given a pending hide When disposed Then the timer is cancelled', () => {
-  const { hide, label } = setup()
+  const { hide, label, clock } = setup()
   label.scrolled(1)
   label.dispose()
-  expect(vi.getTimerCount()).toBe(0)
-  vi.advanceTimersByTime(1200)
+  expect(clock.count).toBe(0)
+  clock.advance(1200)
   expect(hide).not.toHaveBeenCalled()
 })
