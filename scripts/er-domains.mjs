@@ -152,6 +152,12 @@ export const DOMAINS = [
       'picture_removals',
     ],
   },
+  {
+    id: 'translations',
+    title: '自動翻訳',
+    summary: '読者の言語に訳したページの保存。',
+    tables: ['page_translations'],
+  },
 ]
 
 /**

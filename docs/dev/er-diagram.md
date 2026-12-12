@@ -61,6 +61,7 @@ erDiagram
     mutes
     notification_opt_outs
     notifications
+    page_translations
     picture_removals
     preview_launches
     profile_links
@@ -809,5 +810,24 @@ erDiagram
         TEXT website "CHECK"
         INTEGER use_gravatar "CHECK"
         INTEGER gravatar_at
+    }
+```
+
+## 自動翻訳
+
+読者の言語に訳したページの保存。
+
+表: `page_translations`
+
+```mermaid
+erDiagram
+    page_translations {
+        TEXT page_hash PK
+        TEXT source_lang PK
+        TEXT target_lang PK
+        TEXT version PK
+        TEXT outcome "CHECK"
+        TEXT texts "CHECK"
+        INTEGER created_at
     }
 ```
