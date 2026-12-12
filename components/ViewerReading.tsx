@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
+import { observeReadingFullscreen } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { createReadingHistory } from '../src/share/reading-history'
@@ -24,12 +25,28 @@ export function ViewerReading(props: {
   const [label, setLabel] = createSignal('')
   let pages: HTMLElement
   let trigger: HTMLButtonElement
+  let fullscreenBack: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     effects = createReadingScreenEffects({
       observe: () => observeReadingColumn(pages, { setSources, setLabel }),
+      observeFullscreen: () => {
+        const deck = pages
+          .closest('.viewer')
+          ?.querySelector<HTMLIFrameElement>('iframe#deck')
+        return deck
+          ? observeReadingFullscreen(deck, {
+              onTap: () =>
+                setScreen(
+                  nextReadingScreen(screen(), { kind: 'toggle-controls' }),
+                ),
+            })
+          : undefined
+      },
+      setFullscreenClass: (on) =>
+        document.documentElement.classList.toggle('reading-fullscreen', on),
       resetScroll: () => {
         pages.scrollTop = 0
       },
@@ -37,9 +54,10 @@ export function ViewerReading(props: {
       setOpenClass: (open) =>
         document.documentElement.classList.toggle('reading-open', open),
       focus: (target) =>
-        queueMicrotask(() =>
-          (target === 'back' ? backButton : trigger).focus(),
-        ),
+        queueMicrotask(() => {
+          if (target === 'fullscreen-back') fullscreenBack?.focus()
+          else (target === 'back' ? backButton : trigger).focus()
+        }),
     })
     history = createReadingHistory(
       createReadingHistoryPort(window),
