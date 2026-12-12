@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { MAX_PAGE } from './path'
 import {
+  probedTotal,
   readingPageCount,
   readingScale,
   readingTotal,
@@ -48,4 +49,79 @@ test('F49-AC16: Given available totals, When choosing a count, Then the reading 
   expect(readingTotal(null, 1)).toBe(1)
   expect(readingTotal(MAX_PAGE, null)).toBe(MAX_PAGE)
   expect(readingTotal(null, null)).toBeNull()
+})
+
+test('F49-AC39: Given no reports or only the requested page, When probing, Then the total is unknown', () => {
+  expect(probedTotal(MAX_PAGE, [])).toBeNull()
+  expect(probedTotal(MAX_PAGE, [{ page: MAX_PAGE, total: null }])).toBeNull()
+})
+
+test.each([
+  { pages: [MAX_PAGE, 5], expected: 5 },
+  { pages: [MAX_PAGE, 4, 5], expected: 5 },
+  { pages: [5, 4], expected: 5 },
+  { pages: [1], expected: 1 },
+  { pages: [MAX_PAGE - 1], expected: MAX_PAGE - 1 },
+])(
+  'F49-AC38: Given pages $pages without totals, When probing, Then the highest clamped page is $expected',
+  ({ pages, expected }) => {
+    expect(
+      probedTotal(
+        MAX_PAGE,
+        pages.map((page) => ({ page, total: null })),
+      ),
+    ).toBe(expected)
+  },
+)
+
+test('F49-AC38: Given intermediate pages, When suraido.js reports its total, Then the result is five', () => {
+  expect(
+    probedTotal(MAX_PAGE, [
+      { page: MAX_PAGE, total: null },
+      { page: 4, total: null },
+      { page: MAX_PAGE, total: null },
+      { page: 5, total: 5 },
+    ]),
+  ).toBe(5)
+})
+
+test('F49-AC38: Given multiple totals, When later pages arrive, Then the last valid total wins', () => {
+  expect(
+    probedTotal(MAX_PAGE, [
+      { page: MAX_PAGE, total: MAX_PAGE },
+      { page: 2, total: 6 },
+      { page: 8, total: 3 },
+    ]),
+  ).toBe(6)
+})
+
+test.each([4, 0, -1, 5.5, MAX_PAGE + 1, NaN, Infinity])(
+  'F49-AC39: Given invalid total %s, When the page clamps, Then its page determines the count',
+  (total) => {
+    expect(probedTotal(MAX_PAGE, [{ page: 5, total }])).toBe(5)
+  },
+)
+
+test.each([0, -1, 1.5, NaN, Infinity])(
+  'F49-AC39: Given invalid page %s, When it reports a count, Then the total is unknown',
+  (page) => {
+    expect(probedTotal(MAX_PAGE, [{ page, total: 8 }])).toBeNull()
+  },
+)
+
+test('F49-AC39: Given a page beyond the request, When it reports no total, Then the total is unknown', () => {
+  expect(probedTotal(5, [{ page: 6, total: null }])).toBeNull()
+})
+
+test.each([MAX_PAGE + 1, 0, -1, 2.5, NaN, Infinity])(
+  'F49-AC39: Given invalid requested page %s, When a valid count arrives, Then the total is unknown',
+  (requested) => {
+    expect(probedTotal(requested, [{ page: 1, total: 5 }])).toBeNull()
+  },
+)
+
+test('F49-AC38: Given a probe count, When selecting the reading total, Then reported and viewer totals take precedence in order', () => {
+  expect(readingTotal(6, 7, 5)).toBe(7)
+  expect(readingTotal(6, null, 5)).toBe(6)
+  expect(readingTotal(null, null, 5)).toBe(5)
 })
