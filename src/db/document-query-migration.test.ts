@@ -38,6 +38,15 @@ async function before() {
   // schema the column the Worker needs.
   const orm = drizzle(database)
   await orm.run(sql`ALTER TABLE related_links ADD COLUMN repo_url TEXT`)
+  // Saving a community through the current Worker also reads and writes
+  // community_repo_links (migration 0089), so the older schema gets the
+  // columns the Worker uses.
+  await orm.run(sql`CREATE TABLE community_repo_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    community_id INTEGER NOT NULL REFERENCES communities (id),
+    url TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+  )`)
   return { env: testEnv(platform.env), database, orm }
 }
 
