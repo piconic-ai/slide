@@ -1,0 +1,103 @@
+import { z } from 'zod'
+
+const maximum = 1_000_000_000
+const nonnegativeInteger = z.number().int().nonnegative().max(maximum)
+const positiveInteger = z.number().int().positive().max(maximum)
+const schema = z.strictObject({
+  monthlyBudgetYen: nonnegativeInteger,
+  yenPerMillionChars: z.number().positive().max(maximum),
+  authorWindowSeconds: positiveInteger,
+  authorPagesPerWindow: nonnegativeInteger,
+  maxSentences: positiveInteger,
+  maxSentenceChars: positiveInteger,
+  maxTotalChars: positiveInteger,
+})
+
+/** The most one request may carry (F50-AC19). Characters are counted as code points. */
+export type ReceiveCaps = Readonly<{
+  maxSentences: number
+  maxSentenceChars: number
+  maxTotalChars: number
+}>
+
+/** TRANSLATION_LIMITS as read. Off until every value is set and valid. */
+export type TranslationLimits =
+  | Readonly<{ kind: 'off' }>
+  | Readonly<{
+      kind: 'on'
+      monthlyBudgetYen: number
+      yenPerMillionChars: number
+      authorWindowSeconds: number
+      authorPagesPerWindow: number
+      caps: ReceiveCaps
+    }>
+
+export type TranslationLimitsOn = Extract<TranslationLimits, { kind: 'on' }>
+
+export function parseTranslationLimits(input: unknown): TranslationLimits {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success) return { kind: 'off' }
+  const { maxSentences, maxSentenceChars, maxTotalChars, ...policy } =
+    parsed.data
+  return {
+    kind: 'on',
+    ...policy,
+    caps: { maxSentences, maxSentenceChars, maxTotalChars },
+  }
+}
+
+function codePoints(text: string): number {
+  return Array.from(text).length
+}
+
+export function charsOf(sentences: readonly string[]): number {
+  return sentences.reduce((total, text) => total + codePoints(text), 0)
+}
+
+export function withinCaps(
+  sentences: readonly string[],
+  caps: ReceiveCaps,
+): boolean {
+  if (sentences.length > caps.maxSentences) return false
+  let total = 0
+  for (const text of sentences) {
+    const length = codePoints(text)
+    total += length
+    if (length > caps.maxSentenceChars || total > caps.maxTotalChars)
+      return false
+  }
+  return true
+}
+
+export type Reservation = Readonly<{
+  ownerUserId: string
+  chars: number
+  now: number
+  monthStart: number
+  monthlyChars: number
+  windowStart: number
+  pagesPerWindow: number
+}>
+
+export function reservationOf(
+  limits: TranslationLimitsOn,
+  input: Readonly<{
+    ownerUserId: string
+    sentences: readonly string[]
+    now: number
+  }>,
+): Reservation {
+  const { ownerUserId, sentences, now } = input
+  const date = new Date(now * 1000)
+  return {
+    ownerUserId,
+    chars: charsOf(sentences),
+    now,
+    monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
+    monthlyChars: Math.floor(
+      (limits.monthlyBudgetYen / limits.yenPerMillionChars) * 1_000_000,
+    ),
+    windowStart: now - limits.authorWindowSeconds,
+    pagesPerWindow: limits.authorPagesPerWindow,
+  }
+}

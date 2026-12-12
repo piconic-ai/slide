@@ -1,0 +1,98 @@
+import { expect, test } from 'vitest'
+import {
+  charsOf,
+  parseTranslationLimits,
+  reservationOf,
+  withinCaps,
+} from './limits'
+
+const policy = {
+  monthlyBudgetYen: 2000,
+  yenPerMillionChars: 400,
+  authorWindowSeconds: 3600,
+  authorPagesPerWindow: 100,
+}
+const caps = { maxSentences: 2, maxSentenceChars: 3, maxTotalChars: 5 }
+const setting = { ...policy, ...caps }
+const limits = { kind: 'on', ...policy, caps } as const
+const input = { ownerUserId: 'alice', sentences: ['hi', '🌍'], now: 10_000 }
+
+test.each([undefined, null, {}])(
+  'Given no setting, When parsed, Then translation is off',
+  (value) => {
+    expect(parseTranslationLimits(value)).toEqual({ kind: 'off' })
+  },
+)
+
+test('Given a setting with every value, When parsed, Then translation is on with those values', () => {
+  expect(parseTranslationLimits(setting)).toEqual(limits)
+})
+
+test.each([
+  { ...policy, maxSentences: 2, maxSentenceChars: 3 },
+  { ...setting, monthlyBudgetYen: -1 },
+  { ...setting, authorWindowSeconds: '3600' },
+  { ...setting, maxSentences: 1.5 },
+  { ...setting, yenPerMillionChars: 0 },
+  { ...setting, extra: 1 },
+  { ...setting, maxTotalChars: 1_000_000_001 },
+])(
+  'Given a setting with one mistaken value, When parsed, Then translation is off',
+  (value) => {
+    expect(parseTranslationLimits(value)).toEqual({ kind: 'off' })
+  },
+)
+
+test('Given a budget of zero, When parsed, Then translation is on, with nothing to spend', () => {
+  expect(parseTranslationLimits({ ...setting, monthlyBudgetYen: 0 })).toEqual({
+    ...limits,
+    monthlyBudgetYen: 0,
+  })
+})
+
+test('F50-AC19: Given sentences exactly at every cap, When checked, Then they fit', () => {
+  expect(withinCaps(['ab🌍', 'cd'], caps)).toBe(true)
+})
+
+test('F50-AC19: Given one sentence more than the cap, When checked, Then they do not fit', () => {
+  expect(withinCaps(['a', 'b', 'c'], caps)).toBe(false)
+})
+
+test('F50-AC19: Given one sentence one character over its cap, When checked, Then they do not fit', () => {
+  expect(withinCaps(['abcd'], caps)).toBe(false)
+})
+
+test('F50-AC19: Given sentences one character over the total, When checked, Then they do not fit', () => {
+  expect(withinCaps(['abc', 'def'], caps)).toBe(false)
+})
+
+test('F50-AC19: Given an emoji outside the basic plane, When counted, Then it is one character', () => {
+  expect(charsOf(['🌍'])).toBe(1)
+})
+
+test('F50-AC14: Given a budget and a price, When a reservation is made, Then the month pays for the budget divided by the price', () => {
+  expect(reservationOf(limits, input).monthlyChars).toBe(5_000_000)
+})
+
+test('F50-AC14: Given the last second of a month and the first second of the next, When reservations are made, Then their months start a month apart, in UTC', () => {
+  const january = Date.UTC(2027, 0, 1) / 1000
+  expect(reservationOf(limits, { ...input, now: january - 1 }).monthStart).toBe(
+    Date.UTC(2026, 11, 1) / 1000,
+  )
+  expect(reservationOf(limits, { ...input, now: january }).monthStart).toBe(
+    january,
+  )
+})
+
+test('F50-AC16: Given a window in seconds, When a reservation is made, Then the window starts that long before now', () => {
+  expect(reservationOf(limits, input)).toMatchObject({
+    windowStart: 6400,
+    pagesPerWindow: 100,
+    now: 10_000,
+    ownerUserId: 'alice',
+  })
+})
+
+test('Given sentences, When a reservation is made, Then it counts their characters', () => {
+  expect(reservationOf(limits, input).chars).toBe(3)
+})
