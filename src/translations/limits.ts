@@ -4,6 +4,11 @@ const maximum = 1_000_000_000
 const nonnegativeInteger = z.number().int().nonnegative().max(maximum)
 const positiveInteger = z.number().int().positive().max(maximum)
 const schema = z.strictObject({
+  // The service does not check that posted sentences belong to the slide
+  // (undecided in the spec), so anyone can spend a public author's window.
+  // Without this explicit acknowledgement the feature stays off, so that
+  // setting a budget alone cannot switch it on.
+  uncheckedSentencesAccepted: z.literal(true),
   monthlyBudgetYen: nonnegativeInteger,
   yenPerMillionChars: z.number().positive().max(maximum),
   authorWindowSeconds: positiveInteger,
@@ -19,6 +24,14 @@ export type ReceiveCaps = Readonly<{
   maxSentenceChars: number
   maxTotalChars: number
 }>
+
+/**
+ * Bound the JSON body before reading it. A non-BMP character escaped as
+ * \uXXXX\uXXXX takes 12 bytes, plus two quotes and a comma per sentence.
+ */
+export function maxBodyBytes(caps: ReceiveCaps): number {
+  return 64 + caps.maxSentences * 3 + caps.maxTotalChars * 12
+}
 
 /** TRANSLATION_LIMITS as read. Off until every value is set and valid. */
 export type TranslationLimits =
@@ -51,8 +64,13 @@ export function parseTranslationLimits(input: unknown): TranslationLimits {
     !Number.isSafeInteger(monthlyCharsOf(monthlyBudgetYen, yenPerMillionChars))
   )
     return { kind: 'off' }
-  const { maxSentences, maxSentenceChars, maxTotalChars, ...policy } =
-    parsed.data
+  const {
+    uncheckedSentencesAccepted: _accepted,
+    maxSentences,
+    maxSentenceChars,
+    maxTotalChars,
+    ...policy
+  } = parsed.data
   return {
     kind: 'on',
     ...policy,
@@ -83,8 +101,14 @@ export function withinCaps(
   return true
 }
 
+/** Every translation has fixed prompt and output costs, so the monthly budget
+ * counts even a short page as at least this many characters.
+ */
+export const MIN_CHARS_PER_PAGE = 100
+
 export type Reservation = Readonly<{
   ownerUserId: string
+  /** Charged characters: the greater of the source length and the minimum. */
   chars: number
   now: number
   monthStart: number
@@ -105,7 +129,7 @@ export function reservationOf(
   const date = new Date(now * 1000)
   return {
     ownerUserId,
-    chars: charsOf(sentences),
+    chars: Math.max(charsOf(sentences), MIN_CHARS_PER_PAGE),
     now,
     monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
     monthlyChars: monthlyCharsOf(

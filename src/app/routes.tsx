@@ -29,6 +29,7 @@ import {
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
 import { stickyNoteRoutes } from '../sticky-notes/routes'
+import { translationRoutes } from '../translations/routes'
 import { viewerListsRoutes } from '../share/viewer-lists-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
@@ -188,6 +189,7 @@ app.route('/follows', followForms)
 app.route('/notifications', notificationRoutes)
 app.route('/api/viewer-lists', viewerListsRoutes)
 app.route('/api/sticky-notes', stickyNoteRoutes)
+app.route('/api/public/translations', translationRoutes)
 app.route('/api/slides', deckApi)
 app.route('/api/slides', deckUploadsApi)
 app.route('/api/slides', publicationApi)
