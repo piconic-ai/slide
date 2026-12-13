@@ -1,8 +1,11 @@
+import { launchAddress } from '../preview/launch-address'
+import { issueLaunch } from '../preview/store'
 import { raw } from 'hono/html'
 import { externalDocumentPage } from '../external-slides/viewer-routes'
 import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
+import { resolveDeck } from '../decks/store'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { readNewestVersion, resolveEmbeds } from './embed-store'
 import { viewerArticleSection } from './viewer-article'
@@ -11,7 +14,7 @@ import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
 import { readVersionCard } from '../preview/owner-view-store'
 import { handleSchema, type Handle } from '../share/handle'
-import { previewImageUrl, coverUrl } from '../share/cover'
+import { coverUrl, previewImageUrl } from '../share/cover'
 import {
   articlePreviewBand,
   UNAVAILABLE_POLICY,
@@ -29,22 +32,6 @@ type Deck = Readonly<{ id: string; slug: string }>
 
 type PreviewEnv = { Bindings: Env; Variables: { owner: Owner } }
 
-/**
- * The article as readers will see it: the viewer of the slides, drawn by the
- * same page function with the same parts, but with the text the author has
- * in the box, which is not saved. It writes nothing and is for the author
- * alone (the caller has checked whose slides they are).
- *
- * The slides run in their frame when readers can see them now: the frame is
- * the public version's, which asks for no session. Slides readers do not see
- * run only for their author through a one-time session that is a row in D1,
- * which a preview does not make; there the cover stands in for the frame.
- */
-
-/**
- * The version the preview shows: the one readers see when there is one (it
- * runs in a frame), else the newest the author has (its cover stands in).
- */
 async function versionOf(
   database: D1Database,
   deck: Deck,
@@ -62,15 +49,47 @@ async function versionOf(
 
 type Version = NonNullable<Awaited<ReturnType<typeof versionOf>>['version']>
 
-/** The cover that stands in for slides that are not run in a frame. */
-const faceOf = (version: Version | null, base: URL, isPublic: boolean) =>
-  isPublic
-    ? null
-    : {
-        imageUrl: version
-          ? coverUrl(base, version.id, version.coverPath ?? null)
-          : null,
-      }
+// Each unpublished preview gets a single-use ticket for the author.
+// Without a ready version, show the deck name without issuing a ticket.
+async function previewStage(
+  c: Context<PreviewEnv>,
+  deck: Deck,
+  owner: Owner,
+  version: Version | null,
+  isPublic: boolean,
+  base: URL,
+) {
+  if (!version)
+    return {
+      contentOrigin: base.origin,
+      launch: null,
+      coverFace: { imageUrl: null },
+    }
+  const contentOrigin = deploymentOrigin(base, version.id)
+  if (isPublic) return { contentOrigin, launch: null, coverFace: null }
+  const token = await issueLaunch(c.env.DB, {
+    deckId: deck.id,
+    deploymentId: version.id,
+    ownerUserId: owner.userId,
+    now: Math.floor(Date.now() / 1000),
+  })
+  if (!token) {
+    const current = await resolveDeck(c.env.DB, owner.userId, deck.slug)
+    if (!current || current.deleted || current.id !== deck.id) return null
+    return {
+      contentOrigin,
+      launch: null,
+      coverFace: {
+        imageUrl: coverUrl(base, version.id, version.coverPath ?? null),
+      },
+    }
+  }
+  return {
+    contentOrigin,
+    launch: { action: launchAddress(contentOrigin, langOf(c)), token },
+    coverFace: null,
+  }
+}
 
 /** The image a service shows for these slides, for the page's head. */
 const imageOf = (version: Version | null, base: URL, origin: string) =>
@@ -132,10 +151,15 @@ export async function showViewerPreview(
         })
       : null,
   ])
-  const contentOrigin = deploymentOrigin(base, version?.id ?? deck.id)
+  const stage = await previewStage(c, deck, owner, version, isPublic, base)
+  if (!stage) {
+    c.header('Content-Security-Policy', UNAVAILABLE_POLICY)
+    return c.html(unavailablePage(c), 404)
+  }
+  const { contentOrigin, launch, coverFace } = stage
   c.header(
     'Content-Security-Policy',
-    viewerPolicy(contentOrigin, base, false, true, parts?.links),
+    viewerPolicy(contentOrigin, base, Boolean(launch), true, parts?.links),
   )
   c.header('Cache-Control', 'private, no-store')
   c.header('X-Robots-Tag', 'noindex')
@@ -152,16 +176,15 @@ export async function showViewerPreview(
         shareUrl: new URL(sharePath(handle.data, slug), c.env.PUBLIC_ORIGIN)
           .href,
         contentUrl: `${contentOrigin}/`,
-        launch: null,
+        launch,
         preview: null,
         articlePreview: {
           action: `/my/slides/${deck.slug}/article`,
           body,
           revision: known,
         },
-        // Only the slides readers can open run in a frame.
         translation: null,
-        coverFace: faceOf(version ?? null, base, isPublic),
+        coverFace,
         offline: null,
         controls: 'none',
         editPath: null,

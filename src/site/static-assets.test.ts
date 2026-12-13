@@ -1,7 +1,8 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy, readWorkerConfig } from '../test-platform'
+import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
 import server from '../app/routes'
 import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -70,12 +71,12 @@ async function publish(files: Record<string, string>) {
 const get = (url: string, init?: RequestInit) =>
   server.fetch(new Request(url, init), env)
 
-test('Given the Worker configuration, When assets are read, Then the Worker runs before Static Assets on every host', () => {
+test('Given the Worker configuration, When assets are read, Then the Worker runs before Static Assets on every host', async () => {
   // Without this, Static Assets answers /styles.css on deployment origins
   // before the Worker can choose the author's file.
-  const { assets } = readWorkerConfig('wrangler.jsonc')
-  expect(assets?.run_worker_first).toBe(true)
-  expect(assets?.binding).toBe('ASSETS')
+  const worker = await resolvedWorker('production')
+  expect(worker.assets?.runWorkerFirst).toBe(true)
+  expect(worker.env.ASSETS?.type).toBe('assets')
 })
 
 test('Given the management host, When a service file is requested, Then Static Assets answers, including HEAD and revalidation', async () => {

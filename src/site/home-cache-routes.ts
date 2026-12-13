@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { isLang, type Lang } from './i18n'
 import { homeCacheKey } from './home-cache'
+import { cachedEntrypointsOf } from '../app/cached-entrypoints'
 import { readHomeGeneration } from './home-generation-store'
 import { renderHome } from './home-render-routes'
 
@@ -41,8 +42,9 @@ export async function sharedHomeResponse<E extends { Bindings: Env }>(
   const build = c.env.WORKER_VERSION?.id
   if (!build) return null
   try {
-    const cache = (c.executionCtx as unknown as ExecutionContext).exports
-      ?.AnonymousHome
+    const cache = cachedEntrypointsOf(
+      c.executionCtx as unknown as ExecutionContext,
+    ).AnonymousHome
     if (!cache) return null
     const generation = await readHomeGeneration(c.env.DB)
     if (!generation) return null

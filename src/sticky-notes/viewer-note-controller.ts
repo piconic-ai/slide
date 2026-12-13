@@ -160,7 +160,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
   async function open() {
     if (deps.isOpen() || deps.handOff()) return
     await session?.settled()
-    if (deps.isOpen()) return
+    if (deps.isOpen() || deps.handOff()) return
     const page = deps.page()
     const loading = ++version
     session = undefined
@@ -204,6 +204,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     open,
     edit,
     closed,
+    settled: () => session?.settled() ?? Promise.resolve(),
     remove() {
       const active = session
       const note = active?.savedNote()

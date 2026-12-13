@@ -66,7 +66,7 @@ pnpm install --frozen-lockfile
 
 ## 4. 確かめる
 
-変更した動作ごとに、[開発手順](../../../docs/dev/development.md#変更を確認する)に従い、対象ファイルを指定してテストする。ローカルでは通常カバレッジを計測しない。整形は `pnpm format:check`、TypeScript の変更は `pnpm exec tsc --noEmit`、文書の変更は `python3 scripts/check-docs.py` で確かめる。
+変更した動作ごとに、[開発手順](../../../docs/dev/development.md#変更を確認する)に従い、対象ファイルを指定してテストする。ローカルでは通常カバレッジを計測しない。整形は `pnpm format:check`、TypeScript の変更は、`pnpm build` のあとに `pnpm exec tsc --noEmit`(`Env` の型は、`pnpm build` が書く `.cloudflare/types/index.d.ts` にある)、文書の変更は `python3 scripts/check-docs.py` で確かめる。
 
 - 失敗が今回の変更と無関係に見えるときは、`origin/main` の別の worktree で失敗した検査を同じ条件で実行し、再現してからそう書く。テストはまず失敗したファイルに絞り、全件のときだけ起きる失敗やカバレッジ下限の問題は全件で確かめる。
 - カバレッジが下限を下回ったら、テストを書く。下限を下げない。

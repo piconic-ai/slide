@@ -83,7 +83,7 @@ Worker は、Vite と Cloudflare の Vite plugin で build できる(`vite.worke
 
 手元の D1 に SQL を流す script は、`scripts/local-d1.mjs` の `executeLocalSql(sql, { persistTo })` を使う(`demo-citations.mjs` が最初で、ほかの script は続く)。SQL を文に分け(`scripts/sql-chunks.mjs`)、90,000 バイト以下の塊にして、塊ごとに `cf d1 raw <データベースの ID> --local --persist-to <状態の置き場> --sql <塊>` を呼ぶ。ID は `cloudflare.config.ts` の `DB` から読む。`--sql` の長さに上限があるので、1 つの引数に大きな SQL を渡さない。置き場は、開発サーバーが使うものを `SLIDE_PERSIST_TO` で渡す。既定は持たず、渡さないと、渡し方を示して止まる(開発サーバーが見ない D1 に、黙って書かないため)。途中で失敗したら、何番目の塊かを出して止まる。`CREATE TRIGGER` は、文の中に `;` があるので、分けられない(エラーにする)。
 
-D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、`cloudflare.config.ts` の Worker のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。どの Worker かは `mode`(`production` が既定、`service-assets`)で選ぶ。ほかの Worker が要るテストは、`worker` に、`cf/config` の `bindings` で組んだ Worker を渡す(assets を持つなら `assetsDirectory` も要る)。知らないモードは、断る。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。バインディングを Miniflare の設定にする処理は純粋で(`src/worker-config.ts`)、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)があると、テストはその名前と種類を出して止まる。設定の値を読むほかのテストは、まだ `src/test-worker-config.ts` の `readWorkerConfig()` で、古い設定ファイルを読んでいる。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
+D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、`cloudflare.config.ts` の Worker のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。どの Worker かは `mode`(`production` が既定、`service-assets`)で選ぶ。ほかの Worker が要るテストは、`worker` に、`cf/config` の `bindings` で組んだ Worker を渡す(assets を持つなら `assetsDirectory` も要る)。知らないモードは、断る。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。バインディングを Miniflare の設定にする処理は純粋で(`src/worker-config.ts`)、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)があると、テストはその名前と種類を出して止まる。設定の値を読むテストは、`src/test-worker-config.ts` の `resolvedWorker()` と、`src/worker-config.ts` の `rateLimitOf()`・`variableOf()`・`variablesOf()` で読む。古い設定ファイルを読むのは、2 つの設定が同じであることを見るテスト(`src/cloudflare-config.test.ts`)と、監視の Worker のテストだけである(古い設定ファイルは、本番がそこから反映するあいだ残る)。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
 
 BarefootJS の IR テストは、コンポーネントの TSX をコンパイルし、読み込み中と取得後の各分岐にどの要素や属性があるかを確かめる。どの層で何を確かめるかと、ブラウザーテストの書き方は、[設計の決まり](architecture.md#どの層で確かめるか) にある。
 
@@ -102,6 +102,8 @@ pnpm test:coverage
 python3 scripts/check-docs.py
 cccc .
 ```
+
+`pnpm exec tsc --noEmit` は、`pnpm build` の最後に `cf workers types --no-include-runtime` が書く `.cloudflare/types/index.d.ts`(`Env` の型。`cloudflare.config.ts` から作る)を読む。このファイルは git に入れないので、`tsc` の前に `pnpm build` を動かす。`ctx.exports` の入口の名前の型は、設定ではなく `src/app/cached-entrypoints.ts` が、`src/app/worker-routes.ts` の export から導く。
 
 `pnpm format` で oxfmt による整形を行う。生成物とドキュメントは整形対象から除外している。ブラウザ回帰テストには Chromium が必要で、CI は `pnpm exec playwright install --with-deps chromium` で実行環境を用意する。共有 URL の viewer のテストは、`pnpm exec playwright install webkit firefox` の後に `BROWSER=webkit pnpm exec vitest run src/share/viewer.browser.test.ts`（`firefox` も同様）で他の engine でも動かせる。プロフィール画像をブラウザで縮めるテスト(`src/profile/picture-auto.browser.test.ts`)も同じ方法で動かせる。CI は別の job で、両方の engine で、これらを動かす。
 

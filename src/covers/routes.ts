@@ -12,6 +12,7 @@ import {
   shotUrl,
   type ShotTarget,
 } from './shot'
+import { cachedEntrypointsOf } from '../app/cached-entrypoints'
 import { readPageSource } from './store'
 
 /**
@@ -40,7 +41,7 @@ const readerHeaders = (target: ShotTarget) => ({
 /** Hono throws when a request has no execution context, as in tests. */
 function safeExports(c: Context) {
   try {
-    return (c.executionCtx as unknown as ExecutionContext).exports
+    return cachedEntrypointsOf(c.executionCtx as unknown as ExecutionContext)
   } catch {
     return undefined
   }

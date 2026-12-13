@@ -22,6 +22,8 @@
       "@/components/*": ["./dist/components/*", "./components/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  // `.cloudflare/types/index.d.ts` is written by `cf workers types` (the end of `pnpm build`);
+  // a directory that starts with a dot is not matched by the globs.
+  "include": ["**/*.ts", "**/*.tsx", ".cloudflare/types/index.d.ts"],
   "exclude": ["node_modules", "dist/components", "scripts/fixtures/tools"]
 }

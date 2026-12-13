@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy, readWorkerConfig } from '../test-platform'
+import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
+import { rateLimitOf } from '../worker-config'
 import server from '../app/routes'
 import { DECKS_SHOWN } from '../citations/citing'
 import { MAX_SHOT_PAGE } from '../covers/shot'
@@ -63,15 +65,13 @@ const ARTICLE_IMAGES = MAX_SHOT_PAGE + 1 + OTHER_DECKS
 /** Covers a deck names are files of its version: the viewer's cards and 41 in an article. */
 const COVER_FILES = VIEWER_CARDS + 1 + OTHER_DECKS
 
-const budgets = () => {
-  const { ratelimits } = readWorkerConfig('wrangler.jsonc')
-  return (name: string) =>
-    ratelimits?.find((binding: { name: string }) => binding.name === name)
-      ?.simple
+const budgets = async () => {
+  const worker = await resolvedWorker('production')
+  return (name: string) => rateLimitOf(worker, name)
 }
 
-test('F03-AC154: Given the Worker configuration, When the reader budgets are read, Then ten thousand readers behind one address each fit in a minute', () => {
-  const limitOf = budgets()
+test('F03-AC154: Given the Worker configuration, When the reader budgets are read, Then ten thousand readers behind one address each fit in a minute', async () => {
+  const limitOf = await budgets()
   const viewer = limitOf('VIEWER_RATE_LIMITER')
   const content = limitOf('CONTENT_RATE_LIMITER')
   expect(viewer?.period).toBe(60)
@@ -85,8 +85,8 @@ test('F03-AC154: Given the Worker configuration, When the reader budgets are rea
   )
 })
 
-test('F03-AC155: Given the Worker configuration, When the other budgets are read, Then sign-in, uploads, owner pages and new page images keep their budgets', () => {
-  const limitOf = budgets()
+test('F03-AC155: Given the Worker configuration, When the other budgets are read, Then sign-in, uploads, owner pages and new page images keep their budgets', async () => {
+  const limitOf = await budgets()
   expect(limitOf('AUTH_RATE_LIMITER')).toEqual({ limit: 30, period: 60 })
   expect(limitOf('UPLOAD_RATE_LIMITER')).toEqual({ limit: 600, period: 60 })
   expect(limitOf('MANAGEMENT_RATE_LIMITER')).toEqual({

@@ -14,7 +14,7 @@ function fixture(
   }
   let now = 0
   const timers = new Map<() => void, number>()
-  function advance(ms: number) {
+  async function advance(ms: number) {
     now += ms
     for (const [callback, deadline] of timers) {
       if (deadline <= now) {
@@ -22,6 +22,8 @@ function fixture(
         callback()
       }
     }
+    // Let showUncovered resume after an already-settled save.
+    await Promise.resolve()
   }
   let open = false
   const disconnect = vi.fn()
@@ -48,6 +50,7 @@ function fixture(
     replace: vi.fn(),
     listen: vi.fn(() => disconnect),
     fullscreen: vi.fn(() => false),
+    settled: vi.fn(() => Promise.resolve()),
     dialogOpen: vi.fn(() => false),
     promptLogin: vi.fn(),
     notifySaved: vi.fn(),
@@ -75,19 +78,19 @@ function fixture(
   return { card, store, commit, deps, page, advance, disconnect, restoreFocus }
 }
 
-test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and returns, then only a full second opens the card', () => {
+test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and returns, then only a full second opens the card', async () => {
   const { card, deps, page, advance, restoreFocus } = fixture()
-  advance(999)
+  await advance(999)
   expect(deps.open()).toBe(false)
   page.currentSlide = '/talk'
   card.refresh()
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(false)
   page.currentSlide = '/talk/2'
   card.refresh()
-  advance(999)
+  await advance(999)
   card.refresh()
-  advance(1)
+  await advance(1)
   expect(deps.open()).toBe(true)
   expect(card.notePage()).toBe(2)
   expect(deps.setUrl).toHaveBeenLastCalledWith(deps.url + '/2')
@@ -97,15 +100,15 @@ test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and ret
   expect(restoreFocus).toHaveBeenCalledOnce()
   page.currentSlide = '/talk/2'
   card.refresh()
-  advance(1000)
+  await advance(1000)
   expect(deps.focusCard).toHaveBeenCalledTimes(2)
 })
 
-test('F48-AC38: Given Escape during composition or another dialog, when Escape later dismisses the card, then it stays closed on return', () => {
+test('F48-AC38: Given Escape during composition or another dialog, when Escape later dismisses the card, then it stays closed on return', async () => {
   const { card, deps, page, advance } = fixture()
   const escape = { key: 'Escape', isComposing: false }
   card.escape(escape)
-  advance(1000)
+  await advance(1000)
   card.escape({ ...escape, key: 'Tab' })
   card.escape({ ...escape, isComposing: true })
   deps.dialogOpen.mockReturnValue(true)
@@ -117,22 +120,23 @@ test('F48-AC38: Given Escape during composition or another dialog, when Escape l
   card.refresh()
   page.currentSlide = '/talk/2'
   card.refresh()
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(false)
 })
 
-test('F48-AC33/42: Given a login return, when mounted and later toggling fullscreen, then the marker is consumed once and fullscreen suppresses the card', () => {
+test('F48-AC33/42: Given a login return, when mounted and later toggling fullscreen, then the marker is consumed once and fullscreen suppresses the card', async () => {
   const { card, deps, advance } = fixture({ returning: true })
   expect(deps.open()).toBe(true)
+  expect(deps.settled).not.toHaveBeenCalled()
   expect(deps.replace.mock.calls[0][0].href).toBe(deps.url + '/2?q=1#end')
   deps.fullscreen.mockReturnValue(true)
   card.refresh()
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(false)
   deps.fullscreen.mockReturnValue(false)
   card.refresh()
   expect(deps.open()).toBe(false)
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(true)
 })
 
@@ -140,13 +144,13 @@ test('F48-AC66: Given a color-only edit, when text is debounced and then flushed
   const { card, deps, advance } = fixture({ returning: true })
   await Promise.resolve()
   card.edit('', 'red')
-  advance(700)
+  await advance(700)
   card.edit('a', 'red')
-  advance(699)
+  await advance(699)
   card.edit('ab', 'red')
-  advance(699)
+  await advance(699)
   expect(deps.write).not.toHaveBeenCalled()
-  advance(1)
+  await advance(1)
   await Promise.resolve()
   expect(deps.write).toHaveBeenCalledWith('/notes', {
     kind: 'create',
@@ -154,7 +158,7 @@ test('F48-AC66: Given a color-only edit, when text is debounced and then flushed
   })
   card.edit('', 'red')
   await card.flush()
-  advance(700)
+  await advance(700)
   expect(deps.write).toHaveBeenCalledTimes(2)
   expect(deps.write).toHaveBeenLastCalledWith('/notes', {
     kind: 'update',
@@ -199,7 +203,7 @@ test.each([1, 2] as const)(
   async (page) => {
     const { card, deps, advance } = fixture({ page })
     const path = page === 1 ? '/talk' : '/talk/2'
-    advance(1000)
+    await advance(1000)
     await Promise.resolve()
     card.edit('🌸'.repeat(301), 'red')
     await card.flush()
@@ -229,11 +233,11 @@ test.each([false, true])(
   },
 )
 
-test('F48-AC33/66: Given pending display and save timers, when cleaned up, then no timer fires and the viewer is unmarked and disconnected', () => {
+test('F48-AC33/66: Given pending display and save timers, when cleaned up, then no timer fires and the viewer is unmarked and disconnected', async () => {
   const { card, deps, advance, disconnect } = fixture()
   card.edit('memo', 'red')
   card.cleanup()
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(false)
   expect(deps.write).not.toHaveBeenCalled()
   expect(deps.markOpen).toHaveBeenLastCalledWith(false)
@@ -250,7 +254,7 @@ test('F48-AC66: Given a saved final-page memo, when editing and reopening the ca
     createdAt: 1,
   } as const
   deps.load.mockResolvedValue({ kind: 'loaded', note })
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   expect(deps.setMemo).toHaveBeenLastCalledWith('saved')
   expect(deps.setColor).toHaveBeenLastCalledWith('green')
@@ -264,7 +268,7 @@ test('F48-AC66: Given a saved final-page memo, when editing and reopening the ca
   card.refresh()
   page.currentSlide = '/talk/2'
   card.refresh()
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   await Promise.resolve()
   expect(deps.setMemo).toHaveBeenLastCalledWith('revised')
@@ -277,7 +281,7 @@ test('F48-AC66: Given a saved final-page memo, when editing and reopening the ca
 test('F48-AC66: Given a pending or failed load, when trying to edit, then the card stays read-only and never writes', async () => {
   const { card, deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'failed' })
-  advance(1000)
+  await advance(1000)
   card.edit('too early', 'red')
   await Promise.resolve()
   expect(deps.setError).toHaveBeenLastCalledWith('loadError')
@@ -290,7 +294,7 @@ test('F48-AC66: Given a pending or failed load, when trying to edit, then the ca
 test('F48-AC66: Given an ended session, when the card opens by itself and cannot load, then it says so without leaving the page', async () => {
   const { deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'login' })
-  advance(1000)
+  await advance(1000)
   await vi.waitFor(() =>
     expect(deps.setError).toHaveBeenLastCalledWith('loadError'),
   )
@@ -298,22 +302,22 @@ test('F48-AC66: Given an ended session, when the card opens by itself and cannot
   expect(deps.setReady).toHaveBeenLastCalledWith(false)
 })
 
-test('F03-AC216: Given the final page, when the card opens, then its memo still belongs to that page', () => {
+test('F03-AC216: Given the final page, when the card opens, then its memo still belongs to that page', async () => {
   const { deps, advance } = fixture()
-  advance(1000)
+  await advance(1000)
   expect(deps.load).toHaveBeenCalledWith('/notes', 2)
 })
 
-test('F48-AC43: Given the sticky dialog opened during the wait, when the second passes then the card waits, and once the dialog closes it opens a second later', () => {
+test('F48-AC43: Given the sticky dialog opened during the wait, when the second passes then the card waits, and once the dialog closes it opens a second later', async () => {
   const { card, deps, advance } = fixture()
   deps.dialogOpen.mockReturnValue(true)
-  advance(1000)
+  await advance(1000)
   expect(deps.open()).toBe(false)
   deps.dialogOpen.mockReturnValue(false)
   card.refresh()
-  advance(999)
+  await advance(999)
   expect(deps.open()).toBe(false)
-  advance(1)
+  await advance(1)
   expect(deps.open()).toBe(true)
 })
 
@@ -330,7 +334,7 @@ describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
         kind: 'loaded',
         note: { id: 'old', note: 'saved', color: 'red', page: 2, createdAt: 1 },
       })
-      advance(1000)
+      await advance(1000)
       await Promise.resolve()
       if (body) card.edit(note, color)
       card.remove()
@@ -338,7 +342,7 @@ describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
       expect(deps.setMemo).toHaveBeenLastCalledWith('')
       expect(deps.setColor).toHaveBeenLastCalledWith('yellow')
       expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
-      advance(700)
+      await advance(700)
       expect(deps.write).not.toHaveBeenCalled()
       if (outcome === 'undo') store.undo('old')
       else {
@@ -348,7 +352,7 @@ describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
       expect(deps.setMemo).toHaveBeenLastCalledWith(note)
       expect(deps.setColor).toHaveBeenLastCalledWith(color)
       expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
-      advance(701)
+      await advance(701)
       expect(deps.write.mock.calls).toEqual(
         body ? [['/notes', { kind: 'update', id: 'old', body }]] : [],
       )
@@ -361,7 +365,7 @@ test('opening and then typing on a pending page wait for DELETE before load and 
   const first = Promise.withResolvers<DeleteResult>()
   commit.mockReturnValueOnce(first.promise)
   store.remove({ id: 'old', page: 2, restore: vi.fn() })
-  advance(1000)
+  await advance(1000)
   expect(commit).toHaveBeenCalledOnce()
   expect(deps.load).not.toHaveBeenCalled()
   first.resolve('deleted')
@@ -395,7 +399,7 @@ test('deleting while a PATCH is in flight discards its queued follow-up edit', a
       createdAt: 1,
     },
   })
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   const patch =
     Promise.withResolvers<Awaited<ReturnType<typeof writeCardMemo>>>()
@@ -406,7 +410,7 @@ test('deleting while a PATCH is in flight discards its queued follow-up edit', a
   card.remove()
   patch.resolve({ kind: 'saved', id: 'old' })
   await writing
-  advance(700)
+  await advance(700)
   expect(deps.write).toHaveBeenCalledTimes(1)
   expect(deps.setMemo).toHaveBeenLastCalledWith('')
   expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
@@ -418,7 +422,7 @@ test('typing during a failed delete patches the restored id with the latest memo
     kind: 'loaded',
     note: { id: 'old', note: 'original', color: 'red', page: 2, createdAt: 1 },
   })
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   card.remove()
   const deletion = Promise.withResolvers<DeleteResult>()
@@ -437,7 +441,7 @@ test('typing during a failed delete patches the restored id with the latest memo
 
 test('end card offers saved-note actions only between successful creation and a gone response', async () => {
   const { card, deps, advance } = fixture()
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   card.edit('first', 'green')
   const saving = card.flush()
@@ -463,7 +467,7 @@ test('Given a replacement draft awaiting DELETE, when the card is disposed befor
       createdAt: 1,
     },
   })
-  advance(1000)
+  await advance(1000)
   await Promise.resolve()
   card.remove()
   const deletion = Promise.withResolvers<DeleteResult>()
@@ -477,3 +481,57 @@ test('Given a replacement draft awaiting DELETE, when the card is disposed befor
   expect(deps.setMemo).not.toHaveBeenCalled()
   expect(deps.write).not.toHaveBeenCalled()
 })
+
+test('F48-AC74: Given a pending save, when it settles then the card opens with the saved memo and color', async () => {
+  const { deps, advance, card } = fixture()
+  const save = Promise.withResolvers<void>()
+  deps.settled.mockReturnValue(save.promise)
+  await advance(1000)
+  card.refresh()
+  await advance(1000)
+  expect(deps.settled).toHaveBeenCalledOnce()
+  expect(deps.open()).toBe(false)
+  expect(deps.load).not.toHaveBeenCalled()
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: { id: 'new', page: 2, note: 'latest', color: 'red', createdAt: 1 },
+  })
+  save.resolve()
+  await vi.waitFor(() =>
+    expect(deps.setMemo).toHaveBeenLastCalledWith('latest'),
+  )
+  expect(deps.open()).toBe(true)
+  expect(deps.setColor).toHaveBeenLastCalledWith('red')
+  expect(deps.load).toHaveBeenCalledOnce()
+})
+
+test.each(['leave', 'return', 'cleanup', 'reopened dialog'])(
+  'F48-AC74: Given a pending save, when interrupted by %s then the old wait cannot open the card',
+  async (reason) => {
+    const { deps, advance, card, page } = fixture()
+    const save = Promise.withResolvers<void>()
+    deps.settled.mockReturnValueOnce(save.promise)
+    await advance(1000)
+    if (reason === 'cleanup') card.cleanup()
+    else if (reason === 'reopened dialog') deps.dialogOpen.mockReturnValue(true)
+    else {
+      page.currentSlide = '/talk'
+      card.refresh()
+      if (reason === 'return') {
+        page.currentSlide = '/talk/2'
+        card.refresh()
+      }
+    }
+    save.resolve()
+    await save.promise
+    expect(deps.markOpen).not.toHaveBeenCalledWith(true)
+    expect(deps.load).not.toHaveBeenCalled()
+    if (reason === 'reopened dialog' || reason === 'return') {
+      deps.dialogOpen.mockReturnValue(false)
+      card.refresh()
+      await advance(1000)
+      expect(deps.open()).toBe(true)
+      expect(deps.load).toHaveBeenCalledOnce()
+    }
+  },
+)
