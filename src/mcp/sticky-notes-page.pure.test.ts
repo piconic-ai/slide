@@ -38,9 +38,9 @@ test.each([
   '',
   'a'.repeat(1501),
   '+/=',
-  btoa('null'),
-  btoa('{"id":"x","createdAt":-1}'),
-  btoa('{"id":1,"createdAt":2}'),
+  Buffer.from('null').toString('base64url'),
+  Buffer.from('{"id":"x","createdAt":-1}').toString('base64url'),
+  Buffer.from('{"id":1,"createdAt":2}').toString('base64url'),
 ])(
   'F48-AC83: Given a malformed cursor, When decoding, Then it is rejected',
   (text) => {
