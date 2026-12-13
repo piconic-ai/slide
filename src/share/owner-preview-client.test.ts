@@ -24,7 +24,9 @@ function preview() {
   vi.stubGlobal('document', document)
   vi.stubGlobal('location', { reload })
   const origin = 'https://version.example'
+  const viewer = { dataset: { currentSlide: '/@owner/talk/15' } }
   const frame = {
+    closest: () => viewer,
     isConnected: true,
     contentWindow: {},
     name: 'deck-frame',
@@ -32,6 +34,7 @@ function preview() {
   }
   const tokenInput = { value: 'original' }
   const form = {
+    action: '',
     querySelector: () => tokenInput,
     isConnected: true,
     target: frame.name,
@@ -161,7 +164,7 @@ test('F26-AC113: Returning just after four minutes renews the frame once and kee
   const renew = {
     mintPath: '/api/slides/talk/preview-launch',
     deploymentId: 'version',
-    action: 'https://version.example/_preview/launch',
+    action: 'https://version.example/_preview/launch?lang=ja',
   }
   mountOwnerPreview(view.notice as unknown as HTMLElement, view.show, renew)
   const resume = () =>
@@ -182,6 +185,7 @@ test('F26-AC113: Returning just after four minutes renews the frame once and kee
       body: JSON.stringify({ deploymentId: 'version' }),
     }),
   )
+  expect(view.form.action).toBe(renew.action + '&page=15')
   expect(view.tokenInput.value).toBe('fresh')
   expect(view.reload).not.toHaveBeenCalled()
 })

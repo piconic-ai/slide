@@ -1,4 +1,5 @@
 import { FRAME_SESSION_MS, shouldRenewPreview } from './preview-renewal'
+import { pageOfSlidePath } from './page-nav'
 import { mint, type ReadingPreviewLaunch } from './reading-launch-client'
 
 type PreviewProblem = 'unsupported' | 'expired'
@@ -37,6 +38,12 @@ export function mountOwnerPreview(
       if (!current()) return
       const input = form.querySelector<HTMLInputElement>('input[name="token"]')
       if (!token || !input) return show('expired')
+      const page = pageOfSlidePath(
+        frame.closest<HTMLElement>('.viewer')?.dataset.currentSlide,
+      )
+      const action = new URL(launch.action)
+      if (page !== null) action.searchParams.set('page', String(page))
+      form.action = action.href
       input.value = token
       form.submit()
       started = Date.now()
