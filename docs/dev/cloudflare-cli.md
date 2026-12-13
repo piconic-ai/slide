@@ -33,6 +33,8 @@
 
 `scripts/wrangler-mentions.test.mjs` は、追跡しているファイルのうち、`wrangler` の語を含むものの一覧を持つ。一覧にないファイルに語が増えると失敗する。**一覧は、減らすだけである。** 語を含まなくなったファイルは、一覧から消す。`pnpm-lock.yaml` は、段階 10 で別に扱う。
 
+**例外は、段階 2 の 4 ファイルだけである。** `cloudflare.config.ts`、`src/cloudflare-config.test.ts`、`src/worker-config-compare.ts`、`src/worker-config-compare.pure.test.ts` は、`wrangler` の設定と同じであることを確かめるので、語を避けられない。段階 10 で `wrangler.jsonc` と `wrangler.assets.jsonc` を消すとき、比べる 3 つ(`src/cloudflare-config.test.ts` と `src/worker-config-compare*.ts`)を消し、`cloudflare.config.ts` の語もコメントから消して、4 つとも一覧から外す。ほかのファイルを一覧に足してはならない。
+
 ## 受け入れ条件
 
 この設計は、機能の仕様を持たないので、ID を `CFC-AC<番号>` の形でここに付ける。テストの名前の先頭に ID を入れる(`CFC-AC2: Given ...`)。
@@ -40,7 +42,7 @@
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
 | CFC-AC1 | リポジトリに、`wrangler` のパッケージと、Wrangler の設定ファイルが無い | `pnpm why wrangler` が何も返さない。`git ls-files` |
-| CFC-AC2 | `wrangler` の語を含むファイルは、検査が持つ一覧にあるものだけである。一覧は増えない | `scripts/wrangler-mentions.test.mjs` |
+| CFC-AC2 | `wrangler` の語を含むファイルは、検査が持つ一覧にあるものだけである。一覧は増えない(例外は段階 2 の 4 ファイルだけで、段階 10 で外す) | `scripts/wrangler-mentions.test.mjs` |
 | CFC-AC3 | Worker の設定は `cloudflare.config.ts` にあり、本番の名前、account、経路、D1、R2、制限、Access の値を、テストが固定している([リリースの流れの設計](release-flow.md)の REL-AC1 を引き継ぐ) | `scripts/release-flow.test.mjs` |
 | CFC-AC4 | 手元の開発サーバーが、`wrangler` なしで起動し、アップロードから viewer、版の origin、表紙までが通る | verify-slide |
 | CFC-AC5 | 手元の D1 に、migration の適用と SQL の実行が、`wrangler` なしで行える。100 KB を超える SQL も通る | 純粋な関数のテストと、verify-slide |
