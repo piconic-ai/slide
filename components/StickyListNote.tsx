@@ -76,9 +76,15 @@ export function StickyListNote(props: Props) {
         disabled={gone()}
         memoLabel={t.memoLabel}
         placeholder={t.placeholder}
-        preview={!open()}
-        editLabel={list.editText}
-        onEdit={controller.show}
+        editor={
+          open()
+            ? { mode: 'editing' }
+            : {
+                mode: 'preview',
+                editLabel: list.editText,
+                onEdit: controller.show,
+              }
+        }
         hasNote={true}
         menuLabels={t}
         copyText={copyText}

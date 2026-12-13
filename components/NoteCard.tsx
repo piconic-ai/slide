@@ -20,9 +20,9 @@ export interface NoteCardProps {
   readonly?: boolean
   memoLabel: string
   placeholder: string
-  preview?: boolean
-  editLabel?: string
-  onEdit?(): void
+  editor:
+    | { mode: 'preview'; editLabel: string; onEdit(): void }
+    | { mode: 'editing' }
   hasNote: boolean
   copyText(): string
   menuLabels: Pick<
@@ -81,7 +81,7 @@ export function NoteCard(props: NoteCardProps) {
     <div className={'note-stack ' + (props.className ?? '')}>
       <div className="note-card" data-color={props.color}>
         <textarea
-          hidden={props.preview ?? false}
+          hidden={props.editor.mode === 'preview'}
           aria-label={props.memoLabel}
           placeholder={props.placeholder}
           readonly={props.readonly ?? false}
@@ -93,20 +93,22 @@ export function NoteCard(props: NoteCardProps) {
         />
         <div className="note-card-row">
           <span role="status">
-            {feedback() || (props.preview ? '' : props.status)}
+            {feedback() ||
+              (props.editor.mode === 'preview' ? '' : props.status)}
           </span>
           <span role="alert">{props.error}</span>
-          {!props.preview && noteCount(props.memoLength).text && (
-            <span
-              className={
-                noteCount(props.memoLength).full
-                  ? 'note-count note-count-full'
-                  : 'note-count'
-              }
-            >
-              {noteCount(props.memoLength).text}
-            </span>
-          )}
+          {props.editor.mode === 'editing' &&
+            noteCount(props.memoLength).text && (
+              <span
+                className={
+                  noteCount(props.memoLength).full
+                    ? 'note-count note-count-full'
+                    : 'note-count'
+                }
+              >
+                {noteCount(props.memoLength).text}
+              </span>
+            )}
           <div
             className="note-actions"
             ref={(element: HTMLElement) => {
@@ -161,16 +163,17 @@ export function NoteCard(props: NoteCardProps) {
               {props.hasNote && (
                 <div>
                   <hr />
-                  {props.preview && (
+                  {props.editor.mode === 'preview' && (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         menu.closeWithoutFocus()
-                        props.onEdit?.()
+                        if (props.editor.mode === 'preview')
+                          props.editor.onEdit()
                       }}
                     >
-                      {props.editLabel}
+                      {props.editor.editLabel}
                     </button>
                   )}
                   <button

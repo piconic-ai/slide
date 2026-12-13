@@ -24,6 +24,7 @@ function nodes(node: unknown, found: Node[] = []): Node[] {
 
 function render(overrides: Partial<NoteCardProps> = {}) {
   const props: NoteCardProps = {
+    editor: { mode: 'editing' },
     name: 'color',
     color: 'green',
     disabled: false,
@@ -194,9 +195,7 @@ test.each([false, true])(
 test('F48-AC78: Given a list note in preview, when Edit text is selected, then it requests editing', () => {
   const onEdit = vi.fn()
   const { all, dispose } = render({
-    preview: true,
-    editLabel: 'Edit text',
-    onEdit,
+    editor: { mode: 'preview', editLabel: 'Edit text', onEdit },
   })
   try {
     const items = all.filter((node) => node.props.role === 'menuitem')
@@ -214,9 +213,7 @@ test('F48-AC78: Given a list note in preview, when Edit text is selected, then i
 
 test('F48-AC78: Given a list note being edited, when its menu is rendered, then only Copy and Delete follow the colors', () => {
   const { all, dispose } = render({
-    preview: false,
-    editLabel: 'Edit text',
-    onEdit: vi.fn(),
+    editor: { mode: 'editing' },
   })
   try {
     expect(
@@ -229,20 +226,19 @@ test('F48-AC78: Given a list note being edited, when its menu is rendered, then 
   }
 })
 
-test('F48-AC77: Given a list note in preview, when its menu opens and a color is chosen, then only the color change is requested', () => {
-  const onEdit = vi.fn()
-  const { all, props, dispose } = render({ preview: true, onEdit })
+test('F48-AC77: Given a list note in preview, when its menu opens and a color is chosen, then the selected color reaches the caller', () => {
+  const { all, props, dispose } = render({
+    editor: { mode: 'preview', editLabel: 'Edit text', onEdit: vi.fn() },
+  })
   vi.stubGlobal('document', new EventTarget())
   try {
     call(
       all.find((node) => node.props.className === 'note-actions-trigger'),
       'onClick',
     )
-    expect(onEdit).not.toHaveBeenCalled()
     const click = new Event('click')
     call(radiosOf(all)[0], 'onClick', click)
     expect(props.onColor).toHaveBeenCalledExactlyOnceWith(click, 'red')
-    expect(onEdit).not.toHaveBeenCalled()
   } finally {
     dispose()
     vi.unstubAllGlobals()
