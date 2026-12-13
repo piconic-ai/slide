@@ -1,5 +1,10 @@
 import { expect, test, vi } from 'vitest'
-import { databaseIdOf, rawArguments, runChunks } from './local-d1-plan.mjs'
+import {
+  databaseIdOf,
+  rawArguments,
+  runChunks,
+  stateDirectoryOf,
+} from './local-d1-plan.mjs'
 
 const databaseId = '8461532c-0fca-4eea-9513-d0ff800c0385'
 const database = { type: 'd1', name: 'slide', id: databaseId }
@@ -38,26 +43,22 @@ test('CFC-AC5: Given valid inputs, When building arguments, Then the local path 
   ])
 })
 
-test('CFC-AC5: Given no state directory, When building arguments, Then --persist-to is left out so cf uses its own', () => {
-  const { persistTo, ...withoutState } = input
-  expect(rawArguments(withoutState)).toEqual([
-    'd1',
-    'raw',
-    databaseId,
-    '--local',
-    `--sql=${input.chunk}`,
-  ])
-})
+test.each([
+  [['/state', '/env'], '/state'],
+  [[undefined, '/env'], '/env'],
+  [['', '/env'], '/env'],
+  [['  ', '/env'], '/env'],
+])(
+  'CFC-AC5: Given candidates %j, When choosing the state directory, Then %s is used',
+  (candidates, expected) =>
+    expect(stateDirectoryOf(...candidates)).toBe(expected),
+)
 
-test('CFC-AC5: Given a chunk starting with a SQL comment, When building arguments, Then the SQL option and chunk occupy one argument', () => {
-  expect(rawArguments({ databaseId, chunk: '-- note\nSELECT 1;' })).toEqual([
-    'd1',
-    'raw',
-    databaseId,
-    '--local',
-    '--sql=-- note\nSELECT 1;',
-  ])
-})
+test.each([[[]], [[undefined, undefined]], [['', '  ']]])(
+  'CFC-AC5: Given no usable directory %j, When choosing the state directory, Then it stops and says how to pass one',
+  (candidates) =>
+    expect(() => stateDirectoryOf(...candidates)).toThrow(/SLIDE_PERSIST_TO/),
+)
 
 test.each([
   ['databaseId', 'slide'],

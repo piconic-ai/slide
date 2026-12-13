@@ -1,3 +1,17 @@
+/**
+ * The first non-blank state directory given. There is no default: the dev
+ * server and the scripts must read and write the same local database, and a
+ * silent default would write into one the server never sees.
+ */
+export function stateDirectoryOf(...candidates) {
+  const found = candidates.find((c) => typeof c === 'string' && c.trim())
+  if (found === undefined)
+    throw new Error(
+      'SLIDE_PERSIST_TO is not set: pass the state directory the dev server uses',
+    )
+  return found
+}
+
 export function databaseIdOf(config, binding = 'DB') {
   const database = config?.worker?.env?.[binding]
   if (
@@ -12,11 +26,7 @@ export function databaseIdOf(config, binding = 'DB') {
 export function rawArguments({ databaseId, persistTo, chunk }) {
   if (typeof databaseId !== 'string' || !/^[0-9a-f-]{36}$/i.test(databaseId))
     throw new Error('databaseId must be a UUID')
-  // Left out, `cf` keeps its own state next to cloudflare.config.ts.
-  if (
-    persistTo !== undefined &&
-    (typeof persistTo !== 'string' || !persistTo.trim())
-  )
+  if (typeof persistTo !== 'string' || !persistTo.trim())
     throw new Error('persistTo must be non-empty')
   if (typeof chunk !== 'string' || !chunk.trim())
     throw new Error('chunk must be non-empty')
@@ -25,7 +35,8 @@ export function rawArguments({ databaseId, persistTo, chunk }) {
     'raw',
     databaseId,
     '--local',
-    ...(persistTo === undefined ? [] : ['--persist-to', persistTo]),
+    '--persist-to',
+    persistTo,
     `--sql=${chunk}`,
   ]
 }

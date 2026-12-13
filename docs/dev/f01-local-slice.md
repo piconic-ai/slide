@@ -49,10 +49,10 @@ pnpm exec wrangler dev --local --port 8794 --infer-origin-from-routes=false \
 
 受け取りの開始は作者の session で認可するので、ログインの設定(`PUBLIC_ORIGIN`、`BETTER_AUTH_SECRET`、コードを送信箱に書く `MAIL_OUTBOX`)が要る。`.dev.vars` に設定済みなら、`--var` は要らない。
 
-別の terminal で実行する。
+別の terminal で実行する。`SLIDE_PERSIST_TO` は、開発サーバーが使う状態の置き場である(上の `wrangler dev` は、何も渡さないと `.wrangler/state` を使う)。
 
 ```sh
-node scripts/verify-upload.mjs http://localhost:8794
+SLIDE_PERSIST_TO=.wrangler/state node scripts/verify-upload.mjs http://localhost:8794
 pnpm exec tsc --noEmit
 pnpm test
 ```
