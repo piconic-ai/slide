@@ -46,6 +46,11 @@ export default defineConfig(({ mode, command }) => ({
     // Bindings that name a remote resource (Workers AI) are not reached while
     // building.
     cloudflare({
+      // The plugin also writes .cloudflare/types/index.d.ts; without the
+      // runtime types, it is the file `cf workers types --no-include-runtime`
+      // writes at the end of `pnpm build`, and @cloudflare/workers-types
+      // stays the one source of the runtime's declarations.
+      types: { includeRuntime: false },
       remoteBindings: false,
       persistState: persistStateOf(process.env),
       ...(command === 'serve' && {

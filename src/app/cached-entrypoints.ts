@@ -8,7 +8,7 @@
 type EntrypointName = Exclude<keyof typeof import('./worker-routes'), 'default'>
 
 export type CachedEntrypoint = {
-  fetch(request: Request): Promise<Response>
+  fetch: (request: Request) => Promise<Response>
 }
 
 export type CachedEntrypoints = Partial<
