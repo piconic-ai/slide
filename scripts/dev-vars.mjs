@@ -6,6 +6,7 @@ export const DEV_VAR_NAMES = [
   'LUMA_FEED_MOCK',
   'MAINTENANCE',
   'OPEN_SIGNUP',
+  'DISCORD_WEBHOOK_URL',
 ]
 
 /** @param {Record<string, string | undefined>} env */

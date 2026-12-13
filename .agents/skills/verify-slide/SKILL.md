@@ -23,15 +23,19 @@ pnpm exec playwright install chromium   # firefox・webkit で確かめるとき
 
 port と状態の置き場を、自分専用に決めて起動する。ほかの worktree やセッションと同じ port・同じ置き場を使わない。置き場は、リポジトリの外の一時ディレクトリにする。
 
-```sh
-.agents/skills/verify-slide/launch.sh 8811 "$STATE"
-```
-
 この script は migration を適用してから `cf dev` を前面で動かすので、バックグラウンドで実行する。HTTP の応答が返ったら使える(Vite の出力の形は変わるので、ログの文字列では待たない)。
 
 ```sh
-until curl -s -o /dev/null http://localhost:8811/robots.txt; do sleep 1; done
+.agents/skills/verify-slide/launch.sh 8811 "$STATE" > "$STATE.log" 2>&1 &
+LAUNCH=$!
+while kill -0 $LAUNCH 2>/dev/null; do
+  curl -s -o /dev/null http://localhost:8811/robots.txt && break
+  sleep 1
+done
+kill -0 $LAUNCH 2>/dev/null || { echo 'launch.sh stopped'; tail "$STATE.log"; }
 ```
+
+`launch.sh` が先に終わったとき(ポートが使用中、migration の失敗)は、別のセッションが同じポートで動かしている Worker に `curl` が答えても、起動したと見なさない。
 
 表紙(`/covers/<deployment ID>.jpg`)とページの画像(`/covers/<deployment ID>/<ページ>.jpg`)は、この開発サーバー(`cf dev`)が `@cloudflare/puppeteer` でローカルの Chrome を立てて撮る。初回は Chrome の取得に時間がかかり、1 枚に数秒かかる。版の origin(`d-<ID>.localhost:<port>`)も、そのまま開ける。503 になるのは、撮影に失敗したときだけである。ブラウザの取得ができない環境では、表紙は題名の面になる。
 
@@ -135,7 +139,7 @@ await browser.close()
 
 | script | 使い方 |
 | --- | --- |
-| `launch.sh <port> <state>` | migration を適用し、その port と置き場で Worker(`cf dev`)を起動する。`SLIDE_DEV_<名前>=<値>` を付けて呼ぶと、その値が Worker に渡る |
+| `launch.sh <port> <state>` | migration を適用し、その port と置き場で Worker(`cf dev`)を起動する。`SLIDE_DEV_<名前>=<値>` を付けて呼ぶと、その値が Worker に渡る(`PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`MAIL_OUTBOX` は `launch.sh` が決めるので、渡しても使われない) |
 | `owner.mjs` | `signInAsOwner(context, origin, cookie)`。Playwright の context を作者としてログインさせる |
 | `shot.mjs <url> <png> [cookie]` | 1 ページを開いて撮り、状態・題名・エラーを出す。`BROWSER` で engine を選ぶ |
 

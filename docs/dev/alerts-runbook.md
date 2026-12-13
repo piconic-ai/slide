@@ -275,8 +275,8 @@ pnpm exec wrangler d1 time-travel restore slide --timestamp=<UNIX の秒>
 
 準備(ローカル):
 
-1. `pnpm dev` で起動する。ローカルの D1 に migration を適用する(`pnpm exec wrangler d1 migrations apply slide --local`)。
-2. テスト用のチャンネルで webhook を作り、環境変数 `DISCORD_WEBHOOK_URL` に入れて起動する(`.dev.vars` に書かない)。メールは `MAIL_OUTBOX=on` で、`mail_outbox` の表に書かれる(`wrangler d1 execute slide --local --command "SELECT subject, body FROM mail_outbox"`)。
+1. ローカルの D1 に migration を適用する(`node scripts/local-migrate.mjs "$SLIDE_PERSIST_TO"`)。そのあと、同じ `SLIDE_PERSIST_TO` を付けて `pnpm dev` で起動する。
+2. テスト用のチャンネルで webhook を作り、環境変数 `SLIDE_DEV_DISCORD_WEBHOOK_URL` に入れて起動する(ファイルにも引数にも書かない)。メールは `SLIDE_DEV_MAIL_OUTBOX=on` で、`mail_outbox` の表に書かれる(`pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$SLIDE_PERSIST_TO" --sql "SELECT subject, body FROM mail_outbox"`)。
 3. 時刻つきで Cron を動かす: `curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=17+23+*+*+*&time=<時刻>"`。`time` で動かす時刻を指定できる(形式は [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) の「ローカルでの確かめ方」に従う。この手順は、エージェントが実際に動かして確かめていない)。その時刻の時(UTC)で、毎時の処理に加え、その時の日次の処理が動く(19 時 D1 の大きさ、22 時 通報と配信の数え上げ、23 時 翌日のメール)。
 
 | 仕組み | わざと起こす | 届くことの確認 |
