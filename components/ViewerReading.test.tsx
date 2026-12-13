@@ -5,6 +5,7 @@ import { ViewerReading } from '@/components/ViewerReading'
 import { withoutBfMarks } from '../src/site/test-bf-marks'
 
 const labels = {
+  originalLabel: '元の言語',
   menuLabel: 'メニュー',
   menuBackLabel: 'ビューアーに戻る',
   menuVerticalLabel: '縦読み表示に切り替える',
@@ -137,6 +138,7 @@ test.each([
     'en',
     {
       menuLabel: 'Menu',
+      originalLabel: 'Original language',
       menuBackLabel: 'Back to the viewer',
       menuVerticalLabel: 'Switch to vertical reading',
       pagingShowLabel: 'Show paging',
@@ -184,6 +186,7 @@ test.each([
       localized.menuBackLabel,
       localized.menuVerticalLabel,
       localized.pagingShowLabel,
+      localized.originalLabel,
     ])
     const turns = html.match(
       /<div\b([^>]*class="fullscreen-turns"[^>]*)>([\s\S]*?)<\/div>/,
@@ -197,3 +200,21 @@ test.each([
     ).toEqual([localized.previousLabel, localized.nextLabel])
   },
 )
+
+test('F50-AC32: Given an untranslated page, When the fullscreen menu renders, Then the original language item is hidden', () => {
+  const html = withoutBfMarks(
+    String(
+      ViewerReading({
+        ...labels,
+        label: '縦読み',
+        fullscreenLabel: '全画面',
+        backLabel: 'ビューアーに戻る',
+        title: 'Talk',
+        pageTitle: '{n} ページ目',
+      }),
+    ),
+  )
+  expect(html).toMatch(
+    /<button\b(?=[^>]*role="menuitem")(?=[^>]*\shidden\b)[^>]*>元の言語<\/button>/,
+  )
+})

@@ -33,7 +33,7 @@ const text = messages({
     previous: '許可済みの操作',
     mayPut: 'あなたのスライドを置く、差し替える',
     mayPublish: 'スライドを公開する、公開を止めて下書きに戻す',
-    mayExport: '自分のスライドと記事を読み、取り出す',
+    mayExport: '自分のスライド、記事、付箋(自分のメモ)を読み、取り出す',
     mayManageTalks:
       '管理者またはモデレーターを務めるコミュニティの外部スライドを追加し、資料 URL・題名・告知投稿の URL を直し、掲載を外す',
     cannot: 'スライドの削除と記事の公開はできません。',
@@ -72,7 +72,8 @@ const text = messages({
     previous: 'Previously allowed',
     mayPut: 'Put up your slides and replace them',
     mayPublish: 'Publish slides and return them to draft',
-    mayExport: 'Read your slides and articles, and take them out',
+    mayExport:
+      'Read and export your slides, articles and sticky notes (your personal memos)',
     mayManageTalks:
       'Add external slides, edit their URLs, titles and announcement links, and remove them from communities you administer or moderate',
     cannot: 'It cannot delete slides or publish articles.',

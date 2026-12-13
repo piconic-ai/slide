@@ -495,6 +495,116 @@ async function translationFixture(page: Page) {
 
 const translated = { type: 'slide:translated', id: 'ask-1' }
 
+const labelMessage = (text: unknown) => ({
+  type: 'slide:translation-label',
+  text,
+})
+const labelSelector = '[data-slide-translation-label]'
+const labelCaption = '自動翻訳です'
+
+async function labeledPage(page: Page) {
+  const { send, frame } = await translationFixture(page)
+  await send(translation(english), labelMessage(labelCaption), textRequest())
+  const label = frame.locator(labelSelector)
+  expect(await label.count()).toBe(1)
+  expect(await label.textContent()).toBe(labelCaption)
+  return { send, label }
+}
+
+test('F50-AC31: Given a translated page, When the viewer sends a label, Then a fixed status appears without intercepting pointer events', async () => {
+  await withPage(async (page) => {
+    const { label } = await labeledPage(page)
+    expect(
+      await label.evaluate((el) => [
+        el.parentElement === document.documentElement,
+        el.localName,
+        el.getAttribute('translate'),
+        el.getAttribute('role'),
+        getComputedStyle(el).position,
+        getComputedStyle(el).pointerEvents,
+        // The stage and the inverse ink of the design tokens.
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el).color,
+      ]),
+    ).toEqual([
+      true,
+      'div',
+      'no',
+      'status',
+      'fixed',
+      'none',
+      'rgb(0, 0, 0)',
+      'rgb(255, 255, 255)',
+    ])
+  })
+}, 30000)
+
+test('F50-AC31: Given a visible label, When the viewer sends null, Then the label is removed', async () => {
+  await withPage(async (page) => {
+    const { send, label } = await labeledPage(page)
+    await send(labelMessage(null), textRequest())
+    expect(await label.count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC31: Given a visible label, When its text changes, Then the same element shows the new text', async () => {
+  await withPage(async (page) => {
+    const { send, label } = await labeledPage(page)
+    const original = await label.elementHandle()
+    await send(labelMessage('Automatic translation'), textRequest())
+    expect(await label.count()).toBe(1)
+    expect(await label.evaluate((el, before) => el === before, original)).toBe(
+      true,
+    )
+    expect(await label.textContent()).toBe('Automatic translation')
+  })
+}, 30000)
+
+test('F50-AC31: Given a visible label, When the viewer sends an invalid value, Then the label is removed', async () => {
+  await withPage(async (page) => {
+    const { send, label } = await labeledPage(page)
+    for (const invalid of ['', 'x'.repeat(66), 7]) {
+      await send(labelMessage(labelCaption), textRequest())
+      expect(await label.count()).toBe(1)
+      await send(labelMessage(invalid), textRequest())
+      expect(await label.count()).toBe(0)
+    }
+  })
+}, 30000)
+
+test('F50-AC31: Given a visible label, When the viewer requests the page text, Then only the original sentences are returned', async () => {
+  await withPage(async (page) => {
+    const { send } = await labeledPage(page)
+    expect(await send(textRequest())).toEqual([secondPageText])
+  })
+}, 30000)
+
+test('F50-AC31: Given label text containing markup, When the viewer sends it, Then the label shows literal text without child elements', async () => {
+  await withPage(async (page) => {
+    const { send, label } = await labeledPage(page)
+    const markup = '<img src=x onerror=alert(1)>'
+    await send(labelMessage(markup), textRequest())
+    expect(await label.textContent()).toBe(markup)
+    expect(await label.locator(':scope > *').count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC31: Given a label message that does not come from the viewer, When it arrives, Then no label appears', async () => {
+  await withPage(async (page) => {
+    const { frame } = await translationFixture(page)
+    await frame.evaluate((data) => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data,
+          source: window,
+          origin: location.origin,
+        }),
+      )
+    }, labelMessage(labelCaption))
+    expect(await frame.locator(labelSelector).count()).toBe(0)
+  })
+}, 30000)
+
 test('F50-AC7: Given the sentences of a page were asked for, When the viewer hands over their translation, Then the page shows it, white space at the ends kept, and the slides say so with the same id', async () => {
   await withPage(async (page) => {
     const { send, second } = await translationFixture(page)

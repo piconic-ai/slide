@@ -6,7 +6,6 @@
   "sortPackageJson": false,
   "ignorePatterns": [
     "pnpm-lock.yaml",
-    "worker-configuration.d.ts",
     ".cloudflare/",
     "meta/",
     "docs/",

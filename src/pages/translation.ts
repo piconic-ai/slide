@@ -8,11 +8,19 @@ export const TRANSLATION_MESSAGE = 'slide:translation'
 export const TRANSLATED_MESSAGE = 'slide:translated'
 /** The viewer asks the slides to show every page in its own language again. */
 export const ORIGINAL_MESSAGE = 'slide:original'
+/** The viewer sets or clears the translation label on the slide. */
+export const LABEL_MESSAGE = 'slide:translation-label'
 
 /** Helpers of the page script that touch no DOM, as source to put into it. */
 export const TRANSLATION_SOURCE = `
   const translationId = (value) =>
     typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value) ? value : null
+
+  const labelText = (value) => {
+    if (typeof value !== 'string') return null
+    const text = value.trim()
+    return text.length >= 1 && text.length <= 64 ? text : null
+  }
 
   const translatable = (text) => /\\p{L}/u.test(text)
 

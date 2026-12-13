@@ -55,6 +55,7 @@ SLIDE_PERSIST_TO="$STATE" \
 
 ```sh
 SLIDE_PERSIST_TO=.cloudflare/state node scripts/verify-upload.mjs http://localhost:8794
+pnpm build
 pnpm exec tsc --noEmit
 pnpm test
 ```

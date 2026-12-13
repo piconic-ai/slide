@@ -174,6 +174,13 @@ const serviceAssets = {
   },
 }
 
-export default defineConfig(({ mode }) =>
-  mode === 'service-assets' ? serviceAssets : application,
+// `cf workers types` derives `Env` from this default export. The application
+// Worker is the one whose `Env` the code uses, so the type is that of
+// `application` for every mode; the Worker of mode `service-assets` types its
+// own environment in src/service-assets/routes.ts.
+export default defineConfig(
+  ({ mode }) =>
+    (mode === 'service-assets'
+      ? serviceAssets
+      : application) as typeof application,
 )

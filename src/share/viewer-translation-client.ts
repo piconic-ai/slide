@@ -1,4 +1,5 @@
 import {
+  LABEL_MESSAGE,
   ORIGINAL_MESSAGE,
   TEXT_REQUEST,
   TRANSLATION_MESSAGE,
@@ -7,17 +8,20 @@ import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/limits'
 import {
   type Pending,
+  labelToSend,
   pageOfMessage,
   saysTranslated,
   sentencesToSend,
   textsOfResponse,
 } from './viewer-translation'
+import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
 
 export type ViewerTranslationOptions = Readonly<{
   /** Where this slide's sentences are posted for translation (same origin). */
   endpoint: string
   /** The reader's language. */
   target: Lang
+  label: string
   caps: ReceiveCaps
   /** True while the reader reads in the vertical screen: nothing is asked for then. */
   paused: () => boolean
@@ -45,11 +49,24 @@ export function watchViewerTranslation(
   let pending: Pending | null = null
   let shownPage: number | null = null
 
+  let lastLabel: string | null = null
+  const sendLabel = (fullscreen: boolean) => {
+    const text = labelToSend(shownPage !== null, fullscreen, options.label)
+    if (lastLabel === text) return
+    frame.contentWindow?.postMessage({ type: LABEL_MESSAGE, text }, origin)
+    lastLabel = text
+  }
+  const screen = observeFrameFullscreen(frame, sendLabel)
+  const setShown = (value: boolean) => {
+    options.onShown(value)
+    sendLabel(screen.fullscreen())
+  }
+
   const ask = (page: number) => {
     if (original || options.paused()) return
     if (shownPage !== null && shownPage !== page) {
       shownPage = null
-      options.onShown(false)
+      setShown(false)
     }
     pending = { id: crypto.randomUUID(), page }
     frame.contentWindow?.postMessage(
@@ -101,7 +118,9 @@ export function watchViewerTranslation(
     if (pending === null) return
     if (saysTranslated(event.data, pending)) {
       shownPage = pending.page
-      options.onShown(true)
+      // The report may come from a document made again, which has no label yet.
+      lastLabel = null
+      setShown(true)
       return
     }
     const texts = sentencesToSend(event.data, pending, options)
@@ -116,7 +135,7 @@ export function watchViewerTranslation(
       pending = null
       shownPage = null
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
-      options.onShown(false)
+      setShown(false)
     },
     // The slides tell a page once, so after a pause the page on screen is asked for again.
     resume() {
@@ -125,6 +144,7 @@ export function watchViewerTranslation(
     },
     dispose() {
       listeners.abort()
+      screen.dispose()
       pending = null
     },
   }

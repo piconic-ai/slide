@@ -524,7 +524,7 @@ R2 の `slide-uploads` のファイルを誤って消したり壊したりした
    ],
    ```
 
-   型は `src/env.d.ts` が、binding が無くてもよい形で持っている。`wrangler types` で生成する型に `UPLOADS_BACKUP` が入ったら、`src/env.d.ts` の行を消す。
+   型は `src/env.d.ts` が、binding が無くてもよい形で持っている。`cf workers types` で生成する型に `UPLOADS_BACKUP` が入ったら、`src/env.d.ts` の行を消す。
 
 5. [リリース PR を merge する前に見るもの](#リリース-pr-を-merge-する前に見るもの) の 4 番のとおり、足した binding の先(手順 1 のバケット)があることを確かめて、リリースする。
 6. 反映の後、毎時 17 分の実行で、最初の巡回が始まる(それまでに巡回を始めたことがなければ、18 時を待たずに始める)。運営の画面の「バックアップ」の枠が「未設定」でなくなり、巡回が終わると「最後に写した日時」と「最後の巡回で写した数」が出る。Cloudflare の画面の R2 で、`slide-uploads-backup` のオブジェクト数が、`slide-uploads` から `gravatar/`、`gravatar-small/`、`exports/` を除いた数に近づくことを確かめる。1 回で終わらない量は、毎時の実行で続きから進む。

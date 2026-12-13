@@ -2408,10 +2408,10 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
   })
 }, 20000)
 
-// The model is a stand-in; this test does not show that Workers AI works.
-test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+// The model is a stand-in; these tests do not show that Workers AI works.
+async function translationReader(slug: string) {
   await seedPage(
-    'translated',
+    slug,
     1,
     `<!doctype html><html lang="ja"><head><meta charset="utf-8">
     <script src="/_preview/pages.js"></script>
@@ -2450,6 +2450,11 @@ test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an Eng
     },
     AI: { run },
   } as unknown as Env
+  return { run, environment }
+}
+
+test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+  const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
     const page = await context.newPage()
@@ -2478,4 +2483,74 @@ test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an Eng
     expect(await notice.isVisible()).toBe(false)
     expect(run).toHaveBeenCalledTimes(1)
   })
+}, 30000)
+
+test('F50-AC31: Given a translated page and an English reader, When they go fullscreen, turn the page and leave fullscreen, Then the label shows over the slide on translated pages while fullscreen only', async () => {
+  const { environment } = await translationReader('translated-full')
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/translated-full?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    const label = frame.locator('[data-slide-translation-label]')
+    await expect
+      .poll(() => frame.locator('section[id="1"] h1').textContent())
+      .toBe('<b>EN</b> 一ページ目')
+    // The notice above the slides carries the sentence; the slides themselves do not yet.
+    expect(await label.count()).toBe(0)
+
+    await page.getByRole('button', { name: 'Full screen' }).click()
+    await label.waitFor({ state: 'visible' })
+    expect(await label.textContent()).toBe('This page is machine-translated.')
+
+    // A pointer click on a frame in the browser's fullscreen misses in the test driver.
+    await frame.getByRole('button', { name: '次へ' }).dispatchEvent('click')
+    await expect
+      .poll(() => frame.locator('section[id="2"] h1').textContent())
+      .toBe('<b>EN</b> 二ページ目')
+    await label.waitFor({ state: 'visible' })
+
+    await page.evaluate(async () => {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else
+        document
+          .querySelector<HTMLElement>('[data-viewer-fullscreen-exit]')
+          ?.click()
+    })
+    await expect.poll(() => label.count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC32: Given a translated page in the phone fullscreen, When the reader chooses Original language in the top-right menu, Then every page shows its own language and the label goes while the fullscreen stays', async () => {
+  const { environment } = await translationReader('translated-phone')
+  await withContext(
+    { viewport: { width: 390, height: 844 }, serving: { environment } },
+    async (context) => {
+      await context.clearCookies()
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@owner/translated-phone?lang=en`)
+      const frame = page.frameLocator('iframe#deck')
+      const first = frame.locator('section[id="1"] h1')
+      await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
+      await page.locator('.viewer-vertical-trigger').click()
+      await page.locator('.reading-header .reading-switch').click()
+      const screen = page.locator('.fullscreen-screen')
+      const label = frame.locator('[data-slide-translation-label]')
+      await label.waitFor({ state: 'visible' })
+
+      await screen.locator('.fullscreen-menu-button').click()
+      const original = screen.getByRole('menuitem', {
+        name: 'Original language',
+        exact: true,
+      })
+      await original.click()
+      await expect.poll(() => first.textContent()).toBe('一ページ目')
+      await expect.poll(() => label.count()).toBe(0)
+      expect(await screen.getAttribute('data-menu')).toBe('closed')
+      expect(await screen.isVisible()).toBe(true)
+      await screen.locator('.fullscreen-menu-button').click()
+      await expect.poll(() => screen.getAttribute('data-menu')).toBe('open')
+      expect(await original.count()).toBe(0)
+    },
+  )
 }, 30000)

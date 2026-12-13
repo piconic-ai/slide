@@ -68,7 +68,7 @@ const locationOf = (response: Response) =>
 const answerOf = (response: Response) =>
   Object.fromEntries(locationOf(response).searchParams)
 
-test('F23-AC46: Given a signed-in author, When an agent’s authorization request opens, Then the page names the agent and where the answer goes, and lists what is allowed, reading and taking out slides and articles among it', async () => {
+test('F23-AC58: Given a signed-in author, When an agent’s authorization request opens, Then the page names the agent and where the answer goes, and lists what is allowed, reading and taking out slides and articles among it', async () => {
   const response = await authorize(fields)
   expect(response.status).toBe(200)
   const page = await response.text()
@@ -80,7 +80,9 @@ test('F23-AC46: Given a signed-in author, When an agent’s authorization reques
   expect(shown).toContain('slide.community は確かめていません')
   expect(page).not.toContain('<b>Agent</b>')
   expect(shown).toContain('このエージェントは、次のことができます。')
-  expect(shown).toContain('<li>自分のスライドと記事を読み、取り出す</li>')
+  expect(shown).toContain(
+    '<li>自分のスライド、記事、付箋(自分のメモ)を読み、取り出す</li>',
+  )
   expect(shown).toContain('公開はできません。')
   // F36-AC44: the page leads to the article on what an agent can do.
   expect(page).toContain('href="/help/agent/capabilities"')
@@ -98,7 +100,7 @@ test('F23-AC46: Given a signed-in author, When an agent’s authorization reques
   )
 })
 
-test('F23-AC46: Given an English reader, When the authorization request opens, Then the page is in English', async () => {
+test('F23-AC58: Given an English reader, When the authorization request opens, Then the page is in English', async () => {
   const page = decodeHTML(
     await (await authorize({ ...fields, lang: 'en' })).text(),
   )
@@ -106,7 +108,7 @@ test('F23-AC46: Given an English reader, When the authorization request opens, T
   expect(page).toContain('<strong><b>Agent</b> & co</strong>')
   expect(page).toContain('<li>Put up your slides and replace them</li>')
   expect(page).toContain(
-    '<li>Read your slides and articles, and take them out</li>',
+    '<li>Read and export your slides, articles and sticky notes (your personal memos)</li>',
   )
   expect(page).toContain('It cannot delete slides or publish articles.')
 })
