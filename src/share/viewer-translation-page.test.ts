@@ -4,6 +4,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  OWNER_ID,
   seedDeck,
   seedDeployment,
   seedPublic,
@@ -12,6 +13,8 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { japaneseOutside } from '../site/test-japanese'
+
+import { setTranslationAllowed } from '../translations/author-setting-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -105,4 +108,15 @@ test('Given the translation part, When the page is read, Then the part comes bef
   const part = page.indexOf('data-viewer-translation')
   expect(part).toBeGreaterThanOrEqual(0)
   expect(part).toBeLessThan(page.indexOf('id="deck"'))
+})
+
+test('F50-AC29: Given an author who opted out, When a reader opens a public slide, Then the viewer has no translation part', async () => {
+  await setTranslationAllowed(db, OWNER_ID, false, 1)
+  try {
+    expect(await view('/@owner/talk?lang=en')).not.toContain(
+      'data-viewer-translation',
+    )
+  } finally {
+    await setTranslationAllowed(db, OWNER_ID, true, 2)
+  }
 })

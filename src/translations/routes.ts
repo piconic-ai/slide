@@ -119,6 +119,7 @@ translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   try {
     const shared = await publicDeck(c.env.DB, c.req.param())
     if (!shared) return c.json({ translated: false })
+    if (!shared.translationAllowed) return c.json({ translated: false })
     const ports = translationPorts(c.env, limits, shared.ownerUserId)
     const result = await translatePage(ports, {
       sentences: request.sentences,

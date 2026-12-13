@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { translationPreference } from '../translations/preference-page'
 import { notificationPreferences } from '../notifications/preference-page'
 import type { NotificationKind } from '../notifications/notification'
 import { accountDeletion } from '../decks/account-forms'
@@ -59,6 +60,7 @@ type SettingsOwner = Readonly<{
   profileForm: ProfileFormView
   blocked: readonly { handle: string }[]
   muted: readonly { handle: string }[]
+  translationAllowed: boolean
   optOuts: readonly NotificationKind[]
   agents: AgentSettings
   /** What the person can take out of the service; none shows no such place. */
@@ -148,7 +150,9 @@ export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) => (
     {settingsExportFrame(owner.dataExport ?? null, lang, url)}
     {settingsAgentFrame(lang, owner.agents)}
     {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
-    {notificationPreferences(owner.optOuts, lang)} {languageSection(lang, url)}
+    {notificationPreferences(owner.optOuts, lang)}
+    {translationPreference(owner.translationAllowed, lang)}
+    {languageSection(lang, url)}
     {leaveSection(owner, lang)}
   </>
 )

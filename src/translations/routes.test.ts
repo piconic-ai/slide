@@ -21,6 +21,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { setTranslationAllowed } from './author-setting-store'
 import { maxBodyBytes, MIN_CHARS_PER_PAGE } from './limits'
 import type { ChatMessage } from './prompt'
 
@@ -426,4 +427,16 @@ test('F50-AC3: Given a slide an author registered from another place, When sente
     .run()
   await untranslated(await post({ path: 'alice/external-keynote' }))
   expect(run).not.toHaveBeenCalled()
+})
+
+test('F50-AC29: Given a stored translation and an author who opted out, When a reader requests the same page, Then no translation is returned and the model is not asked', async () => {
+  await translated(await post(), ['EN: こんにちは'])
+  run.mockClear()
+  await setTranslationAllowed(env.DB, OWNER_ID, false, 1)
+  try {
+    await untranslated(await post())
+    expect(run).not.toHaveBeenCalled()
+  } finally {
+    await setTranslationAllowed(env.DB, OWNER_ID, true, 2)
+  }
 })

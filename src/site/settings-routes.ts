@@ -1,6 +1,11 @@
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
+import { z } from 'zod'
+import {
+  readTranslationAllowed,
+  setTranslationAllowed,
+} from '../translations/author-setting-store'
 import { currentOwner } from '../auth/owner-middleware'
 import { ownerSession, type Owner } from '../auth/owner-session'
 import { listDeviceSessions } from '../auth/sessions-store'
@@ -89,6 +94,7 @@ async function settingsPage(
     blocked,
     muted,
     optOuts,
+    translationAllowed,
     connections,
     devices,
     slideCount,
@@ -100,6 +106,7 @@ async function settingsPage(
     listBlocked(c.env.DB, owner.userId),
     listMuted(c.env.DB, owner.userId),
     readOptOuts(c.env.DB, owner.userId),
+    readTranslationAllowed(c.env.DB, owner.userId),
     listConnections(c.env.DB, owner.userId, Math.floor(Date.now() / 1000)),
     session
       ? listDeviceSessions(
@@ -150,6 +157,7 @@ async function settingsPage(
         blocked,
         muted,
         optOuts,
+        translationAllowed,
         agents: { mcpUrl: mcpResource(c.env.PUBLIC_ORIGIN), connections },
         dataExport: {
           account: accountDownloadLinks(
@@ -205,6 +213,37 @@ settingsRoutes.get('/settings', async (c) => {
     },
     200,
   )
+})
+
+const translationPreferenceSchema = z.object({ allowed: z.enum(['0', '1']) })
+
+settingsRoutes.post('/settings/translation', csrf(), async (c) => {
+  c.header('Cache-Control', 'private, no-store')
+  const wantsJson = c.req
+    .header('Accept')
+    ?.split(',')
+    .some((type) => type.trim() === 'application/json')
+  const owner = await currentOwner(c)
+  if (!owner)
+    return wantsJson
+      ? c.json({ error: 'unauthorized' }, 401)
+      : c.redirect('/settings', 303)
+  const preference = translationPreferenceSchema.safeParse(
+    await c.req.parseBody({ all: true }),
+  )
+  if (preference.success) {
+    const allowed = preference.data.allowed === '1'
+    await setTranslationAllowed(
+      c.env.DB,
+      owner.userId,
+      allowed,
+      Math.floor(Date.now() / 1000),
+    )
+    if (wantsJson) return c.json({ allowed })
+  } else if (wantsJson) {
+    return c.json({ error: 'invalid_preference' }, 400)
+  }
+  return c.redirect('/settings#translation', 303)
 })
 
 settingsRoutes.post('/settings/profile', csrf(), async (c) => {
