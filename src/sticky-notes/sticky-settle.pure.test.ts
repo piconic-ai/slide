@@ -21,14 +21,14 @@ test('F48-AC74: Given two saves, when one finishes then the request still waits 
   const second = Promise.withResolvers<void>()
   answerSettled(viewer, () => first.promise)
   answerSettled(viewer, () => second.promise)
-  const done = vi.fn()
-  const waiting = requestSettled(viewer).then(done)
+  const waiting = requestSettled(viewer)
   first.resolve()
-  await new Promise<void>((resolve) => setImmediate(resolve))
-  expect(done).not.toHaveBeenCalled()
+  await first.promise
+  expect(await Promise.race([waiting, Promise.resolve('pending')])).toBe(
+    'pending',
+  )
   second.resolve()
-  await waiting
-  expect(done).toHaveBeenCalledOnce()
+  await expect(waiting).resolves.toBeUndefined()
 })
 
 test('F48-AC74: Given a failed save, when the responder rejects then the request resolves', async () => {

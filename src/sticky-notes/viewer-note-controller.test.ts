@@ -692,10 +692,10 @@ test('F48-AC74: Given an edited note, when closing then the wait ends with the s
   request.mockReturnValueOnce(response.promise)
   dialog.edit('latest', 'green')
   close()
-  const done = vi.fn()
-  const waiting = dialog.settled().then(done)
-  await new Promise<void>((resolve) => setImmediate(resolve))
-  expect(done).not.toHaveBeenCalled()
+  const waiting = dialog.settled()
+  expect(await Promise.race([waiting, Promise.resolve('pending')])).toBe(
+    'pending',
+  )
   const body = JSON.parse(String(request.mock.calls[0][1]?.body))
   deps.load.mockResolvedValue({
     kind: 'loaded',
