@@ -2396,14 +2396,10 @@ export const pageStyle = html`<style>
   .note-status {
     display: block;
   }
-  @media (max-width: 600px) {
-    .notes-list {
-      margin-block: 20px;
-    }
-    .note-entry {
-      flex-direction: column;
-      align-items: stretch;
-    }
+  /* Allow 208px for the image, 20px for the gap, 32px for page gutters,
+     38px for frame padding and borders, 44px for actions, up to 128px
+     for the date, and at least 300px for the memo (770px total). */
+  @media (max-width: 800px) {
     .note-entry:has(time) {
       margin-inline-end: 0;
       margin-block-start: 1.75em;
@@ -2414,6 +2410,15 @@ export const pageStyle = html`<style>
       top: auto;
       bottom: calc(100% + 4px);
       transform: none;
+    }
+  }
+  @media (max-width: 600px) {
+    .notes-list {
+      margin-block: 20px;
+    }
+    .note-entry {
+      flex-direction: column;
+      align-items: stretch;
     }
     .note-entry:has(.list-note) {
       padding-top: 52px;
