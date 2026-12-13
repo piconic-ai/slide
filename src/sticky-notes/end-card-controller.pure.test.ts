@@ -22,6 +22,8 @@ function fixture(
         callback()
       }
     }
+    // Let showUncovered resume after an already-settled save.
+    await Promise.resolve()
   }
   let open = false
   const disconnect = vi.fn()
