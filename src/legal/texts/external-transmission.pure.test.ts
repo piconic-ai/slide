@@ -13,7 +13,7 @@ it('F50-AC25: Given the page of external transmission, When the row of Cloudflar
 
 it('Given the revision history, When read, Then its last line is the one about translation', () => {
   expect(externalTransmission.history.at(-1)).toEqual({
-    date: '2026年12月12日',
+    date: '2026年12月13日',
     summary: '自動翻訳のための送信について追記',
   })
 })
