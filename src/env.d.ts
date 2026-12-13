@@ -20,6 +20,10 @@ interface Env {
   NEW_AUTHOR_LIMITS?: unknown
   // Budget, author window, and request caps for translation. Without this setting, translation is off.
   TRANSLATION_LIMITS?: unknown
+  // Name of the AI Gateway that translation calls go through, so that the
+  // gateway's spend limit applies. Unset: a direct call. Set but not a gateway
+  // name: no call. See docs/dev/f50-auto-translation.md.
+  TRANSLATION_AI_GATEWAY?: unknown
   // "on" answers every management request with 503. Toggle it with
   // `wrangler secret put MAINTENANCE` and `wrangler secret delete MAINTENANCE`.
   MAINTENANCE?: string
