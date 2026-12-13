@@ -134,7 +134,23 @@ export function insertStatement(table, columns, row) {
   return `INSERT INTO ${quoteIdentifier(table)} (${columns.map(quoteIdentifier).join(',')}) VALUES (${row.map(sqlLiteral).join(',')});`
 }
 
-const schemaTypes = ['table', 'index', 'trigger', 'view']
+const schemaTypes = ['table', 'index', 'trigger']
+
+/**
+ * The names of schema objects a copy has no way to write: views, whose
+ * `tbl_name` is their own name so they could not be matched to a table, and
+ * virtual tables, whose shadow tables would come out as plain ones. Refused
+ * by name, so that one added later is not left out in silence.
+ */
+export const unsupportedObjects = (objects) =>
+  objects
+    .filter(
+      ({ type, sql }) =>
+        type === 'view' ||
+        (typeof sql === 'string' &&
+          /^\s*CREATE\s+VIRTUAL\s+TABLE\b/i.test(sql)),
+    )
+    .map(({ name }) => name)
 
 export function schemaObjectsToTake(objects, takenTables) {
   const taken = new Set(takenTables)
@@ -157,7 +173,10 @@ function definitions(objects, type) {
 
 export function dumpSql({ objects, tables }) {
   return [
-    'PRAGMA defer_foreign_keys=TRUE;',
+    // Rows that refer to a left-out table (a session of a user, say) stay in
+    // the copy, and a pair of tables refer to each other, so the references
+    // are not checked while the copy is read in.
+    'PRAGMA foreign_keys=OFF;',
     ...definitions(objects, 'table'),
     ...tables.flatMap(({ name, columns, rows }) =>
       rows.map((row) => insertStatement(name, columns, row)),

@@ -26,6 +26,7 @@ import {
   schemaObjectsToTake,
   tablesToLeave,
   tablesToTake,
+  unsupportedObjects,
 } from './db-export-plan.mjs'
 import {
   databaseIdOf,
@@ -91,7 +92,8 @@ const readTables = (target, names) =>
 
 /** Writes the copy, then looks at it once more; a copy that holds a table to leave is deleted. */
 function writeCopy(output, sql) {
-  writeFileSync(output, sql)
+  // Owner only: the folder the copy goes to is not always one the owner made.
+  writeFileSync(output, sql, { mode: 0o600 })
   // A table to leave out that is in the copy is a copy not to keep.
   const found = leftOver(
     readFileSync(output, 'utf8'),
@@ -119,12 +121,26 @@ async function main(argv) {
   }
   const target = await targetOf(parsed.persistTo)
   const objects = await schemaObjects(target)
+  const unsupported = unsupportedObjects(objects)
+  if (unsupported.length > 0) {
+    console.error(
+      `The schema holds ${unsupported.join(', ')}, which a copy has no way to write yet; extend scripts/db-export-plan.mjs first.`,
+    )
+    return 1
+  }
   const tables = tablesToTake(
     objects
       .filter((o) => o.type === 'table' && !/^(sqlite_|_cf_)/.test(o.name))
       .map((o) => o.name),
     ADDRESS_COLUMNS,
   )
+  if (tables.length === 0) {
+    // An empty database is what a state directory with no migrations gives.
+    console.error(
+      `No tables in ${target.persistTo}: apply the migrations there first (node scripts/local-migrate.mjs ${target.persistTo}).`,
+    )
+    return 1
+  }
   if (parsed.kind === 'list') {
     console.log(tables.join('\n'))
     return 0
@@ -141,4 +157,8 @@ async function main(argv) {
   return existsSync(parsed.output) ? 0 : 1
 }
 
-process.exitCode = await main(process.argv.slice(2))
+process.exitCode = await main(process.argv.slice(2)).catch((error) => {
+  // A state directory that is not given is a mistake in the call; the rest is a failure.
+  console.error(error instanceof Error ? error.message : String(error))
+  return /SLIDE_PERSIST_TO is not set/.test(String(error?.message)) ? 2 : 1
+})

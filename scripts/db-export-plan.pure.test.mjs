@@ -11,6 +11,7 @@ import {
   parseArgs,
   tablesToLeave,
   tablesToTake,
+  unsupportedObjects,
 } from './db-export-plan.mjs'
 
 const columns = [
@@ -245,7 +246,6 @@ it('F43-AC14: Given mixed schema objects, When selected, Then eligible objects r
     object('table', 't'),
     object('index', 'a'),
     object('trigger', 'tr'),
-    object('view', 'v', 'v'),
   ]
   const omitted = ['index', 'table', 'trigger'].map((type) =>
     object(type, type, 'left_out'),
@@ -259,6 +259,7 @@ it('F43-AC14: Given mixed schema objects, When selected, Then eligible objects r
         object('index', 'empty', 't', ''),
         object('table', 'sqlite_internal'),
         object('trigger', '_cf_internal'),
+        object('view', 'v', 'v'),
         object('other', 'unknown'),
       ],
       ['t', 'v'],
@@ -268,7 +269,6 @@ it('F43-AC14: Given mixed schema objects, When selected, Then eligible objects r
 
 it('F43-AC14: Given schema and ordered rows, When dumped, Then definitions surround the inserts in restore order', () => {
   const objects = [
-    { type: 'view', sql: 'CREATE VIEW v AS SELECT x FROM a' },
     {
       type: 'trigger',
       sql: 'CREATE TRIGGER tr AFTER INSERT ON a BEGIN SELECT 1; END;',
@@ -283,7 +283,7 @@ it('F43-AC14: Given schema and ordered rows, When dumped, Then definitions surro
   ]
   expect(dumpSql({ objects, tables })).toBe(
     [
-      'PRAGMA defer_foreign_keys=TRUE;',
+      'PRAGMA foreign_keys=OFF;',
       'CREATE TABLE b (x);',
       'CREATE TABLE a (x);',
       'INSERT INTO "a" ("x") VALUES (2);',
@@ -291,7 +291,6 @@ it('F43-AC14: Given schema and ordered rows, When dumped, Then definitions surro
       'INSERT INTO "b" ("x") VALUES (3);',
       'CREATE INDEX i ON a(x);',
       'CREATE TRIGGER tr AFTER INSERT ON a BEGIN SELECT 1; END;',
-      'CREATE VIEW v AS SELECT x FROM a;',
       '',
     ].join('\n'),
   )
@@ -299,6 +298,63 @@ it('F43-AC14: Given schema and ordered rows, When dumped, Then definitions surro
 
 it('F43-AC14: Given an empty database, When dumped, Then only the pragma is written', () => {
   expect(dumpSql({ objects: [], tables: [] })).toBe(
-    'PRAGMA defer_foreign_keys=TRUE;\n',
+    'PRAGMA foreign_keys=OFF;\n',
   )
 })
+
+it.each([
+  [
+    'a view',
+    [
+      {
+        type: 'view',
+        name: 'v',
+        tbl_name: 'v',
+        sql: 'CREATE VIEW v AS SELECT 1',
+      },
+    ],
+    ['v'],
+  ],
+  [
+    'a virtual table',
+    [
+      {
+        type: 'table',
+        name: 'f',
+        tbl_name: 'f',
+        sql: 'create virtual table f using fts5(x)',
+      },
+    ],
+    ['f'],
+  ],
+  [
+    'a plain table that mentions the words',
+    [
+      {
+        type: 'table',
+        name: 't',
+        tbl_name: 't',
+        sql: 'CREATE TABLE t (view_count, virtual_x)',
+      },
+    ],
+    [],
+  ],
+  ['no sql', [{ type: 'table', name: 'auto', tbl_name: 't', sql: null }], []],
+  ['nothing', [], []],
+])(
+  'F43-AC14: Given %s, When checked for what a copy cannot write, Then %j is named',
+  (_label, objects, expected) => {
+    expect(unsupportedObjects(objects)).toEqual(expected)
+  },
+)
+
+it.each([
+  [0.1, '0.1'],
+  [-3, '-3'],
+  [2 ** 53 - 1, '9007199254740991'],
+])(
+  'F43-AC14: Given the number %s, When written, Then it is %s',
+  (value, literal) => {
+    expect(sqlLiteral(value)).toBe(literal)
+  },
+)

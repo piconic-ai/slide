@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,25 +22,38 @@ const DATABASE_ID = '8461532c-0fca-4eea-9513-d0ff800c0385'
 let dir
 let state
 
-const run = (file, args, cwd = dir) =>
+const run = (file, args, cwd = dir, env = process.env) =>
   new Promise((resolve) => {
     execFile(
       file,
       args,
-      { cwd, env: process.env, maxBuffer: 64 * 1024 * 1024 },
+      { cwd, env, maxBuffer: 64 * 1024 * 1024 },
       (error, stdout, stderr) =>
         resolve({ code: error ? (error.code ?? 1) : 0, stdout, stderr }),
     )
   })
+const withoutStateEnv = () => {
+  const { SLIDE_PERSIST_TO: _unset, ...env } = process.env
+  return env
+}
 const cf = (...args) => run(CF, args, ROOT)
 const script = (...args) =>
   run(process.execPath, [SCRIPT, '--persist-to', state, ...args])
 // Arguments that must be refused are given as they are, with no state directory.
-const bare = (...args) => run(process.execPath, [SCRIPT, ...args])
+const bare = (...args) =>
+  run(process.execPath, [SCRIPT, ...args], dir, withoutStateEnv())
 
 // Text that breaks a careless writer: a quote, a semicolon, a comment, a
 // double quote, a line break, a backslash, and a non-ASCII character.
 const AWKWARD = 'it\'s; -- /* "x" */\r\nline two \\ ありがとう 🙂'
+// The tables the seed fills, whose rows are compared one by one.
+const FILLED = [
+  'accounts',
+  'auth_session',
+  'decks',
+  'deployments',
+  'login_code_requests',
+]
 const literal = (text) => `'${text.replaceAll("'", "''")}'`
 
 const ADDRESSES = [
@@ -76,6 +89,12 @@ beforeAll(async () => {
       `INSERT INTO mail_outbox (id, to_address, subject, body, created_at) VALUES ('m1', '${ADDRESSES[3]}', 'code', '123456', 1)`,
       `INSERT INTO auth_verification (id, identifier, value, expires_at, created_at, updated_at) VALUES ('v1', 'sign-in-otp-${ADDRESSES[0]}', 'x', 1, 1, 1)`,
       `INSERT INTO accounts (user_id, handle, created_at) VALUES ('u1', 'one', 1), ('u2', 'two', 1)`,
+      // auth_session refers to auth_user, which a copy leaves out.
+      `INSERT INTO auth_session (id, token, user_id, expires_at, created_at, updated_at) VALUES ('s1', 'token-one', 'u1', 2, 1, 1)`,
+      // decks and deployments refer to each other: no order of inserts satisfies both.
+      `INSERT INTO decks (id, owner_user_id, created_at) VALUES ('d1', 'u1', 1)`,
+      `INSERT INTO deployments (id, deck_id, idempotency_key, inventory_digest, state, total_bytes, token_hash, created_at, expires_at, credential_expires_at, ready_at) VALUES ('p1', 'd1', 'k', 'g', 'ready', 1, 'h', 1, 2, 3, 1)`,
+      `UPDATE decks SET public_deployment_id = 'p1' WHERE id = 'd1'`,
       `INSERT INTO login_code_requests (id, kind, address_hash, source_hash, requested_at) VALUES ('r1', 'send', ${literal(AWKWARD)}, 'source', 1)`,
     ].join('; ')}`,
   )
@@ -130,13 +149,15 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
     for (const address of ADDRESSES) expect(sql).not.toContain(address)
   }, 120_000)
 
-  it('F43-AC14: Given a copy, When it is loaded into an empty database, Then every table holds as many rows as the source, and awkward text comes back as it was', async () => {
+  it('F43-AC14: Given a copy, When it is loaded into an empty database, Then every table holds the rows the source holds, and awkward text comes back as it was', async () => {
     const output = join(dir, 'loaded.sql')
     const result = await script('--output', output)
     expect(result.code, result.stderr).toBe(0)
+    const sql = await readFile(output, 'utf8')
+    // Loaded with the database's own default: references are checked unless the copy says not to.
     const database = new DatabaseSync(':memory:')
-    database.exec(await readFile(output, 'utf8'))
-    const names = Object.keys(rowsOf(await readFile(output, 'utf8')))
+    database.exec(sql)
+    const names = Object.keys(rowsOf(sql))
     // One question to the source for every count, so the two are read alike.
     const asked = await cf(
       'd1',
@@ -151,7 +172,26 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
     expect(asked.code, asked.stderr).toBe(0)
     const { columns, rows: counted } = JSON.parse(asked.stdout)[0].results
     const source = Object.fromEntries(columns.map((n, i) => [n, counted[0][i]]))
-    expect(rowsOf(await readFile(output, 'utf8'))).toEqual(source)
+    expect(rowsOf(sql)).toEqual(source)
+    // The rows themselves, for the tables the seed fills: a changed value, or a
+    // row a trigger wrote while the copy was read in, shows here and not in a count.
+    for (const table of FILLED) {
+      const read = await cf(
+        'd1',
+        'raw',
+        DATABASE_ID,
+        '--local',
+        '--persist-to',
+        state,
+        `--sql=SELECT * FROM "${table}" ORDER BY rowid`,
+      )
+      expect(read.code, read.stderr).toBe(0)
+      const here = database
+        .prepare(`SELECT * FROM "${table}" ORDER BY rowid`)
+        .all()
+        .map((row) => Object.values(row))
+      expect(here, table).toEqual(JSON.parse(read.stdout)[0].results.rows)
+    }
     expect(
       database
         .prepare(
@@ -159,12 +199,34 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
         )
         .get().text,
     ).toBe(AWKWARD)
-    // The triggers were made after the rows went in, so loading fired none.
-    expect(
-      database.prepare('PRAGMA integrity_check').get().integrity_check,
-    ).toBe('ok')
-    expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   }, 180_000)
+
+  it('F43-AC14: Given a state directory with no migrations, When it is run, Then it says so, exits with an error, and writes nothing', async () => {
+    const empty = join(dir, 'empty-state')
+    const output = join(dir, 'never.sql')
+    const result = await run(
+      process.execPath,
+      [SCRIPT, '--output', output, '--persist-to', empty],
+      dir,
+      withoutStateEnv(),
+    )
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('No tables in')
+    expect(existsSync(output)).toBe(false)
+  })
+
+  it('F43-AC14: Given no state directory, When it is run, Then it says which one is needed and exits as a mistake in the call', async () => {
+    const result = await bare('--list')
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain('SLIDE_PERSIST_TO is not set')
+  })
+
+  it('F43-AC14: Given a copy, When it is written, Then only its owner can read it', async () => {
+    const output = join(dir, 'private.sql')
+    const result = await script('--output', output)
+    expect(result.code, result.stderr).toBe(0)
+    expect((await stat(output)).mode & 0o077).toBe(0)
+  }, 120_000)
 
   it('F43-AC14: Given --list, When it is run, Then it prints the tables a copy takes, none of them one that holds an address', async () => {
     const result = await script('--list')
