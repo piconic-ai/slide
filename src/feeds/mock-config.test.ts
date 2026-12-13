@@ -1,6 +1,7 @@
-import { readFile } from 'node:fs/promises'
 import { afterAll, afterEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
+import { variablesOf } from '../worker-config'
 import server from '../app/routes'
 import { lumaTransport } from './luma-client'
 import { mockTransport } from './mock-routes'
@@ -12,11 +13,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The checked-in Worker configuration's values, comments removed. */
+/** The variables of the production Worker in the checked-in configuration. */
 async function productionVars() {
-  const text = await readFile('wrangler.jsonc', 'utf8')
-  const json = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  return (JSON.parse(json) as { vars: Record<string, unknown> }).vars
+  return variablesOf(await resolvedWorker('production'))
 }
 
 const FEED_PATH = '/__mock/luma/ics/get?entity=calendar&id=cal-kpm'

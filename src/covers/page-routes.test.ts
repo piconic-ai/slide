@@ -1,7 +1,9 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy, readWorkerConfig } from '../test-platform'
+import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
+import { rateLimitOf } from '../worker-config'
 import server from '../app/routes'
 import { decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -465,11 +467,11 @@ test('F05-AC19, F05-AC20: Given the internal cache and a deck whose pages used u
   expect(stored()).not.toContain(`/p2/${id}/${PAGE_SHOTS_PER_MINUTE + 1}`)
 })
 
-test('Given the Worker configuration, When the budget of new page images is read, Then it is the small per-deployment budget the tests count on', () => {
-  const { ratelimits } = readWorkerConfig('wrangler.jsonc')
-  const budget = ratelimits?.find(
-    (binding: { name: string }) => binding.name === 'PAGE_SHOT_RATE_LIMITER',
-  )?.simple
+test('Given the Worker configuration, When the budget of new page images is read, Then it is the small per-deployment budget the tests count on', async () => {
+  const budget = rateLimitOf(
+    await resolvedWorker('production'),
+    'PAGE_SHOT_RATE_LIMITER',
+  )
 
   expect(budget).toEqual({ limit: PAGE_SHOTS_PER_MINUTE, period: 60 })
 })
