@@ -14,6 +14,7 @@ import {
   observeReadingFullscreen,
   turnReadingDeck,
 } from '../src/share/reading-fullscreen-client'
+import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import {
   TRANSLATION_ORIGINAL_EVENT,
@@ -206,7 +207,6 @@ export function ViewerReading(props: {
                 index + 1 <= READING_WINDOW_AFTER + 1) && (
                 <iframe
                   className="reading-frame"
-                  src={props.previewLaunch ? undefined : src}
                   name={
                     props.previewLaunch
                       ? `reading-frame-${index + 1}`
@@ -220,6 +220,11 @@ export function ViewerReading(props: {
                   allow="fullscreen"
                   referrerpolicy="no-referrer"
                   loading="lazy"
+                  ref={(frame: HTMLElement) => {
+                    // Set once here: a bound src attribute is set again after
+                    // the frame is inserted, which is a second navigation.
+                    if (!props.previewLaunch) loadReadingFrame(frame, src)
+                  }}
                 ></iframe>
               )}
             </div>
