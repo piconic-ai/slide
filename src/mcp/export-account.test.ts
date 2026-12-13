@@ -506,7 +506,7 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
     expect(await read({ cursor: otherCursor })).toMatchObject({
       stickyNotes: [{ note: 'My memo' }],
     })
-    expect(await read({ color: 'blue', words: 'memo' })).toMatchObject({
+    expect(await read({ color: 'green', words: 'memo' })).toMatchObject({
       stickyNotes: [],
     })
     expect(await read({ color: 'red', words: 'absent' })).toMatchObject({
