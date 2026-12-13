@@ -5,6 +5,7 @@ import { externalDocumentPage } from '../external-slides/viewer-routes'
 import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
+import { resolveDeck } from '../decks/store'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { readNewestVersion, resolveEmbeds } from './embed-store'
 import { viewerArticleSection } from './viewer-article'
@@ -13,7 +14,7 @@ import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
 import { readVersionCard } from '../preview/owner-view-store'
 import { handleSchema, type Handle } from '../share/handle'
-import { previewImageUrl } from '../share/cover'
+import { coverUrl, previewImageUrl } from '../share/cover'
 import {
   articlePreviewBand,
   UNAVAILABLE_POLICY,
@@ -72,7 +73,17 @@ async function previewStage(
     ownerUserId: owner.userId,
     now: Math.floor(Date.now() / 1000),
   })
-  if (!token) return null
+  if (!token) {
+    const current = await resolveDeck(c.env.DB, owner.userId, deck.slug)
+    if (!current || current.deleted || current.id !== deck.id) return null
+    return {
+      contentOrigin,
+      launch: null,
+      coverFace: {
+        imageUrl: coverUrl(base, version.id, version.coverPath ?? null),
+      },
+    }
+  }
   return {
     contentOrigin,
     launch: { action: launchAddress(contentOrigin, langOf(c)), token },

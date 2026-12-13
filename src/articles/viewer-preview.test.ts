@@ -357,6 +357,23 @@ test('F26-AC111: Given a deck without a version, preview shows its name without 
   expect(await orm.select().from(previewLaunches)).toEqual([])
 })
 
+test('Given a hidden deck with a ready version, the owner can preview the article with a cover and no ticket', async () => {
+  await orm
+    .update(decks)
+    .set({ hidden_at: 2, hidden_reason: 'hidden', hidden_by: 'operator' })
+    .where(eq(decks.id, 'talk'))
+  const response = await post({
+    action: 'preview',
+    body: 'Draft for hidden slides',
+  })
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  expect(articleOf(html)).toContain('Draft for hidden slides')
+  expect(html).toContain('class="deck-cover"')
+  expect(html).not.toContain('data-owner-launch')
+  expect(await orm.select().from(previewLaunches)).toEqual([])
+})
+
 test('F26-AC112: Opening a paused deck 25 times leaves 20 unused tickets', async () => {
   await orm
     .update(decks)
