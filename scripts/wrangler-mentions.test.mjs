@@ -84,7 +84,6 @@ const KNOWN = [
   'src/cloudflare-config.test.ts',
   'src/covers/shot.ts',
   'src/env-optional.pure.test.ts',
-  'src/env.d.ts',
   'src/metrics/day-query.ts',
   'src/test-worker-config.ts',
   'src/worker-config-compare.pure.test.ts',

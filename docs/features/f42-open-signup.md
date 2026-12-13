@@ -38,7 +38,7 @@
 - 登録のときの追加の確認(電話番号、SMS、外部のアカウント)。
 - 内容を機械で判定して止める仕組み。
 - 上限の数を、実測なしに決め直すこと。仮の値を、設定で変えられるようにしておく。
-- 運営の画面から、設定の値(`OPEN_SIGNUP`)を変えること。値は、本番の secret として、`wrangler secret put` と `wrangler secret delete` で変える(2026-11-27)。
+- 運営の画面から、設定の値(`OPEN_SIGNUP`)を変えること。値は、本番の secret として、`cf workers secrets update` と `cf workers secrets delete` で変える(2026-11-27)。
 - 開いているあいだ、運営の画面の「招待するメールアドレス」の枠に、注意書きを出すこと。運営の画面を見るのは依頼者だけである(2026-11-27)。
 - 通報、非表示、利用の停止の画面を足すこと。足りない操作があれば、足さずに報告する。
 
@@ -103,7 +103,7 @@
 本番で招待制を外すにあたり、次のように決めた(2026-11-27、依頼者。issue #466)。
 
 - 2026-11-27 に、本番で招待制を外した。規約とプライバシーポリシーの初版(v0.4.3)を本番に出したあとである。
-- `OPEN_SIGNUP` は、本番の secret として入れる(`wrangler secret put OPEN_SIGNUP`、値は `on`)。戻すときは `wrangler secret delete OPEN_SIGNUP`。理由: build なしですぐ切り替わり、リリースをまたいで残る。Cloudflare の画面から平文で入れた値は、リリースのたびの `wrangler deploy` で消える(`keep_vars` を使っていない)。`wrangler.jsonc` の `vars` に書く案は、開くにも戻すにも PR とリリースが要るので、採らなかった。
+- `OPEN_SIGNUP` は、本番の secret として入れる(`cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`、値は `on`)。戻すときは `cf workers secrets delete OPEN_SIGNUP --worker slide`。理由: build なしですぐ切り替わり、リリースをまたいで残る。Cloudflare の画面から平文で入れた値は、リリースのたびの `wrangler deploy` で消える(`keep_vars` を使っていない)。`wrangler.jsonc` の `vars` に書く案は、開くにも戻すにも PR とリリースが要るので、採らなかった。
 - 停止リスト([知らない人のスライドも、安心して開ける](f17-safe-viewing.md) の F17-AC37〜F17-AC43)は、開いたあとに作る。開いた日に、停止している人がいなかったためである。
 - 届かないアドレスへの送信を減らす作業(#616、#615)は、開いたあとに、この順で入れる。開く前に、メールのバウンス率が 0% であることを確かめた。
 - 規約とプライバシーポリシーの専門家への確認は、待たずに開いた。初版を出す判断と同じ扱いである([利用規約とプライバシーポリシーを読む](f34-legal-pages.md))。

@@ -26,7 +26,7 @@
 
    ```sh
    pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide --type secret_text
-   pnpm exec wrangler secret put DISCORD_WEBHOOK_URL -c watcher/wrangler.jsonc
+   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher --type secret_text
    ```
 
    1 行目はサービスの Worker に、2 行目は見張りの Worker([次の節](#見張りの-worker-の-deploy))に入れる。

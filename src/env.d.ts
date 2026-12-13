@@ -25,7 +25,8 @@ interface Env {
   // name: no call. See docs/dev/f50-auto-translation.md.
   TRANSLATION_AI_GATEWAY?: unknown
   // "on" answers every management request with 503. Toggle it with
-  // `wrangler secret put MAINTENANCE` and `wrangler secret delete MAINTENANCE`.
+  // `cf workers secrets update MAINTENANCE --worker slide --type secret_text`
+  // and `cf workers secrets delete MAINTENANCE --worker slide`.
   MAINTENANCE?: string
   // "on" on a local start (PUBLIC_ORIGIN on localhost) reads Luma's feeds
   // from the local stand-in instead; see docs/dev/f33-luma-feeds.md. Never

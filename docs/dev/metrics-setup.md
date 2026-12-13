@@ -38,8 +38,8 @@ dataset の名前を変えるときは、`wrangler.jsonc` と、読む問い合�
 どちらも secret として登録します(`wrangler.jsonc` に書かない。アカウントの番号は秘密ではないが、設定を 1 か所にそろえるため)。
 
 ```sh
-wrangler secret put ANALYTICS_READ_TOKEN
-wrangler secret put ANALYTICS_ACCOUNT_ID
+pnpm exec cf workers secrets update ANALYTICS_READ_TOKEN --worker slide --type secret_text
+pnpm exec cf workers secrets update ANALYTICS_ACCOUNT_ID --worker slide --type secret_text
 ```
 
 - `ANALYTICS_ACCOUNT_ID`: 32 文字のアカウントの番号。
@@ -131,4 +131,4 @@ curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_en
 ## 7. 止めたいとき
 
 - 記録だけ止める: `wrangler.jsonc` から binding を消して deploy する。サービスは今までどおり動く。写した集計は残る。
-- 集計だけ止める: `ANALYTICS_READ_TOKEN` を消す(`wrangler secret delete ANALYTICS_READ_TOKEN`)。
+- 集計だけ止める: `ANALYTICS_READ_TOKEN` を消す(`pnpm exec cf workers secrets delete ANALYTICS_READ_TOKEN --worker slide`)。

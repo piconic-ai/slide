@@ -115,8 +115,8 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 メンテナンス中は、`/robots.txt`・`/terms`・`/privacy`・`/privacy/external`・`/contact`・ヘルプのすべてのページ以外の管理画面・API・アップロードと、content domain での配信がすべて `503` を返す。cron の掃除も止まる。D1 を復元するときのように、データに触れさせたくない作業の間に使う。robots.txt を残すのは、5xx を返すと crawler が全体を disallow とみなすため。アップロードの CLI は `Retry-After` を 120 秒までに切り詰めて 5 回まで再送するので、約 8 分待ってから失敗する。確認用 workflow は 10 分で timeout するため、その前に失敗として終わらないことがある。メンテナンスを終えると、アップロードの期限を過ぎた deployment は次の cron で期限切れになる。
 
 ```sh
-pnpm exec wrangler secret put MAINTENANCE   # 値に on を入力する
-pnpm exec wrangler secret delete MAINTENANCE
+pnpm exec cf workers secrets update MAINTENANCE --worker slide --type secret_text   # 値に on を入力する
+pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 ```
 
 第四スコープで、終わる見込みと理由の表示、メンテナンス中も読めるページの追加(「外部への送信」、ヘルプのすべてのページ)、予告の帯、運営がメンテナンス中も管理 origin の画面を開ける入口を足した([メンテナンスの実装設計](maintenance.md)、[メンテナンスを知らせる](../features/f38-maintenance-notice.md))。
