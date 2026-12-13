@@ -102,6 +102,8 @@ jobs:
         run: pnpm build
       - if: env.CODE == 'true' && matrix.shard == 1
         run: pnpm exec tsc --noEmit
+      - if: env.CODE == 'true' && matrix.shard == 1
+        run: pnpm check:worker-build
       - if: env.CODE == 'true' && matrix.shard != 'pure'
         run: pnpm exec playwright install --with-deps chromium
       - if: env.CODE == 'true' && matrix.shard == 'pure'
