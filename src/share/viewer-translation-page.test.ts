@@ -21,9 +21,9 @@ const env = {
   CONTENT_ORIGIN: 'https://content.example',
   TRANSLATION_LIMITS: {
     uncheckedSentencesAccepted: true,
-    monthlyBudgetYen: 100,
-    authorMonthlyBudgetYen: 100,
-    yenPerMillionChars: 1,
+    monthlyBudgetUnits: 100,
+    authorMonthlyBudgetUnits: 100,
+    unitsPerMillionChars: 1,
     authorWindowSeconds: 60,
     authorPagesPerWindow: 10,
     ...caps,

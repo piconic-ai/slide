@@ -2439,9 +2439,9 @@ test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an Eng
     ...env,
     TRANSLATION_LIMITS: {
       uncheckedSentencesAccepted: true,
-      monthlyBudgetYen: 1000,
-      authorMonthlyBudgetYen: 1000,
-      yenPerMillionChars: 100,
+      monthlyBudgetUnits: 1000,
+      authorMonthlyBudgetUnits: 1000,
+      unitsPerMillionChars: 100,
       authorWindowSeconds: 3600,
       authorPagesPerWindow: 100,
       maxSentences: 50,

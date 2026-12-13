@@ -153,9 +153,9 @@ test('F50-AC3 F50-AC4: Given an external talk and translation switched on, When 
     ...env,
     TRANSLATION_LIMITS: {
       uncheckedSentencesAccepted: true,
-      monthlyBudgetYen: 1000,
-      authorMonthlyBudgetYen: 1000,
-      yenPerMillionChars: 100,
+      monthlyBudgetUnits: 1000,
+      authorMonthlyBudgetUnits: 1000,
+      unitsPerMillionChars: 100,
       authorWindowSeconds: 3600,
       authorPagesPerWindow: 100,
       maxSentences: 50,

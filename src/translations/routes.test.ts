@@ -43,9 +43,9 @@ const env = {
   AI: { run } as unknown as Env['AI'],
   TRANSLATION_LIMITS: {
     uncheckedSentencesAccepted: true,
-    monthlyBudgetYen: 1000,
-    authorMonthlyBudgetYen: 1000,
-    yenPerMillionChars: 100,
+    monthlyBudgetUnits: 1000,
+    authorMonthlyBudgetUnits: 1000,
+    unitsPerMillionChars: 100,
     authorWindowSeconds: 3600,
     authorPagesPerWindow: 100,
     maxSentences: 3,
@@ -203,7 +203,7 @@ describe('stored translations and usage', () => {
   })
 
   test('F50-AC14: Given a month whose budget is used up, When a new page is posted, Then nothing is translated and the model is not asked', async () => {
-    const bindings = withLimits({ monthlyBudgetYen: 0 })
+    const bindings = withLimits({ monthlyBudgetUnits: 0 })
     await untranslated(await post({ body: page(['月の新規']), bindings }))
     expect(run).not.toHaveBeenCalled()
   })
@@ -211,7 +211,7 @@ describe('stored translations and usage', () => {
   test('F50-AC15: Given a month whose budget is used up, When a page translated before is posted, Then its translation comes back', async () => {
     const body = page(['月の保存分'])
     await translated(await post({ body }), ['EN: 月の保存分'])
-    const bindings = withLimits({ monthlyBudgetYen: 0 })
+    const bindings = withLimits({ monthlyBudgetUnits: 0 })
     await translated(await post({ body, bindings }), ['EN: 月の保存分'])
     expect(run).toHaveBeenCalledTimes(1)
   })
@@ -240,8 +240,8 @@ describe('stored translations and usage', () => {
 
   test("F50-AC26: Given an author at the monthly cap, When a new page of a slide of theirs is posted, Then nothing is translated, and a new page of another author's slide is translated", async () => {
     const bindings = withLimits({
-      authorMonthlyBudgetYen: 1,
-      yenPerMillionChars: 10_000,
+      authorMonthlyBudgetUnits: 1,
+      unitsPerMillionChars: 10_000,
     })
     await translated(await post({ body: page(['一枚目']), bindings }), [
       'EN: 一枚目',
@@ -257,8 +257,8 @@ describe('stored translations and usage', () => {
 
   test('F50-AC26: Given an author at the monthly cap, When a page of theirs translated before is posted, Then its translation comes back and the model is not asked again', async () => {
     const bindings = withLimits({
-      authorMonthlyBudgetYen: 1,
-      yenPerMillionChars: 10_000,
+      authorMonthlyBudgetUnits: 1,
+      unitsPerMillionChars: 10_000,
     })
     const body = page(['作者の保存分'])
     await translated(await post({ body, bindings }), ['EN: 作者の保存分'])
