@@ -31,7 +31,7 @@ Worker `slide`、domain `slide.community`、D1 `slide`、非公開 R2 `slide-upl
 | Cloudflare と GitHub の設定、secret の登録、送信サービスの登録、SPF・DKIM・DMARC、Turnstile の widget の作成 | 依頼者 |
 | Issue のクローズ | 依頼者、または依頼者が許可したエージェント |
 
-secret は、エージェントに渡さず、依頼者が `wrangler secret put` で直接入力する。本番の D1・R2・Worker・secret・DNS には、エージェントは触れない。
+secret は、エージェントに渡さず、依頼者が 端末で表示される入力欄に直接入力する(値は画面に出ない)。本番の D1・R2・Worker・secret・DNS には、エージェントは触れない。 スクリプトで secret を登録するときは、`--type secret_text` を付けて値を標準入力から渡す。値がプロセス一覧に出るので、`--text` は使わない。
 
 ## 依頼者が最初に行う設定
 
@@ -267,7 +267,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
    prev=$(git describe --tags --abbrev=0 origin/main)
    git diff --stat "$prev"..origin/main -- migrations/
    git diff "$prev"..origin/main -- migrations/ | grep -inE '^\+.*(DROP|DELETE FROM|TRUNCATE|RENAME|ALTER TABLE .* DROP)'
-   pnpm exec wrangler d1 migrations list slide --remote
+   pnpm exec cf d1 migrations list 8461532c-0fca-4eea-9513-d0ff800c0385
    ```
 
    データが消える migration を含むときは、バックアップ(Time Travel の位置は、反映のスクリプトが記録する)で足りるか、消える前に取り出すものがあるかを決めてから merge する。リリースを 2 つに分けたいときは、リリース PR を merge せずに、`main` の側で直す。
@@ -310,14 +310,14 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 
 ## secret と初回の設定
 
-1. `BETTER_AUTH_SECRET` を `openssl rand -base64 32` で生成する。署名と、ログインのコードの保存に使う 32 文字以上のランダムな秘密値。値を Git やチャットへ貼らず、次の `wrangler secret put` の入力欄へ登録する。ローカルと本番では別の値を使い、通常の deploy では変更しない(変えると、すべての session が切れる)。
+1. `BETTER_AUTH_SECRET` を `openssl rand -base64 32` で生成する。署名と、ログインのコードの保存に使う 32 文字以上のランダムな秘密値。値を Git やチャットへ貼らず、手順 3 の入力欄へ登録する。ローカルと本番では別の値を使い、通常の deploy では変更しない(変えると、すべての session が切れる)。
 2. 送信サービスと Turnstile を設定する([メールのコードでログインする実装設計](f28-email-login.md#本番に反映する前に依頼者が行うこと))。実際のメール送信(`MAIL_API_TOKEN` など)を使うときは、Turnstile の `TURNSTILE_SITE_KEY` と `TURNSTILE_SECRET` も両方要る。そろっていないと、コードを求める要求は 503 になる。
 3. secret を登録する。
 
    ```sh
-   pnpm exec wrangler secret put BETTER_AUTH_SECRET
-   pnpm exec wrangler secret put MAIL_API_TOKEN
-   pnpm exec wrangler secret put TURNSTILE_SECRET
+   pnpm exec cf workers secrets update BETTER_AUTH_SECRET --worker slide
+   pnpm exec cf workers secrets update MAIL_API_TOKEN --worker slide
+   pnpm exec cf workers secrets update TURNSTILE_SECRET --worker slide
    ```
 
 4. 配信ドメイン `slideusercontent.com` の zone に、Proxied の DNS レコード `*`（`A 192.0.2.1`）を作る。AAAA だけのレコードでは Cloudflare が IPv6 のアドレスしか返さず、IPv4 だけの環境から名前を解決できない。版ごとの origin `d-<deployment ID>.slideusercontent.com` を Worker の route `*.slideusercontent.com/*` に届けるため。route は deploy で作られる。
@@ -336,7 +336,7 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 |  | `curl -s -o /dev/null -w '%{http_code}' https://slide.community/my/slides/try-static` | 未ログインで `401` |
 | 〇 | トップページ、`/robots.txt`、`/terms`、`/privacy`、`/privacy/external`、`/help` | `200`(`/robots.txt` は `text/plain`) |
 | 〇 | 一覧に出ている公開中のスライド 1 本の共有 URL と、その版の origin | どちらも `200` |
-|  | `pnpm exec wrangler d1 execute slide --remote --command "SELECT state, count(*) FROM deployments GROUP BY state"` | 反映前にあった `ready` の件数が減っていない |
+|  | `pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT state, count(*) FROM deployments GROUP BY state"` | 反映前にあった `ready` の件数が減っていない |
 | 〇 | `curl -s -o /dev/null -w '%{http_code}' https://d-00000000-0000-4000-8000-000000000000.slideusercontent.com/` | 存在しない deployment の origin で `404` |
 | 〇 | `curl -s -o /dev/null -w '%{http_code}' https://www.slideusercontent.com/my/slides` | 管理画面の route は配信ドメイン側で応答せず `404` |
 | 〇 | 運営 origin(`https://admin.slide.community/`)に、Cloudflare Access を通さずに GET を送る | 開かない(`301`、`302`、`303`、`307`、`308`、`401`、`403`、`404`) |
@@ -347,7 +347,7 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 |  | `curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://slide.piconic.ai/` と `https://www.kobaken.co/api/slides`、`https://d-00000000-0000-4000-8000-000000000000.kobaken.co/` | 以前のドメインが Worker に届かない（管理画面の `200`・`401` や gateway の `404` を返さない）。配信ドメインの外の host は管理画面として扱うので、以前の custom domain や route が残っていたら Cloudflare の Workers の画面で外す |
 |  | `curl -sI https://slide.community/favicon.ico` | `200` で `Content-Type: image/svg+xml` |
 |  | 作者が設定の「プロフィール画像」で JPEG の写真を選び(iPhone の Safari でも)、`curl -sI https://slide.community/avatars/<利用者の id>` を送る | 画像が切り替わる。応答は `200`・`Content-Type: image/png`・`X-Content-Type-Options: nosniff`。縮小はブラウザで行い、Cloudflare Images の binding は使わない(`wrangler.jsonc` に `images` はない)。それより前に WebP で保存した画像は `Content-Type: image/webp` のまま配られる |
-|  | `pnpm exec wrangler r2 bucket dev-url get slide-uploads` と `pnpm exec wrangler r2 bucket domain list slide-uploads` | r2.dev の公開が無効で、custom domain がない。R2 を gateway の外から読めない |
+|  | `pnpm exec cf r2 buckets domains managed get slide-uploads` と `pnpm exec cf r2 buckets domains custom list --bucket-name slide-uploads` | r2.dev の公開が無効で、custom domain がない。R2 を gateway の外から読めない |
 
 アップロードの経路全体と、ログインした本人にしか見えない履歴ページは、作者がブラウザで、スライドを 1 つ置いて確かめる。本番に向けた確認用の workflow は、GitHub からの更新といっしょに取り除いた。
 
@@ -375,17 +375,18 @@ Worker だけを、前の版に戻す。Workers Builds の流れでも、戻し�
 1. 動いている版と、前の版の version ID を確かめる。
 
    ```sh
-   pnpm exec wrangler deployments status
-   pnpm exec wrangler deployments list
+   pnpm exec cf workers deployments list --worker slide
    ```
 
    前の版は、リリースの前に動いていた版である。反映のスクリプトのログには、deploy の出力に新しい version ID が出る。その 1 つ前が、前の版である。
 
-2. 戻す。Cloudflare の Workers & Pages > `slide` > Deployments の画面からも、同じことができる。
+2. `<ID>` に手順 1 の version ID を入れて戻す。Cloudflare の Workers & Pages > `slide` > Deployments の画面からも、同じことができる。
 
    ```sh
-   pnpm exec wrangler rollback <前の version ID>
+   pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'
    ```
+
+   secret を変えたあとに古い版へ戻そうとして、確認で止まったときは、差分が `MAINTENANCE` だけであることを確かめてから、`--bypass-deployment-checks` を付けて同じコマンドをもう一度打つ。
 
 3. 戻した後に、[反映後に確認する](#反映後に確認する) の自動の項目を、手で動かし直す。
 
@@ -411,41 +412,41 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
 1. メンテナンスを始める。復元からセッションの削除までの間に、戻った行を HTTP や cron に使わせないため。メンテナンス中は、管理画面・API・アップロード・content domain での配信が `503` を返し、cron の掃除も止まる。
 
    ```sh
-   pnpm exec wrangler secret put MAINTENANCE   # 値に on を入力する
+   pnpm exec cf workers secrets update MAINTENANCE --worker slide   # 値に on を入力する
    ```
 
    次の 3 つを確かめてから先へ進む。`503` は新しい request が止まったことしか示さないため、切り替え前に始まった処理が終わるのを別に待つ。
    - `curl -s -o /dev/null -w '%{http_code}' https://slide.community/my/slides` が `503` になる。
    - 切り替え前に始まった cron が終わっている。cron は最長 15 分動くので、切り替え前の最後の cron（毎時 17 分）の開始から 15 分経つまで待つ。
-   - `pnpm exec wrangler tail slide --format pretty` を見て、`503` 以外の応答で終わる request が 1 分以上出ていない。
+   - `pnpm exec cf observability tail --worker slide` の出力(1 行に 1 イベントの JSON)を見て、`503` 以外の応答で終わる request が 1 分以上出ていない。
 
    HTTP には実行時間の上限がない。そのため、body を読み込み中の request が、この後も D1 に書くことがある。待機だけでは収束を保証できないので、手順 6 で、復元した時点より後に書かれた行を確かめる。
 
    **残るリスク**：この手順は、復元をまたぐ書き込みを完全には防がない。メンテナンスを始める前に受け付け、上の待機（最短でも 15 分）を過ぎても body を読み続けている request は、復元の後や手順 6 の確認の後にも D1 へ書ける。公開状態の変更のように新しい deployment を作らない書き込みは、手順 6 の確認でも見つからない。Workers には実行中の request を止める手段がなく、そうした request は通常の利用では起きないため、このリスクは受け入れる。コードで防ぐ（メンテナンス前に始まった request の書き込みを拒否する）必要が出たら、別の issue で扱う。
 
-2. 今の時点の bookmark を控える。復元をやり直すときに、この bookmark へ戻せる。
+2. 本番のデータベース ID を指定して、今の時点の bookmark を控える。復元をやり直すときに、この bookmark へ戻せる。
 
    ```sh
-   pnpm exec wrangler d1 time-travel info slide --json
+   pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385
    ```
 
-3. 戻したい時点の bookmark を確かめる。時刻は RFC3339 か Unix 秒で指定する。
+3. 戻したい時点の bookmark を確かめる。時刻は RFC3339で指定する。
 
    ```sh
-   pnpm exec wrangler d1 time-travel info slide --timestamp=2026-11-06T09:00:00Z
+   pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp 2026-11-06T09:00:00Z
    ```
 
 4. 復元する。データベース全体が、その時点の内容に置き換わる。
 
    ```sh
-   pnpm exec wrangler d1 time-travel restore slide --timestamp=2026-11-06T09:00:00Z
+   pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp 2026-11-06T09:00:00Z
    ```
 
 5. 復元した時点より後に適用した migration は、`d1_migrations` の記録ごと戻っている。`migrations list` で未適用の migration を確かめる。今のコードのまま動かすなら、ここで適用し直す。前のスキーマで動かす場合も、コードのロールバックはここでは行わず、手順 7 で行う。Worker の version は secret も含めて保存されているため、手順 1 より前の version に戻すと `MAINTENANCE` がなくなり、メンテナンスが外れる。
 
    ```sh
-   pnpm exec wrangler d1 migrations list slide --remote
-   pnpm exec wrangler d1 migrations apply slide --remote
+   pnpm exec cf d1 migrations list 8461532c-0fca-4eea-9513-d0ff800c0385
+   pnpm exec cf d1 migrations apply 8461532c-0fca-4eea-9513-d0ff800c0385
    ```
 
 6. ログインと作者限定のセッションを、すべて失効させる。復元によって、ログアウトや公開状態の変更で失効させたセッションが戻るため。本人は、ログインし直せば使い続けられる。
@@ -453,29 +454,31 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
    復元したスキーマが `0012` 以降なら、新旧の認証セッション・状態行をすべて消す。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command "DELETE FROM auth_session; DELETE FROM auth_verification; DELETE FROM owner_sessions; DELETE FROM preview_launches; DELETE FROM content_sessions"
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "DELETE FROM auth_session; DELETE FROM auth_verification; DELETE FROM owner_sessions; DELETE FROM preview_launches; DELETE FROM content_sessions"
    ```
 
    `0012` より前のスキーマへ戻し、新 migration を再適用しない場合は、まだ存在しない Better Auth の表を指定せずに消す。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command "DELETE FROM owner_sessions; DELETE FROM preview_launches; DELETE FROM content_sessions"
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "DELETE FROM owner_sessions; DELETE FROM preview_launches; DELETE FROM content_sessions"
    ```
 
    続けて、復元した時点（Unix 秒）より後に作られた deployment がないかを確かめる。切り替え前に始まった request が、復元の後に書いた行である。あれば、その deployment を作者と確かめ、不要なら行を消す。消した deployment のファイルは、R2 に残る（下の「復元した時点より後に始めた版」と同じ扱い）。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command "SELECT id, deck_id, state, created_at FROM deployments WHERE created_at > <restored Unix seconds>"
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT id, deck_id, state, created_at FROM deployments WHERE created_at > <restored Unix seconds>"
    ```
 
-7. メンテナンスを終える。今のコードのまま動かす場合は、secret を消す。前のスキーマで動かす場合は、secret を消す代わりに、復元した時点で動いていたコードの version に戻す。`wrangler deployments list` で、復元した時点に配信していた version ID を確かめ、`wrangler rollback` にその ID を渡す。引数を省くと直前の version が選ばれ、それはメンテナンスを始める前の今のコードなので、復元したスキーマとは合わない。ロールバックした時点で、その version の設定に戻り、メンテナンスも外れる。secret を変えた後のロールバックは、wrangler が確認を求めることがある。表示された差分が `MAINTENANCE` だけであることを確かめてから進める。
+7. メンテナンスを終える。今のコードのまま動かす場合は、secret を消す。前のスキーマで動かす場合は、secret を消す代わりに、復元した時点で動いていたコードの version に戻す。`pnpm exec cf workers deployments list --worker slide` で、復元した時点に配信していた version ID を確かめ、次の `<ID>` に入れる。その version の設定に戻り、メンテナンスも外れる。secret の差分が `MAINTENANCE` だけであることを確かめる。
 
    ```sh
-   pnpm exec wrangler secret delete MAINTENANCE
+   pnpm exec cf workers secrets delete MAINTENANCE --worker slide
    # or, to run the code for the restored schema:
-   pnpm exec wrangler deployments list
-   pnpm exec wrangler rollback <version ID deployed at the restored point>
+   pnpm exec cf workers deployments list --worker slide
+   pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'
    ```
+
+   secret を変えたあとに古い版へ戻そうとして、確認で止まったときは、差分が `MAINTENANCE` だけであることを確かめてから、`--bypass-deployment-checks` を付けて同じコマンドをもう一度打つ。
 
 8. [反映後に確認する](#反映後に確認する) の確認を行う。deployment の件数は、復元した時点の件数と比べる。
 
@@ -502,15 +505,15 @@ R2 の `slide-uploads` のファイルを誤って消したり壊したりした
 1. バケットを作る。名前は `slide-uploads-backup` とする(違う名前にしたときは、手順 4 の行も合わせる)。
 
    ```sh
-   pnpm exec wrangler r2 bucket create slide-uploads-backup
-   pnpm exec wrangler r2 bucket list
+   pnpm exec cf r2 buckets create --name slide-uploads-backup
+   pnpm exec cf r2 buckets list
    ```
 
 2. 公開していないことを確かめる。`slide-uploads` と同じ確認である([反映後に確認する](#反映後に確認する))。r2.dev の公開が無効で、custom domain がないこと。
 
    ```sh
-   pnpm exec wrangler r2 bucket dev-url get slide-uploads-backup
-   pnpm exec wrangler r2 bucket domain list slide-uploads-backup
+   pnpm exec cf r2 buckets domains managed get slide-uploads-backup
+   pnpm exec cf r2 buckets domains custom list --bucket-name slide-uploads-backup
    ```
 
 3. **バケットに lifecycle の規則を置かない。** 「置いてから N 日で消す」規則は、元にあるファイルのコピーも消してしまう。30 日の決まりは、Worker が守る。
@@ -536,21 +539,21 @@ R2 の `slide-uploads` のファイルを誤って消したり壊したりした
 1. スライドの版とファイルのキーを、D1 から読む。公開中の版は `decks.public_deployment_id` が指す(下書きの版も戻すなら `state = 'ready'` の版すべて)。`<deck id>` は管理画面の URL の slug ではなく、`decks.id` である(`SELECT id FROM decks WHERE slug = '<slug>'` で引ける。slug は作者ごとの名前なので、複数返ったら `owner_user_id` で絞る)。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command \
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql \
      "SELECT f.deployment_id, f.object_key, f.sha256, f.media_type FROM upload_files f JOIN deployments d ON d.id = f.deployment_id WHERE d.deck_id = '<deck id>' AND d.state = 'ready' AND f.object_key IS NOT NULL"
    ```
 
 2. 各キーが、バックアップにあるかを確かめ、取り出す。取り出したファイルの SHA-256 が、手順 1 の `sha256` と同じであることを確かめる。違えば、そのコピーは使わない(元の版を作者がもう一度置く)。
 
    ```sh
-   pnpm exec wrangler r2 object get "slide-uploads-backup/<object_key>" --remote --file "$WORK/<名前>"
+   pnpm exec cf r2 objects get "<object_key>" --bucket-name slide-uploads-backup > "$WORK/<名前>"
    shasum -a 256 "$WORK/<名前>"
    ```
 
 3. `slide-uploads` に、同じキーで置く。種類は、手順 1 の `media_type` と同じにする。
 
    ```sh
-   pnpm exec wrangler r2 object put "slide-uploads/<object_key>" --remote --file "$WORK/<名前>" --content-type "<media_type>"
+   pnpm exec cf r2 objects put "<object_key>" --bucket-name slide-uploads --file "$WORK/<名前>" --content-type "<media_type>"
    ```
 
 4. 管理画面のスライドと、共有 URL を開いて、ファイルが読めることを確かめる。`$WORK` は、リポジトリの外の一時ディレクトリにする。
@@ -566,11 +569,11 @@ R2 の `slide-uploads` のファイルを誤って消したり壊したりした
 3. 戻すキーの一覧を、D1 から作る。スライドのファイル、プロフィール画像、コミュニティの画像である。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --json --command \
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql \
      "SELECT object_key AS key FROM upload_files WHERE object_key IS NOT NULL UNION ALL SELECT 'avatars/' || user_id FROM profile_pictures UNION ALL SELECT 'communities/' || id || '/logo' FROM communities WHERE logo_at IS NOT NULL UNION ALL SELECT 'communities/' || id || '/cover' FROM communities WHERE cover_at IS NOT NULL" > "$WORK/keys.json"
    ```
 
-   出力の `key` の列を、1 行に 1 つのキーのファイル(`$WORK/keys.txt`)にする。
+   出力の JSON から各行の `key` の値を取り出し、1 行に 1 つのキーのファイル(`$WORK/keys.txt`)にする。
 4. rclone を、S3 互換の鍵で設定する。鍵は、[R2 の API トークン](https://developers.cloudflare.com/r2/api/tokens/)(2026-11-26 に確かめた)を「Object Read & Write」で作り、2 つのバケットだけに絞る。作業が終わったらトークンを消す。鍵は、リポジトリにも `.dev.vars` にも置かず、keychain から環境変数で入れる。設定の形は [rclone の R2 の文書](https://developers.cloudflare.com/r2/examples/rclone/) にある(`type = s3`、`provider = Cloudflare`、`endpoint = https://<account id>.r2.cloudflarestorage.com`、`no_check_bucket = true`)。以下では remote の名前を `r2` とする。
 5. まず試す。`--dry-run` は何も書かない。戻る数と、戻らない理由を確かめる。
 
@@ -586,7 +589,7 @@ R2 の `slide-uploads` のファイルを誤って消したり壊したりした
 バックアップのバケットそのものを空にしてしまったときは、`backup_objects` が「写した」と覚えているので、次の巡回は何も写さない。記録を空にして、巡回をはじめからやり直させる。
 
 ```sh
-pnpm exec wrangler d1 execute slide --remote --command \
+pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql \
   "DELETE FROM backup_objects; UPDATE backup_state SET pass_started_at = NULL, cursor = NULL, last_pass_started_at = NULL, progress_at = NULL WHERE id = 1"
 ```
 
@@ -606,8 +609,8 @@ D1 を [復元した](#d1-を復元する) あとは、D1 の行は復元した�
 
 バケットを作って最初の巡回が終わった後、本番で一度試す。試すスライドは、このために置いた使い捨てのものにする。
 
-1. 使い捨てのスライドを置く(小さな HTML 1 つで足りる)。次の巡回(毎時 17 分の実行のうち、巡回が途中なら続き、なければ翌日 18 時)で、バックアップに写るのを待つ。「バックアップにあるファイル」の数が増え、`wrangler r2 object get "slide-uploads-backup/<object_key>" --remote --file "$WORK/x"` で取り出せる。
-2. `wrangler r2 object delete "slide-uploads/<object_key>" --remote` で、**そのスライドのファイルだけ**を消す。共有 URL が、ファイルを読めなくなる。
+1. 使い捨てのスライドを置く(小さな HTML 1 つで足りる)。次の巡回(毎時 17 分の実行のうち、巡回が途中なら続き、なければ翌日 18 時)で、バックアップに写るのを待つ。「バックアップにあるファイル」の数が増え、`pnpm exec cf r2 objects get "<object_key>" --bucket-name slide-uploads-backup > "$WORK/x"` で取り出せる。
+2. `pnpm exec cf r2 objects delete "<object_key>" --bucket-name slide-uploads` で、**そのスライドのファイルだけ**を消す。共有 URL が、ファイルを読めなくなる。
 3. 「1 つのスライドを戻す」の手順 2 から 4 で戻す。共有 URL が、元どおり読める。取り出したファイルの SHA-256 が、D1 の `sha256` と同じである。
 4. 「すべてを戻す」の手順 3 から 5 を、`--dry-run` のまま実行する(手順 6 は実行しない)。戻す数が 0 であること。
 5. 使い捨てのスライドを、管理画面から消す。そのコピーが、バックアップに 30 日残り、運営の画面の「元から消えて保管中のファイル」に数えられること、30 日後に消えることを、覚えておく(30 日後に確かめなくてよい。試験は、ローカルで済ませてある)。
@@ -687,7 +690,7 @@ D1 を [復元した](#d1-を復元する) あとは、D1 の行は復元した�
 **`release` の反映の途中では切り替えない。** 反映のスクリプトは、Workers Builds の中で、記録、migration、deploy、確認の順に動く。secret を変えると、Worker の新しい version がすぐに deploy されるので、反映の deploy と同時に走って競合する、または migration が終わる前の食い違った版が出ることがある。反映の後の確認も、メンテナンスの `503` を障害と見分けられず失敗する。切り替えの前に、Cloudflare の画面で Workers Builds の最新のビルドが終わっていること、反映の後の確認が成功したことを確かめる。リリース PR を merge してから確認が通るまでの間は、切り替えを待つ。
 
 ```sh
-pnpm exec wrangler secret put MAINTENANCE
+pnpm exec cf workers secrets update MAINTENANCE --worker slide
 # 値に入力する(終わる見込みは UTC、理由は database / update / other)
 # on;until=2026-12-01T03:00:00Z;reason=database
 ```
@@ -695,7 +698,7 @@ pnpm exec wrangler secret put MAINTENANCE
 - 値には、**毎回、前の回と違う `until=` と `reason=` を入れる。** `on` だけは、手順では使わない(コードは `on` だけでも止める。F38-AC15)。理由は 2 つある。入口の通行証(`pass`)は、`MAINTENANCE` の文字列そのものに結び付くので、同じ値(たとえば `on` だけ)でもう一度始めると、前の回の通行証が、最大 1 時間、再び有効になる。また、`until` の無い `on` を消し忘れると、終わる見込みの超過の通知が出ず、本当の `503` の障害が、見張りの Worker にはメンテナンスに見える。
 - `until` と `reason` の無い値の場合、ページは時刻と理由を出さず、`Retry-After` は 300 秒になる。
 - 終わる見込みは、UTC の `YYYY-MM-DDTHH:MM:SSZ` だけを読む。日本時間で書かない(12:00 JST は `03:00:00Z`)。
-- 読めない値も、止める値として働く。打ち間違えても、止まる。直すには、もう一度 `secret put` する。
+- 読めない値も、止める値として働く。打ち間違えても、止まる。直すには、上のコマンドでもう一度値を入力する。
 - 止めないのは、secret が無いとき、空のとき、`off` のときだけ。**終えるには、secret を消すか、値を `off` だけにする。**`false`、`0`、`no`、`none`、`disabled` を置くと、読めない値として止まる。`off;until=…` のように `off` に続きがある値も、止まる。
 - secret を変えると、Worker の新しい version がすぐに deploy される。build は要らない。
 
@@ -705,7 +708,7 @@ pnpm exec wrangler secret put MAINTENANCE
 - ブラウザで開くと、「メンテナンス中です」、終わる見込み(日本時間と UTC)、理由が出る。
 - 規約、プライバシーポリシー、「外部への送信」、お問い合わせ、ヘルプ、`/robots.txt` は、止まっているあいだも開く。
 - 見張りの Worker から Discord に「メンテナンスが始まりました」が 1 回届く(最大 5 分かかる。「ページが開けません」は届かない)。
-- cron が止まっている: `wrangler tail` で、毎時 17 分に `scheduled_skipped_maintenance` の行が出る。
+- cron が止まっている: `pnpm exec cf observability tail --worker slide` の出力(1 行に 1 イベントの JSON)に、毎時 17 分に `scheduled_skipped_maintenance` が出る。
 - Cloudflare の 5xx のアラート(`slide-5xx`)が、メンテナンス中の `503` を数えて、終えた直後に 1 回届くことがある。想定どおりで、対処は要らない(メンテナンスの `503` と、障害の `503` を、Monitors は見分けられない。[Monitors のアラート 3 つ](alerts-runbook.md#monitors-のアラート-3-つ))。
 
 #### 4. 運営が確かめる(運営の入口)
@@ -722,10 +725,10 @@ pnpm exec wrangler secret put MAINTENANCE
 #### 5. 終える
 
 ```sh
-pnpm exec wrangler secret delete MAINTENANCE
+pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 ```
 
-- 前のスキーマで動かすために、`wrangler rollback` で version を戻すときは、戻した時点で `MAINTENANCE` も外れる([D1 を復元する](#d1-を復元する) の手順 7)。
+- 前のスキーマで動かすために、version を戻すときは、戻した時点で `MAINTENANCE` も外れる([D1 を復元する](#d1-を復元する) の手順 7)。
 - 終えたら、トップページと `/my/slides` が開くこと、見張りの Worker から「メンテナンスが終わりました」が 1 回届くことを確かめる。
 - 予告が残っていれば、終了の見込みまでは帯が出続ける。終えたのに帯が残るときは、運営の画面で「予告を消す」を押す。
 - 終わる見込みを 30 分過ぎても `MAINTENANCE` が残っているときは、Discord に「メンテナンスが終わる見込みを過ぎています」が 1 回届く。長引くなら、secret の `until` を書き直す(入口の Cookie は作り直しになる)。
@@ -739,7 +742,7 @@ pnpm exec wrangler secret delete MAINTENANCE
 3. [D1 を復元する](#d1-を復元する) の手順を、最後の手前まで行う。
 4. 復元した D1 は、**復元した時点の予告の行に戻る**。止める前に予告を出していたなら、復元の後に、運営の画面(運営の入口を通る必要はない。運営 origin はメンテナンス中は `503` なので、メンテナンスを終えてから)の枠で、予告の有無を確かめる。復元した時点より後に入れた予告は消え、前に入れて消した予告は戻る。
 5. 運営の入口を通って、管理 origin の画面で、復元した内容(deployment の件数、スライドの一覧)を確かめる。
-6. 終える(上の「5. 終える」、または `wrangler rollback`)。
+6. 終える(上の「5. 終える」、または「Worker を戻す」の手順)。
 
 #### ヘルプの記事の材料
 
