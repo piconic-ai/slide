@@ -4,8 +4,10 @@ import {
   OFFLINE_MESSAGE,
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
+import { stageColors } from '../site/design-tokens'
 import { READING_SOURCE } from './reading'
 import {
+  LABEL_MESSAGE,
   ORIGINAL_MESSAGE,
   TEXT_MESSAGE,
   TEXT_REQUEST,
@@ -68,6 +70,7 @@ const RUNNING = 'slide.page-script'
  * sentences of the page on screen, writes the translation the viewer hands
  * back into those text nodes (as characters, never as HTML), and puts the
  * original back when asked. It sends nothing on its own and never calls out.
+ * The viewer can also show, update, or clear a translation label on the slide.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
   const running = Symbol.for(${JSON.stringify(RUNNING)})
@@ -196,6 +199,22 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }
     return pageSignature(root.innerText, count, media)
   }
+  let label = null
+  const showLabel = (text) => {
+    if (text === null) {
+      label?.remove()
+      return
+    }
+    if (!label) {
+      label = document.createElement('div')
+      label.setAttribute('data-slide-translation-label', '')
+      label.setAttribute('translate', 'no')
+      label.setAttribute('role', 'status')
+      label.style.cssText = 'position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 2147483647; padding: 4px 10px; border-radius: 999px; background: ${stageColors.stage}; color: ${stageColors.inverseInk}; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; user-select: none; white-space: nowrap;'
+    }
+    label.textContent = text
+    if (!label.isConnected) document.documentElement.append(label)
+  }
   let askedText = null
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
@@ -237,6 +256,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       })
       const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: askedText.id }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+    } else if (type === ${JSON.stringify(LABEL_MESSAGE)}) {
+      showLabel(labelText(event.data.text))
     } else if (type === ${JSON.stringify(ORIGINAL_MESSAGE)}) {
       for (const [node, entry] of originals) {
         if (node.data === entry.written && node.data !== entry.original) node.data = entry.original

@@ -153,6 +153,22 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
 const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
   String(viewerActions(view(over), lang, null)).replace(/<!--[\s\S]*?-->/gu, '')
 
+test.each([
+  ['ja', '元の言語'],
+  ['en', 'Original language'],
+] as const)(
+  'F50-AC32: Given the %s viewer, When actions render, Then the fullscreen menu receives the localized original language label',
+  (lang, label) => {
+    const reading = vi.spyOn(readingComponent, 'ViewerReading')
+    try {
+      actionsOf({}, lang)
+      expect(reading.mock.calls[0]?.[0].originalLabel).toBe(label)
+    } finally {
+      reading.mockRestore()
+    }
+  },
+)
+
 test('the same public share controls render the same hydration ID on successive responses', () => {
   // The more menu is a server component without an explicit scope. Called as a
   // plain function, outside a page's render entry, it gets a random suffix; a

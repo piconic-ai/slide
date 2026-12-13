@@ -1,5 +1,15 @@
 import { raw } from 'hono/html'
 
+/**
+ * The stage colours (DESIGN.md `stage`, `inverse-ink`) for what the service
+ * draws inside a slide's own document, where the CSS variables below do not
+ * reach: the page script reads its label colours from here.
+ */
+export const stageColors = {
+  stage: '#000000',
+  inverseInk: '#ffffff',
+} as const
+
 export const frameColors = {
   background: '#ffffff',
   foreground: '#111111',
@@ -41,7 +51,7 @@ export const designTokensCss = `:root {
   --ring: #111111;
 
   --border-soft: #f1f1f1;
-  --stage: #000000;
+  --stage: ${stageColors.stage};
   --block-yellow: #feeba6;
   --block-yellow-deep: #f8da64;
   --block-yellow-deeper: #e7c100;

@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { MAX_PAGE } from './path'
 import {
+  inFullscreen,
+  labelToSend,
   pageOfMessage,
   saysTranslated,
   sentencesToSend,
@@ -8,6 +10,34 @@ import {
 } from './viewer-translation'
 
 const caps = { maxSentences: 3, maxSentenceChars: 20, maxTotalChars: 40 }
+const frame = {}
+test.each([
+  [frame, frame, false, false, true],
+  [null, frame, true, false, true],
+  [null, frame, false, true, true],
+  [null, frame, false, false, false],
+  [{}, frame, false, false, false],
+  [null, null, false, false, false],
+] as const)(
+  'F50-AC31: Given fullscreen and frame state, When checked, Then fullscreen matches the active mode %#',
+  (fullscreenElement, frame, pseudo, reading, expected) => {
+    expect(inFullscreen({ fullscreenElement, frame, pseudo, reading })).toBe(
+      expected,
+    )
+  },
+)
+
+test.each([
+  [true, true, 'Notice'],
+  [true, false, null],
+  [false, true, null],
+  [false, false, null],
+] as const)(
+  'F50-AC31: Given translation and fullscreen state, When choosing the label, Then only a fullscreen translation has text %#',
+  (shown, fullscreen, expected) => {
+    expect(labelToSend(shown, fullscreen, 'Notice')).toBe(expected)
+  },
+)
 const pending = { id: 'ask-1', page: 2 }
 const message = { type: 'slide:text', ...pending }
 const answer = { ...message, texts: ['  最初の 文 ', '次の文'] }

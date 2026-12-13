@@ -7,6 +7,30 @@ import { MAX_PAGE } from './path'
 
 export type Pending = Readonly<{ id: string; page: number }>
 
+export function inFullscreen(
+  state: Readonly<{
+    fullscreenElement: unknown
+    frame: unknown
+    pseudo: boolean
+    reading: boolean
+  }>,
+): boolean {
+  return (
+    state.pseudo ||
+    state.reading ||
+    (state.fullscreenElement !== null &&
+      state.fullscreenElement === state.frame)
+  )
+}
+
+export function labelToSend(
+  shown: boolean,
+  fullscreen: boolean,
+  label: string,
+): string | null {
+  return shown && fullscreen ? label : null
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }

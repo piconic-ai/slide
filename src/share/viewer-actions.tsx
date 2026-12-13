@@ -18,6 +18,7 @@ const text = messages({
     edit: '編集する',
     fullscreen: '全画面',
     menu: 'メニュー',
+    translationOriginal: '元の言語',
     menuVertical: '縦読み表示に切り替える',
     pagingShow: 'ページングを表示する',
     pagingHide: 'ページングを隠す',
@@ -39,6 +40,7 @@ const text = messages({
     edit: 'Edit',
     fullscreen: 'Full screen',
     menu: 'Menu',
+    translationOriginal: 'Original language',
     menuVertical: 'Switch to vertical reading',
     pagingShow: 'Show paging',
     pagingHide: 'Hide paging',
@@ -175,6 +177,7 @@ export const viewerActions = (
         label={t.reading}
         fullscreenLabel={t.fullscreen}
         menuLabel={t.menu}
+        originalLabel={t.translationOriginal}
         menuBackLabel={t.readingBack}
         menuVerticalLabel={t.menuVertical}
         pagingShowLabel={t.pagingShow}
