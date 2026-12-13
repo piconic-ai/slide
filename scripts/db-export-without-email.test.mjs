@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -219,6 +219,16 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
     const result = await bare('--list')
     expect(result.code).toBe(2)
     expect(result.stderr).toContain('SLIDE_PERSIST_TO is not set')
+  })
+
+  it('F43-AC14: Given an output file that exists already, When it is run, Then it refuses before reading anything and leaves the file as it was', async () => {
+    const output = join(dir, 'taken.sql')
+    await writeFile(output, 'kept', { mode: 0o644 })
+    const result = await script('--output', output)
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain('exists already')
+    expect(await readFile(output, 'utf8')).toBe('kept')
+    expect((await stat(output)).mode & 0o777).toBe(0o644)
   })
 
   it('F43-AC14: Given a copy, When it is written, Then only its owner can read it', async () => {

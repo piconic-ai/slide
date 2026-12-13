@@ -92,8 +92,9 @@ const readTables = (target, names) =>
 
 /** Writes the copy, then looks at it once more; a copy that holds a table to leave is deleted. */
 function writeCopy(output, sql) {
-  // Owner only: the folder the copy goes to is not always one the owner made.
-  writeFileSync(output, sql, { mode: 0o600 })
+  // Owner only, and only a file made here: a mode is set when a file is made,
+  // so a file that was there already would keep the readers it had.
+  writeFileSync(output, sql, { mode: 0o600, flag: 'wx' })
   // A table to leave out that is in the copy is a copy not to keep.
   const found = leftOver(
     readFileSync(output, 'utf8'),
@@ -116,6 +117,12 @@ async function main(argv) {
   if (parsed.kind === 'export' && !mayWriteTo(ROOT, resolve(parsed.output))) {
     console.error(
       `Not writing to ${parsed.output}: it is inside the repository, where a copy could be committed. Write it outside, or under .cloudflare/.`,
+    )
+    return 2
+  }
+  if (parsed.kind === 'export' && existsSync(parsed.output)) {
+    console.error(
+      `Not writing to ${parsed.output}: it exists already, and a copy is never written over a file (its readers would stay). Remove it, or name another.`,
     )
     return 2
   }
