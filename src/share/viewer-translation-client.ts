@@ -118,6 +118,8 @@ export function watchViewerTranslation(
     if (pending === null) return
     if (saysTranslated(event.data, pending)) {
       shownPage = pending.page
+      // The report may come from a document made again, which has no label yet.
+      lastLabel = null
       setShown(true)
       return
     }

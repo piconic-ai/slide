@@ -2549,6 +2549,7 @@ test('F50-AC32: Given a translated page in the phone fullscreen, When the reader
       expect(await screen.getAttribute('data-menu')).toBe('closed')
       expect(await screen.isVisible()).toBe(true)
       await screen.locator('.fullscreen-menu-button').click()
+      await expect.poll(() => screen.getAttribute('data-menu')).toBe('open')
       expect(await original.count()).toBe(0)
     },
   )

@@ -468,14 +468,23 @@ test('F50-AC31: Given an untranslated page, When entering fullscreen, Then no la
   expect(v.labels()).toEqual([])
 })
 
-test('F50-AC31: Given a fullscreen translation, When pseudo fullscreen and another translated report follow, Then the label is sent only once', () => {
+test('F50-AC31: Given a browser fullscreen, When the pseudo fullscreen is added too, Then the label is sent only once', () => {
   const v = view()
   v.page()
   v.shown()
   v.fullscreen(true)
   v.addPseudo()
-  v.shown()
   expect(v.labels()).toEqual([labelCall(label)])
+})
+
+test('F50-AC31: Given a fullscreen translation, When the slides document is made again and reports the same page translated, Then the label is sent again', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.fullscreen(true)
+  v.page()
+  v.shown('request-2')
+  expect(v.labels()).toEqual([labelCall(label), labelCall(label)])
 })
 
 test('F50-AC31: Given a disposed translated view, When entering fullscreen, Then no label is sent', () => {
