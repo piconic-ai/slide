@@ -36,6 +36,7 @@ interface Dependencies<Timer> extends EndCardView {
   captureFocus(): () => void
   focusCard(): void
   fullscreen(): boolean
+  settled(): Promise<void>
   dialogOpen(): boolean
   listen(
     refresh: () => void,
@@ -236,7 +237,14 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   }
   // The sticky dialog opened during the wait edits the same last-page note:
   // let it finish, and arm again when it closes (the close calls refresh).
-  function showUncovered(page: number) {
+  async function showUncovered(page: number) {
+    const turn = arm
+    if (deps.dialogOpen()) {
+      arm = undefined
+      return
+    }
+    await deps.settled()
+    if (arm !== turn) return
     arm = undefined
     if (!deps.dialogOpen()) show(page)
   }
@@ -257,7 +265,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       hide()
     } else if (phase === 'arm' && arm === undefined) {
       if (returning) show(page)
-      else arm = deps.schedule(() => showUncovered(page), 1000)
+      else arm = deps.schedule(() => void showUncovered(page), 1000)
     }
   }
   function escape(event: CardKey) {
@@ -283,6 +291,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     card = { paused: false, state: freshCard(null) }
     ready = false
     deps.cancel(arm)
+    arm = undefined
     deps.cancel(debounce)
     deps.markOpen(false)
     disconnect?.()

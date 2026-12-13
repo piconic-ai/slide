@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { answerSettled } from './sticky-settle'
 import { bindEndCard } from './end-card-browser-client'
 
 afterEach(() => {
@@ -6,7 +7,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss the card, then focus, login keys and the viewer attribute follow it', async () => {
+test('F48-AC33/38/42/74: Given a signed-out viewer, when events open and dismiss the card, then focus, login keys and the viewer attribute follow it', async () => {
   vi.useFakeTimers()
   const viewer = Object.assign(new EventTarget(), {
     dataset: { currentSlide: '/talk', slideTotal: '1' },
@@ -74,8 +75,13 @@ test('F48-AC33/38/42: Given a signed-out viewer, when events open and dismiss th
   await vi.advanceTimersByTimeAsync(1000)
   expect(open).toBe(false)
   Object.assign(doc, { fullscreenElement: null })
+  const save = Promise.withResolvers<void>()
+  answerSettled(viewer, () => save.promise)
   doc.dispatchEvent(new Event('fullscreenchange'))
   await vi.advanceTimersByTimeAsync(1000)
+  expect(open).toBe(false)
+  save.resolve()
+  await vi.advanceTimersByTimeAsync(0)
   expect(open).toBe(true)
   expect(root.focus).toHaveBeenCalledOnce()
   expect(memo.value).toBe('')

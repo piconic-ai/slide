@@ -1,3 +1,4 @@
+import { requestSettled } from './sticky-settle'
 import { connectRelationship } from '../share/viewer-relationship-client'
 import {
   createEndCardController,
@@ -53,6 +54,7 @@ export function bindEndCard(
       document.fullscreenElement != null ||
       document.documentElement.classList.contains('reading-fullscreen') ||
       viewer?.querySelector('[data-pseudo-fullscreen]') != null,
+    settled: () => (viewer ? requestSettled(viewer) : Promise.resolve()),
     dialogOpen: () => document.querySelector('dialog[open]') != null,
     listen(refresh, escape, path) {
       viewer = root()?.closest<HTMLElement>('.viewer') ?? null
