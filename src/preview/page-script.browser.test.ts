@@ -577,14 +577,14 @@ test('F50-AC31: Given label text containing markup, When the viewer sends it, Th
   })
 }, 30000)
 
-test('F50-AC31: Given an origin other than the viewer, When its label message arrives, Then no label appears', async () => {
+test('F50-AC31: Given a label message that does not come from the viewer, When it arrives, Then no label appears', async () => {
   await withPage(async (page) => {
     const { frame } = await translationFixture(page)
     await frame.evaluate((data) => {
       window.dispatchEvent(
         new MessageEvent('message', {
           data,
-          source: parent,
+          source: window,
           origin: location.origin,
         }),
       )
