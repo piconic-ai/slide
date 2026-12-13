@@ -27,7 +27,6 @@ import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
-import { readTranslationAllowed } from '../translations/author-setting-store'
 import { parseTranslationLimits } from '../translations/limits'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
@@ -494,6 +493,8 @@ async function versionShown<E extends { Bindings: Env }>(
         id: owned.versionId,
         deckId: owned.deckId,
         ownerUserId: viewer ?? '',
+        // The author's own preview is never translated, so this is not read.
+        translationAllowed: true,
         ...owned.card,
       }
     : await readSharedDeployment(c.env.DB, path.handle, path.slug)
@@ -711,8 +712,7 @@ shareRoutes.get('*', async (c, next) => {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [translationAllowed, controls, parts, article] = await Promise.all([
-    readTranslationAllowed(c.env.DB, shared.ownerUserId),
+  const [controls, parts, article] = await Promise.all([
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
@@ -764,7 +764,7 @@ shareRoutes.get('*', async (c, next) => {
         article,
         articlePreview: null,
         translation: translationOf(
-          translationAllowed,
+          shared.translationAllowed,
           preview,
           c.env.TRANSLATION_LIMITS,
           path,

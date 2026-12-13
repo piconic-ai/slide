@@ -3,7 +3,6 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
-import { readTranslationAllowed } from './author-setting-store'
 import {
   maxBodyBytes,
   parseTranslationLimits,
@@ -120,8 +119,7 @@ translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   try {
     const shared = await publicDeck(c.env.DB, c.req.param())
     if (!shared) return c.json({ translated: false })
-    if (!(await readTranslationAllowed(c.env.DB, shared.ownerUserId)))
-      return c.json({ translated: false })
+    if (!shared.translationAllowed) return c.json({ translated: false })
     const ports = translationPorts(c.env, limits, shared.ownerUserId)
     const result = await translatePage(ports, {
       sentences: request.sentences,
