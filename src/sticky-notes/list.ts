@@ -77,6 +77,8 @@ export type ListQuery = {
   color: StickyColor | null
 }
 
+export const MAX_SEARCH_CHARS = 100
+
 export function parseListQuery(raw: {
   arrange?: string
   q?: string
@@ -88,7 +90,7 @@ export function parseListQuery(raw: {
       arrange === 'newest' || arrange === 'oldest' || arrange === 'color'
         ? arrange
         : 'slide',
-    words: [...(q ?? '').trim()].slice(0, 100).join('').trimEnd(),
+    words: [...(q ?? '').trim()].slice(0, MAX_SEARCH_CHARS).join('').trimEnd(),
     color: isStickyColor(color) ? color : null,
   }
 }

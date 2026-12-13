@@ -1,3 +1,4 @@
+import { MAX_SEARCH_CHARS } from '../sticky-notes/list'
 import { z } from 'zod'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { LINK_KINDS, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '../links/link'
@@ -36,11 +37,15 @@ const getPayload = z.union([
     .strictObject({
       object: z.literal('sticky_notes'),
       color: z.enum(STICKY_COLORS).optional(),
-      words: z.string().max(400).optional(),
+      words: z
+        .string()
+        .refine((text) => [...text].length <= MAX_SEARCH_CHARS)
+        .meta({ maxLength: MAX_SEARCH_CHARS })
+        .optional(),
       cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
     })
     .describe(
-      'Read your own sticky notes newest first. Filter by color and words, and continue with nextCursor using the same filters.',
+      `Read your own sticky notes newest first. Filter by color and words (up to ${MAX_SEARCH_CHARS} characters), and continue with nextCursor using the same filters.`,
     ),
   z
     .strictObject({ object: z.literal('slide'), slide: slide.optional() })
