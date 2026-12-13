@@ -125,7 +125,7 @@ test('Given an open community consent form, When export is added first, Then the
     /今回、追加で許可する操作[\s\S]*?管理者またはモデレーターを務めるコミュニティの外部スライド/,
   )
   expect(html).toMatch(
-    /許可済みの操作[\s\S]*?あなたのスライドを置く、差し替える[\s\S]*?自分のスライドと記事を読み、取り出す/,
+    /許可済みの操作[\s\S]*?あなたのスライドを置く、差し替える[\s\S]*?自分のスライド、記事、付箋(自分のメモ)を読み、取り出す/,
   )
   const granted = await exchange(
     clientId,

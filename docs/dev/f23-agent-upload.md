@@ -78,7 +78,7 @@ cookie を読むのは、`/oauth/authorize` と `/settings/agents/…` だけで
   "resource": "https://slide.community/mcp",
   "authorization_servers": ["https://slide.community"],
   "bearer_methods_supported": ["header"],
-  "scopes_supported": ["slides:upload", "slides:export", "communities:external-talks"]
+  "scopes_supported": ["slides:upload", "slides:export", "communities:external-talks", "slides:publish"]
 }
 ```
 
@@ -94,7 +94,7 @@ cookie を読むのは、`/oauth/authorize` と `/settings/agents/…` だけで
   "grant_types_supported": ["authorization_code", "refresh_token"],
   "code_challenge_methods_supported": ["S256"],
   "token_endpoint_auth_methods_supported": ["none"],
-  "scopes_supported": ["slides:upload", "slides:export", "communities:external-talks"],
+  "scopes_supported": ["slides:upload", "slides:export", "communities:external-talks", "slides:publish"],
   "authorization_response_iss_parameter_supported": true
 }
 ```
@@ -107,7 +107,7 @@ origin は `PUBLIC_ORIGIN` から作る。要求の `Host` からは作らない
 2. エージェントが metadata を読み、`POST /oauth/register` で自分を登録する。
 3. エージェントが、作者のブラウザで `GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&resource=…` を開く。
 4. ログインしていなければ、要求を cookie に預けて(下の「ログインをはさむ」)、`/login` へ送る。戻ると、同じ許可の画面になる。
-5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライドと記事を読み、取り出す」「管理者またはモデレーターを務めるコミュニティの外部スライドを追加し、資料 URL・題名・告知投稿の URL を直し、掲載を外す」のうち求めた許可を並べる。公開の許可を求めた場合は「スライドを公開する、公開を止めて下書きに戻す」を加える。スライドの削除と記事の公開はできないことを添える(F23-AC46、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
+5. 許可の画面は、できることを一覧で出す。「このエージェントは、次のことができます。」の下に、「あなたのスライドを置く、差し替える」「自分のスライド、記事、付箋(自分のメモ)を読み、取り出す」「管理者またはモデレーターを務めるコミュニティの外部スライドを追加し、資料 URL・題名・告知投稿の URL を直し、掲載を外す」のうち求めた許可を並べる。公開の許可を求めた場合は「スライドを公開する、公開を止めて下書きに戻す」を加える。スライドの削除と記事の公開はできないことを添える(F23-AC58、F46-AC24)。その下に、エージェントが名乗っている名前と、許可したあとの戻り先の host を、同じ強さで並べる。名前は client が自分で付けたものなので、見出しには入れず、slide が確かめていないことを 1 文で添える。
 6. 「許可する」を押すと、code を作って、`redirect_uri?code=…&state=…&iss=…` へ 303 で送る。「許可しない」は `error=access_denied` を付けて送る。
 7. エージェントが `POST /oauth/token` で code を token に替える。以後、`Authorization: Bearer <access token>` で `/mcp` を呼ぶ(F23-AC2)。
 
