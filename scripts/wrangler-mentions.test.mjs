@@ -11,6 +11,10 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 /**
  * Files mentioning wrangler when this check was added. The list only shrinks.
  * When a file stops mentioning the word, delete its entry. Do not add a file.
+ * The only exception is stage 2 of the removal (docs/dev/cloudflare-cli.md):
+ * cloudflare.config.ts, src/cloudflare-config.test.ts and
+ * src/worker-config-compare*.ts, which compare the two forms of the settings
+ * and go with wrangler.jsonc at stage 10.
  */
 const KNOWN = [
   '.agents/skills/dev-loop/SKILL.md',
