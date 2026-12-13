@@ -119,3 +119,20 @@ test('Given tool discovery, When a client requires an object root, Then variant 
     )
   }
 })
+
+test('F48-AC80: Given sticky notes, When an agent chooses a tool, Then only get accepts them with export permission', () => {
+  const payload = { object: 'sticky_notes' }
+  expect(scopes('get', payload)).toEqual(['slides:export'])
+  expect(getInput.safeParse({ payload }).success).toBe(true)
+  expect(save(payload)).toBe(false)
+  expect(remove(payload)).toBe(false)
+  for (const extra of [
+    { color: 'unknown' },
+    { words: 'a'.repeat(401) },
+    { cursor: 'a'.repeat(1501) },
+    { userId: 'someone' },
+  ])
+    expect(
+      getInput.safeParse({ payload: { ...payload, ...extra } }).success,
+    ).toBe(false)
+})
