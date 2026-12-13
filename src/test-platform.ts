@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { readWorkerConfig } from './test-worker-config'
-import { miniflareWorker, unsupportedKey } from './worker-config'
+import {
+  miniflareWorker,
+  unsupportedKey,
+  type WorkerConfig,
+} from './worker-config'
 
 export { readWorkerConfig }
 
@@ -14,6 +18,23 @@ export { readWorkerConfig }
 // machine.
 
 /**
+ * Variables that only turn a feature on in production. A test starts with them
+ * unset, as it did before the configuration held them, and a test of the
+ * feature sets them itself.
+ */
+const PRODUCTION_ONLY_VARS = ['TRANSLATION_LIMITS', 'TRANSLATION_AI_GATEWAY']
+
+function withoutProductionOnlyVars(config: WorkerConfig): WorkerConfig {
+  if (!config.vars) return config
+  const vars = Object.fromEntries(
+    Object.entries(config.vars).filter(
+      ([name]) => !PRODUCTION_ONLY_VARS.includes(name),
+    ),
+  )
+  return { ...config, vars }
+}
+
+/**
  * The bindings of a Worker configuration, local and in memory. Nothing is
  * written to disk and nothing leaves the machine (Workers AI has no local
  * simulator, so `env.AI.run()` rejects and a test that needs an answer passes
@@ -23,7 +44,7 @@ export async function getPlatformProxy<Env = Record<string, unknown>>(
   options: { configPath?: string; persist: false } = { persist: false },
 ) {
   const path = resolve(options.configPath ?? 'wrangler.jsonc')
-  const config = readWorkerConfig(path)
+  const config = withoutProductionOnlyVars(readWorkerConfig(path))
   const unsupported = unsupportedKey(config)
   if (unsupported)
     throw new Error(`${path}: "${unsupported}" is not built for tests`)

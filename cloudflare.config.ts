@@ -111,6 +111,24 @@ const application = {
       // Overrides for src/uploads/limits.ts defaults. Limits and expiry apply
       // to new sessions; the receive lease applies to the next received file.
       UPLOAD_LIMITS: bindings.json({}),
+      // Routes the translation model through this AI Gateway, which keeps no
+      // log or cache of the sentences (F50-AC27). Without it the model is
+      // called directly.
+      TRANSLATION_AI_GATEWAY: bindings.text('slide-translation'),
+      // Limits and prices of automatic translation (F50). One of them missing
+      // keeps the feature off. The owner accepts that posted sentences are
+      // not checked against the slide; without that flag the feature is off.
+      TRANSLATION_LIMITS: bindings.json({
+        uncheckedSentencesAccepted: true,
+        monthlyBudgetUnits: 2000,
+        authorMonthlyBudgetUnits: 200,
+        unitsPerMillionChars: 450,
+        authorWindowSeconds: 3600,
+        authorPagesPerWindow: 100,
+        maxSentences: 200,
+        maxSentenceChars: 2000,
+        maxTotalChars: 10000,
+      }),
     },
   },
 }
