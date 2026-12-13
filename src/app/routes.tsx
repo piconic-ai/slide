@@ -92,6 +92,7 @@ import {
   responseLogOf,
   type OriginKind,
 } from '../alerts/response-log'
+import { cachedEntrypointsOf } from './cached-entrypoints'
 import { CRON_TASKS, runScheduled } from './cron-routes'
 
 export const app = new Hono<{ Bindings: Env }>()
@@ -274,11 +275,10 @@ async function contentFetch(
         'Retry-After': String(RETRY_AFTER_SECONDS),
       },
     })
-  return contentApp(deploymentId, ctx?.exports?.ContentFiles ?? null).fetch(
-    request,
-    env,
-    ctx,
-  )
+  return contentApp(
+    deploymentId,
+    cachedEntrypointsOf(ctx).ContentFiles ?? null,
+  ).fetch(request, env, ctx)
 }
 
 /**

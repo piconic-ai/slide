@@ -94,7 +94,6 @@ const KNOWN = [
   'watcher/src/independence.test.ts',
   'watcher/wrangler.check.jsonc',
   'watcher/wrangler.jsonc',
-  'worker-configuration.d.ts',
   'wrangler.assets.jsonc',
   'wrangler.jsonc',
 ]

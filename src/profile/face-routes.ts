@@ -15,6 +15,7 @@ import {
 } from './gravatar-store'
 import { serveFacePicture } from './face-picture-store'
 import { faceSizeOf, type FaceSize } from './face-size'
+import { cachedEntrypointsOf } from '../app/cached-entrypoints'
 import { servedPictureType } from './picture-policy'
 import { markGravatarAsked, readEmail, readFaceFacts } from './store'
 
@@ -127,7 +128,8 @@ async function gravatarFace(
 /** The cached entrypoint, or undefined where there is none (as in tests). */
 const cachedPictures = (c: Context) => {
   try {
-    return (c.executionCtx as unknown as ExecutionContext).exports?.FacePictures
+    return cachedEntrypointsOf(c.executionCtx as unknown as ExecutionContext)
+      .FacePictures
   } catch {
     return undefined
   }

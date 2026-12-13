@@ -1,6 +1,6 @@
-// Secrets are not declared in wrangler.jsonc, so `wrangler types` cannot
-// generate them. Set secrets with `wrangler secret put` or in .dev.vars
-// for local development.
+// Secrets are not declared in cloudflare.config.ts, so `cf workers types`
+// cannot generate them. Set secrets with `cf` or in .dev.vars for local
+// development.
 interface Env {
   BETTER_AUTH_SECRET?: string
   // Mail. With the three MAIL_* values below set, login codes go out through
@@ -34,15 +34,15 @@ interface Env {
 
   // Scope 4 (D-08): none of these has to exist. Without one, only the
   // feature behind it does nothing and the operator page says it is not set
-  // up; everything else runs as before. Each is added to wrangler.jsonc, or
-  // set as a secret or var, by the work that owns it, which may rename it. A
-  // binding added to wrangler.jsonc is declared in worker-configuration.d.ts
-  // by `wrangler types`; delete its line here then, and keep treating it as
-  // possibly absent.
+  // up; everything else runs as before. Each is added to cloudflare.config.ts,
+  // or set as a secret or var, by the work that owns it, which may rename it. A
+  // binding added to cloudflare.config.ts is declared in
+  // .cloudflare/types/index.d.ts by `cf workers types`; delete its line here
+  // then, and keep treating it as possibly absent.
   //
   // Usage counts (work A). The dataset to write is the binding ANALYTICS,
-  // declared in worker-configuration.d.ts since wrangler.jsonc names it; it
-  // is still read as possibly absent (src/metrics). A secret token and the
+  // declared in .cloudflare/types/index.d.ts since cloudflare.config.ts names
+  // it; it is still read as possibly absent (src/metrics). A secret token and the
   // account id read it back through the SQL API.
   ANALYTICS_ACCOUNT_ID?: string
   ANALYTICS_READ_TOKEN?: string

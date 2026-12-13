@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
  * without the binding, secret or var still type-checks and starts. Assigning
  * an empty object compiles only while every name stays optional. The bindings
  * `wrangler.jsonc` names (`ANALYTICS`, `UPLOADS_BACKUP`) are declared present
- * by `wrangler types`, so they are not here; the code still treats them as
+ * by `cf workers types`, so they are not here; the code still treats them as
  * possibly absent, which `src/app/scope4-unset.test.ts` runs without them.
  */
 const none: Pick<
