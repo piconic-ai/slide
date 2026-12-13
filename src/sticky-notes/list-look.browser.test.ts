@@ -52,7 +52,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
+test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   })
@@ -93,12 +93,29 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
       }
     }
     const viewingDay = await dayBox()
+    const actions = entry.locator('.note-actions-trigger')
+    const initial = (await actions.boundingBox())!
+    const card = (await entry.boundingBox())!
+    expect(initial.width).toBeGreaterThanOrEqual(44)
+    expect(initial.height).toBeGreaterThanOrEqual(44)
+    expect(initial.y - card.y).toBeCloseTo(5, 0)
+    expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
+    await actions.click()
+    expect(await textarea.isVisible()).toBe(false)
+    await entry
+      .getByRole('menuitem', { name: /Edit text|テキストを編集/ })
+      .click()
     await expect
-      .poll(async () => {
-        if (!(await textarea.isVisible())) await memo.press('Enter')
-        return textarea.isVisible()
-      })
+      .poll(() => textarea.evaluate((el) => el === document.activeElement))
       .toBe(true)
+    expect(
+      await textarea.evaluate((el: HTMLTextAreaElement) => [
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    ).toEqual(Array(2).fill((await textarea.inputValue()).length))
+    expect(await entry.getByRole('menu').isVisible()).toBe(false)
+    expect(await actions.boundingBox()).toEqual(initial)
     expect(await border()).toBe(frame)
     expect(
       await textarea.evaluate((el) => [
@@ -106,7 +123,6 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
         getComputedStyle(el).backgroundImage,
       ]),
     ).toEqual(['0px', 'none'])
-    const actions = entry.locator('.note-actions-trigger')
     const beforeMenu = await entry.boundingBox()
     await actions.click()
     const menu = entry.getByRole('menu')
@@ -141,16 +157,12 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
         ),
       )
     expect(await fold()).not.toBe(green)
-    // F48-AC70: the saved status is at the right end of the row, not the middle.
+    // F48-AC79: the saved status is at the right end of the row, not the middle.
     const status = entry.locator('.note-card [role=status]')
     await expect.poll(() => status.innerText()).not.toBe('')
     const row = (await entry.locator('.note-card-row').boundingBox())!
     const saved = (await status.boundingBox())!
-    const button = (await actions.boundingBox())!
-    expect(button.x - saved.x - saved.width).toBeCloseTo(8, 0)
-    expect(
-      Math.abs(button.x + button.width - (row.x + row.width)),
-    ).toBeLessThan(2)
+    expect(Math.abs(saved.x + saved.width - row.x - row.width)).toBeLessThan(2)
     // F48-AC61: the count shows past 90% of the limit and turns red at it.
     const count = entry.locator('.note-count')
     const countColor = () => count.evaluate((el) => getComputedStyle(el).color)
@@ -172,7 +184,7 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
         return color
       }),
     )
-    // F48-AC70: a memo that cannot be saved holds the note open until it can.
+    // F48-AC79: a memo that cannot be saved holds the note open until it can.
     await textarea.fill('あ'.repeat(301))
     await expect
       .poll(() => entry.locator('.note-card [role=alert]').textContent())
@@ -182,15 +194,16 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
     expect(await textarea.isVisible()).toBe(true)
     await textarea.fill('Question')
     expect(await entry.locator('.note-close').count()).toBe(0)
-    // The day stays at the top right, where a close button would have been.
+    // The day stays outside the frame throughout editing.
     const editingDay = await dayBox()
     expect(editingDay).toEqual(viewingDay)
-    expect(editingDay.top).toBeGreaterThanOrEqual(14)
-    expect(editingDay.top).toBeLessThanOrEqual(24)
-    expect(editingDay.right).toBeGreaterThanOrEqual(14)
-    expect(editingDay.right).toBeLessThanOrEqual(24)
+    const date = (await day.boundingBox())!
+    expect(date.x).toBeGreaterThan(card.x + card.width)
+    expect(date.y + date.height / 2).toBeCloseTo(
+      initial.y + initial.height / 2,
+      0,
+    )
     expect((await textarea.boundingBox())!.height).toBeGreaterThanOrEqual(100)
-    expect((await entry.boundingBox())!.width).toBeGreaterThan(800)
     // A press outside the note ends editing; no button is needed.
     await page.mouse.click(2, 790)
     await expect.poll(() => memo.isVisible()).toBe(true)
@@ -206,6 +219,15 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
     await page.mouse.click(2, 790)
     await expect.poll(() => below.locator('textarea').isVisible()).toBe(false)
     await page.setViewportSize({ width: 390, height: 800 })
+    const mobileViewingDay = await dayBox()
+    const mobileDate = (await day.boundingBox())!
+    const mobileCard = (await entry.boundingBox())!
+    expect(mobileDate.y + mobileDate.height).toBeLessThan(mobileCard.y)
+    expect(
+      Math.abs(
+        mobileDate.x + mobileDate.width - mobileCard.x - mobileCard.width,
+      ),
+    ).toBeLessThan(2)
     const contentWidth = await entry.evaluate(
       (el) =>
         el.clientWidth -
@@ -220,6 +242,7 @@ test('F48-AC58 F48-AC70: Given a list note, when editing and resizing, then its 
     // Editing on a phone: the memo field sits under the image, not over it.
     await memo.click()
     await expect.poll(() => textarea.isVisible()).toBe(true)
+    expect(await dayBox()).toEqual(mobileViewingDay)
     expect((await textarea.boundingBox())!.y).toBeGreaterThanOrEqual(
       preview.y + preview.height,
     )

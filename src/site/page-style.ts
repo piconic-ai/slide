@@ -2307,7 +2307,17 @@ export const pageStyle = html`<style>
     gap: 2px;
   }
   /* The list entry draws the box and the fold; the card inside draws neither. */
+  .list-note {
+    padding-inline-end: 44px;
+  }
+  .list-note .note-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
   .list-note .note-card {
+    position: static;
+    isolation: auto;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -2317,6 +2327,9 @@ export const pageStyle = html`<style>
   .list-note .note-card::before,
   .list-note .note-card::after {
     content: none;
+  }
+  .list-note .note-card textarea[hidden] {
+    display: none;
   }
   .list-note .note-card textarea {
     max-width: none;
@@ -2348,7 +2361,6 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
-  /* The memo, with the day at the top right where a close button would be. */
   .note-main {
     display: flex;
     align-items: flex-start;
@@ -2358,11 +2370,15 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
+  .note-entry:has(time) {
+    margin-inline-end: 8em;
+  }
   .note-main > time {
-    flex: none;
+    position: absolute;
+    inset-inline-start: calc(100% + 8px);
+    top: 26px;
+    transform: translateY(-50%);
     white-space: nowrap;
-    /* Sits on the first line of the 16px/1.6 memo. */
-    margin-top: 2px;
   }
   .list-note .note-card textarea,
   .note-memo {
@@ -2387,6 +2403,23 @@ export const pageStyle = html`<style>
     .note-entry {
       flex-direction: column;
       align-items: stretch;
+    }
+    .note-entry:has(time) {
+      margin-inline-end: 0;
+      margin-block-start: 1.75em;
+    }
+    .note-main > time {
+      inset-inline-start: auto;
+      inset-inline-end: 0;
+      top: auto;
+      bottom: calc(100% + 4px);
+      transform: none;
+    }
+    .note-entry:has(.list-note) {
+      padding-top: 52px;
+    }
+    .list-note {
+      padding-inline-end: 0;
     }
     .note-image {
       flex: none;
