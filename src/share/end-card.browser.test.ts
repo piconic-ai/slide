@@ -253,7 +253,7 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
 })
 
 test.each(['mouse', 'Space', 'Enter'])(
-  'F48-AC42/67: Given a visitor on the last page, when they press a menu color with %s then the menu closes and the card login prompt opens',
+  'F48-AC42/76: Given a visitor on the last page, when they press a menu color with %s then the menu closes and the card login prompt opens',
   async (input) => {
     await withViewer(false, async (page) => {
       await report(page, 3, 3)
@@ -619,7 +619,7 @@ test.each([
   [390, 844],
   [320, 568],
 ])(
-  'F48-AC67: at %ix%i both viewer menus fit and Escape restores the card',
+  'F48-AC76: at %ix%i both viewer menus fit and Escape restores the card',
   async (width, height) => {
     await withViewer(true, async (page) => {
       await page.setViewportSize({ width, height })
