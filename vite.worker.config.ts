@@ -56,10 +56,9 @@ export default defineConfig(({ mode, command }) => ({
             env: {
               ...loaded.worker.env,
               ...Object.fromEntries(
-                Object.entries(devVars(process.env)).map(([name, value]) => [
-                  name,
-                  bindings.text(value),
-                ]),
+                Object.entries(
+                  devVars(process.env) as Record<string, string>,
+                ).map(([name, value]) => [name, bindings.text(value)]),
               ),
             },
           },
