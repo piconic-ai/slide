@@ -1165,6 +1165,31 @@ test.each(['suraido', 'revealjs', 'marp'])(
   60000,
 )
 
+test('F49-AC16: Given the real output of reveal.js on a phone, When the reader opens vertical reading and does not scroll, Then every frame, also those below the screen, shows its own page', async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(TEST_ORIGIN + '/@owner/revealjs')
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const frames = page.locator('.reading-pages iframe')
+    await expect.poll(() => frames.count()).toBe(WORDS.length)
+    await expect
+      .poll(() =>
+        frames.evaluateAll((elements) =>
+          elements.some(
+            (frame) => frame.getBoundingClientRect().top >= window.innerHeight,
+          ),
+        ),
+      )
+      .toBe(true)
+    for (const [index, word] of WORDS.entries()) {
+      const deck = frames.nth(index).contentFrame()
+      await expect.poll(() => revealShown(deck)).toContain(word)
+    }
+  })
+}, 60000)
+
 async function waitForTwoAnimationFrames(page: Page) {
   await page.evaluate(
     () =>
