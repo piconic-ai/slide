@@ -205,7 +205,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
    ```
 
 2. **足した binding の先の資源を作る。** バックアップのバケット(`slide-uploads-backup`)。[バックアップ](#バックアップ作業-b)。計測の dataset は、`wrangler.jsonc` の binding があれば、最初の書き込みで作られるので、作らない。ただし、反映の前に、ダッシュボードで Analytics Engine を有効にする(deploy が止まったとき。確かめられていない。[計測の設定](metrics-setup.md#1-analytics-engine-の-dataset))。
-3. **secret を登録する。** Discord の webhook([通知と監視](#通知と監視作業-m))、計測の読み取りのトークンとアカウントの番号([計測](#計測作業-a))。それぞれの節に従い、`wrangler secret put` で入力する。
+3. **secret を登録する。** Discord の webhook([通知と監視](#通知と監視作業-m))、計測の読み取りのトークンとアカウントの番号([計測](#計測作業-a))。それぞれの節に従い、`cf workers secrets update` で入力する。
 4. **「依頼者が最初に行う設定」をすべて行う。** 最初のタグと `release` の作成、ブランチの保護、token、Workers Builds の接続まで。
 5. **`scope4` の PR に `minor` のラベルを付けて、`main` に merge する。** 本番は変わらないことを確かめる(`pnpm exec wrangler deployments status` の版が、merge の前と同じ)。`main` の CI が通ること。Actions の `tagpr` の run が成功し、リリース PR が開くこと。リリース PR のラベルに `tagpr:minor` が付き、題名が `v0.4.0` になっていること。
 6. **リリース PR を確かめて、merge する。** [リリース PR を merge する前に見るもの](#リリース-pr-を-merge-する前に見るもの) をすべて見る。

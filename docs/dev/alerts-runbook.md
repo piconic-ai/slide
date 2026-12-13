@@ -26,10 +26,13 @@
 
    ```sh
    pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide --type secret_text
-   pnpm exec wrangler secret put DISCORD_WEBHOOK_URL -c watcher/wrangler.jsonc
    ```
 
-   1 行目はサービスの Worker に、2 行目は見張りの Worker([次の節](#見張りの-worker-の-deploy))に入れる。
+   これは、サービスの Worker に入れる。見張りの Worker(`slide-watcher`)にも同じ値を入れる。ただし `cf` は、まだ無い Worker には入れられないので、初めてのときは、[次の節](#見張りの-worker-の-deploy)で Worker を deploy したあとに、次を打つ。
+
+   ```sh
+   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher --type secret_text
+   ```
 4. 翌日のメールを、お問い合わせの宛先とは別の宛先で受けるときだけ、同じ要領で `ALERT_MAIL_TO` を登録する。登録しなければ、お問い合わせの宛先(`contact@slide.community`)へ届く。
 5. 確かめる: 運営の画面の「運用」、「通知」の枠から「未設定」の表示が消える。Discord の URL が違う形(`https://discord.com/api/webhooks/…` 以外)だと、値は使われず、枠は「未設定」のままになる。値は枠にも、ログにも出ない。
 
@@ -55,6 +58,8 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
    ```sh
    pnpm exec wrangler deploy -c watcher/wrangler.jsonc
    ```
+
+   初めての deploy のときは、Worker ができたこの時点で、[Discord の webhook](#discord-の-webhook) の手順 3 にある、`slide-watcher` への `DISCORD_WEBHOOK_URL` の登録を行う。
 
 3. Cron は 5 分ごと(`*/5 * * * *`)。変更が全体に届くまで最大 15 分かかる([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)、2026-11-26 に確かめた)。
 4. 確かめる: Cloudflare の「Workers & Pages」で `slide-watcher` を開き、「Observability」の「Logs」に、5 分ごとの呼び出しの記録が出る。失敗が無い間は、1 行も `watch_` で始まるログが出ない。
@@ -289,7 +294,7 @@ pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --times
 | Luma の配信の停止(翌日) | ローカルの D1 で、`luma_feeds` の行の `stopped_at` を現在の時刻に、`last_failure` を `network` にする | 同上、「Luma の配信が止まりました: 1 件」 |
 | D1 の大きさ(翌日) | ローカルで `ALERT_THRESHOLDS` に `{"d1SizeBytes": 1}` を入れ、19 時の実行の後に 23 時の実行 | ログの `d1_size` の行に `bytes`。メールに「D1 の大きさがしきい値を超えました: N MB」 |
 | 知らせることがない日(翌日) | 上のどれも起こさずに、23 時の実行 | `mail_outbox` に、新しい行が増えない |
-| 見張りの Worker(すぐ) | ローカルで `pnpm exec wrangler dev -c watcher/wrangler.jsonc --test-scheduled` を、`DISCORD_WEBHOOK_URL`、`WATCH_URLS`(`http://localhost` の住所だけ使える)を指定して起動し、`/cdn-cgi/local/scheduled` を 2 回呼ぶ。確認先を、止めたローカルの Worker にして失敗させる。本番の見張りの設定は書き換えない。本番で届くことを確かめるときは、別の Worker `slide-watcher-check`(`watcher/wrangler.check.jsonc`。開けない住所だけを見る)を使う。変更を commit して push した後、きれいな checkout の push 済みの commit で、`pnpm exec wrangler secret put DISCORD_WEBHOOK_URL -c watcher/wrangler.check.jsonc`(テスト用チャンネルの webhook)と `pnpm exec wrangler deploy -c watcher/wrangler.check.jsonc` を行い、10 分待つ。済んだら `pnpm exec wrangler delete --name slide-watcher-check` で消す | ローカル: 1 回目は届かない。2 回目に Discord に「ページが開けません」。確認先を戻して呼ぶと「ページが開けるようになりました」が 1 回。`slide-watcher-check`: 10 分のうちに、3 つの住所それぞれの「ページが開けません」が届く(戻りの通知は、消す前に届かなくてよい) |
+| 見張りの Worker(すぐ) | ローカルで `pnpm exec wrangler dev -c watcher/wrangler.jsonc --test-scheduled` を、`DISCORD_WEBHOOK_URL`、`WATCH_URLS`(`http://localhost` の住所だけ使える)を指定して起動し、`/cdn-cgi/local/scheduled` を 2 回呼ぶ。確認先を、止めたローカルの Worker にして失敗させる。本番の見張りの設定は書き換えない。本番で届くことを確かめるときは、別の Worker `slide-watcher-check`(`watcher/wrangler.check.jsonc`。開けない住所だけを見る)を使う。変更を commit して push した後、きれいな checkout の push 済みの commit で、`pnpm exec wrangler deploy -c watcher/wrangler.check.jsonc` で Worker を作り、そのあとで `pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher-check --type secret_text`(テスト用チャンネルの webhook。Worker が無いうちは入れられないので、deploy が先)を行い、10 分待つ。済んだら `pnpm exec wrangler delete --name slide-watcher-check` で消す | ローカル: 1 回目は届かない。2 回目に Discord に「ページが開けません」。確認先を戻して呼ぶと「ページが開けるようになりました」が 1 回。`slide-watcher-check`: 10 分のうちに、3 つの住所それぞれの「ページが開けません」が届く(戻りの通知は、消す前に届かなくてよい) |
 | webhook が未設定(すぐ) | `DISCORD_WEBHOOK_URL` を入れずに、ログインのメールの失敗を 3 回 | 通知は送られず、ログに `alert_not_sent` が 1 行。運営の画面に「未設定」。ログインの画面は今までどおり |
 | 5xx の割合のアラート | Monitors の画面で、作ったアラートの目標を一時的に 100% にする(または件数のしきい値を 0 にする)。通常のアクセスが少しでもあれば発火する。確認後に元に戻す | 送り先に通知が届く |
 | 上限に当たった数のアラート | 異常検知の感度を一時的に最大にするか、しきい値の型のアラートを一時的に作って 0 件を超えるとする | 送り先にメールが届く |
