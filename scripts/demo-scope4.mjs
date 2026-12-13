@@ -4,7 +4,7 @@
 // articles, two communities, twelve weeks of daily counts, five alerts, a
 // backup record and one planned maintenance. Local only: the slides go
 // through the real upload routes with the owner's session, and everything
-// else is written to the local D1 with wrangler. A non-local origin is
+// else is written to the local D1. A non-local origin is
 // refused, and nothing here reaches a network other than that origin.
 //
 //   SLIDE_PERSIST_TO=<state directory> node scripts/demo-scope4.mjs [origin]
@@ -18,6 +18,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { profileSql } from './demo-profiles.mjs'
+import { executeLocalSql } from './local-d1.mjs'
 import { ownerSessionSql, signOwnerCookie } from './owner-cookie.mjs'
 
 const originArgument = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -39,28 +40,7 @@ const DAY = 86400
 const temporary = await mkdtemp(join(tmpdir(), 'slide-demo-scope4-'))
 
 function execute(sql) {
-  const file = join(temporary, `${randomUUID()}.sql`)
-  return writeFile(file, sql).then(() =>
-    execFileSync(
-      'node_modules/.bin/wrangler',
-      [
-        'd1',
-        'execute',
-        'slide',
-        '--local',
-        '--file',
-        file,
-        ...(persistTo ? ['--persist-to', persistTo] : []),
-      ],
-      {
-        env: {
-          ...process.env,
-          WRANGLER_LOG_PATH: join(temporary, 'wrangler.log'),
-        },
-        stdio: 'pipe',
-      },
-    ),
-  )
+  return executeLocalSql(sql, { persistTo })
 }
 
 /** The slides: [slug, author, title, one line the viewer shows]. */
