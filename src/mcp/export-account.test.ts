@@ -441,7 +441,7 @@ test('F23-AC56: Given an export-only connection, When it exports a slide, Then i
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
 })
 
-test('F48-AC45, F48-AC80, F48-AC81, F48-AC82: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
+test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
   const deck = {
     deckId: 'keynote',
     slug: 'keynote',
@@ -480,10 +480,10 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82: Given two readers, When one export
   const client = await mcpClient(env, tokens.access_token)
   const payload = { object: 'sticky_notes' }
   try {
-    expect(
-      (await callTool(client, 'get', { object: 'account' })).data.account,
-    ).toMatchObject({
-      stickyNotes: [expect.objectContaining({ note: 'My memo' })],
+    const account = async () =>
+      (await callTool(client, 'get', { object: 'account' })).data.account
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: TEST_ORIGIN + '/@alice/keynote' }],
     })
     const read = async (extra = {}) =>
       (await callTool(client, 'get', { ...payload, ...extra })).data
@@ -513,6 +513,9 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82: Given two readers, When one export
       stickyNotes: [],
     })
     await db.update(decks).set({ hidden_at: 12 }).where(eq(decks.id, 'keynote'))
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: null }],
+    })
     expect(await read()).toMatchObject({
       stickyNotes: [
         {
@@ -529,6 +532,9 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82: Given two readers, When one export
       .update(decks)
       .set({ hidden_at: null, deleted_at: 13 })
       .where(eq(decks.id, 'keynote'))
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: null }],
+    })
     expect(await read()).toMatchObject({
       stickyNotes: [
         {
