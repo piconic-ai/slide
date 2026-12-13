@@ -11,6 +11,10 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 /**
  * Files mentioning wrangler when this check was added. The list only shrinks.
  * When a file stops mentioning the word, delete its entry. Do not add a file.
+ * The only exception is stage 2 of the removal (docs/dev/cloudflare-cli.md):
+ * cloudflare.config.ts, src/cloudflare-config.test.ts and
+ * src/worker-config-compare*.ts, which compare the two forms of the settings
+ * and go with wrangler.jsonc at stage 10.
  */
 const KNOWN = [
   '.agents/skills/dev-loop/SKILL.md',
@@ -20,6 +24,7 @@ const KNOWN = [
   '.dev.vars.example',
   '.gitignore',
   'CHANGELOG.md',
+  'cloudflare.config.ts',
   'docs/dev/abuse-response.md',
   'docs/dev/alerts-runbook.md',
   'docs/dev/alerts.md',
@@ -92,6 +97,7 @@ const KNOWN = [
   'src/auth/signup-mode.ts',
   'src/backups/test-buckets.ts',
   'src/backups/test-wrangler.jsonc',
+  'src/cloudflare-config.test.ts',
   'src/covers/page-routes.test.ts',
   'src/covers/shot.ts',
   'src/env-optional.pure.test.ts',
@@ -106,6 +112,8 @@ const KNOWN = [
   'src/site/static-assets.test.ts',
   'src/test-platform.ts',
   'src/test-worker-config.ts',
+  'src/worker-config-compare.pure.test.ts',
+  'src/worker-config-compare.ts',
   'src/worker-config.ts',
   'tsconfig.json',
   'watcher/src/independence.test.ts',

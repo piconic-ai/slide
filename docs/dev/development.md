@@ -75,6 +75,8 @@ Drizzle 0.45.4 の D1 driver は、パラメーター付きの `SQLiteRaw` を `
 | トップページのブラウザー操作 | `pnpm test src/site/home.browser.test.ts` |
 | ドキュメントの構成とリンク | `python3 scripts/check-docs.py` |
 
+Worker の設定は、`cloudflare.config.ts`(`cf` と Cloudflare の Vite plugin が読む形)と `wrangler.jsonc`・`wrangler.assets.jsonc` の 2 つにある。`wrangler` をなくす作業([Cloudflare の道具を `cf` に揃える設計](cloudflare-cli.md))の間だけ、2 つが並ぶ。`src/cloudflare-config.test.ts` が、2 つの値が同じであることを固定している(CFC-AC3)ので、片方を変えたら、もう片方も同じに変える。`cloudflare.config.ts` は、既定の mode が本体の Worker で、mode `service-assets` が、前のリリースの資産を R2 から返す Worker である。資産のディレクトリは設定には書かず、Vite の `publicDir` で決める(段階 3)。
+
 D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、設定(`wrangler.jsonc`)のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。設定の値を読むテストは、`src/test-worker-config.ts` の `readWorkerConfig()` を使う。設定は純粋な処理(`src/worker-config.ts`)が読み、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)を値つきで足すと、テストはそのキーを出して止まる。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
 
 BarefootJS の IR テストは、コンポーネントの TSX をコンパイルし、読み込み中と取得後の各分岐にどの要素や属性があるかを確かめる。どの層で何を確かめるかと、ブラウザーテストの書き方は、[設計の決まり](architecture.md#どの層で確かめるか) にある。
