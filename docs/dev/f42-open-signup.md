@@ -248,6 +248,6 @@ D-130 は「1 日に 3 本」と書き、「1 日」の数え方を書いてい�
 1. **値を付けずに起動する**(招待制)。`/login` に、招待制と読める説明が出る。運営の画面で入れていないアドレスでコードを求めても、画面は「コードを送りました」で、`mail_outbox` に行が増えない。
 2. **`OPEN_SIGNUP=on` で起動し直す**(開く)。`/login` から招待制の説明が消える。同じアドレスでコードを求めると、`mail_outbox` に 6 桁のコードが入る。コードを入れると `/welcome` に着く。規約にチェックを入れて、ハンドルと表示名を決めると、登録できる。
 3. **値を外して起動し直す**(戻す)。手順 2 で登録した人が、もう一度コードでログインでき、スライドの管理を開ける。運営の画面で入れていない別のアドレスには、コードが送られない。
-4. 確かめた後の行は、`wrangler d1 execute slide --local` で `invited_emails` を読み、`invited_by` が `open-signup` の行がある(運営の画面の招待の一覧には出ない)ことを見る。
+4. 確かめた後の行は、`pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$SLIDE_PERSIST_TO" --sql "SELECT * FROM invited_emails"` で読み、`invited_by` が `open-signup` の行がある(運営の画面の招待の一覧には出ない)ことを見る。
 
 画面を撮るときは、[verify-slide](../../.agents/skills/verify-slide/SKILL.md) の手順に従う。

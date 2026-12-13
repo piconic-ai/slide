@@ -27,6 +27,7 @@ const owner: Owner = {
   blocked: [],
   muted: [],
   optOuts: [],
+  translationAllowed: true,
   agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
   dataExport: {
     account: [{ label: 'Account', href: '/account/export/account.json' }],

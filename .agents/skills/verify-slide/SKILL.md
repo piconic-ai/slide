@@ -23,13 +23,22 @@ pnpm exec playwright install chromium   # firefox・webkit で確かめるとき
 
 port と状態の置き場を、自分専用に決めて起動する。ほかの worktree やセッションと同じ port・同じ置き場を使わない。置き場は、リポジトリの外の一時ディレクトリにする。
 
+この script は migration を適用してから `cf dev` を前面で動かすので、バックグラウンドで実行する。先に、その port が空いていることを確かめる。使用中の port で待つと、別のセッションの Worker の応答を、自分の起動と取り違える。
+
 ```sh
-.agents/skills/verify-slide/launch.sh 8811 "$STATE"
+lsof -nP -iTCP:8811 -sTCP:LISTEN    # 何か出たら使用中。別の port にする
+.agents/skills/verify-slide/launch.sh 8811 "$STATE" > "$STATE.log" 2>&1 &
+LAUNCH=$!
+while kill -0 $LAUNCH 2>/dev/null; do
+  curl -s -o /dev/null http://localhost:8811/robots.txt && break
+  sleep 1
+done
+kill -0 $LAUNCH 2>/dev/null || { echo 'launch.sh stopped'; tail "$STATE.log"; }
 ```
 
-この script は migration を適用してから `wrangler dev` を前面で動かすので、バックグラウンドで実行する。ログに `Ready on http://localhost:8811` が出たら使える。
+HTTP の応答が返ったら使える(Vite の出力の形は変わるので、ログの文字列では待たない)。`launch.sh` は `--strictPort` で起動するので、確かめたあとに port が取られたときは、止まって `$STATE.log` に残る。
 
-表紙(`/covers/<deployment ID>.jpg`)とページの画像(`/covers/<deployment ID>/<ページ>.jpg`)は、この `wrangler dev` が `@cloudflare/puppeteer` でローカルの Chrome を立てて撮る。初回は Chrome の取得に時間がかかり、1 枚に数秒かかる。版の origin(`d-<ID>.localhost:<port>`)も、そのまま開ける。503 になるのは、撮影に失敗したときだけである。ブラウザの取得ができない環境では、表紙は題名の面になる。
+表紙(`/covers/<deployment ID>.jpg`)とページの画像(`/covers/<deployment ID>/<ページ>.jpg`)は、この開発サーバー(`cf dev`)が `@cloudflare/puppeteer` でローカルの Chrome を立てて撮る。初回は Chrome の取得に時間がかかり、1 枚に数秒かかる。版の origin(`d-<ID>.localhost:<port>`)も、そのまま開ける。503 になるのは、撮影に失敗したときだけである。ブラウザの取得ができない環境では、表紙は題名の面になる。
 
 データを入れる。作者の session で受け取りを始め、実際の経路(開始、ファイルごとの送信、確定)を通して、公開済みのスライドを 2 つ作り、2 人の作者に固定のプロフィールを入れ、作者の cookie を表示する。
 
@@ -50,11 +59,13 @@ SLIDE_ID=try-static SLIDE_OWNER_COOKIE="$COOKIE" \
 ログインの画面そのものを確かめるときは、cookie を使わずに通す。招待の一覧に足し、コードを求め、送信箱からコードを読む。
 
 ```sh
-wrangler() { pnpm exec wrangler d1 execute slide --local --persist-to "$STATE" "$@"; }
-wrangler --command "INSERT INTO invited_emails (email, invited_at, invited_by) VALUES ('me@example.com', unixepoch(), 'local')"
+d1() { pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$STATE" --sql "$1"; }
+d1 "INSERT INTO invited_emails (email, invited_at, invited_by) VALUES ('me@example.com', unixepoch(), 'local')"
 # http://localhost:8811/login でメールアドレスを入れてから
-wrangler --command "SELECT subject FROM mail_outbox WHERE to_address = 'me@example.com' ORDER BY rowid DESC LIMIT 1"
+d1 "SELECT subject FROM mail_outbox WHERE to_address = 'me@example.com' ORDER BY rowid DESC LIMIT 1"
 ```
+
+`cf d1 raw` の結果は、行が配列の JSON で返る。データベースの ID は `cloudflare.config.ts` の `DB` と同じである。
 
 件名にコードが入る。`launch.sh` は `MAIL_OUTBOX=on` で起動するので、メールは送られず、`mail_outbox` に入る。初めての人は、コードを入れたあと `/welcome` でハンドルと表示名を決め、利用規約とプライバシーポリシーに同意する(チェックがないと「はじめる」は押せない)。「登録せずに終了する」を押すと、その人の `auth_user`、`auth_session`、コードの行が消える。
 
@@ -113,7 +124,7 @@ await browser.close()
 - 操作と、その結果の状態の両方を残す。画面だけでなく、応答の状態、配信されたヘッダー、D1 の行も確かめる。
 
   ```sh
-  pnpm exec wrangler d1 execute slide --local --persist-to "$STATE" --command "SELECT id, public_deployment_id, paused_at FROM decks"
+  pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$STATE" --sql "SELECT id, public_deployment_id, paused_at FROM decks"
   ```
 
 - ブラウザが止める動作(CSP、sandbox、別 origin)は、JS の戻り値ではなく、外に出た request、開いたページの数、ダウンロードの有無で確かめる。
@@ -129,7 +140,7 @@ await browser.close()
 
 | script | 使い方 |
 | --- | --- |
-| `launch.sh <port> <state>` | migration を適用し、その port と置き場で Worker を起動する |
+| `launch.sh <port> <state>` | migration を適用し、その port と置き場で Worker(`cf dev`)を起動する。`SLIDE_DEV_<名前>=<値>` を付けて呼ぶと、その値が Worker に渡る(`PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`MAIL_OUTBOX` は `launch.sh` が決めるので、渡しても使われない) |
 | `owner.mjs` | `signInAsOwner(context, origin, cookie)`。Playwright の context を作者としてログインさせる |
 | `shot.mjs <url> <png> [cookie]` | 1 ページを開いて撮り、状態・題名・エラーを出す。`BROWSER` で engine を選ぶ |
 

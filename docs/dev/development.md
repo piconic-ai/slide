@@ -11,6 +11,8 @@ pnpm install
 pnpm dev
 ```
 
+`pnpm dev` は `vite dev` と `cf dev` を起動する。Worker はポート 8787 で待ち受ける。ローカルの D1・R2 の保存先は `SLIDE_PERSIST_TO` で指定し、未設定時はプラグインの既定値を使う。初回起動の前に保存先を指定し、`node scripts/local-migrate.mjs "$SLIDE_PERSIST_TO"` でローカル D1 の migration を適用する。以前 `wrangler dev --var` で渡していた値は、環境変数 `SLIDE_DEV_<NAME>` で渡す。対象の名前は `PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`BETTER_AUTH_SECRET`、`MAIL_OUTBOX`、`LUMA_FEED_MOCK`、`MAINTENANCE`、`OPEN_SIGNUP`。秘密情報はファイルにもコマンドライン引数にも書かない。
+
 アップロードの D1・R2 を含む確認手順は、[アップロードを試す](f01-local-slice.md#ローカルで確認する)を参照する。
 
 ## ビルド・デプロイする
@@ -75,7 +77,13 @@ Drizzle 0.45.4 の D1 driver は、パラメーター付きの `SQLiteRaw` を `
 | トップページのブラウザー操作 | `pnpm test src/site/home.browser.test.ts` |
 | ドキュメントの構成とリンク | `python3 scripts/check-docs.py` |
 
-D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、設定(`wrangler.jsonc`)のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。設定の値を読むテストは、`src/test-worker-config.ts` の `readWorkerConfig()` を使う。設定は純粋な処理(`src/worker-config.ts`)が読み、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)を値つきで足すと、テストはそのキーを出して止まる。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
+Worker の設定は、`cloudflare.config.ts`(`cf` と Cloudflare の Vite plugin が読む形)と `wrangler.jsonc`・`wrangler.assets.jsonc` の 2 つにある。`wrangler` をなくす作業([Cloudflare の道具を `cf` に揃える設計](cloudflare-cli.md))の間だけ、2 つが並ぶ。`src/cloudflare-config.test.ts` が、2 つの値が同じであることを固定している(CFC-AC3)ので、片方を変えたら、もう片方も同じに変える。`cloudflare.config.ts` は、既定の mode が本体の Worker で、mode `service-assets` が、前のリリースの資産を R2 から返す Worker である。資産のディレクトリは設定には書かず、Vite の `publicDir` で決める(段階 3)。
+
+Worker は、Vite と Cloudflare の Vite plugin で build できる(`vite.worker.config.ts`)。先に `pnpm build` で、配る資産(`public/`、`dist/service-assets/`)を作る。そのあと `pnpm build:worker` が本体の Worker を、`pnpm build:worker:service-assets` が前のリリースの資産を返す Worker を、`.cloudflare/output/v1` に書く。この置き場は 1 つなので、2 つの Worker は続けて(同時でなく)build する。`pnpm check:worker-build` は、2 つを順に build し、それぞれ `cf deploy --prebuilt --dry-run`(認証も通信も要らない)を通して、Worker の名前と資産の数を確かめる。CI がこれを動かす(CFC-AC4)。本番の配信は、まだ `wrangler` が行う。
+
+手元の D1 に SQL を流す script は、`scripts/local-d1.mjs` の `executeLocalSql(sql, { persistTo })` を使う(`demo-citations.mjs` が最初で、ほかの script は続く)。SQL を文に分け(`scripts/sql-chunks.mjs`)、90,000 バイト以下の塊にして、塊ごとに `cf d1 raw <データベースの ID> --local --persist-to <状態の置き場> --sql <塊>` を呼ぶ。ID は `cloudflare.config.ts` の `DB` から読む。`--sql` の長さに上限があるので、1 つの引数に大きな SQL を渡さない。置き場は、開発サーバーが使うものを `SLIDE_PERSIST_TO` で渡す。既定は持たず、渡さないと、渡し方を示して止まる(開発サーバーが見ない D1 に、黙って書かないため)。途中で失敗したら、何番目の塊かを出して止まる。`CREATE TRIGGER` は、文の中に `;` があるので、分けられない(エラーにする)。
+
+D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、`cloudflare.config.ts` の Worker のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。どの Worker かは `mode`(`production` が既定、`service-assets`)で選ぶ。ほかの Worker が要るテストは、`worker` に、`cf/config` の `bindings` で組んだ Worker を渡す(assets を持つなら `assetsDirectory` も要る)。知らないモードは、断る。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。バインディングを Miniflare の設定にする処理は純粋で(`src/worker-config.ts`)、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)があると、テストはその名前と種類を出して止まる。設定の値を読むテストは、`src/test-worker-config.ts` の `resolvedWorker()` と、`src/worker-config.ts` の `rateLimitOf()`・`variableOf()`・`variablesOf()` で読む。古い設定ファイルを読むのは、2 つの設定が同じであることを見るテスト(`src/cloudflare-config.test.ts`)と、監視の Worker のテストだけである(古い設定ファイルは、本番がそこから反映するあいだ残る)。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
 
 BarefootJS の IR テストは、コンポーネントの TSX をコンパイルし、読み込み中と取得後の各分岐にどの要素や属性があるかを確かめる。どの層で何を確かめるかと、ブラウザーテストの書き方は、[設計の決まり](architecture.md#どの層で確かめるか) にある。
 

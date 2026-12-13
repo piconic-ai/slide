@@ -639,3 +639,72 @@ test('Given a pending deletion, when the newly opened dialog closes before DELET
   expect(deps.load).not.toHaveBeenCalled()
   expect(deps.isOpen()).toBe(false)
 })
+
+test('F48-AC74: Given edits during a save, when the dialog closes then it waits through the final write', async () => {
+  const { dialog, deps, close, request } = dialogFixture()
+  await dialog.open()
+  const first = Promise.withResolvers<Response>()
+  const last = Promise.withResolvers<Response>()
+  request.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise)
+  dialog.edit('first', 'red')
+  void dialog.flush()
+  dialog.edit('latest', 'green')
+  close()
+  const done = vi.fn()
+  const waiting = dialog.settled().then(done)
+  first.resolve(Response.json({ note: { id: 'one' } }))
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
+    note: 'latest',
+    color: 'green',
+  })
+  expect(done).not.toHaveBeenCalled()
+  last.resolve(Response.json({ note: { id: 'one' } }))
+  await waiting
+  expect(deps.saved).toHaveBeenCalledTimes(2)
+})
+
+test('F48-AC74: Given a failed save after close, when the wait ends then the dialog already shows the error', async () => {
+  const { dialog, deps, close, request } = dialogFixture()
+  await dialog.open()
+  const save = Promise.withResolvers<Response>()
+  request.mockReturnValueOnce(save.promise)
+  dialog.edit('unsent', 'red')
+  close()
+  const waiting = dialog.settled()
+  expect(deps.isOpen()).toBe(false)
+  save.resolve(new Response(null, { status: 503 }))
+  await waiting
+  expect(deps.isOpen()).toBe(true)
+  expect(deps.setMessage).toHaveBeenLastCalledWith('error')
+})
+
+test('F48-AC74: Given no session, when asked then the dialog settles before loading', async () => {
+  const { dialog, deps } = dialogFixture()
+  await dialog.settled()
+  expect(deps.load).not.toHaveBeenCalled()
+})
+
+test('F48-AC74: Given an edited note, when closing then the wait ends with the saved memo available on reopen', async () => {
+  const { dialog, deps, close, request } = dialogFixture()
+  await dialog.open()
+  const response = Promise.withResolvers<Response>()
+  request.mockReturnValueOnce(response.promise)
+  dialog.edit('latest', 'green')
+  close()
+  const waiting = dialog.settled()
+  expect(await Promise.race([waiting, Promise.resolve('pending')])).toBe(
+    'pending',
+  )
+  const body = JSON.parse(String(request.mock.calls[0][1]?.body))
+  deps.load.mockResolvedValue({
+    kind: 'loaded',
+    note: { ...existing, ...body },
+  })
+  response.resolve(Response.json({ note: { id: existing.id } }))
+  await waiting
+  expect(deps.saved).toHaveBeenCalledWith(2)
+  await dialog.open()
+  expect(deps.setMemo).toHaveBeenLastCalledWith('latest')
+  expect(deps.setColor).toHaveBeenLastCalledWith('green')
+})

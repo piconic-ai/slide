@@ -325,6 +325,11 @@ export const notificationOptOuts = sqliteTable(
   (table) => [primaryKey({ columns: [table.user_id, table.kind] })],
 )
 
+export const translationOptOuts = sqliteTable('translation_opt_outs', {
+  user_id: text().primaryKey(),
+  created_at: integer().notNull(),
+})
+
 export const reports = sqliteTable(
   'reports',
   {

@@ -53,6 +53,6 @@ export const externalTransmission = {
       date: '2026年12月8日',
       summary: '付箋の取り扱いと外部への送信について追記',
     },
-    { date: '2026年12月12日', summary: '自動翻訳のための送信について追記' },
+    { date: '2026年12月13日', summary: '自動翻訳のための送信について追記' },
   ],
 } as const satisfies TransmissionText

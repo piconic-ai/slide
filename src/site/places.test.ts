@@ -31,6 +31,7 @@ const owner = (patch: Partial<Owner> = {}): Owner => ({
   blocked: [],
   muted: [],
   optOuts: [],
+  translationAllowed: true,
   agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
   ...patch,
 })

@@ -162,7 +162,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
-| REL-AC1 | 設定は、変更の前と同じ Worker の名前、account、経路、D1、R2、上限、Access の値になり、環境が足されていない | `scripts/release-flow.test.mjs`(`wrangler.jsonc` を読む) |
+| REL-AC1 | 設定は、変更の前と同じ Worker の名前、account、経路、D1、R2、上限、Access の値になり、環境が足されていない | `scripts/release-flow.test.mjs`(`cloudflare.config.ts` を読む。`wrangler.jsonc` と同じであることは、`src/cloudflare-config.test.ts` が見る) |
 | REL-AC2 | `.tagpr` が、`vPrefix = true`、`releaseBranch = main`、`versionFile = -`、`changelog = true` である | 同上 |
 | REL-AC3 | tagpr の workflow は `main` への push だけで動き、既定の権限は `contents: read`、job は書き込みを宣言した分だけを持つ。token は `GITHUB_TOKEN` だけで、シェルの手順に式を埋めない | 同上(workflow を読む) |
 | REL-AC4 | `release` を進める job は、tagpr がタグを作ったときだけ動き、`force` を使わず(`force=false`)、ブランチが無ければ作る。`vX.Y.Z` 以外のタグ、`main` の上にないコミット、`release` が `main` の履歴から外れているときは、何も書かずに失敗する | 同上(条件を読み、手順のシェルを `gh` を差し替えて動かす) |

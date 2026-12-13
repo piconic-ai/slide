@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
-import { getPlatformProxy, readWorkerConfig } from './test-platform'
+import { getPlatformProxy } from './test-platform'
+import { readWorkerConfig } from './test-worker-config'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true }))))
@@ -37,6 +38,23 @@ test('Given the Worker configuration, When the bindings are opened, Then a datab
   await second.dispose()
 })
 
+test('Given a configuration that turns translation on, When the bindings are opened, Then translation is unset and the other variables stay', async () => {
+  const { env, dispose } = await getPlatformProxy({
+    worker: {
+      env: {
+        KEPT: { type: 'text', value: 'yes' },
+        TRANSLATION_LIMITS: { type: 'json', value: { a: 1 } },
+        TRANSLATION_AI_GATEWAY: { type: 'text', value: 'g' },
+      },
+    },
+    persist: false,
+  })
+  expect(env.KEPT).toBe('yes')
+  expect(env).not.toHaveProperty('TRANSLATION_LIMITS')
+  expect(env).not.toHaveProperty('TRANSLATION_AI_GATEWAY')
+  await dispose()
+})
+
 test('Given a configuration with comments and trailing commas, When it is read, Then the values come out', async () => {
   const path = await configFile(`{
     // the name
@@ -50,56 +68,111 @@ test('Given a configuration with comments and trailing commas, When it is read, 
   expect(config.routes).toEqual([{ pattern: 'https://a.example/*' }])
 })
 
-test('Given a configuration with a binding this helper does not build, When the bindings are opened, Then it stops and names the key', async () => {
-  const path = await configFile(
-    '{ "name": "x", "kv_namespaces": [{ "binding": "KV", "id": "1" }] }',
-  )
+test('Given an unsupported binding, When opened, Then the error names the binding and type', async () => {
   await expect(
-    getPlatformProxy({ configPath: path, persist: false }),
-  ).rejects.toThrow(/"kv_namespaces" is not built for tests/)
+    getPlatformProxy({
+      persist: false,
+      worker: { env: { CACHE: { type: 'kv' } } },
+    }),
+  ).rejects.toThrow(
+    'the given worker: the binding "CACHE" of type "kv" is not built for tests',
+  )
 })
 
-test('Given a configuration of its own, When the bindings are opened, Then only its bindings are there', async () => {
-  const path = await configFile(
-    '{ "name": "x", "r2_buckets": [{ "binding": "ONLY", "bucket_name": "b" }] }',
-  )
-  const proxy = await getPlatformProxy<Record<string, unknown>>({
-    configPath: path,
+test('Given a worker of its own, When opened, Then only its bindings are there', async () => {
+  const proxy = await getPlatformProxy({
     persist: false,
+    worker: { env: { ONLY: { type: 'r2', name: 'b' } } },
   })
   expect(Object.keys(proxy.env)).toEqual(['ONLY'])
   await proxy.dispose()
 })
 
-test("Given a configuration with assets in its own folder, When the bindings are opened from another folder, Then the assets are read from the configuration's folder", async () => {
-  const path = await configFile(
-    '{ "name": "x", "assets": { "directory": "./pub", "binding": "A" } }',
-  )
-  const folder = dirname(path)
-  await mkdir(join(folder, 'pub'))
-  await writeFile(join(folder, 'pub', 'hello.txt'), 'hi')
+test('Given service-assets mode, When opened, Then only ARCHIVE is there', async () => {
+  const proxy = await getPlatformProxy({
+    persist: false,
+    mode: 'service-assets',
+  })
+  expect(Object.keys(proxy.env)).toEqual(['ARCHIVE'])
+  await proxy.dispose()
+})
+
+const assetsWorker = { env: { A: { type: 'assets' } } }
+
+test('Given an assets directory, When opened, Then the binding serves its files', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'test-assets-'))
+  dirs.push(folder)
+  await writeFile(join(folder, 'hello.txt'), 'hi')
   const proxy = await getPlatformProxy<{ A: Fetcher }>({
-    configPath: path,
+    persist: false,
+    worker: assetsWorker,
+    assetsDirectory: folder,
+  })
+  expect(
+    await (await proxy.env.A.fetch('https://x.example/hello.txt')).text(),
+  ).toBe('hi')
+  await proxy.dispose()
+})
+
+test('Given a missing assets directory, When opened, Then the error names the directory', async () => {
+  await expect(
+    getPlatformProxy({
+      persist: false,
+      worker: assetsWorker,
+      assetsDirectory: './nope',
+    }),
+  ).rejects.toThrow(/the given worker: the assets directory .*nope is missing/)
+})
+
+test('Given the production mode, When the bindings are opened, Then env holds exactly the bindings the application Worker has, without the translation settings', async () => {
+  const { env, dispose } = await getPlatformProxy<Record<string, unknown>>({
     persist: false,
   })
-  const response = await proxy.env.A.fetch('https://x.example/hello.txt')
-  expect(await response.text()).toBe('hi')
-  await proxy.dispose()
+  // The names the application Worker's env held when the platform read the old
+  // configuration file; a binding added or dropped there changes this list on purpose.
+  expect(Object.keys(env).toSorted()).toEqual([
+    'ACCESS_AUD',
+    'ACCESS_TEAM_DOMAIN',
+    'AI',
+    'ANALYTICS',
+    'ASSETS',
+    'AUTH_RATE_LIMITER',
+    'BROWSER',
+    'CONTENT_ORIGIN',
+    'CONTENT_RATE_LIMITER',
+    'DB',
+    'MANAGEMENT_RATE_LIMITER',
+    'OPERATOR_ORIGIN',
+    'PAGE_SHOT_RATE_LIMITER',
+    'PUBLIC_ORIGIN',
+    'UPLOADS',
+    'UPLOADS_BACKUP',
+    'UPLOAD_LIMITS',
+    'UPLOAD_RATE_LIMITER',
+    'VIEWER_RATE_LIMITER',
+    'WORKER_VERSION',
+  ])
+  await dispose()
 })
 
-test('Given assets whose folder is missing, When the bindings are opened, Then it stops and names the folder', async () => {
-  const path = await configFile(
-    '{ "name": "x", "assets": { "directory": "./nope", "binding": "A" } }',
+test('Given a mode that does not exist, When the bindings are opened, Then it stops and names the modes there are, rather than opening the application Worker', async () => {
+  await expect(
+    getPlatformProxy({ mode: 'service-asset', persist: false }),
+  ).rejects.toThrow(
+    /Unknown mode "service-asset": use production or service-assets/,
   )
   await expect(
-    getPlatformProxy({ configPath: path, persist: false }),
-  ).rejects.toThrow(/assets directory .*nope is missing/)
+    getPlatformProxy({ mode: 'constructor', persist: false }),
+  ).rejects.toThrow(/Unknown mode "constructor"/)
 })
 
-test('Given a configuration with empty lists of unbuilt kinds, When the bindings are opened, Then it opens', async () => {
-  const path = await configFile(
-    '{ "name": "x", "kv_namespaces": [], "durable_objects": { "bindings": [] } }',
+test('Given a worker with an assets binding and no directory, When the bindings are opened, Then it stops and asks for the directory, rather than taking the production one', async () => {
+  await expect(
+    getPlatformProxy({
+      worker: { env: { FILES: { type: 'assets' } } },
+      persist: false,
+    }),
+  ).rejects.toThrow(
+    /the given worker: it has an assets binding, so `assetsDirectory` is needed/,
   )
-  const proxy = await getPlatformProxy({ configPath: path, persist: false })
-  await proxy.dispose()
 })

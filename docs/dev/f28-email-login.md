@@ -206,8 +206,8 @@
 
 ## ローカルでの確かめ方
 
-- ローカルでは、`.dev.vars` に `MAIL_OUTBOX=on` を書く。コードを求めると、`mail_outbox` に行が入る。
-- コードは、`wrangler d1 execute slide --local --command "SELECT subject FROM mail_outbox WHERE to_address = '<address>' ORDER BY rowid DESC LIMIT 1"` で読める(件名にコードが入る)。
+- ローカルでは、環境変数 `SLIDE_DEV_MAIL_OUTBOX=on` を付けて起動する(`launch.sh` は付けている)。コードを求めると、`mail_outbox` に行が入る。
+- コードは、`pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$SLIDE_PERSIST_TO" --sql "SELECT subject FROM mail_outbox WHERE to_address = '<address>' ORDER BY rowid DESC LIMIT 1"` で読める(件名にコードが入る)。
 - 招待は、運営の画面の代わりに、`INSERT INTO invited_emails (email, invited_at, invited_by) VALUES ('<address>', unixepoch(), 'local')` で足せる。
 - 手で動かす script(`scripts/demo-citations.mjs`、`scripts/verify-upload.mjs`)は、ログインの画面を通さず、local の D1 に利用者・招待・session の行を作る(`scripts/owner-cookie.mjs`)。
 

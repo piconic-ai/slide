@@ -1,6 +1,8 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy, readWorkerConfig } from '../test-platform'
+import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
+import { rateLimitOf } from '../worker-config'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { isIndexablePath } from '../site/indexing'
@@ -233,14 +235,11 @@ test('Given a public deck, When its share URL is requested with HEAD, Then it an
   expect(await response.text()).toBe('')
 })
 
-test('Given share URLs, When grouped for rate limits, Then they count against the viewer budget', () => {
+test('Given share URLs, When grouped for rate limits, Then they count against the viewer budget', async () => {
   expect(limitGroupOf('/@owner/talk')).toBe('viewer')
   expect(limitGroupOf('/%40owner/talk')).toBe('viewer')
-  const { ratelimits } = readWorkerConfig('wrangler.jsonc')
   expect(
-    ratelimits?.find(
-      (binding: { name: string }) => binding.name === 'VIEWER_RATE_LIMITER',
-    )?.simple,
+    rateLimitOf(await resolvedWorker('production'), 'VIEWER_RATE_LIMITER'),
   ).toEqual({ limit: 5_000_000, period: 60 })
 })
 

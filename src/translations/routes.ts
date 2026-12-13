@@ -14,7 +14,7 @@ import { parseTranslationRequest } from './request'
 import { findPageTranslation, savePageTranslation } from './store'
 import { translatePage, type TranslationPorts } from './translate-page'
 import { reserveTranslation } from './usage-store'
-import { askWorkersAi } from './workers-ai-client'
+import { askWorkersAi, parseGateway } from './workers-ai-client'
 
 export const translationRoutes = new Hono<{ Bindings: Env }>()
 
@@ -63,7 +63,7 @@ function translationPorts(
         reservationOf(limits, { ownerUserId, sentences, now }),
       ),
     ask: env.AI
-      ? askWorkersAi(env.AI)
+      ? askWorkersAi(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : () => Promise.reject(new Error('Workers AI unavailable')),
   }
 }
@@ -119,6 +119,7 @@ translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   try {
     const shared = await publicDeck(c.env.DB, c.req.param())
     if (!shared) return c.json({ translated: false })
+    if (!shared.translationAllowed) return c.json({ translated: false })
     const ports = translationPorts(c.env, limits, shared.ownerUserId)
     const result = await translatePage(ports, {
       sentences: request.sentences,

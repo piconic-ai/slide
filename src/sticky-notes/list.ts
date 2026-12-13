@@ -4,6 +4,8 @@ import { sharePath } from '../share/path'
 import type { Availability } from './availability'
 import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
 
+export const EXTERNAL_COVER_PREFIX = '/covers/external-talk/'
+
 export type NoteImage = { kind: 'image'; url: string } | { kind: 'title' }
 export type AuthorMark = { kind: 'picture'; url: string } | { kind: 'initial' }
 export type Look =
@@ -31,7 +33,7 @@ export function noteLook(input: LookInput): Look {
       const cover: NoteImage =
         input.listingId === null
           ? { kind: 'title' }
-          : { kind: 'image', url: '/covers/external-talk/' + input.listingId }
+          : { kind: 'image', url: EXTERNAL_COVER_PREFIX + input.listingId }
       return {
         kind: 'open',
         cover,

@@ -31,7 +31,7 @@ function setup(connected = true, origin?: string) {
 }
 test('provisional H: Given an observed deck, When messages have a different source, origin or type, Then they are ignored', () => {
   const { send, postMessage } = setup(true, 'https://original.example/slides')
-  for (const type of ['slide:page', 'slide:tap']) {
+  for (const type of ['slide:page', 'slide:unknown']) {
     send({ type }, {})
     send({ type }, undefined, 'https://deck.example')
   }
@@ -40,21 +40,21 @@ test('provisional H: Given an observed deck, When messages have a different sour
     [{ type: 'slide:reading', mode: 'fullscreen' }, 'https://original.example'],
   ])
 })
-test('F49-AC52: Given an observed deck, When a slide tap arrives, Then no error or reply is produced', () => {
+test('F49-AC52: Given an observed deck, When an unknown message arrives, Then no error or reply is produced', () => {
   const { send, postMessage } = setup()
   postMessage.mockClear()
-  expect(() => send({ type: 'slide:tap' })).not.toThrow()
+  expect(() => send({ type: 'slide:unknown' })).not.toThrow()
   expect(postMessage).not.toHaveBeenCalled()
 })
 test('provisional H: Given an observed deck, When slide:page arrives, Then the frame receives fullscreen until cleanup sends off once', () => {
   const { send, postMessage, stop } = setup()
   send({ type: 'slide:page' })
   send({ type: 'slide:page' })
-  send({ type: 'slide:tap' })
+  send({ type: 'slide:unknown' })
   stop()
   stop()
   send({ type: 'slide:page' })
-  send({ type: 'slide:tap' })
+  send({ type: 'slide:unknown' })
   expect(postMessage.mock.calls).toEqual(
     ['fullscreen', 'fullscreen', 'fullscreen', 'off'].map((mode) => [
       { type: 'slide:reading', mode },
@@ -65,7 +65,7 @@ test('provisional H: Given an observed deck, When slide:page arrives, Then the f
 test('provisional H: Given a missing content window, When observation starts, messages arrive and observation stops, Then no reading mode is sent', () => {
   const { send, postMessage, stop } = setup(false)
   send({ type: 'slide:page' })
-  send({ type: 'slide:tap' })
+  send({ type: 'slide:unknown' })
   stop()
   expect(postMessage).not.toHaveBeenCalled()
 })
