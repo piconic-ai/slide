@@ -175,7 +175,7 @@ test('F23-AC54 F23-AC55: Given an upload connection, When the author declines an
     })
     const { html, answer } = await openConsentForm(env, alice, fields)
     expect(html).toMatch(
-      /今回、追加で許可する操作[\s\S]*?<li>自分のスライド、記事、付箋(自分のメモ)を読み、取り出す<\/li>[\s\S]*?許可済みの操作[\s\S]*?<li>あなたのスライドを置く、差し替える<\/li>/,
+      /今回、追加で許可する操作[\s\S]*?<li>自分のスライド、記事、付箋\(自分のメモ\)を読み、取り出す<\/li>[\s\S]*?許可済みの操作[\s\S]*?<li>あなたのスライドを置く、差し替える<\/li>/,
     )
     expect(html).not.toContain(
       '管理者またはモデレーターを務めるコミュニティの外部スライド',
