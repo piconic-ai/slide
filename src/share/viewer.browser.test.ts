@@ -850,8 +850,12 @@ test('F49-AC59: Given a phone viewer, When the reader opens vertical reading, sw
       })
       const frames = page.locator('iframe.reading-frame')
       await expect.poll(() => frames.count()).toBeGreaterThan(4)
-      await page.waitForLoadState('networkidle')
-      const shown = await frames.count()
+      // A second load starts in the same task as the frame's insertion, so
+      // once a frame has finished loading, every request it made is counted.
+      const elements = await frames.elementHandles()
+      for (const element of elements)
+        await (await element.contentFrame())?.waitForLoadState('load')
+      const shown = elements.length
       const pageLoads = []
       for (const [frame, count] of loads) {
         const element = await frame.frameElement().catch(() => null)
