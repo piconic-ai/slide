@@ -56,6 +56,10 @@ export function createListNoteController<Timer>(
         if (hidden) return
         view.setStatus(edited && key === 'savedShort' ? t.savedShort : '')
         failed = key === 'error' || key === 'forbidden' || key === 'tooLong'
+        if (failed && !view.open()) {
+          const color = session.restoreSavedColor()
+          if (color) view.setColor(color)
+        }
         if (key === 'gone') view.setGone(true)
         switch (key) {
           case 'error':

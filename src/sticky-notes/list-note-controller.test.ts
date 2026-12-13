@@ -441,3 +441,16 @@ test('F48-AC77: Given a note in preview, when a menu color is selected, then the
   expect(open()).toBe(false)
   expect(view.focusMemo).not.toHaveBeenCalled()
 })
+
+test('A failed preview color returns to the last saved color, including on the next flush', async () => {
+  const { controller, view, replace, fetchImpl } = editor()
+  controller.choose('red')
+  await vi.runAllTimersAsync()
+  fetchImpl.mockResolvedValueOnce(new Response(null, { status: 500 }))
+  controller.choose('navy')
+  await vi.runAllTimersAsync()
+  expect(replace).toHaveBeenLastCalledWith('note-navy', 'note-red')
+  expect(view.setError).toHaveBeenLastCalledWith(t.changeError)
+  await controller.flush()
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
+})
