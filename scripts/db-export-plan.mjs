@@ -24,7 +24,7 @@ export const tablesToTake = (tables, columns) => {
 }
 
 const USAGE =
-  'Usage: node scripts/db-export-without-email.mjs --output <file.sql> [--database <name>]\n       node scripts/db-export-without-email.mjs --list [--database <name>]'
+  'Usage: node scripts/db-export-without-email.mjs --output <file.sql> [--persist-to <state directory>]\n       node scripts/db-export-without-email.mjs --list [--persist-to <state directory>]'
 
 const isRemote = (argument) =>
   argument === '--remote' || argument.startsWith('--remote=')
@@ -39,12 +39,12 @@ function take(argv, index, found) {
     found.list = true
     return 1
   }
-  if (argument !== '--output' && argument !== '--database')
+  if (argument !== '--output' && argument !== '--persist-to')
     return `Unknown argument ${JSON.stringify(argument)}. ${USAGE}`
   const value = argv[index + 1]
   if (value === undefined || value === '' || value.startsWith('--'))
     return `${argument} needs a value. ${USAGE}`
-  found[argument === '--output' ? 'output' : 'database'] = value
+  found[argument === '--output' ? 'output' : 'persistTo'] = value
   return 2
 }
 
@@ -59,7 +59,7 @@ export function parseArgs(argv) {
       kind: 'error',
       message: `--remote is not accepted: this script reads the local database only, so that no copy of production is made with the tables that hold addresses. See docs/dev/deploy.md. ${USAGE}`,
     }
-  const found = { database: 'slide', output: null, list: false }
+  const found = { persistTo: null, output: null, list: false }
   for (let index = 0; index < argv.length;) {
     const taken = take(argv, index, found)
     if (typeof taken === 'string') return { kind: 'error', message: taken }
@@ -70,20 +70,21 @@ export function parseArgs(argv) {
       kind: 'error',
       message: `--list and --output cannot be given together. ${USAGE}`,
     }
-  if (found.list) return { kind: 'list', database: found.database }
+  if (found.list) return { kind: 'list', persistTo: found.persistTo }
   if (found.output === null)
     return { kind: 'error', message: `--output is needed. ${USAGE}` }
-  return { kind: 'export', database: found.database, output: found.output }
+  return { kind: 'export', persistTo: found.persistTo, output: found.output }
 }
 
 /**
  * Whether a copy may be written there: outside the repository, or under its
- * ignored `.wrangler` folder, so that no copy is committed by mistake.
+ * ignored `.cloudflare` folder, so that no copy is committed by mistake.
  */
 export function mayWriteTo(root, output) {
   const inside = relative(resolve(root), resolve(root, output))
-  if (inside.startsWith('..') || isAbsolute(inside)) return true
-  return inside === '.wrangler' || inside.startsWith(`.wrangler/`)
+  if (inside === '..' || inside.startsWith('../') || isAbsolute(inside))
+    return true
+  return inside === '.cloudflare' || inside.startsWith(`.cloudflare/`)
 }
 
 const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -96,4 +97,72 @@ export function leftOver(sql, leave) {
       'i',
     ).test(sql),
   )
+}
+
+export function sqlLiteral(value) {
+  if (value === null) return 'NULL'
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Non-finite number')
+    const literal = String(value)
+    // Exponential notation is read as a floating-point literal by SQLite.
+    if (
+      Number.isInteger(value) &&
+      !Number.isSafeInteger(value) &&
+      !literal.includes('e')
+    )
+      throw new Error('Unsafe integer')
+    return literal
+  }
+  if (typeof value === 'string') {
+    if (value.includes('\0')) throw new Error('NUL in string')
+    return "'" + value.replaceAll("'", "''") + "'"
+  }
+  throw new Error(
+    `Unsupported SQL literal type: ${Array.isArray(value) ? 'array' : typeof value}`,
+  )
+}
+
+export function quoteIdentifier(name) {
+  if (typeof name !== 'string' || !name || name.includes('\0'))
+    throw new Error('Invalid SQL identifier')
+  return '"' + name.replaceAll('"', '""') + '"'
+}
+
+export function insertStatement(table, columns, row) {
+  if (!columns.length || columns.length !== row.length)
+    throw new Error('Expected a non-empty column list matching the row length')
+  return `INSERT INTO ${quoteIdentifier(table)} (${columns.map(quoteIdentifier).join(',')}) VALUES (${row.map(sqlLiteral).join(',')});`
+}
+
+const schemaTypes = ['table', 'index', 'trigger', 'view']
+
+export function schemaObjectsToTake(objects, takenTables) {
+  const taken = new Set(takenTables)
+  return objects.filter(
+    ({ type, name, tbl_name, sql }) =>
+      taken.has(tbl_name) &&
+      typeof sql === 'string' &&
+      sql.trim() !== '' &&
+      !name.startsWith('sqlite_') &&
+      !name.startsWith('_cf_') &&
+      schemaTypes.includes(type),
+  )
+}
+
+function definitions(objects, type) {
+  return objects
+    .filter((object) => object.type === type)
+    .map(({ sql }) => (sql.trimEnd().endsWith(';') ? sql : sql.trimEnd() + ';'))
+}
+
+export function dumpSql({ objects, tables }) {
+  return [
+    'PRAGMA defer_foreign_keys=TRUE;',
+    ...definitions(objects, 'table'),
+    ...tables.flatMap(({ name, columns, rows }) =>
+      rows.map((row) => insertStatement(name, columns, row)),
+    ),
+    ...schemaTypes.slice(1).flatMap((type) => definitions(objects, type)),
+    '',
+  ].join('\n')
 }

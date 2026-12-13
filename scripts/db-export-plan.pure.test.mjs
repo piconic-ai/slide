@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ADDRESS_COLUMNS } from '../src/privacy/email-exposure'
 import {
+  dumpSql,
+  insertStatement,
+  quoteIdentifier,
+  schemaObjectsToTake,
+  sqlLiteral,
   leftOver,
   mayWriteTo,
   parseArgs,
@@ -54,24 +59,30 @@ describe('F43-AC14: the tables a copy leaves out', () => {
 })
 
 describe('F43-AC14: parseArgs', () => {
-  it('Given an output, Then it is an export of the default local database', () => {
+  it('Given an output, Then it is an export of the local database with no state directory named', () => {
     expect(parseArgs(['--output', 'copy.sql'])).toEqual({
       kind: 'export',
-      database: 'slide',
+      persistTo: null,
       output: 'copy.sql',
     })
   })
 
-  it('Given a database name, Then it is used', () => {
-    expect(parseArgs(['--database', 'other', '--output', 'c.sql'])).toEqual({
+  it('Given a state directory, Then it is used', () => {
+    expect(parseArgs(['--persist-to', 'state', '--output', 'c.sql'])).toEqual({
       kind: 'export',
-      database: 'other',
+      persistTo: 'state',
       output: 'c.sql',
     })
   })
 
   it('Given --list, Then it lists', () => {
-    expect(parseArgs(['--list'])).toEqual({ kind: 'list', database: 'slide' })
+    expect(parseArgs(['--list'])).toEqual({ kind: 'list', persistTo: null })
+  })
+
+  it('Given the old database option, Then it is refused as unknown', () => {
+    expect(parseArgs(['--database', 'slide', '--output', 'c.sql']).kind).toBe(
+      'error',
+    )
   })
 
   it.each([
@@ -87,7 +98,7 @@ describe('F43-AC14: parseArgs', () => {
 
   it.each([
     ['nothing', []],
-    ['no output', ['--database', 'slide']],
+    ['no output', ['--persist-to', 'state']],
     ['an output without a value', ['--output']],
     ['an output that is an option', ['--output', '--list']],
     ['an empty output', ['--output', '']],
@@ -104,15 +115,16 @@ describe('F43-AC14: parseArgs', () => {
 describe('F43-AC14: mayWriteTo', () => {
   it.each([
     ['/repo', '/home/me/copies/c.sql', true],
-    ['/repo', '/repo/.wrangler/copies/c.sql', true],
+    ['/repo', '/repo/.cloudflare/state/x.sql', true],
     ['/repo', '/repo/c.sql', false],
     ['/repo', '/repo/docs/c.sql', false],
-    ['/repo', '/repo/.wrangler-other/c.sql', false],
+    ['/repo', '/repo/..copies/c.sql', false],
+    ['/repo', '/repo/.cloudflare-other/c.sql', false],
     ['/repo', '/repository/c.sql', true],
     ['/repo', '/repo/../elsewhere/c.sql', true],
     ['/repo', '/repo', false],
   ])(
-    'Given the repository %s and the output %s, Then it is %s',
+    'F43-AC14: Given repository %s, When writing %s, Then permission is %s',
     (root, output, ok) => {
       expect(mayWriteTo(root, output)).toBe(ok)
     },
@@ -153,4 +165,140 @@ describe('F43-AC14: leftOver', () => {
       leftOver(`INSERT INTO "notes" VALUES ('INSERT INTO users (id)');`, leave),
     ).toEqual(['users'])
   })
+})
+
+it.each([
+  [null, 'NULL'],
+  [0, '0'],
+  [-1, '-1'],
+  [1.5, '1.5'],
+  [1e21, '1e+21'],
+  [1e-7, '1e-7'],
+  ['', "''"],
+  ["it's", "'it''s'"],
+  ["'''", "'".repeat(8)],
+  ...['\n\r\n', '\\', '; -- /* */', '日本語🙂', 'x'.repeat(100000)].map(
+    (text) => [text, "'" + text + "'"],
+  ),
+])(
+  'F43-AC14: Given supported value %#, When serialized, Then its SQL literal preserves it',
+  (value, expected) => {
+    expect(sqlLiteral(value)).toBe(expected)
+  },
+)
+
+it.each([
+  [2 ** 53, /unsafe integer/i],
+  [NaN, /number/i],
+  [Infinity, /number/i],
+  ['a\0b', /NUL/],
+  [[1, 2], /array/i],
+  [{}, /object/i],
+  [true, /boolean/i],
+  [undefined, /undefined/i],
+  [1n, /bigint/i],
+])(
+  'F43-AC14: Given unsupported value %#, When serialized, Then the error identifies the problem',
+  (value, error) => {
+    expect(() => sqlLiteral(value)).toThrow(error)
+  },
+)
+
+it.each([
+  ['plain', '"plain"'],
+  ['a"b', '"a""b"'],
+  ['order', '"order"'],
+])(
+  'F43-AC14: Given identifier %s, When quoted, Then it is delimited',
+  (name, expected) => {
+    expect(quoteIdentifier(name)).toBe(expected)
+  },
+)
+
+it.each(['', 'a\0b'])(
+  'F43-AC14: Given invalid identifier %#, When quoted, Then it is refused',
+  (name) => {
+    expect(() => quoteIdentifier(name)).toThrow()
+  },
+)
+
+it('F43-AC14: Given invalid row widths, When building inserts, Then they are refused', () => {
+  expect(() => insertStatement('t', [], [])).toThrow()
+  expect(() => insertStatement('t', ['c'], [])).toThrow()
+})
+
+it('F43-AC14: Given a mixed row, When building an insert, Then columns and values correspond', () => {
+  expect(insertStatement('t', ['a', 'b', 'c'], [null, 1, "it's"])).toBe(
+    `INSERT INTO "t" ("a","b","c") VALUES (NULL,1,'it''s');`,
+  )
+})
+
+it('F43-AC14: Given mixed schema objects, When selected, Then eligible objects retain their order', () => {
+  const object = (type, name, tbl_name = 't', sql = 'definition') => ({
+    type,
+    name,
+    tbl_name,
+    sql,
+  })
+  const kept = [
+    object('index', 'z'),
+    object('table', 't'),
+    object('index', 'a'),
+    object('trigger', 'tr'),
+    object('view', 'v', 'v'),
+  ]
+  const omitted = ['index', 'table', 'trigger'].map((type) =>
+    object(type, type, 'left_out'),
+  )
+  expect(
+    schemaObjectsToTake(
+      [
+        ...kept,
+        ...omitted,
+        object('index', 'automatic', 't', null),
+        object('index', 'empty', 't', ''),
+        object('table', 'sqlite_internal'),
+        object('trigger', '_cf_internal'),
+        object('other', 'unknown'),
+      ],
+      ['t', 'v'],
+    ),
+  ).toEqual(kept)
+})
+
+it('F43-AC14: Given schema and ordered rows, When dumped, Then definitions surround the inserts in restore order', () => {
+  const objects = [
+    { type: 'view', sql: 'CREATE VIEW v AS SELECT x FROM a' },
+    {
+      type: 'trigger',
+      sql: 'CREATE TRIGGER tr AFTER INSERT ON a BEGIN SELECT 1; END;',
+    },
+    { type: 'table', sql: 'CREATE TABLE b (x)' },
+    { type: 'index', sql: 'CREATE INDEX i ON a(x);' },
+    { type: 'table', sql: 'CREATE TABLE a (x);' },
+  ]
+  const tables = [
+    { name: 'a', columns: ['x'], rows: [[2], [1]] },
+    { name: 'b', columns: ['x'], rows: [[3]] },
+  ]
+  expect(dumpSql({ objects, tables })).toBe(
+    [
+      'PRAGMA defer_foreign_keys=TRUE;',
+      'CREATE TABLE b (x);',
+      'CREATE TABLE a (x);',
+      'INSERT INTO "a" ("x") VALUES (2);',
+      'INSERT INTO "a" ("x") VALUES (1);',
+      'INSERT INTO "b" ("x") VALUES (3);',
+      'CREATE INDEX i ON a(x);',
+      'CREATE TRIGGER tr AFTER INSERT ON a BEGIN SELECT 1; END;',
+      'CREATE VIEW v AS SELECT x FROM a;',
+      '',
+    ].join('\n'),
+  )
+})
+
+it('F43-AC14: Given an empty database, When dumped, Then only the pragma is written', () => {
+  expect(dumpSql({ objects: [], tables: [] })).toBe(
+    'PRAGMA defer_foreign_keys=TRUE;\n',
+  )
 })

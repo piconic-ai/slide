@@ -74,9 +74,9 @@
 
 `scripts/db-export-without-email.mjs` が、ローカルの D1 を、宣言の `subscriber` の列を持つ表(`auth_user`、`invited_emails`、`mail_outbox`、`auth_verification`)を除いて、SQL に書き出す。除く表は宣言から決まる。宣言に `subscriber` の列を足すと、その表も除かれる。
 
-- `wrangler d1 export --local --table ...` を使う(`--table` に、除く表以外の全部を渡す)。本番を指す `--remote` は受け付けず、断る(終了コード 2)。通信しない。
+- `cf d1 raw --local` で、ローカルの D1 の表と行を読み、純粋な関数(`scripts/db-export-plan.mjs`)で `INSERT` の SQL に書き出す。値の書き方(`NULL`、数、`'` を重ねた文字列、改行)は、そのテストが確かめる。読む D1 の状態の置き場は、`--persist-to <dir>` か環境変数 `SLIDE_PERSIST_TO` で渡す(既定は無い)。本番を指す `--remote` は受け付けず、断る(終了コード 2)。通信しない。
 - 書き出したあとに、除く表が写しに入っていないかをもう一度見て、入っていたら、写しを消して失敗にする。
-- 写しの置き場所は、リポジトリの外か、`.wrangler/` の下だけである(リポジトリに commit しない)。ほかを指定すると断る。
+- 写しの置き場所は、リポジトリの外か、`.cloudflare/` の下だけである(リポジトリに commit しない)。ほかを指定すると断る。
 - `--list` は、写しに入れる表を 1 行ずつ出す。本番の写しが要るときに、依頼者が `wrangler d1 export --remote --table ...` に渡すための表である(エージェントは本番に触れない)。手順は [本番に反映する](deploy.md#本番のデータを手元に写すときの決まり) にある。
 - 書き出した SQL は、除いた表を参照する外部キーを持つ表(`auth_session`、`accounts`)の行を含む。外部キーを確かめない読み取り(`sqlite3` で眺める、など)に使う。D1 に戻して使うものではない。
 
