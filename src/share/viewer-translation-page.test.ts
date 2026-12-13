@@ -38,6 +38,7 @@ beforeAll(async () => {
   await applyMigrations(db)
   owner = await signIn(env)
   await seedPublic(db, 'talk', 1, 'Talk')
+  await seedPublic(db, 'nihongo', 1, '日本語の発表')
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
 })
@@ -119,4 +120,36 @@ test('F50-AC29: Given an author who opted out, When a reader opens a public slid
   } finally {
     await setTranslationAllowed(db, OWNER_ID, true, 2)
   }
+})
+
+const deckFrame = (page: string) =>
+  page.match(/<iframe[^>]*id="deck"[^>]*>/)?.[0]
+
+test('F50-AC33: Given Japanese slides and translation switched on, When a reader opens them in English, Then the frame of the slides is marked to stay dark until a translation shows', async () => {
+  expect(deckFrame(await view('/@owner/nihongo?lang=en'))).toContain(
+    'data-translation-hold',
+  )
+})
+
+test.each([
+  ['a reader in Japanese', '/@owner/nihongo?lang=ja', env],
+  ['an English title', '/@owner/talk?lang=en', env],
+  [
+    'translation switched off',
+    '/@owner/nihongo?lang=en',
+    { ...env, TRANSLATION_LIMITS: undefined } as unknown as Env,
+  ],
+])(
+  'F50-AC33: Given %s, When the slides are opened, Then the frame is not marked',
+  async (_name, path, environment) => {
+    expect(deckFrame(await view(path, environment))).not.toContain(
+      'data-translation-hold',
+    )
+  },
+)
+
+test('F50-AC33: Given Japanese slides in English, When the author opens them while they are not public, Then the frame is not marked', async () => {
+  expect(
+    deckFrame(await view('/@owner/draft?lang=en', env, owner)),
+  ).not.toContain('data-translation-hold')
 })

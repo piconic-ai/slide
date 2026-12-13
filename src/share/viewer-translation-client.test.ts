@@ -9,7 +9,7 @@ const texts = ['こんにちは']
 const translated = ['Hello']
 const label = 'Automatically translated'
 
-function view(paused = () => false) {
+function view(paused = () => false, held = false) {
   const window = new EventTarget()
   const postMessage = vi.fn()
   const doc = Object.assign(new EventTarget(), {
@@ -29,8 +29,19 @@ function view(paused = () => false) {
       disconnect() {}
     },
   )
+  const marks = new Set(held ? ['data-translation-hold'] : [])
+  const frameListeners = new Map<string, (event: unknown) => void>()
   const frame = {
-    hasAttribute: (name: string) => pseudo && name === 'data-pseudo-fullscreen',
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      frameListeners.set(type, listener)
+    },
+    hasAttribute: (name: string) =>
+      (pseudo && name === 'data-pseudo-fullscreen') || marks.has(name),
+    toggleAttribute: (name: string, force: boolean) => {
+      if (force) marks.add(name)
+      else marks.delete(name)
+      return force
+    },
     src: 'https://viewer.example/frame',
     dataset: { origin },
     isConnected: true,
@@ -74,6 +85,9 @@ function view(paused = () => false) {
     report({ type: 'slide:text', page: 2, id, texts: sentences })
   const shown = (id = 'request-1') => report({ type: 'slide:translated', id })
   return {
+    held: () => marks.has('data-translation-hold'),
+    animationEnd: (animationName = 'translation-hold-release') =>
+      frameListeners.get('animationend')?.({ animationName }),
     fullscreen(active: boolean) {
       doc.fullscreenElement = active ? frame : null
       doc.dispatchEvent(new Event('fullscreenchange'))
@@ -494,4 +508,115 @@ test('F50-AC31: Given a disposed translated view, When entering fullscreen, Then
   v.dispose()
   v.fullscreen(true)
   expect(v.labels()).toEqual([])
+})
+
+test('F50-AC33: Given the frame is held, When the slides tell their page and the translation is not on screen yet, Then the frame stays held', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.answer()
+  expect(v.held()).toBe(true)
+})
+
+test('F50-AC33: Given the frame is held, When the slides say the translation is on screen, Then the frame is let go', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.answer()
+  v.shown()
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given a translated page, When the slides tell another page, Then the frame is held again until that page is translated too', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.shown()
+  expect(v.held()).toBe(false)
+  v.page(3)
+  expect(v.held()).toBe(true)
+  v.shown('request-2')
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given the frame is held, When the page has nothing to translate, Then the frame is let go without asking the service, and the next page is held again', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.answer(['2024'])
+  expect(v.held()).toBe(false)
+  expect(v.fetch).not.toHaveBeenCalled()
+  v.page(3)
+  expect(v.held()).toBe(true)
+})
+
+test('F50-AC33: Given a translated page, When the slides tell the same page again, Then the frame is not held again', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.shown()
+  v.page()
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given the style sheet let go of the darkness by itself, When the animation ends, Then the mark goes too and the next page is held from the start', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.animationEnd('another-animation')
+  expect(v.held()).toBe(true)
+  v.animationEnd()
+  expect(v.held()).toBe(false)
+  v.page(3)
+  expect(v.held()).toBe(true)
+})
+
+test.each(['offline', 'http error', 'declined', 'invalid JSON', 'wrong count'])(
+  'F50-AC33: Given the frame is held, When the page cannot be translated (%s), Then the frame is let go and the next pages are not held',
+  async (failure) => {
+    const v = view(() => false, true)
+    if (failure === 'offline')
+      v.fetch.mockRejectedValueOnce(new Error('offline'))
+    if (failure === 'http error')
+      v.fetch.mockResolvedValueOnce({ ok: false, json: v.json })
+    if (failure === 'declined')
+      v.json.mockResolvedValueOnce({ translated: false })
+    if (failure === 'invalid JSON')
+      v.json.mockRejectedValueOnce(new SyntaxError())
+    if (failure === 'wrong count')
+      v.json.mockResolvedValueOnce({ translated: true, texts: [] })
+    v.page()
+    v.answer()
+    await vi.waitFor(() => expect(v.held()).toBe(false))
+    v.page(3)
+    expect(v.held()).toBe(false)
+  },
+)
+
+test('F50-AC33: Given a held frame, When the reader chooses the original language, Then the frame is let go and later pages are not held', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.showOriginal()
+  expect(v.held()).toBe(false)
+  v.page(3)
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given a frame that was not marked, When the slides tell their pages, Then the frame is never held', () => {
+  const v = view()
+  v.page()
+  v.answer()
+  expect(v.held()).toBe(false)
+  v.page(3)
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given the vertical screen is open, When a page is told, Then the frame is let go', () => {
+  const v = view(() => true, true)
+  v.page()
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given a page that is answered while the vertical screen is open, When the answer arrives, Then the frame is let go and the service is not asked', () => {
+  let open = false
+  const v = view(() => open, true)
+  v.page()
+  open = true
+  v.answer()
+  expect(v.held()).toBe(false)
+  expect(v.fetch).not.toHaveBeenCalled()
 })

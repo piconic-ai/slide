@@ -1,6 +1,7 @@
 import { html, raw } from 'hono/html'
 import { READING_FRAME_WIDTH, READING_FRAME_HEIGHT } from './reading-geometry'
 import { viewerNoticeCss } from './viewer-notice-style'
+import { HOLD_ANIMATION } from './viewer-translation-hold'
 
 /**
  * What only the viewer needs on top of the shared page styles: the stage
@@ -175,6 +176,26 @@ export const viewerStyle = html`<style>
     border: 0;
     border-radius: var(--radius);
     background: var(--stage);
+  }
+  /*
+   * While a translation is expected, the slides stay dark, so a reader who
+   * asked for English never sees the Japanese first (F50-AC33). The animation
+   * lets go after a few seconds even when no script runs.
+   */
+  .stage > iframe[data-translation-hold] {
+    filter: brightness(0);
+    animation: ${raw(HOLD_ANIMATION)} 0.01s 4s forwards;
+  }
+  @keyframes ${raw(HOLD_ANIMATION)} {
+    to {
+      filter: none;
+    }
+  }
+  @media print {
+    .stage > iframe[data-translation-hold] {
+      filter: none;
+      animation: none;
+    }
   }
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {

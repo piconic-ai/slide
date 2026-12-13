@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { MAX_PAGE } from './path'
 import {
+  answersPending,
   inFullscreen,
   labelToSend,
   pageOfMessage,
@@ -127,5 +128,30 @@ test.each([
   'Given the API answered that it did not translate, or with another number of texts, or with something that is not a string, or not an object, When read, Then there are no texts',
   (body) => {
     expect(textsOfResponse(body, 2)).toBeNull()
+  },
+)
+
+test('F50-AC33: Given the slides answered the question that was asked, When the answer holds sentences that are not worth translating, Then it still counts as the answer', () => {
+  const pending = { id: 'a', page: 2 }
+  expect(
+    answersPending(
+      { type: 'slide:text', id: 'a', page: 2, texts: ['Hello'] },
+      pending,
+    ),
+  ).toBe(true)
+  expect(
+    answersPending({ type: 'slide:text', id: 'a', page: 2, texts: 5 }, pending),
+  ).toBe(true)
+})
+
+test.each([
+  ['another request', { type: 'slide:text', id: 'b', page: 2, texts: [] }],
+  ['another page', { type: 'slide:text', id: 'a', page: 3, texts: [] }],
+  ['another message', { type: 'slide:page', id: 'a', page: 2 }],
+  ['no message at all', null],
+])(
+  'F50-AC33: Given %s, When it arrives, Then it does not answer the question',
+  (_name, data) => {
+    expect(answersPending(data, { id: 'a', page: 2 })).toBe(false)
   },
 )

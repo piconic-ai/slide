@@ -43,6 +43,7 @@ import { hasSideColumn } from './viewer-side'
 import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
+import { holdMark } from './viewer-translation-hold'
 
 const text = messages({
   ja: {
@@ -424,6 +425,7 @@ function viewerStage(
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}
+            data-translation-hold={holdMark(view.translation, name, lang)}
             src={launch ? undefined : view.contentUrl}
             title={name}
             sandbox="allow-scripts allow-same-origin"
