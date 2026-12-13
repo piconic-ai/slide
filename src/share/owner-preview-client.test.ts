@@ -153,7 +153,7 @@ test('disposing the owner notice releases its navigation listeners without submi
   expect(view.form.submit).toHaveBeenCalledOnce()
 })
 
-test('F26-AC113: Returning at the five-minute boundary renews the frame once and keeps the article document', async () => {
+test('F26-AC113: Returning just after four minutes renews the frame once and keeps the article document', async () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
   const fetch = vi.fn(async () => Response.json({ token: 'fresh' }))
   vi.stubGlobal('fetch', fetch)
@@ -166,10 +166,10 @@ test('F26-AC113: Returning at the five-minute boundary renews the frame once and
   mountOwnerPreview(view.notice as unknown as HTMLElement, view.show, renew)
   const resume = () =>
     view.document.dispatchEvent(new Event('visibilitychange'))
-  clock.mockReturnValue(300999)
+  clock.mockReturnValue(241000)
   resume()
   expect(fetch).not.toHaveBeenCalled()
-  clock.mockReturnValue(301000)
+  clock.mockReturnValue(241001)
   resume()
   resume()
   await expect.poll(() => view.form.submit.mock.calls.length).toBe(2)

@@ -1,4 +1,4 @@
-import { FRAME_SESSION_SECONDS } from '../preview/lifetime'
+import { FRAME_SESSION_MS, shouldRenewPreview } from './preview-renewal'
 import { mint, type ReadingPreviewLaunch } from './reading-launch-client'
 
 type PreviewProblem = 'unsupported' | 'expired'
@@ -50,8 +50,7 @@ export function mountOwnerPreview(
     if (!current() || reloading || document.visibilityState !== 'visible')
       return
     const elapsed = Date.now() - started
-    if (renewal ? elapsed < FRAME_SESSION_SECONDS * 1000 : elapsed <= 240_000)
-      return
+    if (!shouldRenewPreview(elapsed)) return
     reloading = true
     if (renewal) void refresh(renewal)
     else location.reload()
@@ -72,7 +71,7 @@ export function mountOwnerPreview(
       return
     if (event.data?.type !== 'slide:preview-unavailable') return
     const expired =
-      event.data.reason === 'expired' || Date.now() - started > 300_000
+      event.data.reason === 'expired' || Date.now() - started > FRAME_SESSION_MS
     show(expired ? 'expired' : 'unsupported')
   }
   const listeners = new AbortController()
