@@ -1,3 +1,4 @@
+import { focusListMemo } from './list-note-dom'
 import type { PendingEntry } from './pending-delete'
 import type { SavedMemo } from './end-card'
 import type { writeCardMemo } from './end-card-client'
@@ -55,6 +56,10 @@ export function createListNoteController<Timer>(
         if (hidden) return
         view.setStatus(edited && key === 'savedShort' ? t.savedShort : '')
         failed = key === 'error' || key === 'forbidden' || key === 'tooLong'
+        if (failed && !view.open()) {
+          const color = session.restoreSavedColor()
+          if (color) view.setColor(color)
+        }
         if (key === 'gone') view.setGone(true)
         switch (key) {
           case 'error':
@@ -228,11 +233,7 @@ export function bindListNote(
     },
     focusMemo: () =>
       env.queueMicrotask(() => {
-        const field = root?.querySelector('textarea')
-        if (field) {
-          field.value = signals.memo()
-          field.focus()
-        }
+        focusListMemo(root?.querySelector('textarea'), signals.memo())
       }),
     focusTrigger: () =>
       env.queueMicrotask(() =>

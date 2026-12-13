@@ -83,6 +83,14 @@ export function createViewerNoteSession<Timer>(
     } while (seen !== flushing)
   }
   return {
+    restoreSavedColor() {
+      if (state.saved)
+        state = {
+          ...state,
+          draft: { ...state.draft, color: state.saved.color },
+        }
+      return state.saved?.color
+    },
     savedNote: () => state.saved,
     page,
     edit,

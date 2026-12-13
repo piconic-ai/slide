@@ -70,36 +70,40 @@ export function StickyListNote(props: Props) {
       >
         {memo() || list.noMemo}
       </button>
-      <div hidden={!open()}>
-        <NoteCard
-          name={'list-color-' + props.id}
-          color={color()}
-          disabled={gone()}
-          memoLabel={t.memoLabel}
-          placeholder={t.placeholder}
-          hasNote={true}
-          menuLabels={t}
-          copyText={copyText}
-          palette={t.palette}
-          colorNames={t.colors}
-          memoLength={noteLength(memo())}
-          status={status()}
-          error={error()}
-          closeLabel={t.close}
-          closeClass=""
-          hideClose
-          onMemoInput={controller.memoInput}
-          onMemoBlur={controller.flush}
-          onColor={controller.selectColor}
-          onDelete={() =>
-            controller.remove(pendingDeletes(deleteStickyNote).remove)
-          }
-          onClose={controller.close}
-        />
-      </div>
-      <span role="alert" hidden={open()}>
-        {error()}
-      </span>
+      <NoteCard
+        name={'list-color-' + props.id}
+        color={color()}
+        disabled={gone()}
+        memoLabel={t.memoLabel}
+        placeholder={t.placeholder}
+        editor={
+          open()
+            ? { mode: 'editing' }
+            : {
+                mode: 'preview',
+                editLabel: list.editText,
+                onEdit: controller.show,
+              }
+        }
+        hasNote={true}
+        menuLabels={t}
+        copyText={copyText}
+        palette={t.palette}
+        colorNames={t.colors}
+        memoLength={noteLength(memo())}
+        status={status()}
+        error={error()}
+        closeLabel={t.close}
+        closeClass=""
+        hideClose
+        onMemoInput={controller.memoInput}
+        onMemoBlur={controller.flush}
+        onColor={controller.selectColor}
+        onDelete={() =>
+          controller.remove(pendingDeletes(deleteStickyNote).remove)
+        }
+        onClose={controller.close}
+      />
     </div>
   )
 }

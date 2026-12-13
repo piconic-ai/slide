@@ -22,7 +22,7 @@ function editor(attach = true, browser = true) {
     setStatus: vi.fn(),
     setGone: vi.fn(),
   }
-  const field = { value: '', focus: view.focusMemo }
+  const field = { value: '', focus: view.focusMemo, setSelectionRange: vi.fn() }
   const trigger = { focus: view.focusTrigger }
   const replace = vi.fn()
   let inside = false
@@ -221,7 +221,7 @@ test('Focus moving outside without a pointer (Tab) ends editing and saves, once 
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC70: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
+test('F48-AC79: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
   const { controller, doc, view, open, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -252,7 +252,7 @@ test('F48-AC70: Given a memo that cannot be saved, when pressing outside, then t
   expect(view.focusTrigger).toHaveBeenCalledOnce()
 })
 
-test('F48-AC70: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
+test('F48-AC79: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
   const { controller, doc, open, view, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -274,7 +274,7 @@ test('F48-AC70: Given a press outside before the first save has answered, when t
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC70: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
+test('F48-AC79: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
   const { controller, doc, open, within, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -366,7 +366,7 @@ test.each([401, 403, 404, 500, 'offline'] as const)(
   },
 )
 
-test('Memo and color handlers work before refs attach and with missing descendants', async () => {
+test('F48-AC78: Memo and color handlers work before refs attach and with missing descendants', async () => {
   const { controller, field, replace, root, view } = editor(false)
   controller.show()
   controller.selectColor(new Event('change'), 'red')
@@ -382,6 +382,7 @@ test('Memo and color handlers work before refs attach and with missing descendan
   controller.memoInput({ target: { value: 'updated' } } as unknown as Event)
   controller.show()
   expect(field.value).toBe('updated')
+  expect(field.setSelectionRange).toHaveBeenCalledWith(7, 7)
   expect(view.focusMemo).toHaveBeenCalledOnce()
   controller.choose('red')
   expect(replace).toHaveBeenCalledWith('note-green', 'note-red')
@@ -429,4 +430,27 @@ test('Given a list entry, removing it queues its own id and page and undo reveal
   expect(pending).toMatchObject({ id: 'note/1', page: null })
   pending.restore()
   expect(entry.hidden).toBe(false)
+})
+
+test('F48-AC77: Given a note in preview, when a menu color is selected, then the fold changes and the new color is saved in preview', async () => {
+  const { controller, replace, fetchImpl, view, open } = editor()
+  controller.selectColor(new Event('click'), 'red')
+  await vi.runAllTimersAsync()
+  expect(replace).toHaveBeenCalledWith('note-green', 'note-red')
+  expect(fetchImpl.mock.calls[0][1]?.body).toBe('{"color":"red"}')
+  expect(open()).toBe(false)
+  expect(view.focusMemo).not.toHaveBeenCalled()
+})
+
+test('A failed preview color returns to the last saved color, including on the next flush', async () => {
+  const { controller, view, replace, fetchImpl } = editor()
+  controller.choose('red')
+  await vi.runAllTimersAsync()
+  fetchImpl.mockResolvedValueOnce(new Response(null, { status: 500 }))
+  controller.choose('navy')
+  await vi.runAllTimersAsync()
+  expect(replace).toHaveBeenLastCalledWith('note-navy', 'note-red')
+  expect(view.setError).toHaveBeenLastCalledWith(t.changeError)
+  await controller.flush()
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
 })

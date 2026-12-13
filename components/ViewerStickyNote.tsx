@@ -224,6 +224,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
           {t.title(page())}
         </span>
         <NoteCard
+          editor={{ mode: 'editing' }}
           onDelete={controller.remove}
           onMenuLift={(px: number) =>
             setNoteMenuLift(root?.querySelector('dialog'), px)

@@ -141,6 +141,7 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
         </div>
       </div>
       <NoteCard
+        editor={{ mode: 'editing' }}
         onDelete={card.remove}
         onMenuLift={(px: number) => setNoteMenuLift(root, px)}
         className="end-note"
