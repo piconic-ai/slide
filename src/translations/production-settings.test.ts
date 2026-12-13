@@ -7,11 +7,11 @@ import { parseGateway } from './workers-ai-client'
 // feature would just stay off, so this reads it the way the Worker does.
 const { vars } = readWorkerConfig()
 
-test('F50-AC28: Given the translation limits in wrangler.jsonc, When they are read, Then translation is on', () => {
+test('F50-AC28: Given the translation limits in the Worker configuration, When they are read, Then translation is on', () => {
   expect(parseTranslationLimits(vars?.TRANSLATION_LIMITS).kind).toBe('on')
 })
 
-test('F50-AC28: Given the gateway name in wrangler.jsonc, When it is read, Then calls go through that gateway', () => {
+test('F50-AC28: Given the gateway name in the Worker configuration, When it is read, Then calls go through that gateway', () => {
   expect(parseGateway(vars?.TRANSLATION_AI_GATEWAY)).toEqual({
     kind: 'gateway',
     id: 'slide-translation',
