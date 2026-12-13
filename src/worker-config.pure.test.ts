@@ -2,6 +2,9 @@ import { expect, test } from 'vitest'
 import {
   jsoncToJson,
   miniflareWorker,
+  rateLimitOf,
+  variableOf,
+  variablesOf,
   unsupportedBinding,
   withoutProductionOnlyVars,
   type ResolvedWorker,
@@ -189,4 +192,44 @@ test('Given a JSON variable that holds null, When its Miniflare options are made
     miniflareWorker({ env: { NOTHING: { type: 'json', value: null } } }, '/x')
       .bindings,
   ).toEqual({ NOTHING: null })
+})
+
+const readable = {
+  env: {
+    LIMIT: {
+      type: 'rate-limit',
+      namespace: '1',
+      simple: { limit: 6, period: 60 },
+    },
+    NAME: { type: 'text', value: 'x' },
+    LIMITS: { type: 'json', value: { a: 1 } },
+    EMPTY: { type: 'text', value: '' },
+    NOTHING: { type: 'json', value: null },
+    DB: { type: 'd1', name: 'd', id: 'i' },
+  },
+}
+
+test('Given a rate limiter, When its limit is read, Then it is the limit and period, and a name that is not a rate limiter has none', () => {
+  expect(rateLimitOf(readable, 'LIMIT')).toEqual({ limit: 6, period: 60 })
+  expect(rateLimitOf(readable, 'DB')).toBeUndefined()
+  expect(rateLimitOf(readable, 'MISSING')).toBeUndefined()
+})
+
+test('Given variables, When one is read, Then it is the value, an empty value and null included, and a binding that is not a variable has none', () => {
+  expect(variableOf(readable, 'NAME')).toBe('x')
+  expect(variableOf(readable, 'LIMITS')).toEqual({ a: 1 })
+  expect(variableOf(readable, 'EMPTY')).toBe('')
+  expect(variableOf(readable, 'NOTHING')).toBeNull()
+  expect(variableOf(readable, 'DB')).toBeUndefined()
+  expect(variableOf(readable, 'MISSING')).toBeUndefined()
+})
+
+test('Given a Worker, When its variables are listed, Then they are the text and JSON bindings by name and nothing else', () => {
+  expect(variablesOf(readable)).toEqual({
+    NAME: 'x',
+    LIMITS: { a: 1 },
+    EMPTY: '',
+    NOTHING: null,
+  })
+  expect(variablesOf({ env: {} })).toEqual({})
 })

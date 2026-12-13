@@ -69,10 +69,27 @@ export type ResolvedBinding =
 
 const fields = (binding: ResolvedBinding) =>
   binding as unknown as Record<string, unknown>
+export type ResolvedTrigger = {
+  type: string
+  pattern?: string
+  zone?: string
+  schedule?: string
+}
+
 export type ResolvedWorker = {
   name?: string
+  entrypoint?: string
   compatibilityDate?: string
   compatibilityFlags?: string[]
+  workersDev?: boolean
+  previewUrls?: boolean
+  assets?: {
+    runWorkerFirst?: boolean | string[]
+    htmlHandling?: string
+    notFoundHandling?: string
+  }
+  domains?: string[]
+  triggers?: ResolvedTrigger[]
   env: Record<string, ResolvedBinding>
 }
 
@@ -187,4 +204,33 @@ export function miniflareWorker(
       required(name, binding, 'value'),
     ),
   }
+}
+
+/** The limit of a rate limiter binding, or undefined when the Worker has none by that name. */
+export function rateLimitOf(
+  worker: ResolvedWorker,
+  name: string,
+): { limit: number; period?: number } | undefined {
+  const binding = worker.env[name]
+  if (binding?.type !== 'rate-limit') return undefined
+  return fields(binding).simple as { limit: number; period?: number }
+}
+
+/** The value of a text or JSON binding, or undefined when the Worker has none by that name. */
+export function variableOf(worker: ResolvedWorker, name: string): unknown {
+  const binding = worker.env[name]
+  return binding?.type === 'text' || binding?.type === 'json'
+    ? fields(binding).value
+    : undefined
+}
+
+/** Every text and JSON binding of a Worker, by name: what its variables hold. */
+export function variablesOf(worker: ResolvedWorker): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(worker.env)
+      .filter(
+        ([, binding]) => binding.type === 'text' || binding.type === 'json',
+      )
+      .map(([name, binding]) => [name, fields(binding).value]),
+  )
 }

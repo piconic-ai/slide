@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import config from '../cloudflare.config'
 import { readWorkerConfig } from './test-worker-config'
@@ -71,3 +72,26 @@ it('CFC-AC3: Given the application Worker, When its Access settings are read, Th
   )
   expect(worker.env.ACCESS_AUD?.value).toMatch(/^[0-9a-f]{64}$/)
 })
+
+// Production still deploys from the old files until the release moves to
+// cloudflare.config.ts, so the promises about the production settings are kept
+// for them as well: their tests above read the new form only. This file goes
+// when the old files do.
+it.each(FORMS)(
+  'F43-AC12: Given the old file of $name, When it is read in full, Then MAIL_OUTBOX is nowhere in it, comments included, so production writes no box row',
+  async ({ file }) => {
+    expect(await readFile(file, 'utf8')).not.toContain('MAIL_OUTBOX')
+    const config = readWorkerConfig(file) as {
+      env?: Record<string, { vars?: Record<string, unknown> }>
+    }
+    for (const [environment, settings] of Object.entries(config.env ?? {}))
+      expect(settings.vars ?? {}, environment).not.toHaveProperty('MAIL_OUTBOX')
+  },
+)
+
+it.each(FORMS)(
+  'REL-AC1: Given the old file of $name, When it is read, Then it adds no environment',
+  ({ file }) => {
+    expect(readWorkerConfig(file)).not.toHaveProperty('env')
+  },
+)

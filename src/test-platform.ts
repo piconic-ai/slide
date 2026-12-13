@@ -11,8 +11,6 @@ import {
   type ResolvedWorker,
 } from './worker-config'
 
-export { readWorkerConfig } from './test-worker-config'
-
 /**
  * The bindings of a Worker, local and in memory: the Worker of a mode of
  * `cloudflare.config.ts` (`production` unless it names another), or a `worker`

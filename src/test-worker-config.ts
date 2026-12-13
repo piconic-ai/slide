@@ -18,8 +18,14 @@ export const ASSETS_DIRECTORY: Record<string, string> = {
   'service-assets': 'dist/service-assets',
 }
 
+/** One mode of cloudflare.config.ts, resolved: the account and the Worker with its bindings. */
+export async function resolvedConfig(
+  mode: string,
+): Promise<{ accountId?: string; worker: ResolvedWorker }> {
+  return (await config({ mode, command: 'build' } as never)) as never
+}
+
 /** The Worker of one mode of cloudflare.config.ts, with its bindings resolved. */
 export async function resolvedWorker(mode: string): Promise<ResolvedWorker> {
-  const result = await config({ mode, command: 'build' } as never)
-  return result.worker as unknown as ResolvedWorker
+  return (await resolvedConfig(mode)).worker
 }

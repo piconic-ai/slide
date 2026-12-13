@@ -1,29 +1,33 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
-import { readWorkerConfig } from '../src/test-worker-config'
+import { resolvedWorker } from '../src/test-worker-config'
 import { globSync } from 'node:fs'
 import { fixedServiceFiles } from './service-assets.mjs'
 
-test('F17-AC19: Given service assets, when their route is installed, only the public service host can reach the asset Worker', () => {
-  const config = readWorkerConfig('wrangler.assets.jsonc')
-  expect(config.routes).toEqual([
+test('F17-AC19: Given service assets, when their route is installed, only the public service host can reach the asset Worker', async () => {
+  const worker = await resolvedWorker('service-assets')
+  expect(worker.triggers).toEqual([
     {
+      type: 'fetch',
       pattern: 'slide.community/components/assets/*',
-      zone_name: 'slide.community',
+      zone: 'slide.community',
     },
     ...fixedServiceFiles.map((file) => ({
+      type: 'fetch',
       pattern: 'slide.community/' + file,
-      zone_name: 'slide.community',
+      zone: 'slide.community',
     })),
   ])
-  expect(config.workers_dev).toBe(false)
-  expect(config.preview_urls).toBe(false)
-  expect(config.main).toMatch(/src\/service-assets\/routes\.ts$/u)
-  expect(config.r2_buckets).toEqual([
-    { binding: 'ARCHIVE', bucket_name: 'slide-service-asset-archive' },
-  ])
-  expect(config.assets.not_found_handling).toBe('none')
+  expect(worker.workersDev).toBe(false)
+  expect(worker.previewUrls).toBe(false)
+  expect(worker.entrypoint).toMatch(/src\/service-assets\/routes\.ts$/u)
+  expect(
+    Object.fromEntries(
+      Object.entries(worker.env).filter(([, binding]) => binding.type === 'r2'),
+    ),
+  ).toEqual({ ARCHIVE: { type: 'r2', name: 'slide-service-asset-archive' } })
+  expect(worker.assets?.notFoundHandling).toBe('none')
 })
 
 test('Given the service asset package, when the files are staged, then every client file matches the main build and fixed URLs can be revalidated', async () => {
