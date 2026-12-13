@@ -25,9 +25,6 @@ export const OPEN_MESSAGE = 'slide:open'
 export const TURN_MESSAGE = 'slide:turn'
 /** The viewer's reading mode: off, vertical, or fullscreen. */
 export const READING_MESSAGE = 'slide:reading'
-/** The slides' notice to the viewer that the reader tapped something of the page
- * that is not its own, while the viewer shows the slides full screen. */
-export const TAP_MESSAGE = 'slide:tap'
 /** The slides' answer to OPEN_MESSAGE: they took the request, with its `id`. */
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
@@ -370,12 +367,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const last = event.changedTouches[0]
     if (!began || !alone || !last) return
     const end = { x: last.clientX, y: last.clientY, t: event.timeStamp }
-    if (readingMode !== 'off') {
-      if (viewed && readingMode === 'fullscreen' && tapOf(began, end) &&
-          !zoomed() && !selecting() && !tappedForItself(chainOf(began.element)))
-        parent.postMessage({ type: ${JSON.stringify(TAP_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
-      return
-    }
+    if (readingMode !== 'off') return
     const gesture = gestureOf(began, end, innerWidth)
     if (!gesture || zoomed() || selecting()) return
     const chain = chainOf(began.element)
