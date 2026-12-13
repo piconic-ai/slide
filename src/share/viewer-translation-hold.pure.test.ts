@@ -41,10 +41,10 @@ test('F50-AC33: Given a hold that expects nothing, When pages are waited for, Th
   expect(onHold).not.toHaveBeenCalled()
 })
 
-test('F50-AC33: Given a hold that expects a translation, When it is paused, Then it lets go and still expects the next one', () => {
+test('F50-AC33: Given a hold that expects a translation, When it is let go, Then it shows the slides and still expects the next page to be translated', () => {
   const onHold = vi.fn()
   const hold = createHold(true, onHold)
-  hold.paused()
+  hold.letGo()
   hold.waiting()
   expect(onHold.mock.calls).toEqual([[false], [true]])
 })

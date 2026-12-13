@@ -16,7 +16,11 @@ import {
   textsOfResponse,
 } from './viewer-translation'
 import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
-import { HOLD_ATTRIBUTE, createHold } from './viewer-translation-hold'
+import {
+  HOLD_ANIMATION,
+  HOLD_ATTRIBUTE,
+  createHold,
+} from './viewer-translation-hold'
 
 export type ViewerTranslationOptions = Readonly<{
   /** Where this slide's sentences are posted for translation (same origin). */
@@ -70,13 +74,14 @@ export function watchViewerTranslation(
 
   const ask = (page: number) => {
     if (original) return
-    if (options.paused()) return hold.paused()
+    if (options.paused()) return hold.letGo()
     if (shownPage !== null && shownPage !== page) {
       shownPage = null
       setShown(false)
     }
     pending = { id: crypto.randomUUID(), page }
-    hold.waiting()
+    // The page on screen is already translated when it is told again.
+    if (shownPage !== page) hold.waiting()
     frame.contentWindow?.postMessage(
       { type: TEXT_REQUEST, id: pending.id },
       origin,
@@ -113,7 +118,7 @@ export function watchViewerTranslation(
   ) => {
     if (pending !== request) return
     if (translation === null) return giveUp(request)
-    if (options.paused()) return hold.paused()
+    if (options.paused()) return hold.letGo()
     frame.contentWindow?.postMessage(
       { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
       origin,
@@ -140,14 +145,24 @@ export function watchViewerTranslation(
     }
     const texts = sentencesToSend(event.data, pending, options)
     if (texts === null) {
-      if (answersPending(event.data, pending)) giveUp(pending)
+      // Nothing to translate on this page: show it, and hold the next one again.
+      if (answersPending(event.data, pending)) hold.letGo()
       return
     }
-    if (options.paused()) return hold.paused()
+    if (options.paused()) return hold.letGo()
     void translate(pending, texts)
   }
 
   window.addEventListener('message', receive, { signal: listeners.signal })
+  // The animation of the style sheet lets go of the darkness after a while:
+  // the mark goes too, so that the next page turn holds again from the start.
+  frame.addEventListener(
+    'animationend',
+    (event) => {
+      if (event.animationName === HOLD_ANIMATION) hold.letGo()
+    },
+    { signal: listeners.signal },
+  )
   frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
   return {
     showOriginal() {

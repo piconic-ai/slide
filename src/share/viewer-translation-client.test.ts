@@ -30,7 +30,11 @@ function view(paused = () => false, held = false) {
     },
   )
   const marks = new Set(held ? ['data-translation-hold'] : [])
+  const frameListeners = new Map<string, (event: unknown) => void>()
   const frame = {
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      frameListeners.set(type, listener)
+    },
     hasAttribute: (name: string) =>
       (pseudo && name === 'data-pseudo-fullscreen') || marks.has(name),
     toggleAttribute: (name: string, force: boolean) => {
@@ -82,6 +86,8 @@ function view(paused = () => false, held = false) {
   const shown = (id = 'request-1') => report({ type: 'slide:translated', id })
   return {
     held: () => marks.has('data-translation-hold'),
+    animationEnd: (animationName = 'translation-hold-release') =>
+      frameListeners.get('animationend')?.({ animationName }),
     fullscreen(active: boolean) {
       doc.fullscreenElement = active ? frame : null
       doc.dispatchEvent(new Event('fullscreenchange'))
@@ -530,12 +536,33 @@ test('F50-AC33: Given a translated page, When the slides tell another page, Then
   expect(v.held()).toBe(false)
 })
 
-test("F50-AC33: Given the frame is held, When the page is already in the reader's language, Then the frame is let go without asking the service", () => {
+test('F50-AC33: Given the frame is held, When the page has nothing to translate, Then the frame is let go without asking the service, and the next page is held again', () => {
   const v = view(() => false, true)
   v.page()
-  v.answer(['Hello'])
+  v.answer(['2024'])
   expect(v.held()).toBe(false)
   expect(v.fetch).not.toHaveBeenCalled()
+  v.page(3)
+  expect(v.held()).toBe(true)
+})
+
+test('F50-AC33: Given a translated page, When the slides tell the same page again, Then the frame is not held again', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.shown()
+  v.page()
+  expect(v.held()).toBe(false)
+})
+
+test('F50-AC33: Given the style sheet let go of the darkness by itself, When the animation ends, Then the mark goes too and the next page is held from the start', () => {
+  const v = view(() => false, true)
+  v.page()
+  v.animationEnd('another-animation')
+  expect(v.held()).toBe(true)
+  v.animationEnd()
+  expect(v.held()).toBe(false)
+  v.page(3)
+  expect(v.held()).toBe(true)
 })
 
 test.each(['offline', 'http error', 'declined', 'invalid JSON', 'wrong count'])(

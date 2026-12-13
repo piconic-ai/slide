@@ -3,6 +3,8 @@ import { worthAsking } from '../translations/source-language'
 
 /** Set on the deck frame while its slides stay dark until a translation shows (F50-AC33). */
 export const HOLD_ATTRIBUTE = 'data-translation-hold'
+/** The animation that lets go of the darkness by itself, even when no script runs. */
+export const HOLD_ANIMATION = 'translation-hold-release'
 
 /**
  * The mark of the deck frame: set while a translation is expected, left out
@@ -42,13 +44,16 @@ export function createHold(initial: boolean, onHold: (held: boolean) => void) {
       expecting = true
       set(false)
     },
-    /** The page will not be translated, or the reader chose the original. */
+    /** The service cannot translate, or the reader chose the original: expect nothing more. */
     released() {
       expecting = false
       set(false)
     },
-    /** Show the slides without changing what is expected (a pause, the end). */
-    paused() {
+    /**
+     * Show the slides now, and still expect a translation for the next page:
+     * this page has nothing to translate, a pause, or the time ran out.
+     */
+    letGo() {
       set(false)
     },
   }
