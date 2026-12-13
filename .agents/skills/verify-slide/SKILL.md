@@ -23,9 +23,10 @@ pnpm exec playwright install chromium   # firefox・webkit で確かめるとき
 
 port と状態の置き場を、自分専用に決めて起動する。ほかの worktree やセッションと同じ port・同じ置き場を使わない。置き場は、リポジトリの外の一時ディレクトリにする。
 
-この script は migration を適用してから `cf dev` を前面で動かすので、バックグラウンドで実行する。HTTP の応答が返ったら使える(Vite の出力の形は変わるので、ログの文字列では待たない)。
+この script は migration を適用してから `cf dev` を前面で動かすので、バックグラウンドで実行する。先に、その port が空いていることを確かめる。使用中の port で待つと、別のセッションの Worker の応答を、自分の起動と取り違える。
 
 ```sh
+lsof -nP -iTCP:8811 -sTCP:LISTEN    # 何か出たら使用中。別の port にする
 .agents/skills/verify-slide/launch.sh 8811 "$STATE" > "$STATE.log" 2>&1 &
 LAUNCH=$!
 while kill -0 $LAUNCH 2>/dev/null; do
@@ -35,7 +36,7 @@ done
 kill -0 $LAUNCH 2>/dev/null || { echo 'launch.sh stopped'; tail "$STATE.log"; }
 ```
 
-`launch.sh` が先に終わったとき(ポートが使用中、migration の失敗)は、別のセッションが同じポートで動かしている Worker に `curl` が答えても、起動したと見なさない。
+HTTP の応答が返ったら使える(Vite の出力の形は変わるので、ログの文字列では待たない)。`launch.sh` は `--strictPort` で起動するので、確かめたあとに port が取られたときは、止まって `$STATE.log` に残る。
 
 表紙(`/covers/<deployment ID>.jpg`)とページの画像(`/covers/<deployment ID>/<ページ>.jpg`)は、この開発サーバー(`cf dev`)が `@cloudflare/puppeteer` でローカルの Chrome を立てて撮る。初回は Chrome の取得に時間がかかり、1 枚に数秒かかる。版の origin(`d-<ID>.localhost:<port>`)も、そのまま開ける。503 になるのは、撮影に失敗したときだけである。ブラウザの取得ができない環境では、表紙は題名の面になる。
 
