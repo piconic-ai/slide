@@ -8,7 +8,8 @@ import { langOf } from '../site/lang'
 import { privatePage } from '../site/private-page-routes'
 import { listBody, notesLogin } from './list-pages'
 import { listText } from './list-text'
-import { parseListQuery, listPath } from './list'
+import { noteListPolicy } from './list-policy'
+import { filterNotes, parseListQuery, listPath } from './list'
 import { listStickyNotesOfUser } from './list-store'
 import { removeStickyNote } from './store'
 
@@ -29,13 +30,14 @@ noteListRoutes.get('/', async (c) => {
     c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
     contentBase,
   )
+  const query = parseListQuery(c.req.query())
   return privatePage(
     c,
     listText[lang].title,
-    listBody(rows, parseListQuery(c.req.query()), lang, Date.now()),
+    listBody(rows, query, lang, Date.now()),
     200,
     'wide',
-    homePagePolicy(contentBase),
+    noteListPolicy(homePagePolicy(contentBase), filterNotes(rows, query)),
   )
 })
 noteListRoutes.post('/:id/remove', formOnly, csrf(), async (c) => {
