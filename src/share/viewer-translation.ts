@@ -74,6 +74,16 @@ export function sentencesToSend(
     : null
 }
 
+/** The slides answered the question that was asked, whatever the sentences are. */
+export function answersPending(data: unknown, pending: Pending): boolean {
+  return (
+    isRecord(data) &&
+    data.type === TEXT_MESSAGE &&
+    data.id === pending.id &&
+    data.page === pending.page
+  )
+}
+
 export function saysTranslated(data: unknown, pending: Pending): boolean {
   return (
     isRecord(data) && data.type === TRANSLATED_MESSAGE && data.id === pending.id

@@ -176,6 +176,20 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius);
     background: var(--stage);
   }
+  /*
+   * While a translation is expected, the slides stay dark, so a reader who
+   * asked for English never sees the Japanese first (F50-AC33). The animation
+   * lets go after a few seconds even when no script runs.
+   */
+  .stage > iframe[data-translation-hold] {
+    filter: brightness(0);
+    animation: translation-hold-release 0.01s 4s forwards;
+  }
+  @keyframes translation-hold-release {
+    to {
+      filter: none;
+    }
+  }
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {
     margin: 0;

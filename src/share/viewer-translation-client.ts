@@ -8,6 +8,7 @@ import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/limits'
 import {
   type Pending,
+  answersPending,
   labelToSend,
   pageOfMessage,
   saysTranslated,
@@ -15,6 +16,7 @@ import {
   textsOfResponse,
 } from './viewer-translation'
 import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
+import { HOLD_ATTRIBUTE, createHold } from './viewer-translation-hold'
 
 export type ViewerTranslationOptions = Readonly<{
   /** Where this slide's sentences are posted for translation (same origin). */
@@ -57,18 +59,24 @@ export function watchViewerTranslation(
     lastLabel = text
   }
   const screen = observeFrameFullscreen(frame, sendLabel)
+  // The server marks the frame when it expects a translation (F50-AC33).
+  const hold = createHold(frame.hasAttribute(HOLD_ATTRIBUTE), (held) =>
+    frame.toggleAttribute(HOLD_ATTRIBUTE, held),
+  )
   const setShown = (value: boolean) => {
     options.onShown(value)
     sendLabel(screen.fullscreen())
   }
 
   const ask = (page: number) => {
-    if (original || options.paused()) return
+    if (original) return
+    if (options.paused()) return hold.paused()
     if (shownPage !== null && shownPage !== page) {
       shownPage = null
       setShown(false)
     }
     pending = { id: crypto.randomUUID(), page }
+    hold.waiting()
     frame.contentWindow?.postMessage(
       { type: TEXT_REQUEST, id: pending.id },
       origin,
@@ -89,10 +97,10 @@ export function watchViewerTranslation(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target: options.target, texts }),
       })
-      if (!response.ok) return
+      if (!response.ok) return giveUp(request)
       body = await response.json()
     } catch {
-      return
+      return giveUp(request)
     }
     const translation = textsOfResponse(body, texts.length)
     answers.set(key, translation)
@@ -103,12 +111,18 @@ export function watchViewerTranslation(
     request: Pending,
     translation: readonly string[] | null,
   ) => {
-    if (pending === request && translation !== null && !options.paused()) {
-      frame.contentWindow?.postMessage(
-        { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
-        origin,
-      )
-    }
+    if (pending !== request) return
+    if (translation === null) return giveUp(request)
+    if (options.paused()) return hold.paused()
+    frame.contentWindow?.postMessage(
+      { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
+      origin,
+    )
+  }
+
+  // This page stays as it is: show it, and do not hold the pages that follow.
+  const giveUp = (request: Pending) => {
+    if (pending === request) hold.released()
   }
 
   const receive = (event: MessageEvent<unknown>) => {
@@ -118,13 +132,19 @@ export function watchViewerTranslation(
     if (pending === null) return
     if (saysTranslated(event.data, pending)) {
       shownPage = pending.page
+      hold.translated()
       // The report may come from a document made again, which has no label yet.
       lastLabel = null
       setShown(true)
       return
     }
     const texts = sentencesToSend(event.data, pending, options)
-    if (texts !== null && !options.paused()) void translate(pending, texts)
+    if (texts === null) {
+      if (answersPending(event.data, pending)) giveUp(pending)
+      return
+    }
+    if (options.paused()) return hold.paused()
+    void translate(pending, texts)
   }
 
   window.addEventListener('message', receive, { signal: listeners.signal })
@@ -134,6 +154,7 @@ export function watchViewerTranslation(
       original = true
       pending = null
       shownPage = null
+      hold.released()
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       setShown(false)
     },

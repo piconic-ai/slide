@@ -158,8 +158,13 @@ async function putFiles(id: string, files: Record<string, [string, string]>) {
 }
 
 /** A public deck made of one page. */
-async function seedPage(deck: string, readyAt: number, body: string) {
-  const id = await seedPublic(db, deck, readyAt, deck)
+async function seedPage(
+  deck: string,
+  readyAt: number,
+  body: string,
+  title = deck,
+) {
+  const id = await seedPublic(db, deck, readyAt, title)
   await putFiles(id, { 'index.html': ['text/html; charset=utf-8', body] })
   return id
 }
@@ -2409,7 +2414,11 @@ test('F03-AC14: a verified page reported before hydration remains shareable even
 }, 20000)
 
 // The model is a stand-in; these tests do not show that Workers AI works.
-async function translationReader(slug: string) {
+async function translationReader(
+  slug: string,
+  title = slug,
+  heading = '一ページ目',
+) {
   await seedPage(
     slug,
     1,
@@ -2419,9 +2428,10 @@ async function translationReader(slug: string) {
       svg:nth-of-type(2), body:has(section[id="2"]:target) svg:first-of-type { display: none }
       body:has(section[id="2"]:target) svg:nth-of-type(2) { display: block }
     </style></head><body>
-    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="1"><h1>一ページ目</h1></section></foreignObject></svg>
+    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="1"><h1>${heading}</h1></section></foreignObject></svg>
     <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>二ページ目</h1></section></foreignObject></svg>
     <button onclick="location.hash = '#2'">次へ</button></body></html>`,
+    title,
   )
   const run = vi.fn(
     async (_model: string, input: { messages: readonly ChatMessage[] }) => {
@@ -2551,6 +2561,99 @@ test('F50-AC32: Given a translated page in the phone fullscreen, When the reader
       await screen.locator('.fullscreen-menu-button').click()
       await expect.poll(() => screen.getAttribute('data-menu')).toBe('open')
       expect(await original.count()).toBe(0)
+    },
+  )
+}, 30000)
+
+// Records, in the viewer, when the frame is held, when the slides say a
+// translation is on screen, and when the frame is let go.
+const WATCH_HOLD = () => {
+  const log: string[] = []
+  Object.assign(window, { heldLog: log })
+  let last: boolean | null = null
+  const check = () => {
+    const deck = document.querySelector('iframe#deck')
+    if (!deck) return
+    const now = deck.hasAttribute('data-translation-hold')
+    if (now === last) return
+    log.push(now ? 'held' : 'released')
+    last = now
+  }
+  addEventListener('message', (event) => {
+    if (event.data?.type === 'slide:translated') log.push('translated')
+  })
+  new MutationObserver(check).observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-translation-hold'],
+  })
+}
+const heldLog = (page: Page) =>
+  page.evaluate(() => (window as unknown as { heldLog: string[] }).heldLog)
+
+test('F50-AC33: Given public Japanese slides and an English reader, When the page is opened, Then the frame is held from the first paint and let go only after the slides say the translation is on screen', async () => {
+  const { environment } = await translationReader('hold-order', '日本語の発表')
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    await context.addInitScript(WATCH_HOLD)
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/hold-order?lang=en`)
+    const first = page.frameLocator('iframe#deck').locator('section[id="1"] h1')
+    await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
+    // WebKit does not always run two listeners of one message in the order they
+    // were added, so the order of the last two is left to the unit tests.
+    await expect
+      .poll(async () => (await heldLog(page)).slice().sort())
+      .toEqual(['held', 'released', 'translated'])
+    expect((await heldLog(page))[0]).toBe('held')
+    expect(
+      await page
+        .locator('iframe#deck')
+        .evaluate((deck) => deck.getAttribute('style')),
+    ).toBeNull()
+  })
+}, 30000)
+
+test('F50-AC33: Given the service cannot translate, When an English reader opens public Japanese slides, Then the frame is let go without a translation', async () => {
+  // A heading no other test translated: a stored translation would need no service.
+  const { run, environment } = await translationReader(
+    'hold-failure',
+    '日本語の発表',
+    '翻訳できないページ',
+  )
+  run.mockRejectedValue(new Error('down'))
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    await context.addInitScript(WATCH_HOLD)
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/hold-failure?lang=en`)
+    await expect.poll(() => heldLog(page)).toEqual(['held', 'released'])
+    const first = page.frameLocator('iframe#deck').locator('section[id="1"] h1')
+    expect(await first.textContent()).toBe('翻訳できないページ')
+  })
+}, 30000)
+
+test('F50-AC33: Given a page where no script runs, When an English reader opens public Japanese slides, Then the frame is dark at first and shows the slides by itself after a few seconds', async () => {
+  const { environment } = await translationReader(
+    'hold-no-script',
+    '日本語の発表',
+  )
+  await withContext(
+    { serving: { environment }, javaScriptEnabled: false },
+    async (context) => {
+      await context.clearCookies()
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@owner/hold-no-script?lang=en`)
+      const filter = () =>
+        page
+          .locator('iframe#deck')
+          .evaluate((deck) => getComputedStyle(deck).filter)
+      expect(await filter()).toBe('brightness(0)')
+      // Animating to `none` ends at the same look as `brightness(1)`.
+      await expect
+        .poll(filter, { timeout: 10000 })
+        .toMatch(/^(none|brightness\(1\))$/)
     },
   )
 }, 30000)
