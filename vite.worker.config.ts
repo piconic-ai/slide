@@ -2,6 +2,9 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { bindings } from 'cf/config'
+// @ts-expect-error -- a plain ES module without type declarations
+import { devVars, persistStateOf } from './scripts/dev-vars.mjs'
 import { defineConfig } from 'vite'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -22,7 +25,7 @@ function firstExisting(base: string) {
 // releases, whose assets are `dist/service-assets/`. Both need `pnpm build`
 // first: it writes the files they serve. The Build Output has one place, so
 // build and deploy the two one after the other.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   publicDir: mode === 'service-assets' ? 'dist/service-assets' : 'public',
   plugins: [
     {
@@ -42,6 +45,25 @@ export default defineConfig(({ mode }) => ({
     },
     // Bindings that name a remote resource (Workers AI) are not reached while
     // building.
-    cloudflare({ remoteBindings: false }),
+    cloudflare({
+      remoteBindings: false,
+      persistState: persistStateOf(process.env),
+      ...(command === 'serve' && {
+        config: (loaded) => ({
+          ...loaded,
+          worker: {
+            ...loaded.worker,
+            env: {
+              ...loaded.worker.env,
+              ...Object.fromEntries(
+                Object.entries(
+                  devVars(process.env) as Record<string, string>,
+                ).map(([name, value]) => [name, bindings.text(value)]),
+              ),
+            },
+          },
+        }),
+      }),
+    }),
   ],
 }))

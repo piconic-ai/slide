@@ -11,6 +11,8 @@ pnpm install
 pnpm dev
 ```
 
+`pnpm dev` は `vite dev` と `cf dev` を起動する。Worker はポート 8787 で待ち受ける。ローカルの D1・R2 の保存先は `SLIDE_PERSIST_TO` で指定し、未設定時はプラグインの既定値を使う。初回起動の前に保存先を指定し、`node scripts/local-migrate.mjs "$SLIDE_PERSIST_TO"` でローカル D1 の migration を適用する。以前 `wrangler dev --var` で渡していた値は、環境変数 `SLIDE_DEV_<NAME>` で渡す。対象の名前は `PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`BETTER_AUTH_SECRET`、`MAIL_OUTBOX`、`LUMA_FEED_MOCK`、`MAINTENANCE`、`OPEN_SIGNUP`。秘密情報はファイルにもコマンドライン引数にも書かない。
+
 アップロードの D1・R2 を含む確認手順は、[アップロードを試す](f01-local-slice.md#ローカルで確認する)を参照する。
 
 ## ビルド・デプロイする
