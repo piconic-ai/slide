@@ -30,7 +30,9 @@ function preview() {
     name: 'deck-frame',
     dataset: { origin },
   }
+  const tokenInput = { value: 'original' }
   const form = {
+    querySelector: () => tokenInput,
     isConnected: true,
     target: frame.name,
     submit: vi.fn(),
@@ -51,7 +53,18 @@ function preview() {
         ...changes,
       }),
     )
-  return { window, document, reload, frame, form, notice, show, mount, message }
+  return {
+    window,
+    document,
+    reload,
+    frame,
+    form,
+    notice,
+    show,
+    mount,
+    message,
+    tokenInput,
+  }
 }
 
 test('Given the same form mounts twice, it submits once and only its active matching frame may update the notice', () => {
@@ -138,4 +151,63 @@ test('disposing the owner notice releases its navigation listeners without submi
   restore()
   expect(view.reload).not.toHaveBeenCalled()
   expect(view.form.submit).toHaveBeenCalledOnce()
+})
+
+test('F26-AC113: Returning at the five-minute boundary renews the frame once and keeps the article document', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  const fetch = vi.fn(async () => Response.json({ token: 'fresh' }))
+  vi.stubGlobal('fetch', fetch)
+  const view = preview()
+  const renew = {
+    mintPath: '/api/slides/talk/preview-launch',
+    deploymentId: 'version',
+    action: 'https://version.example/_preview/launch',
+  }
+  mountOwnerPreview(view.notice as unknown as HTMLElement, view.show, renew)
+  const resume = () =>
+    view.document.dispatchEvent(new Event('visibilitychange'))
+  clock.mockReturnValue(300999)
+  resume()
+  expect(fetch).not.toHaveBeenCalled()
+  clock.mockReturnValue(301000)
+  resume()
+  resume()
+  await expect.poll(() => view.form.submit.mock.calls.length).toBe(2)
+  resume()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledWith(
+    renew.mintPath,
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ deploymentId: 'version' }),
+    }),
+  )
+  expect(view.tokenInput.value).toBe('fresh')
+  expect(view.reload).not.toHaveBeenCalled()
+})
+
+test('F26-AC113: A failed renewal shows the expiry notice and retries on the next return', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(0)
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json({ token: 'retry' }))
+  vi.stubGlobal('fetch', fetch)
+  const view = preview()
+  mountOwnerPreview(view.notice as unknown as HTMLElement, view.show, {
+    mintPath: '/api/slides/talk/preview-launch',
+    deploymentId: 'version',
+    action: 'https://version.example/_preview/launch',
+  })
+  const resume = () =>
+    view.document.dispatchEvent(new Event('visibilitychange'))
+  clock.mockReturnValue(300000)
+  resume()
+  await expect.poll(() => view.show.mock.calls).toEqual([['expired']])
+  expect(view.form.submit).toHaveBeenCalledOnce()
+  resume()
+  await expect.poll(() => view.form.submit.mock.calls.length).toBe(2)
+  expect(view.tokenInput.value).toBe('retry')
+  expect(view.show).toHaveBeenLastCalledWith(null)
+  expect(view.reload).not.toHaveBeenCalled()
 })
