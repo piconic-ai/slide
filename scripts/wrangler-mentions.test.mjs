@@ -78,7 +78,6 @@ const KNOWN = [
   'scripts/wrangler-mentions.mjs',
   'scripts/wrangler-mentions.pure.test.mjs',
   'scripts/wrangler-mentions.test.mjs',
-  'src/alerts/runbook.test.ts',
   'src/app/cron-events.test.ts',
   'src/app/cron-task.ts',
   'src/auth/signup-mode.ts',

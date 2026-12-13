@@ -47,9 +47,15 @@ test('F39-AC21: Given the section of how to go back, When it is read, Then it ha
     book.indexOf('\n## 戻し方'),
     book.indexOf('\n## わざと'),
   )
-  expect(text).toContain('pnpm exec wrangler rollback')
-  expect(text).toContain('wrangler secret put MAINTENANCE')
-  expect(text).toContain('wrangler d1 time-travel restore slide')
+  expect(text).toContain(
+    `pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'`,
+  )
+  expect(text).toContain(
+    'pnpm exec cf workers secrets update MAINTENANCE --worker slide',
+  )
+  expect(text).toContain(
+    'pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp "<ISO 8601 の時刻>"',
+  )
 })
 
 test('F39-AC22: Given the setting of Cloudflare alerts, When it is read, Then it names the screens, the conditions and the destinations, and the log lines it gives are the ones the service writes', () => {
