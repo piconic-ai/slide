@@ -17,7 +17,7 @@
 | `AI_INPUT_OPTIONS` | `{"temperature":0,"max_tokens":4096,"reasoning_effort":"low"}` | 試して決めた |
 | `AI_ANSWER_PATH` | `choices[0].message.content`(JSON の文字列) | 4 つのモデルすべてで同じ形を確かめた |
 | `AI_SAMPLE_RESPONSE` | 下の「応答の例」 | 実際の応答 |
-| `YEN_PER_MILLION_CHARS` | 450(原文 100 万字あたり。為替 1 ドル 161.32 円) | 試験の token 数と価格からの概算。本番の値は依頼者が決める |
+| `UNITS_PER_MILLION_CHARS` | 450(原文 100 万字を 450 単位として数える。1 単位は、およそ 1 円になるように決めた目安。為替 1 ドル 161.32 円) | 試験の token 数と価格からの概算。本番の値は依頼者が決める |
 | `PAGE_ROOTS` | 下の「置き換え方式」の表 | 5 つのツールの実際の出力で、根が取れることを確かめた。peitho は訳さない |
 
 ## データの流れ
@@ -211,7 +211,7 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 - 鍵: 正規化した文の列の SHA-256(`JSON.stringify` の UTF-8)、原文の言語、訳す言語、翻訳の版(`<モデル ID>#<PROMPT_REVISION>`)。スライド、版、ページ番号は入れない。モデル、指示の文、呼び出しの引数(`temperature`、`max_tokens`、`reasoning_effort`)のどれかを変えたのに `PROMPT_REVISION` を上げ忘れると、固定のテスト(`prompt.pure.test.ts`)が落ちる。
 - 表 `page_translations`: 鍵の 4 つ、`outcome`(`translated` か `untranslatable`)、`texts`(訳文の JSON 配列)、`created_at`。原文は保存しない。
 - 台帳 `translation_usage`: 新しく訳したページごとに 1 行(作者、原文の文字数、時刻)。保存した訳で答えたときは足さない。
-- 運用設定 `TRANSLATION_LIMITS`(JSON)。設定が無い、または 1 つでも読めないときは、翻訳が動かない(`off`)。設定には、送られた文を確かめないことを受け入れる印 `uncheckedSentencesAccepted: true` が必須で、無ければ `off` である(予算だけを入れても、動き出さない。送られた文を確かめないことは、依頼者が決めた(2026-12-13)ので、この印は残る)。月の上限は円で持ち、原文の文字数で数える(月は UTC の暦月)。使える文字数は、月の上限 ÷ `yenPerMillionChars` × 100 万。`authorMonthlyBudgetYen` は、1 人の作者が 1 か月に使える予算で、必須である(全体の月の上限より大きくても、無効にはならず、全体の上限が先に効く)。案は 200 円(全体の 10%)。上の `YEN_PER_MILLION_CHARS`(450)は、**本番に入れる値の案**で、決めるのは依頼者である。
+- 運用設定 `TRANSLATION_LIMITS`(JSON)。設定が無い、または 1 つでも読めないときは、翻訳が動かない(`off`)。設定には、送られた文を確かめないことを受け入れる印 `uncheckedSentencesAccepted: true` が必須で、無ければ `off` である(予算だけを入れても、動き出さない。送られた文を確かめないことは、依頼者が決めた(2026-12-13)ので、この印は残る)。月の上限は「単位」で持ち、原文の文字数で数える(月は UTC の暦月)。単位は、およそ 1 円になるように決めた目安で、実際の請求額ではない(請求額は Cloudflare が決め、このサービスは読まない)。使える文字数は、月の上限 ÷ `unitsPerMillionChars` × 100 万。`authorMonthlyBudgetUnits` は、1 人の作者が 1 か月に使える予算で、必須である(全体の月の上限より大きくても、無効にはならず、全体の上限が先に効く)。案は 200 単位(全体の 10%)。上の `UNITS_PER_MILLION_CHARS`(450)は、**本番に入れる値の案**で、決めるのは依頼者である。
 - 予約は、1 つの `INSERT ... SELECT ... WHERE` で、数えることと足すことを同時に行う。条件は 3 つ(全体の月、その作者の今月、その作者の短い時間の枠)。呼び出しが失敗しても、予約は戻さない。
 
 ## ゲートウェイ
@@ -233,7 +233,7 @@ Cloudflare 側の費用の上限(AI Gateway の支出の上限)は、ゲート�
 | 運用設定 `TRANSLATION_LIMITS` が無いあいだ、翻訳は動かない(本番で値を入れるまで、何も送られない) | 上限に達したとき何を見せるか、上限の初期値 |
 | 訳すのは、公開中のスライドだけ。閲覧権限による出し分けは作らない | 限定公開・有料・チーム限定の訳(#1242) |
 | 作者の設定のための仮の列や口は作らない | 自動翻訳を止める設定の置き場所(#1240) |
-| 送られた文が、そのスライドの中身かは確かめない(依頼者の決定、2026-12-13)。受け取る量の上限を置き、被害は、作者ごとの月の上限(`authorMonthlyBudgetYen`、F50-AC26)で抑える。このため、設定を入れた後は、だれでも公開スライドの URL を使って、その作者の枠を、その月の上限まで使える。多くの作者を使い回す攻撃は防げない。`TRANSLATION_LIMITS` に `uncheckedSentencesAccepted: true` を書くのは、依頼者である | (決定済み) |
+| 送られた文が、そのスライドの中身かは確かめない(依頼者の決定、2026-12-13)。受け取る量の上限を置き、被害は、作者ごとの月の上限(`authorMonthlyBudgetUnits`、F50-AC26)で抑える。このため、設定を入れた後は、だれでも公開スライドの URL を使って、その作者の枠を、その月の上限まで使える。多くの作者を使い回す攻撃は防げない。`TRANSLATION_LIMITS` に `uncheckedSentencesAccepted: true` を書くのは、依頼者である | (決定済み) |
 | 元の言語は、呼ぶ前に文字の種類でふるい、呼んだ先でモデルが判定する。保存しない | 元の言語の判定 |
 | いま見ているページは、メインの枠が伝える `slide:page` のページだけ。ページ番号を伝えないスライドは、訳さない | 「いま見ているページ」の決め方 |
 | 「元の言語」を押した状態は保存しない。再読み込みすると、また訳す。もう一度訳す操作は作らない | - |
@@ -244,6 +244,6 @@ Cloudflare 側の費用の上限(AI Gateway の支出の上限)は、ゲート�
 - 訳の読み比べと、モデルの承認。比べる材料は、上の「結果」の表と、[#1236 のコメント](https://github.com/piconic-ai/slide/issues/1236#issuecomment-7647972880)(原文、基準の訳、`gpt-oss-120b` と `Qwen3.8 default` の出力を、10 ページ分、並べてある)。質で選ぶなら Qwen3.8 default、時間と費用で選ぶなら gpt-oss-120b である。
 - 実機のスマホでの、訳した後のはみ出しの確認。
 - ゲートウェイの作成(ログを切る)と、`TRANSLATION_AI_GATEWAY` の設定。存在しない名前を指定したときの動き、`collectLog: false` で文が残らないこと、ゲートウェイ経由の応答が、直接の呼び出しと同じ形(`choices[0].message.content`)であることは、実際に呼んで確かめる。
-- 本番に入れる `TRANSLATION_LIMITS` の値(`yenPerMillionChars` の 450 と、`authorMonthlyBudgetYen` の 200 を含む)。
+- 本番に入れる `TRANSLATION_LIMITS` の値(`unitsPerMillionChars` の 450 と、`authorMonthlyBudgetUnits` の 200 を含む)。
 - 実際に使われてから、被害が出たときに足すもの: 接続元ごとの回数制限、人かどうかの確認。
 - 退会のとき、台帳 `translation_usage` の行を消すか。

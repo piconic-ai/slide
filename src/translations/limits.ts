@@ -9,9 +9,12 @@ const schema = z.strictObject({
   // Without this explicit acknowledgement the feature stays off, so that
   // setting a budget alone cannot switch it on.
   uncheckedSentencesAccepted: z.literal(true),
-  monthlyBudgetYen: nonnegativeInteger,
-  authorMonthlyBudgetYen: nonnegativeInteger,
-  yenPerMillionChars: z.number().positive().max(maximum),
+  // A unit is a yardstick set near one yen, not a billed amount: the ledger
+  // counts source characters, and unitsPerMillionChars converts units into
+  // characters. The real bill is Cloudflare's, and this limit does not read it.
+  monthlyBudgetUnits: nonnegativeInteger,
+  authorMonthlyBudgetUnits: nonnegativeInteger,
+  unitsPerMillionChars: z.number().positive().max(maximum),
   authorWindowSeconds: positiveInteger,
   authorPagesPerWindow: nonnegativeInteger,
   maxSentences: positiveInteger,
@@ -39,9 +42,9 @@ export type TranslationLimits =
   | Readonly<{ kind: 'off' }>
   | Readonly<{
       kind: 'on'
-      monthlyBudgetYen: number
-      authorMonthlyBudgetYen: number
-      yenPerMillionChars: number
+      monthlyBudgetUnits: number
+      authorMonthlyBudgetUnits: number
+      unitsPerMillionChars: number
       authorWindowSeconds: number
       authorPagesPerWindow: number
       caps: ReceiveCaps
@@ -51,19 +54,21 @@ export type TranslationLimitsOn = Extract<TranslationLimits, { kind: 'on' }>
 
 /** The source characters a budget pays for, rounded down. */
 function monthlyCharsOf(
-  monthlyBudgetYen: number,
-  yenPerMillionChars: number,
+  monthlyBudgetUnits: number,
+  unitsPerMillionChars: number,
 ): number {
-  return Math.floor((monthlyBudgetYen * 1_000_000) / yenPerMillionChars)
+  return Math.floor((monthlyBudgetUnits * 1_000_000) / unitsPerMillionChars)
 }
 
 export function parseTranslationLimits(input: unknown): TranslationLimits {
   const parsed = schema.safeParse(input)
   if (!parsed.success) return { kind: 'off' }
   // A price so small that the month's characters overflow would lift the limit.
-  const { monthlyBudgetYen, yenPerMillionChars } = parsed.data
+  const { monthlyBudgetUnits, unitsPerMillionChars } = parsed.data
   if (
-    !Number.isSafeInteger(monthlyCharsOf(monthlyBudgetYen, yenPerMillionChars))
+    !Number.isSafeInteger(
+      monthlyCharsOf(monthlyBudgetUnits, unitsPerMillionChars),
+    )
   )
     return { kind: 'off' }
   const {
@@ -138,12 +143,12 @@ export function reservationOf(
     now,
     monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
     monthlyChars: monthlyCharsOf(
-      limits.monthlyBudgetYen,
-      limits.yenPerMillionChars,
+      limits.monthlyBudgetUnits,
+      limits.unitsPerMillionChars,
     ),
     authorMonthlyChars: monthlyCharsOf(
-      limits.authorMonthlyBudgetYen,
-      limits.yenPerMillionChars,
+      limits.authorMonthlyBudgetUnits,
+      limits.unitsPerMillionChars,
     ),
     windowStart: now - limits.authorWindowSeconds,
     pagesPerWindow: limits.authorPagesPerWindow,

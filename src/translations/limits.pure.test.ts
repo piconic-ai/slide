@@ -9,9 +9,9 @@ import {
 } from './limits'
 
 const policy = {
-  monthlyBudgetYen: 2000,
-  authorMonthlyBudgetYen: 200,
-  yenPerMillionChars: 400,
+  monthlyBudgetUnits: 2000,
+  authorMonthlyBudgetUnits: 200,
+  unitsPerMillionChars: 400,
   authorWindowSeconds: 3600,
   authorPagesPerWindow: 100,
 }
@@ -21,31 +21,31 @@ const limits = { kind: 'on', ...policy, caps } as const
 const input = { ownerUserId: 'alice', sentences: ['hi', '🌍'], now: 10_000 }
 
 test('F50-AC26: Given no author monthly budget, When parsed, Then translation is off', () => {
-  const { authorMonthlyBudgetYen: _budget, ...rest } = setting
+  const { authorMonthlyBudgetUnits: _budget, ...rest } = setting
   expect(parseTranslationLimits(rest)).toEqual({ kind: 'off' })
 })
 
 test.each([-1, 1.5])(
-  'F50-AC26: Given an author monthly budget of %d yen, When parsed, Then translation is off',
-  (authorMonthlyBudgetYen) => {
+  'F50-AC26: Given an author monthly budget of %d units, When parsed, Then translation is off',
+  (authorMonthlyBudgetUnits) => {
     expect(
-      parseTranslationLimits({ ...setting, authorMonthlyBudgetYen }),
+      parseTranslationLimits({ ...setting, authorMonthlyBudgetUnits }),
     ).toEqual({ kind: 'off' })
   },
 )
 
-test.each([0, policy.monthlyBudgetYen + 1])(
-  'F50-AC26: Given an author monthly budget of %d yen, When parsed, Then translation is on with that budget',
-  (authorMonthlyBudgetYen) => {
+test.each([0, policy.monthlyBudgetUnits + 1])(
+  'F50-AC26: Given an author monthly budget of %d units, When parsed, Then translation is on with that budget',
+  (authorMonthlyBudgetUnits) => {
     expect(
-      parseTranslationLimits({ ...setting, authorMonthlyBudgetYen }),
-    ).toEqual({ ...limits, authorMonthlyBudgetYen })
+      parseTranslationLimits({ ...setting, authorMonthlyBudgetUnits }),
+    ).toEqual({ ...limits, authorMonthlyBudgetUnits })
   },
 )
 
-test('F50-AC26: Given an author budget of 200 yen and a price of 450 yen per million characters, When a reservation is made, Then the author can use 444444 characters that month', () => {
+test('F50-AC26: Given an author budget of 200 units and a price of 450 units per million characters, When a reservation is made, Then the author can use 444444 characters that month', () => {
   expect(
-    reservationOf({ ...limits, yenPerMillionChars: 450 }, input)
+    reservationOf({ ...limits, unitsPerMillionChars: 450 }, input)
       .authorMonthlyChars,
   ).toBe(444_444)
 })
@@ -74,16 +74,16 @@ test.each([
 
 test.each([
   { ...policy, maxSentences: 2, maxSentenceChars: 3 },
-  { ...setting, monthlyBudgetYen: -1 },
+  { ...setting, monthlyBudgetUnits: -1 },
   { ...setting, authorWindowSeconds: '3600' },
   { ...setting, maxSentences: 1.5 },
-  { ...setting, yenPerMillionChars: 0 },
+  { ...setting, unitsPerMillionChars: 0 },
   { ...setting, extra: 1 },
   { ...setting, maxTotalChars: 1_000_000_001 },
   { ...setting, authorWindowSeconds: 0 },
   { ...setting, authorPagesPerWindow: -1 },
   { ...setting, maxSentenceChars: 1.5 },
-  { ...setting, yenPerMillionChars: 1e-310 },
+  { ...setting, unitsPerMillionChars: 1e-310 },
 ])(
   'Given a setting with one mistaken value, When parsed, Then translation is off',
   (value) => {
@@ -92,10 +92,12 @@ test.each([
 )
 
 test('Given a budget of zero, When parsed, Then translation is on, with nothing to spend', () => {
-  expect(parseTranslationLimits({ ...setting, monthlyBudgetYen: 0 })).toEqual({
-    ...limits,
-    monthlyBudgetYen: 0,
-  })
+  expect(parseTranslationLimits({ ...setting, monthlyBudgetUnits: 0 })).toEqual(
+    {
+      ...limits,
+      monthlyBudgetUnits: 0,
+    },
+  )
 })
 
 test('F50-AC19: Given sentences exactly at every cap, When checked, Then they fit', () => {
@@ -150,9 +152,9 @@ test.each([
   [21, 0.07, 300_000_000],
   [99, 1.1, 90_000_000],
 ])(
-  'F50-AC14: Given a budget of %i yen and a price of %d yen, When a reservation is made, Then the month pays for %i characters, rounded down',
-  (monthlyBudgetYen, yenPerMillionChars, monthlyChars) => {
-    const on = { ...limits, monthlyBudgetYen, yenPerMillionChars }
+  'F50-AC14: Given a budget of %i units and a price of %d units, When a reservation is made, Then the month pays for %i characters, rounded down',
+  (monthlyBudgetUnits, unitsPerMillionChars, monthlyChars) => {
+    const on = { ...limits, monthlyBudgetUnits, unitsPerMillionChars }
     expect(reservationOf(on, input).monthlyChars).toBe(monthlyChars)
   },
 )
