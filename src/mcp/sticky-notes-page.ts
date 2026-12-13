@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { copyUrl, type ListNote } from '../sticky-notes/list'
+import { exportedSlide, type UpdatedListNote } from '../sticky-notes/export'
 import { MAX_CURSOR_LENGTH } from './files-page'
 
 const key = z.strictObject({
@@ -48,24 +48,10 @@ export function notesPage<T extends Key>(
   return { notes, nextCursor }
 }
 
-export function stickyNoteView(
-  origin: string,
-  row: ListNote & { updatedAt: number },
-) {
-  const { slide, page, note, color, createdAt, updatedAt } = row
+export function stickyNoteView(origin: string, row: UpdatedListNote) {
+  const { page, note, color, createdAt, updatedAt } = row
   return {
-    url:
-      slide.kind === 'readable'
-        ? new URL(copyUrl(row, slide), origin).href
-        : null,
-    title: slide.kind === 'hidden' ? null : slide.title,
-    author:
-      slide.kind === 'hidden'
-        ? null
-        : 'deckId' in row
-          ? '@' + slide.author
-          : slide.author,
-    readable: slide.kind === 'readable',
+    ...exportedSlide(origin, row),
     page,
     note,
     color,

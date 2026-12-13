@@ -1,6 +1,7 @@
 import { externalNoteDocument } from './external-store'
 import { availability, externalAvailability } from './availability'
-import { noteLook, type ListNote } from './list'
+import { noteLook } from './list'
+import type { UpdatedListNote } from './export'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -106,7 +107,7 @@ export async function listStickyNotesOfUser(
   userId: string,
   origin: string,
   contentBase: URL | null,
-): Promise<(ListNote & { updatedAt: number })[]> {
+): Promise<UpdatedListNote[]> {
   const decks = await deckNotes(db, userId, contentBase)
   const external = await drizzle(db)
     .select()
@@ -121,7 +122,7 @@ export async function listStickyNotesOfUser(
     string,
     Awaited<ReturnType<typeof externalNoteDocument>>
   >()
-  const notes: (ListNote & { updatedAt: number })[] = [...decks]
+  const notes: UpdatedListNote[] = [...decks]
   for (const row of external) {
     const url = row.external_url
     if (!url) continue
