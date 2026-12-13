@@ -218,6 +218,27 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     await expect.poll(() => textarea.isVisible()).toBe(false)
     await page.mouse.click(2, 790)
     await expect.poll(() => below.locator('textarea').isVisible()).toBe(false)
+    await memo.click()
+    for (const width of [800, 801]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(
+        await textarea.evaluate((el) => el.getBoundingClientRect().width),
+      ).toBeGreaterThanOrEqual(300)
+      const box = (await entry.boundingBox())!
+      const date = (await day.boundingBox())!
+      if (width === 800) {
+        expect(date.y + date.height).toBeLessThan(box.y)
+        expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
+      } else {
+        expect(date.x).toBeGreaterThan(box.x + box.width)
+        const trigger = (await actions.boundingBox())!
+        expect(date.y + date.height / 2).toBeCloseTo(
+          trigger.y + trigger.height / 2,
+          0,
+        )
+      }
+    }
+    await textarea.press('Escape')
     await page.setViewportSize({ width: 390, height: 800 })
     const mobileViewingDay = await dayBox()
     const mobileDate = (await day.boundingBox())!
@@ -246,6 +267,52 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     expect((await textarea.boundingBox())!.y).toBeGreaterThanOrEqual(
       preview.y + preview.height,
     )
+  } finally {
+    await context.close()
+  }
+})
+
+test('F48-AC77 F48-AC78: the preview menu can reopen the editor by keyboard and delete and restore the note', async () => {
+  const context = await browser.newContext()
+  try {
+    const { page } = await openPage(
+      browser,
+      env,
+      '/my/sticky-notes?arrange=slide',
+      { context, cookie, controlTime: true },
+    )
+    const entry = page
+      .locator('.note-entry')
+      .filter({ has: page.locator('button.note-memo', { hasText: 'Second' }) })
+    const trigger = entry.locator('.note-actions-trigger')
+    const textarea = entry.locator('textarea')
+    const edit = entry.getByRole('menuitem', {
+      name: /Edit text|テキストを編集/,
+    })
+    await trigger.click()
+    await edit.click()
+    await textarea.press('Escape')
+    await trigger.press('Enter')
+    await edit.press('Escape')
+    expect(await entry.getByRole('menu').isVisible()).toBe(false)
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    await trigger.press('Enter')
+    await edit.press('Enter')
+    await expect
+      .poll(() => textarea.evaluate((el) => el === document.activeElement))
+      .toBe(true)
+    await textarea.press('Escape')
+    await trigger.click()
+    await entry
+      .getByRole('menuitem', { name: /Delete note|付箋を削除/ })
+      .click()
+    await expect.poll(() => entry.isVisible()).toBe(false)
+    await page.getByRole('button', { name: /Undo|元に戻す/ }).click()
+    await expect
+      .poll(() => entry.locator('button.note-memo').isVisible())
+      .toBe(true)
   } finally {
     await context.close()
   }
