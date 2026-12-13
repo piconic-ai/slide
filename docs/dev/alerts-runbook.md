@@ -26,10 +26,13 @@
 
    ```sh
    pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide --type secret_text
-   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher --type secret_text
    ```
 
-   1 行目はサービスの Worker に、2 行目は見張りの Worker([次の節](#見張りの-worker-の-deploy))に入れる。
+   これは、サービスの Worker に入れる。見張りの Worker(`slide-watcher`)にも同じ値を入れる。ただし `cf` は、まだ無い Worker には入れられないので、初めてのときは、[次の節](#見張りの-worker-の-deploy)で Worker を deploy したあとに、次を打つ。
+
+   ```sh
+   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher --type secret_text
+   ```
 4. 翌日のメールを、お問い合わせの宛先とは別の宛先で受けるときだけ、同じ要領で `ALERT_MAIL_TO` を登録する。登録しなければ、お問い合わせの宛先(`contact@slide.community`)へ届く。
 5. 確かめる: 運営の画面の「運用」、「通知」の枠から「未設定」の表示が消える。Discord の URL が違う形(`https://discord.com/api/webhooks/…` 以外)だと、値は使われず、枠は「未設定」のままになる。値は枠にも、ログにも出ない。
 
@@ -55,6 +58,8 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
    ```sh
    pnpm exec wrangler deploy -c watcher/wrangler.jsonc
    ```
+
+   初めての deploy のときは、Worker ができたこの時点で、[Discord の webhook](#discord-の-webhook) の手順 3 にある、`slide-watcher` への `DISCORD_WEBHOOK_URL` の登録を行う。
 
 3. Cron は 5 分ごと(`*/5 * * * *`)。変更が全体に届くまで最大 15 分かかる([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)、2026-11-26 に確かめた)。
 4. 確かめる: Cloudflare の「Workers & Pages」で `slide-watcher` を開き、「Observability」の「Logs」に、5 分ごとの呼び出しの記録が出る。失敗が無い間は、1 行も `watch_` で始まるログが出ない。
