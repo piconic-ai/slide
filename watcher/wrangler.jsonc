@@ -26,7 +26,8 @@
     // The three addresses to check. The viewer and content ones name pages
     // that do not exist: a 404 from the service shows that its Worker and
     // D1 answer. Change them to a public slide's addresses if a real page is
-    // wanted. Secret: DISCORD_WEBHOOK_URL (set with `wrangler secret put`).
+    // wanted. Secret: DISCORD_WEBHOOK_URL (set with
+    // `cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher`).
     "WATCH_URLS": {
       "top": "https://slide.community/",
       "viewer": "https://slide.community/@healthcheck/watcher",
