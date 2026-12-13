@@ -522,8 +522,20 @@ test('F50-AC31: Given a translated page, When the viewer sends a label, Then a f
         el.getAttribute('role'),
         getComputedStyle(el).position,
         getComputedStyle(el).pointerEvents,
+        // The stage and the inverse ink of the design tokens.
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el).color,
       ]),
-    ).toEqual([true, 'div', 'no', 'status', 'fixed', 'none'])
+    ).toEqual([
+      true,
+      'div',
+      'no',
+      'status',
+      'fixed',
+      'none',
+      'rgb(0, 0, 0)',
+      'rgb(255, 255, 255)',
+    ])
   })
 }, 30000)
 

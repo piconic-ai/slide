@@ -4,6 +4,7 @@ import {
   OFFLINE_MESSAGE,
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
+import { stageColors } from '../site/design-tokens'
 import { READING_SOURCE } from './reading'
 import {
   LABEL_MESSAGE,
@@ -209,7 +210,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       label.setAttribute('data-slide-translation-label', '')
       label.setAttribute('translate', 'no')
       label.setAttribute('role', 'status')
-      label.style.cssText = 'position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 2147483647; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.72); color: white; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; user-select: none; white-space: nowrap;'
+      label.style.cssText = 'position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 2147483647; padding: 4px 10px; border-radius: 999px; background: ${stageColors.stage}; color: ${stageColors.inverseInk}; font: 12px/1.4 system-ui, sans-serif; pointer-events: none; user-select: none; white-space: nowrap;'
     }
     label.textContent = text
     if (!label.isConnected) document.documentElement.append(label)

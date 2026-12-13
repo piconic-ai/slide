@@ -1,6 +1,10 @@
 import { html } from 'hono/html'
 import { expect, test } from 'vitest'
-import { designTokensCss, designTokensCssRaw } from './design-tokens'
+import {
+  designTokensCss,
+  designTokensCssRaw,
+  stageColors,
+} from './design-tokens'
 
 test('Given designTokensCss, When inspected, Then it declares DESIGN.md frame values and the full font stacks', () => {
   expect(designTokensCss).toContain(':root {')
@@ -54,4 +58,9 @@ test('Given shared page chrome, When primary controls are focused, Then the outl
   expect(css).toMatch(
     /\.profile-heading button:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--ring\)/,
   )
+})
+
+test('Given the stage colours a script draws inside a slide, When compared with DESIGN.md and the CSS variables, Then they are the stage and the inverse ink', () => {
+  expect(stageColors).toEqual({ stage: '#000000', inverseInk: '#ffffff' })
+  expect(designTokensCss).toContain(`--stage: ${stageColors.stage};`)
 })
