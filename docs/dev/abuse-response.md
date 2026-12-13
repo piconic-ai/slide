@@ -20,7 +20,7 @@ Search Console に `slide.community` と `slideusercontent.com` を登録して�
 1. **スライドを特定する。** 外部資料は、通報一覧の「外部のスライド #ID」または通報フォームの URL で行の番号を読み、その行の資料の URL が知らせの対象と一致するか確かめる。サービス内のスライドは、知らせにある URL から共有 URL(`https://slide.community/@handle/slug`)を割り出す。配信の URL(`https://d-<deployment ID>.slideusercontent.com/…`)しかないときは、deployment ID から引く。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command "SELECT a.handle, d.slug FROM deployments p JOIN decks d ON d.id = p.deck_id JOIN accounts a ON a.user_id = d.owner_user_id WHERE p.id = '<deployment ID>'"
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT a.handle, d.slug FROM deployments p JOIN decks d ON d.id = p.deck_id JOIN accounts a ON a.user_id = d.owner_user_id WHERE p.id = '<deployment ID>'"
    ```
 
    これは読み取りだけである。D1 を手で書き換えない。

@@ -18,11 +18,9 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
  */
 const KNOWN = [
   '.agents/skills/dev-loop/SKILL.md',
-  '.agents/skills/verify-slide/features/README.md',
   '.gitignore',
   'CHANGELOG.md',
   'cloudflare.config.ts',
-  'docs/dev/abuse-response.md',
   'docs/dev/alerts-runbook.md',
   'docs/dev/alerts.md',
   'docs/dev/architecture.md',
