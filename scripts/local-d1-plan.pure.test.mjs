@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import {
   databaseIdOf,
+  migrationsArguments,
   rawArguments,
   runChunks,
   stateDirectoryOf,
@@ -92,3 +93,26 @@ test('CFC-AC5: Given no chunks, When executed, Then nothing runs', () => {
   runChunks([], run)
   expect(run).not.toHaveBeenCalled()
 })
+
+test('CFC-AC6: Given a valid local target, When building migration arguments, Then the database and state directory are passed to cf', () => {
+  expect(migrationsArguments(input)).toEqual([
+    'd1',
+    'migrations',
+    'apply',
+    databaseId,
+    '--local',
+    '--persist-to',
+    input.persistTo,
+  ])
+})
+
+test.each([
+  ['databaseId', 'slide'],
+  ['persistTo', '   '],
+])(
+  'CFC-AC6: Given invalid %s, When building migration arguments, Then the input is rejected',
+  (field, value) =>
+    expect(() => migrationsArguments({ ...input, [field]: value })).toThrow(
+      field,
+    ),
+)

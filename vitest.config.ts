@@ -86,6 +86,8 @@ export default mergeConfig(
           // `cf d1 raw --local` as a child process, where v8 cannot see it. The
           // logic is tested in their pure tests.
           '**/scripts/local-d1.mjs',
+          // The command line around local-d1-plan.mjs runs cf as a child process.
+          '**/scripts/local-migrate.mjs',
           // Runs in the browser, in the bundle /components/assets/router.js;
           // src/site/router.browser.test.ts drives it, where v8 cannot see it.
           '**/src/site/router-entry.ts',
