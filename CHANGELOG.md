@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.34](https://github.com/piconic-ai/slide/compare/v0.4.33...v0.4.34) - 2026-12-13
+
+- 「外部への送信」に、自動翻訳のための送信を書く案(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1275
+- 仕様: スマホの全画面は「⋯」のメニューだけにする(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1284
+- スマホの全画面を「⋯」のメニューだけにする(F49) by @kfly8 in https://github.com/piconic-ai/slide/pull/1286
+- 未ログインの付箋の案内の英語を、notes の重なりがない文にする(F48-AC42) by @kfly8 in https://github.com/piconic-ai/slide/pull/1277
+- テストの D1・R2 を、wrangler の API でなく Miniflare で開く by @kfly8 in https://github.com/piconic-ai/slide/pull/1279
+- migration の作成を cf d1 migrations create にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1280
+- 作者ごとの月の上限を足して、使われすぎの被害を抑える(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1289
+
 ## [v0.4.33](https://github.com/piconic-ai/slide/compare/v0.4.32...v0.4.33) - 2026-12-12
 
 - 縦読みで、一度見たページの枠を、スクロールで戻っても作り直さない(F49-AC51) by @kfly8 in https://github.com/piconic-ai/slide/pull/1282
