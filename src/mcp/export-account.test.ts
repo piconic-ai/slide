@@ -478,6 +478,7 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
     'slides:export',
   )
   const client = await mcpClient(env, tokens.access_token)
+  let publicVersion: string | null = null
   const payload = { object: 'sticky_notes' }
   try {
     const account = async () =>
@@ -528,9 +529,21 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
       ],
     })
     expect(await read({ words: 'keynote' })).toMatchObject({ stickyNotes: [] })
+    // A deck in the bin keeps no public version (a CHECK constraint), so the
+    // version is set aside here and put back in the finally block.
+    const [published] = await db
+      .select({ id: decks.public_deployment_id })
+      .from(decks)
+      .where(eq(decks.id, 'keynote'))
+    publicVersion = published?.id ?? null
     await db
       .update(decks)
-      .set({ hidden_at: null, deleted_at: 13 })
+      .set({
+        hidden_at: null,
+        deleted_at: 13,
+        public_deployment_id: null,
+        resume_deployment_id: null,
+      })
       .where(eq(decks.id, 'keynote'))
     expect(await account()).toMatchObject({
       stickyNotes: [{ note: 'My memo', url: null }],
@@ -569,7 +582,11 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
   } finally {
     await db
       .update(decks)
-      .set({ deleted_at: null, hidden_at: null })
+      .set({
+        deleted_at: null,
+        hidden_at: null,
+        ...(publicVersion ? { public_deployment_id: publicVersion } : {}),
+      })
       .where(eq(decks.id, 'keynote'))
     await client.close()
   }
