@@ -5,6 +5,6 @@
  * fullscreen removes it), going back opens that entry as the whole page
  * instead of returning to the viewer.
  */
-export function loadReadingFrame(frame: HTMLIFrameElement, src: string) {
-  if (frame.getAttribute('src') !== src) frame.src = src
+export function loadReadingFrame(frame: Element, src: string) {
+  if (frame.getAttribute('src') !== src) frame.setAttribute('src', src)
 }

@@ -205,7 +205,7 @@ export function ViewerReading(props: {
                   allow="fullscreen"
                   referrerpolicy="no-referrer"
                   loading="lazy"
-                  ref={(frame: HTMLIFrameElement) => {
+                  ref={(frame: HTMLElement) => {
                     // Set once here: a bound src attribute is set again after
                     // the frame is inserted, which is a second navigation.
                     if (!props.previewLaunch) loadReadingFrame(frame, src)

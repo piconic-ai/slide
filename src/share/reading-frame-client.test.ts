@@ -9,11 +9,12 @@ function frame(initial: string | null) {
     navigations,
     element: {
       getAttribute: (name: string) => (name === 'src' ? address : null),
-      set src(value: string) {
+      setAttribute: (name: string, value: string) => {
+        if (name !== 'src') return
         address = value
         navigations.push(value)
       },
-    } as unknown as HTMLIFrameElement,
+    } as unknown as Element,
   }
 }
 
