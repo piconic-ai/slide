@@ -20,6 +20,9 @@ export interface NoteCardProps {
   readonly?: boolean
   memoLabel: string
   placeholder: string
+  preview?: boolean
+  editLabel?: string
+  onEdit?(): void
   hasNote: boolean
   copyText(): string
   menuLabels: Pick<
@@ -78,6 +81,7 @@ export function NoteCard(props: NoteCardProps) {
     <div className={'note-stack ' + (props.className ?? '')}>
       <div className="note-card" data-color={props.color}>
         <textarea
+          hidden={props.preview ?? false}
           aria-label={props.memoLabel}
           placeholder={props.placeholder}
           readonly={props.readonly ?? false}
@@ -88,9 +92,11 @@ export function NoteCard(props: NoteCardProps) {
           onBlur={() => props.onMemoBlur()}
         />
         <div className="note-card-row">
-          <span role="status">{feedback() || props.status}</span>
+          <span role="status">
+            {feedback() || (props.preview ? '' : props.status)}
+          </span>
           <span role="alert">{props.error}</span>
-          {noteCount(props.memoLength).text && (
+          {!props.preview && noteCount(props.memoLength).text && (
             <span
               className={
                 noteCount(props.memoLength).full
@@ -155,6 +161,18 @@ export function NoteCard(props: NoteCardProps) {
               {props.hasNote && (
                 <div>
                   <hr />
+                  {props.preview && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        menu.closeWithoutFocus()
+                        props.onEdit?.()
+                      }}
+                    >
+                      {props.editLabel}
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"

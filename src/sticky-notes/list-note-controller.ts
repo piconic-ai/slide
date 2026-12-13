@@ -1,3 +1,4 @@
+import { focusListMemo } from './list-note-dom'
 import type { PendingEntry } from './pending-delete'
 import type { SavedMemo } from './end-card'
 import type { writeCardMemo } from './end-card-client'
@@ -228,11 +229,7 @@ export function bindListNote(
     },
     focusMemo: () =>
       env.queueMicrotask(() => {
-        const field = root?.querySelector('textarea')
-        if (field) {
-          field.value = signals.memo()
-          field.focus()
-        }
+        focusListMemo(root?.querySelector('textarea'), signals.memo())
       }),
     focusTrigger: () =>
       env.queueMicrotask(() =>

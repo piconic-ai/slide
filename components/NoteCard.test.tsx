@@ -190,3 +190,61 @@ test.each([false, true])(
     }
   },
 )
+
+test('F48-AC78: Given a list note in preview, when Edit text is selected, then it requests editing', () => {
+  const onEdit = vi.fn()
+  const { all, dispose } = render({
+    preview: true,
+    editLabel: 'Edit text',
+    onEdit,
+  })
+  try {
+    const items = all.filter((node) => node.props.role === 'menuitem')
+    expect(items.map((node) => node.children.flat(Infinity).at(-1))).toEqual([
+      'Edit text',
+      'Copy text',
+      'Delete note',
+    ])
+    call(items[0], 'onClick')
+    expect(onEdit).toHaveBeenCalledOnce()
+  } finally {
+    dispose()
+  }
+})
+
+test('F48-AC78: Given a list note being edited, when its menu is rendered, then only Copy and Delete follow the colors', () => {
+  const { all, dispose } = render({
+    preview: false,
+    editLabel: 'Edit text',
+    onEdit: vi.fn(),
+  })
+  try {
+    expect(
+      all
+        .filter((node) => node.props.role === 'menuitem')
+        .map((node) => node.children.flat(Infinity).at(-1)),
+    ).toEqual(['Copy text', 'Delete note'])
+  } finally {
+    dispose()
+  }
+})
+
+test('F48-AC77: Given a list note in preview, when its menu opens and a color is chosen, then only the color change is requested', () => {
+  const onEdit = vi.fn()
+  const { all, props, dispose } = render({ preview: true, onEdit })
+  vi.stubGlobal('document', new EventTarget())
+  try {
+    call(
+      all.find((node) => node.props.className === 'note-actions-trigger'),
+      'onClick',
+    )
+    expect(onEdit).not.toHaveBeenCalled()
+    const click = new Event('click')
+    call(radiosOf(all)[0], 'onClick', click)
+    expect(props.onColor).toHaveBeenCalledExactlyOnceWith(click, 'red')
+    expect(onEdit).not.toHaveBeenCalled()
+  } finally {
+    dispose()
+    vi.unstubAllGlobals()
+  }
+})

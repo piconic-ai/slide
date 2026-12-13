@@ -6,7 +6,7 @@ test.each([
   { lang: 'ja' as const, note: '', label: 'メモを編集: メモなし' },
   { lang: 'en' as const, note: 'idea', label: 'Edit memo: idea' },
 ])(
-  'Given a $lang list row, its memo button identifies the draft',
+  'F48-AC77 F48-AC78: Given a $lang list row, when rendered, then one actions button and the localized edit item accompany its memo',
   ({ lang, note, label }) => {
     const html = createRoot((dispose) => {
       try {
@@ -28,6 +28,7 @@ test.each([
     expect(html).toContain('type="button"')
     expect(html).toContain('aria-label="' + label + '"')
     expect(html).toContain('name="list-color-sample"')
-    expect(html).toContain('<div hidden')
+    expect(html).toContain(lang === 'ja' ? 'テキストを編集' : 'Edit text')
+    expect(html.match(/class="note-actions-trigger"/g)).toHaveLength(1)
   },
 )
