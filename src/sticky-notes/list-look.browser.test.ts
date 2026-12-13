@@ -281,9 +281,9 @@ test('F48-AC77 F48-AC78: the preview menu can reopen the editor by keyboard and 
       '/my/sticky-notes?arrange=slide',
       { context, cookie, controlTime: true },
     )
-    const entry = page
-      .locator('.note-entry')
-      .filter({ has: page.locator('button.note-memo', { hasText: 'Second' }) })
+    // The test above saves its note, so this one cannot look a note up by the
+    // memo it was seeded with: it takes the first note of the list instead.
+    const entry = page.locator('.note-entry').first()
     const trigger = entry.locator('.note-actions-trigger')
     const textarea = entry.locator('textarea')
     const edit = entry.getByRole('menuitem', {
