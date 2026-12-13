@@ -36,8 +36,32 @@ const boolean = (value: unknown) =>
 const sortedStrings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter(isString).sort() : []
 
-function unhandledKeys(...remaining: Settings[]) {
-  return remaining.flatMap(Object.keys).sort()
+function unhandledKeys(...groups: string[][]) {
+  return [...new Set(groups.flat())].sort()
+}
+
+function unknownKeys(value: unknown, path: string, known: readonly string[]) {
+  return Object.keys(record(value))
+    .filter((key) => !known.includes(key))
+    .map((key) => `${path}.${key}`)
+}
+
+const bindingKeys = {
+  d1_databases: ['binding', 'database_name', 'database_id'],
+  r2_buckets: ['binding', 'bucket_name'],
+  analytics_engine_datasets: ['binding', 'dataset'],
+  ratelimits: ['name', 'namespace_id', 'simple'],
+}
+
+function unknownBindingKeys(config: Settings) {
+  return Object.entries(bindingKeys).flatMap(([section, known]) => {
+    const entries = config[section]
+    return Array.isArray(entries)
+      ? entries.flatMap((entry, index) =>
+          unknownKeys(entry, `${section}[${index}]`, known),
+        )
+      : []
+  })
 }
 
 function assetOptions(
@@ -68,31 +92,48 @@ const byPattern = (left: FetchTrigger, right: FetchTrigger) =>
   compareText(left.pattern, right.pattern) || compareText(left.zone, right.zone)
 
 function wranglerRoutes(value: unknown) {
-  const routes = records(value)
+  const domains: string[] = []
+  const fetchTriggers: FetchTrigger[] = []
+  const unhandled: string[] = []
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => {
+      const route = record(entry)
+      if (route.custom_domain === true) {
+        if (isString(route.pattern)) domains.push(route.pattern)
+      } else if (isString(route.zone_name)) {
+        fetchTriggers.push(...fetchRoute(route.pattern, route.zone_name))
+      } else {
+        unhandled.push(`routes[${index}]`)
+      }
+    })
+  }
   return {
-    domains: routes
-      .filter((route) => route.custom_domain === true)
-      .map((route) => route.pattern)
-      .filter(isString)
-      .sort(),
-    fetchTriggers: routes
-      .flatMap((route) => fetchRoute(route.pattern, route.zone_name))
-      .sort(byPattern),
+    domains: domains.sort(),
+    fetchTriggers: fetchTriggers.sort(byPattern),
+    unhandled,
   }
 }
 
 function cloudflareTriggers(value: unknown) {
-  const triggers = records(value)
+  const crons: string[] = []
+  const fetchTriggers: FetchTrigger[] = []
+  const unhandled: string[] = []
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => {
+      const trigger = record(entry)
+      if (trigger.type === 'scheduled') {
+        if (isString(trigger.schedule)) crons.push(trigger.schedule)
+      } else if (trigger.type === 'fetch' && isString(trigger.zone)) {
+        fetchTriggers.push(...fetchRoute(trigger.pattern, trigger.zone))
+      } else {
+        unhandled.push(`triggers[${index}]`)
+      }
+    })
+  }
   return {
-    fetchTriggers: triggers
-      .filter((trigger) => trigger.type === 'fetch')
-      .flatMap((trigger) => fetchRoute(trigger.pattern, trigger.zone))
-      .sort(byPattern),
-    crons: triggers
-      .filter((trigger) => trigger.type === 'scheduled')
-      .map((trigger) => trigger.schedule)
-      .filter(isString)
-      .sort(),
+    crons: crons.sort(),
+    fetchTriggers: fetchTriggers.sort(byPattern),
+    unhandled,
   }
 }
 
@@ -156,6 +197,7 @@ export function canonicalFromWrangler(config: Settings): Canonical {
     vars,
     ...remaining
   } = config
+  const routeSettings = wranglerRoutes(routes)
   return {
     name: string(name),
     accountId: string(account_id),
@@ -176,7 +218,7 @@ export function canonicalFromWrangler(config: Settings): Canonical {
           assets.not_found_handling,
         )
       : undefined,
-    ...wranglerRoutes(routes),
+    ...routeSettings,
     crons: sortedStrings(record(triggers).crons),
     observability,
     workersDev: boolean(workers_dev),
@@ -194,7 +236,22 @@ export function canonicalFromWrangler(config: Settings): Canonical {
       ...binding(record(assets).binding, { type: 'assets' }),
       ...Object.entries(record(vars)).map(variable),
     ]),
-    unhandled: unhandledKeys(remaining),
+    unhandled: unhandledKeys(
+      Object.keys(remaining),
+      routeSettings.unhandled,
+      unknownBindingKeys(config),
+      unknownKeys(ai, 'ai', ['binding', 'remote']),
+      unknownKeys(browser, 'browser', ['binding']),
+      unknownKeys(version_metadata, 'version_metadata', ['binding']),
+      unknownKeys(cache, 'cache', ['enabled', 'cross_version_cache']),
+      unknownKeys(assets, 'assets', [
+        'directory',
+        'binding',
+        'run_worker_first',
+        'html_handling',
+        'not_found_handling',
+      ]),
+    ),
   }
 }
 
@@ -216,6 +273,7 @@ export function canonicalFromCloudflare(config: Settings): Canonical {
     env,
     ...remainingWorker
   } = record(worker)
+  const triggerSettings = cloudflareTriggers(triggers)
   return {
     accountId: string(accountId),
     name: string(name),
@@ -232,11 +290,21 @@ export function canonicalFromCloudflare(config: Settings): Canonical {
         )
       : undefined,
     domains: sortedStrings(domains),
-    ...cloudflareTriggers(triggers),
+    ...triggerSettings,
     observability,
     workersDev: boolean(workersDev),
     previewUrls: boolean(previewUrls),
     bindings: record(env),
-    unhandled: unhandledKeys(remaining, remainingWorker),
+    unhandled: unhandledKeys(
+      Object.keys(remaining),
+      Object.keys(remainingWorker),
+      triggerSettings.unhandled,
+      unknownKeys(cache, 'cache', ['enabled', 'crossVersionCache']),
+      unknownKeys(assets, 'assets', [
+        'runWorkerFirst',
+        'htmlHandling',
+        'notFoundHandling',
+      ]),
+    ),
   }
 }

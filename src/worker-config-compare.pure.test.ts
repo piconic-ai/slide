@@ -228,3 +228,92 @@ test('CFC-AC3: Given Worker metadata and policies, when compared, then their val
   expect(result).toMatchObject({ ...worker, accountId: '123', unhandled: [] })
   expect(result).toEqual(canonicalFromCloudflare({ accountId: '123', worker }))
 })
+
+test.each([
+  ['a zone-less route', { pattern: 'x.test/*' }],
+  ['a route with only a zone ID', { pattern: 'x.test/*', zone_id: '123' }],
+  ['a plain-string route', 'x.test/*'],
+])(
+  'CFC-AC3: Given %s, when compared, then its original route index is reported',
+  (_, route) => {
+    expect(
+      canonicalFromWrangler({ routes: [domain, route] }).unhandled,
+    ).toEqual(['routes[1]'])
+  },
+)
+
+test('CFC-AC3: Given a custom domain with a zone name, when compared, then it appears only in domains', () => {
+  const result = canonicalFromWrangler({
+    routes: [{ ...domain, zone_name: 'b.test' }],
+  })
+  expect(result.domains).toEqual(['b.test'])
+  expect(result.fetchTriggers).toEqual([])
+  expect(result.unhandled).toEqual([])
+})
+
+test.each([
+  ['a fetch trigger without a zone', { type: 'fetch', pattern: 'x.test/*' }],
+  ['an unknown trigger type', { type: 'queue' }],
+])(
+  'CFC-AC3: Given %s, when compared, then its original trigger index is reported',
+  (_, trigger) => {
+    expect(
+      canonicalFromCloudflare({ worker: { triggers: [fetchTrigger, trigger] } })
+        .unhandled,
+    ).toEqual(['triggers[1]'])
+  },
+)
+
+test.each([
+  [
+    'r2_buckets',
+    { r2_buckets: [{ binding: 'A' }, { extra: true }] },
+    'r2_buckets[1].extra',
+  ],
+  ['ai', { ai: { extra: true } }, 'ai.extra'],
+])(
+  'CFC-AC3: Given an unknown key in %s, when compared, then its path is reported',
+  (_, config, path) => {
+    expect(canonicalFromWrangler(config).unhandled).toEqual([path])
+  },
+)
+
+test.each(['cache', 'assets'])(
+  'CFC-AC3: Given an unknown key in %s, when both forms are compared, then each reports its path once in order',
+  (section) => {
+    const settings = { [section]: { extra: true }, zeta: true }
+    const expected = [section + '.extra', 'zeta']
+    expect(canonicalFromWrangler(settings).unhandled).toEqual(expected)
+    expect(
+      canonicalFromCloudflare({ worker: settings, zeta: true }).unhandled,
+    ).toEqual(expected)
+  },
+)
+
+test('CFC-AC3: Given known keys alone, when both forms are compared, then unhandled is empty', () => {
+  expect(
+    canonicalFromWrangler({
+      ...Object.assign({}, ...bindings.map(([, settings]) => settings)),
+      cache: { enabled: false, cross_version_cache: true },
+      assets: {
+        directory: '.',
+        binding: 'FILES',
+        run_worker_first: true,
+        html_handling: 'none',
+        not_found_handling: 'none',
+      },
+    }).unhandled,
+  ).toEqual([])
+  expect(
+    canonicalFromCloudflare({
+      worker: {
+        cache: { enabled: false, crossVersionCache: true },
+        assets: {
+          runWorkerFirst: true,
+          htmlHandling: 'none',
+          notFoundHandling: 'none',
+        },
+      },
+    }).unhandled,
+  ).toEqual([])
+})
