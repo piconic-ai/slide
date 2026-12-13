@@ -20,6 +20,8 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
 import { createStickyNote } from './store'
 import { landingOf } from '../auth/landing'
 import { listStickyNotesOfUser } from './list-store'
@@ -253,7 +255,7 @@ test('F48-AC28: Given unavailable notes, when deleting one, then only a same-ori
   expect(empty).toMatch(/<a\b[^>]* href="\/"[^>]*>スライド一覧へ<\/a>/)
 })
 
-test('F48-AC10/AC15: Given only an external note, when opening the list in English, then it is listed with its source and no page', async () => {
+async function externalNote() {
   await db.insert(stickyNotes).values({
     id: 'external',
     user_id: OWNER_ID,
@@ -266,6 +268,10 @@ test('F48-AC10/AC15: Given only an external note, when opening the list in Engli
     created_at: 1,
     updated_at: 1,
   })
+}
+
+test('F48-AC10/AC15: Given only an external note, when opening the list in English, then it is listed with its source and no page', async () => {
+  await externalNote()
   const html = await page('?lang=en')
   expect(html).toMatch(/<h1[^>]*>.*?Notes.*?<\/h1>/)
   expect(html).not.toContain('You have no notes yet.')
@@ -376,4 +382,40 @@ test('F48-AC28/57: Given an old deck note with an empty snapshot author, its tim
   expect(html).toContain('Snapshot title')
   expect(html).not.toMatch(/class="card-author">@<\/span>/)
   expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
+})
+
+test('F48-AC54: Given an external note When its cover is listed or filtered out Then img-src permits https: only while the cover is visible', async () => {
+  async function imageSources(query = '') {
+    const res = await request(query, { headers: { Cookie: cookie } })
+    expect(res.status).toBe(200)
+    const sources = res.headers
+      .get('Content-Security-Policy')
+      ?.split(';')
+      .map((part) => part.trim().split(/\s+/))
+      .find(([name]) => name === 'img-src')
+    expect(sources).toBeDefined()
+    return sources!
+  }
+
+  expect(await imageSources()).not.toContain('https:')
+  await seedCommunity(env.DB, {
+    id: 1,
+    handle: 'conf',
+    links: ['https://events.openwebconf.org/'],
+  })
+  const listing = await addExternalTalk(env.DB, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 20,
+    meetingUrl: 'https://events.openwebconf.org/day',
+    url: 'https://slides.example/talk',
+    title: 'External title',
+    presenter: 'Guest speaker',
+    playerUrl: null,
+  })
+  expect(listing.kind).toBe('added')
+  await externalNote()
+  expect(await imageSources()).toContain('https:')
+  expect(await imageSources('?color=green')).not.toContain('https:')
+  expect(await imageSources('?q=absent')).not.toContain('https:')
 })
