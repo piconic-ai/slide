@@ -61,6 +61,8 @@ const text = messages({
       'このブラウザでは、ここで確かめられません。公開すると、読者と同じように見られます。',
     previewExpired:
       '確認の有効期限が切れました。ページを読み込み直してください。',
+    articlePreviewExpired:
+      '「編集に戻る」から、もう一度プレビューを開いてください。',
     unavailableTitle: '資料は公開されていません',
     unavailableHeading: 'この資料は公開されていません',
     unavailableHint:
@@ -84,6 +86,8 @@ const text = messages({
     previewUnavailable:
       'This browser cannot show it here. Once published, it opens as readers see it.',
     previewExpired: 'The time to check this has run out. Reload the page.',
+    articlePreviewExpired:
+      'Select “Back to editing” and open the preview again.',
     unavailableTitle: 'Slides not available',
     unavailableHeading: 'These slides are not available',
     unavailableHint:
@@ -584,7 +588,11 @@ function previewNotices(
         <OwnerPreview
           __instanceId="OwnerPreview_viewer"
           unsupported={text[lang].previewUnavailable}
-          expired={text[lang].previewExpired}
+          expired={
+            view.articlePreview
+              ? text[lang].articlePreviewExpired
+              : text[lang].previewExpired
+          }
           renewal={view.articlePreview ? previewLaunch : undefined}
         />
       ) : (
