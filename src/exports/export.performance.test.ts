@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { readZipDirectory } from '../drops/zip'

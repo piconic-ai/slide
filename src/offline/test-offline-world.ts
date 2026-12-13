@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { drizzle } from 'drizzle-orm/d1'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'

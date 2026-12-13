@@ -8,7 +8,7 @@ import {
   vi,
 } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { runScheduled } from '../app/cron-routes'
 import { hourlyTask } from '../app/cron-task'
 import { applyMigrations } from '../db/test-migrations'

@@ -1,4 +1,4 @@
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 
 /**

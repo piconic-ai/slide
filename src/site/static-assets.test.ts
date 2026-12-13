@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy, unstable_readConfig } from 'wrangler'
+import { getPlatformProxy, readWorkerConfig } from '../test-platform'
 import server from '../app/routes'
 import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -73,7 +73,7 @@ const get = (url: string, init?: RequestInit) =>
 test('Given the Worker configuration, When assets are read, Then the Worker runs before Static Assets on every host', () => {
   // Without this, Static Assets answers /styles.css on deployment origins
   // before the Worker can choose the author's file.
-  const { assets } = unstable_readConfig({ config: 'wrangler.jsonc' })
+  const { assets } = readWorkerConfig('wrangler.jsonc')
   expect(assets?.run_worker_first).toBe(true)
   expect(assets?.binding).toBe('ASSETS')
 })

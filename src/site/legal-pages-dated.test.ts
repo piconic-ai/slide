@@ -1,5 +1,5 @@
 import { afterAll, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { DRAFT_NOTICE, DRAFT_SUFFIX } from '../legal/document-pages'
 import { testEnv, TEST_ORIGIN } from '../publication/test-support'

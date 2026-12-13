@@ -7,7 +7,7 @@ import {
   previewLaunches,
 } from '../db/schema'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import { applyAuthorCommand } from './author'
 import { readPublication, saveTransition } from './store'

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server, { app } from '../app/routes'
 import { HELP_CATALOG } from '../help/default-catalog'
 import { helpAimPath } from '../help/paths'

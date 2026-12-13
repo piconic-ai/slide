@@ -10,7 +10,7 @@ import {
   type BrowserContextOptions,
   type Request as PlaywrightRequest,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'

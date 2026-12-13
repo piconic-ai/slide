@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { collectDaily } from '../alerts/daily-routes'
 import { sendDigest } from '../alerts/digest-routes'
 import server from '../app/routes'

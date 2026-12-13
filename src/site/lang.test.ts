@@ -1,6 +1,6 @@
 import { withoutBfMarks } from './test-bf-marks'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import server from '../app/routes'
 import { testEnv, TEST_ORIGIN } from '../publication/test-support'

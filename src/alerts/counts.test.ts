@@ -8,7 +8,7 @@ import {
   vi,
 } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import { alerts, alertSignals, lumaFeeds, reports } from '../db/schema'
 import { seedDeck } from '../publication/test-support'

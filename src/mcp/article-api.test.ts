@@ -9,7 +9,7 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
 import {

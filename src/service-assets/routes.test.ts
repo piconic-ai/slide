@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import worker from './routes'
 
 const platform = await getPlatformProxy<{ ARCHIVE: R2Bucket }>({

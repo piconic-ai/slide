@@ -14,7 +14,7 @@ import {
   type Request as PlaywrightRequest,
   type Route,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import type { DeckSlug } from '../decks/deck-id'
 import { uploadFiles } from '../db/schema'

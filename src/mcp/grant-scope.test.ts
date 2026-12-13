@@ -1,7 +1,7 @@
 import { InsufficientScopeError } from '@modelcontextprotocol/client'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, assert, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { mcpCodes, mcpGrants } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import server from '../app/routes'

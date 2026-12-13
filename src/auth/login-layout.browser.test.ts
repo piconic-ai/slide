@@ -1,7 +1,7 @@
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Browser } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 import { resetTables, testEnv } from '../publication/test-support'
 import { openPage } from '../drops/test-browser'

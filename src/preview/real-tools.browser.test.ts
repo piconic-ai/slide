@@ -13,7 +13,7 @@ import {
   type Page,
   type Route,
 } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { keepArticle } from '../articles/store'
 import { uploadFiles } from '../db/schema'

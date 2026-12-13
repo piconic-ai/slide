@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy, unstable_readConfig } from 'wrangler'
+import { getPlatformProxy, readWorkerConfig } from '../test-platform'
 import server from '../app/routes'
 import { decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -466,7 +466,7 @@ test('F05-AC19, F05-AC20: Given the internal cache and a deck whose pages used u
 })
 
 test('Given the Worker configuration, When the budget of new page images is read, Then it is the small per-deployment budget the tests count on', () => {
-  const { ratelimits } = unstable_readConfig({ config: 'wrangler.jsonc' })
+  const { ratelimits } = readWorkerConfig('wrangler.jsonc')
   const budget = ratelimits?.find(
     (binding: { name: string }) => binding.name === 'PAGE_SHOT_RATE_LIMITER',
   )?.simple

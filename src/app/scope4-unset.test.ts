@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from './routes'
 import { CRON_TASKS, runScheduled } from './cron-routes'
 import { notifierOf } from '../alerts/notify-routes'

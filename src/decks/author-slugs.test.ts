@@ -9,7 +9,7 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { readCitedBy } from '../citations/store'
 import { accounts, citations, decks } from '../db/schema'

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import type { Client } from '@modelcontextprotocol/client'
 import server from '../app/routes'
 import { decks, deployments, suspensions, uploadFiles } from '../db/schema'

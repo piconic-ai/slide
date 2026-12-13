@@ -10,7 +10,7 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { STASH_RETURN_PARAM } from '../drops/stash'
 import { authSession, authUser, authVerification } from '../db/auth-schema'

@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { readCommunityTalks } from '../communities/page-store'
 import { listCommunityEventIds } from '../communities/store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'

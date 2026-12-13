@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { sql } from 'drizzle-orm'
 import { afterAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { seedDeck, seedDeployment } from '../publication/test-support'
 import { deployments } from './schema'
 import { applyMigrations } from './test-migrations'

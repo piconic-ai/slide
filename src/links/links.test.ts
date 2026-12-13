@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { withoutClientData } from '../site/test-bf-marks'
 import server from '../app/routes'
 import { markAccountDeleted, markDeckDeleted } from '../decks/deletion-store'

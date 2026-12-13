@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { gatherKeyOf, linkHostOf } from '../links/gather'
 import { githubRepoUrlOf } from '../links/github-repo'
 import { normalizedUrlOf } from '../links/normalize'

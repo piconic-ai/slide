@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import { accounts, follows, notifications } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { markAccountDeleted } from '../decks/deletion-store'

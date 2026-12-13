@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { listCommunityEventIds } from '../communities/store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'

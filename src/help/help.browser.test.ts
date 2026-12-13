@@ -1,7 +1,7 @@
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, BrowserContext } from 'playwright'
-import { getPlatformProxy } from 'wrangler'
+import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { TEST_ORIGIN, testEnv } from '../publication/test-support'
 import { HELP_AIMS } from './aims'
