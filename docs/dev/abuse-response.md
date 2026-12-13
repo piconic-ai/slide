@@ -20,10 +20,10 @@ Search Console に `slide.community` と `slideusercontent.com` を登録して�
 1. **スライドを特定する。** 外部資料は、通報一覧の「外部のスライド #ID」または通報フォームの URL で行の番号を読み、その行の資料の URL が知らせの対象と一致するか確かめる。サービス内のスライドは、知らせにある URL から共有 URL(`https://slide.community/@handle/slug`)を割り出す。配信の URL(`https://d-<deployment ID>.slideusercontent.com/…`)しかないときは、deployment ID から引く。
 
    ```sh
-   pnpm exec wrangler d1 execute slide --remote --command "SELECT a.handle, d.slug FROM deployments p JOIN decks d ON d.id = p.deck_id JOIN accounts a ON a.user_id = d.owner_user_id WHERE p.id = '<deployment ID>'"
+   pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT a.handle, d.slug FROM deployments p JOIN decks d ON d.id = p.deck_id JOIN accounts a ON a.user_id = d.owner_user_id WHERE p.id = '<deployment ID>'"
    ```
 
-   これは読み取りだけである。D1 を手で書き換えない。
+   `8461532c-…` は、本番の D1 の ID である(`cloudflare.config.ts` の `DB`)。結果は JSON で返り、`results` の中に `handle` と `slug` がある。これは読み取りだけである。D1 を手で書き換えない。
 
 2. **スライドを開いて、知らせの内容を確かめる。** 普段使っているブラウザの profile ではなく、ログインしていない別の profile で開く。入力を求められても、何も入れない。
 3. **読者をだます内容なら、運営の画面で非表示にする。** 外部資料は「外部のスライドを非表示にする」に確認した行の番号を入力する。サービス内のスライドは共有 URL を指定し、何を見たかを理由欄に書く。作者の管理画面に理由が出て、共有 URL と配信は読めなくなる。
