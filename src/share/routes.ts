@@ -27,6 +27,7 @@ import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
+import { readTranslationAllowed } from '../translations/author-setting-store'
 import { parseTranslationLimits } from '../translations/limits'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
@@ -551,11 +552,12 @@ async function routeByHolder<E extends { Bindings: Env }>(
  */
 /** The reader's view of public slides is translated when translation is on (F50). */
 function translationOf(
+  allowed: boolean,
   preview: unknown,
   setting: unknown,
   path: { handle: string; slug: string },
 ) {
-  if (preview !== null) return null
+  if (!allowed || preview !== null) return null
   const limits = parseTranslationLimits(setting)
   if (limits.kind === 'off') return null
   return {
@@ -709,7 +711,8 @@ shareRoutes.get('*', async (c, next) => {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [controls, parts, article] = await Promise.all([
+  const [translationAllowed, controls, parts, article] = await Promise.all([
+    readTranslationAllowed(c.env.DB, shared.ownerUserId),
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
@@ -760,7 +763,12 @@ shareRoutes.get('*', async (c, next) => {
         events,
         article,
         articlePreview: null,
-        translation: translationOf(preview, c.env.TRANSLATION_LIMITS, path),
+        translation: translationOf(
+          translationAllowed,
+          preview,
+          c.env.TRANSLATION_LIMITS,
+          path,
+        ),
         coverFace: null,
         offline: offlineOf(preview, base),
       },

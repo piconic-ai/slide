@@ -10,7 +10,13 @@ import {
 import { getPlatformProxy } from '../test-platform'
 import { count, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decks, deployments, invitedEmails, stickyNotes } from '../db/schema'
+import {
+  decks,
+  deployments,
+  invitedEmails,
+  stickyNotes,
+  translationOptOuts,
+} from '../db/schema'
 import { authSession, authUser } from '../db/auth-schema'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
@@ -112,6 +118,19 @@ test('F48-AC26: Given two readers with notes on a slide, When the slide is delet
 
   await markAccountDeleted(db, { ownerUserId: OWNER_ID, now: 3603 })
   expect(await remaining()).toEqual([{ id: 'b' }])
+})
+
+test("F50-AC29: given an owner who stopped translation, when the account is deleted, then their stop is removed and another author's stays", async () => {
+  await orm.insert(translationOptOuts).values([
+    { user_id: OWNER_ID, created_at: 1 },
+    { user_id: '1', created_at: 1 },
+  ])
+  await markAccountDeleted(db, { ownerUserId: OWNER_ID, now: 2 })
+  expect(
+    await orm
+      .select({ id: translationOptOuts.user_id })
+      .from(translationOptOuts),
+  ).toEqual([{ id: '1' }])
 })
 
 test("F28-AC34: given an owner with public decks, when the account is deleted, then all of the owner's decks stop and other accounts are untouched", async () => {
