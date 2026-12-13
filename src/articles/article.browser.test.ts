@@ -1,3 +1,6 @@
+import { handwritten, store } from '../share/test-page-nav-browser'
+import { forwardedHeaders } from '../preview/test-frame-headers'
+import { eq } from 'drizzle-orm'
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -12,7 +15,7 @@ import {
 import type { Browser, Dialog, Page } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { articleCitations, articles, deployments } from '../db/schema'
+import { articleCitations, articles, decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -66,11 +69,13 @@ async function openEditor({
   path = '/my/slides/talk/article',
   controlTime = false,
   javaScriptEnabled = true,
+  contentOrigin,
 }: {
   session?: string
   width?: number
   path?: string
   controlTime?: boolean
+  contentOrigin?: string
   javaScriptEnabled?: boolean
 } = {}) {
   const page = await browser.newPage({
@@ -87,6 +92,21 @@ async function openEditor({
   await page.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
+    if (url.origin === contentOrigin) {
+      const response = await server.fetch(
+        new Request(url, {
+          method: request.method(),
+          headers: await forwardedHeaders(request),
+          body: request.postData(),
+        }),
+        env,
+      )
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()),
+      })
+    }
     if (url.origin !== TEST_ORIGIN) return route.abort()
     const { origin: _origin, ...headers } = await request.allHeaders()
     const post = request.method() === 'POST'
@@ -877,4 +897,40 @@ test('Given a preview request in flight, When the writer changes the text before
   await expect
     .poll(() => page.locator('[data-article-pane]').innerText())
     .toContain('current text')
+})
+
+test('F26-AC109: A paused deck runs in the article preview, paging moves the seek bar and editing restores the text', async () => {
+  const db = platform.env.DB
+  const orm = drizzle(db)
+  const id = await seedPublic(db, 'paused', 1, 'Paused')
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'paused'))
+  await store(platform.env, id, 'index.html', Buffer.from(handwritten))
+  const { page } = await openEditor({
+    path: '/my/slides/paused/article',
+    contentOrigin: `https://d-${id}.content.example`,
+  })
+  await type(page, 'draft for paused slides')
+  await page.getByRole('button', { name: 'ビューアーで見る' }).click()
+  await page
+    .frameLocator('#deck')
+    .getByText('Page 1', { exact: true })
+    .waitFor()
+  const slider = page.getByRole('slider')
+  await expect.poll(() => slider.getAttribute('aria-valuenow')).toBe('1')
+  await page.getByRole('button', { name: '次のページ' }).click()
+  await expect.poll(() => slider.getAttribute('aria-valuenow')).toBe('2')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: '縦読み' }).click()
+  await page
+    .frameLocator('.reading-page:nth-child(2) iframe')
+    .getByText('Page 2', { exact: true })
+    .waitFor()
+  await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
+  await page.getByRole('button', { name: '編集に戻る' }).click()
+  await expect
+    .poll(() => box(page).inputValue())
+    .toBe('draft for paused slides')
 })

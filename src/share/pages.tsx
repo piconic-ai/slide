@@ -61,6 +61,8 @@ const text = messages({
       'このブラウザでは、ここで確かめられません。公開すると、読者と同じように見られます。',
     previewExpired:
       '確認の有効期限が切れました。ページを読み込み直してください。',
+    articlePreviewExpired:
+      '「編集に戻る」から、もう一度プレビューを開いてください。',
     unavailableTitle: '資料は公開されていません',
     unavailableHeading: 'この資料は公開されていません',
     unavailableHint:
@@ -84,6 +86,8 @@ const text = messages({
     previewUnavailable:
       'This browser cannot show it here. Once published, it opens as readers see it.',
     previewExpired: 'The time to check this has run out. Reload the page.',
+    articlePreviewExpired:
+      'Select “Back to editing” and open the preview again.',
     unavailableTitle: 'Slides not available',
     unavailableHeading: 'These slides are not available',
     unavailableHint:
@@ -228,19 +232,6 @@ export function authorBand(notice: PreviewNotice, lang: Lang) {
   )
 }
 
-function previewNotice(notice: PreviewNotice, lang: Lang) {
-  return (
-    <>
-      {authorBand(notice, lang)}
-      <OwnerPreview
-        __instanceId="OwnerPreview_viewer"
-        unsupported={text[lang].previewUnavailable}
-        expired={text[lang].previewExpired}
-      />
-    </>
-  )
-}
-
 /** Shown alike for missing, draft and paused decks. */
 export const UNAVAILABLE_POLICY = SERVICE_PAGE_POLICY
 
@@ -332,11 +323,7 @@ type ViewerPageData = {
     /** The revision the text was written on; the way back carries it. */
     revision: number | null
   }> | null
-  /**
-   * Set when the slides are not run in a frame: their cover stands in,
-   * the image or else the name (an article preview of slides readers do
-   * not see makes no session to run them in).
-   */
+  /** A placeholder for decks with no ready slides. */
   coverFace: Readonly<{ imageUrl: string | null }> | null
   /**
    * Set when the page of the slides on screen may be translated for the
@@ -579,13 +566,40 @@ function pageNavRow(view: ViewerPageData, lang: Lang) {
  * launch address. Null for a public viewer.
  */
 function previewLaunchOf(view: ViewerPageData) {
-  const { launch, preview } = view
-  if (!launch || preview?.publish.source !== 'hosted') return undefined
+  const { launch, listsVersion } = view
+  if (!launch || !listsVersion) return undefined
   return {
     mintPath: `/api/slides/${view.slug}/preview-launch`,
-    deploymentId: preview.publish.deploymentId,
+    deploymentId: listsVersion,
     action: launch.action,
   }
+}
+
+function previewNotices(
+  view: ViewerPageData,
+  lang: Lang,
+  previewLaunch: ReturnType<typeof previewLaunchOf>,
+) {
+  return (
+    <>
+      {view.preview ? authorBand(view.preview, lang) : ''}
+      {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
+      {view.launch ? (
+        <OwnerPreview
+          __instanceId="OwnerPreview_viewer"
+          unsupported={text[lang].previewUnavailable}
+          expired={
+            view.articlePreview
+              ? text[lang].articlePreviewExpired
+              : text[lang].previewExpired
+          }
+          renewal={view.articlePreview ? previewLaunch : undefined}
+        />
+      ) : (
+        ''
+      )}
+    </>
+  )
 }
 
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
@@ -596,6 +610,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   // and what another site embeds.
   const deckUrl = new URL(`/@${handle}/${view.slug}`, shareUrl).href
   const { launch } = view
+  const previewLaunch = previewLaunchOf(view)
   const publicDeck = !view.preview && !view.articlePreview && launch === null
   const side = hasSideColumn({
     description: view.description,
@@ -610,8 +625,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     context,
     `${name} - @${handle}`,
     <>
-      {view.preview ? previewNotice(view.preview, lang) : ''}
-      {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
+      {previewNotices(view, lang, previewLaunch)}
       <div class="viewer-layout" data-side={String(side)}>
         {viewerStage(
           view,
@@ -636,7 +650,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
               controls,
               stickySlug: publicDeck ? view.slug : undefined,
               preview: launch !== null,
-              previewLaunch: previewLaunchOf(view),
+              previewLaunch,
               editPath,
             },
             lang,

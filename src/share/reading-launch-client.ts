@@ -8,7 +8,7 @@ export type ReadingPreviewLaunch = {
   action: string
 }
 
-async function mint(
+export async function mint(
   path: string,
   deploymentId: string,
 ): Promise<string | null> {
