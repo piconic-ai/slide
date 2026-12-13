@@ -663,7 +663,7 @@ test.each([
 test('F48-AC74: Given a slow sticky save, when the dialog closes then the end card waits and edits the saved note', async () => {
   await withViewer(true, async (page) => {
     await page.clock.install()
-    await report(page, 2, 2)
+    await report(page, 74, 74)
     await page.locator('.sticky-trigger').click()
     const sticky = page.locator('dialog.sticky-dialog')
     await sticky.locator('textarea:not([disabled])').waitFor()
