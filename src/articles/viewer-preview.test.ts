@@ -308,15 +308,19 @@ test.each([null, 1])(
 )
 
 test('F26-AC110: Only the target frame can redeem the article preview ticket, once', async () => {
-  const deck = await orm.select().from(decks).where(eq(decks.id, 'talk')).get()
   await orm
     .update(decks)
     .set({ public_deployment_id: null })
     .where(eq(decks.id, 'talk'))
+  const latest = await seedDeployment(db, 'talk')
+  await orm
+    .update(deployments)
+    .set({ ready_at: 2 })
+    .where(eq(deployments.id, latest))
   const html = await preview('x')
   const token = /name="token" value="([^"]+)"/.exec(html)?.[1]
   if (!token) throw new Error('Missing preview ticket')
-  const action = `https://d-${deck?.public_deployment_id}.content.example/_preview/launch?lang=ja`
+  const action = `https://d-${latest}.content.example/_preview/launch?lang=ja`
   expect(html).toContain(`action="${action}"`)
   expect(html).not.toMatch(new RegExp(`(?:action|href|src)="[^"]*${token}`))
   const other = await seedDeployment(db, 'talk')
