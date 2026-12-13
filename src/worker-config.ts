@@ -120,7 +120,8 @@ export function unsupportedBinding(
 /** A field a kind of binding cannot be opened without; a missing one is named. */
 function required(name: string, binding: ResolvedBinding, field: string) {
   const value = fields(binding)[field]
-  if (value === undefined || value === null)
+  // `null` is a value: a JSON binding may hold it.
+  if (value === undefined)
     throw new Error(
       `The binding "${name}" of type "${binding.type}" has no ${field}`,
     )

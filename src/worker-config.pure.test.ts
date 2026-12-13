@@ -183,3 +183,10 @@ test('Given an empty string as a text variable, When its Miniflare options are m
       .bindings,
   ).toEqual({ EMPTY: '' })
 })
+
+test('Given a JSON variable that holds null, When its Miniflare options are made, Then null is kept (it is a value, not a missing one)', () => {
+  expect(
+    miniflareWorker({ env: { NOTHING: { type: 'json', value: null } } }, '/x')
+      .bindings,
+  ).toEqual({ NOTHING: null })
+})
