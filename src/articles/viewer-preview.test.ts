@@ -7,6 +7,7 @@ import {
   articleCitations,
   articles,
   decks,
+  deployments,
   previewLaunches,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -14,6 +15,8 @@ import {
   INVITED_ID,
   resetTables,
   seedDeployment,
+  seedDeck,
+  postFrameLaunch,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -265,28 +268,106 @@ test('F26-AC40: Given a text over the limit, When previewed, Then no viewer open
   expect(await exact.text()).toContain('data-article-preview')
 })
 
-test('F26-AC41: Given public slides, When previewed, Then they run in a frame of the public version, and Given slides not public, Then the cover stands in and no launch is recorded', async () => {
+test('F26-AC108: Given a public deck, preview runs the public frame without a launch', async () => {
   const open = await preview('x')
-  expect(open).toContain('<iframe')
   expect(open).toContain('src="https://d-')
+  expect(open).toContain('data-viewer-page-nav')
   expect(open).not.toContain('data-owner-launch')
+  expect(await orm.select().from(previewLaunches)).toEqual([])
+})
 
+test.each([null, 1])(
+  'F26-AC109: Given an unpublished deck (first publication %s), preview launches its latest ready version',
+  async (first) => {
+    const latest = await seedDeployment(db, 'talk')
+    await orm
+      .update(deployments)
+      .set({ ready_at: 2 })
+      .where(eq(deployments.id, latest))
+    await orm
+      .update(decks)
+      .set({ public_deployment_id: null, first_published_at: first })
+      .where(eq(decks.id, 'talk'))
+    const response = await post({ action: 'preview', body: 'x' })
+    const closed = await response.text()
+    const origin = `https://d-${latest}.content.example`
+    expect(response.headers.get('content-security-policy')).toContain(
+      `form-action ${origin} 'self'`,
+    )
+    for (const marker of [
+      '<iframe',
+      'data-owner-launch',
+      'data-viewer-page-nav',
+    ])
+      expect(closed).toContain(marker)
+    expect(closed).not.toContain('class="deck-cover"')
+    expect(await orm.select().from(previewLaunches)).toMatchObject([
+      { deployment_id: latest },
+    ])
+  },
+)
+
+test('F26-AC110: Only the target frame can redeem the article preview ticket, once', async () => {
+  const deck = await orm.select().from(decks).where(eq(decks.id, 'talk')).get()
   await orm
     .update(decks)
     .set({ public_deployment_id: null })
     .where(eq(decks.id, 'talk'))
-  await seedDeployment(db, 'talk')
-  const closed = await preview('x')
-  expect(closed).not.toContain('<iframe')
-  expect(closed).not.toContain('data-owner-launch')
-  expect(closed).toContain('class="deck-cover"')
-  expect(closed).toContain(
-    '<h1>Talk</h1>'.replace('Talk', 'talk').length ? '<h1>' : '',
+  const html = await preview('x')
+  const token = /name="token" value="([^"]+)"/.exec(html)?.[1]
+  if (!token) throw new Error('Missing preview ticket')
+  const action = `https://d-${deck?.public_deployment_id}.content.example/_preview/launch?lang=ja`
+  expect(html).toContain(`action="${action}"`)
+  expect(html).not.toMatch(new RegExp(`(?:action|href|src)="[^"]*${token}`))
+  const other = await seedDeployment(db, 'talk')
+  expect(
+    (
+      await postFrameLaunch(
+        env,
+        `https://d-${other}.content.example/_preview/launch`,
+        token,
+      )
+    ).status,
+  ).toBe(403)
+  expect(
+    (
+      await server.fetch(
+        new Request(action, {
+          method: 'POST',
+          body: new URLSearchParams({ token }),
+        }),
+        env,
+      )
+    ).status,
+  ).toBe(404)
+  expect((await postFrameLaunch(env, action, token)).status).toBe(200)
+  expect((await postFrameLaunch(env, action, token)).status).toBe(403)
+})
+
+test('F26-AC111: Given a deck without a version, preview shows its name without issuing a ticket', async () => {
+  await seedDeck(db, 'empty')
+  const response = await post(
+    { action: 'preview', body: 'x' },
+    { path: '/my/slides/empty/article' },
   )
+  const html = await response.text()
+  expect(html).toContain('class="deck-cover"')
+  expect(html).toContain('empty')
+  expect(html).not.toContain('data-owner-launch')
   expect(await orm.select().from(previewLaunches)).toEqual([])
 })
 
-test('F26-AC41: Given the policy of the preview, When it is answered, Then it frames only the slides’ origin and posts forms only to this origin', async () => {
+test('F26-AC112: Opening a paused deck 25 times leaves 20 unused tickets', async () => {
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'talk'))
+  for (let i = 0; i < 25; i++)
+    expect((await post({ action: 'preview', body: 'x' })).status).toBe(200)
+  expect(await orm.select().from(previewLaunches)).toHaveLength(20)
+})
+
+test('F26-AC108: Given the policy of the preview, When it is answered, Then it frames only the slides’ origin and posts forms only to this origin', async () => {
   const response = await post({ action: 'preview', body: 'x' })
   const policy = response.headers.get('content-security-policy') ?? ''
   expect(policy).toContain("form-action 'self'")

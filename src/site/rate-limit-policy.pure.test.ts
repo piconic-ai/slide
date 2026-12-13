@@ -15,6 +15,7 @@ test.each([
   ['/api/slides/talk/uploads/', 'uploads'],
   ['/api/slides', 'management'],
   ['/covers/7ae11c67-633f-4f21-b2b1-80af84107428.jpg', 'viewer'],
+  ['/api/slides/talk/preview-launch', 'management'],
   ['/api/slides/talk/publication', 'management'],
   ['/api/slides/talk/uploads/extra', 'management'],
   ['/my/slides', 'management'],

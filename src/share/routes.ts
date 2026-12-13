@@ -1,3 +1,4 @@
+import { launchAddress } from '../preview/launch-address'
 import {
   parseExternalSharePath,
   externalSharePath,
@@ -452,13 +453,10 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
   if (!card || !token) return null
   const origin = deploymentOrigin(base, view.deploymentId)
   const page = path.kind === 'page' ? path.page : null
-  const launch = new URL('/_preview/launch', origin)
-  launch.searchParams.set(LANG_PARAM, langOf(c))
-  if (page !== null) launch.searchParams.set('page', String(page))
   return {
     origin,
     deckId: deck.deckId,
-    launch: { action: launch.href, token },
+    launch: { action: launchAddress(origin, langOf(c), page), token },
     card,
     versionId: view.deploymentId,
     notice: {
