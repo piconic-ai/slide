@@ -4,7 +4,6 @@ import {
   READING_MESSAGE,
   SIGN_MESSAGE,
   SIGN_REQUEST,
-  TAP_MESSAGE,
   TURN_MESSAGE,
 } from '../pages/script'
 import { SIGN_REQUEST_TYPE, SIGN_TYPE } from './reading-flip-client'
@@ -20,8 +19,7 @@ it('F49-AC49: Given the slide script, When exchanging signatures, Then the viewe
   expect(SIGN_TYPE).toBe(SIGN_MESSAGE)
 })
 
-it('F49-AC52: Given a fullscreen viewer, When the deck sends the slide script tap message, Then the viewer ignores it', () => {
-  expect(TAP_MESSAGE).toBe('slide:tap')
+it('F49-AC52: Given a fullscreen viewer, When the deck sends an unknown message, Then the viewer ignores it', () => {
   const win = new EventTarget()
   const origin = 'https://slides.example'
   const source = { postMessage: vi.fn() }
@@ -29,15 +27,15 @@ it('F49-AC52: Given a fullscreen viewer, When the deck sends the slide script ta
   vi.stubGlobal('window', win)
   try {
     const stop = observeReadingFullscreen(deck as unknown as HTMLIFrameElement)
-    const callsBeforeTap = source.postMessage.mock.calls.length
+    const callsBeforeMessage = source.postMessage.mock.calls.length
     win.dispatchEvent(
       Object.assign(new Event('message'), {
         source,
         origin,
-        data: { type: TAP_MESSAGE },
+        data: { type: 'slide:unknown' },
       }),
     )
-    expect(source.postMessage).toHaveBeenCalledTimes(callsBeforeTap)
+    expect(source.postMessage).toHaveBeenCalledTimes(callsBeforeMessage)
     stop()
   } finally {
     vi.unstubAllGlobals()
