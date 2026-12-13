@@ -37,6 +37,20 @@ test('Given the Worker configuration, When the bindings are opened, Then a datab
   await second.dispose()
 })
 
+test('Given a configuration that turns translation on, When the bindings are opened, Then translation is unset and the other variables stay', async () => {
+  const path = await configFile(
+    '{ "name": "x", "vars": { "KEPT": "yes", "TRANSLATION_LIMITS": { "a": 1 }, "TRANSLATION_AI_GATEWAY": "g" } }',
+  )
+  const { env, dispose } = await getPlatformProxy<Record<string, unknown>>({
+    configPath: path,
+    persist: false,
+  })
+  expect(env.KEPT).toBe('yes')
+  expect(env).not.toHaveProperty('TRANSLATION_LIMITS')
+  expect(env).not.toHaveProperty('TRANSLATION_AI_GATEWAY')
+  await dispose()
+})
+
 test('Given a configuration with comments and trailing commas, When it is read, Then the values come out', async () => {
   const path = await configFile(`{
     // the name
