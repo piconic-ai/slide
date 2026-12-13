@@ -26,8 +26,7 @@ export function rawArguments({ databaseId, persistTo, chunk }) {
     databaseId,
     '--local',
     ...(persistTo === undefined ? [] : ['--persist-to', persistTo]),
-    '--sql',
-    chunk,
+    `--sql=${chunk}`,
   ]
 }
 

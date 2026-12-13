@@ -34,8 +34,7 @@ test('CFC-AC5: Given valid inputs, When building arguments, Then the local path 
     '--local',
     '--persist-to',
     input.persistTo,
-    '--sql',
-    input.chunk,
+    `--sql=${input.chunk}`,
   ])
 })
 
@@ -46,8 +45,17 @@ test('CFC-AC5: Given no state directory, When building arguments, Then --persist
     'raw',
     databaseId,
     '--local',
-    '--sql',
-    input.chunk,
+    `--sql=${input.chunk}`,
+  ])
+})
+
+test('CFC-AC5: Given a chunk starting with a SQL comment, When building arguments, Then the SQL option and chunk occupy one argument', () => {
+  expect(rawArguments({ databaseId, chunk: '-- note\nSELECT 1;' })).toEqual([
+    'd1',
+    'raw',
+    databaseId,
+    '--local',
+    '--sql=-- note\nSELECT 1;',
   ])
 })
 

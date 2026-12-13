@@ -6,22 +6,22 @@ import { chunkSql } from './sql-chunks.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-export async function executeLocalSql(
-  sql,
-  { persistTo = process.env.SLIDE_PERSIST_TO || undefined } = {},
-) {
+export async function executeLocalSql(sql, { persistTo } = {}) {
+  const stateDirectory = persistTo || process.env.SLIDE_PERSIST_TO || undefined
   const { default: config } = await import('../cloudflare.config.ts')
   const databaseId = databaseIdOf(
     await config({ mode: 'production', command: 'build' }),
   )
   runChunks(chunkSql(sql), (chunk) => {
-    const args = rawArguments({ databaseId, persistTo, chunk })
+    const args = rawArguments({ databaseId, persistTo: stateDirectory, chunk })
     try {
       execFileSync('node_modules/.bin/cf', args, { cwd: root, stdio: 'pipe' })
     } catch (cause) {
-      throw new Error(cause.stderr?.toString().trim() || cause.message, {
-        cause,
-      })
+      throw new Error(
+        cause.stderr?.toString().trim() ||
+          `cf d1 raw exited with status ${cause.status ?? 'unknown'}`,
+        { cause },
+      )
     }
   })
 }
