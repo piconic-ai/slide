@@ -53,12 +53,13 @@ test.each([true, false])(
       })
       const tag = html.match(/<iframe\b[^>]*>/)?.[0]
       expect(tag).toContain('reading-frame')
+      // The page address is given once the frame exists (loadReadingFrame),
+      // never through the markup, which would load the page a second time.
+      expect(tag).not.toContain(' src=')
       if (preview) {
         expect(tag).toContain('name="reading-frame-1"')
         expect(tag).toContain('data-launch-page="1"')
-        expect(tag).not.toContain(' src=')
       } else {
-        expect(tag).toContain('src="https://deck.example/#1"')
         expect(tag).not.toMatch(/ (?:name|data-launch-page)=/)
       }
     } finally {

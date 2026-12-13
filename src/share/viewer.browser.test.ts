@@ -10,6 +10,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
+  type Frame,
   type Locator,
   type Page,
   type Request as PlaywrightRequest,
@@ -817,6 +818,63 @@ test('F03-AC217: native fullscreen uses the current iframe and exits with the br
       .toBe(true)
   })
 })
+
+test('F49-AC59: Given a phone viewer, When the reader opens vertical reading, switches to fullscreen and goes back, Then each page frame loads its page once and the viewer comes back', async () => {
+  await seedPage(
+    'stacked',
+    9,
+    Array.from({ length: 10 }, (_, i) => `<section>${i + 1}</section>`).join(
+      '',
+    ),
+  )
+  await withContext(
+    { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
+    async (context) => {
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@owner/stacked`)
+      await page.waitForLoadState('networkidle')
+      const url = page.url()
+      // Every document a page frame asked for. Loading one twice is a second
+      // navigation, which iOS Safari keeps in the frame's history; once the
+      // frame is gone, going back opened the slides' origin as the page.
+      const loads = new Map<Frame, number>()
+      page.on('request', (request) => {
+        const frame = request.frame()
+        if (request.isNavigationRequest() && frame.parentFrame())
+          loads.set(frame, (loads.get(frame) ?? 0) + 1)
+      })
+      await page.getByRole('button', { name: '縦読み' }).click()
+      await page.locator('.viewer').evaluate((viewer) => {
+        viewer.setAttribute('data-slide-total', '10')
+        viewer.dispatchEvent(new Event('viewer-page-changed'))
+      })
+      const frames = page.locator('iframe.reading-frame')
+      await expect.poll(() => frames.count()).toBeGreaterThan(4)
+      await page.waitForLoadState('networkidle')
+      const shown = await frames.count()
+      const pageLoads = []
+      for (const [frame, count] of loads) {
+        const element = await frame.frameElement().catch(() => null)
+        if (
+          await element?.evaluate((el: Element) => el.matches('.reading-frame'))
+        )
+          pageLoads.push(count)
+      }
+      expect(pageLoads).toEqual(Array(shown).fill(1))
+
+      await page.getByRole('button', { name: '全画面' }).click()
+      await expect
+        .poll(() => page.locator('.fullscreen-screen').isVisible())
+        .toBe(true)
+      await page.goBack()
+      await page.locator('.fullscreen-screen').waitFor({ state: 'hidden' })
+      expect(page.url()).toBe(url)
+      expect(
+        await page.getByRole('button', { name: '縦読み' }).isVisible(),
+      ).toBe(true)
+    },
+  )
+}, 30000)
 
 let pagedDeck: Promise<string> | undefined
 const seedPaged = () =>
