@@ -31,7 +31,7 @@ Worker `slide`、domain `slide.community`、D1 `slide`、非公開 R2 `slide-upl
 | Cloudflare と GitHub の設定、secret の登録、送信サービスの登録、SPF・DKIM・DMARC、Turnstile の widget の作成 | 依頼者 |
 | Issue のクローズ | 依頼者、または依頼者が許可したエージェント |
 
-secret は、エージェントに渡さず、依頼者が 端末で表示される入力欄に直接入力する(値は画面に出ない)。本番の D1・R2・Worker・secret・DNS には、エージェントは触れない。 スクリプトで secret を登録するときは、`--type secret_text` を付けて値を標準入力から渡す。値がプロセス一覧に出るので、`--text` は使わない。
+secret は、エージェントに渡さず、依頼者が端末の入力欄に直接入力する。本番の D1・R2・Worker・secret・DNS には、エージェントは触れない。 `cf workers secrets update` には、`--type secret_text` を付ける(付けないと、端末でない環境では止まる)。値は端末の入力欄か標準入力で渡し、プロセス一覧に出るので `--text` は使わない。
 
 ## 依頼者が最初に行う設定
 
@@ -315,9 +315,9 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 3. secret を登録する。
 
    ```sh
-   pnpm exec cf workers secrets update BETTER_AUTH_SECRET --worker slide
-   pnpm exec cf workers secrets update MAIL_API_TOKEN --worker slide
-   pnpm exec cf workers secrets update TURNSTILE_SECRET --worker slide
+   pnpm exec cf workers secrets update BETTER_AUTH_SECRET --worker slide --type secret_text
+   pnpm exec cf workers secrets update MAIL_API_TOKEN --worker slide --type secret_text
+   pnpm exec cf workers secrets update TURNSTILE_SECRET --worker slide --type secret_text
    ```
 
 4. 配信ドメイン `slideusercontent.com` の zone に、Proxied の DNS レコード `*`（`A 192.0.2.1`）を作る。AAAA だけのレコードでは Cloudflare が IPv6 のアドレスしか返さず、IPv4 だけの環境から名前を解決できない。版ごとの origin `d-<deployment ID>.slideusercontent.com` を Worker の route `*.slideusercontent.com/*` に届けるため。route は deploy で作られる。
@@ -380,13 +380,13 @@ Worker だけを、前の版に戻す。Workers Builds の流れでも、戻し�
 
    前の版は、リリースの前に動いていた版である。反映のスクリプトのログには、deploy の出力に新しい version ID が出る。その 1 つ前が、前の版である。
 
-2. `<ID>` に手順 1 の version ID を入れて戻す。Cloudflare の Workers & Pages > `slide` > Deployments の画面からも、同じことができる。
+2. `<ID>` に手順 1 の version ID(`cf workers deployments list` の出力で、各 deployment の `versions` にある `version_id`)を入れて戻す。Cloudflare の Workers & Pages > `slide` > Deployments の画面からも、同じことができる。
 
    ```sh
    pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'
    ```
 
-   secret を変えたあとに古い版へ戻そうとして、確認で止まったときは、差分が `MAINTENANCE` だけであることを確かめてから、`--bypass-deployment-checks` を付けて同じコマンドをもう一度打つ。
+   secret を変えたあとに古い版へ戻そうとして、API に断られたときは、`--bypass-deployment-checks` を付けて、同じコマンドをもう一度打つ。
 
 3. 戻した後に、[反映後に確認する](#反映後に確認する) の自動の項目を、手で動かし直す。
 
@@ -412,7 +412,7 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
 1. メンテナンスを始める。復元からセッションの削除までの間に、戻った行を HTTP や cron に使わせないため。メンテナンス中は、管理画面・API・アップロード・content domain での配信が `503` を返し、cron の掃除も止まる。
 
    ```sh
-   pnpm exec cf workers secrets update MAINTENANCE --worker slide   # 値に on を入力する
+   pnpm exec cf workers secrets update MAINTENANCE --worker slide --type secret_text   # 値に on を入力する
    ```
 
    次の 3 つを確かめてから先へ進む。`503` は新しい request が止まったことしか示さないため、切り替え前に始まった処理が終わるのを別に待つ。
@@ -436,10 +436,10 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
    pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp 2026-11-06T09:00:00Z
    ```
 
-4. 復元する。データベース全体が、その時点の内容に置き換わる。
+4. 復元する。データベース全体が、その時点の内容に置き換わる。反映のログの `Time Travel bookmark before this release` に戻すときは、`--timestamp` の代わりに `--bookmark <bookmark>` を渡す。
 
    ```sh
-   pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp 2026-11-06T09:00:00Z
+   pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp "<ISO 8601 の時刻>"
    ```
 
 5. 復元した時点より後に適用した migration は、`d1_migrations` の記録ごと戻っている。`migrations list` で未適用の migration を確かめる。今のコードのまま動かすなら、ここで適用し直す。前のスキーマで動かす場合も、コードのロールバックはここでは行わず、手順 7 で行う。Worker の version は secret も含めて保存されているため、手順 1 より前の version に戻すと `MAINTENANCE` がなくなり、メンテナンスが外れる。
@@ -469,7 +469,7 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
    pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT id, deck_id, state, created_at FROM deployments WHERE created_at > <restored Unix seconds>"
    ```
 
-7. メンテナンスを終える。今のコードのまま動かす場合は、secret を消す。前のスキーマで動かす場合は、secret を消す代わりに、復元した時点で動いていたコードの version に戻す。`pnpm exec cf workers deployments list --worker slide` で、復元した時点に配信していた version ID を確かめ、次の `<ID>` に入れる。その version の設定に戻り、メンテナンスも外れる。secret の差分が `MAINTENANCE` だけであることを確かめる。
+7. メンテナンスを終える。今のコードのまま動かす場合は、secret を消す。前のスキーマで動かす場合は、secret を消す代わりに、復元した時点で動いていたコードの version に戻す。`pnpm exec cf workers deployments list --worker slide` で、復元した時点に配信していた version ID(各 deployment の `versions` にある `version_id`)を確かめ、次の `<ID>` に入れる。その version の設定に戻り、メンテナンスも外れる。
 
    ```sh
    pnpm exec cf workers secrets delete MAINTENANCE --worker slide
@@ -478,7 +478,7 @@ D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/
    pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'
    ```
 
-   secret を変えたあとに古い版へ戻そうとして、確認で止まったときは、差分が `MAINTENANCE` だけであることを確かめてから、`--bypass-deployment-checks` を付けて同じコマンドをもう一度打つ。
+   secret を変えたあとに古い版へ戻そうとして、API に断られたときは、`--bypass-deployment-checks` を付けて、同じコマンドをもう一度打つ。
 
 8. [反映後に確認する](#反映後に確認する) の確認を行う。deployment の件数は、復元した時点の件数と比べる。
 
@@ -690,7 +690,7 @@ D1 を [復元した](#d1-を復元する) あとは、D1 の行は復元した�
 **`release` の反映の途中では切り替えない。** 反映のスクリプトは、Workers Builds の中で、記録、migration、deploy、確認の順に動く。secret を変えると、Worker の新しい version がすぐに deploy されるので、反映の deploy と同時に走って競合する、または migration が終わる前の食い違った版が出ることがある。反映の後の確認も、メンテナンスの `503` を障害と見分けられず失敗する。切り替えの前に、Cloudflare の画面で Workers Builds の最新のビルドが終わっていること、反映の後の確認が成功したことを確かめる。リリース PR を merge してから確認が通るまでの間は、切り替えを待つ。
 
 ```sh
-pnpm exec cf workers secrets update MAINTENANCE --worker slide
+pnpm exec cf workers secrets update MAINTENANCE --worker slide --type secret_text
 # 値に入力する(終わる見込みは UTC、理由は database / update / other)
 # on;until=2026-12-01T03:00:00Z;reason=database
 ```
@@ -764,7 +764,7 @@ pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 
 ### 登録を開く(作業 R)
 
-設計と手順は [招待なしで登録できるようにする実装設計](f42-open-signup.md) にある。招待制を外すかどうかは、依頼者が決める。第四スコープの反映の順番には入っていない。本番では、2026-11-27 に外した。値は secret `OPEN_SIGNUP` で、依頼者が `wrangler secret put` で入れ、`wrangler secret delete` で戻す。外す前に済ませること(Turnstile、通知、停止の手順、規約、仮の数)は、[外す前に確かめること](f42-open-signup.md#外す前に確かめること)に、外し方と戻し方は [外し方と戻し方](f42-open-signup.md#外し方と戻し方)に、荒らしが来たときの手順は [荒らしが来たとき、最初にすること](f42-open-signup.md#荒らしが来たとき最初にすること)にある。
+設計と手順は [招待なしで登録できるようにする実装設計](f42-open-signup.md) にある。招待制を外すかどうかは、依頼者が決める。第四スコープの反映の順番には入っていない。本番では、2026-11-27 に外した。値は secret `OPEN_SIGNUP` で、依頼者が `cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text` で入れ、`cf workers secrets delete OPEN_SIGNUP --worker slide` で戻す。外す前に済ませること(Turnstile、通知、停止の手順、規約、仮の数)は、[外す前に確かめること](f42-open-signup.md#外す前に確かめること)に、外し方と戻し方は [外し方と戻し方](f42-open-signup.md#外し方と戻し方)に、荒らしが来たときの手順は [荒らしが来たとき、最初にすること](f42-open-signup.md#荒らしが来たとき最初にすること)にある。
 
 **無いときの動き(D-08)。** `OPEN_SIGNUP` が無い、または `on` 以外のときは、招待制のままである。`NEW_AUTHOR_LIMITS` が無いときは、設計の既定の値で動く。`LOGIN_CODE_LIMITS` の `total` が無いときは、ログインのメールの全体の上限は無効である(F42-AC29。同じアドレス・同じ接続元の上限は効く)。有効にする手順は[有効にする手順](f42-open-signup.md#有効にする手順)にある。
 

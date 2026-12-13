@@ -25,7 +25,7 @@
 3. 本番の secret に登録する。端末で値を聞かれたら、そこへ貼る(コマンドの行には書かない)。
 
    ```sh
-   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide
+   pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide --type secret_text
    pnpm exec wrangler secret put DISCORD_WEBHOOK_URL -c watcher/wrangler.jsonc
    ```
 
@@ -135,7 +135,7 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
 
 - 最初に見るもの: 通知の件数(1 時間に 3 回以上)。ログの `login_code_unsent`(名前だけで、アドレスは出ない)。Cloudflare の Email Sending の画面で、送信の状態と、送信元のドメインの認証(SPF・DKIM・DMARC)を見る。
 - よくある原因: `MAIL_API_TOKEN` の失効や権限の誤り、送信元のドメインの認証の外れ、Email Sending の上限、Cloudflare 側の障害。
-- 戻し方: トークンを作り直して `pnpm exec cf workers secrets update MAIL_API_TOKEN --worker slide`。直前の反映が原因なら、一つ前の版に戻す。直るまで新しい登録を止めたいなら、メンテナンスの表示を使う(ログインの画面ごと止まる)。1 時間に 1 回しか通知されないので、直った後に件数が減るのを、ログで確かめる。
+- 戻し方: トークンを作り直して `pnpm exec cf workers secrets update MAIL_API_TOKEN --worker slide --type secret_text`。直前の反映が原因なら、一つ前の版に戻す。直るまで新しい登録を止めたいなら、メンテナンスの表示を使う(ログインの画面ごと止まる)。1 時間に 1 回しか通知されないので、直った後に件数が減るのを、ログで確かめる。
 
 <a id="signup-surge"></a>
 
@@ -238,13 +238,13 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
 
 ### 一つ前の版に戻す
 
-Cloudflare の「Workers & Pages」、`slide`、「Deployments」で、戻したい版の「Rollback」。または次のコマンド。Deployments で戻したい版の version ID を確かめ、`<ID>` に入れる。
+Cloudflare の「Workers & Pages」、`slide`、「Deployments」で、戻したい版の「Rollback」。または次のコマンド。Deployments で戻したい版の version ID(`cf workers deployments list --worker slide` の出力で、各 deployment の `versions` にある `version_id`)を確かめ、`<ID>` に入れる。
 
 ```sh
 pnpm exec cf workers deployments create --worker slide --strategy percentage --versions '[{"version_id":"<ID>","percentage":100}]'
 ```
 
-secret を変えたあとに古い版へ戻そうとして、確認で止まったときは、差分が `MAINTENANCE` だけであることを確かめてから、`--bypass-deployment-checks` を付けて同じコマンドをもう一度打つ。
+secret を変えたあとに古い版へ戻そうとして、API に断られたときは、`--bypass-deployment-checks` を付けて、同じコマンドをもう一度打つ。
 
 戻せるのは直近 100 版までで、30 日を過ぎた版は消えていることがある。D1 の中身は戻らない([Rollbacks](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)、2026-11-26 に確かめた)。migration を含む反映を戻すときは、前の版のコードが新しいスキーマで動くかを確かめる。
 
@@ -253,7 +253,7 @@ secret を変えたあとに古い版へ戻そうとして、確認で止まっ�
 サービスの全ページを 503 にして、読み書きを止める。
 
 ```sh
-pnpm exec cf workers secrets update MAINTENANCE --worker slide   # 値に on を入力する
+pnpm exec cf workers secrets update MAINTENANCE --worker slide --type secret_text   # 値に on を入力する
 pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 ```
 
@@ -265,11 +265,11 @@ pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 
 ```sh
 pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385
-pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp "2026-11-26T03:00:00+00:00"
+pnpm exec cf d1 time-travel get-bookmark 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp "2026-11-26T03:00:00Z"
 pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --timestamp "<ISO 8601 の時刻>"
 ```
 
-復元は、戻す前の bookmark を返す。間違えたら、その bookmark を `--bookmark <bookmark>` に渡して元に戻せる。復元の前後の手順(メンテナンス、migration、版の戻し)は、[D1 を復元する](deploy.md#d1-を復元する)にある。
+復元は、戻す前の bookmark を返す。間違えたら、`--timestamp` の代わりに `--bookmark <bookmark>` を渡して、その bookmark へ元に戻せる。復元の前後の手順(メンテナンス、migration、版の戻し)は、[D1 を復元する](deploy.md#d1-を復元する)にある。
 
 ## わざと失敗を起こして確かめる
 
