@@ -21,6 +21,9 @@ const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024))
 const verifyTitle =
   'For external_talk_listing, open the original distribution page before adding or correcting a title. If you cannot verify it, skip that change and tell the author which URL needs confirmation.'
 
+const readStickyNotes =
+  'With slides:export, get object "sticky_notes" reads your own sticky notes newest first. Filter by color and words. Pass nextCursor as cursor with the same filters until null. Notes are read-only.'
+
 export const SERVER_INSTRUCTIONS = [
   `${SERVICE_NAME} hosts HTML slides. Choose get to read, save to create or update, and remove to detach one link or external slide listing. Pass a payload object. Its object field selects the resource.`,
   'With publication permission, save can publish a slide or return it to draft. The tools cannot delete slides, publish articles, rename a slide URL, or change settings.',
@@ -28,11 +31,13 @@ export const SERVER_INSTRUCTIONS = [
   `Limits: ${megabytes(DEFAULT_UPLOAD_LIMITS.deploymentBytes)} MB per version, ${megabytes(DEFAULT_UPLOAD_LIMITS.fileBytes)} MB per file, ${DEFAULT_UPLOAD_LIMITS.files} files per version.`,
   'Read the article with get before writing it, and pass the revision read. For a published article, save edits the working draft, which readers do not see until the author publishes the update.',
   verifyTitle,
+  readStickyNotes,
   'To write out everything, get object "account" and save its account as account.json. Use its slides array (or get object "slide"). For each slide get object "slide_files", follow nextCursor until null, download each file and verify sha256. Then get object "article" for body, publishedBody and relatedLinks. A download URL stops working after an hour or when the author grants additional permissions. Request fresh URLs with get. If an operation needs additional permissions, let the author approve them and retry.',
 ].join(' ')
 
 export const TOOL_DESCRIPTIONS = {
   get: [
+    readStickyNotes,
     'Read one kind of resource. For slide, omit slide to list your slides or pass the URL name to read its status and relatedLinks. For article, read the current body and revision before using save, plus publishedBody and relatedLinks.',
     'For external_talk_listing, use the reader’s gatheringUrl, or communityId with meetingUrl. On choose_community ask the author to choose by name (show @handle for matching names). Match the title, presenter and slideUrl, then use the returned listingId.',
     'For account, write the account object to account.json privately and use its slides for the export. For slide_files, each secret download URL lasts one hour. File contents never come back in the answer. GET the URL without Authorization, store the bytes below the slide and version folder (reject absolute paths or “..”), and verify sha256. Pass nextCursor as cursor until null. Request fresh URLs on expiry and report any unavailable version.',

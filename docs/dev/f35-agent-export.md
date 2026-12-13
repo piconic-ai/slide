@@ -1,6 +1,6 @@
 # AI エージェントからの書き出しの実装設計
 
-[データを書き出す](../features/f35-data-export.md)のうち、AI エージェントから書き出す部分(F35-AC32〜F35-AC42)と、[AI エージェントから置く](../features/f23-agent-upload.md)の F23-AC46〜F23-AC51(作業 G)の設計。画面から書き出す部分と、集め方、zip の作り方は [データの書き出しの実装設計](f35-export.md)(作業 E)にある。ここでは、それを使って MCP の道具を足す。MCP の経路と認可の設計は [AI エージェントから置くための実装設計](f23-agent-upload.md)。
+[データを書き出す](../features/f35-data-export.md)のうち、AI エージェントから書き出す部分(F35-AC32〜F35-AC42)と、[AI エージェントから置く](../features/f23-agent-upload.md)の F23-AC47〜F23-AC51 と F23-AC58(作業 G)の設計。画面から書き出す部分と、集め方、zip の作り方は [データの書き出しの実装設計](f35-export.md)(作業 E)にある。ここでは、それを使って MCP の道具を足す。MCP の経路と認可の設計は [AI エージェントから置くための実装設計](f23-agent-upload.md)。
 
 状態は、実装済み(第四スコープ。統合ブランチ `scope4` に積み、本番にはまだ反映しない)。3 本の PR に分けて積んだ。段階は、下の「実装の段階」に書く。実際の AI エージェントでの通しと、本番の Workers Logs は、人の確認が残る。
 
@@ -20,7 +20,7 @@
 
 `get(account)` の `account.slides` は、本人が登録した外部のスライドも、`account.json` と同じ題名・公開状態・共有 URL で返す。短い一覧の `slides` でも同じ題名と状態を返す。`get(slide_files)` は `versions: []` と `nextCursor: null` を返す。配信元へのファイル取得は行わない。削除後は `get(account)` の一覧に含まず、`get(slide_files)` は `unknown_slide` を返す。
 
-## 許可の範囲と、古い接続(F23-AC46〜F23-AC49)
+## 許可の範囲と、古い接続(F23-AC47〜F23-AC49 と F23-AC58)
 
 ### 範囲の持ち方
 
@@ -41,7 +41,7 @@
 
 すべての道具は、呼ばれるたびに `mayAct`(登録された作者で、停止されていない)を確かめる。2 つの道具も、同じ入口(`guarded`)を通る。停止と範囲のどちらにも当たるときは、停止の答え(`not_allowed`)を先に返す。取り出すための URL の経路も、取り出すたびに同じ確かめをする(下)。
 
-### 許可の画面(F23-AC46、02-PAGES 11)
+### 許可の画面(F23-AC58、02-PAGES 11)
 
 同意画面には、要求された権限を日本語と英語で表示する。すでに同じ作者とクライアントの接続がある場合には、追加する権限と許可済みの権限を分けて示す。
 
@@ -246,7 +246,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 
 | 項目 | 内容 |
 | --- | --- |
-| 前提 | AI エージェントをつないでいること(設定の「AI エージェントから置く」)。書き出し権限のない接続では、会話から追加の許可に進む(許可の画面に「自分のスライドと記事を読み、取り出す」が出る) |
+| 前提 | AI エージェントをつないでいること(設定の「AI エージェントから置く」)。書き出し権限のない接続では、会話から追加の許可に進む(許可の画面に「自分のスライド、記事、付箋(自分のメモ)を読み、取り出す」が出る) |
 | 頼み方 | 「slide.community のスライドと記事と、アカウントの情報を、すべてこのフォルダに書き出して」のように頼む |
 | 使われる道具(名前のとおり) | `get(account)`、`get(slide)`、`get(slide_files)`、`get(article)` |
 | 手順 | 上の「道具の説明と順番」の 1〜3 |
@@ -263,7 +263,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 
 | PR | 中身 | 受け入れ条件 |
 | --- | --- | --- |
-| 1 | この設計、許可の範囲、migration、許可の画面の 1 行 | F23-AC46 |
+| 1 | この設計、許可の範囲、migration、許可の画面の 1 行 | F23-AC58 |
 | 2 | `get(account)`、記事の足し、古い接続と停止の答え、計測の口 | F35-AC32、F35-AC35(`get(account)` の分)、F35-AC42、F23-AC47〜F23-AC49、F23-AC51 |
 | 3 | `get(slide_files)`、取り出すための URL、道具の説明の順番 | F35-AC33〜F35-AC41、F35-AC35(`get(slide_files)` の分)、F23-AC50 |
 
@@ -271,3 +271,9 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 
 - Cloudflare の Workers Logs(2026-11-26 に確認): <https://developers.cloudflare.com/workers/observability/logs/workers-logs/>。呼び出しの記録は要求の URL を含むと読める。`observability.logs.invocation_logs` で止められる。要求のヘッダーを記録するかは、書いていない。
 - Cloudflare の Tail Workers(2026-11-26 に確認): <https://developers.cloudflare.com/workers/observability/logs/tail-workers/>。`event.request.url` を含む。ヘッダーを伏せるかは、書いていない。
+
+## 自分の付箋を取り出す
+
+`get(sticky_notes)` は `get(account)` と同じ `slides:export` で接続の本人の付箋を読む。色は `color`、メモ・題名・作者の検索は `words` に渡す。一覧画面と同じ条件で絞り、貼った日時の降順、同じ秒では ID の昇順に 50 件ずつ返す。同じ条件と `cursor: nextCursor` で続きを読み、null で終わる。不正なカーソルでは `invalid_cursor` を返す。
+
+読めないスライドへの URL は null。非表示なら題名・作者も null、削除や作者の停止なら貼ったときの写しを返す。どちらも本人のメモ・色・日時は残る。付箋の追加・編集・削除は画面から行う。
