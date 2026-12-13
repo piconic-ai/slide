@@ -18,6 +18,9 @@ coverage/
 # Wrangler local state (dev session, worker logs)
 .wrangler/
 
+# What `cf build` and the Cloudflare Vite plugin write (Build Output, generated types)
+.cloudflare/
+
 # Dependencies
 node_modules/
 
