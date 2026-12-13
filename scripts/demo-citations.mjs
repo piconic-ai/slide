@@ -2,8 +2,8 @@
 // elsewhere, and the citing fixture, which links to pages of the first. Both are
 // sent the way a browser sends them: the upload starts with the author's
 // session, and the files and the finalize go through the real routes, so the
-// links are read when each upload is finalized. Local only; with wrangler it
-// writes the author's session, the decks and their publication to the local
+// links are read when each upload is finalized. Local only; it writes
+// the author's session, the decks and their publication to the local
 // D1, and nothing of the uploads themselves. Both authors also get a fixed
 // profile (scripts/demo-profiles.mjs).
 //
@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { profileSql } from './demo-profiles.mjs'
+import { executeLocalSql } from './local-d1.mjs'
 import { ownerSessionSql, signOwnerCookie } from './owner-cookie.mjs'
 
 const [source, originArgument] = process.argv
@@ -50,28 +51,7 @@ const now = Math.floor(Date.now() / 1000)
 const temporary = await mkdtemp(join(tmpdir(), 'slide-demo-'))
 
 function execute(sql) {
-  const file = join(temporary, `${randomUUID()}.sql`)
-  return writeFile(file, sql).then(() =>
-    execFileSync(
-      'node_modules/.bin/wrangler',
-      [
-        'd1',
-        'execute',
-        'slide',
-        '--local',
-        '--file',
-        file,
-        ...(persistTo ? ['--persist-to', persistTo] : []),
-      ],
-      {
-        env: {
-          ...process.env,
-          WRANGLER_LOG_PATH: join(temporary, 'wrangler.log'),
-        },
-        stdio: 'pipe',
-      },
-    ),
-  )
+  return executeLocalSql(sql, { persistTo })
 }
 
 /** A session of the owner, as Better Auth signs its cookie. */

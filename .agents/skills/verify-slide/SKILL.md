@@ -50,11 +50,13 @@ SLIDE_ID=try-static SLIDE_OWNER_COOKIE="$COOKIE" \
 ログインの画面そのものを確かめるときは、cookie を使わずに通す。招待の一覧に足し、コードを求め、送信箱からコードを読む。
 
 ```sh
-wrangler() { pnpm exec wrangler d1 execute slide --local --persist-to "$STATE" "$@"; }
-wrangler --command "INSERT INTO invited_emails (email, invited_at, invited_by) VALUES ('me@example.com', unixepoch(), 'local')"
+d1() { pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$STATE" --sql "$1"; }
+d1 "INSERT INTO invited_emails (email, invited_at, invited_by) VALUES ('me@example.com', unixepoch(), 'local')"
 # http://localhost:8811/login でメールアドレスを入れてから
-wrangler --command "SELECT subject FROM mail_outbox WHERE to_address = 'me@example.com' ORDER BY rowid DESC LIMIT 1"
+d1 "SELECT subject FROM mail_outbox WHERE to_address = 'me@example.com' ORDER BY rowid DESC LIMIT 1"
 ```
+
+`cf d1 raw` の結果は、行が配列の JSON で返る。データベースの ID は `cloudflare.config.ts` の `DB` と同じである。
 
 件名にコードが入る。`launch.sh` は `MAIL_OUTBOX=on` で起動するので、メールは送られず、`mail_outbox` に入る。初めての人は、コードを入れたあと `/welcome` でハンドルと表示名を決め、利用規約とプライバシーポリシーに同意する(チェックがないと「はじめる」は押せない)。「登録せずに終了する」を押すと、その人の `auth_user`、`auth_session`、コードの行が消える。
 
@@ -113,7 +115,7 @@ await browser.close()
 - 操作と、その結果の状態の両方を残す。画面だけでなく、応答の状態、配信されたヘッダー、D1 の行も確かめる。
 
   ```sh
-  pnpm exec wrangler d1 execute slide --local --persist-to "$STATE" --command "SELECT id, public_deployment_id, paused_at FROM decks"
+  pnpm exec cf d1 raw 8461532c-0fca-4eea-9513-d0ff800c0385 --local --persist-to "$STATE" --sql "SELECT id, public_deployment_id, paused_at FROM decks"
   ```
 
 - ブラウザが止める動作(CSP、sandbox、別 origin)は、JS の戻り値ではなく、外に出た request、開いたページの数、ダウンロードの有無で確かめる。

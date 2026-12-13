@@ -91,5 +91,5 @@
 - データを入れ直すと、スライドの deployment が増える。件数を根拠にするときは、置き場を作り直す。
 - Firefox は、管理画面で favicon の読み込みを CSP が止めたと console に出す(既知、#79)。この 1 件は失敗に数えない。
 - Firefox と WebKit は、viewer で `postMessage` の送り先の origin が合わないと console に出す。原因は調べていない。viewer の console を根拠にするときは Chromium で確かめ、ほかの engine ではこれを除いて数える。
-- `scripts/verify-upload.mjs` は、`SLIDE_PERSIST_TO` に `launch.sh` と同じ置き場を渡して使う。渡さないと、既定の置き場(`.wrangler/state`)に書くので、`launch.sh` で起動した Worker には届かない([アップロードの確認手順](../../../../docs/dev/f01-local-slice.md#ローカルで確認する))。
+- `scripts/verify-upload.mjs` は、`SLIDE_PERSIST_TO` に `launch.sh` と同じ置き場を渡して使う。渡さないと、置き場を示して止まる(開発サーバーが見ない D1 に、黙って書かないため)([アップロードの確認手順](../../../../docs/dev/f01-local-slice.md#ローカルで確認する))。
 - `scripts/verify-upload.mjs` とデータを入れるコマンドは、作者の session を作り直す。前に控えた cookie は使えなくなる。
