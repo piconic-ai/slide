@@ -1,0 +1,29 @@
+/** Whether the author lets the service translate their slides (F50-AC29). */
+export async function readTranslationAllowed(
+  db: D1Database,
+  ownerUserId: string,
+): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT 1 AS stopped FROM translation_opt_outs WHERE user_id = ?')
+    .bind(ownerUserId)
+    .first()
+  return row === null
+}
+
+export async function setTranslationAllowed(
+  db: D1Database,
+  ownerUserId: string,
+  allowed: boolean,
+  now: number,
+): Promise<void> {
+  const statement = allowed
+    ? db
+        .prepare('DELETE FROM translation_opt_outs WHERE user_id = ?')
+        .bind(ownerUserId)
+    : db
+        .prepare(
+          'INSERT OR IGNORE INTO translation_opt_outs (user_id, created_at) VALUES (?, ?)',
+        )
+        .bind(ownerUserId, now)
+  await statement.run()
+}
