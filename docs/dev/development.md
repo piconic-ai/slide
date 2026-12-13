@@ -79,6 +79,8 @@ Worker の設定は、`cloudflare.config.ts`(`cf` と Cloudflare の Vite plugin
 
 Worker は、Vite と Cloudflare の Vite plugin で build できる(`vite.worker.config.ts`)。先に `pnpm build` で、配る資産(`public/`、`dist/service-assets/`)を作る。そのあと `pnpm build:worker` が本体の Worker を、`pnpm build:worker:service-assets` が前のリリースの資産を返す Worker を、`.cloudflare/output/v1` に書く。この置き場は 1 つなので、2 つの Worker は続けて(同時でなく)build する。`pnpm check:worker-build` は、2 つを順に build し、それぞれ `cf deploy --prebuilt --dry-run`(認証も通信も要らない)を通して、Worker の名前と資産の数を確かめる。CI がこれを動かす(CFC-AC4)。本番の配信は、まだ `wrangler` が行う。
 
+手元の D1 に SQL を流す script は、`scripts/local-d1.mjs` の `executeLocalSql(sql, { persistTo })` を使う(`demo-citations.mjs` が最初で、ほかの script は続く)。SQL を文に分け(`scripts/sql-chunks.mjs`)、90,000 バイト以下の塊にして、塊ごとに `cf d1 raw <データベースの ID> --local --persist-to <状態の置き場> --sql <塊>` を呼ぶ。ID は `cloudflare.config.ts` の `DB` から読む。`--sql` の長さに上限があるので、1 つの引数に大きな SQL を渡さない。置き場は、`SLIDE_PERSIST_TO` で渡す(渡さないと `cf` の既定の置き場に書く)。途中で失敗したら、何番目の塊かを出して止まる。`CREATE TRIGGER` は、文の中に `;` があるので、分けられない(エラーにする)。
+
 D1 や R2 を使うテストは、`src/test-platform.ts` の `getPlatformProxy()` から、設定(`wrangler.jsonc`)のバインディングをメモリ上の Miniflare で受け取る。Wrangler の API は使わない。`.dev.vars` は読まないので、`env` はどの手元でも同じになる。設定の値を読むテストは、`src/test-worker-config.ts` の `readWorkerConfig()` を使う。設定は純粋な処理(`src/worker-config.ts`)が読み、テストが組み立てない種類のバインディング(KV、Queue、サービスなど)を値つきで足すと、テストはそのキーを出して止まる。`miniflare` は `wrangler` と同じ版に固定してあり、`wrangler` を上げるときは一緒に上げる。
 
 BarefootJS の IR テストは、コンポーネントの TSX をコンパイルし、読み込み中と取得後の各分岐にどの要素や属性があるかを確かめる。どの層で何を確かめるかと、ブラウザーテストの書き方は、[設計の決まり](architecture.md#どの層で確かめるか) にある。

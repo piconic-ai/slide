@@ -72,7 +72,6 @@ const KNOWN = [
   'scripts/db-export-plan.pure.test.mjs',
   'scripts/db-export-without-email.mjs',
   'scripts/db-export-without-email.test.mjs',
-  'scripts/demo-citations.mjs',
   'scripts/demo-scope4.mjs',
   'scripts/load/make-local-authors.mjs',
   'scripts/owner-cookie.test.mjs',
