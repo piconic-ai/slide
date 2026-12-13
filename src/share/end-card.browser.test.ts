@@ -659,3 +659,65 @@ test.each([
     })
   },
 )
+
+test('F48-AC74: Given a slow sticky save, when the dialog closes then the end card waits and edits the saved note', async () => {
+  await withViewer(true, async (page) => {
+    await page.clock.install()
+    await report(page, 74, 74)
+    await page.locator('.sticky-trigger').click()
+    const sticky = page.locator('dialog.sticky-dialog')
+    await sticky.locator('textarea:not([disabled])').waitFor()
+    const release = Promise.withResolvers<void>()
+    const received = Promise.withResolvers<void>()
+    const endpoint = '/api/sticky-notes/owner/talk'
+    const events: string[] = []
+    await page.route('**' + endpoint, async (route) => {
+      if (route.request().method() === 'POST') {
+        received.resolve()
+        await release.promise
+      } else if (route.request().method() === 'GET') events.push('list')
+      await route.fallback()
+    })
+    const saved = page
+      .waitForResponse(
+        (response) =>
+          response.url().endsWith(endpoint) &&
+          response.request().method() === 'POST',
+      )
+      .then(async (response) => {
+        events.push('saved')
+        return (await response.json()).note.id as string
+      })
+    try {
+      await sticky.locator('.note-actions-trigger').click()
+      await sticky.locator('input[value=red]').click()
+      await sticky.locator('textarea').fill('first')
+      await page.clock.runFor(1100)
+      await received.promise
+      await sticky.locator('.sticky-close').click()
+      await page.clock.runFor(1100)
+      expect(await dialog(page).isHidden()).toBe(true)
+      expect(events).toEqual([])
+    } finally {
+      release.resolve()
+    }
+    const id = await saved
+    const card = dialog(page)
+    const memo = card.locator('textarea:not([disabled])')
+    await memo.waitFor()
+    expect(await memo.inputValue()).toBe('first')
+    expect(events[0]).toBe('saved')
+    expect(events).toContain('list')
+    await card.locator('.note-actions-trigger').click()
+    expect(await card.locator('input[value=red]').isChecked()).toBe(true)
+    await page.keyboard.press('Escape')
+    const updated = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/sticky-notes/' + id) &&
+        response.request().method() === 'PATCH',
+    )
+    await memo.fill('first and more')
+    await page.clock.runFor(700)
+    expect((await updated).ok()).toBe(true)
+  })
+})

@@ -1,3 +1,4 @@
+import { launchAddress } from '../preview/launch-address'
 import {
   parseExternalSharePath,
   externalSharePath,
@@ -452,13 +453,10 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
   if (!card || !token) return null
   const origin = deploymentOrigin(base, view.deploymentId)
   const page = path.kind === 'page' ? path.page : null
-  const launch = new URL('/_preview/launch', origin)
-  launch.searchParams.set(LANG_PARAM, langOf(c))
-  if (page !== null) launch.searchParams.set('page', String(page))
   return {
     origin,
     deckId: deck.deckId,
-    launch: { action: launch.href, token },
+    launch: { action: launchAddress(origin, langOf(c), page), token },
     card,
     versionId: view.deploymentId,
     notice: {
@@ -493,6 +491,8 @@ async function versionShown<E extends { Bindings: Env }>(
         id: owned.versionId,
         deckId: owned.deckId,
         ownerUserId: viewer ?? '',
+        // The author's own preview is never translated, so this is not read.
+        translationAllowed: true,
         ...owned.card,
       }
     : await readSharedDeployment(c.env.DB, path.handle, path.slug)
@@ -551,11 +551,12 @@ async function routeByHolder<E extends { Bindings: Env }>(
  */
 /** The reader's view of public slides is translated when translation is on (F50). */
 function translationOf(
+  allowed: boolean,
   preview: unknown,
   setting: unknown,
   path: { handle: string; slug: string },
 ) {
-  if (preview !== null) return null
+  if (!allowed || preview !== null) return null
   const limits = parseTranslationLimits(setting)
   if (limits.kind === 'off') return null
   return {
@@ -760,7 +761,12 @@ shareRoutes.get('*', async (c, next) => {
         events,
         article,
         articlePreview: null,
-        translation: translationOf(preview, c.env.TRANSLATION_LIMITS, path),
+        translation: translationOf(
+          shared.translationAllowed,
+          preview,
+          c.env.TRANSLATION_LIMITS,
+          path,
+        ),
         coverFace: null,
         offline: offlineOf(preview, base),
       },

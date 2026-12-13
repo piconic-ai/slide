@@ -3,9 +3,11 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { resolvedConfig } from '../src/test-worker-config'
+import { rateLimitOf, variablesOf } from '../src/worker-config'
 
-// The release flow's files read as text: the Worker's configuration, the
-// tagpr settings and the workflow. Nothing here starts GitHub Actions or
+// The release flow's files: the Worker's configuration (resolved), and the
+// tagpr settings and the workflow, read as text. Nothing here starts GitHub Actions or
 // reaches GitHub; the one place the workflow's shell runs, `gh` is a stub.
 // docs/dev/release-flow.md lists the promises (REL-AC1 to REL-AC5).
 
@@ -14,37 +16,39 @@ const SHA = 'a'.repeat(40)
 
 const text = (path) => readFile(path, 'utf8')
 
-async function wranglerConfig() {
-  const source = await text('wrangler.jsonc')
-  const json = source.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  return JSON.parse(json)
-}
-
 test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then the name, account, routes, D1, R2, limits and access settings are those of production before the release flow, and no environment is added', async () => {
-  const config = await wranglerConfig()
-  expect(config.name).toBe('slide')
-  expect(config.account_id).toBe('e680616185a3b617a32987a6571991b7')
-  expect(config.routes).toEqual([
-    { pattern: 'slide.community', custom_domain: true },
-    { pattern: 'admin.slide.community', custom_domain: true },
-    { pattern: '*.slideusercontent.com/*', zone_name: 'slideusercontent.com' },
-  ])
-  expect(config.d1_databases).toEqual([
+  const config = await resolvedConfig('production')
+  const { worker } = config
+  expect(worker.name).toBe('slide')
+  expect(config.accountId).toBe('e680616185a3b617a32987a6571991b7')
+  expect(worker.domains).toEqual(['slide.community', 'admin.slide.community'])
+  expect(worker.triggers?.filter(({ type }) => type === 'fetch')).toEqual([
     {
-      binding: 'DB',
-      database_name: 'slide',
-      database_id: '8461532c-0fca-4eea-9513-d0ff800c0385',
+      type: 'fetch',
+      pattern: '*.slideusercontent.com/*',
+      zone: 'slideusercontent.com',
     },
   ])
-  expect(config.r2_buckets).toEqual([
-    { binding: 'UPLOADS', bucket_name: 'slide-uploads' },
-    { binding: 'UPLOADS_BACKUP', bucket_name: 'slide-uploads-backup' },
-  ])
+  const bindingsOf = (type) =>
+    Object.fromEntries(
+      Object.entries(worker.env).filter(([, binding]) => binding.type === type),
+    )
+  expect(bindingsOf('d1')).toEqual({
+    DB: {
+      type: 'd1',
+      name: 'slide',
+      id: '8461532c-0fca-4eea-9513-d0ff800c0385',
+    },
+  })
+  expect(bindingsOf('r2')).toEqual({
+    UPLOADS: { type: 'r2', name: 'slide-uploads' },
+    UPLOADS_BACKUP: { type: 'r2', name: 'slide-uploads-backup' },
+  })
   expect(
     Object.fromEntries(
-      config.ratelimits.map((one) => [
-        one.name,
-        [one.simple.limit, one.simple.period],
+      Object.keys(bindingsOf('rate-limit')).map((name) => [
+        name,
+        [rateLimitOf(worker, name).limit, rateLimitOf(worker, name).period],
       ]),
     ),
   ).toEqual({
@@ -55,7 +59,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
     CONTENT_RATE_LIMITER: [6000000, 60],
     PAGE_SHOT_RATE_LIMITER: [6, 60],
   })
-  expect(config.vars).toMatchObject({
+  expect(variablesOf(worker)).toMatchObject({
     CONTENT_ORIGIN: 'https://slideusercontent.com',
     PUBLIC_ORIGIN: 'https://slide.community',
     OPERATOR_ORIGIN: 'https://admin.slide.community',
@@ -63,7 +67,8 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
     ACCESS_AUD:
       '75d8648d91d36070a1a37d1c93374a597c2bf842c65f022d4ee004e2a39f3c91',
   })
-  expect(config).not.toHaveProperty('env')
+  // The configuration has one Worker and no environments: its parts are these two.
+  expect(Object.keys(config).toSorted()).toEqual(['accountId', 'worker'])
 })
 
 test('REL-AC2: Given .tagpr, When its settings are read, Then versions are v-prefixed tags cut from main with no version file and a changelog', async () => {

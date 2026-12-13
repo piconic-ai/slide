@@ -30,6 +30,7 @@ import {
   blocks,
   notificationOptOuts,
   notifications,
+  translationOptOuts,
   previewLaunches,
   profileLinks,
   profilePictures,
@@ -198,6 +199,9 @@ export async function markAccountDeleted(
     db
       .delete(notificationOptOuts)
       .where(eq(notificationOptOuts.user_id, ownerUserId)),
+    db
+      .delete(translationOptOuts)
+      .where(eq(translationOptOuts.user_id, ownerUserId)),
     db.delete(stickyNotes).where(eq(stickyNotes.user_id, ownerUserId)),
     db
       .delete(mutes)

@@ -76,6 +76,7 @@ erDiagram
     signup_pause_events
     sticky_notes
     suspensions
+    translation_opt_outs
     translation_usage
     upload_files
     decks ||--o{ article_citations : "deck_id"
@@ -816,9 +817,9 @@ erDiagram
 
 ## 自動翻訳
 
-読者の言語に訳したページの保存と、新しい訳の台帳。
+読者の言語に訳したページの保存と、新しい訳の台帳と、訳を止めた作者。
 
-表: `page_translations`、`translation_usage`
+表: `page_translations`、`translation_usage`、`translation_opt_outs`
 
 ```mermaid
 erDiagram
@@ -829,6 +830,10 @@ erDiagram
         TEXT version PK
         TEXT outcome "CHECK"
         TEXT texts "CHECK"
+        INTEGER created_at
+    }
+    translation_opt_outs {
+        TEXT user_id PK
         INTEGER created_at
     }
     translation_usage {

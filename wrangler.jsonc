@@ -137,5 +137,30 @@
     // Overrides for src/uploads/limits.ts defaults. Limits and expiry apply to new
     // sessions; the receive lease applies to the next received file.
     "UPLOAD_LIMITS": {},
+    // Automatic translation (docs/dev/f50-auto-translation.md). Without
+    // TRANSLATION_LIMITS, or with one value unreadable, it stays off.
+    // Amounts are in units: about one yen each, not a billed amount. The bill
+    // is Cloudflare's, and these limits do not read it.
+    // Translation calls go through this AI Gateway (created with its request
+    // log and cache off). A name that is set but unusable sends nothing.
+    "TRANSLATION_AI_GATEWAY": "slide-translation",
+    "TRANSLATION_LIMITS": {
+      // The owner accepts that posted sentences are not checked against the
+      // slide; without this the feature stays off.
+      "uncheckedSentencesAccepted": true,
+      // The whole service, per UTC month.
+      "monthlyBudgetUnits": 2000,
+      // One author, per UTC month (10% of the whole).
+      "authorMonthlyBudgetUnits": 200,
+      // Source characters are priced at 450 units per million.
+      "unitsPerMillionChars": 450,
+      // One author may start 100 new translations an hour.
+      "authorWindowSeconds": 3600,
+      "authorPagesPerWindow": 100,
+      // The most one request may carry.
+      "maxSentences": 200,
+      "maxSentenceChars": 2000,
+      "maxTotalChars": 10000,
+    },
   },
 }

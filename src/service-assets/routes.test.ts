@@ -3,7 +3,7 @@ import { getPlatformProxy } from '../test-platform'
 import worker from './routes'
 
 const platform = await getPlatformProxy<{ ARCHIVE: R2Bucket }>({
-  configPath: 'wrangler.assets.jsonc',
+  mode: 'service-assets',
   persist: false,
 })
 afterAll(() => platform.dispose())

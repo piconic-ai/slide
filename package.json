@@ -4,10 +4,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && concurrently -k -n vite,wrangler -c blue,green \"vite dev\" \"wrangler dev --live-reload --infer-origin-from-routes=false\"",
+    "dev": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && concurrently -k -n vite,cf -c blue,green \"vite dev\" \"cf dev -- -c vite.worker.config.ts --port 8787 --strictPort\"",
     "build": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client",
     "deploy": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && wrangler deploy",
     "watch": "concurrently -k -n build,drop,worker,client -c blue,cyan,yellow,yellow \"vite build --watch\" \"vite build -c vite.drop.config.ts --watch\" \"vite build -c vite.offline.config.ts --mode worker --watch\" \"vite build -c vite.offline.config.ts --mode client --watch\"",
+    "build:worker": "vite build -c vite.worker.config.ts",
+    "build:worker:service-assets": "vite build -c vite.worker.config.ts --mode service-assets",
+    "check:worker-build": "node scripts/check-worker-build.mjs",
     "test": "vitest run",
     "test:pure": "vitest run --config vitest.pure.config.ts",
     "test:non-pure": "vitest run --exclude \"**/*.pure.{test,spec}.?(c|m)[jt]s?(x)\"",
@@ -40,7 +43,9 @@
     "@barefootjs/cli": "^0.43.0",
     "@barefootjs/test": "^0.43.0",
     "@barefootjs/vite": "^0.43.0",
+    "@cloudflare/config": "1.1.1",
     "@cloudflare/puppeteer": "2.0.1",
+    "@cloudflare/vite-plugin": "2.0.3",
     "@cloudflare/workers-types": "^4.20260702.1 || ^5.20260708.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@types/markdown-it": "^14.2.0",
@@ -55,7 +60,7 @@
     "playwright": "1.64.1",
     "typescript": "^5.6.0",
     "unocss": "^66.0.0",
-    "vite": "^6.0.0",
+    "vite": "^7.3.8",
     "vitest": "^4.0.0",
     "wrangler": "^4.0.0"
   }

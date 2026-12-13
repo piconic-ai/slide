@@ -78,6 +78,16 @@ export default mergeConfig(
           // The command line around db-export-plan.mjs, run as a child process
           // by scripts/db-export-without-email.test.mjs.
           '**/scripts/db-export-without-email.mjs',
+          // The command line around worker-output.mjs: it builds both Workers and
+          // runs `cf deploy --prebuilt --dry-run` as child processes, where v8
+          // cannot see it. Its logic is tested in worker-output.pure.test.mjs.
+          '**/scripts/check-worker-build.mjs',
+          // The command line around local-d1-plan.mjs and sql-chunks.mjs: it runs
+          // `cf d1 raw --local` as a child process, where v8 cannot see it. The
+          // logic is tested in their pure tests.
+          '**/scripts/local-d1.mjs',
+          // The command line around local-d1-plan.mjs runs cf as a child process.
+          '**/scripts/local-migrate.mjs',
           // Runs in the browser, in the bundle /components/assets/router.js;
           // src/site/router.browser.test.ts drives it, where v8 cannot see it.
           '**/src/site/router-entry.ts',

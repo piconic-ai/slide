@@ -1,6 +1,6 @@
 // Checks the upload routes of a local Worker over real HTTP, D1 and R2: who
 // may start, what a credential may do, and that a finished version cannot
-// change. With wrangler it writes only the author's session and the slide to
+// change. It writes only the author's session and the slide to
 // the local D1; the upload itself goes through the routes.
 //
 //   node scripts/verify-upload.mjs [origin]
@@ -13,6 +13,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { executeLocalSql } from './local-d1.mjs'
 import { ownerSessionSql, signOwnerCookie } from './owner-cookie.mjs'
 
 const origin = process.argv[2] ?? 'http://localhost:8794'
@@ -46,27 +47,7 @@ const inventory = {
 }
 
 async function execute(sql) {
-  const file = join(temporary, `${randomUUID()}.sql`)
-  await writeFile(file, sql)
-  execFileSync(
-    'node_modules/.bin/wrangler',
-    [
-      'd1',
-      'execute',
-      'slide',
-      '--local',
-      '--file',
-      file,
-      ...(persistTo ? ['--persist-to', persistTo] : []),
-    ],
-    {
-      env: {
-        ...process.env,
-        WRANGLER_LOG_PATH: join(temporary, 'wrangler.log'),
-      },
-      stdio: 'pipe',
-    },
-  )
+  return executeLocalSql(sql, { persistTo })
 }
 
 /** Sends a start as given; a browser's start names the cookie and origin. */

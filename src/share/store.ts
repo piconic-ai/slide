@@ -24,6 +24,7 @@ import {
   follows,
   profilePictures,
   profiles,
+  translationOptOuts,
 } from '../db/schema'
 import { authorFaceFields } from '../profile/author-face-store'
 import {
@@ -51,6 +52,8 @@ export async function readSharedDeployment(
   /** The deck's key, for what is stored under it. */
   deckId: DeckId
   ownerUserId: string
+  /** False when the author stopped translation (F50-AC29). */
+  translationAllowed: boolean
   title: string | null
   description: string | null
   coverPath: string | null
@@ -60,6 +63,7 @@ export async function readSharedDeployment(
       id: deployments.id,
       deckId: decks.id,
       ownerUserId: decks.owner_user_id,
+      stoppedTranslation: translationOptOuts.user_id,
       title: deployments.title,
       description: deployments.description,
       coverPath: deployments.cover_path,
@@ -81,10 +85,19 @@ export async function readSharedDeployment(
         eq(deployments.state, 'ready'),
       ),
     )
+    .leftJoin(
+      translationOptOuts,
+      eq(translationOptOuts.user_id, decks.owner_user_id),
+    )
     .where(eq(accounts.handle, handle))
     .get()
   if (!row) return null
-  return { ...row, deckId: deckIdSchema.parse(row.deckId) }
+  const { stoppedTranslation, ...shared } = row
+  return {
+    ...shared,
+    deckId: deckIdSchema.parse(row.deckId),
+    translationAllowed: stoppedTranslation === null,
+  }
 }
 
 /** The handle of an owner, or null before their first sign-in records it. */

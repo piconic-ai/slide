@@ -1165,6 +1165,31 @@ test.each(['suraido', 'revealjs', 'marp'])(
   60000,
 )
 
+test('F49-AC16: Given the real output of reveal.js on a phone, When the reader opens vertical reading and does not scroll, Then every frame, also those below the screen, shows its own page', async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(TEST_ORIGIN + '/@owner/revealjs')
+    await pageReady(page)
+    await stylesApplied(page)
+    await page.getByRole('button', { name: '縦読み' }).click()
+    const frames = page.locator('.reading-pages iframe')
+    await expect.poll(() => frames.count()).toBe(WORDS.length)
+    await expect
+      .poll(() =>
+        frames.evaluateAll((elements) =>
+          elements.some(
+            (frame) => frame.getBoundingClientRect().top >= window.innerHeight,
+          ),
+        ),
+      )
+      .toBe(true)
+    for (const [index, word] of WORDS.entries()) {
+      const deck = frames.nth(index).contentFrame()
+      await expect.poll(() => revealShown(deck)).toContain(word)
+    }
+  })
+}, 60000)
+
 async function waitForTwoAnimationFrames(page: Page) {
   await page.evaluate(
     () =>
@@ -1314,26 +1339,6 @@ test('F49-AC19 F49-AC20 F49-AC21 F49-AC22: Given a five-page suraido deck When t
   })
 }, 60000)
 
-async function observeTaps(page: Page) {
-  const deck = page.locator('iframe#deck')
-  await deck.evaluate((frame) => {
-    if (!(frame instanceof HTMLIFrameElement))
-      throw new Error('Missing slides frame')
-    const origin = new URL(frame.src).origin
-    let count = 0
-    frame.dataset.taps = '0'
-    window.addEventListener('message', (event) => {
-      if (
-        event.source === frame.contentWindow &&
-        event.origin === origin &&
-        event.data?.type === 'slide:tap'
-      )
-        frame.dataset.taps = String(++count)
-    })
-  })
-  return () => deck.getAttribute('data-taps')
-}
-
 async function enterFullscreenDeck(page: Page) {
   await page.addInitScript(() => {
     window.addEventListener('message', (event) => {
@@ -1371,7 +1376,6 @@ test('F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given a fu
   await withPage(
     async (page) => {
       const trigger = await enterFullscreenDeck(page)
-      const taps = await observeTaps(page)
       const deck = page.frameLocator('iframe#deck')
       const mode = () =>
         deck.locator('html').getAttribute('data-observed-reading-mode')
@@ -1404,7 +1408,6 @@ test('F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given a fu
       expect(await turns.isVisible()).toBe(false)
 
       await page.touchscreen.tap(195, 422)
-      await expect.poll(taps).toBe('1')
       expect(await menuState()).toBe('closed')
       expect(await button.isVisible()).toBe(true)
 
@@ -1430,7 +1433,6 @@ test('F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given a fu
       await screen.locator('.fullscreen-backdrop').waitFor()
       await page.touchscreen.tap(60, 500)
       await expect.poll(menuState).toBe('closed')
-      expect(await taps()).toBe('1')
 
       await button.tap()
       await item(show).tap()

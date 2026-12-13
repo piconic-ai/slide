@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
+import { resolvedWorker } from '../test-worker-config'
 import { applyMigrations } from '../db/test-migrations'
 import { resetTables } from '../publication/test-support'
 import { readOutbox, writeOutbox } from './outbox-store'
@@ -49,16 +50,13 @@ test('F43-AC12: Given rows written 24 hours ago exactly and a second earlier, Wh
   ])
 })
 
-test('F43-AC12: Given the checked-in Worker configuration, When it is read in full, Then MAIL_OUTBOX is nowhere in it, in the vars or in an environment, so production writes no box row', async () => {
-  const text = await readFile('wrangler.jsonc', 'utf8')
+test('F43-AC12: Given the checked-in Worker configuration, When it is read in full, Then MAIL_OUTBOX is nowhere in it, in a binding of either Worker or in its text, so production writes no box row', async () => {
   // The name is not in a comment either: nobody is to turn it on there.
-  expect(text).not.toContain('MAIL_OUTBOX')
-  const json = text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
-  const config = JSON.parse(json) as {
-    vars: Record<string, string>
-    env?: Record<string, { vars?: Record<string, string> }>
-  }
-  expect(config.vars).not.toHaveProperty('MAIL_OUTBOX')
-  for (const [name, environment] of Object.entries(config.env ?? {}))
-    expect(environment.vars ?? {}, name).not.toHaveProperty('MAIL_OUTBOX')
+  expect(await readFile('cloudflare.config.ts', 'utf8')).not.toContain(
+    'MAIL_OUTBOX',
+  )
+  for (const mode of ['production', 'service-assets'])
+    expect(Object.keys((await resolvedWorker(mode)).env), mode).not.toContain(
+      'MAIL_OUTBOX',
+    )
 })

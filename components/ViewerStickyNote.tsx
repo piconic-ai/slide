@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { answerSettled } from '../src/sticky-notes/sticky-settle'
 import { dialogCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import {
@@ -53,6 +54,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [ready, setReady] = createSignal(false)
   const [hasNote, setHasNote] = createSignal(false)
   const [pageHasNote, setPageHasNote] = createSignal(false)
+  let stopAnswering: (() => void) | undefined
   let disconnectPages: (() => void) | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
@@ -151,6 +153,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page behind a modal dialog can still scroll and move the slide.
     addEventListener('scroll', place, { passive: true })
     const deck = viewer()
+    if (deck) stopAnswering = answerSettled(deck, controller.settled)
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
@@ -188,6 +191,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
+    stopAnswering?.()
     disconnectPages?.()
     removeEventListener('resize', place)
     removeEventListener('scroll', place)

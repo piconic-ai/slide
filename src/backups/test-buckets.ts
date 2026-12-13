@@ -1,9 +1,11 @@
+import { bindings } from 'cf/config'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
 
 /**
  * A local D1 and two local R2 buckets, for the tests of the backup: the
- * source (`UPLOADS`) and the backup (`UPLOADS_BACKUP`). Nothing leaves the
+ * copy from `UPLOADS` to `UPLOADS_BACKUP`. The production configuration has
+ * no backup test bucket. Nothing leaves the
  * machine and nothing is kept after `dispose`.
  */
 export async function openBuckets() {
@@ -12,7 +14,19 @@ export async function openBuckets() {
     UPLOADS: R2Bucket
     UPLOADS_BACKUP: R2Bucket
   }>({
-    configPath: new URL('./test-wrangler.jsonc', import.meta.url).pathname,
+    worker: {
+      name: 'slide-backup-test',
+      compatibilityDate: '2026-11-05',
+      compatibilityFlags: ['nodejs_compat'],
+      env: {
+        DB: bindings.d1({
+          name: 'slide-backup-test',
+          id: '00000000-0000-0000-0000-000000000000',
+        }),
+        UPLOADS: bindings.r2({ name: 'slide-uploads-test' }),
+        UPLOADS_BACKUP: bindings.r2({ name: 'slide-uploads-backup-test' }),
+      },
+    },
     persist: false,
   })
   await applyMigrations(platform.env.DB)
