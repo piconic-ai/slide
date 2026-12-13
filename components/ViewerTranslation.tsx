@@ -2,6 +2,10 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
+import {
+  TRANSLATION_ORIGINAL_EVENT,
+  TRANSLATION_SHOWN_EVENT,
+} from '../src/share/viewer-translation-events'
 
 export function ViewerTranslation(props: {
   /** Where this slide's sentences are posted for translation. */
@@ -18,6 +22,7 @@ export function ViewerTranslation(props: {
   let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
   let observer: MutationObserver | undefined
+  let listeners: AbortController | undefined
   let deck: HTMLIFrameElement | undefined
   const reading = () => document.querySelector('.reading-screen')
   const paused = () =>
@@ -29,6 +34,12 @@ export function ViewerTranslation(props: {
       ?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]')
     if (!frame) return
     deck = frame
+    listeners = new AbortController()
+    document.addEventListener(
+      TRANSLATION_ORIGINAL_EVENT,
+      () => controls?.showOriginal(),
+      { signal: listeners.signal },
+    )
     controls = watchViewerTranslation(frame, {
       endpoint: props.endpoint,
       target: props.target,
@@ -39,7 +50,12 @@ export function ViewerTranslation(props: {
         maxTotalChars: props.maxTotalChars,
       },
       paused,
-      onShown: setShown,
+      onShown: (value) => {
+        setShown(value)
+        document.dispatchEvent(
+          new CustomEvent(TRANSLATION_SHOWN_EVENT, { detail: value }),
+        )
+      },
     })
     // The slides tell a page only once, so ask again when the vertical screen closes.
     const screen = reading()
@@ -50,6 +66,7 @@ export function ViewerTranslation(props: {
     observer.observe(screen, { attributes: true, attributeFilter: ['hidden'] })
   })
   onCleanup(() => {
+    listeners?.abort()
     observer?.disconnect()
     controls?.dispose()
   })

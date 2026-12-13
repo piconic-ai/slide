@@ -15,6 +15,10 @@ import {
   turnReadingDeck,
 } from '../src/share/reading-fullscreen-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
+import {
+  TRANSLATION_ORIGINAL_EVENT,
+  TRANSLATION_SHOWN_EVENT,
+} from '../src/share/viewer-translation-events'
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { READING_WINDOW_AFTER } from '../src/share/reading-window'
 import { createReadingHistory } from '../src/share/reading-history'
@@ -31,6 +35,7 @@ export function ViewerReading(props: {
   label: string
   fullscreenLabel: string
   menuLabel: string
+  originalLabel: string
   menuBackLabel: string
   menuVerticalLabel: string
   pagingShowLabel: string
@@ -47,6 +52,8 @@ export function ViewerReading(props: {
   const [sources, setSources] = createSignal<string[]>([])
   const [mounted, setMounted] = createSignal<readonly number[] | null>(null)
   const [label, setLabel] = createSignal('')
+  const [translated, setTranslated] = createSignal(false)
+  let listeners: AbortController | undefined
   let pages: HTMLElement
   let trigger: HTMLButtonElement
   let firstItem: HTMLButtonElement | undefined
@@ -55,6 +62,13 @@ export function ViewerReading(props: {
   let history: ReturnType<typeof createReadingHistory>
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
+    listeners = new AbortController()
+    document.addEventListener(
+      TRANSLATION_SHOWN_EVENT,
+      (event) =>
+        setTranslated(event instanceof CustomEvent && event.detail === true),
+      { signal: listeners.signal },
+    )
     const port = createReadingHistoryPort(window)
     effects = createReadingScreenEffects({
       observe: () => {
@@ -101,6 +115,7 @@ export function ViewerReading(props: {
     })
   })
   onCleanup(() => {
+    listeners?.abort()
     effects?.dispose()
     history?.dispose()
   })
@@ -288,6 +303,17 @@ export function ViewerReading(props: {
             onClick={() => closeMenu('toggle-paging')}
           >
             {pagingShown() ? props.pagingHideLabel : props.pagingShowLabel}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            hidden={!translated()}
+            onClick={() => {
+              document.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
+              closeMenu('close-menu')
+            }}
+          >
+            {props.originalLabel}
           </button>
         </div>
         <div className="fullscreen-turns" hidden={!pagingShown()}>
