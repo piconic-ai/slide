@@ -27,6 +27,7 @@ import {
 } from './article-api'
 import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
 import { communityRole } from '../communities/role-store'
+import { getStickyNotes } from './sticky-notes-api'
 import { exportAccount } from './export-api'
 import { getSlideFiles } from './slide-files-api'
 import { saveExternalSlide } from './external-slide-api'
@@ -304,6 +305,8 @@ async function getObject(
         : getStatus(session, args.slide)
     case 'slide_files':
       return getSlideFiles(session, args.slide, args.cursor)
+    case 'sticky_notes':
+      return getStickyNotes(session, args)
     case 'account':
       return exportAccount(session)
     case 'article':

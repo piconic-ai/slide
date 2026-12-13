@@ -1,6 +1,7 @@
 import { externalNoteDocument } from './external-store'
 import { availability, externalAvailability } from './availability'
-import { noteLook, type ListNote } from './list'
+import { noteLook } from './list'
+import type { UpdatedListNote } from './export'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -29,6 +30,7 @@ async function deckNotes(
       note: stickyNotes.note,
       color: stickyNotes.color,
       createdAt: stickyNotes.created_at,
+      updatedAt: stickyNotes.updated_at,
       snapshot: {
         title: stickyNotes.slide_title,
         authorHandle: stickyNotes.author_handle,
@@ -59,7 +61,17 @@ async function deckNotes(
       ),
     )
   return rows.map(
-    ({ id, deckId, page, note, color, createdAt, snapshot, ...current }) => {
+    ({
+      id,
+      deckId,
+      page,
+      note,
+      color,
+      createdAt,
+      updatedAt,
+      snapshot,
+      ...current
+    }) => {
       const slide = availability(snapshot, current)
       const look =
         slide.kind === 'readable'
@@ -75,7 +87,17 @@ async function deckNotes(
               }),
             })
           : noteLook(slide)
-      return { id, deckId: deckId!, page, note, color, createdAt, slide, look }
+      return {
+        id,
+        deckId: deckId!,
+        page,
+        note,
+        color,
+        createdAt,
+        updatedAt,
+        slide,
+        look,
+      }
     },
   )
 }
@@ -85,7 +107,7 @@ export async function listStickyNotesOfUser(
   userId: string,
   origin: string,
   contentBase: URL | null,
-): Promise<ListNote[]> {
+): Promise<UpdatedListNote[]> {
   const decks = await deckNotes(db, userId, contentBase)
   const external = await drizzle(db)
     .select()
@@ -100,7 +122,7 @@ export async function listStickyNotesOfUser(
     string,
     Awaited<ReturnType<typeof externalNoteDocument>>
   >()
-  const notes: ListNote[] = [...decks]
+  const notes: UpdatedListNote[] = [...decks]
   for (const row of external) {
     const url = row.external_url
     if (!url) continue
@@ -115,6 +137,7 @@ export async function listStickyNotesOfUser(
       page: null,
       color: row.color,
       createdAt: row.created_at,
+      updatedAt: row.updated_at,
       look: noteLook(
         current.kind === 'readable'
           ? { kind: 'external', listingId: current.listingId }

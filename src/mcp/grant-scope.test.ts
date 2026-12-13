@@ -45,7 +45,7 @@ const storedScopes = async () =>
     (row) => row.scope,
   )
 
-test('F23-AC46: Given an author who allows an agent, When it exchanges the code, Then the code, the grant and the token answer carry the scopes the screen listed', async () => {
+test('F23-AC58: Given an author who allows an agent, When it exchanges the code, Then the code, the grant and the token answer carry the scopes the screen listed', async () => {
   const clientId = await registerClient(env)
   const allowed = await answerConsent(
     env,
@@ -75,7 +75,7 @@ test('F23-AC46: Given an author who allows an agent, When it exchanges the code,
   ])
 })
 
-test('F23-AC46: Given an authorization request that names only the upload scope, When the author allows it, Then the grant holds only upload', async () => {
+test('F23-AC58: Given an authorization request that names only the upload scope, When the author allows it, Then the grant holds only upload', async () => {
   const clientId = await registerClient(env)
   const allowed = await answerConsent(
     env,
@@ -175,7 +175,7 @@ test('F23-AC54 F23-AC55: Given an upload connection, When the author declines an
     })
     const { html, answer } = await openConsentForm(env, alice, fields)
     expect(html).toMatch(
-      /今回、追加で許可する操作[\s\S]*?<li>自分のスライドと記事を読み、取り出す<\/li>[\s\S]*?許可済みの操作[\s\S]*?<li>あなたのスライドを置く、差し替える<\/li>/,
+      /今回、追加で許可する操作[\s\S]*?<li>自分のスライド、記事、付箋\(自分のメモ\)を読み、取り出す<\/li>[\s\S]*?許可済みの操作[\s\S]*?<li>あなたのスライドを置く、差し替える<\/li>/,
     )
     expect(html).not.toContain(
       '管理者またはモデレーターを務めるコミュニティの外部スライド',
@@ -229,7 +229,7 @@ test('Given an export-only grant, When it calls an upload tool, Then the tool as
   await agent.close()
 })
 
-test('F23-AC46: Given a code written by a later version with a word this one does not know, When it is exchanged, Then only the known words are granted', async () => {
+test('F23-AC58: Given a code written by a later version with a word this one does not know, When it is exchanged, Then only the known words are granted', async () => {
   const clientId = await registerClient(env)
   await insertCode(database, {
     previousGrantId: null,
@@ -252,7 +252,7 @@ test('F23-AC46: Given a code written by a later version with a word this one doe
   expect(((await response.json()) as Tokens).scope).toBe('slides:upload')
 })
 
-test('F23-AC46: Given the consent page, When it is opened, Then its form carries the permissions it lists', async () => {
+test('F23-AC58: Given the consent page, When it is opened, Then its form carries the permissions it lists', async () => {
   const clientId = await registerClient(env)
   const url = new URLSearchParams(await authorizationFields(clientId))
   const page = await (
@@ -277,7 +277,7 @@ test.each([
     'slides:upload slides:export communities:external-talks x',
   ],
 ])(
-  'F23-AC46: Given %s answered with Allow, When the answer arrives, Then nothing is granted and the page is shown again; Don’t allow still answers',
+  'F23-AC58: Given %s answered with Allow, When the answer arrives, Then nothing is granted and the page is shown again; Don’t allow still answers',
   async (_, shown) => {
     const clientId = await registerClient(env)
     const fields = await authorizationFields(clientId)

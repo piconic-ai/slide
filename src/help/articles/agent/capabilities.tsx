@@ -18,6 +18,9 @@ export default defineArticle({
         <h2>エージェントにできること</h2>
         <ul>
           <li>自分のスライドの一覧を見る</li>
+          <li>
+            書き出しの許可で、自分の付箋を読む。付箋の追加・編集・削除はできません。
+          </li>
           <li>新しく置く</li>
           <li>
             新しい版に差し替える(公開中の版は、人が入れ替えるまで変わりません)
@@ -66,6 +69,10 @@ export default defineArticle({
         <h2>What the agent can do</h2>
         <ul>
           <li>List your slides</li>
+          <li>
+            Read your sticky notes with export permission. Agents cannot add,
+            edit or delete notes.
+          </li>
           <li>Put new slides up</li>
           <li>
             Replace slides with a new version (the public version does not

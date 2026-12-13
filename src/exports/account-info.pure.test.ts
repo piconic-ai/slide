@@ -1,3 +1,4 @@
+import { availability } from '../sticky-notes/availability'
 import { expect, it } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
@@ -32,6 +33,8 @@ it('Given a reader without notes, When exported, Then version 1 contains an empt
 
 it('Given deck and external notes, When serialized, Then their URLs, optional page, memo, color and creation time survive JSON', () => {
   const fields = {
+    id: 'memo',
+    look: { kind: 'closed' },
     note: '前半📝\n後半',
     page: null,
     color: 'green',
@@ -44,13 +47,25 @@ it('Given deck and external notes, When serialized, Then their URLs, optional pa
       {
         ...fields,
         page: 3,
-        target: {
-          kind: 'deck',
+        deckId: 'deck',
+        slide: {
+          kind: 'readable',
+          title: 'Talk',
+          author: handleSchema.parse('author'),
           handle: handleSchema.parse('author'),
           slug: deckSlugSchema.parse('talk'),
         },
       },
-      { ...fields, target: { kind: 'external', url } },
+      {
+        ...fields,
+        externalUrl: url,
+        slide: {
+          kind: 'readable',
+          title: 'Talk',
+          author: 'Speaker',
+          path: '/talk',
+        },
+      },
     ],
   })
   const expected = {
@@ -61,5 +76,45 @@ it('Given deck and external notes, When serialized, Then their URLs, optional pa
   expect(JSON.parse(JSON.stringify(info)).stickyNotes).toEqual([
     { ...expected, url: 'https://slide.example/@author/talk', page: 3 },
     { ...expected, url, page: null },
+  ])
+})
+
+it('F48-AC84: Given a blanked takedown snapshot, When exporting the account, Then the memo survives with a null URL', () => {
+  const slide = availability(
+    { title: '', authorHandle: '', slug: 'talk' },
+    {
+      hiddenAt: null,
+      deletedAt: null,
+      suspendedUser: null,
+      handle: null,
+      slug: null,
+      deploymentId: null,
+      title: null,
+    },
+  )
+  expect(
+    accountInfo({
+      ...input,
+      stickyNotes: [
+        {
+          id: 'memo',
+          deckId: 'talk',
+          page: 2,
+          note: 'Saved',
+          color: 'red',
+          createdAt: 2,
+          look: { kind: 'closed' },
+          slide,
+        },
+      ],
+    }).stickyNotes,
+  ).toEqual([
+    {
+      url: null,
+      page: 2,
+      note: 'Saved',
+      color: 'red',
+      createdAt: '1970-01-01T00:00:02.000Z',
+    },
   ])
 })

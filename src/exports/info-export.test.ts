@@ -226,7 +226,7 @@ describe('the information of the account', () => {
       { ...deck, id: 'e', user_id: INVITED_ID, note: 'private to Bob' },
     ])
     const info = await json('/account/export/account.json')
-    const shared = { url: TEST_ORIGIN + '/@bob/talk', color: 'green' }
+    const shared = { url: null, color: 'green' }
     expect(info.stickyNotes).toEqual([
       {
         ...shared,
@@ -248,7 +248,6 @@ describe('the information of the account', () => {
       },
       {
         ...shared,
-        url,
         note: 'external',
         page: null,
         createdAt: '1970-01-01T00:00:01.000Z',

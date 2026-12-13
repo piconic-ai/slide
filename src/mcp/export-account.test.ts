@@ -1,3 +1,4 @@
+import { createStickyNote } from '../sticky-notes/store'
 import { markDeckDeleted } from '../decks/deletion-store'
 import { setExternalPublication } from '../external-slides/publication-store'
 import { eq } from 'drizzle-orm'
@@ -438,4 +439,201 @@ test('F23-AC56: Given an export-only connection, When it exports a slide, Then i
   await expect(
     callTool(bob, 'save', { object: 'article', ...article }),
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
+})
+
+test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
+  const deck = {
+    deckId: 'keynote',
+    slug: 'keynote',
+    title: 'Snapshot',
+    authorHandle: 'alice',
+  }
+  const input = { note: 'My memo', color: 'red', page: 2 } as const
+  await createStickyNote(database, {
+    id: 'reader',
+    userId: INVITED_ID,
+    deck,
+    input,
+    now: 10,
+  })
+  await createStickyNote(database, {
+    id: 'author',
+    userId: OWNER_ID,
+    deck,
+    input: { ...input, note: 'Other memo' },
+    now: 10,
+  })
+  await createStickyNote(database, {
+    id: 'later-key',
+    userId: OWNER_ID,
+    deck,
+    now: 9,
+    input: { ...input, page: 3, note: 'Another private memo' },
+  })
+  const cookie = await signIn(env, 'bob', { id: INVITED_ID })
+  const { tokens } = await connectAgent(
+    env,
+    cookie,
+    'Export notes',
+    'slides:export',
+  )
+  const client = await mcpClient(env, tokens.access_token)
+  let publicVersion: string | null = null
+  const payload = { object: 'sticky_notes' }
+  try {
+    const account = async () =>
+      (await callTool(client, 'get', { object: 'account' })).data.account
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: TEST_ORIGIN + '/@alice/keynote' }],
+    })
+    const read = async (extra = {}) =>
+      (await callTool(client, 'get', { ...payload, ...extra })).data
+    expect(await read({ color: 'red', words: '@ALICE' })).toMatchObject({
+      stickyNotes: [
+        {
+          note: 'My memo',
+          color: 'red',
+          page: 2,
+          readable: true,
+          url: TEST_ORIGIN + '/@alice/keynote/2',
+          updatedAt: new Date(10000).toISOString(),
+        },
+      ],
+      nextCursor: null,
+    })
+    const otherCursor = btoa(
+      JSON.stringify({ createdAt: 10, id: 'author' }),
+    ).replace(/=+$/, '')
+    expect(await read({ cursor: otherCursor })).toMatchObject({
+      stickyNotes: [{ note: 'My memo' }],
+    })
+    expect(await read({ color: 'green', words: 'memo' })).toMatchObject({
+      stickyNotes: [],
+    })
+    expect(await read({ color: 'red', words: 'absent' })).toMatchObject({
+      stickyNotes: [],
+    })
+    await db.update(decks).set({ hidden_at: 12 }).where(eq(decks.id, 'keynote'))
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: null }],
+    })
+    expect(await read()).toMatchObject({
+      stickyNotes: [
+        {
+          note: 'My memo',
+          readable: false,
+          url: null,
+          title: null,
+          author: null,
+        },
+      ],
+    })
+    expect(await read({ words: 'keynote' })).toMatchObject({ stickyNotes: [] })
+    // A deck in the bin keeps no public version (a CHECK constraint), so the
+    // version is set aside here and put back in the finally block.
+    const [published] = await db
+      .select({ id: decks.public_deployment_id })
+      .from(decks)
+      .where(eq(decks.id, 'keynote'))
+    publicVersion = published?.id ?? null
+    await db
+      .update(decks)
+      .set({
+        hidden_at: null,
+        deleted_at: 13,
+        public_deployment_id: null,
+        resume_deployment_id: null,
+      })
+      .where(eq(decks.id, 'keynote'))
+    expect(await account()).toMatchObject({
+      stickyNotes: [{ note: 'My memo', url: null }],
+    })
+    expect(await read()).toMatchObject({
+      stickyNotes: [
+        {
+          note: 'My memo',
+          readable: false,
+          url: null,
+          title: 'Snapshot',
+          author: '@alice',
+        },
+      ],
+    })
+    await db.insert(suspensions).values({
+      user_id: INVITED_ID,
+      suspended_at: 15,
+      suspended_by: 'operator',
+      reason: 'phishing',
+    })
+    expect(await read()).toMatchObject({ error: 'not_allowed' })
+    await db.delete(suspensions).where(eq(suspensions.user_id, INVITED_ID))
+    expect(await read()).toMatchObject({ stickyNotes: [{ note: 'My memo' }] })
+    const grant = eq(
+      mcpGrants.access_token_hash,
+      await hashToken(tokens.access_token),
+    )
+    await db.update(mcpGrants).set({ scope: 'slides:upload' }).where(grant)
+    await expect(read()).rejects.toMatchObject({
+      requiredScope: 'slides:export slides:upload',
+    })
+    expect(
+      await db.select({ scope: mcpGrants.scope }).from(mcpGrants).where(grant),
+    ).toEqual([{ scope: 'slides:upload' }])
+  } finally {
+    await db
+      .update(decks)
+      .set({
+        deleted_at: null,
+        hidden_at: null,
+        ...(publicVersion ? { public_deployment_id: publicVersion } : {}),
+      })
+      .where(eq(decks.id, 'keynote'))
+    await client.close()
+  }
+})
+
+test('F48-AC83: Given 55 matching notes in the same second, When the client follows nextCursor, Then both pages contain every matching memo once', async () => {
+  const deck = {
+    deckId: 'keynote',
+    slug: 'keynote',
+    title: 'Snapshot',
+    authorHandle: 'alice',
+  }
+  const expected = Array.from(
+    { length: 55 },
+    (_, n) => 'batch-' + String(n).padStart(2, '0'),
+  )
+  for (const [n, note] of expected.entries()) {
+    await createStickyNote(database, {
+      deck,
+      id: note,
+      userId: INVITED_ID,
+      now: 10,
+      input: { page: n + 100, color: 'red', note },
+    })
+  }
+  const payload = { object: 'sticky_notes', color: 'red', words: 'BATCH-' }
+  const page = z.object({
+    stickyNotes: z.array(z.object({ note: z.string() })),
+    nextCursor: z.string().nullable(),
+  })
+  const first = page.parse((await callTool(bob, 'get', payload)).data)
+  expect(first.stickyNotes).toHaveLength(50)
+  expect(first.nextCursor).toEqual(expect.any(String))
+  const second = page.parse(
+    (await callTool(bob, 'get', { ...payload, cursor: first.nextCursor })).data,
+  )
+  expect(second.nextCursor).toBeNull()
+  expect(
+    [...first.stickyNotes, ...second.stickyNotes].map((row) => row.note),
+  ).toEqual(expected)
+})
+
+test('F48-AC83: Given a malformed cursor, When requesting sticky notes, Then the tool returns invalid_cursor', async () => {
+  const result = await callTool(bob, 'get', {
+    object: 'sticky_notes',
+    cursor: '!',
+  })
+  expect(result.isError).toBe(true)
+  expect(result.data.error).toBe('invalid_cursor')
 })
