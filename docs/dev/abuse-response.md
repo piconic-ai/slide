@@ -23,7 +23,7 @@ Search Console に `slide.community` と `slideusercontent.com` を登録して�
    pnpm exec cf d1 query 8461532c-0fca-4eea-9513-d0ff800c0385 --sql "SELECT a.handle, d.slug FROM deployments p JOIN decks d ON d.id = p.deck_id JOIN accounts a ON a.user_id = d.owner_user_id WHERE p.id = '<deployment ID>'"
    ```
 
-   これは読み取りだけである。D1 を手で書き換えない。
+   `8461532c-…` は、本番の D1 の ID である(`cloudflare.config.ts` の `DB`)。結果は JSON で返り、`results` の中に `handle` と `slug` がある。これは読み取りだけである。D1 を手で書き換えない。
 
 2. **スライドを開いて、知らせの内容を確かめる。** 普段使っているブラウザの profile ではなく、ログインしていない別の profile で開く。入力を求められても、何も入れない。
 3. **読者をだます内容なら、運営の画面で非表示にする。** 外部資料は「外部のスライドを非表示にする」に確認した行の番号を入力する。サービス内のスライドは共有 URL を指定し、何を見たかを理由欄に書く。作者の管理画面に理由が出て、共有 URL と配信は読めなくなる。
