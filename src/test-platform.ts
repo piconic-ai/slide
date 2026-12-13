@@ -1,65 +1,65 @@
+// The platform proxy opens local, in-memory bindings using Miniflare alone.
+// It ignores local .dev.vars files so tests get the same variables on every machine.
 import { existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
-import { readWorkerConfig } from './test-worker-config'
+import { ASSETS_DIRECTORY, resolvedWorker } from './test-worker-config'
 import {
   miniflareWorker,
-  unsupportedKey,
-  type WorkerConfig,
+  unsupportedBinding,
+  withoutProductionOnlyVars,
+  type ResolvedWorker,
 } from './worker-config'
 
-export { readWorkerConfig }
-
-// Local bindings for tests, built on Miniflare alone: the same thing Wrangler's
-// getPlatformProxy() does, without Wrangler. A test gets the bindings of a
-// Worker configuration (`wrangler.jsonc` unless it names another) as `env`,
-// backed by a local D1, local R2 buckets and so on that live in memory and go
-// away with `dispose()`. `.dev.vars` is not read: `env` is the same on every
-// machine.
+export { readWorkerConfig } from './test-worker-config'
 
 /**
- * Variables that only turn a feature on in production. A test starts with them
- * unset, as it did before the configuration held them, and a test of the
- * feature sets them itself.
- */
-const PRODUCTION_ONLY_VARS = ['TRANSLATION_LIMITS', 'TRANSLATION_AI_GATEWAY']
-
-function withoutProductionOnlyVars(config: WorkerConfig): WorkerConfig {
-  if (!config.vars) return config
-  const vars = Object.fromEntries(
-    Object.entries(config.vars).filter(
-      ([name]) => !PRODUCTION_ONLY_VARS.includes(name),
-    ),
-  )
-  return { ...config, vars }
-}
-
-/**
- * The bindings of a Worker configuration, local and in memory. Nothing is
- * written to disk and nothing leaves the machine (Workers AI has no local
- * simulator, so `env.AI.run()` rejects and a test that needs an answer passes
- * its own stand-in).
+ * The bindings of a Worker, local and in memory: the Worker of a mode of
+ * `cloudflare.config.ts` (`production` unless it names another), or a `worker`
+ * the test gives. Nothing is written to disk and nothing leaves the machine
+ * (Workers AI has no local simulator, so `env.AI.run()` rejects and a test that
+ * needs an answer passes its own stand-in).
  */
 export async function getPlatformProxy<Env = Record<string, unknown>>(
-  options: { configPath?: string; persist: false } = { persist: false },
+  options: {
+    persist: false
+    mode?: string
+    worker?: ResolvedWorker
+    assetsDirectory?: string
+  } = { persist: false },
 ) {
-  const path = resolve(options.configPath ?? 'wrangler.jsonc')
-  const config = withoutProductionOnlyVars(readWorkerConfig(path))
-  const unsupported = unsupportedKey(config)
-  if (unsupported)
-    throw new Error(`${path}: "${unsupported}" is not built for tests`)
-  // As Wrangler does, a relative directory is read from the configuration's own folder.
-  const assetsDirectory = resolve(
-    dirname(path),
-    config.assets?.directory ?? '.',
-  )
-  if (config.assets?.binding && !existsSync(assetsDirectory))
+  const mode = options.mode ?? 'production'
+  // Any other mode would give the application Worker in silence, so it is refused.
+  if (!options.worker && !Object.hasOwn(ASSETS_DIRECTORY, mode))
     throw new Error(
-      `${path}: the assets directory ${assetsDirectory} is missing`,
+      `Unknown mode "${mode}": use ${Object.keys(ASSETS_DIRECTORY).join(' or ')}, or pass a worker`,
+    )
+  const label = options.worker ? 'the given worker' : mode
+  const worker = withoutProductionOnlyVars(
+    options.worker ?? (await resolvedWorker(mode)),
+  )
+  const unsupported = unsupportedBinding(worker)
+  if (unsupported)
+    throw new Error(
+      `${label}: the binding "${unsupported.name}" of type "${unsupported.type}" is not built for tests`,
+    )
+  // A worker the test gives has no mode to take a directory from.
+  const directory =
+    options.assetsDirectory ??
+    (options.worker ? undefined : ASSETS_DIRECTORY[mode])
+  const assetsDirectory = resolve(directory ?? '.')
+  const optionsForWorker = miniflareWorker(worker, assetsDirectory)
+  if (optionsForWorker.assets && directory === undefined)
+    throw new Error(
+      `${label}: it has an assets binding, so \`assetsDirectory\` is needed`,
+    )
+  if (optionsForWorker.assets && !existsSync(assetsDirectory))
+    throw new Error(
+      `${label}: the assets directory ${assetsDirectory} is missing`,
     )
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
-      workers: [miniflareWorker(config, assetsDirectory)],
+      workers: [optionsForWorker],
     } as never),
   )
   try {

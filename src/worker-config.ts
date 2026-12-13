@@ -1,6 +1,8 @@
-// A Worker configuration (wrangler.jsonc) as plain data: how its file is read,
-// which of its keys tests understand, and the Miniflare options its bindings
-// become. Pure: the file system and Miniflare are in test-platform.ts.
+// A Worker's settings as plain data: the bindings of a resolved
+// `cloudflare.config.ts` and the Miniflare options they become, which the tests
+// open. The old JSONC form (`WorkerConfig`, `jsoncToJson`) is kept only for the
+// tests that still read it. Pure: the file system and Miniflare are in
+// test-platform.ts.
 
 export type WorkerConfig = {
   name?: string
@@ -33,52 +35,6 @@ export type WorkerConfig = {
   durable_objects?: { bindings: { name: string; class_name: string }[] }
 }
 
-/**
- * The top-level keys a configuration may hold for the tests to open it: the
- * bindings that are built below, and the keys that only matter to a deploy.
- * Any other key with a value may be a binding that would be missing from `env`.
- */
-const KNOWN_KEYS = new Set([
-  '$schema',
-  'name',
-  'account_id',
-  'main',
-  'cache',
-  'exports',
-  'compatibility_date',
-  'compatibility_flags',
-  'routes',
-  'triggers',
-  'observability',
-  'workers_dev',
-  'preview_urls',
-  'limits',
-  'placement',
-  'd1_databases',
-  'r2_buckets',
-  'analytics_engine_datasets',
-  'ratelimits',
-  'assets',
-  'browser',
-  'ai',
-  'version_metadata',
-  'vars',
-])
-
-const isEmpty = (value: unknown): boolean =>
-  value === null ||
-  value === undefined ||
-  (Array.isArray(value) && value.length === 0) ||
-  (typeof value === 'object' && Object.values(value).every(isEmpty))
-
-/** The first key with a value that the tests do not build, or null. */
-export function unsupportedKey(config: object): string | null {
-  const found = Object.entries(config).find(
-    ([key, value]) => !KNOWN_KEYS.has(key) && !isEmpty(value),
-  )
-  return found ? found[0] : null
-}
-
 /** The text of a JSONC file as JSON: comments and trailing commas removed, strings left alone. */
 export function jsoncToJson(text: string): string {
   let out = ''
@@ -104,56 +60,131 @@ export function jsoncToJson(text: string): string {
   return out
 }
 
-const byName = <T>(
-  items: T[] | undefined,
-  key: (item: T) => string,
-  value: (item: T) => unknown,
-) =>
-  items?.length
-    ? Object.fromEntries(items.map((item) => [key(item), value(item)]))
-    : undefined
+// The builders of `cf/config` return an interface per kind of binding (which
+// fits the first form), and a test may write a plain object with its fields
+// (the second). Each kind's own fields are read through `fields` below.
+export type ResolvedBinding =
+  | { type: string }
+  | { type: string; [key: string]: unknown }
 
-/**
- * The Miniflare options (in the shape `convertV4MiniflareOptions` takes) of a
- * configuration's bindings. `assetsDirectory` is where `assets.directory`
- * points; the bindings are opened for their handles, no code runs.
- */
-export function miniflareWorker(config: WorkerConfig, assetsDirectory: string) {
+const fields = (binding: ResolvedBinding) =>
+  binding as unknown as Record<string, unknown>
+export type ResolvedWorker = {
+  name?: string
+  compatibilityDate?: string
+  compatibilityFlags?: string[]
+  env: Record<string, ResolvedBinding>
+}
+
+export const PRODUCTION_ONLY_VARS = [
+  'TRANSLATION_LIMITS',
+  'TRANSLATION_AI_GATEWAY',
+]
+
+export function withoutProductionOnlyVars(
+  worker: ResolvedWorker,
+): ResolvedWorker {
+  if (!PRODUCTION_ONLY_VARS.some((name) => Object.hasOwn(worker.env, name)))
+    return worker
+  const env = { ...worker.env }
+  for (const name of PRODUCTION_ONLY_VARS) delete env[name]
+  return { ...worker, env }
+}
+
+const supportedTypes = new Set([
+  'd1',
+  'r2',
+  'analytics-engine-dataset',
+  'rate-limit',
+  'assets',
+  'browser',
+  'ai',
+  'version-metadata',
+  'text',
+  'json',
+])
+
+export function unsupportedBinding(
+  worker: ResolvedWorker,
+): { name: string; type: string } | null {
+  for (const [name, binding] of Object.entries(worker.env)) {
+    const type =
+      binding && typeof binding === 'object' && typeof binding.type === 'string'
+        ? binding.type
+        : 'unknown'
+    if (!supportedTypes.has(type)) return { name, type }
+  }
+  return null
+}
+
+/** A field a kind of binding cannot be opened without; a missing one is named. */
+function required(name: string, binding: ResolvedBinding, field: string) {
+  const value = fields(binding)[field]
+  // `null` is a value: a JSON binding may hold it.
+  if (value === undefined)
+    throw new Error(
+      `The binding "${name}" of type "${binding.type}" has no ${field}`,
+    )
+  return value
+}
+
+export function miniflareWorker(
+  worker: ResolvedWorker,
+  assetsDirectory: string,
+) {
+  const entries = Object.entries(worker.env)
+  function group(
+    types: string[],
+    value: (binding: ResolvedBinding, name: string) => unknown,
+  ) {
+    const matches = entries.filter(([, binding]) =>
+      types.includes(binding.type),
+    )
+    return matches.length
+      ? Object.fromEntries(
+          matches.map(([name, binding]) => [name, value(binding, name)]),
+        )
+      : undefined
+  }
+  function single<T>(type: string, option: (name: string) => T) {
+    const [first, second] = entries.filter(
+      ([, binding]) => binding.type === type,
+    )
+    if (second)
+      throw new Error(
+        `Both "${first[0]}" and "${second[0]}" use the single ${type} slot`,
+      )
+    return first && option(first[0])
+  }
   return {
     script: '',
     modules: true,
-    name: config.name,
-    compatibilityDate: config.compatibility_date ?? '2026-11-05',
-    compatibilityFlags: config.compatibility_flags,
-    d1Databases: byName(
-      config.d1_databases,
-      (d1) => d1.binding,
-      (d1) => d1.database_id,
+    name: worker.name,
+    compatibilityDate: worker.compatibilityDate ?? '2026-11-05',
+    compatibilityFlags: worker.compatibilityFlags,
+    d1Databases: group(['d1'], (binding, name) =>
+      required(name, binding, 'id'),
     ),
-    r2Buckets: byName(
-      config.r2_buckets,
-      (r2) => r2.binding,
-      (r2) => r2.bucket_name,
+    r2Buckets: group(['r2'], (binding, name) =>
+      required(name, binding, 'name'),
     ),
-    analyticsEngineDatasets: byName(
-      config.analytics_engine_datasets,
-      (dataset) => dataset.binding,
-      (dataset) => ({ dataset: dataset.dataset }),
+    analyticsEngineDatasets: group(
+      ['analytics-engine-dataset'],
+      (binding, name) => ({ dataset: required(name, binding, 'name') }),
     ),
-    ratelimits: byName(
-      config.ratelimits,
-      (limiter) => limiter.name,
-      (limiter) => ({
-        namespace_id: limiter.namespace_id,
-        simple: limiter.simple,
-      }),
+    ratelimits: group(['rate-limit'], (binding, name) => ({
+      namespace_id: required(name, binding, 'namespace'),
+      simple: required(name, binding, 'simple'),
+    })),
+    assets: single('assets', (binding) => ({
+      directory: assetsDirectory,
+      binding,
+    })),
+    browserRendering: single('browser', (binding) => ({ binding })),
+    ai: single('ai', (binding) => ({ binding })),
+    versionMetadata: single('version-metadata', (name) => name),
+    bindings: group(['text', 'json'], (binding, name) =>
+      required(name, binding, 'value'),
     ),
-    assets: config.assets?.binding
-      ? { directory: assetsDirectory, binding: config.assets.binding }
-      : undefined,
-    browserRendering: config.browser && { binding: config.browser.binding },
-    ai: config.ai && { binding: config.ai.binding },
-    versionMetadata: config.version_metadata?.binding,
-    bindings: config.vars,
   }
 }

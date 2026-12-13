@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest'
-import { jsoncToJson, miniflareWorker, unsupportedKey } from './worker-config'
+import {
+  jsoncToJson,
+  miniflareWorker,
+  unsupportedBinding,
+  withoutProductionOnlyVars,
+  type ResolvedWorker,
+} from './worker-config'
 
 test.each([
   [
@@ -43,76 +49,144 @@ test('Given a block comment between two tokens, When converted, Then they stay a
   expect(jsoncToJson('[1/**/2]')).not.toContain('12')
 })
 
+const emptyOptions = {
+  script: '',
+  modules: true,
+  name: 'test',
+  compatibilityDate: '2026-12-01',
+  compatibilityFlags: ['nodejs_compat'],
+  d1Databases: undefined,
+  r2Buckets: undefined,
+  analyticsEngineDatasets: undefined,
+  ratelimits: undefined,
+  assets: undefined,
+  browserRendering: undefined,
+  ai: undefined,
+  versionMetadata: undefined,
+  bindings: undefined,
+}
+const worker = {
+  name: 'test',
+  compatibilityDate: '2026-12-01',
+  compatibilityFlags: ['nodejs_compat'],
+  env: {},
+}
+const simple = { limit: 5, period: 60 }
+
 test.each([
-  ['a binding that is built', { d1_databases: [{ binding: 'DB' }] }, null],
-  ['keys only a deploy reads', { routes: [{}], triggers: { crons: [] } }, null],
+  [{ type: 'd1', name: 'db', id: 'id' }, { d1Databases: { X: 'id' } }],
+  [{ type: 'r2', name: 'files' }, { r2Buckets: { X: 'files' } }],
   [
-    'a kind of binding that is not built',
-    { kv_namespaces: [{ id: '1' }] },
-    'kv_namespaces',
+    { type: 'analytics-engine-dataset', name: 'events' },
+    { analyticsEngineDatasets: { X: { dataset: 'events' } } },
   ],
   [
-    'a kind this list does not know',
-    { worker_loaders: [{ binding: 'L' }] },
-    'worker_loaders',
+    { type: 'rate-limit', namespace: '1', simple },
+    { ratelimits: { X: { namespace_id: '1', simple } } },
   ],
-  ['an empty list of an unbuilt kind', { kv_namespaces: [] }, null],
-  [
-    'an empty nest of an unbuilt kind',
-    { durable_objects: { bindings: [] } },
-    null,
-  ],
-  [
-    'a nest with a binding in it',
-    { durable_objects: { bindings: [{ name: 'D' }] } },
-    'durable_objects',
-  ],
-])(
-  'Given %s, When the keys are checked, Then the answer is %j',
-  (_name, config, key) => {
-    expect(unsupportedKey(config)).toBe(key)
+  [{ type: 'assets' }, { assets: { directory: '/public', binding: 'X' } }],
+  [{ type: 'browser' }, { browserRendering: { binding: 'X' } }],
+  [{ type: 'ai', dev: { remote: true } }, { ai: { binding: 'X' } }],
+  [{ type: 'version-metadata' }, { versionMetadata: 'X' }],
+  [{ type: 'text', value: 'hi' }, { bindings: { X: 'hi' } }],
+  [{ type: 'json', value: { a: 1 } }, { bindings: { X: { a: 1 } } }],
+] as const)(
+  'Given %j, When converted, Then the options include %j',
+  (binding, expected) => {
+    const resolved = { ...worker, env: { X: binding } }
+    expect(unsupportedBinding(resolved)).toBeNull()
+    expect(miniflareWorker(resolved, '/public')).toStrictEqual({
+      ...emptyOptions,
+      ...expected,
+    })
   },
 )
 
-test('Given a configuration, When its bindings become Miniflare options, Then each kind is named by its binding', () => {
-  const options = miniflareWorker(
-    {
-      name: 'w',
-      compatibility_flags: ['nodejs_compat'],
-      d1_databases: [{ binding: 'DB', database_id: 'id-1' }],
-      r2_buckets: [{ binding: 'FILES', bucket_name: 'files' }],
-      analytics_engine_datasets: [{ binding: 'A', dataset: 'events' }],
-      ratelimits: [
-        { name: 'L', namespace_id: '7', simple: { limit: 5, period: 60 } },
-      ],
-      assets: { directory: './public', binding: 'ASSETS' },
-      browser: { binding: 'BROWSER' },
-      ai: { binding: 'AI' },
-      version_metadata: { binding: 'VERSION' },
-      vars: { ORIGIN: 'https://x.example', LIMITS: { a: 1 } },
-    },
-    '/abs/public',
-  )
-  expect(options).toMatchObject({
-    name: 'w',
-    compatibilityFlags: ['nodejs_compat'],
-    d1Databases: { DB: 'id-1' },
-    r2Buckets: { FILES: 'files' },
-    analyticsEngineDatasets: { A: { dataset: 'events' } },
-    ratelimits: { L: { namespace_id: '7', simple: { limit: 5, period: 60 } } },
-    assets: { directory: '/abs/public', binding: 'ASSETS' },
-    browserRendering: { binding: 'BROWSER' },
-    ai: { binding: 'AI' },
-    versionMetadata: 'VERSION',
-    bindings: { ORIGIN: 'https://x.example', LIMITS: { a: 1 } },
-  })
+test('Given no bindings, When converted, Then all binding groups are undefined', () => {
+  expect(miniflareWorker(worker, '.')).toStrictEqual(emptyOptions)
 })
 
-test('Given assets without a binding, When the options are made, Then no assets are opened', () => {
-  const options = miniflareWorker(
-    { assets: { directory: './dist/service-assets' } },
-    '/abs/dist',
-  )
-  expect(options.assets).toBeUndefined()
-  expect(options.d1Databases).toBeUndefined()
+test('Given no compatibility date, When converted, Then the default date is used', () => {
+  expect(miniflareWorker({ env: {} }, '.').compatibilityDate).toBe('2026-11-05')
+})
+
+test.each(['assets', 'browser', 'ai', 'version-metadata'])(
+  'Given two %s bindings, When converted, Then the error names both',
+  (type) => {
+    expect(() =>
+      miniflareWorker({ env: { FIRST: { type }, SECOND: { type } } }, '.'),
+    ).toThrow(/"FIRST".*"SECOND"/)
+  },
+)
+
+test.each([
+  [{ type: 'kv' }, 'kv'],
+  [null, 'unknown'],
+  ['text', 'unknown'],
+  [{ type: 1 }, 'unknown'],
+] as const)(
+  'Given %j, When checked, Then the first unsupported binding has type %s',
+  (binding, type) => {
+    expect(
+      unsupportedBinding({
+        env: { FIRST: binding, SECOND: { type: 'other' } },
+      } as unknown as ResolvedWorker),
+    ).toEqual({ name: 'FIRST', type })
+  },
+)
+
+test('Given production translation variables, When filtered, Then only the other bindings remain', () => {
+  const kept = { type: 'text', value: 'yes' }
+  expect(
+    withoutProductionOnlyVars({
+      ...worker,
+      env: {
+        KEPT: kept,
+        TRANSLATION_LIMITS: { type: 'json', value: {} },
+        TRANSLATION_AI_GATEWAY: { type: 'text', value: 'gateway' },
+      },
+    }),
+  ).toEqual({ ...worker, env: { KEPT: kept } })
+})
+
+test('Given no production-only variables, When filtered, Then the worker is returned unchanged', () => {
+  expect(withoutProductionOnlyVars(worker)).toBe(worker)
+})
+
+test.each([
+  ['a database with no id', { type: 'd1', name: 'x' }, 'id'],
+  ['a bucket with no name', { type: 'r2' }, 'name'],
+  ['a dataset with no name', { type: 'analytics-engine-dataset' }, 'name'],
+  [
+    'a rate limiter with no namespace',
+    { type: 'rate-limit', simple: { limit: 1 } },
+    'namespace',
+  ],
+  [
+    'a rate limiter with no limits',
+    { type: 'rate-limit', namespace: '1' },
+    'simple',
+  ],
+  ['a variable with no value', { type: 'text' }, 'value'],
+])(
+  'Given %s, When its Miniflare options are made, Then it stops and names the binding and the missing field %#',
+  (_label, binding, field) => {
+    expect(() => miniflareWorker({ env: { B: binding } }, '/x')).toThrow(
+      new RegExp(`The binding "B" of type "${binding.type}" has no ${field}`),
+    )
+  },
+)
+
+test('Given an empty string as a text variable, When its Miniflare options are made, Then it is kept (an empty value is a value)', () => {
+  expect(
+    miniflareWorker({ env: { EMPTY: { type: 'text', value: '' } } }, '/x')
+      .bindings,
+  ).toEqual({ EMPTY: '' })
+})
+
+test('Given a JSON variable that holds null, When its Miniflare options are made, Then null is kept (it is a value, not a missing one)', () => {
+  expect(
+    miniflareWorker({ env: { NOTHING: { type: 'json', value: null } } }, '/x')
+      .bindings,
+  ).toEqual({ NOTHING: null })
 })
