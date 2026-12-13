@@ -152,3 +152,34 @@ test('Given production translation variables, When filtered, Then only the other
 test('Given no production-only variables, When filtered, Then the worker is returned unchanged', () => {
   expect(withoutProductionOnlyVars(worker)).toBe(worker)
 })
+
+test.each([
+  ['a database with no id', { type: 'd1', name: 'x' }, 'id'],
+  ['a bucket with no name', { type: 'r2' }, 'name'],
+  ['a dataset with no name', { type: 'analytics-engine-dataset' }, 'name'],
+  [
+    'a rate limiter with no namespace',
+    { type: 'rate-limit', simple: { limit: 1 } },
+    'namespace',
+  ],
+  [
+    'a rate limiter with no limits',
+    { type: 'rate-limit', namespace: '1' },
+    'simple',
+  ],
+  ['a variable with no value', { type: 'text' }, 'value'],
+])(
+  'Given %s, When its Miniflare options are made, Then it stops and names the binding and the missing field %#',
+  (_label, binding, field) => {
+    expect(() => miniflareWorker({ env: { B: binding } }, '/x')).toThrow(
+      new RegExp(`The binding "B" of type "${binding.type}" has no ${field}`),
+    )
+  },
+)
+
+test('Given an empty string as a text variable, When its Miniflare options are made, Then it is kept (an empty value is a value)', () => {
+  expect(
+    miniflareWorker({ env: { EMPTY: { type: 'text', value: '' } } }, '/x')
+      .bindings,
+  ).toEqual({ EMPTY: '' })
+})

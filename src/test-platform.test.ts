@@ -122,3 +122,56 @@ test('Given a missing assets directory, When opened, Then the error names the di
     }),
   ).rejects.toThrow(/the given worker: the assets directory .*nope is missing/)
 })
+
+test('Given the production mode, When the bindings are opened, Then env holds exactly the bindings the application Worker has, without the translation settings', async () => {
+  const { env, dispose } = await getPlatformProxy<Record<string, unknown>>({
+    persist: false,
+  })
+  // The names the application Worker's env held when the platform read the old
+  // configuration file; a binding added or dropped there changes this list on purpose.
+  expect(Object.keys(env).toSorted()).toEqual([
+    'ACCESS_AUD',
+    'ACCESS_TEAM_DOMAIN',
+    'AI',
+    'ANALYTICS',
+    'ASSETS',
+    'AUTH_RATE_LIMITER',
+    'BROWSER',
+    'CONTENT_ORIGIN',
+    'CONTENT_RATE_LIMITER',
+    'DB',
+    'MANAGEMENT_RATE_LIMITER',
+    'OPERATOR_ORIGIN',
+    'PAGE_SHOT_RATE_LIMITER',
+    'PUBLIC_ORIGIN',
+    'UPLOADS',
+    'UPLOADS_BACKUP',
+    'UPLOAD_LIMITS',
+    'UPLOAD_RATE_LIMITER',
+    'VIEWER_RATE_LIMITER',
+    'WORKER_VERSION',
+  ])
+  await dispose()
+})
+
+test('Given a mode that does not exist, When the bindings are opened, Then it stops and names the modes there are, rather than opening the application Worker', async () => {
+  await expect(
+    getPlatformProxy({ mode: 'service-asset', persist: false }),
+  ).rejects.toThrow(
+    /Unknown mode "service-asset": use production or service-assets/,
+  )
+  await expect(
+    getPlatformProxy({ mode: 'constructor', persist: false }),
+  ).rejects.toThrow(/Unknown mode "constructor"/)
+})
+
+test('Given a worker with an assets binding and no directory, When the bindings are opened, Then it stops and asks for the directory, rather than taking the production one', async () => {
+  await expect(
+    getPlatformProxy({
+      worker: { env: { FILES: { type: 'assets' } } },
+      persist: false,
+    }),
+  ).rejects.toThrow(
+    /the given worker: it has an assets binding, so `assetsDirectory` is needed/,
+  )
+})

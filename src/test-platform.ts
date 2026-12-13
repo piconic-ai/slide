@@ -29,7 +29,12 @@ export async function getPlatformProxy<Env = Record<string, unknown>>(
   } = { persist: false },
 ) {
   const mode = options.mode ?? 'production'
-  const label = options.mode ?? 'the given worker'
+  // Any other mode would give the application Worker in silence, so it is refused.
+  if (!options.worker && !Object.hasOwn(ASSETS_DIRECTORY, mode))
+    throw new Error(
+      `Unknown mode "${mode}": use ${Object.keys(ASSETS_DIRECTORY).join(' or ')}, or pass a worker`,
+    )
+  const label = options.worker ? 'the given worker' : mode
   const worker = withoutProductionOnlyVars(
     options.worker ?? (await resolvedWorker(mode)),
   )
@@ -38,10 +43,16 @@ export async function getPlatformProxy<Env = Record<string, unknown>>(
     throw new Error(
       `${label}: the binding "${unsupported.name}" of type "${unsupported.type}" is not built for tests`,
     )
-  const assetsDirectory = resolve(
-    options.assetsDirectory ?? ASSETS_DIRECTORY[mode] ?? '.',
-  )
+  // A worker the test gives has no mode to take a directory from.
+  const directory =
+    options.assetsDirectory ??
+    (options.worker ? undefined : ASSETS_DIRECTORY[mode])
+  const assetsDirectory = resolve(directory ?? '.')
   const optionsForWorker = miniflareWorker(worker, assetsDirectory)
+  if (optionsForWorker.assets && directory === undefined)
+    throw new Error(
+      `${label}: it has an assets binding, so \`assetsDirectory\` is needed`,
+    )
   if (optionsForWorker.assets && !existsSync(assetsDirectory))
     throw new Error(
       `${label}: the assets directory ${assetsDirectory} is missing`,

@@ -117,6 +117,16 @@ export function unsupportedBinding(
   return null
 }
 
+/** A field a kind of binding cannot be opened without; a missing one is named. */
+function required(name: string, binding: ResolvedBinding, field: string) {
+  const value = fields(binding)[field]
+  if (value === undefined || value === null)
+    throw new Error(
+      `The binding "${name}" of type "${binding.type}" has no ${field}`,
+    )
+  return value
+}
+
 export function miniflareWorker(
   worker: ResolvedWorker,
   assetsDirectory: string,
@@ -124,14 +134,14 @@ export function miniflareWorker(
   const entries = Object.entries(worker.env)
   function group(
     types: string[],
-    value: (binding: ResolvedBinding) => unknown,
+    value: (binding: ResolvedBinding, name: string) => unknown,
   ) {
     const matches = entries.filter(([, binding]) =>
       types.includes(binding.type),
     )
     return matches.length
       ? Object.fromEntries(
-          matches.map(([name, binding]) => [name, value(binding)]),
+          matches.map(([name, binding]) => [name, value(binding, name)]),
         )
       : undefined
   }
@@ -151,14 +161,19 @@ export function miniflareWorker(
     name: worker.name,
     compatibilityDate: worker.compatibilityDate ?? '2026-11-05',
     compatibilityFlags: worker.compatibilityFlags,
-    d1Databases: group(['d1'], (binding) => fields(binding).id),
-    r2Buckets: group(['r2'], (binding) => fields(binding).name),
-    analyticsEngineDatasets: group(['analytics-engine-dataset'], (binding) => ({
-      dataset: fields(binding).name,
-    })),
-    ratelimits: group(['rate-limit'], (binding) => ({
-      namespace_id: fields(binding).namespace,
-      simple: fields(binding).simple,
+    d1Databases: group(['d1'], (binding, name) =>
+      required(name, binding, 'id'),
+    ),
+    r2Buckets: group(['r2'], (binding, name) =>
+      required(name, binding, 'name'),
+    ),
+    analyticsEngineDatasets: group(
+      ['analytics-engine-dataset'],
+      (binding, name) => ({ dataset: required(name, binding, 'name') }),
+    ),
+    ratelimits: group(['rate-limit'], (binding, name) => ({
+      namespace_id: required(name, binding, 'namespace'),
+      simple: required(name, binding, 'simple'),
     })),
     assets: single('assets', (binding) => ({
       directory: assetsDirectory,
@@ -167,6 +182,8 @@ export function miniflareWorker(
     browserRendering: single('browser', (binding) => ({ binding })),
     ai: single('ai', (binding) => ({ binding })),
     versionMetadata: single('version-metadata', (name) => name),
-    bindings: group(['text', 'json'], (binding) => fields(binding).value),
+    bindings: group(['text', 'json'], (binding, name) =>
+      required(name, binding, 'value'),
+    ),
   }
 }
