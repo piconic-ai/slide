@@ -204,6 +204,7 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     open,
     edit,
     closed,
+    settled: () => session?.settled() ?? Promise.resolve(),
     remove() {
       const active = session
       const note = active?.savedNote()
