@@ -32,6 +32,7 @@ export function ViewerTranslation(props: {
     controls = watchViewerTranslation(frame, {
       endpoint: props.endpoint,
       target: props.target,
+      label: props.notice,
       caps: {
         maxSentences: props.maxSentences,
         maxSentenceChars: props.maxSentenceChars,

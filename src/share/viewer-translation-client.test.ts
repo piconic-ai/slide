@@ -7,11 +7,30 @@ const origin = 'https://slides.example'
 const endpoint = '/api/translation'
 const texts = ['こんにちは']
 const translated = ['Hello']
+const label = 'Automatically translated'
 
 function view(paused = () => false) {
   const window = new EventTarget()
   const postMessage = vi.fn()
+  const doc = Object.assign(new EventTarget(), {
+    fullscreenElement: null as unknown,
+    documentElement: { classList: { contains: () => false } },
+  })
+  let pseudo = false
+  let notify = () => {}
+  vi.stubGlobal('document', doc)
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      constructor(callback: () => void) {
+        notify = callback
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
   const frame = {
+    hasAttribute: (name: string) => pseudo && name === 'data-pseudo-fullscreen',
     src: 'https://viewer.example/frame',
     dataset: { origin },
     isConnected: true,
@@ -34,6 +53,7 @@ function view(paused = () => false) {
     frame as unknown as HTMLIFrameElement,
     {
       endpoint,
+      label,
       target: 'en',
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },
       onShown,
@@ -54,6 +74,18 @@ function view(paused = () => false) {
     report({ type: 'slide:text', page: 2, id, texts: sentences })
   const shown = (id = 'request-1') => report({ type: 'slide:translated', id })
   return {
+    fullscreen(active: boolean) {
+      doc.fullscreenElement = active ? frame : null
+      doc.dispatchEvent(new Event('fullscreenchange'))
+    },
+    addPseudo() {
+      pseudo = true
+      notify()
+    },
+    labels: () =>
+      postMessage.mock.calls.filter(
+        ([message]) => message.type === 'slide:translation-label',
+      ),
     postMessage,
     fetch,
     json,
@@ -372,4 +404,85 @@ test('F50-AC21: Given the reader opened the vertical screen after the slides wer
   paused = true
   v.answer()
   expect(v.fetch).not.toHaveBeenCalled()
+})
+
+const labelCall = (text: string | null) => [
+  { type: 'slide:translation-label', text },
+  origin,
+]
+
+test('F50-AC31: Given a windowed page, When translated, Then no label is sent', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  expect(v.labels()).toEqual([])
+})
+
+test('F50-AC31: Given a translated page, When entering fullscreen, Then the label is sent once', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.fullscreen(true)
+  expect(v.labels()).toEqual([labelCall(label)])
+})
+
+test('F50-AC31: Given a fullscreen translation, When leaving fullscreen, Then the label clears', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.fullscreen(true)
+  v.fullscreen(false)
+  expect(v.labels()).toEqual([labelCall(label), labelCall(null)])
+})
+
+test('F50-AC31: Given a fullscreen translation, When changing pages, Then the label clears until the new translation appears', () => {
+  const v = view()
+  v.fullscreen(true)
+  v.page()
+  v.shown()
+  v.page(3)
+  expect(v.labels()).toEqual([labelCall(label), labelCall(null)])
+  v.shown('request-2')
+  expect(v.labels()).toEqual([
+    labelCall(label),
+    labelCall(null),
+    labelCall(label),
+  ])
+})
+
+test('F50-AC31: Given a fullscreen translation, When restoring the original, Then the label clears and stays hidden', () => {
+  const v = view()
+  v.fullscreen(true)
+  v.page()
+  v.shown()
+  v.showOriginal()
+  expect(v.labels()).toEqual([labelCall(label), labelCall(null)])
+  v.postMessage.mockClear()
+  v.page(3)
+  expect(v.postMessage).not.toHaveBeenCalled()
+})
+
+test('F50-AC31: Given an untranslated page, When entering fullscreen, Then no label is sent', () => {
+  const v = view()
+  v.fullscreen(true)
+  expect(v.labels()).toEqual([])
+})
+
+test('F50-AC31: Given a fullscreen translation, When pseudo fullscreen and another translated report follow, Then the label is sent only once', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.fullscreen(true)
+  v.addPseudo()
+  v.shown()
+  expect(v.labels()).toEqual([labelCall(label)])
+})
+
+test('F50-AC31: Given a disposed translated view, When entering fullscreen, Then no label is sent', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.dispose()
+  v.fullscreen(true)
+  expect(v.labels()).toEqual([])
 })
