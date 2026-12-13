@@ -1,10 +1,10 @@
 import type { Reservation } from './limits'
 
 /**
- * Counts one new translation, if the month and the author's window still
- * have room. Counting and adding are one statement, so two requests at once
- * cannot both take the last room. False when there was no room: the caller
- * then makes no new translation.
+ * Counts one new translation, if the month, the author's month and the
+ * author's window still have room. Counting and adding are one statement, so
+ * two requests at once cannot both take the last room. False when there was
+ * no room: the caller then makes no new translation.
  */
 export async function reserveTranslation(
   db: D1Database,
@@ -19,7 +19,9 @@ export async function reserveTranslation(
        WHERE (SELECT COALESCE(SUM(chars), 0) FROM translation_usage
                WHERE created_at >= ?4) + ?2 <= ?5
          AND (SELECT COUNT(*) FROM translation_usage
-               WHERE owner_user_id = ?1 AND created_at > ?6) < ?7`,
+               WHERE owner_user_id = ?1 AND created_at > ?6) < ?7
+         AND (SELECT COALESCE(SUM(chars), 0) FROM translation_usage
+               WHERE owner_user_id = ?1 AND created_at >= ?4) + ?2 <= ?8`,
     )
     .bind(
       reservation.ownerUserId,
@@ -29,6 +31,7 @@ export async function reserveTranslation(
       reservation.monthlyChars,
       reservation.windowStart,
       reservation.pagesPerWindow,
+      reservation.authorMonthlyChars,
     )
     .run()
   return result.meta.changes > 0

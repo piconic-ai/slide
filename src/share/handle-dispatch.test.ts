@@ -618,6 +618,7 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
     TRANSLATION_LIMITS: {
       uncheckedSentencesAccepted: true,
       monthlyBudgetYen: 1000,
+      authorMonthlyBudgetYen: 1000,
       yenPerMillionChars: 100,
       authorWindowSeconds: 3600,
       authorPagesPerWindow: 100,

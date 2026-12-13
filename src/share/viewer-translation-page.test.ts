@@ -22,6 +22,7 @@ const env = {
   TRANSLATION_LIMITS: {
     uncheckedSentencesAccepted: true,
     monthlyBudgetYen: 100,
+    authorMonthlyBudgetYen: 100,
     yenPerMillionChars: 1,
     authorWindowSeconds: 60,
     authorPagesPerWindow: 10,

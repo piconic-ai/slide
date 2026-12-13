@@ -14,6 +14,7 @@ function reservation(overrides: Partial<Reservation> = {}): Reservation {
     now: 200,
     monthStart: 100,
     monthlyChars: 100,
+    authorMonthlyChars: 100,
     windowStart: 190,
     pagesPerWindow: 1,
     ...overrides,
@@ -34,6 +35,47 @@ beforeEach(async () => {
   await db.prepare('DELETE FROM translation_usage').run()
 })
 afterAll(() => platform.dispose())
+
+test('F50-AC26: Given author usage that leaves exactly enough characters this month, When reserved, Then the page is counted', async () => {
+  const page = reservation({ authorMonthlyChars: 20 })
+  await recordUsage(page.ownerUserId, 10, page.monthStart)
+  expect(await reserveTranslation(db, page)).toBe(true)
+})
+
+test('F50-AC26: Given room in the global budget, When a page exceeds its author budget by one character, Then no row is added and another author can still reserve', async () => {
+  const page = reservation({ authorMonthlyChars: 20 })
+  await recordUsage(page.ownerUserId, 6, page.monthStart)
+  await recordUsage(page.ownerUserId, 5, page.windowStart)
+  expect(await reserveTranslation(db, page)).toBe(false)
+  expect(
+    await db.prepare('SELECT COUNT(*) AS n FROM translation_usage').first('n'),
+  ).toBe(2)
+  expect(await reserveTranslation(db, { ...page, ownerUserId: 'other' })).toBe(
+    true,
+  )
+})
+
+test('F50-AC26: Given an author who spent the budget last month, When a page is reserved this month, Then it is counted', async () => {
+  const page = reservation({ authorMonthlyChars: 10 })
+  await recordUsage(
+    page.ownerUserId,
+    page.authorMonthlyChars,
+    page.monthStart - 1,
+  )
+  expect(await reserveTranslation(db, page)).toBe(true)
+})
+
+test("F50-AC26: Given other authors who spent more than this author may, When this author reserves a page, Then only this author's own usage counts against the author budget", async () => {
+  const page = reservation({ authorMonthlyChars: 20 })
+  await recordUsage('other', 30, page.monthStart)
+  expect(await reserveTranslation(db, page)).toBe(true)
+})
+
+test('F50-AC26: Given an author monthly budget of zero, When a page is reserved, Then it is refused', async () => {
+  expect(
+    await reserveTranslation(db, reservation({ authorMonthlyChars: 0 })),
+  ).toBe(false)
+})
 
 test('Given room in the month and in the window, When reserved, Then a row with the author, the characters and the time is added', async () => {
   const page = reservation()

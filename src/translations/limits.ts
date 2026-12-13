@@ -10,6 +10,7 @@ const schema = z.strictObject({
   // setting a budget alone cannot switch it on.
   uncheckedSentencesAccepted: z.literal(true),
   monthlyBudgetYen: nonnegativeInteger,
+  authorMonthlyBudgetYen: nonnegativeInteger,
   yenPerMillionChars: z.number().positive().max(maximum),
   authorWindowSeconds: positiveInteger,
   authorPagesPerWindow: nonnegativeInteger,
@@ -39,6 +40,7 @@ export type TranslationLimits =
   | Readonly<{
       kind: 'on'
       monthlyBudgetYen: number
+      authorMonthlyBudgetYen: number
       yenPerMillionChars: number
       authorWindowSeconds: number
       authorPagesPerWindow: number
@@ -113,6 +115,9 @@ export type Reservation = Readonly<{
   now: number
   monthStart: number
   monthlyChars: number
+  /** Source characters chargeable to one author per month. Without this cap,
+   * one author could spend the entire remaining monthly budget. */
+  authorMonthlyChars: number
   windowStart: number
   pagesPerWindow: number
 }>
@@ -134,6 +139,10 @@ export function reservationOf(
     monthStart: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000,
     monthlyChars: monthlyCharsOf(
       limits.monthlyBudgetYen,
+      limits.yenPerMillionChars,
+    ),
+    authorMonthlyChars: monthlyCharsOf(
+      limits.authorMonthlyBudgetYen,
       limits.yenPerMillionChars,
     ),
     windowStart: now - limits.authorWindowSeconds,

@@ -10,6 +10,7 @@ import {
 
 const policy = {
   monthlyBudgetYen: 2000,
+  authorMonthlyBudgetYen: 200,
   yenPerMillionChars: 400,
   authorWindowSeconds: 3600,
   authorPagesPerWindow: 100,
@@ -18,6 +19,36 @@ const caps = { maxSentences: 2, maxSentenceChars: 3, maxTotalChars: 5 }
 const setting = { ...policy, ...caps, uncheckedSentencesAccepted: true }
 const limits = { kind: 'on', ...policy, caps } as const
 const input = { ownerUserId: 'alice', sentences: ['hi', '🌍'], now: 10_000 }
+
+test('F50-AC26: Given no author monthly budget, When parsed, Then translation is off', () => {
+  const { authorMonthlyBudgetYen: _budget, ...rest } = setting
+  expect(parseTranslationLimits(rest)).toEqual({ kind: 'off' })
+})
+
+test.each([-1, 1.5])(
+  'F50-AC26: Given an author monthly budget of %d yen, When parsed, Then translation is off',
+  (authorMonthlyBudgetYen) => {
+    expect(
+      parseTranslationLimits({ ...setting, authorMonthlyBudgetYen }),
+    ).toEqual({ kind: 'off' })
+  },
+)
+
+test.each([0, policy.monthlyBudgetYen + 1])(
+  'F50-AC26: Given an author monthly budget of %d yen, When parsed, Then translation is on with that budget',
+  (authorMonthlyBudgetYen) => {
+    expect(
+      parseTranslationLimits({ ...setting, authorMonthlyBudgetYen }),
+    ).toEqual({ ...limits, authorMonthlyBudgetYen })
+  },
+)
+
+test('F50-AC26: Given an author budget of 200 yen and a price of 450 yen per million characters, When a reservation is made, Then the author can use 444444 characters that month', () => {
+  expect(
+    reservationOf({ ...limits, yenPerMillionChars: 450 }, input)
+      .authorMonthlyChars,
+  ).toBe(444_444)
+})
 
 test.each([undefined, null, {}])(
   'Given no setting, When parsed, Then translation is off',
