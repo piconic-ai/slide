@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { bindings } from 'cf/config'
+// @ts-expect-error -- a plain ES module without type declarations
 import { devVars, persistStateOf } from './scripts/dev-vars.mjs'
 import { defineConfig } from 'vite'
 
