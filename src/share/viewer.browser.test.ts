@@ -2696,6 +2696,30 @@ test('F50-AC33: Given the service cannot translate, When an English reader opens
   })
 }, 30000)
 
+test('F50-AC33: Given a translated page, When the frame is held again, Then it is transparent at once and fades in only when let go', async () => {
+  const { environment } = await translationReader(
+    'hold-at-once',
+    '日本語の発表',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/hold-at-once?lang=en`)
+    const first = page.frameLocator('iframe#deck').locator('section[id="1"] h1')
+    await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
+    const deck = page.locator('iframe#deck')
+    await expect
+      .poll(() => deck.getAttribute('data-translation-hold'))
+      .toBeNull()
+    // The opacity is read in the task that sets the mark: a fade out would still say 1.
+    const held = await deck.evaluate((frame) => {
+      frame.setAttribute('data-translation-hold', '')
+      return getComputedStyle(frame).opacity
+    })
+    expect(held).toBe('0')
+  })
+}, 30000)
+
 test('F50-AC33: Given a page where no script runs, When an English reader opens public Japanese slides, Then the frame shows the slides by itself after a few seconds', async () => {
   const { environment } = await translationReader(
     'hold-no-script',
@@ -2707,20 +2731,17 @@ test('F50-AC33: Given a page where no script runs, When an English reader opens 
       await context.clearCookies()
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/hold-no-script?lang=en`)
-      const filter = () =>
+      const opacity = () =>
         page
           .locator('iframe#deck')
-          .evaluate((deck) => getComputedStyle(deck).filter)
+          .evaluate((deck) => getComputedStyle(deck).opacity)
       // The animation is what lets go: it is on the frame from the start.
       expect(
         await page
           .locator('iframe#deck')
           .evaluate((deck) => getComputedStyle(deck).animationName),
       ).toBe('translation-hold-release')
-      // Animating to `none` ends at the same look as `brightness(1)`.
-      await expect
-        .poll(filter, { timeout: 10000 })
-        .toMatch(/^(none|brightness\(1\))$/)
+      await expect.poll(opacity, { timeout: 10000 }).toBe('1')
     },
   )
 }, 30000)
