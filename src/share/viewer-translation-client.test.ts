@@ -56,6 +56,7 @@ function view(paused = () => false, held = false) {
     json,
   }))
   const onShown = vi.fn()
+  const onWaiting = vi.fn()
   let sequence = 0
   vi.stubGlobal('window', window)
   vi.stubGlobal('fetch', fetch)
@@ -68,6 +69,7 @@ function view(paused = () => false, held = false) {
       target: 'en',
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },
       onShown,
+      onWaiting,
       paused,
     },
   )
@@ -109,6 +111,7 @@ function view(paused = () => false, held = false) {
     fetch,
     json,
     onShown,
+    onWaiting,
     report,
     page,
     answer,
@@ -155,7 +158,7 @@ test("F50-AC7: Given the service translated, When its answer arrives, Then the t
   expect(v.onShown).not.toHaveBeenCalled()
 })
 
-test('F50-AC9: Given the frame says the translation is on screen, When the message arrives, Then the notice is told to show', () => {
+test('F50-AC37: Given the frame says the translation is on screen, When the message arrives, Then the notice is told to show', () => {
   const v = view()
   v.page()
   v.shown()
@@ -173,6 +176,23 @@ test('F50-AC35: Given a translated page, When the slides tell another page, Then
   expect(v.onShown.mock.calls).toEqual([[true], [true]])
 })
 
+test('F50-AC42: Given a page waits for its translation, When the translation is on screen, Then the notice is told that the wait began and then that it ended', () => {
+  const v = view()
+  v.page()
+  expect(v.onWaiting.mock.calls).toEqual([[true]])
+  v.shown()
+  expect(v.onWaiting.mock.calls).toEqual([[true], [false]])
+})
+
+test('F50-AC42: Given a translated page, When the slides tell the same page again, Then the notice is not told to wait', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.onWaiting.mockClear()
+  v.page()
+  expect(v.onWaiting).not.toHaveBeenCalled()
+})
+
 test('F50-AC36: Given the first translation and then a translation of another page, When each is on screen, Then only the second marks the frame as turned', () => {
   const v = view()
   v.page()
@@ -183,7 +203,7 @@ test('F50-AC36: Given the first translation and then a translation of another pa
   expect(v.turned()).toBe(true)
 })
 
-test('F50-AC35: Given a page with nothing to translate, When the frame answers, Then the slides are told that no translation will come', () => {
+test('F50-AC35: Given a page with nothing to translate, When the frame answers, Then the slides are told that no translation will come, and the notice stops waiting', () => {
   const v = view()
   v.page()
   v.answer(['2024'])
@@ -192,6 +212,7 @@ test('F50-AC35: Given a page with nothing to translate, When the frame answers, 
     { type: 'slide:translation-release' },
     origin,
   )
+  expect(v.onWaiting).toHaveBeenLastCalledWith(false)
 })
 
 test('F50-AC35: Given the frame answers with more than the caps allow, When the answer arrives, Then the slides are told that no translation will come', () => {
@@ -309,7 +330,7 @@ test('Given the watch was disposed, When the slides tell a page, Then nothing is
   expect(v.postMessage).toHaveBeenCalledTimes(1)
 })
 
-test('F50-AC10: Given a translated page, When the reader asks for the original language, Then the frame is told to show every page as it was, at its own origin, and the notice hides', () => {
+test('F50-AC38: Given a translated page, When the reader asks for the original language, Then the frame is told to show every page as it was, at its own origin, and the notice hides', () => {
   const v = view()
   v.page()
   v.shown()
@@ -321,7 +342,7 @@ test('F50-AC10: Given a translated page, When the reader asks for the original l
   expect(v.onShown.mock.calls).toEqual([[true], [false]])
 })
 
-test('F50-AC10: Given the reader asked for the original language, When the slides tell another page, Then nothing is asked for and nothing is sent', () => {
+test('F50-AC38: Given the reader asked for the original language, When the slides tell another page, Then nothing is asked for and nothing is sent', () => {
   const v = view()
   v.page()
   v.showOriginal()
@@ -332,7 +353,7 @@ test('F50-AC10: Given the reader asked for the original language, When the slide
   expect(v.fetch).not.toHaveBeenCalled()
 })
 
-test('F50-AC10: Given the reader asked for the original language while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
+test('F50-AC38: Given the reader asked for the original language while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
   const v = view()
   v.page()
   v.answer()
@@ -427,7 +448,7 @@ test("F50-AC21: Given the vertical screen was opened and closed, When the reader
   ])
 })
 
-test('F50-AC10: Given the reader asked for the original language, When the reader resumes, Then the slides are not asked for anything', () => {
+test('F50-AC38: Given the reader asked for the original language, When the reader resumes, Then the slides are not asked for anything', () => {
   const v = view()
   v.showOriginal()
   v.postMessage.mockClear()
@@ -449,7 +470,7 @@ test('F50-AC21: Given the reader opened the vertical screen while the service wa
   )
 })
 
-test('F50-AC9: Given a translated page, When the slides tell the same page again, Then the notice stays', () => {
+test('F50-AC37: Given a translated page, When the slides tell the same page again, Then the notice stays', () => {
   const v = view()
   v.page()
   v.shown()
@@ -483,14 +504,14 @@ const labelCall = (text: string | null) => [
   origin,
 ]
 
-test('F50-AC31: Given a windowed page, When translated, Then no label is sent', () => {
+test('F50-AC40: Given a windowed page, When translated, Then no label is sent', () => {
   const v = view()
   v.page()
   v.shown()
   expect(v.labels()).toEqual([])
 })
 
-test('F50-AC31: Given a translated page, When entering fullscreen, Then the label is sent once', () => {
+test('F50-AC40: Given a translated page, When entering fullscreen, Then the label is sent once', () => {
   const v = view()
   v.page()
   v.shown()
@@ -498,7 +519,7 @@ test('F50-AC31: Given a translated page, When entering fullscreen, Then the labe
   expect(v.labels()).toEqual([labelCall(label)])
 })
 
-test('F50-AC31: Given a fullscreen translation, When leaving fullscreen, Then the label clears', () => {
+test('F50-AC40: Given a fullscreen translation, When leaving fullscreen, Then the label clears', () => {
   const v = view()
   v.page()
   v.shown()
@@ -507,7 +528,7 @@ test('F50-AC31: Given a fullscreen translation, When leaving fullscreen, Then th
   expect(v.labels()).toEqual([labelCall(label), labelCall(null)])
 })
 
-test('F50-AC31: Given a fullscreen translation, When changing pages, Then the label clears until the new translation appears', () => {
+test('F50-AC40: Given a fullscreen translation, When changing pages, Then the label clears until the new translation appears', () => {
   const v = view()
   v.fullscreen(true)
   v.page()
@@ -522,7 +543,7 @@ test('F50-AC31: Given a fullscreen translation, When changing pages, Then the la
   ])
 })
 
-test('F50-AC31: Given a fullscreen translation, When restoring the original, Then the label clears and stays hidden', () => {
+test('F50-AC40: Given a fullscreen translation, When restoring the original, Then the label clears and stays hidden', () => {
   const v = view()
   v.fullscreen(true)
   v.page()
@@ -534,13 +555,13 @@ test('F50-AC31: Given a fullscreen translation, When restoring the original, The
   expect(v.postMessage).not.toHaveBeenCalled()
 })
 
-test('F50-AC31: Given an untranslated page, When entering fullscreen, Then no label is sent', () => {
+test('F50-AC40: Given an untranslated page, When entering fullscreen, Then no label is sent', () => {
   const v = view()
   v.fullscreen(true)
   expect(v.labels()).toEqual([])
 })
 
-test('F50-AC31: Given a browser fullscreen, When the pseudo fullscreen is added too, Then the label is sent only once', () => {
+test('F50-AC40: Given a browser fullscreen, When the pseudo fullscreen is added too, Then the label is sent only once', () => {
   const v = view()
   v.page()
   v.shown()
@@ -549,7 +570,7 @@ test('F50-AC31: Given a browser fullscreen, When the pseudo fullscreen is added 
   expect(v.labels()).toEqual([labelCall(label)])
 })
 
-test('F50-AC31: Given a fullscreen translation, When the slides document is made again and reports the same page translated, Then the label is sent again', () => {
+test('F50-AC40: Given a fullscreen translation, When the slides document is made again and reports the same page translated, Then the label is sent again', () => {
   const v = view()
   v.page()
   v.shown()
@@ -559,7 +580,7 @@ test('F50-AC31: Given a fullscreen translation, When the slides document is made
   expect(v.labels()).toEqual([labelCall(label), labelCall(label)])
 })
 
-test('F50-AC31: Given a disposed translated view, When entering fullscreen, Then no label is sent', () => {
+test('F50-AC40: Given a disposed translated view, When entering fullscreen, Then no label is sent', () => {
   const v = view()
   v.page()
   v.shown()

@@ -19,13 +19,13 @@ const { translationId, translatable, withEdges, fittingTexts } = new Function(
   fittingTexts: (texts: unknown, count: number) => string[] | null
 }
 
-it('F50-AC31: Given a label value, When checked, Then only trimmed text of one to 64 characters is kept', () => {
+it('F50-AC40: Given a label value, When checked, Then only trimmed text of one to 64 characters is kept', () => {
   const labelText = new Function(
     TRANSLATION_SOURCE + '; return labelText',
   )() as (value: unknown) => string | null
   for (const text of [
     ' Automatic translation ',
-    '自動翻訳です',
+    '英語から自動翻訳',
     'x'.repeat(64),
   ]) {
     expect(labelText(text)).toBe(text.trim())

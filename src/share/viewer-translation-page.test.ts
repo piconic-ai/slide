@@ -62,7 +62,7 @@ function translationPart(page: string) {
   return part
 }
 
-test("F50-AC9: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
+test("F50-AC37: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
   const page = await view('/@owner/talk?lang=en')
   const part = translationPart(page)
   expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({
@@ -71,17 +71,19 @@ test("F50-AC9: Given public slides and translation switched on, When a reader op
     ...caps,
   })
   const text = DomUtils.textContent(part)
-  expect(text).toContain('This page is machine-translated.')
-  expect(text).toContain('Original language')
-  expect(japaneseOutside(page).join(' ')).not.toMatch(/自動翻訳です|元の言語/)
+  expect(text).toContain('Auto-translated from Japanese')
+  expect(text).toContain('Show original')
+  expect(japaneseOutside(page).join(' ')).not.toMatch(
+    /英語から自動翻訳|原文を表示/,
+  )
 })
 
-test('F50-AC9: Given the same slides, When a reader opens them in Japanese, Then the texts are 自動翻訳です and 元の言語', async () => {
+test('F50-AC37: Given the same slides, When a reader opens them in Japanese, Then the texts are 英語から自動翻訳 and 原文を表示', async () => {
   const part = translationPart(await view('/@owner/talk?lang=ja'))
   expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({ target: 'ja' })
   const text = DomUtils.textContent(part)
-  expect(text).toContain('自動翻訳です')
-  expect(text).toContain('元の言語')
+  expect(text).toContain('英語から自動翻訳')
+  expect(text).toContain('原文を表示')
 })
 
 test('Given no TRANSLATION_LIMITS, When a reader opens public slides, Then the page holds no translation part', async () => {
@@ -104,11 +106,39 @@ test('F50-AC21: Given public slides and translation switched on, When their embe
   )
 })
 
-test('Given the translation part, When the page is read, Then the part comes before the frame of the slides', async () => {
+test('F50-AC37: Given the translation part, When the page is read, Then it sits in the navigation row under the seek bar, after the frame of the slides and before the title', async () => {
   const page = await view('/@owner/talk')
+  const nav = page.indexOf('data-viewer-page-nav')
   const part = page.indexOf('data-viewer-translation')
-  expect(part).toBeGreaterThanOrEqual(0)
-  expect(part).toBeLessThan(page.indexOf('id="deck"'))
+  expect(nav).toBeGreaterThanOrEqual(0)
+  expect(part).toBeGreaterThan(nav)
+  expect(part).toBeGreaterThan(page.indexOf('id="deck"'))
+  expect(part).toBeLessThan(page.indexOf('<h1'))
+  expect(page.slice(nav, part)).toContain('ViewerPageNav_viewer')
+})
+
+const partMarkup = (page: string) =>
+  page.match(/<div\b[^>]*data-viewer-translation=""[^>]*>/)?.[0] ?? ''
+const noticeMarkup = (page: string) =>
+  page
+    .slice(page.indexOf('data-viewer-translation'))
+    .match(/<div\b[^>]*class="viewer-notice"[^>]*>/)?.[0] ?? ''
+
+test('F50-AC39: Given Japanese slides and an English reader, When the page is served, Then the line is kept blank from the first render, so that nothing moves when it speaks', async () => {
+  const page = await view('/@owner/nihongo?lang=en')
+  expect(partMarkup(page)).not.toMatch(/\bhidden\b/)
+  expect(noticeMarkup(page)).toMatch(/\bdata-idle=""/)
+  expect(noticeMarkup(page)).toMatch(/\baria-hidden="true"/)
+})
+
+test('F50-AC39: Given slides with an English title and an English reader, When the page is served, Then no translation is expected and the line is collapsed', async () => {
+  const page = await view('/@owner/talk?lang=en')
+  expect(partMarkup(page)).toMatch(/\bhidden=""/)
+})
+
+test('F50-AC39: Given Japanese slides and a reader in Japanese, When the page is served, Then the line is collapsed', async () => {
+  const page = await view('/@owner/nihongo?lang=ja')
+  expect(partMarkup(page)).toMatch(/\bhidden=""/)
 })
 
 test('F50-AC29: Given an author who opted out, When a reader opens a public slide, Then the viewer has no translation part', async () => {
