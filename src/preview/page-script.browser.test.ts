@@ -759,6 +759,65 @@ test('Given a request whose id is not letters, digits and hyphens, When it is po
   })
 }, 30000)
 
+test('F50-AC34: Given slides that are still loading, When the viewer asks for the text of the page, Then the answer waits for the page instead of saying it has no text', async () => {
+  await withPage(async (page) => {
+    // The frame reports "loading" while its flag is set, from the start, so
+    // the test decides when the document is done.
+    await page.addInitScript(() => {
+      if (window === window.top) return
+      Object.assign(window, { loading: true })
+      Object.defineProperty(Document.prototype, 'readyState', {
+        configurable: true,
+        get: () =>
+          (window as unknown as { loading?: boolean }).loading
+            ? 'loading'
+            : 'complete',
+      })
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
+    const frame = await deckFrame(page)
+    const origin = new URL(frame.url()).origin
+    await page.evaluate(() => {
+      const seen: Record<string, unknown>[] = []
+      Object.assign(window, { seen })
+      addEventListener('message', (event) => {
+        if (String(event.data?.type).startsWith('slide:')) seen.push(event.data)
+      })
+    })
+    const seen = () =>
+      page.evaluate(
+        () => (window as unknown as { seen: Record<string, unknown>[] }).seen,
+      )
+    await page.evaluate(() => {
+      ;(window as unknown as { seen: unknown[] }).seen.length = 0
+    })
+    // The page request after the text request marks that the frame has handled both.
+    await page.evaluate((origin) => {
+      const deck =
+        document.querySelector<HTMLIFrameElement>('iframe#deck')?.contentWindow
+      deck?.postMessage({ type: 'slide:text-request', id: 'late' }, origin)
+      deck?.postMessage({ type: 'slide:page-request' }, origin)
+    }, origin)
+    await expect
+      .poll(async () => (await seen()).map((message) => message.type))
+      .toContain('slide:page')
+    expect((await seen()).map((message) => message.type)).not.toContain(
+      'slide:text',
+    )
+    await frame.evaluate(() => {
+      Object.assign(window, { loading: false })
+      document.dispatchEvent(new Event('DOMContentLoaded'))
+    })
+    await expect
+      .poll(async () =>
+        (await seen()).find(
+          (message) => message.type === 'slide:text' && message.id === 'late',
+        ),
+      )
+      .toEqual({ ...secondPageText, id: 'late' })
+  })
+}, 30000)
+
 test('F50-AC21: Given slides opened as the top document, as a page image is shot, When a text request reaches them, Then they post nothing', async () => {
   await withPage(async (page) => {
     await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)

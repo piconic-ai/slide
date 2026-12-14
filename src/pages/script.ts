@@ -216,6 +216,16 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!label.isConnected) document.documentElement.append(label)
   }
   let askedText = null
+  let deferredAsk = null
+  const answerText = (id) => {
+    const page = pageOf()
+    const root = page === null ? null : pageRoot()
+    const nodes = root ? textNodesIn(root) : []
+    const texts = nodes.map(currentOriginal)
+    askedText = { id, nodes, texts }
+    const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
+    parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+  }
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -234,13 +244,13 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     } else if (type === ${JSON.stringify(TEXT_REQUEST)}) {
       const id = translationId(event.data.id)
       if (id === null) return
-      const page = pageOf()
-      const root = page === null ? null : pageRoot()
-      const nodes = root ? textNodesIn(root) : []
-      const texts = nodes.map(currentOriginal)
-      askedText = { id, nodes, texts }
-      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
-      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+      // While the document loads, the page has no root yet, and an empty answer
+      // would tell the viewer there is nothing to translate (F50-AC34).
+      if (document.readyState === 'loading') {
+        deferredAsk = id
+        return
+      }
+      answerText(id)
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
       if (!askedText || translationId(event.data.id) !== askedText.id) return
       const texts = fittingTexts(event.data.texts, askedText.nodes.length)
@@ -525,6 +535,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
     }
     tell()
+    if (deferredAsk !== null) {
+      const id = deferredAsk
+      deferredAsk = null
+      answerText(id)
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
   else watchTotal()
