@@ -26,6 +26,11 @@ describe('exportBody', () => {
     [[], /^refusing to export:/],
     [['decks', 'decks'], /^refusing to export:.*decks/],
     [['decks', 'auth_user'], /^refusing to export:.*auth_user/],
+    [['decks', 'AUTH_USER'], /^refusing to export:.*AUTH_USER/],
+    [['decks', 'Decks'], /^refusing to export:.*Decks/],
+    [['decks', ''], /^refusing to export:/],
+    [['decks', null], /^refusing to export:/],
+    [['decks', 3], /^refusing to export:/],
   ])(
     'Given tables %j, When building the request, Then it is refused',
     (tables, reason) => {
@@ -58,7 +63,7 @@ describe('nextStep', () => {
       result: { signed_url: url.replace('https:', 'http:') },
     }),
   ])(
-    'Given unusable response %#, When read, Then it fails without exposing the signature',
+    'Given unusable response %#, When read, Then it is a failure',
     (response) => {
       const step = nextStep(response)
       expect(step.kind).toBe('failed')

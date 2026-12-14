@@ -10,26 +10,39 @@
 //
 // SLIDE_PERSIST_TO supplies the local state directory when --persist-to is omitted.
 import { execFile } from 'node:child_process'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { parseArgs, promisify } from 'node:util'
 import { ADDRESS_COLUMNS } from '../src/privacy/email-exposure.ts'
-import { leftOver, mayWriteTo, tablesToLeave } from './db-export-plan.mjs'
+import { mayWriteTo, tablesToLeave } from './db-export-plan.mjs'
 import { exportBody, pollExport } from './db-export-remote-plan.mjs'
+import { checkOutput, writeCopy } from './db-export-remote-write.mjs'
 import { databaseIdOf, stateDirectoryOf } from './local-d1-plan.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const leave = tablesToLeave(ADDRESS_COLUMNS)
 const run = promisify(execFile)
+// One request must answer within a minute; the download may take ten.
+const POST_TIMEOUT_MS = 60_000
+const DOWNLOAD_TIMEOUT_MS = 600_000
 
 async function listTables(state) {
-  const { stdout } = await run(process.execPath, [
-    resolve(ROOT, 'scripts/db-export-without-email.mjs'),
-    '--list',
-    '--persist-to',
-    state,
-  ])
+  // The child reads the local database only: it gets no token and no account.
+  const {
+    CLOUDFLARE_API_TOKEN: _token,
+    CLOUDFLARE_ACCOUNT_ID: _account,
+    ...env
+  } = process.env
+  const { stdout } = await run(
+    process.execPath,
+    [
+      resolve(ROOT, 'scripts/db-export-without-email.mjs'),
+      '--list',
+      '--persist-to',
+      state,
+    ],
+    { env },
+  )
   return stdout.trimEnd().split(/\r?\n/).filter(Boolean)
 }
 
@@ -51,6 +64,7 @@ async function download(url, tables, token) {
       },
       body: JSON.stringify(body),
       redirect: 'error',
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
     })
     try {
       return await response.json()
@@ -65,22 +79,14 @@ async function download(url, tables, token) {
     leave,
     maxPolls: 150,
   })
-  const response = await fetch(result.url)
+  // The signed URL is the one place the response may send us; it is not followed anywhere else.
+  const response = await fetch(result.url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  })
   if (!response.ok)
     throw new Error(`Download returned HTTP ${response.status}.`)
   return await response.text()
-}
-
-function writeCopy(output, sql) {
-  writeFileSync(output, sql, { mode: 0o600, flag: 'wx' })
-  const found = leftOver(readFileSync(output, 'utf8'), leave)
-  if (found.length) {
-    rmSync(output)
-    throw new Error(
-      `The copy held ${found.join(', ')}, which hold email addresses; it was deleted.`,
-    )
-  }
-  console.log(`Wrote ${output} (${Buffer.byteLength(sql)} bytes).`)
 }
 
 const USAGE =
@@ -142,6 +148,7 @@ async function main() {
     console.error(error.message)
     return 2
   }
+  checkOutput(output)
   const tables = await listTables(state)
   const url = await exportUrl(
     account ? encodeURIComponent(account) : '<CLOUDFLARE_ACCOUNT_ID>',
@@ -156,7 +163,9 @@ async function main() {
       }),
     )
   } else {
-    writeCopy(output, await download(url, tables, token))
+    const sql = await download(url, tables, token)
+    writeCopy(output, sql, leave)
+    console.log(`Wrote ${output} (${Buffer.byteLength(sql)} bytes).`)
   }
   return 0
 }

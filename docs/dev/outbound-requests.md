@@ -9,7 +9,7 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 - 一覧に足すことは、判断である。行き先が固定か、外部の URL を取りに行く口(下)を通るかを書く。利用者が選んだ宛先へ、口を通さずに通信するファイルは足さない。
 - `scripts/outbound.mjs` が、TypeScript の parser で次のものを探す。グローバルの `fetch` の呼び出しと、値としての受け渡し(`send = fetch`、`{ fetch }`)、`globalThis.fetch`・`self.fetch`・`window.fetch`、`createRemoteJWKSet`(jose が鍵を取りに行く)、`cloudflare:sockets`。binding や entrypoint の `fetch`(`env.ASSETS.fetch`、`async fetch(request)`)は Worker の中で閉じるので、数えない。
 - 対象は `src/`、`watcher/src/` と、`components/` の `'use client'` のないファイルである。`'use client'` の部品は、読者のブラウザで同じ origin に通信するだけなので、見ない。
-- `scripts/` の、手元で動かす script は対象にしない。依頼者が動かす `scripts/db-export-remote.mjs` は、Cloudflare の API(`https://api.cloudflare.com/client/v4/accounts/<account>/d1/database/<ID>/export`)と、その応答が返す署名つきの https の URL にだけ通信する。行き先は、script の冒頭に書いてある。
+- `scripts/` の、手元で動かす script は対象にしない。依頼者が動かす `scripts/db-export-remote.mjs` は、Cloudflare の API(`https://api.cloudflare.com/client/v4/accounts/<account>/d1/database/<ID>/export`)と、その応答が返す署名つきの https の URL にだけ通信する(リダイレクトは辿らず、断る)。行き先は、script の冒頭に書いてある。
 
 網の目は粗い。次のことは、レビューで確かめる。
 

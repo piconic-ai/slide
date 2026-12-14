@@ -2,13 +2,18 @@
 export function exportBody({ tables, leave, bookmark }) {
   if (!Array.isArray(tables) || !tables.length)
     throw new Error('refusing to export: no tables selected')
+  // SQLite compares table names without regard to case, so the guard does too.
+  const excluded = new Set(leave.map((name) => name.toLowerCase()))
   const seen = new Set()
   for (const table of tables) {
-    if (leave.includes(table))
+    if (typeof table !== 'string' || !table)
+      throw new Error('refusing to export: a table name is not a text')
+    const folded = table.toLowerCase()
+    if (excluded.has(folded))
       throw new Error(`refusing to export: excluded table ${table}`)
-    if (seen.has(table))
+    if (seen.has(folded))
       throw new Error(`refusing to export: duplicate table ${table}`)
-    seen.add(table)
+    seen.add(folded)
   }
   return {
     output_format: 'polling',

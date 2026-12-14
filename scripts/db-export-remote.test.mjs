@@ -59,7 +59,7 @@ afterAll(async () => {
   if (dir) await rm(dir, { recursive: true, force: true })
 })
 
-it('Given a migrated schema, When previewing, Then the POST selects exactly the local list and omits address tables', async () => {
+it('Given a migrated schema, When previewing, Then the planned request selects exactly the local list and omits address tables', async () => {
   const listed = await run(
     process.execPath,
     [
