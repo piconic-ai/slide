@@ -3,6 +3,8 @@ import { worthAsking } from '../translations/source-language'
 
 /** Set on the deck frame while its slides stay dark until a translation shows (F50-AC33). */
 export const HOLD_ATTRIBUTE = 'data-translation-hold'
+/** Set on the deck frame once a translation has shown: later pages appear at once, with no fade. */
+export const TURNED_ATTRIBUTE = 'data-translation-turned'
 /** The animation that lets go of the darkness by itself, even when no script runs. */
 export const HOLD_ANIMATION = 'translation-hold-release'
 
