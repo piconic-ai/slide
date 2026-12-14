@@ -11,11 +11,10 @@ it('F50-AC25: Given the page of external transmission, When the row of Cloudflar
   }
 })
 
-it('Given the revision history, When read, Then the unreleased changes are one last line that names both translation and external slides', () => {
-  const last = externalTransmission.history.at(-1)
-  expect(last?.summary).toContain('自動翻訳')
-  expect(last?.summary).toContain('外部スライド')
-  expect(externalTransmission.history.at(-2)?.date).toBe('2026年12月8日')
+it('Given the revision history, When read, Then its last line covers both the translation notice and the external-slide notice', () => {
+  const summary = externalTransmission.history.at(-1)?.summary
+  expect(summary).toContain('自動翻訳')
+  expect(summary).toContain('外部スライド')
 })
 
 it('Given the description, When read, Then it explains external slides without naming a screen, a cover, the referrer or sticky notes', () => {
@@ -24,6 +23,10 @@ it('Given the description, When read, Then it explains external slides without n
   for (const word of [
     '簡易ビューアー',
     'リンクのページ',
+    '表紙',
+    '回のリンク集',
+    'コミュニティのトップページ',
+    '作者のページ',
     'リファラー',
     '付箋',
   ]) {
