@@ -1,5 +1,49 @@
 # Changelog
 
+## [v0.4.35](https://github.com/piconic-ai/slide/compare/v0.4.34...v0.4.35) - 2026-12-14
+
+- 翻訳の予算の名前を「円」から「単位」に直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1290
+- Remove the unused slide:tap notice from the slide script by @kfly8 in https://github.com/piconic-ai/slide/pull/1293
+- 翻訳の AI の呼び出しを、設定したゲートウェイ経由にできるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1291
+- wrangler をなくす 段階 0: 条件の文書と、語を数える検査 by @kfly8 in https://github.com/piconic-ai/slide/pull/1295
+- wrangler をなくす 段階 1: vite 6 → 7 by @kfly8 in https://github.com/piconic-ai/slide/pull/1297
+- Pin that reveal.js frames below the screen show their own page by @kfly8 in https://github.com/piconic-ai/slide/pull/1298
+- 付箋の一覧で、外部スライドの表紙画像がブロックされる不具合を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1300
+- 自動翻訳を止める設定を、アカウント全体・既定は訳してよい、と仕様に決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1307
+- 段階 2: Worker の設定を cloudflare.config.ts にも書き、wrangler の設定と同じに保つ by @kfly8 in https://github.com/piconic-ai/slide/pull/1299
+- 段階 3: Worker を Vite で build し、cf deploy --prebuilt --dry-run で確かめる by @kfly8 in https://github.com/piconic-ai/slide/pull/1309
+- 作者が、設定ページから自動翻訳を止められるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1308
+- 翻訳の設定を wrangler.jsonc に書く(作者の設定ができてから merge) by @kfly8 in https://github.com/piconic-ai/slide/pull/1303
+- 段階 4: 手元の D1 への SQL を cf d1 raw で流す(4 つの script と手順書) by @kfly8 in https://github.com/piconic-ai/slide/pull/1310
+- 段階 5: 開発サーバーを cf dev で動かす(pnpm dev、launch.sh、手順書) by @kfly8 in https://github.com/piconic-ai/slide/pull/1311
+- メールアドレスを除く書き出しを cf で行う(段階 6) by @kfly8 in https://github.com/piconic-ai/slide/pull/1312
+- テストの土台が cloudflare.config.ts を読む(段階 7a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1313
+- 設定を読むテストが cloudflare.config.ts を読む(段階 7b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1314
+- 記事のプレビューで、公開していないスライドも動かす(#1151) by @kfly8 in https://github.com/piconic-ai/slide/pull/1302
+- 読了カードは、付箋の保存が終わってから出す(#1096) by @kfly8 in https://github.com/piconic-ai/slide/pull/1301
+- Env の型を cf workers types で作る(段階 7c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1318
+- 全画面でも「自動翻訳です」を出し、スマホの全画面のメニューで元の言語に戻せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1317
+- MCP の get で、自分の付箋を取り出せるようにする(#1099) by @kfly8 in https://github.com/piconic-ai/slide/pull/1316
+- テストの miniflare を Vite plugin と同じ版にする(段階 7d) by @kfly8 in https://github.com/piconic-ai/slide/pull/1319
+- 付箋の一覧: ⋯ を常に出し、「テキストを編集」を足し、日付を枠の外へ by @kfly8 in https://github.com/piconic-ai/slide/pull/1315
+- 手順書のコマンドを cf にする(段階 8a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1322
+- iPhone で縦読みから全画面にして戻ると、配信元のページに移る不具合を直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1324
+- secret の入れ方と消し方を cf にする(段階 8b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1323
+- 訳が入るまでスライドを暗くし、原文を先に見せない by @kfly8 in https://github.com/piconic-ai/slide/pull/1325
+- 開発の文書の wrangler のコマンドを cf にする(段階 8c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1326
+- Docs: name the dev server and the config file in three acceptance conditions (#1294 8d) by @kfly8 in https://github.com/piconic-ai/slide/pull/1327
+- Add the operator script that copies production D1 without address tables (#1294 Q4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1328
+- 段階 9a: データベースと資産の Worker のリリースを cf にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1330
+- 訳を待つ間、黒ではなく透明にして、浮かび上がらせる by @kfly8 in https://github.com/piconic-ai/slide/pull/1329
+- 訳したページを送るとき、新しいページの原文を見せない(F50-AC35、F50-AC36) by @kfly8 in https://github.com/piconic-ai/slide/pull/1338
+- 自動翻訳の通知を、ページ送りの棒の下の 1 行にする(F50-AC37〜AC42) by @kfly8 in https://github.com/piconic-ai/slide/pull/1339
+- 「外部への送信」の外部スライドの文を、画面の名前を挙げない書き方に改める by @kfly8 in https://github.com/piconic-ai/slide/pull/1331
+- 付箋の一覧で、枠と日付を合わせた幅を罫線にそろえ、⋯ のボタンの丸を小さくする(F48-AC85) by @kfly8 in https://github.com/piconic-ai/slide/pull/1341
+- 最後のページを訳している間は、読了カードを出さず、訳が入ってから 3 秒後に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1334
+- 「外部への送信」の履歴の、公開前の行の日付を、リリースの日(12月15日)に直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1343
+- F50: 見ているページの次の 2 ページを、先に訳す by @kfly8 in https://github.com/piconic-ai/slide/pull/1336
+- 作者ごとの 1 時間の枠を、100 ページから 500 ページにする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1342
+
 ## [v0.4.34](https://github.com/piconic-ai/slide/compare/v0.4.33...v0.4.34) - 2026-12-13
 
 - 「外部への送信」に、自動翻訳のための送信を書く案(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1275
