@@ -154,9 +154,9 @@
       "authorMonthlyBudgetUnits": 200,
       // Source characters are priced at 450 units per million.
       "unitsPerMillionChars": 450,
-      // One author may start 100 new translations an hour.
+      // One author may start 500 new translations an hour.
       "authorWindowSeconds": 3600,
-      "authorPagesPerWindow": 100,
+      "authorPagesPerWindow": 500,
       // The most one request may carry.
       "maxSentences": 200,
       "maxSentenceChars": 2000,
