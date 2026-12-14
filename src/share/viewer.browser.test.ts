@@ -2841,6 +2841,15 @@ test('F50-AC35: Given a translated first page, When the next page cannot be tran
     '静かな解放ページ',
     '静かな解放の二ページ目',
   )
+  // The first page is translated; every call after it fails, whether the page
+  // after it is translated ahead (F50-AC60) or only when the reader turns to it.
+  const translateFirst = run.getMockImplementation()
+  if (!translateFirst) throw new Error('Missing model stand-in')
+  let calls = 0
+  run.mockImplementation(async (...args) => {
+    if (calls++ > 0) throw new Error('down')
+    return translateFirst(...args)
+  })
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
     const page = await context.newPage()
@@ -2849,7 +2858,6 @@ test('F50-AC35: Given a translated first page, When the next page cannot be tran
     await expect
       .poll(() => frame.locator('section[id="1"] h1').textContent())
       .toBe('<b>EN</b> 静かな解放ページ')
-    run.mockRejectedValue(new Error('down'))
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
     await expect
