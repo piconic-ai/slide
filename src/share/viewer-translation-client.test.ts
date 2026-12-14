@@ -184,6 +184,14 @@ test('F50-AC42: Given a page waits for its translation, When the translation is 
   expect(v.onWaiting.mock.calls).toEqual([[true], [false]])
 })
 
+test('F50-AC42: Given a translation that never comes on screen, When the hold lets go by itself, Then the notice stops waiting', () => {
+  const v = view()
+  v.page()
+  expect(v.onWaiting.mock.calls).toEqual([[true]])
+  v.animationEnd()
+  expect(v.onWaiting.mock.calls).toEqual([[true], [false]])
+})
+
 test('F50-AC42: Given a translated page, When the slides tell the same page again, Then the notice is not told to wait', () => {
   const v = view()
   v.page()

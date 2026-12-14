@@ -185,7 +185,10 @@ export function watchViewerTranslation(
   frame.addEventListener(
     'animationend',
     (event) => {
-      if (event.animationName === HOLD_ANIMATION) hold.letGo()
+      if (event.animationName !== HOLD_ANIMATION) return
+      hold.letGo()
+      // The slides show again: a wait no translation answered must not outlast it.
+      options.onWaiting?.(false)
     },
     { signal: listeners.signal },
   )
