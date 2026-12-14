@@ -61,7 +61,6 @@ const KNOWN = [
   'docs/features/f28-email-login.md',
   'docs/features/f38-maintenance-notice.md',
   'docs/features/f42-open-signup.md',
-  'docs/features/f43-email-handling.md',
   'package.json',
   'scripts/owner-cookie.test.mjs',
   'scripts/post-deploy-check.mjs',
