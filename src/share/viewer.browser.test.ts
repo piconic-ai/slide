@@ -2707,20 +2707,17 @@ test('F50-AC33: Given a page where no script runs, When an English reader opens 
       await context.clearCookies()
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/hold-no-script?lang=en`)
-      const filter = () =>
+      const opacity = () =>
         page
           .locator('iframe#deck')
-          .evaluate((deck) => getComputedStyle(deck).filter)
+          .evaluate((deck) => getComputedStyle(deck).opacity)
       // The animation is what lets go: it is on the frame from the start.
       expect(
         await page
           .locator('iframe#deck')
           .evaluate((deck) => getComputedStyle(deck).animationName),
       ).toBe('translation-hold-release')
-      // Animating to `none` ends at the same look as `brightness(1)`.
-      await expect
-        .poll(filter, { timeout: 10000 })
-        .toMatch(/^(none|brightness\(1\))$/)
+      await expect.poll(opacity, { timeout: 10000 }).toBe('1')
     },
   )
 }, 30000)

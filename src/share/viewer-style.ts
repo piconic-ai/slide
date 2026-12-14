@@ -176,23 +176,41 @@ export const viewerStyle = html`<style>
     border: 0;
     border-radius: var(--radius);
     background: var(--stage);
+    transition: opacity 0.25s ease-out;
   }
   /*
-   * While a translation is expected, the slides stay dark, so a reader who
-   * asked for English never sees the Japanese first (F50-AC33). The animation
-   * lets go after a few seconds even when no script runs.
+   * While a translation is expected, the frame is see-through, so a reader who
+   * asked for English never sees the Japanese first (F50-AC33). It is not
+   * black: the page shows through, and the slides fade in once they are
+   * ready. Full screen is the exception: the slides fill the screen, so a
+   * see-through frame would show the viewer behind it. There the frame goes
+   * black, as when full screen opens. The animation lets go after a few
+   * seconds even when no script runs.
    */
   .stage > iframe[data-translation-hold] {
+    opacity: 0;
+    animation: ${raw(HOLD_ANIMATION)} 0.25s 4s forwards;
+  }
+  .stage > iframe[data-translation-hold]:fullscreen,
+  .stage > iframe[data-translation-hold][data-pseudo-fullscreen],
+  html.reading-fullscreen .stage > iframe#deck[data-translation-hold] {
+    opacity: 1;
     filter: brightness(0);
-    animation: ${raw(HOLD_ANIMATION)} 0.01s 4s forwards;
   }
   @keyframes ${raw(HOLD_ANIMATION)} {
     to {
+      opacity: 1;
       filter: none;
+    }
+  }
+  @media print, (prefers-reduced-motion: reduce) {
+    .stage > iframe {
+      transition: none;
     }
   }
   @media print {
     .stage > iframe[data-translation-hold] {
+      opacity: 1;
       filter: none;
       animation: none;
     }
