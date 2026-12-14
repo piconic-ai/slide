@@ -296,8 +296,9 @@ test.each(['offline', 'http error', 'declined', 'invalid JSON', 'wrong count'])(
     await Promise.allSettled([v.fetch.mock.results[0]!.value])
     if (v.json.mock.results.length)
       await Promise.allSettled([v.json.mock.results[0]!.value])
+    // The page is given up a few steps after the answer: wait for the outcome.
+    await vi.waitFor(() => expect(v.released()).toBe(1))
     expect(v.postMessage).toHaveBeenCalledTimes(3)
-    expect(v.released()).toBe(1)
     expect(v.onShown).not.toHaveBeenCalledWith(true)
   },
 )
@@ -438,6 +439,8 @@ test('Given a page the service did not translate, When the slides tell it again,
   v.answer()
   await v.fetch.mock.results[0]!.value
   await v.json.mock.results[0]!.value
+  // The answer is remembered a few steps after it arrives: wait for the first give-up.
+  await vi.waitFor(() => expect(v.released()).toBe(1))
   v.page()
   v.answer(texts, 'request-2')
   expect(v.fetch).toHaveBeenCalledOnce()

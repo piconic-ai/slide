@@ -2548,13 +2548,17 @@ test('F50-AC7 F50-AC37 F50-AC38 F50-AC24: Given public Japanese slides and an En
     // The button hid with the notice: the focus moved to the slides, not to the page.
     expect(await page.evaluate(() => document.activeElement?.id)).toBe('deck')
 
+    // The next page may have been translated ahead before the original was asked
+    // for (F50-AC60); from then on, nothing more is asked for.
+    const asked = run.mock.calls.length
+    expect(asked).toBeGreaterThanOrEqual(1)
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
     await second.waitFor({ state: 'visible' })
     await page.waitForURL(`${TEST_ORIGIN}/@owner/translated/2?lang=en`)
     expect(await second.textContent()).toBe('二ページ目')
     expect(await notice.isVisible()).toBe(false)
-    expect(run).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledTimes(asked)
   })
 }, 30000)
 
@@ -2637,12 +2641,16 @@ function gateModel<Args extends unknown[], Result>(
   if (!original) throw new Error('Missing model stand-in')
   let release = () => {}
   let gate = Promise.resolve()
+  let passes = Number.POSITIVE_INFINITY
   run.mockImplementation(async (...args: Args) => {
-    await gate
+    if (passes > 0) passes--
+    else await gate
     return original(...args)
   })
   return {
-    close() {
+    /** Holds the calls after the first `after` ones until `open()`. */
+    close(after = 0) {
+      passes = after
       gate = new Promise<void>((resolve) => (release = resolve))
     },
     open: () => release(),
@@ -2763,6 +2771,9 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
     '静かな二ページ目',
   )
   const model = gateModel(run)
+  // The first page is translated at once; the page after it is translated ahead
+  // (F50-AC60), and that call is still on its way when the reader turns to it.
+  model.close(1)
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
     const page = await context.newPage()
@@ -2784,7 +2795,6 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
     await frame
       .locator('body')
       .evaluate(WATCH_ORIGINAL_SHOWN, '静かな二ページ目')
-    model.close()
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
     await second.waitFor({ state: 'visible' })
@@ -2831,6 +2841,15 @@ test('F50-AC35: Given a translated first page, When the next page cannot be tran
     '静かな解放ページ',
     '静かな解放の二ページ目',
   )
+  // The first page is translated; every call after it fails, whether the page
+  // after it is translated ahead (F50-AC60) or only when the reader turns to it.
+  const translateFirst = run.getMockImplementation()
+  if (!translateFirst) throw new Error('Missing model stand-in')
+  let calls = 0
+  run.mockImplementation(async (...args) => {
+    if (calls++ > 0) throw new Error('down')
+    return translateFirst(...args)
+  })
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
     const page = await context.newPage()
@@ -2839,7 +2858,6 @@ test('F50-AC35: Given a translated first page, When the next page cannot be tran
     await expect
       .poll(() => frame.locator('section[id="1"] h1').textContent())
       .toBe('<b>EN</b> 静かな解放ページ')
-    run.mockRejectedValue(new Error('down'))
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
     await expect

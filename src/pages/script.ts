@@ -144,15 +144,24 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const entry = originals.get(node)
     return entry && node.data === entry.written ? entry.original : node.data
   }
-  const pageRoot = () => {
-    const page = pageOf()
+  // The root of a page of the slides: the one on screen by default, or another page
+  // (F50-AC60). A tool that cannot show another page's root answers null.
+  const pageRoot = (page = pageOf()) => {
     if (tool) return tool.rootOf(page)
     const marp = document.querySelectorAll('svg[data-marpit-svg]')
     if (marp.length) return marp[page - 1] ?? null
     const roots = sections()
-    return page === told && roots.length === toldTotal ? roots[page - 1] ?? null : null
+    return (page !== pageOf() || page === told) && roots.length === toldTotal ? roots[page - 1] ?? null : null
   }
-  const textNodesIn = (root) => {
+  // A page the tool hides has display:none on its root, so its text is judged by the
+  // elements between the text and that root, as checkVisibility judges a page on screen.
+  const shownWithin = (element, root) => {
+    for (let at = element; at && at !== root; at = at.parentElement) {
+      if (getComputedStyle(at).display === 'none') return false
+    }
+    return true
+  }
+  const textNodesIn = (root, hidden = false) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     const nodes = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -162,7 +171,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       if (parent.closest(SKIPPED)) continue
       // Hidden text (display:none) is left out. Text kept by visibility or opacity is not, and
       // neither is text under display:contents, which has no box; browsers without the method keep all.
-      if (parent.checkVisibility && !parent.checkVisibility()) continue
+      if (hidden ? !shownWithin(parent, root) : parent.checkVisibility && !parent.checkVisibility()) continue
       // A translated node is judged by its original, so a translation without letters cannot drop it.
       if (translatable(currentOriginal(node))) nodes.push(node)
     }
@@ -240,12 +249,16 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let askedText = null
   let deferredAsk = null
-  const answerText = (id) => {
-    const page = pageOf()
-    const root = page === null ? null : pageRoot()
-    const nodes = root ? textNodesIn(root) : []
+  const answerText = (id, askedPage) => {
+    // A request with a page asks for the text of another page, to translate it ahead
+    // (F50-AC60). Its answer is not the translation's counterpart, so it keeps no
+    // nodes: the translation of the page on screen is still handed over to its own.
+    const ahead = Number.isInteger(askedPage) && askedPage !== pageOf() ? askedPage : null
+    const page = ahead ?? pageOf()
+    const root = page === null ? null : pageRoot(page)
+    const nodes = root ? textNodesIn(root, ahead !== null) : []
     const texts = nodes.map(currentOriginal)
-    askedText = { id, nodes, texts }
+    if (ahead === null) askedText = { id, nodes, texts }
     const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
     parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
@@ -270,10 +283,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       // While the document loads, the page has no root yet, and an empty answer
       // would tell the viewer there is nothing to translate (F50-AC34).
       if (document.readyState === 'loading') {
-        deferredAsk = id
+        deferredAsk = { id, page: event.data.page }
         return
       }
-      answerText(id)
+      answerText(id, event.data.page)
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
       if (!askedText || translationId(event.data.id) !== askedText.id) return
       const texts = fittingTexts(event.data.texts, askedText.nodes.length)
@@ -349,7 +362,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!deck) return
     tool = {
       totalOf: () => totalOfColumns(columnsOf()),
-      rootOf: () => deck.getCurrentSlide?.() ?? null,
+      rootOf: (page) => {
+        if (page === pageOf()) return deck.getCurrentSlide?.() ?? null
+        const at = slideOfPage(columnsOf(), page)
+        return at ? deck.getSlide?.(at.h, at.v) ?? null : null
+      },
       pageOf: () => {
         const at = deck.getIndices()
         return pageOfSlide(columnsOf(), at.h, at.v)
@@ -520,9 +537,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       },
       pageOf: () => suraidoPageIn(location.hash),
       // The overview (the 'o' key) draws every slide at once: no page is the one on screen.
-      rootOf: () => {
+      // One deck is drawn again for every page, so no other page has a root.
+      rootOf: (page) => {
         const deck = document.querySelector('#root > .deck')
-        return deck && !deck.querySelector('.overview') ? deck : null
+        return page === pageOf() && deck && !deck.querySelector('.overview') ? deck : null
       },
       open: (page) => {
         if (suraidoPageIn(location.hash) === page) return
@@ -565,9 +583,9 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }
     tell()
     if (deferredAsk !== null) {
-      const id = deferredAsk
+      const { id, page } = deferredAsk
       deferredAsk = null
-      answerText(id)
+      answerText(id, page)
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
