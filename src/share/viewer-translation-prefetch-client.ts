@@ -65,7 +65,9 @@ export function watchPrefetch(
       for (const ahead of pagesToPrefetch(page, total)) {
         if (stopped || round !== mine || options.paused()) return
         const texts = await askSlides(ahead)
-        if (stopped || round !== mine || texts === null) continue
+        // The vertical screen may have opened while the frame was answering.
+        if (stopped || round !== mine || options.paused()) return
+        if (texts === null) continue
         const sentences = askableSentences(texts, options)
         if (sentences === null) continue
         // The service made none: it is at a limit or failing, so no more is asked for.

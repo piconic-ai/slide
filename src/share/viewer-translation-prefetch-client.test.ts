@@ -281,6 +281,17 @@ test('F50-AC64: Given the vertical screen is opened while a page ahead is being 
   expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 3])
 })
 
+test('F50-AC64: Given the vertical screen is opened while the frame is asked for the text of a page ahead, When the frame answers, Then nothing is sent to the service', async () => {
+  let paused = false
+  const v = watch({ paused: () => paused })
+  await v.translatedPage(2, ['二'])
+  paused = true
+  await v.answerAhead(3, ['三'])
+  await v.flush()
+  expect(v.fetch).toHaveBeenCalledTimes(0)
+  expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
+})
+
 test('F50-AC64: Given the viewer is disposed, When the slides answer, Then nothing is sent and nothing more is asked for', async () => {
   const v = watch()
   await v.translatedPage(2, ['二'])
