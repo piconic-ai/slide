@@ -99,13 +99,18 @@ test('F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     expect(initial.width).toBeGreaterThanOrEqual(44)
     expect(initial.height).toBeGreaterThanOrEqual(44)
     // The drawn circle is smaller than the press area: the fill stops at the
-    // padding.
+    // content box, which is the press area less the padding.
     expect(
       await actions.evaluate((el) => {
         const style = getComputedStyle(el)
-        return [style.backgroundClip, style.paddingTop]
+        return [
+          style.backgroundClip,
+          el.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight),
+        ]
       }),
-    ).toEqual(['content-box', '6px'])
+    ).toEqual(['content-box', 32])
     expect(initial.y - card.y).toBeCloseTo(5, 0)
     expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
     await actions.click()
@@ -229,7 +234,7 @@ test('F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     await page.mouse.click(2, 790)
     await expect.poll(() => below.locator('textarea').isVisible()).toBe(false)
     await memo.click()
-    for (const width of [800, 801]) {
+    for (const width of [1024, 800]) {
       await page.setViewportSize({ width, height: 800 })
       expect(
         await textarea.evaluate((el) => el.getBoundingClientRect().width),
