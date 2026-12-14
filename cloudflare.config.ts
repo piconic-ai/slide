@@ -124,7 +124,7 @@ const application = {
         authorMonthlyBudgetUnits: 200,
         unitsPerMillionChars: 450,
         authorWindowSeconds: 3600,
-        authorPagesPerWindow: 100,
+        authorPagesPerWindow: 500,
         maxSentences: 200,
         maxSentenceChars: 2000,
         maxTotalChars: 10000,
