@@ -52,5 +52,5 @@ export function dayColumnWidth(days: readonly string[]): DayWidth | null {
 /** The room beside the frame for each step, and the gap to the day (8px). */
 export const dayWidthCss = DAY_WIDTH_STEPS.map(
   (step) =>
-    `:where(.notes-list[data-day-width='${step}']) .note-entry:has(time) { margin-inline-end: ${step + 8}px; }`,
+    `:where(.notes-list[data-day-width='${step}']) .note-entry { margin-inline-end: ${step + 8}px; }`,
 ).join('\n')

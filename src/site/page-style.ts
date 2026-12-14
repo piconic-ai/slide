@@ -2316,15 +2316,15 @@ export const pageStyle = html`<style>
     top: 4px;
     right: 4px;
   }
-  /* The press area stays 44px square (F48-AC77); only the drawn circle is
-     smaller: the fill stops at the content box. */
+  /* The press area stays 44px square (F48-AC77); the drawn circle is the
+     36px of DESIGN.md's button-icon: the fill stops at the content box. */
   .list-note .note-actions-trigger {
-    padding: 6px;
+    padding: 4px;
     background-clip: content-box;
     font-size: 16px;
   }
   .list-note .note-actions-trigger:focus-visible {
-    outline-offset: -6px;
+    outline-offset: -4px;
   }
   .list-note .note-card {
     position: static;
@@ -2381,12 +2381,10 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
-  /* The room beside the frame is the widest day on the page (a step in
-     data-day-width, one rule each) and the gap, so the frame and its day
-     together reach the rule above. Without the step, a day's worst case. */
-  .note-entry:has(time) {
-    margin-inline-end: 8em;
-  }
+  /* The room beside every frame of the list is the widest day on the page (a
+     step in data-day-width, one rule each) and the gap, so the frames and
+     their days together reach the rule above. A note on a slide the service
+     stopped showing has no day, and keeps the same room. */
   ${raw(dayWidthCss)} .note-main > time {
     position: absolute;
     inset-inline-start: calc(100% + 8px);
@@ -2414,8 +2412,10 @@ export const pageStyle = html`<style>
      38px for frame padding and borders, 44px for actions, up to 128px
      for the date, and at least 300px for the memo (770px total). */
   @media (max-width: 800px) {
-    .note-entry:has(time) {
+    :where(.notes-list[data-day-width]) .note-entry {
       margin-inline-end: 0;
+    }
+    .note-entry:has(time) {
       margin-block-start: 1.75em;
     }
     .note-main > time {

@@ -37,9 +37,11 @@ it('F48-AC85: Given a day wider than every step, when the width is asked, then i
   expect(dayColumnWidth(['2025年12月31日 2025年12月31日'])).toBe(128)
 })
 
-it('F48-AC85: Given the steps, when the styles are made, then each has one rule that adds the 8px gap and loses to the narrow layout', () => {
+it('F48-AC85: Given the steps, when the styles are made, then each has one rule for every frame of the list, with the 8px gap added', () => {
   expect(dayWidthCss.split('\n')).toHaveLength(DAY_WIDTH_STEPS.length)
   expect(dayWidthCss).toContain(
-    ":where(.notes-list[data-day-width='56']) .note-entry:has(time) { margin-inline-end: 64px; }",
+    ":where(.notes-list[data-day-width='56']) .note-entry { margin-inline-end: 64px; }",
   )
+  // A frame without a day (its slide is no longer shown) keeps the room too.
+  expect(dayWidthCss).not.toContain(':has(time)')
 })

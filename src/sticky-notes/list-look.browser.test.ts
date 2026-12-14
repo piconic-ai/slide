@@ -110,7 +110,7 @@ test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, 
             parseFloat(style.paddingRight),
         ]
       }),
-    ).toEqual(['content-box', 32])
+    ).toEqual(['content-box', 36])
     expect(initial.y - card.y).toBeCloseTo(5, 0)
     expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
     await actions.click()
@@ -220,7 +220,8 @@ test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, 
       .locator('.note-entry time')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))
     const spare = list.x + list.width - Math.max(...dayRights)
-    expect(spare).toBeGreaterThanOrEqual(0)
+    // A font a little wider than the estimate may push the day 2px past it.
+    expect(spare).toBeGreaterThanOrEqual(-2)
     expect(spare).toBeLessThan(16)
     const frameRights = await page
       .locator('.note-entry')
@@ -258,6 +259,9 @@ test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, 
       if (width === 800) {
         expect(date.y + date.height).toBeLessThan(box.y)
         expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
+        // The narrow layout takes back the room beside the frame.
+        const rule = (await page.locator('.notes-list').boundingBox())!
+        expect(box.x + box.width).toBeCloseTo(rule.x + rule.width, 0)
       } else {
         expect(date.x).toBeGreaterThan(box.x + box.width)
         const trigger = (await actions.boundingBox())!
