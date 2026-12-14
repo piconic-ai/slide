@@ -9,6 +9,7 @@ import { READING_SOURCE } from './reading'
 import {
   LABEL_MESSAGE,
   ORIGINAL_MESSAGE,
+  RELEASE_MESSAGE,
   TEXT_MESSAGE,
   TEXT_REQUEST,
   TRANSLATED_MESSAGE,
@@ -114,6 +115,27 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  // From the first translation on, a page turn hides the text at once, in the
+  // same frame, so the original of the new page is never seen; the translation,
+  // or the viewer saying none will come, shows it again.
+  let translating = false
+  let maskStyle = null
+  let maskTimer = 0
+  const mask = (on) => {
+    clearTimeout(maskTimer)
+    if (!on) {
+      maskStyle?.remove()
+      maskStyle = null
+      return
+    }
+    if (!maskStyle) {
+      maskStyle = document.createElement('style')
+      maskStyle.setAttribute('data-slide-translation-mask', '')
+      maskStyle.textContent = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}svg text,svg tspan{fill:transparent!important;stroke:transparent!important}'
+      document.documentElement.append(maskStyle)
+    }
+    maskTimer = setTimeout(() => mask(false), 4500)
+  }
   // What the script wrote into a text node: its original, and the text it put there.
   // The original counts only while the node still holds what was written, so a
   // tool that rewrites the node in place (a reactive counter) is not overwritten.
@@ -152,6 +174,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (page === null) return
     const total = reportableTotal(page, totalOf(page))
     if (page === told && total === toldTotal) return
+    if (translating && told !== 0 && page !== told) mask(true)
     toldTotal = total
     told = page
     const message = { type: ${JSON.stringify(PAGE_MESSAGE)}, page }
@@ -264,6 +287,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         if (node.data !== next) node.data = next
         originals.set(node, { original, written: next })
       })
+      translating = true
+      mask(false)
       const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: askedText.id }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(LABEL_MESSAGE)}) {
@@ -274,6 +299,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
       originals.clear()
       askedText = null
+      translating = false
+      mask(false)
+    } else if (type === ${JSON.stringify(RELEASE_MESSAGE)}) {
+      mask(false)
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode

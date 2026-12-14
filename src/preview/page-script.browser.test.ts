@@ -8,6 +8,7 @@ import {
   type Browser,
   type BrowserContext,
   type Frame,
+  type Locator,
   type Page,
   type Route,
 } from 'playwright'
@@ -500,7 +501,7 @@ const labelMessage = (text: unknown) => ({
   text,
 })
 const labelSelector = '[data-slide-translation-label]'
-const labelCaption = '自動翻訳です'
+const labelCaption = '英語から自動翻訳'
 
 async function labeledPage(page: Page) {
   const { send, frame } = await translationFixture(page)
@@ -511,7 +512,7 @@ async function labeledPage(page: Page) {
   return { send, label }
 }
 
-test('F50-AC31: Given a translated page, When the viewer sends a label, Then a fixed status appears without intercepting pointer events', async () => {
+test('F50-AC40: Given a translated page, When the viewer sends a label, Then a fixed status appears without intercepting pointer events', async () => {
   await withPage(async (page) => {
     const { label } = await labeledPage(page)
     expect(
@@ -539,7 +540,7 @@ test('F50-AC31: Given a translated page, When the viewer sends a label, Then a f
   })
 }, 30000)
 
-test('F50-AC31: Given a visible label, When the viewer sends null, Then the label is removed', async () => {
+test('F50-AC40: Given a visible label, When the viewer sends null, Then the label is removed', async () => {
   await withPage(async (page) => {
     const { send, label } = await labeledPage(page)
     await send(labelMessage(null), textRequest())
@@ -547,7 +548,7 @@ test('F50-AC31: Given a visible label, When the viewer sends null, Then the labe
   })
 }, 30000)
 
-test('F50-AC31: Given a visible label, When its text changes, Then the same element shows the new text', async () => {
+test('F50-AC40: Given a visible label, When its text changes, Then the same element shows the new text', async () => {
   await withPage(async (page) => {
     const { send, label } = await labeledPage(page)
     const original = await label.elementHandle()
@@ -560,7 +561,7 @@ test('F50-AC31: Given a visible label, When its text changes, Then the same elem
   })
 }, 30000)
 
-test('F50-AC31: Given a visible label, When the viewer sends an invalid value, Then the label is removed', async () => {
+test('F50-AC40: Given a visible label, When the viewer sends an invalid value, Then the label is removed', async () => {
   await withPage(async (page) => {
     const { send, label } = await labeledPage(page)
     for (const invalid of ['', 'x'.repeat(66), 7]) {
@@ -572,14 +573,14 @@ test('F50-AC31: Given a visible label, When the viewer sends an invalid value, T
   })
 }, 30000)
 
-test('F50-AC31: Given a visible label, When the viewer requests the page text, Then only the original sentences are returned', async () => {
+test('F50-AC40: Given a visible label, When the viewer requests the page text, Then only the original sentences are returned', async () => {
   await withPage(async (page) => {
     const { send } = await labeledPage(page)
     expect(await send(textRequest())).toEqual([secondPageText])
   })
 }, 30000)
 
-test('F50-AC31: Given label text containing markup, When the viewer sends it, Then the label shows literal text without child elements', async () => {
+test('F50-AC40: Given label text containing markup, When the viewer sends it, Then the label shows literal text without child elements', async () => {
   await withPage(async (page) => {
     const { send, label } = await labeledPage(page)
     const markup = '<img src=x onerror=alert(1)>'
@@ -589,7 +590,7 @@ test('F50-AC31: Given label text containing markup, When the viewer sends it, Th
   })
 }, 30000)
 
-test('F50-AC31: Given a label message that does not come from the viewer, When it arrives, Then no label appears', async () => {
+test('F50-AC40: Given a label message that does not come from the viewer, When it arrives, Then no label appears', async () => {
   await withPage(async (page) => {
     const { frame } = await translationFixture(page)
     await frame.evaluate((data) => {
@@ -657,7 +658,7 @@ test('Given a node the slide rewrote after its sentences were asked for, When th
   })
 }, 30000)
 
-test('F50-AC10: Given the original was asked for, When a translation with the old id is handed over, Then the page stays and the slides say nothing', async () => {
+test('F50-AC38: Given the original was asked for, When a translation with the old id is handed over, Then the page stays and the slides say nothing', async () => {
   await withPage(async (page) => {
     const { send, second } = await translationFixture(page)
     await send(translation(english), textRequest())
@@ -698,7 +699,7 @@ test('Given a translation with another id, or with another number of texts, When
   })
 }, 30000)
 
-test('F50-AC10: Given two pages were translated, When the viewer asks for the original language, Then both pages show their own text again', async () => {
+test('F50-AC38: Given two pages were translated, When the viewer asks for the original language, Then both pages show their own text again', async () => {
   await withPage(async (page) => {
     const { send, frame, second } = await translationFixture(page)
     await send(translation(english), textRequest())
@@ -719,6 +720,82 @@ test('F50-AC10: Given two pages were translated, When the viewer asks for the or
     await send({ type: 'slide:original' }, textRequest())
     expect(await second.locator('h1').textContent()).toBe('二ページ目')
     expect(await third.textContent()).toBe('三ページ目')
+  })
+}, 30000)
+
+const maskSelector = 'style[data-slide-translation-mask]'
+const releaseMessage = { type: 'slide:translation-release' }
+
+/** Translates page 2, then turns to page 3 and waits until the slides have told the viewer. */
+async function translatedThenTurned(page: Page) {
+  const fixture = await translationFixture(page)
+  await fixture.send(translation(english), textRequest())
+  await fixture.frame.evaluate(() => {
+    location.hash = '3'
+  })
+  return { ...fixture, third: fixture.frame.locator('section[id="3"] h1') }
+}
+
+const colorOf = (heading: Locator) =>
+  heading.evaluate((element) => getComputedStyle(element).color)
+
+test('F50-AC35: Given a translated page, When the reader turns to a page that is not translated yet, Then its text is see-through until the translation shows, and the original never shows', async () => {
+  await withPage(async (page) => {
+    const { send, frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    expect(await colorOf(third)).toBe('rgba(0, 0, 0, 0)')
+    await send(textRequest('ask-3'))
+    await send(translation(['Page three'], 'ask-3'), textRequest('ask-3'))
+    expect(await third.textContent()).toBe('Page three')
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page, When the viewer says no translation will come, Then the page shows as it is', async () => {
+  await withPage(async (page) => {
+    const { send, frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await send(releaseMessage, textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    expect(await third.textContent()).toBe('三ページ目')
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page, When the viewer asks for the original language, Then the page shows as it is and later pages are not hidden', async () => {
+  await withPage(async (page) => {
+    const { send, frame } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await send({ type: 'slide:original' }, textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    await frame.evaluate(() => {
+      location.hash = '1'
+    })
+    await send(textRequest('ask-1'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC35: Given slides that were never translated, When the reader turns a page, Then the text is not hidden', async () => {
+  await withPage(async (page) => {
+    const { send, frame } = await translationFixture(page)
+    await frame.evaluate(() => {
+      location.hash = '3'
+    })
+    await send(textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page that the viewer never answers for, When a few seconds pass, Then the page shows by itself', async () => {
+  await withPage(async (page) => {
+    const { frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await expect
+      .poll(() => frame.locator(maskSelector).count(), { timeout: 10000 })
+      .toBe(0)
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
   })
 }, 30000)
 

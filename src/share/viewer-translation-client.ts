@@ -1,6 +1,7 @@
 import {
   LABEL_MESSAGE,
   ORIGINAL_MESSAGE,
+  RELEASE_MESSAGE,
   TEXT_REQUEST,
   TRANSLATION_MESSAGE,
 } from '../pages/translation'
@@ -19,6 +20,7 @@ import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
 import {
   HOLD_ANIMATION,
   HOLD_ATTRIBUTE,
+  TURNED_ATTRIBUTE,
   createHold,
 } from './viewer-translation-hold'
 
@@ -33,6 +35,14 @@ export type ViewerTranslationOptions = Readonly<{
   paused: () => boolean
   /** Told true when the page on screen is a translation, false when it stops being one. */
   onShown: (shown: boolean) => void
+  /** Told true while a page waits for its translation, false when the wait is over. */
+  onWaiting?: (waiting: boolean) => void
+  /**
+   * Told true while a translation of the page on screen is asked for and not yet
+   * answered or given up. Unlike `onWaiting`, it stays true after the hold has let
+   * go of the frame, for as long as the answer is on its way.
+   */
+  onTranslating?: (translating: boolean) => void
 }>
 
 /**
@@ -71,17 +81,37 @@ export function watchViewerTranslation(
     options.onShown(value)
     sendLabel(screen.fullscreen())
   }
+  const waiting = (value: boolean) => {
+    options.onWaiting?.(value)
+    options.onTranslating?.(value)
+  }
+  // No translation will come for the page on screen: show it as it is.
+  const stop = () => {
+    waiting(false)
+    frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
+    setShown(false)
+  }
+  // This page shows as it is, and the next one is still expected to be translated.
+  const showAsIs = () => {
+    hold.letGo()
+    stop()
+  }
+  let turned = false
 
   const ask = (page: number) => {
     if (original) return
-    if (options.paused()) return hold.letGo()
+    if (options.paused()) return showAsIs()
     if (shownPage !== null && shownPage !== page) {
+      // The notice stays: a page turn does not move or blink it.
       shownPage = null
-      setShown(false)
+      sendLabel(screen.fullscreen())
     }
     pending = { id: crypto.randomUUID(), page }
     // The page on screen is already translated when it is told again.
-    if (shownPage !== page) hold.waiting()
+    if (shownPage !== page) {
+      hold.waiting()
+      waiting(true)
+    }
     frame.contentWindow?.postMessage(
       { type: TEXT_REQUEST, id: pending.id },
       origin,
@@ -118,7 +148,7 @@ export function watchViewerTranslation(
   ) => {
     if (pending !== request) return
     if (translation === null) return giveUp(request)
-    if (options.paused()) return hold.letGo()
+    if (options.paused()) return showAsIs()
     frame.contentWindow?.postMessage(
       { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
       origin,
@@ -127,7 +157,9 @@ export function watchViewerTranslation(
 
   // This page stays as it is: show it, and do not hold the pages that follow.
   const giveUp = (request: Pending) => {
-    if (pending === request) hold.released()
+    if (pending !== request) return
+    hold.released()
+    stop()
   }
 
   const receive = (event: MessageEvent<unknown>) => {
@@ -137,7 +169,11 @@ export function watchViewerTranslation(
     if (pending === null) return
     if (saysTranslated(event.data, pending)) {
       shownPage = pending.page
+      // The first translation fades in; the next ones appear at once, as pages do.
+      if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
+      turned = true
       hold.translated()
+      waiting(false)
       // The report may come from a document made again, which has no label yet.
       lastLabel = null
       setShown(true)
@@ -146,10 +182,10 @@ export function watchViewerTranslation(
     const texts = sentencesToSend(event.data, pending, options)
     if (texts === null) {
       // Nothing to translate on this page: show it, and hold the next one again.
-      if (answersPending(event.data, pending)) hold.letGo()
+      if (answersPending(event.data, pending)) showAsIs()
       return
     }
-    if (options.paused()) return hold.letGo()
+    if (options.paused()) return showAsIs()
     void translate(pending, texts)
   }
 
@@ -159,7 +195,10 @@ export function watchViewerTranslation(
   frame.addEventListener(
     'animationend',
     (event) => {
-      if (event.animationName === HOLD_ANIMATION) hold.letGo()
+      if (event.animationName !== HOLD_ANIMATION) return
+      hold.letGo()
+      // The slides show again: a wait no translation answered must not outlast it.
+      options.onWaiting?.(false)
     },
     { signal: listeners.signal },
   )
@@ -170,6 +209,7 @@ export function watchViewerTranslation(
       pending = null
       shownPage = null
       hold.released()
+      waiting(false)
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       setShown(false)
     },

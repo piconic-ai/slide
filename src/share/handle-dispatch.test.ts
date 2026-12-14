@@ -668,10 +668,10 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
     expect(html).toContain('External keynote')
     for (const marker of [
       'data-viewer-translation',
-      '自動翻訳です',
-      '元の言語',
-      'This page is machine-translated.',
-      'Original language',
+      '英語から自動翻訳',
+      '原文を表示',
+      'Auto-translated from Japanese',
+      'Show original',
     ]) {
       expect(html).not.toContain(marker)
     }

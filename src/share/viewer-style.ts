@@ -217,6 +217,67 @@ export const viewerStyle = html`<style>
       animation: none;
     }
   }
+  /*
+   * The translation notice is one quiet line under the seek bar, so that it
+   * covers nothing. The line is kept from the start while a translation is
+   * expected, and shows blank until it has something to say, so that it moves
+   * nothing when it speaks. Full screen has no such line: the slides carry
+   * their own label there.
+   */
+  [data-viewer-translation][hidden] {
+    display: none;
+  }
+  [data-viewer-translation] .viewer-notice {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0 12px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  [data-viewer-translation] .viewer-notice button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  [data-viewer-translation] .viewer-notice p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  [data-viewer-translation] .viewer-notice p span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-viewer-translation] .viewer-notice p svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  [data-viewer-translation] .viewer-notice[data-idle] {
+    visibility: hidden;
+  }
+  /* Later pages appear at once, as pages of slides with no translation do. */
+  .stage > iframe[data-translation-turned] {
+    transition: none;
+  }
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {
     margin: 0;
@@ -1009,6 +1070,9 @@ export const viewerStyle = html`<style>
      */
     .viewer-layout > .stage {
       margin: 0 -32px;
+    }
+    main:has(.viewer-layout) [data-viewer-translation] .viewer-notice {
+      margin-inline: 0;
     }
     .viewer-layout .stage > iframe:not(:fullscreen),
     .viewer-layout .stage > .deck-cover {

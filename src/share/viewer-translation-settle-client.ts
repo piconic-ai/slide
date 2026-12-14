@@ -1,5 +1,4 @@
 import { answerSettled } from '../sticky-notes/sticky-settle'
-import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import {
   TRANSLATION_QUIET_MS,
   createTranslationGate,
@@ -7,24 +6,27 @@ import {
 
 /**
  * Tell the viewer's end card when the translation of the page on screen is
- * done (F50-AC45). The frame carries the hold mark while a translation is
- * awaited. Returns the unsubscribe.
+ * done (F50-AC45). The caller says whether a translation is awaited: at
+ * first from the server's hold mark, then at every change of the wait that
+ * the translation client reports. The hold mark itself is not used: it goes
+ * after a few seconds even while the answer is still on its way.
  */
-export function answerTranslationSettled(viewer: EventTarget, frame: Element) {
+export function answerTranslationSettled(
+  viewer: EventTarget,
+  awaited: boolean,
+) {
   const gate = createTranslationGate(
-    frame.hasAttribute(HOLD_ATTRIBUTE),
+    awaited,
     TRANSLATION_QUIET_MS,
     () => performance.now(),
     (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   )
-  const watch = new MutationObserver(() =>
-    gate.set(frame.hasAttribute(HOLD_ATTRIBUTE)),
-  )
-  watch.observe(frame, { attributes: true, attributeFilter: [HOLD_ATTRIBUTE] })
   const stop = answerSettled(viewer, gate.settled)
-  return () => {
-    stop()
-    watch.disconnect()
-    gate.dispose()
+  return {
+    set: gate.set,
+    stop() {
+      stop()
+      gate.dispose()
+    },
   }
 }
