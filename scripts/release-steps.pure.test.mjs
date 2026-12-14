@@ -23,12 +23,18 @@ const order = [
   'check',
 ]
 
-async function release({ fails, results = [ok], bookmark = 'bk-1' } = {}) {
+async function release({
+  fails,
+  throws,
+  results = [ok],
+  bookmark = 'bk-1',
+} = {}) {
   const calls = []
   const logs = []
   const notices = []
   const record = (call, step) => {
     calls.push(call)
+    if (throws === step) throw new Error('boom')
     return fails !== step
   }
   const outcome = await runRelease({
@@ -81,6 +87,22 @@ test.each([
     const { outcome, calls, notices } = await release({ fails })
     expect(outcome).toEqual({ ok: false, step })
     expect(calls).toEqual(order.slice(0, count))
+    expect(notices).toEqual([stoppedNotice(step, SHA)])
+  },
+)
+
+test.each([
+  ['prepare', 'prepare', 1],
+  ['archive', 'deploy', 4],
+  ['service-assets', 'deploy', 5],
+  ['production', 'deploy', 6],
+])(
+  'REL-AC14: Given %s throws, When the release runs, Then it stops at %s, logs the error and tells Discord once',
+  async (throws, step, count) => {
+    const { outcome, calls, logs, notices } = await release({ throws })
+    expect(outcome).toEqual({ ok: false, step })
+    expect(calls).toEqual(order.slice(0, count))
+    expect(logs).toContain('error: boom')
     expect(notices).toEqual([stoppedNotice(step, SHA)])
   },
 )

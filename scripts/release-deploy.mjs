@@ -64,8 +64,7 @@ function releaseRunners(options, accountId, secrets, log) {
     cf,
     prepare: () => prepareWorkers({ vite, cf: cfBinary, env, log }),
     archive: () => archiveServiceAssets(cf, { log }),
-    deploy: (mode) =>
-      deployWorker(mode, { vite, cf: cfBinary, env, secrets, log }),
+    deploy: (mode) => deployWorker(mode, { cf: cfBinary, env, secrets, log }),
   }
 }
 

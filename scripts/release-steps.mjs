@@ -57,6 +57,20 @@ export const checkFailedNotice = (names, sha) =>
   ].join('\n')
 
 /**
+ * Runs a step that talks to the outside; a throw counts as the step failing, so
+ * the release stops where it is told to and tells Discord instead of dying
+ * with a stack trace.
+ */
+async function attempt(step, log) {
+  try {
+    return await step()
+  } catch (error) {
+    log(`error: ${error.message}`)
+    return false
+  }
+}
+
+/**
  * Callers supply every outside effect. cf returns the command result, prepare,
  * archive and deploy(mode) return success flags, and check returns the checks.
  * Resolves to `{ ok, step }`: `step` is the one that failed, or null.
@@ -79,7 +93,7 @@ export async function runRelease({
   }
 
   log('step 1/5: build both Workers and dry-run their deploys')
-  if (!(await prepare())) return stop('prepare')
+  if (!(await attempt(prepare, log))) return stop('prepare')
 
   log('step 2/5: note the Time Travel position')
   const info = await cf(['d1', 'time-travel', 'get-bookmark', databaseId])
@@ -92,10 +106,10 @@ export async function runRelease({
   if (migrated.code !== 0) return stop('migrate')
 
   log('step 4/5: deploy')
-  if (!(await archive())) return stop('deploy')
+  if (!(await attempt(archive, log))) return stop('deploy')
   for (const mode of DEPLOY_ORDER) {
     log(`deploy: ${workerOf(mode).name}`)
-    if (!(await deploy(mode))) return stop('deploy')
+    if (!(await attempt(() => deploy(mode), log))) return stop('deploy')
   }
 
   log('step 5/5: check the release')

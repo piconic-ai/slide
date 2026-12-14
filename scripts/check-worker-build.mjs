@@ -33,7 +33,7 @@ for (const { mode, name } of WORKERS) {
     expectedName: name,
     config,
     assetCount,
-    expectedEnv: loaded.worker.env,
+    expectedEnv: loaded.worker?.env,
   })
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) process.exit(1)

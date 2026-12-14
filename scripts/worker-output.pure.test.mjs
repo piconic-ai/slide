@@ -80,12 +80,12 @@ test('REL-AC14: Given both Worker modes, When selecting deploy targets, Then ass
   expect(workerOf('other')).toBeUndefined()
 })
 
-test('CFC-AC4: Given equal nested bindings, When comparing the built env, Then there are no problems', () => {
+test('CFC-AC6: Given equal nested bindings, When comparing the built env, Then there are no problems', () => {
   const env = { LIMITS: { type: 'json', value: { uploads: [1, 2] } } }
   expect(builtEnvProblems(env, structuredClone(env))).toEqual([])
 })
 
-test('CFC-AC4: Given missing, differing and extra bindings, When checking the output, Then problems contain sorted names and omit values', () => {
+test('CFC-AC6: Given missing, differing and extra bindings, When checking the output, Then problems contain sorted names and omit values', () => {
   const secret = 'secret-token-123'
   const expectedEnv = {
     MISSING: {},
@@ -116,7 +116,7 @@ test.each([
   [{}, undefined],
   [[], 'env'],
 ])(
-  'CFC-AC4: Given envs %j and %j, When either has the wrong shape, Then the missing env is reported once',
+  'CFC-AC6: Given envs %j and %j, When either has the wrong shape, Then the missing env is reported once',
   (expected, built) => {
     expect(builtEnvProblems(expected, built)).toEqual(['built env is missing'])
   },

@@ -88,14 +88,14 @@ main への merge ──> tagpr: リリース PR を開く・更新する   (本
 
 ### 反映のスクリプト(`scripts/release-deploy.mjs`)
 
-Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使う。Worker の Build Output は 1 つの出力先を共有するため、準備時と各 Worker の deploy 直前に vite で build する。
+Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使う。Worker の Build Output は 1 つの出力先を共有するため、準備で Worker を 1 つずつ build して確かめ、確かめた出力を Worker ごとに取っておく。deploy は、その出力を直前に戻して反映する。migration の後には build しない。
 
 | 段階 | コマンド | 失敗したとき |
 | --- | --- | --- |
-| 1 準備(`prepare`) | 資産の Worker、本体の Worker の順に、それぞれ vite で build する。出力の名前、資産があること、すべての束縛がそのモードの `cloudflare.config.ts` と一致することを確かめ、`cf deploy --prebuilt --no-provision --force --dry-run` | 止まる。本番には何も書いていない |
+| 1 準備(`prepare`) | 資産の Worker、本体の Worker の順に、それぞれ vite で build する。出力の名前、資産があること、すべての束縛がそのモードの `cloudflare.config.ts` と一致することを確かめ、`cf deploy --prebuilt --no-provision --force --dry-run` を通し、確かめた出力を取っておく | 止まる。本番には何も書いていない |
 | 2 記録(`record`) | `cf d1 time-travel get-bookmark <D1 の ID>` | 止まる。何も変えていない |
 | 3 migration(`migrate`) | `cf d1 migrations apply <D1 の ID>` | 止まる。失敗した migration は戻り、前の成功までが残る |
-| 4 deploy(`deploy`) | 資産の旧ファイルを R2 に置く。資産の Worker、本体の Worker の順に、それぞれ直前に build して出力を再確認し、`cf deploy --prebuilt --no-provision --force` で反映する | 止まる。migration は適用済みで、本体の Worker は前の版のまま(資産の Worker が先に新しくなっていることがある) |
+| 4 deploy(`deploy`) | 資産の旧ファイルを R2 に置く。資産の Worker、本体の Worker の順に、準備で確かめて取っておいた出力を戻して再確認し、`cf deploy --prebuilt --no-provision --force` で反映する(build し直さないので、dry-run を通した出力と同じものが出る) | 止まる。migration は適用済みで、本体の Worker は前の版のまま(資産の Worker が先に新しくなっていることがある) |
 | 5 確認(`verify`) | `scripts/post-deploy-checks.mjs` の項目すべて | 止まる。deploy 済み。戻すかどうかは人が決める(自動では戻さない) |
 
 - D1 の ID は、`cloudflare.config.ts` の `DB` の束縛の `id` から読む。`cf d1 migrations apply` の位置引数は、名前でなく ID である。口座の ID は同じ設定の `accountId` から読み、`CLOUDFLARE_ACCOUNT_ID` として `cf` に渡す。どちらかが無ければ、何も行わず終了コード 2 で断る。

@@ -46,7 +46,7 @@ function expectDeployCalls(calls, remaining) {
       (name) => `r2 objects put ${name} ${BUCKET} --file ${ASSETS_DIR}/${name}`,
     ),
   )
-  expect(calls.slice(9)).toEqual([LIST, BUILD_ASSETS, DEPLOY, ...remaining])
+  expect(calls.slice(9)).toEqual([LIST, DEPLOY, ...remaining])
 }
 
 let cwd
@@ -70,6 +70,7 @@ if [ "$key" = "deploy --prebuilt" ]; then
     *--dry-run) action=dry-run ;;
     *) action=deploy ;;
   esac
+  grep -o '^{"name":"[^"]*"' .cloudflare/output/v1/workers/default/worker.config.json | sed 's/^{"name":"//;s/"$//;s/^/built=/' >> "$STUB_LOG"
   counter="$STUB_LOG.$action"
   count=0
   if [ -f "$counter" ]; then read -r count < "$counter"; fi
@@ -259,12 +260,17 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
       .split('\n')
       .filter(
         (line) =>
-          line && !/^((webhook|account)-in-env|bin=|ci-env=)/u.test(line),
+          line &&
+          !/^((webhook|account)-in-env|bin=|ci-env=|built=)/u.test(line),
       ),
     bins: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('bin='))
       .map((line) => line.slice(4)),
+    builtNames: (await read(files.STUB_LOG))
+      .split('\n')
+      .filter((line) => line.startsWith('built='))
+      .map((line) => line.slice(6)),
     ciEnvLines: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('ci-env='))
@@ -288,7 +294,7 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
 test('REL-AC14: Given Workers Builds building the release branch with a healthy site, When the script runs, Then the release tools are called in order, the checks run, nothing is told and it exits 0', async () => {
   const run = await release()
   expect(run.code).toBe(0)
-  expectDeployCalls(run.calls, [BUILD_MAIN, DEPLOY])
+  expectDeployCalls(run.calls, [DEPLOY])
   expect(run.calls.join(' ')).not.toMatch(
     /--config|wrangler|--remote|time-travel info/u,
   )
@@ -296,7 +302,7 @@ test('REL-AC14: Given Workers Builds building the release branch with a healthy 
   expect(run.accountLines).toEqual(
     Array(10).fill(`account-in-env=${accountId}`),
   )
-  expect(run.stubEnvLines).toEqual(Array(14).fill('webhook-in-env='))
+  expect(run.stubEnvLines).toEqual(Array(12).fill('webhook-in-env='))
   expect(run.asked.length).toBeGreaterThan(10)
   expect(run.posts).toEqual([])
   expect(run.output).toContain('the release is checked')
@@ -391,7 +397,7 @@ test('REL-AC7: Given get-bookmark fails, When the script runs, Then it stops at 
 
 test.each([
   ['deploy-assets', []],
-  ['deploy-main', [BUILD_MAIN, DEPLOY]],
+  ['deploy-main', [DEPLOY]],
 ])(
   'REL-AC7: Given %s fails, When the script runs, Then it stops at deploy before checks',
   async (failure, remaining) => {
@@ -419,7 +425,7 @@ test('REL-AC7: Given the migrations fail, When the script runs, Then neither Wor
 test('REL-AC8: Given a page fails after the deploy, When the script runs, Then it exits 1 and the notice names that check', async () => {
   const run = await release({ env: { FAKE_BAD: '/help' } })
   expect(run.code).toBe(1)
-  expectDeployCalls(run.calls, [BUILD_MAIN, DEPLOY])
+  expectDeployCalls(run.calls, [DEPLOY])
   expect(run.posts).toHaveLength(1)
   expect(run.posts[0].content).toContain('反映の後の確認に失敗しました')
   expect(run.posts[0].content).toContain('確認: help')
@@ -670,13 +676,13 @@ test('REL-AC14: Given Workers Builds target overrides, When the script runs, The
     },
   })
   expect(result.code).toBe(0)
-  const pair = ['vite-stub', 'cf-stub']
+  // Both Workers are built and dry-run first; the deploys put back what was
+  // checked, so no vite call comes after the database is touched.
   expect(result.bins).toEqual([
-    ...pair,
-    ...pair,
-    ...Array(6).fill('cf-stub'),
-    ...pair,
-    ...pair,
+    'vite-stub',
+    'cf-stub',
+    'vite-stub',
+    ...Array(9).fill('cf-stub'),
   ])
   const main = 'slide/app-tag/slide/app-tag'
   expect(result.ciEnvLines).toEqual([
@@ -686,9 +692,14 @@ test('REL-AC14: Given Workers Builds target overrides, When the script runs, The
     main,
     ...Array(6).fill(main),
     '///',
-    '///',
     main,
-    main,
+  ])
+  // Each cf deploy and dry run saw the Build Output of the Worker it is for.
+  expect(result.builtNames).toEqual([
+    'slide-service-assets',
+    'slide',
+    'slide-service-assets',
+    'slide',
   ])
   expect(result.accountLines).toEqual(
     Array(10).fill(`account-in-env=${accountId}`),

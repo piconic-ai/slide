@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { readdir, readFile } from 'node:fs/promises'
+import { cp, readdir, readFile, rm } from 'node:fs/promises'
 import { DEPLOY_ARGS, childEnvironment, redacted } from './release-options.mjs'
 import { loadWorkerConfig } from './release-config.mjs'
 import {
@@ -29,8 +29,11 @@ export function runTool(binary, args, env, secrets, echo = true) {
   })
 }
 
+const OUTPUT_DIR = '.cloudflare/output/v1'
+const KEPT_DIR = '.cloudflare/prepared'
+
 async function outputProblems(name, expectedEnv) {
-  const output = '.cloudflare/output/v1/workers/default'
+  const output = `${OUTPUT_DIR}/workers/default`
   try {
     const config = JSON.parse(
       await readFile(`${output}/worker.config.json`, 'utf8'),
@@ -61,12 +64,12 @@ function workerEnvironment(env, mode) {
 }
 
 /**
- * Builds one Worker into the Build Output and checks what came out: its name,
- * its files, and that its bindings are those of cloudflare.config.ts, so a
- * build made with a local override never reaches production. Resolves to
- * whether the build is fit to deploy.
+ * Checks the Build Output now in place against what the Worker of `mode`
+ * should be: its name, its files, and that its bindings are those of
+ * cloudflare.config.ts, so a build whose bindings were changed never reaches
+ * production. Logs every problem; resolves to whether there is none.
  */
-export async function buildWorker({ vite, env, mode, log }) {
+async function checkOutput(mode, log) {
   const { name } = workerOf(mode)
   let config
   try {
@@ -75,6 +78,13 @@ export async function buildWorker({ vite, env, mode, log }) {
     log(`prepare: could not read cloudflare.config.ts: ${error.message}`)
     return false
   }
+  const problems = await outputProblems(name, config.worker?.env)
+  for (const problem of problems) log(problem)
+  return problems.length === 0
+}
+
+/** Builds one Worker into the Build Output and checks what came out. */
+export async function buildWorker({ vite, env, mode, log }) {
   const build = await runTool(
     vite,
     viteBuildArgs(mode).slice(2),
@@ -82,19 +92,34 @@ export async function buildWorker({ vite, env, mode, log }) {
     [env.DISCORD_WEBHOOK_URL, env.CLOUDFLARE_API_TOKEN],
   )
   if (build.code !== 0) {
-    log(`prepare: the vite build of the ${name} Worker failed`)
+    log(`prepare: the vite build of the ${workerOf(mode).name} Worker failed`)
     return false
   }
-  const problems = await outputProblems(name, config.worker.env)
-  for (const problem of problems) log(problem)
-  return problems.length === 0
+  return checkOutput(mode, log)
+}
+
+/**
+ * The Build Output has one place, so each Worker's verified output is kept
+ * apart and put back right before its deploy: what is deployed is what was
+ * checked and dry-run, and nothing is built after the database is touched.
+ */
+async function keepOutput(mode) {
+  const kept = `${KEPT_DIR}/${mode}`
+  await rm(kept, { recursive: true, force: true })
+  await cp(OUTPUT_DIR, kept, { recursive: true })
+}
+
+async function restoreOutput(mode) {
+  await rm(OUTPUT_DIR, { recursive: true, force: true })
+  await cp(`${KEPT_DIR}/${mode}`, OUTPUT_DIR, { recursive: true })
 }
 
 /**
  * Builds both Workers and dry-runs their deploys, one after the other (the
  * Build Output has one place): nothing reaches production, so a build or
  * configuration mistake stops the release before the database is touched.
- * Resolves to whether everything went through.
+ * Each verified output is kept for its deploy. Resolves to whether everything
+ * went through.
  */
 export async function prepareWorkers({ vite, cf, env, log }) {
   const secrets = [env.DISCORD_WEBHOOK_URL, env.CLOUDFLARE_API_TOKEN]
@@ -107,16 +132,28 @@ export async function prepareWorkers({ vite, cf, env, log }) {
       secrets,
     )
     if (dryRun.code !== 0) return false
+    try {
+      await keepOutput(mode)
+    } catch (error) {
+      log(`prepare: could not keep the ${mode} Worker output: ${error.message}`)
+      return false
+    }
   }
   return true
 }
 
 /**
- * Builds the Worker of `mode` again, because the Build Output holds only the
- * last build, and deploys it. Resolves to whether the deploy succeeded.
+ * Puts back the output that `prepareWorkers` verified for `mode`, checks it
+ * once more, and deploys it. Resolves to whether the deploy succeeded.
  */
-export async function deployWorker(mode, { vite, cf, env, secrets, log }) {
-  if (!(await buildWorker({ vite, env, mode, log }))) return false
+export async function deployWorker(mode, { cf, env, secrets, log }) {
+  try {
+    await restoreOutput(mode)
+  } catch (error) {
+    log(`deploy: could not restore the ${mode} Worker output: ${error.message}`)
+    return false
+  }
+  if (!(await checkOutput(mode, log))) return false
   const result = await runTool(
     cf,
     DEPLOY_ARGS,
