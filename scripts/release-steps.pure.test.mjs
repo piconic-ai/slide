@@ -56,14 +56,14 @@ async function release({ fails, results = [ok], bookmark = 'bk-1' } = {}) {
   return { outcome, calls, logs, notices }
 }
 
-test('REL-AC6: Given every step succeeds, When the release runs, Then it prepares, records, migrates, archives, deploys both Workers and checks in order', async () => {
+test('REL-AC13: Given every step succeeds, When the release runs, Then it prepares, records, migrates, archives, deploys both Workers and checks in order', async () => {
   const { outcome, calls, notices } = await release()
   expect(outcome).toEqual({ ok: true, step: null })
   expect(calls).toEqual(order)
   expect(notices).toEqual([])
 })
 
-test('REL-AC6: Given the Time Travel position is noted, When the release runs, Then the bookmark is in the log before the migrations are applied', async () => {
+test('REL-AC13: Given the Time Travel position is noted, When the release runs, Then the bookmark is in the log before the migrations are applied', async () => {
   const { logs } = await release({ bookmark: 'bk-42' })
   const noted = logs.findIndex((line) => line.includes('bk-42'))
   const migrating = logs.findIndex((line) =>
@@ -81,7 +81,7 @@ test.each([
   ['deployAssets', 'deploy', 5],
   ['wrangler', 'deploy', 6],
 ])(
-  'REL-AC6: Given %s fails, When the release runs, Then it stops at %s and tells Discord once',
+  'REL-AC13: Given %s fails, When the release runs, Then it stops at %s and tells Discord once',
   async (fails, step, count) => {
     const { outcome, calls, notices } = await release({ fails })
     expect(outcome).toEqual({ ok: false, step })
@@ -90,7 +90,7 @@ test.each([
   },
 )
 
-test('REL-AC6: Given the Time Travel answer holds no bookmark, When the release runs, Then it stops before touching the database', async () => {
+test('REL-AC13: Given the Time Travel answer holds no bookmark, When the release runs, Then it stops before touching the database', async () => {
   for (const bookmark of ['', null, 7]) {
     const { outcome, calls } = await release({ bookmark })
     expect(outcome).toEqual({ ok: false, step: 'record' })
@@ -146,7 +146,7 @@ test.each([
   ['', null],
   ['{"bookmark":5}', null],
 ])(
-  'REL-AC6: Given the Time Travel answer %j, When the bookmark is read, Then it is %j',
+  'REL-AC13: Given the Time Travel answer %j, When the bookmark is read, Then it is %j',
   (text, expected) => {
     expect(parseBookmark(text)).toBe(expected)
   },

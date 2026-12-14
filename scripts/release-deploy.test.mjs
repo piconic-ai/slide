@@ -250,7 +250,7 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
   }
 }
 
-test('REL-AC6: Given Workers Builds building the release branch with a healthy site, When the script runs, Then the release tools are called in order, the checks run, nothing is told and it exits 0', async () => {
+test('REL-AC13: Given Workers Builds building the release branch with a healthy site, When the script runs, Then the release tools are called in order, the checks run, nothing is told and it exits 0', async () => {
   const run = await release()
   expect(run.code).toBe(0)
   expectDeployCalls(run.calls, ['deploy'])
@@ -350,7 +350,7 @@ test('REL-AC7: Given a webhook and a token, When the script runs and fails, Then
   expect(JSON.stringify(run.posts)).not.toContain(TOKEN)
 })
 
-test('REL-AC6: Given the vite binary is missing, When the script runs, Then it stops at the first step with exit 1 and tells Discord', async () => {
+test('REL-AC13: Given the vite binary is missing, When the script runs, Then it stops at the first step with exit 1 and tells Discord', async () => {
   const run = await release({ args: ['--vite', join(dir, 'absent')] })
   expect(run.code).toBe(1)
   expect(run.posts).toHaveLength(1)

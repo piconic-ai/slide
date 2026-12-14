@@ -5,7 +5,7 @@
 // handed in (`run` for wrangler, `cf` for cf, `prepare`, `archive` and
 // `deployAssets` for the steps with processes, `check` for the post-deploy
 // checks, `tell` for the notice, `log`), so a test runs the whole order
-// without a command or a network. docs/dev/release-flow.md (REL-AC6, REL-AC7)
+// without a command or a network. docs/dev/release-flow.md (REL-AC13, REL-AC7)
 // says what is promised.
 import { checkLines, failedChecks } from './post-deploy-checks.mjs'
 

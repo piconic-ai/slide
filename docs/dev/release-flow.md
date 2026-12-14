@@ -172,13 +172,14 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | REL-AC3 | tagpr の workflow は `main` への push だけで動き、既定の権限は `contents: read`、job は書き込みを宣言した分だけを持つ。token は `GITHUB_TOKEN` だけで、シェルの手順に式を埋めない | 同上(workflow を読む) |
 | REL-AC4 | `release` を進める job は、tagpr がタグを作ったときだけ動き、`force` を使わず(`force=false`)、ブランチが無ければ作る。`vX.Y.Z` 以外のタグ、`main` の上にないコミット、`release` が `main` の履歴から外れているときは、何も書かずに失敗する | 同上(条件を読み、手順のシェルを `gh` を差し替えて動かす) |
 | REL-AC5 | workflow の `uses:` が `actions.lock` で固定されている。`gh actions-lock --verify` が通る | 同上(`actions.lock` を読む)。`gh actions-lock --verify`、`actionlint` |
-| REL-AC6 | 反映のスクリプトは、準備(資産の Worker の build と dry-run)、記録、migration、deploy、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs`(wrangler、cf、vite を差し替えた別プロセス) |
+| REL-AC6 | 削除。(段階が 4 つから、資産の Worker の build と dry-run を先に行う 5 つに変わった。REL-AC13 に書き直した) | |
 | REL-AC7 | webhook が無いときは、知らせずに失敗の終了コードだけを返す。webhook の URL と API token は、出力にも通知にも、wrangler の環境にも出ない。通知はメールアドレスと IP アドレスの形を含まない | `scripts/discord-notice.pure.test.mjs`、`scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC8 | 反映の後の確認は、項目のどれかが失敗すると失敗で終わり、失敗した項目をすべて名前で出す | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC9 | 確認は、ログインなしの項目(上の表)を、引数で受け取った origin に対して行う。origin でない値は断る。運営 origin の redirect は、Access の team の host へのものだけが合格で、ほかは失敗 | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC10 | 反映のスクリプトは、Workers Builds の外、本番のブランチ(`release`)以外の build では、何も行わずに断る | `scripts/release-options.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC11 | Workers Builds の build が、`release` の先頭でない古いコミット、または `main` の上にないコミットなら、何も行わずに断る。API が答えないときは、確かめなかったことを残して進む。コミットが 40 桁の形でなければ断る | `scripts/release-source.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC12 | `--allow-outside-ci` で Workers Builds の外から動かすとき、commit していない変更があるか、`HEAD` が push 済みの `origin/release` と違えば、何も行わずに断る。コミットは、無ければ `git rev-parse HEAD` で決める。Workers Builds の build では、旗があっても本番のブランチ以外を断る | `scripts/release-source.pure.test.mjs`、`scripts/release-deploy.test.mjs`、`scripts/release-options.pure.test.mjs` |
+| REL-AC13 | 反映のスクリプトは、準備(資産の Worker の build と dry-run)、記録、migration、deploy、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs`(wrangler、cf、vite を差し替えた別プロセス) |
 
 模擬で通ったことは、Workers Builds、GitHub のブランチの規則、Discord、本番の URL が実際に動く根拠にしない。実際につないでの確認は、[deploy.md](deploy.md#最初の-1-回の流れ) の流れの中で、依頼者が行う。
 
