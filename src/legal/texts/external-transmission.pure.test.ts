@@ -11,10 +11,15 @@ it('F50-AC25: Given the page of external transmission, When the row of Cloudflar
   }
 })
 
-it('Given the revision history, When read, Then its last line covers both the translation notice and the external-slide notice', () => {
-  const summary = externalTransmission.history.at(-1)?.summary
-  expect(summary).toContain('自動翻訳')
-  expect(summary).toContain('外部スライド')
+it('Given the revision history, When read, Then the published line about translation is kept as it was published', () => {
+  expect(externalTransmission.history).toContainEqual({
+    date: '2026年12月12日',
+    summary: '自動翻訳のための送信について追記',
+  })
+})
+
+it('Given the revision history, When read, Then its last line is the one about external slides', () => {
+  expect(externalTransmission.history.at(-1)?.summary).toContain('外部スライド')
 })
 
 it('Given the description, When read, Then it explains external slides without naming a screen, a cover, the referrer or sticky notes', () => {
