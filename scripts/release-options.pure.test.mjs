@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 import {
+  ASSETS_DEPLOY_ARGS,
   accountIdOfWranglerConfig,
+  childEnvironment,
+  databaseIdOfWranglerConfig,
   missingSetting,
   parseArgs,
   redacted,
@@ -47,6 +50,8 @@ test('REL-AC10: Given the explicit flag, When the run is judged outside Workers 
 
 test('REL-AC10: Given the arguments, When they are read, Then options and the one flag are kept and anything else is refused', () => {
   const parsed = parseArgs([
+    '--vite',
+    '/bin/vite',
     '--database',
     'slide',
     '--allow-outside-ci',
@@ -54,6 +59,7 @@ test('REL-AC10: Given the arguments, When they are read, Then options and the on
     'https://a.example',
   ])
   expect(parsed?.options).toEqual({
+    vite: '/bin/vite',
     database: 'slide',
     site: 'https://a.example',
   })
@@ -96,17 +102,72 @@ test('Given the checked-in configuration, When reading the account, Then comment
   expect(accountIdOfWranglerConfig('{}')).toBeUndefined()
 })
 
+const databaseId = '00000000-0000-4000-8000-000000000001'
+
+test('REL-AC10: Given several bindings, When the configuration is read, Then the DB binding supplies the database ID', () => {
+  expect(
+    databaseIdOfWranglerConfig(`{
+    // Release database bindings
+    "d1_databases": [
+      {"binding":"OTHER","database_id":"other"},
+      {"binding":"DB","database_id":"${databaseId}",},
+    ],
+  }`),
+  ).toBe(databaseId)
+  expect(databaseIdOfWranglerConfig('{}')).toBeUndefined()
+  expect(
+    databaseIdOfWranglerConfig(
+      '{"d1_databases":[{"binding":"OTHER","database_id":"other"}]}',
+    ),
+  ).toBeUndefined()
+})
+
+const origins = { site: 'a', content: 'b', admin: 'c' }
+const missingOrigin = 'an origin to check is missing or is not an origin'
+const missingAccount = 'wrangler.jsonc has no account_id for cf'
+const missingDatabase =
+  'wrangler.jsonc has no D1 database id for the DB binding'
+
 test.each([
-  [{ site: 'a', content: 'b', admin: 'c' }, 'acct', null],
-  [{ site: null, content: 'b', admin: 'c' }, 'acct', 'origin'],
-  [{ site: 'a', content: 'b', admin: null }, 'acct', 'origin'],
-  [{ site: 'a', content: 'b', admin: 'c' }, undefined, 'account_id'],
-  [{ site: 'a', content: 'b', admin: 'c' }, '', 'account_id'],
+  [origins, 'acct', databaseId, null],
+  [{ ...origins, site: null }, undefined, undefined, missingOrigin],
+  [{ ...origins, admin: null }, 'acct', undefined, missingOrigin],
+  [origins, undefined, undefined, missingAccount],
+  [origins, '', undefined, missingAccount],
+  [origins, 'acct', undefined, missingDatabase],
+  [origins, 'acct', '', missingDatabase],
+  [origins, 'acct', 123, missingDatabase],
 ])(
-  'Given origins %j and account %j, When checking the settings, Then the problem is %j',
-  (origins, accountId, problem) => {
-    const found = missingSetting(origins, accountId)
-    if (problem === null) expect(found).toBeNull()
-    else expect(found).toContain(problem)
+  'REL-AC10: Given origins %j, account %j and database %j, When checking the settings, Then the result is %j',
+  (input, account, database, expected) => {
+    expect(missingSetting(input, account, database)).toBe(expected)
   },
 )
+
+test('REL-AC7: Given a Workers Builds environment, When preparing child environments, Then only the main Worker inherits its overrides and neither child inherits the webhook', () => {
+  const overrides = {
+    WRANGLER_CI_OVERRIDE_NAME: 'slide',
+    WRANGLER_CI_MATCH_TAG: 'tag',
+    CLOUDFLARE_CI_OVERRIDE_WORKER_NAME: 'slide',
+    CLOUDFLARE_CI_MATCH_WORKER_TAG: 'tag',
+  }
+  const env = Object.freeze({
+    ...overrides,
+    DISCORD_WEBHOOK_URL: 'secret',
+    PATH: '/bin',
+  })
+  expect(childEnvironment(env, { assets: false })).toEqual({
+    ...overrides,
+    PATH: '/bin',
+  })
+  expect(childEnvironment(env, { assets: true })).toEqual({ PATH: '/bin' })
+})
+
+test('pins the service-assets deploy arguments', () => {
+  expect(ASSETS_DEPLOY_ARGS).toEqual([
+    'deploy',
+    '--prebuilt',
+    '--no-provision',
+    '--force',
+  ])
+})

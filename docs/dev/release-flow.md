@@ -92,10 +92,15 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 
 | 段階 | コマンド | 失敗したとき |
 | --- | --- | --- |
-| 1 記録 | `wrangler d1 time-travel info slide --json` | 止まる。何も変えていない |
-| 2 migration | `wrangler d1 migrations apply slide --remote` | 止まる。失敗した migration は戻り、前の成功までが残る(wrangler の仕様) |
-| 3 deploy | `wrangler deploy` | 止まる。migration は適用済みで、Worker は前の版のまま |
-| 4 確認 | `scripts/post-deploy-checks.mjs` の項目すべて | 止まる。deploy 済み。戻すかどうかは人が決める(自動では戻さない) |
+| 1 準備(`prepare`) | 資産の Worker を vite で build し、その出力(Worker の名前と資産の数)を確かめ、`cf deploy --prebuilt --no-provision --force --dry-run` | 止まる。本番には何も書いていない |
+| 2 記録(`record`) | `cf d1 time-travel get-bookmark <D1 の ID>` | 止まる。何も変えていない |
+| 3 migration(`migrate`) | `cf d1 migrations apply <D1 の ID>` | 止まる。失敗した migration は戻り、前の成功までが残る |
+| 4 deploy(`deploy`) | 資産の旧ファイルを R2 に置く。資産の Worker は `cf deploy --prebuilt --no-provision --force`、本体の Worker は `wrangler deploy` | 止まる。migration は適用済みで、本体の Worker は前の版のまま(資産の Worker が先に新しくなっていることがある) |
+| 5 確認(`verify`) | `scripts/post-deploy-checks.mjs` の項目すべて | 止まる。deploy 済み。戻すかどうかは人が決める(自動では戻さない) |
+
+- D1 の ID は、`wrangler.jsonc` の `DB` の束縛の `database_id` から読む。`cf d1 migrations apply` の位置引数は、名前でなく ID である。口座の ID は `account_id` から読み、`CLOUDFLARE_ACCOUNT_ID` として `cf` に渡す。どちらかが無ければ、何も行わず終了コード 2 で断る。
+- `--force` は、`cf deploy` が「遠隔の Worker に、この build が知らない変更がある」と見たとき、CI で中止しないためである(依頼者が決めた)。`--no-provision` は、deploy が資源を自分で作らないためである。
+- 資産の Worker の deploy には、Workers Builds が本体の Worker に結び付ける 4 つの変数(`WRANGLER_CI_OVERRIDE_NAME`、`WRANGLER_CI_MATCH_TAG`、`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`、`CLOUDFLARE_CI_MATCH_WORKER_TAG`)を渡さない。本体の Worker の `wrangler deploy` には渡す。
 
 - 失敗したら、後の段階は行わず、終了コード 1 で終わる。Discord には、止まった段階と版(コミットの先頭 7 文字)だけを送る。確認が失敗したときは、失敗した項目の名前を加える。
 - 起動の条件を満たさないとき(Workers Builds の外、本番のブランチ以外、引数の誤り)は、何も行わず、終了コード 2 で終わる。Workers Builds の本番のブランチ(`WORKERS_CI_BRANCH`)が `release` でなければ断るので、本番以外のブランチの build がうっかり本番を書き換えない(D-105)。
@@ -105,9 +110,9 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
   - これらの確認は、間違いを止めるもので、悪意を止めない。スクリプトは `release` のコミットの中にあるので、悪意のあるコミットは、確認を外して push できる。止めるのは、`release` を進められる者の制限だけである(上の表)。
 - 行き先の origin は、`--site`、`--content-origin`、`--admin-origin` で受け取る。Cloudflare Access の team の host は `--access-team-domain` で受け取る。省略すると `wrangler.jsonc` の `PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`OPERATOR_ORIGIN`、`ACCESS_TEAM_DOMAIN` を使う。origin は、https(自分の機械の http を除く)と host だけを受け、ほかは断る。
 - webhook の URL(`DISCORD_WEBHOOK_URL`)は、build に渡す値から読む。無ければ、何も送らず、ログに「送れなかった」と 1 行だけ残し、失敗の終了コードは変えない。URL の形は `src/alerts/webhook-url.ts` と同じ決まりで確かめ、Discord の host と webhook の path だけを受ける。
-- webhook の URL と API token は、出力に出さない。wrangler の出力は、URL と token の文字列を伏せてログに流す。wrangler を動かす子プロセスには、webhook を渡さない。
+- webhook の URL と API token は、出力に出さない。wrangler、cf、vite の出力は、URL と token の文字列を伏せてログに流す。これらを動かす子プロセスには、webhook を渡さない。
 - 通知の本文は、固定の文言と、段階の名前、版、件数、確認の項目の名前だけである。メールアドレスと IP アドレスの形を含む本文は送らない(D-58)。
-- 触れるもの: 本番の D1(Time Travel の位置の読み取りと migration の適用)、本番の Worker(deploy)、公開の URL への GET、Discord への POST。R2、secret、DNS には触れない。
+- 触れるもの: 本番の D1(Time Travel の位置の読み取りと migration の適用)、本番の Worker(deploy)、資産の旧ファイルの置き場の R2(一覧と書き込み)、公開の URL への GET、Discord への POST。secret、DNS には触れない。
 
 ### 反映の後の確認(`scripts/post-deploy-checks.mjs`)
 
@@ -141,7 +146,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | build の上限 | build の時間は 20 分まで。同時の build は Free が 1、有料が 6 | https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/ |
 | 自動で作られる token の権限 | Account Settings(read)、Workers Scripts(edit)、Workers KV Storage(edit)、Workers R2 Storage(edit)、Workers Routes(edit、全 zone)、User Details(read)、Memberships(read)。D1 の編集は含まれない | configuration |
 | D1 の migration | `migrations/` の `.sql` を番号順に適用し、`d1_migrations` に記録する。失敗した migration は戻り、前の成功までが残る。CI のような非対話では確認を飛ばす | https://developers.cloudflare.com/d1/reference/migrations/ と https://developers.cloudflare.com/workers/wrangler/commands/d1/ |
-| D1 の Time Travel | 有料は 30 日、Free は 7 日の間の任意の分に戻せる。`wrangler d1 time-travel info <DB> --json` が bookmark を返す。復元は上書きで、戻す前の bookmark が返り、それに戻せる | https://developers.cloudflare.com/d1/reference/time-travel/ |
+| D1 の Time Travel | 有料は 30 日、Free は 7 日の間の任意の分に戻せる。`cf d1 time-travel get-bookmark <D1 の ID>` が bookmark を返す。復元は上書きで、戻す前の bookmark が返り、それに戻せる | https://developers.cloudflare.com/d1/reference/time-travel/ |
 | tagpr の設定と挙動 | `vPrefix`、`releaseBranch`、`versionFile`(`-` はタグだけ)、`changelog`、`release`。`GITHUB_TOKEN` で作ったタグは別の workflow を起こさない。出力 `tag` は、タグを作った run だけ空でない。最初のタグが無いと `v0.0.0` から数える。既定は patch、`minor`・`major` ラベルの PR が `tagpr:minor`・`tagpr:major` をリリース PR に付ける | https://github.com/Songmu/tagpr(README) |
 | build の環境の clone と `.git` | 公式の文書(configuration、build-image、build-branches、git-integration、troubleshoot、api-token の各ページ)に、clone の深さ、`.git` の有無、`main` の履歴、remote の認証の記載が無い。そのため、反映のスクリプトは git の履歴を使わず、GitHub の API(認証なし)で確かめる | 上に同じ(2026-11-26)。第三者の資料(Hugo の文書)には、Cloudflare の既定の clone は浅いとある |
 | GitHub の concurrency | 同じ group で動くのは 1 つ、待てるのも 1 つ。待っている run は、新しい run に置き換えられる。動いている run は、`cancel-in-progress: false` なら取り消されない | https://docs.github.com/en/actions/using-jobs/using-concurrency |
@@ -167,7 +172,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | REL-AC3 | tagpr の workflow は `main` への push だけで動き、既定の権限は `contents: read`、job は書き込みを宣言した分だけを持つ。token は `GITHUB_TOKEN` だけで、シェルの手順に式を埋めない | 同上(workflow を読む) |
 | REL-AC4 | `release` を進める job は、tagpr がタグを作ったときだけ動き、`force` を使わず(`force=false`)、ブランチが無ければ作る。`vX.Y.Z` 以外のタグ、`main` の上にないコミット、`release` が `main` の履歴から外れているときは、何も書かずに失敗する | 同上(条件を読み、手順のシェルを `gh` を差し替えて動かす) |
 | REL-AC5 | workflow の `uses:` が `actions.lock` で固定されている。`gh actions-lock --verify` が通る | 同上(`actions.lock` を読む)。`gh actions-lock --verify`、`actionlint` |
-| REL-AC6 | 反映のスクリプトは、記録、migration、deploy、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs`(wrangler を差し替えた別プロセス) |
+| REL-AC6 | 反映のスクリプトは、準備(資産の Worker の build と dry-run)、記録、migration、deploy、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs`(wrangler、cf、vite を差し替えた別プロセス) |
 | REL-AC7 | webhook が無いときは、知らせずに失敗の終了コードだけを返す。webhook の URL と API token は、出力にも通知にも、wrangler の環境にも出ない。通知はメールアドレスと IP アドレスの形を含まない | `scripts/discord-notice.pure.test.mjs`、`scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC8 | 反映の後の確認は、項目のどれかが失敗すると失敗で終わり、失敗した項目をすべて名前で出す | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC9 | 確認は、ログインなしの項目(上の表)を、引数で受け取った origin に対して行う。origin でない値は断る。運営 origin の redirect は、Access の team の host へのものだけが合格で、ほかは失敗 | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
