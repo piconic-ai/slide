@@ -37,6 +37,12 @@ export type ViewerTranslationOptions = Readonly<{
   onShown: (shown: boolean) => void
   /** Told true while a page waits for its translation, false when the wait is over. */
   onWaiting?: (waiting: boolean) => void
+  /**
+   * Told true while a translation of the page on screen is asked for and not yet
+   * answered or given up. Unlike `onWaiting`, it stays true after the hold has let
+   * go of the frame, for as long as the answer is on its way.
+   */
+  onTranslating?: (translating: boolean) => void
 }>
 
 /**
@@ -75,9 +81,13 @@ export function watchViewerTranslation(
     options.onShown(value)
     sendLabel(screen.fullscreen())
   }
+  const waiting = (value: boolean) => {
+    options.onWaiting?.(value)
+    options.onTranslating?.(value)
+  }
   // No translation will come for the page on screen: show it as it is.
   const stop = () => {
-    options.onWaiting?.(false)
+    waiting(false)
     frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
     setShown(false)
   }
@@ -100,7 +110,7 @@ export function watchViewerTranslation(
     // The page on screen is already translated when it is told again.
     if (shownPage !== page) {
       hold.waiting()
-      options.onWaiting?.(true)
+      waiting(true)
     }
     frame.contentWindow?.postMessage(
       { type: TEXT_REQUEST, id: pending.id },
@@ -163,7 +173,7 @@ export function watchViewerTranslation(
       if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
       turned = true
       hold.translated()
-      options.onWaiting?.(false)
+      waiting(false)
       // The report may come from a document made again, which has no label yet.
       lastLabel = null
       setShown(true)
@@ -199,7 +209,7 @@ export function watchViewerTranslation(
       pending = null
       shownPage = null
       hold.released()
-      options.onWaiting?.(false)
+      waiting(false)
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       setShown(false)
     },

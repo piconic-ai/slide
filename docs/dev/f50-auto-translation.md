@@ -232,6 +232,12 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 - **全画面:** 変えない。スライドが、行と同じ文(`label`)を自分で持つ。スマホの全画面の「⋯」のメニューも、同じ文字列を使う(`viewer-actions.tsx`)。
 - **文言:** 日本語は「英語から自動翻訳」と「原文を表示」、英語は「Auto-translated from Japanese」と「Show original」、待つときは「翻訳しています…」と「Translating…」(`src/share/pages.tsx`)。
 
+### 読了カードを、訳のあとに出す(F50-AC45)
+
+- **仕組み:** 読了カードは、出す前に、付箋の保存を待つ口(`requestSettled`、F48-AC74)を通る。`ViewerTranslation` が、この口に、訳の待ちを答える(`answerTranslationSettled`)。
+- **答え方:** 最初は、枠の `data-translation-hold` の印で、訳を待つか決める。そのあとは、翻訳のクライアントの `onTranslating`(訳を求めてから、訳が入るか、訳が来ないと分かるまで `true`)に従う。印は、4 秒の脚で、答えが途中でも外れる(F50-AC33)ので、読了カードには使わない。通知の行の `onWaiting` も使わない。こちらは、同じ脚で「翻訳しています…」をやめる(F50-AC42)ので、答えが遅いと、カードが先に出てしまう。待つ間に訳がまた始まったら(ページを送った)、見直す。`TRANSLATION_QUIET_MS`(3 秒)は、訳が終わってから数える。判断は純粋な関数(`createTranslationGate`)に置き、DOM の部分は `*-settle-client.ts` に置く。
+- **試験:** 時計を手で動かす純粋な試験と、ブラウザーの時計(`page.clock`)を動かす試験で、訳を待つ間、カードが出ないことと、訳のあと 3 秒で出ることを確かめる。
+
 ## 鍵と保存、上限の数え方
 
 - 鍵: 正規化した文の列の SHA-256(`JSON.stringify` の UTF-8)、原文の言語、訳す言語、翻訳の版(`<モデル ID>#<PROMPT_REVISION>`)。スライド、版、ページ番号は入れない。モデル、指示の文、呼び出しの引数(`temperature`、`max_tokens`、`reasoning_effort`)のどれかを変えたのに `PROMPT_REVISION` を上げ忘れると、固定のテスト(`prompt.pure.test.ts`)が落ちる。

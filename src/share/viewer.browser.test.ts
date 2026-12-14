@@ -2970,3 +2970,74 @@ test('F50-AC33: Given a page where no script runs, When an English reader opens 
     },
   )
 }, 30000)
+
+test('F50-AC45: Given English-reader slides whose last page is still being translated, When the reader is on it, Then the end card waits for the translation and shows 3 seconds after it', async () => {
+  const { environment } = await translationReader(
+    'end-card-wait',
+    '日本語の発表',
+    '最初のページ',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.clock.install({ time: 0 })
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    await page.route('**/api/public/translations/**', async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/end-card-wait/2?lang=en`)
+    const deck = page.locator('iframe#deck')
+    const card = page.locator('.end-card')
+    const held = () => deck.getAttribute('data-translation-hold')
+    const shown = () => card.isVisible()
+    await expect.poll(held).toBe('')
+    // The 1 second after arriving on the last page has long passed.
+    await page.clock.runFor(2000)
+    expect(await shown()).toBe(false)
+    open()
+    await expect.poll(held).toBeNull()
+    await page.clock.runFor(2500)
+    expect(await shown()).toBe(false)
+    await page.clock.runFor(600)
+    await expect.poll(shown).toBe(true)
+  })
+}, 30000)
+
+test('F50-AC45: Given a translation that takes longer than the hold lasts, When the hold has let go, Then the end card still waits for the translation and shows 3 seconds after it', async () => {
+  const { environment } = await translationReader(
+    'end-card-slow',
+    '日本語の発表',
+    '最初のページ',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.clock.install({ time: 0 })
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    await page.route('**/api/public/translations/**', async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/end-card-slow/2?lang=en`)
+    const deck = page.locator('iframe#deck')
+    const card = page.locator('.end-card')
+    const notice = page.locator('[data-viewer-translation] .viewer-notice')
+    const held = () => deck.getAttribute('data-translation-hold')
+    const idle = () => notice.getAttribute('data-idle')
+    const shown = () => card.isVisible()
+    // The style sheet's animation lets go after 4 seconds on the real clock,
+    // with the answer still on its way: the card must go on waiting.
+    await expect.poll(held, { timeout: 15000 }).toBeNull()
+    await page.clock.runFor(6000)
+    expect(await shown()).toBe(false)
+    open()
+    await expect.poll(idle).toBeNull()
+    await page.clock.runFor(2500)
+    expect(await shown()).toBe(false)
+    await page.clock.runFor(600)
+    await expect.poll(shown).toBe(true)
+  })
+}, 40000)
