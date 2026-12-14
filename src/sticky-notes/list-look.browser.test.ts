@@ -52,7 +52,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
+test('F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   })
@@ -98,6 +98,14 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     const card = (await entry.boundingBox())!
     expect(initial.width).toBeGreaterThanOrEqual(44)
     expect(initial.height).toBeGreaterThanOrEqual(44)
+    // The drawn circle is smaller than the press area: the fill stops at the
+    // padding.
+    expect(
+      await actions.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return [style.backgroundClip, style.paddingTop]
+      }),
+    ).toEqual(['content-box', '6px'])
     expect(initial.y - card.y).toBeCloseTo(5, 0)
     expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
     await actions.click()
@@ -194,15 +202,17 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     expect(await textarea.isVisible()).toBe(true)
     await textarea.fill('Question')
     expect(await entry.locator('.note-close').count()).toBe(0)
-    // The day stays outside the frame throughout editing.
+    // The day stays above the frame throughout editing.
     const editingDay = await dayBox()
     expect(editingDay).toEqual(viewingDay)
     const date = (await day.boundingBox())!
-    expect(date.x).toBeGreaterThan(card.x + card.width)
-    expect(date.y + date.height / 2).toBeCloseTo(
-      initial.y + initial.height / 2,
-      0,
-    )
+    // F48-AC85: the frame runs the full width of the list, and the day sits
+    // above it at its right end.
+    const list = (await page.locator('.notes-list').boundingBox())!
+    expect(card.x).toBeCloseTo(list.x, 0)
+    expect(card.x + card.width).toBeCloseTo(list.x + list.width, 0)
+    expect(date.y + date.height).toBeLessThan(card.y)
+    expect(date.x + date.width).toBeCloseTo(card.x + card.width - 1, 0)
     expect((await textarea.boundingBox())!.height).toBeGreaterThanOrEqual(100)
     // A press outside the note ends editing; no button is needed.
     await page.mouse.click(2, 790)
@@ -226,17 +236,8 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
       ).toBeGreaterThanOrEqual(300)
       const box = (await entry.boundingBox())!
       const date = (await day.boundingBox())!
-      if (width === 800) {
-        expect(date.y + date.height).toBeLessThan(box.y)
-        expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
-      } else {
-        expect(date.x).toBeGreaterThan(box.x + box.width)
-        const trigger = (await actions.boundingBox())!
-        expect(date.y + date.height / 2).toBeCloseTo(
-          trigger.y + trigger.height / 2,
-          0,
-        )
-      }
+      expect(date.y + date.height).toBeLessThan(box.y)
+      expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
     }
     await textarea.press('Escape')
     await page.setViewportSize({ width: 390, height: 800 })

@@ -2315,6 +2315,16 @@ export const pageStyle = html`<style>
     top: 4px;
     right: 4px;
   }
+  /* The press area stays 44px square (F48-AC77); only the drawn circle is
+     smaller: the fill stops at the content box. */
+  .list-note .note-actions-trigger {
+    padding: 6px;
+    background-clip: content-box;
+    font-size: 16px;
+  }
+  .list-note .note-actions-trigger:focus-visible {
+    outline-offset: -6px;
+  }
   .list-note .note-card {
     position: static;
     isolation: auto;
@@ -2370,14 +2380,15 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
+  /* The frame runs the full width of the list, so the date has no room beside
+     it: it sits above the frame, at its right end, at every width. */
   .note-entry:has(time) {
-    margin-inline-end: 8em;
+    margin-block-start: 1.75em;
   }
   .note-main > time {
     position: absolute;
-    inset-inline-start: calc(100% + 8px);
-    top: 26px;
-    transform: translateY(-50%);
+    inset-inline-end: 0;
+    bottom: calc(100% + 4px);
     white-space: nowrap;
   }
   .list-note .note-card textarea,
@@ -2395,22 +2406,6 @@ export const pageStyle = html`<style>
   }
   .note-status {
     display: block;
-  }
-  /* Allow 208px for the image, 20px for the gap, 32px for page gutters,
-     38px for frame padding and borders, 44px for actions, up to 128px
-     for the date, and at least 300px for the memo (770px total). */
-  @media (max-width: 800px) {
-    .note-entry:has(time) {
-      margin-inline-end: 0;
-      margin-block-start: 1.75em;
-    }
-    .note-main > time {
-      inset-inline-start: auto;
-      inset-inline-end: 0;
-      top: auto;
-      bottom: calc(100% + 4px);
-      transform: none;
-    }
   }
   @media (max-width: 600px) {
     .notes-list {
