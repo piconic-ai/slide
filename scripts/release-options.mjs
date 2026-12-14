@@ -1,6 +1,13 @@
 // What the release script is asked to do, and whether it may. Pure: the
 // environment and the arguments are inputs. docs/dev/release-flow.md (REL-AC10).
 
+export const ASSETS_DEPLOY_ARGS = [
+  'deploy',
+  '--prebuilt',
+  '--no-provision',
+  '--force',
+]
+
 /** The only branch Workers Builds deploys to production from (D-100, D-105). */
 export const PRODUCTION_BRANCH = 'release'
 
@@ -60,9 +67,33 @@ export const varsOfWranglerConfig = (text) =>
 export const accountIdOfWranglerConfig = (text) =>
   parseWranglerConfig(text).account_id
 
-/** What the release cannot go on without, or null: the origins to check and the account cf needs. */
-export function missingSetting(origins, accountId) {
+/** The D1 database bound to DB on the main Worker. */
+export const databaseIdOfWranglerConfig = (text) =>
+  Array.isArray(parseWranglerConfig(text).d1_databases)
+    ? parseWranglerConfig(text).d1_databases.find(
+        (entry) => entry?.binding === 'DB',
+      )?.database_id
+    : undefined
+
+/** What the release cannot go on without, or null. */
+export function missingSetting(origins, accountId, databaseId) {
   if (!origins.site || !origins.content || !origins.admin)
     return 'an origin to check is missing or is not an origin'
-  return accountId ? null : 'wrangler.jsonc has no account_id for cf'
+  if (!accountId) return 'wrangler.jsonc has no account_id for cf'
+  if (typeof databaseId !== 'string' || databaseId === '')
+    return 'wrangler.jsonc has no D1 database id for the DB binding'
+  return null
+}
+
+/** Keep the webhook private and scope Workers Builds overrides to the connected Worker. */
+export function childEnvironment(env, { assets }) {
+  const child = { ...env }
+  delete child.DISCORD_WEBHOOK_URL
+  if (assets) {
+    delete child.WRANGLER_CI_OVERRIDE_NAME
+    delete child.WRANGLER_CI_MATCH_TAG
+    delete child.CLOUDFLARE_CI_OVERRIDE_WORKER_NAME
+    delete child.CLOUDFLARE_CI_MATCH_WORKER_TAG
+  }
+  return child
 }

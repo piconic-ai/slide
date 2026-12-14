@@ -1,22 +1,26 @@
-// The steps of a release, in order: note where the database is, apply the
-// migrations, deploy, check. It stops at the first step that fails, tells
-// Discord, and never goes on to a later step. Every outside effect is handed
-// in (`run` for wrangler, `check` for the post-deploy checks, `tell` for the
-// notice, `log`), so a test runs the whole order without a command or a
-// network. docs/dev/release-flow.md (REL-AC6, REL-AC7) says what is promised.
+// The steps of a release, in order: build the Worker of the service assets and
+// dry-run its deploy (nothing reaches production), note where the database is,
+// apply the migrations, deploy, check. It stops at the first step that fails,
+// tells Discord, and never goes on to a later step. Every outside effect is
+// handed in (`run` for wrangler, `cf` for cf, `prepare`, `archive` and
+// `deployAssets` for the steps with processes, `check` for the post-deploy
+// checks, `tell` for the notice, `log`), so a test runs the whole order
+// without a command or a network. docs/dev/release-flow.md (REL-AC13, REL-AC7)
+// says what is promised.
 import { checkLines, failedChecks } from './post-deploy-checks.mjs'
 
 /** The steps, in the order they run. */
-export const STEPS = ['record', 'migrate', 'deploy', 'verify']
+export const STEPS = ['prepare', 'record', 'migrate', 'deploy', 'verify']
 
 const STEP_TEXT = {
+  prepare: 'Worker の build と deploy の dry-run',
   record: 'Time Travel の位置の記録',
   migrate: 'migration の適用',
   deploy: 'Worker の deploy',
   verify: '反映の後の確認',
 }
 
-/** The Time Travel bookmark in `wrangler d1 time-travel info --json`, or null. */
+/** The Time Travel bookmark in `cf d1 time-travel get-bookmark`, or null. */
 export function parseBookmark(stdout) {
   try {
     const { bookmark } = JSON.parse(stdout)
@@ -52,17 +56,21 @@ export const checkFailedNotice = (names, sha) =>
   ].join('\n')
 
 /**
- * Runs the release. `run(args)` runs `wrangler <args>` and resolves to
- * `{ code, stdout }`; `check()` resolves to the post-deploy results.
+ * Runs the release. `run(args)` runs `wrangler <args>` and `cf(args)` runs
+ * `cf <args>`; both resolve to `{ code, stdout }`. `prepare()` resolves to a
+ * boolean, `deployAssets()` to `{ code }`, `check()` to the post-deploy results.
  * Resolves to `{ ok, step }`: `step` is the one that failed, or null.
  */
 export async function runRelease({
   run,
+  cf,
+  prepare,
   archive,
+  deployAssets,
   check,
   tell,
   log,
-  database,
+  databaseId,
   commit,
 }) {
   const stop = async (step) => {
@@ -71,30 +79,27 @@ export async function runRelease({
     return { ok: false, step }
   }
 
-  log('step 1/4: note the Time Travel position')
-  const info = await run(['d1', 'time-travel', 'info', database, '--json'])
+  log('step 1/5: build the Worker of the service assets and dry-run its deploy')
+  if (!(await prepare())) return stop('prepare')
+
+  log('step 2/5: note the Time Travel position')
+  const info = await cf(['d1', 'time-travel', 'get-bookmark', databaseId])
   const bookmark = info.code === 0 ? parseBookmark(info.stdout) : null
   if (!bookmark) return stop('record')
   log(`Time Travel bookmark before this release: ${bookmark}`)
 
-  log('step 2/4: apply the migrations')
-  const migrated = await run([
-    'd1',
-    'migrations',
-    'apply',
-    database,
-    '--remote',
-  ])
+  log('step 3/5: apply the migrations')
+  const migrated = await cf(['d1', 'migrations', 'apply', databaseId])
   if (migrated.code !== 0) return stop('migrate')
 
-  log('step 3/4: deploy')
+  log('step 4/5: deploy')
   if (!(await archive())) return stop('deploy')
-  const assets = await run(['deploy', '--config', 'wrangler.assets.jsonc'])
+  const assets = await deployAssets()
   if (assets.code !== 0) return stop('deploy')
   const deployed = await run(['deploy'])
   if (deployed.code !== 0) return stop('deploy')
 
-  log('step 4/4: check the release')
+  log('step 5/5: check the release')
   const results = await check()
   for (const line of checkLines(results)) log(line)
   const failed = failedChecks(results)

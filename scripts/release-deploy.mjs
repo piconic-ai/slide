@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// The deploy command of Workers Builds for the production Worker: it records
-// where the database is, applies the migrations, deploys, and checks the
-// release, and it stops at the first step that fails (docs/dev/release-flow.md).
-// The build command has already built the files; this does not build.
+// The deploy command of Workers Builds for the production Worker: it builds the
+// Worker of the service assets and dry-runs its deploy (prepare), records where
+// the database is, applies the migrations, deploys, and checks the release, and
+// it stops at the first step that fails (docs/dev/release-flow.md). The build
+// command has already built the files; only that one Worker is built here. The
+// database and the service-assets Worker go through cf; the main Worker still
+// goes through wrangler.
 //
-//   node scripts/release-deploy.mjs [--database slide] [--site URL]
+//   node scripts/release-deploy.mjs [--site URL]
 //     [--content-origin URL] [--admin-origin URL] [--access-team-domain URL]
-//     [--wrangler PATH] [--cf PATH] [--git PATH] [--repo OWNER/NAME] [--allow-outside-ci]
+//     [--wrangler PATH] [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--allow-outside-ci]
 //
 // The origins default to PUBLIC_ORIGIN, CONTENT_ORIGIN and OPERATOR_ORIGIN of
 // wrangler.jsonc. DISCORD_WEBHOOK_URL, a build variable, is where a failure is
@@ -22,7 +25,10 @@ import {
 import { parseOrigin, runPostDeployChecks } from './post-deploy-checks.mjs'
 import { tell } from './discord-notice.mjs'
 import {
+  ASSETS_DEPLOY_ARGS,
   accountIdOfWranglerConfig,
+  childEnvironment,
+  databaseIdOfWranglerConfig,
   inWorkersBuilds,
   missingSetting,
   parseArgs,
@@ -31,42 +37,13 @@ import {
   varsOfWranglerConfig,
 } from './release-options.mjs'
 import { archiveServiceAssets } from './service-assets.mjs'
+import { prepareServiceAssets, runTool } from './release-prepare.mjs'
 import { runRelease } from './release-steps.mjs'
 import { parseRepo, resolveSource } from './release-source.mjs'
 
 const DEFAULT_WRANGLER = 'node_modules/.bin/wrangler'
 const DEFAULT_CF = 'node_modules/.bin/cf'
 const DEFAULT_REPOSITORY = 'piconic-ai/slide'
-/** What a child process may not inherit: the webhook is for this script alone. */
-const WITHHELD = ['DISCORD_WEBHOOK_URL']
-
-/** Runs wrangler or cf; a failure is a non-zero code. `echo` is false for output that only the script reads. */
-function runTool(binary, args, env, secrets, echo = true) {
-  const childEnv = { ...env }
-  // Workers Builds binds these two settings to its connected application.
-  if (args.includes('wrangler.assets.jsonc')) {
-    delete childEnv.WRANGLER_CI_OVERRIDE_NAME
-    delete childEnv.WRANGLER_CI_MATCH_TAG
-  }
-  for (const name of WITHHELD) delete childEnv[name]
-  return new Promise((resolve) => {
-    execFile(
-      binary,
-      args,
-      { env: childEnv, maxBuffer: 16 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        if (echo) process.stdout.write(redacted(stdout, secrets))
-        process.stderr.write(redacted(stderr, secrets))
-        // A signal or a missing binary has no numeric code: it is a failure.
-        resolve({
-          code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
-          stdout,
-        })
-      },
-    )
-  })
-}
-
 /** Runs git for the checks on the checkout; a failure is a non-zero code. */
 function runGit(binary, args) {
   return new Promise((resolve) => {
@@ -79,11 +56,50 @@ function runGit(binary, args) {
   })
 }
 
+function releaseRunners(options, accountId, secrets, log) {
+  const wranglerBinary = options.wrangler ?? DEFAULT_WRANGLER
+  const cfBinary = options.cf ?? DEFAULT_CF
+  const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId }
+  const cf = (args) =>
+    runTool(
+      cfBinary,
+      args,
+      childEnvironment(env, { assets: false }),
+      secrets,
+      args[2] !== 'list',
+    )
+  return {
+    run: (args) =>
+      runTool(
+        wranglerBinary,
+        args,
+        childEnvironment(process.env, { assets: false }),
+        secrets,
+      ),
+    cf,
+    prepare: () =>
+      prepareServiceAssets({
+        vite: options.vite ?? 'node_modules/.bin/vite',
+        cf: cfBinary,
+        env,
+        log,
+      }),
+    archive: () => archiveServiceAssets(cf, { log }),
+    deployAssets: () =>
+      runTool(
+        cfBinary,
+        ASSETS_DEPLOY_ARGS,
+        childEnvironment(env, { assets: true }),
+        secrets,
+      ),
+  }
+}
+
 async function main() {
   const parsed = parseArgs(process.argv.slice(2))
   if (!parsed) {
     console.error(
-      'usage: node scripts/release-deploy.mjs [--database NAME] [--site URL] [--content-origin URL] [--admin-origin URL] [--wrangler PATH] [--cf PATH] [--git PATH] [--repo OWNER/NAME] [--access-team-domain URL] [--allow-outside-ci]',
+      'usage: node scripts/release-deploy.mjs [--site URL] [--content-origin URL] [--admin-origin URL] [--wrangler PATH] [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--access-team-domain URL] [--allow-outside-ci]',
     )
     return 2
   }
@@ -96,6 +112,7 @@ async function main() {
   const config = await readFile('wrangler.jsonc', 'utf8')
   const vars = varsOfWranglerConfig(config)
   const accountId = accountIdOfWranglerConfig(config)
+  const databaseId = databaseIdOfWranglerConfig(config)
   const origins = {
     site: parseOrigin(options.site ?? vars.PUBLIC_ORIGIN),
     content: parseOrigin(options['content-origin'] ?? vars.CONTENT_ORIGIN),
@@ -104,7 +121,7 @@ async function main() {
       options['access-team-domain'] ?? vars.ACCESS_TEAM_DOMAIN,
     ),
   }
-  const missing = missingSetting(origins, accountId)
+  const missing = missingSetting(origins, accountId, databaseId)
   if (missing) {
     console.error(`refused: ${missing}`)
     return 2
@@ -129,28 +146,14 @@ async function main() {
   const webhook = process.env.DISCORD_WEBHOOK_URL
   const secrets = [webhook, process.env.CLOUDFLARE_API_TOKEN]
   const log = (line) => console.log(redacted(line, secrets))
-  const binary = options.wrangler ?? DEFAULT_WRANGLER
-
-  const run = (args) => runTool(binary, args, process.env, secrets)
-  // cf reads no Wrangler configuration, so the account comes from the environment.
-  const runCf = (args) =>
-    runTool(
-      options.cf ?? DEFAULT_CF,
-      args,
-      { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId },
-      secrets,
-      // The listing of the archive is read by the script, not by the build log.
-      args[2] !== 'list',
-    )
   const outcome = await runRelease({
-    run,
-    archive: () => archiveServiceAssets(runCf, { log }),
+    ...releaseRunners(options, accountId, secrets, log),
     check: () =>
       runPostDeployChecks(origins, limitTime(fetch, CHECK_TIMEOUT_MS)),
     tell: (text) =>
       tell(webhook, text, limitTime(fetch, NOTICE_TIMEOUT_MS), log),
     log,
-    database: options.database ?? 'slide',
+    databaseId,
     commit: source.commit,
   })
   return outcome.ok ? 0 : 1

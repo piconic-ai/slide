@@ -12,56 +12,58 @@ const SHA = '0123456789abcdef0123456789abcdef01234567'
 const ok = { state: 'ok', name: 'top page', detail: 'status 200' }
 const bad = { state: 'failed', name: 'help', detail: 'status 503' }
 
-/**
- * A release with every outside effect recorded in one list, so a test reads
- * the order of the whole run. `fails` names a step whose command fails.
- */
-function release({ fails = [], results = [ok], bookmark = 'bk-1' } = {}) {
+const databaseId = '00000000-0000-4000-8000-000000000001'
+const order = [
+  'prepare',
+  ['cf', 'd1', 'time-travel', 'get-bookmark', databaseId],
+  ['cf', 'd1', 'migrations', 'apply', databaseId],
+  'archive',
+  'deployAssets',
+  ['wrangler', 'deploy'],
+  'check',
+]
+
+async function release({ fails, results = [ok], bookmark = 'bk-1' } = {}) {
   const calls = []
-  const run = async (args) => {
-    calls.push(`wrangler ${args.join(' ')}`)
-    const step = args[0] === 'd1' ? args[1] : args[0]
-    if (fails.includes(step)) return { code: 1, stdout: '' }
-    return {
-      code: 0,
-      stdout: step === 'time-travel' ? JSON.stringify({ bookmark }) : '',
-    }
-  }
-  const check = async () => {
-    calls.push('check')
-    return results
-  }
-  const tell = async (text) => calls.push(`tell ${text.split('\n')[0]}`)
   const logs = []
-  const done = runRelease({
-    run,
-    archive: async () => {
-      calls.push('archive')
-      return true
+  const notices = []
+  const record = (call, step) => {
+    calls.push(call)
+    return fails !== step
+  }
+  const outcome = await runRelease({
+    prepare: () => record('prepare', 'prepare'),
+    cf: (args) => ({
+      code: record(['cf', ...args], args[1]) ? 0 : 1,
+      stdout: JSON.stringify({ bookmark }),
+    }),
+    archive: () => record('archive', 'archive'),
+    deployAssets: () => ({
+      code: record('deployAssets', 'deployAssets') ? 0 : 1,
+    }),
+    run: (args) => ({
+      code: record(['wrangler', ...args], 'wrangler') ? 0 : 1,
+    }),
+    check: () => {
+      calls.push('check')
+      return results
     },
-    check,
-    tell,
+    tell: (notice) => notices.push(notice),
     log: (line) => logs.push(line),
-    database: 'slide',
+    databaseId,
     commit: SHA,
   })
-  return done.then((outcome) => ({ outcome, calls, logs }))
+  return { outcome, calls, logs, notices }
 }
 
-test('REL-AC6: Given every step succeeds, When the release runs, Then it records, migrates, deploys and checks, in that order, and tells no one', async () => {
-  const { outcome, calls } = await release()
+test('REL-AC13: Given every step succeeds, When the release runs, Then it prepares, records, migrates, archives, deploys both Workers and checks in order', async () => {
+  const { outcome, calls, notices } = await release()
   expect(outcome).toEqual({ ok: true, step: null })
-  expect(calls).toEqual([
-    'wrangler d1 time-travel info slide --json',
-    'wrangler d1 migrations apply slide --remote',
-    'archive',
-    'wrangler deploy --config wrangler.assets.jsonc',
-    'wrangler deploy',
-    'check',
-  ])
+  expect(calls).toEqual(order)
+  expect(notices).toEqual([])
 })
 
-test('REL-AC6: Given the Time Travel position is noted, When the release runs, Then the bookmark is in the log before the migrations are applied', async () => {
+test('REL-AC13: Given the Time Travel position is noted, When the release runs, Then the bookmark is in the log before the migrations are applied', async () => {
   const { logs } = await release({ bookmark: 'bk-42' })
   const noted = logs.findIndex((line) => line.includes('bk-42'))
   const migrating = logs.findIndex((line) =>
@@ -72,49 +74,34 @@ test('REL-AC6: Given the Time Travel position is noted, When the release runs, T
 })
 
 test.each([
-  ['time-travel', 'record', ['wrangler d1 time-travel info slide --json']],
-  [
-    'migrations',
-    'migrate',
-    [
-      'wrangler d1 time-travel info slide --json',
-      'wrangler d1 migrations apply slide --remote',
-    ],
-  ],
-  [
-    'deploy',
-    'deploy',
-    [
-      'wrangler d1 time-travel info slide --json',
-      'wrangler d1 migrations apply slide --remote',
-      'archive',
-      'wrangler deploy --config wrangler.assets.jsonc',
-    ],
-  ],
+  ['prepare', 'prepare', 1],
+  ['time-travel', 'record', 2],
+  ['migrations', 'migrate', 3],
+  ['archive', 'deploy', 4],
+  ['deployAssets', 'deploy', 5],
+  ['wrangler', 'deploy', 6],
 ])(
-  'REL-AC6: Given the %s command fails, When the release runs, Then it stops there, runs no later step, and tells Discord once',
-  async (failing, step, ran) => {
-    const { outcome, calls } = await release({ fails: [failing] })
+  'REL-AC13: Given %s fails, When the release runs, Then it stops at %s and tells Discord once',
+  async (fails, step, count) => {
+    const { outcome, calls, notices } = await release({ fails })
     expect(outcome).toEqual({ ok: false, step })
-    expect(calls).toEqual([...ran, 'tell [slide] 反映が途中で止まりました'])
-    expect(calls).not.toContain('check')
+    expect(calls).toEqual(order.slice(0, count))
+    expect(notices).toEqual([stoppedNotice(step, SHA)])
   },
 )
 
-test('REL-AC6: Given the Time Travel answer holds no bookmark, When the release runs, Then it stops before touching the database', async () => {
+test('REL-AC13: Given the Time Travel answer holds no bookmark, When the release runs, Then it stops before touching the database', async () => {
   for (const bookmark of ['', null, 7]) {
     const { outcome, calls } = await release({ bookmark })
     expect(outcome).toEqual({ ok: false, step: 'record' })
-    expect(calls.some((call) => call.includes('migrations'))).toBe(false)
-    expect(calls.some((call) => call === 'wrangler deploy')).toBe(false)
+    expect(calls).toEqual(order.slice(0, 2))
   }
 })
 
 test('REL-AC8: Given a check fails after the deploy, When the release runs, Then it fails at verify, names the failed item and tells Discord once', async () => {
-  const { outcome, calls, logs } = await release({ results: [ok, bad] })
+  const { outcome, notices, logs } = await release({ results: [ok, bad] })
   expect(outcome).toEqual({ ok: false, step: 'verify' })
-  expect(calls.at(-1)).toBe('tell [slide] 反映の後の確認に失敗しました')
-  expect(calls.filter((call) => call.startsWith('tell'))).toHaveLength(1)
+  expect(notices).toEqual([checkFailedNotice(['help'], SHA)])
   expect(logs.join('\n')).toContain('failed  help: status 503')
 })
 
@@ -129,6 +116,9 @@ test('REL-AC8: Given a check only skipped, When the release runs, Then the relea
 })
 
 test('REL-AC7: Given a notice, When it is built, Then it names the step, the commit and the way to look, and holds no personal data', () => {
+  expect(stoppedNotice('prepare', SHA)).toContain(
+    '止まった段階: Worker の build と deploy の dry-run',
+  )
   const stopped = stoppedNotice('migrate', SHA)
   expect(stopped).toContain('migration の適用')
   expect(stopped).toContain('0123456')
@@ -156,7 +146,7 @@ test.each([
   ['', null],
   ['{"bookmark":5}', null],
 ])(
-  'REL-AC6: Given the Time Travel answer %j, When the bookmark is read, Then it is %j',
+  'REL-AC13: Given the Time Travel answer %j, When the bookmark is read, Then it is %j',
   (text, expected) => {
     expect(parseBookmark(text)).toBe(expected)
   },

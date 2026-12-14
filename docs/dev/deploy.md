@@ -13,7 +13,7 @@ Worker `slide`、domain `slide.community`、D1 `slide`、非公開 R2 `slide-upl
 3. 依頼者が、[リリース PR を merge する前に見るもの](#リリース-pr-を-merge-する前に見るもの) を確かめ、リリース PR を merge する。tagpr がタグ(`v0.4.0` の形)を作る。
 4. タグが作られたときだけ、workflow が `release` ブランチをそのタグのコミットまで進める。
 5. Workers Builds が `release` への push を見て、build し、deploy のコマンド(`node scripts/release-deploy.mjs`)を動かす。
-6. スクリプトが、D1 の Time Travel の位置の記録、migration の適用、`wrangler deploy`、反映の後の確認を、この順に行う。失敗したら、そこで止まり、Discord に知らせる([反映が止まったとき](#反映が止まったとき))。
+6. スクリプトが、資産の Worker の build と dry-run、D1 の Time Travel の位置の記録、migration の適用、deploy(資産の Worker は `cf`、本体の Worker は `wrangler`)、反映の後の確認を、この順に行う。失敗したら、そこで止まり、Discord に知らせる([反映が止まったとき](#反映が止まったとき))。
 
 環境は本番の 1 つだけである。`main` に入った変更は、本番に出る前に、ローカルと CI でしか確かめられない。だから、リリース PR を merge する前に、依頼者が見るものを決めてある。
 
@@ -209,7 +209,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
 4. **「依頼者が最初に行う設定」をすべて行う。** 最初のタグと `release` の作成、ブランチの保護、token、Workers Builds の接続まで。
 5. **`scope4` の PR に `minor` のラベルを付けて、`main` に merge する。** 本番は変わらないことを確かめる(`pnpm exec wrangler deployments status` の版が、merge の前と同じ)。`main` の CI が通ること。Actions の `tagpr` の run が成功し、リリース PR が開くこと。リリース PR のラベルに `tagpr:minor` が付き、題名が `v0.4.0` になっていること。
 6. **リリース PR を確かめて、merge する。** [リリース PR を merge する前に見るもの](#リリース-pr-を-merge-する前に見るもの) をすべて見る。
-7. **反映を見届ける。** [リリース PR を merge した後に見るもの](#リリース-pr-を-merge-した後に見るもの) のとおり、その間は `main` に merge しない。merge の後に、Actions の `tagpr` の run で、タグ `v0.4.0` が作られ、`Advance the release branch` の job が成功する。Cloudflare の Workers & Pages > `slide` > Deployments(Builds)で、build が走り、ログに次が順に出ること: `step 1/4` から `step 4/4`、`Time Travel bookmark before this release`、各確認の行、`the release is checked`。止まったら [反映が止まったとき](#反映が止まったとき)。
+7. **反映を見届ける。** [リリース PR を merge した後に見るもの](#リリース-pr-を-merge-した後に見るもの) のとおり、その間は `main` に merge しない。merge の後に、Actions の `tagpr` の run で、タグ `v0.4.0` が作られ、`Advance the release branch` の job が成功する。Cloudflare の Workers & Pages > `slide` > Deployments(Builds)で、build が走り、ログに次が順に出ること: `step 1/5` から `step 5/5`、`Time Travel bookmark before this release`、各確認の行、`the release is checked`。止まったら [反映が止まったとき](#反映が止まったとき)。
 8. **反映の後の確認の残りを行う。** [反映後に確認する](#反映後に確認する) の、人が行う行。
 9. **それぞれの節の初回の作業を行う。** Cloudflare のアラートと Budget alerts の設定、見張りの Worker の deploy、通知を 1 つずつ試すこと([通知と監視](#通知と監視作業-m))、バックアップのバケットの行を足すことと、戻し方を一度試すこと([バックアップ](#バックアップ作業-b))。実機のブラウザでの保存した版の確認([保存した版](#保存した版作業-o))。
 10. **規約とプライバシーポリシーの文面を仕上げて、施行日を入れる。** もう一度リリースする。それまで、規約のページは「下書き」として出る。9 は、8 の後のいつ行ってもよい。(初版の文面には、2026-11-27 の施行日を入れた。この変更を含むリリースで、「下書き」の表示が外れ、3 つのページが検索に載る。)
@@ -303,7 +303,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
 migration は、足すだけ(表・列・索引の追加)にする。適用済みのファイルは変えない。番号は連番である。
 
 - 適用は、反映のスクリプトが、deploy より先に行う。新しいコードが、新しい列や表を前提にしているためである。適用の前に、Time Travel の位置が記録される。
-- 非対話の環境では、`wrangler d1 migrations apply` は確認を飛ばして適用する。確認は、リリース PR を merge する前の人の確認が受け持つ。
+- 非対話の環境では、`cf d1 migrations apply` は確認を飛ばして適用する(`cf` 1.1.0 の確認の既定は「はい」で、`WORKERS_CI` も非対話の判定に入る。ソースで読んだだけで、本番のリリースのログで見るまで動かしてはいない)。確認は、リリース PR を merge する前の人の確認が受け持つ。
 - 適用してから deploy が終わるまでの間と、Worker を戻したときのために、1 つ前の版のコードが、新しいスキーマでも動くようにしておく。列と表の追加は動く。列名の変更や制約の追加は、動くことをテストで示す。
 - **データが消える migration を含むリリースは、リリース PR のコメントに書く。** 書くのは、そのような migration を含む PR を `main` に merge したエージェントである(merge の後、リリース PR が開いているか、更新されたときに `gh pr comment` で書く)。ファイルの名前と、消えるものを書く。tagpr は、リリース PR の本文を書き直すことがあるので、本文でなくコメントに書く。書き忘れても、依頼者は上の「migration の有無」で自分で見る。
 - `src/db/destructive-migrations.test.ts` が、0036 以降で表・列・行を消す文を数え、[第二スコープの反映の記録](#第二スコープの反映の記録) の一覧と合っていることを確かめる。消す文を足したら、テストと一覧を同時に直す。
@@ -357,12 +357,13 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 
 | 止まった段階 | 本番はどうなっているか | すること |
 | --- | --- | --- |
-| `record`(Time Travel の位置の記録) | 何も変わっていない | ログの原因を読む。token の権限と、`wrangler` の誤りが多い。直したら、build を取り直す |
+| `prepare`(資産の Worker の build と dry-run) | 何も変わっていない(本番には何も書いていない) | ログの原因を読む。vite の build の誤り、出力の Worker の名前や資産の数、`cf deploy --dry-run` の誤りのどれかである。直したら、build を取り直す |
+| `record`(Time Travel の位置の記録) | 何も変わっていない | ログの原因を読む。token の権限と、D1 の ID(`wrangler.jsonc`)の誤りが多い。直したら、build を取り直す |
 | `migrate`(migration の適用) | 失敗した migration は戻り、前の成功までが残る。Worker は前の版のまま | ログで、どの migration の何の誤りかを読む。前の版のコードは、適用済みの migration のスキーマでも動く決まりである。直すには、`main` で migration を直す PR を出し、新しいリリースにする(適用済みの migration のファイルは変えない)。一時的な誤り(通信)なら、build を取り直す。D1 を戻す必要があれば、ログの `Time Travel bookmark before this release` の位置に戻す([D1 を戻す](#d1-を戻す)) |
-| `deploy`(`wrangler deploy`) | migration は適用済みで、Worker は前の版のまま | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
+| `deploy`(資産の Worker の `cf deploy`、本体の `wrangler deploy`) | migration は適用済み。本体の Worker は前の版のまま。資産の Worker だけが新しくなっていることがある。資産の旧ファイルが R2 に増えていることもある(足すだけで害はない) | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
 | `verify`(反映の後の確認) | deploy 済み。自動では戻さない | 失敗した項目を見て、原因を調べる。直らない、または影響が大きければ、[Worker を戻す](#worker-を戻す)。確認が一時的な誤りに見えるときは、`node scripts/post-deploy-check.mjs` を動かし直す |
 
-- build の取り直しは、Builds の一覧で、その build の `Retry build`(画面によって名前が違う)を押す。取り直しは、同じ `release` のコミットを、同じ 4 段階で行う。**取り直すのは、最新の build だけである。** 古い build を取り直すと、本番がその古い版に後戻りする。Builds の一覧で、取り直す build のコミットが `release` の先頭(`git ls-remote origin refs/heads/release`)と同じことを確かめてから押す。反映のスクリプトも、先頭でないコミットの build を断る(GitHub の API が答えるとき)が、それに頼らない。
+- build の取り直しは、Builds の一覧で、その build の `Retry build`(画面によって名前が違う)を押す。取り直しは、同じ `release` のコミットを、同じ 5 段階で行う。**取り直すのは、最新の build だけである。** 古い build を取り直すと、本番がその古い版に後戻りする。Builds の一覧で、取り直す build のコミットが `release` の先頭(`git ls-remote origin refs/heads/release`)と同じことを確かめてから押す。反映のスクリプトも、先頭でないコミットの build を断る(GitHub の API が答えるとき)が、それに頼らない。
 - `release` ブランチは、戻さない。戻そうとしても、ブランチの保護と `force=false` で止まる。直すには、`main` に修正を merge し、次のリリース PR を merge する。
 - 本番のブランチ以外の build が本番に出ないことは、スクリプトが `WORKERS_CI_BRANCH` で確かめる。`refused:` の行が出ていたら、Workers Builds の本番のブランチの設定を確かめる([Workers Builds を本番の Worker につなぐ](#workers-builds-を本番の-worker-につなぐ))。
 
@@ -687,7 +688,7 @@ D1 を [復元した](#d1-を復元する) あとは、D1 の行は復元した�
 
 #### 2. 切り替える
 
-**`release` の反映の途中では切り替えない。** 反映のスクリプトは、Workers Builds の中で、記録、migration、deploy、確認の順に動く。secret を変えると、Worker の新しい version がすぐに deploy されるので、反映の deploy と同時に走って競合する、または migration が終わる前の食い違った版が出ることがある。反映の後の確認も、メンテナンスの `503` を障害と見分けられず失敗する。切り替えの前に、Cloudflare の画面で Workers Builds の最新のビルドが終わっていること、反映の後の確認が成功したことを確かめる。リリース PR を merge してから確認が通るまでの間は、切り替えを待つ。
+**`release` の反映の途中では切り替えない。** 反映のスクリプトは、Workers Builds の中で、準備、記録、migration、deploy、確認の順に動く。secret を変えると、Worker の新しい version がすぐに deploy されるので、反映の deploy と同時に走って競合する、または migration が終わる前の食い違った版が出ることがある。反映の後の確認も、メンテナンスの `503` を障害と見分けられず失敗する。切り替えの前に、Cloudflare の画面で Workers Builds の最新のビルドが終わっていること、反映の後の確認が成功したことを確かめる。リリース PR を merge してから確認が通るまでの間は、切り替えを待つ。
 
 ```sh
 pnpm exec cf workers secrets update MAINTENANCE --worker slide --type secret_text

@@ -69,6 +69,7 @@ export default mergeConfig(
           // The release commands, run as child processes by
           // scripts/release-deploy.test.mjs; their logic is in the modules they call.
           '**/scripts/release-deploy.mjs',
+          '**/scripts/release-prepare.mjs',
           '**/scripts/post-deploy-check.mjs',
           // The GitHub calls around flaky-watch.mjs, whose logic is tested there.
           // It runs only in the Flaky watch workflow, against the real repository.
