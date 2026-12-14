@@ -64,16 +64,16 @@ function recordOrEmpty(value) {
  */
 export function releaseSettings(config) {
   const { accountId, worker } = recordOrEmpty(config)
-  const env = recordOrEmpty(worker?.env)
+  const bindings = recordOrEmpty(worker?.env)
   const vars = Object.fromEntries(
-    Object.entries(env)
+    Object.entries(bindings)
       .filter(
         ([, binding]) =>
           binding?.type === 'text' && typeof binding.value === 'string',
       )
       .map(([name, binding]) => [name, binding.value]),
   )
-  const db = env.DB
+  const db = bindings.DB
   return {
     vars,
     accountId: typeof accountId === 'string' ? accountId : undefined,
