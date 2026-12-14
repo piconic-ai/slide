@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html'
 import { toneCss } from '../communities/community-card'
+import { dayWidthCss } from '../sticky-notes/day-width'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The styles every service page shares: the frame, type, controls and parts. */
@@ -2380,15 +2381,17 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
   }
-  /* The frame runs the full width of the list, so the date has no room beside
-     it: it sits above the frame, at its right end, at every width. */
+  /* The room beside the frame is the widest day on the page (a step in
+     data-day-width, one rule each) and the gap, so the frame and its day
+     together reach the rule above. Without the step, a day's worst case. */
   .note-entry:has(time) {
-    margin-block-start: 1.75em;
+    margin-inline-end: 8em;
   }
-  .note-main > time {
+  ${raw(dayWidthCss)} .note-main > time {
     position: absolute;
-    inset-inline-end: 0;
-    bottom: calc(100% + 4px);
+    inset-inline-start: calc(100% + 8px);
+    top: 26px;
+    transform: translateY(-50%);
     white-space: nowrap;
   }
   .list-note .note-card textarea,
@@ -2406,6 +2409,22 @@ export const pageStyle = html`<style>
   }
   .note-status {
     display: block;
+  }
+  /* Allow 208px for the image, 20px for the gap, 32px for page gutters,
+     38px for frame padding and borders, 44px for actions, up to 128px
+     for the date, and at least 300px for the memo (770px total). */
+  @media (max-width: 800px) {
+    .note-entry:has(time) {
+      margin-inline-end: 0;
+      margin-block-start: 1.75em;
+    }
+    .note-main > time {
+      inset-inline-start: auto;
+      inset-inline-end: 0;
+      top: auto;
+      bottom: calc(100% + 4px);
+      transform: none;
+    }
   }
   @media (max-width: 600px) {
     .notes-list {
