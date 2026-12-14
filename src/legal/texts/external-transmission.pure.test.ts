@@ -11,9 +11,26 @@ it('F50-AC25: Given the page of external transmission, When the row of Cloudflar
   }
 })
 
-it('Given the revision history, When read, Then its last line is the one about translation', () => {
-  expect(externalTransmission.history.at(-1)).toEqual({
+it('Given the revision history, When read, Then the line about translation is kept before the last line', () => {
+  expect(externalTransmission.history.at(-2)).toEqual({
     date: '2026年12月13日',
     summary: '自動翻訳のための送信について追記',
   })
+})
+
+it('Given the revision history, When read, Then its last line is the one about external slides', () => {
+  expect(externalTransmission.history.at(-1)?.summary).toContain('外部スライド')
+})
+
+it('Given the description, When read, Then it explains external slides without naming a screen, a cover, the referrer or sticky notes', () => {
+  const { description } = externalTransmission
+  expect(description).toContain('外部サイトに直接接続し')
+  for (const word of [
+    '簡易ビューアー',
+    'リンクのページ',
+    'リファラー',
+    '付箋',
+  ]) {
+    expect(description).not.toContain(word)
+  }
 })
