@@ -2724,3 +2724,37 @@ test('F50-AC33: Given a page where no script runs, When an English reader opens 
     },
   )
 }, 30000)
+
+test('F50-AC45: Given English-reader slides whose last page is still being translated, When the reader is on it, Then the end card waits for the translation and shows 3 seconds after it', async () => {
+  const { environment } = await translationReader(
+    'end-card-wait',
+    '日本語の発表',
+    '最初のページ',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.clock.install({ time: 0 })
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    await page.route('**/api/public/translations/**', async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/end-card-wait/2?lang=en`)
+    const deck = page.locator('iframe#deck')
+    const card = page.locator('.end-card')
+    const held = () => deck.getAttribute('data-translation-hold')
+    const shown = () => card.isVisible()
+    await expect.poll(held).toBe('')
+    // The 1 second after arriving on the last page has long passed.
+    await page.clock.runFor(2000)
+    expect(await shown()).toBe(false)
+    open()
+    await expect.poll(held).toBeNull()
+    await page.clock.runFor(2500)
+    expect(await shown()).toBe(false)
+    await page.clock.runFor(600)
+    await expect.poll(shown).toBe(true)
+  })
+}, 30000)

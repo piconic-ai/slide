@@ -2,6 +2,7 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
+import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
 import {
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
@@ -24,6 +25,7 @@ export function ViewerTranslation(props: {
   let observer: MutationObserver | undefined
   let listeners: AbortController | undefined
   let deck: HTMLIFrameElement | undefined
+  let stopSettling: (() => void) | undefined
   const reading = () => document.querySelector('.reading-screen')
   const paused = () =>
     document.querySelector('.reading-screen:not([hidden])') !== null
@@ -34,6 +36,9 @@ export function ViewerTranslation(props: {
       ?.querySelector<HTMLIFrameElement>('iframe#deck[data-share]')
     if (!frame) return
     deck = frame
+    // The end card waits for a page that is still being translated.
+    const viewer = frame.closest('.viewer')
+    if (viewer) stopSettling = answerTranslationSettled(viewer, frame)
     listeners = new AbortController()
     document.addEventListener(
       TRANSLATION_ORIGINAL_EVENT,
@@ -69,6 +74,7 @@ export function ViewerTranslation(props: {
     listeners?.abort()
     observer?.disconnect()
     controls?.dispose()
+    stopSettling?.()
   })
 
   return (
