@@ -52,7 +52,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
+test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   })
@@ -98,6 +98,19 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     const card = (await entry.boundingBox())!
     expect(initial.width).toBeGreaterThanOrEqual(44)
     expect(initial.height).toBeGreaterThanOrEqual(44)
+    // The drawn circle is smaller than the press area: the fill stops at the
+    // content box, which is the press area less the padding.
+    expect(
+      await actions.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return [
+          style.backgroundClip,
+          el.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight),
+        ]
+      }),
+    ).toEqual(['content-box', 36])
     expect(initial.y - card.y).toBeCloseTo(5, 0)
     expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
     await actions.click()
@@ -199,6 +212,23 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
     expect(editingDay).toEqual(viewingDay)
     const date = (await day.boundingBox())!
     expect(date.x).toBeGreaterThan(card.x + card.width)
+    // F48-AC85: the frame and its days together reach the rule above (the
+    // list's right edge): the widest day on the page ends there, with only
+    // its own slack left over, and every frame has the same width.
+    const list = (await page.locator('.notes-list').boundingBox())!
+    const dayRights = await page
+      .locator('.note-entry time')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))
+    const spare = list.x + list.width - Math.max(...dayRights)
+    // A font a little wider than the estimate may push the day 2px past it.
+    expect(spare).toBeGreaterThanOrEqual(-2)
+    expect(spare).toBeLessThan(16)
+    const frameRights = await page
+      .locator('.note-entry')
+      .evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().right)),
+      )
+    expect(new Set(frameRights).size).toBe(1)
     expect(date.y + date.height / 2).toBeCloseTo(
       initial.y + initial.height / 2,
       0,
@@ -229,6 +259,9 @@ test('F48-AC75 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when edit
       if (width === 800) {
         expect(date.y + date.height).toBeLessThan(box.y)
         expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
+        // The narrow layout takes back the room beside the frame.
+        const rule = (await page.locator('.notes-list').boundingBox())!
+        expect(box.x + box.width).toBeCloseTo(rule.x + rule.width, 0)
       } else {
         expect(date.x).toBeGreaterThan(box.x + box.width)
         const trigger = (await actions.boundingBox())!

@@ -5,6 +5,7 @@ import { StickyListNote } from '@/components/StickyListNote'
 import { StickyListControls } from '@/components/StickyListControls'
 import { DeckCover } from '@/components/DeckCover'
 import { noteDate } from '../share/dates'
+import { dayColumnWidth } from './day-width'
 import type { Lang } from '../site/i18n'
 import { accountText } from '../site/account-text'
 import {
@@ -76,6 +77,15 @@ function slideHeading(row: ListNote, lang: Lang) {
   )
 }
 
+// Newest and oldest carry the day in their headings, and a note on a slide
+// the service stopped showing has none.
+function showsDay(row: ListNote, query: ListQuery) {
+  return (
+    (query.arrange === 'slide' || query.arrange === 'color') &&
+    row.slide.kind !== 'hidden'
+  )
+}
+
 function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
   const t = listText[lang]
   const { slide, look } = row
@@ -118,13 +128,11 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
               {memo}
             </div>
           )}
-          {/* Newest and oldest carry the day in their headings. */}
-          {(query.arrange === 'slide' || query.arrange === 'color') &&
-            slide.kind !== 'hidden' && (
-              <time datetime={date.toISOString()}>
-                {noteDate(lang, date.getTime(), now)}
-              </time>
-            )}
+          {showsDay(row, query) && (
+            <time datetime={date.toISOString()}>
+              {noteDate(lang, date.getTime(), now)}
+            </time>
+          )}
         </div>
         {query.arrange !== 'slide' && slide.kind !== 'readable' && (
           <span class="note-status">{t.gone}</span>
@@ -170,11 +178,18 @@ export function listBody(
       href: listPath({ ...query, arrange }),
     }),
   )
+  // The room beside every frame is the widest day shown, so the frames share
+  // one width and, with their days, reach the rule above (F48-AC85).
+  const dayWidth = dayColumnWidth(
+    visible
+      .filter((row) => showsDay(row, query))
+      .map((row) => noteDate(lang, row.createdAt * 1000, now)),
+  )
   const noteRows = (notes: ListNote[]) => (
     <ul>{notes.map((row) => noteBody(row, lang, query, now))}</ul>
   )
   return (
-    <div class="notes-list">
+    <div class="notes-list" data-day-width={dayWidth ?? undefined}>
       <StickyListControls
         lang={lang}
         query={query}
