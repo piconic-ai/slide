@@ -35,6 +35,8 @@ export type ViewerTranslationOptions = Readonly<{
   paused: () => boolean
   /** Told true when the page on screen is a translation, false when it stops being one. */
   onShown: (shown: boolean) => void
+  /** Told true while a page waits for its translation, false when the wait is over. */
+  onWaiting?: (waiting: boolean) => void
 }>
 
 /**
@@ -75,6 +77,7 @@ export function watchViewerTranslation(
   }
   // No translation will come for the page on screen: show it as it is.
   const stop = () => {
+    options.onWaiting?.(false)
     frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
     setShown(false)
   }
@@ -95,7 +98,10 @@ export function watchViewerTranslation(
     }
     pending = { id: crypto.randomUUID(), page }
     // The page on screen is already translated when it is told again.
-    if (shownPage !== page) hold.waiting()
+    if (shownPage !== page) {
+      hold.waiting()
+      options.onWaiting?.(true)
+    }
     frame.contentWindow?.postMessage(
       { type: TEXT_REQUEST, id: pending.id },
       origin,
@@ -157,6 +163,7 @@ export function watchViewerTranslation(
       if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
       turned = true
       hold.translated()
+      options.onWaiting?.(false)
       // The report may come from a document made again, which has no label yet.
       lastLabel = null
       setShown(true)
@@ -178,7 +185,10 @@ export function watchViewerTranslation(
   frame.addEventListener(
     'animationend',
     (event) => {
-      if (event.animationName === HOLD_ANIMATION) hold.letGo()
+      if (event.animationName !== HOLD_ANIMATION) return
+      hold.letGo()
+      // The slides show again: a wait no translation answered must not outlast it.
+      options.onWaiting?.(false)
     },
     { signal: listeners.signal },
   )
@@ -189,6 +199,7 @@ export function watchViewerTranslation(
       pending = null
       shownPage = null
       hold.released()
+      options.onWaiting?.(false)
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       setShown(false)
     },

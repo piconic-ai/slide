@@ -20,7 +20,7 @@ test.each([
   [{}, frame, false, false, false],
   [null, null, false, false, false],
 ] as const)(
-  'F50-AC31: Given fullscreen and frame state, When checked, Then fullscreen matches the active mode %#',
+  'F50-AC40: Given fullscreen and frame state, When checked, Then fullscreen matches the active mode %#',
   (fullscreenElement, frame, pseudo, reading, expected) => {
     expect(inFullscreen({ fullscreenElement, frame, pseudo, reading })).toBe(
       expected,
@@ -34,7 +34,7 @@ test.each([
   [false, true, null],
   [false, false, null],
 ] as const)(
-  'F50-AC31: Given translation and fullscreen state, When choosing the label, Then only a fullscreen translation has text %#',
+  'F50-AC40: Given translation and fullscreen state, When choosing the label, Then only a fullscreen translation has text %#',
   (shown, fullscreen, expected) => {
     expect(labelToSend(shown, fullscreen, 'Notice')).toBe(expected)
   },
