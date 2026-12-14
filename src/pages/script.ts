@@ -9,6 +9,7 @@ import { READING_SOURCE } from './reading'
 import {
   LABEL_MESSAGE,
   ORIGINAL_MESSAGE,
+  RELEASE_MESSAGE,
   TEXT_MESSAGE,
   TEXT_REQUEST,
   TRANSLATED_MESSAGE,
@@ -114,6 +115,27 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  // From the first translation on, a page turn hides the text at once, in the
+  // same frame, so the original of the new page is never seen; the translation,
+  // or the viewer saying none will come, shows it again.
+  let translating = false
+  let maskStyle = null
+  let maskTimer = 0
+  const mask = (on) => {
+    clearTimeout(maskTimer)
+    if (!on) {
+      maskStyle?.remove()
+      maskStyle = null
+      return
+    }
+    if (!maskStyle) {
+      maskStyle = document.createElement('style')
+      maskStyle.setAttribute('data-slide-translation-mask', '')
+      maskStyle.textContent = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}svg text,svg tspan{fill:transparent!important;stroke:transparent!important}'
+      document.documentElement.append(maskStyle)
+    }
+    maskTimer = setTimeout(() => mask(false), 4500)
+  }
   // What the script wrote into a text node: its original, and the text it put there.
   // The original counts only while the node still holds what was written, so a
   // tool that rewrites the node in place (a reactive counter) is not overwritten.
@@ -161,6 +183,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (page === null) return
     const total = reportableTotal(page, totalOf(page))
     if (page === told && total === toldTotal) return
+    if (translating && told !== 0 && page !== told) mask(true)
     toldTotal = total
     told = page
     const message = { type: ${JSON.stringify(PAGE_MESSAGE)}, page }
@@ -225,6 +248,20 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     if (!label.isConnected) document.documentElement.append(label)
   }
   let askedText = null
+  let deferredAsk = null
+  const answerText = (id, askedPage) => {
+    // A request with a page asks for the text of another page, to translate it ahead
+    // (F50-AC60). Its answer is not the translation's counterpart, so it keeps no
+    // nodes: the translation of the page on screen is still handed over to its own.
+    const ahead = Number.isInteger(askedPage) && askedPage !== pageOf() ? askedPage : null
+    const page = ahead ?? pageOf()
+    const root = page === null ? null : pageRoot(page)
+    const nodes = root ? textNodesIn(root, ahead !== null) : []
+    const texts = nodes.map(currentOriginal)
+    if (ahead === null) askedText = { id, nodes, texts }
+    const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
+    parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+  }
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -243,17 +280,13 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     } else if (type === ${JSON.stringify(TEXT_REQUEST)}) {
       const id = translationId(event.data.id)
       if (id === null) return
-      // A request with a page asks for the text of another page, to translate it ahead
-      // (F50-AC60). Its answer is not the translation's counterpart, so it keeps no
-      // nodes: the translation of the page on screen is still handed over to its own.
-      const ahead = Number.isInteger(event.data.page) && event.data.page !== pageOf() ? event.data.page : null
-      const page = ahead ?? pageOf()
-      const root = page === null ? null : pageRoot(page)
-      const nodes = root ? textNodesIn(root, ahead !== null) : []
-      const texts = nodes.map(currentOriginal)
-      if (ahead === null) askedText = { id, nodes, texts }
-      const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
-      parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
+      // While the document loads, the page has no root yet, and an empty answer
+      // would tell the viewer there is nothing to translate (F50-AC34).
+      if (document.readyState === 'loading') {
+        deferredAsk = { id, page: event.data.page }
+        return
+      }
+      answerText(id, event.data.page)
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
       if (!askedText || translationId(event.data.id) !== askedText.id) return
       const texts = fittingTexts(event.data.texts, askedText.nodes.length)
@@ -267,6 +300,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
         if (node.data !== next) node.data = next
         originals.set(node, { original, written: next })
       })
+      translating = true
+      mask(false)
       const message = { type: ${JSON.stringify(TRANSLATED_MESSAGE)}, id: askedText.id }
       parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
     } else if (type === ${JSON.stringify(LABEL_MESSAGE)}) {
@@ -277,6 +312,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
       originals.clear()
       askedText = null
+      translating = false
+      mask(false)
+    } else if (type === ${JSON.stringify(RELEASE_MESSAGE)}) {
+      mask(false)
     } else if (type === ${JSON.stringify(READING_MESSAGE)}) {
       const mode = event.data.mode
       const previous = readingMode
@@ -543,6 +582,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
     }
     tell()
+    if (deferredAsk !== null) {
+      const { id, page } = deferredAsk
+      deferredAsk = null
+      answerText(id, page)
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
   else watchTotal()

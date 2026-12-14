@@ -1,6 +1,6 @@
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi, type Mock } from 'vitest'
 import type { ChatMessage } from '../translations/prompt'
 import {
   chromium,
@@ -2480,6 +2480,7 @@ async function translationReader(
   slug: string,
   title = slug,
   heading = '一ページ目',
+  secondHeading = '二ページ目',
 ) {
   await seedPage(
     slug,
@@ -2491,7 +2492,7 @@ async function translationReader(
       body:has(section[id="2"]:target) svg:nth-of-type(2) { display: block }
     </style></head><body>
     <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="1"><h1>${heading}</h1></section></foreignObject></svg>
-    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>二ページ目</h1></section></foreignObject></svg>
+    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>${secondHeading}</h1></section></foreignObject></svg>
     <button onclick="location.hash = '#2'">次へ</button></body></html>`,
     title,
   )
@@ -2525,7 +2526,7 @@ async function translationReader(
   return { run, environment }
 }
 
-test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+test('F50-AC7 F50-AC37 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
   const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2537,27 +2538,31 @@ test('F50-AC7 F50-AC9 F50-AC10 F50-AC24: Given public Japanese slides and an Eng
     await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
     expect(await first.locator('*').count()).toBe(0)
     await notice
-      .getByText('This page is machine-translated.', { exact: true })
+      .getByText('Auto-translated from Japanese', { exact: true })
       .waitFor({ state: 'visible' })
     await notice
-      .getByRole('button', { name: 'Original language', exact: true })
+      .getByRole('button', { name: 'Show original', exact: true })
       .click()
     await expect.poll(() => first.textContent()).toBe('一ページ目')
     await notice.waitFor({ state: 'hidden' })
     // The button hid with the notice: the focus moved to the slides, not to the page.
     expect(await page.evaluate(() => document.activeElement?.id)).toBe('deck')
 
+    // The next page may have been translated ahead before the original was asked
+    // for (F50-AC60); from then on, nothing more is asked for.
+    const asked = run.mock.calls.length
+    expect(asked).toBeGreaterThanOrEqual(1)
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
     await second.waitFor({ state: 'visible' })
     await page.waitForURL(`${TEST_ORIGIN}/@owner/translated/2?lang=en`)
     expect(await second.textContent()).toBe('二ページ目')
     expect(await notice.isVisible()).toBe(false)
-    expect(run).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledTimes(asked)
   })
 }, 30000)
 
-test('F50-AC31: Given a translated page and an English reader, When they go fullscreen, turn the page and leave fullscreen, Then the label shows over the slide on translated pages while fullscreen only', async () => {
+test('F50-AC40: Given a translated page and an English reader, When they go fullscreen, turn the page and leave fullscreen, Then the label shows over the slide on translated pages while fullscreen only', async () => {
   const { environment } = await translationReader('translated-full')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2573,7 +2578,7 @@ test('F50-AC31: Given a translated page and an English reader, When they go full
 
     await page.getByRole('button', { name: 'Full screen' }).click()
     await label.waitFor({ state: 'visible' })
-    expect(await label.textContent()).toBe('This page is machine-translated.')
+    expect(await label.textContent()).toBe('Auto-translated from Japanese')
 
     // A pointer click on a frame in the browser's fullscreen misses in the test driver.
     await frame.getByRole('button', { name: '次へ' }).dispatchEvent('click')
@@ -2593,7 +2598,7 @@ test('F50-AC31: Given a translated page and an English reader, When they go full
   })
 }, 30000)
 
-test('F50-AC32: Given a translated page in the phone fullscreen, When the reader chooses Original language in the top-right menu, Then every page shows its own language and the label goes while the fullscreen stays', async () => {
+test('F50-AC41: Given a translated page in the phone fullscreen, When the reader chooses Show original in the top-right menu, Then every page shows its own language and the label goes while the fullscreen stays', async () => {
   const { environment } = await translationReader('translated-phone')
   await withContext(
     { viewport: { width: 390, height: 844 }, serving: { environment } },
@@ -2612,7 +2617,7 @@ test('F50-AC32: Given a translated page in the phone fullscreen, When the reader
 
       await screen.locator('.fullscreen-menu-button').click()
       const original = screen.getByRole('menuitem', {
-        name: 'Original language',
+        name: 'Show original',
         exact: true,
       })
       await original.click()
@@ -2625,6 +2630,236 @@ test('F50-AC32: Given a translated page in the phone fullscreen, When the reader
       expect(await original.count()).toBe(0)
     },
   )
+}, 30000)
+
+// Makes the stand-in model wait until told to go on, so that a test can look at
+// the page while a translation is awaited.
+function gateModel<Args extends unknown[], Result>(
+  run: Mock<(...args: Args) => Promise<Result>>,
+) {
+  const original = run.getMockImplementation()
+  if (!original) throw new Error('Missing model stand-in')
+  let release = () => {}
+  let gate = Promise.resolve()
+  let passes = Number.POSITIVE_INFINITY
+  run.mockImplementation(async (...args: Args) => {
+    if (passes > 0) passes--
+    else await gate
+    return original(...args)
+  })
+  return {
+    /** Holds the calls after the first `after` ones until `open()`. */
+    close(after = 0) {
+      passes = after
+      gate = new Promise<void>((resolve) => (release = resolve))
+    },
+    open: () => release(),
+  }
+}
+
+const rectOf = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return { x, y, width, height }
+  })
+
+test.each([
+  ['wide', { width: 1100, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+])(
+  'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
+  async (_name, viewport) => {
+    const { run, environment } = await translationReader(
+      `quiet-line-${viewport.width}`,
+      '日本語の発表',
+      `静かな行${viewport.width}`,
+    )
+    const model = gateModel(run)
+    model.close()
+    await withContext(
+      { viewport, serving: { environment } },
+      async (context) => {
+        await context.clearCookies()
+        const page = await context.newPage()
+        await page.goto(
+          `${TEST_ORIGIN}/@owner/quiet-line-${viewport.width}?lang=en`,
+        )
+        const part = page.locator('[data-viewer-translation]')
+        const row = part.locator('.viewer-notice')
+        const deck = page.locator('iframe#deck')
+        const title = page.locator('.viewer-title h1')
+        // Blank and unseen, but in its place from the first render.
+        await row.waitFor({ state: 'attached' })
+        expect(await row.getAttribute('aria-hidden')).toBe('true')
+        expect(await row.isVisible()).toBe(false)
+        const blank = await rectOf(row)
+        expect(blank.height).toBeGreaterThanOrEqual(44)
+        const before = { deck: await rectOf(deck), title: await rectOf(title) }
+
+        await row.getByText('Translating…', { exact: true }).waitFor()
+        expect(await row.locator('button').isHidden()).toBe(true)
+        expect(await rectOf(row)).toEqual(blank)
+        expect({
+          deck: await rectOf(deck),
+          title: await rectOf(title),
+        }).toEqual(before)
+
+        model.open()
+        const original = row.getByRole('button', {
+          name: 'Show original',
+          exact: true,
+        })
+        await original.waitFor({ state: 'visible' })
+        await row
+          .getByText('Auto-translated from Japanese', { exact: true })
+          .waitFor({ state: 'visible' })
+        expect(await rectOf(row)).toEqual(blank)
+        expect(await rectOf(original).then((box) => box.height)).toBe(40)
+        expect({
+          deck: await rectOf(deck),
+          title: await rectOf(title),
+        }).toEqual(before)
+        // The line sits under the seek bar and above the title.
+        const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
+        expect(blank.y).toBeGreaterThanOrEqual(bar.y)
+        expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
+      },
+    )
+  },
+  30000,
+)
+
+test('F50-AC39: Given an English reader and slides that need no translation, When the page is read, Then the line takes no room', async () => {
+  const { environment } = await translationReader('quiet-none', 'Talk', '1234')
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/quiet-none?lang=en`)
+    const part = page.locator('[data-viewer-translation]')
+    // The slides have nothing to translate: the line goes, and stays gone.
+    await expect.poll(() => part.isHidden()).toBe(true)
+    expect(await part.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+      0,
+    )
+  })
+}, 30000)
+
+// Reports, frame by frame, the original text of the second page, as long as it
+// can be seen (text in a colour that is not see-through).
+const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
+  const seen: string[] = []
+  Object.assign(window, { originalSeen: seen })
+  const look = () => {
+    const heading = document.querySelector('section[id="2"] h1')
+    if (
+      heading &&
+      location.hash === '#2' &&
+      heading.textContent === original &&
+      getComputedStyle(heading).color !== 'rgba(0, 0, 0, 0)'
+    )
+      seen.push(heading.textContent ?? '')
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+}
+
+test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
+  const { run, environment } = await translationReader(
+    'quiet-turn',
+    '日本語の発表',
+    '静かな一ページ目',
+    '静かな二ページ目',
+  )
+  const model = gateModel(run)
+  // The first page is translated at once; the page after it is translated ahead
+  // (F50-AC60), and that call is still on its way when the reader turns to it.
+  model.close(1)
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/quiet-turn?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    const deck = page.locator('iframe#deck')
+    const row = page.locator('[data-viewer-translation] .viewer-notice')
+    await expect
+      .poll(() => frame.locator('section[id="1"] h1').textContent())
+      .toBe('<b>EN</b> 静かな一ページ目')
+    await row.getByRole('button', { name: 'Show original' }).waitFor()
+    // The first page faded in; no page after it does.
+    expect(await deck.getAttribute('data-translation-turned')).toBeNull()
+    const before = {
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }
+    await frame
+      .locator('body')
+      .evaluate(WATCH_ORIGINAL_SHOWN, '静かな二ページ目')
+    await frame.getByRole('button', { name: '次へ' }).click()
+    const second = frame.locator('section[id="2"] h1')
+    await second.waitFor({ state: 'visible' })
+    await page.waitForURL(`${TEST_ORIGIN}/@owner/quiet-turn/2?lang=en`)
+    // Waiting for a translation: the line speaks of it, in the same place.
+    await row.getByText('Translating…', { exact: true }).waitFor()
+    expect(
+      await second.evaluate((heading) => getComputedStyle(heading).color),
+    ).toBe('rgba(0, 0, 0, 0)')
+    expect({
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }).toEqual(before)
+    model.open()
+    await expect
+      .poll(() => second.textContent())
+      .toBe('<b>EN</b> 静かな二ページ目')
+    await expect
+      .poll(() => deck.getAttribute('data-translation-turned'))
+      .toBe('')
+    expect(
+      await frame
+        .locator('body')
+        .evaluate(
+          () => (window as unknown as { originalSeen: string[] }).originalSeen,
+        ),
+    ).toEqual([])
+    expect(
+      await second.evaluate((heading) => getComputedStyle(heading).color),
+    ).not.toBe('rgba(0, 0, 0, 0)')
+    expect({
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }).toEqual(before)
+  })
+}, 30000)
+
+test('F50-AC35: Given a translated first page, When the next page cannot be translated, Then the page shows as it is and the line goes', async () => {
+  const { run, environment } = await translationReader(
+    'quiet-release',
+    '日本語の発表',
+    '静かな解放ページ',
+    '静かな解放の二ページ目',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/quiet-release?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => frame.locator('section[id="1"] h1').textContent())
+      .toBe('<b>EN</b> 静かな解放ページ')
+    run.mockRejectedValue(new Error('down'))
+    await frame.getByRole('button', { name: '次へ' }).click()
+    const second = frame.locator('section[id="2"] h1')
+    await expect
+      .poll(() => second.evaluate((heading) => getComputedStyle(heading).color))
+      .not.toBe('rgba(0, 0, 0, 0)')
+    expect(await second.textContent()).toBe('静かな解放の二ページ目')
+    await expect
+      .poll(() => page.locator('[data-viewer-translation]').isHidden())
+      .toBe(true)
+  })
 }, 30000)
 
 // Records, in the viewer, when the frame is held, when the slides say a
@@ -2696,6 +2931,30 @@ test('F50-AC33: Given the service cannot translate, When an English reader opens
   })
 }, 30000)
 
+test('F50-AC33: Given a translated page, When the frame is held again, Then it is transparent at once and fades in only when let go', async () => {
+  const { environment } = await translationReader(
+    'hold-at-once',
+    '日本語の発表',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/hold-at-once?lang=en`)
+    const first = page.frameLocator('iframe#deck').locator('section[id="1"] h1')
+    await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
+    const deck = page.locator('iframe#deck')
+    await expect
+      .poll(() => deck.getAttribute('data-translation-hold'))
+      .toBeNull()
+    // The opacity is read in the task that sets the mark: a fade out would still say 1.
+    const held = await deck.evaluate((frame) => {
+      frame.setAttribute('data-translation-hold', '')
+      return getComputedStyle(frame).opacity
+    })
+    expect(held).toBe('0')
+  })
+}, 30000)
+
 test('F50-AC33: Given a page where no script runs, When an English reader opens public Japanese slides, Then the frame shows the slides by itself after a few seconds', async () => {
   const { environment } = await translationReader(
     'hold-no-script',
@@ -2707,20 +2966,88 @@ test('F50-AC33: Given a page where no script runs, When an English reader opens 
       await context.clearCookies()
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/hold-no-script?lang=en`)
-      const filter = () =>
+      const opacity = () =>
         page
           .locator('iframe#deck')
-          .evaluate((deck) => getComputedStyle(deck).filter)
+          .evaluate((deck) => getComputedStyle(deck).opacity)
       // The animation is what lets go: it is on the frame from the start.
       expect(
         await page
           .locator('iframe#deck')
           .evaluate((deck) => getComputedStyle(deck).animationName),
       ).toBe('translation-hold-release')
-      // Animating to `none` ends at the same look as `brightness(1)`.
-      await expect
-        .poll(filter, { timeout: 10000 })
-        .toMatch(/^(none|brightness\(1\))$/)
+      await expect.poll(opacity, { timeout: 10000 }).toBe('1')
     },
   )
 }, 30000)
+
+test('F50-AC45: Given English-reader slides whose last page is still being translated, When the reader is on it, Then the end card waits for the translation and shows 3 seconds after it', async () => {
+  const { environment } = await translationReader(
+    'end-card-wait',
+    '日本語の発表',
+    '最初のページ',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.clock.install({ time: 0 })
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    await page.route('**/api/public/translations/**', async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/end-card-wait/2?lang=en`)
+    const deck = page.locator('iframe#deck')
+    const card = page.locator('.end-card')
+    const held = () => deck.getAttribute('data-translation-hold')
+    const shown = () => card.isVisible()
+    await expect.poll(held).toBe('')
+    // The 1 second after arriving on the last page has long passed.
+    await page.clock.runFor(2000)
+    expect(await shown()).toBe(false)
+    open()
+    await expect.poll(held).toBeNull()
+    await page.clock.runFor(2500)
+    expect(await shown()).toBe(false)
+    await page.clock.runFor(600)
+    await expect.poll(shown).toBe(true)
+  })
+}, 30000)
+
+test('F50-AC45: Given a translation that takes longer than the hold lasts, When the hold has let go, Then the end card still waits for the translation and shows 3 seconds after it', async () => {
+  const { environment } = await translationReader(
+    'end-card-slow',
+    '日本語の発表',
+    '最初のページ',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.clock.install({ time: 0 })
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    await page.route('**/api/public/translations/**', async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto(`${TEST_ORIGIN}/@owner/end-card-slow/2?lang=en`)
+    const deck = page.locator('iframe#deck')
+    const card = page.locator('.end-card')
+    const notice = page.locator('[data-viewer-translation] .viewer-notice')
+    const held = () => deck.getAttribute('data-translation-hold')
+    const idle = () => notice.getAttribute('data-idle')
+    const shown = () => card.isVisible()
+    // The style sheet's animation lets go after 4 seconds on the real clock,
+    // with the answer still on its way: the card must go on waiting.
+    await expect.poll(held, { timeout: 15000 }).toBeNull()
+    await page.clock.runFor(6000)
+    expect(await shown()).toBe(false)
+    open()
+    await expect.poll(idle).toBeNull()
+    await page.clock.runFor(2500)
+    expect(await shown()).toBe(false)
+    await page.clock.runFor(600)
+    await expect.poll(shown).toBe(true)
+  })
+}, 40000)

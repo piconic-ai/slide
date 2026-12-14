@@ -176,26 +176,107 @@ export const viewerStyle = html`<style>
     border: 0;
     border-radius: var(--radius);
     background: var(--stage);
+    transition: opacity 0.25s ease-out;
   }
   /*
-   * While a translation is expected, the slides stay dark, so a reader who
-   * asked for English never sees the Japanese first (F50-AC33). The animation
-   * lets go after a few seconds even when no script runs.
+   * While a translation is expected, the frame is see-through, so a reader who
+   * asked for English never sees the Japanese first (F50-AC33). It is not
+   * black: the page shows through, and the slides fade in once they are
+   * ready. Full screen is the exception: the slides fill the screen, so a
+   * see-through frame would show the viewer behind it. There the frame goes
+   * black, as when full screen opens. The animation lets go after a few
+   * seconds even when no script runs.
    */
   .stage > iframe[data-translation-hold] {
+    opacity: 0;
+    /* Hiding is at once: only letting go fades in. A fade out would keep the original on screen. */
+    transition: none;
+    animation: ${raw(HOLD_ANIMATION)} 0.25s 4s forwards;
+  }
+  .stage > iframe[data-translation-hold]:fullscreen,
+  .stage > iframe[data-translation-hold][data-pseudo-fullscreen],
+  html.reading-fullscreen .stage > iframe#deck[data-translation-hold] {
+    opacity: 1;
     filter: brightness(0);
-    animation: ${raw(HOLD_ANIMATION)} 0.01s 4s forwards;
   }
   @keyframes ${raw(HOLD_ANIMATION)} {
     to {
+      opacity: 1;
       filter: none;
+    }
+  }
+  @media print, (prefers-reduced-motion: reduce) {
+    .stage > iframe {
+      transition: none;
     }
   }
   @media print {
     .stage > iframe[data-translation-hold] {
+      opacity: 1;
       filter: none;
       animation: none;
     }
+  }
+  /*
+   * The translation notice is one quiet line under the seek bar, so that it
+   * covers nothing. The line is kept from the start while a translation is
+   * expected, and shows blank until it has something to say, so that it moves
+   * nothing when it speaks. Full screen has no such line: the slides carry
+   * their own label there.
+   */
+  [data-viewer-translation][hidden] {
+    display: none;
+  }
+  [data-viewer-translation] .viewer-notice {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0 12px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  [data-viewer-translation] .viewer-notice button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  [data-viewer-translation] .viewer-notice p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  [data-viewer-translation] .viewer-notice p span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-viewer-translation] .viewer-notice p svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  [data-viewer-translation] .viewer-notice[data-idle] {
+    visibility: hidden;
+  }
+  /* Later pages appear at once, as pages of slides with no translation do. */
+  .stage > iframe[data-translation-turned] {
+    transition: none;
   }
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {
@@ -989,6 +1070,9 @@ export const viewerStyle = html`<style>
      */
     .viewer-layout > .stage {
       margin: 0 -32px;
+    }
+    main:has(.viewer-layout) [data-viewer-translation] .viewer-notice {
+      margin-inline: 0;
     }
     .viewer-layout .stage > iframe:not(:fullscreen),
     .viewer-layout .stage > .deck-cover {

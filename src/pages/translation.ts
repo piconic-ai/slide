@@ -8,6 +8,8 @@ export const TRANSLATION_MESSAGE = 'slide:translation'
 export const TRANSLATED_MESSAGE = 'slide:translated'
 /** The viewer asks the slides to show every page in its own language again. */
 export const ORIGINAL_MESSAGE = 'slide:original'
+/** The viewer says no translation will come for the page on screen: show it as it is. */
+export const RELEASE_MESSAGE = 'slide:translation-release'
 /** The viewer sets or clears the translation label on the slide. */
 export const LABEL_MESSAGE = 'slide:translation-label'
 

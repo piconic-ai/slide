@@ -64,7 +64,7 @@ function view(initial = false) {
 }
 
 test.each([false, true])(
-  'F50-AC31: Given native fullscreen is %s, When toggled, Then the new state is reported once',
+  'F50-AC40: Given native fullscreen is %s, When toggled, Then the new state is reported once',
   (initial) => {
     const v = view(initial)
     expect(v.fullscreen()).toBe(initial)
@@ -75,14 +75,14 @@ test.each([false, true])(
   },
 )
 
-test('F50-AC31: Given a windowed frame, When unrelated attributes and classes change, Then nothing is reported', () => {
+test('F50-AC40: Given a windowed frame, When unrelated attributes and classes change, Then nothing is reported', () => {
   const v = view()
   v.attribute('hidden', true)
   v.className('other', true)
   expect(v.onChange).not.toHaveBeenCalled()
 })
 
-test('F50-AC31: Given a windowed frame, When pseudo and reading fullscreen open and close, Then each transition is reported', () => {
+test('F50-AC40: Given a windowed frame, When pseudo and reading fullscreen open and close, Then each transition is reported', () => {
   const v = view()
   v.attribute('data-pseudo-fullscreen', true)
   v.attribute('data-pseudo-fullscreen', false)
@@ -91,7 +91,7 @@ test('F50-AC31: Given a windowed frame, When pseudo and reading fullscreen open 
   expect(v.onChange.mock.calls).toEqual([[true], [false], [true], [false]])
 })
 
-test('F50-AC31: Given a disposed observer, When fullscreen changes, Then nothing is reported', () => {
+test('F50-AC40: Given a disposed observer, When fullscreen changes, Then nothing is reported', () => {
   const v = view()
   v.dispose()
   v.attribute('data-pseudo-fullscreen', true)

@@ -154,10 +154,10 @@ const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
   String(viewerActions(view(over), lang, null)).replace(/<!--[\s\S]*?-->/gu, '')
 
 test.each([
-  ['ja', '元の言語'],
-  ['en', 'Original language'],
+  ['ja', '原文を表示'],
+  ['en', 'Show original'],
 ] as const)(
-  'F50-AC32: Given the %s viewer, When actions render, Then the fullscreen menu receives the localized original language label',
+  'F50-AC41: Given the %s viewer, When actions render, Then the fullscreen menu receives the localized original language label',
   (lang, label) => {
     const reading = vi.spyOn(readingComponent, 'ViewerReading')
     try {

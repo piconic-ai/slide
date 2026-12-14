@@ -49,8 +49,9 @@ const text = messages({
   ja: {
     articlePreview: 'プレビューです。まだ保存していません。',
     backToEditing: '編集に戻る',
-    translationNotice: '自動翻訳です',
-    translationOriginal: '元の言語',
+    translationNotice: '英語から自動翻訳',
+    translationPending: '翻訳しています…',
+    translationOriginal: '原文を表示',
     exitFullscreen: '全画面を閉じる',
     previewDraft: 'まだ公開していません。いまはあなただけが見ています。',
     previewPaused: '公開を止めています。いま読者には見えません。',
@@ -75,8 +76,9 @@ const text = messages({
   en: {
     articlePreview: 'This is a preview. It is not saved yet.',
     backToEditing: 'Back to editing',
-    translationNotice: 'This page is machine-translated.',
-    translationOriginal: 'Original language',
+    translationNotice: 'Auto-translated from Japanese',
+    translationPending: 'Translating…',
+    translationOriginal: 'Show original',
     exitFullscreen: 'Exit full screen',
     previewDraft: 'Not public yet. Only you can see this now.',
     previewPaused: 'Publishing is paused. Readers cannot see this now.',
@@ -405,20 +407,6 @@ function viewerStage(
         ''
       ) : (
         <>
-          {view.translation ? (
-            <ViewerTranslation
-              __instanceId="ViewerTranslation_viewer"
-              endpoint={view.translation.endpoint}
-              target={lang}
-              maxSentences={view.translation.caps.maxSentences}
-              maxSentenceChars={view.translation.caps.maxSentenceChars}
-              maxTotalChars={view.translation.caps.maxTotalChars}
-              notice={text[lang].translationNotice}
-              original={text[lang].translationOriginal}
-            />
-          ) : (
-            ''
-          )}
           <iframe
             id="deck"
             data-viewer-page-source=""
@@ -529,7 +517,7 @@ function stickyFeedback(
   )
 }
 
-function pageNavRow(view: ViewerPageData, lang: Lang) {
+function pageNavRow(view: ViewerPageData, name: string, lang: Lang) {
   if (view.coverFace) return ''
   return (
     <div class="viewer-nav" data-viewer-page-nav="">
@@ -538,6 +526,22 @@ function pageNavRow(view: ViewerPageData, lang: Lang) {
         lang={lang}
         {...pageNavText[lang]}
       />
+      {view.translation ? (
+        <ViewerTranslation
+          __instanceId="ViewerTranslation_viewer"
+          endpoint={view.translation.endpoint}
+          target={lang}
+          maxSentences={view.translation.caps.maxSentences}
+          maxSentenceChars={view.translation.caps.maxSentenceChars}
+          maxTotalChars={view.translation.caps.maxTotalChars}
+          notice={text[lang].translationNotice}
+          pending={text[lang].translationPending}
+          expected={holdMark(view.translation, name, lang) === ''}
+          original={text[lang].translationOriginal}
+        />
+      ) : (
+        ''
+      )}
     </div>
   )
 }
@@ -635,7 +639,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         )}
-        {pageNavRow(view, lang)}
+        {pageNavRow(view, name, lang)}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1>{name}</h1>
