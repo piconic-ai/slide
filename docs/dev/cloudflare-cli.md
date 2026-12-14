@@ -47,7 +47,7 @@
 | CFC-AC4 | 手元の開発サーバーが、`wrangler` なしで起動し、アップロードから viewer、版の origin、表紙までが通る | verify-slide |
 | CFC-AC5 | 手元の D1 に、migration の適用と SQL の実行が、`wrangler` なしで行える。100 KB を超える SQL も通る | 純粋な関数のテストと、verify-slide |
 | CFC-AC6 | 本番の反映(位置の記録、migration、資産の Worker、本体の Worker)が `cf` で行われ、本番に書く前に build と設定の誤りで止まる。止まった段階が、ログと通知に出る | `scripts/release-deploy.test.mjs`、`scripts/release-steps.pure.test.mjs`。本番では、依頼者のリリース |
-| CFC-AC7 | メールアドレスを持つ表を除く書き出し([メールアドレスに触れる場所を限る実装設計](f43-email-handling.md)の F43-AC14)が、`wrangler` なしで動く | `scripts/db-export-without-email.test.mjs` |
+| CFC-AC7 | メールアドレスを持つ表を除く書き出し([メールアドレスに触れる場所を限る実装設計](f43-email-handling.md)の F43-AC14)が、`wrangler` なしで動く | `scripts/db-export-without-email.test.mjs`、`scripts/db-export-remote.test.mjs` |
 | CFC-AC8 | 手順書(Worker を戻す、D1 を戻す、secret、ログ)のコマンドが `cf` のもので、テストが固定している | `src/alerts/runbook.test.ts` |
 | CFC-AC9 | `Env` の型が、`cloudflare.config.ts` から生成したもので合う。生成物は、コミットしない | CI の `tsc` |
 | CFC-AC10 | テストの `miniflare` の版の決め方が文書にあり、入っている版は 1 つである | `pnpm why miniflare` |

@@ -621,10 +621,10 @@ D1 を [復元した](#d1-を復元する) あとは、D1 の行は復元した�
 
 不具合の調査や試験のために、本番のデータを手元に写すことがある。写しは、本番より守りが弱い(自分のマシン、共有のディスク、バックアップ)ので、メールアドレスを持つ表は写さない([メールアドレスに触れる場所を限る](../features/f43-email-handling.md)。設計は [メールアドレスに触れる場所を限る実装設計](f43-email-handling.md))。写すのは依頼者が行う。エージェントは、本番に触れない。
 
-- **メールアドレスを持つ表を、写さない。** 登録者のメールアドレスを持つ表は、`src/privacy/email-exposure.ts` の `ADDRESS_COLUMNS` で `subscriber` の列を持つ表である(`auth_user`、`invited_emails`、`mail_outbox`、`auth_verification`。宣言に足すと、ここも変わる)。`wrangler d1 export --remote` を、表を選ばずに実行しない。
+- **メールアドレスを持つ表を、写さない。** 登録者のメールアドレスを持つ表は、`src/privacy/email-exposure.ts` の `ADDRESS_COLUMNS` で `subscriber` の列を持つ表である(`auth_user`、`invited_emails`、`mail_outbox`、`auth_verification`。宣言に足すと、ここも変わる)。本番の D1 の書き出しを、表を選ばずに実行しない(REST の `/export` を `tables` なしで呼ぶと、全部の表が出る)。
 - **写す表は、手段が決める。** ローカルの D1(開発サーバーが使うもの。migration を適用してあること。状態の置き場を、`--persist-to <dir>` か環境変数 `SLIDE_PERSIST_TO` で渡す)で、次を動かす。本番を指す `--remote` は受け付けない。
   - `node scripts/db-export-without-email.mjs --persist-to <状態の置き場> --output <写しの置き場>/copy.sql` は、ローカルの D1 から、メールアドレスを持つ表を除いて書き出す。
-  - 本番の写しが必要なときは、`node scripts/db-export-without-email.mjs --list` が出す表(メールアドレスを持つ表以外の全部)を、依頼者が `wrangler d1 export slide --remote --output <写しの置き場>/copy.sql --table <表...>` の `--table` に渡して書き出す。ローカルの schema と本番の schema は、migration が同じなら同じである。
+  - 本番の写しが必要なときは、依頼者が `node scripts/db-export-remote.mjs --persist-to <状態の置き場> --output <写しの置き場>/copy.sql` を動かす。Cloudflare の REST の書き出し(`POST /accounts/<account>/d1/database/<ID>/export`)を、`--list` と同じ表(メールアドレスを持つ表以外の全部)だけを選んで呼び、できた SQL をダウンロードして書く。環境変数 `CLOUDFLARE_API_TOKEN`(D1 の Write の権限。keychain から、起動のときに環境変数で入れる)と `CLOUDFLARE_ACCOUNT_ID` が要る。先に `--dry-run` を付けると、送る要求の形だけを見られる(通信せず、token も要らない)。書き出し中は、本番の D1 が他の問い合わせに応えない時間があるので、表を選んだ書き出しだけを行い、混み合う時間を避ける。ローカルの schema と本番の schema は、migration が同じなら同じである。書き終えたあとに、除く表が写しに入っていないかをもう一度見て、入っていたら、写しを消して失敗にする。
 - **写しを置く場所。** リポジトリの外の、自分だけが読めるフォルダー(たとえば `~/slide-data-copies/`。`chmod 700`)。リポジトリの中には置かない(`.cloudflare/` の下だけは、commit されない)。手段は、リポジトリの中に書き出そうとすると断る。クラウドの同期、共有のフォルダー、チャットや issue への貼り付けには置かない。
 - **調べ終えたら消す。** 調べ終えた日に、写しを消す(`rm -P` ではなく、普通に消してよい。写しの中に、登録者のメールアドレスは無い)。残すときは、理由と消す日を、調査の記録に書く。
 - **除いても残るもの。** `auth_session` の IP アドレスとセッションの token、`auth_account` の token(`id_token` は、メールアドレスを含むことがある)、利用者の名前、スライドと記事の本文は、写しに入る。運営者のメールアドレスを持つ列(`decks.hidden_by`、`suspensions.suspended_by`、`invited_emails.invited_by` など。`ADDRESS_COLUMNS` で `operator` の列)も、除かない表にあれば入る。人を特定できる情報として、鍵のように扱う。
