@@ -14,7 +14,6 @@ import {
   pageOfMessage,
   saysTranslated,
   sentencesToSend,
-  textsOfResponse,
 } from './viewer-translation'
 import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
 import {
@@ -23,6 +22,8 @@ import {
   TURNED_ATTRIBUTE,
   createHold,
 } from './viewer-translation-hold'
+import { watchPrefetch } from './viewer-translation-prefetch-client'
+import { createTranslationSource } from './viewer-translation-source-client'
 
 export type ViewerTranslationOptions = Readonly<{
   /** Where this slide's sentences are posted for translation (same origin). */
@@ -60,7 +61,7 @@ export function watchViewerTranslation(
 }> {
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   const listeners = new AbortController()
-  const answers = new Map<string, readonly string[] | null>()
+  const source = createTranslationSource(options.endpoint, options.target)
   let original = false
   let pending: Pending | null = null
   let shownPage: number | null = null
@@ -73,6 +74,12 @@ export function watchViewerTranslation(
     lastLabel = text
   }
   const screen = observeFrameFullscreen(frame, sendLabel)
+  const prefetch = watchPrefetch(frame, origin, {
+    target: options.target,
+    caps: options.caps,
+    paused: options.paused,
+    source,
+  })
   // The server marks the frame when it expects a translation (F50-AC33).
   const hold = createHold(frame.hasAttribute(HOLD_ATTRIBUTE), (held) =>
     frame.toggleAttribute(HOLD_ATTRIBUTE, held),
@@ -119,27 +126,11 @@ export function watchViewerTranslation(
   }
 
   const translate = async (request: Pending, texts: readonly string[]) => {
-    const key = JSON.stringify(texts)
-    const cached = answers.get(key)
-    if (cached !== undefined) {
-      handOver(request, cached)
-      return
-    }
-    let body: unknown
-    try {
-      const response = await fetch(options.endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: options.target, texts }),
-      })
-      if (!response.ok) return giveUp(request)
-      body = await response.json()
-    } catch {
-      return giveUp(request)
-    }
-    const translation = textsOfResponse(body, texts.length)
-    answers.set(key, translation)
-    handOver(request, translation)
+    const answered = source.answered(texts)
+    handOver(
+      request,
+      answered !== undefined ? answered : await source.get(texts),
+    )
   }
 
   const handOver = (
@@ -206,6 +197,7 @@ export function watchViewerTranslation(
   return {
     showOriginal() {
       original = true
+      prefetch.stop()
       pending = null
       shownPage = null
       hold.released()
@@ -220,6 +212,7 @@ export function watchViewerTranslation(
     },
     dispose() {
       listeners.abort()
+      prefetch.dispose()
       screen.dispose()
       pending = null
     },

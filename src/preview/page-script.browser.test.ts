@@ -163,6 +163,15 @@ async function decks(): Promise<Record<string, Record<string, string>>> {
         <svg data-marpit-svg viewBox="0 0 1280 720"><foreignObject width="1280" height="720">
           <section id="3"><h1>三ページ目</h1></section></foreignObject></svg>`,
     },
+    // Hand-written slides that show only the page named by the fragment.
+    sections: {
+      'index.html': `<!doctype html><meta charset="utf-8">
+        <style>section{display:none}section:target{display:block}</style>
+        <section id="1"><h1>一ページ目</h1></section>
+        <section id="2"><h1>二ページ目</h1><p style="display:none">隠れた文</p></section>
+        <section id="3"><h1>三ページ目</h1><p>本文と <b>強調</b></p>
+          <div style="display:none"><p>隠れた段</p></div></section>`,
+    },
     slidev: {
       'index.html': `<!doctype html><html><head><meta property="slidev:version" content="1"></head><body>
         <div class="slidev-page" data-slidev-no="1"><div><span>1</span><span> / 100</span></div></div>
@@ -1078,5 +1087,94 @@ test('F03-AC174: Given slides whose query holds no page number, When they turn t
       await page.evaluate(() => (window as unknown as { told: number[] }).told),
     ).toEqual([])
     expect(new URL(page.url()).pathname).toBe('/@owner/query/3')
+  })
+}, 30000)
+
+type TextReply = { id: string; page: number; texts: string[] }
+
+/** Opens the slides at a page, posts the requests one by one, and returns the answer to each. */
+async function askAt(
+  page: Page,
+  slug: string,
+  at: number,
+  requests: { id: string; page?: unknown }[],
+) {
+  await page.goto(`${TEST_ORIGIN}/@owner/${slug}/${at}`)
+  const frame = await deckFrame(page)
+  const origin = new URL(frame.url()).origin
+  return page.evaluate(
+    ({ origin, at, requests }) =>
+      new Promise<TextReply[]>((resolve) => {
+        const deck =
+          document.querySelector<HTMLIFrameElement>(
+            'iframe#deck',
+          )?.contentWindow
+        if (!deck) throw new Error('Missing deck frame')
+        const replies: TextReply[] = []
+        const receive = (event: MessageEvent) => {
+          if (event.source !== deck || event.origin !== origin) return
+          if (event.data?.type === 'slide:page' && event.data.page === at) {
+            for (const request of requests)
+              deck.postMessage(
+                { type: 'slide:text-request', ...request },
+                origin,
+              )
+          }
+          if (event.data?.type !== 'slide:text') return
+          replies.push(event.data)
+          if (replies.length === requests.length) {
+            removeEventListener('message', receive)
+            resolve(replies)
+          }
+        }
+        addEventListener('message', receive)
+        deck.postMessage({ type: 'slide:page-request' }, origin)
+      }),
+    { origin, at, requests },
+  )
+}
+
+test('F50-AC60: Given slides that show one page at a time, When the viewer asks for the text of the next page, Then the sentences are those the page gives once it is on screen, with its page', async () => {
+  await withPage(async (page) => {
+    const [ahead] = await askAt(page, 'sections', 2, [{ id: 'ahead', page: 3 }])
+    expect(ahead).toEqual({
+      type: 'slide:text',
+      id: 'ahead',
+      page: 3,
+      texts: ['三ページ目', '本文と ', '強調'],
+    })
+    const [shown] = await askAt(page, 'sections', 3, [{ id: 'shown' }])
+    expect(shown?.texts).toEqual(ahead?.texts)
+  })
+}, 30000)
+
+test.each([
+  ['beyond the last page', 9],
+  ['before the first page', 0],
+  ['a number with a fraction', 2.5],
+  ['not a number', '3'],
+])(
+  'F50-AC60: Given a request for the text of a page %s, When it is posted, Then no other page answers in its place',
+  async (_, asked) => {
+    await withPage(async (page) => {
+      const [reply] = await askAt(page, 'sections', 2, [
+        { id: 'odd', page: asked },
+      ])
+      const own = asked === 2.5 || asked === '3'
+      expect(reply?.page).toBe(own ? 2 : asked)
+      expect(reply?.texts).toEqual(own ? ['二ページ目'] : [])
+    })
+  },
+  30000,
+)
+
+test('F50-AC60: Given the viewer asked for the text of the page on screen and then of the next page, When the translation of the first request is handed over, Then it is written to the page on screen', async () => {
+  await withPage(async (page) => {
+    const { send, second } = await translationFixture(page)
+    await send(
+      { type: 'slide:text-request', id: 'ahead', page: 3 },
+      translation(english),
+    )
+    await expect.poll(() => second.locator('h1').textContent()).toBe('Page two')
   })
 }, 30000)

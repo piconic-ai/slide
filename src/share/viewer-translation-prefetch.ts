@@ -1,0 +1,91 @@
+import { TEXT_MESSAGE, TRANSLATED_MESSAGE } from '../pages/translation'
+import type { Lang } from '../site/i18n'
+import { type ReceiveCaps, withinCaps } from '../translations/limits'
+import { normalizeSentences } from '../translations/sentences'
+import { worthAsking } from '../translations/source-language'
+import { MAX_PAGE } from './path'
+
+/** How many pages after the one on screen are translated ahead (F50-AC60). */
+export const PREFETCH_PAGES = 2
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isPage(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_PAGE
+  )
+}
+
+/** The page on screen and the number of pages, from a `slide:page` message. A missing total is null. */
+export function pageAndTotal(
+  data: unknown,
+): Readonly<{ page: number; total: number | null }> | null {
+  if (!isRecord(data) || data.type !== 'slide:page' || !isPage(data.page))
+    return null
+  const { total } = data
+  return {
+    page: data.page,
+    total: isPage(total) && total >= data.page ? total : null,
+  }
+}
+
+/**
+ * The pages to translate ahead of the one on screen, nearest first. Without
+ * a total there is no way to tell where the slides end, so there are none
+ * (F50-AC65).
+ */
+export function pagesToPrefetch(
+  page: number,
+  total: number | null,
+  depth: number = PREFETCH_PAGES,
+): readonly number[] {
+  if (total === null) return []
+  const pages: number[] = []
+  for (let next = page + 1; next <= Math.min(total, page + depth); next++)
+    pages.push(next)
+  return pages
+}
+
+/**
+ * The sentences of a `slide:text` answer, when they are worth sending for
+ * translation: within the caps, with something to translate. The same test
+ * as the page on screen passes, so both ask for the same sentences.
+ */
+export function askableSentences(
+  texts: readonly string[],
+  options: Readonly<{ caps: ReceiveCaps; target: Lang }>,
+): readonly string[] | null {
+  if (!withinCaps(texts, options.caps)) return null
+  const normalized = normalizeSentences(texts)
+  return normalized !== null && worthAsking(normalized, options.target)
+    ? texts
+    : null
+}
+
+/** A `slide:text` answer: whose it is, for which page, and the sentences. */
+export function textAnswer(
+  data: unknown,
+): Readonly<{ id: string; page: number; texts: readonly string[] }> | null {
+  if (!isRecord(data) || data.type !== TEXT_MESSAGE) return null
+  const { id, page, texts } = data
+  if (typeof id !== 'string' || !isPage(page) || !Array.isArray(texts))
+    return null
+  for (const text of texts) {
+    if (typeof text !== 'string') return null
+  }
+  return { id, page, texts: texts as readonly string[] }
+}
+
+/** The id of a `slide:translated` message: the page on screen was translated. */
+export function translatedId(data: unknown): string | null {
+  return isRecord(data) &&
+    data.type === TRANSLATED_MESSAGE &&
+    typeof data.id === 'string'
+    ? data.id
+    : null
+}
