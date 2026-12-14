@@ -2657,7 +2657,7 @@ const rectOf = (locator: Locator) =>
 
 // Reports, frame by frame, the original text of the second page, as long as it
 // can be seen (text in a colour that is not see-through).
-const WATCH_ORIGINAL_SHOWN = (original: string) => {
+const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
   const seen: string[] = []
   Object.assign(window, { originalSeen: seen })
   const look = () => {
