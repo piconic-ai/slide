@@ -2655,9 +2655,9 @@ const rectOf = (locator: Locator) =>
     return { x, y, width, height }
   })
 
-// Reports, frame by frame, the text of a page that is not translated, as long
-// as it can be seen (text in a colour that is not see-through).
-const WATCH_ORIGINAL_SHOWN = () => {
+// Reports, frame by frame, the original text of the second page, as long as it
+// can be seen (text in a colour that is not see-through).
+const WATCH_ORIGINAL_SHOWN = (original: string) => {
   const seen: string[] = []
   Object.assign(window, { originalSeen: seen })
   const look = () => {
@@ -2665,7 +2665,7 @@ const WATCH_ORIGINAL_SHOWN = () => {
     if (
       heading &&
       location.hash === '#2' &&
-      /[ぁ-んァ-ヶ一-龠]/.test(heading.textContent ?? '') &&
+      heading.textContent === original &&
       getComputedStyle(heading).color !== 'rgba(0, 0, 0, 0)'
     )
       seen.push(heading.textContent ?? '')
@@ -2700,7 +2700,9 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
       row: await rectOf(row),
       title: await rectOf(page.locator('.viewer-title h1')),
     }
-    await frame.locator('body').evaluate(WATCH_ORIGINAL_SHOWN)
+    await frame
+      .locator('body')
+      .evaluate(WATCH_ORIGINAL_SHOWN, '静かな二ページ目')
     model.close()
     await frame.getByRole('button', { name: '次へ' }).click()
     const second = frame.locator('section[id="2"] h1')
