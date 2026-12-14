@@ -8,6 +8,7 @@ import {
   type Browser,
   type BrowserContext,
   type Frame,
+  type Locator,
   type Page,
   type Route,
 } from 'playwright'
@@ -719,6 +720,82 @@ test('F50-AC10: Given two pages were translated, When the viewer asks for the or
     await send({ type: 'slide:original' }, textRequest())
     expect(await second.locator('h1').textContent()).toBe('二ページ目')
     expect(await third.textContent()).toBe('三ページ目')
+  })
+}, 30000)
+
+const maskSelector = 'style[data-slide-translation-mask]'
+const releaseMessage = { type: 'slide:translation-release' }
+
+/** Translates page 2, then turns to page 3 and waits until the slides have told the viewer. */
+async function translatedThenTurned(page: Page) {
+  const fixture = await translationFixture(page)
+  await fixture.send(translation(english), textRequest())
+  await fixture.frame.evaluate(() => {
+    location.hash = '3'
+  })
+  return { ...fixture, third: fixture.frame.locator('section[id="3"] h1') }
+}
+
+const colorOf = (heading: Locator) =>
+  heading.evaluate((element) => getComputedStyle(element).color)
+
+test('F50-AC35: Given a translated page, When the reader turns to a page that is not translated yet, Then its text is see-through until the translation shows, and the original never shows', async () => {
+  await withPage(async (page) => {
+    const { send, frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    expect(await colorOf(third)).toBe('rgba(0, 0, 0, 0)')
+    await send(textRequest('ask-3'))
+    await send(translation(['Page three'], 'ask-3'), textRequest('ask-3'))
+    expect(await third.textContent()).toBe('Page three')
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page, When the viewer says no translation will come, Then the page shows as it is', async () => {
+  await withPage(async (page) => {
+    const { send, frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await send(releaseMessage, textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    expect(await third.textContent()).toBe('三ページ目')
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page, When the viewer asks for the original language, Then the page shows as it is and later pages are not hidden', async () => {
+  await withPage(async (page) => {
+    const { send, frame } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await send({ type: 'slide:original' }, textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+    await frame.evaluate(() => {
+      location.hash = '1'
+    })
+    await send(textRequest('ask-1'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC35: Given slides that were never translated, When the reader turns a page, Then the text is not hidden', async () => {
+  await withPage(async (page) => {
+    const { send, frame } = await translationFixture(page)
+    await frame.evaluate(() => {
+      location.hash = '3'
+    })
+    await send(textRequest('ask-3'))
+    expect(await frame.locator(maskSelector).count()).toBe(0)
+  })
+}, 30000)
+
+test('F50-AC35: Given a see-through page that the viewer never answers for, When a few seconds pass, Then the page shows by itself', async () => {
+  await withPage(async (page) => {
+    const { frame, third } = await translatedThenTurned(page)
+    await expect.poll(() => frame.locator(maskSelector).count()).toBe(1)
+    await expect
+      .poll(() => frame.locator(maskSelector).count(), { timeout: 10000 })
+      .toBe(0)
+    expect(await colorOf(third)).not.toBe('rgba(0, 0, 0, 0)')
   })
 }, 30000)
 

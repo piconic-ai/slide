@@ -86,6 +86,11 @@ function view(paused = () => false, held = false) {
   const shown = (id = 'request-1') => report({ type: 'slide:translated', id })
   return {
     held: () => marks.has('data-translation-hold'),
+    turned: () => marks.has('data-translation-turned'),
+    released: () =>
+      postMessage.mock.calls.filter(
+        ([message]) => message.type === 'slide:translation-release',
+      ).length,
     animationEnd: (animationName = 'translation-hold-release') =>
       frameListeners.get('animationend')?.({ animationName }),
     fullscreen(active: boolean) {
@@ -157,15 +162,61 @@ test('F50-AC9: Given the frame says the translation is on screen, When the messa
   expect(v.onShown.mock.calls).toEqual([[true]])
 })
 
-test('F50-AC9: Given a translated page, When the slides tell another page, Then the notice is told to hide until that page is translated too', () => {
+test('F50-AC35: Given a translated page, When the slides tell another page, Then the notice is not told to hide, and the slides are not told to release', () => {
   const v = view()
   v.page()
   v.shown()
   v.page(3)
-  v.shown()
-  expect(v.onShown.mock.calls).toEqual([[true], [false]])
+  expect(v.onShown.mock.calls).toEqual([[true]])
+  expect(v.released()).toBe(0)
   v.shown('request-2')
-  expect(v.onShown).toHaveBeenLastCalledWith(true)
+  expect(v.onShown.mock.calls).toEqual([[true], [true]])
+})
+
+test('F50-AC36: Given the first translation and then a translation of another page, When each is on screen, Then only the second marks the frame as turned', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  expect(v.turned()).toBe(false)
+  v.page(3)
+  v.shown('request-2')
+  expect(v.turned()).toBe(true)
+})
+
+test('F50-AC35: Given a page with nothing to translate, When the frame answers, Then the slides are told that no translation will come', () => {
+  const v = view()
+  v.page()
+  v.answer(['2024'])
+  expect(v.released()).toBe(1)
+  expect(v.postMessage).toHaveBeenLastCalledWith(
+    { type: 'slide:translation-release' },
+    origin,
+  )
+})
+
+test('F50-AC35: Given the frame answers with more than the caps allow, When the answer arrives, Then the slides are told that no translation will come', () => {
+  const v = view()
+  v.page()
+  v.answer(['こんにちは', 'さようなら'])
+  expect(v.released()).toBe(1)
+})
+
+test('F50-AC35: Given a translated page and a second page without translation, When the frame answers for the second, Then the slides are released and the notice hides', () => {
+  const v = view()
+  v.page()
+  v.shown()
+  v.page(3)
+  v.report({ type: 'slide:text', page: 3, id: 'request-2', texts: ['2024'] })
+  expect(v.released()).toBe(1)
+  expect(v.onShown).toHaveBeenLastCalledWith(false)
+})
+
+test('F50-AC35: Given an answer for a page the reader has left, When it arrives, Then the slides are not released for it', () => {
+  const v = view()
+  v.page()
+  v.page(3)
+  v.report({ type: 'slide:text', page: 2, id: 'request-1', texts: ['2024'] })
+  expect(v.released()).toBe(0)
 })
 
 test("F50-AC8: Given the slides told page 2 and nothing else, When everything has answered, Then one page's sentences were asked for and sent", async () => {
@@ -202,8 +253,9 @@ test.each(['offline', 'http error', 'declined', 'invalid JSON', 'wrong count'])(
     await Promise.allSettled([v.fetch.mock.results[0]!.value])
     if (v.json.mock.results.length)
       await Promise.allSettled([v.json.mock.results[0]!.value])
-    expect(v.postMessage).toHaveBeenCalledTimes(2)
-    expect(v.onShown).not.toHaveBeenCalled()
+    expect(v.postMessage).toHaveBeenCalledTimes(3)
+    expect(v.released()).toBe(1)
+    expect(v.onShown).not.toHaveBeenCalledWith(true)
   },
 )
 
@@ -297,7 +349,12 @@ test('F50-AC21: Given the reader reads in the vertical screen, When the slides t
   let paused = true
   const v = view(() => paused)
   v.page()
-  expect(v.postMessage).toHaveBeenCalledTimes(1)
+  expect(v.postMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'slide:text-request' }),
+    origin,
+  )
+  // The slides are told to show the page as it is: the vertical screen asks for no translation.
+  expect(v.released()).toBe(1)
   paused = false
   v.page(3)
   expect(v.postMessage).toHaveBeenLastCalledWith(
@@ -341,7 +398,8 @@ test('Given a page the service did not translate, When the slides tell it again,
   v.page()
   v.answer(texts, 'request-2')
   expect(v.fetch).toHaveBeenCalledOnce()
-  expect(v.postMessage).toHaveBeenCalledTimes(3)
+  expect(v.postMessage).toHaveBeenCalledTimes(5)
+  expect(v.released()).toBe(2)
 })
 
 test.each(['offline', 'http error'])(

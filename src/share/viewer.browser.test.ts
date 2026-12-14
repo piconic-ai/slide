@@ -1,6 +1,6 @@
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi, type Mock } from 'vitest'
 import type { ChatMessage } from '../translations/prompt'
 import {
   chromium,
@@ -2480,6 +2480,7 @@ async function translationReader(
   slug: string,
   title = slug,
   heading = '一ページ目',
+  secondHeading = '二ページ目',
 ) {
   await seedPage(
     slug,
@@ -2491,7 +2492,7 @@ async function translationReader(
       body:has(section[id="2"]:target) svg:nth-of-type(2) { display: block }
     </style></head><body>
     <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="1"><h1>${heading}</h1></section></foreignObject></svg>
-    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>二ページ目</h1></section></foreignObject></svg>
+    <svg data-marpit-svg="" viewBox="0 0 640 360"><foreignObject width="640" height="360"><section id="2"><h1>${secondHeading}</h1></section></foreignObject></svg>
     <button onclick="location.hash = '#2'">次へ</button></body></html>`,
     title,
   )
@@ -2625,6 +2626,146 @@ test('F50-AC32: Given a translated page in the phone fullscreen, When the reader
       expect(await original.count()).toBe(0)
     },
   )
+}, 30000)
+
+// Makes the stand-in model wait until told to go on, so that a test can look at
+// the page while a translation is awaited.
+function gateModel<Args extends unknown[], Result>(
+  run: Mock<(...args: Args) => Promise<Result>>,
+) {
+  const original = run.getMockImplementation()
+  if (!original) throw new Error('Missing model stand-in')
+  let release = () => {}
+  let gate = Promise.resolve()
+  run.mockImplementation(async (...args: Args) => {
+    await gate
+    return original(...args)
+  })
+  return {
+    close() {
+      gate = new Promise<void>((resolve) => (release = resolve))
+    },
+    open: () => release(),
+  }
+}
+
+const rectOf = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return { x, y, width, height }
+  })
+
+// Reports, frame by frame, the original text of the second page, as long as it
+// can be seen (text in a colour that is not see-through).
+const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
+  const seen: string[] = []
+  Object.assign(window, { originalSeen: seen })
+  const look = () => {
+    const heading = document.querySelector('section[id="2"] h1')
+    if (
+      heading &&
+      location.hash === '#2' &&
+      heading.textContent === original &&
+      getComputedStyle(heading).color !== 'rgba(0, 0, 0, 0)'
+    )
+      seen.push(heading.textContent ?? '')
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+}
+
+test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the notice stay where they are, and the page then appears at once', async () => {
+  const { run, environment } = await translationReader(
+    'quiet-turn',
+    '日本語の発表',
+    '静かな一ページ目',
+    '静かな二ページ目',
+  )
+  const model = gateModel(run)
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/quiet-turn?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    const deck = page.locator('iframe#deck')
+    const row = page.locator('[data-viewer-translation] .viewer-notice')
+    await expect
+      .poll(() => frame.locator('section[id="1"] h1').textContent())
+      .toBe('<b>EN</b> 静かな一ページ目')
+    await row.waitFor({ state: 'visible' })
+    // The first page faded in; no page after it does.
+    expect(await deck.getAttribute('data-translation-turned')).toBeNull()
+    const before = {
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }
+    await frame
+      .locator('body')
+      .evaluate(WATCH_ORIGINAL_SHOWN, '静かな二ページ目')
+    model.close()
+    await frame.getByRole('button', { name: '次へ' }).click()
+    const second = frame.locator('section[id="2"] h1')
+    await second.waitFor({ state: 'visible' })
+    await page.waitForURL(`${TEST_ORIGIN}/@owner/quiet-turn/2?lang=en`)
+    // The second page waits for the service.
+    await expect.poll(() => run.mock.calls.length).toBe(2)
+    expect(
+      await second.evaluate((heading) => getComputedStyle(heading).color),
+    ).toBe('rgba(0, 0, 0, 0)')
+    expect({
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }).toEqual(before)
+    model.open()
+    await expect
+      .poll(() => second.textContent())
+      .toBe('<b>EN</b> 静かな二ページ目')
+    await expect
+      .poll(() => deck.getAttribute('data-translation-turned'))
+      .toBe('')
+    expect(
+      await frame
+        .locator('body')
+        .evaluate(
+          () => (window as unknown as { originalSeen: string[] }).originalSeen,
+        ),
+    ).toEqual([])
+    expect(
+      await second.evaluate((heading) => getComputedStyle(heading).color),
+    ).not.toBe('rgba(0, 0, 0, 0)')
+    expect({
+      deck: await rectOf(deck),
+      row: await rectOf(row),
+      title: await rectOf(page.locator('.viewer-title h1')),
+    }).toEqual(before)
+  })
+}, 30000)
+
+test('F50-AC35: Given a translated first page, When the next page cannot be translated, Then the page shows as it is', async () => {
+  const { run, environment } = await translationReader(
+    'quiet-release',
+    '日本語の発表',
+    '静かな解放ページ',
+    '静かな解放の二ページ目',
+  )
+  await withContext({ serving: { environment } }, async (context) => {
+    await context.clearCookies()
+    const page = await context.newPage()
+    await page.goto(`${TEST_ORIGIN}/@owner/quiet-release?lang=en`)
+    const frame = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => frame.locator('section[id="1"] h1').textContent())
+      .toBe('<b>EN</b> 静かな解放ページ')
+    run.mockRejectedValue(new Error('down'))
+    await frame.getByRole('button', { name: '次へ' }).click()
+    const second = frame.locator('section[id="2"] h1')
+    await expect
+      .poll(() => second.evaluate((heading) => getComputedStyle(heading).color))
+      .not.toBe('rgba(0, 0, 0, 0)')
+    expect(await second.textContent()).toBe('静かな解放の二ページ目')
+  })
 }, 30000)
 
 // Records, in the viewer, when the frame is held, when the slides say a

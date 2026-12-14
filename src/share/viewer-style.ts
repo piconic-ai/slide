@@ -217,6 +217,10 @@ export const viewerStyle = html`<style>
       animation: none;
     }
   }
+  /* Later pages appear at once, as pages of slides with no translation do. */
+  .stage > iframe[data-translation-turned] {
+    transition: none;
+  }
   /* Slides that are not run (an article preview of slides not yet public). */
   .stage > .deck-cover {
     margin: 0;
