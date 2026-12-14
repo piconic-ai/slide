@@ -303,7 +303,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
 migration は、足すだけ(表・列・索引の追加)にする。適用済みのファイルは変えない。番号は連番である。
 
 - 適用は、反映のスクリプトが、deploy より先に行う。新しいコードが、新しい列や表を前提にしているためである。適用の前に、Time Travel の位置が記録される。
-- 非対話の環境では、`cf d1 migrations apply` は確認を飛ばして適用する(この確認の挙動は、本番のリリースで見るまで確かめていない)。確認は、リリース PR を merge する前の人の確認が受け持つ。
+- 非対話の環境では、`cf d1 migrations apply` は確認を飛ばして適用する(`cf` 1.1.0 の確認の既定は「はい」で、`WORKERS_CI` も非対話の判定に入る。ソースで読んだだけで、本番のリリースのログで見るまで動かしてはいない)。確認は、リリース PR を merge する前の人の確認が受け持つ。
 - 適用してから deploy が終わるまでの間と、Worker を戻したときのために、1 つ前の版のコードが、新しいスキーマでも動くようにしておく。列と表の追加は動く。列名の変更や制約の追加は、動くことをテストで示す。
 - **データが消える migration を含むリリースは、リリース PR のコメントに書く。** 書くのは、そのような migration を含む PR を `main` に merge したエージェントである(merge の後、リリース PR が開いているか、更新されたときに `gh pr comment` で書く)。ファイルの名前と、消えるものを書く。tagpr は、リリース PR の本文を書き直すことがあるので、本文でなくコメントに書く。書き忘れても、依頼者は上の「migration の有無」で自分で見る。
 - `src/db/destructive-migrations.test.ts` が、0036 以降で表・列・行を消す文を数え、[第二スコープの反映の記録](#第二スコープの反映の記録) の一覧と合っていることを確かめる。消す文を足したら、テストと一覧を同時に直す。
@@ -360,7 +360,7 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 | `prepare`(資産の Worker の build と dry-run) | 何も変わっていない(本番には何も書いていない) | ログの原因を読む。vite の build の誤り、出力の Worker の名前や資産の数、`cf deploy --dry-run` の誤りのどれかである。直したら、build を取り直す |
 | `record`(Time Travel の位置の記録) | 何も変わっていない | ログの原因を読む。token の権限と、D1 の ID(`wrangler.jsonc`)の誤りが多い。直したら、build を取り直す |
 | `migrate`(migration の適用) | 失敗した migration は戻り、前の成功までが残る。Worker は前の版のまま | ログで、どの migration の何の誤りかを読む。前の版のコードは、適用済みの migration のスキーマでも動く決まりである。直すには、`main` で migration を直す PR を出し、新しいリリースにする(適用済みの migration のファイルは変えない)。一時的な誤り(通信)なら、build を取り直す。D1 を戻す必要があれば、ログの `Time Travel bookmark before this release` の位置に戻す([D1 を戻す](#d1-を戻す)) |
-| `deploy`(資産の Worker の `cf deploy`、本体の `wrangler deploy`) | migration は適用済み。本体の Worker は前の版のまま。資産の Worker だけが新しくなっていることがある | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
+| `deploy`(資産の Worker の `cf deploy`、本体の `wrangler deploy`) | migration は適用済み。本体の Worker は前の版のまま。資産の Worker だけが新しくなっていることがある。資産の旧ファイルが R2 に増えていることもある(足すだけで害はない) | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
 | `verify`(反映の後の確認) | deploy 済み。自動では戻さない | 失敗した項目を見て、原因を調べる。直らない、または影響が大きければ、[Worker を戻す](#worker-を戻す)。確認が一時的な誤りに見えるときは、`node scripts/post-deploy-check.mjs` を動かし直す |
 
 - build の取り直しは、Builds の一覧で、その build の `Retry build`(画面によって名前が違う)を押す。取り直しは、同じ `release` のコミットを、同じ 5 段階で行う。**取り直すのは、最新の build だけである。** 古い build を取り直すと、本番がその古い版に後戻りする。Builds の一覧で、取り直す build のコミットが `release` の先頭(`git ls-remote origin refs/heads/release`)と同じことを確かめてから押す。反映のスクリプトも、先頭でないコミットの build を断る(GitHub の API が答えるとき)が、それに頼らない。

@@ -69,9 +69,11 @@ export const accountIdOfWranglerConfig = (text) =>
 
 /** The D1 database bound to DB on the main Worker. */
 export const databaseIdOfWranglerConfig = (text) =>
-  parseWranglerConfig(text).d1_databases?.find(
-    (entry) => entry.binding === 'DB',
-  )?.database_id
+  Array.isArray(parseWranglerConfig(text).d1_databases)
+    ? parseWranglerConfig(text).d1_databases.find(
+        (entry) => entry?.binding === 'DB',
+      )?.database_id
+    : undefined
 
 /** What the release cannot go on without, or null. */
 export function missingSetting(origins, accountId, databaseId) {

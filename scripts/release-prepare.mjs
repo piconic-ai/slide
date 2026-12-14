@@ -60,8 +60,9 @@ export async function prepareServiceAssets({ vite, cf, env, log }) {
   const build = await runTool(
     vite,
     viteBuildArgs('service-assets').slice(2),
-    // The webhook is for the release script alone, not for a build.
-    childEnvironment(env, { assets: false }),
+    // The webhook is for the release script alone, and the Workers Builds
+    // overrides name the main Worker, not the one built here.
+    childEnvironment(env, { assets: true }),
     secrets,
   )
   if (build.code !== 0) {

@@ -46,6 +46,7 @@ function expectDeployCalls(calls, remaining) {
 
 let cwd
 let viteStub
+let cfStub
 let dir
 let stub
 let gitStub
@@ -55,6 +56,8 @@ const STUB = `#!/bin/sh
 echo "$*" >> "$STUB_LOG"
 echo "webhook-in-env=\${DISCORD_WEBHOOK_URL:+yes}" >> "$STUB_LOG"
 echo "account-in-env=$CLOUDFLARE_ACCOUNT_ID" >> "$STUB_LOG"
+echo "bin=$(basename "$0")" >> "$STUB_LOG"
+echo "ci-env=$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG/$CLOUDFLARE_CI_OVERRIDE_WORKER_NAME/$CLOUDFLARE_CI_MATCH_WORKER_TAG" >> "$STUB_LOG"
 echo "token $CLOUDFLARE_API_TOKEN" >&2
 if [ "$CHECK_BUILD_TARGET" = yes ]; then
   case "$*" in
@@ -83,11 +86,14 @@ const VITE_STUB = `#!/bin/sh
 set -e
 echo "$*" >> "$STUB_LOG"
 echo "webhook-in-env=\${DISCORD_WEBHOOK_URL:+yes}" >> "$STUB_LOG"
+echo "bin=$(basename "$0")" >> "$STUB_LOG"
+echo "ci-env=$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG/$CLOUDFLARE_CI_OVERRIDE_WORKER_NAME/$CLOUDFLARE_CI_MATCH_WORKER_TAG" >> "$STUB_LOG"
 [ "$VITE_FAIL" != yes ] || exit 1
+[ "$VITE_NO_OUTPUT" != yes ] || exit 0
 output=.cloudflare/output/v1/workers/default
 mkdir -p "$output/assets"
 printf '{"name":"%s"}' "\${VITE_NAME:-slide-service-assets}" > "$output/worker.config.json"
-echo '1' > "$output/assets/a.js"
+[ "$VITE_NO_ASSETS" = yes ] || echo '1' > "$output/assets/a.js"
 `
 
 const GIT_STUB = `#!/bin/sh
@@ -148,10 +154,12 @@ beforeAll(async () => {
   viteStub = join(dir, 'vite-stub')
   await writeFile(viteStub, VITE_STUB, { mode: 0o755 })
   stub = join(dir, 'wrangler-stub')
+  cfStub = join(dir, 'cf-stub')
   preload = join(dir, 'fake-fetch.mjs')
   gitStub = join(dir, 'git-stub')
   await writeFile(stub, STUB)
   await chmod(stub, 0o755)
+  await writeFile(cfStub, STUB, { mode: 0o755 })
   await writeFile(gitStub, GIT_STUB)
   await chmod(gitStub, 0o755)
   await writeFile(preload, PRELOAD)
@@ -169,6 +177,8 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
     GIT_LOG: join(dir, `git-${Math.random()}.log`),
   }
   const read = (path) => readFile(path, 'utf8').catch(() => '')
+  // The Build Output of an earlier run must not satisfy this one.
+  await rm(join(workingDir, '.cloudflare'), { recursive: true, force: true })
   const result = await new Promise((resolve) =>
     execFile(
       process.execPath,
@@ -181,7 +191,7 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
         '--wrangler',
         stub,
         '--cf',
-        stub,
+        cfStub,
         '--git',
         gitStub,
         ...args,
@@ -212,7 +222,18 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
     output: result.stdout + result.stderr,
     calls: (await read(files.STUB_LOG))
       .split('\n')
-      .filter((line) => line && !/^(webhook|account)-in-env/u.test(line)),
+      .filter(
+        (line) =>
+          line && !/^((webhook|account)-in-env|bin=|ci-env=)/u.test(line),
+      ),
+    bins: (await read(files.STUB_LOG))
+      .split('\n')
+      .filter((line) => line.startsWith('bin='))
+      .map((line) => line.slice(4)),
+    ciEnvLines: (await read(files.STUB_LOG))
+      .split('\n')
+      .filter((line) => line.startsWith('ci-env='))
+      .map((line) => line.slice(7)),
     accountLines: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('account-in-env')),
@@ -250,6 +271,8 @@ test.each([
   ['vite fails', { VITE_FAIL: 'yes' }, [BUILD]],
   ['the built Worker has the wrong name', { VITE_NAME: 'slide' }, [BUILD]],
   ['the dry run fails', { STUB_FAIL: 'dry-run' }, [BUILD, DRY_RUN]],
+  ['vite writes no Build Output', { VITE_NO_OUTPUT: 'yes' }, [BUILD]],
+  ['the Build Output holds no assets', { VITE_NO_ASSETS: 'yes' }, [BUILD]],
 ])(
   'REL-AC7: Given %s, When the script runs, Then prepare stops before D1 and posts one notice',
   async (_name, env, calls) => {
@@ -533,4 +556,22 @@ test('Workers Builds target overrides apply only to the connected app deployment
     },
   })
   expect(result.code).toBe(0)
+  // Every call, in order: vite, then cf for the dry run, the database, the
+  // archive and the assets deploy, and last wrangler for the main Worker.
+  expect(result.bins).toEqual([
+    'vite-stub',
+    ...Array(8).fill('cf-stub'),
+    'wrangler-stub',
+  ])
+  const NONE = '///'
+  // vite, the dry run and the assets deploy never see the overrides of the main Worker.
+  expect(result.ciEnvLines[0]).toBe(NONE)
+  expect(result.ciEnvLines[1]).toBe(NONE)
+  expect(result.ciEnvLines[8]).toBe(NONE)
+  expect(result.ciEnvLines[9]).toBe('slide/app-tag/slide/app-tag')
+  // Every cf call has the account; wrangler has none.
+  expect(result.accountLines.slice(0, -1)).toEqual(
+    Array(8).fill('account-in-env=e680616185a3b617a32987a6571991b7'),
+  )
+  expect(result.accountLines.at(-1)).toBe('account-in-env=')
 })

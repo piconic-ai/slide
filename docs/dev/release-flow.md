@@ -18,7 +18,7 @@
 4. 同じ workflow が再び動き、tagpr がタグ(`v0.4.0` の形)を作る。
 5. tagpr がタグを作ったときだけ、workflow の 2 つ目の job が `release` ブランチをそのタグのコミットまで進める。
 6. Workers Builds が `release` への push を見て、build と deploy のコマンドを動かす。deploy のコマンドが、反映のスクリプト(`scripts/release-deploy.mjs`)である。
-7. スクリプトが、Time Travel の位置の記録、migration の適用、`wrangler deploy`、反映の後の確認を、この順に行う。失敗したらそこで止まり、Discord に知らせる。
+7. スクリプトが、資産の Worker の build と dry-run、Time Travel の位置の記録、migration の適用、deploy(資産の Worker は `cf`、本体の Worker は `wrangler`)、反映の後の確認を、この順に行う。失敗したらそこで止まり、Discord に知らせる。
 
 ```text
 main への merge ──> tagpr: リリース PR を開く・更新する   (本番は変わらない)
@@ -88,7 +88,7 @@ main への merge ──> tagpr: リリース PR を開く・更新する   (本
 
 ### 反映のスクリプト(`scripts/release-deploy.mjs`)
 
-Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使い、build はしない。
+Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使う。build するのは、`prepare` の資産の Worker だけである(vite)。
 
 | 段階 | コマンド | 失敗したとき |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 - 古い build を取り直したとき、API が答えない(リポジトリが非公開など)環境で、反映のスクリプトがそれを止められないこと。
 - 取り消された `tagpr` の run を Re-run したときに、タグが作られること(ソースの読みからは作られるはずだが、動かしていない)。
 - Workers Builds が、すでにつながっている Worker に、つないだ直後の build を走らせるか。
-- 自動で作られる token が、`wrangler deploy` に足りるか。D1 の編集と、必要なら DNS の編集が要る。足りなければ、最初の build が失敗する。
+- 自動で作られる token が、`wrangler deploy` と、`cf d1 time-travel get-bookmark`、`cf d1 migrations apply`、`cf deploy --prebuilt`、`cf r2 objects` の各命令に足りるか。D1 の編集と、必要なら DNS の編集が要る。足りなければ、最初の build が失敗する。
 
 ## 受け入れ条件
 
