@@ -189,6 +189,8 @@ export const viewerStyle = html`<style>
    */
   .stage > iframe[data-translation-hold] {
     opacity: 0;
+    /* Hiding is at once: only letting go fades in. A fade out would keep the original on screen. */
+    transition: none;
     animation: ${raw(HOLD_ANIMATION)} 0.25s 4s forwards;
   }
   .stage > iframe[data-translation-hold]:fullscreen,
