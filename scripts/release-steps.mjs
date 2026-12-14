@@ -1,12 +1,13 @@
-// The steps of a release, in order: build the Worker of the service assets and
-// dry-run its deploy (nothing reaches production), note where the database is,
-// apply the migrations, deploy, check. It stops at the first step that fails,
-// tells Discord, and never goes on to a later step. Every outside effect is
-// handed in (`run` for wrangler, `cf` for cf, `prepare`, `archive` and
-// `deployAssets` for the steps with processes, `check` for the post-deploy
-// checks, `tell` for the notice, `log`), so a test runs the whole order
-// without a command or a network. docs/dev/release-flow.md (REL-AC13, REL-AC7)
-// says what is promised.
+// The steps of a release, in order: build both Workers and dry-run their
+// deploys (nothing reaches production), note where the database is, apply the
+// migrations, deploy (the archive first, then the service-assets Worker, then
+// the main Worker), check. It stops at the first step that fails, tells
+// Discord, and never goes on to a later step. Every outside effect is handed
+// in (`cf` for cf, `prepare`, `archive` and `deploy` for the steps with
+// processes, `check` for the post-deploy checks, `tell` for the notice,
+// `log`), so a test runs the whole order without a command or a network.
+// docs/dev/release-flow.md (REL-AC14, REL-AC7) says what is promised.
+import { DEPLOY_ORDER, workerOf } from './worker-output.mjs'
 import { checkLines, failedChecks } from './post-deploy-checks.mjs'
 
 /** The steps, in the order they run. */
@@ -56,17 +57,15 @@ export const checkFailedNotice = (names, sha) =>
   ].join('\n')
 
 /**
- * Runs the release. `run(args)` runs `wrangler <args>` and `cf(args)` runs
- * `cf <args>`; both resolve to `{ code, stdout }`. `prepare()` resolves to a
- * boolean, `deployAssets()` to `{ code }`, `check()` to the post-deploy results.
+ * Callers supply every outside effect. cf returns the command result, prepare,
+ * archive and deploy(mode) return success flags, and check returns the checks.
  * Resolves to `{ ok, step }`: `step` is the one that failed, or null.
  */
 export async function runRelease({
-  run,
   cf,
   prepare,
   archive,
-  deployAssets,
+  deploy,
   check,
   tell,
   log,
@@ -79,7 +78,7 @@ export async function runRelease({
     return { ok: false, step }
   }
 
-  log('step 1/5: build the Worker of the service assets and dry-run its deploy')
+  log('step 1/5: build both Workers and dry-run their deploys')
   if (!(await prepare())) return stop('prepare')
 
   log('step 2/5: note the Time Travel position')
@@ -94,10 +93,10 @@ export async function runRelease({
 
   log('step 4/5: deploy')
   if (!(await archive())) return stop('deploy')
-  const assets = await deployAssets()
-  if (assets.code !== 0) return stop('deploy')
-  const deployed = await run(['deploy'])
-  if (deployed.code !== 0) return stop('deploy')
+  for (const mode of DEPLOY_ORDER) {
+    log(`deploy: ${workerOf(mode).name}`)
+    if (!(await deploy(mode))) return stop('deploy')
+  }
 
   log('step 5/5: check the release')
   const results = await check()

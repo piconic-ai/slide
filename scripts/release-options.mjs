@@ -1,12 +1,8 @@
 // What the release script is asked to do, and whether it may. Pure: the
 // environment and the arguments are inputs. docs/dev/release-flow.md (REL-AC10).
 
-export const ASSETS_DEPLOY_ARGS = [
-  'deploy',
-  '--prebuilt',
-  '--no-provision',
-  '--force',
-]
+/** cf deploy arguments shared by both prebuilt Workers. */
+export const DEPLOY_ARGS = ['deploy', '--prebuilt', '--no-provision', '--force']
 
 /** The only branch Workers Builds deploys to production from (D-100, D-105). */
 export const PRODUCTION_BRANCH = 'release'
@@ -55,33 +51,44 @@ export const redacted = (text, secrets) =>
     .filter(Boolean)
     .reduce((out, secret) => out.split(secret).join('[redacted]'), text)
 
-/** The checked-in configuration, whose text holds comments. */
-const parseWranglerConfig = (text) =>
-  JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'))
+function recordOrEmpty(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : {}
+}
 
-/** The `vars` of the checked-in configuration. */
-export const varsOfWranglerConfig = (text) =>
-  parseWranglerConfig(text).vars ?? {}
-
-/** The Cloudflare account the Worker belongs to; `cf` has no config file to read it from. */
-export const accountIdOfWranglerConfig = (text) =>
-  parseWranglerConfig(text).account_id
-
-/** The D1 database bound to DB on the main Worker. */
-export const databaseIdOfWranglerConfig = (text) =>
-  Array.isArray(parseWranglerConfig(text).d1_databases)
-    ? parseWranglerConfig(text).d1_databases.find(
-        (entry) => entry?.binding === 'DB',
-      )?.database_id
-    : undefined
+/**
+ * What the release reads from the configuration `loadAndParseConfig` returns:
+ * the text variables by name, the account, and the D1 database bound to DB.
+ * Any shape is accepted; what is missing comes back `undefined` or empty.
+ */
+export function releaseSettings(config) {
+  const { accountId, worker } = recordOrEmpty(config)
+  const env = recordOrEmpty(worker?.env)
+  const vars = Object.fromEntries(
+    Object.entries(env)
+      .filter(
+        ([, binding]) =>
+          binding?.type === 'text' && typeof binding.value === 'string',
+      )
+      .map(([name, binding]) => [name, binding.value]),
+  )
+  const db = env.DB
+  return {
+    vars,
+    accountId: typeof accountId === 'string' ? accountId : undefined,
+    databaseId:
+      db?.type === 'd1' && typeof db.id === 'string' ? db.id : undefined,
+  }
+}
 
 /** What the release cannot go on without, or null. */
 export function missingSetting(origins, accountId, databaseId) {
   if (!origins.site || !origins.content || !origins.admin)
     return 'an origin to check is missing or is not an origin'
-  if (!accountId) return 'wrangler.jsonc has no account_id for cf'
+  if (!accountId) return 'cloudflare.config.ts has no account id for cf'
   if (typeof databaseId !== 'string' || databaseId === '')
-    return 'wrangler.jsonc has no D1 database id for the DB binding'
+    return 'cloudflare.config.ts has no D1 database id for the DB binding'
   return null
 }
 

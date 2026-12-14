@@ -1,22 +1,18 @@
 #!/usr/bin/env node
-// The deploy command of Workers Builds for the production Worker: it builds the
-// Worker of the service assets and dry-runs its deploy (prepare), records where
-// the database is, applies the migrations, deploys, and checks the release, and
-// it stops at the first step that fails (docs/dev/release-flow.md). The build
-// command has already built the files; only that one Worker is built here. The
-// database and the service-assets Worker go through cf; the main Worker still
-// goes through wrangler.
+// The whole release goes through cf. Workers Builds builds and dry-runs both
+// Workers, records the database position, applies migrations, deploys each
+// Worker, and checks the release (docs/dev/release-flow.md).
 //
 //   node scripts/release-deploy.mjs [--site URL]
 //     [--content-origin URL] [--admin-origin URL] [--access-team-domain URL]
-//     [--wrangler PATH] [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--allow-outside-ci]
+//     [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--allow-outside-ci]
 //
 // The origins default to PUBLIC_ORIGIN, CONTENT_ORIGIN and OPERATOR_ORIGIN of
-// wrangler.jsonc. DISCORD_WEBHOOK_URL, a build variable, is where a failure is
+// cloudflare.config.ts. DISCORD_WEBHOOK_URL, a build variable, is where a failure is
 // told; without it nothing is sent and the exit code still says it failed.
 // Exit codes: 0 released, 1 a step failed, 2 refused or misused (nothing ran).
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { loadWorkerConfig } from './release-config.mjs'
 import {
   CHECK_TIMEOUT_MS,
   limitTime,
@@ -25,23 +21,19 @@ import {
 import { parseOrigin, runPostDeployChecks } from './post-deploy-checks.mjs'
 import { tell } from './discord-notice.mjs'
 import {
-  ASSETS_DEPLOY_ARGS,
-  accountIdOfWranglerConfig,
   childEnvironment,
-  databaseIdOfWranglerConfig,
   inWorkersBuilds,
   missingSetting,
   parseArgs,
   redacted,
   refusal,
-  varsOfWranglerConfig,
+  releaseSettings,
 } from './release-options.mjs'
 import { archiveServiceAssets } from './service-assets.mjs'
-import { prepareServiceAssets, runTool } from './release-prepare.mjs'
+import { deployWorker, prepareWorkers, runTool } from './release-prepare.mjs'
 import { runRelease } from './release-steps.mjs'
 import { parseRepo, resolveSource } from './release-source.mjs'
 
-const DEFAULT_WRANGLER = 'node_modules/.bin/wrangler'
 const DEFAULT_CF = 'node_modules/.bin/cf'
 const DEFAULT_REPOSITORY = 'piconic-ai/slide'
 /** Runs git for the checks on the checkout; a failure is a non-zero code. */
@@ -57,7 +49,7 @@ function runGit(binary, args) {
 }
 
 function releaseRunners(options, accountId, secrets, log) {
-  const wranglerBinary = options.wrangler ?? DEFAULT_WRANGLER
+  const vite = options.vite ?? 'node_modules/.bin/vite'
   const cfBinary = options.cf ?? DEFAULT_CF
   const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId }
   const cf = (args) =>
@@ -69,29 +61,11 @@ function releaseRunners(options, accountId, secrets, log) {
       args[2] !== 'list',
     )
   return {
-    run: (args) =>
-      runTool(
-        wranglerBinary,
-        args,
-        childEnvironment(process.env, { assets: false }),
-        secrets,
-      ),
     cf,
-    prepare: () =>
-      prepareServiceAssets({
-        vite: options.vite ?? 'node_modules/.bin/vite',
-        cf: cfBinary,
-        env,
-        log,
-      }),
+    prepare: () => prepareWorkers({ vite, cf: cfBinary, env, log }),
     archive: () => archiveServiceAssets(cf, { log }),
-    deployAssets: () =>
-      runTool(
-        cfBinary,
-        ASSETS_DEPLOY_ARGS,
-        childEnvironment(env, { assets: true }),
-        secrets,
-      ),
+    deploy: (mode) =>
+      deployWorker(mode, { vite, cf: cfBinary, env, secrets, log }),
   }
 }
 
@@ -99,7 +73,7 @@ async function main() {
   const parsed = parseArgs(process.argv.slice(2))
   if (!parsed) {
     console.error(
-      'usage: node scripts/release-deploy.mjs [--site URL] [--content-origin URL] [--admin-origin URL] [--wrangler PATH] [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--access-team-domain URL] [--allow-outside-ci]',
+      'usage: node scripts/release-deploy.mjs [--site URL] [--content-origin URL] [--admin-origin URL] [--cf PATH] [--vite PATH] [--git PATH] [--repo OWNER/NAME] [--access-team-domain URL] [--allow-outside-ci]',
     )
     return 2
   }
@@ -109,10 +83,16 @@ async function main() {
     console.error(`refused: ${refused}`)
     return 2
   }
-  const config = await readFile('wrangler.jsonc', 'utf8')
-  const vars = varsOfWranglerConfig(config)
-  const accountId = accountIdOfWranglerConfig(config)
-  const databaseId = databaseIdOfWranglerConfig(config)
+  let config
+  try {
+    config = await loadWorkerConfig('production')
+  } catch (error) {
+    console.error(
+      `refused: could not read cloudflare.config.ts: ${error.message}`,
+    )
+    return 2
+  }
+  const { vars, accountId, databaseId } = releaseSettings(config)
   const origins = {
     site: parseOrigin(options.site ?? vars.PUBLIC_ORIGIN),
     content: parseOrigin(options['content-origin'] ?? vars.CONTENT_ORIGIN),

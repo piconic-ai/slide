@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && concurrently -k -n vite,cf -c blue,green \"vite dev\" \"cf dev -- -c vite.worker.config.ts --port 8787 --strictPort\"",
     "build": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && cf workers types --no-include-runtime",
-    "deploy": "node scripts/help-registry.mjs && vite build && vite build -c vite.drop.config.ts && vite build -c vite.offline.config.ts --mode worker && vite build -c vite.offline.config.ts --mode client && wrangler deploy",
     "watch": "concurrently -k -n build,drop,worker,client -c blue,cyan,yellow,yellow \"vite build --watch\" \"vite build -c vite.drop.config.ts --watch\" \"vite build -c vite.offline.config.ts --mode worker --watch\" \"vite build -c vite.offline.config.ts --mode client --watch\"",
     "build:worker": "vite build -c vite.worker.config.ts",
     "build:worker:service-assets": "vite build -c vite.worker.config.ts --mode service-assets",
