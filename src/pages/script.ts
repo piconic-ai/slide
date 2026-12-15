@@ -270,8 +270,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const page = ahead ?? pageOf()
     const canvas = peithoCanvas()
     const root = page === null ? null : pageRoot(page, canvas)
-    // Peitho fetches the manifest and slide HTML after the document is parsed.
-    if (canvas && ahead === null && !root) {
+    // Peitho fetches the manifest and slide HTML after the document is parsed: wait only
+    // while its canvas is still empty. A canvas with content but no matching section (a
+    // record this script cannot read) is answered with no sentence, as for an unknown tool.
+    if (canvas && ahead === null && !root && !canvas.firstElementChild) {
       deferredAsk = { id, page: askedPage }
       return
     }

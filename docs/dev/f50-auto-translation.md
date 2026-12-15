@@ -195,7 +195,7 @@ peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、�
 | suraido | `#root > .deck` | 同上 | 残る | **原文に戻る**(ツールが再描画する) | 戻る |
 | Marp(ツールとして認識しない) | `document.querySelectorAll('svg[data-marpit-svg]')[<ページ> - 1]` | 同上(`foreignObject` の中の HTML) | 残る | 残る | 戻る |
 | 印のない HTML(最上位の `section`) | `sections()[<ページ> - 1]`。`section` の数がページ数として伝えられているときだけ | 5 つの文 | 残る(`<br>` で切れた文は 2 つに分かれる) | 残る | 戻る |
-| peitho 1.48.1(実物のブラウザー試験) | 表示中の `section.peitho-slide`(URL の `?slide` と、通知の `index`・`key` が合うもの) | 見出しと本文・表の文だけ(コード・脚注・SVG は除く) | 試験で確かめた(訳の入れ替えとマスク) | **作り直される**(ページを送るたびに `innerHTML` を置き換える)。取り直して入れ直す | 試験で確かめた |
+| peitho 1.48.1(実物のブラウザー試験) | 表示中の `section.peitho-slide`(URL の `?slide` と、通知の `index`・`key` が合うもの) | 見出しと本文・表の文だけ(コード・脚注・SVG は除く) | 試験用の訳で確かめた(訳の入れ替えとマスク。実物の viewer と翻訳の API は通していない) | **作り直される**(ページを送るたびに `innerHTML` を置き換える)。取り直して入れ直す | 確かめていない(ほかのツールと同じ処理を通る) |
 | ほか | なし(根が分からないので訳さない。空の列を返す) | - | - | - | - |
 
 - suraido は、別のページから戻ると再描画して原文に戻る。設計は、`slide:page` が出るたびに求め直して入れ直すので、これで足りる(保存した訳が返るので、呼び出しは増えない)。
@@ -206,7 +206,7 @@ peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、�
 [配布用 viewer の実物](../../scripts/fixtures/tools/peitho/README.md)(1.48.1)と 1.53.3 のソース(`packages/peitho-present/src/scripts.ts`、`scrollPage.ts`)を静的に調べた。`peitho:shadow-mounted` の `detail.root` は light DOM の `section.peitho-slide` である。配布用 viewer の実物はブラウザー試験(`src/preview/real-tools.browser.test.ts`)で通した。[本番の出力が同じ形か](../features/f50-auto-translation.md#未決事項)は、まだ確かめていない。
 
 - 実物の `loadDeck` は manifest と各ページの HTML を非同期で読む。`showPosition` は初回とページを送るたびに `history.replaceState` で `?slide=N` を書き、`#peitho-canvas` の `innerHTML` を置き換える。`window.__peithoShadowRoots` に `{ root, key, index }` を追加してから通知する。
-- 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなければ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。ほかのページの根は返さない(F50-AC65)。
+- 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなく、canvas も空のとき(読み込み中)だけ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。canvas に section があるのに該当する記録がないときは、空の列をすぐ返す。ほかのページの根は返さない(F50-AC65)。
 - 見出し・本文・表を既存の方法で集め、peitho ではさらに `figure.code`、脚注、SVG 配下を除く。ページを戻しても section は新しくなるため、切断されたノードの原文と問い合わせの記録を捨てる。待ち時間中は既存の `style[data-slide-translation-mask]` が新しい要素にも効く(F50-AC66〜F50-AC69)。
 
 ### 分かっている限界

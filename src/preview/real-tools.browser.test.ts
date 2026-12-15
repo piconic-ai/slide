@@ -806,6 +806,19 @@ test('F50-AC65 F50-AC67: Given body text, a table and excluded content in a moun
   })
 }, 60000)
 
+test('F50-AC34 F50-AC66: Given a mounted peitho section that no record names, When the viewer asks for the text, Then no sentence is sent and the answer is not held back', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const section = page
+      .frameLocator('iframe#deck')
+      .locator('#peitho-canvas section.peitho-slide')
+    await section.evaluate((el) => el.setAttribute('data-slide-key', 'other'))
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ page: 3, texts: [] })
+  })
+}, 60000)
+
 /** Which pages' words are on show in a frame. */
 async function wordsIn(frame: Frame) {
   const text = await frame
