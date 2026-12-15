@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { readingSwitchView } from './reading-translation-switch'
+import { nextTranslationChoice } from './translation-choice'
 
 const hidden = { button: 'hidden' }
+const waiting = { button: 'shown', pressed: true, notice: false }
 const translated = { button: 'shown', pressed: true, notice: true }
 const original = { button: 'shown', pressed: false, notice: false }
 
 describe.each([
   [false, false, hidden, hidden],
-  [false, true, hidden, original],
+  [false, true, waiting, original],
   [true, false, translated, original],
   [true, true, translated, original],
 ] as const)(
@@ -24,7 +26,7 @@ describe.each([
     )
 
     it.each(['auto-unseen', 'auto-seen'] as const)(
-      'F49-AC62 F49-AC63: Given %s When translation is enabled Then the pressed switch and notice appear only after translation in reading',
+      'F49-AC62 F49-AC63: Given %s When translation is enabled Then the pressed switch follows viewing history and the notice follows the current reading translation',
       (choice) => {
         const view = readingSwitchView({ ...history, enabled: true, choice })
         expect(view).toEqual(autoView)
@@ -38,3 +40,15 @@ describe.each([
     })
   },
 )
+
+it('F49-AC62 F49-AC64: Given original after a translation When auto is reselected Then the button stays pressed before the new translation arrives', () => {
+  const choice = nextTranslationChoice({ kind: 'original' }, { kind: 'auto' })
+  expect(
+    readingSwitchView({
+      enabled: true,
+      choice: choice.kind,
+      readingShown: false,
+      everShown: true,
+    }),
+  ).toEqual(waiting)
+})

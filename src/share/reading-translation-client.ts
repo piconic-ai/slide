@@ -7,6 +7,7 @@ import {
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import {
+  READING_TRANSLATION_HOLD_MS,
   READING_TRANSLATION_STABLE_MS,
   nextReadingHold,
   nextReadingTranslation,
@@ -61,7 +62,7 @@ function post(entry: Entry, message: unknown) {
 export function watchReadingTranslation(
   column: HTMLElement,
   options: Options,
-  holdLoaded = false,
+  holdOnResume = false,
 ) {
   const {
     source,
@@ -100,12 +101,14 @@ export function watchReadingTranslation(
     const next = nextReadingHold(entry.hold, event, time)
     if (next === entry.hold && event !== 'timeout') return
     entry.hold = next
-    clearHoldTimer(entry)
     if (next.kind === 'visible') {
+      clearHoldTimer(entry)
       entry.frame.removeAttribute(HOLD_ATTRIBUTE)
       entry.frame.removeAttribute(HOLD_STARTED)
     } else if (next.kind === 'holding') {
       entry.frame.setAttribute(HOLD_STARTED, '')
+      // A resumed frame may already have a deadline from the button press.
+      if (entry.holdTimer !== undefined && event !== 'timeout') return
       entry.holdTimer = schedule(() => {
         if (current(entry)) updateHold(entry, 'timeout')
       }, next.deadline - time)
@@ -360,12 +363,19 @@ export function watchReadingTranslation(
   })
   window.addEventListener('message', receive)
   sync()
-  if (holdLoaded) {
+  if (holdOnResume) {
     for (const entry of entries.values()) {
-      if (entry.verifying || entry.frame.contentDocument !== null) continue
+      if (entry.verifying) continue
+      clearHoldTimer(entry)
       entry.frame.setAttribute(HOLD_ATTRIBUTE, '')
       entry.hold = { kind: 'loading' }
-      updateHold(entry, 'load')
+      if (entry.frame.contentDocument === null) updateHold(entry, 'load')
+      else {
+        // A lazy frame can stay on about:blank without any page or load event.
+        entry.holdTimer = schedule(() => {
+          if (current(entry)) updateHold(entry, 'release')
+        }, READING_TRANSLATION_HOLD_MS)
+      }
     }
   }
 

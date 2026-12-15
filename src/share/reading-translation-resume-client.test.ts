@@ -194,25 +194,60 @@ test.each([{ reply: ['Old'] }, { reply: null }])(
   },
 )
 
-test('F50-AC87: Given expected translations When auto resumes Then only loaded display frames are held for at most four seconds', () => {
+test('F50-AC87: Given a frame still navigating When auto resumes Then it is held before load to prevent a flash of the original and verification frames stay excluded', () => {
   const view = setup()
   view.original()
-  const [ready, loading, verifying] = view.frames
+  const [ready, loading, verifying, reported] = view.frames
   loading.frame.contentDocument = { URL: 'about:blank' }
+  reported.frame.contentDocument = { URL: 'about:blank' }
   verifying.marks.add('data-verifying')
   verifying.post.mockClear()
   view.auto()
-  expect(loading.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  expect(loading.marks.has(HOLD_ATTRIBUTE)).toBe(true)
+  loading.frame.dispatchEvent(new Event('load'))
+  expect(loading.marks.has(HOLD_STARTED)).toBe(false)
   expect(verifying.marks.has(HOLD_ATTRIBUTE)).toBe(false)
   expect(verifying.post).not.toHaveBeenCalled()
   vi.advanceTimersByTime(3999)
   expect(ready.marks.has(HOLD_ATTRIBUTE)).toBe(true)
+  reported.request()
+  expect(reported.marks.has(HOLD_STARTED)).toBe(true)
+  loading.frame.contentDocument = null
+  loading.frame.dispatchEvent(new Event('load'))
+  expect(loading.marks.has(HOLD_STARTED)).toBe(true)
   ready.request()
   vi.advanceTimersByTime(1)
+  expect(reported.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  expect(reported.marks.has(HOLD_STARTED)).toBe(false)
+  expect(loading.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  expect(loading.marks.has(HOLD_STARTED)).toBe(false)
   expect(ready.marks.has(HOLD_ATTRIBUTE)).toBe(false)
   expect(ready.marks.has(HOLD_STARTED)).toBe(false)
   view.original()
   view.auto(false)
   expect(ready.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  view.dispose()
+})
+
+test('F50-AC87 F50-AC80: Given no load or page report after resuming When four seconds pass Then the hold ends and a late translation applies without hiding the frame again', () => {
+  const view = setup()
+  view.original()
+  const [silent] = view.frames
+  silent.frame.contentDocument = { URL: 'about:blank' }
+  view.auto()
+  vi.advanceTimersByTime(3999)
+  expect(silent.marks.has(HOLD_ATTRIBUTE)).toBe(true)
+  expect(silent.marks.has(HOLD_STARTED)).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(silent.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  expect(silent.marks.has(HOLD_STARTED)).toBe(false)
+  silent.frame.contentDocument = null
+  silent.frame.dispatchEvent(new Event('load'))
+  const id = silent.request()
+  expect(silent.marks.has(HOLD_ATTRIBUTE)).toBe(false)
+  expect(silent.marks.has(HOLD_STARTED)).toBe(false)
+  silent.text(id, '既訳')
+  silent.confirm(id)
+  expect(view.onShown).toHaveBeenCalledOnce()
   view.dispose()
 })

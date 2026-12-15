@@ -13,15 +13,7 @@ export function readingSwitchView(input: {
   everShown: boolean
 }): ReadingSwitchView {
   if (!input.enabled) return { button: 'absent' }
-  switch (input.choice) {
-    case 'original':
-      return input.readingShown || input.everShown
-        ? { button: 'shown', pressed: false, notice: false }
-        : { button: 'hidden' }
-    case 'auto-unseen':
-    case 'auto-seen':
-      return input.readingShown
-        ? { button: 'shown', pressed: true, notice: true }
-        : { button: 'hidden' }
-  }
+  if (!input.everShown && !input.readingShown) return { button: 'hidden' }
+  const pressed = input.choice !== 'original'
+  return { button: 'shown', pressed, notice: pressed && input.readingShown }
 }

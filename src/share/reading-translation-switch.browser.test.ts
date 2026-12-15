@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
+import { expect as expectLocator } from 'playwright/test'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { OWNER_ID } from '../publication/test-support'
@@ -24,6 +25,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
 )
 
 const title = '切り替える発表'
+const keyboard = 'キーボードで読む発表'
 const returning = '元の画面に戻る発表'
 const reload = '読み込み直す発表'
 const disabled = '翻訳を止めた発表'
@@ -33,6 +35,7 @@ const lastRange = [9, 10, 11, 12, 13, 14]
 
 beforeAll(async () => {
   await seedSlides('switching', title, 14)
+  await seedSlides('keyboard', keyboard, 26)
   await seedSlides('returning', returning, 4)
   await seedSlides('reload', reload, 4)
   await seedSlides('disabled', disabled, 4)
@@ -250,6 +253,53 @@ test('F49-AC60 F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F50-AC84 F50-AC87: G
     true,
   )
 }, 40_000)
+
+test('F49-AC62 F49-AC64: Given a focused translation button When switching by keyboard Then focus and the selected state persist while the translation is pending', async () => {
+  await withReader('keyboard', async (page, model) => {
+    model.open()
+    await openReading(page, 26)
+    await checkPages(page, firstRange, english)
+    const control = page.locator('.reading-translation-button')
+    const line = page.locator('.reading-translation-notice')
+    await control.focus()
+    await page.keyboard.press('Enter')
+    expect(await control.getAttribute('hidden')).toBeNull()
+    expect(await control.getAttribute('aria-pressed')).toBe('false')
+    await expectLocator(control).toBeFocused()
+    expect(await line.textContent()).toBe('')
+
+    // Move past the retained translations so a cached page cannot end the wait.
+    for (const n of [10, 17, 23]) {
+      await page.locator('.reading-pages').evaluate((column, n) => {
+        const box = column.querySelectorAll('.reading-page')[n - 1]
+        column.scrollTop +=
+          box.getBoundingClientRect().top - column.getBoundingClientRect().top
+      }, n)
+      await checkPages(page, [n], (i) => original(keyboard, i))
+    }
+    const gate = Promise.withResolvers<void>()
+    const endpoint = '**/api/public/translations/**'
+    let pending = false
+    await page.route(endpoint, async (route) => {
+      pending = true
+      await gate.promise
+      await route.fallback()
+    })
+    try {
+      await expectLocator(control).toBeFocused()
+      await page.keyboard.press('Enter')
+      expect(await control.getAttribute('hidden')).toBeNull()
+      expect(await control.getAttribute('aria-pressed')).toBe('true')
+      await expectLocator(control).toBeFocused()
+      await expect.poll(() => pending).toBe(true)
+      await expectLocator(control).toBeFocused()
+      expect(await line.textContent()).toBe('')
+    } finally {
+      gate.resolve()
+    }
+    await checkPages(page, [23], english)
+  })
+})
 
 async function backToViewer(page: Page) {
   await page.locator('.reading-back').click()
