@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { applyMigrations } from '../db/test-migrations'
+import { applyOperatorCommand } from '../publication/takedown-store'
 import { seedDeck, seedPublic } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import {
@@ -57,6 +58,22 @@ test('F50-AC152: Given only a draft and another author’s public deck, When tra
   for (const allowed of [false, true]) {
     await setTranslationAllowed(db, 'iris', allowed, 10)
     expect(await readTranslationAllowed(db, 'iris')).toBe(allowed)
+    expect(await generation()).toEqual(before)
+  }
+})
+
+test('F50-AC152 F17-AC7: Given an author whose only public deck is hidden by an operator, When they stop and allow translation again, Then the setting changes without advancing the home generation', async () => {
+  await seedPublic(db, 'hidden', 1, 'Hidden', 'kim')
+  const result = await applyOperatorCommand(db, {
+    deckId: 'hidden',
+    command: { kind: 'hide', reason: 'fake sign-in page', operator: 'op' },
+    now: 2,
+  })
+  expect(result.kind).toBe('applied')
+  const before = await generation()
+  for (const allowed of [false, true]) {
+    await setTranslationAllowed(db, 'kim', allowed, 10)
+    expect(await readTranslationAllowed(db, 'kim')).toBe(allowed)
     expect(await generation()).toEqual(before)
   }
 })
