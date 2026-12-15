@@ -8,9 +8,11 @@ import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/limits'
 import {
   READING_TRANSLATION_STABLE_MS,
+  nextReadingHold,
   nextReadingTranslation,
   readingTranslationPages,
   readingTranslationView,
+  type ReadingHold,
   type ReadingTranslation,
   type ReadingTranslationView,
 } from './reading-translation'
@@ -22,7 +24,10 @@ import {
   saysTranslated,
   type Pending,
 } from './viewer-translation'
+import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
+
+const HOLD_STARTED = 'data-reading-hold-started'
 
 type Options = {
   source: ReturnType<typeof createTranslationSource>
@@ -41,6 +46,9 @@ type Entry = {
   src: string
   origin: string
   state: ReadingTranslation
+  hold: ReadingHold
+  holdTimer?: number
+  onLoad: () => void
 }
 
 function post(entry: Entry, message: unknown) {
@@ -70,12 +78,62 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     )
   }
 
+  function clearHoldTimer(entry: Entry) {
+    if (entry.holdTimer !== undefined) cancel(entry.holdTimer)
+    delete entry.holdTimer
+  }
+
+  function updateHold(
+    entry: Entry,
+    event: 'page' | 'load' | 'release' | 'timeout',
+  ) {
+    const time = now()
+    const next = nextReadingHold(entry.hold, event, time)
+    if (next === entry.hold && event !== 'timeout') return
+    entry.hold = next
+    clearHoldTimer(entry)
+    if (next.kind === 'visible') {
+      entry.frame.removeAttribute(HOLD_ATTRIBUTE)
+      entry.frame.removeAttribute(HOLD_STARTED)
+    } else if (next.kind === 'holding') {
+      entry.frame.setAttribute(HOLD_STARTED, '')
+      entry.holdTimer = schedule(() => {
+        if (current(entry)) updateHold(entry, 'timeout')
+      }, next.deadline - time)
+    }
+  }
+
+  function release(entry: Entry) {
+    updateHold(entry, 'release')
+    post(entry, { type: RELEASE_MESSAGE })
+  }
+
+  function forget(entry: Entry) {
+    entry.frame.removeEventListener('load', entry.onLoad)
+    clearHoldTimer(entry)
+    entry.frame.removeAttribute(HOLD_STARTED)
+    entries.delete(entry.page)
+  }
+
   function register(page: number, frame: HTMLIFrameElement) {
     const child = frame.contentWindow
     const src = frame.src
     if (!child || !src) return
     const origin = URL.parse(src)?.origin
     if (!origin || origin === 'null') return
+    let loaded = false
+    function onLoad() {
+      // The initial about:blank document is accessible, the slide is cross-origin.
+      if (!current(entry) || frame.contentDocument?.URL === 'about:blank')
+        return
+      if (loaded) {
+        // Reloads may reuse both the URL and the WindowProxy.
+        entry.state = { kind: 'waiting-page' }
+        post(entry, { type: 'slide:page-request' })
+      }
+      loaded = true
+      updateHold(entry, 'load')
+    }
     const entry: Entry = {
       page,
       frame,
@@ -83,8 +141,13 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       src,
       origin,
       state: { kind: 'waiting-page' },
+      hold: frame.hasAttribute(HOLD_ATTRIBUTE)
+        ? { kind: 'loading' }
+        : { kind: 'visible' },
+      onLoad,
     }
     entries.set(page, entry)
+    frame.addEventListener('load', onLoad)
     post(entry, { type: 'slide:page-request' })
   }
 
@@ -96,7 +159,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
         !current(entry) ||
         boxes[entry.page - 1] !== entry.frame.parentElement
       )
-        entries.delete(entry.page)
+        forget(entry)
     }
     boxes.forEach((box, index) => {
       if (!box.firstElementChild || entries.has(index + 1)) return
@@ -122,7 +185,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     })
     if (entry.state.kind === 'applying')
       post(entry, { type: TRANSLATION_MESSAGE, id, texts: entry.state.texts })
-    else post(entry, { type: RELEASE_MESSAGE })
+    else release(entry)
   }
 
   function send(entry: Entry, cached?: readonly string[] | null) {
@@ -173,6 +236,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       entry.state = { kind: 'waiting-page' }
       return
     }
+    updateHold(entry, 'page')
     if (entry.state.kind !== 'waiting-page') return
     const id = crypto.randomUUID()
     entry.state = nextReadingTranslation(entry.state, {
@@ -197,6 +261,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
         id: state.id,
         page: state.page,
       })
+      updateHold(entry, 'release')
       return
     }
     if (state.kind !== 'waiting-text' || !answersPending(event.data, state))
@@ -208,7 +273,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       page: state.page,
       texts,
     })
-    if (!texts) return post(entry, { type: RELEASE_MESSAGE })
+    if (!texts) return release(entry)
     const cached = source.answered(texts)
     if (cached !== undefined) return send(entry, cached)
     flush()
@@ -229,7 +294,10 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     observer.disconnect()
     window.removeEventListener('message', receive)
     if (timer !== undefined) cancel(timer)
-    entries.clear()
+    for (const entry of entries.values()) {
+      updateHold(entry, 'release')
+      forget(entry)
+    }
   }
 
   function stop() {

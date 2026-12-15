@@ -1,11 +1,42 @@
 import { expect, it } from 'vitest'
 import {
+  nextReadingHold,
   nextReadingTranslation,
   readingTranslationPages,
   readingTranslationView,
   type ReadingTranslation,
 } from './reading-translation'
 import { readingWindow } from './reading-window'
+
+it.each(['page', 'load'] as const)(
+  'F50-AC79: Given a lazy frame When %s comes first Then only the first signal sets the four-second deadline',
+  (first) => {
+    const hold = nextReadingHold({ kind: 'loading' }, first, 8000)
+    expect(hold).toEqual({ kind: 'holding', deadline: 12000 })
+    const later = nextReadingHold(
+      hold,
+      first === 'page' ? 'load' : 'page',
+      9000,
+    )
+    expect(nextReadingHold(later, 'timeout', 11999)).toEqual(hold)
+    expect(nextReadingHold(later, 'timeout', 12000)).toEqual({
+      kind: 'visible',
+    })
+  },
+)
+
+it('F50-AC77 F50-AC80: Given a released frame When another page signal arrives Then it remains visible', () => {
+  const hold = nextReadingHold({ kind: 'loading' }, 'page', 0)
+  const released = nextReadingHold(hold, 'release', 100)
+  expect(released).toEqual({ kind: 'visible' })
+  expect(nextReadingHold(released, 'page', 200)).toEqual(released)
+})
+
+it('F50-AC79: Given a frame still loading When a timeout arrives Then the wait has not started', () => {
+  expect(nextReadingHold({ kind: 'loading' }, 'timeout', 8000)).toEqual({
+    kind: 'loading',
+  })
+})
 
 const column = { count: 30, stride: 100, scrollTop: 0, viewportHeight: 200 }
 const range = { first: 1, last: 7 }

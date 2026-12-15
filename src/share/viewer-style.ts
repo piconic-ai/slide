@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html'
 import { READING_FRAME_WIDTH, READING_FRAME_HEIGHT } from './reading-geometry'
+import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { viewerNoticeCss } from './viewer-notice-style'
 import { HOLD_ANIMATION } from './viewer-translation-hold'
 
@@ -764,6 +765,16 @@ export const viewerStyle = html`<style>
     transform-origin: 0 0;
     transform: scale(var(--reading-scale, 0.28));
     border: 0;
+  }
+  @media screen {
+    .reading-frame[data-translation-hold] {
+      opacity: 0;
+      transition: none;
+    }
+    .reading-frame[data-translation-hold][data-reading-hold-started] {
+      animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
+        forwards;
+    }
   }
   .reading-frame[data-verifying] {
     visibility: hidden;

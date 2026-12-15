@@ -2,6 +2,26 @@ import type { ReadingWindowInput } from './reading-window'
 import type { Pending } from './viewer-translation'
 
 export const READING_TRANSLATION_STABLE_MS = 600
+export const READING_TRANSLATION_HOLD_MS = 4000
+
+export type ReadingHold =
+  | { kind: 'loading' }
+  | { kind: 'holding'; deadline: number }
+  | { kind: 'visible' }
+
+// A late translation can still be applied after the frame becomes visible.
+export function nextReadingHold(
+  hold: ReadingHold,
+  event: 'page' | 'load' | 'release' | 'timeout',
+  now: number,
+): ReadingHold {
+  if (hold.kind === 'visible') return hold
+  if (event === 'release') return { kind: 'visible' }
+  if (hold.kind === 'holding')
+    return now >= hold.deadline ? { kind: 'visible' } : hold
+  if (event === 'timeout') return hold
+  return { kind: 'holding', deadline: now + READING_TRANSLATION_HOLD_MS }
+}
 
 export type ReadingTranslationView = Readonly<{
   top: number

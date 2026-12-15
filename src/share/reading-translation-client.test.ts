@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import { watchReadingTranslation } from './reading-translation-client'
 import { createTranslationSource } from './viewer-translation-source-client'
 
@@ -21,13 +22,32 @@ class Box {
   }
 }
 
-class Frame {
+class Frame extends EventTarget {
+  contentDocument: { URL: string } | null = null
+  attributes = new Set<string>()
+  hasAttribute(name: string) {
+    return this.attributes.has(name)
+  }
+  setAttribute(name: string) {
+    this.attributes.add(name)
+  }
+  removeAttribute(name: string) {
+    this.attributes.delete(name)
+  }
+  load(blank = false) {
+    this.contentDocument = blank ? { URL: 'about:blank' } : null
+    this.dispatchEvent(new Event('load'))
+  }
+  held() {
+    return this.hasAttribute(HOLD_ATTRIBUTE)
+  }
   contentWindow = { postMessage: vi.fn() }
   src: string
   constructor(
     readonly parentElement: Box,
     readonly page: number,
   ) {
+    super()
     this.src = origin + '/#' + page
     parentElement.frame = this
   }
@@ -60,7 +80,7 @@ class Frame {
   }
 }
 
-function setup() {
+function setup(held = false) {
   vi.useFakeTimers()
   vi.stubGlobal('window', new EventTarget())
   let sequence = 0
@@ -80,6 +100,7 @@ function setup() {
   const boxes = Array.from({ length: 10 }, () => new Box())
   const first = new Frame(boxes[0], 1)
   const second = new Frame(boxes[1], 2)
+  if (held) first.setAttribute(HOLD_ATTRIBUTE)
   const column = {
     querySelectorAll: (selector: string) =>
       selector === ':scope > .reading-page' ? boxes : [],
@@ -112,7 +133,8 @@ function setup() {
   async function finish(
     body: unknown = { translated: true, texts: translated },
   ) {
-    reply.resolve(body)
+    if (body instanceof Error) reply.reject(body)
+    else reply.resolve(body)
     await vi.advanceTimersByTimeAsync(0)
   }
   return {
@@ -234,8 +256,9 @@ test.each([
 ] as [string, string[]][])(
   'F50-AC81: Given %s When the frame replies Then the original is released without a POST',
   (_, input) => {
-    const { first, fetch } = setup()
+    const { first, fetch } = setup(true)
     first.answer(input)
+    expect(first.held()).toBe(false)
     expect(first.messages('slide:translation-release')).toHaveLength(1)
     vi.advanceTimersByTime(600)
     expect(fetch).not.toHaveBeenCalled()
@@ -250,13 +273,19 @@ test('F50-AC81: Given sentences exactly at the limits, When both pages qualify, 
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
-test.each([{ translated: false }, { translated: true, texts: [] }])(
+test.each([
+  { translated: false },
+  { translated: true, texts: [] },
+  new Error('offline'),
+])(
   'F50-AC81: Given a service reply of %j When no usable answer arrives Then the original is released',
   async (body) => {
-    const { first, finish } = setup()
+    const { first, finish } = setup(true)
     first.answer()
     vi.advanceTimersByTime(600)
+    expect(first.held()).toBe(true)
     await finish(body)
+    expect(first.held()).toBe(false)
     expect(first.messages('slide:translation-release')).toHaveLength(1)
     expect(first.messages('slide:translation')).toEqual([])
   },
@@ -305,11 +334,12 @@ test.each(['removed', 'src', 'window', 'page', 'stop', 'dispose'] as const)(
 )
 
 test('F50-AC84: Given a queued frame and a retained frame When stopped Then both get the original and no work resumes', () => {
-  const v = setup()
+  const v = setup(true)
   const retained = new Frame(v.boxes[9], 10)
   v.sync()
   v.first.answer()
   v.stop()
+  expect(v.first.held()).toBe(false)
   v.dispose()
   v.update()
   vi.advanceTimersByTime(600)
@@ -317,4 +347,113 @@ test('F50-AC84: Given a queued frame and a retained frame When stopped Then both
   expect(v.fetch).not.toHaveBeenCalled()
   for (const frame of [v.first, v.second, retained])
     expect(frame.messages('slide:original')).toHaveLength(1)
+})
+
+test('F50-AC79: Given a lazy frame with no page script When its slide loads after about:blank Then only the slide starts the four-second hold', () => {
+  const { first } = setup(true)
+  first.load(true)
+  first.report({ type: 'slide:page', page: 2 })
+  vi.advanceTimersByTime(5000)
+  expect(first.held()).toBe(true)
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(false)
+  first.load()
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(true)
+  vi.advanceTimersByTime(3999)
+  expect(first.held()).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(first.held()).toBe(false)
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(false)
+})
+
+test.each(['page', 'load'])(
+  'F50-AC79: Given %s first When the other signal, a repeated report and scrolling follow Then the deadline stays fixed',
+  (signal) => {
+    const { first, update } = setup(true)
+    if (signal === 'page') first.ask()
+    else first.load()
+    vi.advanceTimersByTime(1000)
+    if (signal === 'page') first.load()
+    first.ask()
+    first.ask()
+    update(2)
+    vi.advanceTimersByTime(2999)
+    expect(first.held()).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(first.held()).toBe(false)
+  },
+)
+
+test('F50-AC77: Given a translation sent to the frame When only the matching acknowledgement arrives Then the hold ends immediately', async () => {
+  const { first, finish } = setup(true)
+  const id = first.answer()
+  vi.advanceTimersByTime(600)
+  await finish()
+  expect(first.messages('slide:translation')).toHaveLength(1)
+  first.report({ type: 'slide:translated', id: 'wrong' })
+  expect(first.held()).toBe(true)
+  first.report({ type: 'slide:translated', id })
+  expect(first.held()).toBe(false)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F50-AC80: Given a timed out frame When its translation arrives Then it is handed over without hiding the frame again', async () => {
+  const { first, finish } = setup(true)
+  const id = first.answer()
+  vi.advanceTimersByTime(4000)
+  expect(first.held()).toBe(false)
+  await finish()
+  expect(first.messages('slide:translation')).toEqual([
+    { type: 'slide:translation', id, texts: translated },
+  ])
+  expect(first.held()).toBe(false)
+  first.report({ type: 'slide:translated', id })
+  expect(first.held()).toBe(false)
+})
+
+test('F50-AC93 F50-AC73: Given an unmarked frame When the text needs translation Then the request proceeds without a hold', () => {
+  const { first, fetch } = setup()
+  first.load()
+  first.answer()
+  expect(first.attributes.size).toBe(0)
+  vi.advanceTimersByTime(600)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F50-AC75 F50-AC79: Given a holding frame When removed Then its timer and load listener are gone', () => {
+  const { first, sync } = setup(true)
+  vi.advanceTimersByTime(600)
+  first.load()
+  expect(vi.getTimerCount()).toBe(1)
+  first.parentElement.frame = null
+  sync()
+  first.load()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F50-AC75 F50-AC79: Given an outstanding request When the same URL reloads Then the old answer is discarded and the deadline is not extended', async () => {
+  const { first, finish } = setup(true)
+  first.load()
+  first.answer()
+  vi.advanceTimersByTime(600)
+  first.load()
+  await finish()
+  expect(first.messages('slide:translation')).toEqual([])
+  expect(first.messages('slide:page-request')).toHaveLength(2)
+  vi.advanceTimersByTime(3400)
+  expect(first.held()).toBe(false)
+})
+
+test('F50-AC75 F50-AC79: Given a held frame When its src changes Then the previous deadline cannot release the new document', () => {
+  const { first, sync } = setup(true)
+  first.load()
+  vi.advanceTimersByTime(1000)
+  first.src = origin + '/replacement/#1'
+  sync()
+  vi.advanceTimersByTime(3000)
+  expect(first.held()).toBe(true)
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(false)
+  first.load()
+  vi.advanceTimersByTime(4000)
+  expect(first.held()).toBe(false)
 })
