@@ -32,7 +32,7 @@ export function watchReadingTitle(
       .getAnimations()
       .some(
         (animation) =>
-          animation instanceof CSSAnimation &&
+          'animationName' in animation &&
           animation.animationName === HOLD_ANIMATION &&
           animation.playState === 'finished',
       )
