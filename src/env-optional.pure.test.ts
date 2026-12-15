@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
  * The names scope 4 adds to `Env` (D-08). Each must be optional, so a Worker
  * without the binding, secret or var still type-checks and starts. Assigning
  * an empty object compiles only while every name stays optional. The bindings
- * `wrangler.jsonc` names (`ANALYTICS`, `UPLOADS_BACKUP`) are declared present
+ * `cloudflare.config.ts` names (`ANALYTICS`, `UPLOADS_BACKUP`) are declared present
  * by `cf workers types`, so they are not here; the code still treats them as
  * possibly absent, which `src/app/scope4-unset.test.ts` runs without them.
  */

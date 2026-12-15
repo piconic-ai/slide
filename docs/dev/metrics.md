@@ -195,7 +195,7 @@ Workers Analytics Engine は、書き込みが多いと、書くときと読む�
 
 | 文書 | 確かめたこと |
 | --- | --- |
-| [Get started](https://developers.cloudflare.com/analytics/analytics-engine/get-started/) | binding は wrangler の `analytics_engine_datasets` の `binding` と `dataset`。dataset は最初の書き込みで作られる。`writeDataPoint({ blobs, doubles, indexes })`。index は 1 つだけ(複数だと、その行は記録されない)。`await` は要らない。値は位置で読むので、順番を保つ。行ごとに `timestamp` が自動で付く |
+| [Get started](https://developers.cloudflare.com/analytics/analytics-engine/get-started/) | binding は `cloudflare.config.ts` の `bindings.analyticsEngineDataset` の名前(`dataset`)と、`env` のキー(binding)。dataset は最初の書き込みで作られる。`writeDataPoint({ blobs, doubles, indexes })`。index は 1 つだけ(複数だと、その行は記録されない)。`await` は要らない。値は位置で読むので、順番を保つ。行ごとに `timestamp` が自動で付く |
 | [Limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/) | 1 回の呼び出しで、blob は 20 個、double は 20 個、index は 1 つ(96 バイト以内)。1 行の blob の合計は 16 KB まで。1 回の Worker の呼び出しで書ける行は 250 まで。保存は 3 か月 |
 | [Sampling](https://developers.cloudflare.com/analytics/analytics-engine/sampling/) | 各行に `_sample_interval`(標本の割合の逆数)。行ごとに違いうるので、一定の係数は掛けない。件数は `sum(_sample_interval)`、合計は `sum(bytes * _sample_interval)`、平均は両者の割り算、分位数は `quantileExactWeighted`。index の外の項目の異なり数は正確でない。まれな値は見えないことがある。行ごとに一意な index(UUID)は集計を遅くする |
 | [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/) | `POST https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql`。本文は SQL の文字列。`Authorization: Bearer <token>`。トークンの権限は「Account \| Account Analytics \| Read」 |
@@ -208,4 +208,4 @@ Workers Analytics Engine は、書き込みが多いと、書くときと読む�
 - `timestamp` 列の型と、`toDateTime('YYYY-MM-DD hh:mm:ss')` の文字列での時刻の指定が、期待どおりの幅になること。
 - `JSON` の応答で、`SUM(_sample_interval)` の値が数か、文字列か。64 ビット整数は、文字列で返る実装がある。応答の解析は、数と、数の形をした文字列の両方を受け取る。
 - 問い合わせの行の数、実行時間、呼び出しの頻度の上限。文書のこれらのページに、数値が載っていない。1 日 1 回、1 つの問い合わせなので、通常は問題にならない見込みだが、確かめていない。
-- ローカルの `wrangler dev` で、`writeDataPoint` が何も記録しないこと。記録の中身は、書く口を差し替えたテストで確かめた。実際に Analytics Engine へ書かれて、読めることは、本番相当の環境でのみ確かめられる。
+- ローカルの開発サーバーで、`writeDataPoint` が何も記録しないこと。記録の中身は、書く口を差し替えたテストで確かめた。実際に Analytics Engine へ書かれて、読めることは、本番相当の環境でのみ確かめられる。

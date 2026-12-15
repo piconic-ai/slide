@@ -38,7 +38,7 @@
 
 <a id="discord-webhook-の-url-が記録に残ったとき"></a>
 
-**URL が記録に残るかもしれない。** 通知を送るときの `fetch` の URL には、トークンが入っている。サービスの Worker は `observability.traces.enabled: true` なので、fetch の span の URL の属性(公式の文書の一覧に `url.full`、`url.path` が載っている。2026-11-26 に読んだ)に、トークンが残るかもしれない。残るかは、本番で確かめていない。伏せる設定は、文書に見つからなかった。コードと `wrangler.jsonc` は変えていない。traces は止めないと決めた(2026-12-11、[外へ出る通信](outbound-requests.md#url-に載る秘密))。
+**URL が記録に残るかもしれない。** 通知を送るときの `fetch` の URL には、トークンが入っている。サービスの Worker は `observability.traces.enabled: true` なので、fetch の span の URL の属性(公式の文書の一覧に `url.full`、`url.path` が載っている。2026-11-26 に読んだ)に、トークンが残るかもしれない。残るかは、本番で確かめていない。伏せる設定は、文書に見つからなかった。コードと `cloudflare.config.ts` は変えていない。traces は止めないと決めた(2026-12-11、[外へ出る通信](outbound-requests.md#url-に載る秘密))。
 
 webhook のトークンが Workers Logs や traces に残ったと分かったら、webhook を作り直す。
 
@@ -226,8 +226,8 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
 ### 上限に当たった数(Cloudflare のアラート、翌日)
 
 - 最初に見るもの: `http_limited` の行の `group`(どの上限か)と `origin`。
-- よくある原因: ボットの連打、1 つの会場からの多数の読者(閲覧と配信の上限は大きい)、1 つの利用者が `wrangler.jsonc` の上限を超える使い方をしたこと。
-- 戻し方: 上限の値は `wrangler.jsonc` の `ratelimits` にある。誤検知なら値を上げ、攻撃なら Cloudflare の WAF で対処する(この文書の範囲外)。
+- よくある原因: ボットの連打、1 つの会場からの多数の読者(閲覧と配信の上限は大きい)、1 つの利用者が `cloudflare.config.ts` の上限を超える使い方をしたこと。
+- 戻し方: 上限の値は `cloudflare.config.ts` の `limiter(...)` の行(`*_RATE_LIMITER`)にある。誤検知なら値を上げ、攻撃なら Cloudflare の WAF で対処する(この文書の範囲外)。
 
 <a id="budget"></a>
 
@@ -308,7 +308,7 @@ pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --times
 
 ### Workers のログ(`slide`、`slide-watcher`)
 
-1. `wrangler.jsonc` で `observability.enabled` が `true`(サービスの Worker。確認済み)であること。見張りの Worker の `watcher/wrangler.jsonc` も同じ。
+1. `cloudflare.config.ts` で `observability.enabled` が `true`(サービスの Worker。確認済み)であること。見張りの Worker の `watcher/wrangler.jsonc` も同じ。
 2. 文書が書く保存期間(2026-11-26 に確認): 無料のプランは 3 日、有料のプランは 7 日で、7 日が最大。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)。
 3. 実際に確かめる: Cloudflare の「Workers & Pages」、`slide`、「Observability」で、表示する期間を最大にし、いちばん古いログの日時を見る。契約のプラン(Workers Paid か Free)は、「Manage Account」、「Billing」で見る。
 4. ログに入るのは、呼び出しの記録(道筋、状態)と、サービスが出した JSON の行。メールアドレス、IP アドレス、利用者の名前は、行に入れない決まり(通知の本文、`http_5xx`、`http_limited`、`cron_task`、`d1_size`)。呼び出しの記録そのものに、Cloudflare が付ける項目(道筋、国など)が入る。何が入るかは、「Observability」で 1 件を開いて確かめる。

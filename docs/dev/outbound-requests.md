@@ -78,7 +78,7 @@ URL は、ブラウザの履歴、途中の機器のログ、Cloudflare のロ�
 | メンテナンス中の運営の入口の値(`?t=`) | 60 秒 | [メンテナンスの実装設計](maintenance.md) |
 | Discord の webhook の URL(行き先。traces に残りうる) | 取り消すまで | [AI エージェントからの書き出しの実装設計](f35-agent-export.md#残るリスクコードでは直せないもの) |
 
-Workers Logs の呼び出しの記録と traces(`wrangler.jsonc` の `observability`)は、止めない(2026-12-11 に決めた)。アラートが来たあとの原因の調査に使うためである([通知の仕組み](alerts.md))。上の表の値は、どれも Workers Logs と traces に残りうる前提で扱う。AI エージェントの URL とメンテナンスの値は、すぐ切れる。webhook の URL は取り消すまで切れないが、記録を読めるのは Cloudflare のアカウントに入れる人(いまは運営者 1 人)だけである。次のときに、traces を止めるか、webhook を作り直すかを見直す。
+Workers Logs の呼び出しの記録と traces(`cloudflare.config.ts` の `observability`)は、止めない(2026-12-11 に決めた)。アラートが来たあとの原因の調査に使うためである([通知の仕組み](alerts.md))。上の表の値は、どれも Workers Logs と traces に残りうる前提で扱う。AI エージェントの URL とメンテナンスの値は、すぐ切れる。webhook の URL は取り消すまで切れないが、記録を読めるのは Cloudflare のアカウントに入れる人(いまは運営者 1 人)だけである。次のときに、traces を止めるか、webhook を作り直すかを見直す。
 
 - アカウントに人を足すとき。
 - Logpush などで、記録をサービスの外へ送るとき。

@@ -107,7 +107,7 @@ migration `0057_luma_feeds.sql`。
 
 ## 定期の実行と前倒し
 
-- **定期の実行(F33-AC14)。** すでにある毎時の Cron Trigger(`wrangler.jsonc` の `17 * * * *`)の中で、`due_at` を過ぎた配信を古い順に、1 回の実行で 60 本まで読む。6 秒おきなので、60 本で 6 分である。各配信の `due_at` は読んだ 1 日の少し前なので、どの配信も 1 日 1 回読まれる。カレンダーが 60 × 24 を超えるまでは、1 日のうちに読み終わる。`wrangler.jsonc` は変えない。
+- **定期の実行(F33-AC14)。** すでにある毎時の Cron Trigger(`cloudflare.config.ts` の `17 * * * *`)の中で、`due_at` を過ぎた配信を古い順に、1 回の実行で 60 本まで読む。6 秒おきなので、60 本で 6 分である。各配信の `due_at` は読んだ 1 日の少し前なので、どの配信も 1 日 1 回読まれる。カレンダーが 60 × 24 を超えるまでは、1 日のうちに読み終わる。`cloudflare.config.ts` は変えない。
 - **紐づけ用リンクを足したとき(F33-AC2)。** コミュニティを作ったとき、編集で紐づけ用リンクを保存したときに、そのとき足された Luma のリンクの記録の `due_at` をいまにし、応答の後(`waitUntil`)に読む。1 時間以内に読んでいれば、`not_before` が止めるので、読まずに次の定期の実行を待つ。
 - **どのカレンダーにも無い Luma のイベントのリンクが保存されたとき(F33-AC3)。** 関連リンクを足したとき、種類を「イベント」に変えたときに、その鍵が `community_feed_events` に無ければ、止まっていない全部の配信の `due_at` をいまにし、応答の後に読む。
 - 応答の後に読むのは、数本まで(`waitUntil` の時間の内)。依頼した配信を、ほかの読み残しより先に読む。門が開くのを待つのは 1 回 7 秒までで、読めなかった配信は `due_at` を過ぎたまま残り、次の定期の実行で読まれる。
@@ -116,7 +116,7 @@ migration `0057_luma_feeds.sql`。
 
 テストと通しの確認では、Luma に取りに行かない(D-69)。ローカルの起動でだけ、固定の iCal を返す模擬配信を使う。
 
-- **有効になる条件(F33-AC15)。** 設定 `LUMA_FEED_MOCK` が `on` で、かつ `PUBLIC_ORIGIN` のホストが `localhost` か `127.0.0.1` のときだけ。`wrangler.jsonc` には `LUMA_FEED_MOCK` を書かない。本番で設定してはいけない(設定しても、`PUBLIC_ORIGIN` が `https://slide.community` なので効かない)。`src/feeds/mock-config.test.ts` が、`wrangler.jsonc` にこの値が無いこと、本番の値では経路も送り手も無いことを確かめる。
+- **有効になる条件(F33-AC15)。** 設定 `LUMA_FEED_MOCK` が `on` で、かつ `PUBLIC_ORIGIN` のホストが `localhost` か `127.0.0.1` のときだけ。`cloudflare.config.ts` には `LUMA_FEED_MOCK` を書かない。本番で設定してはいけない(設定しても、`PUBLIC_ORIGIN` が `https://slide.community` なので効かない)。`src/feeds/mock-config.test.ts` が、`cloudflare.config.ts` にこの値が無いこと、本番の値では経路も送り手も無いことを確かめる。
 - **Luma へ取りに行く条件。** `PUBLIC_ORIGIN` が `https://slide.community` で、`LUMA_FEED_MOCK` が無いときだけ(`feedModeOf`)。テスト(`https://slide.example`)や、模擬配信を有効にしていないローカルの起動では、記録の `due_at` は動くが、どこへも取りに行かない。
 - **送り手。** 有効なとき、`readLumaFeed` の送り手を、同じ Worker の中の模擬配信の app に替える。外への通信は起きない。検査と打ち切りは、本番と同じく `readLumaFeed` が行うので、模擬配信にも `https://api.luma.com/ics/get?...` の形の URL で取りに行く。
 - **経路。** 有効なとき、`/__mock/luma/ics/get?entity=calendar&id=cal-…` が同じ応答を返す(curl での確認用)。無効なら 404。

@@ -83,7 +83,7 @@ export default defineArticle({
 
 ## 記事の一覧をどう作るか(登録の表を持たない)
 
-記事の一覧は、記事のファイルから作る。Worker は、このときは wrangler(esbuild 0.25.12)で束ねていた(いまは Vite の Rollup で束ねる)。esbuild は Vite の `import.meta.glob` を展開せず、呼び出しをそのまま残すので、実行時に失敗する。2026-11-26 に、`import.meta.glob("./a/*.ts", { eager: true })` をこの esbuild で束ねて、そのまま出力されることを確かめた(Vite の機能: <https://vite.dev/guide/features#glob-import>)。そこで、ディレクトリを数える小さなスクリプトで一覧を書く。
+記事の一覧は、記事のファイルから作る。Worker は、このときは esbuild 0.25.12 で束ねていた(いまは Vite の Rollup で束ねる)。esbuild は Vite の `import.meta.glob` を展開せず、呼び出しをそのまま残すので、実行時に失敗する。2026-11-26 に、`import.meta.glob("./a/*.ts", { eager: true })` をこの esbuild で束ねて、そのまま出力されることを確かめた(Vite の機能: <https://vite.dev/guide/features#glob-import>)。そこで、ディレクトリを数える小さなスクリプトで一覧を書く。
 
 - `scripts/help-registry.mjs` が `src/help/articles/<狙い>/<記事>.tsx` を数え、`src/help/registry.generated.ts` を書く。
 - 記事を足す人は、ファイルを置いて `pnpm help:registry` を実行する(または `pnpm build`、`pnpm dev`。どれも先頭でこのスクリプトを実行する)。表を手で直さない。

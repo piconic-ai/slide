@@ -1,6 +1,4 @@
 // The Worker settings, in the form `cf` and the Cloudflare Vite plugin read.
-// While `wrangler.jsonc` and `wrangler.assets.jsonc` still exist, the test
-// src/cloudflare-config.test.ts keeps both the same; edit them together.
 // The default mode is the application Worker; mode `service-assets` is the
 // Worker that serves the old hashed assets of earlier releases from R2.
 import { bindings, defineConfig, exports, triggers } from 'cf/config'

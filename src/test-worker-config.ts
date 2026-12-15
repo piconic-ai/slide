@@ -8,7 +8,7 @@ import {
 } from './worker-config'
 
 /** Reads a Worker configuration, which is a JSONC file, for a test that checks a value in it. */
-export function readWorkerConfig(path = 'wrangler.jsonc'): WorkerConfig {
+export function readWorkerConfig(path: string): WorkerConfig {
   return JSON.parse(jsoncToJson(readFileSync(resolve(path), 'utf8')))
 }
 

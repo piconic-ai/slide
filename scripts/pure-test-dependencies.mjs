@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { layerOf, runtimeImports } from './layers.mjs'
 
 const runtimeModules = [
-  'wrangler',
+  '@cloudflare/vite-plugin',
   'workerd',
   'miniflare',
   'playwright',

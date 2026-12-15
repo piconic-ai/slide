@@ -1,7 +1,7 @@
 /**
  * Who may sign up: only the people the operator invited, or anyone with an
  * email address (F42). The setting is `OPEN_SIGNUP`; in production it is a
- * secret, put and deleted with `wrangler`, never changed from the operator's
+ * secret, put and deleted with `cf workers secrets`, never changed from the operator's
  * pages. A plain value set in Cloudflare's dashboard is lost at the next
  * release.
  */

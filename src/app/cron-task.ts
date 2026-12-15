@@ -1,6 +1,6 @@
 /**
  * When a cron task runs, relative to the one Cron Trigger the service has.
- * That trigger fires every hour (`17 * * * *` in wrangler.jsonc), so a task
+ * That trigger fires every hour (`17 * * * *` in cloudflare.config.ts), so a task
  * runs either at every firing, or at the one firing of the day that falls in
  * its hour (UTC).
  */

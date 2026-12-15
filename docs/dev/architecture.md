@@ -6,7 +6,7 @@
 
 機能ごとのディレクトリ(`src/decks/`、`src/share/` など)の中で、ファイル名が層を表す。層は、そのファイルが外の世界の何に触れてよいかを決める。
 
-アプリ全体の入口は `src/app/` にある。`routes.tsx` が経路を組み立て(Hono の app)、`worker-routes.ts` が Worker の入口(`wrangler.jsonc` の `main`。名前付き entrypoint もここ)である。サービス画面の共通レイアウトは `src/site/service-page.tsx` が描画する。静的に生成するトップも、同じヘッダー・フッターと、ビルドで生成したスタイルシートを使う。
+アプリ全体の入口は `src/app/` にある。`routes.tsx` が経路を組み立て(Hono の app)、`worker-routes.ts` が Worker の入口(`cloudflare.config.ts` の `worker.entrypoint`。名前付き entrypoint もここ)である。サービス画面の共通レイアウトは `src/site/service-page.tsx` が描画する。静的に生成するトップも、同じヘッダー・フッターと、ビルドで生成したスタイルシートを使う。
 
 | 層 | ファイル名 | 役割 | 使ってはいけないもの | 主なテスト |
 | --- | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ type Publication =
 
 入力だけから決まる結果を検証するファイルは `*.pure.test.ts`（TSX、MJS も同様）と名付ける。同じ機能でも、外の状態を使うケースは別ファイルに置く。たとえば `src/preview/stored-file.pure.test.ts` は URL の組み立てと解析を検証し、`src/preview/stored-file-store.test.ts` はローカル R2 に保存した内容を読み返す。入力から作る日付やハッシュ、メモリ上の HTML の組み立ては純粋な側で検証できる。
 
-Wrangler、ファイルシステム、通信などを使うケースは通常の `*.test.ts` に置く。実ブラウザーを使うケースは `*.browser.test.ts`、実行時間に上限を設けて計測するケースは `*.performance.test.ts` に置く。
+Miniflare、ファイルシステム、通信などを使うケースは通常の `*.test.ts` に置く。実ブラウザーを使うケースは `*.browser.test.ts`、実行時間に上限を設けて計測するケースは `*.performance.test.ts` に置く。
 
 `scripts/pure-test-layout.test.mjs` は、テストとそこから読み込むローカルモジュールをたどり、ファイル名と依存の食い違いを報告する。型だけの import は依存に数えない。外部パッケージ内部の副作用など、解析で判断できない依存を検証するケースには `*.integration.test.ts` を使い、境界の選択はレビューで確かめる。
 

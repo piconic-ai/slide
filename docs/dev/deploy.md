@@ -157,7 +157,7 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
    | `PNPM_VERSION` | `12.16.1` |
    | `DISCORD_WEBHOOK_URL` | Discord の webhook の URL。作り方は [通知と監視](#通知と監視作業-m) |
 
-5. Worker の名前が `slide`(`wrangler.jsonc` の `name`)であることを確かめる。違うと build が失敗する。
+5. Worker の名前が `slide`(`cloudflare.config.ts` の `worker.name`)であることを確かめる。違うと build が失敗する。
 
 つないだ直後に build が走ることがある。`release` は、まだ `scripts/release-deploy.mjs` を持たない `v0.3.0` のコミットなので、deploy のコマンドは失敗する。まだ何も反映されていないので、そのままにしてよい。最初のリリースで、スクリプトが入る。
 
@@ -271,9 +271,9 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
    ```
 
    データが消える migration を含むときは、バックアップ(Time Travel の位置は、反映のスクリプトが記録する)で足りるか、消える前に取り出すものがあるかを決めてから merge する。リリースを 2 つに分けたいときは、リリース PR を merge せずに、`main` の側で直す。
-4. **`wrangler.jsonc` の変更。** binding、cron、`vars` が増えていないか。増えていれば、その先の資源と secret が、本番に用意されていること。権限に関わる値(`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`routes`、`account_id`、D1 と R2 の本番の名前)が変わっていないこと。
+4. **`cloudflare.config.ts` の変更。** binding、cron(`triggers`)、環境の値(`env` の `bindings.text`・`bindings.json`)が増えていないか。増えていれば、その先の資源と secret が、本番に用意されていること。権限に関わる値(`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`domains` と `triggers` の経路、`accountId`、D1 と R2 の本番の名前)が変わっていないこと。
    ```sh
-   git diff "$prev"..origin/main -- wrangler.jsonc
+   git diff "$prev"..origin/main -- cloudflare.config.ts
    ```
 5. **ほかのリリースが進んでいないこと。** Cloudflare の Builds に、動いている build が無いこと。前のリリースが止まったままなら、先に [反映が止まったとき](#反映が止まったとき) を片づける。
 
@@ -346,7 +346,7 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 |  | 一般公開中の版の deployment ID で `curl -s -o /dev/null -D - https://slide.community/covers/<deployment ID>.jpg` を 2 回送る | どちらも `200`・`Content-Type: image/jpeg`・`Cache-Control: no-cache`。`X-Content-Cache` は 2 回目が `HIT`。画像を開き、スライドの 1 枚目が写っていることを目で確かめる。`503` のときは Browser Rendering の上限を確かめる（[表紙の画像](f03-sharing.md#表紙の画像)） |
 |  | `curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://slide.piconic.ai/` と `https://www.kobaken.co/api/slides`、`https://d-00000000-0000-4000-8000-000000000000.kobaken.co/` | 以前のドメインが Worker に届かない（管理画面の `200`・`401` や gateway の `404` を返さない）。配信ドメインの外の host は管理画面として扱うので、以前の custom domain や route が残っていたら Cloudflare の Workers の画面で外す |
 |  | `curl -sI https://slide.community/favicon.ico` | `200` で `Content-Type: image/svg+xml` |
-|  | 作者が設定の「プロフィール画像」で JPEG の写真を選び(iPhone の Safari でも)、`curl -sI https://slide.community/avatars/<利用者の id>` を送る | 画像が切り替わる。応答は `200`・`Content-Type: image/png`・`X-Content-Type-Options: nosniff`。縮小はブラウザで行い、Cloudflare Images の binding は使わない(`wrangler.jsonc` に `images` はない)。それより前に WebP で保存した画像は `Content-Type: image/webp` のまま配られる |
+|  | 作者が設定の「プロフィール画像」で JPEG の写真を選び(iPhone の Safari でも)、`curl -sI https://slide.community/avatars/<利用者の id>` を送る | 画像が切り替わる。応答は `200`・`Content-Type: image/png`・`X-Content-Type-Options: nosniff`。縮小はブラウザで行い、Cloudflare Images の binding は使わない(`cloudflare.config.ts` に Images の binding はない)。それより前に WebP で保存した画像は `Content-Type: image/webp` のまま配られる |
 |  | `pnpm exec cf r2 buckets domains managed get slide-uploads` と `pnpm exec cf r2 buckets domains custom list --bucket-name slide-uploads` | r2.dev の公開が無効で、custom domain がない。R2 を gateway の外から読めない |
 
 アップロードの経路全体と、ログインした本人にしか見えない履歴ページは、作者がブラウザで、スライドを 1 つ置いて確かめる。本番に向けた確認用の workflow は、GitHub からの更新といっしょに取り除いた。
@@ -408,7 +408,7 @@ D1 は Time Travel で戻せる。下の手順は、メンテナンスを始め�
 
 #### D1 を復元する
 
-D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) で、過去の任意の時点に戻せる。メンテナンスの切り替えは [サービスの基本の備え](service-basics.md#エラーページとメンテナンス) を参照する。設定は不要で、Workers Paid では 30 日、Free では 7 日前まで戻せる。`wrangler d1 export` のバックアップは、それより古い時点に戻す場合と、D1 の外に控えを残す場合に使う。復元は本番の書き込みなので、作者が行うか、作者の許可を得てから行う。
+D1 は [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) で、過去の任意の時点に戻せる。メンテナンスの切り替えは [サービスの基本の備え](service-basics.md#エラーページとメンテナンス) を参照する。設定は不要で、Workers Paid では 30 日、Free では 7 日前まで戻せる。D1 の書き出し(`cf` に export はないので、REST の書き出し。[本番のデータを手元に写すときの決まり](#本番のデータを手元に写すときの決まり))で取ったバックアップは、それより古い時点に戻す場合と、D1 の外に控えを残す場合に使う。復元は本番の書き込みなので、作者が行うか、作者の許可を得てから行う。
 
 1. メンテナンスを始める。復元からセッションの削除までの間に、戻った行を HTTP や cron に使わせないため。メンテナンス中は、管理画面・API・アップロード・content domain での配信が `503` を返し、cron の掃除も止まる。
 
@@ -823,7 +823,7 @@ pnpm exec wrangler rollback <pre-Better-Auth-version-ID>
 
 ### サービスの静的資産
 
-管理ホストの固定 URL も、`wrangler.assets.jsonc` に列挙した CSS・JS・SVG は同じ専用 Worker の Static Assets から配り、ETag で再検証する。旧ページのために main のビルドにも同じファイルを残す。完全一致の経路に含まれないクエリ付き URL は main が同じ内容を配る。資産 Worker の deploy から main の deploy まで、前の HTML と新しい固定名の JS・CSS が共存する。開いたままのタブも同じ URL を読む。特に share.js の投稿・router・オフラインの初期化を変更するときは、前の HTML の属性と呼び出しを維持する。互換性を保てない変更には新しいハッシュ URL を割り当てる。main の deploy が失敗し旧画面で不具合を確認した場合は、旧 main に合う資産 Worker の版へ戻す。
+管理ホストの固定 URL も、資産の Worker の設定(`cloudflare.config.ts` の mode `service-assets`)に列挙した CSS・JS・SVG は同じ専用 Worker の Static Assets から配り、ETag で再検証する。旧ページのために main のビルドにも同じファイルを残す。完全一致の経路に含まれないクエリ付き URL は main が同じ内容を配る。資産 Worker の deploy から main の deploy まで、前の HTML と新しい固定名の JS・CSS が共存する。開いたままのタブも同じ URL を読む。特に share.js の投稿・router・オフラインの初期化を変更するときは、前の HTML の属性と呼び出しを維持する。互換性を保てない変更には新しいハッシュ URL を割り当てる。main の deploy が失敗し旧画面で不具合を確認した場合は、旧 main に合う資産 Worker の版へ戻す。
 
 対象は静的ファイルのパスに限定し、ヘルプ・規約・トップは main が言語と告知を選ぶ。
 

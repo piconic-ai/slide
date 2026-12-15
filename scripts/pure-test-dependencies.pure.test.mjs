@@ -9,7 +9,7 @@ function issues(source, helpers = {}) {
 }
 
 test.each([
-  ['import "wrangler"', 'wrangler'],
+  ['import "@cloudflare/vite-plugin"', '@cloudflare/vite-plugin'],
   ['await import("playwright")', 'playwright'],
   ['require("node:child_process")', 'node:child_process'],
   ['import("fs/promises")', 'fs/promises'],
@@ -53,7 +53,7 @@ test('Given type-only dependencies, example code in strings, explicit dates and 
   expect(
     issues(
       `
-    import { type Platform } from "wrangler"
+    import { type Platform } from "@cloudflare/vite-plugin"
     export type { Page } from "playwright"
     import { createHmac } from 'node:crypto'
     import type { randomBytes } from 'node:crypto'
@@ -75,7 +75,7 @@ test('Given ordinary suites, then only a suite with no external dependencies nee
     pureTestViolations(
       new Map([
         ['src/empty.test.ts', 'expect(1 + 1).toBe(2)'],
-        ['src/db.test.ts', 'import "wrangler"'],
+        ['src/db.test.ts', 'import "@cloudflare/vite-plugin"'],
         ['src/no-effect.pure.spec.ts', 'expect(1).toBe(1)'],
         ['src/deadline.test.ts', 'AbortSignal.timeout(30)'],
         ['src/service.integration.test.ts', 'import "vendor-test-harness"'],
@@ -96,7 +96,9 @@ test.each(['js', 'jsx', 'cjs', 'mjs', 'cts', 'mts', 'tsx'])(
   (extension) => {
     const path = 'example.browser.test.folder/helper.pure.test.' + extension
     expect(
-      pureTestViolations(new Map([[path, 'await import("wrangler")']])),
-    ).toEqual([[path, 'wrangler']])
+      pureTestViolations(
+        new Map([[path, 'await import("@cloudflare/vite-plugin")']]),
+      ),
+    ).toEqual([[path, '@cloudflare/vite-plugin']])
   },
 )

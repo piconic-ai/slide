@@ -42,7 +42,7 @@ const eventsOf = (logged: Awaited<ReturnType<typeof fire>>['events']) =>
 
 /**
  * The events a task has always written, without the line every task now adds.
- * The backup's own summary is left out: wrangler.jsonc binds its bucket, and it
+ * The backup's own summary is left out: cloudflare.config.ts binds its bucket, and it
  * writes that line only when a sweep runs, which depends on the clock and on the
  * bucket's state, so that the same fire gives it or not. That it runs is the
  * `cron_task` line of F39-AC17; its failure is the `backup_error` line below.

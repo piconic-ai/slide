@@ -67,7 +67,7 @@ R2 の内部キーは `deployments/<id>/files/<path>`、追加成果物は `arti
 
 ### 未確定
 
-管理画面と別のコンテンツドメイン、wildcard DNS/TLS、Workers Cache と Wrangler の対応を実装時に確認する（ドメインは `slide.community` と `slideusercontent.com` を取得済み）。名称・キー・API は提案であり、既存実装を表さない。
+管理画面と別のコンテンツドメイン、wildcard DNS/TLS、Workers Cache と Worker の設定の対応を実装時に確認する（ドメインは `slide.community` と `slideusercontent.com` を取得済み）。名称・キー・API は提案であり、既存実装を表さない。
 
 ### 参照
 
@@ -272,7 +272,7 @@ Workers Cache の default key は host を含まない。別 deployment の同�
 | サービス自身の CSS・JS | version 付き Static Assets |
 | 不足する OGP 画像 | 初回だけ撮影・R2 保存。生成中・失敗時は代替画像 |
 
-長期の内部 TTL を browser にそのまま転送しない。作者の公開停止後は匿名の旧 URL からの取得も止め、既存購入者向けの現行版は維持する。認可済みで実行中の request は完了しうる。認可状態は cache だけで判断しない。tag は運用清掃に使い、失効を purge 成功だけに依存させない。古い Cache API は Worker 内で動く別方式。Wrangler schema と実環境の対応を導入時に確認する。
+長期の内部 TTL を browser にそのまま転送しない。作者の公開停止後は匿名の旧 URL からの取得も止め、既存購入者向けの現行版は維持する。認可済みで実行中の request は完了しうる。認可状態は cache だけで判断しない。tag は運用清掃に使い、失効を purge 成功だけに依存させない。古い Cache API は Worker 内で動く別方式。設定の schema と実環境の対応を導入時に確認する。
 
 ### 費用の考え方
 
@@ -345,7 +345,7 @@ analytics は信頼する viewer の open/page-change を計測し、rate limit 
 | 同時アップロード | 1件 |
 | 一作者の deck 数 | 20 |
 
-成功した現行版と使用中の作者限定版は保持する。不要な過去版の整理は作者が確認してから行う。クライアント表示とサーバーの検証は同じ設定を使い、上限変更後の次のアップロードから適用する。サーバーは `wrangler.jsonc` の `UPLOAD_LIMITS` で既定値を上書きする。uploader の事前検査はまだ既定値を使い、サーバーの設定とは連動していない。
+成功した現行版と使用中の作者限定版は保持する。不要な過去版の整理は作者が確認してから行う。クライアント表示とサーバーの検証は同じ設定を使い、上限変更後の次のアップロードから適用する。サーバーは `cloudflare.config.ts` の `UPLOAD_LIMITS` で既定値を上書きする。uploader の事前検査はまだ既定値を使い、サーバーの設定とは連動していない。
 
 <a id="buyer-access-after-unpublish"></a>
 

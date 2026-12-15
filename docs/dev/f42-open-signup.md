@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `OPEN_SIGNUP` | 無い | 値が `on` のときだけ、招待が無くても登録できる。それ以外(無い、空、`off`、`ON`、`true`、`1`、打ち間違い)は招待制のまま |
 
-- 値は `wrangler.jsonc` の `vars` に書かない。書かなければ招待制のままである。本番では、secret として入れる(`pnpm exec cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`。[外し方と戻し方](#外し方と戻し方))。secret を変えると、build なしで、Worker の新しい version がすぐに出る。Cloudflare の画面から平文の値として入れてはいけない。リリースの deploy が、設定に無い平文の値を消し、気づかないうちに招待制に戻る(`keep_vars` を使っていない)。運営の画面からは変えられない(画面は、いまの値を見せるだけ)。
+- 値は `cloudflare.config.ts` の `env` に書かない。書かなければ招待制のままである。本番では、secret として入れる(`pnpm exec cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`。[外し方と戻し方](#外し方と戻し方))。secret を変えると、build なしで、Worker の新しい version がすぐに出る。Cloudflare の画面から平文の値として入れてはいけない。リリースの deploy が、設定に無い平文の値を消し、気づかないうちに招待制に戻る(`keep_vars` を使っていない)。運営の画面からは変えられない(画面は、いまの値を見せるだけ)。
 - 読み方は `src/auth/signup-mode.ts` の `signupModeOf` 1 つ。間違いは「開く」側に倒れない(D-125)。
 - ローカルで確かめるときは、`OPEN_SIGNUP` を環境変数で入れて起動する(`.dev.vars` に書いてもよい。秘密ではない)。ログインのコードは `MAIL_OUTBOX=on` で `mail_outbox` に書かれる。確かめる順番は[ローカルで両方の値を確かめる](#ローカルで両方の値を確かめる)にある。
 
@@ -60,7 +60,7 @@
 
 ### 有効にする手順
 
-1. 環境の値 `LOGIN_CODE_LIMITS` に `total` を足す(例: `{"total":100}`。ほかの値を入れているときは、その JSON に足す)。**どこに書くかは、まだ決まっていない。** この値は JSON のオブジェクトとして読む(`parseLoginCodeLimits`)。secret は文字列で渡るので、secret に入れた JSON は誤った値として捨てられ、既定に戻る。Cloudflare の画面から入れた平文の値は、次のリリースで消える。いまの作りで残るのは、`wrangler.jsonc` の `vars` に書いてリリースで出す形だけである。有効にするときに、依頼者に確かめる。
+1. 環境の値 `LOGIN_CODE_LIMITS` に `total` を足す(例: `{"total":100}`。ほかの値を入れているときは、その JSON に足す)。**どこに書くかは、まだ決まっていない。** この値は JSON のオブジェクトとして読む(`parseLoginCodeLimits`)。secret は文字列で渡るので、secret に入れた JSON は誤った値として捨てられ、既定に戻る。Cloudflare の画面から入れた平文の値は、次のリリースで消える。いまの作りで残るのは、`cloudflare.config.ts` の `env`(`bindings.text`・`bindings.json`)に書いてリリースで出す形だけである。有効にするときに、依頼者に確かめる。
 2. [通常の手順](deploy.md)で deploy する。コードの変更は要らない。
 3. 戻すには、`total` を消す(または 0 にする)。
 4. 数を決める目安: メールサービスの送信の上限より小さくする。決めるのは依頼者で、実測を見てから。
