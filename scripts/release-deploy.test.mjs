@@ -90,8 +90,14 @@ fi
 [ "$STUB_FAIL" != "$key" ] || exit 1
 if [ "$1 $2 $3" = "d1 time-travel get-bookmark" ]; then echo '{"bookmark":"bk-test-1"}'; fi
 # A bucket that remembers what was put, for the listing the script reads back.
+if [ "$1 $2 $3" = "r2 objects put" ] && [ "$STUB_PUT_FAILS" = yes ]; then
+  echo '{"error":"put-failure-answer"}'
+  exit 1
+fi
 if [ "$1 $2 $3" = "r2 objects put" ]; then
   printf '{"key":"%s","size":%s}\\n' "$4" "$(wc -c < "$8" | tr -d ' ')" >> "$STUB_LOG.bucket"
+  # What the real cf answers to a put: a document the build log must not carry.
+  printf '{"key":"%s","etag":"put-answer-not-for-the-log"}\\n' "$4"
 fi
 if [ "$1 $2 $3" = "r2 objects list" ]; then
   printf '['; paste -sd, "$STUB_LOG.bucket" 2>/dev/null; printf ']\\n'
@@ -299,6 +305,9 @@ test('REL-AC14: Given Workers Builds building the release branch with a healthy 
     /--config|wrangler|--remote|time-travel info/u,
   )
   expect(run.output).toContain('archive: 2 of 2 files to upload')
+  for (const name of ASSETS)
+    expect(run.output).toContain(`archive: uploaded ${name}`)
+  expect(run.output).not.toContain('put-answer-not-for-the-log')
   expect(run.accountLines).toEqual(
     Array(10).fill(`account-in-env=${accountId}`),
   )
@@ -385,6 +394,16 @@ test('REL-AC14: Given an extra built binding, When the script runs, Then prepare
   expect(run.output).not.toContain('local-only-value')
   expect(run.posts).toHaveLength(1)
 })
+
+test('REL-AC7: Given every put to the archive fails with an answer on its standard output, When the script runs, Then the answer is in the log next to the name of the file and the release stops at deploy', async () => {
+  const run = await release({ env: { STUB_PUT_FAILS: 'yes' } })
+  expect(run.code).toBe(1)
+  expect(run.output).toContain('put-failure-answer')
+  expect(run.output).toContain('archive: could not upload ')
+  expect(run.output).not.toContain('archive: uploaded ')
+  expect(run.output).toContain('stopped at: deploy')
+  expect(run.posts).toHaveLength(1)
+}, 60_000)
 
 test('REL-AC7: Given get-bookmark fails, When the script runs, Then it stops at record before migrations', async () => {
   const run = await release({ env: { STUB_FAIL: 'd1 time-travel' } })

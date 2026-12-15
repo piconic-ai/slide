@@ -12,6 +12,13 @@ export const UPLOAD_CONCURRENCY = 2
 export const UPLOAD_ATTEMPTS = 3
 const RETRY_DELAY_MS = 2000
 
+/**
+ * Whether `cf <args>` is a call of the archive step. The release script does not
+ * print what these calls answer (a JSON document for every file put): the
+ * archive step reports its own progress through `log` instead.
+ */
+export const isArchiveCall = (args) => args[0] === 'r2' && args[1] === 'objects'
+
 /** The `{ key, size }` entries of one `cf r2 objects list` page, or null when stdout is not one. */
 export function parseListing(stdout) {
   let page
@@ -107,9 +114,15 @@ export async function archiveFiles(run, files, { sleep, log }) {
   if (!archived) log('archive: the bucket could not be listed, uploading all')
   const missing = selectMissing(files, archived)
   log(`archive: ${missing.length} of ${files.length} files to upload`)
-  const uploaded = await inPool(missing, UPLOAD_CONCURRENCY, (file) =>
-    putWithRetry(run, file, sleep),
-  )
+  const uploaded = await inPool(missing, UPLOAD_CONCURRENCY, async (file) => {
+    const done = await putWithRetry(run, file, sleep)
+    log(
+      done
+        ? `archive: uploaded ${file.key}`
+        : `archive: could not upload ${file.key}`,
+    )
+    return done
+  })
   if (!uploaded) return false
   if (missing.length === 0) return true
   const after = await listArchive(run)

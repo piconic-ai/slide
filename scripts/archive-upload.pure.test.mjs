@@ -3,6 +3,7 @@ import {
   ARCHIVE_BUCKET,
   archiveFiles,
   inPool,
+  isArchiveCall,
   LIST_PAGE_SIZE,
   listArchive,
   parseListing,
@@ -194,7 +195,11 @@ test('Given an archive that holds most files, When archiving, Then only the miss
   const puts = calls.filter((call) => call.startsWith('r2 objects put'))
   expect(puts.map((call) => call.split(' ')[3]).sort()).toEqual(['c', 'e'])
   expect(live.most).toBeLessThanOrEqual(UPLOAD_CONCURRENCY)
-  expect(logs).toEqual(['archive: 2 of 5 files to upload'])
+  expect(logs[0]).toBe('archive: 2 of 5 files to upload')
+  expect(logs.slice(1).sort()).toEqual([
+    'archive: uploaded c',
+    'archive: uploaded e',
+  ])
   expect(calls.filter((call) => call.includes(' list '))).toHaveLength(2)
 })
 
@@ -240,7 +245,7 @@ test('Given the bucket cannot be listed, When archiving, Then every file is put 
   expect(
     calls.filter((call) => call.startsWith('r2 objects put')),
   ).toHaveLength(3)
-  expect(logs).toEqual([
+  expect(logs.filter((line) => !line.startsWith('archive: uploaded'))).toEqual([
     'archive: the bucket could not be listed, uploading all',
     'archive: 3 of 3 files to upload',
     'archive: the bucket could not be read back, trusting the uploads',
@@ -257,4 +262,45 @@ test('Given a transient failure and a permanent one, When archiving, Then the tr
   expect(
     await archiveFiles(permanent.run, files, { sleep: noSleep, log() {} }),
   ).toBe(false)
+})
+
+test('Given files put one at a time, When archiving, Then the log holds one line per file, naming it, and the answers of cf are not needed', async () => {
+  const files = [file('a'), file('b'), file('c')]
+  const { run } = fakeCf({ failures: { b: 99 } })
+  const logs = []
+  const ok = await archiveFiles(run, files, {
+    sleep: noSleep,
+    log: (line) => logs.push(line),
+  })
+  expect(ok).toBe(false)
+  expect(logs).toContain('archive: uploaded a')
+  expect(logs).toContain('archive: could not upload b')
+  expect(logs).not.toContain('archive: uploaded b')
+})
+
+test.each([
+  [['r2', 'objects', 'put', 'a.js', '--bucket-name', 'b'], true],
+  [['r2', 'objects', 'list', '--bucket-name', 'b'], true],
+  [['r2', 'buckets', 'list'], false],
+  [['d1', 'migrations', 'apply', 'id'], false],
+  [['d1', 'time-travel', 'get-bookmark', 'id'], false],
+  [[], false],
+])(
+  'Given the cf arguments %j, When asking whether it is an archive call, Then %s',
+  (args, expected) => {
+    expect(isArchiveCall(args)).toBe(expected)
+  },
+)
+
+test('Given a put that succeeds only on its second try, When archiving, Then the log names the file once, as uploaded', async () => {
+  const { run } = fakeCf({ failures: { a: 1 } })
+  const logs = []
+  const ok = await archiveFiles(run, [file('a')], {
+    sleep: noSleep,
+    log: (line) => logs.push(line),
+  })
+  expect(ok).toBe(true)
+  expect(logs.filter((line) => line.includes(' a'))).toEqual([
+    'archive: uploaded a',
+  ])
 })

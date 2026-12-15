@@ -29,6 +29,7 @@ import {
   refusal,
   releaseSettings,
 } from './release-options.mjs'
+import { isArchiveCall } from './archive-upload.mjs'
 import { archiveServiceAssets } from './service-assets.mjs'
 import { deployWorker, prepareWorkers, runTool } from './release-prepare.mjs'
 import { runRelease } from './release-steps.mjs'
@@ -58,7 +59,7 @@ function releaseRunners(options, accountId, secrets, log) {
       args,
       childEnvironment(env, { assets: false }),
       secrets,
-      args[2] !== 'list',
+      !isArchiveCall(args),
     )
   return {
     cf,

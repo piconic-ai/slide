@@ -9,7 +9,11 @@ import {
   workerOf,
 } from './worker-output.mjs'
 
-/** Runs a release tool; a failure is a non-zero code. `echo` is false for output that only the script reads. */
+/**
+ * Runs a release tool; a failure is a non-zero code. `echo` is false for output
+ * that only the script reads or that its caller reports in its own words; the
+ * output of a call that failed is printed anyway, because it may say why.
+ */
 export function runTool(binary, args, env, secrets, echo = true) {
   return new Promise((resolve) => {
     execFile(
@@ -17,13 +21,15 @@ export function runTool(binary, args, env, secrets, echo = true) {
       args,
       { env, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        if (echo) process.stdout.write(redacted(stdout, secrets))
-        process.stderr.write(redacted(stderr, secrets))
         // A signal or a missing binary has no numeric code: it is a failure.
-        resolve({
-          code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
-          stdout,
-        })
+        const code = error
+          ? typeof error.code === 'number'
+            ? error.code
+            : 1
+          : 0
+        if (echo || code !== 0) process.stdout.write(redacted(stdout, secrets))
+        process.stderr.write(redacted(stderr, secrets))
+        resolve({ code, stdout })
       },
     )
   })
