@@ -700,7 +700,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           <div data-reader-lists="cites"></div>
           <div data-reader-lists="cited-by"></div>
         </div>
-        {viewerArticleFrame(view.article, lang)}
+        {viewerArticleFrame(view, lang, publicDeck)}
       </div>
       {stickyFeedback(publicDeck, controls, slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}

@@ -100,3 +100,22 @@ export function articleTranslation(
     ? pieces
     : null
 }
+
+/** Insert marks only in the viewer's copy of the rendered article. */
+export function markedArticleHtml(
+  article: Readonly<{ status: ArticleStatus; html: string }>,
+  target: Lang,
+  caps: ReceiveCaps | null,
+): string | null {
+  const pieces = articleTranslation(article, target, caps)
+  if (!pieces) return null
+  let result = ''
+  let from = 0
+  for (const { start, end } of pieces) {
+    result += article.html.slice(from, start)
+    result += '<span data-article-piece="">'
+    result += article.html.slice(start, end) + '</span>'
+    from = end
+  }
+  return result + article.html.slice(from)
+}
