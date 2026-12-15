@@ -458,7 +458,7 @@ function watchLayout() {
 
 for (const width of [390, 1280]) {
   test.each(['one line', 'more lines'])(
-    `F50-AC119: Given a ${width}px viewer, When the translation takes %s, Then unchanged line count keeps positions fixed and growth reports movement`,
+    `F50-AC119: Given a ${width}px viewer, When the translation takes %s, Then positions above the article stay fixed`,
     (kind) =>
       reader(width, async (page, gate) => {
         await page.goto(url('layout'))
@@ -483,6 +483,7 @@ for (const width of [390, 1280]) {
         } else {
           console.log('F50-AC119', { width, ...result })
           expect(result.growth).toBeGreaterThan(0)
+          expect(result.movement.slice(0, 5)).toEqual([0, 0, 0, 0, 0])
         }
       }),
   )

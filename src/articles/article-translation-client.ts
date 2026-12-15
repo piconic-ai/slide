@@ -32,29 +32,43 @@ function readPieces(article: HTMLElement, { caps, target }: Options) {
     : null
 }
 
-function onApproach(article: HTMLElement, start: (visible: boolean) => void) {
+function inView(article: HTMLElement) {
+  const { top, bottom } = article.getBoundingClientRect()
+  return top < window.innerHeight && bottom > 0
+}
+
+function onApproach(article: HTMLElement, start: () => void) {
   let observer: IntersectionObserver | undefined
   const stop = () => {
     observer?.disconnect()
     observer = undefined
     window.removeEventListener('resize', check)
+    window.removeEventListener('scroll', jump)
+  }
+  function begin() {
+    stop()
+    start()
+  }
+  // A scroll can bring the article on screen before the observer runs.
+  function jump() {
+    if (inView(article)) begin()
   }
   function check() {
     stop()
     const height = window.innerHeight
     const { top, bottom } = article.getBoundingClientRect()
-    if (top <= 2 * height && bottom >= -height)
-      return start(top < height && bottom > 0)
+    if (top <= 2 * height && bottom >= -height) return start()
     article.removeAttribute(HOLD_ATTRIBUTE)
     observer = new IntersectionObserver(
       (entries, current) => {
         if (current !== observer) return
-        if (entries.some((entry) => entry.isIntersecting)) check()
+        if (entries.some((entry) => entry.isIntersecting)) begin()
       },
       { rootMargin: `${height}px 0px` },
     )
     observer.observe(article)
     window.addEventListener('resize', check)
+    window.addEventListener('scroll', jump)
   }
   check()
   return stop
@@ -74,12 +88,28 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   const { choice, source } = options
   let current: readonly string[] = texts
   let automatic = choiceAllowsTranslation(choice.read())
+  let seen = false
+  let visibility: IntersectionObserver | undefined
   let generation = 0
   let stopApproach: (() => void) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const release = () => {
     clearTimeout(timer)
     article.removeAttribute(HOLD_ATTRIBUTE)
+  }
+  const watchOriginal = () => {
+    if (seen || visibility) return
+    visibility = new IntersectionObserver(
+      (entries, observer) => {
+        if (observer !== visibility) return
+        if (entries.some((entry) => entry.isIntersecting)) {
+          seen = true
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '0px' },
+    )
+    visibility.observe(article)
   }
   const matches = () =>
     viewer.isConnected &&
@@ -95,8 +125,14 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
       answer?.length === texts.length && answer.every((s) => s.trim())
         ? answer.map((s) => s.trim())
         : texts
-    if (current === texts) clearHeight()
-    else article.style.minHeight = `${article.getBoundingClientRect().height}px`
+    if (current === texts) {
+      clearHeight()
+      watchOriginal()
+    } else {
+      visibility?.disconnect()
+      visibility = undefined
+      article.style.minHeight = `${article.getBoundingClientRect().height}px`
+    }
     nodes.forEach((node, i) => {
       if (node.data !== current[i]) node.data = current[i]
     })
@@ -107,14 +143,19 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     const request = ++generation
     stopApproach?.()
     if (!automatic || !matches()) return show(null)
+    visibility?.disconnect()
+    visibility = undefined
     const known = source.answered(texts)
     if (known !== undefined) return show(known)
-    stopApproach = onApproach(article, (visible) => {
+    stopApproach = onApproach(article, () => {
       if (!matches()) return release()
       // Keep the initial CSS clock and never hide a visible original again.
-      if (!visible && !article.hasAttribute(HOLD_ATTRIBUTE))
+      if (!seen && !article.hasAttribute(HOLD_ATTRIBUTE))
         article.setAttribute(HOLD_ATTRIBUTE, '')
-      timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
+      timer = setTimeout(() => {
+        release()
+        watchOriginal()
+      }, READING_TRANSLATION_HOLD_MS)
       void source.get(texts).then((answer) => {
         if (request === generation && automatic) show(answer)
       })
@@ -123,6 +164,7 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   const unsubscribe = choice.subscribe((state) => {
     const next = choiceAllowsTranslation(state)
     if (next === automatic) return
+    if (next && inView(article)) seen = true
     automatic = next
     update()
   })
@@ -131,6 +173,8 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   return () => {
     generation++
     stopApproach?.()
+    visibility?.disconnect()
+    visibility = undefined
     unsubscribe()
     window.removeEventListener('resize', clearHeight)
     release()

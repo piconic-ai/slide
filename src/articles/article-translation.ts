@@ -1,6 +1,10 @@
 import { Parser } from 'htmlparser2'
 import type { Lang } from '../site/i18n'
-import { type ReceiveCaps, withinCaps } from '../translations/receive-caps'
+import {
+  charsOf,
+  type ReceiveCaps,
+  withinCaps,
+} from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
 import { worthAsking } from '../translations/source-language'
 import type { ArticleStatus } from './article'
@@ -23,17 +27,17 @@ function collectText(
   data: string,
   offsets: readonly number[],
   target: Lang,
-  pieces: Piece[],
+  append: (piece: Piece, normalized: string) => void,
 ) {
   const add = (part: string, index: number) => {
     const text = part.trim()
-    if (!worthAsking([normalizeSentence(text)], target)) return
+    const normalized = normalizeSentence(text)
+    if (!worthAsking([normalized], target)) return
     const start = index + part.length - part.trimStart().length
-    pieces.push({
-      text,
-      start: offsets[start],
-      end: offsets[start + text.length],
-    })
+    append(
+      { text, start: offsets[start], end: offsets[start + text.length] },
+      normalized,
+    )
   }
   const urls =
     /(?<![a-z0-9+.-])(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|www\.)[^\s<>"「」『』、。！？]+/giu
@@ -45,14 +49,26 @@ function collectText(
   add(data.slice(index), index)
 }
 
-function articlePieces(html: string, target: Lang): Piece[] {
+function articlePieces(html: string, target: Lang, limits: ReceiveCaps) {
   const pieces: Piece[] = []
+  const overLimit = Symbol()
+  let total = 0
+  let normalizedTotal = 0
+  const append = (piece: Piece, normalized: string) => {
+    if (pieces.length >= limits.maxSentences) throw overLimit
+    total += charsOf([piece.text])
+    normalizedTotal += charsOf([normalized])
+    if (Math.max(total, normalizedTotal) > limits.maxTotalChars) throw overLimit
+    if (!withinCaps([piece.text], limits) || !withinCaps([normalized], limits))
+      throw overLimit
+    pieces.push(piece)
+  }
   let skipped = 0
   let data = ''
   const offsets: number[] = []
   const flush = () => {
     if (!data) return
-    collectText(data, offsets, target, pieces)
+    collectText(data, offsets, target, append)
     data = ''
     offsets.length = 0
   }
@@ -76,8 +92,13 @@ function articlePieces(html: string, target: Lang): Piece[] {
       offsets[data.length] = parser.endIndex + 1
     },
   })
-  parser.end(html)
-  return pieces
+  try {
+    parser.end(html)
+    return pieces.length ? pieces : null
+  } catch (error) {
+    if (error === overLimit) return null
+    throw error
+  }
 }
 
 /** Only inspect the rendered public body when the viewer permits translation. */
@@ -87,18 +108,12 @@ export function articleTranslation(
   caps: ReceiveCaps | null,
 ): readonly Piece[] | null {
   if (!caps || article.status !== 'published') return null
-  const pieces = articlePieces(article.html, target)
-  if (!pieces.length) return null
   const limits = {
     ...caps,
     maxSentences: Math.min(40, caps.maxSentences),
     maxTotalChars: Math.min(1000, caps.maxTotalChars),
   }
-  const texts = pieces.map((piece) => piece.text)
-  return withinCaps(texts, limits) &&
-    withinCaps(texts.map(normalizeSentence), limits)
-    ? pieces
-    : null
+  return articlePieces(article.html, target, limits)
 }
 
 /** Insert marks only in the viewer's copy of the rendered article. */
