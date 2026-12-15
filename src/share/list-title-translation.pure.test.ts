@@ -6,11 +6,39 @@ import {
   listTitleBatches,
   listTitleRequest,
   listTitleResponse,
+  timelineTitleIds,
 } from './list-title-translation'
 
 const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
+
+test('F50-AC152: Given mixed scripts and invalid titles, When collecting timeline JSON candidates, Then only real titles within all limits qualify regardless of language', () => {
+  const cards = ['Talk', '入門', 'Ж😀', null, '  ', 'abcde', '入\uFB2C😀'].map(
+    (title, i) => ({ ...deck, deploymentId: String(i), title }),
+  )
+  expect(
+    timelineTitleIds(
+      [
+        ...cards,
+        { ...deck, deploymentId: null },
+        { ...deck, slug: 'a'.repeat(64), handle: 'a'.repeat(39) },
+      ],
+      caps,
+    ),
+  ).toEqual(['0', '1', '2'])
+})
+
+test('F50-AC152: Given repeated IDs and 201 eligible versions, When collecting timeline JSON candidates, Then the first 200 distinct IDs are kept', () => {
+  const cards = Array.from({ length: 201 }, (_, i) => ({
+    ...deck,
+    deploymentId: String(i),
+  }))
+  const repeated = cards.flatMap((card) => [card, card])
+  expect(timelineTitleIds(repeated, caps)).toEqual(
+    cards.slice(0, 200).map((card) => card.deploymentId),
+  )
+})
 
 test('F50-AC134: Given a real title equal to the slug, When selected, Then the title is sent', () => {
   const same = { ...deck, slug: 'talk', title: 'talk' }

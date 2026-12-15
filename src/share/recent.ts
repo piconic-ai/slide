@@ -1,12 +1,16 @@
+import { z } from 'zod'
 import { pageShotPath } from '../covers/shot'
 import { coverUrl } from './cover'
 import { deckName } from './list-pages'
 import { profilePath, sharePath } from './path'
 import type { PublicDeck } from './store'
 
+const translationAllowed = z.boolean()
+
 /** A recent deck as the top page shows it, ready to render as is. */
 export type RecentDeck = Readonly<{
   name: string
+  translationAllowed?: z.infer<typeof translationAllowed>
   href: string
   handle: string
   /** With the handle and the time, the keys the list is sorted on. */
@@ -31,7 +35,11 @@ export const toRecentDeck = (
   deck: PublicDeck,
   contentBase: URL | null,
   citedBy = 0,
+  eligibility?: ReadonlyMap<string, boolean>,
 ): RecentDeck => ({
+  ...(eligibility
+    ? { translationAllowed: eligibility.get(deck.deploymentId) === true }
+    : {}),
   name: deckName(deck),
   href: sharePath(deck.handle, deck.slug),
   handle: deck.handle,

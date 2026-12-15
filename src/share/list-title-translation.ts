@@ -60,6 +60,21 @@ export function listTitleRequest(
   return fitsBody([item], target, caps) ? item : null
 }
 
+/** The shared timeline JSON has no reader language. Both target codes use two bytes. */
+export function timelineTitleIds(
+  cards: readonly TitleCard[],
+  caps: ReceiveCaps,
+) {
+  const ids = new Set<string>()
+  for (const { deploymentId, handle, slug, title } of cards) {
+    if (deploymentId === null || !title?.trim()) continue
+    if (!fits([{ handle, slug, title }], 'ja', caps)) continue
+    ids.add(deploymentId)
+    if (ids.size === maxTitleEligibilityIds) break
+  }
+  return [...ids]
+}
+
 export function communityTitleCandidates(
   cards: readonly TitleCard[],
   target: Lang,

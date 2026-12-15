@@ -7,6 +7,7 @@ import {
   http,
 } from '@barefootjs/client'
 import type { RecentDeck } from '../src/share/recent'
+import type { ReceiveCaps } from '../src/translations/receive-caps'
 import type { HomeDiscover } from '../src/site/home-discover'
 import { HOME_TABS, homeTabId, type HomeTab } from '../src/site/home-shape'
 import { homeText } from '../src/site/home-text'
@@ -17,6 +18,7 @@ interface HomeTabsProps {
   /** The page's language, for the tab names and the lists. */
   lang: Lang
   initial?: readonly RecentDeck[]
+  translationCaps?: ReceiveCaps
   signedIn?: boolean
 }
 

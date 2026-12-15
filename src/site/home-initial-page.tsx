@@ -3,6 +3,7 @@ import type { Context } from 'hono'
 import { RequestContext } from 'hono/jsx-renderer'
 import { HomeTabs } from '@/components/HomeTabs'
 import type { RecentDeck } from '../share/recent'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import type { Lang } from './i18n'
 import { HOME_TABS_START, HOME_TABS_END } from './home-assets'
 
@@ -13,13 +14,19 @@ export function withInitialSlides(
   lang: Lang,
   decks: readonly RecentDeck[],
   signedIn: boolean,
+  translationCaps?: ReceiveCaps,
 ) {
   const first = shell.indexOf(HOME_TABS_START)
   const last = shell.indexOf(HOME_TABS_END, first + HOME_TABS_START.length)
   if (first < 0 || last < 0) throw new Error('Home asset has no timeline slot')
   const tabs = (
     <RequestContext.Provider value={c}>
-      <HomeTabs lang={lang} initial={decks} signedIn={signedIn} />
+      <HomeTabs
+        lang={lang}
+        initial={decks}
+        signedIn={signedIn}
+        translationCaps={translationCaps}
+      />
     </RequestContext.Provider>
   )
   return (
