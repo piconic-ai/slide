@@ -75,6 +75,42 @@ test.each([
 )
 
 test.each([
+  [
+    { type: 'slide:page', page: 3, readable: 5 },
+    { page: 3, total: 5 },
+  ],
+  [
+    { type: 'slide:page', page: 3, total: 9, readable: 5 },
+    { page: 3, total: 9 },
+  ],
+  [
+    { type: 'slide:page', page: 3, readable: 2 },
+    { page: 3, total: null },
+  ],
+  [
+    { type: 'slide:page', page: 3, readable: '5' },
+    { page: 3, total: null },
+  ],
+  [
+    { type: 'slide:page', page: 3, readable: 1.5 },
+    { page: 3, total: null },
+  ],
+  [
+    { type: 'slide:page', page: 3, total: 2, readable: 5 },
+    { page: 3, total: 5 },
+  ],
+  [
+    { type: 'slide:page', page: 1, readable: MAX_PAGE + 1 },
+    { page: 1, total: null },
+  ],
+])(
+  'F50-AC71: Given a slide:page message %j, When read, Then the count of pages readable ahead stands in for a missing total only (%j)',
+  (data, expected) => {
+    expect(pageAndTotal(data)).toEqual(expected)
+  },
+)
+
+test.each([
   null,
   'slide:page',
   { type: 'slide:text', page: 3 },

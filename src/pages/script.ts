@@ -115,6 +115,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  let toldReadable = null
   // From the first translation on, a page turn hides the text at once, in the
   // same frame, so the original of the new page is never seen; the translation,
   // or the viewer saying none will come, shows it again.
@@ -154,6 +155,35 @@ export const pageScript = (viewerOrigin: string) => `(() => {
           matchesPeithoPage(page, entry.index, entry.key, root.dataset.slideKey)) return root
     }
     return null
+  }
+  // Peitho renders one page at a time, so the others are read from the files its viewer
+  // loads: the manifest names each page's file. The count is told to the viewer apart
+  // from the total, which stays unreported for a page kept in the query.
+  let readableCount = null
+  let peithoManifest = null
+  const peithoSlides = () => peithoManifest ??= fetch('manifest.json')
+    .then((response) => response.ok ? response.json() : null)
+    .then((manifest) => Array.isArray(manifest?.slides) ? manifest.slides : null)
+    .catch(() => null)
+  const watchPeitho = () => {
+    if (!peithoCanvas() || peithoManifest) return
+    peithoSlides().then((slides) => {
+      readableCount = slides ? slides.length : null
+      tell()
+    })
+  }
+  // The sentences of a page peitho is not showing, as they are when it is shown.
+  const peithoTextsOf = async (page) => {
+    const slides = await peithoSlides()
+    const slide = slides?.[page - 1]
+    if (typeof slide?.src !== 'string') return []
+    const url = new URL(slide.src, location.href)
+    if (url.origin !== location.origin) return []
+    const html = await fetch(url).then((response) => response.ok ? response.text() : null).catch(() => null)
+    if (html === null) return []
+    const section = new DOMParser().parseFromString(html, 'text/html').querySelector('section.peitho-slide')
+    if (!section || !matchesPeithoPage(page, slide.index, slide.key, section.dataset.slideKey)) return []
+    return textNodesIn(section, true, true).map((node) => node.data)
   }
   // The root of a page of the slides: the one on screen by default, or another page
   // (F50-AC60). A tool that cannot show another page's root answers null.
@@ -195,12 +225,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const page = pageOf()
     if (page === null) return
     const total = reportableTotal(page, totalOf(page))
-    if (page === told && total === toldTotal) return
+    const readable = peithoCanvas() ? reportableTotal(page, readableCount) : null
+    if (page === told && total === toldTotal && readable === toldReadable) return
     if (translating && told !== 0 && page !== told) mask(true)
     toldTotal = total
+    toldReadable = readable
     told = page
     const message = { type: ${JSON.stringify(PAGE_MESSAGE)}, page }
     if (total !== null) message.total = total
+    if (readable !== null) message.readable = readable
     parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
   for (const name of ['pushState', 'replaceState']) {
@@ -269,6 +302,12 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const ahead = Number.isInteger(askedPage) && askedPage !== pageOf() ? askedPage : null
     const page = ahead ?? pageOf()
     const canvas = peithoCanvas()
+    if (canvas && ahead !== null) {
+      peithoTextsOf(ahead).then((texts) => {
+        parent.postMessage({ type: ${JSON.stringify(TEXT_MESSAGE)}, id, page: ahead, texts }, ${JSON.stringify(viewerOrigin)})
+      })
+      return
+    }
     const root = page === null ? null : pageRoot(page, canvas)
     // Peitho fetches the manifest and slide HTML after the document is parsed: wait only
     // while its canvas is still empty. A canvas with content but no matching section (a
@@ -291,6 +330,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   addEventListener('peitho:shadow-mounted', () => {
     if (!viewed || !peithoCanvas()) return
+    watchPeitho()
     // Peitho replaces the section even when returning to a previously seen page.
     for (const node of originals.keys()) {
       if (!node.isConnected) originals.delete(node)
@@ -618,6 +658,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
     }
     tell()
+    watchPeitho()
     resumeText()
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
