@@ -22,8 +22,9 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { setTranslationAllowed } from './author-setting-store'
-import { maxBodyBytes, MIN_CHARS_PER_PAGE } from './limits'
+import { MIN_CHARS_PER_PAGE } from './limits'
 import type { ChatMessage } from './prompt'
+import { maxBodyBytes } from './receive-caps'
 
 const run = vi.fn(
   async (_model: string, input: { messages: ChatMessage[] }) => {

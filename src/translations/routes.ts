@@ -4,12 +4,12 @@ import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
 import {
-  maxBodyBytes,
   parseTranslationLimits,
   reservationOf,
   type TranslationLimitsOn,
 } from './limits'
 import { TRANSLATION_VERSION } from './prompt'
+import { maxBodyBytes } from './receive-caps'
 import { parseTranslationRequest } from './request'
 import { findPageTranslation, savePageTranslation } from './store'
 import { translatePage, type TranslationPorts } from './translate-page'

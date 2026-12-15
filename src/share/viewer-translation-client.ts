@@ -6,7 +6,7 @@ import {
   TRANSLATION_MESSAGE,
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
-import type { ReceiveCaps } from '../translations/limits'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import {
   type Pending,
   answersPending,

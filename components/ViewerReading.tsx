@@ -16,8 +16,10 @@ import {
 } from '../src/share/reading-fullscreen-client'
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
-import { HOLD_STARTED } from '../src/share/reading-translation-client'
-import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
+import {
+  HOLD_ATTRIBUTE,
+  HOLD_STARTED,
+} from '../src/share/viewer-translation-hold'
 import {
   READING_TRANSLATION_CLOSED_EVENT,
   READING_TRANSLATION_POSITION_EVENT,

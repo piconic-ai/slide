@@ -5,7 +5,7 @@ import {
   TRANSLATION_MESSAGE,
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
-import type { ReceiveCaps } from '../translations/limits'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import {
   READING_TRANSLATION_STABLE_MS,
   nextReadingHold,
@@ -24,10 +24,9 @@ import {
   saysTranslated,
   type Pending,
 } from './viewer-translation'
-import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
+import { HOLD_ATTRIBUTE, HOLD_STARTED } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
-export const HOLD_STARTED = 'data-reading-hold-started'
 const VERIFYING = 'data-verifying'
 const PROBING = 'data-probing'
 

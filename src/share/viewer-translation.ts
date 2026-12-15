@@ -1,6 +1,6 @@
 import { TEXT_MESSAGE, TRANSLATED_MESSAGE } from '../pages/translation'
 import type { Lang } from '../site/i18n'
-import { type ReceiveCaps, withinCaps } from '../translations/limits'
+import { type ReceiveCaps, withinCaps } from '../translations/receive-caps'
 import { normalizeSentences } from '../translations/sentences'
 import { worthAsking } from '../translations/source-language'
 import { MAX_PAGE } from './path'
