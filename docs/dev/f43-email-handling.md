@@ -91,7 +91,7 @@
 
 ## 本番の設定(AC12)
 
-`cloudflare.config.ts` に `MAIL_OUTBOX` が無いことを、`src/mail/outbox-store.test.ts` が確かめる(`vars` にも、`env` の下にも、コメントにも無い)。権限に関わる値も、binding も変えていない。送信箱の行が 1 日で消えることは、同じファイルのテストにある。
+`cloudflare.config.ts` に `MAIL_OUTBOX` が無いことを、`src/mail/outbox-store.test.ts` が確かめる(コメントも含め、ファイルのどこにも無い)。権限に関わる値も、binding も変えていない。送信箱の行が 1 日で消えることは、同じファイルのテストにある。
 
 ## 作らなかったもの
 

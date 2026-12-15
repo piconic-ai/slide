@@ -103,7 +103,7 @@
 本番で招待制を外すにあたり、次のように決めた(2026-11-27、依頼者。issue #466)。
 
 - 2026-11-27 に、本番で招待制を外した。規約とプライバシーポリシーの初版(v0.4.3)を本番に出したあとである。
-- `OPEN_SIGNUP` は、本番の secret として入れる(`cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`、値は `on`)。戻すときは `cf workers secrets delete OPEN_SIGNUP --worker slide`。理由: build なしですぐ切り替わり、リリースをまたいで残る。Cloudflare の画面から平文で入れた値は、リリースのたびの deploy で消える(`keep_vars` を使っていない)。`cloudflare.config.ts` の `vars` に書く案は、開くにも戻すにも PR とリリースが要るので、採らなかった。
+- `OPEN_SIGNUP` は、本番の secret として入れる(`cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`、値は `on`)。戻すときは `cf workers secrets delete OPEN_SIGNUP --worker slide`。理由: build なしですぐ切り替わり、リリースをまたいで残る。Cloudflare の画面から平文で入れた値は、リリースのたびの deploy で消える(`keep_vars` を使っていない)。`cloudflare.config.ts` の `env` に書く案は、開くにも戻すにも PR とリリースが要るので、採らなかった。
 - 停止リスト([知らない人のスライドも、安心して開ける](f17-safe-viewing.md) の F17-AC37〜F17-AC43)は、開いたあとに作る。開いた日に、停止している人がいなかったためである。
 - 届かないアドレスへの送信を減らす作業(#616、#615)は、開いたあとに、この順で入れる。開く前に、メールのバウンス率が 0% であることを確かめた。
 - 規約とプライバシーポリシーの専門家への確認は、待たずに開いた。初版を出す判断と同じ扱いである([利用規約とプライバシーポリシーを読む](f34-legal-pages.md))。
