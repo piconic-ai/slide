@@ -182,13 +182,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   const { choice, target, caps, mode = 'list' } = options
   const timeline = mode === 'timeline'
   const viewerNotice = typeof mode === 'object' ? mode.notice : null
-  const notice = viewerNotice ? document.createElement('div') : null
-  if (notice && viewerNotice) {
-    notice.setAttribute('role', 'status')
-    notice.setAttribute('aria-live', 'polite')
-    notice.setAttribute('data-viewer-translation', '')
-    notice.appendChild(viewerNotice)
-  }
+  let notice: Element | null = null
   // A null entry joins a pending request across panel changes.
   const saved = timeline ? new Map<string, string | null>() : undefined
   const known = new WeakSet<HTMLElement>()
@@ -211,13 +205,27 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function placeNotice() {
-    if (!notice) return
+    if (!viewerNotice) return
     const first = grid.querySelector<HTMLElement>(
       '[data-reader-lists] .deck-grid',
     )
-    if (!first || !cards.size) notice.remove()
-    else if (first.previousElementSibling !== notice)
+    if (!first || !cards.size) {
+      notice?.remove()
+      return
+    }
+    const row = first.previousElementSibling
+    if (notice && row === notice) return
+    if (row?.hasAttribute('data-viewer-translation')) {
+      notice = row
+      notice.replaceChildren(viewerNotice)
+    } else {
+      notice = document.createElement('div')
+      notice.setAttribute('data-viewer-translation', '')
+      notice.appendChild(viewerNotice)
       first.parentElement?.insertBefore(notice, first)
+    }
+    notice.setAttribute('role', 'status')
+    notice.setAttribute('aria-live', 'polite')
   }
 
   function collect() {

@@ -79,6 +79,7 @@ test.each([true, false])(
     ])
     expect(markViewerCards(cards, talks, { caps, titles }, hold)).toStrictEqual(
       {
+        notice: hold ? 'cites' : null,
         citations: {
           cites: {
             shown: [{ ...card('out'), translation: { ...out, hold } }],
@@ -96,6 +97,46 @@ test.each([true, false])(
         },
       },
     )
+  },
+)
+
+test.each(['cites', 'cited-by', 'same-event', 'same-community'])(
+  'F50-AC161: Given %s is the first nonempty list and only the last card is allowed, When held, Then the first list reserves the notice',
+  (first) => {
+    const card = {
+      name: '入門',
+      href: '/@alice/intro',
+      handle: 'alice',
+      authorHref: '/@alice',
+      publishedAt: 1,
+      coverUrl: null,
+      citedBy: 0,
+      source: {
+        ...deck,
+        handle: handleSchema.parse('alice'),
+        slug: deckSlugSchema.parse('intro'),
+        coverPath: null,
+        at: 1,
+      },
+    }
+    const section = (name: string) =>
+      first === name
+        ? [{ ...card, source: { ...card.source, deploymentId: 'other' } }]
+        : []
+    const cards = {
+      cites: { shown: section('cites'), more: 0 },
+      citedBy: { shown: section('cited-by'), more: 0 },
+    }
+    const talks = {
+      event: null,
+      sameEvent: section('same-event'),
+      sameCommunity: [card],
+    }
+    const titles = new Map([['live', item]])
+    expect(markViewerCards(cards, talks, { caps, titles }, true).notice).toBe(
+      first,
+    )
+    expect(markViewerCards(cards, talks, undefined, true).notice).toBeNull()
   },
 )
 

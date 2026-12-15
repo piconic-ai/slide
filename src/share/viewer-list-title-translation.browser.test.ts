@@ -106,6 +106,50 @@ async function pauseHolds(page: Page) {
   })
 }
 
+test('F50-AC161: Given a delayed notice module, When the cards appear before hydration, Then the same reserved row shows the notice without moving the cards', async () => {
+  await seedSlides('delayed', '日本語の資料', 1)
+  const id = await seedPublic(db, 'stars', 70, original('星図', 7))
+  await saveCitations(db, id, [{ handle: 'owner', slug: 'delayed', page: 0 }])
+  await withReader('start', async (page, model) => {
+    await page.setViewportSize({ width: 390, height: 2400 })
+    const gate = Promise.withResolvers<void>()
+    const module = '**/ListTitleTranslation.tsx-*.js'
+    const requested = page.waitForRequest(module)
+    await page.route(module, async (route) => {
+      await gate.promise
+      await route.fallback()
+    })
+    try {
+      await page.goto(TEST_ORIGIN + '/@owner/delayed?lang=en', {
+        waitUntil: 'commit',
+      })
+      await requested
+      await stylesApplied(page)
+      // BfScripts emits the notice before ViewerLists. Run the same list module
+      // asynchronously so the blocked script cannot stall both islands.
+      const url = await page
+        .locator('script[src*="/ViewerLists.tsx-"]')
+        .evaluate((script: HTMLScriptElement) => script.src)
+      await page.addScriptTag({ type: 'module', url })
+      await page.locator(cards).waitFor()
+      const before = await positions(page)
+      expect(await page.locator(notice).count()).toBe(1)
+      const row = await page.locator(notice).elementHandle()
+      expect(await row.evaluate((el) => el.textContent)).toBe('')
+      gate.resolve()
+      await page.locator(notice + ' button').waitFor({ state: 'attached' })
+      expect(await positions(page)).toEqual(before)
+      model.open()
+      await page.locator(notice).getByRole('button').waitFor()
+      expect(await row.evaluate((el) => el.isConnected)).toBe(true)
+      expect(await pairs(page)).toEqual(expected([english(7)]))
+      expect(await positions(page)).toEqual(before)
+    } finally {
+      gate.resolve()
+    }
+  })
+})
+
 for (const width of [390, 1280]) {
   test(`F50-AC159 F50-AC160 F50-AC161 F50-AC162: Given Japanese slides and four lists at ${width}px, When the lists load, refresh and return to original, Then each read uses one POST and one stable notice without enabling reading translation`, () =>
     withReader('start', async (page, model, posts) => {

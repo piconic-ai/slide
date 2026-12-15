@@ -114,7 +114,7 @@ const limits = {
   maxTotalChars: 1000,
 }
 
-async function fragments(mode: 'on' | 'off' = 'on', preview = false) {
+async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
   const counted = counting({
     ...env,
     TRANSLATION_LIMITS: mode === 'off' ? undefined : limits,
@@ -123,6 +123,7 @@ async function fragments(mode: 'on' | 'off' = 'on', preview = false) {
     const url = new URL('/api/viewer-lists/owner/talk', TEST_ORIGIN)
     url.searchParams.set('version', talkDeployment)
     url.searchParams.set('lang', 'ja')
+    if (mode === 'hold') url.searchParams.set('hold', '1')
     if (preview) url.searchParams.set('preview', '1')
     const response = await server.fetch(
       new Request(url, {
@@ -133,12 +134,35 @@ async function fragments(mode: 'on' | 'off' = 'on', preview = false) {
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const { html } = await response.json<{ html: string }>()
-    expect(html).not.toContain('data-translation-hold')
+    if (mode !== 'hold') {
+      expect(html).not.toContain('data-translation-hold')
+      expect(html).not.toContain('data-viewer-translation')
+    }
     return { html, log: counted.log, usage: counted.usage }
   } finally {
     counted.restore()
   }
 }
+
+test('F50-AC161: Given only a later talk is allowed, When hold is requested, Then only the first nonempty heading reserves a row until permission is withdrawn', async () => {
+  await seedPublic(db, 'stopped', 200, 'Stopped')
+  await saveCitations(db, talkDeployment, [
+    { handle: 'owner', slug: 'stopped', page: 0 },
+  ])
+  await setTranslationAllowed(db, OWNER_ID, false, 1)
+  await talkOf(EVENT, 'allowed', 300, INVITED_ID)
+  expect((await fragments()).html).not.toContain('data-viewer-translation')
+  const { html } = await fragments('hold')
+  expect(html.match(/data-translation-hold/g)).toHaveLength(1)
+  expect(html.match(/data-viewer-translation/g)).toHaveLength(1)
+  expect(html).toMatch(
+    /<h2 id="cites">[^<]+<\/h2><div data-viewer-translation=""><div class="viewer-notice" data-idle=""><\/div><\/div><ul/,
+  )
+  await setTranslationAllowed(db, INVITED_ID, false, 2)
+  expect((await fragments('hold')).html).not.toContain(
+    'data-viewer-translation',
+  )
+})
 
 test('F50-AC156, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards and keeps original names', async () => {
   await withCommunity()
