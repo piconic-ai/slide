@@ -163,6 +163,10 @@
   border: 1px solid var(--input);
   border-radius: var(--radius);
 }
+/* The note under the table keeps a gap from the table's last rule. */
+.legal .legal-table-note {
+  margin-block-start: 16px;
+}
 /* The name of a policy stays on one line when the table is a table. */
 @media (min-width: 600px) {
   .legal .legal-table td:last-child {

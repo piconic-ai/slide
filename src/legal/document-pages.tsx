@@ -110,7 +110,7 @@ export function legalBody(text: LegalText, lang: Lang) {
               ))}
             </tbody>
           </table>
-          <p>{text.note}</p>
+          <p class="legal-table-note">{text.note}</p>
           <p lang={lang}>
             <a class="back-link" href={LEGAL_TEXT_PATHS.privacy}>
               {frame[lang].backToPrivacy}
