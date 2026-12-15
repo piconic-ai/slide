@@ -10,6 +10,7 @@
     "build:worker": "vite build -c vite.worker.config.ts",
     "build:worker:service-assets": "vite build -c vite.worker.config.ts --mode service-assets",
     "check:worker-build": "node scripts/check-worker-build.mjs",
+    "check:watcher-build": "node scripts/check-watcher-build.mjs",
     "test": "vitest run",
     "test:pure": "vitest run --config vitest.pure.config.ts",
     "test:non-pure": "vitest run --exclude \"**/*.pure.{test,spec}.?(c|m)[jt]s?(x)\"",

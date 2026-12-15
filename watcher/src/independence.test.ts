@@ -1,8 +1,20 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { readWorkerConfig } from '../../src/test-worker-config'
+import { variableOf, type ResolvedWorker } from '../../src/worker-config'
+import config from '../cloudflare.config'
 import { parseTargets } from './watch-config'
+
+/** One mode of the watcher's cloudflare.config.ts, resolved. */
+async function resolvedWatcher(mode?: string): Promise<ResolvedWorker> {
+  const resolved = (await config({ mode, command: 'build' } as never)) as {
+    worker: ResolvedWorker
+  }
+  return resolved.worker
+}
+
+const types = (worker: ResolvedWorker) =>
+  Object.values(worker.env).map((binding) => binding.type)
 
 /** The watcher's own source files, tests left out. */
 async function sources(dir = 'watcher/src'): Promise<string[]> {
@@ -29,40 +41,44 @@ test('F39-AC12: Given the watcher, When its imports are read, Then it reads noth
     ).toBe(true)
 })
 
-test('F39-AC12: Given the watcher configuration, When it is read, Then it runs every five minutes, is not the service, and holds none of the service resources', () => {
-  const config = readWorkerConfig('watcher/wrangler.jsonc')
-  expect(config.name).toBe('slide-watcher')
-  expect(config.triggers?.crons).toEqual(['*/5 * * * *'])
-  expect(config.d1_databases ?? []).toEqual([])
-  expect(config.r2_buckets ?? []).toEqual([])
-  expect(config.routes ?? []).toEqual([])
-  expect(config.assets).toBeUndefined()
+test('F39-AC12: Given the watcher configuration, When it is read, Then it runs every five minutes, is not the service, and holds none of the service resources', async () => {
+  const worker = await resolvedWatcher('production')
+  expect(worker.name).toBe('slide-watcher')
+  expect(worker.triggers).toEqual([
+    { type: 'scheduled', schedule: '*/5 * * * *' },
+  ])
+  // Its own memory and its settings only: no D1, no R2, no routes, no assets.
+  expect(types(worker).sort()).toEqual(['durable-object', 'json', 'json'])
+  expect(worker.domains ?? []).toEqual([])
+  expect(worker.assets).toBeUndefined()
   // It answers no request, so no public address is opened for it.
-  expect(config.workers_dev).toBe(false)
-  expect(config.preview_urls).toBe(false)
-  expect(
-    config.durable_objects?.bindings.map(
-      (b: { class_name: string }) => b.class_name,
-    ),
-  ).toEqual(['WatchState'])
+  expect(worker.workersDev).toBe(false)
+  expect(worker.previewUrls).toBe(false)
+  expect(worker.env.STATE).toMatchObject({
+    type: 'durable-object',
+    exportName: 'WatchState',
+  })
 })
 
-test('F39-AC12: Given the addresses in the configuration, When they are read, Then top, viewer and content are all there', () => {
-  const config = readWorkerConfig('watcher/wrangler.jsonc')
-  expect(parseTargets(config.vars?.WATCH_URLS)).not.toBeNull()
+test('F39-AC12: Given the addresses in the configuration, When they are read, Then top, viewer and content are all there', async () => {
+  const worker = await resolvedWatcher('production')
+  expect(parseTargets(variableOf(worker, 'WATCH_URLS'))).not.toBeNull()
 })
 
-test('F39-AC23: Given the configuration for checking the watcher, When it is read, Then it is a Worker of its own that watches addresses that cannot be opened, so the real watcher is never changed to test it', () => {
-  const real = readWorkerConfig('watcher/wrangler.jsonc')
-  const check = readWorkerConfig('watcher/wrangler.check.jsonc')
+test('F39-AC23: Given the configuration for checking the watcher, When it is read, Then it is a Worker of its own that watches addresses that cannot be opened, so the real watcher is never changed to test it', async () => {
+  const real = await resolvedWatcher('production')
+  const check = await resolvedWatcher('check')
   expect(check.name).toBe('slide-watcher-check')
   expect(check.name).not.toBe(real.name)
-  expect(check.triggers?.crons).toEqual(['*/5 * * * *'])
-  expect(check.workers_dev).toBe(false)
-  const targets = parseTargets(check.vars?.WATCH_URLS)
+  expect(check.triggers).toEqual([
+    { type: 'scheduled', schedule: '*/5 * * * *' },
+  ])
+  expect(check.workersDev).toBe(false)
+  // Its memory is its own, not the real watcher's.
+  expect(check.env.STATE).toMatchObject({ worker: 'slide-watcher-check' })
+  const targets = parseTargets(variableOf(check, 'WATCH_URLS'))
   expect(targets).not.toBeNull()
   for (const address of Object.values(targets!))
     expect(new URL(address).hostname.endsWith('.invalid')).toBe(true)
-  expect(check.d1_databases ?? []).toEqual([])
-  expect(check.r2_buckets ?? []).toEqual([])
+  expect(types(check).sort()).toEqual(['durable-object', 'json', 'json'])
 })
