@@ -4,6 +4,7 @@ import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
 import { choiceAllowsTranslation } from '../src/share/translation-choice'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
+import { watchViewerTitle } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
@@ -41,6 +42,7 @@ export function ViewerTranslation(props: {
   let observer: MutationObserver | undefined
   let listeners: AbortController | undefined
   let unsubscribe: (() => void) | undefined
+  let stopTitle: (() => void) | undefined
   let deck: HTMLIFrameElement | undefined
   let settling: ReturnType<typeof answerTranslationSettled> | undefined
 
@@ -113,6 +115,12 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
+    stopTitle = watchViewerTitle(viewer, {
+      source,
+      choice,
+      caps,
+      target: props.target,
+    })
     readingControls = listenReadingTranslation(
       document,
       () => viewer.querySelector<HTMLElement>('.reading-pages'),
@@ -174,6 +182,7 @@ export function ViewerTranslation(props: {
     clearTimeout(waitTimer)
     listeners?.abort()
     unsubscribe?.()
+    stopTitle?.()
     observer?.disconnect()
     readingControls?.dispose()
     controls?.dispose()
