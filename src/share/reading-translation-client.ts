@@ -1,0 +1,243 @@
+import {
+  ORIGINAL_MESSAGE,
+  RELEASE_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATION_MESSAGE,
+} from '../pages/translation'
+import type { Lang } from '../site/i18n'
+import type { ReceiveCaps } from '../translations/limits'
+import {
+  READING_TRANSLATION_STABLE_MS,
+  nextReadingTranslation,
+  readingTranslationPages,
+  readingTranslationView,
+  type ReadingTranslation,
+  type ReadingTranslationView,
+} from './reading-translation'
+import type { ReadingWindowInput } from './reading-window'
+import {
+  answersPending,
+  pageOfMessage,
+  sentencesToSend,
+  saysTranslated,
+  type Pending,
+} from './viewer-translation'
+import type { createTranslationSource } from './viewer-translation-source-client'
+
+type Options = {
+  source: ReturnType<typeof createTranslationSource>
+  target: Lang
+  caps: ReceiveCaps
+  now?: () => number
+  schedule?: (callback: () => void, delay: number) => number
+  cancel?: (timer: number) => void
+}
+
+type Range = { first: number; last: number } | null
+type Entry = {
+  page: number
+  frame: HTMLIFrameElement
+  child: Window
+  src: string
+  origin: string
+  state: ReadingTranslation
+}
+
+function post(entry: Entry, message: unknown) {
+  entry.child.postMessage(message, entry.origin)
+}
+
+export function watchReadingTranslation(column: HTMLElement, options: Options) {
+  const {
+    source,
+    now = () => performance.now(),
+    schedule = (callback: () => void, delay: number) =>
+      window.setTimeout(callback, delay),
+    cancel = (timer: number) => window.clearTimeout(timer),
+  } = options
+  const entries = new Map<number, Entry>()
+  let view: ReadingTranslationView | null = null
+  let range: Range = null
+  let timer: number | undefined
+  let stopped = false
+
+  function current(entry: Entry) {
+    return (
+      entries.get(entry.page) === entry &&
+      column.contains(entry.frame) &&
+      entry.frame.src === entry.src &&
+      entry.frame.contentWindow === entry.child
+    )
+  }
+
+  function register(page: number, frame: HTMLIFrameElement) {
+    const child = frame.contentWindow
+    const src = frame.src
+    if (!child || !src) return
+    const origin = URL.parse(src)?.origin
+    if (!origin || origin === 'null') return
+    const entry: Entry = {
+      page,
+      frame,
+      child,
+      src,
+      origin,
+      state: { kind: 'waiting-page' },
+    }
+    entries.set(page, entry)
+    post(entry, { type: 'slide:page-request' })
+  }
+
+  function sync() {
+    if (stopped) return
+    const boxes = column.querySelectorAll(':scope > .reading-page')
+    for (const entry of entries.values()) {
+      if (
+        !current(entry) ||
+        boxes[entry.page - 1] !== entry.frame.parentElement
+      )
+        entries.delete(entry.page)
+    }
+    boxes.forEach((box, index) => {
+      if (!box.firstElementChild || entries.has(index + 1)) return
+      const frame = box.querySelector<HTMLIFrameElement>(
+        ':scope > iframe.reading-frame',
+      )
+      if (frame) register(index + 1, frame)
+    })
+  }
+
+  function deliver(
+    entry: Entry,
+    request: Pending,
+    texts: readonly string[] | null,
+  ) {
+    if (!current(entry) || entry.state !== request) return
+    const { id, page } = request
+    entry.state = nextReadingTranslation(entry.state, {
+      kind: 'answer',
+      id,
+      page,
+      texts,
+    })
+    if (entry.state.kind === 'applying')
+      post(entry, { type: TRANSLATION_MESSAGE, id, texts: entry.state.texts })
+    else post(entry, { type: RELEASE_MESSAGE })
+  }
+
+  function send(entry: Entry, cached?: readonly string[] | null) {
+    const state = entry.state
+    if (state.kind !== 'queued' || !current(entry)) return
+    const { id, page, texts } = state
+    const request = nextReadingTranslation(state, { kind: 'sent', id, page })
+    if (request.kind !== 'waiting-answer') return
+    entry.state = request
+    if (cached !== undefined) deliver(entry, request, cached)
+    else
+      void source.get(texts).then((answer) => deliver(entry, request, answer))
+  }
+
+  function flush() {
+    if (stopped || !view) return
+    const time = now()
+    const remaining = READING_TRANSLATION_STABLE_MS - (time - view.since)
+    if (remaining > 0) {
+      if (timer === undefined)
+        timer = schedule(() => {
+          timer = undefined
+          flush()
+        }, remaining)
+      return
+    }
+    const states = Array.from(entries.values(), (entry) => entry.state)
+    for (const page of readingTranslationPages(view, range, states, time)) {
+      const entry = entries.get(page)
+      if (entry) send(entry)
+    }
+  }
+
+  function update(input: ReadingWindowInput & { range: Range }) {
+    if (stopped) return
+    const next = readingTranslationView(input, view, now())
+    if (next !== view && timer !== undefined) {
+      cancel(timer)
+      timer = undefined
+    }
+    view = next
+    range = input.range
+    flush()
+  }
+
+  function onPage(entry: Entry, page: number) {
+    if (page !== entry.page) {
+      entry.state = { kind: 'waiting-page' }
+      return
+    }
+    if (entry.state.kind !== 'waiting-page') return
+    const id = crypto.randomUUID()
+    entry.state = nextReadingTranslation(entry.state, {
+      kind: 'page',
+      id,
+      page,
+    })
+    post(entry, { type: TEXT_REQUEST, id })
+  }
+
+  function receive(event: MessageEvent<unknown>) {
+    const entry = Array.from(entries.values()).find(
+      (item) => item.child === event.source,
+    )
+    if (!entry || entry.origin !== event.origin || !current(entry)) return
+    const page = pageOfMessage(event.data)
+    if (page !== null) return onPage(entry, page)
+    const state = entry.state
+    if (state.kind === 'applying' && saysTranslated(event.data, state)) {
+      entry.state = nextReadingTranslation(state, {
+        kind: 'applied',
+        id: state.id,
+        page: state.page,
+      })
+      return
+    }
+    if (state.kind !== 'waiting-text' || !answersPending(event.data, state))
+      return
+    const texts = sentencesToSend(event.data, state, options)
+    entry.state = nextReadingTranslation(state, {
+      kind: 'text',
+      id: state.id,
+      page: state.page,
+      texts,
+    })
+    if (!texts) return post(entry, { type: RELEASE_MESSAGE })
+    const cached = source.answered(texts)
+    if (cached !== undefined) return send(entry, cached)
+    flush()
+  }
+
+  const observer = new MutationObserver(sync)
+  observer.observe(column, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['src'],
+  })
+  window.addEventListener('message', receive)
+  sync()
+
+  function dispose() {
+    if (stopped) return
+    stopped = true
+    observer.disconnect()
+    window.removeEventListener('message', receive)
+    if (timer !== undefined) cancel(timer)
+    entries.clear()
+  }
+
+  function stop() {
+    for (const entry of entries.values()) {
+      if (current(entry)) post(entry, { type: ORIGINAL_MESSAGE })
+    }
+    dispose()
+  }
+
+  return { update, stop, dispose }
+}
