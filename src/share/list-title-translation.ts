@@ -35,6 +35,7 @@ function fits(items: readonly ListTitle[], target: Lang, caps: ReceiveCaps) {
 
 export function listTitleRequest(
   deck: Readonly<{
+    allowed?: boolean
     deploymentId: string | null
     handle: string
     slug: string
@@ -43,7 +44,7 @@ export function listTitleRequest(
   target: Lang,
   caps: ReceiveCaps | null,
 ): ListTitle | null {
-  if (!caps || deck.deploymentId === null) return null
+  if (!caps || deck.allowed === false || deck.deploymentId === null) return null
   const request = viewerTextRequest(deck.title, target, caps)
   if (!request) return null
   const item = { handle: deck.handle, slug: deck.slug, title: request[0] }

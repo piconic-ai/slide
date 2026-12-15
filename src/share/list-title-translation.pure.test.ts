@@ -53,6 +53,32 @@ test('F50-AC134: Given combining marks and emoji at the limit, When selected, Th
   })
 })
 
+test('F50-AC142: Given mixed authors and an external card, When selecting titles, Then only permitted hosted cards qualify', () => {
+  const bob = { ...item, handle: 'bob' }
+  const cards = [
+    { ...deck, allowed: true },
+    { ...deck, handle: 'carol', deploymentId: 'stopped', allowed: false },
+    { ...deck, handle: 'dave', deploymentId: null, allowed: true },
+    { ...bob, deploymentId: 'other', allowed: true },
+  ]
+  expect(cards.map((card) => listTitleRequest(card, 'en', caps))).toEqual([
+    item,
+    null,
+    null,
+    bob,
+  ])
+})
+
+test('F50-AC146: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {
+  const bob = { ...item, handle: 'bob' }
+  const carol = { ...item, handle: 'carol' }
+  const nearby = [carol, bob, item].map((item, i) => ({
+    item,
+    distance: 2 - i,
+  }))
+  expect(listTitleBatches(nearby, 'en', caps)).toEqual([[item, bob], [carol]])
+})
+
 test('F50-AC136: Given no cards, When batching, Then no request is made', () => {
   expect(listTitleBatches([], 'en', caps)).toEqual([])
   expect(listTitleResponse([], null)).toEqual([])
