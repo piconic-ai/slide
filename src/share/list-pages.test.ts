@@ -9,6 +9,7 @@ import {
   accounts,
   decks,
   deployments,
+  externalSlides,
   profilePictures,
   profiles,
 } from '../db/schema'
@@ -24,6 +25,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { RECENT_DECKS_SHOWN } from './list-pages'
+import { setTranslationAllowed } from '../translations/author-setting-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -185,6 +187,103 @@ test("Given decks of two authors, When an author's profile is opened, Then only 
     '/@other/theirs',
   ])
 })
+
+const limits = {
+  uncheckedSentencesAccepted: true,
+  monthlyBudgetUnits: 100,
+  authorMonthlyBudgetUnits: 100,
+  unitsPerMillionChars: 1,
+  authorWindowSeconds: 60,
+  authorPagesPerWindow: 10,
+  maxSentences: 10,
+  maxSentenceChars: 12,
+  maxTotalChars: 100,
+}
+
+async function japaneseProfile(setting: unknown) {
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + '/@owner?lang=ja'),
+    { ...env, TRANSLATION_LIMITS: setting } as Env,
+  )
+  expect(response.status).toBe(200)
+  return parseDocument(await response.text()).children
+}
+
+test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is served in Japanese, Then both copies stay original and only eligible cards carry all three marks', async () => {
+  const names = ['talk', 'Sky & sea', null, '   ', '星空', 'Ж', 'x'.repeat(13)]
+  const slugs = ['talk', 'sky', 'fallback', 'blank', 'stars', 'other', 'long']
+  for (const [i, name] of names.entries())
+    await seedPublic(db, slugs[i], 100 - i, name)
+  await seedDeck(db, 'external')
+  await orm.insert(externalSlides).values({
+    deck_id: 'external',
+    source_url: 'https://example.org/slides',
+    normalized_url: 'https://example.org/slides',
+    title: 'External',
+    published_at: 1,
+  })
+  const page = await japaneseProfile(limits)
+  const cards = DomUtils.findAll((el) => el.attribs.class === 'deck-card', page)
+  expect(cards).toHaveLength(names.length + 1)
+  for (const [i, card] of cards.entries()) {
+    const title = [...names, 'External'][i] ?? 'fallback'
+    const copies = DomUtils.findAll(
+      (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
+      card.children,
+    )
+    expect(copies.map((el) => DomUtils.textContent(el))).toEqual([title, title])
+    const marks = Object.entries(card.attribs).filter(([key]) =>
+      key.startsWith('data-translation-'),
+    )
+    expect(Object.fromEntries(marks)).toEqual(
+      i < 2
+        ? {
+            'data-translation-handle': 'owner',
+            'data-translation-slug': slugs[i],
+            'data-translation-hold': '',
+          }
+        : {},
+    )
+  }
+  const notices = DomUtils.findAll(
+    (el) => 'data-viewer-translation' in el.attribs,
+    page,
+  )
+  expect(notices).toHaveLength(1)
+  expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
+    'deck-grid',
+  )
+})
+
+test.each(['missing', 'invalid', 'stopped', 'same language'])(
+  'F50-AC135: Given a profile with no candidates (%s), When served, Then no card is marked and no notice is reserved',
+  async (reason) => {
+    await seedPublic(db, 'talk', 1, reason === 'same language' ? '空' : 'Sky')
+    if (reason === 'stopped')
+      await setTranslationAllowed(db, OWNER_ID, false, 1)
+    try {
+      const setting =
+        reason === 'missing' ? undefined : reason === 'invalid' ? {} : limits
+      const page = await japaneseProfile(setting)
+      expect(
+        DomUtils.findAll((el) => el.attribs.class === 'deck-card', page),
+      ).toHaveLength(1)
+      expect(
+        DomUtils.findAll(
+          (el) =>
+            'data-viewer-translation' in el.attribs ||
+            Object.keys(el.attribs).some((key) =>
+              key.startsWith('data-translation-'),
+            ),
+          page,
+        ),
+      ).toEqual([])
+    } finally {
+      if (reason === 'stopped')
+        await setTranslationAllowed(db, OWNER_ID, true, 2)
+    }
+  },
+)
 
 test('Given a public deck that names its cover, When the profile is opened, Then the card loads that file from the deployment origin', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
