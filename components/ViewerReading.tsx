@@ -16,18 +16,17 @@ import {
 } from '../src/share/reading-fullscreen-client'
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
-import {
-  INITIAL_TRANSLATION_CHOICE,
-  type TranslationChoice,
-} from '../src/share/translation-choice'
+import { readingSwitchView } from '../src/share/reading-translation-switch'
+import { INITIAL_TRANSLATION_CHOICE } from '../src/share/translation-choice'
 import {
   HOLD_ATTRIBUTE,
   HOLD_STARTED,
 } from '../src/share/viewer-translation-hold'
 import {
-  parseTranslationChoiceDetail,
+  parseTranslationStateDetail,
   READING_TRANSLATION_CLOSED_EVENT,
   READING_TRANSLATION_POSITION_EVENT,
+  READING_TRANSLATION_REQUEST_EVENT,
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
@@ -54,6 +53,7 @@ export function ViewerReading(props: {
   fullscreenLabel: string
   menuLabel: string
   originalLabel: string
+  translation?: { label: string; notice: string }
   translationExpected: boolean
   menuBackLabel: string
   menuVerticalLabel: string
@@ -72,9 +72,26 @@ export function ViewerReading(props: {
   const [mounted, setMounted] = createSignal<readonly number[] | null>(null)
   const [label, setLabel] = createSignal('')
   const [translated, setTranslated] = createSignal(false)
-  const [choice, setChoice] = createSignal<TranslationChoice['kind']>(
-    INITIAL_TRANSLATION_CHOICE.kind,
+  const [translation, setTranslation] = createSignal({
+    choice: INITIAL_TRANSLATION_CHOICE.kind,
+    readingShown: false,
+    everShown: false,
+  })
+  const switchView = createMemo(() =>
+    readingSwitchView({
+      enabled: props.translation !== undefined,
+      ...translation(),
+    }),
   )
+  const pressed = createMemo(() => {
+    const view = switchView()
+    return view.button === 'shown' && view.pressed
+  })
+  const notice = createMemo(() => {
+    const view = switchView()
+    if (view.button !== 'shown' || !view.notice) return ''
+    return props.translation?.notice ?? ''
+  })
   let listeners: AbortController | undefined
   let pages: HTMLElement
   let trigger: HTMLButtonElement
@@ -90,8 +107,16 @@ export function ViewerReading(props: {
       READING_TRANSLATION_STATE_EVENT,
       (event) => {
         if (event.target !== viewer || !(event instanceof CustomEvent)) return
-        const state = parseTranslationChoiceDetail(event.detail)
-        if (state) setChoice(state.kind)
+        const state = parseTranslationStateDetail(event.detail)
+        if (!state) return
+        setTranslation({
+          choice: state.choice.kind,
+          readingShown: state.readingShown,
+          everShown:
+            translation().everShown ||
+            state.choice.kind === 'auto-seen' ||
+            state.readingShown,
+        })
       },
       { signal: listeners.signal },
     )
@@ -177,6 +202,16 @@ export function ViewerReading(props: {
     setScreen(nextReadingScreen(screen(), { kind: 'open-menu' }))
     queueMicrotask(() => firstItem?.focus())
   }
+  const toggleTranslation = () => {
+    const view = switchView()
+    if (view.button !== 'shown') return
+    pages.closest('.viewer')?.dispatchEvent(
+      new CustomEvent(READING_TRANSLATION_REQUEST_EVENT, {
+        bubbles: false,
+        detail: { kind: view.pressed ? 'original' : 'auto' },
+      }),
+    )
+  }
   return (
     <div className="viewer-reading">
       <button
@@ -233,6 +268,33 @@ export function ViewerReading(props: {
               <path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6" />
             </svg>
           </button>
+          {props.translation && (
+            <div className="reading-translation-slot">
+              <button
+                type="button"
+                className="reading-translation-button"
+                hidden={switchView().button !== 'shown'}
+                aria-label={props.translation.label}
+                aria-pressed={pressed() ? 'true' : 'false'}
+                onClick={toggleTranslation}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m5 8 6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1" />
+                  <path d="m22 22-5-10-5 10 M14 18h6" />
+                </svg>
+              </button>
+            </div>
+          )}
         </header>
         <div
           className="reading-pages"
@@ -241,6 +303,9 @@ export function ViewerReading(props: {
             pages = element
           }}
         >
+          {props.translation && (
+            <div className="reading-translation-notice">{notice()}</div>
+          )}
           {sources().map((src, index) => (
             <div className="reading-page" key={index + 1}>
               {(mounted()?.includes(index + 1) ??
@@ -269,7 +334,10 @@ export function ViewerReading(props: {
                       frame.getAttribute('src') === src
                     )
                       return
-                    if (props.translationExpected && choice() !== 'original') {
+                    if (
+                      props.translationExpected &&
+                      translation().choice !== 'original'
+                    ) {
                       frame.removeAttribute(HOLD_STARTED)
                       frame.setAttribute(HOLD_ATTRIBUTE, '')
                       // Start the CSS deadline even if the translation watcher never starts.

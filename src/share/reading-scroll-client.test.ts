@@ -16,7 +16,12 @@ function readingArea(tops = [-100, 10], onRemove = () => {}) {
     scrollHeight: 1000,
     querySelector: (selector: string) =>
       selector === '.reading-page' && tops.length
-        ? { getBoundingClientRect: () => ({ height: 188 }) }
+        ? {
+            getBoundingClientRect: () => ({
+              top: 10 - pages.scrollTop,
+              height: 188,
+            }),
+          }
         : null,
     querySelectorAll: (selector: string) =>
       selector === '.reading-page'

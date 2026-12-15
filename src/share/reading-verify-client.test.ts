@@ -58,8 +58,8 @@ function setup(...frames: Frame[]) {
     },
   )
   const pages = {
-    children: [1, 2, 3, 4],
-    querySelectorAll: () => frames,
+    querySelectorAll: (selector: string) =>
+      selector === ':scope > .reading-page' ? [1, 2, 3, 4] : frames,
     contains: (f: Frame) => frames.includes(f),
   }
   const tasks: {

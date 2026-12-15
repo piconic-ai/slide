@@ -49,6 +49,7 @@ const text = messages({
   ja: {
     articlePreview: 'プレビューです。まだ保存していません。',
     backToEditing: '編集に戻る',
+    translationLabel: '自動翻訳',
     translationNotice: '英語から自動翻訳',
     translationPending: '翻訳しています…',
     translationOriginal: '原文を表示',
@@ -76,6 +77,7 @@ const text = messages({
   en: {
     articlePreview: 'This is a preview. It is not saved yet.',
     backToEditing: 'Back to editing',
+    translationLabel: 'Automatic translation',
     translationNotice: 'Auto-translated from Japanese',
     translationPending: 'Translating…',
     translationOriginal: 'Show original',
@@ -649,6 +651,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             {
               handle,
               title: name,
+              translation: view.translation
+                ? {
+                    label: text[lang].translationLabel,
+                    notice: text[lang].translationNotice,
+                  }
+                : undefined,
               translationExpected:
                 holdMark(view.translation, name, lang) === '',
               slide,

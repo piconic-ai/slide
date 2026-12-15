@@ -1,5 +1,5 @@
+import { measureReadingPosition } from './reading-scroll-client'
 import { watchReadingTranslation } from './reading-translation-client'
-import { readingWindow } from './reading-window'
 import {
   parseReadingTranslationPosition,
   READING_TRANSLATION_CLOSED_EVENT,
@@ -10,22 +10,7 @@ import {
 function initialPosition(column: HTMLElement) {
   const boxes = column.querySelectorAll(':scope > .reading-page')
   const first = boxes[0]
-  if (!first) return null
-  const bounds = first.getBoundingClientRect()
-  const input = {
-    count: boxes.length,
-    scrollTop: column.scrollTop,
-    viewportHeight: column.clientHeight,
-    stride:
-      bounds.height + Number.parseFloat(getComputedStyle(first).marginBottom),
-  }
-  const range = readingWindow(input)
-  if (!range) return null
-  return {
-    ...input,
-    scrollTop: column.getBoundingClientRect().top - bounds.top,
-    range,
-  }
+  return first ? measureReadingPosition(column, first, boxes.length) : null
 }
 
 export function listenReadingTranslation(
