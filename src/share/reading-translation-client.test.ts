@@ -468,6 +468,52 @@ test('F50-AC75 F50-AC79: Given a holding frame When removed Then its timer and l
   expect(vi.getTimerCount()).toBe(0)
 })
 
+test('F50-AC75: Given a frame registered after load and translated, When the same URL reloads, Then only the new request id receives the translation', async () => {
+  const { boxes, sync, finish } = setup()
+  const frame = new Frame(boxes[2], 3)
+  frame.load()
+  sync()
+  const oldId = frame.answer()
+  vi.advanceTimersByTime(600)
+  await finish()
+  expect(frame.messages('slide:translation')).toEqual([
+    { type: 'slide:translation', id: oldId, texts: translated },
+  ])
+  frame.report({ type: 'slide:translated', id: oldId })
+
+  frame.contentWindow.postMessage.mockClear()
+  frame.load()
+  expect(frame.messages('slide:page-request')).toHaveLength(1)
+  const id = frame.ask()
+  expect(id).not.toBe(oldId)
+  frame.answer(texts, oldId)
+  expect(frame.messages('slide:translation')).toEqual([])
+  frame.answer(texts, id)
+  expect(frame.messages('slide:translation')).toEqual([
+    { type: 'slide:translation', id, texts: translated },
+  ])
+})
+
+test('F50-AC75: Given a cross-origin frame registered while loading, When its first load repeats the text request, Then one POST supplies only the current request', async () => {
+  const { boxes, sync, fetch, finish } = setup()
+  const frame = new Frame(boxes[2], 3)
+  frame.contentDocument = null
+  sync()
+  const oldId = frame.answer()
+  vi.advanceTimersByTime(600)
+  expect(fetch).toHaveBeenCalledTimes(1)
+
+  frame.contentWindow.postMessage.mockClear()
+  frame.load()
+  const id = frame.answer()
+  expect(id).not.toBe(oldId)
+  await finish()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(frame.messages('slide:translation')).toEqual([
+    { type: 'slide:translation', id, texts: translated },
+  ])
+})
+
 test('F50-AC75 F50-AC79: Given an outstanding request When the same URL reloads Then the old answer is discarded and the deadline is not extended', async () => {
   const { first, finish } = setup(true)
   first.load()

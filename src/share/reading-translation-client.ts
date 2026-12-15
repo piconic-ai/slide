@@ -135,7 +135,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       return
     }
     if (!origin || origin === 'null') return
-    let loaded = false
+    let loaded = frame.contentDocument === null
     function onLoad() {
       // The initial about:blank document is accessible, the slide is cross-origin.
       if (
