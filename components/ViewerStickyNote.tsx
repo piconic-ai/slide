@@ -62,8 +62,11 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const viewer = () => root?.closest<HTMLElement>('.viewer')
   let notePath = props.slide
   function copyText() {
+    // Read each prop by name: the compiler serializes only the props a
+    // component reads, so passing `props` whole left `title` out of the
+    // browser's copy (the copy then failed on `title.trim()`).
     return dialogCopyText(
-      props,
+      { lang: props.lang, title: props.title, externalKey: props.externalKey },
       memo().value,
       page(),
       notePath,

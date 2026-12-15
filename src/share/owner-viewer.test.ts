@@ -717,6 +717,23 @@ test('F02-AC69: Given a public deck, When its author opens the viewer, Then no b
   expect(page).not.toContain('編集に戻る')
 })
 
+test('F48-AC68: Given a signed-in reader, when the viewer renders, then the note panel carries the slide title that its copy text names', async () => {
+  await seedPublic(db, 'talk', 2, 'Talk')
+  const readers = withInvited(env)
+  const reader = await signIn(readers, 'invited', { id: INVITED_ID })
+  const html = await (await view('/@owner/talk', reader, readers)).text()
+  const attribute = /bf-s="ViewerStickyNote_viewer"[^>]*?bf-p="([^"]*)"/.exec(
+    html,
+  )
+  expect(attribute).not.toBeNull()
+  // The client builds "— Talk 3 ページ URL" from these props; a missing title
+  // made "テキストをコピー" fail in the browser with "コピーできませんでした".
+  expect(JSON.parse(attribute![1].replaceAll('&quot;', '"'))).toMatchObject({
+    title: 'Talk',
+    lang: 'ja',
+  })
+})
+
 test('F48-AC1/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
