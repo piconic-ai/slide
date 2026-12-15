@@ -144,7 +144,9 @@ test('F50-AC137: Given a regular card with a loaded cover, When translated and r
   const query = card.querySelector
   Object.assign(card, {
     querySelector: (selector: string) =>
-      selector === 'img[data-cover]' ? { hidden: false } : query(selector),
+      selector === '.deck-cover > img[data-cover]'
+        ? { hidden: false }
+        : query(selector),
   })
   view.start()
   vi.advanceTimersByTime(0)

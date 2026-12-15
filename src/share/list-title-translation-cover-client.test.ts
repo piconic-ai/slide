@@ -24,9 +24,12 @@ function makeCover(hasImage: boolean, slug: string, title: string) {
       if (key === 'aria-label') link.label = value
     },
   }
+  const face = { hidden: true }
   const image = {
     hidden: false,
-    matches: (selector: string) => selector === 'img[data-cover]',
+    matches: (selector: string) =>
+      selector === 'img[data-cover]' ||
+      selector === '.deck-cover > img[data-cover]',
   }
   const attributes = new Set([HOLD_ATTRIBUTE])
   const card = {
@@ -34,7 +37,8 @@ function makeCover(hasImage: boolean, slug: string, title: string) {
     querySelector(selector: string) {
       if (selector === '.deck-cover-name') return { childNodes: [cover] }
       if (selector === 'a.card-cover.compact-slide') return link
-      if (selector === 'img[data-cover]' && hasImage) return image
+      if (hasImage && image.matches(selector)) return image
+      if (selector === 'img[data-cover]') return face
       return null
     },
     getBoundingClientRect: () => ({ top: 10, bottom: 110 }),
@@ -45,6 +49,7 @@ function makeCover(hasImage: boolean, slug: string, title: string) {
   return {
     card,
     animation,
+    face,
     image,
     link,
     read: () => [cover.data, link.label],
@@ -152,6 +157,23 @@ test('F50-AC147 F50-AC150: Given a cover without an image, When translated and r
   view.original()
   expect(view.read()).toEqual(['星', '星'])
 })
+
+test.each(['absent', 'hidden'])(
+  'F50-AC147: Given a visible author avatar and a cover image that is %s, When the card appears, Then the visible title is requested and translated',
+  async (state) => {
+    const view = setup(state === 'hidden')
+    view.image.hidden = true
+    view.face.hidden = false
+    view.start()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledOnce()
+    expect(JSON.parse(String(view.send.mock.calls[0][1].body)).items).toEqual([
+      { handle: 'alice', slug: 'stars', title: '星' },
+    ])
+    await view.finish()
+    expect(view.read()).toEqual(['Stars', 'Stars'])
+  },
+)
 
 test('F50-AC147: Given a pending cover, When the image fails after four seconds, Then only the exposed fallback starts a hold and a request', async () => {
   const view = setup(true)

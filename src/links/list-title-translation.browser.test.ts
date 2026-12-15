@@ -194,7 +194,9 @@ for (const width of [390, 1280]) {
       checkOriginals(await response!.text())
       const rows = page.locator(cards)
       const fallback = rows.first().locator('.deck-cover-name')
-      const image = rows.nth(1).locator('[data-loaded] > img[data-cover]')
+      const image = rows
+        .nth(1)
+        .locator('.deck-cover[data-loaded] > img[data-cover]')
       await image.waitFor()
       await rows.first().locator(failedCover).waitFor({
         state: 'attached',

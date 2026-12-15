@@ -101,7 +101,9 @@ function write(card: Card, text: string) {
 
 function showsTitle(card: Card) {
   if (card.title.kind === 'regular') return true
-  const image = card.element.querySelector<HTMLImageElement>('img[data-cover]')
+  const image = card.element.querySelector<HTMLImageElement>(
+    '.deck-cover > img[data-cover]',
+  )
   return !image || image.hidden
 }
 
@@ -351,7 +353,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function isCoverChange(record: MutationRecord) {
     return (
       record.type === 'attributes' &&
-      (record.target as Element).matches('img[data-cover]')
+      (record.target as Element).matches('.deck-cover > img[data-cover]')
     )
   }
 
