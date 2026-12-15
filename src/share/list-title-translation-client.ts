@@ -20,7 +20,9 @@ type Options = {
 type Card = {
   element: HTMLElement
   item: ListTitle
-  name: CharacterData
+  title:
+    | { kind: 'regular'; name: CharacterData }
+    | { kind: 'compact'; link: Element }
   cover: CharacterData
   current: string
   hold:
@@ -33,11 +35,7 @@ function isTextNode(node: ChildNode): node is ChildNode & CharacterData {
   return node.nodeType === Node.TEXT_NODE
 }
 
-function titleNode(
-  element: HTMLElement,
-  selector: string,
-): CharacterData | null {
-  const parent = element.querySelector(selector)
+function titleNode(parent: Element | null): CharacterData | null {
   if (!parent) return null
   for (const node of parent.childNodes) {
     if (isTextNode(node)) return node
@@ -45,42 +43,68 @@ function titleNode(
   return null
 }
 
+function cardTitle(
+  element: HTMLElement,
+  cover: CharacterData,
+): Card['title'] | null {
+  const regular = element.querySelector('.deck-name')
+  if (regular) {
+    const name = titleNode(regular)
+    return name?.data === cover.data ? { kind: 'regular', name } : null
+  }
+  const link = element.querySelector('a.card-cover.compact-slide')
+  return link?.getAttribute('aria-label') === cover.data
+    ? { kind: 'compact', link }
+    : null
+}
+
 function register(element: HTMLElement): Card | null {
   const { translationHandle: handle, translationSlug: slug } = element.dataset
-  const name = titleNode(element, '.deck-name')
-  const cover = titleNode(element, '.deck-cover-name')
-  if (!handle || !slug || !name || !cover || name.data !== cover.data) {
+  const cover = titleNode(element.querySelector('.deck-cover-name'))
+  const title = cover && cardTitle(element, cover)
+  if (!handle || !slug || !cover || !title) {
     element.removeAttribute(HOLD_ATTRIBUTE)
     return null
   }
   return {
     element,
-    item: { handle, slug, title: name.data },
-    name,
+    item: { handle, slug, title: cover.data },
+    title,
     cover,
-    current: name.data,
+    current: cover.data,
     hold: 'distant',
   }
 }
 
 function matches(grid: Element, card: Card) {
-  const { element, item, name, cover, current } = card
+  const { element, item, title, cover, current } = card
+  const found = cardTitle(element, cover)
   return (
     grid.isConnected &&
     grid.contains(element) &&
     element.dataset.translationHandle === item.handle &&
     element.dataset.translationSlug === item.slug &&
-    titleNode(element, '.deck-name') === name &&
-    titleNode(element, '.deck-cover-name') === cover &&
-    name.data === current &&
+    (title.kind === 'regular'
+      ? found?.kind === 'regular' && found.name === title.name
+      : found?.kind === 'compact' && found.link === title.link) &&
+    titleNode(element.querySelector('.deck-cover-name')) === cover &&
     cover.data === current
   )
 }
 
 function write(card: Card, text: string) {
-  card.name.data = text
+  if (card.title.kind === 'regular') card.title.name.data = text
+  else card.title.link.setAttribute('aria-label', text)
   card.cover.data = text
   card.current = text
+}
+
+function showsTitle(card: Card) {
+  if (card.title.kind === 'regular') return true
+  const image = card.element.querySelector<HTMLImageElement>(
+    '.deck-cover > img[data-cover]',
+  )
+  return !image || image.hidden
 }
 
 function release(card: Card) {
@@ -93,7 +117,8 @@ function remainingHold(card: Card) {
   let remaining = READING_TRANSLATION_HOLD_MS
   if (card.element.hasAttribute(HOLD_ATTRIBUTE)) {
     // The server's hold may have started well before hydration.
-    const animation = card.name.parentElement
+    const node = card.title.kind === 'regular' ? card.title.name : card.cover
+    const animation = node.parentElement
       ?.getAnimations()
       .find(
         (effect) =>
@@ -144,6 +169,8 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   )) {
     const card = register(element)
     if (!card) continue
+    // Start the translation hold only when the fallback text is exposed.
+    if (!showsTitle(card)) element.removeAttribute(HOLD_ATTRIBUTE)
     cards.set(card.item, card)
     unsent.set(element, card)
   }
@@ -182,9 +209,9 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function nearby() {
     const result = []
     const height = window.innerHeight
-    const measured = Array.from(unsent.values(), (card) =>
-      measure(card, height),
-    )
+    const measured = Array.from(unsent.values())
+      .filter(showsTitle)
+      .map((card) => measure(card, height))
     seen(visibility.takeRecords())
     for (const { card, distance, deadline } of measured) {
       if (distance > height) {
@@ -213,9 +240,11 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     const card = cards.get(item)
     if (!card) return
     release(card)
-    if (text === item.title || !matches(grid, card)) return
+    if (text === item.title || !showsTitle(card) || !matches(grid, card)) return
     write(card, text)
-    choice.dispatch({ kind: 'shown' })
+    if (card.title.kind === 'compact' && choice.read().kind === 'auto-seen')
+      options.onShown(true)
+    else choice.dispatch({ kind: 'shown' })
   }
 
   function send() {
@@ -296,25 +325,54 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     cards.clear()
   }
 
-  const removals = new MutationObserver(() => {
+  const removals = new MutationObserver((records) => {
     if (!grid.isConnected) return stop()
-    for (const card of cards.values())
+    const changed = records.some(isCoverChange)
+    if (!changed && !records.some((record) => record.type === 'childList'))
+      return
+    for (const card of cards.values()) {
       if (!grid.contains(card.element)) forget(card)
+      else if (changed) restoreLoadedCover(card)
+    }
+    if (!changed || !active) return
+    // Hold newly exposed titles before paint even when a batch is queued.
+    if (pending !== undefined) nearby()
+    else check()
   })
+
+  function restoreLoadedCover(card: Card) {
+    if (card.current === card.item.title || showsTitle(card)) return
+    if (!matches(grid, card)) return
+    write(card, card.item.title)
+    const shown = [...cards.values()].some(
+      (other) => other.current !== other.item.title,
+    )
+    if (!shown) options.onShown(false)
+  }
+
+  function isCoverChange(record: MutationRecord) {
+    return (
+      record.type === 'attributes' &&
+      (record.target as Element).matches('.deck-cover > img[data-cover]')
+    )
+  }
 
   function resume() {
     if (!grid.isConnected) return stop()
     active = new AbortController()
     for (const card of cards.values()) {
+      restoreLoadedCover(card)
       if (typeof card.hold === 'object') holdUntil(card, card.hold.deadline)
       else if (
         card.hold === 'distant' &&
+        showsTitle(card) &&
         !card.element.hasAttribute(HOLD_ATTRIBUTE)
       )
         visibility.observe(card.element)
     }
     removals.observe(grid.parentElement ?? grid, {
       childList: true,
+      attributeFilter: ['hidden'],
       subtree: true,
     })
     window.addEventListener('scroll', check)

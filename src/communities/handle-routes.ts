@@ -2,7 +2,7 @@ import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
 import type { EventTalk } from '../links/link-page-store'
-import type { CommunityLink, CommunityTalk } from './community'
+import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
@@ -23,6 +23,7 @@ import {
   communityPageBody,
   communityPageTitle,
   communityTabPath,
+  previewTalks,
   type CommunityTab,
   type CommunityTabView,
 } from './community-page'
@@ -99,7 +100,7 @@ export function listTranslationCaps(setting: unknown) {
 
 export async function communityTitleTranslation(
   env: Env,
-  talks: readonly Omit<CommunityTalk, 'avatarUrl'>[],
+  talks: Parameters<typeof communityTitleCandidates>[0],
   lang: Lang,
 ): Promise<CommunityTitleTranslation | undefined> {
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
@@ -169,7 +170,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
           viewer,
         )
       : new Map<string, never>()
-  const view: CommunityTabView =
+  let view: CommunityTabView =
     at.tab === 'links'
       ? {
           kind: 'links',
@@ -233,6 +234,13 @@ export async function showCommunity<E extends { Bindings: Env }>(
               lang,
             ),
           }
+  if (view.kind === 'links') {
+    const shown = view.links.flatMap(previewTalks)
+    view = {
+      ...view,
+      translation: await communityTitleTranslation(c.env, shown, lang),
+    }
+  }
   const contentBase = contentBaseOf(c.env)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
   c.header('Cache-Control', 'private, no-store')

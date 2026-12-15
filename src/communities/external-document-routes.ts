@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { contentBaseOf } from '../preview/config'
 import { externalDocumentRelated } from './external-document-related-store'
+import { communityTitleTranslation } from './handle-routes'
 import { externalDocumentRelatedSection } from './external-document-related-page'
 import { homePagePolicy } from '../decks/pages'
 import { langOf } from '../site/lang'
@@ -165,7 +166,12 @@ externalDocumentRoutes.get('/view/*', async (c) => {
           player,
           meetings: meetingLinks,
           posts: [...posts],
-          related: externalDocumentRelatedSection(related, contentBase, lang),
+          related: externalDocumentRelatedSection(
+            related,
+            contentBase,
+            lang,
+            await communityTitleTranslation(c.env, related.decks, lang),
+          ),
         },
         lang,
       ),

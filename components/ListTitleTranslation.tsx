@@ -17,7 +17,12 @@ export function ListTitleTranslation(props: {
 
   onMount(() => {
     const grid = root.nextElementSibling
-    if (!grid?.matches('.deck-grid, .followed-community-list')) return
+    if (!grid) return
+    if (
+      !grid.matches('.deck-grid, .followed-community-list') &&
+      !grid.querySelector('.deck-card a.card-cover.compact-slide')
+    )
+      return
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
       choice,
@@ -67,7 +72,9 @@ export function ListTitleTranslation(props: {
           disabled={!shown()}
           onClick={() => {
             root.nextElementSibling
-              ?.querySelector<HTMLAnchorElement>('.deck-card a.card-title')
+              ?.querySelector<HTMLAnchorElement>(
+                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide',
+              )
               ?.focus()
             choice.dispatch({ kind: 'original' })
           }}

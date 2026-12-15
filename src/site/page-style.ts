@@ -1267,12 +1267,16 @@ export const pageStyle = html`<style>
   .deck-card[data-translation-slug] .deck-name {
     height: 3em;
   }
-  .deck-card[data-translation-hold] :is(.deck-name, .deck-cover-name) {
+  .deck-card[data-translation-hold] .deck-name,
+  .deck-card[data-translation-hold]
+    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden]))
+    > .deck-cover-name {
     opacity: 0;
     animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
       forwards;
   }
-  .deck-card[data-translation-hold] .deck-cover {
+  .deck-card[data-translation-hold]
+    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden])) {
     background: var(--secondary);
     animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
   }

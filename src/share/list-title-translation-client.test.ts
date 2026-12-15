@@ -59,8 +59,8 @@ function setup(tops: number[]) {
   vi.stubGlobal(
     'MutationObserver',
     class {
-      constructor(callback: () => void) {
-        removed = callback
+      constructor(callback: (records: MutationRecord[]) => void) {
+        removed = () => callback([{ type: 'childList' } as MutationRecord])
       }
       observe() {}
       disconnect() {}
@@ -137,6 +137,24 @@ function setup(tops: number[]) {
 }
 
 const success = { translated: true, texts: ['<Stars>'] }
+
+test('F50-AC137: Given a regular card with a loaded cover, When translated and restored, Then both titles change together', async () => {
+  const view = setup([10])
+  const [card] = view.cards
+  const query = card.querySelector
+  Object.assign(card, {
+    querySelector: (selector: string) =>
+      selector === '.deck-cover > img[data-cover]'
+        ? { hidden: false }
+        : query(selector),
+  })
+  view.start()
+  vi.advanceTimersByTime(0)
+  await view.finish([success])
+  expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+  view.choice.dispatch({ kind: 'original' })
+  expect(card.read()).toEqual([card.title, card.title])
+})
 
 test('F50-AC136: Given nearby cards on both sides, When one moves away before sending, Then only the remaining titles are posted nearest first', () => {
   const view = setup([1600, -200, 20, -901])
