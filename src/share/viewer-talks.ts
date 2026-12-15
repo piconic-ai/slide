@@ -1,4 +1,8 @@
-import { toCitationCard, type CitationCard } from '../citations/cards'
+import {
+  toCitationCard,
+  type CitationCard,
+  type SourcedCard,
+} from '../citations/cards'
 import type { CitedDeck } from '../citations/store'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
@@ -67,6 +71,9 @@ export type ViewerTalks = TalkSections<CitationCard> &
     event: ViewerEvent | null
   }>
 
+export type SourcedTalks = TalkSections<SourcedCard> &
+  Pick<ViewerTalks, 'event'>
+
 export const NO_TALKS: ViewerTalks = {
   event: null,
   sameEvent: [],
@@ -82,14 +89,17 @@ export function toViewerTalks(
   read: TalksRead | null,
   citations: ViewerCitations,
   contentBase: URL | null,
-): ViewerTalks {
+): SourcedTalks {
   const shown = new Set(
     [...citations.cites.shown, ...citations.citedBy.shown].map(
       (card) => card.href,
     ),
   )
   const sections = planTalkSections(read, shown)
-  const card = (deck: CitedDeck) => toCitationCard(deck, contentBase)
+  const card = (deck: CitedDeck) => ({
+    ...toCitationCard(deck, contentBase),
+    source: deck,
+  })
   return {
     event: read?.event ?? null,
     sameEvent: sections.sameEvent.map(card),

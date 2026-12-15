@@ -1,17 +1,92 @@
 import { expect, test } from 'vitest'
+import { deckSlugSchema } from '../decks/deck-id'
 import { maxBodyBytes } from '../translations/receive-caps'
+import { handleSchema } from './handle'
 import {
   allowedCommunityTitles,
   communityTitleCandidates,
   listTitleBatches,
   listTitleRequest,
   listTitleResponse,
+  markViewerCards,
   timelineTitleIds,
+  viewerCardSources,
 } from './list-title-translation'
 
 const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
+
+test('F50-AC156: Given a repeated deployment ID and a null title, When collecting candidates, Then the ID appears once and the null title is skipped', () => {
+  const cards = Array.from({ length: 22 }, (_, i) => ({
+    ...deck,
+    slug: 'talk' + i,
+    title: 'talk',
+    deploymentId: String(i),
+  }))
+  const candidates = communityTitleCandidates(
+    [...cards, cards[0], { ...deck, slug: 'talk', title: null }],
+    'ja',
+    caps,
+  )
+  expect([...candidates.keys()]).toEqual(cards.map((card) => card.deploymentId))
+})
+
+test('F50-AC156, F50-AC157: Given distinct cards in four sections, When marking allowed titles, Then each card stays in its section without its source', () => {
+  const card = (slug: string) => ({
+    name: slug,
+    href: '/@alice/' + slug,
+    handle: 'alice',
+    authorHref: '/@alice',
+    publishedAt: 1,
+    coverUrl: null,
+    citedBy: 0,
+  })
+  const sourced = (slug: string) => ({
+    ...card(slug),
+    source: {
+      handle: handleSchema.parse('alice'),
+      slug: deckSlugSchema.parse(slug),
+      title: slug,
+      deploymentId: 'id-' + slug,
+      coverPath: null,
+      at: 1,
+    },
+  })
+  const cards = {
+    cites: { shown: [sourced('out')], more: 2 },
+    citedBy: { shown: [sourced('in')], more: 1 },
+  }
+  const talks = {
+    event: null,
+    sameEvent: [sourced('here')],
+    sameCommunity: [sourced('near')],
+  }
+  const sources = viewerCardSources(cards, talks)
+  expect(sources.map((source) => source.slug)).toEqual([
+    'out',
+    'in',
+    'here',
+    'near',
+  ])
+  const out = { handle: 'alice', slug: 'out', title: 'out' }
+  const near = { handle: 'alice', slug: 'near', title: 'near' }
+  const titles = new Map([
+    ['id-out', out],
+    ['id-near', near],
+  ])
+  expect(markViewerCards(cards, talks, { caps, titles })).toStrictEqual({
+    citations: {
+      cites: { shown: [{ ...card('out'), translation: out }], more: 2 },
+      citedBy: { shown: [{ ...card('in'), translation: undefined }], more: 1 },
+    },
+    talks: {
+      event: null,
+      sameEvent: [{ ...card('here'), translation: undefined }],
+      sameCommunity: [{ ...card('near'), translation: near }],
+    },
+  })
+})
 
 test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
   const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }

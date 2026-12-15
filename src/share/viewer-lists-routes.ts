@@ -8,11 +8,13 @@ import { langOf } from '../site/lang'
 import { currentOwner } from '../auth/owner-middleware'
 import { toViewerCitations } from '../citations/cards'
 import { readViewerCitations } from '../citations/store'
+import { communityTitleTranslation } from '../communities/handle-routes'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { listDeckEvents } from '../events/store'
 import { contentBaseOf } from '../preview/config'
 import { readOwnerDeck } from '../preview/owner-view-store'
 import { handleSchema, type Handle } from './handle'
+import { markViewerCards, viewerCardSources } from './list-title-translation'
 import { readHandleOwner, readSharedDeployment } from './store'
 import { readViewerTalks } from './viewer-talks-store'
 import { toViewerTalks } from './viewer-talks'
@@ -48,6 +50,7 @@ viewerListsRoutes.get('/:handle/:slug', async (c) => {
   const version = c.req.query('version')
   if (!handle.success || !slug.success || !version) return c.notFound()
   const db = c.env.DB
+  const preview = c.req.query('preview') === '1'
   const viewer =
     (await currentOwner(c, { allowSuspended: true }))?.userId ?? null
   const deckId = await visibleDeck(
@@ -55,7 +58,7 @@ viewerListsRoutes.get('/:handle/:slug', async (c) => {
     handle.data,
     slug.data,
     version,
-    c.req.query('preview') === '1',
+    preview,
     viewer,
   )
   if (!deckId) return c.notFound()
@@ -73,10 +76,18 @@ viewerListsRoutes.get('/:handle/:slug', async (c) => {
   const cards = toViewerCitations(citations, base, citations.counts)
   const talks = toViewerTalks(recommendations, cards, base)
   const lang = langOf(c)
+  const translation = preview
+    ? undefined
+    : await communityTitleTranslation(
+        c.env,
+        viewerCardSources(cards, talks),
+        lang,
+      )
+  const marked = markViewerCards(cards, talks, translation)
   const fragments = await Promise.all([
-    viewerCitations(cards, lang),
-    viewerSameEventFrame(talks, lang),
-    viewerSameCommunityFrame(talks, lang),
+    viewerCitations(marked.citations, lang),
+    viewerSameEventFrame(marked.talks, lang),
+    viewerSameCommunityFrame(marked.talks, lang),
   ])
   return c.json({ html: fragments.join('') })
 })
