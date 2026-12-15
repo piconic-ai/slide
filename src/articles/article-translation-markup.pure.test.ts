@@ -50,12 +50,27 @@ test('F50-AC94 F50-AC104 F50-AC115: Given article text resembling metadata, When
 test.each([
   ['draft', 'draft', '星', caps],
   ['preview', status, '星', null],
-  ['long body', status, '星'.repeat(1001), caps],
-  ['too many pieces', status, '<p>星</p>'.repeat(41), caps],
   ['same language', status, 'Stars', caps],
 ] as const)(
   'F50-AC105 F50-AC106 F50-AC109 F50-AC121: Given a %s, When rendering the article, Then there is no marked copy',
   (_, state, html, limits) => {
     expect(markedArticleHtml({ status: state, html }, 'en', limits)).toBeNull()
+  },
+)
+
+test.each([
+  ['long body', '星'.repeat(1001), ['星'.repeat(1000), '星']],
+  ['many pieces', '<p>星</p>'.repeat(41), Array(41).fill('星')],
+] as const)(
+  'F50-AC94 F50-AC109 F50-AC110: Given a %s, When marking multiple batches, Then the spans preserve the full source in order',
+  (_, html, expected) => {
+    const marked = markedArticleHtml({ status, html }, 'en', caps)!
+    const spans = [
+      ...marked.matchAll(/<span data-article-piece="">(.*?)<\/span>/gu),
+    ]
+    expect(spans.map((match) => match[1])).toEqual(expected)
+    expect(
+      marked.replaceAll(/<span data-article-piece="">|<\/span>/gu, ''),
+    ).toBe(html)
   },
 )

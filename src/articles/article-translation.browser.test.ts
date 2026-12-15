@@ -33,7 +33,12 @@ const body = [
   `${TEST_ORIGIN}/@owner/sky/3`,
 ].join('\n\n')
 const draft = '下書きの星'
-const long = Array.from({ length: 6 }, () => '空'.repeat(170)).join('\n\n')
+// Each paragraph fills one batch of five 200-character pieces in this viewer.
+const long = [
+  '空'.repeat(1000),
+  '~~~\n' + 'x\n'.repeat(65) + '~~~',
+  '星'.repeat(1000),
+].join('\n\n')
 const root = '.article-text'
 const piece = root + ' [data-article-piece]'
 const button = (page: Page) =>
@@ -329,12 +334,29 @@ test('F26-AC2 F26-AC3 F50-AC106: Given a draft, When a reader opens it and its a
     expect(gate.requests).toEqual([])
   }))
 
-test('F50-AC109: Given an article over one batch (splitting deferred to PR2f), When opening it, Then all paragraphs remain original without holds or requests', () =>
+test('F50-AC109 F50-AC110: Given two long paragraphs separated by code, When the reader approaches the second, Then only nearby batches are requested and translated', () =>
   reader(1280, async (page, gate) => {
     await page.goto(url('lengthy'))
-    await button(page).waitFor()
-    await unmarked(page, long.replaceAll('\n\n', '\n'))
-    expect(gate.requests).toEqual([])
+    await gate.asked()
+    const first = Array<string>(5).fill('空'.repeat(200))
+    const second = Array<string>(5).fill('星'.repeat(200))
+    const words = ['One', 'Two', 'Three', 'Four', 'Five']
+    const paragraphs = page.locator(root + ' p')
+    gate.open(words)
+    await expect
+      .poll(() => paragraphs.first().textContent())
+      .toBe(words.join(' '))
+    const last = paragraphs.last()
+    expect(await last.textContent()).toBe(second.join(''))
+    expect(
+      await last.evaluate(
+        (el) => el.getBoundingClientRect().top > 2 * innerHeight,
+      ),
+    ).toBe(true)
+    expect(gate.requests).toEqual([first])
+    await last.scrollIntoViewIfNeeded()
+    await expect.poll(() => last.textContent()).toBe(words.join(' '))
+    expect(gate.requests).toEqual([first, second])
   }))
 
 test('F50-AC112 F50-AC113: Given a slow translation, When four seconds pass, Then the original appears until a late answer replaces it without hiding it again', () =>

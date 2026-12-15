@@ -92,6 +92,13 @@ test.each(['anonymous reader', 'author'])(
       'window',
       Object.assign(new EventTarget(), { innerHeight: 800 }),
     )
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
     const send = vi.fn(async () => Response.json({ translated: false }))
     vi.stubGlobal('fetch', send)
     const article = {
