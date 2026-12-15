@@ -26,6 +26,7 @@ type Card = {
   title:
     | { kind: 'regular'; name: CharacterData }
     | { kind: 'compact'; link: Element }
+  citationCover: Element | null
   cover: CharacterData
   current: string
   hold:
@@ -71,8 +72,13 @@ function register(element: HTMLElement): Card | null {
     element.removeAttribute(HOLD_ATTRIBUTE)
     return null
   }
+  const link = element.querySelector('.deck-name')
+    ? null
+    : element.querySelector('a.citation-cover')
   return {
     element,
+    citationCover:
+      link?.getAttribute('aria-label') === cover.data ? link : null,
     item: { handle, slug, title: cover.data },
     title,
     cover,
@@ -100,6 +106,8 @@ function matches(grid: Element, card: Card) {
 function write(card: Card, text: string) {
   if (card.title.kind === 'regular') card.title.name.data = text
   else card.title.link.setAttribute('aria-label', text)
+  if (card.citationCover?.getAttribute('aria-label') === card.current)
+    card.citationCover.setAttribute('aria-label', text)
   card.cover.data = text
   card.current = text
 }

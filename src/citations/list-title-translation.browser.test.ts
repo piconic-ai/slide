@@ -60,6 +60,16 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) => route.abort())
       model.open()
+      await page.clock.install({ time: 0 })
+      await page.clock.pauseAt(new Date(60_000))
+      // Pause CSS before hydration reads the elapsed hold time.
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync(
+          '.citation-row :is(.citation-title, .deck-cover-name, .deck-cover) { animation-play-state: paused !important }',
+        )
+        document.adoptedStyleSheets.push(sheet)
+      })
       const gate = Promise.withResolvers<void>()
       await page.route('**/api/public/translations/titles', async (route) => {
         await gate.promise
@@ -67,6 +77,7 @@ for (const width of [390, 1280]) {
       })
       await page.goto(TEST_ORIGIN + '/@owner/cited?lang=en')
       await stylesApplied(page)
+      await page.clock.runFor(1)
       const batches = () =>
         posts.requests
           .filter((request) => request.url().endsWith('/titles'))
@@ -79,17 +90,26 @@ for (const width of [390, 1280]) {
         titles.evaluateAll((nodes) =>
           nodes.map((node) => getComputedStyle(node).opacity),
         )
+      const labels = () =>
+        page
+          .locator('a.citation-cover')
+          .evaluateAll((links) =>
+            links.map((link) => link.getAttribute('aria-label')),
+          )
+      const originalLabels = items.map(({ title }) => title)
       const lines = page.locator('.citation-line')
       const notice = page.locator('.citations-list [data-viewer-translation]')
       const button = notice.getByRole('button', { name: 'Show original' })
       const originals = items.flatMap(({ title }) => [title, title])
       await expect.poll(batches).toEqual([{ target: 'en', items }])
       await expect.poll(() => failed.count()).toBe(2)
-      const before = await positions(page)
       const quotations = await lines.allTextContents()
       expect(quotations).toEqual(items.map(() => expect.stringContaining(own)))
       expect(await titles.allTextContents()).toEqual(originals)
+      expect(await labels()).toEqual(originalLabels)
       expect(await opacity()).toEqual(['0', '0', '0', '0'])
+      await page.clock.resume()
+      const before = await positions(page)
       expect(await notice.count()).toBe(1)
       expect(await button.count()).toBe(0)
       gate.resolve()
@@ -98,11 +118,13 @@ for (const width of [390, 1280]) {
       await expect
         .poll(() => titles.allTextContents())
         .toEqual([english(1), english(1), english(2), english(2)])
+      expect(await labels()).toEqual([english(1), english(2)])
       expect(await opacity()).toEqual(['1', '1', '1', '1'])
       expect(await lines.allTextContents()).toEqual(quotations)
       expect(await positions(page)).toEqual(before)
       await button.click()
       await expect.poll(() => titles.allTextContents()).toEqual(originals)
+      expect(await labels()).toEqual(originalLabels)
       expect(await page.locator('.citation-title:focus').count()).toBe(1)
       expect(await button.count()).toBe(0)
       expect(await lines.allTextContents()).toEqual(quotations)

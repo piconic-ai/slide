@@ -79,8 +79,8 @@ const rows = (page: string) =>
     (match) => match[1],
   )
 
-async function translatedList(path: string, queries: number) {
-  const counted = counting({
+async function translatedList(path: string, queries: number, enabled = true) {
+  const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
       uncheckedSentencesAccepted: true,
@@ -93,7 +93,9 @@ async function translatedList(path: string, queries: number) {
       maxSentenceChars: 100,
       maxTotalChars: 1000,
     },
-  } as Env)
+  } as Env
+  if (!enabled) delete bindings.TRANSLATION_LIMITS
+  const counted = counting(bindings)
   try {
     const response = await server.fetch(
       new Request(TEST_ORIGIN + path),
@@ -145,7 +147,62 @@ test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then
   expect(html).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC154: Given only a same-language title and an external target, When the citing list opens, Then no permission query, marks or notice appear', async () => {
+test('F50-AC154: Given two authors with different permissions, When the cited list opens, Then only the allowed row is marked', async () => {
+  version.notes = await seedPublic(
+    database,
+    'notes',
+    2,
+    'Carol’s notes',
+    CAROL_ID,
+  )
+  await cite('reply', 'alice', 'keynote')
+  await cite('notes', 'alice', 'keynote')
+  await setTranslationAllowed(database, INVITED_ID, false, 1)
+  const html = await translatedList('/@alice/cited?lang=ja', 1)
+  expect(rows(html)).toEqual(['/@bob/reply', '/@carol/notes'])
+  const [denied, allowed] = DomUtils.findAll(
+    (el) => el.attribs.class === 'citation-row',
+    parseDocument(html).children,
+  )
+  expect(DomUtils.getOuterHTML(denied)).not.toContain('data-translation-')
+  expect(allowed.attribs).toMatchObject({
+    'data-translation-handle': 'carol',
+    'data-translation-slug': 'notes',
+    'data-translation-hold': '',
+  })
+})
+
+test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited list opens, Then one permission query marks both rows for the same version', async () => {
+  await seedPublic(database, 'second', 2, 'Second')
+  await cite('reply', 'alice', 'keynote')
+  await cite('reply', 'alice', 'second')
+  const html = await translatedList('/@alice/cited?lang=ja', 1)
+  expect(rows(html)).toEqual(['/@bob/reply', '/@bob/reply'])
+  expect(html).toContain('『Alice’s keynote』')
+  expect(html).toContain('『Second』')
+  const pairs = DomUtils.findAll(
+    (el) => el.attribs.class === 'citation-row',
+    parseDocument(html).children,
+  )
+  expect(pairs).toHaveLength(2)
+  for (const row of pairs) {
+    expect(row.attribs).toMatchObject({
+      'data-translation-handle': 'bob',
+      'data-translation-slug': 'reply',
+      'data-translation-hold': '',
+    })
+  }
+})
+
+test('F50-AC154: Given no translation limits, When the cited list opens in another language, Then there is no permission query, mark or notice', async () => {
+  await cite('reply', 'alice', 'keynote')
+  const html = await translatedList('/@alice/cited?lang=ja', 0, false)
+  expect(rows(html)).toEqual(['/@bob/reply'])
+  expect(html).not.toContain('data-translation-')
+  expect(html).not.toContain('data-viewer-translation')
+})
+
+test('F50-AC154: Given a same-language deck and an external target, When the citing list opens, Then only the same-language deck appears with no permission query, marks or notice', async () => {
   await seedDeck(database, 'external')
   await db.insert(externalSlides).values({
     deck_id: 'external',

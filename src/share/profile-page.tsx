@@ -8,7 +8,11 @@ import { citedNote } from '../citations/cards'
 import { citedKey } from '../citations/cited-count'
 import { DeckCard } from '@/components/DeckCard'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
-import { listTitleRequest, type ListTitle } from './list-title-translation'
+import {
+  listTitleRequest,
+  type CommunityTitleTranslation,
+  type ListTitle,
+} from './list-title-translation'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { listedSlidePath } from './listed-source'
 import { type CitationList } from './path'
@@ -100,6 +104,7 @@ export type ProfileView =
       kind: 'citations'
       list: CitationList
       rows: readonly PairRow[]
+      translation?: CommunityTitleTranslation
       page: number
       contentBase: URL | null
     }>

@@ -212,7 +212,7 @@ PR3c はコミュニティのスライド一覧とプロフィールのコミュ
 
 「引用した」「引用された」のどちらでも、`listPairs` が返す最大 50 組の相手側だけを扱う(F50-AC154)。両側の公開版とミュート・ブロック・非表示の判定は変えない。公開版のない外部資料や公開停止中の資料は組に入らない。`communityTitleTranslation` が読者の言語と上限で `listTitleRequest` を通した候補の公開版 ID を重複を除いて最大 200 件集め、候補があれば `readTitleEligibility` で 1 回照会する。
 
-許可された `.citation-row` だけに相手の handle・slug と保留印を付ける。対象があれば `.citation-list` の直前に `ListTitleTranslation` を 1 個置き、案内と題名 2 行分の場所を先に取る。画像が成功しても隣の題名が読めるため、通常のカードの `.deck-name` と同じ扱いで `.citation-title` と表紙の文字を一緒に保留し、訳と原文を切り替える。表紙リンクの読み上げ名と、本人の題名を含む `.citation-line` は書き換えない。
+許可された `.citation-row` だけに相手の handle・slug と保留印を付ける。対象があれば `.citation-list` の直前に `ListTitleTranslation` を 1 個置き、案内と題名 2 行分の場所を先に取る。画像が成功しても隣の題名が読めるため、通常のカードの `.deck-name` と同じ扱いで `.citation-title` と表紙の文字を一緒に保留し、訳と原文を切り替える。サーバーは表紙リンクの `aria-label` に原題を残す。登録時に原題と一致した `a.citation-cover` の `aria-label` は、画像の成否にかかわらず、ブラウザーで訳を表示したときだけ同じ訳に替え、「原文を表示」で原題に戻す。別の読み上げ名や、本人の題名を含む `.citation-line` は書き換えない。
 
 ## モデルの比較
 
