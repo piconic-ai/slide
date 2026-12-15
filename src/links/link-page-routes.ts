@@ -1,5 +1,6 @@
 import { newestFirst } from '../links/gather'
 import { Hono, type Context } from 'hono'
+import { routePath } from 'hono/route'
 import { currentOwner } from '../auth/owner-middleware'
 import { linkedDecks } from '../communities/linked-decks-store'
 import { listedSlidePath } from '../share/listed-source'
@@ -42,7 +43,7 @@ const countNotFound = (c: C) =>
   recordFrom(c, {
     name: 'screen_error',
     kind: 'not_found',
-    screen: c.req.routePath,
+    screen: routePath(c),
   })
 
 /**
