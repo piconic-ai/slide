@@ -30,7 +30,7 @@
 | 認可サーバー | slide 自身が、D1 の上に小さな OAuth 2.1 の認可サーバーを持つ(`src/mcp/`)。authorization code と PKCE(S256)、公開 client だけ、refresh token の取り替え、DCR |
 | 本人確認 | 認可の画面(`/oauth/authorize`)だけが、既存のログイン(Better Auth の session cookie。メールのコードでのログイン)を読む |
 | 保存 | D1 の表 3 つ(migration `0031`)。token と code は SHA-256 の hash だけを保存する |
-| 新しい binding、secret、`wrangler.jsonc` の変更 | なし |
+| 新しい binding、secret、`cloudflare.config.ts` の変更 | なし |
 
 ### 採らなかった案
 

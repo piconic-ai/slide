@@ -47,7 +47,7 @@
 
 料金のページが言っていないこと、または文書と実際の請求が合うかを確かめていないことは、次のとおりである。分からないものは、推測で式に入れず、入力として外に出している。
 
-- **内部の呼び出しの請求。** ファイルの配信と表紙は、入口の Worker から `ctx.exports` の名前付き entrypoint(`ContentFiles`、`CoverShots`)を呼ぶ。`wrangler.jsonc` で、その entrypoint の cache は有効である。[Workers の料金のページ](https://developers.cloudflare.com/workers/platform/pricing/) は、Service binding の呼び出しに追加の要求の料金はかからないと言い、一方で、Workers の cache が有効なときは、Worker から Worker への呼び出しが要求と同じ単価で請求されると読める脚注を持つ。`ctx.exports` の呼び出しが後者に当たるかは、文書だけでは決まらない。式は、当たる(内部の呼び出しも要求として数える)側で数える。実測で確かめる([本番で測る手順](#本番で測る手順))。
+- **内部の呼び出しの請求。** ファイルの配信と表紙は、入口の Worker から `ctx.exports` の名前付き entrypoint(`ContentFiles`、`CoverShots`)を呼ぶ。`cloudflare.config.ts` で、その entrypoint の cache は有効である。[Workers の料金のページ](https://developers.cloudflare.com/workers/platform/pricing/) は、Service binding の呼び出しに追加の要求の料金はかからないと言い、一方で、Workers の cache が有効なときは、Worker から Worker への呼び出しが要求と同じ単価で請求されると読める脚注を持つ。`ctx.exports` の呼び出しが後者に当たるかは、文書だけでは決まらない。式は、当たる(内部の呼び出しも要求として数える)側で数える。実測で確かめる([本番で測る手順](#本番で測る手順))。
 - **cache に当たったときの R2 の読み出し。** 式は、内部の cache に当たったファイルの読み出しを R2 の操作に数えない。当たる割合(`cacheHitRate`)は、本番の応答の `X-Content-Cache` から測る。測るまでは 0(すべて R2 を読む)にしてある。
 - **容量の単位。** R2 と D1 のページは、GB が 1000³ か 1024³ のバイトかを書いていない。式は 1 GB を 10⁹ バイトで数える(7% ほどの差)。R2 は日ごとの最大の平均で数え、使用量を次の単位に切り上げると書いてあるが、式は切り上げない。D1 は平均か、ある時点かを書いていない。
 - **Workers Logs の数え方。** 1 つの要求が何件のログになるか、1 件が何バイトかは、料金のページに書いていない。式は 1 つの要求に 1 件と仮定し、1 件を 1,000 バイトと仮定する。2026-12-01 から、Workers Logs は Cloudflare Observability の料金(GB 単位)に変わる。式は `asOf` の日で、件数の料金と GB の料金を切り替える。
@@ -271,17 +271,17 @@ node scripts/load/make-local-authors.mjs "$STATE" 6 > cookies.json
 node scripts/load/run.mjs post-talk-uploads --origin http://localhost:8811 --cookies cookies.json --uploads 6 --files 10 --within 3
 ```
 
-2026-11-26 に、この手順で 3 つとも動き、分布とステータスごとの数が出た。ローカルの `wrangler dev` は 1 つのプロセスなので、時間の値は試験の結果ではない(動くことの確認だけ)。自動のテストは、台本の判定と、数え方と、小さな行き先のサーバー(`node:http`)に向けた短い実行(`scripts/load/run.test.mjs`)を確かめる。
+2026-11-26 に、この手順で 3 つとも動き、分布とステータスごとの数が出た。ローカルの開発サーバーは 1 つのプロセスなので、時間の値は試験の結果ではない(動くことの確認だけ)。自動のテストは、台本の判定と、数え方と、小さな行き先のサーバー(`node:http`)に向けた短い実行(`scripts/load/run.test.mjs`)を確かめる。
 
 ### 試験の手順(本番と分けた環境ができたとき、依頼者が行う)
 
 1. **試験の前に確かめる。**
    - **Cloudflare の利用規約。** [Cloudflare の利用規約](https://www.cloudflare.com/terms/)(2025-09-12 更新の版。2026-11-26 に読んだ)の 2.2.2 は、サービスの benchmark の試験を行うことを許す(結果を公表するときは再現に要る情報を付ける)。負荷の試験そのものを定めた条項はない。2.2.1(b) は、サービスを妨げること、サービスに過度の負担をかけることを禁じる。事前の連絡が要るかは、この文書では分からない。試験の前に、Cloudflare のサポートに、試験の日時、行き先、見込みの要求数を伝えて確かめる。
    - **自分のアカウントの設定。** 小さな IP の集まりから多くの要求を Workers に送ると、Cloudflare の防御に止められることがある(公式の文書で確かめられなかった。コミュニティの報告)。止められたかは、ダッシュボードのセキュリティのイベントで確かめる。台本の結果の `429` と 5xx が、サービスの上限(`429`)か、Cloudflare の防御かを分けて読む。
-   - **行き先が本番でないこと。** 行き先の origin が、`wrangler.jsonc` の本番の D1 と R2 を指していない環境であること(D-156 の環境)。台本は本番の origin を断るが、本番の D1 に別のホストから届く環境は止められない。
+   - **行き先が本番でないこと。** 行き先の origin が、`cloudflare.config.ts` の本番の D1 と R2 を指していない環境であること(D-156 の環境)。台本は本番の origin を断るが、本番の D1 に別のホストから届く環境は止められない。
 2. **費用。** 試験の要求、D1 の行、R2 の操作は、その環境のアカウントの請求に乗る。見込みは、この文書の式で出せる。たとえば `hot-slide` の既定(1,000 回の閲覧)は、普通のスライドで、およそ 33,000 要求、30,000 回の内部の呼び出し、70,000 回の D1 の問い合わせになる(表の「view normal」の 1,000 倍)。試験の前に、`node scripts/cost/estimate.mjs` で、試験の回数に直した費用を出して見る。Workers Paid の含まれる量の中に収まる見込みが高いが、D1 の読む行は、データの大きさ次第で大きく変わる。
 3. **前もって入れるデータ。**
-   - 背景のデータ。`node scripts/load/make-dataset-sql.mjs > dataset.sql` が、10,000 本の公開スライド、1,000 人、フォロー、引用、コミュニティの行を作る SQL を出す。その環境の D1 に `wrangler d1 execute <名前> --file dataset.sql` で入れる(送り先をよく確かめる。本番の D1 に入れない)。
+   - 背景のデータ。`node scripts/load/make-dataset-sql.mjs > dataset.sql` が、10,000 本の公開スライド、1,000 人、フォロー、引用、コミュニティの行を作る SQL を出す。その環境の D1 に、`cf d1 raw` で入れる。1 回に送れる SQL は 100 KB 未満なので、`scripts/sql-chunks.mjs` の `chunkSql` で分けて送る(送り先をよく確かめる。本番の D1 に入れない)。
    - 試験の対象のスライド。普通の 30 ファイルのスライド 1 本を、作者の cookie で `scripts/upload.mjs` から置き、公開する。その URL の `/@<handle>/<slug>` を `--slide` に渡す。
    - 作者の cookie。`post-talk-uploads` の分の 50 人(または 1 人で使い回すときは数を減らす)。
 4. **走らせる順番。** 1 つずつ、前の試験が終わって数分待ってから走らせる。
@@ -303,7 +303,7 @@ node scripts/load/run.mjs post-talk-uploads --origin http://localhost:8811 --coo
 2. **膝を見つける。** `hot-slide` で、毎分の閲覧を上げていき、p95 の応答の時間が目に見えて悪化し始める点、または 5xx が出始める点(膝)を、環境の側の限界として読む。その閲覧の数に、1 回の閲覧が数える要求の数(共有 URL 側と配信 origin 側のそれぞれ。[リクエスト頻度の上限](service-basics.md#リクエスト頻度の上限)の数え方)をかけると、その限界が、毎分いくつの要求に当たるかが出る。
 3. **会場の 1 つの IP を見る。** `venue-300` の結果から、同じ IP の 300 人が 1 分で数える要求の数(共有 URL と配信 origin のそれぞれ)を読み、その IP が、環境全体の限界のどれだけを使うかを見る。会場の人数が 10,000 人(依頼者の決めた、止めない上限の目安。2026-11-26)に増えたとき、環境の限界を超えるなら、上限を下げるのではなく、上限の外の対策(キャッシュ、閲覧の問い合わせを減らす)を先に考える。
 4. **数に直す。** 膝の数に、依頼者が決める余裕(膝の何割までを上限にするか)をかけたものを、候補にする。候補を、(a) 1 つの IP が普通に使う量(1 人の閲覧で 267 要求。再読み込み)、(b) 止めたくない大きさの会場、と並べ、どちらも止めない範囲で、いちばん小さい値を選ぶ。(a) と (b) が両立しないなら、そのことを先に依頼者が知らされる。
-5. **決めたら。** `wrangler.jsonc` の `ratelimits` の値を変え、[リクエスト頻度の上限](service-basics.md#リクエスト頻度の上限) の表と、その導き方の文を直す。変更の PR に、試験の結果を貼る。
+5. **決めたら。** `cloudflare.config.ts` の `limiter(...)` の値を変え、[リクエスト頻度の上限](service-basics.md#リクエスト頻度の上限) の表と、その導き方の文を直す。変更の PR に、試験の結果を貼る。
 
 ## 索引の見直し
 
@@ -402,7 +402,7 @@ migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 
 | COST-AC2 | 費用のスクリプトは、無料の枠の中では、その項目の費用を 0 と出す。枠のちょうどでも 0 で、超えた分だけ単価がかかる | `scripts/cost/formula.pure.test.mjs` |
 | COST-AC3 | 単価の表のすべての行に、公式の文書の URL と、確かめた日がある | `scripts/cost/formula.pure.test.mjs` |
 | COST-AC4 | 試験の台本は、本番の origin(`slide.community`、`slideusercontent.com` とその下)を、大文字、末尾の点、ポート、サブドメイン、`http`、全角、`%2E` の綴りでも指定すると、1 本も送らずに断る。台本が送る先(ページが指す先)も、本番なら送らずに止まる | `scripts/load/guard.pure.test.mjs`、`load.pure.test.mjs`、`run.test.mjs`(プロセスとして) |
-| COST-AC5 | 試験の台本は、ローカルの起動に向けて短く走らせると、応答の時間の分布とステータスごとの数と `429` の割合を出す。同じ IP からの 300 人、50 本のアップロードの形を取る | `scripts/load/load.pure.test.mjs`、`data.pure.test.mjs`、`run.test.mjs`(小さな行き先のサーバー)。ローカルの `wrangler dev` に向けて、3 つとも手で走らせた(上) |
+| COST-AC5 | 試験の台本は、ローカルの起動に向けて短く走らせると、応答の時間の分布とステータスごとの数と `429` の割合を出す。同じ IP からの 300 人、50 本のアップロードの形を取る | `scripts/load/load.pure.test.mjs`、`data.pure.test.mjs`、`run.test.mjs`(小さな行き先のサーバー)。ローカルの開発サーバーに向けて、3 つとも手で走らせた(上) |
 | COST-AC6 | 足した索引(`deployments_ready_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
 | COST-AC7 | 足した索引で、同じ画面の答えが変わらず、ほかの問い合わせ(アップロードとスライドのページ)の読む行が増えず、書く行の増えが 4 行以内である。既存のテストの結果は変わらない | `src/cost/index-plans.test.ts`、CI の全件 |
 | COST-AC12 | store と schema の外で D1 に触れるファイルは、既知の 3 つだけで、増えない | `scripts/db-access.test.mjs` |

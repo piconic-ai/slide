@@ -161,8 +161,8 @@
 
 | 名前 | 種類 | 置き場 | 作業 | 無いときの動き |
 | --- | --- | --- | --- | --- |
-| `ANALYTICS`(データセット `slide_events`) | binding | `wrangler.jsonc`(足した) | A | 記録は何もしない。運営の画面の「計測」が「未設定」 |
-| `UPLOADS_BACKUP` | binding | `wrangler.jsonc` には**足していない**(足す行は [deploy.md](deploy.md#バックアップ作業-b))。バケット `slide-uploads-backup` を作ってから足す | B | 毎時の `backup` は何も読まず書かない。「バックアップ」の枠が「未設定」 |
+| `ANALYTICS`(データセット `slide_events`) | binding | `cloudflare.config.ts`(足した) | A | 記録は何もしない。運営の画面の「計測」が「未設定」 |
+| `UPLOADS_BACKUP` | binding | `cloudflare.config.ts` には**足していない**(足す行は [deploy.md](deploy.md#バックアップ作業-b))。バケット `slide-uploads-backup` を作ってから足す | B | 毎時の `backup` は何も読まず書かない。「バックアップ」の枠が「未設定」 |
 | `DISCORD_WEBHOOK_URL` | secret(サービスの Worker、見張りの Worker、Workers Builds の変数の 3 か所) | 依頼者が登録 | M、D | すぐの通知は送らず、記録とログ 1 行。「通知」の枠が「未設定」 |
 | `ALERT_MAIL_TO` | secret | 依頼者が登録(任意) | M | 翌日のメールは、お問い合わせの宛先へ |
 | `ALERT_THRESHOLDS` | var(JSON。`loginMailFailures`、`loginMailWindowSeconds`、`d1SizeBytes`、`signupSurgeFactor`、`signupSurgeMinimum`、`throttleSeconds`) | 依頼者が設定(任意) | M、R | 既定の値(3 回/1 時間、5 GB、10 倍と 10 人、1 時間に 1 回)。読めない値は、全体が既定になる |
@@ -183,7 +183,7 @@
 | secret | `DISCORD_WEBHOOK_URL` |
 | 確かめ用 | `watcher/wrangler.check.jsonc`(`slide-watcher-check`。開けない住所だけを見る。確かめたら消す) |
 
-`wrangler.jsonc` の権限に関わる値が変わっていないことは、`git diff 9f15c240..HEAD -- wrangler.jsonc` で確かめた。差分は、`analytics_engine_datasets`(binding `ANALYTICS`、データセット `slide_events`)の 6 行を足したことだけで、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`routes`、`account_id`、D1 と R2 の本番の名前、`triggers`(Cron は `17 * * * *` の 1 つ)、環境(`env`)は変わっていない。`src/operator/wrangler-config.test.ts` と `scripts/release-flow.test.mjs`(REL-AC1)が、これを CI で見る。
+Worker の設定の権限に関わる値が変わっていないことは、`git diff 9f15c240..HEAD` で確かめた。差分は、`analytics_engine_datasets`(binding `ANALYTICS`、データセット `slide_events`)の 6 行を足したことだけで、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`routes`、`account_id`、D1 と R2 の本番の名前、`triggers`(Cron は `17 * * * *` の 1 つ)、環境(`env`)は変わっていない。`src/operator/worker-settings.test.ts` と `scripts/release-flow.test.mjs`(REL-AC1)が、これを CI で見る。
 
 ## 通知の種類
 
@@ -320,8 +320,8 @@ feature の文書の状態の文を、実装に合わせた(f28、f34、f36、f3
 [メールアドレスに触れる場所を限る](../features/f43-email-handling.md)(F43-AC1〜AC16)を実装した。設計は [メールアドレスに触れる場所を限る実装設計](f43-email-handling.md) にある。
 
 - **宣言の場所。** `src/privacy/email-exposure.ts`。メールアドレスを持つ列(14)、読んでよいファイル(18)、出てよい場所(6)、理由つき。テスト、ヘルプの記事(`safety/data-we-keep` の「メールアドレスを使う場面」)、表を除いて書き出す手段(`scripts/db-export-without-email.mjs`)が、同じ宣言を読む。
-- **作ったもの。** ソースを調べるテスト(`scripts/email-exposure.test.mjs`、調べ方は `scripts/email-touches.mjs`、`email-exposure-check.mjs`、`email-exposure-routes.mjs`)、宣言から回す `src/site/no-email-leak.test.ts`(出てよい場所 6 つを 1 つずつ動かし、確かめる対象の道は `src/site/test-no-email-pages.ts`)、鍵つきのハッシュの `src/auth/login-keys.ts`(`login-routes.ts` から取り出した)とそのテスト(`src/auth/email-traces.test.ts`)、`MAIL_OUTBOX` が `wrangler.jsonc` のどこにも無いことのテスト(`src/mail/outbox-store.test.ts`)、ヘルプの記事と宣言の一致のテスト(`src/help/email-scenes.pure.test.ts`)、メールアドレスを持つ表を除く書き出し(`scripts/db-export-without-email.mjs`)、試験と demo のアドレスの domain の検査(`scripts/fixture-addresses.test.mjs`。見つかった 5 か所を直した)、[本番に反映する](deploy.md#本番のデータを手元に写すときの決まり) の節。
-- **反映の順番、人の確認に、増えるものは無い。** binding、secret、var、migration を足していない。`wrangler.jsonc` を変えていない。本番にも外にも触れていない。
+- **作ったもの。** ソースを調べるテスト(`scripts/email-exposure.test.mjs`、調べ方は `scripts/email-touches.mjs`、`email-exposure-check.mjs`、`email-exposure-routes.mjs`)、宣言から回す `src/site/no-email-leak.test.ts`(出てよい場所 6 つを 1 つずつ動かし、確かめる対象の道は `src/site/test-no-email-pages.ts`)、鍵つきのハッシュの `src/auth/login-keys.ts`(`login-routes.ts` から取り出した)とそのテスト(`src/auth/email-traces.test.ts`)、`MAIL_OUTBOX` が `cloudflare.config.ts` のどこにも無いことのテスト(`src/mail/outbox-store.test.ts`)、ヘルプの記事と宣言の一致のテスト(`src/help/email-scenes.pure.test.ts`)、メールアドレスを持つ表を除く書き出し(`scripts/db-export-without-email.mjs`)、試験と demo のアドレスの domain の検査(`scripts/fixture-addresses.test.mjs`。見つかった 5 か所を直した)、[本番に反映する](deploy.md#本番のデータを手元に写すときの決まり) の節。
+- **反映の順番、人の確認に、増えるものは無い。** binding、secret、var、migration を足していない。`cloudflare.config.ts` を変えていない。本番にも外にも触れていない。
 - **決めたこと。** `auth_verification.identifier`(`sign-in-otp-` とメールアドレス)を、登録者のアドレスの列として宣言に載せ、写しからも除く(仕様の例の 3 つの表のほかに 1 つ)。
 
 ## 人の確認
@@ -368,7 +368,7 @@ feature の文書の状態の文を、実装に合わせた(f28、f34、f36、f3
 
 ### 7. バックアップのバケットと戻し方
 
-[バックアップ](deploy.md#バックアップ作業-b)。バケット `slide-uploads-backup` を作り、公開していないことを確かめ、lifecycle の規則を置かず、`wrangler.jsonc` に `UPLOADS_BACKUP` の行を足す PR を出して、反映する(バケットが先。順番が逆だと反映が止まる)。そのあと、使い捨てのスライドで、戻し方を一度試す([戻し方を一度試す](deploy.md#戻し方を一度試す依頼者))。rclone 用の R2 の API トークンを作った場合は、使い終わったら消す。
+[バックアップ](deploy.md#バックアップ作業-b)。バケット `slide-uploads-backup` を作り、公開していないことを確かめ、lifecycle の規則を置かず、`cloudflare.config.ts` に `UPLOADS_BACKUP` の行を足す PR を出して、反映する(バケットが先。順番が逆だと反映が止まる)。そのあと、使い捨てのスライドで、戻し方を一度試す([戻し方を一度試す](deploy.md#戻し方を一度試す依頼者))。rclone 用の R2 の API トークンを作った場合は、使い終わったら消す。
 
 ### 8. 計測の読み取り用のトークン
 
@@ -435,7 +435,7 @@ feature の文書の状態の文を、実装に合わせた(f28、f34、f36、f3
 12. **(決めることは無くなった)鍵のローカルでの渡し方(C)。** 鍵が無い。`.dev.vars.example` のコメントも消した。
 13. **(決めることは無くなった)書き換える前の D1 のバックアップの保管先と保持期間(C)。** 書き換えが無い。ただし、D1 のバックアップと Time Travel にメールアドレスが平文で入ることは、暗号化と関係なく、今までどおりである。反映の前に取るバックアップの保管先と保持期間は、人の確認の 1 の 1 で決める。
 14. **計測とプライバシーポリシーの突き合わせ(A)。** 第 8 条 2 項の日数(Analytics Engine は 3 か月で消える。ログの保存期間と合わせて決める)。D1 の日ごとの集計は、参照元のホスト名とヘルプの 0 件の検索の語を、無期限に残す。これを第 8 条 2 項の「件数の集計」に当たると読むか、一定の期間で語を消すか(消す場合は `metric_daily` の `help_search_empty` の行を消す処理を足す)。第 2 条・第 3 条に、ヘルプの検索の語を書くか。
-15. **取り出すための URL の記録(G)。** `observability.logs.invocation_logs` と `traces` をどうするか。取り出すための URL(値は 1 時間で切れ、1 つのファイルにしか使えず、接続の取り消しですぐ止まる)が、Workers Logs に最長 7 日残るかもしれない。止める前に、M の 5xx アラートが呼び出しの記録に頼っていないことを確かめる。`wrangler.jsonc` は変えていない。**Discord の webhook の URL も同じ**(通知を送る `fetch` の URL にトークンが入り、traces の fetch の span の属性に残るかもしれない。確かめていない)。traces と `invocation_logs` の判断は、webhook も合わせて行う。webhook のトークンが記録に残ったら、webhook を作り直す([手順](alerts-runbook.md#discord-webhook-の-url-が記録に残ったとき))。
+15. **取り出すための URL の記録(G)。** `observability.logs.invocation_logs` と `traces` をどうするか。取り出すための URL(値は 1 時間で切れ、1 つのファイルにしか使えず、接続の取り消しですぐ止まる)が、Workers Logs に最長 7 日残るかもしれない。止める前に、M の 5xx アラートが呼び出しの記録に頼っていないことを確かめる。`cloudflare.config.ts` は変えていない。**Discord の webhook の URL も同じ**(通知を送る `fetch` の URL にトークンが入り、traces の fetch の span の属性に残るかもしれない。確かめていない)。traces と `invocation_logs` の判断は、webhook も合わせて行う。webhook のトークンが記録に残ったら、webhook を作り直す([手順](alerts-runbook.md#discord-webhook-の-url-が記録に残ったとき))。
 16. **Gravatar の既定。** `use_gravatar` の既定は「使う」で、顔写真を登録していない全員に対し、本人が切るまで、メールアドレスの SHA-256 を Gravatar に送る(`legal/OPEN-ITEMS.md` の第 5 条に関わる)。既定を「使わない」にするか。
 17. **計測の「週の選び方」(A)。** 12 週の表だけを作った。週を切り替える操作が要るか。
 18. **バックアップの 30 日(B)。** 元から消えたファイルのコピーを、消えたと巡回が気づいた日から 30 日残し、巡回は 1 日 1 回なので、消されてから最大で約 31 日残る。プライバシーポリシー第 8 条 1 項の「最大 30 日」と約 1 日ずれる。文面を直すか、実装を 29 日に変えるか。

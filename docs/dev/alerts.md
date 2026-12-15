@@ -45,7 +45,7 @@ Cloudflare のアラートに任せる 3 つ(5xx の割合、上限に当たっ�
 
 ### webhook の住所の扱い
 
-- `DISCORD_WEBHOOK_URL` は secret。`wrangler.jsonc` にも、ログにも、運営の画面にも出さない。ローカルでは `.dev.vars` ではなく、keychain からの環境変数で入れる。
+- `DISCORD_WEBHOOK_URL` は secret。`cloudflare.config.ts` にも、ログにも、運営の画面にも出さない。ローカルでは `.dev.vars` ではなく、keychain からの環境変数で入れる。
 - 使う前に、https、Discord の host(`discord.com`、`ptb.discord.com`、`canary.discord.com`、`discordapp.com`)、`/api/webhooks/<id>/<token>`(間に `v10` のような版が入ってもよい)の形だけを通す。ポート、ユーザー情報、クエリ、フラグメント、ほかの道筋は通さない。通らない値は「未設定」と同じに扱い、ログには `webhook_invalid` とだけ残す。値は出さない。
 - 送るときは redirect を追わない。時間切れは 5 秒。本文は `allowed_mentions: { parse: [] }` で、だれにも通知が飛ばない。`SUPPRESS_EMBEDS` で、リンクの展開もしない。
 - 失敗のログは、種類と、状態の番号か理由(`timeout`、`network`)だけ。例外の文面は出さない(通信の例外の文面には、送り先が入ることがあるため)。

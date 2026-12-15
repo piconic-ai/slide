@@ -30,7 +30,7 @@
 
 ローカルの D1 で、次の 2 つを確かめた。`--remote` は使っていない。
 
-1. 空の D1 に 0001〜0058 を適用する。一時ディレクトリに `migrations/` の写しと最小の `wrangler.jsonc` を置き、`wrangler d1 migrations apply slide --local --persist-to <一時ディレクトリ>` で 58 本すべてが適用された。
+1. 空の D1 に 0001〜0058 を適用する。一時ディレクトリに `migrations/` の写しと最小の設定を置き、ローカルの D1 に migration を適用して、58 本すべてが適用された。
 2. `main` の最後の状態(0001〜0052)の D1 に、人 2 人(`accounts`)、スライド 2 本(`decks`)、関連リンク(`related_links`、connpass のイベントの URL)、フォロー 1 件(`follows`)を入れ、0053〜0058 を足して適用した。6 本が適用され、行はそのまま残り、`handles` に `alice`・`bob` が `person` として写っていた。
 
 同じことを `src/db/scope3-migrations.test.ts` が CI で確かめる。

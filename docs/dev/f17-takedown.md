@@ -71,8 +71,8 @@ Access は、通した request に `Cf-Access-Jwt-Assertion` を付ける。Work
 
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
-| `OPERATOR_ORIGIN` | `wrangler.jsonc` の vars | 運営の画面の origin。未設定なら、運営の host はない |
-| `ACCESS_TEAM_DOMAIN` | `wrangler.jsonc` の vars | `https://<team>.cloudflareaccess.com` |
-| `ACCESS_AUD` | `wrangler.jsonc` の vars | Access の application の audience tag(64 文字の 16 進) |
+| `OPERATOR_ORIGIN` | `cloudflare.config.ts` の `env` | 運営の画面の origin。未設定なら、運営の host はない |
+| `ACCESS_TEAM_DOMAIN` | `cloudflare.config.ts` の `env` | `https://<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | `cloudflare.config.ts` の `env` | Access の application の audience tag(64 文字の 16 進) |
 
 `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` は秘密ではない。これらを書き換えても、運営を増やすことはできない。Access の policy を通った本人の token が要るためである。ただし、別の team の値に書き換えると、その team の policy が運営を決めることになる。この 2 つを変える PR は、依頼者が確かめてから merge する。

@@ -56,7 +56,7 @@
   1. コードを送る前(`isInvited`)。
   2. 作者としての操作のたび。session の持ち主の `auth_user.email` が、いまの一覧にいるかを、SQL の条件で確かめる(`invitedUserIds`)。ログイン、アップロード、作者限定の表示、MCP のすべてが、この一つの条件に従う。
 - 外された人は、次の操作で session が消える(`owner-session.ts`。消したあと、その request の間は「招待から外された人」として扱い、アップロードの経路が「いまは招待制」と伝えられるようにする)。公開済みのスライドは残る(F22-AC41)。
-- `AUTHOR_GITHUB_IDS` を読む処理は、すべて取り除いた。`wrangler.jsonc` の値は、権限の値なので触れていない。使われなくなった値として、最後の報告に挙げる。
+- `AUTHOR_GITHUB_IDS` を読む処理は、すべて取り除いた。`cloudflare.config.ts` の値は、権限の値なので触れていない。使われなくなった値として、最後の報告に挙げる。
 
 ### メールアドレスの正規化
 
@@ -90,7 +90,7 @@
 
 | 候補 | Workers からの送り方 | 料金・上限 | 向き・向かないところ |
 | --- | --- | --- | --- |
-| Cloudflare Email Service([料金](https://developers.cloudflare.com/email-service/platform/pricing/)、[上限](https://developers.cloudflare.com/email-service/platform/limits/)) | `send_email` binding、または REST API。このサービスは REST API を使う(binding は `wrangler.jsonc` の変更が要るため) | Workers Paid が要る。月 3,000 通まで含み、超えると 1,000 通あたり 0.35 ドル。新しいアカウントは、1 日の送信数が控えめに始まり、評判に応じて増える | すでに Cloudflare を使っていて、SPF・DKIM をダッシュボードで設定できる。1 日の上限の引き上げを頼める。招待制の少人数なら、含まれる通数で足りる |
+| Cloudflare Email Service([料金](https://developers.cloudflare.com/email-service/platform/pricing/)、[上限](https://developers.cloudflare.com/email-service/platform/limits/)) | `send_email` binding、または REST API。このサービスは REST API を使う(binding は `cloudflare.config.ts` の変更が要るため) | Workers Paid が要る。月 3,000 通まで含み、超えると 1,000 通あたり 0.35 ドル。新しいアカウントは、1 日の送信数が控えめに始まり、評判に応じて増える | すでに Cloudflare を使っていて、SPF・DKIM をダッシュボードで設定できる。1 日の上限の引き上げを頼める。招待制の少人数なら、含まれる通数で足りる |
 | Resend | REST API(`fetch`) | 無料のプランがある(月の通数と 1 日の上限は、公式のページで確かめる)。有料のプランがある | 送信の画面が見やすい。外部のサービスなので、API key と DNS の設定が別に要る。通数の上限が小さい無料のプランでは、登録が増えると足りなくなる |
 | Amazon SES | REST API(要求に SigV4 の署名が要る。Workers では自分で署名するか、署名のライブラリを足す) | 通数あたりの料金が安い。新しいアカウントは sandbox で、本番に出す申請が要る | 通数が増えたときに安い。署名を足す実装と、申請の手間がかかる |
 

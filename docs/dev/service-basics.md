@@ -43,7 +43,7 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 
 版の origin の上限は host で選び、D1 で認可する前に数える。超えたら `private, no-store` の `429` を返す。トップページと、そこから最近公開されたスライドを読む `/api/public/` は、共有 URL と同じ上限で数える。`/robots.txt` と `/uploads/:id` の状態確認ページは数えない。
 
-上限は `wrangler.jsonc` の `ratelimits` で変える。binding は Cloudflare の拠点ごとに数えるため、正確な上限ではなく、乱用を止める目安として使う。`CF-Connecting-IP` のない request は、ローカルの開発やテストからのものとみなし、数えない。インターネットから届く request には Cloudflare が必ずこの header を付け、利用者は書き換えられない。将来、Service binding など Worker 間の呼び出しを加える場合は、この扱いを見直す。
+上限は `cloudflare.config.ts` の `limiter(...)` で変える。binding は Cloudflare の拠点ごとに数えるため、正確な上限ではなく、乱用を止める目安として使う。`CF-Connecting-IP` のない request は、ローカルの開発やテストからのものとみなし、数えない。インターネットから届く request には Cloudflare が必ずこの header を付け、利用者は書き換えられない。将来、Service binding など Worker 間の呼び出しを加える場合は、この扱いを見直す。
 
 ## アカウントごとの上限
 
@@ -58,7 +58,7 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 
 容量の既定値は、本人だけが使っていたときの上限をそのまま引き継いだ。開始回数は当初 5 回だったが、複数の deck を続けて送り直すと 1 日の上限に達したため、50 回に上げた。保持できる容量は `authorBytes` で別に抑えているので、回数の上限は送り直しの繰り返しを止める目安として使う。作者が持てるスライドの累計本数に上限はない。以前の設定にある `decks` は読み飛ばす。
 
-値は `wrangler.jsonc` の `UPLOAD_LIMITS` で変え、すべてのアカウントに同じ値を使う。特定のアカウントだけ上限を変える設定は、利用者を増やして必要になったときに加える。拒否の応答と記録の詳細は [アップロードを試す](f01-local-slice.md#受け取りの状態と上限) にまとめている。
+値は `cloudflare.config.ts` の `UPLOAD_LIMITS` で変え、すべてのアカウントに同じ値を使う。特定のアカウントだけ上限を変える設定は、利用者を増やして必要になったときに加える。拒否の応答と記録の詳細は [アップロードを試す](f01-local-slice.md#受け取りの状態と上限) にまとめている。
 
 ## deck の削除
 
@@ -110,7 +110,7 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 
 ページは外部の資源を読み込まず、厳しい CSP を付ける。想定していない例外は、画面には原因を出さず、log に path・例外の名前・先頭 200 文字のメッセージを残す。handler が意図して投げた `HTTPException`（`401` など）は、その応答と、投げる前に付けた header をそのまま返す。deck 固有の 404 や、アップロード API のエラーは、各 route が自分の形で返す。
 
-メンテナンスは、secret `MAINTENANCE` に `on`(または `on;until=2026-12-01T03:00:00Z;reason=database`)を入れると始まり、消すと終わる。値の形と読み方は [メンテナンスの実装設計](maintenance.md) にある。secret を変えると、Worker の新しい version がすぐに deploy される。build は要らない。ただし、`wrangler versions upload` で上げただけのコードがあれば、それも一緒に出る。段階的な deploy の途中では使えない。
+メンテナンスは、secret `MAINTENANCE` に `on`(または `on;until=2026-12-01T03:00:00Z;reason=database`)を入れると始まり、消すと終わる。値の形と読み方は [メンテナンスの実装設計](maintenance.md) にある。secret を変えると、Worker の新しい version がすぐに deploy される。build は要らない。ただし、`cf workers versions create` で上げただけのコードがあれば、それも一緒に出る。段階的な deploy の途中では使えない。
 
 メンテナンス中は、`/robots.txt`・`/terms`・`/privacy`・`/privacy/external`・`/contact`・ヘルプのすべてのページ以外の管理画面・API・アップロードと、content domain での配信がすべて `503` を返す。cron の掃除も止まる。D1 を復元するときのように、データに触れさせたくない作業の間に使う。robots.txt を残すのは、5xx を返すと crawler が全体を disallow とみなすため。アップロードの CLI は `Retry-After` を 120 秒までに切り詰めて 5 回まで再送するので、約 8 分待ってから失敗する。確認用 workflow は 10 分で timeout するため、その前に失敗として終わらないことがある。メンテナンスを終えると、アップロードの期限を過ぎた deployment は次の cron で期限切れになる。
 

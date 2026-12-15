@@ -6,7 +6,7 @@
 
 ## 1. Analytics Engine の dataset
 
-`wrangler.jsonc` に、binding を書いてあります。
+`cloudflare.config.ts` に、binding を書いてあります。
 
 ```jsonc
 "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "slide_events" }]
@@ -21,7 +21,7 @@ dataset は、Worker を deploy したあとの最初の書き込みで、自動
 
 **このスコープを本番に反映すると、記録が始まります**(記録は、プライバシーポリシーの範囲に収まるように作ってあります。[突き合わせた結果](metrics.md#プライバシーポリシーとの突き合わせf40-の-7)を先に読む)。
 
-dataset の名前を変えるときは、`wrangler.jsonc` と、読む問い合わせの表の名前(`src/metrics/` の問い合わせ)を、同じ名前にそろえます。
+dataset の名前を変えるときは、`cloudflare.config.ts` と、読む問い合わせの表の名前(`src/metrics/` の問い合わせ)を、同じ名前にそろえます。
 
 ## 2. 読み取り用のトークン
 
@@ -35,7 +35,7 @@ dataset の名前を変えるときは、`wrangler.jsonc` と、読む問い合�
 
 ## 3. 登録する
 
-どちらも secret として登録します(`wrangler.jsonc` に書かない。アカウントの番号は秘密ではないが、設定を 1 か所にそろえるため)。
+どちらも secret として登録します(`cloudflare.config.ts` に書かない。アカウントの番号は秘密ではないが、設定を 1 か所にそろえるため)。
 
 ```sh
 pnpm exec cf workers secrets update ANALYTICS_READ_TOKEN --worker slide --type secret_text
@@ -52,10 +52,10 @@ pnpm exec cf workers secrets update ANALYTICS_ACCOUNT_ID --worker slide --type s
 
 ### 確かめる前の準備
 
-アカウントの番号は、`wrangler.jsonc` の `account_id` から取ります。
+アカウントの番号は、`cloudflare.config.ts` の `accountId` から取ります。
 
 ```sh
-ACCOUNT_ID=$(grep -o '"account_id": *"[^"]*"' wrangler.jsonc | sed 's/.*: *"\(.*\)"/\1/')
+ACCOUNT_ID=$(grep -o "accountId = '[^']*'" cloudflare.config.ts | sed "s/.*'\(.*\)'/\1/")
 ```
 
 読み取り用のトークンは、macOS のキーチェーンに置き、curl のコマンドの中で読みます(値をファイルにも変数にも残さない)。以降の例の `slide-analytics-token` は、例としてのサービス名です。各自がキーチェーンに付けたサービス名に読み替えます。
@@ -130,5 +130,5 @@ curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_en
 
 ## 7. 止めたいとき
 
-- 記録だけ止める: `wrangler.jsonc` から binding を消して deploy する。サービスは今までどおり動く。写した集計は残る。
+- 記録だけ止める: `cloudflare.config.ts` から binding を消して deploy する。サービスは今までどおり動く。写した集計は残る。
 - 集計だけ止める: `ANALYTICS_READ_TOKEN` を消す(`pnpm exec cf workers secrets delete ANALYTICS_READ_TOKEN --worker slide`)。

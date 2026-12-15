@@ -235,7 +235,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 セキュリティレビューは、リポジトリのコードを読む形で行った。リポジトリには無い設定は、確かめていない。依頼者が、Cloudflare のダッシュボードで確かめる。
 
 - Access のアプリケーションが、`admin.slide.community/maintenance/entrance` を守っているか。2026-11-27 に、本番で運営の入口を通せたので、守られている見込みである。
-- `workers.dev` とプレビューの URL の状態。ルートの `wrangler.jsonc` には、`workers_dev` も `preview_urls` も指定が無い。`workers.dev` の host が有効だと、管理 origin 扱いで、止まるだけで、迂回はできないが、明示的に無効にするのがよい。`wrangler.jsonc` を変えるかは、依頼者が決める。この PR は、`wrangler.jsonc` を変えない。
+- `workers.dev` とプレビューの URL の状態。ルートの `cloudflare.config.ts` には、`workers.dev` もプレビューの URL も指定が無い。`workers.dev` の host が有効だと、管理 origin 扱いで、止まるだけで、迂回はできないが、明示的に無効にするのがよい。`cloudflare.config.ts` を変えるかは、依頼者が決める。この PR は、`cloudflare.config.ts` を変えない。
 
 ### 試験
 

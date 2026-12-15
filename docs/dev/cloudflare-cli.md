@@ -1,6 +1,6 @@
 # Cloudflare の道具を `cf` に揃える設計
 
-開発、テスト、本番の反映、手順書で使う Cloudflare の道具を、`cf` と Vite と Miniflare だけにする。いまは `wrangler` が残っている。進み具合は [#1294](https://github.com/piconic-ai/slide/issues/1294) にある。
+開発、テスト、本番の反映、手順書で使う Cloudflare の道具を、`cf` と Vite と Miniflare だけにする。`wrangler` のパッケージと、サービスの Worker の設定ファイル(`wrangler.jsonc`、`wrangler.assets.jsonc`)は、段階 10a で外した。残っているのは、監視の Worker の設定(`watcher/`)と、`dev-loop` skill の 1 行で、依頼者が段階 10b と 10c で直す。進み具合は [#1294](https://github.com/piconic-ai/slide/issues/1294) にある。
 
 この作業は、利用者から見える結果を持たない。そのため、機能の仕様(`docs/features/`)は作らず、確かめる条件をこの文書の [受け入れ条件](#受け入れ条件) に書く([リリースの流れの設計](release-flow.md)と同じ扱い)。
 
@@ -33,7 +33,7 @@
 
 `scripts/wrangler-mentions.test.mjs` は、追跡しているファイルのうち、`wrangler` の語を含むものの一覧を持つ。一覧にないファイルに語が増えると失敗する。**一覧は、減らすだけである。** 語を含まなくなったファイルは、一覧から消す。`pnpm-lock.yaml` は、段階 10 で別に扱う。
 
-**例外は、段階 2 の 4 ファイルだけである。** `cloudflare.config.ts`、`src/cloudflare-config.test.ts`、`src/worker-config-compare.ts`、`src/worker-config-compare.pure.test.ts` は、`wrangler` の設定と同じであることを確かめるので、語を避けられない。段階 10 で `wrangler.jsonc` と `wrangler.assets.jsonc` を消すとき、比べる 3 つ(`src/cloudflare-config.test.ts` と `src/worker-config-compare*.ts`)を消し、`cloudflare.config.ts` の語もコメントから消して、4 つとも一覧から外す。ほかのファイルを一覧に足してはならない。
+**例外は、段階 2 の 4 ファイルだけだった。** 段階 10a で `wrangler.jsonc` と `wrangler.assets.jsonc` を消し、比べる 3 つのうち、`src/worker-config-compare.ts` とそのテストを消し、`src/cloudflare-config.pure.test.ts`(名前を変えた)は Access の値を見る 1 つのテストだけを残した。`cloudflare.config.ts` の語もコメントから消し、4 つとも一覧から外した。ほかのファイルを一覧に足してはならない。
 
 ## 受け入れ条件
 
@@ -42,7 +42,7 @@
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
 | CFC-AC1 | リポジトリに、`wrangler` のパッケージと、Wrangler の設定ファイルが無い | `pnpm why wrangler` が何も返さない。`git ls-files` |
-| CFC-AC2 | `wrangler` の語を含むファイルは、検査が持つ一覧にあるものだけである。一覧は増えない(例外は段階 2 の 4 ファイルだけで、段階 10 で外す) | `scripts/wrangler-mentions.test.mjs` |
+| CFC-AC2 | `wrangler` の語を含むファイルは、検査が持つ一覧にあるものだけである。一覧は増えない | `scripts/wrangler-mentions.test.mjs` |
 | CFC-AC3 | Worker の設定は `cloudflare.config.ts` にあり、本番の名前、account、経路、D1、R2、制限、Access の値を、テストが固定している([リリースの流れの設計](release-flow.md)の REL-AC1 を引き継ぐ) | `scripts/release-flow.test.mjs` |
 | CFC-AC4 | 手元の開発サーバーが、`wrangler` なしで起動し、アップロードから viewer、版の origin、表紙までが通る | verify-slide |
 | CFC-AC5 | 手元の D1 に、migration の適用と SQL の実行が、`wrangler` なしで行える。100 KB を超える SQL も通る | 純粋な関数のテストと、verify-slide |

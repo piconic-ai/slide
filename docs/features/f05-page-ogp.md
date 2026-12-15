@@ -75,7 +75,7 @@
 
 撮影の仕組みを、第一スコープの見直しで変えた(2026-11-20)。
 
-- 撮影を、Browser Rendering の Quick Actions(`env.BROWSER.quickAction`)から、binding で Puppeteer か Playwright を使う形に変える。Quick Actions は、ローカルの `wrangler dev` では動かず、`--remote` か、binding の `"remote": true` が要る。そのため、ローカルでは表紙もページごとの画像も一度も確かめられなかった。binding を使う形なら、`wrangler dev` がローカルにブラウザを立てて動く。
+- 撮影を、Browser Rendering の Quick Actions(`env.BROWSER.quickAction`)から、binding で Puppeteer か Playwright を使う形に変える。Quick Actions は、ローカルの開発サーバーでは動かず、`--remote` か、binding の `"remote": true` が要る。そのため、ローカルでは表紙もページごとの画像も一度も確かめられなかった。binding を使う形なら、開発サーバーがローカルにブラウザを立てて動く。
 - どちらを使うか、料金と同時に開けるブラウザの上限が Quick Actions からどう変わるかは、Cloudflare の現行のドキュメントで確かめて、[共有 URL と配信の実装設計](../dev/f03-sharing.md#表紙の画像)に書く。
 - 撮る大きさ、JPEG の品質、待ち方、ページ番号の付け方(`#6`)、失敗の扱い、撮影の予算、cache、rate limit、公開を止めた版の扱いは、変えない。ブラウザは、失敗したときも閉じる。
 - 表紙のカードは、どの画面でも、スライドの 1 ページ目を出す。撮影の結果を待つ間と撮れなかったときだけ、題名の面を出す([URL を渡して読んでもらう](f03-sharing.md)の F03-AC42〜F03-AC48)。

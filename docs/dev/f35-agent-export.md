@@ -168,7 +168,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 - テストは、取り出すための経路を、成功、期限切れ、書き換え、接続がない、R2 が失敗する、のすべてで動かし、`console` の全部の呼び出しと、応答の本文を集めて、値が一度も含まれないことを確かめる。
 - Cloudflare の Workers Logs が、呼び出しの記録(invocation logs)に要求の URL を残すかどうかは、公式の文書(2026-11-26 に確認。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/))に書いていない。「要求の URL を含む」と読める。この Worker は `observability.enabled` が真なので、取り出すための URL(値)が、Workers Logs に 7 日ほど残る可能性がある。サービスのコードでは防げない。次の備えをする。
   - 値は 1 時間で使えなくなる。接続の取り消しですぐ使えなくなる。署名は 1 ファイル、1 版に限られ、ほかのファイルに使えない。
-  - `wrangler.jsonc` の `observability.logs.invocation_logs` と `observability.traces` は、止めない(2026-12-11 に決めた。理由と見直す条件は[外へ出る通信](outbound-requests.md#url-に載る秘密))。
+  - `cloudflare.config.ts` の `observability`(呼び出しの記録と traces)は、止めない(2026-12-11 に決めた。理由と見直す条件は[外へ出る通信](outbound-requests.md#url-に載る秘密))。
 
 ### 残るリスク(コードでは直せないもの)
 
@@ -177,7 +177,7 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 | 場所 | 残りうるもの | 確かめたこと(2026-11-26) |
 | --- | --- | --- |
 | Workers Logs の呼び出しの記録(`observability.logs`) | 要求の URL。最長 7 日 | 公式の文書は「要求の URL を含む」と読め、伏せる仕組みを書いていない。`invocation_logs = false` で止められる |
-| Workers の traces(`wrangler.jsonc` に `traces: { enabled: true }`) | fetch の span の URL の属性 | 公式の文書([Traces](https://developers.cloudflare.com/workers/observability/traces/))は、fetch の処理の span にどの属性が付くかを、このページに書いていない。別のページ([Spans and attributes](https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/)。2026-11-26 に読んだ)の一覧に、fetch の属性として `url.full`、`url.path`、`url.query` が載っている。伏せる記載は見つからなかった。実際の値が残るかは、本番で確かめていない。入る前提で扱う。止めるには `traces.enabled` を外すか、`head_sampling_rate` で減らす |
+| Workers の traces(`cloudflare.config.ts` に `traces: { enabled: true }`) | fetch の span の URL の属性 | 公式の文書([Traces](https://developers.cloudflare.com/workers/observability/traces/))は、fetch の処理の span にどの属性が付くかを、このページに書いていない。別のページ([Spans and attributes](https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/)。2026-11-26 に読んだ)の一覧に、fetch の属性として `url.full`、`url.path`、`url.query` が載っている。伏せる記載は見つからなかった。実際の値が残るかは、本番で確かめていない。入る前提で扱う。止めるには `traces.enabled` を外すか、`head_sampling_rate` で減らす |
 | Cloudflare の zone 側のリクエストの記録(Logpush の `http_requests` など) | `ClientRequestURI`(パスとクエリを含む)、`ClientRequestPath` | 公式の文書([HTTP requests のフィールド](https://developers.cloudflare.com/logs/reference/log-fields/zone/http_requests/))に、2 つのフィールドがある。伏せる設定は書いていない。Logpush を設定していなければ、運営の側では残らない |
 | Workers の traces(上と同じ設定)に残る、Discord の webhook の URL | 通知を送る `fetch`(`src/alerts/discord-client.ts`)の span の URL の属性。`https://discord.com/api/webhooks/<数字>/<トークン>` の、パスにトークンが入っている | 取り出すための URL と同じ。fetch の span の属性に `url.full`、`url.path` が載っていると読めるが、伏せる記載は見つからず、実際の値が残るかは、本番で確かめていない。入る前提で扱う。URL を自分のログとエラーに出さないことと、基盤の traces が URL を記録することは、別の話である |
 | 依頼者の手元の記録(エージェントの会話の記録、シェルの履歴) | 道具の答えに入った URL | エージェント側のもの。道具の説明で、URL を利用者に見せない、ログに書かないよう伝えている |

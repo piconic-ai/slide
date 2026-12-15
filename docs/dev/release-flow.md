@@ -83,7 +83,7 @@ main への merge ──> tagpr: リリース PR を開く・更新する   (本
 | API token | 権限を絞った自分のトークン(D1 の編集を含む) |
 
 - build に渡す値は、build のときだけ読め、実行中の Worker には渡らない。webhook は反映のスクリプトだけが読む。
-- Workers Builds は、Worker の名前が `wrangler.jsonc` の `name`(`slide`)と同じでなければ失敗する。同じである。
+- Workers Builds は、Worker の名前が `cloudflare.config.ts` の `worker.name`(`slide`)と同じでなければ失敗する。同じである。
 - `PNPM_VERSION` を渡すのは、build の既定の pnpm が 9.10.0 で、CI の 12.16.1 と違うためである。Node.js の既定(24.22.1)は CI と同じ系列なので、渡さない。
 
 ### 反映のスクリプト(`scripts/release-deploy.mjs`)
@@ -128,11 +128,11 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | 配信ドメインの `www.` に管理画面の経路(`/my/slides`) | `404` |
 | 運営 origin(Access の外から) | 開かない。`401`、`403`、`404` か、Location の host が Access の team の host(`ACCESS_TEAM_DOMAIN`)である redirect だけが合格。ほかの redirect、`Location` の無い redirect、`2xx`、`5xx` は失敗 |
 
-リダイレクトは追わない。1 回の要求は 15 秒で打ち切る。ここにない項目(表紙の画像、アバター、キャッシュの `ETag`、`wrangler` が要るもの)は、[反映後に確認する](deploy.md#反映後に確認する) の表のとおり、人が行う。
+リダイレクトは追わない。1 回の要求は 15 秒で打ち切る。ここにない項目(表紙の画像、アバター、キャッシュの `ETag`、`cf` が要るもの)は、[反映後に確認する](deploy.md#反映後に確認する) の表のとおり、人が行う。
 
 ### 設定は変えない
 
-`wrangler.jsonc` に環境(`env`)を足さない。Worker の名前、経路、D1、R2、上限(rate limit)、Access の値は、この作業の前と同じである。ほかの作業が binding や cron を足してよいのは、その作業の指示にあるときだけである。
+設定に、本番とは別の環境(preview など、名前を付けた別の組)を足さない。Worker の名前、経路、D1、R2、上限(rate limit)、Access の値は、この作業の前と同じである。ほかの作業が binding や cron を足してよいのは、その作業の指示にあるときだけである。
 
 ## 確かめた仕様
 
@@ -145,7 +145,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | build の環境 | `WORKERS_CI=1`、`WORKERS_CI_BRANCH`、`WORKERS_CI_COMMIT_SHA` が入る。Node.js の既定は 24.22.1。pnpm の既定は 9.10.0(`PNPM_VERSION` で変える)。依存関係は自動で入る(`SKIP_DEPENDENCY_INSTALL` で止められる) | 上の configuration と https://developers.cloudflare.com/workers/ci-cd/builds/build-image/ |
 | build の上限 | build の時間は 20 分まで。同時の build は Free が 1、有料が 6 | https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/ |
 | 自動で作られる token の権限 | Account Settings(read)、Workers Scripts(edit)、Workers KV Storage(edit)、Workers R2 Storage(edit)、Workers Routes(edit、全 zone)、User Details(read)、Memberships(read)。D1 の編集は含まれない | configuration |
-| D1 の migration | `migrations/` の `.sql` を番号順に適用し、`d1_migrations` に記録する。失敗した migration は戻り、前の成功までが残る。CI のような非対話では確認を飛ばす | https://developers.cloudflare.com/d1/reference/migrations/ と https://developers.cloudflare.com/workers/wrangler/commands/d1/ |
+| D1 の migration | `migrations/` の `.sql` を番号順に適用し、`d1_migrations` に記録する。失敗した migration は戻り、前の成功までが残る。CI のような非対話では確認を飛ばす | https://developers.cloudflare.com/d1/reference/migrations/ |
 | D1 の Time Travel | 有料は 30 日、Free は 7 日の間の任意の分に戻せる。`cf d1 time-travel get-bookmark <D1 の ID>` が bookmark を返す。復元は上書きで、戻す前の bookmark が返り、それに戻せる | https://developers.cloudflare.com/d1/reference/time-travel/ |
 | tagpr の設定と挙動 | `vPrefix`、`releaseBranch`、`versionFile`(`-` はタグだけ)、`changelog`、`release`。`GITHUB_TOKEN` で作ったタグは別の workflow を起こさない。出力 `tag` は、タグを作った run だけ空でない。最初のタグが無いと `v0.0.0` から数える。既定は patch、`minor`・`major` ラベルの PR が `tagpr:minor`・`tagpr:major` をリリース PR に付ける | https://github.com/Songmu/tagpr(README) |
 | build の環境の clone と `.git` | 公式の文書(configuration、build-image、build-branches、git-integration、troubleshoot、api-token の各ページ)に、clone の深さ、`.git` の有無、`main` の履歴、remote の認証の記載が無い。そのため、反映のスクリプトは git の履歴を使わず、GitHub の API(認証なし)で確かめる | 上に同じ(2026-11-26)。第三者の資料(Hugo の文書)には、Cloudflare の既定の clone は浅いとある |
@@ -167,7 +167,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
-| REL-AC1 | 設定は、変更の前と同じ Worker の名前、account、経路、D1、R2、上限、Access の値になり、環境が足されていない | `scripts/release-flow.test.mjs`(`cloudflare.config.ts` を読む。`wrangler.jsonc` と同じであることは、`src/cloudflare-config.test.ts` が見る) |
+| REL-AC1 | 設定は、変更の前と同じ Worker の名前、account、経路、D1、R2、上限、Access の値になり、環境が足されていない | `scripts/release-flow.test.mjs`(`cloudflare.config.ts` を読む。Access の値は、`src/cloudflare-config.pure.test.ts` も見る) |
 | REL-AC2 | `.tagpr` が、`vPrefix = true`、`releaseBranch = main`、`versionFile = -`、`changelog = true` である | 同上 |
 | REL-AC3 | tagpr の workflow は `main` への push だけで動き、既定の権限は `contents: read`、job は書き込みを宣言した分だけを持つ。token は `GITHUB_TOKEN` だけで、シェルの手順に式を埋めない | 同上(workflow を読む) |
 | REL-AC4 | `release` を進める job は、tagpr がタグを作ったときだけ動き、`force` を使わず(`force=false`)、ブランチが無ければ作る。`vX.Y.Z` 以外のタグ、`main` の上にないコミット、`release` が `main` の履歴から外れているときは、何も書かずに失敗する | 同上(条件を読み、手順のシェルを `gh` を差し替えて動かす) |

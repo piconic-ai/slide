@@ -17,7 +17,7 @@ GitHub のリポジトリからスライドを送る仕組み(リポジトリの
 
 期限切れの資格情報は 401 と `code: credential_expired` を返す。送り手は、同じ `attempt` で開始をやり直せば、同じ受け取りを続けられる。開始のたびに、作者の session と、スライドの持ち主であることを確かめ直すので、期限の更新だけで権限の変更を迂回できない。session の期限切れや失敗後の送信・finalize は、やり直しても直らないため 409 と `session_expired`・`session_failed` を返す。状態確認の応答は資格情報の期限 `credentialExpiresAt` と、失敗時の `failureReason` を含む。ファイルの受信と finalize は、D1 の更新条件でも session の期限を確認する。
 
-初期上限は100ファイル、一ファイル5MiB、一版10MiB、保持・予約合計50MiB、24時間で50回、同時アップロード1件。session の有効期間24時間、認証情報の有効期間1時間、ファイル受信の lease 120秒も仮の値として同じ設定に含める。値は `src/uploads/limits.ts` の既定値を使い、`wrangler.jsonc` の `UPLOAD_LIMITS` で項目ごとに上書きする。有効期限とファイル数・容量の上限は次に作成する session から適用し、作成済み session の再送には適用しない。受信 lease は30秒から15分の運用値として、作成済み session も含め次に受信するファイルから適用する。不正な設定では session の作成・再送とファイルの受信が失敗し、既存の認証情報は変えない。
+初期上限は100ファイル、一ファイル5MiB、一版10MiB、保持・予約合計50MiB、24時間で50回、同時アップロード1件。session の有効期間24時間、認証情報の有効期間1時間、ファイル受信の lease 120秒も仮の値として同じ設定に含める。値は `src/uploads/limits.ts` の既定値を使い、`cloudflare.config.ts` の `UPLOAD_LIMITS` で項目ごとに上書きする。有効期限とファイル数・容量の上限は次に作成する session から適用し、作成済み session の再送には適用しない。受信 lease は30秒から15分の運用値として、作成済み session も含め次に受信するファイルから適用する。不正な設定では session の作成・再送とファイルの受信が失敗し、既存の認証情報は変えない。
 
 認証後に上限で開始を拒否した場合は、拒否理由を `failed` の deployment として記録し、`code: start_rejected` と `reason`・`deploymentId` を返す。413・409 は同じ attempt の再試行では解消しない。同じ attempt の再送は 409 `session_failed` と同じ `reason` を返す。拒否の記録は容量を予約せず、開始回数にも数えない。記録は24時間で20件（仮の値、`refusalsPerDay`）までとし、超えた拒否は `deploymentId` なしで理由だけを返す。別のアップロードが進行中の場合や、進行中の session の予約分だけで容量を超える場合、同じ attempt の同時開始が競合した場合は、一時的な状態として記録しない。429 `upload_busy` で同じ attempt の再試行を促す。記録されなかった拒否は、上限が空けば同じ attempt で再試行できる。保持・予約の容量、同時アップロード、24時間の開始回数と拒否の記録は、アカウントごとに数える。アカウントは deck の所有者（`decks.owner_user_id`）で、その deck に属する deployment だけを集計する。deck に属さない deployment（deck を導入する前の試行）は、どのアカウントにも数えない。
 
@@ -96,6 +96,6 @@ Cron（仮の値で毎時17分）が `src/uploads/cleanup-store.ts` を実行す
 2. `ready`・`failed`・`expired` になってから猶予期間（仮の値1時間、`orphanGraceSeconds`）を過ぎた deployment の R2 prefix を一度だけ調べる。`ready` は file map が参照する object を残し、参照されない object だけを削除する。`failed`・`expired` は object をすべて削除し、受領を取り消す。
 3. 削除が終わった deployment に `swept_at` を記録する。猶予期間内の object が残る場合は記録せず、次回にもう一度調べる。
 
-一回の実行で古い順に10件までを調べる。一件の失敗は記録して残りを続ける。失敗した deployment は仮の値で6時間後まで後回しにし、他の deployment の清掃を妨げない。`failed`・`expired` の受領は、object がすべて消えてから取り消す。猶予期間は受信 lease より1分以上長くなければならない。ファイル受信は R2 に書き込む直前に lease がまだ有効かを D1 で確かめ、期限切れの確定で lease を外された受信は書き込まない。ただし確認の後の書き込みが終わる時刻には上限がないため、清掃済みの `ready`・`expired` の deployment も仮の値で7日ごとに再び調べる。後から書き込まれた object も、次の再清掃で回収される。一回の実行では、まだ清掃していない deployment を優先し、次に前回の清掃から最も時間の経った deployment を調べる。開始の拒否は object を持たないため、作成時に清掃済みとして記録する。各手順は繰り返しても同じ結果になる。途中で失敗しても次の実行で続きから収束し、使用量を二重に増減しない。ローカルでは `wrangler dev --test-scheduled` で起動し、`/__scheduled?cron=17+*+*+*+*` で実行できる。
+一回の実行で古い順に10件までを調べる。一件の失敗は記録して残りを続ける。失敗した deployment は仮の値で6時間後まで後回しにし、他の deployment の清掃を妨げない。`failed`・`expired` の受領は、object がすべて消えてから取り消す。猶予期間は受信 lease より1分以上長くなければならない。ファイル受信は R2 に書き込む直前に lease がまだ有効かを D1 で確かめ、期限切れの確定で lease を外された受信は書き込まない。ただし確認の後の書き込みが終わる時刻には上限がないため、清掃済みの `ready`・`expired` の deployment も仮の値で7日ごとに再び調べる。後から書き込まれた object も、次の再清掃で回収される。一回の実行では、まだ清掃していない deployment を優先し、次に前回の清掃から最も時間の経った deployment を調べる。開始の拒否は object を持たないため、作成時に清掃済みとして記録する。各手順は繰り返しても同じ結果になる。途中で失敗しても次の実行で続きから収束し、使用量を二重に増減しない。
 
 公開・限定公開と読者 URL は F02・F03 で扱う。ready object を手動削除して容量を空けない。

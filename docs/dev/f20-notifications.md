@@ -62,7 +62,7 @@
 
 ## 古いお知らせを消す
 
-読んで 30 日(`READ_RETENTION_SECONDS`)、未読のまま 90 日(`UNREAD_RETENTION_SECONDS`)を過ぎたお知らせを、種類を問わず消す(F20-AC19。値は `src/notifications/limits.ts`)。`deleteExpiredNotifications` が、期限の境目より古いものだけを、1 回に最大 1,000 行ずつ消す。毎時の Cron Trigger(`wrangler.jsonc` の `17 * * * *`)の `scheduled` から、受け手を限らずに呼ぶ(`notification_sweep` のログ)。1,000 行を超えて溜まっても、次の時間に続きを消す。一覧と未読数は期限を見ないので、消えるまでに最大 1 時間かかる。期限で絞る索引はなく、表の全体を読むが、いまの規模では足りる。件数が増えたら、`(read_at)` と `(created_at)` の索引を足す。Queue での消し込みや、期限を一覧の条件に入れることは、後に回す。
+読んで 30 日(`READ_RETENTION_SECONDS`)、未読のまま 90 日(`UNREAD_RETENTION_SECONDS`)を過ぎたお知らせを、種類を問わず消す(F20-AC19。値は `src/notifications/limits.ts`)。`deleteExpiredNotifications` が、期限の境目より古いものだけを、1 回に最大 1,000 行ずつ消す。毎時の Cron Trigger(`cloudflare.config.ts` の `17 * * * *`)の `scheduled` から、受け手を限らずに呼ぶ(`notification_sweep` のログ)。1,000 行を超えて溜まっても、次の時間に続きを消す。一覧と未読数は期限を見ないので、消えるまでに最大 1 時間かかる。期限で絞る索引はなく、表の全体を読むが、いまの規模では足りる。件数が増えたら、`(read_at)` と `(created_at)` の索引を足す。Queue での消し込みや、期限を一覧の条件に入れることは、後に回す。
 
 ## 取り除いた種類
 
