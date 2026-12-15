@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.37](https://github.com/piconic-ai/slide/compare/v0.4.36...v0.4.37) - 2026-12-15
+
+- peitho のスライドで、次の 2 ページを先に訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1352
+
 ## [v0.4.36](https://github.com/piconic-ai/slide/compare/v0.4.35...v0.4.36) - 2026-12-15
 
 - 段階 9b: 本体の Worker も cf で反映し、リリースの設定を cloudflare.config.ts から読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1335
