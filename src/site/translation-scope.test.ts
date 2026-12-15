@@ -46,7 +46,7 @@ test.each([
     effect: 'we won’t create or show translations for any of your slides',
   },
 ])(
-  'F50-AC120, F50-AC121: Given a signed-in author, When they open settings in $lang, Then the description lists the scope and explains that stopping translation prevents new and saved translations from appearing',
+  'F50-AC120: Given a signed-in author, When they open settings in $lang, Then the description lists the scope and explains that stopping translation prevents new and saved translations from appearing',
   async ({ lang, scope, effect }) => {
     const response = await server.fetch(
       new Request(new URL(`/settings?lang=${lang}`, TEST_ORIGIN), {

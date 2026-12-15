@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { expect, it } from 'vitest'
-import { historyStrings, isDraft } from '../document'
+import { historyStrings, isDraft, isEffectiveDate } from '../document'
 import markdown from '../handed-over/external-transmission.md?raw'
 import {
   externalTransmission,
@@ -20,12 +20,16 @@ it('F50-AC122: Given the external transmission notice, When the Cloudflare purpo
   )
 })
 
-it('F50-AC122: Given an undated revision, When the published notice is read, Then its history omits the draft', () => {
-  expect(translationRevision.date.trim()).toBe('')
+it('F50-AC122: Given the translation revision, When the published notice is read, Then its history omits the draft until it has a valid date', () => {
   expect(isDraft(externalTransmission)).toBe(false)
-  expect(historyStrings(externalTransmission).join('\n')).not.toContain(
-    translationRevision.summary,
-  )
+  const { date, summary } = translationRevision
+  if (date.trim() === '') {
+    const history = historyStrings(externalTransmission).join('\n')
+    expect(history).not.toContain(summary)
+  } else {
+    expect(isEffectiveDate(date)).toBe(true)
+    expect(externalTransmission.history).toContainEqual(translationRevision)
+  }
   for (const entry of externalTransmission.history) {
     expect(entry.date.trim()).not.toBe('')
   }
