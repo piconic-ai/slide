@@ -18,8 +18,12 @@ it('Given the revision history, When read, Then the published line about transla
   })
 })
 
-it('Given the revision history, When read, Then its last line is the one about external slides', () => {
-  expect(externalTransmission.history.at(-1)?.summary).toContain('外部スライド')
+it('F34-AC3: Given the revision history, When read, Then it retains the published entry about external slides', () => {
+  expect(externalTransmission.history).toContainEqual({
+    date: '2026年12月15日',
+    summary:
+      '外部スライドを表示するときの送信の説明を、画面を挙げない書き方に改め、リファラーと付箋についての記述を削除',
+  })
 })
 
 it('Given the page, When read, Then the lead sentence does not carry the external-slide explanation, which sits in the note below the table', () => {
