@@ -2669,12 +2669,19 @@ test.each([
 ])(
   'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
   async (_screen, viewport) => {
-    // A saved title bypasses the model gate. Keep the two viewports distinct.
+    const slug = `quiet-line-${viewport.width}`
+    const heading = `静かな行${viewport.width}`
     const { run, environment } = await translationReader(
-      `quiet-line-${viewport.width}`,
-      `案内行の発表${viewport.width}`,
-      `静かな行${viewport.width}`,
+      slug,
+      `Quiet line ${viewport.width}`,
+      heading,
     )
+    // The English title stays fixed. Reserve the row from the description
+    // and share the first slide's gated request with it.
+    await db
+      .prepare('UPDATE deployments SET description = ? WHERE deck_id = ?')
+      .bind(heading, slug)
+      .run()
     const model = gateModel(run)
     model.close()
     await withContext(
@@ -2682,9 +2689,7 @@ test.each([
       async (context) => {
         await context.clearCookies()
         const page = await context.newPage()
-        await page.goto(
-          `${TEST_ORIGIN}/@owner/quiet-line-${viewport.width}?lang=en`,
-        )
+        await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
         const part = page.locator('[data-viewer-translation]')
         const row = part.locator('.viewer-notice')
         const deck = page.locator('iframe#deck')
@@ -2706,6 +2711,12 @@ test.each([
         }).toEqual(before)
 
         model.open()
+        const first = page
+          .frameLocator('iframe#deck')
+          .locator('section[id="1"] h1')
+        await expect
+          .poll(() => first.textContent())
+          .toBe('<b>EN</b> ' + heading)
         const original = row.getByRole('button', {
           name: 'Show original',
           exact: true,
@@ -2767,8 +2778,7 @@ const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
 test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
   const { run, environment } = await translationReader(
     'quiet-turn',
-    // Share the first request so the title cannot consume the only pass.
-    '静かな一ページ目',
+    'Quiet turn',
     '静かな一ページ目',
     '静かな二ページ目',
   )
