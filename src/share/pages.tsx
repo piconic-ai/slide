@@ -44,6 +44,7 @@ import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
+import { holdsTitle } from './viewer-text-translation'
 
 const text = messages({
   ja: {
@@ -612,6 +613,7 @@ function previewNotices(
 
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
+  const holdTitle = holdsTitle(view, lang)
   const slide = new URL(view.shareUrl).pathname
   const { handle, controls, shareUrl, editPath } = view
   // The slides as a whole: what is copied and posted until a page is told,
@@ -644,7 +646,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         {pageNavRow(view, name, lang)}
         <div class="viewer-head">
           <div class="viewer-title">
-            <h1>{name}</h1>
+            <h1 data-translation-hold={holdTitle ? '' : undefined}>{name}</h1>
             {viewerEventsFrame(view.events, lang)}
           </div>
           {viewerActions(

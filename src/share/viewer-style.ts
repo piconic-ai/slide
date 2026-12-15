@@ -795,10 +795,12 @@ export const viewerStyle = html`<style>
     border: 0;
   }
   @media screen {
+    .viewer-title h1[data-translation-hold],
     .reading-frame[data-translation-hold] {
       opacity: 0;
       transition: none;
     }
+    .viewer-title h1[data-translation-hold],
     .reading-frame[data-translation-hold][data-reading-hold-started] {
       animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
         forwards;
