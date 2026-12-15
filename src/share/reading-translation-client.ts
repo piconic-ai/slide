@@ -148,6 +148,8 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     }
     entries.set(page, entry)
     frame.addEventListener('load', onLoad)
+    // A cross-origin document may precede load, but starting early avoids a permanent hold if we missed it.
+    if (frame.contentDocument === null) updateHold(entry, 'load')
     post(entry, { type: 'slide:page-request' })
   }
 

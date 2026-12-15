@@ -49,7 +49,7 @@ function setup(initiallyOpen = false) {
     parentElement: box,
     contentWindow: child,
     src: origin + '/#1',
-    contentDocument: null,
+    contentDocument: { URL: 'about:blank' } as { URL: string } | null,
     hasAttribute: (name: string) => attributes.has(name),
     setAttribute: (name: string) => attributes.add(name),
     removeAttribute: (name: string) => attributes.delete(name),
@@ -89,7 +89,10 @@ function setup(initiallyOpen = false) {
     source,
     post: child.postMessage,
     held: () => attributes.has(HOLD_ATTRIBUTE),
-    load: () => frame.dispatchEvent(new Event('load')),
+    load: () => {
+      frame.contentDocument = null
+      return frame.dispatchEvent(new Event('load'))
+    },
     update: (detail: unknown = position) =>
       events.dispatchEvent(
         new CustomEvent(READING_TRANSLATION_POSITION_EVENT, { detail }),

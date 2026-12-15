@@ -23,7 +23,7 @@ class Box {
 }
 
 class Frame extends EventTarget {
-  contentDocument: { URL: string } | null = null
+  contentDocument: { URL: string } | null = { URL: 'about:blank' }
   attributes = new Set<string>()
   hasAttribute(name: string) {
     return this.attributes.has(name)
@@ -349,8 +349,21 @@ test('F50-AC84: Given a queued frame and a retained frame When stopped Then both
     expect(frame.messages('slide:original')).toHaveLength(1)
 })
 
+test('F50-AC79: Given a held cross-origin frame When registered after load Then the hold ends four seconds after registration without another signal', () => {
+  const { boxes, sync } = setup()
+  const frame = new Frame(boxes[2], 3)
+  frame.setAttribute(HOLD_ATTRIBUTE)
+  frame.load()
+  sync()
+  vi.advanceTimersByTime(3999)
+  expect(frame.held()).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(frame.held()).toBe(false)
+})
+
 test('F50-AC79: Given a lazy frame with no page script When its slide loads after about:blank Then only the slide starts the four-second hold', () => {
   const { first } = setup(true)
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(false)
   first.load(true)
   first.report({ type: 'slide:page', page: 2 })
   vi.advanceTimersByTime(5000)
@@ -449,6 +462,7 @@ test('F50-AC75 F50-AC79: Given a held frame When its src changes Then the previo
   first.load()
   vi.advanceTimersByTime(1000)
   first.src = origin + '/replacement/#1'
+  first.contentDocument = { URL: 'about:blank' }
   sync()
   vi.advanceTimersByTime(3000)
   expect(first.held()).toBe(true)
