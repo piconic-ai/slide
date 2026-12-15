@@ -1,5 +1,7 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { pageContext } from '../site/test-page-context'
+import { viewerPage } from './pages'
 import { getPlatformProxy } from '../test-platform'
 import { resolvedWorker } from '../test-worker-config'
 import { rateLimitOf } from '../worker-config'
@@ -305,6 +307,75 @@ test('F03-AC7: Given a public deck and a link it makes to itself, When its viewe
     `frame-src https://d-${id}.content.example 'self';`,
   )
 })
+
+test.each([
+  'deck preview',
+  'article preview',
+  'owner launch',
+  'disabled list translation',
+])(
+  'F50-AC158 F50-AC161: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
+  async (scenario) => {
+    const path = '/@owner/talk'
+    const page = await viewerPage(
+      pageContext('ja', path),
+      {
+        handle: 'owner',
+        slug: 'talk',
+        title: 'Talk',
+        description: null,
+        imageUrl: TEST_ORIGIN + '/cover',
+        shareUrl: TEST_ORIGIN + path,
+        contentUrl: 'https://content.example/',
+        launch:
+          scenario === 'owner launch'
+            ? { action: 'https://content.example/launch', token: 'token' }
+            : null,
+        preview:
+          scenario === 'deck preview'
+            ? {
+                kind: 'draft',
+                editPath: '/my/slides/talk',
+                publish: {
+                  source: 'hosted',
+                  action: '/my/slides/talk/publish',
+                  deploymentId: 'version',
+                  revision: 1,
+                },
+              }
+            : null,
+        articlePreview:
+          scenario === 'article preview'
+            ? { action: '/my/slides/talk', body: 'Draft', revision: 1 }
+            : null,
+        coverFace: null,
+        translation: null,
+        offline: null,
+        controls: 'signed-out',
+        editPath: null,
+        author: { name: null, avatarUrl: null },
+        listsVersion: 'version',
+        listCaps:
+          scenario === 'disabled list translation'
+            ? undefined
+            : { maxSentences: 10, maxSentenceChars: 100, maxTotalChars: 1000 },
+        links: [],
+        events: [],
+        article: null,
+      },
+      'ja',
+    )
+    const html = String(page)
+    expect(html).not.toContain('bf-s="ListTitleTranslation_')
+    const anchor = DomUtils.findOne(
+      (node) => node.attribs['data-viewer-lists-url'] !== undefined,
+      parseDocument(html).children,
+    )
+    expect(anchor).toBeTruthy()
+    const url = new URL(anchor!.attribs['data-viewer-lists-url'], TEST_ORIGIN)
+    expect(url.searchParams.has('hold')).toBe(false)
+  },
+)
 
 test('Given the same published version, when the reader opens its viewer twice, then the deferred lists have identical initial markup', async () => {
   const deployment = await seedDeployment(db, 'talk')

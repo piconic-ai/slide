@@ -51,7 +51,7 @@ function checkList(list: string | null, linkSelector: string | null) {
         selector === OPEN_PANEL ? grid : null,
     }
     const hidden = { matches: (selector: string) => selector === list }
-    const notice = {}
+    const notice = list === '.viewer' && !linkSelector ? null : {}
     tree.props.ref({
       firstElementChild: notice,
       closest: (selector: string) => (selector === '.viewer' ? grid : null),
@@ -60,7 +60,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     })
     vi.mocked(watchListTitleTranslation).mockClear()
     mount.mock.lastCall![0]()
-    if (!list && !linkSelector) {
+    if (!notice || (!list && !linkSelector)) {
       expect(watchListTitleTranslation).not.toHaveBeenCalled()
       return
     }
@@ -68,20 +68,25 @@ function checkList(list: string | null, linkSelector: string | null) {
     const [watched, options] = vi.mocked(watchListTitleTranslation).mock
       .lastCall!
     expect(watched).toBe(grid)
-    expect(options.timeline).toBe(timeline)
+    if (list === '.viewer')
+      expect(options.mode).toEqual({ kind: 'viewer', notice })
+    else expect(options.mode).toBe(timeline ? 'timeline' : 'list')
     const { choice, onShown } = options
     choice.dispatch({ kind: 'shown' })
     onShown(true)
     choice.subscribe((state) => events.push(state.kind))
     button.props.onClick()
-    if (list === '.viewer') {
-      expect(options.viewerNotice).toBe(notice)
+    if (list === '.viewer')
       expect(events).toEqual(['focus', 'viewer', 'original'])
-    } else expect(events).toEqual(['focus', 'original'])
+    else expect(events).toEqual(['focus', 'original'])
   } finally {
     dispose()
   }
 }
+
+test('F50-AC161: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
+  checkList('.viewer', null)
+})
 
 test('F50-AC159 F50-AC162: Given a viewer list, When Show original is pressed, Then the first card receives focus and the same viewer and local choice receive the selection', () => {
   checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')

@@ -91,6 +91,21 @@ const batch = (names: string[]) => ({
     .map((title) => ({ title, handle: 'owner', slug: title.toLowerCase() })),
 })
 
+async function pauseHolds(page: Page) {
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(new Date(60_000))
+  // CSS animations have their own clock. Pause them as the fragment arrives.
+  await page.addInitScript(() => {
+    if (window !== top) return
+    new MutationObserver(() => {
+      for (const title of document.querySelectorAll<HTMLElement>(
+        '[data-reader-lists] :is(.deck-name, .deck-cover-name)',
+      ))
+        title.style.animationPlayState = 'paused'
+    }).observe(document, { childList: true, subtree: true })
+  })
+}
+
 for (const width of [390, 1280]) {
   test(`F50-AC159 F50-AC160 F50-AC161 F50-AC162: Given Japanese slides and four lists at ${width}px, When the lists load, refresh and return to original, Then each read uses one POST and one stable notice without enabling reading translation`, () =>
     withReader('start', async (page, model, posts) => {
@@ -124,12 +139,15 @@ for (const width of [390, 1280]) {
       const response = page.waitForResponse((r) =>
         r.url().includes('/api/viewer-lists/owner/talk'),
       )
+      await pauseHolds(page)
       await page.goto(TEST_ORIGIN + '/@owner/talk?lang=ja')
       await stylesApplied(page)
       const { html } = await (await response).json()
       expect(html.match(/data-translation-hold/g)).toHaveLength(5)
       expect(html).not.toContain('訳 ')
       expect(html).toContain('Reply')
+      await page.locator(notice).waitFor({ state: 'attached' })
+      await page.clock.runFor(1)
       await expect.poll(batches).toEqual([batch(titles)])
       expect(await pairs(page)).toEqual(expected(titles))
       const row = page.locator(notice)
@@ -147,6 +165,7 @@ for (const width of [390, 1280]) {
           nodes.map((node) => getComputedStyle(node).opacity),
         ),
       ).toEqual(Array(10).fill('0'))
+      await page.clock.resume()
       const before = await positions(page)
       gates[0].resolve()
       await button.waitFor()
@@ -196,6 +215,91 @@ for (const width of [390, 1280]) {
       expect(batches()).toHaveLength(2)
     }))
 }
+
+test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short viewer, When only the side column scrolls to the last card, Then both titles are held before the request and translated together', async () => {
+  await seedSlides('sidebar', '123', 1)
+  const [deck] = await orm
+    .select({ id: deployments.id })
+    .from(deployments)
+    .where(eq(deployments.deck_id, 'sidebar'))
+  const cites = []
+  for (let n = 1; n <= 8; n++) {
+    const slug = 'card-' + n
+    const id = await seedPublic(db, slug, 100 + n, original('星空', n))
+    if (n <= 4) cites.push({ handle: 'owner', slug, page: 0 })
+    else
+      await saveCitations(db, id, [
+        { handle: 'owner', slug: 'sidebar', page: 0 },
+      ])
+  }
+  await saveCitations(db, deck.id, cites)
+
+  await withReader('start', async (page, model, posts) => {
+    await page.setViewportSize({ width: 1280, height: 700 })
+    await pauseHolds(page)
+    await page.goto(TEST_ORIGIN + '/@owner/sidebar?lang=en')
+    await stylesApplied(page)
+    await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
+    const side = page.locator('.viewer-layout[data-side="true"] .viewer-side')
+    const rows = side.locator('.deck-card')
+    await expect.poll(() => rows.count()).toBe(8)
+    await side.scrollIntoViewIfNeeded()
+    await page.clock.runFor(1)
+    const last = rows.last()
+    expect(
+      await last.evaluate(
+        (el) => el.getBoundingClientRect().top > 2 * innerHeight,
+      ),
+    ).toBe(true)
+    expect(await last.getAttribute('data-translation-hold')).toBeNull()
+    const slug = await last.getAttribute('data-translation-slug')
+    expect(slug).toMatch(/^card-[5-8]$/)
+    const requested = () =>
+      posts.requests
+        .filter((request) => request.url().endsWith('/titles'))
+        .flatMap((request) => request.postDataJSON().items)
+        .map((item) => item.slug)
+    await expect.poll(() => requested().length).toBeGreaterThan(0)
+    expect(requested()).not.toContain(slug)
+
+    const y = await page.evaluate(() => scrollY)
+    const firstVisible = await last.evaluate((card) => {
+      const side = card.closest<HTMLElement>('.viewer-side')!
+      return new Promise<string[]>((resolve) => {
+        const observer = new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) return
+          observer.disconnect()
+          resolve(
+            Array.from(
+              card.querySelectorAll('.deck-name, .deck-cover-name'),
+              (el) => getComputedStyle(el).opacity,
+            ),
+          )
+        })
+        observer.observe(card)
+        side.scrollTop = side.scrollHeight
+      })
+    })
+    expect(firstVisible).toEqual(['0', '0'])
+    const opacity = () =>
+      last
+        .locator('.deck-name, .deck-cover-name')
+        .evaluateAll((titles) =>
+          titles.map((title) => getComputedStyle(title).opacity),
+        )
+    expect(requested()).not.toContain(slug)
+    await page.clock.runFor(1)
+    await expect.poll(requested).toContain(slug)
+    expect(await page.evaluate(() => scrollY)).toBe(y)
+    expect(await opacity()).toEqual(['0', '0'])
+    model.open()
+    const title = english(Number(slug!.slice(5)))
+    await expect
+      .poll(async () => (await pairs(page)).at(-1))
+      .toEqual([title, title])
+    expect(await opacity()).toEqual(['1', '1'])
+  })
+})
 
 test('F50-AC162: Given a translated slide and citation, When the list selects original and vertical reading resumes automatic translation, Then both views follow the choice without a second title batch', async () => {
   const name = original('星の観察', 1)

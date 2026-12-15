@@ -37,10 +37,15 @@ export function ListTitleTranslation(props: {
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
     )
       return
+    const notice = props.viewer ? root.firstElementChild : null
+    if (props.viewer && !notice) return
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
-      timeline,
-      viewerNotice: props.viewer ? root.firstElementChild : null,
+      mode: notice
+        ? { kind: 'viewer', notice }
+        : timeline
+          ? 'timeline'
+          : 'list',
       choice,
       onShown: setShown,
       target: props.target,

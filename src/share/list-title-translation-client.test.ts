@@ -118,7 +118,7 @@ function setup(tops: number[]) {
   const onShown = vi.fn()
   const start = (timeline = false) =>
     watchListTitleTranslation(grid as unknown as Element, {
-      timeline,
+      mode: timeline ? 'timeline' : 'list',
       choice,
       onShown,
       target: 'en',
@@ -179,7 +179,7 @@ function viewerList(tops: number[], original = false) {
       state('original'),
     )
   const stop = watchListTitleTranslation(viewer as unknown as Element, {
-    viewerNotice: {} as Element,
+    mode: { kind: 'viewer', notice: {} as Element },
     choice: view.choice,
     onShown: view.onShown,
     target: 'en',
@@ -188,6 +188,18 @@ function viewerList(tops: number[], original = false) {
   vi.advanceTimersByTime(0)
   return { ...view, state, stop, notice, first }
 }
+
+test('F50-AC161: Given one distant viewer card, When its identity changes before approach, Then the empty notice is removed without a request', () => {
+  const view = viewerList([2000])
+  view.notice.remove.mockClear()
+  view.cards[0].dataset.translationSlug = 'changed'
+  view.cards[0].top = 100
+  view.intersect()
+  vi.advanceTimersByTime(0)
+  expect(view.notice.remove).toHaveBeenCalledOnce()
+  expect(view.send).not.toHaveBeenCalled()
+  view.stop()
+})
 
 test('F50-AC159 F50-AC160: Given duplicate viewer titles, When identical fragments replace translated and pending cards, Then neither cached nor late text crosses the replacement', async () => {
   const view = viewerList([])
