@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { routePath } from 'hono/route'
 import { HTTPException } from 'hono/http-exception'
 import { authRoutes } from '../auth/routes'
 import { loginRoutes } from '../auth/login-routes'
@@ -115,7 +116,7 @@ app.notFound((c) => {
   recordFrom(c, {
     name: 'screen_error',
     kind: 'not_found',
-    screen: c.req.routePath,
+    screen: routePath(c),
   })
   return notFound(c)
 })
@@ -126,7 +127,7 @@ app.onError(async (error, c) => {
       recordFrom(c, {
         name: 'screen_error',
         kind: 'server_error',
-        screen: c.req.routePath,
+        screen: routePath(c),
       })
     return onError(error, c)
   }
