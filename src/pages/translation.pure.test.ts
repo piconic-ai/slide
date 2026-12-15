@@ -99,3 +99,27 @@ it('Given the message names, Then they are five different names that start with 
     'slide:original',
   ])
 })
+
+it('F50-AC65 F50-AC66: Given a peitho mount record, When matching a page, Then only its zero-based index and matching nonblank key identify the section', () => {
+  const matches = new Function(
+    TRANSLATION_SOURCE + '; return matchesPeithoPage',
+  )() as (
+    page: unknown,
+    index: unknown,
+    key: unknown,
+    slideKey: unknown,
+  ) => boolean
+  expect(matches(1, 0, 'alpha', 'alpha')).toBe(true)
+  expect(matches(3, 2, 'charlie', 'charlie')).toBe(true)
+  for (const page of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(matches(page, page - 1, 'a', 'a')).toBe(false)
+  }
+  expect(matches('3', 2, 'a', 'a')).toBe(false)
+  for (const index of [-1, 0, 1.5, 3, '2', null]) {
+    expect(matches(3, index, 'a', 'a')).toBe(false)
+  }
+  for (const key of ['', '  ', null, undefined, 1]) {
+    expect(matches(3, 2, key, key)).toBe(false)
+  }
+  expect(matches(3, 2, 'charlie', 'delta')).toBe(false)
+})

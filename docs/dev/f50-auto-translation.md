@@ -18,7 +18,7 @@
 | `AI_ANSWER_PATH` | `choices[0].message.content`(JSON の文字列) | 4 つのモデルすべてで同じ形を確かめた |
 | `AI_SAMPLE_RESPONSE` | 下の「応答の例」 | 実際の応答 |
 | `UNITS_PER_MILLION_CHARS` | 450(原文 100 万字を 450 単位として数える。1 単位は、およそ 1 円になるように決めた目安。為替 1 ドル 161.32 円) | 試験の token 数と価格からの概算。本番の値は依頼者が決める |
-| `PAGE_ROOTS` | 下の「置き換え方式」の表 | 5 つのツールの実際の出力で、根が取れることを確かめた。peitho は訳さない |
+| `PAGE_ROOTS` | 下の「置き換え方式」の表 | 6 つのツールの実際の出力で、根が取れることを確かめた(peitho は #1344 で足した) |
 
 ## データの流れ
 
@@ -186,7 +186,7 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 
 ### ツールごとの結果
 
-実際のツールの出力(`scripts/fixtures/tools/*/dist/`、手書きの HTML は `scripts/fixtures/verify-slide/static/`)を、小さな静的サーバーから Chromium で開き、3 ページ目で、根を取り、text node を集め、各文の前に `EN ` を付けて `data` に入れ、スクリーンショットを撮り、別のページへ行って戻り、原文に戻した。
+peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、手書きの HTML は `scripts/fixtures/verify-slide/static/`)を、小さな静的サーバーから Chromium で開き、3 ページ目で、根を取り、text node を集め、各文の前に `EN ` を付けて `data` に入れ、スクリーンショットを撮り、別のページへ行って戻り、原文に戻した。
 
 | ツール | ページの根(`PAGE_ROOTS`) | 集まった文 | 入れた後 | 行って戻ると | 原文に戻す |
 | --- | --- | --- | --- | --- | --- |
@@ -195,16 +195,25 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 | suraido | `#root > .deck` | 同上 | 残る | **原文に戻る**(ツールが再描画する) | 戻る |
 | Marp(ツールとして認識しない) | `document.querySelectorAll('svg[data-marpit-svg]')[<ページ> - 1]` | 同上(`foreignObject` の中の HTML) | 残る | 残る | 戻る |
 | 印のない HTML(最上位の `section`) | `sections()[<ページ> - 1]`。`section` の数がページ数として伝えられているときだけ | 5 つの文 | 残る(`<br>` で切れた文は 2 つに分かれる) | 残る | 戻る |
-| peitho、ほか | なし(根が分からないので訳さない。空の列を返す) | - | - | - | - |
+| peitho 1.48.1(実物のブラウザー試験) | 表示中の `section.peitho-slide`(URL の `?slide` と、通知の `index`・`key` が合うもの) | 見出しと本文・表の文だけ(コード・脚注・SVG は除く) | 試験用の訳で確かめた(訳の入れ替えとマスク。実物の viewer と翻訳の API は通していない) | **作り直される**(ページを送るたびに `innerHTML` を置き換える)。取り直して入れ直す | 確かめていない(ほかのツールと同じ処理を通る) |
+| ほか | なし(根が分からないので訳さない。空の列を返す) | - | - | - | - |
 
 - suraido は、別のページから戻ると再描画して原文に戻る。設計は、`slide:page` が出るたびに求め直して入れ直すので、これで足りる(保存した訳が返るので、呼び出しは増えない)。
 - 訳す text node の条件は、設計のとおり(XHTML の要素の中、`script`・`style`・`noscript`・`template`・`code`・`pre`・`kbd`・`samp`・`textarea`・`[translate="no"]`・`.notranslate`・`aside.notes` の中を除く、`checkVisibility()` が `false` でない、文字を含む)。この試験の出力には、これらの除外に当たるものが無かったので、除外は、実装のテストで確かめる。
+
+### peitho の表示中のページを訳す(#1344)
+
+[配布用 viewer の実物](../../scripts/fixtures/tools/peitho/README.md)(1.48.1)と 1.53.3 のソース(`packages/peitho-present/src/scripts.ts`、`scrollPage.ts`)を静的に調べた。`peitho:shadow-mounted` の `detail.root` は light DOM の `section.peitho-slide` である。配布用 viewer の実物はブラウザー試験(`src/preview/real-tools.browser.test.ts`)で通した。[本番の出力が同じ形か](../features/f50-auto-translation.md#未決事項)は、まだ確かめていない。
+
+- 実物の `loadDeck` は manifest と各ページの HTML を非同期で読む。`showPosition` は初回とページを送るたびに `history.replaceState` で `?slide=N` を書き、`#peitho-canvas` の `innerHTML` を置き換える。`window.__peithoShadowRoots` に `{ root, key, index }` を追加してから通知する。
+- 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなく、canvas も空のとき(読み込み中)だけ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。canvas に section があるのに該当する記録がないときは、空の列をすぐ返す。ほかのページの根は返さない(F50-AC65)。
+- 見出し・本文・表を既存の方法で集め、peitho ではさらに `figure.code`、脚注、SVG 配下を除く。ページを戻しても section は新しくなるため、切断されたノードの原文と問い合わせの記録を捨てる。待ち時間中は既存の `style[data-slide-translation-mask]` が新しい要素にも効く(F50-AC66〜F50-AC69)。
 
 ### 分かっている限界
 
 - 1 つの文が `<br>` やインラインの要素(`<strong>` など)で切れていると、切れた部分ごとに訳される。訳が自然につながらないことがある(採点でも、en-inline の結合は、どのモデルでも不自然だった)。
 - 訳した文の長さが変わるので、はみ出すことがある。レイアウトは保証せず、読めることを目標にする(仕様の「決めたこと」)。この試験は、デスクトップの幅の Chromium だけで見た。
-- ページの根が分からないツールは、訳さない。ツールの出力のうち、根の取り方を確かめたのは、上の 5 つだけである。
+- ページの根が分からないツールは、訳さない。ツールの出力のうち、根の取り方を確かめたのは、上の 6 つだけである。
 
 ### 原文を先に見せない(F50-AC33)
 
@@ -262,7 +271,8 @@ gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。�
 | reveal.js | `Reveal.getSlide(h, v)`。`slideOfPage` で、ページを (h, v) に直す | 取り出せる |
 | Slidev | `.slidev-page[data-slidev-no]`。DOM にあるページだけ | DOM にあるときだけ。無ければ、先に訳さない |
 | suraido | 1 つの `.deck` を描き直すので、ほかのページの根が無い | 先に訳さない |
-| peitho、ほか | 根が分からない | 先に訳さない |
+| peitho | DOM にあるのは表示中のページだけ。`?slide` があると `totalForAddress` は `null` を返し、`pagesToPrefetch` の結果は空になる | 先に訳さない(F50-AC65) |
+| ほか | 根が分からない | 先に訳さない |
 
 見ていないページは、ツールが `display: none` にする。見ているページの取り出し(`checkVisibility()`)をそのまま使うと、何も取れない。そのため、ほかのページでは、文の親から根の手前まで、祖先の `display` が `none` かを見る。根と、その外側は見ない。見ているページを開いたときの取り出しと、同じ文の列になるはずだが、ツールによっては違う(JS が後から作る文字、見ているときだけ変わる要素)。違うと、鍵が合わず、先に訳した分が使われず、見ているページが、もう一度訳される。**この一致は、reveal.js・Slidev・Marp の実物では確かめていない**(下の「確かめたこと」)。手書きの HTML では、同じ文の列になることを、ブラウザーテストで確かめた。
 
@@ -327,7 +337,7 @@ Cloudflare 側の費用の上限(AI Gateway の支出の上限)は、ゲート�
 
 - 訳の読み比べと、モデルの承認。比べる材料は、上の「結果」の表と、[#1236 のコメント](https://github.com/piconic-ai/slide/issues/1236#issuecomment-7647972880)(原文、基準の訳、`gpt-oss-120b` と `Qwen3.8 default` の出力を、10 ページ分、並べてある)。質で選ぶなら Qwen3.8 default、時間と費用で選ぶなら gpt-oss-120b である。
 - 実機のスマホでの、訳した後のはみ出しの確認。
-- 先に訳す処理(F50-AC60〜F50-AC65)を、各ツール(reveal.js、Slidev、Marp、suraido、peitho)の実物で確かめる。先に取り出した文の列が、そのページを開いたときの列と同じか(違うと、先読みが使われず、そのページが 2 回訳される)。枠の script のテストは、手書きの HTML だけである。
+- 先に訳す処理(F50-AC60〜F50-AC65)を、各ツール(reveal.js、Slidev、Marp、suraido)の実物で確かめる。先に取り出した文の列が、そのページを開いたときの列と同じか(違うと、先読みが使われず、そのページが 2 回訳される)。枠の script のテストは、手書きの HTML だけである。
 - 設定ページの「自動翻訳」の節を、依頼者が実際に操作して確かめる(止める、許可する、止めた作者のスライドが元の言語で出る)。
 - `TRANSLATION_AI_GATEWAY` を入れた状態での、実際の呼び出し。入口が「認証あり」なので、サービスからの呼び出しが通ること、存在しない名前を指定したときの動き、`collectLog: false` で文が残らないこと、ゲートウェイ経由の応答が、直接の呼び出しと同じ形(`choices[0].message.content`)であることは、実際に呼んで確かめる。
 - 本番に入れる `TRANSLATION_LIMITS` の値の見直し(2026-12-13 に決めた値は `wrangler.jsonc` にある。`unitsPerMillionChars` の 450 は概算なので、実際の請求と見比べて直す。受け取る量の 3 つの上限は、仮の数で、断られる件数を見て直す)。

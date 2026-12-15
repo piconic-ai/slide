@@ -617,7 +617,7 @@ const OPENS_AT_THREE = [
 async function exchangeText(
   page: Page,
   message:
-    | { type: 'slide:text-request' }
+    | { type: 'slide:text-request'; page?: number }
     | { type: 'slide:translation'; texts: string[] },
 ) {
   return page
@@ -698,27 +698,126 @@ test('F50-AC8: Given the real output of suraido showing its overview of every sl
   })
 }, 60000)
 
-test.each(
-  TOOLS.filter(({ slug }) => slug === 'peitho').map(({ slug, shown }) => [
-    slug,
-    shown,
-  ]),
-)(
-  'F50-AC8: Given the real output of %s, whose page the script cannot find in the document, When the viewer asks for the text, Then no sentence is sent',
-  async (slug, shown) => {
-    await withPage(async (page) => {
-      await page.goto(`${TEST_ORIGIN}/@owner/${slug}/3`)
-      const current = page.frameLocator('iframe#deck').locator(shown)
-      await expect
-        .poll(() => current.innerText(), { timeout: 20000 })
-        .toContain('charlie')
+test('F50-AC34 F50-AC66: Given peitho still fetching its manifest, When asked for page 3, Then the first reply contains its heading', async () => {
+  await withPage(async (page) => {
+    let release!: () => void
+    const ready = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/manifest.json', async (route) => {
+      await ready
+      await route.fallback()
+    })
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const canvas = page.frameLocator('iframe#deck').locator('#peitho-canvas')
+    await canvas.evaluate((element) => {
+      window.addEventListener('message', (event) => {
+        if (
+          event.data?.type === 'slide:text-request' &&
+          event.data.id === 'third-page'
+        )
+          element.setAttribute('data-requested', '')
+      })
+    })
+    const reply = exchangeText(page, { type: 'slide:text-request' })
+    try {
+      await expect.poll(() => canvas.getAttribute('data-requested')).toBe('')
+      expect(await canvas.locator('section.peitho-slide').count()).toBe(0)
+    } finally {
+      release()
+    }
+    expect(await reply).toMatchObject({
+      page: 3,
+      texts: ['三ページ目 charlie'],
+    })
+  })
+}, 60000)
+
+test('F50-AC66 F50-AC68 F50-AC69: Given real peitho translated on page 3, When turning to page 4 and back, Then each new section stays masked until translated and returns only its own original', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const deck = page.frameLocator('iframe#deck')
+    const heading = deck.locator('#peitho-canvas section.peitho-slide h1')
+    for (const [number, text, key] of [
+      [3, '三ページ目 charlie', null],
+      [4, '四ページ目 delta', 'ArrowRight'],
+      [3, '三ページ目 charlie', 'ArrowLeft'],
+    ] as const) {
+      if (key) {
+        await deck
+          .locator('body')
+          .dispatchEvent('keydown', { key, bubbles: true })
+        // A late reply to the previous request must not unmask the new section.
+        await page
+          .locator('iframe#deck')
+          .evaluate((frame: HTMLIFrameElement) => {
+            frame.contentWindow!.postMessage(
+              { type: 'slide:translation', id: 'third-page', texts: ['Late'] },
+              new URL(frame.src).origin,
+            )
+          })
+      }
+      expect(await heading.innerText()).toBe(text)
       expect(
         await exchangeText(page, { type: 'slide:text-request' }),
-      ).toMatchObject({ texts: [] })
+      ).toMatchObject({
+        page: number,
+        texts: [text],
+      })
+      if (key) {
+        expect(await heading.evaluate((el) => getComputedStyle(el).color)).toBe(
+          'rgba(0, 0, 0, 0)',
+        )
+      }
+      await exchangeText(page, {
+        type: 'slide:translation',
+        texts: ['EN ' + text],
+      })
+      expect(await heading.innerText()).toBe('EN ' + text)
+      expect(
+        await deck.locator('style[data-slide-translation-mask]').count(),
+      ).toBe(0)
+    }
+  })
+}, 60000)
+
+test('F50-AC65 F50-AC67: Given body text, a table and excluded content in a mounted peitho section, When asked for sentences, Then only the current heading, body and table are returned', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const section = page
+      .frameLocator('iframe#deck')
+      .locator('#peitho-canvas section.peitho-slide')
+    await section.evaluate((el) => {
+      el.removeAttribute('data-empty-slots')
+      el.querySelector('.body')!.innerHTML =
+        '<p>Body</p><aside class="peitho-footnotes">Notes</aside><table><tr><td>Cell</td></tr></table><svg><foreignObject><div>Diagram</div></foreignObject></svg><img alt="Image">'
+      el.querySelector('figure.code')!.textContent = 'Code'
+      el.querySelector('.footnotes')!.textContent = 'Footnote'
     })
-  },
-  60000,
-)
+    expect(
+      await exchangeText(page, { type: 'slide:text-request', page: 4 }),
+    ).toMatchObject({ page: 4, texts: [] })
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({
+      page: 3,
+      texts: ['三ページ目 charlie', 'Body', 'Cell'],
+    })
+  })
+}, 60000)
+
+test('F50-AC34 F50-AC66: Given a mounted peitho section that no record names, When the viewer asks for the text, Then no sentence is sent and the answer is not held back', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const section = page
+      .frameLocator('iframe#deck')
+      .locator('#peitho-canvas section.peitho-slide')
+    await section.evaluate((el) => el.setAttribute('data-slide-key', 'other'))
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ page: 3, texts: [] })
+  })
+}, 60000)
 
 /** Which pages' words are on show in a frame. */
 async function wordsIn(frame: Frame) {
