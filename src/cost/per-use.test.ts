@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
+import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { follows, communityFollows } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish, type TestFiles } from '../exports/test-upload'
@@ -343,6 +344,45 @@ describe('listing slides', () => {
     })
     expectDefaults('list-profile', PER_USE.list.profile)
     expectDefaults('list-community', PER_USE.list.community)
+  }, 120_000)
+
+  it('COST-AC10 F50-AC144: Given a candidate on both community lists, When translation is enabled, Then each list adds one D1 query', async () => {
+    await seedCommunity(database, {
+      id: LARGE_DATASET.communities + 1,
+      handle: 'costpm',
+      links: ['https://costpm.connpass.com/'],
+    })
+    await seedTalkLink(database, {
+      deckId: 'd1',
+      owner: 'u2',
+      url: 'https://costpm.connpass.com/event/1/',
+    })
+    const enabled = {
+      ...counted.env,
+      TRANSLATION_LIMITS: {
+        uncheckedSentencesAccepted: true,
+        monthlyBudgetUnits: 100,
+        authorMonthlyBudgetUnits: 100,
+        unitsPerMillionChars: 1,
+        authorWindowSeconds: 60,
+        authorPagesPerWindow: 10,
+        maxSentences: 10,
+        maxSentenceChars: 100,
+        maxTotalChars: 1000,
+      },
+    }
+    for (const path of ['/@alice/communities', '/@costpm/slides']) {
+      const url = TEST_ORIGIN + path + '?lang=ja'
+      const off = await measure(async () => {
+        expect((await drain(await get(url))).status).toBe(200)
+      })
+      const on = await measure(async () => {
+        const response = await server.fetch(new Request(url), enabled, context)
+        expect(response.status).toBe(200)
+        expect(await response.text()).toContain('data-translation-hold')
+      })
+      expect(on.d1Queries, path).toBe(off.d1Queries + 1)
+    }
   }, 120_000)
 })
 

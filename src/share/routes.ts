@@ -14,6 +14,7 @@ import {
 import { Hono, type Context } from 'hono'
 import {
   communityTitleTranslation,
+  listTranslationCaps,
   showCommunity,
   type HandlePath,
 } from '../communities/handle-routes'
@@ -247,11 +248,9 @@ const isProfilePath = (path: SharePath): path is ProfilePath =>
   path.kind === 'communities'
 
 async function profileTranslationCaps(env: Env, author: string) {
-  const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return undefined
-  return (await readTranslationAllowed(env.DB, author))
-    ? limits.caps
-    : undefined
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  if (!caps) return
+  return (await readTranslationAllowed(env.DB, author)) ? caps : undefined
 }
 
 /**

@@ -101,12 +101,8 @@ const rowOf = (page: string, handle: string) => {
 }
 
 describe('the communities tab of a profile', () => {
-  test('F50-AC142 F50-AC145 F50-AC144: Given two communities and an opted-out author, When the communities tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
-    await seedTalk('sky', 30)
-    await seedTalk('sea', 20, BOB)
-    await seedTalk('forest', 10, OWNER_ID, 'hono')
-    await setTranslationAllowed(db, BOB, false, 1)
-    const counted = counting({
+  const countTranslations = () =>
+    counting({
       ...env,
       TRANSLATION_LIMITS: {
         uncheckedSentencesAccepted: true,
@@ -120,6 +116,32 @@ describe('the communities tab of a profile', () => {
         maxTotalChars: 1000,
       },
     } as Env)
+
+  test('F50-AC144: Given only English titles, When the list opens in English, Then no permission lookup runs', async () => {
+    await seedTalk('sky', 30)
+    await seedTalk('forest', 10, OWNER_ID, 'hono')
+    const counted = countTranslations()
+    try {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@carol/communities?lang=en'),
+        counted.env,
+      )
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('class="deck-card"')
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toHaveLength(0)
+    } finally {
+      counted.restore()
+    }
+  })
+
+  test('F50-AC142 F50-AC145 F50-AC144: Given two communities and an opted-out author, When the communities tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+    await seedTalk('sky', 30)
+    await seedTalk('sea', 20, BOB)
+    await seedTalk('forest', 10, OWNER_ID, 'hono')
+    await setTranslationAllowed(db, BOB, false, 1)
+    const counted = countTranslations()
     try {
       const response = await server.fetch(
         new Request(TEST_ORIGIN + '/@carol/communities?lang=ja'),

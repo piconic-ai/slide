@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { maxBodyBytes } from '../translations/receive-caps'
 import {
+  allowedCommunityTitles,
+  communityTitleCandidates,
   listTitleBatches,
   listTitleRequest,
   listTitleResponse,
@@ -67,6 +69,59 @@ test('F50-AC142: Given mixed authors and an external card, When selecting titles
     null,
     bob,
   ])
+})
+
+test('F50-AC144: Given excluded cards and 201 candidates, When collecting IDs, Then only the first 200 candidates qualify', () => {
+  const cards = Array.from({ length: 201 }, (_, i) => ({
+    ...deck,
+    deploymentId: String(i),
+  }))
+  const candidates = communityTitleCandidates(
+    [
+      { ...deck, deploymentId: null },
+      { ...deck, title: null },
+      { ...deck, title: 'Talk' },
+      { ...deck, title: 'Ж😀' },
+      { ...deck, title: '長すぎる題' },
+      cards[0],
+      ...cards,
+    ],
+    'en',
+    caps,
+  )
+  expect([...candidates.keys()]).toEqual(
+    cards.slice(0, 200).map((card) => card.deploymentId),
+  )
+})
+
+test('F50-AC142: Given two candidates with the same slug and one opted-out author, When permissions are applied, Then only the other author’s card is marked', () => {
+  const stopped = { ...deck, handle: 'bob', deploymentId: 'stopped' }
+  const candidates = communityTitleCandidates([stopped, deck], 'en', caps)
+  expect([...candidates.keys()]).toEqual(['stopped', 'live'])
+  const eligibility = new Map([
+    ['live', true],
+    ['stopped', false],
+  ])
+  const translation = allowedCommunityTitles(candidates, eligibility, caps)
+  expect(translation?.titles.get(stopped.deploymentId)).toBeUndefined()
+  expect(translation?.titles.get(deck.deploymentId)).toEqual(item)
+})
+
+test('F50-AC142: Given denied and missing versions, When applying permissions, Then only explicit grants are marked', () => {
+  const candidates = new Map([
+    ['live', item],
+    ['denied', { ...item, handle: 'bob' }],
+    ['missing', { ...item, handle: 'carol' }],
+  ])
+  const eligibility = new Map([
+    ['live', true],
+    ['denied', false],
+  ])
+  expect(allowedCommunityTitles(candidates, eligibility, caps)).toEqual({
+    caps,
+    titles: new Map([['live', item]]),
+  })
+  expect(allowedCommunityTitles(candidates, new Map(), caps)).toBeUndefined()
 })
 
 test('F50-AC146: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {

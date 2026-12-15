@@ -26,8 +26,7 @@ import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { compactDeckOf } from '../site/compact-deck-page'
 import { DeckCard } from '@/components/DeckCard'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
-import type { ListTitle } from '../share/list-title-translation'
-import type { ReceiveCaps } from '../translations/receive-caps'
+import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { messages, type Lang } from '../site/i18n'
 import {
   communityCoverOf,
@@ -188,11 +187,6 @@ function communityTabs(
     </ProfileTabs>
   )
 }
-
-export type CommunityTitleTranslation = Readonly<{
-  caps: ReceiveCaps
-  titles: ReadonlyMap<string, ListTitle>
-}>
 
 const talkCard = (
   talk: CommunityTalk,

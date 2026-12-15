@@ -1,4 +1,5 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
+import { counting } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { eq } from 'drizzle-orm'
@@ -499,10 +500,8 @@ describe("a community's page", () => {
     )
   })
 
-  test('F50-AC142 F50-AC145: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked', async () => {
-    await seedEvents()
-    await setTranslationAllowed(db, OWNER_ID, false, 1)
-    const translated = {
+  const countTranslations = () =>
+    counting({
       ...env,
       TRANSLATION_LIMITS: {
         uncheckedSentencesAccepted: true,
@@ -515,11 +514,42 @@ describe("a community's page", () => {
         maxSentenceChars: 100,
         maxTotalChars: 1000,
       },
-    } as Env
-    const response = await server.fetch(
-      new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
-      translated,
-    )
+    } as Env)
+
+  test('F50-AC144: Given only English titles, When the list opens in English, Then no permission lookup runs', async () => {
+    await seedEvents()
+    const counted = countTranslations()
+    try {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=en'),
+        counted.env,
+      )
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('class="deck-card"')
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toHaveLength(0)
+    } finally {
+      counted.restore()
+    }
+  })
+
+  test('F50-AC142 F50-AC145 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+    await seedEvents()
+    await setTranslationAllowed(db, OWNER_ID, false, 1)
+    const counted = countTranslations()
+    let response: Response
+    try {
+      response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
+        counted.env,
+      )
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toHaveLength(1)
+    } finally {
+      counted.restore()
+    }
     expect(response.status).toBe(200)
     const page = parseDocument(await response.text()).children
     const cards = DomUtils.findAll(

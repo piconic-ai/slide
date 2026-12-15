@@ -5,7 +5,10 @@ import {
   withinCaps,
 } from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
-import { maxTitleItems } from '../translations/title-limits'
+import {
+  maxTitleEligibilityIds,
+  maxTitleItems,
+} from '../translations/title-limits'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
 export type ListTitle = Readonly<{
@@ -33,14 +36,20 @@ function fits(items: readonly ListTitle[], target: Lang, caps: ReceiveCaps) {
   )
 }
 
+export type CommunityTitleTranslation = Readonly<{
+  caps: ReceiveCaps
+  titles: ReadonlyMap<string, ListTitle>
+}>
+
+type TitleCard = Readonly<{
+  deploymentId: string | null
+  handle: string
+  slug: string
+  title: string | null
+}>
+
 export function listTitleRequest(
-  deck: Readonly<{
-    allowed?: boolean
-    deploymentId: string | null
-    handle: string
-    slug: string
-    title: string | null
-  }>,
+  deck: TitleCard & { allowed?: boolean },
   target: Lang,
   caps: ReceiveCaps | null,
 ): ListTitle | null {
@@ -49,6 +58,33 @@ export function listTitleRequest(
   if (!request) return null
   const item = { handle: deck.handle, slug: deck.slug, title: request[0] }
   return fitsBody([item], target, caps) ? item : null
+}
+
+export function communityTitleCandidates(
+  cards: readonly TitleCard[],
+  target: Lang,
+  caps: ReceiveCaps,
+) {
+  const candidates = new Map<string, ListTitle>()
+  for (const card of cards) {
+    const item = listTitleRequest(card, target, caps)
+    if (!item || card.deploymentId === null) continue
+    candidates.set(card.deploymentId, item)
+    if (candidates.size === maxTitleEligibilityIds) break
+  }
+  return candidates
+}
+
+export function allowedCommunityTitles(
+  candidates: ReadonlyMap<string, ListTitle>,
+  eligibility: ReadonlyMap<string, boolean>,
+  caps: ReceiveCaps,
+): CommunityTitleTranslation | undefined {
+  const titles = new Map<string, ListTitle>()
+  for (const [id, item] of candidates) {
+    if (eligibility.get(id) === true) titles.set(id, item)
+  }
+  if (titles.size) return { caps, titles }
 }
 
 export function listTitleBatches(

@@ -12,8 +12,9 @@ import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks, type Lang } from '../site/i18n'
 import {
-  listTitleRequest,
-  type ListTitle,
+  allowedCommunityTitles,
+  communityTitleCandidates,
+  type CommunityTitleTranslation,
 } from '../share/list-title-translation'
 import { parseTranslationLimits } from '../translations/limits'
 import { readTitleEligibility } from '../translations/title-eligibility-store'
@@ -24,7 +25,6 @@ import {
   communityTabPath,
   type CommunityTab,
   type CommunityTabView,
-  type CommunityTitleTranslation,
 } from './community-page'
 import {
   PEOPLE_PER_PAGE,
@@ -92,24 +92,22 @@ const communityIdOf = (id: string) =>
     ? Number(id)
     : null
 
+export function listTranslationCaps(setting: unknown) {
+  const limits = parseTranslationLimits(setting)
+  return limits.kind === 'on' ? limits.caps : undefined
+}
+
 export async function communityTitleTranslation(
   env: Env,
   talks: readonly Omit<CommunityTalk, 'avatarUrl'>[],
   lang: Lang,
 ): Promise<CommunityTitleTranslation | undefined> {
-  const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return
-  const eligibility = await readTitleEligibility(
-    env.DB,
-    talks.map((talk) => talk.deploymentId),
-  )
-  const titles = new Map<string, ListTitle>()
-  for (const talk of talks) {
-    const allowed = eligibility.get(talk.deploymentId) === true
-    const item = listTitleRequest({ ...talk, allowed }, lang, limits.caps)
-    if (item) titles.set(talk.deploymentId, item)
-  }
-  if (titles.size) return { caps: limits.caps, titles }
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  if (!caps) return
+  const candidates = communityTitleCandidates(talks, lang, caps)
+  if (!candidates.size) return
+  const eligibility = await readTitleEligibility(env.DB, [...candidates.keys()])
+  return allowedCommunityTitles(candidates, eligibility, caps)
 }
 
 function communityPagePolicy(view: CommunityTabView, contentBase: URL | null) {
