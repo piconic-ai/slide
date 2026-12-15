@@ -161,11 +161,7 @@ async function scrollToEnd(page: Page) {
 }
 
 async function resumeAtEnd(page: Page, requests: string[]) {
-  // watchColumn numbers all children, including the reserved notice.
-  const indices = await page.evaluate(() => {
-    const column = document.querySelector('.reading-pages')!
-    const children = Array.from(column.children)
-    const boxes = Array.from(column.querySelectorAll(':scope > .reading-page'))
+  await page.evaluate(() => {
     const control = document.querySelector('.reading-translation-button')!
     control.addEventListener(
       'click',
@@ -175,7 +171,6 @@ async function resumeAtEnd(page: Page, requests: string[]) {
       },
       { capture: true, once: true },
     )
-    return boxes.map((box) => children.indexOf(box) + 1)
   })
   await button(page).click()
   await page.clock.runFor(READING_TRANSLATION_STABLE_MS - 1)
@@ -190,10 +185,10 @@ async function resumeAtEnd(page: Page, requests: string[]) {
   await page.waitForFunction((ids) => {
     const w = window as unknown as ReadingWindow
     return ids.every((n) => w.samples.some((s) => s.n === n && s.opacity === 1))
-  }, indices.slice(-4))
+  }, lastRange.slice(-4))
   const samples = await recorded(page)
   for (const n of lastRange.slice(-4)) {
-    const rows = samples.filter((s) => s.n === indices[n - 1])
+    const rows = samples.filter((s) => s.n === n)
     expect(rows.some((s) => s.opacity === 0)).toBe(true)
     const visible = rows.filter((s) => s.opacity > 0)
     expect(visible.some((s) => s.text === english(n))).toBe(true)
