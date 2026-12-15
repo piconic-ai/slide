@@ -17,7 +17,7 @@ export function nextTranslationChoice(
     case 'shown':
       return choice.kind === 'auto-unseen' ? { kind: 'auto-seen' } : choice
     case 'original':
-      return choice.kind === 'auto-seen' ? { kind: 'original' } : choice
+      return choice.kind === 'original' ? choice : { kind: 'original' }
   }
 }
 

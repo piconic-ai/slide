@@ -2,11 +2,14 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
+import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
 import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
+  READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -34,25 +37,25 @@ export function ViewerTranslation(props: {
   let readingControls: ReturnType<typeof listenReadingTranslation> | undefined
   let observer: MutationObserver | undefined
   let listeners: AbortController | undefined
+  let unsubscribe: (() => void) | undefined
   let deck: HTMLIFrameElement | undefined
   let settling: ReturnType<typeof answerTranslationSettled> | undefined
-  const reading = () => document.querySelector('.reading-screen')
-  const paused = () =>
-    document.querySelector('.reading-screen:not([hidden])') !== null
 
   onMount(() => {
-    const frame = document.querySelector<HTMLIFrameElement>(
+    const viewer = root.closest('.viewer')
+    if (!viewer) return
+    const frame = viewer.querySelector<HTMLIFrameElement>(
       'iframe#deck[data-share]',
     )
     if (!frame) return
     deck = frame
+    const paused = () =>
+      viewer.querySelector('.reading-screen:not([hidden])') !== null
     // The end card waits for a page that is still being translated.
-    const viewer = frame.closest('.viewer')
-    if (viewer)
-      settling = answerTranslationSettled(
-        viewer,
-        frame.hasAttribute(HOLD_ATTRIBUTE),
-      )
+    settling = answerTranslationSettled(
+      viewer,
+      frame.hasAttribute(HOLD_ATTRIBUTE),
+    )
     listeners = new AbortController()
     document.addEventListener(
       TRANSLATION_ORIGINAL_EVENT,
@@ -60,6 +63,23 @@ export function ViewerTranslation(props: {
       { signal: listeners.signal },
     )
     const source = createTranslationSource(props.endpoint, props.target)
+    const choice = createTranslationChoice()
+    const notify = () => {
+      viewer.dispatchEvent(
+        new CustomEvent(READING_TRANSLATION_STATE_EVENT, {
+          detail: { kind: choice.read().kind },
+        }),
+      )
+    }
+    viewer.addEventListener(
+      READING_TRANSLATION_SYNC_EVENT,
+      (event) => {
+        if (event.target === viewer) notify()
+      },
+      { signal: listeners.signal },
+    )
+    unsubscribe = choice.subscribe(notify)
+    notify()
     const caps = {
       maxSentences: props.maxSentences,
       maxSentenceChars: props.maxSentenceChars,
@@ -67,11 +87,12 @@ export function ViewerTranslation(props: {
     }
     readingControls = listenReadingTranslation(
       document,
-      () => viewer?.querySelector<HTMLElement>('.reading-pages') ?? null,
+      () => viewer.querySelector<HTMLElement>('.reading-pages'),
       { source, target: props.target, caps },
       paused(),
     )
     controls = watchViewerTranslation(frame, {
+      choice,
       source,
       target: props.target,
       label: props.notice,
@@ -94,7 +115,7 @@ export function ViewerTranslation(props: {
       },
     })
     // The slides tell a page only once, so ask again when the vertical screen closes.
-    const screen = reading()
+    const screen = viewer.querySelector('.reading-screen')
     if (!screen) return
     observer = new MutationObserver(() => {
       if (!paused()) controls?.resume()
@@ -104,6 +125,7 @@ export function ViewerTranslation(props: {
   onCleanup(() => {
     clearTimeout(waitTimer)
     listeners?.abort()
+    unsubscribe?.()
     observer?.disconnect()
     readingControls?.dispose()
     controls?.dispose()

@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { createTranslationChoice } from './translation-choice-client'
 import { watchViewerTranslation } from './viewer-translation-client'
 import { createTranslationSource } from './viewer-translation-source-client'
 
@@ -59,6 +60,7 @@ function watch(options: { paused?: () => boolean; target?: 'en' | 'ja' } = {}) {
   const controls = watchViewerTranslation(
     frame as unknown as HTMLIFrameElement,
     {
+      choice: createTranslationChoice(),
       source: createTranslationSource(endpoint, target),
       label: 'Automatically translated',
       target,

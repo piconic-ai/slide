@@ -16,7 +16,7 @@ type Kind = TranslationChoice['kind']
 
 it.each<[Kind, TranslationChoiceEvent['kind'], Kind]>([
   ['auto-unseen', 'shown', 'auto-seen'],
-  ['auto-unseen', 'original', 'auto-unseen'],
+  ['auto-unseen', 'original', 'original'],
   ['auto-seen', 'shown', 'auto-seen'],
   ['auto-seen', 'original', 'original'],
   ['original', 'shown', 'original'],
