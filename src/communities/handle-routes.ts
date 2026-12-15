@@ -23,7 +23,7 @@ import {
   communityPageBody,
   communityPageTitle,
   communityTabPath,
-  HOSTED_PREVIEW_LIMIT,
+  previewTalks,
   type CommunityTab,
   type CommunityTabView,
 } from './community-page'
@@ -235,9 +235,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
             ),
           }
   if (view.kind === 'links') {
-    const shown = view.links.flatMap((link) =>
-      link.talks.slice(0, HOSTED_PREVIEW_LIMIT),
-    )
+    const shown = view.links.flatMap(previewTalks)
     view = {
       ...view,
       translation: await communityTitleTranslation(c.env, shown, lang),

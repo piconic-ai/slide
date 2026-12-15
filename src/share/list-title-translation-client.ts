@@ -332,7 +332,10 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       if (!grid.contains(card.element)) forget(card)
       else if (changed) restoreLoadedCover(card)
     }
-    if (changed) check()
+    if (!changed || !active) return
+    // Hold newly exposed titles before paint even when a batch is queued.
+    if (pending !== undefined) nearby()
+    else check()
   })
 
   function restoreLoadedCover(card: Card) {

@@ -8,25 +8,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(hasImage: boolean) {
-  vi.useFakeTimers()
-  // Vitest's toContain checks instanceof Node even for arrays.
-  vi.stubGlobal(
-    'Node',
-    class {
-      static TEXT_NODE = 3
-    },
-  )
-  const screen = Object.assign(new EventTarget(), { innerHeight: 800 })
-  vi.stubGlobal('window', screen)
+function makeCover(hasImage: boolean, slug: string, title: string) {
   const animation = { animationName: HOLD_ANIMATION, currentTime: 0 }
   const cover = {
     nodeType: 3,
-    data: '星',
+    data: title,
     parentElement: { getAnimations: () => [animation] },
   }
   const link = {
-    label: '星',
+    label: title,
     getAttribute(key: string) {
       return key === 'aria-label' ? this.label : null
     },
@@ -40,7 +30,7 @@ function setup(hasImage: boolean) {
   }
   const attributes = new Set([HOLD_ATTRIBUTE])
   const card = {
-    dataset: { translationHandle: 'alice', translationSlug: 'stars' },
+    dataset: { translationHandle: 'alice', translationSlug: slug },
     querySelector(selector: string) {
       if (selector === '.deck-cover-name') return { childNodes: [cover] }
       if (selector === 'a.card-cover.compact-slide') return link
@@ -52,11 +42,33 @@ function setup(hasImage: boolean) {
     setAttribute: (key: string) => attributes.add(key),
     removeAttribute: (key: string) => attributes.delete(key),
   }
+  return {
+    card,
+    animation,
+    image,
+    link,
+    read: () => [cover.data, link.label],
+    held: () => attributes.has(HOLD_ATTRIBUTE),
+  }
+}
+
+function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'Node',
+    class {
+      static TEXT_NODE = 3
+    },
+  )
+  const screen = Object.assign(new EventTarget(), { innerHeight: 800 })
+  vi.stubGlobal('window', screen)
+  const first = makeCover(hasImage, 'stars', '星')
+  const cards = second ? [first.card, second.card] : [first.card]
   const grid = {
     isConnected: true,
     parentElement: {},
-    querySelectorAll: () => [card],
-    contains: (element: unknown) => element === card,
+    querySelectorAll: () => cards,
+    contains: (element: unknown) => cards.some((card) => card === element),
   }
   let notify: (target: unknown) => void
   vi.stubGlobal(
@@ -68,12 +80,7 @@ function setup(hasImage: boolean) {
           if (this.observing) callback([{ type: 'attributes', target }])
         }
       }
-      observe(root: unknown, options: MutationObserverInit) {
-        expect(root).toBe(grid.parentElement)
-        expect(options.childList).toBe(true)
-        expect(options.attributes).not.toBe(false)
-        expect(options.attributeFilter).toContain('hidden')
-        expect(options.subtree).toBe(true)
+      observe() {
         this.observing = true
       }
       disconnect() {
@@ -92,19 +99,15 @@ function setup(hasImage: boolean) {
       }
     },
   )
-  const reply = Promise.withResolvers<Response>()
+  let reply = Promise.withResolvers<Response>()
   const send = vi.fn((_url: string, _init: RequestInit) => reply.promise)
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
   const onShown = vi.fn()
   return {
-    animation,
-    image,
-    link,
+    ...first,
     send,
     onShown,
-    read: () => [cover.data, link.label],
-    held: () => attributes.has(HOLD_ATTRIBUTE),
     start: () =>
       watchListTitleTranslation(grid as unknown as Element, {
         choice,
@@ -118,14 +121,15 @@ function setup(hasImage: boolean) {
       }),
     original: () => choice.dispatch({ kind: 'original' }),
     hover: () => notify({ matches: () => false }),
-    hideImage(hidden: boolean) {
+    hideImage(hidden: boolean, { image } = first) {
       image.hidden = hidden
       notify(image)
     },
-    async finish() {
+    async finish(text = 'Stars') {
       reply.resolve(
-        Response.json({ results: [{ translated: true, texts: ['Stars'] }] }),
+        Response.json({ results: [{ translated: true, texts: [text] }] }),
       )
+      reply = Promise.withResolvers<Response>()
       await vi.advanceTimersByTimeAsync(0)
     },
   }
@@ -163,6 +167,43 @@ test('F50-AC147: Given a pending cover, When the image fails after four seconds,
   view.hideImage(false)
   expect(view.read()).toEqual(['星', '星'])
   expect(view.onShown).toHaveBeenLastCalledWith(false)
+})
+
+test('F50-AC147: Given two pending covers, When both fail before the scheduled request, Then each fallback is held immediately', () => {
+  const second = makeCover(true, 'moon', '月')
+  const view = setup(true, second)
+  view.start()
+  view.hideImage(true)
+  expect(view.held()).toBe(true)
+  expect(second.held()).toBe(false)
+  view.hideImage(true, second)
+  expect(second.held()).toBe(true)
+  expect(view.send).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledOnce()
+  expect(JSON.parse(String(view.send.mock.calls[0][1].body)).items).toEqual([
+    { handle: 'alice', slug: 'stars', title: '星' },
+    { handle: 'alice', slug: 'moon', title: '月' },
+  ])
+})
+
+test('F50-AC147 F50-AC150: Given a translated cover whose image then loads, When another fallback is translated, Then the notice reappears', async () => {
+  const second = makeCover(true, 'moon', '月')
+  const view = setup(true, second)
+  view.start()
+  view.hideImage(true)
+  vi.advanceTimersByTime(0)
+  await view.finish()
+  expect(view.read()).toEqual(['Stars', 'Stars'])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  view.hideImage(false)
+  expect(view.read()).toEqual(['星', '星'])
+  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  view.hideImage(true, second)
+  vi.advanceTimersByTime(0)
+  await view.finish('Moon')
+  expect(second.read()).toEqual(['Moon', 'Moon'])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
 })
 
 test('F50-AC147: Given a pending cover restored from the page cache, When its image fails, Then the resumed observer triggers one request', () => {

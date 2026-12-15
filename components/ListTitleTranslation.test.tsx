@@ -13,7 +13,7 @@ vi.mock('../src/share/list-title-translation-client', () => ({
   watchListTitleTranslation: vi.fn(),
 }))
 
-function checkFocus(list: string | null, linkSelector: string) {
+function checkList(list: string | null, linkSelector: string | null) {
   const { tree, dispose } = createRoot((dispose) => ({
     tree: ListTitleTranslation({
       target: 'en',
@@ -35,11 +35,17 @@ function checkFocus(list: string | null, linkSelector: string) {
       matches: (selector: string) =>
         list !== null && selector.split(/,\s*/).includes(list),
       querySelector: (selector: string) =>
-        selector.split(/,\s*/).includes(linkSelector) ? link : null,
+        linkSelector && selector.split(/,\s*/).includes(linkSelector)
+          ? link
+          : null,
     }
     tree.props.ref({ nextElementSibling: grid })
     vi.mocked(watchListTitleTranslation).mockClear()
     mount.mock.lastCall![0]()
+    if (!list && !linkSelector) {
+      expect(watchListTitleTranslation).not.toHaveBeenCalled()
+      return
+    }
     expect(watchListTitleTranslation).toHaveBeenCalledOnce()
     const { choice, onShown } = vi.mocked(watchListTitleTranslation).mock
       .lastCall![1]
@@ -55,9 +61,13 @@ function checkFocus(list: string | null, linkSelector: string) {
 
 test.each(['.deck-grid', '.followed-community-list'])(
   'F50-AC140 F50-AC143: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
-  (list) => checkFocus(list, '.deck-card a.card-title'),
+  (list) => checkList(list, '.deck-card a.card-title'),
 )
 
 test('F50-AC150: Given a group of compact grids, When Show original is pressed, Then the first cover link receives focus before the notice disappears', () => {
-  checkFocus(null, '.deck-card a.card-cover.compact-slide')
+  checkList(null, '.deck-card a.card-cover.compact-slide')
+})
+
+test('F50-AC150: Given a sibling with neither a grid nor a cover link, When the notice mounts, Then the translation client stays inactive', () => {
+  checkList(null, null)
 })

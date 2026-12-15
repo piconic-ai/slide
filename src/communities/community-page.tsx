@@ -42,7 +42,7 @@ import { logoInput } from './logo'
 export const COMMUNITY_TABS = ['links', 'slides', 'followers'] as const
 export type CommunityTab = (typeof COMMUNITY_TABS)[number]
 
-export const HOSTED_PREVIEW_LIMIT = 6
+const HOSTED_PREVIEW_LIMIT = 6
 
 const text = messages({
   ja: {
@@ -228,6 +228,11 @@ type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
   externalTalkCount: number
   externalTalks: readonly ShownExternalTalk[]
 }
+
+export function previewTalks(link: ShownMeeting) {
+  return link.talks.slice(0, HOSTED_PREVIEW_LIMIT)
+}
+
 function linkRow(
   event: ShownMeeting,
   returnTo: string,
@@ -238,7 +243,7 @@ function linkRow(
   const t = text[lang]
   const name = headingOf(event)
   const href = eventPagePath(event.url)
-  const shown = event.talks.slice(0, HOSTED_PREVIEW_LIMIT)
+  const shown = previewTalks(event)
   const more =
     event.talks.length -
     shown.length +
