@@ -288,7 +288,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 ### 設定
 
-`watcher/wrangler.jsonc` の `vars.WATCH_SETTINGS` に、`maintenanceOverrunSeconds`(60 から 86400 の整数。既定 1800)を書ける。誤った値は、ほかの設定と同じく、すべて既定に戻る。新しい binding、secret は足さない。
+`watcher/cloudflare.config.ts` の `WATCH_SETTINGS` に、`maintenanceOverrunSeconds`(60 から 86400 の整数。既定 1800)を書ける。誤った値は、ほかの設定と同じく、すべて既定に戻る。新しい binding、secret は足さない。
 
 ## 確かめた公式の文書
 

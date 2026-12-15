@@ -1,6 +1,6 @@
 # Cloudflare の道具を `cf` に揃える設計
 
-開発、テスト、本番の反映、手順書で使う Cloudflare の道具を、`cf` と Vite と Miniflare だけにする。`wrangler` のパッケージと、サービスの Worker の設定ファイル(`wrangler.jsonc`、`wrangler.assets.jsonc`)は、段階 10a で外した。残っているのは、監視の Worker の設定(`watcher/`)と、`dev-loop` skill の 1 行で、依頼者が段階 10b と 10c で直す。進み具合は [#1294](https://github.com/piconic-ai/slide/issues/1294) にある。
+開発、テスト、本番の反映、手順書で使う Cloudflare の道具を、`cf` と Vite と Miniflare だけにする。`wrangler` のパッケージと、サービスの Worker の設定ファイル(`wrangler.jsonc`、`wrangler.assets.jsonc`)は、段階 10a で外した。監視の Worker の設定も、`watcher/cloudflare.config.ts` に移した(段階 10b)。残っているのは、`dev-loop` skill の 1 行と `AGENTS.md` の表で、依頼者が段階 10c で直す。進み具合は [#1294](https://github.com/piconic-ai/slide/issues/1294) にある。
 
 この作業は、利用者から見える結果を持たない。そのため、機能の仕様(`docs/features/`)は作らず、確かめる条件をこの文書の [受け入れ条件](#受け入れ条件) に書く([リリースの流れの設計](release-flow.md)と同じ扱い)。
 
