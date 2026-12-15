@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import {
-  jsoncToJson,
   miniflareWorker,
   rateLimitOf,
   variableOf,
@@ -9,48 +8,6 @@ import {
   withoutProductionOnlyVars,
   type ResolvedWorker,
 } from './worker-config'
-
-test.each([
-  [
-    'a line comment after a value',
-    '{"a": 1, // note\n "b": 2}',
-    { a: 1, b: 2 },
-  ],
-  ['a block comment', '{"a": /* x */ 1}', { a: 1 }],
-  [
-    'a URL in a string',
-    '{"a": "https://x.example/a//b"}',
-    { a: 'https://x.example/a//b' },
-  ],
-  [
-    'comment marks and a comma in a string',
-    '{"a": "/* , ] */"}',
-    { a: '/* , ] */' },
-  ],
-  [
-    'an escaped quote in a string',
-    '{"a": "say \\"//\\" ok"}',
-    { a: 'say "//" ok' },
-  ],
-  [
-    'trailing commas',
-    '{"a": [1, 2,], "b": {"c": 1,},}',
-    { a: [1, 2], b: { c: 1 } },
-  ],
-  ['a trailing comma before a comment', '{"a": [1,\n // last\n ]}', { a: [1] }],
-  ['an unterminated block comment', '{"a": 1} /* never closed', { a: 1 }],
-  ['a byte order mark', '\uFEFF{"a": 1}', { a: 1 }],
-  ['Windows line ends', '{\r\n // c\r\n "a": 1,\r\n}', { a: 1 }],
-])(
-  'Given %s, When the JSONC is converted, Then the JSON has its value',
-  (_name, text, value) => {
-    expect(JSON.parse(jsoncToJson(text))).toEqual(value)
-  },
-)
-
-test('Given a block comment between two tokens, When converted, Then they stay apart', () => {
-  expect(jsoncToJson('[1/**/2]')).not.toContain('12')
-})
 
 const emptyOptions = {
   script: '',

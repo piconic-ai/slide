@@ -50,20 +50,25 @@ webhook が無い間、すぐの通知は送られない。通知の記録は残
 
 ### 見張りの Worker の deploy
 
-見張りの Worker(`watcher/`)は、サービスの Worker とは別の Worker で、`watcher/wrangler.jsonc` が設定である。サービスが壊れたときに、一緒に壊れないよう、サービスのコードも D1 も R2 も使わない。
+見張りの Worker(`watcher/`)は、サービスの Worker とは別の Worker で、`watcher/cloudflare.config.ts` が設定である。サービスが壊れたときに、一緒に壊れないよう、サービスのコードも D1 も R2 も使わない。
 
-1. `watcher/wrangler.jsonc` の `vars.WATCH_URLS` を確かめる。トップ、viewer、配信 origin の 3 つ。既定は、トップは `https://slide.community/`、viewer と配信 origin は存在しないページ(`/@healthcheck/watcher`、`d-healthcheck.slideusercontent.com`)で、404 が返ることで Worker と D1 が答えていることを見る。公開しているスライドの住所に変えてもよい。5xx と、通信の失敗、時間切れだけが失敗で、404 は失敗ではない。
+1. `watcher/cloudflare.config.ts` の `WATCH_URLS` を確かめる。トップ、viewer、配信 origin の 3 つ。既定は、トップは `https://slide.community/`、viewer と配信 origin は存在しないページ(`/@healthcheck/watcher`、`d-healthcheck.slideusercontent.com`)で、404 が返ることで Worker と D1 が答えていることを見る。公開しているスライドの住所に変えてもよい。5xx と、通信の失敗、時間切れだけが失敗で、404 は失敗ではない。
 2. 本番の反映の決まり([本番に反映する](deploy.md))に従い、変更を commit して push してから、きれいな checkout で deploy する。
 
    ```sh
-   pnpm exec wrangler deploy -c watcher/wrangler.jsonc
+   pnpm exec vite build watcher
+   cd watcher
+   pnpm exec cf deploy --prebuilt --dry-run   # まず、送る中身と束縛を確かめる
+   pnpm exec cf deploy --prebuilt             # 確認が出たら、内容を読んで答える
    ```
+
+   `cf` で初めて反映するときは、いまの Durable Object(`WatchState`)の宣言が、これまでの `migrations` から、`cloudflare.config.ts` の `exports` に切り替わる。この切り替えの動きは、実際に反映するまで確かめられていない(2026-12-15)。先に、下の「見張りの Worker(すぐ)」の行にある `slide-watcher-check` で、同じ手順を試す。見張りの状態(失敗の回数と、通知した時刻)だけが入っているので、失われても、見張りが数回分、数え直して知らせ直すだけである。
 
    初めての deploy のときは、Worker ができたこの時点で、[Discord の webhook](#discord-の-webhook) の手順 3 にある、`slide-watcher` への `DISCORD_WEBHOOK_URL` の登録を行う。
 
 3. Cron は 5 分ごと(`*/5 * * * *`)。変更が全体に届くまで最大 15 分かかる([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)、2026-11-26 に確かめた)。
 4. 確かめる: Cloudflare の「Workers & Pages」で `slide-watcher` を開き、「Observability」の「Logs」に、5 分ごとの呼び出しの記録が出る。失敗が無い間は、1 行も `watch_` で始まるログが出ない。
-5. しきい値を変えるときは `vars.WATCH_SETTINGS`(`failuresToTell`、`throttleSeconds`、`maintenanceChecksToFail`、`maintenanceOverrunSeconds`、`timeoutMs`)を書く。
+5. しきい値を変えるときは `watcher/cloudflare.config.ts` の `WATCH_SETTINGS`(`failuresToTell`、`throttleSeconds`、`maintenanceChecksToFail`、`maintenanceOverrunSeconds`、`timeoutMs`)を書く。
 6. メンテナンス中の見分け方: サービスが `503` と、ヘッダー `X-Slide-Maintenance`(`on`、または `on;until=<UTC>`)を返すと、見張りはメンテナンスとして扱い、「ページが開けません」を通知しない。ヘッダーの名前は `watcher/src/observe.ts` の `MAINTENANCE_HEADER` と `src/maintenance/switch.ts` の両方に書いてあり、テストが一致を確かめる([メンテナンスの実装設計](maintenance.md))。見張りは、メンテナンスの始まりと終わりを 1 回ずつ、終わる見込みを `maintenanceOverrunSeconds`(既定 1800 秒)過ぎても続いていれば 1 回、Discord に送る。メンテナンスの扱いには上限がある: 確認がメンテナンスに当たったまま `maintenanceChecksToFail`(既定 72 回。5 分ごとなら 6 時間)を超えたら、次の確認からは失敗として数え、2 回続けば「ページが開けません」が届く(終わらないメンテナンスと、ヘッダーの誤りが障害を隠すことを防ぐため)。
 
 見張りの Worker 自体が止まったときは、だれも知らせない。月に 1 度、手順 4 のログが出ていることを見る。
@@ -294,7 +299,7 @@ pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --times
 | Luma の配信の停止(翌日) | ローカルの D1 で、`luma_feeds` の行の `stopped_at` を現在の時刻に、`last_failure` を `network` にする | 同上、「Luma の配信が止まりました: 1 件」 |
 | D1 の大きさ(翌日) | ローカルで `ALERT_THRESHOLDS` に `{"d1SizeBytes": 1}` を入れ、19 時の実行の後に 23 時の実行 | ログの `d1_size` の行に `bytes`。メールに「D1 の大きさがしきい値を超えました: N MB」 |
 | 知らせることがない日(翌日) | 上のどれも起こさずに、23 時の実行 | `mail_outbox` に、新しい行が増えない |
-| 見張りの Worker(すぐ) | ローカルで `pnpm exec wrangler dev -c watcher/wrangler.jsonc --test-scheduled` を、`DISCORD_WEBHOOK_URL`、`WATCH_URLS`(`http://localhost` の住所だけ使える)を指定して起動し、`/cdn-cgi/local/scheduled` を 2 回呼ぶ。確認先を、止めたローカルの Worker にして失敗させる。本番の見張りの設定は書き換えない。本番で届くことを確かめるときは、別の Worker `slide-watcher-check`(`watcher/wrangler.check.jsonc`。開けない住所だけを見る)を使う。変更を commit して push した後、きれいな checkout の push 済みの commit で、`pnpm exec wrangler deploy -c watcher/wrangler.check.jsonc` で Worker を作り、そのあとで `pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher-check --type secret_text`(テスト用チャンネルの webhook。Worker が無いうちは入れられないので、deploy が先)を行い、10 分待つ。済んだら `pnpm exec wrangler delete --name slide-watcher-check` で消す | ローカル: 1 回目は届かない。2 回目に Discord に「ページが開けません」。確認先を戻して呼ぶと「ページが開けるようになりました」が 1 回。`slide-watcher-check`: 10 分のうちに、3 つの住所それぞれの「ページが開けません」が届く(戻りの通知は、消す前に届かなくてよい) |
+| 見張りの Worker(すぐ) | ローカルで、`pnpm exec vite dev watcher --mode check --port 8801` で起動し(開けない住所だけを見る設定)、`curl http://localhost:8801/cdn-cgi/local/scheduled` を呼ぶ。2026-12-15 に、この手順で動くことを確かめた(Discord の webhook は渡していないので、通知は出ない)。本番で届くことを確かめるときは、別の Worker `slide-watcher-check`(`watcher/cloudflare.config.ts` の mode `check`。開けない住所だけを見る)を使う。変更を commit して push した後、きれいな checkout の push 済みの commit で、`pnpm exec vite build watcher --mode check` のあと `cd watcher && pnpm exec cf deploy --prebuilt` で Worker を作り、そのあとで `pnpm exec cf workers secrets update DISCORD_WEBHOOK_URL --worker slide-watcher-check --type secret_text`(テスト用チャンネルの webhook。Worker が無いうちは入れられないので、deploy が先)を行い、10 分待つ。済んだら `pnpm exec cf workers delete slide-watcher-check` で消す | ローカル: 3 つの住所の `watch_failed` が、ログに 1 行ずつ出る。`slide-watcher-check`: 10 分のうちに、3 つの住所それぞれの「ページが開けません」が届く(戻りの通知は、消す前に届かなくてよい) |
 | webhook が未設定(すぐ) | `DISCORD_WEBHOOK_URL` を入れずに、ログインのメールの失敗を 3 回 | 通知は送られず、ログに `alert_not_sent` が 1 行。運営の画面に「未設定」。ログインの画面は今までどおり |
 | 5xx の割合のアラート | Monitors の画面で、作ったアラートの目標を一時的に 100% にする(または件数のしきい値を 0 にする)。通常のアクセスが少しでもあれば発火する。確認後に元に戻す | 送り先に通知が届く |
 | 上限に当たった数のアラート | 異常検知の感度を一時的に最大にするか、しきい値の型のアラートを一時的に作って 0 件を超えるとする | 送り先にメールが届く |
@@ -308,7 +313,7 @@ pnpm exec cf d1 time-travel restore 8461532c-0fca-4eea-9513-d0ff800c0385 --times
 
 ### Workers のログ(`slide`、`slide-watcher`)
 
-1. `cloudflare.config.ts` で `observability.enabled` が `true`(サービスの Worker。確認済み)であること。見張りの Worker の `watcher/wrangler.jsonc` も同じ。
+1. `cloudflare.config.ts` で `observability.enabled` が `true`(サービスの Worker。確認済み)であること。見張りの Worker の `watcher/cloudflare.config.ts` も同じ。
 2. 文書が書く保存期間(2026-11-26 に確認): 無料のプランは 3 日、有料のプランは 7 日で、7 日が最大。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)。
 3. 実際に確かめる: Cloudflare の「Workers & Pages」、`slide`、「Observability」で、表示する期間を最大にし、いちばん古いログの日時を見る。契約のプラン(Workers Paid か Free)は、「Manage Account」、「Billing」で見る。
 4. ログに入るのは、呼び出しの記録(道筋、状態)と、サービスが出した JSON の行。メールアドレス、IP アドレス、利用者の名前は、行に入れない決まり(通知の本文、`http_5xx`、`http_limited`、`cron_task`、`d1_size`)。呼び出しの記録そのものに、Cloudflare が付ける項目(道筋、国など)が入る。何が入るかは、「Observability」で 1 件を開いて確かめる。

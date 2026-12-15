@@ -84,6 +84,9 @@ export default mergeConfig(
           // runs `cf deploy --prebuilt --dry-run` as child processes, where v8
           // cannot see it. Its logic is tested in worker-output.pure.test.mjs.
           '**/scripts/check-worker-build.mjs',
+          // The same for the watcher Worker: scripts/check-watcher-build.mjs
+          // builds it in both modes and runs the dry run as child processes.
+          '**/scripts/check-watcher-build.mjs',
           // The command line around local-d1-plan.mjs and sql-chunks.mjs: it runs
           // `cf d1 raw --local` as a child process, where v8 cannot see it. The
           // logic is tested in their pure tests.

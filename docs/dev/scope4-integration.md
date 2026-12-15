@@ -172,18 +172,18 @@
 | `NEW_AUTHOR_LIMITS` | var(JSON。`days` 7、`perDay` 30) | 依頼者(任意) | R | 既定の値。登録から 7 日のあいだ、直近 24 時間に 30 本まで(F42-AC31、AC32。窓は決まった。2026-12-07 に 3 本から広げた、#1057) |
 | `LOGIN_CODE_LIMITS` の `total` | 既存の var に足した名前(既定は無効。1 以上の整数で有効) | 依頼者(任意) | R | 無いときは無効(全体の上限なし。F42-AC29)。同じアドレス・同じ接続元の上限は効く |
 
-見張りの Worker は、別の Worker で、`watcher/wrangler.jsonc` が設定である。サービスの Worker とコードも資源も共有しない。
+見張りの Worker は、別の Worker で、`watcher/cloudflare.config.ts` が設定である。サービスの Worker とコードも資源も共有しない。
 
 | 項目 | 値 |
 | --- | --- |
 | 名前 | `slide-watcher`(`workers_dev` と `preview_urls` は止めてある) |
 | Cron | `*/5 * * * *` |
-| Durable Object | `STATE`(クラス `WatchState`、SQLite。migration `v1`。作る手間なし) |
+| Durable Object | `STATE`(クラス `WatchState`、SQLite。作る手間なし。いまの宣言は `watcher/cloudflare.config.ts` の `exports`。以前は migration `v1`) |
 | vars | `WATCH_URLS`(トップ、viewer、配信 origin の 3 つ)、`WATCH_SETTINGS`(`failuresToTell` 2、`throttleSeconds` 3600、`maintenanceChecksToFail`、`maintenanceOverrunSeconds` 1800、`timeoutMs` 5000。すべて任意) |
 | secret | `DISCORD_WEBHOOK_URL` |
-| 確かめ用 | `watcher/wrangler.check.jsonc`(`slide-watcher-check`。開けない住所だけを見る。確かめたら消す) |
+| 確かめ用 | `watcher/cloudflare.config.ts` の mode `check`(`slide-watcher-check`。開けない住所だけを見る。確かめたら消す) |
 
-Worker の設定の権限に関わる値が変わっていないことは、`git diff 9f15c240..HEAD` で確かめた。差分は、`analytics_engine_datasets`(binding `ANALYTICS`、データセット `slide_events`)の 6 行を足したことだけで、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`routes`、`account_id`、D1 と R2 の本番の名前、`triggers`(Cron は `17 * * * *` の 1 つ)、環境(`env`)は変わっていない。`src/operator/worker-settings.test.ts` と `scripts/release-flow.test.mjs`(REL-AC1)が、これを CI で見る。
+Worker の設定の権限に関わる値が変わっていないことは、`git diff 9f15c240..HEAD` で確かめた。差分は、`analytics_engine_datasets`(binding `ANALYTICS`、データセット `slide_events`)の 6 行を足したことだけで、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`routes`、`account_id`、D1 と R2 の本番の名前、`triggers`(Cron は `17 * * * *` の 1 つ)、環境(`env`)は変わっていない。`src/operator/worker-settings.pure.test.ts` と `scripts/release-flow.test.mjs`(REL-AC1)が、これを CI で見る。
 
 ## 通知の種類
 

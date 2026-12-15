@@ -3,19 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
 import { getPlatformProxy } from './test-platform'
-import { readWorkerConfig } from './test-worker-config'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true }))))
-
-/** A configuration file in a directory of its own; returns its path. */
-async function configFile(text: string) {
-  const dir = await mkdtemp(join(tmpdir(), 'test-platform-'))
-  dirs.push(dir)
-  const path = join(dir, 'worker.jsonc')
-  await writeFile(path, text)
-  return path
-}
 
 test('Given the Worker configuration, When the bindings are opened, Then a database, buckets and variables are there and keep nothing after dispose', async () => {
   const first = await getPlatformProxy<{
@@ -53,19 +43,6 @@ test('Given a configuration that turns translation on, When the bindings are ope
   expect(env).not.toHaveProperty('TRANSLATION_LIMITS')
   expect(env).not.toHaveProperty('TRANSLATION_AI_GATEWAY')
   await dispose()
-})
-
-test('Given a configuration with comments and trailing commas, When it is read, Then the values come out', async () => {
-  const path = await configFile(`{
-    // the name
-    "name": "x", // trailing
-    "routes": [
-      { "pattern": "https://a.example/*" },
-    ],
-  }`)
-  const config = readWorkerConfig(path)
-  expect(config.name).toBe('x')
-  expect(config.routes).toEqual([{ pattern: 'https://a.example/*' }])
 })
 
 test('Given an unsupported binding, When opened, Then the error names the binding and type', async () => {
