@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
@@ -30,6 +31,7 @@ export function ViewerTranslation(props: {
   let waitTimer: ReturnType<typeof setTimeout> | undefined
   let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
+  let readingControls: ReturnType<typeof listenReadingTranslation> | undefined
   let observer: MutationObserver | undefined
   let listeners: AbortController | undefined
   let deck: HTMLIFrameElement | undefined
@@ -58,15 +60,22 @@ export function ViewerTranslation(props: {
       { signal: listeners.signal },
     )
     const source = createTranslationSource(props.endpoint, props.target)
+    const caps = {
+      maxSentences: props.maxSentences,
+      maxSentenceChars: props.maxSentenceChars,
+      maxTotalChars: props.maxTotalChars,
+    }
+    readingControls = listenReadingTranslation(
+      document,
+      () => viewer?.querySelector<HTMLElement>('.reading-pages') ?? null,
+      { source, target: props.target, caps },
+      paused(),
+    )
     controls = watchViewerTranslation(frame, {
       source,
       target: props.target,
       label: props.notice,
-      caps: {
-        maxSentences: props.maxSentences,
-        maxSentenceChars: props.maxSentenceChars,
-        maxTotalChars: props.maxTotalChars,
-      },
+      caps,
       paused,
       // A short wait goes unsaid: only a wait that lasts says it is translating.
       onTranslating: (value) => settling?.set(value),
@@ -96,6 +105,7 @@ export function ViewerTranslation(props: {
     clearTimeout(waitTimer)
     listeners?.abort()
     observer?.disconnect()
+    readingControls?.dispose()
     controls?.dispose()
     settling?.stop()
   })
