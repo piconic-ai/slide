@@ -28,6 +28,8 @@ import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
 const HOLD_STARTED = 'data-reading-hold-started'
+const VERIFYING = 'data-verifying'
+const PROBING = 'data-probing'
 
 type Options = {
   source: ReturnType<typeof createTranslationSource>
@@ -46,6 +48,7 @@ type Entry = {
   src: string
   origin: string
   state: ReadingTranslation
+  verifying: boolean
   hold: ReadingHold
   holdTimer?: number
   onLoad: () => void
@@ -68,6 +71,8 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   let range: Range = null
   let timer: number | undefined
   let stopped = false
+  const probing = () => column.hasAttribute?.(PROBING)
+  let wasProbing = probing()
 
   function current(entry: Entry) {
     return (
@@ -115,6 +120,12 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     entries.delete(entry.page)
   }
 
+  function askPage(entry: Entry) {
+    // A cross-origin document may precede load, but starting early avoids a permanent hold if we missed it.
+    if (entry.frame.contentDocument === null) updateHold(entry, 'load')
+    post(entry, { type: 'slide:page-request' })
+  }
+
   function register(page: number, frame: HTMLIFrameElement) {
     const child = frame.contentWindow
     const src = frame.src
@@ -124,7 +135,11 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     let loaded = false
     function onLoad() {
       // The initial about:blank document is accessible, the slide is cross-origin.
-      if (!current(entry) || frame.contentDocument?.URL === 'about:blank')
+      if (
+        !current(entry) ||
+        frame.hasAttribute(VERIFYING) ||
+        frame.contentDocument?.URL === 'about:blank'
+      )
         return
       if (loaded) {
         // Reloads may reuse both the URL and the WindowProxy.
@@ -141,6 +156,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       src,
       origin,
       state: { kind: 'waiting-page' },
+      verifying: frame.hasAttribute(VERIFYING),
       hold: frame.hasAttribute(HOLD_ATTRIBUTE)
         ? { kind: 'loading' }
         : { kind: 'visible' },
@@ -148,12 +164,26 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     }
     entries.set(page, entry)
     frame.addEventListener('load', onLoad)
-    // A cross-origin document may precede load, but starting early avoids a permanent hold if we missed it.
-    if (frame.contentDocument === null) updateHold(entry, 'load')
-    post(entry, { type: 'slide:page-request' })
+    if (!entry.verifying) askPage(entry)
   }
 
-  function sync() {
+  function syncVerification(entry: Entry, records: MutationRecord[]) {
+    const verifying = entry.frame.hasAttribute(VERIFYING)
+    // Both edges can arrive in one batch.
+    if (
+      entry.verifying === verifying &&
+      !records.some(
+        (record) =>
+          record.target === entry.frame && record.attributeName === VERIFYING,
+      )
+    )
+      return
+    entry.verifying = verifying
+    entry.state = { kind: 'waiting-page' }
+    if (!verifying) askPage(entry)
+  }
+
+  function sync(records: MutationRecord[] = []) {
     if (stopped) return
     const boxes = column.querySelectorAll(':scope > .reading-page')
     for (const entry of entries.values()) {
@@ -162,6 +192,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
         boxes[entry.page - 1] !== entry.frame.parentElement
       )
         forget(entry)
+      else syncVerification(entry, records)
     }
     boxes.forEach((box, index) => {
       if (!box.firstElementChild || entries.has(index + 1)) return
@@ -170,6 +201,12 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       )
       if (frame) register(index + 1, frame)
     })
+    const finished = wasProbing && !probing()
+    wasProbing = probing()
+    if (finished) {
+      for (const entry of entries.values()) applyCached(entry)
+      flush()
+    }
   }
 
   function deliver(
@@ -177,7 +214,12 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     request: Pending,
     texts: readonly string[] | null,
   ) {
-    if (!current(entry) || entry.state !== request) return
+    if (
+      !current(entry) ||
+      entry.state !== request ||
+      entry.frame.hasAttribute(VERIFYING)
+    )
+      return
     const { id, page } = request
     entry.state = nextReadingTranslation(entry.state, {
       kind: 'answer',
@@ -192,18 +234,33 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
 
   function send(entry: Entry, cached?: readonly string[] | null) {
     const state = entry.state
-    if (state.kind !== 'queued' || !current(entry)) return
+    if (
+      state.kind !== 'queued' ||
+      !current(entry) ||
+      entry.frame.hasAttribute(VERIFYING) ||
+      probing()
+    )
+      return
     const { id, page, texts } = state
     const request = nextReadingTranslation(state, { kind: 'sent', id, page })
     if (request.kind !== 'waiting-answer') return
     entry.state = request
     if (cached !== undefined) deliver(entry, request, cached)
     else
-      void source.get(texts).then((answer) => deliver(entry, request, answer))
+      void source.get(texts).then((answer) => {
+        if (probing() && entry.state === request) entry.state = state
+        else deliver(entry, request, answer)
+      })
+  }
+
+  function applyCached(entry: Entry) {
+    if (entry.state.kind !== 'queued' || probing()) return
+    const cached = source.answered(entry.state.texts)
+    if (cached !== undefined) send(entry, cached)
   }
 
   function flush() {
-    if (stopped || !view) return
+    if (stopped || !view || probing()) return
     const time = now()
     const remaining = READING_TRANSLATION_STABLE_MS - (time - view.since)
     if (remaining > 0) {
@@ -253,7 +310,13 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     const entry = Array.from(entries.values()).find(
       (item) => item.child === event.source,
     )
-    if (!entry || entry.origin !== event.origin || !current(entry)) return
+    if (
+      !entry ||
+      entry.origin !== event.origin ||
+      !current(entry) ||
+      entry.frame.hasAttribute(VERIFYING)
+    )
+      return
     const page = pageOfMessage(event.data)
     if (page !== null) return onPage(entry, page)
     const state = entry.state
@@ -276,8 +339,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
       texts,
     })
     if (!texts) return release(entry)
-    const cached = source.answered(texts)
-    if (cached !== undefined) return send(entry, cached)
+    applyCached(entry)
     flush()
   }
 
@@ -285,7 +347,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   observer.observe(column, {
     childList: true,
     subtree: true,
-    attributeFilter: ['src'],
+    attributeFilter: ['src', VERIFYING, PROBING],
   })
   window.addEventListener('message', receive)
   sync()

@@ -72,6 +72,7 @@ export function observeReadingPages(
   let flipSignatures: readonly string[] = []
   let stopVerify: (() => void) | undefined
   let flipStarted = false
+  let failed = false
   let cancelPending: (() => void) | undefined
   let disposed = false
   const reports: ProbeReport[] = []
@@ -102,6 +103,8 @@ export function observeReadingPages(
       removeProbe()
       stopCounting()
     }
+    // A failed count can leave both numbers unchanged.
+    pages.toggleAttribute?.('data-probing', count === null && !failed)
     if (count === previous?.count && total === previous.total) return
     previous = { url, count, total }
     update(previous)
@@ -110,6 +113,7 @@ export function observeReadingPages(
     if (disposed || probed !== null || previous?.total != null) return
     if (report.kind !== 'pages') removeProbe()
     if (report.kind === 'failed') {
+      failed = true
       stopVerification()
       flipCount = null
     } else {
@@ -193,6 +197,7 @@ export function observeReadingPages(
   refresh()
   return () => {
     disposed = true
+    pages.removeAttribute?.('data-probing')
     removeProbe()
     stopCounting()
     resize.disconnect()
