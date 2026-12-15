@@ -17,7 +17,7 @@ export const MAX_SHOT_PAGE = 200
 
 /**
  * How many pages of one deployment the browser is started for in a minute,
- * whoever asks: the limit of PAGE_SHOT_RATE_LIMITER in wrangler.jsonc. A
+ * whoever asks: the limit of PAGE_SHOT_RATE_LIMITER in cloudflare.config.ts. A
  * deployment has 200 page images, each with its own minute of remembering a
  * failure, so without it a deck that never settles could hold 200 browsers
  * a minute.

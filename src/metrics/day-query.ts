@@ -5,7 +5,7 @@ export const MAX_DAY_ROWS = 500
 
 const TABLE = /^[a-z][a-z0-9_]{0,63}$/
 
-/** The name of the dataset the service writes to (`wrangler.jsonc`). */
+/** The name of the dataset the service writes to (`cloudflare.config.ts`). */
 export const DATASET = 'slide_events'
 
 /**

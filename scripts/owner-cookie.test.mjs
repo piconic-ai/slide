@@ -22,7 +22,7 @@ const person = {
   name: 'kfly8',
 }
 
-/** Runs the statements as wrangler d1 execute would run the file. */
+/** Runs the statements one by one, as the local D1 runs a script. */
 async function execute(statements) {
   for (const statement of statements.split(';'))
     if (statement.trim()) await db.run(sql.raw(statement))
