@@ -27,7 +27,7 @@ import {
 import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
-const HOLD_STARTED = 'data-reading-hold-started'
+export const HOLD_STARTED = 'data-reading-hold-started'
 const VERIFYING = 'data-verifying'
 const PROBING = 'data-probing'
 
@@ -116,7 +116,6 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   function forget(entry: Entry) {
     entry.frame.removeEventListener('load', entry.onLoad)
     clearHoldTimer(entry)
-    entry.frame.removeAttribute(HOLD_STARTED)
     entries.delete(entry.page)
   }
 
@@ -130,7 +129,12 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     const child = frame.contentWindow
     const src = frame.src
     if (!child || !src) return
-    const origin = URL.parse(src)?.origin
+    let origin: string
+    try {
+      origin = new URL(src).origin
+    } catch {
+      return
+    }
     if (!origin || origin === 'null') return
     let loaded = false
     function onLoad() {

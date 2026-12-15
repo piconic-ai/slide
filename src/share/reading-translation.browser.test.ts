@@ -24,6 +24,7 @@ import { getPlatformProxy } from '../test-platform'
 import { pageKeyOf } from '../translations/page-key'
 import { TRANSLATION_VERSION, type ChatMessage } from '../translations/prompt'
 import { savePageTranslation } from '../translations/store'
+import { READING_TRANSLATION_POSITION_EVENT } from './viewer-translation-events'
 
 const engineName = process.env.BROWSER ?? 'chromium'
 const engine = { chromium, webkit, firefox }[engineName]
@@ -81,6 +82,7 @@ beforeAll(async () => {
   await signIn(env)
   await seedSlides('held', '最初の発表', 8)
   await seedSlides('late', '遅い発表', 8)
+  await seedSlides('unwatched', '監視のない発表', 8)
   await seedSlides('long', longTitle, 30)
   browser = await openTestBrowser(engine)
 })
@@ -466,6 +468,44 @@ test('F50-AC79 F50-AC80: Given a delayed translation, When four seconds elapse a
     )
     expect(hiddenAgain).toBe(0)
     expect(await opacity()).toBe('1')
+  })
+})
+
+test('F50-AC79: Given no position events reach the translation watcher, When a reading frame loads, Then CSS reveals its original after four seconds without JavaScript releasing the hold', async () => {
+  await withReader('unwatched', async (page, model) => {
+    model.open()
+    await page.evaluate((name) => {
+      document.addEventListener(
+        name,
+        (event) => event.stopImmediatePropagation(),
+        true,
+      )
+    }, READING_TRANSLATION_POSITION_EVENT)
+    await openReading(page, 8)
+    const first = frames(page).first()
+    await expect
+      .poll(() => first.getAttribute('data-reading-hold-started'))
+      .toBe('')
+    const before = await first.evaluate((frame) => {
+      const opacity = getComputedStyle(frame).opacity
+      const animation = frame
+        .getAnimations()
+        .find(
+          (item) =>
+            item instanceof CSSAnimation &&
+            item.animationName === 'translation-hold-release',
+        )
+      if (!animation) throw new Error('Missing reading hold animation')
+      const timing = animation.effect?.getTiming()
+      animation.finish()
+      return { opacity, delay: timing?.delay, duration: timing?.duration }
+    })
+    expect(before).toEqual({ opacity: '0', delay: 4000, duration: 0 })
+    expect(
+      await first.evaluate((frame) => getComputedStyle(frame).opacity),
+    ).toBe('1')
+    expect(await first.getAttribute('data-translation-hold')).toBe('')
+    expect(await visibleHeading(page, 1)).toBe(original('監視のない発表', 1))
   })
 })
 

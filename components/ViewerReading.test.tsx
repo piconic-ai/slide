@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { createRoot } from '@barefootjs/client'
+import { isValidElement, type JSXNode } from 'hono/jsx'
 import { ViewerReading as ReadingSource } from './ViewerReading'
 import { ViewerReading } from '@/components/ViewerReading'
 import { withoutBfMarks } from '../src/site/test-bf-marks'
@@ -24,6 +25,64 @@ vi.mock('@barefootjs/client', async (original) => {
     onMount: () => {},
     createSignal: <T,>(value: T) =>
       client.createSignal(Array.isArray(value) ? [...sources] : value),
+  }
+})
+
+function elements(node: unknown): JSXNode[] {
+  if (Array.isArray(node)) return node.flatMap(elements)
+  if (!isValidElement(node)) return []
+  return [node, ...elements(node.children)]
+}
+
+test('F50-AC79: Given a reused reading frame, When the ref navigates past about:blank, Then only the first slide load starts the new CSS deadline', () => {
+  const src = 'https://deck.example/#1'
+  sources.push(src)
+  try {
+    createRoot((dispose) => {
+      try {
+        const tree = ReadingSource({
+          ...labels,
+          translationExpected: true,
+          label: 'Read',
+          fullscreenLabel: 'Full screen',
+          pageTitle: 'Page {n}',
+          backLabel: 'Back',
+          title: 'Talk',
+        })
+        const iframe = elements(tree).find((node) => node.tag === 'iframe')
+        if (!iframe) throw new Error('Missing reading frame')
+        const started = 'data-reading-hold-started'
+        const attributes = new Map([
+          ['src', 'https://deck.example/#2'],
+          [started, ''],
+        ])
+        const frame = Object.assign(new EventTarget(), {
+          tagName: 'IFRAME',
+          contentDocument: { URL: 'about:blank' } as { URL: string } | null,
+          getAttribute: (name: string) => attributes.get(name),
+          hasAttribute: (name: string) => attributes.has(name),
+          setAttribute: (name: string, value: string) =>
+            attributes.set(name, value),
+          removeAttribute: (name: string) => attributes.delete(name),
+        })
+        iframe.props.ref(frame)
+        expect(attributes.get('src')).toBe(src)
+        expect(attributes.has('data-translation-hold')).toBe(true)
+        expect(attributes.has(started)).toBe(false)
+        frame.dispatchEvent(new Event('load'))
+        expect(attributes.has(started)).toBe(false)
+        frame.contentDocument = null
+        frame.dispatchEvent(new Event('load'))
+        expect(attributes.has(started)).toBe(true)
+        attributes.delete(started)
+        frame.dispatchEvent(new Event('load'))
+        expect(attributes.has(started)).toBe(false)
+      } finally {
+        dispose()
+      }
+    })
+  } finally {
+    sources.length = 0
   }
 })
 

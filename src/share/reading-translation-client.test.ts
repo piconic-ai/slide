@@ -169,6 +169,28 @@ test('F50-AC73 F50-AC92: Given loaded and newly mounted frames, When the column 
   expect(outside.contentWindow.postMessage).not.toHaveBeenCalled()
 })
 
+test('F50-AC73: Given a browser without URL.parse, When a reading frame reports its text, Then it receives the translation at its own origin', async () => {
+  vi.stubGlobal(
+    'URL',
+    Object.defineProperty(class extends URL {}, 'parse', { value: undefined }),
+  )
+  const { first, finish, boxes, sync } = setup()
+  const malformed = new Frame(boxes[2], 3)
+  malformed.src = 'https://['
+  const opaque = new Frame(boxes[3], 4)
+  opaque.src = 'about:blank'
+  sync()
+  expect(malformed.contentWindow.postMessage).not.toHaveBeenCalled()
+  expect(opaque.contentWindow.postMessage).not.toHaveBeenCalled()
+  const id = first.answer()
+  vi.advanceTimersByTime(600)
+  await finish()
+  expect(first.contentWindow.postMessage).toHaveBeenCalledWith(
+    { type: 'slide:translation', id, texts: translated },
+    origin,
+  )
+})
+
 test('F50-AC92: Given missing, mismatched or foreign page reports, When the view settles, Then no text or translation is requested', () => {
   const { first, fetch } = setup()
   first.report({ type: 'slide:page' })
@@ -441,6 +463,7 @@ test('F50-AC75 F50-AC79: Given a holding frame When removed Then its timer and l
   expect(vi.getTimerCount()).toBe(1)
   first.parentElement.frame = null
   sync()
+  expect(first.hasAttribute('data-reading-hold-started')).toBe(true)
   first.load()
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -462,6 +485,8 @@ test('F50-AC75 F50-AC79: Given a held frame When its src changes Then the previo
   const { first, sync } = setup(true)
   first.load()
   vi.advanceTimersByTime(1000)
+  // The frame ref resets the CSS deadline before assigning a new address.
+  first.removeAttribute('data-reading-hold-started')
   first.src = origin + '/replacement/#1'
   first.contentDocument = { URL: 'about:blank' }
   sync()

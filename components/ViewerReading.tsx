@@ -16,6 +16,7 @@ import {
 } from '../src/share/reading-fullscreen-client'
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
+import { HOLD_STARTED } from '../src/share/reading-translation-client'
 import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
   READING_TRANSLATION_CLOSED_EVENT,
@@ -34,6 +35,10 @@ import {
   nextReadingScreen,
   type ReadingScreen,
 } from '../src/share/reading-screen'
+
+function isFrame(element: HTMLElement): element is HTMLIFrameElement {
+  return element.tagName === 'IFRAME'
+}
 
 export function ViewerReading(props: {
   label: string
@@ -233,6 +238,7 @@ export function ViewerReading(props: {
                   referrerpolicy="no-referrer"
                   loading="lazy"
                   ref={(frame: HTMLElement) => {
+                    if (!isFrame(frame)) return
                     // Set once here: a bound src attribute is set again after
                     // the frame is inserted, which is a second navigation.
                     if (
@@ -240,8 +246,21 @@ export function ViewerReading(props: {
                       frame.getAttribute('src') === src
                     )
                       return
-                    if (props.translationExpected)
+                    if (props.translationExpected) {
+                      frame.removeAttribute(HOLD_STARTED)
                       frame.setAttribute(HOLD_ATTRIBUTE, '')
+                      // Start the CSS deadline even if the translation watcher never starts.
+                      const onLoad = () => {
+                        if (frame.contentDocument?.URL === 'about:blank') return
+                        frame.removeEventListener('load', onLoad)
+                        if (
+                          frame.hasAttribute(HOLD_ATTRIBUTE) &&
+                          !frame.hasAttribute(HOLD_STARTED)
+                        )
+                          frame.setAttribute(HOLD_STARTED, '')
+                      }
+                      frame.addEventListener('load', onLoad)
+                    }
                     loadReadingFrame(frame, src)
                   }}
                 ></iframe>
