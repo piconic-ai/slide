@@ -2,6 +2,7 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
+import { choiceAllowsTranslation } from '../src/share/translation-choice'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
@@ -78,7 +79,10 @@ export function ViewerTranslation(props: {
       },
       { signal: listeners.signal },
     )
-    unsubscribe = choice.subscribe(notify)
+    unsubscribe = choice.subscribe((state) => {
+      if (!choiceAllowsTranslation(state)) readingControls?.stop()
+      notify()
+    })
     notify()
     const caps = {
       maxSentences: props.maxSentences,
@@ -88,7 +92,12 @@ export function ViewerTranslation(props: {
     readingControls = listenReadingTranslation(
       document,
       () => viewer.querySelector<HTMLElement>('.reading-pages'),
-      { source, target: props.target, caps },
+      {
+        source,
+        target: props.target,
+        caps,
+        allowsTranslation: () => choiceAllowsTranslation(choice.read()),
+      },
       paused(),
     )
     controls = watchViewerTranslation(frame, {
