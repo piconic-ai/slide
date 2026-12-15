@@ -44,7 +44,7 @@ import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
-import { holdsTitle } from './viewer-text-translation'
+import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
 
 const text = messages({
   ja: {
@@ -681,7 +681,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             relationshipControl('follow', controls, handle, slide, lang),
           )}
           {view.description ? (
-            <p class="viewer-description">{view.description}</p>
+            <p
+              class="viewer-description"
+              data-translation-hold={descriptionHoldMark(view, lang)}
+            >
+              {view.description}
+            </p>
           ) : (
             ''
           )}

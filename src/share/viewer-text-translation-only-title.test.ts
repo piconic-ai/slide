@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createTranslationChoice } from './translation-choice-client'
-import { watchViewerTitle } from './viewer-text-translation-client'
+import { watchViewerText } from './viewer-text-translation-client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -26,11 +26,12 @@ test('F50-AC95 F50-AC96 F50-AC116: Given only a title translation, When the tab 
   const viewer = {
     isConnected: true,
     contains: (node: unknown) => node === heading,
-    querySelector: () => heading,
+    querySelector: (selector: string) =>
+      selector.startsWith('.viewer-title h1') ? heading : null,
   } as unknown as Element
   const choice = createTranslationChoice()
   const reply = Promise.withResolvers<string[]>()
-  watchViewerTitle(viewer, {
+  watchViewerText(viewer, {
     choice,
     source: { answered: () => undefined, get: () => reply.promise },
     caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },

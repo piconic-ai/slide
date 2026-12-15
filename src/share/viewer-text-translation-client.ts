@@ -3,7 +3,11 @@ import type { ReceiveCaps } from '../translations/receive-caps'
 import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
-import { displayedTitle, titleRequest } from './viewer-text-translation'
+import {
+  displayedTitle,
+  singleTranslation,
+  viewerTextRequest,
+} from './viewer-text-translation'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
@@ -51,26 +55,72 @@ export function watchReadingTitle(
   }
 }
 
-export function watchViewerTitle(
-  viewer: Element,
-  options: {
-    source: ReturnType<typeof createTranslationSource>
-    choice: ReturnType<typeof createTranslationChoice>
-    caps: ReceiveCaps
-    target: Lang
-  },
-) {
-  const heading = viewer.querySelector<HTMLElement>(
-    `.viewer-title h1[${HOLD_ATTRIBUTE}]`,
+type TextOptions = {
+  source: ReturnType<typeof createTranslationSource>
+  choice: ReturnType<typeof createTranslationChoice>
+  caps: ReceiveCaps
+  target: Lang
+}
+
+type TextAdapter = {
+  read: () => string | null
+  write: (answer: readonly string[] | null, put: (text: string) => void) => void
+}
+
+function titleText(element: HTMLElement, heading: string): TextAdapter {
+  const original = { heading, tab: document.title }
+  let tab = original.tab
+  return {
+    read: () => (document.title === tab ? element.textContent : null),
+    write(answer, put) {
+      const next = displayedTitle(original, answer)
+      put(next.heading)
+      document.title = next.tab
+      // The browser collapses ASCII whitespace in document.title.
+      tab = document.title
+    },
+  }
+}
+
+function descriptionText(element: HTMLElement, original: string): TextAdapter {
+  return {
+    read: () => element.textContent,
+    write: (answer, put) => put(singleTranslation(answer) ?? original),
+  }
+}
+
+export function watchViewerText(viewer: Element, options: TextOptions) {
+  const stopTitle = watchText(viewer, options, '.viewer-title h1', titleText)
+  const stopDescription = watchText(
+    viewer,
+    options,
+    '.viewer-description',
+    descriptionText,
   )
-  if (!heading) return
-  const original = { heading: heading.textContent ?? '', tab: document.title }
-  const texts = titleRequest(original.heading, options.target, options.caps)
+  return () => {
+    stopTitle?.()
+    stopDescription?.()
+  }
+}
+
+function watchText(
+  viewer: Element,
+  options: TextOptions,
+  selector: string,
+  adapt: (element: HTMLElement, original: string) => TextAdapter,
+) {
+  const element = viewer.querySelector<HTMLElement>(
+    `${selector}[${HOLD_ATTRIBUTE}]`,
+  )
+  if (!element) return
+  const original = element.textContent ?? ''
+  const { read, write } = adapt(element, original)
+  const texts = viewerTextRequest(original, options.target, options.caps)
   const { choice, source } = options
   let timer: ReturnType<typeof setTimeout> | undefined
   const release = () => {
     clearTimeout(timer)
-    heading.removeAttribute(HOLD_ATTRIBUTE)
+    element.removeAttribute(HOLD_ATTRIBUTE)
   }
   if (!texts) {
     release()
@@ -81,27 +131,24 @@ export function watchViewerTitle(
   let generation = 0
   let automatic = choiceAllowsTranslation(choice.read())
   const matches = () =>
-    viewer.isConnected &&
-    viewer.contains(heading) &&
-    heading.textContent === current.heading &&
-    document.title === current.tab
+    viewer.isConnected && viewer.contains(element) && read() === current
 
   const clearHeight = () => {
-    heading.style.minHeight = ''
+    element.style.minHeight = ''
+  }
+  const put = (text: string) => {
+    current = text
+    const height =
+      current === original ? 0 : element.getBoundingClientRect().height
+    if (height > 0) element.style.minHeight = `${height}px`
+    else clearHeight()
+    element.textContent = current
   }
   const show = (answer: readonly string[] | null) => {
     release()
     if (!matches()) return
-    const next = displayedTitle(original, answer)
-    const height =
-      next === original ? 0 : heading.getBoundingClientRect().height
-    if (height > 0) heading.style.minHeight = `${height}px`
-    else clearHeight()
-    heading.textContent = next.heading
-    document.title = next.tab
-    // The browser collapses ASCII whitespace in document.title.
-    current = { ...next, tab: document.title }
-    if (current.heading !== original.heading) choice.dispatch({ kind: 'shown' })
+    write(answer, put)
+    if (current !== original) choice.dispatch({ kind: 'shown' })
   }
 
   const update = () => {
