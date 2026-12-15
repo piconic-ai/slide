@@ -144,9 +144,21 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const entry = originals.get(node)
     return entry && node.data === entry.written ? entry.original : node.data
   }
+  const peithoCanvas = () => !tool && Array.isArray(window.__peithoShadowRoots)
+    ? document.getElementById('peitho-canvas') : null
+  const peithoRootOf = (canvas, page) => {
+    if (page !== numberOf(new URLSearchParams(location.search).get('slide'))) return null
+    for (const entry of window.__peithoShadowRoots) {
+      const root = entry?.root
+      if (root instanceof HTMLElement && canvas.contains(root) && root.matches('section.peitho-slide') &&
+          matchesPeithoPage(page, entry.index, entry.key, root.dataset.slideKey)) return root
+    }
+    return null
+  }
   // The root of a page of the slides: the one on screen by default, or another page
   // (F50-AC60). A tool that cannot show another page's root answers null.
-  const pageRoot = (page = pageOf()) => {
+  const pageRoot = (page, canvas) => {
+    if (canvas) return peithoRootOf(canvas, page)
     if (tool) return tool.rootOf(page)
     const marp = document.querySelectorAll('svg[data-marpit-svg]')
     if (marp.length) return marp[page - 1] ?? null
@@ -161,14 +173,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }
     return true
   }
-  const textNodesIn = (root, hidden = false) => {
+  const textNodesIn = (root, hidden, canvas) => {
+    const skipped = canvas ? SKIPPED + ',figure.code,.footnotes,.peitho-footnotes,.peitho-footnote-ref,svg' : SKIPPED
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     const nodes = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement
       if (parent?.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue
       // A marking on an ancestor outside the root (translate="no" on the body) counts too.
-      if (parent.closest(SKIPPED)) continue
+      if (parent.closest(skipped)) continue
       // Hidden text (display:none) is left out. Text kept by visibility or opacity is not, and
       // neither is text under display:contents, which has no box; browsers without the method keep all.
       if (hidden ? !shownWithin(parent, root) : parent.checkVisibility && !parent.checkVisibility()) continue
@@ -255,13 +268,34 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     // nodes: the translation of the page on screen is still handed over to its own.
     const ahead = Number.isInteger(askedPage) && askedPage !== pageOf() ? askedPage : null
     const page = ahead ?? pageOf()
-    const root = page === null ? null : pageRoot(page)
-    const nodes = root ? textNodesIn(root, ahead !== null) : []
+    const canvas = peithoCanvas()
+    const root = page === null ? null : pageRoot(page, canvas)
+    // Peitho fetches the manifest and slide HTML after the document is parsed.
+    if (canvas && ahead === null && !root) {
+      deferredAsk = { id, page: askedPage }
+      return
+    }
+    const nodes = root ? textNodesIn(root, ahead !== null, canvas) : []
     const texts = nodes.map(currentOriginal)
     if (ahead === null) askedText = { id, nodes, texts }
     const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
     parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
+  const resumeText = () => {
+    if (deferredAsk === null || document.readyState === 'loading') return
+    const { id, page } = deferredAsk
+    deferredAsk = null
+    answerText(id, page)
+  }
+  addEventListener('peitho:shadow-mounted', () => {
+    if (!viewed || !peithoCanvas()) return
+    // Peitho replaces the section even when returning to a previously seen page.
+    for (const node of originals.keys()) {
+      if (!node.isConnected) originals.delete(node)
+    }
+    if (askedText?.nodes.some((node) => !node.isConnected)) askedText = null
+    resumeText()
+  })
   addEventListener('message', (event) => {
     if (!viewed || event.source !== parent || event.origin !== ${JSON.stringify(viewerOrigin)}) return
     const type = event.data?.type
@@ -582,11 +616,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
     }
     tell()
-    if (deferredAsk !== null) {
-      const { id, page } = deferredAsk
-      deferredAsk = null
-      answerText(id, page)
-    }
+    resumeText()
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)
   else watchTotal()

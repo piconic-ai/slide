@@ -24,6 +24,10 @@ export const TRANSLATION_SOURCE = `
     return text.length >= 1 && text.length <= 64 ? text : null
   }
 
+  const matchesPeithoPage = (page, index, key, slideKey) =>
+    Number.isSafeInteger(page) && page > 0 && index === page - 1 &&
+    typeof key === 'string' && key.trim() !== '' && key === slideKey
+
   const translatable = (text) => /\\p{L}/u.test(text)
 
   const SKIPPED = 'script,style,noscript,template,code,pre,kbd,samp,textarea,[translate="no"],.notranslate,aside.notes'
