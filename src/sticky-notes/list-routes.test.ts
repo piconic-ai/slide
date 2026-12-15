@@ -125,6 +125,23 @@ test('F48-AC8 F48-AC54: Given two readers, when listing one reader’s notes, th
     ),
   )
 })
+test('F48-AC68: Given a listed note, when the list renders, then each note carries the title, page and URL that its copy text names', async () => {
+  await seedPublic(env.DB, 'copyable', 1, 'Copyable')
+  await note('copyable', 'copy-me')
+  const html = await page()
+  const attributes = [
+    ...html.matchAll(/bf-s="StickyListNote_[^"]*"[^>]*?bf-p="([^"]*)"/g),
+  ].map(([, value]) => JSON.parse(value.replaceAll('&quot;', '"')))
+  const mine = attributes.find((props) => props.id === 'copy-me')
+  // The browser builds "— Copyable 3 ページ URL" from these props; leaving any
+  // out made "テキストをコピー" in the list fail with "コピーできませんでした".
+  expect(mine).toMatchObject({
+    title: 'Copyable',
+    page: 3,
+    url: expect.stringContaining('copyable'),
+  })
+})
+
 test('F48-AC9 F48-AC10 F48-AC11 F48-AC49 F48-AC53 F48-AC55: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
   await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
   await note('live', 'private-first')

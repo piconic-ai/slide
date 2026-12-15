@@ -32,7 +32,18 @@ export function StickyListNote(props: Props) {
   const [error, setError] = createSignal('')
   const [gone, setGone] = createSignal(false)
   function copyText() {
-    return listCopyText(props, memo(), location.origin)
+    // Read each prop by name (see ViewerStickyNote): `props` passed whole
+    // leaves title, page and url out of what the browser receives.
+    return listCopyText(
+      {
+        lang: props.lang,
+        title: props.title,
+        page: props.page,
+        url: props.url,
+      },
+      memo(),
+      location.origin,
+    )
   }
   const controller = bindListNote(
     props,
