@@ -3,7 +3,11 @@ import type { ReceiveCaps } from '../translations/receive-caps'
 import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
-import { displayedTitle, titleRequest } from './viewer-text-translation'
+import {
+  displayedTitle,
+  singleTranslation,
+  viewerTextRequest,
+} from './viewer-text-translation'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
@@ -51,26 +55,46 @@ export function watchReadingTitle(
   }
 }
 
-export function watchViewerTitle(
+type TextOptions = {
+  source: ReturnType<typeof createTranslationSource>
+  choice: ReturnType<typeof createTranslationChoice>
+  caps: ReceiveCaps
+  target: Lang
+}
+
+export function watchViewerTitle(viewer: Element, options: TextOptions) {
+  return watchText(viewer, options, 'title')
+}
+
+export function watchViewerText(viewer: Element, options: TextOptions) {
+  const stopTitle = watchViewerTitle(viewer, options)
+  const stopDescription = watchText(viewer, options, 'description')
+  return () => {
+    stopTitle?.()
+    stopDescription?.()
+  }
+}
+
+function watchText(
   viewer: Element,
-  options: {
-    source: ReturnType<typeof createTranslationSource>
-    choice: ReturnType<typeof createTranslationChoice>
-    caps: ReceiveCaps
-    target: Lang
-  },
+  options: TextOptions,
+  field: 'title' | 'description',
 ) {
-  const heading = viewer.querySelector<HTMLElement>(
-    `.viewer-title h1[${HOLD_ATTRIBUTE}]`,
+  const selector =
+    field === 'title' ? '.viewer-title h1' : '.viewer-description'
+  const element = viewer.querySelector<HTMLElement>(
+    `${selector}[${HOLD_ATTRIBUTE}]`,
   )
-  if (!heading) return
-  const original = { heading: heading.textContent ?? '', tab: document.title }
-  const texts = titleRequest(original.heading, options.target, options.caps)
+  if (!element) return
+  const original = element.textContent ?? ''
+  const title =
+    field === 'title' ? { heading: original, tab: document.title } : null
+  const texts = viewerTextRequest(original, options.target, options.caps)
   const { choice, source } = options
   let timer: ReturnType<typeof setTimeout> | undefined
   const release = () => {
     clearTimeout(timer)
-    heading.removeAttribute(HOLD_ATTRIBUTE)
+    element.removeAttribute(HOLD_ATTRIBUTE)
   }
   if (!texts) {
     release()
@@ -78,30 +102,34 @@ export function watchViewerTitle(
   }
 
   let current = original
+  let tab = title?.tab
   let generation = 0
   let automatic = choiceAllowsTranslation(choice.read())
   const matches = () =>
     viewer.isConnected &&
-    viewer.contains(heading) &&
-    heading.textContent === current.heading &&
-    document.title === current.tab
+    viewer.contains(element) &&
+    element.textContent === current &&
+    (tab === undefined || document.title === tab)
 
   const clearHeight = () => {
-    heading.style.minHeight = ''
+    element.style.minHeight = ''
   }
   const show = (answer: readonly string[] | null) => {
     release()
     if (!matches()) return
-    const next = displayedTitle(original, answer)
+    const next = title && displayedTitle(title, answer)
+    current = next?.heading ?? singleTranslation(answer) ?? original
     const height =
-      next === original ? 0 : heading.getBoundingClientRect().height
-    if (height > 0) heading.style.minHeight = `${height}px`
+      current === original ? 0 : element.getBoundingClientRect().height
+    if (height > 0) element.style.minHeight = `${height}px`
     else clearHeight()
-    heading.textContent = next.heading
-    document.title = next.tab
-    // The browser collapses ASCII whitespace in document.title.
-    current = { ...next, tab: document.title }
-    if (current.heading !== original.heading) choice.dispatch({ kind: 'shown' })
+    element.textContent = current
+    if (next) {
+      document.title = next.tab
+      // The browser collapses ASCII whitespace in document.title.
+      tab = document.title
+    }
+    if (current !== original) choice.dispatch({ kind: 'shown' })
   }
 
   const update = () => {
