@@ -50,7 +50,9 @@ function cardTitle(
   element: HTMLElement,
   cover: CharacterData,
 ): Card['title'] | null {
-  const regular = element.querySelector('.deck-name')
+  const regular =
+    element.querySelector('.deck-name') ??
+    element.querySelector('.citation-title')
   if (regular) {
     const name = titleNode(regular)
     return name?.data === cover.data ? { kind: 'regular', name } : null
@@ -188,7 +190,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function collect() {
     const selector = options.timeline
       ? '.timeline-card-body[data-translation-handle][data-translation-slug]'
-      : `.deck-card[${HOLD_ATTRIBUTE}]`
+      : `:is(.deck-card, .citation-row)[${HOLD_ATTRIBUTE}]`
     for (const element of grid.querySelectorAll<HTMLElement>(selector)) {
       if (alreadyChecked(element)) continue
       known.add(element)

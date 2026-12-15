@@ -1,3 +1,6 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { counting } from '../cost/test-counting'
+import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
@@ -10,6 +13,7 @@ import {
   citations,
   decks,
   deployments,
+  externalSlides,
   mutes,
   suspensions,
 } from '../db/schema'
@@ -18,6 +22,7 @@ import {
   INVITED_ID,
   OWNER_ID,
   resetTables,
+  seedDeck,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -73,6 +78,89 @@ const rows = (page: string) =>
   [...page.matchAll(/<a class="citation-title" href="([^"]+)"/g)].map(
     (match) => match[1],
   )
+
+async function translatedList(path: string, queries: number) {
+  const counted = counting({
+    ...env,
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetUnits: 100,
+      authorMonthlyBudgetUnits: 100,
+      unitsPerMillionChars: 1,
+      authorWindowSeconds: 60,
+      authorPagesPerWindow: 10,
+      maxSentences: 10,
+      maxSentenceChars: 100,
+      maxTotalChars: 1000,
+    },
+  } as Env)
+  try {
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + path),
+      counted.env,
+    )
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(
+      counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+    ).toHaveLength(queries)
+    return html
+  } finally {
+    counted.restore()
+  }
+}
+
+test.each([
+  ['alice/cited', 'bob', 'reply', 'Bob’s reply', 'Alice’s keynote'],
+  ['bob/citing', 'alice', 'keynote', 'Alice’s keynote', 'Bob’s reply'],
+])(
+  'F50-AC154: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
+  async (path, handle, slug, title, own) => {
+    await cite('reply', 'alice', 'keynote')
+    const html = await translatedList('/@' + path + '?lang=ja', 1)
+    const page = parseDocument(html).children
+    const byClass = (name: string) =>
+      DomUtils.findAll((el) => el.attribs.class === name, page)[0]
+    expect(html.match(/data-viewer-translation/g)).toHaveLength(1)
+    expect(byClass('citation-row').attribs).toMatchObject({
+      'data-translation-handle': handle,
+      'data-translation-slug': slug,
+      'data-translation-hold': '',
+    })
+    expect(byClass('citation-cover').attribs['aria-label']).toBe(title)
+    expect(DomUtils.textContent(byClass('deck-cover-name'))).toBe(title)
+    expect(DomUtils.textContent(byClass('citation-title'))).toBe(title)
+    const line = byClass('citation-line')
+    expect(DomUtils.textContent(line)).toContain('『' + own + '』')
+    expect(DomUtils.getOuterHTML(line)).not.toContain('data-translation-')
+  },
+)
+
+test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then its row has no marks or notice', async () => {
+  await cite('reply', 'alice', 'keynote')
+  await setTranslationAllowed(database, INVITED_ID, false, 1)
+  const html = await translatedList('/@alice/cited?lang=ja', 1)
+  expect(rows(html)).toEqual(['/@bob/reply'])
+  expect(html).not.toContain('data-translation-')
+  expect(html).not.toContain('data-viewer-translation')
+})
+
+test('F50-AC154: Given only a same-language title and an external target, When the citing list opens, Then no permission query, marks or notice appear', async () => {
+  await seedDeck(database, 'external')
+  await db.insert(externalSlides).values({
+    deck_id: 'external',
+    source_url: 'https://example.org/slides',
+    normalized_url: 'https://example.org/slides',
+    title: '外部資料',
+    published_at: 1,
+  })
+  await cite('reply', 'alice', 'external')
+  await cite('reply', 'alice', 'keynote')
+  const html = await translatedList('/@bob/citing?lang=en', 0)
+  expect(rows(html)).toEqual(['/@alice/keynote'])
+  expect(html).not.toContain('data-translation-')
+  expect(html).not.toContain('data-viewer-translation')
+})
 
 /** The count beside a profile's tab, where the numbers stand. */
 const statCount = (page: string, label: string) =>

@@ -305,6 +305,10 @@ async function showProfile<E extends { Bindings: Env }>(
     page,
   })
   const lang = langOf(c)
+  const citationPairs = async () => ({
+    rows: cited.rows,
+    translation: await communityTitleTranslation(c.env, cited.rows, lang),
+  })
   const view: ProfileView =
     path.kind === 'people'
       ? {
@@ -318,7 +322,7 @@ async function showProfile<E extends { Bindings: Env }>(
         ? {
             kind: 'citations',
             list: path.list,
-            rows: cited.rows,
+            ...(await citationPairs()),
             page,
             contentBase: base,
           }

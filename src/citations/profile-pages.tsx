@@ -3,6 +3,10 @@ import { initialOf, neighbourPages } from '../follows/people'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
+import type {
+  CommunityTitleTranslation,
+  ListTitle,
+} from '../share/list-title-translation'
 import {
   citationsPath,
   profilePath,
@@ -10,6 +14,7 @@ import {
   type CitationList,
 } from '../share/path'
 import { DeckCover } from '@/components/DeckCover'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
 import { messages, type Lang } from '../site/i18n'
 import type { PairRow } from './pair-store'
 
@@ -71,6 +76,7 @@ const pairRow = (
   list: CitationList,
   contentBase: URL | null,
   lang: Lang,
+  translation?: ListTitle,
 ) => {
   const t = text[lang]
   const name = row.title ?? row.slug
@@ -80,7 +86,12 @@ const pairRow = (
   // A deck without a title is named by its slug, as its own card names it.
   const own = row.ownTitle ?? row.ownSlug
   return (
-    <li class="citation-row">
+    <li
+      class="citation-row"
+      data-translation-handle={translation?.handle}
+      data-translation-slug={translation?.slug}
+      data-translation-hold={translation ? '' : undefined}
+    >
       <a class="citation-cover" href={href} aria-label={name}>
         <DeckCover
           name={name}
@@ -124,6 +135,7 @@ export function citationListBody(
     handle: Handle
     list: CitationList
     rows: readonly PairRow[]
+    translation?: CommunityTitleTranslation
     page: number
     /** How many pairs the whole list shows, over all its pages. */
     total: number
@@ -141,10 +153,19 @@ export function citationListBody(
     )
   return (
     <>
+      {list.translation && (
+        <ListTitleTranslation target={lang} {...list.translation.caps} />
+      )}
       {list.rows.length ? (
         <ul class="citation-list">
           {list.rows.map((row) =>
-            pairRow(row, list.list, list.contentBase, lang),
+            pairRow(
+              row,
+              list.list,
+              list.contentBase,
+              lang,
+              list.translation?.titles.get(row.deploymentId),
+            ),
           )}
         </ul>
       ) : (
