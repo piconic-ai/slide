@@ -7,7 +7,17 @@ import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
 import { worthAsking } from '../translations/source-language'
-import { articleTranslationBatches } from './article-translation-batches'
+import {
+  articleTranslationBatches,
+  translatedPiece,
+} from './article-translation-batches'
+import {
+  completeTranslation,
+  translationFailures,
+  translationHalted,
+} from './article-translation-breaker'
+
+const ARTICLE_REQUEST_TIMEOUT_MS = 15_000
 
 type Options = {
   source: ReturnType<typeof createTranslationSource>
@@ -18,6 +28,7 @@ type Options = {
 
 type Batch = {
   nodes: Text[]
+  adjacent: boolean[]
   targets: HTMLElement[]
   texts: string[]
   current: readonly string[]
@@ -49,6 +60,13 @@ function readBatches(article: HTMLElement, { caps, target }: Options): Batch[] {
     if (!worthAsking(texts.map(normalizeSentence), target)) continue
     batches.push({
       nodes: group.map(({ node }) => nodes[node]),
+      // Only consecutive marks without intervening markup or whitespace
+      // continue the same original text node.
+      adjacent: group.map(
+        ({ node }) =>
+          node + 1 < spans.length &&
+          spans[node].nextSibling === spans[node + 1],
+      ),
       targets:
         groups.length === 1 ? [article] : group.map(({ node }) => spans[node]),
       texts,
@@ -134,7 +152,8 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   }
   const { choice, source } = options
   let automatic = choiceAllowsTranslation(choice.read())
-  let pending: Batch | undefined
+  let pending: ReturnType<typeof setTimeout> | undefined
+  let failures = 0
   let observer: IntersectionObserver | undefined
   const matches = (batch: Batch) =>
     viewer.isConnected &&
@@ -148,10 +167,11 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     batch.phase = 'done'
     if (!matches(batch)) return
     const { nodes, texts } = batch
-    const current =
-      answer?.length === texts.length && answer.every((s) => s.trim())
-        ? answer.map((s) => s.trim())
-        : texts
+    const current = completeTranslation(answer, texts.length)
+      ? answer.map((text, i) =>
+          translatedPiece(options.target, texts[i], batch.adjacent[i], text),
+        )
+      : texts
     if (current === texts) watchOriginal(batch)
     else stopWatchingOriginal(batch)
     if (current !== texts && !article.style.minHeight)
@@ -165,7 +185,7 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   }
 
   const check = (intersections?: Map<Element, IntersectionObserverEntry>) => {
-    if (!automatic) return
+    if (!automatic || translationHalted(failures)) return
     let next: Batch | undefined
     let nearest = Infinity
     for (const batch of batches) {
@@ -181,16 +201,31 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
         next = batch
       }
     }
-    if (!pending && next) request(next)
+    if (pending === undefined && next) request(next)
   }
 
   const request = (batch: Batch) => {
-    pending = batch
-    void source.get(batch.texts).then((answer) => {
+    const cached = source.answered(batch.texts) !== undefined
+    const finish = (answer: readonly string[] | null) => {
+      clearTimeout(timer)
       pending = undefined
       if (!automatic) return
+      if (!cached)
+        failures = translationFailures(failures, answer, batch.texts.length)
       show(batch, answer)
+      if (translationHalted(failures)) {
+        for (const other of batches)
+          if (other.phase === 'waiting') show(other, null)
+        return
+      }
       check()
+    }
+    const timer = setTimeout(() => finish(null), ARTICLE_REQUEST_TIMEOUT_MS)
+    pending = timer
+    void source.get(batch.texts).then((answer) => {
+      if (pending === timer) return finish(answer)
+      // A late reply must never release the next request or change its count.
+      if (automatic && batch.phase === 'done' && answer) show(batch, answer)
     })
   }
 
@@ -231,6 +266,7 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   const unsubscribe = choice.subscribe((state) => {
     const next = choiceAllowsTranslation(state)
     if (next === automatic) return
+    failures = 0
     if (next)
       for (const batch of batches)
         if (distance(batch, window.innerHeight) < 0) batch.seen = true
@@ -248,12 +284,22 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     article.removeAttribute(HOLD_ATTRIBUTE)
   }
   // A jump can bring an unseen batch on screen before the observer runs.
-  const jump = () => check()
+  let frame: number | undefined
+  const jump = () => {
+    if (!automatic || frame !== undefined) return
+    // Hold on the first scroll, before any already queued paint observers.
+    check()
+    frame = requestAnimationFrame(() => {
+      frame = undefined
+    })
+  }
   window.addEventListener('scroll', jump)
   window.addEventListener('resize', resize)
   update()
   return () => {
     automatic = false
+    clearTimeout(pending)
+    if (frame !== undefined) cancelAnimationFrame(frame)
     observer?.disconnect()
     unsubscribe()
     window.removeEventListener('resize', resize)

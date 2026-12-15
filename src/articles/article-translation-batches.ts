@@ -1,3 +1,4 @@
+import type { Lang } from '../site/i18n'
 import {
   charsOf,
   type ReceiveCaps,
@@ -13,6 +14,42 @@ type Piece = Readonly<{
   text: string
 }>
 
+export function translatedPiece(
+  target: Lang,
+  source: string,
+  adjacent: boolean,
+  answer: string,
+): string {
+  const text = answer.trim()
+  return target === 'en' && adjacent && text && !/\s$/u.test(source)
+    ? text + ' '
+    : text
+}
+
+function joined(points: string[], index: number): boolean {
+  return (
+    index < points.length &&
+    (/[\p{M}\u200D]/u.test(points[index]) || points[index - 1] === '\u200D')
+  )
+}
+
+function beforeDigit(points: string[], index: number) {
+  return /[.,:]/u.test(points[index - 1]) && /\d/u.test(points[index])
+}
+
+function breakBeforeNumber(points: string[], from: number, end: number) {
+  if (end === from || !/[\d.,:]/u.test(points[end])) return end
+  let start = end
+  while (start > from && /[\d.,:]/u.test(points[start - 1])) start--
+  const number = points.slice(start, end + 2).join('')
+  if (start > from && !joined(points, start) && /\d[.,:]\d/u.test(number))
+    return start
+  // A number longer than the cap still needs a hard break.
+  if (end > from + 1 && beforeDigit(points, end) && !joined(points, end - 1))
+    return end - 1
+  return end
+}
+
 function splitAt(points: string[], from: number, limit: number): number {
   let end = from
   let high = Math.min(points.length, from + limit)
@@ -24,10 +61,12 @@ function splitAt(points: string[], from: number, limit: number): number {
     candidate = Math.ceil((end + high) / 2)
   }
   if (end === points.length) return end
+  while (end > from && joined(points, end)) end--
   for (let i = end; i > from; i--) {
+    if (joined(points, i) || beforeDigit(points, i)) continue
     if (/[\s。、！？.!?,;:；：]/u.test(points[i - 1])) return i
   }
-  return end
+  return breakBeforeNumber(points, from, end)
 }
 
 function splitNode(value: string, node: number, limit: number): Piece[] {
@@ -37,8 +76,10 @@ function splitNode(value: string, node: number, limit: number): Piece[] {
   for (let from = 0; from < points.length;) {
     const end = splitAt(points, from, limit)
     if (end === from) {
-      // A single code point expands beyond the cap. Leave it in place.
-      offset += points[from++].length
+      // Leave an indivisible sequence that exceeds the cap in place.
+      do {
+        offset += points[from++].length
+      } while (joined(points, from))
       continue
     }
     const part = points.slice(from, end).join('')
@@ -72,7 +113,7 @@ export function articleTranslationBatches(
         !withinCaps(next, limits) ||
         !withinCaps(next.map(normalizeSentence), limits)
       ) {
-        batches.push(batch)
+        if (batch.length) batches.push(batch)
         batch = []
       }
       batch.push(piece)

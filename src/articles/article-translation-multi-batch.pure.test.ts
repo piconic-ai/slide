@@ -23,3 +23,29 @@ test('F50-AC110: Given a single node longer than the request caps, When parsing 
     expected,
   )
 })
+
+test.each(['3.14', '1,000', '9:30'])(
+  'F50-AC110: Given %s near the limit, When splitting a paragraph, Then the number stays together',
+  (number) => {
+    const first = '星'.repeat(998)
+    const pieces = articleTranslationBatches([first + number], caps).flat()
+    expect(pieces.map(({ text }) => text)).toEqual([first, number])
+  },
+)
+
+test.each(['星\u0308\u0301', '👩‍💻', '星\uFE0F'])(
+  'F50-AC110: Given %s across the limit, When splitting a paragraph, Then the sequence stays together',
+  (sequence) => {
+    const first = '月'.repeat(999)
+    const pieces = articleTranslationBatches([first + sequence], caps).flat()
+    expect(pieces.map(({ text }) => text)).toEqual([first, sequence])
+  },
+)
+
+test('F50-AC110: Given a number longer than a piece, When the limit falls after a decimal point, Then the decimal point stays with the following digits', () => {
+  const pieces = articleTranslationBatches(['123.456'], {
+    ...caps,
+    maxSentenceChars: 4,
+  }).flat()
+  expect(pieces.map(({ text }) => text)).toEqual(['123', '.456'])
+})

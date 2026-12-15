@@ -345,7 +345,7 @@ test('F50-AC109 F50-AC110: Given two long paragraphs separated by code, When the
     gate.open(words)
     await expect
       .poll(() => paragraphs.first().textContent())
-      .toBe(words.join(''))
+      .toBe(words.join(' '))
     const last = paragraphs.last()
     expect(await last.textContent()).toBe(second.join(''))
     expect(
@@ -355,7 +355,7 @@ test('F50-AC109 F50-AC110: Given two long paragraphs separated by code, When the
     ).toBe(true)
     expect(gate.requests).toEqual([first])
     await last.scrollIntoViewIfNeeded()
-    await expect.poll(() => last.textContent()).toBe(words.join(''))
+    await expect.poll(() => last.textContent()).toBe(words.join(' '))
     expect(gate.requests).toEqual([first, second])
   }))
 

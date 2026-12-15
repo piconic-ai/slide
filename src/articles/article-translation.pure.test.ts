@@ -95,8 +95,9 @@ test.each([
   ['maxSentences', '<p>星</p><p>月</p>', 1, ['星', '月']],
   ['maxSentenceChars', '星  月', 3, ['星', '月']],
   ['maxTotalChars', '<p>星</p><p>月</p>', 1, ['星', '月']],
-  ['maxSentenceChars', '星\u0344', 2, ['星', '\u0344']],
-  ['maxTotalChars', '星\u0344', 2, ['星']],
+  ['maxSentenceChars', '月星\u0344', 3, ['月', '星\u0344']],
+  ['maxSentenceChars', '星\u0344月', 2, ['月']],
+  ['maxTotalChars', '星\u0344月', 2, ['月']],
 ] as const)(
   'F50-AC109 F50-AC110: Given a reduced %s cap, When %s exceeds it before or after normalization, Then eligible pieces retain their original ranges',
   (key, html, limit, expected) => {

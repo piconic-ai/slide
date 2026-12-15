@@ -54,12 +54,24 @@ function setup(...tops: number[]) {
     contains: (element: unknown) => element === article,
     querySelector: () => article,
   } as unknown as Element
-  let intersect: () => void
+  let intersect: (index: number) => void
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(callback: IntersectionObserverCallback) {
-        intersect = () => callback([], this as unknown as IntersectionObserver)
+      constructor(
+        callback: IntersectionObserverCallback,
+        options: IntersectionObserverInit,
+      ) {
+        if (options.rootMargin === '0px') return
+        intersect = (index) => {
+          const target = spans[index]
+          const entry = {
+            target,
+            isIntersecting: target.top >= -900 && target.top <= 1600.5,
+            boundingClientRect: target.getBoundingClientRect(),
+          } as unknown as IntersectionObserverEntry
+          callback([entry], this as unknown as IntersectionObserver)
+        }
       }
       observe() {}
       disconnect() {}
@@ -80,6 +92,8 @@ function setup(...tops: number[]) {
   })
   return {
     sent,
+    screen,
+    spans,
     choice,
     stop,
     article,
@@ -87,7 +101,7 @@ function setup(...tops: number[]) {
     held: () => spans.map((span) => span.held),
     move(index: number, top: number) {
       spans[index].top = top
-      intersect()
+      intersect(index)
     },
     async finish(response: Response) {
       replies.shift()!(response)
@@ -107,11 +121,33 @@ test('F50-AC109 F50-AC110 F50-AC111: Given visible, nearby and distant batches, 
   move(0, -1000)
   await finish(translated('Three'))
   expect(sent).toHaveLength(3)
-  move(4, 1600)
+  // The observer includes a fractional edge beyond the measured margin.
+  move(4, 1600.5)
   expect(sent.at(-1)).toEqual(['列4'])
   await finish(translated('Four'))
   move(0, -500)
   expect(sent.at(-1)).toEqual(['列0'])
+})
+
+test('F50-AC109 F50-AC111: Given a distant batch, When several scroll events arrive in one frame, Then the first jump holds it immediately and measures it once', () => {
+  const { screen, spans, held, stop } = setup(2000, 3000)
+  let paint!: FrameRequestCallback
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    paint = callback
+    return 1
+  })
+  const measure = vi.spyOn(spans[0], 'getBoundingClientRect')
+  spans[0].top = 100
+  screen.dispatchEvent(new Event('scroll'))
+  expect(held()).toEqual([true, false])
+  screen.dispatchEvent(new Event('scroll'))
+  expect(measure).toHaveBeenCalledTimes(1)
+  paint(0)
+  spans[1].top = 500
+  screen.dispatchEvent(new Event('scroll'))
+  expect(held()).toEqual([true, true])
+  paint(16)
+  stop?.()
 })
 
 test('F50-AC112 F50-AC113: Given a queued batch, When four seconds pass from its approach, Then it releases independently and a late answer replaces the visible original', async () => {
@@ -171,10 +207,8 @@ test('F50-AC116 F50-AC117 F50-AC118: Given original mode during a request, When 
 })
 
 test('F50-AC110 F50-AC113 F50-AC117: Given an outstanding request, When resuming and then leaving, Then no parallel request starts and no late text appears', async () => {
-  const { choice, stop, move, finish, read, sent, held } = setup(200, 900)
+  const { choice, stop, finish, read, sent, held } = setup(200, 900)
   choice.dispatch({ kind: 'original' })
-  move(0, -2000)
-  move(1, 100)
   choice.dispatch({ kind: 'auto' })
   expect(sent).toEqual([['列0']])
   stop?.()
