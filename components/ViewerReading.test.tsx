@@ -5,6 +5,7 @@ import { ViewerReading } from '@/components/ViewerReading'
 import { withoutBfMarks } from '../src/site/test-bf-marks'
 
 const labels = {
+  translationExpected: false,
   originalLabel: '原文を表示',
   menuLabel: 'メニュー',
   menuBackLabel: 'ビューアーに戻る',
@@ -139,6 +140,7 @@ test.each([
     'en',
     {
       menuLabel: 'Menu',
+      translationExpected: false,
       originalLabel: 'Show original',
       menuBackLabel: 'Back to the viewer',
       menuVerticalLabel: 'Switch to vertical reading',

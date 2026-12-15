@@ -63,6 +63,7 @@ const text = messages({
 /** What the viewer's actions need to know about the slides shown. */
 export type ViewerActionsView = Readonly<{
   handle: string
+  translationExpected: boolean
   /** The title shown above the actions, which a post starts with. */
   title: string
   /** The share path, such as /@kfly8/good-slide. */
@@ -178,6 +179,7 @@ export const viewerActions = (
         fullscreenLabel={t.fullscreen}
         menuLabel={t.menu}
         originalLabel={t.translationOriginal}
+        translationExpected={view.translationExpected}
         menuBackLabel={t.readingBack}
         menuVerticalLabel={t.menuVertical}
         pagingShowLabel={t.pagingShow}

@@ -649,6 +649,8 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             {
               handle,
               title: name,
+              translationExpected:
+                holdMark(view.translation, name, lang) === '',
               slide,
               shareUrl: deckUrl,
               // Every viewer is of public slides, which may be embedded.

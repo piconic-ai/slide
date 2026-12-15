@@ -16,7 +16,10 @@ import {
 } from '../src/share/reading-fullscreen-client'
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
+import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
+  READING_TRANSLATION_CLOSED_EVENT,
+  READING_TRANSLATION_POSITION_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -37,6 +40,7 @@ export function ViewerReading(props: {
   fullscreenLabel: string
   menuLabel: string
   originalLabel: string
+  translationExpected: boolean
   menuBackLabel: string
   menuVerticalLabel: string
   pagingShowLabel: string
@@ -77,6 +81,11 @@ export function ViewerReading(props: {
           setSources,
           setLabel,
           setMounted,
+          onPosition(detail) {
+            document.dispatchEvent(
+              new CustomEvent(READING_TRANSLATION_POSITION_EVENT, { detail }),
+            )
+          },
         })
         const stopLaunches =
           props.previewLaunch &&
@@ -85,6 +94,9 @@ export function ViewerReading(props: {
             props.previewLaunch,
           )
         return () => {
+          document.dispatchEvent(
+            new CustomEvent(READING_TRANSLATION_CLOSED_EVENT),
+          )
           stopLaunches?.()
           stopColumn()
         }
@@ -223,7 +235,14 @@ export function ViewerReading(props: {
                   ref={(frame: HTMLElement) => {
                     // Set once here: a bound src attribute is set again after
                     // the frame is inserted, which is a second navigation.
-                    if (!props.previewLaunch) loadReadingFrame(frame, src)
+                    if (
+                      props.previewLaunch ||
+                      frame.getAttribute('src') === src
+                    )
+                      return
+                    if (props.translationExpected)
+                      frame.setAttribute(HOLD_ATTRIBUTE, '')
+                    loadReadingFrame(frame, src)
                   }}
                 ></iframe>
               )}
