@@ -83,14 +83,16 @@ async function openProfile(page: Page, lang = 'en') {
 const restored = [...originals, '123'].map((name) => [name, name])
 
 // Catch a flash or a split update that the final pair alone would miss.
-function watchFirstCard(original: string) {
+function watchCard({ index, original }: { index: number; original: string }) {
   const failures: string[] = []
-  Object.assign(window, { failures })
+  Object.assign(window, { failures, sampled: false })
   function tick() {
-    const card = document.querySelector('.deck-grid .deck-card')
+    const card = document.querySelectorAll('.deck-grid .deck-card')[index]
     const name = card?.querySelector('.deck-name')
     const cover = card?.querySelector('.deck-cover-name')
-    if (name && cover && name.getBoundingClientRect().height) {
+    const rect = card?.getBoundingClientRect()
+    if (name && cover && rect.bottom > 0 && rect.top < innerHeight) {
+      Object.assign(window, { sampled: true })
       if (name.textContent !== cover.textContent) failures.push('split')
       if (name.textContent !== original) return
       if ([name, cover].some((el) => getComputedStyle(el).opacity !== '0'))
@@ -103,11 +105,23 @@ function watchFirstCard(original: string) {
   requestAnimationFrame(tick)
 }
 
+async function checkFrames(page: Page) {
+  const frames = () =>
+    page.evaluate(() => {
+      const { sampled, failures } = window as unknown as {
+        sampled: boolean
+        failures: string[]
+      }
+      return { sampled, failures }
+    })
+  await expect.poll(frames).toEqual({ sampled: true, failures: [] })
+}
+
 for (const width of [390, 1280]) {
-  test(`F50-AC134 F50-AC136 F50-AC137 F50-AC138 F50-AC140 F50-AC141: Given a ${width}px profile, When nearby titles translate and the reader chooses originals, Then both copies stay aligned, late answers are ignored and reload translates again`, () =>
+  test(`F50-AC134 F50-AC136 F50-AC137 F50-AC138 F50-AC140 F50-AC141: Given a ${width}px profile, When nearby titles translate and the reader chooses originals, Then both copies stay aligned, pending requests stop and reload translates again`, () =>
     withReader('start', async (page, model) => {
       await page.setViewportSize({ width, height: 844 })
-      await page.addInitScript(watchFirstCard, title(1))
+      await page.addInitScript(watchCard, { index: 0, original: title(1) })
       model.open()
       const batches: string[][] = []
       const first = Promise.withResolvers<void>()
@@ -141,11 +155,7 @@ for (const width of [390, 1280]) {
         .poll(async () => (await pairs(page)).slice(0, near))
         .toEqual(translated)
       await button.waitFor()
-      expect(
-        await page.evaluate(
-          () => (window as unknown as { failures: string[] }).failures,
-        ),
-      ).toEqual([])
+      await checkFrames(page)
       expect(await page.locator(notice).count()).toBe(1)
       expect(await page.locator(notice).innerText()).toContain(
         'Auto-translated',
@@ -156,19 +166,28 @@ for (const width of [390, 1280]) {
       expect(await page.title()).toBe(tab)
       expect(await positions(page)).toEqual(before)
 
-      await scroll(page, 844)
+      await page.evaluate(watchCard, { index: near, original: originals[near] })
+      await scroll(page, before[near][1])
       await expect.poll(() => batches.length).toBe(2)
+      expect(batches[1]).toContain(originals[near])
+      await checkFrames(page)
       expect(await page.locator(held).count()).toBeGreaterThan(0)
       await scroll(page, 0)
+      const aborted = page.waitForEvent('requestfailed', (request) =>
+        request.url().endsWith('/api/public/translations/titles'),
+      )
       await button.click()
+      late.resolve()
+      await aborted
+      expect(
+        await card
+          .locator('a.card-title')
+          .evaluate((link) => link === document.activeElement),
+      ).toBe(true)
       await expect.poll(() => pairs(page)).toEqual(restored)
       expect(await page.locator(held).count()).toBe(0)
       expect(await button.count()).toBe(0)
       expect(await positions(page)).toEqual(before)
-      const response = page.waitForResponse(endpoint)
-      late.resolve()
-      const answer = await (await response).json()
-      expect(answer.results[0]).toMatchObject({ translated: true })
       await scroll(page, before[count - 1][1])
       expect(await pairs(page)).toEqual(restored)
       expect(batches).toHaveLength(2)
@@ -225,6 +244,39 @@ test('F50-AC139: Given a held batch, When the POST fails, Then all originals app
     expect(await page.locator(notice).isVisible()).toBe(false)
   }))
 
+test('F50-AC139: Given a held batch, When translations arrive after four seconds, Then visible originals change to translations without another hold', () =>
+  withReader('start', async (page, model) => {
+    model.open()
+    await page.clock.install({ time: 0 })
+    await page.clock.pauseAt(new Date(60_000))
+    const gate = Promise.withResolvers<void>()
+    await page.route(endpoint, async (route) => {
+      await gate.promise
+      await route.fallback()
+    })
+    const asked = page.waitForRequest(endpoint)
+    await openProfile(page)
+    await page.clock.runFor(1)
+    await asked
+    const card = page.locator(cards).first()
+    expect(await card.evaluate(sample)).toMatchObject({ name: '0', cover: '0' })
+    await page.clock.runFor(4001)
+    expect((await pairs(page))[0]).toEqual(restored[0])
+    expect(await card.evaluate(sample)).toMatchObject({ name: '1', cover: '1' })
+    await card.evaluate((row) => {
+      const observer = new MutationObserver(() =>
+        row.setAttribute('data-held-again', ''),
+      )
+      observer.observe(row, { attributeFilter: ['data-translation-hold'] })
+    })
+    gate.resolve()
+    await expect
+      .poll(async () => (await pairs(page))[0])
+      .toEqual([english(1), english(1)])
+    expect(await card.getAttribute('data-held-again')).toBeNull()
+    expect(await card.evaluate(sample)).toMatchObject({ name: '1', cover: '1' })
+  }))
+
 test('F50-AC139: Given blocked scripts, When the four-second animations end, Then CSS restores both titles and the cover background', () =>
   withReader('start', async (page, model) => {
     model.open()
@@ -237,14 +289,16 @@ test('F50-AC139: Given blocked scripts, When the four-second animations end, The
     const card = page.locator(held).first()
     const pending = await card.evaluate(sample)
     expect(pending).toMatchObject({ name: '0', cover: '0' })
-    const ends = await card.evaluate((row) =>
-      row.getAnimations({ subtree: true }).map((animation) => {
-        const end = animation.effect?.getComputedTiming().endTime
-        animation.finish()
-        return end
-      }),
-    )
-    expect(ends).toEqual([4000, 4000, 4000])
+    const seek = (time: number) =>
+      card.evaluate((row, ms) => {
+        for (const animation of row.getAnimations({ subtree: true })) {
+          animation.pause()
+          animation.currentTime = ms
+        }
+      }, time)
+    await seek(3999)
+    expect(await card.evaluate(sample)).toEqual(pending)
+    await seek(4000)
     const released = await card.evaluate(sample)
     expect(released).toMatchObject({ name: '1', cover: '1' })
     expect(released.background).not.toBe(pending.background)

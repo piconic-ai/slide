@@ -5,9 +5,8 @@ import {
   withinCaps,
 } from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
+import { maxTitleItems } from '../translations/title-limits'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
-
-export const maxTitleItems = 40
 
 export type ListTitle = Readonly<{
   handle: string

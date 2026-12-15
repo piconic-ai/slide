@@ -23,7 +23,10 @@ type Card = {
   name: CharacterData
   cover: CharacterData
   current: string
-  hold: 'distant' | 'released' | ReturnType<typeof setTimeout>
+  hold:
+    | 'distant'
+    | 'released'
+    | { timer: ReturnType<typeof setTimeout>; deadline: number }
 }
 
 function isTextNode(node: ChildNode): node is ChildNode & CharacterData {
@@ -81,14 +84,12 @@ function write(card: Card, text: string) {
 }
 
 function release(card: Card) {
-  if (card.hold !== 'distant' && card.hold !== 'released')
-    clearTimeout(card.hold)
+  if (typeof card.hold === 'object') clearTimeout(card.hold.timer)
   card.hold = 'released'
   card.element.removeAttribute(HOLD_ATTRIBUTE)
 }
 
-function approach(card: Card) {
-  if (card.hold !== 'distant') return
+function remainingHold(card: Card) {
   let remaining = READING_TRANSLATION_HOLD_MS
   if (card.element.hasAttribute(HOLD_ATTRIBUTE)) {
     // The server's hold may have started well before hydration.
@@ -98,20 +99,30 @@ function approach(card: Card) {
         (effect) =>
           'animationName' in effect && effect.animationName === HOLD_ANIMATION,
       )
-    if (animation?.playState === 'finished') return release(card)
+    if (animation?.playState === 'finished') return 0
     if (typeof animation?.currentTime === 'number')
       remaining -= animation.currentTime
-  } else {
-    card.element.setAttribute(HOLD_ATTRIBUTE, '')
   }
-  if (remaining <= 0) return release(card)
-  card.hold = setTimeout(() => release(card), remaining)
+  return remaining
 }
 
-async function requestTitles(items: ListTitle[], target: Lang) {
+function holdUntil(card: Card, deadline: number) {
+  const remaining = deadline - Date.now()
+  if (remaining <= 0) return release(card)
+  if (!card.element.hasAttribute(HOLD_ATTRIBUTE))
+    card.element.setAttribute(HOLD_ATTRIBUTE, '')
+  card.hold = { deadline, timer: setTimeout(() => release(card), remaining) }
+}
+
+async function requestTitles(
+  items: ListTitle[],
+  target: Lang,
+  signal: AbortSignal,
+) {
   try {
     const response = await fetch('/api/public/translations/titles', {
       method: 'POST',
+      signal,
       mode: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ target, items }),
@@ -137,10 +148,11 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
   let observer: IntersectionObserver
   let pending: ReturnType<typeof setTimeout> | undefined
-  let stopped = false
+  let active: AbortController | undefined
 
   // A layout change may expose a distant original before the proximity callback.
   function seen(entries: IntersectionObserverEntry[]) {
+    if (!active) return
     for (const entry of entries) {
       const card = unsent.get(entry.target)
       if (entry.isIntersecting && card?.hold === 'distant') release(card)
@@ -156,13 +168,24 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     observer.unobserve(card.element)
   }
 
+  function measure(card: Card, height: number) {
+    const { top, bottom } = card.element.getBoundingClientRect()
+    const distance = Math.max(0, top - height, -bottom)
+    const deadline =
+      distance <= height && card.hold === 'distant'
+        ? Date.now() + remainingHold(card)
+        : undefined
+    return { card, distance, deadline }
+  }
+
   function nearby() {
-    const height = window.innerHeight
     const result = []
+    const height = window.innerHeight
+    const measured = Array.from(unsent.values(), (card) =>
+      measure(card, height),
+    )
     seen(visibility.takeRecords())
-    for (const card of unsent.values()) {
-      const { top, bottom } = card.element.getBoundingClientRect()
-      const distance = Math.max(0, top - height, -bottom)
+    for (const { card, distance, deadline } of measured) {
       if (distance > height) {
         if (
           card.hold === 'distant' &&
@@ -178,7 +201,8 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         continue
       }
       visibility.unobserve(card.element)
-      approach(card)
+      if (deadline !== undefined && card.hold === 'distant')
+        holdUntil(card, deadline)
       result.push({ item: card.item, distance })
     }
     return result
@@ -195,7 +219,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
 
   function send() {
     pending = undefined
-    if (stopped) return
+    if (!active) return
     // Remeasure after coalescing scroll and intersection notifications.
     for (const items of listTitleBatches(nearby(), target, caps)) {
       for (const item of items) {
@@ -203,19 +227,25 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         unsent.delete(card.element)
         observer.unobserve(card.element)
       }
-      void requestTitles(items, target).then((answers) => {
-        items.forEach((item, i) => apply(item, answers[i]))
+      const signal = AbortSignal.any([
+        active.signal,
+        AbortSignal.timeout(15_000),
+      ])
+      void requestTitles(items, target, signal).then((answers) => {
+        items.forEach((item, i) =>
+          apply(item, signal.aborted ? item.title : answers[i]),
+        )
       })
     }
   }
 
   function check() {
-    if (stopped || !nearby().length || pending !== undefined) return
+    if (!active || pending !== undefined || !nearby().length) return
     pending = setTimeout(send, 0)
   }
 
   function observe() {
-    if (stopped) return
+    if (!active) return
     observer?.disconnect()
     observer = new IntersectionObserver(check, {
       rootMargin: `${window.innerHeight}px 0px`,
@@ -224,21 +254,30 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     check()
   }
 
-  function stop() {
-    if (stopped) return
-    stopped = true
-    unsubscribe()
-    options.onShown(false)
+  function pause() {
+    active?.abort()
+    active = undefined
     visibility.disconnect()
     observer?.disconnect()
     removals.disconnect()
     window.removeEventListener('scroll', check)
     window.removeEventListener('resize', observe)
-    window.removeEventListener('pagehide', stop)
     clearTimeout(pending)
+    pending = undefined
+    for (const card of cards.values())
+      if (typeof card.hold === 'object') clearTimeout(card.hold.timer)
+  }
+
+  function stop() {
+    pause()
+    unsubscribe()
+    window.removeEventListener('pagehide', pause)
+    window.removeEventListener('pageshow', restore)
+    const original = choice.read().kind === 'original'
+    if (original) options.onShown(false)
     for (const card of cards.values()) {
       release(card)
-      if (card.current !== card.item.title && matches(grid, card))
+      if (original && card.current !== card.item.title && matches(grid, card))
         write(card, card.item.title)
     }
     unsent.clear()
@@ -250,15 +289,38 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     for (const card of cards.values())
       if (!grid.contains(card.element)) forget(card)
   })
-  removals.observe(document, { childList: true, subtree: true })
+
+  function resume() {
+    if (!grid.isConnected) return stop()
+    active = new AbortController()
+    for (const card of cards.values()) {
+      if (typeof card.hold === 'object') holdUntil(card, card.hold.deadline)
+      else if (
+        card.hold === 'distant' &&
+        !card.element.hasAttribute(HOLD_ATTRIBUTE)
+      )
+        visibility.observe(card.element)
+    }
+    removals.observe(grid.parentElement ?? grid, {
+      childList: true,
+      subtree: true,
+    })
+    window.addEventListener('scroll', check)
+    window.addEventListener('resize', observe)
+    observe()
+  }
+
+  function restore(event: PageTransitionEvent) {
+    if (event.persisted && !active) resume()
+  }
+
   const unsubscribe = choice.subscribe((state) => {
     if (!choiceAllowsTranslation(state)) stop()
     else options.onShown(state.kind === 'auto-seen')
   })
-  window.addEventListener('scroll', check)
-  window.addEventListener('resize', observe)
-  window.addEventListener('pagehide', stop)
-  if (choiceAllowsTranslation(choice.read())) observe()
+  window.addEventListener('pagehide', pause)
+  window.addEventListener('pageshow', restore)
+  if (choiceAllowsTranslation(choice.read())) resume()
   else stop()
   return stop
 }

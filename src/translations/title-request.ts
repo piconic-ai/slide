@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { maxTitleItems } from '../share/list-title-translation'
 import { LANGS, type Lang } from '../site/i18n'
 import { withinCaps, type ReceiveCaps } from './receive-caps'
 import { parseTranslationRequest } from './request'
 import { normalizeSentence } from './sentences'
+import { maxTitleItems } from './title-limits'
 import type { PageTranslation } from './translate-page'
 
 const maxConcurrentGroups = 4

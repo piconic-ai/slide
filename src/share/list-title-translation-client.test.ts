@@ -47,6 +47,7 @@ function setup(tops: number[]) {
   const cards = tops.map(cardAt)
   const grid = {
     isConnected: true,
+    parentElement: {},
     querySelectorAll: () => cards,
     contains: (card: (typeof cards)[number]) => card.connected,
   }
@@ -55,7 +56,6 @@ function setup(tops: number[]) {
   vi.stubGlobal('document', {})
   vi.stubGlobal('Node', { TEXT_NODE: 3 })
   let removed: () => void
-  const disconnect = vi.fn()
   vi.stubGlobal(
     'MutationObserver',
     class {
@@ -63,7 +63,7 @@ function setup(tops: number[]) {
         removed = callback
       }
       observe() {}
-      disconnect = disconnect
+      disconnect() {}
     },
   )
   const margins: string[] = []
@@ -88,7 +88,7 @@ function setup(tops: number[]) {
       takeRecords() {
         return []
       }
-      disconnect = disconnect
+      disconnect() {}
     },
   )
   const replies: PromiseWithResolvers<Response>[] = []
@@ -116,7 +116,12 @@ function setup(tops: number[]) {
     grid,
     screen,
     margins,
-    disconnect,
+    hide: () => screen.dispatchEvent(new Event('pagehide')),
+    restore: () =>
+      screen.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: true }),
+      ),
+    signal: (index = 0) => send.mock.calls[index][1].signal!,
     choice,
     onShown,
     start,
@@ -182,9 +187,9 @@ test('F50-AC138: Given distant cards, When resizing and jumping, Then only unsee
   jump.top = seen.top = 10
   view.visible(2)
   view.scroll()
+  vi.advanceTimersByTime(0)
   expect(jump.held()).toBe(true)
   expect(seen.held()).toBe(false)
-  vi.advanceTimersByTime(0)
   expect(view.body().items).toHaveLength(3)
 })
 
@@ -270,6 +275,8 @@ test('F50-AC141: Given shown, pending and unsent titles, When original is chosen
   third.top = 30
   view.scroll()
   view.choice.dispatch({ kind: 'original' })
+  expect(view.signal(1).aborted).toBe(true)
+  view.restore()
   view.scroll()
   await view.finish([success], 1)
   expect(view.send).toHaveBeenCalledTimes(2)
@@ -284,7 +291,7 @@ test('F50-AC141: Given shown, pending and unsent titles, When original is chosen
 test.each(['pagehide', 'removal', 'cleanup'])(
   'F50-AC139: Given a pending list, When %s occurs, Then observers and timers stop and late replies are ignored',
   async (event) => {
-    const view = setup([10])
+    const view = setup([10, 2000])
     const stop = view.start()
     vi.advanceTimersByTime(0)
     if (event === 'pagehide') view.screen.dispatchEvent(new Event(event))
@@ -292,9 +299,13 @@ test.each(['pagehide', 'removal', 'cleanup'])(
       view.grid.isConnected = false
       view.removed()
     } else stop()
-    expect(view.disconnect).toHaveBeenCalledTimes(3)
-    expect(vi.getTimerCount()).toBe(0)
+    expect(view.signal().aborted).toBe(true)
+    view.cards[1].top = 10
+    view.intersect()
+    view.scroll()
     await view.finish([success])
+    expect(view.send).toHaveBeenCalledOnce()
+    expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
     expect(view.cards[0].held()).toBe(false)
     expect(view.choice.read().kind).toBe('auto-unseen')
   },
@@ -312,4 +323,64 @@ test('F50-AC139: Given a removed card, When it returns before the response, Then
   await view.finish([success, success])
   expect(removed.read()).toEqual([removed.title, removed.title])
   expect(kept.read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test('F50-AC139: Given mismatched titles and missing markers, When the list starts, Then invalid cards are released without posting', () => {
+  const view = setup([10, 20, 30])
+  view.cards[0].cover.data = 'Other'
+  Reflect.deleteProperty(view.cards[1].dataset, 'translationHandle')
+  Reflect.deleteProperty(view.cards[2].dataset, 'translationSlug')
+  view.start()
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+  vi.advanceTimersByTime(0)
+  expect(view.send).not.toHaveBeenCalled()
+})
+
+test('F50-AC136 F50-AC137 F50-AC140: Given a translated list, When restored from the page cache, Then the translation stays and newly nearby cards are posted', async () => {
+  const view = setup([10, 2000])
+  view.start()
+  vi.advanceTimersByTime(0)
+  await view.finish([success])
+  view.hide()
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  view.restore()
+  view.cards[1].top = 20
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(view.body(1).items).toEqual([
+    { handle: 'alice', slug: '1', title: '星 1' },
+  ])
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test('F50-AC139: Given an unsent held card, When restored from the page cache, Then the original appears at the initial four-second deadline', () => {
+  const view = setup([20])
+  view.start()
+  view.hide()
+  vi.advanceTimersByTime(2500)
+  view.restore()
+  vi.advanceTimersByTime(1499)
+  expect(view.cards[0].held()).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(view.cards[0].held()).toBe(false)
+  expect(view.send).toHaveBeenCalledOnce()
+})
+
+test('F50-AC139: Given a held title, When the request times out, Then the original is released and a late success is ignored', async () => {
+  const view = setup([20])
+  const timeout = new AbortController()
+  const timer = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+  try {
+    view.start()
+    vi.advanceTimersByTime(0)
+    expect(timer).toHaveBeenCalledWith(15_000)
+    timeout.abort()
+    expect(view.signal().aborted).toBe(true)
+    await view.finish([success])
+    expect(view.cards[0].held()).toBe(false)
+    expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
+  } finally {
+    timer.mockRestore()
+  }
 })

@@ -65,7 +65,12 @@ export function ListTitleTranslation(props: {
           type="button"
           className="button-secondary"
           disabled={!shown()}
-          onClick={() => choice.dispatch({ kind: 'original' })}
+          onClick={() => {
+            root.nextElementSibling
+              ?.querySelector<HTMLAnchorElement>('.deck-card a.card-title')
+              ?.focus()
+            choice.dispatch({ kind: 'original' })
+          }}
         >
           {props.target === 'ja' ? '原文を表示' : 'Show original'}
         </button>
