@@ -2668,10 +2668,11 @@ test.each([
   ['phone', { width: 390, height: 844 }],
 ])(
   'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
-  async (_name, viewport) => {
+  async (screen, viewport) => {
+    // A saved title bypasses the model gate. Keep the two viewports distinct.
     const { run, environment } = await translationReader(
       `quiet-line-${viewport.width}`,
-      '日本語の発表',
+      screen === 'wide' ? '日本語の発表' : 'スマホの発表',
       `静かな行${viewport.width}`,
     )
     const model = gateModel(run)
@@ -2835,20 +2836,20 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
 }, 30000)
 
 test('F50-AC35: Given a translated first page, When the next page cannot be translated, Then the page shows as it is and the line goes', async () => {
+  const firstHeading = '静かな解放ページ'
   const { run, environment } = await translationReader(
     'quiet-release',
-    '日本語の発表',
-    '静かな解放ページ',
+    '案内行をたたむ発表',
+    firstHeading,
     '静かな解放の二ページ目',
   )
-  // The first page is translated; every call after it fails, whether the page
-  // after it is translated ahead (F50-AC60) or only when the reader turns to it.
+  // Only the first page succeeds, regardless of when the title is requested.
   const translateFirst = run.getMockImplementation()
   if (!translateFirst) throw new Error('Missing model stand-in')
-  let calls = 0
-  run.mockImplementation(async (...args) => {
-    if (calls++ > 0) throw new Error('down')
-    return translateFirst(...args)
+  run.mockImplementation(async (model, input) => {
+    const user = input.messages.find((message) => message.role === 'user')
+    if (!user || !user.content.includes(firstHeading)) throw new Error('down')
+    return translateFirst(model, input)
   })
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()

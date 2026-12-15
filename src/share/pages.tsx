@@ -44,6 +44,7 @@ import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
+import { noticeCandidates } from './viewer-translation-candidates'
 import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
 
 const text = messages({
@@ -520,7 +521,12 @@ function stickyFeedback(
   )
 }
 
-function pageNavRow(view: ViewerPageData, name: string, lang: Lang) {
+function pageNavRow(
+  view: ViewerPageData,
+  name: string,
+  lang: Lang,
+  publicDeck: boolean,
+) {
   if (view.coverFace) return ''
   return (
     <div class="viewer-nav" data-viewer-page-nav="">
@@ -540,6 +546,7 @@ function pageNavRow(view: ViewerPageData, name: string, lang: Lang) {
           notice={text[lang].translationNotice}
           pending={text[lang].translationPending}
           expected={holdMark(view.translation, name, lang) === ''}
+          candidates={noticeCandidates(view, lang, publicDeck)}
           original={text[lang].translationOriginal}
         />
       ) : (
@@ -643,7 +650,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         )}
-        {pageNavRow(view, name, lang)}
+        {pageNavRow(view, name, lang, publicDeck)}
         <div class="viewer-head">
           <div class="viewer-title">
             <h1 data-translation-hold={holdTitle ? '' : undefined}>{name}</h1>
