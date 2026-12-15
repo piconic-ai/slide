@@ -8,11 +8,23 @@ import {
   reservationOf,
   type TranslationLimitsOn,
 } from './limits'
+import { pageKeyOf } from './page-key'
 import { TRANSLATION_VERSION } from './prompt'
 import { maxBodyBytes } from './receive-caps'
 import { parseTranslationRequest } from './request'
 import { findPageTranslation, savePageTranslation } from './store'
-import { translatePage, type TranslationPorts } from './translate-page'
+import {
+  matchedTitleSentences,
+  parseTitleRequest,
+  runTitleGroups,
+  titleGroups,
+  titleResponse,
+} from './title-request'
+import {
+  translatePage,
+  type PageTranslation,
+  type TranslationPorts,
+} from './translate-page'
 import { reserveTranslation } from './usage-store'
 import { askWorkersAi, parseGateway } from './workers-ai-client'
 
@@ -103,6 +115,96 @@ async function readJsonWithin(
     reader.releaseLock()
   }
 }
+
+type TitleBatch = Extract<ReturnType<typeof parseTitleRequest>, { kind: 'ok' }>
+
+async function translateTitle(
+  env: Env,
+  limits: TranslationLimitsOn,
+  target: TitleBatch['target'],
+  lookup: ReturnType<typeof publicDeck>,
+  title: string,
+): Promise<PageTranslation | null> {
+  try {
+    const shared = await lookup
+    if (!shared?.translationAllowed) return null
+    const sentences = matchedTitleSentences(
+      shared.title,
+      title,
+      target,
+      limits.caps,
+    )
+    if (!sentences) return null
+    const ports = translationPorts(env, limits, shared.ownerUserId)
+    return await translatePage(ports, {
+      sentences,
+      target,
+      version: TRANSLATION_VERSION,
+    })
+  } catch {
+    console.error('Translation failed')
+    return null
+  }
+}
+
+async function savedTitle(
+  env: Env,
+  target: TitleBatch['target'],
+  title: string,
+) {
+  try {
+    const key = await pageKeyOf({
+      sentences: [title],
+      target,
+      version: TRANSLATION_VERSION,
+    })
+    const saved = await findPageTranslation(env.DB, key)
+    return saved?.kind === 'translated' ? saved : null
+  } catch {
+    console.error('Translation failed')
+    return null
+  }
+}
+
+async function translateTitles(
+  env: Env,
+  limits: TranslationLimitsOn,
+  { items, target }: TitleBatch,
+) {
+  const pages = new Array<PageTranslation | null>(items.length)
+  await runTitleGroups(titleGroups(items), async (group, title) => {
+    const decks = new Map<string, ReturnType<typeof publicDeck>>()
+    const limited: number[] = []
+    for (const { item, deck, indexes } of group) {
+      const lookup = decks.get(deck) ?? publicDeck(env.DB, item)
+      decks.set(deck, lookup)
+      const page = await translateTitle(env, limits, target, lookup, item.title)
+      if (page?.kind === 'untranslated' && page.reason === 'limit')
+        limited.push(...indexes)
+      for (const index of indexes) pages[index] = page
+    }
+    if (limited.length) {
+      const saved = await savedTitle(env, target, title)
+      for (const index of limited) pages[index] = saved
+    }
+  })
+  return titleResponse(pages)
+}
+
+translationRoutes.post('/titles', ownOrigin, jsonOnly, async (c) => {
+  const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
+  if (limits.kind === 'off') return c.json({ translated: false })
+
+  const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
+  const request =
+    json.kind === 'ok' ? parseTitleRequest(json.body, limits.caps) : json
+  if (request.kind === 'malformed')
+    return c.json({ error: 'Invalid translation request' }, 400)
+  if (request.kind === 'too-large')
+    return c.json({ error: 'Translation request exceeds limits' }, 413)
+
+  return c.json(await translateTitles(c.env, limits, request))
+})
 
 translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
   const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
