@@ -62,5 +62,6 @@ export const sampleTransmission = (date: string): TransmissionText => ({
       policy: { label: 'ポリシー B', url: 'https://b.example/' },
     },
   ],
+  note: '表の下の注記。',
   history: [{ date, summary: '制定' }],
 })

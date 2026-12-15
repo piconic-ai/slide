@@ -61,7 +61,7 @@ export interface TransmissionRow {
   readonly policy: { readonly label: string; readonly url: string }
 }
 
-/** The page "External transmission": a lead sentence and a table. */
+/** The page "External transmission": a lead sentence, a table and a note. */
 export interface TransmissionText {
   readonly form: 'transmission'
   readonly title: string
@@ -69,6 +69,8 @@ export interface TransmissionText {
   /** Column headings: destination, information, purpose, the policy. */
   readonly columns: readonly [string, string, string, string]
   readonly rows: readonly TransmissionRow[]
+  /** A paragraph below the table, for what the table's columns cannot hold. */
+  readonly note: string
   readonly history: readonly HistoryEntry[]
 }
 
@@ -151,6 +153,7 @@ export function bodyStrings(text: LegalText): string[] {
         row.policy.label,
         row.policy.url,
       ]),
+      text.note,
     ]
   return [
     text.title,
