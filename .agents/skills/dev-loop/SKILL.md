@@ -18,7 +18,7 @@ description: slide の機能開発を、issue を 1 件選ぶところから、�
 3. secret、GitHub App の設定、DNS、課金など、依頼者しか行えない操作が要る。
 4. 1 つの PR の中で、同じ判断(同じ関数や同じ決まり)への指摘が 3 回目になった。→ 個別に直すのをやめ、やり方を変え、変えたことを PR に書く。やり方を変えたあとに、同じ判断への指摘がもう 1 回来たら止まる。
 5. 次の反映で本番に適用される migration のどれかが、データを消す(表や列の削除、行の削除、表の作り直し、型の変更で値が失われるもの)。merge しても本番は変わらないので、止まらない。代わりに、PR の本文に書き、merge の後にリリース PR へコメントする(6 の 3)。バックアップを取ることは、確認の代わりにならない。
-6. PR が、誰に権限を与えるかを決める設定を変える(`wrangler.jsonc` の `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`OPERATOR_ORIGIN`)。→ merge の前に止まり、依頼者の確認を得る。
+6. PR が、誰に権限を与えるかを決める設定を変える(`cloudflare.config.ts` の `ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`OPERATOR_ORIGIN`)。→ merge の前に止まり、依頼者の確認を得る。
 7. 本番を変える操作が要る(リリース PR の merge、deploy、タグと `release` ブランチの操作、本番の D1・R2・Worker・secret・DNS・Cloudflare と GitHub の設定)。→ 行わず、依頼者に伝える。
 
 ## 1. 選ぶ

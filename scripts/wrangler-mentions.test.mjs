@@ -11,14 +11,14 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 /**
  * Files mentioning wrangler. The list only shrinks. When a file stops
  * mentioning the word, delete its entry. Do not add a file.
- * What stays at the end (docs/dev/cloudflare-cli.md): CHANGELOG.md, the past
- * records of docs/dev/deploy.md, the names of the variables Workers Builds
- * sets (WRANGLER_CI_*) in the code that removes them and its tests, this check,
- * and the one place that says wrangler is not used. The rest goes with the
- * rules (stage 10c).
+ * What stays (docs/dev/cloudflare-cli.md): CHANGELOG.md, the past records of
+ * docs/dev/deploy.md, the names of the variables Workers Builds sets
+ * (WRANGLER_CI_*) in the code that removes them, its tests and the page that
+ * explains them, this check, and AGENTS.md and the design page, which say
+ * that wrangler is not used.
  */
 const KNOWN = [
-  '.agents/skills/dev-loop/SKILL.md',
+  'AGENTS.md',
   'CHANGELOG.md',
   'docs/dev/cloudflare-cli.md',
   'docs/dev/deploy.md',
