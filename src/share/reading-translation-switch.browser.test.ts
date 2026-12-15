@@ -262,7 +262,7 @@ test('F49-AC60 F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F50-AC84 F50-AC87: G
 }, 40_000)
 
 test('F49-AC62 F49-AC64: Given a focused translation button When switching by keyboard Then focus and the selected state persist while the translation is pending', async () => {
-  await withReader('keyboard', async (page, model) => {
+  await withReader('keyboard', async (page, model, posts) => {
     model.open()
     await openReading(page, 26)
     await checkPages(page, firstRange, english)
@@ -275,7 +275,15 @@ test('F49-AC62 F49-AC64: Given a focused translation button When switching by ke
     await expectLocator(control).toBeFocused()
     expect(await line.textContent()).toBe('')
 
-    // Move past the retained translations so a cached page cannot end the wait.
+    // A retained frame can apply a cached translation without another POST.
+    await posts.waitForIdle()
+    const requested = new Set(
+      posts.requests.flatMap((request) => request.postDataJSON().texts),
+    )
+    const cachedPages = Array.from({ length: 26 }, (_, i) => i + 1).filter(
+      (n) => requested.has(original(keyboard, n)),
+    )
+    expect(cachedPages).toEqual(expect.arrayContaining(firstRange))
     for (const n of [10, 17, 23]) {
       await page.locator('.reading-pages').evaluate((column, n) => {
         const box = column.querySelectorAll('.reading-page')[n - 1]
@@ -284,11 +292,26 @@ test('F49-AC62 F49-AC64: Given a focused translation button When switching by ke
       }, n)
       await checkPages(page, [n], (i) => original(keyboard, i))
     }
+    // The target frame may already exist before the scroll updates the window.
+    await expect
+      .poll(() =>
+        page
+          .locator('.reading-page')
+          .evaluateAll(
+            (boxes, pages) =>
+              pages.filter((n) =>
+                boxes[n - 1].querySelector('iframe.reading-frame'),
+              ),
+            cachedPages,
+          ),
+      )
+      .toEqual([])
     const gate = Promise.withResolvers<void>()
-    const endpoint = '**/api/public/translations/**'
+    const endpoint = '**/api/public/translations/owner/keyboard'
     let pending = false
     await page.route(endpoint, async (route) => {
-      pending = true
+      if (route.request().postDataJSON().texts.includes(original(keyboard, 23)))
+        pending = true
       await gate.promise
       await route.fallback()
     })

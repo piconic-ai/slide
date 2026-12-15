@@ -2668,11 +2668,11 @@ test.each([
   ['phone', { width: 390, height: 844 }],
 ])(
   'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
-  async (screen, viewport) => {
+  async (_screen, viewport) => {
     // A saved title bypasses the model gate. Keep the two viewports distinct.
     const { run, environment } = await translationReader(
       `quiet-line-${viewport.width}`,
-      screen === 'wide' ? '日本語の発表' : 'スマホの発表',
+      `案内行の発表${viewport.width}`,
       `静かな行${viewport.width}`,
     )
     const model = gateModel(run)
@@ -2767,7 +2767,8 @@ const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
 test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
   const { run, environment } = await translationReader(
     'quiet-turn',
-    '日本語の発表',
+    // Share the first request so the title cannot consume the only pass.
+    '静かな一ページ目',
     '静かな一ページ目',
     '静かな二ページ目',
   )
@@ -2835,7 +2836,7 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
   })
 }, 30000)
 
-test('F50-AC35: Given a translated first page, When the next page cannot be translated, Then the page shows as it is and the line goes', async () => {
+test('F50-AC35: Given a translated first page and a failed title translation, When the next page cannot be translated, Then the original page appears and the notice collapses', async () => {
   const firstHeading = '静かな解放ページ'
   const { run, environment } = await translationReader(
     'quiet-release',
@@ -2843,7 +2844,7 @@ test('F50-AC35: Given a translated first page, When the next page cannot be tran
     firstHeading,
     '静かな解放の二ページ目',
   )
-  // Only the first page succeeds, regardless of when the title is requested.
+  // Fail the title and the second page regardless of request order or prefetch.
   const translateFirst = run.getMockImplementation()
   if (!translateFirst) throw new Error('Missing model stand-in')
   run.mockImplementation(async (model, input) => {

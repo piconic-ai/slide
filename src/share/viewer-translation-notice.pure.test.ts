@@ -51,9 +51,13 @@ test.each([
   },
 )
 
+test('F50-AC123: Given a viewer with title and description holds, When the deck is not public, Then only the article is excluded from the reservation', () => {
+  const data = { ...view, title: '星', description: '空', article }
+  expect(noticeCandidates(data, 'en', false)).toEqual(['title', 'description'])
+})
+
 test('F50-AC123: Given a distant article, When all other candidates fail, Then the row stays reserved until the article also fails', () => {
   const data = { ...view, title: '星', description: '空', article }
-  expect(noticeCandidates(data, 'en', false)).toEqual([])
   const pending = new Set(noticeCandidates(data, 'en', true))
   expect([...pending]).toEqual(['title', 'description', 'article'])
   pending.delete('title')

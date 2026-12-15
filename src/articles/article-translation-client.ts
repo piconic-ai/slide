@@ -158,10 +158,12 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   const { choice, source } = options
   let automatic = choiceAllowsTranslation(choice.read())
   let pending: ReturnType<typeof setTimeout> | undefined
+  // A timeout frees the next batch, but its request can still deliver a translation.
+  let outstanding = 0
   let failures = 0
   let settled = false
   const settleUntranslated = () => {
-    if (settled) return
+    if (settled || outstanding > 0) return
     if (!translationHalted(failures) && batches.some((b) => b.phase !== 'done'))
       return
     settled = true
@@ -239,10 +241,14 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     }
     const timer = setTimeout(() => finish(null), ARTICLE_REQUEST_TIMEOUT_MS)
     pending = timer
+    outstanding++
     void source.get(batch.texts).then((answer) => {
+      outstanding--
       if (pending === timer) return finish(answer)
       // A late reply must never release the next request or change its count.
-      if (automatic && batch.phase === 'done' && answer) show(batch, answer)
+      if (!automatic) return
+      if (batch.phase === 'done' && answer) show(batch, answer)
+      settleUntranslated()
     })
   }
 

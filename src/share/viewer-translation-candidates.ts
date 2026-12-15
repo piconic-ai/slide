@@ -16,11 +16,12 @@ export function noticeCandidates(
   lang: Lang,
   publicDeck: boolean,
 ): NoticeText[] {
-  if (!publicDeck || view.coverFace || !view.translation) return []
+  if (view.coverFace || !view.translation) return []
   const candidates: NoticeText[] = []
   if (holdsTitle(view, lang)) candidates.push('title')
   if (descriptionHoldMark(view, lang) === '') candidates.push('description')
   if (
+    publicDeck &&
     view.article &&
     articleTranslation(view.article, lang, view.translation.caps)
   )

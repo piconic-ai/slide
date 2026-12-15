@@ -2,6 +2,7 @@ import { createRoot } from '@barefootjs/client'
 import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import { TRANSLATION_SHOWN_EVENT } from '../src/share/viewer-translation-events'
+import type { NoticeText } from '../src/share/viewer-translation-notice'
 import { ViewerTranslation } from './ViewerTranslation'
 
 const { mount, get, signals } = vi.hoisted(() => ({
@@ -32,7 +33,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function snapshot() {
+function snapshot(target: NoticeText = 'title') {
   signals.index = 0
   const tree = ViewerTranslation({
     endpoint: '/translate',
@@ -43,8 +44,8 @@ function snapshot() {
     notice: 'Auto-translated from Japanese',
     pending: 'Translating…',
     original: 'Show original',
-    expected: true,
-    candidates: ['title'],
+    expected: target === 'title',
+    candidates: [target],
   })
   if (!isValidElement(tree)) throw new Error('Missing translation row')
   const row = tree.children[0]
@@ -56,7 +57,7 @@ function snapshot() {
   return { tree, row, button }
 }
 
-function mountViewer() {
+function mountViewer(target: NoticeText = 'title') {
   const origin = 'https://slides.example'
   const postMessage = vi.fn()
   const frame = Object.assign(new EventTarget(), {
@@ -66,26 +67,55 @@ function mountViewer() {
     toggleAttribute: vi.fn(),
     focus: vi.fn(),
   })
+  class Piece {
+    data = '星空'
+  }
+  const node = new Piece()
   const heading = {
-    textContent: '星空',
+    get textContent() {
+      return node.data
+    },
+    set textContent(value: string) {
+      node.data = value
+    },
     style: { minHeight: '' },
-    getBoundingClientRect: () => ({ height: 40 }),
+    getBoundingClientRect: () => ({ top: 10, bottom: 50, height: 40 }),
+    querySelectorAll: () => [{ firstChild: node, childNodes: [node] }],
+    contains: (child: unknown) => child === node,
+    hasAttribute: () => true,
     removeAttribute() {},
+  }
+  const selectorFor = {
+    title: '.viewer-title h1',
+    description: '.viewer-description',
+    article: '.article-text',
   }
   const viewer = Object.assign(new EventTarget(), {
     isConnected: true,
     contains: (node: unknown) => node === heading,
     querySelector(selector: string) {
       if (selector === 'iframe#deck[data-share]') return frame
-      if (selector.startsWith('.viewer-title h1')) return heading
+      if (selector.startsWith(selectorFor[target])) return heading
       return null
     },
   })
-  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('Text', Piece)
+  vi.stubGlobal(
+    'window',
+    Object.assign(new EventTarget(), { innerHeight: 800 }),
+  )
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   vi.stubGlobal(
     'document',
     Object.assign(new EventTarget(), {
-      title: '星空 - @owner - slide.community',
+      title:
+        (target === 'title' ? '星空' : 'Sky') + ' - @owner - slide.community',
       documentElement: { classList: { contains: () => false } },
     }),
   )
@@ -103,7 +133,7 @@ function mountViewer() {
   const reply = Promise.withResolvers<string[] | null>()
   get.mockReturnValue(reply.promise)
   const { tree, button, dispose } = createRoot((dispose) => ({
-    ...snapshot(),
+    ...snapshot(target),
     dispose,
   }))
   tree.props.ref({ closest: () => viewer })
@@ -149,6 +179,28 @@ test('F50-AC123 F50-AC124: Given a textless frame and a translated title, When t
     viewer.dispose()
   }
 })
+
+test.each(['description', 'article'] as const)(
+  'F50-AC123 F50-AC124: Given only a translated %s, When the reader presses Show original, Then the text reverts and the notice collapses',
+  async (target) => {
+    const viewer = mountViewer(target)
+    try {
+      expect(snapshot(target).tree.props.hidden).toBe(false)
+      viewer.reply.resolve(['Starry sky'])
+      await viewer.reply.promise
+      expect(viewer.heading.textContent).toBe('Starry sky')
+      const { tree, row, button } = snapshot(target)
+      expect(tree.props.hidden).toBe(false)
+      expect(row.props['aria-hidden']).toBe('false')
+      expect(button.props.hidden).toBe(false)
+      viewer.click()
+      expect(viewer.heading.textContent).toBe('星空')
+      expect(snapshot(target).tree.props.hidden).toBe(true)
+    } finally {
+      viewer.dispose()
+    }
+  },
+)
 
 test('F50-AC123: Given a textless frame and a pending title, When the title is refused, Then the reserved row collapses', async () => {
   const viewer = mountViewer()
