@@ -1,4 +1,8 @@
 import { followViewerLists } from './viewer-lists-test-support'
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { counting } from '../cost/test-counting'
+import { setTranslationAllowed } from '../translations/author-setting-store'
+import { addExternalTalk } from '../communities/external-talk-store'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -9,7 +13,7 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
-import { blocks, decks, mutes } from '../db/schema'
+import { blocks, decks, externalSlides, mutes } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -97,6 +101,156 @@ function section(page: string, name: 'same-event' | 'same-community') {
 }
 
 const decksOf = (...names: string[]) => names.map((name) => `/@owner/${name}`)
+
+const limits = {
+  uncheckedSentencesAccepted: true,
+  monthlyBudgetUnits: 100,
+  authorMonthlyBudgetUnits: 100,
+  unitsPerMillionChars: 1,
+  authorWindowSeconds: 60,
+  authorPagesPerWindow: 10,
+  maxSentences: 10,
+  maxSentenceChars: 100,
+  maxTotalChars: 1000,
+}
+
+async function fragments(mode: 'on' | 'off' | 'preview' = 'on') {
+  const counted = counting({
+    ...env,
+    TRANSLATION_LIMITS: mode === 'off' ? undefined : limits,
+  } as Env)
+  try {
+    const url = new URL('/api/viewer-lists/owner/talk', TEST_ORIGIN)
+    url.searchParams.set('version', talkDeployment)
+    url.searchParams.set('lang', 'ja')
+    if (mode === 'preview') url.searchParams.set('preview', '1')
+    const response = await server.fetch(
+      new Request(url, {
+        headers: mode === 'preview' ? { Cookie: owner } : {},
+      }),
+      counted.env,
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    const { html } = await response.json<{ html: string }>()
+    expect(html).not.toContain('data-translation-hold')
+    // The parent deck's visibility check also joins translation_opt_outs.
+    const checks = counted.log.filter(
+      ({ sql }) =>
+        sql.includes('translation_opt_outs') && sql.includes('json_each'),
+    )
+    return { html, checks, usage: counted.usage }
+  } finally {
+    counted.restore()
+  }
+}
+
+test('F50-AC156, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards and keeps original names', async () => {
+  await withCommunity()
+  const id = await seedPublic(db, 'reply', 200, 'Reply & notes', INVITED_ID)
+  await saveCitations(db, talkDeployment, [
+    { handle: 'bob', slug: 'reply', page: 0 },
+  ])
+  await saveCitations(db, id, [{ handle: 'owner', slug: 'talk', page: 0 }])
+  await seedTalkLink(db, { deckId: 'reply', url: EVENT, owner: INVITED_ID })
+  await talkOf(EVENT, 'first', 300, INVITED_ID)
+  await talkOf(EVENT, 'second', 400, INVITED_ID)
+  await talkOf(EVENT, 'stopped', 500)
+  await talkOf(OTHER_EVENT, 'other', 600, INVITED_ID)
+  await setTranslationAllowed(db, OWNER_ID, false, 1)
+
+  const off = await fragments('off')
+  expect(off.checks).toHaveLength(0)
+  expect(off.html).not.toContain('data-translation-')
+  const { html, checks, usage } = await fragments()
+  expect(checks).toHaveLength(1)
+  const batch = checks[0].params.find((p) => String(p).startsWith('['))
+  const ids: string[] = JSON.parse(String(batch))
+  expect(ids).toHaveLength(5)
+  expect(ids.filter((value) => value === id)).toHaveLength(1)
+  expect(usage).toMatchObject({
+    d1Queries: off.usage.d1Queries + 1,
+    d1RowsWritten: 0,
+    r2ClassA: 0,
+    r2ClassB: 0,
+    fetches: 0,
+  })
+  const cards = DomUtils.findAll(
+    (el) => el.attribs.class === 'deck-card',
+    parseDocument(html).children,
+  )
+  expect(cards.map((card) => card.attribs['data-translation-slug'])).toEqual([
+    'reply',
+    'reply',
+    undefined,
+    'second',
+    'first',
+    'other',
+  ])
+  for (const card of cards) {
+    const slug = card.attribs['data-translation-slug']
+    const handle = card.attribs['data-translation-handle']
+    expect(handle).toBe(slug ? 'bob' : undefined)
+    const original = slug === 'reply' ? 'Reply & notes' : (slug ?? 'stopped')
+    const byClass = (name: string) =>
+      DomUtils.findAll((el) => el.attribs.class === name, card.children)[0]
+    expect(DomUtils.textContent(byClass('deck-name'))).toBe(original)
+    expect(DomUtils.textContent(byClass('deck-cover-name'))).toBe(original)
+    // The visible title supplies the link's accessible name.
+    expect(byClass('card-title').attribs['aria-label']).toBeUndefined()
+  }
+  await setTranslationAllowed(db, INVITED_ID, false, 2)
+  expect((await fragments()).html).not.toContain('data-translation-')
+})
+
+test('F50-AC158: Given an owner preview, When the lists include a translatable talk, Then no permission check or mark is added', async () => {
+  await talkOf(EVENT, 'public', 200)
+  const { html, checks } = await fragments('preview')
+  expect(html).toContain('/@owner/public')
+  expect(html).not.toContain('data-translation-')
+  expect(checks).toHaveLength(0)
+})
+
+test('F50-AC158: Given external talks, an F47 slide and only ineligible visible titles, When the lists are fetched, Then no permission check or mark is added', async () => {
+  await withCommunity()
+  expect(
+    await addExternalTalk(db, {
+      communityId: 77,
+      meetingUrl: EVENT,
+      url: 'https://slides.example/guest',
+      title: 'Guest slides',
+      presenter: 'Guest',
+      playerUrl: null,
+      addedBy: OWNER_ID,
+      now: 10,
+    }),
+  ).toMatchObject({ kind: 'added' })
+  await seedDeck(db, 'external')
+  await orm.insert(externalSlides).values({
+    deck_id: 'external',
+    source_url: 'https://example.org/slides',
+    normalized_url: 'https://example.org/slides',
+    title: 'External slides',
+    published_at: 1,
+  })
+  await seedTalkLink(db, { deckId: 'external', url: EVENT })
+  const slugs = ['fallback', 'one', 'two', 'three', 'overflow']
+  for (const [i, slug] of slugs.entries()) {
+    const title = i === 0 ? null : i === 4 ? 'Hidden title' : '日本語'
+    await seedPublic(db, slug, 500 - i, title)
+  }
+  await saveCitations(
+    db,
+    talkDeployment,
+    [...slugs, 'external'].map((slug) => ({ handle: 'owner', slug, page: 0 })),
+  )
+  const { html, checks } = await fragments()
+  expect(html).toContain('/@owner/fallback')
+  expect(html).toContain('日本語')
+  expect(html).not.toMatch(/Hidden title|Guest slides|External slides/)
+  expect(html).not.toContain('data-translation-')
+  expect(checks).toHaveLength(0)
+})
 
 test('F24-AC41: Given four other talks of the same event, When the viewer opens, Then both the event’s section and the community’s section stand', async () => {
   await withCommunity()

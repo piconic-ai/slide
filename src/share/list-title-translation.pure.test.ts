@@ -13,6 +13,21 @@ const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
 
+test('F50-AC156: Given 24 viewer cards with a repeated version and a fallback slug, When selecting permissions, Then only distinct versions with real titles qualify', () => {
+  const cards = Array.from({ length: 22 }, (_, i) => ({
+    ...deck,
+    slug: 'talk' + i,
+    title: 'talk',
+    deploymentId: String(i),
+  }))
+  const candidates = communityTitleCandidates(
+    [...cards, cards[0], { ...deck, slug: 'talk', title: null }],
+    'ja',
+    caps,
+  )
+  expect([...candidates.keys()]).toEqual(cards.map((card) => card.deploymentId))
+})
+
 test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
   const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }
   const candidates = communityTitleCandidates(

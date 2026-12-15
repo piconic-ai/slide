@@ -1,11 +1,12 @@
 /** @jsxImportSource hono/jsx */
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
+import type { ListTitle } from '../share/list-title-translation'
 import { profilePath, sharePath } from '../share/path'
 import { DeckCard } from '@/components/DeckCard'
 import type { Lang } from '../site/i18n'
 import { citedCountText } from './cited-count'
-import { shorten, type Shortened } from './citing'
+import { shorten } from './citing'
 import { citedKey } from './cited-count'
 import type { CitedDeck } from './store'
 
@@ -24,6 +25,7 @@ export const citedNote = (count: number, lang: Lang) => {
 
 /** A deck on one side of a citation, as its card shows it. */
 export type CitationCard = Readonly<{
+  translation?: ListTitle
   name: string
   href: string
   handle: string
@@ -76,7 +78,10 @@ export const citationCardGrid = (
     {cards.map((card) => {
       const at = new Date(card.publishedAt * 1000)
       return (
-        <DeckCard deck={card}>
+        <DeckCard
+          deck={card}
+          translation={card.translation && { ...card.translation, hold: false }}
+        >
           <>
             <a href={card.authorHref}>@{card.handle}</a>
             {' · '}
@@ -104,14 +109,15 @@ export const toViewerCitations = (
   contentBase: URL | null,
   /** How many decks cite each, by `handle/slug`; a deck left out has none. */
   counts: ReadonlyMap<string, number> = new Map(),
-): Readonly<{
-  cites: Shortened<CitationCard>
-  citedBy: Shortened<CitationCard>
-}> => {
-  const card = (deck: CitedDeck) => toCitationCard(deck, contentBase, counts)
+) => {
+  const card = (deck: CitedDeck) => ({
+    ...toCitationCard(deck, contentBase, counts),
+    source: deck,
+  })
+  const cites = shorten(read.cites)
   const citedBy = shorten(read.citedBy.decks)
   return {
-    cites: shorten(read.cites.map(card)),
+    cites: { shown: cites.shown.map(card), more: cites.more },
     citedBy: {
       shown: citedBy.shown.map(card),
       more: Math.max(0, read.citedBy.total - citedBy.shown.length),
