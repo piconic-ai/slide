@@ -8,8 +8,8 @@
 //     [--admin-origin URL] [--access-team-domain URL]
 //
 // An origin left out is PUBLIC_ORIGIN, CONTENT_ORIGIN or OPERATOR_ORIGIN of
-// wrangler.jsonc. See docs/dev/release-flow.md (REL-AC8, REL-AC9).
-import { readFile } from 'node:fs/promises'
+// cloudflare.config.ts. See docs/dev/release-flow.md (REL-AC8, REL-AC9).
+import { loadWorkerConfig } from './release-config.mjs'
 import { CHECK_TIMEOUT_MS, limitTime } from './release-fetch.mjs'
 import {
   checkLines,
@@ -17,7 +17,7 @@ import {
   parseOrigin,
   runPostDeployChecks,
 } from './post-deploy-checks.mjs'
-import { parseArgs, varsOfWranglerConfig } from './release-options.mjs'
+import { parseArgs, releaseSettings } from './release-options.mjs'
 
 async function main() {
   const parsed = parseArgs(process.argv.slice(2))
@@ -28,7 +28,16 @@ async function main() {
     return 2
   }
   const { options } = parsed
-  const vars = varsOfWranglerConfig(await readFile('wrangler.jsonc', 'utf8'))
+  let config
+  try {
+    config = await loadWorkerConfig('production')
+  } catch (error) {
+    console.error(
+      `refused: could not read cloudflare.config.ts: ${error.message}`,
+    )
+    return 2
+  }
+  const { vars } = releaseSettings(config)
   const origins = {
     site: parseOrigin(options.site ?? vars.PUBLIC_ORIGIN),
     content: parseOrigin(options['content-origin'] ?? vars.CONTENT_ORIGIN),

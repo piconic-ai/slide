@@ -2,6 +2,7 @@
 // Run pnpm build first to generate the assets.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
+import { loadWorkerConfig } from './release-config.mjs'
 import {
   WORKERS,
   viteBuildArgs,
@@ -18,6 +19,7 @@ function runPnpm(args) {
 }
 
 for (const { mode, name } of WORKERS) {
+  const loaded = await loadWorkerConfig(mode)
   runPnpm(viteBuildArgs(mode))
   const config = JSON.parse(
     readFileSync(`${output}/worker.config.json`, 'utf8'),
@@ -27,7 +29,12 @@ for (const { mode, name } of WORKERS) {
     withFileTypes: true,
   }).filter((entry) => entry.isFile()).length
   runPnpm(DRY_RUN_ARGS)
-  const problems = checkWorkerOutput({ expectedName: name, config, assetCount })
+  const problems = checkWorkerOutput({
+    expectedName: name,
+    config,
+    assetCount,
+    expectedEnv: loaded.worker?.env,
+  })
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) process.exit(1)
   console.log(`ok ${name}: ${assetCount} assets`)

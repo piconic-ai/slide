@@ -6,6 +6,7 @@ import {
   mkdtemp,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -13,10 +14,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-// These run scripts/release-deploy.mjs as a real process. wrangler and cf are
-// one stub that records how it was called, and `fetch` is replaced by a preloaded
-// module that answers like a healthy release and records every Discord post:
-// nothing here reaches Cloudflare, Discord or the production site.
+import { loadWorkerConfig } from './release-config.mjs'
+import { workerOf } from './worker-output.mjs'
+
+// The release runs as a real process with cf and vite stubs and a fake fetch.
+// Nothing reaches Cloudflare, Discord or the site. A stub passing is not
+// evidence that production passes.
 
 const WEBHOOK =
   'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz0123'
@@ -24,9 +27,11 @@ const TOKEN = 'cf-token-0123456789'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DATABASE_ID = '8461532c-0fca-4eea-9513-d0ff800c0385'
-const BUILD = 'build -c vite.worker.config.ts --mode service-assets'
-const DEPLOY_ASSETS = 'deploy --prebuilt --no-provision --force'
-const DRY_RUN = DEPLOY_ASSETS + ' --dry-run'
+const BUILD_ASSETS = 'build -c vite.worker.config.ts --mode service-assets'
+const DEPLOY = 'deploy --prebuilt --no-provision --force'
+const DRY_RUN = DEPLOY + ' --dry-run'
+const BUILD_MAIN = 'build -c vite.worker.config.ts'
+const PREPARE = [BUILD_ASSETS, DRY_RUN, BUILD_MAIN, DRY_RUN]
 const RECORD = `d1 time-travel get-bookmark ${DATABASE_ID}`
 const MIGRATE = `d1 migrations apply ${DATABASE_ID}`
 const ASSETS_DIR = 'dist/service-assets/components/assets'
@@ -34,21 +39,21 @@ const ASSETS = ['app-abcdefgh.js', 'app.0123456789abcdef0123.css']
 const BUCKET = '--bucket-name slide-service-asset-archive'
 const LIST = `r2 objects list ${BUCKET} --per-page 1000`
 function expectDeployCalls(calls, remaining) {
-  expect(calls.slice(0, 5)).toEqual([BUILD, DRY_RUN, RECORD, MIGRATE, LIST])
+  expect(calls.slice(0, 7)).toEqual([...PREPARE, RECORD, MIGRATE, LIST])
   // The two uploads run concurrently between the initial and verification lists.
-  expect(calls.slice(5, 7).sort()).toEqual(
+  expect(calls.slice(7, 9).sort()).toEqual(
     ASSETS.map(
       (name) => `r2 objects put ${name} ${BUCKET} --file ${ASSETS_DIR}/${name}`,
     ),
   )
-  expect(calls.slice(7)).toEqual([LIST, DEPLOY_ASSETS, ...remaining])
+  expect(calls.slice(9)).toEqual([LIST, DEPLOY, ...remaining])
 }
 
 let cwd
 let viteStub
 let cfStub
 let dir
-let stub
+let accountId
 let gitStub
 let preload
 
@@ -59,18 +64,29 @@ echo "account-in-env=$CLOUDFLARE_ACCOUNT_ID" >> "$STUB_LOG"
 echo "bin=$(basename "$0")" >> "$STUB_LOG"
 echo "ci-env=$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG/$CLOUDFLARE_CI_OVERRIDE_WORKER_NAME/$CLOUDFLARE_CI_MATCH_WORKER_TAG" >> "$STUB_LOG"
 echo "token $CLOUDFLARE_API_TOKEN" >&2
-if [ "$CHECK_BUILD_TARGET" = yes ]; then
+key="$1 $2"
+if [ "$key" = "deploy --prebuilt" ]; then
   case "$*" in
-    "deploy --prebuilt "*) [ -z "\${WRANGLER_CI_OVERRIDE_NAME+x}\${WRANGLER_CI_MATCH_TAG+x}\${CLOUDFLARE_CI_OVERRIDE_WORKER_NAME+x}\${CLOUDFLARE_CI_MATCH_WORKER_TAG+x}" ] || exit 1 ;;
-    "deploy") [ "$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG" = slide/app-tag ] || exit 1 ;;
+    *--dry-run) action=dry-run ;;
+    *) action=deploy ;;
   esac
+  grep -o '^{"name":"[^"]*"' .cloudflare/output/v1/workers/default/worker.config.json | sed 's/^{"name":"//;s/"$//;s/^/built=/' >> "$STUB_LOG"
+  counter="$STUB_LOG.$action"
+  count=0
+  if [ -f "$counter" ]; then read -r count < "$counter"; fi
+  echo "$((count + 1))" > "$counter"
+  if [ "$count" -eq 0 ]; then
+    key="$action-assets"
+    if [ "$CHECK_BUILD_TARGET" = yes ]; then
+      [ -z "\${WRANGLER_CI_OVERRIDE_NAME+x}\${WRANGLER_CI_MATCH_TAG+x}\${CLOUDFLARE_CI_OVERRIDE_WORKER_NAME+x}\${CLOUDFLARE_CI_MATCH_WORKER_TAG+x}" ] || exit 1
+    fi
+  else
+    key="$action-main"
+    if [ "$CHECK_BUILD_TARGET" = yes ]; then
+      [ "$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG" = slide/app-tag ] || exit 1
+    fi
+  fi
 fi
-# Failure keys distinguish the dry run, prebuilt deploy and bare main deploy.
-case "$*" in
-  "deploy --prebuilt "*--dry-run) key=dry-run ;;
-  deploy) key=deploy ;;
-  *) key="$1 $2" ;;
-esac
 [ "$STUB_FAIL" != "$key" ] || exit 1
 if [ "$1 $2 $3" = "d1 time-travel get-bookmark" ]; then echo '{"bookmark":"bk-test-1"}'; fi
 # A bucket that remembers what was put, for the listing the script reads back.
@@ -92,7 +108,21 @@ echo "ci-env=$WRANGLER_CI_OVERRIDE_NAME/$WRANGLER_CI_MATCH_TAG/$CLOUDFLARE_CI_OV
 [ "$VITE_NO_OUTPUT" != yes ] || exit 0
 output=.cloudflare/output/v1/workers/default
 mkdir -p "$output/assets"
-printf '{"name":"%s"}' "\${VITE_NAME:-slide-service-assets}" > "$output/worker.config.json"
+node --input-type=module - "$@" <<'NODE'
+import { readFileSync, writeFileSync } from 'node:fs'
+const args = process.argv.slice(2)
+const mode = args.includes('--mode') ? args[args.indexOf('--mode') + 1] : 'production'
+const config = JSON.parse(readFileSync('workers.json', 'utf8'))[mode]
+if (process.env.VITE_NAME) config.name = process.env.VITE_NAME
+if (process.env.VITE_ENV_OVERRIDE === mode) {
+  if (mode === 'production') config.env.PUBLIC_ORIGIN.value = 'https://local.invalid'
+  else config.env.ARCHIVE.name = 'local-archive'
+}
+if (process.env.VITE_EXTRA_BINDING === mode) {
+  config.env.LOCAL_ONLY = { type: 'text', value: 'local-only-value' }
+}
+writeFileSync('.cloudflare/output/v1/workers/default/worker.config.json', JSON.stringify(config))
+NODE
 [ "$VITE_NO_ASSETS" = yes ] || echo '1' > "$output/assets/a.js"
 `
 
@@ -148,17 +178,25 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'release-deploy-'))
   cwd = join(dir, 'cwd')
   await mkdir(join(cwd, ASSETS_DIR), { recursive: true })
-  await copyFile(join(ROOT, 'wrangler.jsonc'), join(cwd, 'wrangler.jsonc'))
+  await symlink(join(ROOT, 'node_modules'), join(cwd, 'node_modules'), 'dir')
+  await copyFile(
+    join(ROOT, 'cloudflare.config.ts'),
+    join(cwd, 'cloudflare.config.ts'),
+  )
+  const workers = {}
+  for (const mode of ['service-assets', 'production']) {
+    const config = await loadWorkerConfig(mode, cwd)
+    workers[mode] = { name: workerOf(mode).name, env: config.worker.env }
+    if (mode === 'production') accountId = config.accountId
+  }
+  await writeFile(join(cwd, 'workers.json'), JSON.stringify(workers))
   for (const name of ASSETS)
     await writeFile(join(cwd, ASSETS_DIR, name), 'test')
   viteStub = join(dir, 'vite-stub')
   await writeFile(viteStub, VITE_STUB, { mode: 0o755 })
-  stub = join(dir, 'wrangler-stub')
   cfStub = join(dir, 'cf-stub')
   preload = join(dir, 'fake-fetch.mjs')
   gitStub = join(dir, 'git-stub')
-  await writeFile(stub, STUB)
-  await chmod(stub, 0o755)
   await writeFile(cfStub, STUB, { mode: 0o755 })
   await writeFile(gitStub, GIT_STUB)
   await chmod(gitStub, 0o755)
@@ -188,8 +226,6 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
         join(ROOT, 'scripts/release-deploy.mjs'),
         '--vite',
         viteStub,
-        '--wrangler',
-        stub,
         '--cf',
         cfStub,
         '--git',
@@ -224,12 +260,17 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
       .split('\n')
       .filter(
         (line) =>
-          line && !/^((webhook|account)-in-env|bin=|ci-env=)/u.test(line),
+          line &&
+          !/^((webhook|account)-in-env|bin=|ci-env=|built=)/u.test(line),
       ),
     bins: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('bin='))
       .map((line) => line.slice(4)),
+    builtNames: (await read(files.STUB_LOG))
+      .split('\n')
+      .filter((line) => line.startsWith('built='))
+      .map((line) => line.slice(6)),
     ciEnvLines: (await read(files.STUB_LOG))
       .split('\n')
       .filter((line) => line.startsWith('ci-env='))
@@ -250,29 +291,42 @@ async function release({ env = {}, args = [], workingDir = cwd } = {}) {
   }
 }
 
-test('REL-AC13: Given Workers Builds building the release branch with a healthy site, When the script runs, Then the release tools are called in order, the checks run, nothing is told and it exits 0', async () => {
+test('REL-AC14: Given Workers Builds building the release branch with a healthy site, When the script runs, Then the release tools are called in order, the checks run, nothing is told and it exits 0', async () => {
   const run = await release()
   expect(run.code).toBe(0)
-  expectDeployCalls(run.calls, ['deploy'])
+  expectDeployCalls(run.calls, [DEPLOY])
   expect(run.calls.join(' ')).not.toMatch(
-    /--config|wrangler\.assets\.jsonc|--remote|time-travel info/u,
+    /--config|wrangler|--remote|time-travel info/u,
   )
   expect(run.output).toContain('archive: 2 of 2 files to upload')
-  // cf has no configuration file: the account comes from wrangler.jsonc.
-  expect(new Set(run.accountLines)).toContain(
-    'account-in-env=e680616185a3b617a32987a6571991b7',
+  expect(run.accountLines).toEqual(
+    Array(10).fill(`account-in-env=${accountId}`),
   )
+  expect(run.stubEnvLines).toEqual(Array(12).fill('webhook-in-env='))
   expect(run.asked.length).toBeGreaterThan(10)
   expect(run.posts).toEqual([])
   expect(run.output).toContain('the release is checked')
 })
 
 test.each([
-  ['vite fails', { VITE_FAIL: 'yes' }, [BUILD]],
-  ['the built Worker has the wrong name', { VITE_NAME: 'slide' }, [BUILD]],
-  ['the dry run fails', { STUB_FAIL: 'dry-run' }, [BUILD, DRY_RUN]],
-  ['vite writes no Build Output', { VITE_NO_OUTPUT: 'yes' }, [BUILD]],
-  ['the Build Output holds no assets', { VITE_NO_ASSETS: 'yes' }, [BUILD]],
+  ['vite fails', { VITE_FAIL: 'yes' }, [BUILD_ASSETS]],
+  [
+    'the built Worker has the wrong name',
+    { VITE_NAME: 'slide' },
+    [BUILD_ASSETS],
+  ],
+  [
+    'the assets dry run fails',
+    { STUB_FAIL: 'dry-run-assets' },
+    [BUILD_ASSETS, DRY_RUN],
+  ],
+  ['the main dry run fails', { STUB_FAIL: 'dry-run-main' }, PREPARE],
+  ['vite writes no Build Output', { VITE_NO_OUTPUT: 'yes' }, [BUILD_ASSETS]],
+  [
+    'the Build Output holds no assets',
+    { VITE_NO_ASSETS: 'yes' },
+    [BUILD_ASSETS],
+  ],
 ])(
   'REL-AC7: Given %s, When the script runs, Then prepare stops before D1 and posts one notice',
   async (_name, env, calls) => {
@@ -287,28 +341,80 @@ test.each([
   },
 )
 
+test.each([
+  [
+    'production',
+    'PUBLIC_ORIGIN',
+    [BUILD_ASSETS, DRY_RUN, BUILD_MAIN],
+    'https://slide.community',
+    'https://local.invalid',
+  ],
+  [
+    'service-assets',
+    'ARCHIVE',
+    [BUILD_ASSETS],
+    'slide-service-asset-archive',
+    'local-archive',
+  ],
+])(
+  'REL-AC14: Given a local %s binding override, When the script runs, Then prepare stops and reports only the binding name',
+  async (mode, binding, calls, original, override) => {
+    const run = await release({ env: { VITE_ENV_OVERRIDE: mode } })
+    expect(run.code).toBe(1)
+    expect(run.calls).toEqual(calls)
+    expect(run.output).toContain('stopped at: prepare')
+    expect(run.output).toContain(
+      `built env ${binding} differs from cloudflare.config.ts`,
+    )
+    expect(run.posts).toHaveLength(1)
+    for (const value of [original, override]) {
+      expect(run.output).not.toContain(value)
+      expect(JSON.stringify(run.posts)).not.toContain(value)
+    }
+  },
+)
+
+test('REL-AC14: Given an extra built binding, When the script runs, Then prepare stops and names the unexpected binding', async () => {
+  const run = await release({ env: { VITE_EXTRA_BINDING: 'service-assets' } })
+  expect(run.code).toBe(1)
+  expect(run.calls).toEqual([BUILD_ASSETS])
+  expect(run.output).toContain('stopped at: prepare')
+  expect(run.output).toContain(
+    'built env has LOCAL_ONLY, which cloudflare.config.ts does not',
+  )
+  expect(run.output).not.toContain('local-only-value')
+  expect(run.posts).toHaveLength(1)
+})
+
 test('REL-AC7: Given get-bookmark fails, When the script runs, Then it stops at record before migrations', async () => {
   const run = await release({ env: { STUB_FAIL: 'd1 time-travel' } })
   expect(run.code).toBe(1)
-  expect(run.calls).toEqual([BUILD, DRY_RUN, RECORD])
+  expect(run.calls).toEqual([...PREPARE, RECORD])
   expect(run.output).toContain('stopped at: record')
   expect(run.posts).toHaveLength(1)
   expect(run.posts[0].content).toContain('Time Travel の位置の記録')
 })
 
-test('REL-AC7: Given the assets deploy fails, When the script runs, Then it stops at deploy before calling wrangler', async () => {
-  const run = await release({ env: { STUB_FAIL: 'deploy --prebuilt' } })
-  expect(run.code).toBe(1)
-  expectDeployCalls(run.calls, [])
-  expect(run.output).toContain('stopped at: deploy')
-  expect(run.posts).toHaveLength(1)
-  expect(run.posts[0].content).toContain('Worker の deploy')
-})
+test.each([
+  ['deploy-assets', []],
+  ['deploy-main', [DEPLOY]],
+])(
+  'REL-AC7: Given %s fails, When the script runs, Then it stops at deploy before checks',
+  async (failure, remaining) => {
+    const run = await release({ env: { STUB_FAIL: failure } })
+    expect(run.code).toBe(1)
+    expectDeployCalls(run.calls, remaining)
+    expect(run.asked).toEqual([])
+    expect(run.output).toContain('stopped at: deploy')
+    expect(run.posts).toHaveLength(1)
+    expect(run.posts[0].content).toContain('Worker の deploy')
+  },
+)
 
 test('REL-AC7: Given the migrations fail, When the script runs, Then neither Worker is deployed, one notice is posted and it exits 1', async () => {
   const run = await release({ env: { STUB_FAIL: 'd1 migrations' } })
   expect(run.code).toBe(1)
-  expect(run.calls).toEqual([BUILD, DRY_RUN, RECORD, MIGRATE])
+  expect(run.calls).toEqual([...PREPARE, RECORD, MIGRATE])
   expect(run.output).toContain('stopped at: migrate')
   expect(run.asked).toEqual([])
   expect(run.posts).toHaveLength(1)
@@ -319,7 +425,7 @@ test('REL-AC7: Given the migrations fail, When the script runs, Then neither Wor
 test('REL-AC8: Given a page fails after the deploy, When the script runs, Then it exits 1 and the notice names that check', async () => {
   const run = await release({ env: { FAKE_BAD: '/help' } })
   expect(run.code).toBe(1)
-  expect(run.calls).toContain('deploy')
+  expectDeployCalls(run.calls, [DEPLOY])
   expect(run.posts).toHaveLength(1)
   expect(run.posts[0].content).toContain('反映の後の確認に失敗しました')
   expect(run.posts[0].content).toContain('確認: help')
@@ -328,7 +434,7 @@ test('REL-AC8: Given a page fails after the deploy, When the script runs, Then i
 
 test('REL-AC7: Given no webhook is set, When a step fails, Then nothing is posted, the log says so and the exit code is still 1', async () => {
   const run = await release({
-    env: { DISCORD_WEBHOOK_URL: '', STUB_FAIL: 'deploy' },
+    env: { DISCORD_WEBHOOK_URL: '', STUB_FAIL: 'deploy-main' },
   })
   expect(run.code).toBe(1)
   expect(run.posts).toEqual([])
@@ -336,13 +442,13 @@ test('REL-AC7: Given no webhook is set, When a step fails, Then nothing is poste
 })
 
 test('REL-AC7: Given a webhook and a token, When the script runs and fails, Then neither appears in the output and no release tool receives the webhook', async () => {
-  const run = await release({ env: { STUB_FAIL: 'deploy' } })
+  const run = await release({ env: { STUB_FAIL: 'deploy-main' } })
   expect(run.output).not.toContain(WEBHOOK)
   expect(run.output).not.toContain('abcdefghijklmnopqrstuvwxyz0123')
   expect(run.output).not.toContain(TOKEN)
   expect(run.output).toContain('token [redacted]')
-  expect(run.calls[0]).toBe(BUILD)
-  expect(run.calls.at(-1)).toBe('deploy')
+  expect(run.calls[0]).toBe(BUILD_ASSETS)
+  expect(run.calls.at(-1)).toBe(DEPLOY)
   expect(run.stubEnvLines).toHaveLength(run.calls.length)
   expect(run.stubEnvLines.every((line) => line === 'webhook-in-env=')).toBe(
     true,
@@ -350,7 +456,7 @@ test('REL-AC7: Given a webhook and a token, When the script runs and fails, Then
   expect(JSON.stringify(run.posts)).not.toContain(TOKEN)
 })
 
-test('REL-AC13: Given the vite binary is missing, When the script runs, Then it stops at the first step with exit 1 and tells Discord', async () => {
+test('REL-AC14: Given the vite binary is missing, When the script runs, Then it stops at the first step with exit 1 and tells Discord', async () => {
   const run = await release({ args: ['--vite', join(dir, 'absent')] })
   expect(run.code).toBe(1)
   expect(run.posts).toHaveLength(1)
@@ -364,7 +470,7 @@ test.each([
   ['a build of the main branch', { WORKERS_CI_BRANCH: 'main' }],
   ['a build of a preview branch', { WORKERS_CI_BRANCH: 'feat/x' }],
 ])(
-  'REL-AC10: Given %s, When the script runs, Then it refuses with exit 2 before running wrangler, checking or posting',
+  'REL-AC10: Given %s, When the script runs, Then it refuses with exit 2 before running any release tool, checking or posting',
   async (_name, env) => {
     const run = await release({ env })
     expect(run.code).toBe(2)
@@ -393,7 +499,7 @@ test.each([
   ['changes are not committed', { GIT_STATUS: ' M src/a.ts\n' }],
   ['HEAD is not the pushed release', { GIT_REMOTE: 'b'.repeat(40) }],
 ])(
-  'REL-AC12: Given the flag and %s, When the script runs outside Workers Builds, Then it refuses with exit 2 before running wrangler',
+  'REL-AC12: Given the flag and %s, When the script runs outside Workers Builds, Then it refuses with exit 2 before running any release tool',
   async (_name, env) => {
     const run = await release({
       env: { WORKERS_CI: '', WORKERS_CI_COMMIT_SHA: '', ...env },
@@ -415,14 +521,14 @@ test('REL-AC10: Given the flag in a Workers Builds build of another branch, When
   expect(run.calls).toEqual([])
 })
 
-test('REL-AC11: Given a retried build of an old commit, When the script runs, Then it refuses with exit 2 before running wrangler', async () => {
+test('REL-AC11: Given a retried build of an old commit, When the script runs, Then it refuses with exit 2 before running any release tool', async () => {
   const run = await release({ env: { FAKE_RELEASE_HEAD: 'b'.repeat(40) } })
   expect(run.code).toBe(2)
   expect(run.calls).toEqual([])
   expect(run.output).toContain('latest commit of release')
 })
 
-test('REL-AC11: Given the commit is not on main, When the script runs, Then it refuses with exit 2 before running wrangler', async () => {
+test('REL-AC11: Given the commit is not on main, When the script runs, Then it refuses with exit 2 before running any release tool', async () => {
   const run = await release({ env: { FAKE_COMPARE: 'diverged' } })
   expect(run.code).toBe(2)
   expect(run.calls).toEqual([])
@@ -456,26 +562,40 @@ test.each([
   },
 )
 
-test('REL-AC9: Given wrangler.jsonc has no DB database id, When the script runs, Then it refuses before any tool or request', async () => {
-  const workingDir = await mkdtemp(join(dir, 'no-db-'))
-  const config = await readFile(join(cwd, 'wrangler.jsonc'), 'utf8')
-  await writeFile(
-    join(workingDir, 'wrangler.jsonc'),
-    config.replace(/"d1_databases":\s*\[[^\]]*\],/u, ''),
-  )
-  const run = await release({ workingDir })
-  expect(run.code).toBe(2)
-  expect(run.output).toContain(
-    'refused: wrangler.jsonc has no D1 database id for the DB binding',
-  )
-  expect(run.calls).toEqual([])
-  expect(run.git).toEqual([])
-  expect(run.github).toEqual([])
-  expect(run.asked).toEqual([])
-  expect(run.posts).toEqual([])
-})
+test.each([
+  [
+    'no DB binding',
+    'cloudflare.config.ts has no D1 database id for the DB binding',
+  ],
+  ['no config file', 'could not read cloudflare.config.ts'],
+])(
+  'REL-AC9: Given %s, When the script runs, Then it refuses before any tool or request',
+  async (scenario, message) => {
+    const workingDir = await mkdtemp(join(dir, 'config-'))
+    await symlink(
+      join(ROOT, 'node_modules'),
+      join(workingDir, 'node_modules'),
+      'dir',
+    )
+    if (scenario === 'no DB binding') {
+      const config = await readFile(join(cwd, 'cloudflare.config.ts'), 'utf8')
+      await writeFile(
+        join(workingDir, 'cloudflare.config.ts'),
+        config.replace(/DB: bindings\.d1\(\{[^}]*\}\),/u, ''),
+      )
+    }
+    const run = await release({ workingDir })
+    expect(run.code).toBe(2)
+    expect(run.output).toContain(`refused: ${message}`)
+    expect(run.calls).toEqual([])
+    expect(run.git).toEqual([])
+    expect(run.github).toEqual([])
+    expect(run.asked).toEqual([])
+    expect(run.posts).toEqual([])
+  },
+)
 
-test('REL-AC9: Given origins are passed, When the script runs, Then the checks ask those origins and not the ones of wrangler.jsonc', async () => {
+test('REL-AC9: Given origins are passed, When the script runs, Then the checks ask those origins and not the ones of cloudflare.config.ts', async () => {
   const run = await release({
     args: [
       '--site',
@@ -545,7 +665,7 @@ async function handCheck(args, env = {}) {
   return { ...result, asked: seen.split('\n').filter(Boolean) }
 }
 
-test('Workers Builds target overrides apply only to the connected app deployment', async () => {
+test('REL-AC14: Given Workers Builds target overrides, When the script runs, Then only assets Worker children omit them', async () => {
   const result = await release({
     env: {
       CHECK_BUILD_TARGET: 'yes',
@@ -556,22 +676,32 @@ test('Workers Builds target overrides apply only to the connected app deployment
     },
   })
   expect(result.code).toBe(0)
-  // Every call, in order: vite, then cf for the dry run, the database, the
-  // archive and the assets deploy, and last wrangler for the main Worker.
+  // Both Workers are built and dry-run first; the deploys put back what was
+  // checked, so no vite call comes after the database is touched.
   expect(result.bins).toEqual([
     'vite-stub',
-    ...Array(8).fill('cf-stub'),
-    'wrangler-stub',
+    'cf-stub',
+    'vite-stub',
+    ...Array(9).fill('cf-stub'),
   ])
-  const NONE = '///'
-  // vite, the dry run and the assets deploy never see the overrides of the main Worker.
-  expect(result.ciEnvLines[0]).toBe(NONE)
-  expect(result.ciEnvLines[1]).toBe(NONE)
-  expect(result.ciEnvLines[8]).toBe(NONE)
-  expect(result.ciEnvLines[9]).toBe('slide/app-tag/slide/app-tag')
-  // Every cf call has the account; wrangler has none.
-  expect(result.accountLines.slice(0, -1)).toEqual(
-    Array(8).fill('account-in-env=e680616185a3b617a32987a6571991b7'),
+  const main = 'slide/app-tag/slide/app-tag'
+  expect(result.ciEnvLines).toEqual([
+    '///',
+    '///',
+    main,
+    main,
+    ...Array(6).fill(main),
+    '///',
+    main,
+  ])
+  // Each cf deploy and dry run saw the Build Output of the Worker it is for.
+  expect(result.builtNames).toEqual([
+    'slide-service-assets',
+    'slide',
+    'slide-service-assets',
+    'slide',
+  ])
+  expect(result.accountLines).toEqual(
+    Array(10).fill(`account-in-env=${accountId}`),
   )
-  expect(result.accountLines.at(-1)).toBe('account-in-env=')
 })

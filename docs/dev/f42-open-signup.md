@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `OPEN_SIGNUP` | 無い | 値が `on` のときだけ、招待が無くても登録できる。それ以外(無い、空、`off`、`ON`、`true`、`1`、打ち間違い)は招待制のまま |
 
-- 値は `wrangler.jsonc` の `vars` に書かない。書かなければ招待制のままである。本番では、secret として入れる(`pnpm exec cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`。[外し方と戻し方](#外し方と戻し方))。secret を変えると、build なしで、Worker の新しい version がすぐに出る。Cloudflare の画面から平文の値として入れてはいけない。リリースのたびの `wrangler deploy` が、`wrangler.jsonc` に無い平文の値を消し、気づかないうちに招待制に戻る(`keep_vars` を使っていない)。運営の画面からは変えられない(画面は、いまの値を見せるだけ)。
+- 値は `wrangler.jsonc` の `vars` に書かない。書かなければ招待制のままである。本番では、secret として入れる(`pnpm exec cf workers secrets update OPEN_SIGNUP --worker slide --type secret_text`。[外し方と戻し方](#外し方と戻し方))。secret を変えると、build なしで、Worker の新しい version がすぐに出る。Cloudflare の画面から平文の値として入れてはいけない。リリースの deploy が、設定に無い平文の値を消し、気づかないうちに招待制に戻る(`keep_vars` を使っていない)。運営の画面からは変えられない(画面は、いまの値を見せるだけ)。
 - 読み方は `src/auth/signup-mode.ts` の `signupModeOf` 1 つ。間違いは「開く」側に倒れない(D-125)。
 - ローカルで確かめるときは、`OPEN_SIGNUP` を環境変数で入れて起動する(`.dev.vars` に書いてもよい。秘密ではない)。ログインのコードは `MAIL_OUTBOX=on` で `mail_outbox` に書かれる。確かめる順番は[ローカルで両方の値を確かめる](#ローカルで両方の値を確かめる)にある。
 
@@ -186,7 +186,7 @@ D-130 は「1 日に 3 本」と書き、「1 日」の数え方を書いてい�
   ```
 
 - secret を変えると、build なしで、Worker の新しい version がすぐに出る。リリースの反映の途中では切り替えない(`MAINTENANCE` と同じ。[メンテナンス](deploy.md#メンテナンス作業-n)の注意)。
-- secret は、リリースをまたいで残る。Cloudflare の画面から平文の値として入れると、次のリリースの `wrangler deploy` で消えて、招待制に戻る。
+- secret は、リリースをまたいで残る。Cloudflare の画面から平文の値として入れると、次のリリースの deploy で消えて、招待制に戻る。
 - 切り替わったことは、運営の画面の「新しい登録」の枠と、`/login` の説明(開いているときは「はじめての方は、コードを入力したあと、利用規約に同意して登録します。」)で確かめる。
 - 戻すと、運営の画面の「新しい登録」の枠は「招待制」と出す。
 

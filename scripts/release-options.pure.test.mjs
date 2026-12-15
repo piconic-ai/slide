@@ -1,14 +1,12 @@
 import { expect, test } from 'vitest'
 import {
-  ASSETS_DEPLOY_ARGS,
-  accountIdOfWranglerConfig,
+  DEPLOY_ARGS,
   childEnvironment,
-  databaseIdOfWranglerConfig,
   missingSetting,
   parseArgs,
   redacted,
   refusal,
-  varsOfWranglerConfig,
+  releaseSettings,
 } from './release-options.mjs'
 
 const none = new Set()
@@ -78,55 +76,47 @@ test('REL-AC7: Given secrets, When a log text is redacted, Then every copy of ea
   expect(redacted(text, [undefined, '', null])).toBe(text)
 })
 
-test('REL-AC10: Given the configuration text with comments and trailing commas, When its vars are read, Then they come out', () => {
-  const text = `{
-  // a comment
-  "name": "slide",
-  "vars": {
-    "PUBLIC_ORIGIN": "https://slide.community",
-    "UPLOAD_LIMITS": {},
-  },
-}`
-  expect(varsOfWranglerConfig(text)).toMatchObject({
-    PUBLIC_ORIGIN: 'https://slide.community',
-  })
-  expect(varsOfWranglerConfig('{}')).toEqual({})
-})
-
-test('Given the checked-in configuration, When reading the account, Then comments are skipped and a missing account is undefined', () => {
-  expect(
-    accountIdOfWranglerConfig(
-      '{\n  // the account\n  "account_id": "abc123",\n}',
-    ),
-  ).toBe('abc123')
-  expect(accountIdOfWranglerConfig('{}')).toBeUndefined()
-})
-
 const databaseId = '00000000-0000-4000-8000-000000000001'
 
-test('REL-AC10: Given several bindings, When the configuration is read, Then the DB binding supplies the database ID', () => {
-  expect(
-    databaseIdOfWranglerConfig(`{
-    // Release database bindings
-    "d1_databases": [
-      {"binding":"OTHER","database_id":"other"},
-      {"binding":"DB","database_id":"${databaseId}",},
-    ],
-  }`),
-  ).toBe(databaseId)
-  expect(databaseIdOfWranglerConfig('{}')).toBeUndefined()
-  expect(
-    databaseIdOfWranglerConfig(
-      '{"d1_databases":[{"binding":"OTHER","database_id":"other"}]}',
-    ),
-  ).toBeUndefined()
+test('REL-AC10: Given a parsed Worker configuration, When reading release settings, Then only string text bindings, the account and the DB id are selected', () => {
+  const env = {
+    PUBLIC_ORIGIN: { type: 'text', value: 'https://slide.community' },
+    EMPTY: { type: 'text', value: '' },
+    INVALID: { type: 'text', value: 1 },
+    UPLOAD_LIMITS: { type: 'json', value: {} },
+    AUTH_RATE_LIMITER: { type: 'rate-limit' },
+    DB: { type: 'd1', id: databaseId },
+  }
+  expect(releaseSettings({ accountId: 'account', worker: { env } })).toEqual({
+    vars: { PUBLIC_ORIGIN: 'https://slide.community', EMPTY: '' },
+    accountId: 'account',
+    databaseId,
+  })
 })
+
+test.each([
+  {},
+  null,
+  'config',
+  { accountId: 1 },
+  { worker: { env: { DB: { type: 'kv', id: databaseId } } } },
+  { worker: { env: { DB: { type: 'd1', id: 7 } } } },
+])(
+  'REL-AC10: Given incomplete configuration %j, When reading settings, Then missing settings are empty or undefined',
+  (config) => {
+    expect(releaseSettings(config)).toStrictEqual({
+      vars: {},
+      accountId: undefined,
+      databaseId: undefined,
+    })
+  },
+)
 
 const origins = { site: 'a', content: 'b', admin: 'c' }
 const missingOrigin = 'an origin to check is missing or is not an origin'
-const missingAccount = 'wrangler.jsonc has no account_id for cf'
+const missingAccount = 'cloudflare.config.ts has no account id for cf'
 const missingDatabase =
-  'wrangler.jsonc has no D1 database id for the DB binding'
+  'cloudflare.config.ts has no D1 database id for the DB binding'
 
 test.each([
   [origins, 'acct', databaseId, null],
@@ -163,8 +153,8 @@ test('REL-AC7: Given a Workers Builds environment, When preparing child environm
   expect(childEnvironment(env, { assets: true })).toEqual({ PATH: '/bin' })
 })
 
-test('pins the service-assets deploy arguments', () => {
-  expect(ASSETS_DEPLOY_ARGS).toEqual([
+test('REL-AC14: Given either Worker, When deploying it, Then cf forces a prebuilt deploy without provisioning', () => {
+  expect(DEPLOY_ARGS).toEqual([
     'deploy',
     '--prebuilt',
     '--no-provision',

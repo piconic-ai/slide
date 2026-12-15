@@ -13,7 +13,7 @@ Worker `slide`、domain `slide.community`、D1 `slide`、非公開 R2 `slide-upl
 3. 依頼者が、[リリース PR を merge する前に見るもの](#リリース-pr-を-merge-する前に見るもの) を確かめ、リリース PR を merge する。tagpr がタグ(`v0.4.0` の形)を作る。
 4. タグが作られたときだけ、workflow が `release` ブランチをそのタグのコミットまで進める。
 5. Workers Builds が `release` への push を見て、build し、deploy のコマンド(`node scripts/release-deploy.mjs`)を動かす。
-6. スクリプトが、資産の Worker の build と dry-run、D1 の Time Travel の位置の記録、migration の適用、deploy(資産の Worker は `cf`、本体の Worker は `wrangler`)、反映の後の確認を、この順に行う。失敗したら、そこで止まり、Discord に知らせる([反映が止まったとき](#反映が止まったとき))。
+6. スクリプトが、両方の Worker の build と dry-run、D1 の Time Travel の位置の記録、migration の適用、deploy(資産を R2 に保存し、資産の Worker、本体の Worker の順に `cf` で反映)、反映の後の確認を、この順に行う。失敗したら、そこで止まり、Discord に知らせる([反映が止まったとき](#反映が止まったとき))。
 
 環境は本番の 1 つだけである。`main` に入った変更は、本番に出る前に、ローカルと CI でしか確かめられない。だから、リリース PR を merge する前に、依頼者が見るものを決めてある。
 
@@ -243,11 +243,11 @@ token は、作ったときの 1 回しか表示されない。Workers Builds �
 | --- | --- |
 | `.tagpr` | tagpr の設定。`vPrefix`、`releaseBranch = main`、`versionFile = -`、`changelog` |
 | `.github/workflows/tagpr.yml` | `main` への push で tagpr を動かす。タグが作られたときだけ、`release` を API で進める(`force=false`) |
-| `scripts/release-deploy.mjs` | Workers Builds の deploy のコマンド。記録、migration、deploy、確認の順に動く |
+| `scripts/release-deploy.mjs` | Workers Builds の deploy のコマンド。両方の Worker の build と dry-run、記録、migration、deploy(資産の保存、資産の Worker、本体の Worker)、確認の順に動く |
 | `scripts/post-deploy-checks.mjs` | 反映の後の確認(ログインなしの項目) |
 | `scripts/release-steps.mjs`、`scripts/release-options.mjs`、`scripts/discord-notice.mjs`、`scripts/release-fetch.mjs` | 上の部品。順番、起動の条件、Discord への通知、要求の時間の上限 |
 
-反映のスクリプトは、Workers Builds の外では、何も行わずに断る(`--allow-outside-ci` を付けたときを除く)。旗を付けるのは、依頼者が復旧のために手で動かすときだけである。付けたときも、作業ツリーに commit していない変更が無いこと、`HEAD` が push 済みの `origin/release` と同じことを確かめ、違えば断る。つまり、手で反映するときも、commit して push した後、その push 済みのコミットのきれいな checkout から動かす。Workers Builds の build では、旗を付けても、本番のブランチ以外を断る。確認だけを手で動かすには、`node scripts/post-deploy-check.mjs` を使う。起動したときの origin は、`--site`、`--content-origin`、`--admin-origin` で渡す(省略すると `wrangler.jsonc` の値)。1 つでも失敗した項目があれば、終了コード 1 で終わり、失敗した項目を出す。設計と、確かめる条件は [リリースの流れの設計](release-flow.md) にある。
+反映のスクリプトは、Workers Builds の外では、何も行わずに断る(`--allow-outside-ci` を付けたときを除く)。旗を付けるのは、依頼者が復旧のために手で動かすときだけである。付けたときも、作業ツリーに commit していない変更が無いこと、`HEAD` が push 済みの `origin/release` と同じことを確かめ、違えば断る。つまり、手で反映するときも、commit して push した後、その push 済みのコミットのきれいな checkout から動かす。Workers Builds の build では、旗を付けても、本番のブランチ以外を断る。確認だけを手で動かすには、`node scripts/post-deploy-check.mjs` を使う。起動したときの origin は、`--site`、`--content-origin`、`--admin-origin` で渡す(省略すると `cloudflare.config.ts` の値)。1 つでも失敗した項目があれば、終了コード 1 で終わり、失敗した項目を出す。設計と、確かめる条件は [リリースの流れの設計](release-flow.md) にある。
 
 ## リリース PR を merge する前に見るもの
 
@@ -357,10 +357,10 @@ migration は、足すだけ(表・列・索引の追加)にする。適用済�
 
 | 止まった段階 | 本番はどうなっているか | すること |
 | --- | --- | --- |
-| `prepare`(資産の Worker の build と dry-run) | 何も変わっていない(本番には何も書いていない) | ログの原因を読む。vite の build の誤り、出力の Worker の名前や資産の数、`cf deploy --dry-run` の誤りのどれかである。直したら、build を取り直す |
-| `record`(Time Travel の位置の記録) | 何も変わっていない | ログの原因を読む。token の権限と、D1 の ID(`wrangler.jsonc`)の誤りが多い。直したら、build を取り直す |
+| `prepare`(両方の Worker の build と dry-run) | 何も変わっていない(本番には何も書いていない) | ログの原因を読む。vite の build の誤り、出力の Worker の名前、資産の数、設定と束縛の違い、`cf deploy --dry-run` の誤りのどれかである。直したら、build を取り直す |
+| `record`(Time Travel の位置の記録) | 何も変わっていない | ログの原因を読む。token の権限と、D1 の ID(`cloudflare.config.ts`)の誤りが多い。直したら、build を取り直す |
 | `migrate`(migration の適用) | 失敗した migration は戻り、前の成功までが残る。Worker は前の版のまま | ログで、どの migration の何の誤りかを読む。前の版のコードは、適用済みの migration のスキーマでも動く決まりである。直すには、`main` で migration を直す PR を出し、新しいリリースにする(適用済みの migration のファイルは変えない)。一時的な誤り(通信)なら、build を取り直す。D1 を戻す必要があれば、ログの `Time Travel bookmark before this release` の位置に戻す([D1 を戻す](#d1-を戻す)) |
-| `deploy`(資産の Worker の `cf deploy`、本体の `wrangler deploy`) | migration は適用済み。本体の Worker は前の版のまま。資産の Worker だけが新しくなっていることがある。資産の旧ファイルが R2 に増えていることもある(足すだけで害はない) | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
+| `deploy`(資産を保存し、準備で確かめた両方の Worker の出力を順に戻して `cf deploy --prebuilt`) | migration は適用済み。本体の Worker は前の版のまま。資産の Worker の反映後に止まった場合は、資産の Worker だけが新しい版になっている。資産の旧ファイルが R2 に増えていることもある(足すだけで害はない) | ログの原因を読み、build を取り直す。取り直しは、適用済みの migration を飛ばす |
 | `verify`(反映の後の確認) | deploy 済み。自動では戻さない | 失敗した項目を見て、原因を調べる。直らない、または影響が大きければ、[Worker を戻す](#worker-を戻す)。確認が一時的な誤りに見えるときは、`node scripts/post-deploy-check.mjs` を動かし直す |
 
 - build の取り直しは、Builds の一覧で、その build の `Retry build`(画面によって名前が違う)を押す。取り直しは、同じ `release` のコミットを、同じ 5 段階で行う。**取り直すのは、最新の build だけである。** 古い build を取り直すと、本番がその古い版に後戻りする。Builds の一覧で、取り直す build のコミットが `release` の先頭(`git ls-remote origin refs/heads/release`)と同じことを確かめてから押す。反映のスクリプトも、先頭でないコミットの build を断る(GitHub の API が答えるとき)が、それに頼らない。

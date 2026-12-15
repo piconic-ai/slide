@@ -18,12 +18,12 @@
 4. 同じ workflow が再び動き、tagpr がタグ(`v0.4.0` の形)を作る。
 5. tagpr がタグを作ったときだけ、workflow の 2 つ目の job が `release` ブランチをそのタグのコミットまで進める。
 6. Workers Builds が `release` への push を見て、build と deploy のコマンドを動かす。deploy のコマンドが、反映のスクリプト(`scripts/release-deploy.mjs`)である。
-7. スクリプトが、資産の Worker の build と dry-run、Time Travel の位置の記録、migration の適用、deploy(資産の Worker は `cf`、本体の Worker は `wrangler`)、反映の後の確認を、この順に行う。失敗したらそこで止まり、Discord に知らせる。
+7. スクリプトが、両方の Worker の build と dry-run、Time Travel の位置の記録、migration の適用、deploy(資産を R2 に保存し、資産の Worker、本体の Worker の順に `cf` で反映)、反映の後の確認を、この順に行う。失敗したらそこで止まり、Discord に知らせる。
 
 ```text
 main への merge ──> tagpr: リリース PR を開く・更新する   (本番は変わらない)
 リリース PR の merge ──> tagpr: タグを作る ──> release を進める ──> Workers Builds
-                                                       └ release-deploy.mjs: 記録 → migration → deploy → 確認
+                                                       └ release-deploy.mjs: 準備 → 記録 → migration → deploy → 確認
 ```
 
 ## 部品
@@ -88,19 +88,19 @@ main への merge ──> tagpr: リリース PR を開く・更新する   (本
 
 ### 反映のスクリプト(`scripts/release-deploy.mjs`)
 
-Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使う。build するのは、`prepare` の資産の Worker だけである(vite)。
+Workers Builds の deploy のコマンドとして動く。build のコマンドが作ったファイルを使う。Worker の Build Output は 1 つの出力先を共有するため、準備で Worker を 1 つずつ build して確かめ、確かめた出力を Worker ごとに取っておく。deploy は、その出力を直前に戻して反映する。migration の後には build しない。
 
 | 段階 | コマンド | 失敗したとき |
 | --- | --- | --- |
-| 1 準備(`prepare`) | 資産の Worker を vite で build し、その出力(Worker の名前と資産の数)を確かめ、`cf deploy --prebuilt --no-provision --force --dry-run` | 止まる。本番には何も書いていない |
+| 1 準備(`prepare`) | 資産の Worker、本体の Worker の順に、それぞれ vite で build する。出力の名前、資産があること、すべての束縛がそのモードの `cloudflare.config.ts` と一致することを確かめ、`cf deploy --prebuilt --no-provision --force --dry-run` を通し、確かめた出力を取っておく | 止まる。本番には何も書いていない |
 | 2 記録(`record`) | `cf d1 time-travel get-bookmark <D1 の ID>` | 止まる。何も変えていない |
 | 3 migration(`migrate`) | `cf d1 migrations apply <D1 の ID>` | 止まる。失敗した migration は戻り、前の成功までが残る |
-| 4 deploy(`deploy`) | 資産の旧ファイルを R2 に置く。資産の Worker は `cf deploy --prebuilt --no-provision --force`、本体の Worker は `wrangler deploy` | 止まる。migration は適用済みで、本体の Worker は前の版のまま(資産の Worker が先に新しくなっていることがある) |
+| 4 deploy(`deploy`) | 資産の旧ファイルを R2 に置く。資産の Worker、本体の Worker の順に、準備で確かめて取っておいた出力を戻して再確認し、`cf deploy --prebuilt --no-provision --force` で反映する(build し直さないので、dry-run を通した出力と同じものが出る) | 止まる。migration は適用済みで、本体の Worker は前の版のまま(資産の Worker が先に新しくなっていることがある) |
 | 5 確認(`verify`) | `scripts/post-deploy-checks.mjs` の項目すべて | 止まる。deploy 済み。戻すかどうかは人が決める(自動では戻さない) |
 
-- D1 の ID は、`wrangler.jsonc` の `DB` の束縛の `database_id` から読む。`cf d1 migrations apply` の位置引数は、名前でなく ID である。口座の ID は `account_id` から読み、`CLOUDFLARE_ACCOUNT_ID` として `cf` に渡す。どちらかが無ければ、何も行わず終了コード 2 で断る。
+- D1 の ID は、`cloudflare.config.ts` の `DB` の束縛の `id` から読む。`cf d1 migrations apply` の位置引数は、名前でなく ID である。口座の ID は同じ設定の `accountId` から読み、`CLOUDFLARE_ACCOUNT_ID` として `cf` に渡す。どちらかが無ければ、何も行わず終了コード 2 で断る。
 - `--force` は、`cf deploy` が「遠隔の Worker に、この build が知らない変更がある」と見たとき、CI で中止しないためである(依頼者が決めた)。`--no-provision` は、deploy が資源を自分で作らないためである。
-- 資産の Worker の deploy には、Workers Builds が本体の Worker に結び付ける 4 つの変数(`WRANGLER_CI_OVERRIDE_NAME`、`WRANGLER_CI_MATCH_TAG`、`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`、`CLOUDFLARE_CI_MATCH_WORKER_TAG`)を渡さない。本体の Worker の `wrangler deploy` には渡す。
+- 資産の Worker の build、dry-run、deploy には、Workers Builds が本体の Worker に結び付ける 4 つの変数(`WRANGLER_CI_OVERRIDE_NAME`、`WRANGLER_CI_MATCH_TAG`、`CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`、`CLOUDFLARE_CI_MATCH_WORKER_TAG`)を渡さない。この変数が指す本体の Worker の build、dry-run、deploy には渡す。
 
 - 失敗したら、後の段階は行わず、終了コード 1 で終わる。Discord には、止まった段階と版(コミットの先頭 7 文字)だけを送る。確認が失敗したときは、失敗した項目の名前を加える。
 - 起動の条件を満たさないとき(Workers Builds の外、本番のブランチ以外、引数の誤り)は、何も行わず、終了コード 2 で終わる。Workers Builds の本番のブランチ(`WORKERS_CI_BRANCH`)が `release` でなければ断るので、本番以外のブランチの build がうっかり本番を書き換えない(D-105)。
@@ -108,9 +108,9 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
   - Workers Builds の中では、build したコミット(`WORKERS_CI_COMMIT_SHA`)が、GitHub の API(認証なし)で読んだ `release` の先頭と同じか、`main` の上にあるか(`compare` の結果が `identical` か `behind`)を確かめる。違えば、何も行わず終了コード 2 で断る。古い build を取り直しても、本番が後戻りしない。API が答えないとき(リポジトリが非公開、回数の上限、通信の失敗)は、確かめられなかったことをログに残して先へ進む。API が答えれば確かめる。
   - Workers Builds の外では、`--allow-outside-ci` を付けたときだけ動き、そのうえで、作業ツリーに commit していない変更が無いこと、`HEAD` が、push 済みの `origin/release` と同じ(`git ls-remote origin refs/heads/release`)ことを確かめる。違えば断る。コミットは `WORKERS_CI_COMMIT_SHA`、無ければ `git rev-parse HEAD` で決める。push 済みのコミットのきれいな checkout から反映する、という依頼者の決まりのための確認である。Workers Builds の build では、旗があっても、本番のブランチ以外を断る。
   - これらの確認は、間違いを止めるもので、悪意を止めない。スクリプトは `release` のコミットの中にあるので、悪意のあるコミットは、確認を外して push できる。止めるのは、`release` を進められる者の制限だけである(上の表)。
-- 行き先の origin は、`--site`、`--content-origin`、`--admin-origin` で受け取る。Cloudflare Access の team の host は `--access-team-domain` で受け取る。省略すると `wrangler.jsonc` の `PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`OPERATOR_ORIGIN`、`ACCESS_TEAM_DOMAIN` を使う。origin は、https(自分の機械の http を除く)と host だけを受け、ほかは断る。
+- 行き先の origin は、`--site`、`--content-origin`、`--admin-origin` で受け取る。Cloudflare Access の team の host は `--access-team-domain` で受け取る。省略すると `cloudflare.config.ts` の `PUBLIC_ORIGIN`、`CONTENT_ORIGIN`、`OPERATOR_ORIGIN`、`ACCESS_TEAM_DOMAIN` を使う。origin は、https(自分の機械の http を除く)と host だけを受け、ほかは断る。
 - webhook の URL(`DISCORD_WEBHOOK_URL`)は、build に渡す値から読む。無ければ、何も送らず、ログに「送れなかった」と 1 行だけ残し、失敗の終了コードは変えない。URL の形は `src/alerts/webhook-url.ts` と同じ決まりで確かめ、Discord の host と webhook の path だけを受ける。
-- webhook の URL と API token は、出力に出さない。wrangler、cf、vite の出力は、URL と token の文字列を伏せてログに流す。これらを動かす子プロセスには、webhook を渡さない。
+- webhook の URL と API token は、出力に出さない。cf、vite の出力は、URL と token の文字列を伏せてログに流す。これらを動かす子プロセスには、webhook を渡さない。
 - 通知の本文は、固定の文言と、段階の名前、版、件数、確認の項目の名前だけである。メールアドレスと IP アドレスの形を含む本文は送らない(D-58)。
 - 触れるもの: 本番の D1(Time Travel の位置の読み取りと migration の適用)、本番の Worker(deploy)、資産の旧ファイルの置き場の R2(一覧と書き込み)、公開の URL への GET、Discord への POST。secret、DNS には触れない。
 
@@ -140,7 +140,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 
 | 事柄 | 確かめたこと | 出典 |
 | --- | --- | --- |
-| Workers Builds の設定 | 本番のブランチ(既定はリポジトリの既定のブランチ)、build のコマンド(既定なし)、deploy のコマンド(既定 `npx wrangler deploy`)、build だけに渡す変数と secret(実行時には読めない)、API token(user token のみ) | https://developers.cloudflare.com/workers/ci-cd/builds/configuration/ |
+| Workers Builds の設定 | 本番のブランチ(既定はリポジトリの既定のブランチ)、build のコマンド(既定なし)、deploy のコマンド(既定は `npx wrangler deploy`、このサービスでは `node scripts/release-deploy.mjs`)、build だけに渡す変数と secret(実行時には読めない)、API token(user token のみ) | https://developers.cloudflare.com/workers/ci-cd/builds/configuration/ |
 | 本番のブランチと本番以外 | 本番のブランチへの push のたびに build と deploy のコマンドが動く。本番以外のブランチの build は、Branch control の「Enable Preview Builds」を外すと止まる | https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/ |
 | build の環境 | `WORKERS_CI=1`、`WORKERS_CI_BRANCH`、`WORKERS_CI_COMMIT_SHA` が入る。Node.js の既定は 24.22.1。pnpm の既定は 9.10.0(`PNPM_VERSION` で変える)。依存関係は自動で入る(`SKIP_DEPENDENCY_INSTALL` で止められる) | 上の configuration と https://developers.cloudflare.com/workers/ci-cd/builds/build-image/ |
 | build の上限 | build の時間は 20 分まで。同時の build は Free が 1、有料が 6 | https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/ |
@@ -159,7 +159,7 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 - 古い build を取り直したとき、API が答えない(リポジトリが非公開など)環境で、反映のスクリプトがそれを止められないこと。
 - 取り消された `tagpr` の run を Re-run したときに、タグが作られること(ソースの読みからは作られるはずだが、動かしていない)。
 - Workers Builds が、すでにつながっている Worker に、つないだ直後の build を走らせるか。
-- 自動で作られる token が、`wrangler deploy` と、`cf d1 time-travel get-bookmark`、`cf d1 migrations apply`、`cf deploy --prebuilt`、`cf r2 objects` の各命令に足りるか。D1 の編集と、必要なら DNS の編集が要る。足りなければ、最初の build が失敗する。
+- 自動で作られる token が、両方の Worker の `cf deploy --prebuilt`、`cf d1 time-travel get-bookmark`、`cf d1 migrations apply`、`cf r2 objects` の各命令に足りるか。D1 の編集と、必要なら DNS の編集が要る。足りなければ、最初の build が失敗する。
 
 ## 受け入れ条件
 
@@ -172,14 +172,15 @@ Workers Builds の deploy のコマンドとして動く。build のコマンド
 | REL-AC3 | tagpr の workflow は `main` への push だけで動き、既定の権限は `contents: read`、job は書き込みを宣言した分だけを持つ。token は `GITHUB_TOKEN` だけで、シェルの手順に式を埋めない | 同上(workflow を読む) |
 | REL-AC4 | `release` を進める job は、tagpr がタグを作ったときだけ動き、`force` を使わず(`force=false`)、ブランチが無ければ作る。`vX.Y.Z` 以外のタグ、`main` の上にないコミット、`release` が `main` の履歴から外れているときは、何も書かずに失敗する | 同上(条件を読み、手順のシェルを `gh` を差し替えて動かす) |
 | REL-AC5 | workflow の `uses:` が `actions.lock` で固定されている。`gh actions-lock --verify` が通る | 同上(`actions.lock` を読む)。`gh actions-lock --verify`、`actionlint` |
-| REL-AC6 | 削除。(段階が 4 つから、資産の Worker の build と dry-run を先に行う 5 つに変わった。REL-AC13 に書き直した) | |
-| REL-AC7 | webhook が無いときは、知らせずに失敗の終了コードだけを返す。webhook の URL と API token は、出力にも通知にも、wrangler の環境にも出ない。通知はメールアドレスと IP アドレスの形を含まない | `scripts/discord-notice.pure.test.mjs`、`scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
+| REL-AC6 | 削除。(段階が 4 つから、資産の Worker の build と dry-run を先に行う 5 つに変わった。REL-AC13 を経て REL-AC14 に書き直した) | |
+| REL-AC7 | webhook が無いときは、知らせずに失敗の終了コードだけを返す。webhook の URL と API token は、出力にも通知にも出ない。webhook は cf と vite の環境にも渡さない。通知はメールアドレスと IP アドレスの形を含まない | `scripts/discord-notice.pure.test.mjs`、`scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC8 | 反映の後の確認は、項目のどれかが失敗すると失敗で終わり、失敗した項目をすべて名前で出す | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC9 | 確認は、ログインなしの項目(上の表)を、引数で受け取った origin に対して行う。origin でない値は断る。運営 origin の redirect は、Access の team の host へのものだけが合格で、ほかは失敗 | `scripts/post-deploy-checks.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC10 | 反映のスクリプトは、Workers Builds の外、本番のブランチ(`release`)以外の build では、何も行わずに断る | `scripts/release-options.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC11 | Workers Builds の build が、`release` の先頭でない古いコミット、または `main` の上にないコミットなら、何も行わずに断る。API が答えないときは、確かめなかったことを残して進む。コミットが 40 桁の形でなければ断る | `scripts/release-source.pure.test.mjs`、`scripts/release-deploy.test.mjs` |
 | REL-AC12 | `--allow-outside-ci` で Workers Builds の外から動かすとき、commit していない変更があるか、`HEAD` が push 済みの `origin/release` と違えば、何も行わずに断る。コミットは、無ければ `git rev-parse HEAD` で決める。Workers Builds の build では、旗があっても本番のブランチ以外を断る | `scripts/release-source.pure.test.mjs`、`scripts/release-deploy.test.mjs`、`scripts/release-options.pure.test.mjs` |
-| REL-AC13 | 反映のスクリプトは、準備(資産の Worker の build と dry-run)、記録、migration、deploy、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/release-deploy.test.mjs`(wrangler、cf、vite を差し替えた別プロセス) |
+| REL-AC13 | 削除。(本体の Worker も cf で出し、準備が両方の Worker の build と、build の束縛が設定と同じことの確認になったので、REL-AC14 に書き直した) | |
+| REL-AC14 | 反映のスクリプトは、準備(2 つの Worker の build と dry-run。build が書いた束縛が `cloudflare.config.ts` と同じであること)、記録、migration、deploy(資産の Worker、本体の Worker の順)、確認の順に動き、どこかで失敗すると、後の段階を行わずに失敗で終わり、Discord に知らせる | `scripts/release-steps.pure.test.mjs`、`scripts/worker-output.pure.test.mjs`、`scripts/release-deploy.test.mjs`(cf、vite を差し替えた別プロセス) |
 
 模擬で通ったことは、Workers Builds、GitHub のブランチの規則、Discord、本番の URL が実際に動く根拠にしない。実際につないでの確認は、[deploy.md](deploy.md#最初の-1-回の流れ) の流れの中で、依頼者が行う。
 
