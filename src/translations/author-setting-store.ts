@@ -25,5 +25,12 @@ export async function setTranslationAllowed(
           'INSERT OR IGNORE INTO translation_opt_outs (user_id, created_at) VALUES (?, ?)',
         )
         .bind(ownerUserId, now)
-  await statement.run()
+  await db.batch([
+    statement,
+    db.prepare(
+      `UPDATE public_home_generation
+       SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
+       WHERE id = 1 AND changes() > 0`,
+    ),
+  ])
 }

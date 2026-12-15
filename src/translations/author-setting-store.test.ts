@@ -40,3 +40,51 @@ test('F50-AC29: Given two authors, When one stops translation, Then the other is
   expect(await readTranslationAllowed(db, 'dave')).toBe(true)
   await setTranslationAllowed(db, 'carol', true, 11)
 })
+
+async function generation() {
+  const row = await db
+    .prepare('SELECT sequence, token FROM public_home_generation WHERE id = 1')
+    .first<{ sequence: number; token: string }>()
+  if (!row) throw new Error('Missing home generation')
+  return row
+}
+
+test('F50-AC152: Given an author, When they stop and allow translation again, Then each change advances the home generation once and replaces the token', async () => {
+  const before = await generation()
+  await setTranslationAllowed(db, 'erin', false, 10)
+  const stopped = await generation()
+  expect(stopped.sequence).toBe(before.sequence + 1)
+  expect(stopped.token).not.toBe(before.token)
+  await setTranslationAllowed(db, 'erin', true, 11)
+  const allowed = await generation()
+  expect(allowed.sequence).toBe(stopped.sequence + 1)
+  expect(allowed.token).not.toBe(stopped.token)
+})
+
+test('F50-AC152: Given a saved preference, When the author repeats either setting, Then the home generation stays unchanged', async () => {
+  for (const allowed of [false, true]) {
+    await setTranslationAllowed(db, 'fran', allowed, 10)
+    const before = await generation()
+    await setTranslationAllowed(db, 'fran', allowed, 20)
+    expect(await generation()).toEqual(before)
+  }
+})
+
+test('F50-AC152: Given a rejected generation update, When the author stops translation, Then both the preference and the generation stay unchanged', async () => {
+  const before = await generation()
+  await db
+    .prepare(
+      `ALTER TABLE public_home_generation
+       ADD COLUMN test_guard INTEGER CHECK (sequence = ${before.sequence})`,
+    )
+    .run()
+  try {
+    await expect(setTranslationAllowed(db, 'gail', false, 10)).rejects.toThrow()
+    expect(await readTranslationAllowed(db, 'gail')).toBe(true)
+    expect(await generation()).toEqual(before)
+  } finally {
+    await db
+      .prepare('ALTER TABLE public_home_generation DROP COLUMN test_guard')
+      .run()
+  }
+})
