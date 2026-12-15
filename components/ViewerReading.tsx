@@ -18,6 +18,7 @@ import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { readingSwitchView } from '../src/share/reading-translation-switch'
 import { INITIAL_TRANSLATION_CHOICE } from '../src/share/translation-choice'
+import { watchReadingTitle } from '../src/share/viewer-text-translation-client'
 import {
   HOLD_ATTRIBUTE,
   HOLD_STARTED,
@@ -71,6 +72,9 @@ export function ViewerReading(props: {
   const [sources, setSources] = createSignal<string[]>([])
   const [mounted, setMounted] = createSignal<readonly number[] | null>(null)
   const [label, setLabel] = createSignal('')
+  const [title, setTitle] = createSignal(props.title)
+  let readingTitle: HTMLElement | undefined
+  let stopTitle: (() => void) | undefined
   const [translated, setTranslated] = createSignal(false)
   const [translation, setTranslation] = createSignal({
     choice: INITIAL_TRANSLATION_CHOICE.kind,
@@ -102,6 +106,8 @@ export function ViewerReading(props: {
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     listeners = new AbortController()
+    if (props.translation && readingTitle)
+      stopTitle = watchReadingTitle(readingTitle, setTitle)
     const viewer = pages.closest('.viewer')
     viewer?.addEventListener(
       READING_TRANSLATION_STATE_EVENT,
@@ -181,6 +187,7 @@ export function ViewerReading(props: {
     })
   })
   onCleanup(() => {
+    stopTitle?.()
     listeners?.abort()
     effects?.dispose()
     history?.dispose()
@@ -248,7 +255,14 @@ export function ViewerReading(props: {
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
-          <span className="reading-title">{props.title}</span>
+          <span
+            className="reading-title"
+            ref={(element: HTMLElement) => {
+              readingTitle = element
+            }}
+          >
+            {title()}
+          </span>
           <button
             type="button"
             className="reading-switch"
