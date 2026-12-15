@@ -3,6 +3,7 @@
 // settings and its Durable Object export from rotting between deploys.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { loadWorkerConfig } from './release-config.mjs'
 import { DRY_RUN_ARGS, builtEnvProblems } from './worker-output.mjs'
 
@@ -11,25 +12,46 @@ const MODES = [
   { mode: 'check', name: 'slide-watcher-check' },
 ]
 const OUTPUT = 'watcher/.cloudflare/output/v1/workers/default'
+// What the build writes unchanged from cloudflare.config.ts, besides `env`.
+const SETTINGS = [
+  'compatibilityDate',
+  'triggers',
+  'observability',
+  'workersDev',
+  'previewUrls',
+  'exports',
+]
 
 function runPnpm(args, cwd) {
-  const { error, status } = spawnSync('pnpm', args, { stdio: 'inherit', cwd })
+  const { error, status, stdout, stderr } = spawnSync('pnpm', args, {
+    cwd,
+    encoding: 'utf8',
+  })
   if (error) throw error
+  // cf prints the dry run on standard error; keep both for the log and the check.
+  process.stdout.write(stdout)
+  process.stderr.write(stderr)
   if (status !== 0) process.exit(status ?? 1)
+  return stdout + stderr
 }
 
 for (const { mode, name } of MODES) {
   const loaded = await loadWorkerConfig(mode, 'watcher')
   runPnpm(['exec', 'vite', 'build', 'watcher', '--mode', mode])
   const built = JSON.parse(readFileSync(`${OUTPUT}/worker.config.json`, 'utf8'))
-  runPnpm(DRY_RUN_ARGS, 'watcher')
+  // Run inside watcher/: the dry run must read the watcher's Build Output, not
+  // the one the service Workers left at the root.
+  const dryRun = runPnpm(DRY_RUN_ARGS, 'watcher')
   const problems = [
     ...(built.name === name
       ? []
       : [`Expected Worker name ${name}, got ${JSON.stringify(built.name)}`]),
-    ...(Object.hasOwn(built.exports ?? {}, 'WatchState')
+    ...(dryRun.includes(`WatchState, defined in ${name}`)
       ? []
-      : ['built Worker does not export the Durable Object WatchState']),
+      : [`the dry run did not show the Durable Object WatchState of ${name}`]),
+    ...SETTINGS.filter(
+      (key) => !isDeepStrictEqual(loaded.worker?.[key], built[key]),
+    ).map((key) => `built ${key} differs from watcher/cloudflare.config.ts`),
     ...builtEnvProblems(loaded.worker?.env, built.env),
   ]
   for (const problem of problems) console.error(problem)

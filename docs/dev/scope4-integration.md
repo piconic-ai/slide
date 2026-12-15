@@ -178,7 +178,7 @@
 | --- | --- |
 | 名前 | `slide-watcher`(`workers_dev` と `preview_urls` は止めてある) |
 | Cron | `*/5 * * * *` |
-| Durable Object | `STATE`(クラス `WatchState`、SQLite。migration `v1`。作る手間なし) |
+| Durable Object | `STATE`(クラス `WatchState`、SQLite。作る手間なし。いまの宣言は `watcher/cloudflare.config.ts` の `exports`。以前は migration `v1`) |
 | vars | `WATCH_URLS`(トップ、viewer、配信 origin の 3 つ)、`WATCH_SETTINGS`(`failuresToTell` 2、`throttleSeconds` 3600、`maintenanceChecksToFail`、`maintenanceOverrunSeconds` 1800、`timeoutMs` 5000。すべて任意) |
 | secret | `DISCORD_WEBHOOK_URL` |
 | 確かめ用 | `watcher/cloudflare.config.ts` の mode `check`(`slide-watcher-check`。開けない住所だけを見る。確かめたら消す) |
