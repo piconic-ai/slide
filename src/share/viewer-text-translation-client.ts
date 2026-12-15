@@ -42,12 +42,17 @@ export function watchViewerTitle(
     heading.textContent === current.heading &&
     document.title === current.tab
 
+  const clearHeight = () => {
+    heading.style.minHeight = ''
+  }
   const show = (answer: readonly string[] | null) => {
     release()
     if (!matches()) return
     const next = displayedTitle(original, answer)
-    heading.style.minHeight =
-      next === original ? '' : `${heading.getBoundingClientRect().height}px`
+    const height =
+      next === original ? 0 : heading.getBoundingClientRect().height
+    if (height > 0) heading.style.minHeight = `${height}px`
+    else clearHeight()
     heading.textContent = next.heading
     document.title = next.tab
     // The browser collapses ASCII whitespace in document.title.
@@ -60,9 +65,6 @@ export function watchViewerTitle(
     if (!automatic || !matches()) return show(null)
     const known = source.answered(texts)
     if (known !== undefined) return show(known)
-    // Keep the initial CSS animation running from first paint.
-    heading.toggleAttribute(HOLD_ATTRIBUTE, true)
-    timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
     void source.get(texts).then((answer) => {
       if (request === generation && automatic) show(answer)
     })
@@ -73,10 +75,17 @@ export function watchViewerTitle(
     automatic = next
     update()
   })
+  const view = document.defaultView
+  view?.addEventListener('resize', clearHeight)
+  view?.addEventListener('orientationchange', clearHeight)
+  // Only the server sets the hold. Resuming translation must not restart it.
+  timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
   update()
   return () => {
     generation++
     unsubscribe()
+    view?.removeEventListener('resize', clearHeight)
+    view?.removeEventListener('orientationchange', clearHeight)
     release()
   }
 }
