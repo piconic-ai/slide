@@ -231,7 +231,7 @@ test('F50-AC139: Given a card that leaves before sending, When it returns after 
 })
 
 test.each(['network', 'http', 'count'])(
-  'F50-AC139: Given two held titles, When a %s failure occurs, Then both originals appear immediately',
+  'F50-AC139: Given two held titles, When a %s failure occurs, Then both originals appear immediately and restoration does not retry them',
   async (failure) => {
     const view = setup([20, 200])
     view.start()
@@ -247,6 +247,11 @@ test.each(['network', 'http', 'count'])(
       expect(card.read()).toEqual([card.title, card.title])
     }
     expect(view.choice.read().kind).toBe('auto-unseen')
+    view.hide()
+    view.restore()
+    view.scroll()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledOnce()
   },
 )
 
@@ -306,7 +311,7 @@ test.each(['pagehide', 'removal', 'cleanup'])(
     await view.finish([success])
     expect(view.send).toHaveBeenCalledOnce()
     expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
-    expect(view.cards[0].held()).toBe(false)
+    expect(view.cards[0].held()).toBe(event === 'pagehide')
     expect(view.choice.read().kind).toBe('auto-unseen')
   },
 )
@@ -354,6 +359,60 @@ test('F50-AC136 F50-AC137 F50-AC140: Given a translated list, When restored from
   expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
 })
 
+test.each(['before', 'after'])(
+  'F50-AC136 F50-AC137 F50-AC139: Given an interrupted POST, When the abort completes %s restoration, Then the retry keeps the deadline and translates both titles',
+  async (order) => {
+    const view = setup([20])
+    const [card] = view.cards
+    view.start()
+    vi.advanceTimersByTime(1000)
+    view.hide()
+    expect(view.signal().aborted).toBe(true)
+    const completeAbort = async () => {
+      view.replies[0].reject(view.signal().reason)
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    if (order === 'before') await completeAbort()
+    vi.advanceTimersByTime(1500)
+    view.restore()
+    view.scroll()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledTimes(2)
+    expect(view.body(1)).toEqual(view.body())
+    if (order === 'after') await completeAbort()
+    vi.advanceTimersByTime(1499)
+    expect(card.held()).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(card.held()).toBe(false)
+    expect(card.read()).toEqual([card.title, card.title])
+    await view.finish([success], 1)
+    expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+  },
+)
+
+test('F50-AC136 F50-AC137: Given two pagehide events and a card approaching while away, When the list returns, Then one POST translates both cards and the interrupted reply cannot overwrite them', async () => {
+  const view = setup([20, 2000])
+  view.start()
+  vi.advanceTimersByTime(0)
+  view.hide()
+  view.hide()
+  view.cards[1].top = 900
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledOnce()
+  view.restore()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledTimes(2)
+  expect(view.body(1).items).toEqual([
+    { handle: 'alice', slug: '0', title: '星 0' },
+    { handle: 'alice', slug: '1', title: '星 1' },
+  ])
+  await view.finish([success, success], 1)
+  await view.finish([{ translated: true, texts: ['Stale'] }])
+  for (const card of view.cards)
+    expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+})
+
 test('F50-AC139: Given an unsent held card, When restored from the page cache, Then the original appears at the initial four-second deadline', () => {
   const view = setup([20])
   view.start()
@@ -367,7 +426,7 @@ test('F50-AC139: Given an unsent held card, When restored from the page cache, T
   expect(view.send).toHaveBeenCalledOnce()
 })
 
-test('F50-AC139: Given a held title, When the request times out, Then the original is released and a late success is ignored', async () => {
+test('F50-AC139: Given a held title, When the request times out before pagehide, Then restoration skips the retry and ignores a late success', async () => {
   const view = setup([20])
   const timeout = new AbortController()
   const timer = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
@@ -377,7 +436,10 @@ test('F50-AC139: Given a held title, When the request times out, Then the origin
     expect(timer).toHaveBeenCalledWith(15_000)
     timeout.abort()
     expect(view.signal().aborted).toBe(true)
+    view.hide()
+    view.restore()
     await view.finish([success])
+    expect(view.send).toHaveBeenCalledOnce()
     expect(view.cards[0].held()).toBe(false)
     expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
   } finally {

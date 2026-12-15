@@ -138,6 +138,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   const { choice, target, caps } = options
   const cards = new Map<ListTitle, Card>()
   const unsent = new Map<Element, Card>()
+  const inFlight = new Map<ListTitle[], AbortSignal>()
   for (const element of grid.querySelectorAll<HTMLElement>(
     `.deck-card[${HOLD_ATTRIBUTE}]`,
   )) {
@@ -231,7 +232,9 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         active.signal,
         AbortSignal.timeout(15_000),
       ])
+      inFlight.set(items, signal)
       void requestTitles(items, target, signal).then((answers) => {
+        if (!inFlight.delete(items)) return
         items.forEach((item, i) =>
           apply(item, signal.aborted ? item.title : answers[i]),
         )
@@ -255,6 +258,15 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function pause() {
+    // Requeue before aborting so a late completion cannot release the retry's hold.
+    for (const [items, signal] of inFlight) {
+      if (signal.aborted) continue
+      inFlight.delete(items)
+      for (const item of items) {
+        const card = cards.get(item)
+        if (card) unsent.set(card.element, card)
+      }
+    }
     active?.abort()
     active = undefined
     visibility.disconnect()
