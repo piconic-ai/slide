@@ -12,7 +12,12 @@ import {
   showOwnUnpublishedDocument,
 } from '../external-slides/viewer-routes'
 import { Hono, type Context } from 'hono'
-import { showCommunity, type HandlePath } from '../communities/handle-routes'
+import {
+  communityTitleTranslation,
+  listTranslationCaps,
+  showCommunity,
+  type HandlePath,
+} from '../communities/handle-routes'
 import { movedPath } from '../handles/moved'
 import { resolveHandle } from '../handles/store'
 import { contentBaseOf } from '../preview/config'
@@ -243,11 +248,9 @@ const isProfilePath = (path: SharePath): path is ProfilePath =>
   path.kind === 'communities'
 
 async function profileTranslationCaps(env: Env, author: string) {
-  const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return undefined
-  return (await readTranslationAllowed(env.DB, author))
-    ? limits.caps
-    : undefined
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  if (!caps) return
+  return (await readTranslationAllowed(env.DB, author)) ? caps : undefined
 }
 
 /**
@@ -301,6 +304,7 @@ async function showProfile<E extends { Bindings: Env }>(
     slides: path.kind === 'profile',
     page,
   })
+  const lang = langOf(c)
   const view: ProfileView =
     path.kind === 'people'
       ? {
@@ -322,6 +326,11 @@ async function showProfile<E extends { Bindings: Env }>(
           ? {
               kind: 'communities',
               ...followed,
+              translation: await communityTitleTranslation(
+                c.env,
+                [...followed.talks.values()].flat(),
+                lang,
+              ),
               page,
               reader: peopleReaderOf(viewer, active),
               contentBase: base,
@@ -336,7 +345,6 @@ async function showProfile<E extends { Bindings: Env }>(
                 author.userId,
               ),
             }
-  const lang = langOf(c)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')

@@ -2,7 +2,7 @@ import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
 import type { EventTalk } from '../links/link-page-store'
-import type { CommunityLink } from './community'
+import type { CommunityLink, CommunityTalk } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
@@ -10,7 +10,14 @@ import { sourceUrlOf } from '../events/event-url'
 import { linkTargetOf } from '../links/link-address'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
-import { alternateLinks } from '../site/i18n'
+import { alternateLinks, type Lang } from '../site/i18n'
+import {
+  allowedCommunityTitles,
+  communityTitleCandidates,
+  type CommunityTitleTranslation,
+} from '../share/list-title-translation'
+import { parseTranslationLimits } from '../translations/limits'
+import { readTitleEligibility } from '../translations/title-eligibility-store'
 import { langOf } from '../site/lang'
 import {
   communityPageBody,
@@ -84,6 +91,24 @@ const communityIdOf = (id: string) =>
   /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id))
     ? Number(id)
     : null
+
+export function listTranslationCaps(setting: unknown) {
+  const limits = parseTranslationLimits(setting)
+  return limits.kind === 'on' ? limits.caps : undefined
+}
+
+export async function communityTitleTranslation(
+  env: Env,
+  talks: readonly Omit<CommunityTalk, 'avatarUrl'>[],
+  lang: Lang,
+): Promise<CommunityTitleTranslation | undefined> {
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  if (!caps) return
+  const candidates = communityTitleCandidates(talks, lang, caps)
+  if (!candidates.size) return
+  const eligibility = await readTitleEligibility(env.DB, [...candidates.keys()])
+  return allowedCommunityTitles(candidates, eligibility, caps)
+}
 
 function communityPagePolicy(view: CommunityTabView, contentBase: URL | null) {
   const base = homePagePolicy(contentBase)
@@ -186,7 +211,15 @@ export async function showCommunity<E extends { Bindings: Env }>(
           }),
         }
       : at.tab === 'slides'
-        ? { kind: 'slides', slides: talks.slides }
+        ? {
+            kind: 'slides',
+            slides: talks.slides,
+            translation: await communityTitleTranslation(
+              c.env,
+              talks.slides,
+              lang,
+            ),
+          }
         : {
             kind: 'followers',
             list: communityFollowersFrame(

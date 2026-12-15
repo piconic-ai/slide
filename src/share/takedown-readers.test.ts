@@ -150,6 +150,7 @@ test('F19-AC2: Given sources that use notHidden, When their mute conditions are 
     'src/preview/owner-view-store.ts', // The author's own deck, shown to them.
     'src/publication/store.ts', // Changes the author's own publication.
     'src/publication/takedown-store.ts', // Defines the shared notHidden condition.
+    'src/translations/title-eligibility-store.ts', // Reports only the author's translation permission for cards a list already filtered by the reader's mutes.
   ]
   const withoutMuteCondition = []
   for (const path of await sources('src')) {

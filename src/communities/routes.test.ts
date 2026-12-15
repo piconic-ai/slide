@@ -1,3 +1,6 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { counting } from '../cost/test-counting'
+import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -494,6 +497,96 @@ describe("a community's page", () => {
     )
     expect(withoutBfMarks(await flat(await open('/@empty?lang=en')))).toContain(
       '<p class="empty">No links yet.</p>',
+    )
+  })
+
+  const countTranslations = () =>
+    counting({
+      ...env,
+      TRANSLATION_LIMITS: {
+        uncheckedSentencesAccepted: true,
+        monthlyBudgetUnits: 100,
+        authorMonthlyBudgetUnits: 100,
+        unitsPerMillionChars: 1,
+        authorWindowSeconds: 60,
+        authorPagesPerWindow: 10,
+        maxSentences: 10,
+        maxSentenceChars: 100,
+        maxTotalChars: 1000,
+      },
+    } as Env)
+
+  test('F50-AC144: Given only English titles, When the list opens in English, Then no permission lookup runs', async () => {
+    await seedEvents()
+    const counted = countTranslations()
+    try {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=en'),
+        counted.env,
+      )
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('class="deck-card"')
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toHaveLength(0)
+    } finally {
+      counted.restore()
+    }
+  })
+
+  test('F50-AC142 F50-AC145 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+    await seedEvents()
+    await setTranslationAllowed(db, OWNER_ID, false, 1)
+    const counted = countTranslations()
+    let response: Response
+    try {
+      response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
+        counted.env,
+      )
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toHaveLength(1)
+    } finally {
+      counted.restore()
+    }
+    expect(response.status).toBe(200)
+    const page = parseDocument(await response.text()).children
+    const cards = DomUtils.findAll(
+      (el) => el.attribs.class === 'deck-card',
+      page,
+    )
+    expect(cards).toHaveLength(9)
+    for (const [i, card] of cards.entries()) {
+      const title = i === 0 ? 'Two' : `One ${8 - i}`
+      const copies = DomUtils.findAll(
+        (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
+        card.children,
+      )
+      expect(copies.map((el) => DomUtils.textContent(el))).toEqual([
+        title,
+        title,
+      ])
+      const marks = Object.entries(card.attribs).filter(([key]) =>
+        key.startsWith('data-translation-'),
+      )
+      expect(Object.fromEntries(marks)).toEqual(
+        i === 0
+          ? {
+              'data-translation-handle': 'bob',
+              'data-translation-slug': 'two',
+              'data-translation-hold': '',
+            }
+          : {},
+      )
+    }
+    const notices = DomUtils.findAll(
+      (el) => 'data-viewer-translation' in el.attribs,
+      page,
+    )
+    expect(notices).toHaveLength(1)
+    expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
+      'deck-grid deck-grid-4',
     )
   })
 
