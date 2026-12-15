@@ -3,6 +3,24 @@ import { DeckCard } from './DeckCard'
 
 const deck = { name: 'My talk', href: '/@a/b', coverUrl: '/covers/a.jpg' }
 
+const translation = { handle: 'a', slug: 'b' }
+const marks = ' data-translation-handle="a" data-translation-slug="b"'
+const held = marks + ' data-translation-hold=""'
+
+test.each([
+  { translation: undefined, attributes: '' },
+  { translation: null, attributes: '' },
+  { translation, attributes: held },
+  { translation: { ...translation, hold: true }, attributes: held },
+  { translation: { ...translation, hold: false }, attributes: marks },
+])(
+  'F50-AC157: Given $translation, When rendered, Then the card has exactly "$attributes" for translation',
+  ({ translation, attributes }) => {
+    const html = String(<DeckCard deck={deck} translation={translation} />)
+    expect(html.split('>')[0]).toBe(`<li class="deck-card"${attributes}`)
+  },
+)
+
 test('Given no meta, When rendered, Then the markup is preserved', () => {
   expect(String(<DeckCard deck={deck} />)).toBe(
     '<li class="deck-card"><a class="card-title" href="/@a/b"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">My talk</span><img data-cover="" src="/covers/a.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"/></span><span class="deck-name">My talk</span></a></li>',

@@ -14,6 +14,7 @@ import { listDeckEvents } from '../events/store'
 import { contentBaseOf } from '../preview/config'
 import { readOwnerDeck } from '../preview/owner-view-store'
 import { handleSchema, type Handle } from './handle'
+import { markViewerCards, viewerCardSources } from './list-title-translation'
 import { readHandleOwner, readSharedDeployment } from './store'
 import { readViewerTalks } from './viewer-talks-store'
 import { toViewerTalks } from './viewer-talks'
@@ -75,38 +76,18 @@ viewerListsRoutes.get('/:handle/:slug', async (c) => {
   const cards = toViewerCitations(citations, base, citations.counts)
   const talks = toViewerTalks(recommendations, cards, base)
   const lang = langOf(c)
-  const shown = [
-    ...cards.cites.shown,
-    ...cards.citedBy.shown,
-    ...talks.sameEvent,
-    ...talks.sameCommunity,
-  ]
   const translation = preview
     ? undefined
     : await communityTitleTranslation(
         c.env,
-        shown.map((card) => card.source),
+        viewerCardSources(cards, talks),
         lang,
       )
-  const mark = ({ source, ...card }: (typeof shown)[number]) => ({
-    ...card,
-    translation: translation?.titles.get(source.deploymentId),
-  })
-  const markedTalks = {
-    event: talks.event,
-    sameEvent: talks.sameEvent.map(mark),
-    sameCommunity: talks.sameCommunity.map(mark),
-  }
+  const marked = markViewerCards(cards, talks, translation)
   const fragments = await Promise.all([
-    viewerCitations(
-      {
-        cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },
-        citedBy: { ...cards.citedBy, shown: cards.citedBy.shown.map(mark) },
-      },
-      lang,
-    ),
-    viewerSameEventFrame(markedTalks, lang),
-    viewerSameCommunityFrame(markedTalks, lang),
+    viewerCitations(marked.citations, lang),
+    viewerSameEventFrame(marked.talks, lang),
+    viewerSameCommunityFrame(marked.talks, lang),
   ])
   return c.json({ html: fragments.join('') })
 })

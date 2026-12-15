@@ -6,7 +6,7 @@ import { profilePath, sharePath } from '../share/path'
 import { DeckCard } from '@/components/DeckCard'
 import type { Lang } from '../site/i18n'
 import { citedCountText } from './cited-count'
-import { shorten } from './citing'
+import { shorten, type Shortened } from './citing'
 import { citedKey } from './cited-count'
 import type { CitedDeck } from './store'
 
@@ -36,6 +36,13 @@ export type CitationCard = Readonly<{
   coverUrl: string | null
   /** How many decks cite it, as the reader may see them; 0 shows nothing. */
   citedBy: number
+}>
+
+export type SourcedCard = CitationCard & Readonly<{ source: CitedDeck }>
+
+export type SourcedCitations = Readonly<{
+  cites: Shortened<SourcedCard>
+  citedBy: Shortened<SourcedCard>
 }>
 
 /**
@@ -80,6 +87,7 @@ export const citationCardGrid = (
       return (
         <DeckCard
           deck={card}
+          // Remove hold: false when PR3g-2 adds the viewer translation client.
           translation={card.translation && { ...card.translation, hold: false }}
         >
           <>
@@ -109,7 +117,7 @@ export const toViewerCitations = (
   contentBase: URL | null,
   /** How many decks cite each, by `handle/slug`; a deck left out has none. */
   counts: ReadonlyMap<string, number> = new Map(),
-) => {
+): SourcedCitations => {
   const card = (deck: CitedDeck) => ({
     ...toCitationCard(deck, contentBase, counts),
     source: deck,

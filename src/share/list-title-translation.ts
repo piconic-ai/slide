@@ -1,3 +1,4 @@
+import type { SourcedCard, SourcedCitations } from '../citations/cards'
 import type { Lang } from '../site/i18n'
 import {
   maxBodyBytes,
@@ -9,6 +10,7 @@ import {
   maxTitleEligibilityIds,
   maxTitleItems,
 } from '../translations/title-limits'
+import type { SourcedTalks } from './viewer-talks'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
 export const OPEN_PANEL = ':scope > [role="tabpanel"]:not([hidden])'
@@ -42,6 +44,40 @@ export type CommunityTitleTranslation = Readonly<{
   caps: ReceiveCaps
   titles: ReadonlyMap<string, ListTitle>
 }>
+
+export function viewerCardSources(
+  cards: SourcedCitations,
+  talks: SourcedTalks,
+) {
+  return [
+    ...cards.cites.shown,
+    ...cards.citedBy.shown,
+    ...talks.sameEvent,
+    ...talks.sameCommunity,
+  ].map((card) => card.source)
+}
+
+export function markViewerCards(
+  cards: SourcedCitations,
+  talks: SourcedTalks,
+  translation: CommunityTitleTranslation | undefined,
+) {
+  const mark = ({ source, ...card }: SourcedCard) => ({
+    ...card,
+    translation: translation?.titles.get(source.deploymentId),
+  })
+  return {
+    citations: {
+      cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },
+      citedBy: { ...cards.citedBy, shown: cards.citedBy.shown.map(mark) },
+    },
+    talks: {
+      event: talks.event,
+      sameEvent: talks.sameEvent.map(mark),
+      sameCommunity: talks.sameCommunity.map(mark),
+    },
+  }
+}
 
 type TitleCard = Readonly<{
   deploymentId: string | null
