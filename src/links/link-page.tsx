@@ -16,6 +16,8 @@ import {
 import { CommunityLogo } from '@/components/CommunityLogo'
 import { logoInput } from '../communities/logo'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { compactDeckOf } from '../site/compact-deck-page'
 import type { EventCommunity } from '../events/deck-event'
 import { groupPageOfHosts } from '../events/event-url'
@@ -43,6 +45,7 @@ const text = messages({
 
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
+  translation?: CommunityTitleTranslation
   path: string
   /** What the heading is made of: an event, or a link that is none. */
   event: NamedEvent
@@ -158,11 +161,19 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
               />
             ))}
           </header>
+          {view.translation && (
+            <ListTitleTranslation target={lang} {...view.translation.caps} />
+          )}
           <ul class="deck-grid" aria-label={t.talks}>
             {view.talks.map((talk) => (
               <CompactDeckCard
                 key={`${talk.handle}/${talk.slug}`}
                 deck={compactDeckOf(talk, view.contentBase)}
+                translation={
+                  talk.deploymentId
+                    ? view.translation?.titles.get(talk.deploymentId)
+                    : undefined
+                }
               >
                 {talk.removeLink && (
                   <a

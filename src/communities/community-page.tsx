@@ -42,7 +42,7 @@ import { logoInput } from './logo'
 export const COMMUNITY_TABS = ['links', 'slides', 'followers'] as const
 export type CommunityTab = (typeof COMMUNITY_TABS)[number]
 
-const HOSTED_PREVIEW_LIMIT = 6
+export const HOSTED_PREVIEW_LIMIT = 6
 
 const text = messages({
   ja: {
@@ -233,6 +233,7 @@ function linkRow(
   returnTo: string,
   contentBase: URL | null,
   lang: Lang,
+  translation?: CommunityTitleTranslation,
 ) {
   const t = text[lang]
   const name = headingOf(event)
@@ -264,6 +265,11 @@ function linkRow(
           <CompactDeckCard
             key={`${talk.handle}/${talk.slug}`}
             deck={compactDeckOf(talk, contentBase)}
+            translation={
+              talk.deploymentId
+                ? translation?.titles.get(talk.deploymentId)
+                : undefined
+            }
           >
             {talk.removeLink && (
               <a
@@ -294,7 +300,11 @@ function linkRow(
 
 /** What the open tab of a community's page lists. */
 export type CommunityTabView =
-  | Readonly<{ kind: 'links'; links: readonly ShownMeeting[] }>
+  | Readonly<{
+      kind: 'links'
+      links: readonly ShownMeeting[]
+      translation?: CommunityTitleTranslation
+    }>
   | Readonly<{
       kind: 'slides'
       slides: readonly CommunityTalk[]
@@ -312,13 +322,21 @@ function tabBody(
 ) {
   const t = text[lang]
   switch (view.kind) {
-    case 'links':
+    case 'links': {
+      const rows = view.links.map((link) =>
+        linkRow(link, returnTo, contentBase, lang, view.translation),
+      )
       return (
         <>
           {view.links.length === 0 ? (
             <EmptyNote>{t.noLinks}</EmptyNote>
+          ) : view.translation ? (
+            <>
+              <ListTitleTranslation target={lang} {...view.translation.caps} />
+              <div>{rows}</div>
+            </>
           ) : (
-            view.links.map((link) => linkRow(link, returnTo, contentBase, lang))
+            rows
           )}
           {managedCommunityId !== null && (
             <p class="community-add-unlisted">
@@ -335,6 +353,7 @@ function tabBody(
           )}
         </>
       )
+    }
     case 'slides':
       return view.slides.length === 0 ? (
         <EmptyNote>{t.noSlides}</EmptyNote>

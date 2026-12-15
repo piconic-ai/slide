@@ -1,6 +1,7 @@
 import { newestFirst } from '../links/gather'
 import { Hono, type Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
+import { communityTitleTranslation } from '../communities/handle-routes'
 import { linkedDecks } from '../communities/linked-decks-store'
 import { listedSlidePath } from '../share/listed-source'
 import { readViews } from '../communities/event-communities-store'
@@ -120,13 +121,15 @@ async function shownPage(
       : undefined
     talks.set(path, { ...(talks.get(path) ?? deck), removeLink })
   }
+  const shown = [...talks.values()].sort(newestFirst)
   return show(c, target, {
     title: linkPageTitle(read.event),
     body: linkPageBody(
       {
         ...read,
         path: PREFIX + target.rest,
-        talks: [...talks.values()].sort(newestFirst),
+        talks: shown,
+        translation: await communityTitleTranslation(c.env, shown, lang),
         externalTalks: externalTalks
           .filter((talk) => !talk.linkedDeckId)
           .map((talk) => ({

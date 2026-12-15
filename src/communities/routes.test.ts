@@ -16,6 +16,7 @@ import {
   mutes,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { addExternalTalk } from './external-talk-store'
 import {
   OWNER_ID,
   seedDeck,
@@ -515,6 +516,86 @@ describe("a community's page", () => {
         maxTotalChars: 1000,
       },
     } as Env)
+
+  test.each([
+    '/@kanagawapm',
+    '/link/connpass.com/event/2',
+    '/view/slides.example/notes',
+  ])(
+    'F50-AC149 F50-AC150: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
+    async (path) => {
+      await seedEvents()
+      if (path.startsWith('/view/')) {
+        const result = await addExternalTalk(db, {
+          communityId: 5,
+          meetingUrl: KANAGAWA + '2/',
+          url: 'https://slides.example/notes',
+          title: 'Notes',
+          presenter: '',
+          playerUrl: null,
+          addedBy: OWNER_ID,
+          now: 600,
+        })
+        expect(result.kind).toBe('added')
+      }
+      const expected = [['bob', 'two', 'Two']]
+      if (path === '/@kanagawapm') {
+        for (let i = 7; i >= 2; i--)
+          expected.push(['owner', `one-${i}`, `One ${i}`])
+      }
+      const counted = countTranslations()
+      let response: Response
+      try {
+        response = await server.fetch(
+          new Request(TEST_ORIGIN + path, {
+            headers: { 'Accept-Language': 'ja' },
+          }),
+          counted.env,
+        )
+        const lookups = counted.log.filter(({ sql }) =>
+          sql.includes('translation_opt_outs'),
+        )
+        expect(lookups).toHaveLength(1)
+        const ids = lookups[0].params.find(
+          (value) => typeof value === 'string' && value.startsWith('['),
+        )
+        expect(JSON.parse(String(ids))).toHaveLength(expected.length)
+      } finally {
+        counted.restore()
+      }
+      expect(response.status).toBe(200)
+      const page = parseDocument(await response.text()).children
+      const notices = DomUtils.findAll(
+        (el) => 'data-viewer-translation' in el.attribs,
+        page,
+      )
+      expect(notices).toHaveLength(1)
+      const list = DomUtils.nextElementSibling(notices[0])!
+      const cards = DomUtils.findAll(
+        (el) => el.attribs.class === 'deck-card',
+        list.children,
+      )
+      expect(cards).toHaveLength(expected.length)
+      for (const [i, card] of cards.entries()) {
+        const [handle, slug, title] = expected[i]
+        expect(card.attribs).toMatchObject({
+          'data-translation-handle': handle,
+          'data-translation-slug': slug,
+          'data-translation-hold': '',
+        })
+        const link = DomUtils.findOne(
+          (el) => el.attribs.class === 'card-cover compact-slide',
+          card.children,
+        )!
+        expect(link.attribs['aria-label']).toBe(title)
+        const name = DomUtils.findOne(
+          (el) => el.attribs.class === 'deck-cover-name',
+          link.children,
+        )!
+        expect(DomUtils.textContent(name)).toBe(title)
+      }
+    },
+  )
 
   test('F50-AC144: Given only English titles, When the list opens in English, Then no permission lookup runs', async () => {
     await seedEvents()
