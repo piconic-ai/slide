@@ -122,7 +122,7 @@ test.each([
   () => success('  '),
   () => Response.json({ translated: true, texts: ['A', 'B'] }),
 ])(
-  'F50-AC103 F50-AC114: Given an unsuccessful reply #%#, When it arrives, Then only the description is released immediately',
+  'F50-AC114: Given an unsuccessful reply #%#, When it arrives, Then only the description is released immediately',
   async (response) => {
     const { start, heading, paragraph, finish } = setup()
     start()
@@ -162,7 +162,7 @@ test('F50-AC118: Given the original choice, When reopening and then reloading, T
   expect(fresh.send).toHaveBeenCalledTimes(2)
 })
 
-test('F50-AC102 F50-AC121: Given no hold marks, When a cached translation exists, Then the description stays original without a request', async () => {
+test('F50-AC102: Given unmarked elements and a cached description, When the viewer starts, Then neither text changes and no request runs', async () => {
   const { start, source, finish, send, paragraph, heading } = setup()
   const pending = source.get([original])
   await finish(success(translated))
@@ -172,5 +172,6 @@ test('F50-AC102 F50-AC121: Given no hold marks, When a cached translation exists
   heading.held = false
   start()
   expect(send).not.toHaveBeenCalled()
+  expect(heading.textContent).toBe('星')
   expect(paragraph.textContent).toBe(original)
 })

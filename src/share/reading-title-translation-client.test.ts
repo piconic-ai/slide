@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createTranslationChoice } from './translation-choice-client'
 import {
   watchReadingTitle,
-  watchViewerTitle,
+  watchViewerText,
 } from './viewer-text-translation-client'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import { createTranslationSource } from './viewer-translation-source-client'
@@ -52,7 +52,10 @@ function setup(held = true) {
     isConnected: true,
     contains: (node: unknown) => node === heading,
     querySelector: (selector: string) =>
-      held || selector === '.viewer-title h1' ? heading : null,
+      selector === '.viewer-title h1' ||
+      (held && selector === `.viewer-title h1[${HOLD_ATTRIBUTE}]`)
+        ? heading
+        : null,
   } as unknown as Element
   const reading = {
     style: { visibility: '' },
@@ -64,7 +67,7 @@ function setup(held = true) {
       reading.textContent = text
     })
   const choice = createTranslationChoice()
-  const stop = watchViewerTitle(viewer, {
+  const stop = watchViewerText(viewer, {
     source: createTranslationSource('/translate', 'en'),
     choice,
     caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },

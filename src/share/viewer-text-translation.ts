@@ -15,8 +15,6 @@ export function viewerTextRequest(
     : null
 }
 
-export const titleRequest = viewerTextRequest
-
 type TextView = Readonly<{
   coverFace: Readonly<{ imageUrl: string | null }> | null
   translation: Readonly<{ caps: ReceiveCaps }> | null

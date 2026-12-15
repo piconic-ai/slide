@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createTranslationChoice } from './translation-choice-client'
-import { watchViewerTitle } from './viewer-text-translation-client'
+import { watchViewerText } from './viewer-text-translation-client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -22,9 +22,10 @@ function setup(height: number) {
   const viewer = {
     isConnected: true,
     contains: (node: unknown) => node === heading,
-    querySelector: () => heading,
+    querySelector: (selector: string) =>
+      selector.startsWith('.viewer-title h1') ? heading : null,
   } as unknown as Element
-  watchViewerTitle(viewer, {
+  watchViewerText(viewer, {
     choice,
     source: { answered: () => ['Stars'], get: async () => ['Stars'] },
     caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createTranslationChoice } from './translation-choice-client'
-import { watchViewerTitle } from './viewer-text-translation-client'
+import { watchViewerText } from './viewer-text-translation-client'
 import { createTranslationSource } from './viewer-translation-source-client'
 
 afterEach(() => {
@@ -36,10 +36,11 @@ function setup() {
   const viewer = {
     isConnected: true,
     contains: (node: unknown) => node === heading,
-    querySelector: () => (heading.held ? heading : null),
+    querySelector: (selector: string) =>
+      heading.held && selector.startsWith('.viewer-title h1') ? heading : null,
   } as unknown as Element
   const start = () =>
-    watchViewerTitle(viewer, {
+    watchViewerText(viewer, {
       source,
       choice,
       caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },

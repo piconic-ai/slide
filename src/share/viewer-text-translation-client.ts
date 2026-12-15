@@ -62,13 +62,41 @@ type TextOptions = {
   target: Lang
 }
 
-export function watchViewerTitle(viewer: Element, options: TextOptions) {
-  return watchText(viewer, options, 'title')
+type TextAdapter = {
+  read: () => string | null
+  write: (answer: readonly string[] | null, put: (text: string) => void) => void
+}
+
+function titleText(element: HTMLElement, heading: string): TextAdapter {
+  const original = { heading, tab: document.title }
+  let tab = original.tab
+  return {
+    read: () => (document.title === tab ? element.textContent : null),
+    write(answer, put) {
+      const next = displayedTitle(original, answer)
+      put(next.heading)
+      document.title = next.tab
+      // The browser collapses ASCII whitespace in document.title.
+      tab = document.title
+    },
+  }
+}
+
+function descriptionText(element: HTMLElement, original: string): TextAdapter {
+  return {
+    read: () => element.textContent,
+    write: (answer, put) => put(singleTranslation(answer) ?? original),
+  }
 }
 
 export function watchViewerText(viewer: Element, options: TextOptions) {
-  const stopTitle = watchViewerTitle(viewer, options)
-  const stopDescription = watchText(viewer, options, 'description')
+  const stopTitle = watchText(viewer, options, '.viewer-title h1', titleText)
+  const stopDescription = watchText(
+    viewer,
+    options,
+    '.viewer-description',
+    descriptionText,
+  )
   return () => {
     stopTitle?.()
     stopDescription?.()
@@ -78,17 +106,15 @@ export function watchViewerText(viewer: Element, options: TextOptions) {
 function watchText(
   viewer: Element,
   options: TextOptions,
-  field: 'title' | 'description',
+  selector: string,
+  adapt: (element: HTMLElement, original: string) => TextAdapter,
 ) {
-  const selector =
-    field === 'title' ? '.viewer-title h1' : '.viewer-description'
   const element = viewer.querySelector<HTMLElement>(
     `${selector}[${HOLD_ATTRIBUTE}]`,
   )
   if (!element) return
   const original = element.textContent ?? ''
-  const title =
-    field === 'title' ? { heading: original, tab: document.title } : null
+  const { read, write } = adapt(element, original)
   const texts = viewerTextRequest(original, options.target, options.caps)
   const { choice, source } = options
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -102,33 +128,26 @@ function watchText(
   }
 
   let current = original
-  let tab = title?.tab
   let generation = 0
   let automatic = choiceAllowsTranslation(choice.read())
   const matches = () =>
-    viewer.isConnected &&
-    viewer.contains(element) &&
-    element.textContent === current &&
-    (tab === undefined || document.title === tab)
+    viewer.isConnected && viewer.contains(element) && read() === current
 
   const clearHeight = () => {
     element.style.minHeight = ''
   }
-  const show = (answer: readonly string[] | null) => {
-    release()
-    if (!matches()) return
-    const next = title && displayedTitle(title, answer)
-    current = next?.heading ?? singleTranslation(answer) ?? original
+  const put = (text: string) => {
+    current = text
     const height =
       current === original ? 0 : element.getBoundingClientRect().height
     if (height > 0) element.style.minHeight = `${height}px`
     else clearHeight()
     element.textContent = current
-    if (next) {
-      document.title = next.tab
-      // The browser collapses ASCII whitespace in document.title.
-      tab = document.title
-    }
+  }
+  const show = (answer: readonly string[] | null) => {
+    release()
+    if (!matches()) return
+    write(answer, put)
     if (current !== original) choice.dispatch({ kind: 'shown' })
   }
 

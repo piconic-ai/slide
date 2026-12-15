@@ -15,7 +15,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
 )
 const title = '星の観察'
 const description = '冬の夜空を見上げる。\n星を探す。'
-const translation = 'Look up at the winter sky. Find the stars.'
+const translation = 'Look up at the winter sky. Find the stars. <b>x</b>'
 const heading = '.viewer-title h1'
 const paragraph = '.viewer-description'
 const url = (slug: string) => `${TEST_ORIGIN}/@owner/${slug}?lang=en`
@@ -37,6 +37,14 @@ type Observed = Window & { descriptionPaints: string[] }
 // Observe paints from before hydration, including the first frame with text.
 function observeDescription() {
   if (window !== top) return
+  // Playwright's clock controls JS timers but not the CSS animation timeline.
+  const observer = new MutationObserver(() => {
+    const p = document.querySelector<HTMLElement>('.viewer-description')
+    if (!p) return
+    p.style.animationPlayState = 'paused'
+    observer.disconnect()
+  })
+  observer.observe(document, { childList: true, subtree: true })
   const paints: string[] = []
   Object.assign(window, { descriptionPaints: paints })
   function tick() {
@@ -84,11 +92,13 @@ async function originalMetadata(page: Page, html: string) {
 }
 
 test.each([390, 1280])(
-  'F50-AC94 F50-AC100 F50-AC104 F50-AC111 F50-AC116 F50-AC119: Given a %ipx viewer, When the title arrives first, Then the description waits without flashing, metadata stays original and both texts can be restored',
+  'F50-AC94 F50-AC100 F50-AC104 F50-AC111 F50-AC115 F50-AC116 F50-AC119: Given a %ipx viewer, When the title arrives first, Then the description shows literal markup without flashing, metadata stays original and both texts can be restored',
   (width) =>
     withReader('start', async (page, model) => {
       model.open()
       await page.setViewportSize({ width, height: 844 })
+      await page.clock.install({ time: 0 })
+      await page.clock.pauseAt(new Date(60_000))
       await page.addInitScript(observeDescription)
       const gate = await gateText(page)
       const response = await page.goto(url('stars'))
@@ -99,8 +109,10 @@ test.each([390, 1280])(
       expect(gate.requests).toContainEqual([title])
       const p = page.locator(paragraph)
       const h = page.locator(heading)
+      await page.clock.runFor(1000)
       gate.name.resolve()
       await expect.poll(() => h.textContent()).toBe('Stargazing')
+      await page.clock.runFor(1000)
       expect(await p.evaluate((el) => getComputedStyle(el).opacity)).toBe('0')
       const button = page
         .locator('[data-viewer-translation]')
@@ -125,6 +137,9 @@ test.each([390, 1280])(
         })
       const before = await bounds()
       gate.detail.resolve()
+      await expect.poll(() => p.textContent()).toBe(translation)
+      expect(await p.evaluate((el) => el.childElementCount)).toBe(0)
+      await page.clock.resume()
       const paints = () =>
         page.evaluate(() => (window as unknown as Observed).descriptionPaints)
       await expect.poll(async () => (await paints()).at(-1)).toBe(translation)
@@ -140,6 +155,45 @@ test.each([390, 1280])(
       await expect.poll(() => h.textContent()).toBe(title)
     }),
 )
+
+test('F50-AC112: Given blocked application scripts, When the four-second CSS hold ends, Then the original description is readable without client cleanup', () =>
+  withReader('start', async (page) => {
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script'
+        ? route.abort()
+        : route.fallback(),
+    )
+    await page.goto(url('stars'))
+    await stylesApplied(page)
+    const p = page.locator(paragraph)
+    const before = await p.evaluate((el) => {
+      const hold = el
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation &&
+            animation.animationName === 'translation-hold-release',
+        )
+      if (!hold) throw new Error('Missing description hold')
+      // Seek just before the deadline and let CSS finish on its own.
+      hold.currentTime = 3999
+      return {
+        end: hold.effect?.getComputedTiming().endTime,
+        opacity: getComputedStyle(el).opacity,
+      }
+    })
+    expect(before).toEqual({ end: 4000, opacity: '0' })
+    await expect
+      .poll(() =>
+        p.evaluate((el) =>
+          el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+            ? el.textContent
+            : null,
+        ),
+      )
+      .toBe(description)
+    expect(await p.getAttribute('data-translation-hold')).toBe('')
+  }))
 
 test('F50-AC101: Given no description, When opening in English, Then only the title among the two fields is requested and translated', () =>
   withReader('start', async (page, model) => {
