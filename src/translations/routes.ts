@@ -8,14 +8,16 @@ import {
   reservationOf,
   type TranslationLimitsOn,
 } from './limits'
+import { pageKeyOf } from './page-key'
 import { TRANSLATION_VERSION } from './prompt'
 import { maxBodyBytes } from './receive-caps'
 import { parseTranslationRequest } from './request'
 import { findPageTranslation, savePageTranslation } from './store'
-import { normalizeSentence } from './sentences'
 import {
   matchedTitleSentences,
   parseTitleRequest,
+  runTitleGroups,
+  titleGroups,
   titleResponse,
 } from './title-request'
 import {
@@ -120,14 +122,15 @@ async function translateTitle(
   env: Env,
   limits: TranslationLimitsOn,
   target: TitleBatch['target'],
-  item: TitleBatch['items'][number],
+  lookup: ReturnType<typeof publicDeck>,
+  title: string,
 ): Promise<PageTranslation | null> {
   try {
-    const shared = await publicDeck(env.DB, item)
+    const shared = await lookup
     if (!shared?.translationAllowed) return null
     const sentences = matchedTitleSentences(
       shared.title,
-      item.title,
+      title,
       target,
       limits.caps,
     )
@@ -144,26 +147,48 @@ async function translateTitle(
   }
 }
 
+async function savedTitle(
+  env: Env,
+  target: TitleBatch['target'],
+  title: string,
+) {
+  try {
+    const key = await pageKeyOf({
+      sentences: [title],
+      target,
+      version: TRANSLATION_VERSION,
+    })
+    const saved = await findPageTranslation(env.DB, key)
+    return saved?.kind === 'translated' ? saved : null
+  } catch {
+    console.error('Translation failed')
+    return null
+  }
+}
+
 async function translateTitles(
   env: Env,
   limits: TranslationLimitsOn,
   { items, target }: TitleBatch,
 ) {
-  // Target and version are fixed, so the normalized title determines the key.
-  const groups = Map.groupBy(items.entries(), ([, item]) =>
-    normalizeSentence(item.title),
-  )
-  const pending = groups.values()
   const pages = new Array<PageTranslation | null>(items.length)
-  async function worker() {
-    for (const group of pending) {
-      for (const [index, item] of group) {
-        pages[index] = await translateTitle(env, limits, target, item)
-      }
+  await runTitleGroups(titleGroups(items), async (group, title) => {
+    const decks = new Map<string, ReturnType<typeof publicDeck>>()
+    const limited: number[] = []
+    for (const { item, deck, indexes } of group) {
+      const lookup = decks.get(deck) ?? publicDeck(env.DB, item)
+      decks.set(deck, lookup)
+      const page = await translateTitle(env, limits, target, lookup, item.title)
+      if (page?.kind === 'untranslated' && page.reason === 'limit')
+        limited.push(...indexes)
+      for (const index of indexes) pages[index] = page
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(4, groups.size) }, worker))
-  return titleResponse(items, pages)
+    if (limited.length) {
+      const saved = await savedTitle(env, target, title)
+      for (const index of limited) pages[index] = saved
+    }
+  })
+  return titleResponse(pages)
 }
 
 translationRoutes.post('/titles', ownOrigin, jsonOnly, async (c) => {

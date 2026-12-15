@@ -1,4 +1,4 @@
-// Only the model is a stand-in. These tests do not verify Workers AI.
+// The model is a stand-in. Selected tests also delay or fail D1 reads.
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
@@ -155,6 +155,17 @@ test.each([
   },
 )
 
+test('F50-AC125 F50-AC133: Given a 200-sentence cap, When 41 duplicates are posted, Then the request returns 413 before processing', async () => {
+  const bindings = {
+    ...env,
+    TRANSLATION_LIMITS: { ...env.TRANSLATION_LIMITS, maxSentences: 200 },
+  }
+  const response = await post({ body: batch(Array(41).fill(alice)), bindings })
+  expect(response.status).toBe(413)
+  expect(await ledger()).toEqual([])
+  expect(run).not.toHaveBeenCalled()
+})
+
 test('F50-AC133: Given disabled translation, When invalid JSON is posted, Then the whole request falls back', async () => {
   const bindings = { ...env, TRANSLATION_LIMITS: undefined }
   const response = await post({ body: '{', bindings })
@@ -173,6 +184,124 @@ test('F50-AC127 F50-AC132: Given two authors and a model failure, When posted to
     { owner_user_id: OWNER_ID, chars: MIN_CHARS_PER_PAGE },
     { owner_user_id: INVITED_ID, chars: 101 },
   ])
+})
+
+test('F50-AC127 F50-AC132: Given duplicate failures, When posted together, Then only one attempt is charged', async () => {
+  expect(await titles([failed, alice, failed])).toEqual({
+    results: [original, translated(alice.title), original],
+  })
+  expect(run).toHaveBeenCalledTimes(2)
+  expect(await ledger()).toHaveLength(2)
+})
+
+test('F50-AC128 F50-AC131: Given a stale title before matching duplicates, When all normalize alike, Then only exact matches share the result in input order', async () => {
+  const stale = { ...alice, title: same.title }
+  const saved = translated(alice.title)
+  expect(await titles([stale, same, alice, stale, alice])).toEqual({
+    results: [original, saved, saved, original, saved],
+  })
+  expect(await ledger()).toEqual([
+    { owner_user_id: INVITED_ID, chars: MIN_CHARS_PER_PAGE },
+  ])
+})
+
+test.each([{ texts: ['   '] }, { texts: ['one', 'two'] }])(
+  'F50-AC127: Given model texts $texts, When the next author succeeds, Then only the invalid answer falls back',
+  async ({ texts }) => {
+    const content = JSON.stringify({ source: 'ja', texts })
+    run.mockResolvedValueOnce({ choices: [{ message: { content } }] })
+    expect(await titles([alice, same])).toEqual({
+      results: [original, translated(alice.title)],
+    })
+    expect(run).toHaveBeenCalledTimes(2)
+  },
+)
+
+function withDeckReads(
+  read: (slug: string, query: () => Promise<unknown[]>) => Promise<unknown[]>,
+) {
+  return {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        const statement = db.prepare(sql)
+        if (!sql.includes('accounts')) return statement
+        return {
+          bind(...params: unknown[]) {
+            return {
+              raw() {
+                return read(String(params[0]), () =>
+                  statement.bind(...params).raw(),
+                )
+              },
+            }
+          },
+        }
+      },
+    } as unknown as D1Database,
+  }
+}
+
+test('F50-AC127: Given a failing public deck lookup, When another author shares the key, Then only the failed lookup falls back', async () => {
+  const bindings = withDeckReads(async (slug, query) => {
+    if (slug === alice.slug) throw new Error('Lookup failed')
+    return query()
+  })
+  expect(await titles([alice, same], bindings)).toEqual({
+    results: [original, translated(alice.title)],
+  })
+  expect(run).toHaveBeenCalledTimes(1)
+})
+
+function waitForFour() {
+  const gate = Promise.withResolvers<void>()
+  let active = 0
+  let peak = 0
+  return {
+    peak: () => peak,
+    async wait<T>(execute: () => Promise<T>) {
+      active++
+      peak = Math.max(peak, active)
+      if (active === 4) gate.resolve()
+      try {
+        await gate.promise
+        return await execute()
+      } finally {
+        active--
+      }
+    },
+  }
+}
+
+test('F50-AC131: Given five keys and a repeated key, When lookups and model calls wait, Then at most four overlap and the repeated key runs in order', async () => {
+  const others = Array.from({ length: 4 }, (_, index) => ({
+    ...alice,
+    slug: 'extra-' + index,
+    title: '資料' + index,
+  }))
+  for (const item of others) await seedPublic(db, item.slug, 1, item.title)
+  const reads = waitForFour()
+  const calls = waitForFour()
+  const order: string[] = []
+  const bindings = {
+    ...withDeckReads((slug, query) => {
+      if (slug === same.slug || slug === alice.slug) order.push(slug)
+      return reads.wait(query)
+    }),
+    AI: {
+      async run(...args: Parameters<typeof run>) {
+        return calls.wait(() => run(...args))
+      },
+    } as unknown as Env['AI'],
+  }
+  const saved = translated(alice.title)
+  expect(await titles([same, ...others, alice], bindings)).toEqual({
+    results: [saved, ...others.map((item) => translated(item.title)), saved],
+  })
+  expect(reads.peak()).toBe(4)
+  expect(calls.peak()).toBe(4)
+  expect(order).toEqual([same.slug, alice.slug])
+  expect(run).toHaveBeenCalledTimes(5)
 })
 
 test('F50-AC129: Given external, private and invalid items beside a public title, When posted, Then only the public title is translated', async () => {
@@ -266,7 +395,7 @@ test('F50-AC130: Given an exhausted author, When a second author requests the sa
   await titles([bob], bindings)
   const saved = translated(alice.title)
   expect(await titles([same, alice, same], bindings)).toEqual({
-    results: [original, saved, saved],
+    results: [saved, saved, saved],
   })
   expect(await ledger()).toEqual([
     { owner_user_id: OWNER_ID, chars: MIN_CHARS_PER_PAGE },

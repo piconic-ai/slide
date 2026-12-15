@@ -5,6 +5,9 @@ import { parseTranslationRequest } from './request'
 import { normalizeSentence } from './sentences'
 import type { PageTranslation } from './translate-page'
 
+const maxTitleItems = 40
+const maxConcurrentGroups = 4
+
 const itemSchema = z.strictObject({
   handle: z.string(),
   slug: z.string(),
@@ -28,6 +31,9 @@ export function parseTitleRequest(
   const parsed = schema.safeParse(body)
   if (!parsed.success) return { kind: 'malformed' }
 
+  if (parsed.data.items.length > Math.min(maxTitleItems, caps.maxSentences))
+    return { kind: 'too-large' }
+
   const titles = parsed.data.items.map((item) => item.title)
   if (
     !withinCaps(titles, caps) ||
@@ -48,6 +54,40 @@ export function matchedTitleSentences(
   return request.kind === 'ok' ? request.sentences : null
 }
 
+type TitleItem = z.infer<typeof itemSchema>
+
+type TitleGroup = { item: TitleItem; deck: string; indexes: number[] }[]
+
+// Target and version are fixed. Keep distinct raw titles for the exact match.
+export function titleGroups(
+  items: readonly TitleItem[],
+): Map<string, TitleGroup> {
+  const copies = Map.groupBy(items.entries(), ([, { handle, slug, title }]) =>
+    JSON.stringify([handle, slug, title]),
+  )
+  const entries = Array.from(copies.values(), (positions) => {
+    const item = positions[0][1]
+    return {
+      item,
+      deck: JSON.stringify([item.handle, item.slug]),
+      indexes: positions.map(([index]) => index),
+    }
+  })
+  return Map.groupBy(entries, ({ item }) => normalizeSentence(item.title))
+}
+
+export async function runTitleGroups(
+  groups: ReturnType<typeof titleGroups>,
+  run: (group: TitleGroup, title: string) => Promise<void>,
+) {
+  const pending = groups.entries()
+  async function worker() {
+    for (const [title, group] of pending) await run(group, title)
+  }
+  const length = Math.min(maxConcurrentGroups, groups.size)
+  await Promise.all(Array.from({ length }, worker))
+}
+
 type TitleResult = { translated: true; texts: [string] } | { translated: false }
 
 function titleResult(page: PageTranslation | null): TitleResult {
@@ -58,14 +98,6 @@ function titleResult(page: PageTranslation | null): TitleResult {
   return { translated: true, texts: [text] }
 }
 
-export function titleResponse(
-  items: readonly z.infer<typeof itemSchema>[],
-  pages: readonly (PageTranslation | null)[],
-) {
-  const complete = pages.length === items.length
-  return {
-    results: items.map((_, index) =>
-      titleResult(complete ? (pages[index] ?? null) : null),
-    ),
-  }
+export function titleResponse(pages: readonly (PageTranslation | null)[]) {
+  return { results: pages.map(titleResult) }
 }

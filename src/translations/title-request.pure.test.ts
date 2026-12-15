@@ -2,6 +2,8 @@ import { expect, test } from 'vitest'
 import {
   matchedTitleSentences,
   parseTitleRequest,
+  runTitleGroups,
+  titleGroups,
   titleResponse,
 } from './title-request'
 
@@ -31,6 +33,18 @@ test('F50-AC125: Given duplicates and invalid identifiers, When parsed, Then all
   const input = { target: 'en', items }
   expect(parseTitleRequest(input, caps)).toEqual({ kind: 'ok', ...input })
 })
+
+test.each([
+  [40, 'ok'],
+  [41, 'too-large'],
+] as const)(
+  'F50-AC125: Given %i identical titles and a 200-sentence cap, When parsed, Then the batch is %s',
+  (count, kind) => {
+    const items = Array(count).fill(item)
+    const limits = { ...caps, maxSentences: 200, maxTotalChars: 240 }
+    expect(parseTitleRequest({ ...body, items }, limits).kind).toBe(kind)
+  },
+)
 
 test('F50-AC125: Given emoji and combining marks at the caps, When parsed, Then the original titles survive', () => {
   const items = ['😀😀😀', 'e\u0301', 'a'].map((title) => ({ ...item, title }))
@@ -85,8 +99,7 @@ test.each([
 ] as const)(
   'F50-AC126 F50-AC127: Given %j between successes, When responding, Then only its position falls back without a reason',
   (middle) => {
-    const items = [item, item, { ...item, slug: 'next', title: '続き' }]
-    expect(titleResponse(items, [first, middle, last])).toEqual({
+    expect(titleResponse([first, middle, last])).toEqual({
       results: [
         { translated: true, texts: ['Introduction'] },
         original,
@@ -96,11 +109,31 @@ test.each([
   },
 )
 
-test.each([1, 3])(
-  'F50-AC127: Given two items, When %i results arrive, Then both titles stay original',
-  (count) => {
-    expect(titleResponse([item, item], Array(count).fill(first))).toEqual({
-      results: [original, original],
-    })
-  },
-)
+test('F50-AC128 F50-AC131: Given equivalent raw titles and duplicates, When grouped, Then each exact item keeps its positions in first-seen order', () => {
+  const stale = { ...item, title: ' 入門 ' }
+  const other = { ...item, handle: 'bob' }
+  const groups = titleGroups([stale, other, item, stale, item])
+  expect(groups.size).toBe(1)
+  expect(groups.get(item.title)).toMatchObject([
+    { item: stale, indexes: [0, 3] },
+    { item: other, indexes: [1] },
+    { item, indexes: [2, 4] },
+  ])
+})
+
+test('F50-AC131: Given five keys, When groups yield, Then at most four run together and all finish once', async () => {
+  const titles = ['一', '二', '三', '四', '五']
+  const groups = titleGroups(titles.map((title) => ({ ...item, title })))
+  const finished: string[] = []
+  let active = 0
+  let peak = 0
+  await runTitleGroups(groups, async (_, title) => {
+    active++
+    peak = Math.max(peak, active)
+    await Promise.resolve()
+    finished.push(title)
+    active--
+  })
+  expect(peak).toBe(4)
+  expect(finished).toEqual(titles)
+})
