@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
+import { externalTransmission } from '../legal/texts/external-transmission'
 import {
   signIn,
   TEST_ORIGIN,
@@ -18,6 +20,21 @@ beforeAll(async () => {
   cookie = await signIn(env, 'alice')
 })
 afterAll(() => platform.dispose())
+
+test('F50-AC122: Given the external transmission notice, When the Cloudflare purpose is compared with the Markdown source, Then the two match', () => {
+  const markdown = readFileSync(
+    new URL('../legal/handed-over/external-transmission.md', import.meta.url),
+    'utf8',
+  )
+  const row = markdown
+    .split('\n')
+    .find((line) => line.startsWith('| Cloudflare'))
+  const purpose = externalTransmission.rows.find((row) =>
+    row.destination.startsWith('Cloudflare'),
+  )?.purpose
+  expect(purpose).toBeDefined()
+  expect(row?.split('|')[3]?.trim()).toBe(purpose)
+})
 
 test.each([
   {
