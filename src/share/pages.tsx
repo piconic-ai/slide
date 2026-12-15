@@ -31,6 +31,8 @@ import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerPageNav } from '@/components/ViewerPageNav'
 import { pageNavText } from './page-nav-text'
@@ -356,6 +358,7 @@ type ViewerPageData = {
   editPath: string | null
   author: Readonly<{ name: string | null; avatarUrl: string | null }>
   listsVersion: string | null
+  listCaps?: ReceiveCaps
   /** The deck's related links, in the order they were added. */
   links: readonly ViewerLink[]
   /** The events the slides were presented at, in the order they were added. */
@@ -618,6 +621,21 @@ function previewNotices(
   )
 }
 
+function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
+  if (!view.listsVersion) return null
+  const params = new URLSearchParams({ version: view.listsVersion, lang })
+  if (view.preview || view.articlePreview) params.set('preview', '1')
+  const caps = publicDeck ? view.listCaps : undefined
+  if (caps) params.set('hold', '1')
+  const url = `/api/viewer-lists/${view.handle}/${view.slug}?${params}`
+  return (
+    <>
+      <ViewerLists __instanceId="ViewerLists_public" url={url} />
+      {caps && <ListTitleTranslation viewer={true} target={lang} {...caps} />}
+    </>
+  )
+}
+
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const holdTitle = holdsTitle(view, lang)
@@ -634,10 +652,6 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     links: view.links.length,
     citations: 0,
   })
-  const params = new URLSearchParams({ version: view.listsVersion ?? '', lang })
-  if (view.preview || view.articlePreview) params.set('preview', '1')
-  const listsUrl =
-    '/api/viewer-lists/' + handle + '/' + view.slug + '?' + params
   return servicePage(
     context,
     `${name} - @${handle}`,
@@ -701,9 +715,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           {view.links.some((link) => xPostId(link.href)) && (
             <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
           )}
-          {view.listsVersion && (
-            <ViewerLists __instanceId="ViewerLists_public" url={listsUrl} />
-          )}
+          {viewerLists(view, lang, publicDeck)}
           <div data-reader-lists="cites"></div>
           <div data-reader-lists="cited-by"></div>
         </div>

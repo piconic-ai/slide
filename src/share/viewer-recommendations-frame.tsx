@@ -3,6 +3,7 @@ import { citationCardGrid, type CitationCard } from '../citations/cards'
 import { communityHref } from '../communities/community'
 import { headingOf } from '../links/link-heading'
 import { messages, type Lang } from '../site/i18n'
+import { viewerListNotice } from './viewer-citations'
 import { eventHref } from './viewer-events-frame'
 import type { ViewerTalks } from './viewer-talks'
 
@@ -33,6 +34,7 @@ const section = (
   head: Readonly<{ heading: string; href: string; label: string }> | null,
   cards: readonly CitationCard[],
   lang: Lang,
+  reserve: boolean,
 ) => (
   <div data-reader-lists={name}>
     {head && cards.length > 0 && (
@@ -41,6 +43,7 @@ const section = (
           <h2 id={name}>{head.heading}</h2>
           <a href={head.href}>{head.label}</a>
         </div>
+        {reserve && viewerListNotice()}
         {citationCardGrid(cards, lang, name, 4)}
       </section>
     )}
@@ -51,7 +54,11 @@ const section = (
  * Where the viewer shows, under everything else, the other talks of the
  * same event (D-56 decides whether this section stands).
  */
-export const viewerSameEventFrame = (talks: ViewerTalks, lang: Lang) => {
+export const viewerSameEventFrame = (
+  talks: ViewerTalks,
+  lang: Lang,
+  reserve = false,
+) => {
   const { event } = talks
   const t = text[lang]
   return section(
@@ -63,6 +70,7 @@ export const viewerSameEventFrame = (talks: ViewerTalks, lang: Lang) => {
     },
     talks.sameEvent,
     lang,
+    reserve,
   )
 }
 
@@ -71,7 +79,11 @@ export const viewerSameEventFrame = (talks: ViewerTalks, lang: Lang) => {
  * same community's other events, and, when the event has too few talks for
  * a section of its own, the event's talks first.
  */
-export const viewerSameCommunityFrame = (talks: ViewerTalks, lang: Lang) => {
+export const viewerSameCommunityFrame = (
+  talks: ViewerTalks,
+  lang: Lang,
+  reserve = false,
+) => {
   const community = talks.event?.community ?? null
   const t = text[lang]
   return section(
@@ -83,5 +95,6 @@ export const viewerSameCommunityFrame = (talks: ViewerTalks, lang: Lang) => {
     },
     talks.sameCommunity,
     lang,
+    reserve,
   )
 }

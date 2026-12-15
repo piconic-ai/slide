@@ -1,6 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
+import {
+  READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
+} from './viewer-translation-events'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
 afterEach(() => {
@@ -114,7 +118,7 @@ function setup(tops: number[]) {
   const onShown = vi.fn()
   const start = (timeline = false) =>
     watchListTitleTranslation(grid as unknown as Element, {
-      timeline,
+      mode: timeline ? 'timeline' : 'list',
       choice,
       onShown,
       target: 'en',
@@ -150,6 +154,132 @@ function setup(tops: number[]) {
 }
 
 const success = { translated: true, texts: ['<Stars>'] }
+
+function viewerList(tops: number[], original = false) {
+  const view = setup(tops)
+  const notice = {
+    appendChild: vi.fn(),
+    setAttribute: vi.fn(),
+    remove: vi.fn(),
+  }
+  vi.stubGlobal('document', { createElement: () => notice })
+  const first = { parentElement: { insertBefore: vi.fn() } }
+  const slots = Array.from({ length: 4 }, () => ({}))
+  const viewer = Object.assign(new EventTarget(), view.grid, {
+    querySelectorAll: (selector: string) =>
+      selector === '[data-reader-lists]' ? slots : view.cards,
+    querySelector: () => (view.cards.length ? first : null),
+  })
+  const state = (kind: string) =>
+    viewer.dispatchEvent(
+      new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+    )
+  if (original)
+    viewer.addEventListener(READING_TRANSLATION_SYNC_EVENT, () =>
+      state('original'),
+    )
+  const stop = watchListTitleTranslation(viewer as unknown as Element, {
+    mode: { kind: 'viewer', notice: {} as Element },
+    choice: view.choice,
+    onShown: view.onShown,
+    target: 'en',
+    caps: { maxSentences: 200, maxSentenceChars: 2000, maxTotalChars: 10000 },
+  })
+  vi.advanceTimersByTime(0)
+  return { ...view, state, stop, notice, first }
+}
+
+test('F50-AC161: Given one distant viewer card, When its identity changes before approach, Then the empty notice is removed without a request', () => {
+  const view = viewerList([2000])
+  view.notice.remove.mockClear()
+  view.cards[0].dataset.translationSlug = 'changed'
+  view.cards[0].top = 100
+  view.intersect()
+  vi.advanceTimersByTime(0)
+  expect(view.notice.remove).toHaveBeenCalledOnce()
+  expect(view.send).not.toHaveBeenCalled()
+  view.stop()
+})
+
+test('F50-AC159 F50-AC160: Given duplicate viewer titles, When identical fragments replace translated and pending cards, Then neither cached nor late text crosses the replacement', async () => {
+  const view = viewerList([])
+  const pending = cardAt(2000, 0)
+  view.cards.push(cardAt(20, 0), cardAt(40, 0), pending)
+  view.removed()
+  vi.advanceTimersByTime(0)
+  expect(view.first.parentElement.insertBefore).toHaveBeenCalledWith(
+    view.notice,
+    view.first,
+  )
+  const item = { handle: 'alice', slug: '0', title: '星 0' }
+  expect(view.body().items).toEqual([item, item])
+  await view.finish([success, success])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  pending.top = 50
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  for (const old of view.cards) old.connected = false
+  const fresh = cardAt(20, 0)
+  view.cards.splice(0, 3, fresh)
+  view.removed()
+  vi.advanceTimersByTime(0)
+  expect(view.body(2)).toEqual(view.body(1))
+  await view.finish([success], 1)
+  expect(pending.read()).toEqual([pending.title, pending.title])
+  expect(fresh.read()).toEqual([fresh.title, fresh.title])
+  expect(fresh.held()).toBe(true)
+  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  await view.finish([{ translated: true, texts: ['New'] }], 2)
+  expect(fresh.read()).toEqual(['New', 'New'])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  view.stop()
+})
+
+test('F50-AC159 F50-AC161: Given original at initial sync, When a viewer fragment arrives, Then the titles are immediately readable and only automatic mode posts them', async () => {
+  const view = viewerList([20], true)
+  view.cards.push(cardAt(40, 1))
+  view.removed()
+  view.state('invalid')
+  vi.advanceTimersByTime(0)
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+  expect(view.send).not.toHaveBeenCalled()
+  view.state('auto-seen')
+  vi.advanceTimersByTime(0)
+  expect(view.body().items).toHaveLength(2)
+  await view.finish([{ translated: false }, { translated: false }])
+  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  view.stop()
+  view.state('original')
+  expect(view.choice.read().kind).toBe('auto-seen')
+})
+
+test('F50-AC162: Given translated and pending titles, When the viewer chooses original and resumes, Then only missing nearby cards are requested and stale replies do not overwrite them', async () => {
+  const view = viewerList([20, 2000])
+  const [first, second] = view.cards
+  await view.finish([success])
+  second.top = 40
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  view.state('original')
+  expect(view.signal(1).aborted).toBe(true)
+  expect(first.read()).toEqual([first.title, first.title])
+  const extra = cardAt(60, 2)
+  view.cards.push(extra, cardAt(3000, 3))
+  view.removed()
+  vi.advanceTimersByTime(0)
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+  expect(view.send).toHaveBeenCalledTimes(2)
+  view.state('auto-seen')
+  expect(first.read()).toEqual(['<Stars>', '<Stars>'])
+  vi.advanceTimersByTime(0)
+  const items: { slug: string }[] = view.body(2).items
+  expect(items.map((item) => item.slug)).toEqual(['1', '2'])
+  await view.finish([success, success], 2)
+  await view.finish([{ translated: true, texts: ['Old'] }], 1)
+  expect(second.read()).toEqual(['<Stars>', '<Stars>'])
+  expect(extra.read()).toEqual(['<Stars>', '<Stars>'])
+  view.stop()
+})
 
 test('F50-AC151 F50-AC153: Given a timeline with no initial candidates, When cards arrive, Then only eligible titles are held and posted once', async () => {
   const view = setup([])

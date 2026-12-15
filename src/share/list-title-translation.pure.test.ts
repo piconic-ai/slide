@@ -32,61 +32,113 @@ test('F50-AC156: Given a repeated deployment ID and a null title, When collectin
   expect([...candidates.keys()]).toEqual(cards.map((card) => card.deploymentId))
 })
 
-test('F50-AC156, F50-AC157: Given distinct cards in four sections, When marking allowed titles, Then each card stays in its section without its source', () => {
-  const card = (slug: string) => ({
-    name: slug,
-    href: '/@alice/' + slug,
-    handle: 'alice',
-    authorHref: '/@alice',
-    publishedAt: 1,
-    coverUrl: null,
-    citedBy: 0,
-  })
-  const sourced = (slug: string) => ({
-    ...card(slug),
-    source: {
-      handle: handleSchema.parse('alice'),
-      slug: deckSlugSchema.parse(slug),
-      title: slug,
-      deploymentId: 'id-' + slug,
-      coverPath: null,
-      at: 1,
-    },
-  })
-  const cards = {
-    cites: { shown: [sourced('out')], more: 2 },
-    citedBy: { shown: [sourced('in')], more: 1 },
-  }
-  const talks = {
-    event: null,
-    sameEvent: [sourced('here')],
-    sameCommunity: [sourced('near')],
-  }
-  const sources = viewerCardSources(cards, talks)
-  expect(sources.map((source) => source.slug)).toEqual([
-    'out',
-    'in',
-    'here',
-    'near',
-  ])
-  const out = { handle: 'alice', slug: 'out', title: 'out' }
-  const near = { handle: 'alice', slug: 'near', title: 'near' }
-  const titles = new Map([
-    ['id-out', out],
-    ['id-near', near],
-  ])
-  expect(markViewerCards(cards, talks, { caps, titles })).toStrictEqual({
-    citations: {
-      cites: { shown: [{ ...card('out'), translation: out }], more: 2 },
-      citedBy: { shown: [{ ...card('in'), translation: undefined }], more: 1 },
-    },
-    talks: {
+test.each([true, false])(
+  'F50-AC156, F50-AC157, F50-AC161: Given hold=%s and distinct cards in four sections, When marking allowed titles, Then each card stays in its section without its source',
+  (hold) => {
+    const card = (slug: string) => ({
+      name: slug,
+      href: '/@alice/' + slug,
+      handle: 'alice',
+      authorHref: '/@alice',
+      publishedAt: 1,
+      coverUrl: null,
+      citedBy: 0,
+    })
+    const sourced = (slug: string) => ({
+      ...card(slug),
+      source: {
+        handle: handleSchema.parse('alice'),
+        slug: deckSlugSchema.parse(slug),
+        title: slug,
+        deploymentId: 'id-' + slug,
+        coverPath: null,
+        at: 1,
+      },
+    })
+    const cards = {
+      cites: { shown: [sourced('out')], more: 2 },
+      citedBy: { shown: [sourced('in')], more: 1 },
+    }
+    const talks = {
       event: null,
-      sameEvent: [{ ...card('here'), translation: undefined }],
-      sameCommunity: [{ ...card('near'), translation: near }],
-    },
-  })
-})
+      sameEvent: [sourced('here')],
+      sameCommunity: [sourced('near')],
+    }
+    const sources = viewerCardSources(cards, talks)
+    expect(sources.map((source) => source.slug)).toEqual([
+      'out',
+      'in',
+      'here',
+      'near',
+    ])
+    const out = { handle: 'alice', slug: 'out', title: 'out' }
+    const near = { handle: 'alice', slug: 'near', title: 'near' }
+    const titles = new Map([
+      ['id-out', out],
+      ['id-near', near],
+    ])
+    expect(markViewerCards(cards, talks, { caps, titles }, hold)).toStrictEqual(
+      {
+        notice: hold ? 'cites' : null,
+        citations: {
+          cites: {
+            shown: [{ ...card('out'), translation: { ...out, hold } }],
+            more: 2,
+          },
+          citedBy: {
+            shown: [{ ...card('in'), translation: undefined }],
+            more: 1,
+          },
+        },
+        talks: {
+          event: null,
+          sameEvent: [{ ...card('here'), translation: undefined }],
+          sameCommunity: [{ ...card('near'), translation: { ...near, hold } }],
+        },
+      },
+    )
+  },
+)
+
+test.each(['cites', 'cited-by', 'same-event', 'same-community'])(
+  'F50-AC161: Given %s is the first nonempty list and only the last card is allowed, When held, Then the first list reserves the notice',
+  (first) => {
+    const card = {
+      name: '入門',
+      href: '/@alice/intro',
+      handle: 'alice',
+      authorHref: '/@alice',
+      publishedAt: 1,
+      coverUrl: null,
+      citedBy: 0,
+      source: {
+        ...deck,
+        handle: handleSchema.parse('alice'),
+        slug: deckSlugSchema.parse('intro'),
+        coverPath: null,
+        at: 1,
+      },
+    }
+    const section = (name: string) =>
+      first === name
+        ? [{ ...card, source: { ...card.source, deploymentId: 'other' } }]
+        : []
+    const cards = {
+      cites: { shown: section('cites'), more: 0 },
+      citedBy: { shown: section('cited-by'), more: 0 },
+    }
+    const talks = {
+      event: null,
+      sameEvent: section('same-event'),
+      sameCommunity: [card],
+    }
+    const titles = new Map([['live', item]])
+    expect(markViewerCards(cards, talks, { caps, titles }, true).notice).toBe(
+      first,
+    )
+    expect(markViewerCards(cards, talks, undefined, true).notice).toBeNull()
+  },
+)
 
 test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
   const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }

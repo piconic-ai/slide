@@ -25,7 +25,7 @@ export const citedNote = (count: number, lang: Lang) => {
 
 /** A deck on one side of a citation, as its card shows it. */
 export type CitationCard = Readonly<{
-  translation?: ListTitle
+  translation?: ListTitle & { hold: boolean }
   name: string
   href: string
   handle: string
@@ -85,11 +85,7 @@ export const citationCardGrid = (
     {cards.map((card) => {
       const at = new Date(card.publishedAt * 1000)
       return (
-        <DeckCard
-          deck={card}
-          // Remove hold: false when PR3g-2 adds the viewer translation client.
-          translation={card.translation && { ...card.translation, hold: false }}
-        >
+        <DeckCard deck={card} translation={card.translation}>
           <>
             <a href={card.authorHref}>@{card.handle}</a>
             {' · '}

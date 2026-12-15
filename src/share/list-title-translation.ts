@@ -57,16 +57,27 @@ export function viewerCardSources(
   ].map((card) => card.source)
 }
 
+function firstViewerList(cards: SourcedCitations, talks: SourcedTalks) {
+  if (cards.cites.shown.length) return 'cites'
+  if (cards.citedBy.shown.length) return 'cited-by'
+  if (talks.sameEvent.length) return 'same-event'
+  if (talks.sameCommunity.length) return 'same-community'
+  return null
+}
+
 export function markViewerCards(
   cards: SourcedCitations,
   talks: SourcedTalks,
   translation: CommunityTitleTranslation | undefined,
+  hold: boolean,
 ) {
-  const mark = ({ source, ...card }: SourcedCard) => ({
-    ...card,
-    translation: translation?.titles.get(source.deploymentId),
-  })
+  const mark = ({ source, ...card }: SourcedCard) => {
+    const title = translation?.titles.get(source.deploymentId)
+    return { ...card, translation: title && { ...title, hold } }
+  }
   return {
+    notice:
+      hold && translation?.titles.size ? firstViewerList(cards, talks) : null,
     citations: {
       cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },
       citedBy: { ...cards.citedBy, shown: cards.citedBy.shown.map(mark) },

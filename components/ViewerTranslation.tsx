@@ -76,7 +76,16 @@ export function ViewerTranslation(props: {
     listeners = new AbortController()
     document.addEventListener(
       TRANSLATION_ORIGINAL_EVENT,
-      () => controls?.showOriginal(),
+      (event) => {
+        if (event.target === document) controls?.showOriginal()
+      },
+      { signal: listeners.signal },
+    )
+    viewer.addEventListener(
+      TRANSLATION_ORIGINAL_EVENT,
+      (event) => {
+        if (event.target === viewer) controls?.showOriginal()
+      },
       { signal: listeners.signal },
     )
     const source = createTranslationSource(props.endpoint, props.target)

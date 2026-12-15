@@ -101,6 +101,7 @@ function renderViewer() {
     )
   return {
     states,
+    viewer,
     dispose,
     frame,
     postMessage,
@@ -182,6 +183,21 @@ test('F50-AC86: Given a mounted viewer, When sync is requested, Then only its ow
   v.dispose()
   v.sync()
   expect(v.states).toHaveLength(3)
+})
+
+test('F50-AC162: Given a translated viewer, When a child original event bubbles through the viewer and document, Then the translation stays until the viewer requests original', () => {
+  const v = renderViewer()
+  v.show()
+  // Node's EventTarget has no DOM tree. Deliver the same child target at both levels.
+  const event = new Event(TRANSLATION_ORIGINAL_EVENT, { bubbles: true })
+  Object.defineProperty(event, 'target', { value: v.frame })
+  v.viewer.dispatchEvent(event)
+  document.dispatchEvent(event)
+  expect(v.states).toHaveLength(2)
+  expect(v.states.at(-1)).toMatchObject({ kind: 'auto-seen' })
+  v.viewer.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
+  expect(v.states.at(-1)).toMatchObject({ kind: 'original' })
+  v.dispose()
 })
 
 test.each(['viewer button', 'phone fullscreen menu'])(

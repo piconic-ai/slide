@@ -22,6 +22,12 @@ export type ViewerCitations = Readonly<{
   citedBy: Shortened<CitationCard>
 }>
 
+export const viewerListNotice = () => (
+  <div data-viewer-translation="">
+    <div class="viewer-notice" data-idle=""></div>
+  </div>
+)
+
 /**
  * One side's place. With nothing to show it holds nothing at all, not even
  * white space: an empty place is matched as empty and takes no room.
@@ -31,11 +37,13 @@ const side = (
   heading: string,
   list: Shortened<CitationCard>,
   lang: Lang,
+  reserve: boolean,
 ) => (
   <div data-reader-lists={name}>
     {list.shown.length > 0 && (
       <section class="citations">
         <h2 id={name}>{heading}</h2>
+        {reserve && viewerListNotice()}
         {citationCardGrid(list.shown, lang, name, 4)}
         {list.more > 0 && (
           <p class="citations-more">{text[lang].more(list.more)}</p>
@@ -52,9 +60,19 @@ const side = (
  * places by these names after a reader mutes or releases the author, so the
  * places are always there.
  */
-export const viewerCitations = (view: ViewerCitations, lang: Lang) => (
+export const viewerCitations = (
+  view: ViewerCitations,
+  lang: Lang,
+  notice: string | null,
+) => (
   <>
-    {side('cites', text[lang].cites, view.cites, lang)}
-    {side('cited-by', text[lang].citedBy, view.citedBy, lang)}
+    {side('cites', text[lang].cites, view.cites, lang, notice === 'cites')}
+    {side(
+      'cited-by',
+      text[lang].citedBy,
+      view.citedBy,
+      lang,
+      notice === 'cited-by',
+    )}
   </>
 )
