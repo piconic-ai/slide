@@ -29,7 +29,7 @@ export function ListTitleTranslation(props: {
     const timeline = grid.matches('[role="tabpanel"]')
     if (
       !timeline &&
-      !grid.matches('.deck-grid, .followed-community-list') &&
+      !grid.matches('.deck-grid, .followed-community-list, .citation-list') &&
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
     )
       return
@@ -84,7 +84,7 @@ export function ListTitleTranslation(props: {
           onClick={() => {
             currentList()
               ?.querySelector<HTMLAnchorElement>(
-                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover',
+                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover, .citation-row a.citation-title',
               )
               ?.focus()
             choice.dispatch({ kind: 'original' })

@@ -13,6 +13,30 @@ const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
 
+test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
+  const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }
+  const candidates = communityTitleCandidates(
+    [
+      pair,
+      { ...pair, ownTitle: '別の題' },
+      { ...pair, deploymentId: null },
+      { ...pair, deploymentId: 'missing', title: null },
+      { ...pair, deploymentId: 'same', title: 'Talk' },
+      { ...pair, deploymentId: 'denied', handle: 'bob' },
+    ],
+    'en',
+    caps,
+  )
+  expect([...candidates.keys()]).toEqual(['live', 'denied'])
+  const allowed = new Map([
+    ['live', true],
+    ['denied', false],
+  ])
+  expect(allowedCommunityTitles(candidates, allowed, caps)?.titles).toEqual(
+    new Map([['live', item]]),
+  )
+})
+
 test('F50-AC152: Given mixed scripts and invalid titles, When collecting timeline JSON candidates, Then only real titles within all limits qualify regardless of language', () => {
   const cards = ['Talk', '入門', 'Ж😀', null, '  ', 'abcde', '入\uFB2C😀'].map(
     (title, i) => ({ ...deck, deploymentId: String(i), title }),

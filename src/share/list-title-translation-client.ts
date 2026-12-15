@@ -26,6 +26,7 @@ type Card = {
   title:
     | { kind: 'regular'; name: CharacterData }
     | { kind: 'compact'; link: Element }
+  citationCover: Element | null
   cover: CharacterData
   current: string
   hold:
@@ -50,7 +51,9 @@ function cardTitle(
   element: HTMLElement,
   cover: CharacterData,
 ): Card['title'] | null {
-  const regular = element.querySelector('.deck-name')
+  const regular =
+    element.querySelector('.deck-name') ??
+    element.querySelector('.citation-title')
   if (regular) {
     const name = titleNode(regular)
     return name?.data === cover.data ? { kind: 'regular', name } : null
@@ -69,8 +72,13 @@ function register(element: HTMLElement): Card | null {
     element.removeAttribute(HOLD_ATTRIBUTE)
     return null
   }
+  const link = element.querySelector('.deck-name')
+    ? null
+    : element.querySelector('a.citation-cover')
   return {
     element,
+    citationCover:
+      link?.getAttribute('aria-label') === cover.data ? link : null,
     item: { handle, slug, title: cover.data },
     title,
     cover,
@@ -98,6 +106,8 @@ function matches(grid: Element, card: Card) {
 function write(card: Card, text: string) {
   if (card.title.kind === 'regular') card.title.name.data = text
   else card.title.link.setAttribute('aria-label', text)
+  if (card.citationCover?.getAttribute('aria-label') === card.current)
+    card.citationCover.setAttribute('aria-label', text)
   card.cover.data = text
   card.current = text
 }
@@ -188,7 +198,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function collect() {
     const selector = options.timeline
       ? '.timeline-card-body[data-translation-handle][data-translation-slug]'
-      : `.deck-card[${HOLD_ATTRIBUTE}]`
+      : `:is(.deck-card, .citation-row)[${HOLD_ATTRIBUTE}]`
     for (const element of grid.querySelectorAll<HTMLElement>(selector)) {
       if (alreadyChecked(element)) continue
       known.add(element)

@@ -1257,6 +1257,12 @@ export const pageStyle = html`<style>
     line-height: 1.5;
     text-decoration: none;
   }
+  .citation-row[data-translation-slug] .citation-title {
+    flex-basis: 100%;
+    height: 3em;
+    line-height: 1.5;
+  }
+  .citation-row[data-translation-slug] .citation-title,
   .deck-card .deck-name {
     display: -webkit-box;
     overflow: hidden;
@@ -1267,15 +1273,16 @@ export const pageStyle = html`<style>
   .deck-card[data-translation-slug] .deck-name {
     height: 3em;
   }
+  .citation-row[data-translation-hold] .citation-title,
   .deck-card[data-translation-hold] .deck-name,
-  :is(.deck-card, .timeline-card-body)[data-translation-hold]
+  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
     .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden]))
     > .deck-cover-name {
     opacity: 0;
     animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
       forwards;
   }
-  :is(.deck-card, .timeline-card-body)[data-translation-hold]
+  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
     .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden])) {
     background: var(--secondary);
     animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
@@ -1285,12 +1292,24 @@ export const pageStyle = html`<style>
       background-color: var(--stage);
     }
   }
-  :is(.published, .community-page, .followed-communities, .home-tabs)
+  :is(
+      .published,
+      .community-page,
+      .followed-communities,
+      .home-tabs,
+      .citations-list
+    )
     [data-viewer-translation]
     .viewer-notice {
     flex-wrap: wrap;
   }
-  :is(.published, .community-page, .followed-communities, .home-tabs)
+  :is(
+      .published,
+      .community-page,
+      .followed-communities,
+      .home-tabs,
+      .citations-list
+    )
     [data-viewer-translation]
     .viewer-notice
     p
