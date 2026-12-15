@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.39](https://github.com/piconic-ai/slide/compare/v0.4.38...v0.4.39) - 2026-12-15
+
+- 縦読みの各枠を、読者の言語で自動翻訳する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1359
+- 付箋の「テキストをコピー」が、スライドの画面と一覧でコピーに失敗する不具合を直す(F48-AC68) by @kfly8 in https://github.com/piconic-ai/slide/pull/1360
+
 ## [v0.4.38](https://github.com/piconic-ai/slide/compare/v0.4.37...v0.4.38) - 2026-12-15
 
 - wrangler を外す(段階 10a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1354
