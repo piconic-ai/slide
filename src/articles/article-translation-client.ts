@@ -4,9 +4,10 @@ import type { createTranslationChoice } from '../share/translation-choice-client
 import { HOLD_ATTRIBUTE } from '../share/viewer-translation-hold'
 import type { createTranslationSource } from '../share/viewer-translation-source-client'
 import type { Lang } from '../site/i18n'
-import { type ReceiveCaps, withinCaps } from '../translations/receive-caps'
-import { normalizeSentences } from '../translations/sentences'
+import type { ReceiveCaps } from '../translations/receive-caps'
+import { normalizeSentence } from '../translations/sentences'
 import { worthAsking } from '../translations/source-language'
+import { articleTranslationBatches } from './article-translation-batches'
 
 type Options = {
   source: ReturnType<typeof createTranslationSource>
@@ -15,63 +16,110 @@ type Options = {
   target: Lang
 }
 
-function readPieces(article: HTMLElement, { caps, target }: Options) {
+type Batch = {
+  nodes: Text[]
+  targets: HTMLElement[]
+  texts: string[]
+  current: readonly string[]
+  phase: 'distant' | 'waiting' | 'done'
+  seen: boolean
+  visibility?: IntersectionObserver
+  timer?: ReturnType<typeof setTimeout>
+}
+
+function readBatches(article: HTMLElement, { caps, target }: Options): Batch[] {
+  const spans = Array.from(
+    article.querySelectorAll<HTMLElement>('span[data-article-piece]'),
+  )
   const nodes: Text[] = []
-  for (const span of article.querySelectorAll('span[data-article-piece]')) {
+  for (const span of spans) {
     if (span.childNodes.length !== 1 || !(span.firstChild instanceof Text))
-      return null
+      return []
     nodes.push(span.firstChild)
   }
-  const texts = nodes.map((node) => node.data)
-  const normalized = normalizeSentences(texts)
-  return normalized &&
-    withinCaps(texts, caps) &&
-    withinCaps(normalized, caps) &&
-    worthAsking(normalized, target)
-    ? { nodes, texts }
-    : null
+  const groups = articleTranslationBatches(
+    nodes.map((node) => node.data),
+    caps,
+  )
+  const batches: Batch[] = []
+  for (const group of groups) {
+    // Only the server splits nodes. Never overwrite an unmatched range.
+    if (group.some(({ node, text }) => nodes[node].data !== text)) continue
+    const texts = group.map((piece) => piece.text)
+    if (!worthAsking(texts.map(normalizeSentence), target)) continue
+    batches.push({
+      nodes: group.map(({ node }) => nodes[node]),
+      targets:
+        groups.length === 1 ? [article] : group.map(({ node }) => spans[node]),
+      texts,
+      current: texts,
+      phase: 'distant',
+      seen: false,
+    })
+  }
+  return batches
 }
 
-function inView(article: HTMLElement) {
-  const { top, bottom } = article.getBoundingClientRect()
-  return top < window.innerHeight && bottom > 0
+function release(batch: Batch) {
+  clearTimeout(batch.timer)
+  for (const target of batch.targets) target.removeAttribute(HOLD_ATTRIBUTE)
 }
 
-function onApproach(article: HTMLElement, start: () => void) {
-  let observer: IntersectionObserver | undefined
-  const stop = () => {
-    observer?.disconnect()
-    observer = undefined
-    window.removeEventListener('resize', check)
-    window.removeEventListener('scroll', jump)
+function stopWatchingOriginal(batch: Batch) {
+  batch.visibility?.disconnect()
+  batch.visibility = undefined
+}
+
+function watchOriginal(batch: Batch) {
+  if (batch.seen || batch.visibility) return
+  batch.visibility = new IntersectionObserver(
+    (entries, observer) => {
+      if (observer !== batch.visibility) return
+      if (entries.some((entry) => entry.isIntersecting)) {
+        batch.seen = true
+        stopWatchingOriginal(batch)
+      }
+    },
+    { rootMargin: '0px' },
+  )
+  for (const target of batch.targets) batch.visibility.observe(target)
+}
+
+function distance(
+  batch: Batch,
+  height: number,
+  intersections?: Map<Element, IntersectionObserverEntry>,
+) {
+  let nearest = Infinity
+  for (const target of batch.targets) {
+    const entry = intersections?.get(target)
+    // Trust the observer at the margin, even with fractional coordinates.
+    if (entry) {
+      nearest = Math.min(nearest, height)
+      if (!entry.boundingClientRect) continue
+    }
+    const { top, bottom } = entry
+      ? entry.boundingClientRect
+      : target.getBoundingClientRect()
+    if (top < height && bottom > 0) return -1
+    nearest = Math.min(nearest, Math.max(top - height, -bottom))
   }
-  function begin() {
-    stop()
-    start()
-  }
-  // A scroll can bring the article on screen before the observer runs.
-  function jump() {
-    if (inView(article)) begin()
-  }
-  function check() {
-    stop()
-    const height = window.innerHeight
-    const { top, bottom } = article.getBoundingClientRect()
-    if (top <= 2 * height && bottom >= -height) return start()
-    article.removeAttribute(HOLD_ATTRIBUTE)
-    observer = new IntersectionObserver(
-      (entries, current) => {
-        if (current !== observer) return
-        if (entries.some((entry) => entry.isIntersecting)) begin()
-      },
-      { rootMargin: `${height}px 0px` },
-    )
-    observer.observe(article)
-    window.addEventListener('resize', check)
-    window.addEventListener('scroll', jump)
-  }
-  check()
-  return stop
+  return nearest
+}
+
+function approach(batch: Batch, gap: number) {
+  if (batch.phase !== 'distant') return
+  if (gap > window.innerHeight) return release(batch)
+  batch.phase = 'waiting'
+  // Keep the initial CSS clock. Never hide an already visible original.
+  if (batch.seen) return
+  for (const target of batch.targets)
+    if (!target.hasAttribute(HOLD_ATTRIBUTE))
+      target.setAttribute(HOLD_ATTRIBUTE, '')
+  batch.timer = setTimeout(() => {
+    release(batch)
+    watchOriginal(batch)
+  }, READING_TRANSLATION_HOLD_MS)
 }
 
 export function watchArticleTranslation(viewer: Element, options: Options) {
@@ -79,104 +127,138 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     '.article-text[data-article-translation]',
   )
   if (!article) return
-  const pieces = readPieces(article, options)
-  if (!pieces) {
+  const batches = readBatches(article, options)
+  if (!batches.length) {
     article.removeAttribute(HOLD_ATTRIBUTE)
     return
   }
-  const { nodes, texts } = pieces
   const { choice, source } = options
-  let current: readonly string[] = texts
   let automatic = choiceAllowsTranslation(choice.read())
-  let seen = false
-  let visibility: IntersectionObserver | undefined
-  let generation = 0
-  let stopApproach: (() => void) | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const release = () => {
-    clearTimeout(timer)
-    article.removeAttribute(HOLD_ATTRIBUTE)
-  }
-  const watchOriginal = () => {
-    if (seen || visibility) return
-    visibility = new IntersectionObserver(
-      (entries, observer) => {
-        if (observer !== visibility) return
-        if (entries.some((entry) => entry.isIntersecting)) {
-          seen = true
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '0px' },
-    )
-    visibility.observe(article)
-  }
-  const matches = () =>
+  let pending: Batch | undefined
+  let observer: IntersectionObserver | undefined
+  const matches = (batch: Batch) =>
     viewer.isConnected &&
     viewer.contains(article) &&
-    nodes.every((node, i) => article.contains(node) && node.data === current[i])
-  const clearHeight = () => {
-    article.style.minHeight = ''
-  }
-  const show = (answer: readonly string[] | null) => {
-    release()
-    if (!matches()) return
-    current =
+    batch.nodes.every(
+      (node, i) => article.contains(node) && node.data === batch.current[i],
+    )
+
+  const show = (batch: Batch, answer: readonly string[] | null) => {
+    release(batch)
+    batch.phase = 'done'
+    if (!matches(batch)) return
+    const { nodes, texts } = batch
+    const current =
       answer?.length === texts.length && answer.every((s) => s.trim())
         ? answer.map((s) => s.trim())
         : texts
-    if (current === texts) {
-      clearHeight()
-      watchOriginal()
-    } else {
-      visibility?.disconnect()
-      visibility = undefined
+    if (current === texts) watchOriginal(batch)
+    else stopWatchingOriginal(batch)
+    if (current !== texts && !article.style.minHeight)
       article.style.minHeight = `${article.getBoundingClientRect().height}px`
-    }
+    batch.current = current
     nodes.forEach((node, i) => {
       if (node.data !== current[i]) node.data = current[i]
     })
     if (current.some((text, i) => text !== texts[i]))
       choice.dispatch({ kind: 'shown' })
   }
-  const update = () => {
-    const request = ++generation
-    stopApproach?.()
-    if (!automatic || !matches()) return show(null)
-    visibility?.disconnect()
-    visibility = undefined
-    const known = source.answered(texts)
-    if (known !== undefined) return show(known)
-    stopApproach = onApproach(article, () => {
-      if (!matches()) return release()
-      // Keep the initial CSS clock and never hide a visible original again.
-      if (!seen && !article.hasAttribute(HOLD_ATTRIBUTE))
-        article.setAttribute(HOLD_ATTRIBUTE, '')
-      timer = setTimeout(() => {
-        release()
-        watchOriginal()
-      }, READING_TRANSLATION_HOLD_MS)
-      void source.get(texts).then((answer) => {
-        if (request === generation && automatic) show(answer)
-      })
+
+  const check = (intersections?: Map<Element, IntersectionObserverEntry>) => {
+    if (!automatic) return
+    let next: Batch | undefined
+    let nearest = Infinity
+    for (const batch of batches) {
+      if (batch.phase === 'done') continue
+      if (!matches(batch)) {
+        show(batch, null)
+        continue
+      }
+      const gap = distance(batch, window.innerHeight, intersections)
+      approach(batch, gap)
+      if (gap <= window.innerHeight && gap < nearest) {
+        nearest = gap
+        next = batch
+      }
+    }
+    if (!pending && next) request(next)
+  }
+
+  const request = (batch: Batch) => {
+    pending = batch
+    void source.get(batch.texts).then((answer) => {
+      pending = undefined
+      if (!automatic) return
+      show(batch, answer)
+      check()
     })
+  }
+
+  const observe = () => {
+    observer?.disconnect()
+    observer = new IntersectionObserver(
+      (entries, current) => {
+        if (current !== observer) return
+        const intersections = new Map<Element, IntersectionObserverEntry>()
+        for (const entry of entries)
+          if (entry.isIntersecting)
+            intersections.set(entry.target ?? article, entry)
+        check(intersections)
+      },
+      { rootMargin: `${window.innerHeight}px 0px` },
+    )
+    for (const batch of batches)
+      for (const target of batch.targets) observer.observe(target)
+    check()
+  }
+
+  const update = () => {
+    observer?.disconnect()
+    observer = undefined
+    if (!automatic) article.style.minHeight = ''
+    for (const batch of batches) {
+      stopWatchingOriginal(batch)
+      const known = automatic ? source.answered(batch.texts) : null
+      if (known !== undefined) show(batch, known)
+      else batch.phase = 'distant'
+    }
+    if (automatic) observe()
+  }
+  const resize = () => {
+    article.style.minHeight = ''
+    if (automatic) observe()
   }
   const unsubscribe = choice.subscribe((state) => {
     const next = choiceAllowsTranslation(state)
     if (next === automatic) return
-    if (next && inView(article)) seen = true
+    if (next)
+      for (const batch of batches)
+        if (distance(batch, window.innerHeight) < 0) batch.seen = true
     automatic = next
     update()
   })
-  window.addEventListener('resize', clearHeight)
+  // Transfer the initial hold without interrupting the animation on each span.
+  if (
+    batches[0].targets[0] !== article &&
+    article.hasAttribute(HOLD_ATTRIBUTE)
+  ) {
+    for (const batch of batches)
+      for (const target of batch.targets)
+        target.setAttribute(HOLD_ATTRIBUTE, '')
+    article.removeAttribute(HOLD_ATTRIBUTE)
+  }
+  // A jump can bring an unseen batch on screen before the observer runs.
+  const jump = () => check()
+  window.addEventListener('scroll', jump)
+  window.addEventListener('resize', resize)
   update()
   return () => {
-    generation++
-    stopApproach?.()
-    visibility?.disconnect()
-    visibility = undefined
+    automatic = false
+    observer?.disconnect()
     unsubscribe()
-    window.removeEventListener('resize', clearHeight)
-    release()
+    window.removeEventListener('resize', resize)
+    window.removeEventListener('scroll', jump)
+    batches.forEach(stopWatchingOriginal)
+    batches.forEach(release)
   }
 }

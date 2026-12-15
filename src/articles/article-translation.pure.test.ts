@@ -80,23 +80,31 @@ test.each([
   ['code points', '星' + '😀'.repeat(999), '月'],
   ['pieces', '<p>星</p>'.repeat(40), '<p>月</p>'],
 ])(
-  'F50-AC105 F50-AC109: Given a full batch of %s, When one more is added, Then the whole article becomes ineligible',
+  'F50-AC105 F50-AC109 F50-AC110: Given a full batch of %s, When one more is added, Then the original pieces and the extra piece remain in order',
   (_, full, extra) => {
-    expect(pieces(full)).not.toBeNull()
-    expect(pieces(full + extra)).toBeNull()
+    const first = pieces(full)
+    expect(first).not.toBeNull()
+    expect(pieces(full + extra)?.map(({ text }) => text)).toEqual([
+      ...first!.map(({ text }) => text),
+      '月',
+    ])
   },
 )
 
 test.each([
-  ['maxSentences', '<p>星</p><p>月</p>', 1],
-  ['maxSentenceChars', '星  月', 3],
-  ['maxTotalChars', '<p>星</p><p>月</p>', 1],
-  ['maxSentenceChars', '星\u0344', 2],
-  ['maxTotalChars', '星\u0344', 2],
+  ['maxSentences', '<p>星</p><p>月</p>', 1, ['星', '月']],
+  ['maxSentenceChars', '星  月', 3, ['星', '月']],
+  ['maxTotalChars', '<p>星</p><p>月</p>', 1, ['星', '月']],
+  ['maxSentenceChars', '星\u0344', 2, ['星', '\u0344']],
+  ['maxTotalChars', '星\u0344', 2, ['星']],
 ] as const)(
-  'F50-AC109: Given a reduced %s cap, When %s exceeds it before or after normalization, Then no partial batch is returned',
-  (key, html, limit) => {
+  'F50-AC109 F50-AC110: Given a reduced %s cap, When %s exceeds it before or after normalization, Then eligible pieces retain their original ranges',
+  (key, html, limit, expected) => {
     expect(pieces(html)).not.toBeNull()
-    expect(pieces(html, { ...caps, [key]: limit })).toBeNull()
+    const found = pieces(html, { ...caps, [key]: limit })
+    expect(found?.map(({ text }) => text)).toEqual(expected)
+    expect(found?.map(({ start, end }) => html.slice(start, end))).toEqual(
+      expected,
+    )
   },
 )

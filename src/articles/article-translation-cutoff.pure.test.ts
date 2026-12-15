@@ -1,25 +1,25 @@
-import { Parser } from 'htmlparser2'
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { articleTranslation } from './article-translation'
+import { articleTranslationBatches } from './article-translation-batches'
 
-test.each([
-  ['pieces', '<p>星</p>'.repeat(41)],
-  ['characters', '<p>' + '星'.repeat(1001) + '</p>'],
-  ['normalized characters', '<p>' + '星'.repeat(999) + '\u0344</p>'],
-])(
-  'F50-AC105 F50-AC109: Given too many %s, When collecting an article, Then parsing stops before the next paragraph and no partial batch is returned',
-  (_, prefix) => {
-    const html = prefix + '<p>未読</p>'
-    using text = vi.spyOn(Parser.prototype, 'ontext')
-    const result = articleTranslation({ status: 'published', html }, 'en', {
-      maxSentences: 200,
-      maxSentenceChars: 2000,
-      maxTotalChars: 10000,
-    })
-    expect(result).toBeNull()
-    expect(text).toHaveBeenCalled()
-    expect(text.mock.calls.some(([start]) => start >= prefix.length)).toBe(
-      false,
-    )
-  },
-)
+const caps = { maxSentences: 200, maxSentenceChars: 2000, maxTotalChars: 10000 }
+
+test('F50-AC110: Given more paragraphs than one request can hold, When parsing the article, Then batches include the last paragraph in order', () => {
+  const html = '<p>星</p>'.repeat(200) + '<p>末尾</p>'
+  const pieces = articleTranslation({ status: 'published', html }, 'en', caps)
+  const texts = pieces?.map(({ text }) => text) ?? []
+  const batches = articleTranslationBatches(texts, caps)
+  expect(batches.map((batch) => batch.length)).toEqual([40, 40, 40, 40, 40, 1])
+  expect(texts).toEqual([...Array(200).fill('星'), '末尾'])
+})
+
+test('F50-AC110: Given a single node longer than the request caps, When parsing the article, Then its pieces cover the whole node and the following paragraph remains', () => {
+  const full = '星'.repeat(1000)
+  const html = '<p>' + full.repeat(10) + '月</p><p>末尾</p>'
+  const pieces = articleTranslation({ status: 'published', html }, 'en', caps)
+  const expected = [...Array(10).fill(full), '月', '末尾']
+  expect(pieces?.map(({ text }) => text)).toEqual(expected)
+  expect(pieces?.map(({ start, end }) => html.slice(start, end))).toEqual(
+    expected,
+  )
+})
