@@ -100,7 +100,7 @@ test('Given the author opens their own slides that are not public, When the view
   expect(page).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC21: Given public slides and translation switched on, When their embed page is opened, Then it holds no translation part', async () => {
+test('F50-AC72: Given public slides and translation switched on, When their embed page is opened, Then it holds no translation part', async () => {
   expect(await view('/embed/@owner/talk')).not.toContain(
     'data-viewer-translation',
   )

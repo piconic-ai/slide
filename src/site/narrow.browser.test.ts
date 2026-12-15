@@ -1198,7 +1198,7 @@ test.each([['the new communities', '/communities']])(
   20000,
 )
 
-test('F49-AC3 F49-AC4 F49-AC13 F49-AC15 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
+test('F49-AC3 F49-AC4 F49-AC13 F49-AC60 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
   const page = await open('/@owner/talk', 375, false)
   try {
     await pageReady(page)

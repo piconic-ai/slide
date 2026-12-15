@@ -8,6 +8,7 @@ import { viewerActions, type ViewerActionsView } from './viewer-actions'
 const SHARE = 'https://slide.example/@owner/talk'
 const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
   handle: 'owner',
+  translationExpected: false,
   title: 'Good talk',
   slide: '/@owner/talk',
   shareUrl: SHARE,

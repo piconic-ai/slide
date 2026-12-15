@@ -6,7 +6,7 @@ import {
   TRANSLATION_MESSAGE,
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
-import type { ReceiveCaps } from '../translations/limits'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import {
   type Pending,
   answersPending,
@@ -23,11 +23,10 @@ import {
   createHold,
 } from './viewer-translation-hold'
 import { watchPrefetch } from './viewer-translation-prefetch-client'
-import { createTranslationSource } from './viewer-translation-source-client'
+import type { createTranslationSource } from './viewer-translation-source-client'
 
 export type ViewerTranslationOptions = Readonly<{
-  /** Where this slide's sentences are posted for translation (same origin). */
-  endpoint: string
+  source: ReturnType<typeof createTranslationSource>
   /** The reader's language. */
   target: Lang
   label: string
@@ -61,7 +60,7 @@ export function watchViewerTranslation(
 }> {
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   const listeners = new AbortController()
-  const source = createTranslationSource(options.endpoint, options.target)
+  const { source } = options
   let original = false
   let pending: Pending | null = null
   let shownPage: number | null = null

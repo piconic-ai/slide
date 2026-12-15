@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LANGS, type Lang } from '../site/i18n'
-import { withinCaps, type ReceiveCaps } from './limits'
+import { withinCaps, type ReceiveCaps } from './receive-caps'
 import { normalizeSentences } from './sentences'
 
 const schema = z.object({

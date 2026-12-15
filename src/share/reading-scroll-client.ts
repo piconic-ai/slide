@@ -3,6 +3,7 @@ import { readingPageSources } from './reading-geometry'
 import { observeReadingPages } from './reading-pages-client'
 import { createReadingScrollLabel, currentReadingPage } from './reading-scroll'
 import { readingWindow, retainReadingFrames } from './reading-window'
+import type { ReadingTranslationPosition } from './viewer-translation-events'
 
 export function observeReadingScroll(
   pages: HTMLElement,
@@ -51,10 +52,12 @@ export function observeReadingColumn(
     setSources,
     setLabel,
     setMounted,
+    onPosition,
   }: {
     setSources(sources: string[]): void
     setLabel(label: string): void
     setMounted(pages: readonly number[] | null): void
+    onPosition?(detail: ReadingTranslationPosition): void
   },
 ): () => void {
   let total: number | null = null
@@ -63,15 +66,22 @@ export function observeReadingColumn(
   const updateWindow = () => {
     const box = pages.querySelector('.reading-page')
     if (!box) return
-    const next = readingWindow({
+    const bounds = box.getBoundingClientRect()
+    const input = {
       count,
       scrollTop: pages.scrollTop,
       viewportHeight: pages.clientHeight,
       stride:
-        box.getBoundingClientRect().height +
-        Number.parseFloat(getComputedStyle(box).marginBottom),
-    })
+        bounds.height + Number.parseFloat(getComputedStyle(box).marginBottom),
+    }
+    const next = readingWindow(input)
     if (!next) return
+    // Measure from the first box, including any space above it in the column.
+    onPosition?.({
+      ...input,
+      scrollTop: pages.getBoundingClientRect().top - bounds.top,
+      range: next,
+    })
     const frames = retainReadingFrames(
       retained.filter((page) => page <= count),
       next,

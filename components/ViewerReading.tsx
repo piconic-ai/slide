@@ -17,6 +17,12 @@ import {
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import {
+  HOLD_ATTRIBUTE,
+  HOLD_STARTED,
+} from '../src/share/viewer-translation-hold'
+import {
+  READING_TRANSLATION_CLOSED_EVENT,
+  READING_TRANSLATION_POSITION_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -32,11 +38,16 @@ import {
   type ReadingScreen,
 } from '../src/share/reading-screen'
 
+function isFrame(element: HTMLElement): element is HTMLIFrameElement {
+  return element.tagName === 'IFRAME'
+}
+
 export function ViewerReading(props: {
   label: string
   fullscreenLabel: string
   menuLabel: string
   originalLabel: string
+  translationExpected: boolean
   menuBackLabel: string
   menuVerticalLabel: string
   pagingShowLabel: string
@@ -77,6 +88,11 @@ export function ViewerReading(props: {
           setSources,
           setLabel,
           setMounted,
+          onPosition(detail) {
+            document.dispatchEvent(
+              new CustomEvent(READING_TRANSLATION_POSITION_EVENT, { detail }),
+            )
+          },
         })
         const stopLaunches =
           props.previewLaunch &&
@@ -85,6 +101,9 @@ export function ViewerReading(props: {
             props.previewLaunch,
           )
         return () => {
+          document.dispatchEvent(
+            new CustomEvent(READING_TRANSLATION_CLOSED_EVENT),
+          )
           stopLaunches?.()
           stopColumn()
         }
@@ -221,9 +240,30 @@ export function ViewerReading(props: {
                   referrerpolicy="no-referrer"
                   loading="lazy"
                   ref={(frame: HTMLElement) => {
+                    if (!isFrame(frame)) return
                     // Set once here: a bound src attribute is set again after
                     // the frame is inserted, which is a second navigation.
-                    if (!props.previewLaunch) loadReadingFrame(frame, src)
+                    if (
+                      props.previewLaunch ||
+                      frame.getAttribute('src') === src
+                    )
+                      return
+                    if (props.translationExpected) {
+                      frame.removeAttribute(HOLD_STARTED)
+                      frame.setAttribute(HOLD_ATTRIBUTE, '')
+                      // Start the CSS deadline even if the translation watcher never starts.
+                      const onLoad = () => {
+                        if (frame.contentDocument?.URL === 'about:blank') return
+                        frame.removeEventListener('load', onLoad)
+                        if (
+                          frame.hasAttribute(HOLD_ATTRIBUTE) &&
+                          !frame.hasAttribute(HOLD_STARTED)
+                        )
+                          frame.setAttribute(HOLD_STARTED, '')
+                      }
+                      frame.addEventListener('load', onLoad)
+                    }
+                    loadReadingFrame(frame, src)
                   }}
                 ></iframe>
               )}
