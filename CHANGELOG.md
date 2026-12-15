@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.4.36](https://github.com/piconic-ai/slide/compare/v0.4.35...v0.4.36) - 2026-12-15
+
+- 段階 9b: 本体の Worker も cf で反映し、リリースの設定を cloudflare.config.ts から読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1335
+- 先読みで、次の 2 ページを同時に訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1347
+- peitho のスライドの、表示中のページを訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1346
+- 「外部への送信」の外部スライドの説明を表の下へ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1350
+- リリースのログを短くする: archive の段階は、置いたファイルごとに 1 行だけ出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1348
+
 ## [v0.4.35](https://github.com/piconic-ai/slide/compare/v0.4.34...v0.4.35) - 2026-12-14
 
 - 翻訳の予算の名前を「円」から「単位」に直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1290
