@@ -54,6 +54,14 @@ export function listTitleRequest(
   caps: ReceiveCaps | null,
 ): ListTitle | null {
   if (!caps || deck.allowed === false || deck.deploymentId === null) return null
+  return listTitleText(deck, target, caps)
+}
+
+export function listTitleText(
+  deck: Pick<TitleCard, 'handle' | 'slug' | 'title'>,
+  target: Lang,
+  caps: ReceiveCaps,
+): ListTitle | null {
   const request = viewerTextRequest(deck.title, target, caps)
   if (!request) return null
   const item = { handle: deck.handle, slug: deck.slug, title: request[0] }

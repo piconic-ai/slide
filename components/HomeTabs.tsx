@@ -13,6 +13,7 @@ import { HOME_TABS, homeTabId, type HomeTab } from '../src/site/home-shape'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { HomeTimeline } from './HomeTimeline'
+import { ListTitleTranslation } from './ListTitleTranslation'
 
 interface HomeTabsProps {
   /** The page's language, for the tab names and the lists. */
@@ -105,6 +106,14 @@ export function HomeTabs(props: HomeTabsProps) {
           </button>
         ))}
       </div>
+      {props.translationCaps ? (
+        <ListTitleTranslation
+          target={props.lang}
+          maxSentences={props.translationCaps.maxSentences}
+          maxSentenceChars={props.translationCaps.maxSentenceChars}
+          maxTotalChars={props.translationCaps.maxTotalChars}
+        />
+      ) : null}
       <div
         role="tabpanel"
         id={`${homeTabId('all')}-panel`}

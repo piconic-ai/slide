@@ -15,16 +15,28 @@ export function ListTitleTranslation(props: {
   let choice: ReturnType<typeof createTranslationChoice>
   let stop: (() => void) | undefined
 
+  function currentList() {
+    const next = root.nextElementSibling
+    return next?.matches('[role="tabpanel"]')
+      ? root.parentElement?.querySelector(
+          ':scope > [role="tabpanel"]:not([hidden])',
+        )
+      : next
+  }
+
   onMount(() => {
-    const grid = root.nextElementSibling
+    const grid = currentList()
     if (!grid) return
+    const timeline = grid.matches('[role="tabpanel"]')
     if (
+      !timeline &&
       !grid.matches('.deck-grid, .followed-community-list') &&
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
     )
       return
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
+      timeline,
       choice,
       onShown: setShown,
       target: props.target,
@@ -71,9 +83,9 @@ export function ListTitleTranslation(props: {
           className="button-secondary"
           disabled={!shown()}
           onClick={() => {
-            root.nextElementSibling
+            currentList()
               ?.querySelector<HTMLAnchorElement>(
-                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide',
+                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover',
               )
               ?.focus()
             choice.dispatch({ kind: 'original' })

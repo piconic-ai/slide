@@ -4,6 +4,7 @@ import {
   type ListTitle,
   listTitleBatches,
   listTitleResponse,
+  listTitleText,
 } from './list-title-translation'
 import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
@@ -11,6 +12,7 @@ import type { createTranslationChoice } from './translation-choice-client'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
 type Options = {
+  timeline?: boolean
   choice: ReturnType<typeof createTranslationChoice>
   onShown: (shown: boolean) => void
   target: Lang
@@ -161,22 +163,34 @@ async function requestTitles(
 
 export function watchListTitleTranslation(grid: Element, options: Options) {
   const { choice, target, caps } = options
+  const saved = options.timeline ? new Map<string, string>() : undefined
   const cards = new Map<ListTitle, Card>()
   const unsent = new Map<Element, Card>()
   const inFlight = new Map<ListTitle[], AbortSignal>()
-  for (const element of grid.querySelectorAll<HTMLElement>(
-    `.deck-card[${HOLD_ATTRIBUTE}]`,
-  )) {
-    const card = register(element)
-    if (!card) continue
-    // Start the translation hold only when the fallback text is exposed.
-    if (!showsTitle(card)) element.removeAttribute(HOLD_ATTRIBUTE)
-    cards.set(card.item, card)
-    unsent.set(element, card)
-  }
   let observer: IntersectionObserver
   let pending: ReturnType<typeof setTimeout> | undefined
   let active: AbortController | undefined
+
+  function collect() {
+    const known = new Set(Array.from(cards.values(), (card) => card.element))
+    const selector = options.timeline
+      ? '.timeline-card-body[data-translation-handle][data-translation-slug]'
+      : `.deck-card[${HOLD_ATTRIBUTE}]`
+    for (const element of grid.querySelectorAll<HTMLElement>(selector)) {
+      if (known.has(element)) continue
+      const card = register(element)
+      if (!card) continue
+      if (options.timeline && !listTitleText(card.item, target, caps)) {
+        release(card)
+        continue
+      }
+      // Start the translation hold only when the fallback text is exposed.
+      if (!showsTitle(card)) element.removeAttribute(HOLD_ATTRIBUTE)
+      cards.set(card.item, card)
+      unsent.set(element, card)
+      observer?.observe(element)
+    }
+  }
 
   // A layout change may expose a distant original before the proximity callback.
   function seen(entries: IntersectionObserverEntry[]) {
@@ -206,7 +220,15 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     return { card, distance, deadline }
   }
 
+  function releaseDistant(card: Card) {
+    if (card.hold !== 'distant' || !card.element.hasAttribute(HOLD_ATTRIBUTE))
+      return
+    card.element.removeAttribute(HOLD_ATTRIBUTE)
+    visibility.observe(card.element)
+  }
+
   function nearby() {
+    if (options.timeline && grid.hasAttribute('hidden')) return []
     const result = []
     const height = window.innerHeight
     const measured = Array.from(unsent.values())
@@ -215,13 +237,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     seen(visibility.takeRecords())
     for (const { card, distance, deadline } of measured) {
       if (distance > height) {
-        if (
-          card.hold === 'distant' &&
-          card.element.hasAttribute(HOLD_ATTRIBUTE)
-        ) {
-          card.element.removeAttribute(HOLD_ATTRIBUTE)
-          visibility.observe(card.element)
-        }
+        releaseDistant(card)
         continue
       }
       if (!matches(grid, card)) {
@@ -229,6 +245,13 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         continue
       }
       visibility.unobserve(card.element)
+      const translated = saved?.get(JSON.stringify(card.item))
+      if (translated !== undefined) {
+        unsent.delete(card.element)
+        observer.unobserve(card.element)
+        apply(card.item, translated)
+        continue
+      }
       if (deadline !== undefined && card.hold === 'distant')
         holdUntil(card, deadline)
       result.push({ item: card.item, distance })
@@ -241,8 +264,12 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     if (!card) return
     release(card)
     if (text === item.title || !showsTitle(card) || !matches(grid, card)) return
+    saved?.set(JSON.stringify(item), text)
     write(card, text)
-    if (card.title.kind === 'compact' && choice.read().kind === 'auto-seen')
+    if (
+      choice.read().kind === 'auto-seen' &&
+      (options.timeline || card.title.kind === 'compact')
+    )
       options.onShown(true)
     else choice.dispatch({ kind: 'shown' })
   }
@@ -314,7 +341,11 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     unsubscribe()
     window.removeEventListener('pagehide', pause)
     window.removeEventListener('pageshow', restore)
-    const original = choice.read().kind === 'original'
+    clearCards(choice.read().kind === 'original')
+    saved?.clear()
+  }
+
+  function clearCards(original: boolean) {
     if (original) options.onShown(false)
     for (const card of cards.values()) {
       release(card)
@@ -325,16 +356,37 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     cards.clear()
   }
 
-  const removals = new MutationObserver((records) => {
-    if (!grid.isConnected) return stop()
-    const changed = records.some(isCoverChange)
-    if (!changed && !records.some((record) => record.type === 'childList'))
-      return
+  function switchPanel() {
+    const next = grid.parentElement?.querySelector(
+      ':scope > [role="tabpanel"]:not([hidden])',
+    )
+    if (!next) return stop()
+    pause()
+    clearCards(true)
+    grid = next
+    resume()
+  }
+
+  function refreshCards(changed: boolean, children: boolean) {
     for (const card of cards.values()) {
       if (!grid.contains(card.element)) forget(card)
       else if (changed) restoreLoadedCover(card)
     }
-    if (!changed || !active) return
+    if (options.timeline && children) {
+      collect()
+      updateNotice()
+    }
+  }
+
+  const removals = new MutationObserver((records) => {
+    if (!active) return
+    if (!grid.isConnected) return stop()
+    if (options.timeline && grid.hasAttribute('hidden')) return switchPanel()
+    const changed = records.some(isCoverChange)
+    const children = records.some((record) => record.type === 'childList')
+    if (!changed && !children) return
+    refreshCards(changed, children)
+    if (!changed && !options.timeline) return
     // Hold newly exposed titles before paint even when a batch is queued.
     if (pending !== undefined) nearby()
     else check()
@@ -344,6 +396,10 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     if (card.current === card.item.title || showsTitle(card)) return
     if (!matches(grid, card)) return
     write(card, card.item.title)
+    updateNotice()
+  }
+
+  function updateNotice() {
     const shown = [...cards.values()].some(
       (other) => other.current !== other.item.title,
     )
@@ -359,7 +415,9 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
 
   function resume() {
     if (!grid.isConnected) return stop()
+    if (options.timeline && grid.hasAttribute('hidden')) return switchPanel()
     active = new AbortController()
+    if (options.timeline) collect()
     for (const card of cards.values()) {
       restoreLoadedCover(card)
       if (typeof card.hold === 'object') holdUntil(card, card.hold.deadline)
@@ -370,7 +428,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       )
         visibility.observe(card.element)
     }
-    removals.observe(grid.parentElement ?? grid, {
+    removals.observe(options.timeline ? grid : (grid.parentElement ?? grid), {
       childList: true,
       attributeFilter: ['hidden'],
       subtree: true,
@@ -390,6 +448,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   })
   window.addEventListener('pagehide', pause)
   window.addEventListener('pageshow', restore)
+  if (!options.timeline) collect()
   if (choiceAllowsTranslation(choice.read())) resume()
   else stop()
   return stop

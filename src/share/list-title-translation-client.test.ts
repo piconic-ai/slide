@@ -47,6 +47,10 @@ function setup(tops: number[]) {
   const cards = tops.map(cardAt)
   const grid = {
     isConnected: true,
+    hidden: false,
+    hasAttribute(key: string) {
+      return key === 'hidden' && this.hidden
+    },
     parentElement: {},
     querySelectorAll: () => cards,
     contains: (card: (typeof cards)[number]) => card.connected,
@@ -100,8 +104,9 @@ function setup(tops: number[]) {
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
   const onShown = vi.fn()
-  const start = () =>
+  const start = (timeline = false) =>
     watchListTitleTranslation(grid as unknown as Element, {
+      timeline,
       choice,
       onShown,
       target: 'en',
@@ -137,6 +142,70 @@ function setup(tops: number[]) {
 }
 
 const success = { translated: true, texts: ['<Stars>'] }
+
+test('F50-AC151 F50-AC153: Given a timeline with no initial candidates, When cards arrive, Then only eligible titles are held and posted once', async () => {
+  const view = setup([])
+  view.start(true)
+  const titles = ['星', 'Stars', '  ', '星'.repeat(2001), '月']
+  for (const [i, text] of titles.entries()) {
+    const card = cardAt(10, i)
+    card.removeAttribute(HOLD_ATTRIBUTE)
+    card.name.data = card.cover.data = text
+    if (i === 4) Reflect.deleteProperty(card.dataset, 'translationHandle')
+    view.cards.push(card)
+  }
+  view.removed()
+  expect(view.cards.map((card) => card.held())).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+  ])
+  vi.advanceTimersByTime(0)
+  expect(view.body().items).toEqual([
+    { handle: 'alice', slug: '0', title: '星' },
+  ])
+  await view.finish([success])
+  view.removed()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledOnce()
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test('F50-AC153: Given a queued title, When tabs switch before sending and back after translation, Then only the open panel sends and revisiting reuses its translation', async () => {
+  const view = setup([20])
+  const following = cardAt(20, 1)
+  following.removeAttribute(HOLD_ATTRIBUTE)
+  const other = { ...view.grid, querySelectorAll: () => [following] }
+  Object.assign(view.grid.parentElement, {
+    querySelector: () => (view.grid.hidden ? other : view.grid),
+  })
+  function chooseFollowing(open: boolean) {
+    view.grid.hidden = open
+    other.hidden = !open
+    view.removed()
+    vi.advanceTimersByTime(0)
+  }
+  view.start(true)
+  chooseFollowing(true)
+  expect(view.body().items).toEqual([
+    { handle: 'alice', slug: '1', title: '星 1' },
+  ])
+  expect(view.cards[0].held()).toBe(false)
+  await view.finish([success])
+  chooseFollowing(false)
+  expect(view.body(1).items[0].slug).toBe('0')
+  await view.finish([success], 1)
+  chooseFollowing(true)
+  expect(following.read()).toEqual(['<Stars>', '<Stars>'])
+  expect(view.send).toHaveBeenCalledTimes(2)
+  view.choice.dispatch({ kind: 'original' })
+  chooseFollowing(false)
+  expect(following.read()).toEqual(['星 1', '星 1'])
+  expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
+  expect(view.send).toHaveBeenCalledTimes(2)
+})
 
 test('F50-AC137: Given a regular card with a loaded cover, When translated and restored, Then both titles change together', async () => {
   const view = setup([10])
