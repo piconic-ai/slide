@@ -1,3 +1,5 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -494,6 +496,67 @@ describe("a community's page", () => {
     )
     expect(withoutBfMarks(await flat(await open('/@empty?lang=en')))).toContain(
       '<p class="empty">No links yet.</p>',
+    )
+  })
+
+  test('F50-AC142 F50-AC145: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked', async () => {
+    await seedEvents()
+    await setTranslationAllowed(db, OWNER_ID, false, 1)
+    const translated = {
+      ...env,
+      TRANSLATION_LIMITS: {
+        uncheckedSentencesAccepted: true,
+        monthlyBudgetUnits: 100,
+        authorMonthlyBudgetUnits: 100,
+        unitsPerMillionChars: 1,
+        authorWindowSeconds: 60,
+        authorPagesPerWindow: 10,
+        maxSentences: 10,
+        maxSentenceChars: 100,
+        maxTotalChars: 1000,
+      },
+    } as Env
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
+      translated,
+    )
+    expect(response.status).toBe(200)
+    const page = parseDocument(await response.text()).children
+    const cards = DomUtils.findAll(
+      (el) => el.attribs.class === 'deck-card',
+      page,
+    )
+    expect(cards).toHaveLength(9)
+    for (const [i, card] of cards.entries()) {
+      const title = i === 0 ? 'Two' : `One ${8 - i}`
+      const copies = DomUtils.findAll(
+        (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
+        card.children,
+      )
+      expect(copies.map((el) => DomUtils.textContent(el))).toEqual([
+        title,
+        title,
+      ])
+      const marks = Object.entries(card.attribs).filter(([key]) =>
+        key.startsWith('data-translation-'),
+      )
+      expect(Object.fromEntries(marks)).toEqual(
+        i === 0
+          ? {
+              'data-translation-handle': 'bob',
+              'data-translation-slug': 'two',
+              'data-translation-hold': '',
+            }
+          : {},
+      )
+    }
+    const notices = DomUtils.findAll(
+      (el) => 'data-viewer-translation' in el.attribs,
+      page,
+    )
+    expect(notices).toHaveLength(1)
+    expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
+      'deck-grid deck-grid-4',
     )
   })
 

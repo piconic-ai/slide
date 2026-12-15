@@ -1281,10 +1281,16 @@ export const pageStyle = html`<style>
       background-color: var(--stage);
     }
   }
-  .published [data-viewer-translation] .viewer-notice {
+  :is(.published, .community-page, .followed-communities)
+    [data-viewer-translation]
+    .viewer-notice {
     flex-wrap: wrap;
   }
-  .published [data-viewer-translation] .viewer-notice p span {
+  :is(.published, .community-page, .followed-communities)
+    [data-viewer-translation]
+    .viewer-notice
+    p
+    span {
     white-space: normal;
   }
   .deck-card .card-meta {

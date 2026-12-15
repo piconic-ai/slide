@@ -1,3 +1,6 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { setTranslationAllowed } from '../translations/author-setting-store'
+import { counting } from '../cost/test-counting'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -98,6 +101,77 @@ const rowOf = (page: string, handle: string) => {
 }
 
 describe('the communities tab of a profile', () => {
+  test('F50-AC142 F50-AC145 F50-AC144: Given two communities and an opted-out author, When the communities tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+    await seedTalk('sky', 30)
+    await seedTalk('sea', 20, BOB)
+    await seedTalk('forest', 10, OWNER_ID, 'hono')
+    await setTranslationAllowed(db, BOB, false, 1)
+    const counted = counting({
+      ...env,
+      TRANSLATION_LIMITS: {
+        uncheckedSentencesAccepted: true,
+        monthlyBudgetUnits: 100,
+        authorMonthlyBudgetUnits: 100,
+        unitsPerMillionChars: 1,
+        authorWindowSeconds: 60,
+        authorPagesPerWindow: 10,
+        maxSentences: 10,
+        maxSentenceChars: 100,
+        maxTotalChars: 1000,
+      },
+    } as Env)
+    try {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@carol/communities?lang=ja'),
+        counted.env,
+      )
+      const queries = counted.log.filter(({ sql }) =>
+        sql.includes('translation_opt_outs'),
+      )
+      expect(queries).toHaveLength(1)
+      expect(response.status).toBe(200)
+      const page = parseDocument(await response.text()).children
+      const cards = DomUtils.findAll(
+        (el) => el.attribs.class === 'deck-card',
+        page,
+      )
+      expect(cards).toHaveLength(3)
+      for (const [i, card] of cards.entries()) {
+        const title = ['sky', 'sea', 'forest'][i]
+        const copies = DomUtils.findAll(
+          (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
+          card.children,
+        )
+        expect(copies.map((el) => DomUtils.textContent(el))).toEqual([
+          title,
+          title,
+        ])
+        const marks = Object.entries(card.attribs).filter(([key]) =>
+          key.startsWith('data-translation-'),
+        )
+        expect(Object.fromEntries(marks)).toEqual(
+          i !== 1
+            ? {
+                'data-translation-handle': 'owner',
+                'data-translation-slug': title,
+                'data-translation-hold': '',
+              }
+            : {},
+        )
+      }
+      const notices = DomUtils.findAll(
+        (el) => 'data-viewer-translation' in el.attribs,
+        page,
+      )
+      expect(notices).toHaveLength(1)
+      expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
+        'followed-community-list',
+      )
+    } finally {
+      counted.restore()
+    }
+  })
+
   test('F31-AC8: Given an author who follows one community and runs and follows another, When the tab opens, Then each stands once, the newest follow first, each with its logo, name and the reader’s follow button, and the tab counts them', async () => {
     await followCommunity(db, { userId: BOB, communityId: KANAGAWA, now: 30 })
     const { status, page } = await open('/@carol/communities', bob)

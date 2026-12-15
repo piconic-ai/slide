@@ -25,6 +25,9 @@ import { CoverArt } from '@/components/CoverArt'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { compactDeckOf } from '../site/compact-deck-page'
 import { DeckCard } from '@/components/DeckCard'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import type { ListTitle } from '../share/list-title-translation'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import { messages, type Lang } from '../site/i18n'
 import {
   communityCoverOf,
@@ -186,11 +189,22 @@ function communityTabs(
   )
 }
 
-const talkCard = (talk: CommunityTalk, contentBase: URL | null, lang: Lang) => {
+export type CommunityTitleTranslation = Readonly<{
+  caps: ReceiveCaps
+  titles: ReadonlyMap<string, ListTitle>
+}>
+
+const talkCard = (
+  talk: CommunityTalk,
+  contentBase: URL | null,
+  lang: Lang,
+  translation?: CommunityTitleTranslation,
+) => {
   const name = talk.title ?? talk.slug
   const at = new Date(talk.publishedAt * 1000)
   return (
     <DeckCard
+      translation={translation?.titles.get(talk.deploymentId)}
       deck={{
         name,
         href: sharePath(talk.handle, talk.slug),
@@ -287,7 +301,11 @@ function linkRow(
 /** What the open tab of a community's page lists. */
 export type CommunityTabView =
   | Readonly<{ kind: 'links'; links: readonly ShownMeeting[] }>
-  | Readonly<{ kind: 'slides'; slides: readonly CommunityTalk[] }>
+  | Readonly<{
+      kind: 'slides'
+      slides: readonly CommunityTalk[]
+      translation?: CommunityTitleTranslation
+    }>
   /** The followers, which the work on following lists. */
   | Readonly<{ kind: 'followers'; list: Child }>
 
@@ -327,9 +345,16 @@ function tabBody(
       return view.slides.length === 0 ? (
         <EmptyNote>{t.noSlides}</EmptyNote>
       ) : (
-        <ul class="deck-grid deck-grid-4" aria-label={t.slides}>
-          {view.slides.map((talk) => talkCard(talk, contentBase, lang))}
-        </ul>
+        <>
+          {view.translation && (
+            <ListTitleTranslation target={lang} {...view.translation.caps} />
+          )}
+          <ul class="deck-grid deck-grid-4" aria-label={t.slides}>
+            {view.slides.map((talk) =>
+              talkCard(talk, contentBase, lang, view.translation),
+            )}
+          </ul>
+        </>
       )
     case 'followers':
       return view.list

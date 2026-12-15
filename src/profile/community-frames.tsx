@@ -12,6 +12,8 @@ import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { communitiesPath, profilePath, sharePath } from '../share/path'
 import { DeckCard } from '@/components/DeckCard'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import type { CommunityTitleTranslation } from '../communities/community-page'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt } from '../site/login-prompt'
 import type { ProfileCommunity } from './communities-store'
@@ -48,12 +50,14 @@ const rowFollowState = (
 
 const talkCard = (
   talk: ProfileCommunityTalk,
-  contentBase: URL | null,
+  list: CommunitiesList,
   lang: Lang,
 ) => {
+  const { contentBase, translation } = list
   const at = new Date(talk.publishedAt * 1000)
   return (
     <DeckCard
+      translation={translation?.titles.get(talk.deploymentId)}
       deck={{
         name: talk.title ?? talk.slug,
         href: sharePath(talk.handle, talk.slug),
@@ -101,7 +105,7 @@ function communityRow(
           class="deck-grid deck-grid-4"
           aria-label={text[lang].talksOf(community.name)}
         >
-          {talks.map((talk) => talkCard(talk, list.contentBase, lang))}
+          {talks.map((talk) => talkCard(talk, list, lang))}
         </ul>
       )}
     </li>
@@ -114,6 +118,7 @@ export type CommunitiesList = Readonly<{
   communities: readonly ProfileCommunity[]
   /** The newest slides of each community, by its number. */
   talks: ReadonlyMap<number, readonly ProfileCommunityTalk[]>
+  translation?: CommunityTitleTranslation
   page: number
   /** How many communities the whole list has, over all its pages. */
   total: number
@@ -141,6 +146,9 @@ export function communitiesListFrame(list: CommunitiesList, lang: Lang) {
       {list.reader.kind === 'signed-out' &&
         loginPrompt('follow-community', communitiesPath(list.handle), lang)}
       <section class="followed-communities">
+        {list.translation && (
+          <ListTitleTranslation target={lang} {...list.translation.caps} />
+        )}
         {list.communities.length > 0 ? (
           <ul class="followed-community-list">
             {list.communities.map((community) =>

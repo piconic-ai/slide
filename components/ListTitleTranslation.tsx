@@ -17,7 +17,12 @@ export function ListTitleTranslation(props: {
 
   onMount(() => {
     const grid = root.nextElementSibling
-    if (!grid?.matches('.deck-grid')) return
+    if (!grid) return
+    if (
+      !grid.matches('.deck-grid') &&
+      !grid.matches('.followed-community-list')
+    )
+      return
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
       choice,
