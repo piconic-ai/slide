@@ -104,7 +104,7 @@ export function observeReadingPages(
       stopCounting()
     }
     // A failed count can leave both numbers unchanged.
-    pages.toggleAttribute?.('data-probing', count === null && !failed)
+    pages.toggleAttribute('data-probing', count === null && !failed)
     if (count === previous?.count && total === previous.total) return
     previous = { url, count, total }
     update(previous)
@@ -197,7 +197,7 @@ export function observeReadingPages(
   refresh()
   return () => {
     disposed = true
-    pages.removeAttribute?.('data-probing')
+    pages.removeAttribute('data-probing')
     removeProbe()
     stopCounting()
     resize.disconnect()

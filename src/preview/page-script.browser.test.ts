@@ -904,7 +904,7 @@ test('F50-AC34: Given slides that are still loading, When the viewer asks for th
   })
 }, 30000)
 
-test('F50-AC21: Given slides opened as the top document, as a page image is shot, When a text request reaches them, Then they post nothing', async () => {
+test('F50-AC72: Given slides opened as the top document, as a page image is shot, When a text request reaches them, Then they post nothing', async () => {
   await withPage(async (page) => {
     await page.goto(`${TEST_ORIGIN}/@owner/marp/2`)
     const frame = await deckFrame(page)

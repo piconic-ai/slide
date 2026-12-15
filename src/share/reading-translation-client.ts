@@ -71,7 +71,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   let range: Range = null
   let timer: number | undefined
   let stopped = false
-  const probing = () => column.hasAttribute?.(PROBING)
+  const probing = () => column.hasAttribute(PROBING)
   let wasProbing = probing()
 
   function current(entry: Entry) {

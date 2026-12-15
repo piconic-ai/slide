@@ -55,6 +55,7 @@ function setup(initiallyOpen = false) {
     removeAttribute: (name: string) => attributes.delete(name),
   })
   const column = {
+    hasAttribute: () => false,
     getBoundingClientRect: () => ({ top: 0 }),
     scrollTop: 0,
     clientHeight: 100,

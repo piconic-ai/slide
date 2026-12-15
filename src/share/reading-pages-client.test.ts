@@ -26,6 +26,8 @@ function setup(slideTotal: string | null = '2') {
   }))
   const host = {}
   const pages = {
+    toggleAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
     parentElement: host,
     closest: () => viewer,
     querySelectorAll: () => frames,

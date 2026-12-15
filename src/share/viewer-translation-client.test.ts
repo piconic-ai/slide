@@ -390,7 +390,7 @@ test('F50-AC38: Given the reader asked for the original language while the servi
   )
 })
 
-test('F50-AC21: Given the reader reads in the vertical screen, When the slides tell a page, Then nothing is asked for, and once the screen is closed the next page told is asked for', () => {
+test('F50-AC90: Given the reader reads in the vertical screen, When the slides tell a page, Then nothing is asked for, and once the screen is closed the next page told is asked for', () => {
   let paused = true
   const v = view(() => paused)
   v.page()
@@ -465,7 +465,7 @@ test.each(['offline', 'http error'])(
   },
 )
 
-test("F50-AC21: Given the vertical screen was opened and closed, When the reader resumes, Then the slides are asked to tell their page again, at the frame's own origin", () => {
+test("F50-AC90: Given the vertical screen was opened and closed, When the reader resumes, Then the slides are asked to tell their page again, at the frame's own origin", () => {
   const v = view()
   v.postMessage.mockClear()
   v.resume()
@@ -482,7 +482,7 @@ test('F50-AC38: Given the reader asked for the original language, When the reade
   expect(v.postMessage).not.toHaveBeenCalled()
 })
 
-test('F50-AC21: Given the reader opened the vertical screen while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
+test('F50-AC90: Given the reader opened the vertical screen while the service was answering, When the answer arrives, Then no translation is handed to the frame', async () => {
   let paused = false
   const v = view(() => paused)
   v.page()
@@ -516,7 +516,7 @@ test('Given the watch was disposed while the service was answering, When the ans
   )
 })
 
-test('F50-AC21: Given the reader opened the vertical screen after the slides were asked, When the sentences arrive, Then nothing is sent to the service', () => {
+test('F50-AC90: Given the reader opened the vertical screen after the slides were asked, When the sentences arrive, Then nothing is sent to the service', () => {
   let paused = false
   const v = view(() => paused)
   v.page()

@@ -102,6 +102,7 @@ function setup(held = false) {
   const second = new Frame(boxes[1], 2)
   if (held) first.setAttribute(HOLD_ATTRIBUTE)
   const column = {
+    hasAttribute: () => false,
     querySelectorAll: (selector: string) =>
       selector === ':scope > .reading-page' ? boxes : [],
     contains: (frame: Frame) => boxes.some((box) => box.frame === frame),
