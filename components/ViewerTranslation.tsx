@@ -2,6 +2,7 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
+import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
 import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
@@ -56,8 +57,9 @@ export function ViewerTranslation(props: {
       () => controls?.showOriginal(),
       { signal: listeners.signal },
     )
+    const source = createTranslationSource(props.endpoint, props.target)
     controls = watchViewerTranslation(frame, {
-      endpoint: props.endpoint,
+      source,
       target: props.target,
       label: props.notice,
       caps: {

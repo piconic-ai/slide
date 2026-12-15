@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchViewerTranslation } from './viewer-translation-client'
+import { createTranslationSource } from './viewer-translation-source-client'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -65,7 +66,7 @@ function view(paused = () => false, held = false) {
   const { dispose, showOriginal, resume } = watchViewerTranslation(
     frame as unknown as HTMLIFrameElement,
     {
-      endpoint,
+      source: createTranslationSource(endpoint, 'en'),
       label,
       target: 'en',
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchViewerTranslation } from './viewer-translation-client'
+import { createTranslationSource } from './viewer-translation-source-client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -54,12 +55,13 @@ function watch(options: { paused?: () => boolean; target?: 'en' | 'ja' } = {}) {
   vi.stubGlobal('window', window)
   vi.stubGlobal('fetch', fetch)
   vi.stubGlobal('crypto', { randomUUID: () => 'id-' + ++sequence })
+  const target = options.target ?? 'en'
   const controls = watchViewerTranslation(
     frame as unknown as HTMLIFrameElement,
     {
-      endpoint,
+      source: createTranslationSource(endpoint, target),
       label: 'Automatically translated',
-      target: options.target ?? 'en',
+      target,
       caps: { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 40 },
       onShown: () => {},
       paused: options.paused ?? (() => false),
