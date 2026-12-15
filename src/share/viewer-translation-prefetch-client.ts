@@ -24,9 +24,10 @@ export type PrefetchOptions = Readonly<{
 /**
  * Translates the pages after the one on screen, once that one is translated
  * (F50-AC60), so that the reader finds them done. It asks the slides for
- * each page's text, then the service for its translation, one page at a
- * time; the answer stays in the source for the page to find when it is
- * turned to. It shows nothing and hands nothing to the slides.
+ * each page's text, one page at a time, and the service for its translation
+ * as soon as the text is there, so the pages are translated side by side; the
+ * answer stays in the source for the page to find when it is turned to. It
+ * shows nothing and hands nothing to the slides.
  */
 export function watchPrefetch(
   frame: HTMLIFrameElement,
@@ -59,20 +60,26 @@ export function watchPrefetch(
       frame.contentWindow?.postMessage({ type: TEXT_REQUEST, id, page }, origin)
     })
 
+  // False once the page on screen changed, the work stopped or the vertical screen opened.
+  const live = (mine: number) => !stopped && round === mine && !options.paused()
+
   const run = async (mine: number, page: number, total: number | null) => {
     running = true
     try {
+      const translating: Promise<unknown>[] = []
       for (const ahead of pagesToPrefetch(page, total)) {
-        if (stopped || round !== mine || options.paused()) return
+        if (!live(mine)) break
         const texts = await askSlides(ahead)
         // The vertical screen may have opened while the frame was answering.
-        if (stopped || round !== mine || options.paused()) return
+        if (!live(mine)) break
         if (texts === null) continue
         const sentences = askableSentences(texts, options)
         if (sentences === null) continue
-        // The service made none: it is at a limit or failing, so no more is asked for.
-        if ((await options.source.get(sentences, true)) === null) return
+        // The page's translation is not waited for: the page after it is asked
+        // for at once, so that the pages ahead are translated side by side.
+        translating.push(options.source.get(sentences, true))
       }
+      await Promise.all(translating)
     } finally {
       running = false
     }

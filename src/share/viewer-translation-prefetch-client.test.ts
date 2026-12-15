@@ -135,21 +135,28 @@ test('F50-AC60: Given the page on screen is translated, When the slides say so, 
   expect(v.postMessage.mock.calls.at(-1)?.[1]).toBe(origin)
 })
 
-test('F50-AC60: Given the next page was asked for, When the slides answer, Then its sentences are posted to the endpoint as for any page, and only then is the page after it asked for', async () => {
+test('F50-AC60: Given the next page was asked for, When the slides answer, Then its sentences are posted to the endpoint as for any page, and the page after it is asked for without waiting for the translation', async () => {
   const v = watch()
   await v.translatedPage(2, ['二'])
   await v.answerAhead(3, ['三'])
   expect(v.bodies()).toEqual([['三']])
   // A page ahead is sent at low priority, so the page on screen is not kept waiting.
   expect(v.fetch.mock.calls[0]?.[1]).toMatchObject({ priority: 'low' })
-  expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
-  v.answers[0]!(done('Three'))
-  await v.flush()
   expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 4])
   await v.answerAhead(4, ['四'])
+  v.answers[0]!(done('Three'))
   v.answers[1]!(done('Four'))
   await v.flush()
   expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 4])
+})
+
+test('F50-AC60: Given both pages ahead were answered by the slides, When the service has answered for neither, Then both translations are being asked for at once', async () => {
+  const v = watch()
+  await v.translatedPage(2, ['二'])
+  await v.answerAhead(3, ['三'])
+  await v.answerAhead(4, ['四'])
+  expect(v.bodies()).toEqual([['三'], ['四']])
+  expect(v.answers).toHaveLength(2)
 })
 
 test('F50-AC63: Given the page on screen is not translated yet, When its sentences were answered, Then no page ahead is asked for', async () => {
@@ -235,15 +242,15 @@ test.each([
   ['the service made none', { translated: false }],
   ['the service failed', 'fail'],
 ] as const)(
-  'F50-AC63: Given %s for a page ahead, When the next page ahead would follow, Then nothing more is asked for, and the page on screen stays as it is',
+  'F50-AC63: Given %s for a page ahead, When it is answered, Then the page on screen stays as it is and nothing is sent to the frame for it',
   async (_, reply) => {
     const v = watch()
     await v.translatedPage(2, ['二'])
     await v.answerAhead(3, ['三'])
     v.answers[0]!(reply)
     await v.flush()
-    expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
     expect(v.sent('slide:translation')).toHaveLength(1)
+    expect(v.sent('slide:translated')).toHaveLength(0)
   },
 )
 
@@ -267,18 +274,18 @@ test('F50-AC64: Given the reader asks for the original language, When the page a
   expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
 })
 
-test('F50-AC64: Given the vertical screen is opened while a page ahead is being translated, When it finishes, Then no further page is asked for, and after the screen closes the page told again starts the work anew', async () => {
+test('F50-AC64: Given the vertical screen is opened while a page ahead is being translated, When the frame answers for the page after it, Then it is not sent, and after the screen closes the page told again starts the work anew', async () => {
   let paused = false
   const v = watch({ paused: () => paused })
   await v.translatedPage(2, ['二'])
   await v.answerAhead(3, ['三'])
   paused = true
   v.answers[0]!(done('Three'))
-  await v.flush()
-  expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
+  await v.answerAhead(4, ['四'])
+  expect(v.bodies()).toEqual([['三']])
   paused = false
   v.shown(await v.readPage(2, ['二']))
-  expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 3])
+  expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 4, 3])
 })
 
 test('F50-AC64: Given the vertical screen is opened while the frame is asked for the text of a page ahead, When the frame answers, Then nothing is sent to the service', async () => {
@@ -301,14 +308,15 @@ test('F50-AC64: Given the viewer is disposed, When the slides answer, Then nothi
   expect(v.fetch).toHaveBeenCalledTimes(0)
 })
 
-test('F50-AC64: Given the reader turns the page while a page ahead is being translated, When it finishes, Then the work for the earlier page asks for nothing more', async () => {
+test('F50-AC64: Given the reader turns the page while a page ahead is being translated, When the frame answers for the page after it, Then the work for the earlier page sends nothing more', async () => {
   const v = watch()
   await v.translatedPage(2, ['二'])
   await v.answerAhead(3, ['三'])
   await v.readPage(5, ['五'], 5)
   v.answers[0]!(done('Three'))
-  await v.flush()
-  expect(v.aheadAsks().map((m) => m.page)).toEqual([3])
+  await v.answerAhead(4, ['四'])
+  expect(v.bodies()).toEqual([['三'], ['五']])
+  expect(v.aheadAsks().map((m) => m.page)).toEqual([3, 4])
 })
 
 test('Given a page ahead whose answer carries another page, or another id, or comes from another window, When it arrives, Then it is not taken for the answer', async () => {
