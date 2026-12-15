@@ -1,8 +1,10 @@
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { expect as expectLocator } from 'playwright/test'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
+import { deployments } from '../db/schema'
 import { OWNER_ID } from '../publication/test-support'
 import { pageReady, stylesApplied } from '../test-page-ready'
 import { setTranslationAllowed } from '../translations/author-setting-store'
@@ -36,6 +38,11 @@ const lastRange = [9, 10, 11, 12, 13, 14]
 beforeAll(async () => {
   await seedSlides('switching', title, 14)
   await seedSlides('keyboard', keyboard, 26)
+  // Keep the Japanese page headings, but exclude the title from translation.
+  await drizzle(db)
+    .update(deployments)
+    .set({ title: 'Reading with the keyboard' })
+    .where(eq(deployments.deck_id, 'keyboard'))
   await seedSlides('returning', returning, 4)
   await seedSlides('reload', reload, 4)
   await seedSlides('disabled', disabled, 4)
