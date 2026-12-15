@@ -1,64 +1,6 @@
 // A Worker's settings as plain data: the bindings of a resolved
 // `cloudflare.config.ts` and the Miniflare options they become, which the tests
-// open. The old JSONC form (`WorkerConfig`, `jsoncToJson`) is kept only for the
-// tests that still read it. Pure: the file system and Miniflare are in
-// test-platform.ts.
-
-export type WorkerConfig = {
-  name?: string
-  compatibility_date?: string
-  compatibility_flags?: string[]
-  d1_databases?: { binding: string; database_id: string }[]
-  r2_buckets?: { binding: string; bucket_name: string }[]
-  analytics_engine_datasets?: { binding: string; dataset: string }[]
-  ratelimits?: {
-    name: string
-    namespace_id: string
-    simple: { limit: number; period?: 10 | 60 }
-  }[]
-  assets?: {
-    directory: string
-    binding?: string
-    run_worker_first?: boolean | string[]
-    not_found_handling?: string
-    html_handling?: string
-  }
-  browser?: { binding: string }
-  ai?: { binding: string }
-  version_metadata?: { binding: string }
-  vars?: Record<string, unknown>
-  routes?: unknown[]
-  triggers?: { crons?: string[] }
-  workers_dev?: boolean
-  preview_urls?: boolean
-  main?: string
-  durable_objects?: { bindings: { name: string; class_name: string }[] }
-}
-
-/** The text of a JSONC file as JSON: comments and trailing commas removed, strings left alone. */
-export function jsoncToJson(text: string): string {
-  let out = ''
-  let i = text.startsWith('﻿') ? 1 : 0
-  while (i < text.length) {
-    const rest = text.slice(i)
-    if (text[i] === '"') {
-      const string = /^"(?:[^"\\]|\\.)*"/.exec(rest)?.[0] ?? text[i]
-      out += string
-      i += string.length
-    } else if (rest.startsWith('//')) {
-      i += /^[^\n]*/.exec(rest)![0].length
-    } else if (rest.startsWith('/*')) {
-      const end = text.indexOf('*/', i + 2)
-      out += ' '
-      i = end === -1 ? text.length : end + 2
-    } else if (/^,(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*[}\]]/.test(rest)) {
-      i += 1
-    } else {
-      out += text[i++]
-    }
-  }
-  return out
-}
+// open. Pure: the file system and Miniflare are in test-platform.ts.
 
 // The builders of `cf/config` return an interface per kind of binding (which
 // fits the first form), and a test may write a plain object with its fields

@@ -1,16 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import config from '../cloudflare.config'
-import {
-  type ResolvedWorker,
-  jsoncToJson,
-  type WorkerConfig,
-} from './worker-config'
-
-/** Reads a Worker configuration, which is a JSONC file, for a test that checks a value in it. */
-export function readWorkerConfig(path: string): WorkerConfig {
-  return JSON.parse(jsoncToJson(readFileSync(resolve(path), 'utf8')))
-}
+import { type ResolvedWorker } from './worker-config'
 
 // vite.worker.config.ts uses the same two directories.
 export const ASSETS_DIRECTORY: Record<string, string> = {
