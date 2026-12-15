@@ -74,6 +74,13 @@ test('F50-AC136: Given duplicates and a visible card, When batching, Then the ne
   ])
 })
 
+test('F50-AC136: Given 41 nearby titles within the text limits, When batching, Then 40 go first and one follows', () => {
+  const nearby = Array.from({ length: 41 }, () => ({ item, distance: 0 }))
+  const limits = { ...caps, maxSentences: 200, maxTotalChars: 10000 }
+  const batches = listTitleBatches(nearby, 'en', limits)
+  expect(batches.map((batch) => batch.length)).toEqual([40, 1])
+})
+
 test('F50-AC136: Given a total exactly at the limit, When batching, Then both titles fit', () => {
   const long = { ...item, title: '次😀😀😀' }
   const nearby = [item, long].map((item) => ({ item, distance: 0 }))

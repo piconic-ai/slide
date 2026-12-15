@@ -36,6 +36,8 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 ### Workers AI
 
+プロフィールの一覧では、`src/share/list-title-translation-client.ts` がブラウザから同じ origin の `/api/public/translations/titles` に、訳す言語と画面に近いカードの handle、slug、原題をまとめて POST する。
+
 [スライドを、読者の言語で読む](../features/f50-auto-translation.md)(F50)は、公開スライドの各ページの文字、題名、説明、公開した記事の本文を Workers AI（`env.AI`）に送って訳す。呼ぶのは `src/translations/workers-ai-client.ts` だけで、binding は引数で受ける。
 
 - 送るものは、表示中・先読み・縦読みのページ、題名、説明、画面に近づいた公開記事の本文から取り出した文の列と、訳す言語である。作者や読者の識別情報は別の項目として送らない。文自体に名前などが含まれることはある。

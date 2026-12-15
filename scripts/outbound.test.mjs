@@ -82,6 +82,11 @@ const RECORDED = {
     to: 'the same origin (one launch token per preview frame in vertical reading, F49-AC47)',
     uses: ['fetch'],
   },
+  'src/share/list-title-translation-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (POST /api/public/translations/titles for nearby profile cards, F50)',
+    uses: ['fetch'],
+  },
   'src/share/viewer-relationship-client.ts': {
     runs: 'browser',
     to: 'the same origin (follow and mute from the viewer)',

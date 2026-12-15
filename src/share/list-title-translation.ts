@@ -7,6 +7,8 @@ import {
 import { normalizeSentence } from '../translations/sentences'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
+export const maxTitleItems = 40
+
 export type ListTitle = Readonly<{
   handle: string
   slug: string
@@ -25,6 +27,7 @@ function fitsBody(
 function fits(items: readonly ListTitle[], target: Lang, caps: ReceiveCaps) {
   const titles = items.map((item) => item.title)
   return (
+    items.length <= maxTitleItems &&
     withinCaps(titles, caps) &&
     withinCaps(titles.map(normalizeSentence), caps) &&
     fitsBody(items, target, caps)
