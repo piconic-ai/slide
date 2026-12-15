@@ -7,6 +7,8 @@ import {
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { choiceAllowsTranslation } from './translation-choice'
+import type { createTranslationChoice } from './translation-choice-client'
 import {
   type Pending,
   answersPending,
@@ -26,6 +28,7 @@ import { watchPrefetch } from './viewer-translation-prefetch-client'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
 export type ViewerTranslationOptions = Readonly<{
+  choice: ReturnType<typeof createTranslationChoice>
   source: ReturnType<typeof createTranslationSource>
   /** The reader's language. */
   target: Lang
@@ -60,8 +63,8 @@ export function watchViewerTranslation(
 }> {
   const origin = new URL(frame.dataset.origin ?? frame.src).origin
   const listeners = new AbortController()
-  const { source } = options
-  let original = false
+  const { source, choice } = options
+  const allowed = () => choiceAllowsTranslation(choice.read())
   let pending: Pending | null = null
   let shownPage: number | null = null
 
@@ -76,7 +79,7 @@ export function watchViewerTranslation(
   const prefetch = watchPrefetch(frame, origin, {
     target: options.target,
     caps: options.caps,
-    paused: options.paused,
+    paused: () => !allowed() || options.paused(),
     source,
   })
   // The server marks the frame when it expects a translation (F50-AC33).
@@ -105,7 +108,6 @@ export function watchViewerTranslation(
   let turned = false
 
   const ask = (page: number) => {
-    if (original) return
     if (options.paused()) return showAsIs()
     if (shownPage !== null && shownPage !== page) {
       // The notice stays: a page turn does not move or blink it.
@@ -136,7 +138,7 @@ export function watchViewerTranslation(
     request: Pending,
     translation: readonly string[] | null,
   ) => {
-    if (pending !== request) return
+    if (!allowed() || pending !== request) return
     if (translation === null) return giveUp(request)
     if (options.paused()) return showAsIs()
     frame.contentWindow?.postMessage(
@@ -153,6 +155,7 @@ export function watchViewerTranslation(
   }
 
   const receive = (event: MessageEvent<unknown>) => {
+    if (!allowed()) return
     if (event.source !== frame.contentWindow || event.origin !== origin) return
     const page = pageOfMessage(event.data)
     if (page !== null) return ask(page)
@@ -167,6 +170,7 @@ export function watchViewerTranslation(
       // The report may come from a document made again, which has no label yet.
       lastLabel = null
       setShown(true)
+      choice.dispatch({ kind: 'shown' })
       return
     }
     const texts = sentencesToSend(event.data, pending, options)
@@ -192,10 +196,14 @@ export function watchViewerTranslation(
     },
     { signal: listeners.signal },
   )
-  frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
+  const resume = () => {
+    if (allowed())
+      frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
+  }
+  resume()
   return {
     showOriginal() {
-      original = true
+      choice.dispatch({ kind: 'original' })
       prefetch.stop()
       pending = null
       shownPage = null
@@ -205,10 +213,7 @@ export function watchViewerTranslation(
       setShown(false)
     },
     // The slides tell a page once, so after a pause the page on screen is asked for again.
-    resume() {
-      if (!original)
-        frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
-    },
+    resume,
     dispose() {
       listeners.abort()
       prefetch.dispose()

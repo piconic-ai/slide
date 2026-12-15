@@ -31,12 +31,21 @@ function initialPosition(column: HTMLElement) {
 export function listenReadingTranslation(
   events: EventTarget,
   findColumn: () => HTMLElement | null,
-  options: Parameters<typeof watchReadingTranslation>[1],
+  options: Parameters<typeof watchReadingTranslation>[1] & {
+    allowsTranslation?: () => boolean
+  },
   initiallyOpen: boolean,
 ) {
   let active: ReturnType<typeof watchReadingTranslation> | undefined
+  const { allowsTranslation = () => true } = options
+
+  function stop() {
+    active?.stop()
+    active = undefined
+  }
 
   function onPosition(event: Event) {
+    if (!allowsTranslation()) return stop()
     if (!(event instanceof CustomEvent)) return
     const position = parseReadingTranslationPosition(event.detail)
     if (!position) return
@@ -55,7 +64,7 @@ export function listenReadingTranslation(
 
   events.addEventListener(READING_TRANSLATION_POSITION_EVENT, onPosition)
   events.addEventListener(READING_TRANSLATION_CLOSED_EVENT, close)
-  const column = initiallyOpen && findColumn()
+  const column = initiallyOpen && allowsTranslation() && findColumn()
   if (column) {
     active = watchReadingTranslation(column, options)
     const position = initialPosition(column)
@@ -63,6 +72,7 @@ export function listenReadingTranslation(
   }
 
   return {
+    stop,
     dispose() {
       events.removeEventListener(READING_TRANSLATION_POSITION_EVENT, onPosition)
       events.removeEventListener(READING_TRANSLATION_CLOSED_EVENT, close)

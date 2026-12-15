@@ -17,12 +17,19 @@ import {
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import {
+  INITIAL_TRANSLATION_CHOICE,
+  type TranslationChoice,
+} from '../src/share/translation-choice'
+import {
   HOLD_ATTRIBUTE,
   HOLD_STARTED,
 } from '../src/share/viewer-translation-hold'
 import {
+  parseTranslationChoiceDetail,
   READING_TRANSLATION_CLOSED_EVENT,
   READING_TRANSLATION_POSITION_EVENT,
+  READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -65,6 +72,9 @@ export function ViewerReading(props: {
   const [mounted, setMounted] = createSignal<readonly number[] | null>(null)
   const [label, setLabel] = createSignal('')
   const [translated, setTranslated] = createSignal(false)
+  const [choice, setChoice] = createSignal<TranslationChoice['kind']>(
+    INITIAL_TRANSLATION_CHOICE.kind,
+  )
   let listeners: AbortController | undefined
   let pages: HTMLElement
   let trigger: HTMLButtonElement
@@ -75,6 +85,16 @@ export function ViewerReading(props: {
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     listeners = new AbortController()
+    const viewer = pages.closest('.viewer')
+    viewer?.addEventListener(
+      READING_TRANSLATION_STATE_EVENT,
+      (event) => {
+        if (event.target !== viewer || !(event instanceof CustomEvent)) return
+        const state = parseTranslationChoiceDetail(event.detail)
+        if (state) setChoice(state.kind)
+      },
+      { signal: listeners.signal },
+    )
     document.addEventListener(
       TRANSLATION_SHOWN_EVENT,
       (event) =>
@@ -84,6 +104,7 @@ export function ViewerReading(props: {
     const port = createReadingHistoryPort(window)
     effects = createReadingScreenEffects({
       observe: () => {
+        viewer?.dispatchEvent(new Event(READING_TRANSLATION_SYNC_EVENT))
         const stopColumn = observeReadingColumn(pages, {
           setSources,
           setLabel,
@@ -248,7 +269,7 @@ export function ViewerReading(props: {
                       frame.getAttribute('src') === src
                     )
                       return
-                    if (props.translationExpected) {
+                    if (props.translationExpected && choice() !== 'original') {
                       frame.removeAttribute(HOLD_STARTED)
                       frame.setAttribute(HOLD_ATTRIBUTE, '')
                       // Start the CSS deadline even if the translation watcher never starts.
