@@ -1,10 +1,14 @@
 import type { ReadingWindowInput, readingWindow } from './reading-window'
-import type { TranslationChoice } from './translation-choice'
+import type {
+  TranslationChoice,
+  TranslationChoiceEvent,
+} from './translation-choice'
 
 export const TRANSLATION_SHOWN_EVENT = 'viewer-translation-shown'
 export const TRANSLATION_ORIGINAL_EVENT = 'viewer-translation-original'
 export const READING_TRANSLATION_SYNC_EVENT = 'reading-translation-sync'
 export const READING_TRANSLATION_STATE_EVENT = 'reading-translation-state'
+export const READING_TRANSLATION_REQUEST_EVENT = 'reading-translation-request'
 export const READING_TRANSLATION_POSITION_EVENT = 'reading-translation-position'
 export const READING_TRANSLATION_CLOSED_EVENT = 'reading-translation-closed'
 
@@ -28,6 +32,22 @@ export function parseTranslationChoiceDetail(
   if (!isRecord(detail)) return null
   const { kind } = detail
   return isChoiceKind(kind) ? { kind } : null
+}
+
+export function parseTranslationStateDetail(
+  detail: unknown,
+): { choice: TranslationChoice; readingShown: boolean } | null {
+  if (!isRecord(detail)) return null
+  const choice = parseTranslationChoiceDetail(detail)
+  return choice ? { choice, readingShown: detail.readingShown === true } : null
+}
+
+export function parseTranslationRequestDetail(
+  detail: unknown,
+): TranslationChoiceEvent | null {
+  if (!isRecord(detail)) return null
+  const { kind } = detail
+  return kind === 'auto' || kind === 'original' ? { kind } : null
 }
 
 function isFiniteNumber(value: unknown): value is number {
