@@ -4,8 +4,52 @@ import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
 import { displayedTitle, titleRequest } from './viewer-text-translation'
-import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
+import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
+
+export function watchReadingTitle(
+  title: HTMLElement,
+  setTitle: (text: string) => void,
+) {
+  const heading = title
+    .closest('.viewer')
+    ?.querySelector<HTMLElement>('.viewer-title h1')
+  if (!heading) return
+
+  // The heading's CSS deadline can precede hydration or the JS timer.
+  const reveal = () => {
+    title.style.visibility = ''
+  }
+  const sync = () => {
+    setTitle(heading.textContent ?? '')
+    if (!heading.hasAttribute(HOLD_ATTRIBUTE)) reveal()
+  }
+  const onEnd = (event: AnimationEvent) => {
+    if (event.animationName === HOLD_ANIMATION) reveal()
+  }
+  if (heading.hasAttribute(HOLD_ATTRIBUTE)) {
+    const expired = heading
+      .getAnimations()
+      .some(
+        (animation) =>
+          'animationName' in animation &&
+          animation.animationName === HOLD_ANIMATION &&
+          animation.playState === 'finished',
+      )
+    if (!expired) title.style.visibility = 'hidden'
+    heading.addEventListener('animationend', onEnd)
+  }
+  sync()
+  const observer = new MutationObserver(sync)
+  observer.observe(heading, {
+    childList: true,
+    attributeFilter: [HOLD_ATTRIBUTE],
+  })
+  return () => {
+    observer.disconnect()
+    heading.removeEventListener('animationend', onEnd)
+  }
+}
 
 export function watchViewerTitle(
   viewer: Element,
