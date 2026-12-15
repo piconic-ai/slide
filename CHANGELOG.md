@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.38](https://github.com/piconic-ai/slide/compare/v0.4.37...v0.4.38) - 2026-12-15
+
+- wrangler を外す(段階 10a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1354
+- 監視の Worker を cloudflare.config.ts に移す(段階 10b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1357
+- wrangler の撤去: 規則の文書を直す(段階 10c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1358
+
 ## [v0.4.37](https://github.com/piconic-ai/slide/compare/v0.4.36...v0.4.37) - 2026-12-15
 
 - peitho のスライドで、次の 2 ページを先に訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1352
