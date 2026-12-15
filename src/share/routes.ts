@@ -29,6 +29,7 @@ import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
 import { parseTranslationLimits } from '../translations/limits'
+import { readTranslationAllowed } from '../translations/author-setting-store'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
 import {
@@ -241,6 +242,14 @@ const isProfilePath = (path: SharePath): path is ProfilePath =>
   path.kind === 'citations' ||
   path.kind === 'communities'
 
+async function profileTranslationCaps(env: Env, author: string) {
+  const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
+  if (limits.kind === 'off') return undefined
+  return (await readTranslationAllowed(env.DB, author))
+    ? limits.caps
+    : undefined
+}
+
 /**
  * An author's profile, open at their slides or at one of their lists of
  * people. The lists are public; a signed-in reader's mutes shape the lists
@@ -317,7 +326,16 @@ async function showProfile<E extends { Bindings: Env }>(
               reader: peopleReaderOf(viewer, active),
               contentBase: base,
             }
-          : { kind: 'slides', decks, contentBase: base, citedBy: cited.onCards }
+          : {
+              kind: 'slides',
+              decks,
+              contentBase: base,
+              citedBy: cited.onCards,
+              translationCaps: await profileTranslationCaps(
+                c.env,
+                author.userId,
+              ),
+            }
   const lang = langOf(c)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   c.header('Cache-Control', 'no-store')

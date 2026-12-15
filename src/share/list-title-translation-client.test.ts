@@ -1,0 +1,448 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { watchListTitleTranslation } from './list-title-translation-client'
+import { createTranslationChoice } from './translation-choice-client'
+import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function cardAt(top: number, index: number) {
+  const animation = { animationName: HOLD_ANIMATION, currentTime: 0 }
+  const title = `星 ${index}`
+  const name = {
+    nodeType: 3,
+    data: title,
+    parentElement: { getAnimations: () => [animation] },
+  }
+  const cover = { nodeType: 3, data: title }
+  const extra = { nodeType: 8, data: 'marker' }
+  const attributes = new Set([HOLD_ATTRIBUTE])
+  return {
+    top,
+    title,
+    animation,
+    name,
+    cover,
+    extra,
+    connected: true,
+    dataset: { translationHandle: 'alice', translationSlug: String(index) },
+    querySelector: (selector: string) => ({
+      childNodes: [extra, selector === '.deck-name' ? name : cover],
+    }),
+    getBoundingClientRect() {
+      return { top: this.top, bottom: this.top + 100 }
+    },
+    hasAttribute: (key: string) => attributes.has(key),
+    setAttribute: (key: string) => attributes.add(key),
+    removeAttribute: (key: string) => attributes.delete(key),
+    held: () => attributes.has(HOLD_ATTRIBUTE),
+    read: () => [name.data, cover.data],
+  }
+}
+
+function setup(tops: number[]) {
+  vi.useFakeTimers()
+  const cards = tops.map(cardAt)
+  const grid = {
+    isConnected: true,
+    parentElement: {},
+    querySelectorAll: () => cards,
+    contains: (card: (typeof cards)[number]) => card.connected,
+  }
+  const screen = Object.assign(new EventTarget(), { innerHeight: 800 })
+  vi.stubGlobal('window', screen)
+  vi.stubGlobal('document', {})
+  vi.stubGlobal('Node', { TEXT_NODE: 3 })
+  let removed: () => void
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      constructor(callback: () => void) {
+        removed = callback
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const margins: string[] = []
+  let intersect: () => void
+  let visible: (target: unknown) => void
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        callback: (entries: unknown[]) => void,
+        options: IntersectionObserverInit,
+      ) {
+        if (options.rootMargin === '0px') {
+          visible = (target) => callback([{ target, isIntersecting: true }])
+        } else {
+          margins.push(options.rootMargin!)
+          intersect = () => callback([])
+        }
+      }
+      observe() {}
+      unobserve() {}
+      takeRecords() {
+        return []
+      }
+      disconnect() {}
+    },
+  )
+  const replies: PromiseWithResolvers<Response>[] = []
+  const send = vi.fn((_url: string, _init: RequestInit) => {
+    const reply = Promise.withResolvers<Response>()
+    replies.push(reply)
+    return reply.promise
+  })
+  vi.stubGlobal('fetch', send)
+  const choice = createTranslationChoice()
+  const onShown = vi.fn()
+  const start = () =>
+    watchListTitleTranslation(grid as unknown as Element, {
+      choice,
+      onShown,
+      target: 'en',
+      caps: { maxSentences: 200, maxSentenceChars: 2000, maxTotalChars: 10000 },
+    })
+  const finish = async (results: unknown[], index = 0) => {
+    replies[index].resolve(Response.json({ results }))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  return {
+    cards,
+    grid,
+    screen,
+    margins,
+    hide: () => screen.dispatchEvent(new Event('pagehide')),
+    restore: () =>
+      screen.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: true }),
+      ),
+    signal: (index = 0) => send.mock.calls[index][1].signal!,
+    choice,
+    onShown,
+    start,
+    send,
+    replies,
+    finish,
+    body: (index = 0) => JSON.parse(String(send.mock.calls[index][1].body)),
+    intersect: () => intersect(),
+    visible: (index: number) => visible(cards[index]),
+    removed: () => removed(),
+    scroll: () => screen.dispatchEvent(new Event('scroll')),
+  }
+}
+
+const success = { translated: true, texts: ['<Stars>'] }
+
+test('F50-AC136: Given nearby cards on both sides, When one moves away before sending, Then only the remaining titles are posted nearest first', () => {
+  const view = setup([1600, -200, 20, -901])
+  view.start()
+  view.cards[0].top++
+  view.intersect()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledTimes(1)
+  expect(view.send).toHaveBeenCalledWith(
+    '/api/public/translations/titles',
+    expect.objectContaining({ method: 'POST', mode: 'same-origin' }),
+  )
+  expect(view.body()).toEqual({
+    target: 'en',
+    items: [
+      { handle: 'alice', slug: '2', title: '星 2' },
+      { handle: 'alice', slug: '1', title: '星 1' },
+    ],
+  })
+})
+
+test('F50-AC136: Given 41 visible titles, When notifications repeat, Then requests contain 40 and one without resending', () => {
+  const view = setup(Array(41).fill(20))
+  view.start()
+  vi.advanceTimersByTime(0)
+  view.scroll()
+  view.intersect()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledTimes(2)
+  expect(view.body().items).toHaveLength(40)
+  expect(view.body(1).items).toEqual([
+    { handle: 'alice', slug: '40', title: '星 40' },
+  ])
+})
+
+test('F50-AC138: Given distant cards, When resizing and jumping, Then only unseen originals are held on approach', () => {
+  const view = setup([1900, 2000, 2100])
+  const [near, jump, seen] = view.cards
+  view.start()
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+  view.screen.innerHeight = 900
+  view.screen.dispatchEvent(new Event('resize'))
+  expect(view.margins).toEqual(['800px 0px', '900px 0px'])
+  expect(view.send).not.toHaveBeenCalled()
+  near.top = 1800
+  view.intersect()
+  expect(near.held()).toBe(true)
+  jump.top = seen.top = 10
+  view.visible(2)
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(jump.held()).toBe(true)
+  expect(seen.held()).toBe(false)
+  expect(view.body().items).toHaveLength(3)
+})
+
+test('F50-AC137 F50-AC139 F50-AC140: Given a two-second-old hold, When a late translation arrives, Then both text nodes change after the original deadline', async () => {
+  const view = setup([20])
+  const [card] = view.cards
+  card.animation.currentTime = 2000
+  view.start()
+  vi.advanceTimersByTime(1999)
+  view.scroll()
+  expect(card.held()).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(card.held()).toBe(false)
+  expect(card.read()).toEqual([card.title, card.title])
+  expect(view.choice.read().kind).toBe('auto-unseen')
+  expect(view.onShown).not.toHaveBeenCalled()
+  await view.finish([success])
+  expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+  expect(card.extra.data).toBe('marker')
+  expect(card.held()).toBe(false)
+  expect(view.choice.read().kind).toBe('auto-seen')
+  expect(view.onShown).toHaveBeenCalledWith(true)
+})
+
+test('F50-AC139: Given a card that leaves before sending, When it returns after four seconds, Then its original stays visible', () => {
+  const view = setup([2000])
+  const [card] = view.cards
+  view.start()
+  card.top = 900
+  view.scroll()
+  card.top = 2000
+  vi.advanceTimersByTime(4000)
+  expect(view.send).not.toHaveBeenCalled()
+  card.top = 0
+  view.scroll()
+  expect(card.held()).toBe(false)
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledOnce()
+})
+
+test.each(['network', 'http', 'count'])(
+  'F50-AC139: Given two held titles, When a %s failure occurs, Then both originals appear immediately and restoration does not retry them',
+  async (failure) => {
+    const view = setup([20, 200])
+    view.start()
+    vi.advanceTimersByTime(0)
+    const [reply] = view.replies
+    if (failure === 'network') reply.reject(new Error('offline'))
+    else if (failure === 'http')
+      reply.resolve(new Response(null, { status: 503 }))
+    else await view.finish([success])
+    await vi.advanceTimersByTimeAsync(0)
+    for (const card of view.cards) {
+      expect(card.held()).toBe(false)
+      expect(card.read()).toEqual([card.title, card.title])
+    }
+    expect(view.choice.read().kind).toBe('auto-unseen')
+    view.hide()
+    view.restore()
+    view.scroll()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledOnce()
+  },
+)
+
+test('F50-AC139: Given a refusal and a changed title, When results arrive, Then only the unchanged success is displayed', async () => {
+  const view = setup([10, 20, 30])
+  view.start()
+  vi.advanceTimersByTime(0)
+  const [first, changed, last] = view.cards
+  changed.name.data = 'Updated'
+  await view.finish([{ translated: false }, success, success])
+  expect(first.read()).toEqual([first.title, first.title])
+  expect(changed.read()).toEqual(['Updated', changed.title])
+  expect(last.read()).toEqual(['<Stars>', '<Stars>'])
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+})
+
+test('F50-AC141: Given shown, pending and unsent titles, When original is chosen, Then all are restored and later work stops', async () => {
+  const view = setup([10, 2000, 3000])
+  const [, second, third] = view.cards
+  view.start()
+  vi.advanceTimersByTime(0)
+  await view.finish([success])
+  second.top = 20
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  third.top = 30
+  view.scroll()
+  view.choice.dispatch({ kind: 'original' })
+  expect(view.signal(1).aborted).toBe(true)
+  view.restore()
+  view.scroll()
+  await view.finish([success], 1)
+  expect(view.send).toHaveBeenCalledTimes(2)
+  expect(view.choice.read().kind).toBe('original')
+  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  for (const card of view.cards) {
+    expect(card.held()).toBe(false)
+    expect(card.read()).toEqual([card.title, card.title])
+  }
+})
+
+test.each(['pagehide', 'removal', 'cleanup'])(
+  'F50-AC139: Given a pending list, When %s occurs, Then observers and timers stop and late replies are ignored',
+  async (event) => {
+    const view = setup([10, 2000])
+    const stop = view.start()
+    vi.advanceTimersByTime(0)
+    if (event === 'pagehide') view.screen.dispatchEvent(new Event(event))
+    else if (event === 'removal') {
+      view.grid.isConnected = false
+      view.removed()
+    } else stop()
+    expect(view.signal().aborted).toBe(true)
+    view.cards[1].top = 10
+    view.intersect()
+    view.scroll()
+    await view.finish([success])
+    expect(view.send).toHaveBeenCalledOnce()
+    expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
+    expect(view.cards[0].held()).toBe(event === 'pagehide')
+    expect(view.choice.read().kind).toBe('auto-unseen')
+  },
+)
+
+test('F50-AC139: Given a removed card, When it returns before the response, Then the old request cannot update it', async () => {
+  const view = setup([10, 20])
+  const [removed, kept] = view.cards
+  view.start()
+  vi.advanceTimersByTime(0)
+  removed.connected = false
+  view.removed()
+  removed.connected = true
+  expect(removed.held()).toBe(false)
+  await view.finish([success, success])
+  expect(removed.read()).toEqual([removed.title, removed.title])
+  expect(kept.read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test('F50-AC139: Given mismatched titles and missing markers, When the list starts, Then invalid cards are released without posting', () => {
+  const view = setup([10, 20, 30])
+  view.cards[0].cover.data = 'Other'
+  Reflect.deleteProperty(view.cards[1].dataset, 'translationHandle')
+  Reflect.deleteProperty(view.cards[2].dataset, 'translationSlug')
+  view.start()
+  expect(view.cards.every((card) => !card.held())).toBe(true)
+  vi.advanceTimersByTime(0)
+  expect(view.send).not.toHaveBeenCalled()
+})
+
+test('F50-AC136 F50-AC137 F50-AC140: Given a translated list, When restored from the page cache, Then the translation stays and newly nearby cards are posted', async () => {
+  const view = setup([10, 2000])
+  view.start()
+  vi.advanceTimersByTime(0)
+  await view.finish([success])
+  view.hide()
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  view.restore()
+  view.cards[1].top = 20
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(view.body(1).items).toEqual([
+    { handle: 'alice', slug: '1', title: '星 1' },
+  ])
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test.each(['before', 'after'])(
+  'F50-AC136 F50-AC137 F50-AC139: Given an interrupted POST, When the abort completes %s restoration, Then the retry keeps the deadline and translates both titles',
+  async (order) => {
+    const view = setup([20])
+    const [card] = view.cards
+    view.start()
+    vi.advanceTimersByTime(1000)
+    view.hide()
+    expect(view.signal().aborted).toBe(true)
+    const completeAbort = async () => {
+      view.replies[0].reject(view.signal().reason)
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    if (order === 'before') await completeAbort()
+    vi.advanceTimersByTime(1500)
+    view.restore()
+    view.scroll()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledTimes(2)
+    expect(view.body(1)).toEqual(view.body())
+    if (order === 'after') await completeAbort()
+    vi.advanceTimersByTime(1499)
+    expect(card.held()).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(card.held()).toBe(false)
+    expect(card.read()).toEqual([card.title, card.title])
+    await view.finish([success], 1)
+    expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+  },
+)
+
+test('F50-AC136 F50-AC137: Given two pagehide events and a card approaching while away, When the list returns, Then one POST translates both cards and the interrupted reply cannot overwrite them', async () => {
+  const view = setup([20, 2000])
+  view.start()
+  vi.advanceTimersByTime(0)
+  view.hide()
+  view.hide()
+  view.cards[1].top = 900
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledOnce()
+  view.restore()
+  vi.advanceTimersByTime(0)
+  expect(view.send).toHaveBeenCalledTimes(2)
+  expect(view.body(1).items).toEqual([
+    { handle: 'alice', slug: '0', title: '星 0' },
+    { handle: 'alice', slug: '1', title: '星 1' },
+  ])
+  await view.finish([success, success], 1)
+  await view.finish([{ translated: true, texts: ['Stale'] }])
+  for (const card of view.cards)
+    expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test('F50-AC139: Given an unsent held card, When restored from the page cache, Then the original appears at the initial four-second deadline', () => {
+  const view = setup([20])
+  view.start()
+  view.hide()
+  vi.advanceTimersByTime(2500)
+  view.restore()
+  vi.advanceTimersByTime(1499)
+  expect(view.cards[0].held()).toBe(true)
+  vi.advanceTimersByTime(1)
+  expect(view.cards[0].held()).toBe(false)
+  expect(view.send).toHaveBeenCalledOnce()
+})
+
+test('F50-AC139: Given a held title, When the request times out before pagehide, Then restoration skips the retry and ignores a late success', async () => {
+  const view = setup([20])
+  const timeout = new AbortController()
+  const timer = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+  try {
+    view.start()
+    vi.advanceTimersByTime(0)
+    expect(timer).toHaveBeenCalledWith(15_000)
+    timeout.abort()
+    expect(view.signal().aborted).toBe(true)
+    view.hide()
+    view.restore()
+    await view.finish([success])
+    expect(view.send).toHaveBeenCalledOnce()
+    expect(view.cards[0].held()).toBe(false)
+    expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
+  } finally {
+    timer.mockRestore()
+  }
+})

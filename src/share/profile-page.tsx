@@ -7,6 +7,9 @@ import { coverUrl } from './cover'
 import { citedNote } from '../citations/cards'
 import { citedKey } from '../citations/cited-count'
 import { DeckCard } from '@/components/DeckCard'
+import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { listTitleRequest, type ListTitle } from './list-title-translation'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import { listedSlidePath } from './listed-source'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
@@ -53,8 +56,10 @@ const profileDeck = (
   lang: Lang,
   contentBase: URL | null,
   citedBy: number,
+  translation: ListTitle | null,
 ) => (
   <DeckCard
+    translation={translation}
     deck={{
       name: deckName(deck),
       href: listedSlidePath(deck),
@@ -78,6 +83,7 @@ export type ProfileView =
   | Readonly<{
       kind: 'slides'
       decks: readonly ProfileDeck[]
+      translationCaps?: ReceiveCaps
       contentBase: URL | null
       /** How many decks cite each, by `handle/slug`; a deck left out has none. */
       citedBy: ReadonlyMap<string, number>
@@ -119,6 +125,41 @@ const openTab = (view: ProfileView): ProfileTab => {
   }
 }
 
+function profileSlides(
+  view: Extract<ProfileView, { kind: 'slides' }>,
+  lang: Lang,
+) {
+  if (!view.decks.length)
+    return (
+      <EmptyState>
+        <p>{text[lang].none}</p>
+      </EmptyState>
+    )
+  const caps = view.translationCaps
+  const cards = view.decks.map((deck) => ({
+    deck,
+    translation: listTitleRequest(deck, lang, caps ?? null),
+  }))
+  return (
+    <>
+      {caps && cards.some((card) => card.translation) && (
+        <ListTitleTranslation target={lang} {...caps} />
+      )}
+      <ul class="deck-grid">
+        {cards.map(({ deck, translation }) =>
+          profileDeck(
+            deck,
+            lang,
+            view.contentBase,
+            view.citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
+            translation,
+          ),
+        )}
+      </ul>
+    </>
+  )
+}
+
 /** What a profile shows under its tabs: the open part, in its section. */
 function openPart(
   handle: Handle,
@@ -148,26 +189,7 @@ function openPart(
         </section>
       )
     case 'slides':
-      return (
-        <section class="published">
-          {view.decks.length ? (
-            <ul class="deck-grid">
-              {view.decks.map((deck) =>
-                profileDeck(
-                  deck,
-                  lang,
-                  view.contentBase,
-                  view.citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
-                ),
-              )}
-            </ul>
-          ) : (
-            <EmptyState>
-              <p>{text[lang].none}</p>
-            </EmptyState>
-          )}
-        </section>
-      )
+      return <section class="published">{profileSlides(view, lang)}</section>
   }
 }
 

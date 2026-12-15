@@ -171,6 +171,16 @@ PR2a では、[外への通信](outbound-requests.md#workers-ai)と設定ペー�
 
 各題名を `translationPorts(env, limits, shared.ownerUserId)` と `translatePage` で処理する。言語の判定と予約を題名ごとに分け、viewer と同じ `pageKeyOf` で双方の保存を使える。異なる鍵は同時に最大 4 件まで進め、D1 と AI への呼び出しが一度に集中するのを避ける。同じ鍵は入力順に処理し、先の保存を読み直す。同じ鍵の中では `(handle, slug)` ごとに公開版を 1 回だけ調べ、原文と一致した位置にだけ、失敗も含めて 1 回の処理結果を写す。先の作者が枠切れなら次の作者の枠で試せる。同じ鍵の処理後、枠切れだった位置には予約せずに保存を読み直した結果を使う。別の要求との競合や保存の失敗では、同じ題名を再び訳すことがある。
 
+## プロフィールの一覧の題名を訳す設計
+
+PR3b はプロフィールのスライドタブで、サーバーが描画する 1 作者の一覧だけを扱う(F50-AC134〜AC141)。引用、集まりの題名の例、表紙だけのカード、動的な追加、複数作者の一覧は含めない。
+
+- **対象印**　`showProfile` は `parseTranslationLimits` と作者ごとに 1 回の `readTranslationAllowed` で有効な上限を決める。`listProfileDecks` が `readyListedVersion` で公開版を照合済みなので、外部資料(`deploymentId === null`)を除く。`profile-page.tsx` は `deckName()` で slug を補う前の原題を `viewerTextRequest` に渡す。正規化前後の量と `worthAsking` の文字種の判定を通り、単独で送れるカードだけ、`DeckCard` の親要素 `.deck-card` に handle、slug と保留印を付ける。HTML には原文を残す。
+- **保留**　`DeckCover.holdName` は画像の読み込み用で、画像がないと効かず、通常の題名も隠せない。翻訳には別の印(`HOLD_ATTRIBUTE`)を使い、最初の描画から `.deck-name` と `.deck-cover-name` を同時に透明にする。画像は隠さず、表紙の背景を薄い色にする。既存の `translation-hold-release` が戻すのは透明度と filter だけなので、背景も別に CSS で同時に戻す。通常の題名は 2 行分、案内は折り返しを含む高さを先に確保する。
+- **接近と送信**　一覧用の client は初回に位置を測り、遠方の初期保留をすぐ解く。上下各 1 画面までの接近を IntersectionObserver で追い、resize で範囲を更新し、急な移動は scroll でも補う。未表示のカードだけ接近時に保留する。送信直前に位置を測り直し、範囲内の未送信分を画面内(距離 0)から近い順にまとめる。`createTranslationSource` は文の列を送るため、一覧では上記の入口に `{target, items}` を送る。新しい純粋層が対象選択、`withinCaps` と `maxBodyBytes` による組分け、送信順と応答件数の照合を担う。原題は正規化せず送る。
+- **解除と復元**　保留の開始から `READING_TRANSLATION_HOLD_MS` (4 秒)で CSS とタイマーが表示を戻す。一覧の保留時間と `@keyframes translation-hold-release` は閲覧モードと共有しているため、変更は両方に効く。接近の再通知で延ばさない。失敗と拒否は即解除し、各項目の訳は `singleTranslation` で検査する。期限後も一覧への所属、原題、要求、自動の選択が同じなら、両方の文字ノードの `data` を一緒に更新する。原文を選ぶと全件の保留を解き、保存した原題に戻し、未送信分を止め、応答待ちの要求を無効にする。離脱時に監視とタイマーを片付ける。
+- **案内**　候補があれば `.deck-grid` の直前に `ListTitleTranslation` を 1 個置く。`createTranslationChoice` を一覧専用に 1 個持ち、最初の訳を反映してから原文を選ぶまで案内とボタンを出す。それ以外は場所だけ残し、読み上げとフォーカスから外す。選択は viewer と共有せず、再読み込み後に持ち越さない。
+
 ## モデルの比較
 
 ### 候補と、外したもの

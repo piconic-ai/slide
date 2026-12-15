@@ -1,0 +1,149 @@
+import { expect, test } from 'vitest'
+import { maxBodyBytes } from '../translations/receive-caps'
+import {
+  listTitleBatches,
+  listTitleRequest,
+  listTitleResponse,
+} from './list-title-translation'
+
+const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
+const item = { handle: 'alice', slug: 'intro', title: '入門' }
+const deck = { ...item, deploymentId: 'live' }
+
+test('F50-AC134: Given a real title equal to the slug, When selected, Then the title is sent', () => {
+  const same = { ...deck, slug: 'talk', title: 'talk' }
+  expect(listTitleRequest(same, 'ja', caps)).toEqual({
+    ...item,
+    slug: 'talk',
+    title: 'talk',
+  })
+})
+
+test.each([
+  { deploymentId: null },
+  { title: '' },
+  { title: ' \n' },
+  { title: 'Talk' },
+  { title: 'Ж😀' },
+  { title: '入😀😀😀😀' },
+  { title: '入e\u0301😀😀' },
+  { title: '入\uFB2C😀' },
+  { slug: 'a'.repeat(64), handle: 'a'.repeat(39) },
+])(
+  'F50-AC135: Given %j, When selecting for English, Then the card is excluded',
+  (change) => {
+    expect(listTitleRequest({ ...deck, ...change }, 'en', caps)).toBeNull()
+  },
+)
+
+test('F50-AC135: Given a missing title, When selecting for Japanese, Then the English slug is not sent', () => {
+  expect(listTitleRequest({ ...deck, title: null }, 'ja', caps)).toBeNull()
+})
+
+test('F50-AC135: Given disabled translation or Japanese text, When selecting for Japanese, Then neither is held', () => {
+  expect(listTitleRequest(deck, 'en', null)).toBeNull()
+  expect(listTitleRequest(deck, 'ja', caps)).toBeNull()
+})
+
+test('F50-AC134: Given combining marks and emoji at the limit, When selected, Then the raw title survives', () => {
+  const title = '入e\u0301😀'
+  expect(listTitleRequest({ ...deck, title }, 'en', caps)).toEqual({
+    ...item,
+    title,
+  })
+})
+
+test('F50-AC136: Given no cards, When batching, Then no request is made', () => {
+  expect(listTitleBatches([], 'en', caps)).toEqual([])
+  expect(listTitleResponse([], null)).toEqual([])
+})
+
+test('F50-AC136: Given duplicates and a visible card, When batching, Then the nearest go first and duplicates count separately', () => {
+  const visible = { ...item, slug: 'next', title: '次' }
+  const near = { ...item, slug: 'near' }
+  const nearby = [
+    { item, distance: 9 },
+    { item: visible, distance: 0 },
+    { item: near, distance: 3 },
+    { item, distance: 9 },
+  ]
+  const limits = { ...caps, maxTotalChars: 20 }
+  expect(listTitleBatches(nearby, 'en', limits)).toEqual([
+    [visible, near],
+    [item, item],
+  ])
+})
+
+test('F50-AC136: Given 41 nearby titles within the text limits, When batching, Then 40 go first and one follows', () => {
+  const nearby = Array.from({ length: 41 }, () => ({ item, distance: 0 }))
+  const limits = { ...caps, maxSentences: 200, maxTotalChars: 10000 }
+  const batches = listTitleBatches(nearby, 'en', limits)
+  expect(batches.map((batch) => batch.length)).toEqual([40, 1])
+})
+
+test('F50-AC136: Given a total exactly at the limit, When batching, Then both titles fit', () => {
+  const long = { ...item, title: '次😀😀😀' }
+  const nearby = [item, long].map((item) => ({ item, distance: 0 }))
+  expect(listTitleBatches(nearby, 'en', caps)).toEqual([[item, long]])
+})
+
+test.each(['入e\u0301😀', '入\uFB2C'])(
+  'F50-AC136: Given %j exceeding the raw or NFC total with its neighbor, When batching, Then the second title moves to the next request',
+  (title) => {
+    const first = { ...item, title }
+    const next = { ...item, title: '次😀😀' }
+    const nearby = [first, next].map((item) => ({ item, distance: 0 }))
+    expect(listTitleBatches(nearby, 'en', caps)).toEqual([[first], [next]])
+  },
+)
+
+test('F50-AC136: Given a full UTF-8 body, When one byte is added, Then the last title moves to the next request', () => {
+  const body = JSON.stringify({ target: 'en', items: [item, item] })
+  const spare = maxBodyBytes(caps) - new TextEncoder().encode(body).length
+  const exact = { ...item, slug: item.slug + 'a'.repeat(spare) }
+  const over = { ...exact, slug: exact.slug + 'a' }
+  const batches = (last: typeof item) =>
+    listTitleBatches(
+      [item, last].map((item) => ({ item, distance: 0 })),
+      'en',
+      caps,
+    )
+  expect(batches(exact)).toEqual([[item, exact]])
+  expect(batches(over)).toEqual([[item], [over]])
+})
+
+const success = { translated: true, texts: ['Intro'] }
+const next = { ...item, title: '次' }
+
+test.each([
+  null,
+  {},
+  { results: [success] },
+  { results: [success, success, success] },
+])(
+  'F50-AC139: Given two titles, When %j arrives, Then both stay original',
+  (body) => {
+    expect(listTitleResponse([item, next], body)).toEqual(['入門', '次'])
+  },
+)
+
+test.each([
+  null,
+  { translated: false, texts: ['ignored'] },
+  { translated: true },
+  { translated: true, texts: [] },
+  { translated: true, texts: [42] },
+  { translated: true, texts: [''] },
+  { translated: true, texts: [' \n'] },
+  { translated: true, texts: ['A', 'B'] },
+])(
+  'F50-AC137 F50-AC139: Given duplicate titles, When the middle result is %j, Then only that position stays original',
+  (middle) => {
+    const results = [success, middle, { translated: true, texts: ['<Next>'] }]
+    expect(listTitleResponse([item, item, next], { results })).toEqual([
+      'Intro',
+      '入門',
+      '<Next>',
+    ])
+  },
+)

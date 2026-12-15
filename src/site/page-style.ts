@@ -1,5 +1,7 @@
 import { html, raw } from 'hono/html'
 import { toneCss } from '../communities/community-card'
+import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
+import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
 import { dayWidthCss } from '../sticky-notes/day-width'
 import { designTokensCssRaw } from './design-tokens'
 
@@ -1261,6 +1263,29 @@ export const pageStyle = html`<style>
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+  .deck-card[data-translation-slug] .deck-name {
+    height: 3em;
+  }
+  .deck-card[data-translation-hold] :is(.deck-name, .deck-cover-name) {
+    opacity: 0;
+    animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
+      forwards;
+  }
+  .deck-card[data-translation-hold] .deck-cover {
+    background: var(--secondary);
+    animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
+  }
+  @keyframes deck-cover-release {
+    to {
+      background-color: var(--stage);
+    }
+  }
+  .published [data-viewer-translation] .viewer-notice {
+    flex-wrap: wrap;
+  }
+  .published [data-viewer-translation] .viewer-notice p span {
+    white-space: normal;
   }
   .deck-card .card-meta {
     overflow-wrap: anywhere;
