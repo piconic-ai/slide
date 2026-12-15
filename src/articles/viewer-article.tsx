@@ -3,7 +3,9 @@ import { StatusChip } from '@/components/StatusChip'
 import { raw } from 'hono/html'
 import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
 import { messages, type Lang } from '../site/i18n'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import type { ArticleStatus } from './article'
+import { markedArticleHtml } from './article-translation'
 
 const text = messages({
   ja: { label: '記事', draft: '下書き' },
@@ -29,10 +31,12 @@ export type ViewerArticle = Readonly<{
 export const viewerArticleSection = (
   article: ViewerArticle | null,
   lang: Lang,
-) =>
-  article === null || article.html.trim() === '' ? (
-    ''
-  ) : (
+  caps: ReceiveCaps | null = null,
+) => {
+  if (article === null || article.html.trim() === '') return ''
+  const marked = markedArticleHtml(article, lang, caps)
+  const mark = marked === null ? undefined : ''
+  return (
     <section
       class="viewer-article"
       data-viewer-article=""
@@ -43,9 +47,16 @@ export const viewerArticleSection = (
           <StatusChip state="draft">{text[lang].draft}</StatusChip>
         </div>
       )}
-      <div class="article-text">{raw(article.html)}</div>
+      <div
+        class="article-text"
+        data-article-translation={mark}
+        data-translation-hold={mark}
+      >
+        {raw(marked ?? article.html)}
+      </div>
       {article.html.includes(' data-article-jump="') && (
         <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
       )}
     </section>
   )
+}

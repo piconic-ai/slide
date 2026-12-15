@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { watchArticleTranslation } from '../src/articles/article-translation-client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
 import { choiceAllowsTranslation } from '../src/share/translation-choice'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
@@ -43,6 +44,7 @@ export function ViewerTranslation(props: {
   let listeners: AbortController | undefined
   let unsubscribe: (() => void) | undefined
   let stopText: (() => void) | undefined
+  let stopArticle: (() => void) | undefined
   let deck: HTMLIFrameElement | undefined
   let settling: ReturnType<typeof answerTranslationSettled> | undefined
 
@@ -115,12 +117,9 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
-    stopText = watchViewerText(viewer, {
-      source,
-      choice,
-      caps,
-      target: props.target,
-    })
+    const textOptions = { source, choice, caps, target: props.target }
+    stopText = watchViewerText(viewer, textOptions)
+    stopArticle = watchArticleTranslation(viewer, textOptions)
     readingControls = listenReadingTranslation(
       document,
       () => viewer.querySelector<HTMLElement>('.reading-pages'),
@@ -183,6 +182,7 @@ export function ViewerTranslation(props: {
     listeners?.abort()
     unsubscribe?.()
     stopText?.()
+    stopArticle?.()
     observer?.disconnect()
     readingControls?.dispose()
     controls?.dispose()
