@@ -1,5 +1,5 @@
+import { measureReadingPosition } from './reading-scroll-client'
 import { watchReadingTranslation } from './reading-translation-client'
-import { readingWindow } from './reading-window'
 import {
   parseReadingTranslationPosition,
   READING_TRANSLATION_CLOSED_EVENT,
@@ -10,22 +10,7 @@ import {
 function initialPosition(column: HTMLElement) {
   const boxes = column.querySelectorAll(':scope > .reading-page')
   const first = boxes[0]
-  if (!first) return null
-  const bounds = first.getBoundingClientRect()
-  const input = {
-    count: boxes.length,
-    scrollTop: column.scrollTop,
-    viewportHeight: column.clientHeight,
-    stride:
-      bounds.height + Number.parseFloat(getComputedStyle(first).marginBottom),
-  }
-  const range = readingWindow(input)
-  if (!range) return null
-  return {
-    ...input,
-    scrollTop: column.getBoundingClientRect().top - bounds.top,
-    range,
-  }
+  return first ? measureReadingPosition(column, first, boxes.length) : null
 }
 
 export function listenReadingTranslation(
@@ -33,6 +18,7 @@ export function listenReadingTranslation(
   findColumn: () => HTMLElement | null,
   options: Parameters<typeof watchReadingTranslation>[1] & {
     allowsTranslation?: () => boolean
+    onClosed?: () => void
   },
   initiallyOpen: boolean,
 ) {
@@ -62,20 +48,30 @@ export function listenReadingTranslation(
     active = undefined
   }
 
-  events.addEventListener(READING_TRANSLATION_POSITION_EVENT, onPosition)
-  events.addEventListener(READING_TRANSLATION_CLOSED_EVENT, close)
-  const column = initiallyOpen && allowsTranslation() && findColumn()
-  if (column) {
-    active = watchReadingTranslation(column, options)
+  function onClosed() {
+    close()
+    options.onClosed?.()
+  }
+
+  function resume(holdLoaded: boolean) {
+    if (active || !allowsTranslation()) return
+    const column = findColumn()
+    if (!column) return
+    active = watchReadingTranslation(column, options, holdLoaded)
     const position = initialPosition(column)
     if (position) active.update(position)
   }
 
+  events.addEventListener(READING_TRANSLATION_POSITION_EVENT, onPosition)
+  events.addEventListener(READING_TRANSLATION_CLOSED_EVENT, onClosed)
+  if (initiallyOpen) resume(false)
+
   return {
     stop,
+    resume,
     dispose() {
       events.removeEventListener(READING_TRANSLATION_POSITION_EVENT, onPosition)
-      events.removeEventListener(READING_TRANSLATION_CLOSED_EVENT, close)
+      events.removeEventListener(READING_TRANSLATION_CLOSED_EVENT, onClosed)
       close()
     },
   }

@@ -46,8 +46,8 @@ function verifyFrame(
 
   function verify(signature: string) {
     const wrapper = frame.closest('.reading-page')
-    const page =
-      Array.from(pages.children).findIndex((child) => child === wrapper) + 1
+    const boxes = pages.querySelectorAll(':scope > .reading-page')
+    const page = Array.from(boxes).findIndex((box) => box === wrapper) + 1
     const remaining = flipsToPage(signatures(), page, signature)
     if (!remaining || turns >= page - 1) return finish()
     turns++

@@ -63,6 +63,7 @@ const text = messages({
 /** What the viewer's actions need to know about the slides shown. */
 export type ViewerActionsView = Readonly<{
   handle: string
+  translation?: { label: string; notice: string }
   translationExpected: boolean
   /** The title shown above the actions, which a post starts with. */
   title: string
@@ -179,6 +180,7 @@ export const viewerActions = (
         fullscreenLabel={t.fullscreen}
         menuLabel={t.menu}
         originalLabel={t.translationOriginal}
+        translation={view.translation}
         translationExpected={view.translationExpected}
         menuBackLabel={t.readingBack}
         menuVerticalLabel={t.menuVertical}

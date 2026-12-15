@@ -726,6 +726,11 @@ export const viewerStyle = html`<style>
     padding: 0 4px;
     border-bottom: 1px solid var(--border);
   }
+  .reading-translation-slot {
+    flex: 0 0 44px;
+    height: 44px;
+  }
+  .reading-translation-button,
   .reading-switch,
   .reading-back {
     flex: none;
@@ -737,6 +742,29 @@ export const viewerStyle = html`<style>
     border: 0;
     background: transparent;
     color: inherit;
+  }
+  .reading-translation-button {
+    position: relative;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+  }
+  .reading-translation-button[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 2px solid currentColor;
+    border-radius: inherit;
+  }
+  .reading-translation-button:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  .reading-translation-notice {
+    height: 24px;
+    line-height: 24px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
   }
   .reading-title {
     flex: 1;

@@ -169,15 +169,15 @@ test('F50-AC86: Given an open column with a held frame, When the viewer receives
 
 test('F50-AC86: Given a mounted viewer, When sync is requested, Then only its own requests receive the current choice until cleanup', () => {
   const v = renderViewer()
-  expect(v.states).toEqual([{ kind: 'auto-unseen' }])
+  expect(v.states).toEqual([{ kind: 'auto-unseen', readingShown: false }])
   document.dispatchEvent(new Event(READING_TRANSLATION_SYNC_EVENT))
   expect(v.states).toHaveLength(1)
   v.show()
   v.sync()
   expect(v.states).toEqual([
-    { kind: 'auto-unseen' },
-    { kind: 'auto-seen' },
-    { kind: 'auto-seen' },
+    { kind: 'auto-unseen', readingShown: false },
+    { kind: 'auto-seen', readingShown: false },
+    { kind: 'auto-seen', readingShown: false },
   ])
   v.dispose()
   v.sync()
@@ -192,9 +192,9 @@ test.each(['viewer button', 'phone fullscreen menu'])(
     if (route === 'viewer button') v.click()
     else document.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
     expect(v.states).toEqual([
-      { kind: 'auto-unseen' },
-      { kind: 'auto-seen' },
-      { kind: 'original' },
+      { kind: 'auto-unseen', readingShown: false },
+      { kind: 'auto-seen', readingShown: false },
+      { kind: 'original', readingShown: false },
     ])
     expect(v.postMessage).toHaveBeenCalledWith(
       { type: 'slide:original' },

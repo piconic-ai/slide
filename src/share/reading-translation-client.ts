@@ -7,6 +7,7 @@ import {
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import {
+  READING_TRANSLATION_HOLD_MS,
   READING_TRANSLATION_STABLE_MS,
   nextReadingHold,
   nextReadingTranslation,
@@ -34,6 +35,7 @@ type Options = {
   source: ReturnType<typeof createTranslationSource>
   target: Lang
   caps: ReceiveCaps
+  onShown?: () => void
   now?: () => number
   schedule?: (callback: () => void, delay: number) => number
   cancel?: (timer: number) => void
@@ -57,7 +59,11 @@ function post(entry: Entry, message: unknown) {
   entry.child.postMessage(message, entry.origin)
 }
 
-export function watchReadingTranslation(column: HTMLElement, options: Options) {
+export function watchReadingTranslation(
+  column: HTMLElement,
+  options: Options,
+  holdOnResume = false,
+) {
   const {
     source,
     now = () => performance.now(),
@@ -95,12 +101,14 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
     const next = nextReadingHold(entry.hold, event, time)
     if (next === entry.hold && event !== 'timeout') return
     entry.hold = next
-    clearHoldTimer(entry)
     if (next.kind === 'visible') {
+      clearHoldTimer(entry)
       entry.frame.removeAttribute(HOLD_ATTRIBUTE)
       entry.frame.removeAttribute(HOLD_STARTED)
     } else if (next.kind === 'holding') {
       entry.frame.setAttribute(HOLD_STARTED, '')
+      // A resumed frame may already have a deadline from the button press.
+      if (entry.holdTimer !== undefined && event !== 'timeout') return
       entry.holdTimer = schedule(() => {
         if (current(entry)) updateHold(entry, 'timeout')
       }, next.deadline - time)
@@ -330,6 +338,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
         page: state.page,
       })
       updateHold(entry, 'release')
+      options.onShown?.()
       return
     }
     if (state.kind !== 'waiting-text' || !answersPending(event.data, state))
@@ -354,6 +363,21 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   })
   window.addEventListener('message', receive)
   sync()
+  if (holdOnResume) {
+    for (const entry of entries.values()) {
+      if (entry.verifying) continue
+      clearHoldTimer(entry)
+      entry.frame.setAttribute(HOLD_ATTRIBUTE, '')
+      entry.hold = { kind: 'loading' }
+      if (entry.frame.contentDocument === null) updateHold(entry, 'load')
+      else {
+        // A lazy frame can stay on about:blank without any page or load event.
+        entry.holdTimer = schedule(() => {
+          if (current(entry)) updateHold(entry, 'release')
+        }, READING_TRANSLATION_HOLD_MS)
+      }
+    }
+  }
 
   function dispose() {
     if (stopped) return

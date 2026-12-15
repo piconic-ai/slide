@@ -38,6 +38,7 @@ export type ViewerTranslationOptions = Readonly<{
   paused: () => boolean
   /** Told true when the page on screen is a translation, false when it stops being one. */
   onShown: (shown: boolean) => void
+  onExpected?: () => void
   /** Told true while a page waits for its translation, false when the wait is over. */
   onWaiting?: (waiting: boolean) => void
   /**
@@ -58,6 +59,7 @@ export function watchViewerTranslation(
   options: ViewerTranslationOptions,
 ): Readonly<{
   showOriginal: () => void
+  pause: () => void
   resume: () => void
   dispose: () => void
 }> {
@@ -65,8 +67,14 @@ export function watchViewerTranslation(
   const listeners = new AbortController()
   const { source, choice } = options
   const allowed = () => choiceAllowsTranslation(choice.read())
-  let pending: Pending | null = null
+  let pending: (Pending & { child: Window; src: string }) | null = null
   let shownPage: number | null = null
+  const current = (request: Pending) =>
+    pending === request &&
+    pending.child === frame.contentWindow &&
+    pending.src === frame.src &&
+    frame.isConnected !== false &&
+    allowed()
 
   let lastLabel: string | null = null
   const sendLabel = (fullscreen: boolean) => {
@@ -76,16 +84,18 @@ export function watchViewerTranslation(
     lastLabel = text
   }
   const screen = observeFrameFullscreen(frame, sendLabel)
-  const prefetch = watchPrefetch(frame, origin, {
+  const prefetchOptions = {
     target: options.target,
     caps: options.caps,
     paused: () => !allowed() || options.paused(),
     source,
-  })
+  }
+  let prefetch = watchPrefetch(frame, origin, prefetchOptions)
+  let prefetchStopped = false
   // The server marks the frame when it expects a translation (F50-AC33).
-  const hold = createHold(frame.hasAttribute(HOLD_ATTRIBUTE), (held) =>
-    frame.toggleAttribute(HOLD_ATTRIBUTE, held),
-  )
+  const expected = frame.hasAttribute(HOLD_ATTRIBUTE)
+  const mark = (held: boolean) => frame.toggleAttribute(HOLD_ATTRIBUTE, held)
+  let hold = createHold(expected, mark)
   const setShown = (value: boolean) => {
     options.onShown(value)
     sendLabel(screen.fullscreen())
@@ -93,6 +103,11 @@ export function watchViewerTranslation(
   const waiting = (value: boolean) => {
     options.onWaiting?.(value)
     options.onTranslating?.(value)
+  }
+  const pause = () => {
+    pending = null
+    hold.letGo()
+    waiting(false)
   }
   // No translation will come for the page on screen: show it as it is.
   const stop = () => {
@@ -108,22 +123,24 @@ export function watchViewerTranslation(
   let turned = false
 
   const ask = (page: number) => {
-    if (options.paused()) return showAsIs()
+    const child = frame.contentWindow
+    if (!child || frame.isConnected === false) return
+    if (options.paused()) {
+      if (shownPage === null) showAsIs()
+      return
+    }
     if (shownPage !== null && shownPage !== page) {
       // The notice stays: a page turn does not move or blink it.
       shownPage = null
       sendLabel(screen.fullscreen())
     }
-    pending = { id: crypto.randomUUID(), page }
+    pending = { id: crypto.randomUUID(), page, child, src: frame.src }
     // The page on screen is already translated when it is told again.
     if (shownPage !== page) {
       hold.waiting()
       waiting(true)
     }
-    frame.contentWindow?.postMessage(
-      { type: TEXT_REQUEST, id: pending.id },
-      origin,
-    )
+    child.postMessage({ type: TEXT_REQUEST, id: pending.id }, origin)
   }
 
   const translate = async (request: Pending, texts: readonly string[]) => {
@@ -138,9 +155,9 @@ export function watchViewerTranslation(
     request: Pending,
     translation: readonly string[] | null,
   ) => {
-    if (!allowed() || pending !== request) return
+    if (!current(request)) return
+    if (options.paused()) return pause()
     if (translation === null) return giveUp(request)
-    if (options.paused()) return showAsIs()
     frame.contentWindow?.postMessage(
       { type: TRANSLATION_MESSAGE, id: request.id, texts: translation },
       origin,
@@ -159,8 +176,11 @@ export function watchViewerTranslation(
     if (event.source !== frame.contentWindow || event.origin !== origin) return
     const page = pageOfMessage(event.data)
     if (page !== null) return ask(page)
-    if (pending === null) return
-    if (saysTranslated(event.data, pending)) {
+    if (pending === null || !current(pending)) return
+    const translated = saysTranslated(event.data, pending)
+    if (!translated && !answersPending(event.data, pending)) return
+    if (options.paused()) return pause()
+    if (translated) {
       shownPage = pending.page
       // The first translation fades in; the next ones appear at once, as pages do.
       if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
@@ -174,12 +194,8 @@ export function watchViewerTranslation(
       return
     }
     const texts = sentencesToSend(event.data, pending, options)
-    if (texts === null) {
-      // Nothing to translate on this page: show it, and hold the next one again.
-      if (answersPending(event.data, pending)) showAsIs()
-      return
-    }
-    if (options.paused()) return showAsIs()
+    // Nothing to translate on this page: show it, and hold the next one again.
+    if (texts === null) return showAsIs()
     void translate(pending, texts)
   }
 
@@ -196,15 +212,15 @@ export function watchViewerTranslation(
     },
     { signal: listeners.signal },
   )
-  const resume = () => {
-    if (allowed())
-      frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
+  const askPage = () => {
+    frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
   }
-  resume()
+  if (allowed() && !options.paused()) askPage()
   return {
     showOriginal() {
       choice.dispatch({ kind: 'original' })
       prefetch.stop()
+      prefetchStopped = true
       pending = null
       shownPage = null
       hold.released()
@@ -212,8 +228,22 @@ export function watchViewerTranslation(
       frame.contentWindow?.postMessage({ type: ORIGINAL_MESSAGE }, origin)
       setShown(false)
     },
-    // The slides tell a page once, so after a pause the page on screen is asked for again.
-    resume,
+    pause,
+    resume() {
+      if (!allowed() || options.paused()) return
+      if (prefetchStopped) {
+        prefetch.dispose()
+        prefetch = watchPrefetch(frame, origin, prefetchOptions)
+        prefetchStopped = false
+        hold = createHold(expected, mark)
+        mark(expected)
+      }
+      if (shownPage === null) {
+        hold.waiting()
+        if (frame.hasAttribute(HOLD_ATTRIBUTE)) options.onExpected?.()
+      }
+      askPage()
+    },
     dispose() {
       listeners.abort()
       prefetch.dispose()

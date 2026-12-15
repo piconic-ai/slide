@@ -286,6 +286,7 @@ function watchHeading() {
 
 export function watchColumn() {
   const column = document.querySelector<HTMLElement>('.reading-pages')!
+  const boxes = () => column.querySelectorAll(':scope > .reading-page')
   const samples: Sample[] = []
   const changes: Record<number, Heading[]> = {}
   Object.assign(window, { samples, changes })
@@ -295,14 +296,15 @@ export function watchColumn() {
       column.querySelectorAll<HTMLIFrameElement>('iframe.reading-frame'),
     ).find((el) => el.contentWindow === event.source)
     if (!frame) return
-    const n = Array.from(column.children).indexOf(frame.parentElement!) + 1
+    const n = Array.from(boxes()).indexOf(frame.parentElement!) + 1
+    if (n === 0) return
     const history = (changes[n] ??= [])
     history.push({ at: event.data.at, text: event.data.text })
   })
   function tick() {
     const viewport = column.getBoundingClientRect()
     const at = performance.timeOrigin + performance.now()
-    Array.from(column.children).forEach((box, i) => {
+    boxes().forEach((box, i) => {
       const bounds = box.getBoundingClientRect()
       if (
         bounds.bottom <= viewport.top ||
