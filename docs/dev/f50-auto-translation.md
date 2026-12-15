@@ -206,7 +206,8 @@ peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、�
 [配布用 viewer の実物](../../scripts/fixtures/tools/peitho/README.md)(1.48.1)と 1.53.3 のソース(`packages/peitho-present/src/scripts.ts`、`scrollPage.ts`)を静的に調べた。`peitho:shadow-mounted` の `detail.root` は light DOM の `section.peitho-slide` である。配布用 viewer の実物はブラウザー試験(`src/preview/real-tools.browser.test.ts`)で通した。[本番の出力が同じ形か](../features/f50-auto-translation.md#未決事項)は、まだ確かめていない。
 
 - 実物の `loadDeck` は manifest と各ページの HTML を非同期で読む。`showPosition` は初回とページを送るたびに `history.replaceState` で `?slide=N` を書き、`#peitho-canvas` の `innerHTML` を置き換える。`window.__peithoShadowRoots` に `{ root, key, index }` を追加してから通知する。
-- 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなく、canvas も空のとき(読み込み中)だけ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。canvas に section があるのに該当する記録がないときは、空の列をすぐ返す。ほかのページの根は返さない(F50-AC65)。
+- 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなく、canvas も空のとき(読み込み中)だけ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。canvas に section があるのに該当する記録がないときは、空の列をすぐ返す。ほかのページの根は返さない。ほかのページの文は、根ではなく、そのページのファイルを取って読む(下の「次のページを先に訳す」の表)。
+- 先に取り出す文は、ファイルの HTML だけから読む。ファイルには描画がないので、`hidden` と `style` の `display: none` だけを隠れた要素として除く(試験で確かめた)。レイアウトの script が表示のあとで作る文字や、スタイルシートで隠れる要素は、ファイルの読み方では違うことがある。違うと、鍵が合わず、先に訳した分が使われず、そのページがもう一度訳される(訳は出る)。この差は測っていない。
 - 見出し・本文・表を既存の方法で集め、peitho ではさらに `figure.code`、脚注、SVG 配下を除く。ページを戻しても section は新しくなるため、切断されたノードの原文と問い合わせの記録を捨てる。待ち時間中は既存の `style[data-slide-translation-mask]` が新しい要素にも効く(F50-AC66〜F50-AC69)。
 
 ### 分かっている限界
@@ -271,7 +272,7 @@ peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、�
 | reveal.js | `Reveal.getSlide(h, v)`。`slideOfPage` で、ページを (h, v) に直す | 取り出せる |
 | Slidev | `.slidev-page[data-slidev-no]`。DOM にあるページだけ | DOM にあるときだけ。無ければ、先に訳さない |
 | suraido | 1 つの `.deck` を描き直すので、ほかのページの根が無い | 先に訳さない |
-| peitho | DOM にあるのは表示中のページだけ。`?slide` があると `totalForAddress` は `null` を返し、`pagesToPrefetch` の結果は空になる | 先に訳さない(F50-AC65) |
+| peitho | DOM にあるのは表示中のページだけ。ほかのページは、peitho の viewer と同じく `manifest.json` の `slides[<ページ> - 1].src` のファイルを取り、`DOMParser` で読んだ `section.peitho-slide` から取り出す(`peithoTextsOf`)。`?slide` があると `totalForAddress` は `null` なので、総数の代わりに `manifest.json` の枚数を `slide:page` の `readable` で伝える | 取り出せる(F50-AC70、F50-AC71)。取り出した列は、ページを開いたときの列と同じになることを、実物の peitho で確かめた |
 | ほか | 根が分からない | 先に訳さない |
 
 見ていないページは、ツールが `display: none` にする。見ているページの取り出し(`checkVisibility()`)をそのまま使うと、何も取れない。そのため、ほかのページでは、文の親から根の手前まで、祖先の `display` が `none` かを見る。根と、その外側は見ない。見ているページを開いたときの取り出しと、同じ文の列になるはずだが、ツールによっては違う(JS が後から作る文字、見ているときだけ変わる要素)。違うと、鍵が合わず、先に訳した分が使われず、見ているページが、もう一度訳される。**この一致は、reveal.js・Slidev・Marp の実物では確かめていない**(下の「確かめたこと」)。手書きの HTML では、同じ文の列になることを、ブラウザーテストで確かめた。

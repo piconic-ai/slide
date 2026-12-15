@@ -5,6 +5,7 @@ import {
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
 import { stageColors } from '../site/design-tokens'
+import { PEITHO_READ_AHEAD } from './peitho-pages'
 import { READING_SOURCE } from './reading'
 import {
   LABEL_MESSAGE,
@@ -70,7 +71,9 @@ const RUNNING = 'slide.page-script'
  * For automatic translation (F50) it answers the viewer's request for the
  * sentences of the page on screen, writes the translation the viewer hands
  * back into those text nodes (as characters, never as HTML), and puts the
- * original back when asked. It sends nothing on its own and never calls out.
+ * original back when asked. It sends nothing on its own. The one thing it
+ * fetches is, in a peitho deck, the deck's own manifest and page files from the
+ * same origin, to read the sentences of the pages ahead (F50-AC70).
  * The viewer can also show, update, or clear a translation label on the slide.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
@@ -115,6 +118,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let told = 0
   let toldTotal = null
+  let toldReadable = null
   // From the first translation on, a page turn hides the text at once, in the
   // same frame, so the original of the new page is never seen; the translation,
   // or the viewer saying none will come, shows it again.
@@ -155,6 +159,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }
     return null
   }
+  ${PEITHO_READ_AHEAD}
   // The root of a page of the slides: the one on screen by default, or another page
   // (F50-AC60). A tool that cannot show another page's root answers null.
   const pageRoot = (page, canvas) => {
@@ -195,12 +200,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const page = pageOf()
     if (page === null) return
     const total = reportableTotal(page, totalOf(page))
-    if (page === told && total === toldTotal) return
+    const readable = peithoCanvas() ? reportableTotal(page, readableCount) : null
+    if (page === told && total === toldTotal && readable === toldReadable) return
     if (translating && told !== 0 && page !== told) mask(true)
     toldTotal = total
+    toldReadable = readable
     told = page
     const message = { type: ${JSON.stringify(PAGE_MESSAGE)}, page }
     if (total !== null) message.total = total
+    if (readable !== null) message.readable = readable
     parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
   for (const name of ['pushState', 'replaceState']) {
@@ -269,6 +277,12 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const ahead = Number.isInteger(askedPage) && askedPage !== pageOf() ? askedPage : null
     const page = ahead ?? pageOf()
     const canvas = peithoCanvas()
+    if (canvas && ahead !== null) {
+      peithoTextsOf(ahead).then((texts) => {
+        parent.postMessage({ type: ${JSON.stringify(TEXT_MESSAGE)}, id, page: ahead, texts }, ${JSON.stringify(viewerOrigin)})
+      })
+      return
+    }
     const root = page === null ? null : pageRoot(page, canvas)
     // Peitho fetches the manifest and slide HTML after the document is parsed: wait only
     // while its canvas is still empty. A canvas with content but no matching section (a
@@ -291,6 +305,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   addEventListener('peitho:shadow-mounted', () => {
     if (!viewed || !peithoCanvas()) return
+    watchPeitho()
     // Peitho replaces the section even when returning to a previously seen page.
     for (const node of originals.keys()) {
       if (!node.isConnected) originals.delete(node)
@@ -618,6 +633,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       }
     }
     tell()
+    watchPeitho()
     resumeText()
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTotal)

@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import {
   chromium,
   type Browser,
@@ -248,7 +248,7 @@ const isServed = (url: URL) =>
   url.hostname === 'slide.example' || url.hostname.endsWith('.content.example')
 
 /** Answers browser requests with the Worker, as Cloudflare would. */
-async function serve(route: Route) {
+const serveWith = (environment: Env) => async (route: Route) => {
   const request = route.request()
   const url = new URL(request.url())
   if (!isServed(url)) return route.abort()
@@ -259,8 +259,13 @@ async function serve(route: Route) {
   if (request.isNavigationRequest() && request.frame().parentFrame())
     headers['sec-fetch-dest'] ??= 'iframe'
   const response = await server.fetch(
-    new Request(url, { method: request.method(), headers, redirect: 'manual' }),
-    env,
+    new Request(url, {
+      method: request.method(),
+      headers,
+      body: request.postData() ?? undefined,
+      redirect: 'manual',
+    }),
+    environment,
   )
   await route.fulfill({
     status: response.status,
@@ -269,13 +274,16 @@ async function serve(route: Route) {
   })
 }
 
+const serve = serveWith(env)
+
 async function withPage(
   use: (page: Page) => Promise<void>,
   options?: BrowserContextOptions,
+  serving: (route: Route) => Promise<void> = serve,
 ) {
   const context = await browser.newContext(options)
   try {
-    await context.route('**/*', serve)
+    await context.route('**/*', serving)
     await use(await context.newPage())
   } finally {
     await context.close()
@@ -795,8 +803,8 @@ test('F50-AC65 F50-AC67: Given body text, a table and excluded content in a moun
       el.querySelector('.footnotes')!.textContent = 'Footnote'
     })
     expect(
-      await exchangeText(page, { type: 'slide:text-request', page: 4 }),
-    ).toMatchObject({ page: 4, texts: [] })
+      await exchangeText(page, { type: 'slide:text-request', page: 6 }),
+    ).toMatchObject({ page: 6, texts: [] })
     expect(
       await exchangeText(page, { type: 'slide:text-request' }),
     ).toMatchObject({
@@ -816,6 +824,138 @@ test('F50-AC34 F50-AC66: Given a mounted peitho section that no record names, Wh
     expect(
       await exchangeText(page, { type: 'slide:text-request' }),
     ).toMatchObject({ page: 3, texts: [] })
+  })
+}, 60000)
+
+test('F50-AC70 F50-AC71: Given real peitho on page 3, When the pages ahead are asked for, Then the files of those pages answer with the sentences shown there, and a page past the end with none', async () => {
+  await withPage(async (page) => {
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const deck = page.frameLocator('iframe#deck')
+    await expect
+      .poll(() => deck.locator('#peitho-canvas h1').innerText(), {
+        timeout: 20000,
+      })
+      .toContain('charlie')
+    const ahead: Record<number, unknown> = {}
+    for (const asked of [4, 5, 6]) {
+      ahead[asked] = await exchangeText(page, {
+        type: 'slide:text-request',
+        page: asked,
+      })
+    }
+    expect(ahead[4]).toMatchObject({ page: 4, texts: ['四ページ目 delta'] })
+    expect(ahead[5]).toMatchObject({ page: 5, texts: ['五ページ目 echo'] })
+    expect(ahead[6]).toMatchObject({ page: 6, texts: [] })
+    // The sentences read ahead are the ones shown when the reader gets there.
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/4')
+    await expect
+      .poll(() => deck.locator('#peitho-canvas h1').innerText(), {
+        timeout: 20000,
+      })
+      .toContain('delta')
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ page: 4, texts: ['四ページ目 delta'] })
+  })
+}, 60000)
+
+test('F50-AC60 F50-AC61 F50-AC70 F50-AC71: Given real peitho and an English reader, When page 3 is translated and the reader turns to page 4, Then pages 4 and 5 were translated ahead from their own files and turning asks the model for nothing more', async () => {
+  // A model stand-in that marks each sentence it is given.
+  const userTexts = (input: {
+    messages: { role: string; content: string }[]
+  }) =>
+    (
+      JSON.parse(
+        input.messages.find((message) => message.role === 'user')!.content,
+      ) as { texts: string[] }
+    ).texts
+  const run = vi.fn(
+    async (
+      _model: string,
+      input: { messages: { role: string; content: string }[] },
+    ) => {
+      const texts = userTexts(input)
+      const content = JSON.stringify({
+        source: 'ja',
+        texts: texts.map((text) => '<b>EN</b> ' + text),
+      })
+      return { choices: [{ message: { content } }] }
+    },
+  )
+  const translating = {
+    ...env,
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetUnits: 1000,
+      authorMonthlyBudgetUnits: 1000,
+      unitsPerMillionChars: 100,
+      authorWindowSeconds: 3600,
+      authorPagesPerWindow: 100,
+      maxSentences: 50,
+      maxSentenceChars: 200,
+      maxTotalChars: 2000,
+    },
+    AI: { run },
+  } as unknown as Env
+  const asked = () => run.mock.calls.flatMap(([, input]) => userTexts(input))
+  await withPage(
+    async (page) => {
+      await page.goto(`${TEST_ORIGIN}/@owner/peitho/3?lang=en`)
+      const deck = page.frameLocator('iframe#deck')
+      const heading = deck.locator('#peitho-canvas h1')
+      await expect
+        .poll(() => heading.textContent(), { timeout: 20000 })
+        .toBe('<b>EN</b> 三ページ目 charlie')
+      await expect
+        .poll(() => [...asked()].sort(), { timeout: 20000 })
+        .toEqual(['三ページ目 charlie', '五ページ目 echo', '四ページ目 delta'])
+      const calls = run.mock.calls.length
+      await deck
+        .locator('body')
+        .dispatchEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      await expect
+        .poll(() => heading.textContent(), { timeout: 20000 })
+        .toBe('<b>EN</b> 四ページ目 delta')
+      expect(run).toHaveBeenCalledTimes(calls)
+    },
+    undefined,
+    serveWith(translating),
+  )
+}, 60000)
+
+test('F50-AC70: Given a peitho page file with hidden elements, When the page ahead is asked for, Then hidden text is left out, as it is when the page shows', async () => {
+  const delta = (
+    await readFile(
+      new URL(
+        '../../scripts/fixtures/tools/peitho/dist/slides/003-delta.html',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+  ).replace(
+    '</section>',
+    '<p>Shown</p><p hidden>Hidden</p><p style="color: red; display: none">Gone</p></section>',
+  )
+  await withPage(async (page) => {
+    await page.route('**/slides/003-delta.html', (route) =>
+      route.fulfill({ contentType: 'text/html', body: delta }),
+    )
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const deck = page.frameLocator('iframe#deck')
+    const heading = deck.locator('#peitho-canvas h1')
+    await expect
+      .poll(() => heading.innerText(), { timeout: 20000 })
+      .toContain('charlie')
+    expect(
+      await exchangeText(page, { type: 'slide:text-request', page: 4 }),
+    ).toMatchObject({ page: 4, texts: ['四ページ目 delta', 'Shown'] })
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/4')
+    await expect
+      .poll(() => heading.innerText(), { timeout: 20000 })
+      .toContain('delta')
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ page: 4, texts: ['四ページ目 delta', 'Shown'] })
   })
 }, 60000)
 

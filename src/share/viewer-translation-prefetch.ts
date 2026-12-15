@@ -21,17 +21,23 @@ function isPage(value: unknown): value is number {
   )
 }
 
-/** The page on screen and the number of pages, from a `slide:page` message. A missing total is null. */
+/**
+ * The page on screen and the number of pages that can be read ahead, from a
+ * `slide:page` message. That is the total, or else the `readable` count of a
+ * slide that cannot report a total but can hand over the text of its other
+ * pages (peitho). Neither is null.
+ */
 export function pageAndTotal(
   data: unknown,
 ): Readonly<{ page: number; total: number | null }> | null {
   if (!isRecord(data) || data.type !== 'slide:page' || !isPage(data.page))
     return null
-  const { total } = data
-  return {
-    page: data.page,
-    total: isPage(total) && total >= data.page ? total : null,
-  }
+  const page = data.page
+  const { total, readable } = data
+  const counted = [total, readable].find(
+    (count) => isPage(count) && count >= page,
+  )
+  return { page, total: isPage(counted) ? counted : null }
 }
 
 /**
