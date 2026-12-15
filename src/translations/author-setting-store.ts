@@ -27,10 +27,15 @@ export async function setTranslationAllowed(
         .bind(ownerUserId, now)
   await db.batch([
     statement,
-    db.prepare(
-      `UPDATE public_home_generation
-       SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
-       WHERE id = 1 AND changes() > 0`,
-    ),
+    db
+      .prepare(
+        `UPDATE public_home_generation
+         SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
+         WHERE id = 1 AND changes() > 0 AND EXISTS (
+           SELECT 1 FROM decks
+           WHERE owner_user_id = ? AND public_deployment_id IS NOT NULL
+         )`,
+      )
+      .bind(ownerUserId),
   ])
 }

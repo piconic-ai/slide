@@ -1,6 +1,7 @@
 import { createRoot } from '@barefootjs/client'
 import { isValidElement } from 'hono/jsx'
 import { expect, test, vi } from 'vitest'
+import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { ListTitleTranslation } from './ListTitleTranslation'
 
@@ -42,7 +43,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     const timeline = list === '[role="tabpanel"]'
     const parentElement = {
       querySelector: (selector: string) =>
-        selector === ':scope > [role="tabpanel"]:not([hidden])' ? grid : null,
+        selector === OPEN_PANEL ? grid : null,
     }
     const hidden = { matches: (selector: string) => selector === list }
     tree.props.ref({

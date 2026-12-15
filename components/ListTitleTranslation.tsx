@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 
@@ -18,9 +19,7 @@ export function ListTitleTranslation(props: {
   function currentList() {
     const next = root.nextElementSibling
     return next?.matches('[role="tabpanel"]')
-      ? root.parentElement?.querySelector(
-          ':scope > [role="tabpanel"]:not([hidden])',
-        )
+      ? root.parentElement?.querySelector(OPEN_PANEL)
       : next
   }
 

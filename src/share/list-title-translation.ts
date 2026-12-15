@@ -11,6 +11,8 @@ import {
 } from '../translations/title-limits'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
+export const OPEN_PANEL = ':scope > [role="tabpanel"]:not([hidden])'
+
 export type ListTitle = Readonly<{
   handle: string
   slug: string
@@ -66,6 +68,17 @@ export function listTitleText(
   if (!request) return null
   const item = { handle: deck.handle, slug: deck.slug, title: request[0] }
   return fitsBody([item], target, caps) ? item : null
+}
+
+export function timelineCandidateIds(
+  cards: readonly TitleCard[],
+  caps: ReceiveCaps | undefined,
+  target: Lang | 'json',
+) {
+  if (!caps) return
+  return target === 'json'
+    ? timelineTitleIds(cards, caps)
+    : [...communityTitleCandidates(cards, target, caps).keys()]
 }
 
 /** The shared timeline JSON has no reader language. Both target codes use two bytes. */

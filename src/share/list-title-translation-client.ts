@@ -5,6 +5,7 @@ import {
   listTitleBatches,
   listTitleResponse,
   listTitleText,
+  OPEN_PANEL,
 } from './list-title-translation'
 import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
@@ -163,25 +164,42 @@ async function requestTitles(
 
 export function watchListTitleTranslation(grid: Element, options: Options) {
   const { choice, target, caps } = options
-  const saved = options.timeline ? new Map<string, string>() : undefined
+  // A null entry joins a pending request across panel changes.
+  const saved = options.timeline ? new Map<string, string | null>() : undefined
+  const known = new WeakSet<HTMLElement>()
+  const skipped = new WeakMap<HTMLElement, string | undefined>()
   const cards = new Map<ListTitle, Card>()
   const unsent = new Map<Element, Card>()
   const inFlight = new Map<ListTitle[], AbortSignal>()
   let observer: IntersectionObserver
   let pending: ReturnType<typeof setTimeout> | undefined
-  let active: AbortController | undefined
+  let active = false
+  let requests = new AbortController()
+
+  function alreadyChecked(element: HTMLElement) {
+    if (!known.has(element)) return false
+    if (!skipped.has(element)) return true
+    const cover = titleNode(element.querySelector('.deck-cover-name'))
+    if (skipped.get(element) === cover?.data) return true
+    skipped.delete(element)
+    return false
+  }
 
   function collect() {
-    const known = new Set(Array.from(cards.values(), (card) => card.element))
     const selector = options.timeline
       ? '.timeline-card-body[data-translation-handle][data-translation-slug]'
       : `.deck-card[${HOLD_ATTRIBUTE}]`
     for (const element of grid.querySelectorAll<HTMLElement>(selector)) {
-      if (known.has(element)) continue
+      if (alreadyChecked(element)) continue
+      known.add(element)
       const card = register(element)
-      if (!card) continue
-      if (options.timeline && !listTitleText(card.item, target, caps)) {
-        release(card)
+      if (
+        !card ||
+        (options.timeline && !listTitleText(card.item, target, caps))
+      ) {
+        const cover = titleNode(element.querySelector('.deck-cover-name'))
+        skipped.set(element, cover?.data)
+        if (card) release(card)
         continue
       }
       // Start the translation hold only when the fallback text is exposed.
@@ -204,6 +222,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
 
   function forget(card: Card) {
     release(card)
+    known.delete(card.element)
     cards.delete(card.item)
     unsent.delete(card.element)
     visibility.unobserve(card.element)
@@ -246,7 +265,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       }
       visibility.unobserve(card.element)
       const translated = saved?.get(JSON.stringify(card.item))
-      if (translated !== undefined) {
+      if (typeof translated === 'string') {
         unsent.delete(card.element)
         observer.unobserve(card.element)
         apply(card.item, translated)
@@ -254,17 +273,17 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       }
       if (deadline !== undefined && card.hold === 'distant')
         holdUntil(card, deadline)
-      result.push({ item: card.item, distance })
+      if (translated !== null) result.push({ item: card.item, distance })
     }
     return result
   }
 
   function apply(item: ListTitle, text: string) {
+    saved?.set(JSON.stringify(item), text)
     const card = cards.get(item)
-    if (!card) return
+    if (!card || (options.timeline && grid.hasAttribute('hidden'))) return
     release(card)
     if (text === item.title || !showsTitle(card) || !matches(grid, card)) return
-    saved?.set(JSON.stringify(item), text)
     write(card, text)
     if (
       choice.read().kind === 'auto-seen' &&
@@ -280,12 +299,13 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     // Remeasure after coalescing scroll and intersection notifications.
     for (const items of listTitleBatches(nearby(), target, caps)) {
       for (const item of items) {
+        saved?.set(JSON.stringify(item), null)
         const card = cards.get(item)!
         unsent.delete(card.element)
         observer.unobserve(card.element)
       }
       const signal = AbortSignal.any([
-        active.signal,
+        requests.signal,
         AbortSignal.timeout(15_000),
       ])
       inFlight.set(items, signal)
@@ -294,6 +314,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         items.forEach((item, i) =>
           apply(item, signal.aborted ? item.title : answers[i]),
         )
+        if (saved) check()
       })
     }
   }
@@ -313,18 +334,23 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     check()
   }
 
-  function pause() {
+  function pagehide() {
+    pause()
     // Requeue before aborting so a late completion cannot release the retry's hold.
     for (const [items, signal] of inFlight) {
       if (signal.aborted) continue
       inFlight.delete(items)
       for (const item of items) {
+        saved?.delete(JSON.stringify(item))
         const card = cards.get(item)
         if (card) unsent.set(card.element, card)
       }
     }
-    active?.abort()
-    active = undefined
+    requests.abort()
+  }
+
+  function pause() {
+    active = false
     visibility.disconnect()
     observer?.disconnect()
     removals.disconnect()
@@ -337,9 +363,9 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function stop() {
-    pause()
+    pagehide()
     unsubscribe()
-    window.removeEventListener('pagehide', pause)
+    window.removeEventListener('pagehide', pagehide)
     window.removeEventListener('pageshow', restore)
     clearCards(choice.read().kind === 'original')
     saved?.clear()
@@ -348,6 +374,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function clearCards(original: boolean) {
     if (original) options.onShown(false)
     for (const card of cards.values()) {
+      known.delete(card.element)
       release(card)
       if (original && card.current !== card.item.title && matches(grid, card))
         write(card, card.item.title)
@@ -357,19 +384,30 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function switchPanel() {
-    const next = grid.parentElement?.querySelector(
-      ':scope > [role="tabpanel"]:not([hidden])',
-    )
-    if (!next) return stop()
+    const parent = grid.parentElement
+    const next = parent?.querySelector(OPEN_PANEL)
     pause()
     clearCards(true)
+    if (!next) {
+      if (parent)
+        removals.observe(parent, {
+          childList: true,
+          attributeFilter: ['hidden'],
+          subtree: true,
+        })
+      return
+    }
     grid = next
     resume()
   }
 
   function refreshCards(changed: boolean, children: boolean) {
     for (const card of cards.values()) {
-      if (!grid.contains(card.element)) forget(card)
+      if (
+        !grid.contains(card.element) ||
+        (options.timeline && children && !matches(grid, card))
+      )
+        forget(card)
       else if (changed) restoreLoadedCover(card)
     }
     if (options.timeline && children) {
@@ -379,11 +417,17 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   const removals = new MutationObserver((records) => {
-    if (!active) return
+    if (!active) {
+      if (!requests.signal.aborted && options.timeline) switchPanel()
+      return
+    }
     if (!grid.isConnected) return stop()
     if (options.timeline && grid.hasAttribute('hidden')) return switchPanel()
     const changed = records.some(isCoverChange)
-    const children = records.some((record) => record.type === 'childList')
+    const children = records.some(
+      (record) =>
+        record.type === 'childList' || record.type === 'characterData',
+    )
     if (!changed && !children) return
     refreshCards(changed, children)
     if (!changed && !options.timeline) return
@@ -416,7 +460,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function resume() {
     if (!grid.isConnected) return stop()
     if (options.timeline && grid.hasAttribute('hidden')) return switchPanel()
-    active = new AbortController()
+    active = true
     if (options.timeline) collect()
     for (const card of cards.values()) {
       restoreLoadedCover(card)
@@ -430,6 +474,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     }
     removals.observe(options.timeline ? grid : (grid.parentElement ?? grid), {
       childList: true,
+      characterData: options.timeline,
       attributeFilter: ['hidden'],
       subtree: true,
     })
@@ -439,14 +484,16 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function restore(event: PageTransitionEvent) {
-    if (event.persisted && !active) resume()
+    if (!event.persisted || !requests.signal.aborted) return
+    requests = new AbortController()
+    resume()
   }
 
   const unsubscribe = choice.subscribe((state) => {
     if (!choiceAllowsTranslation(state)) stop()
     else options.onShown(state.kind === 'auto-seen')
   })
-  window.addEventListener('pagehide', pause)
+  window.addEventListener('pagehide', pagehide)
   window.addEventListener('pageshow', restore)
   if (!options.timeline) collect()
   if (choiceAllowsTranslation(choice.read())) resume()

@@ -1,17 +1,14 @@
 import type { Context } from 'hono'
-import { listTranslationCaps } from '../communities/handle-routes'
-import {
-  communityTitleCandidates,
-  timelineTitleIds,
-} from '../share/list-title-translation'
+import { listTranslationCaps } from '../translations/list-translation-caps'
+import { timelineCandidateIds } from '../share/list-title-translation'
+import { timelineEligibility } from './home-title-store'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { readTitleEligibility } from '../translations/title-eligibility-store'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import { citedKey } from '../citations/cited-count'
 import { readCitedCounts } from '../citations/pair-store'
-import { listPublicDecks, type PublicDeck } from '../share/store'
+import { listPublicDecks } from '../share/store'
 import { toRecentDeck } from '../share/recent'
 import type { DeckAfter } from './home-more'
 import type { ListPage } from './home-more-query'
@@ -21,29 +18,16 @@ import { HOME_SSR_CARDS } from './home-timeline'
 import { markViewer } from './home-viewer'
 import { alternateLinks, type Lang } from './i18n'
 
-export async function timelineEligibility(
-  db: D1Database,
-  decks: readonly PublicDeck[],
-  caps: ReceiveCaps | undefined,
-  lang: Lang | null,
-) {
-  if (!caps) return
-  const ids =
-    lang === null
-      ? timelineTitleIds(decks, caps)
-      : [...communityTitleCandidates(decks, lang, caps).keys()]
-  return ids.length ? readTitleEligibility(db, ids) : new Map<string, boolean>()
-}
-
 export async function recentCards(
   env: Env,
   viewer: string | null,
   page: ListPage<DeckAfter>,
   caps: ReceiveCaps | undefined,
-  lang: Lang | null,
+  target: Lang | 'json',
 ) {
   const decks = await listPublicDecks(env.DB, { ...page, viewer })
-  const eligibility = await timelineEligibility(env.DB, decks, caps, lang)
+  const ids = timelineCandidateIds(decks, caps, target)
+  const eligibility = await timelineEligibility(env.DB, ids)
   const cited = await readCitedCounts(
     env.DB,
     decks.map((deck) => deck.handle),

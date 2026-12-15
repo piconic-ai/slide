@@ -130,7 +130,7 @@ async function open(width: number, delaySea = false) {
     viewport: { width, height: 844 },
     locale: 'ja-JP',
   })
-  const batches: string[][] = []
+  const batches: { target: string; slugs: string[] }[] = []
   const first = Promise.withResolvers<void>()
   const sea = Promise.withResolvers<void>()
   await page.route('**/*', async (route) => {
@@ -147,8 +147,10 @@ async function open(width: number, delaySea = false) {
     }
     if (path === '/api/public/translations/titles') {
       const { target, items } = request.postDataJSON()
-      expect(target).toBe('ja')
-      batches.push(items.map((item: { slug: string }) => item.slug))
+      batches.push({
+        target,
+        slugs: items.map((item: { slug: string }) => item.slug),
+      })
       await first.promise
     }
     return serve(route, env, cookie)
@@ -176,6 +178,37 @@ async function showMore(panel: Locator) {
   return last
 }
 
+async function checkMore(panel: Locator, firstTitle: string) {
+  const watch = await panel.evaluateHandle((root, title) => {
+    let changed = false
+    let frame: number
+    function sample() {
+      const card = root.querySelector('.timeline-card-body')
+      const name = card?.querySelector('.deck-cover-name')
+      const link = card?.querySelector('a.card-cover')
+      if (
+        name?.textContent !== title ||
+        link?.getAttribute('aria-label') !== title ||
+        card?.hasAttribute('data-translation-hold')
+      )
+        changed = true
+      frame = requestAnimationFrame(sample)
+    }
+    sample()
+    return () => {
+      cancelAnimationFrame(frame)
+      return changed
+    }
+  }, firstTitle)
+  await checkTitle(await showMore(panel), '訳：Last')
+  await checkTitle(panel.locator(cards).first(), firstTitle)
+  expect(await watch.evaluate((stop) => stop())).toBe(false)
+  await watch.dispose()
+}
+
+const expectedBatches = (...slugs: string[]) =>
+  slugs.map((slug) => ({ target: 'ja', slugs: [slug] }))
+
 for (const width of [390, 1280]) {
   test(`F50-AC151 F50-AC153: Given twelve original covers at ${width}px, When one fails and the reader chooses originals, Then one batch and one notice preserve positions and both tabs keep added cards original`, async () => {
     const { page, batches, first, all, following, notice, original } =
@@ -187,7 +220,7 @@ for (const width of [390, 1280]) {
       await expect
         .poll(() => all.locator('.timeline-carousel-held').count())
         .toBe(0)
-      await expect.poll(() => batches).toEqual([['sky']])
+      await expect.poll(() => batches).toEqual(expectedBatches('sky'))
       expect(await notice.count()).toBe(1)
       const before = await positions(rows)
       first.resolve()
@@ -213,7 +246,7 @@ for (const width of [390, 1280]) {
       expect(
         await page.locator('.home-tabs [data-translation-hold]').count(),
       ).toBe(0)
-      expect(batches).toEqual([['sky']])
+      expect(batches).toEqual(expectedBatches('sky'))
     } finally {
       first.resolve()
       await page.close()
@@ -246,13 +279,13 @@ for (const width of [390, 1280]) {
       expect(
         await rows.nth(1).getAttribute('data-translation-handle'),
       ).toBeNull()
-      await checkTitle(await showMore(following), '訳：Last')
-      expect(batches).toEqual([['sky'], ['forest'], ['last']])
+      await checkMore(following, '訳：Forest')
+      expect(batches).toEqual(expectedBatches('sky', 'forest', 'last'))
       await page.locator('#home-tab-all').click()
       await checkTitle(all.locator(cards).first(), '訳：Sky')
       await checkTitle(all.locator(cards).nth(1), '訳：Sea')
-      await checkTitle(await showMore(all), '訳：Last')
-      expect(batches).toEqual([['sky'], ['forest'], ['last'], ['sea']])
+      await checkMore(all, '訳：Sky')
+      expect(batches).toEqual(expectedBatches('sky', 'forest', 'last', 'sea'))
       await original.click()
       await checkTitle(all.locator(cards).first(), 'Sky')
       await checkTitle(all.locator(cards).last(), 'Last')

@@ -63,11 +63,19 @@ function setup(tops: number[]) {
   vi.stubGlobal(
     'MutationObserver',
     class {
+      observing = false
       constructor(callback: (records: MutationRecord[]) => void) {
-        removed = () => callback([{ type: 'childList' } as MutationRecord])
+        removed = () => {
+          if (this.observing)
+            callback([{ type: 'childList' } as MutationRecord])
+        }
       }
-      observe() {}
-      disconnect() {}
+      observe() {
+        this.observing = true
+      }
+      disconnect() {
+        this.observing = false
+      }
     },
   )
   const margins: string[] = []
@@ -171,6 +179,118 @@ test('F50-AC151 F50-AC153: Given a timeline with no initial candidates, When car
   vi.advanceTimersByTime(0)
   expect(view.send).toHaveBeenCalledOnce()
   expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+function timeline() {
+  const view = setup([20])
+  const other = { ...view.grid, querySelectorAll: () => [] }
+  Object.assign(view.grid.parentElement, {
+    querySelector: () => {
+      if (!view.grid.hidden) return view.grid
+      return other.hidden ? null : other
+    },
+  })
+  function open(panel: 'all' | 'following' | null) {
+    view.grid.hidden = panel !== 'all'
+    other.hidden = panel !== 'following'
+    view.removed()
+    vi.advanceTimersByTime(0)
+  }
+  view.start(true)
+  vi.advanceTimersByTime(0)
+  return { ...view, open, card: view.cards[0] }
+}
+
+test.each(['refusal', 'failure'])(
+  'F50-AC153: Given a %s, When the reader returns to the tab, Then the original remains without another request',
+  async (result) => {
+    const view = timeline()
+    await view.finish(result === 'refusal' ? [{ translated: false }] : [])
+    view.open('following')
+    view.open('all')
+    expect(view.send).toHaveBeenCalledOnce()
+    expect(view.card.held()).toBe(false)
+    expect(view.card.read()).toEqual([view.card.title, view.card.title])
+    expect(view.choice.read().kind).toBe('auto-unseen')
+  },
+)
+
+test.each(['before', 'after'])(
+  'F50-AC153: Given a pending title, When the reader returns %s the reply, Then only the open panel shows the translation without resending',
+  async (order) => {
+    const view = timeline()
+    view.open('following')
+    expect(view.signal().aborted).toBe(false)
+    if (order === 'before') view.open('all')
+    await view.finish([success])
+    if (order === 'after') {
+      expect(view.card.read()).toEqual([view.card.title, view.card.title])
+      expect(view.choice.read().kind).toBe('auto-unseen')
+      view.open('all')
+    }
+    expect(view.card.read()).toEqual(['<Stars>', '<Stars>'])
+    expect(view.send).toHaveBeenCalledOnce()
+  },
+)
+
+test('F50-AC153: Given a gap between open panels, When a panel reopens, Then translation resumes and the original choice still works', async () => {
+  const view = timeline()
+  view.open(null)
+  await view.finish([success])
+  view.open('all')
+  expect(view.card.read()).toEqual(['<Stars>', '<Stars>'])
+  view.choice.dispatch({ kind: 'original' })
+  expect(view.card.read()).toEqual([view.card.title, view.card.title])
+})
+
+test('F50-AC153: Given a pending title in a hidden tab, When the page is hidden and restored, Then the interrupted title is retried on return', async () => {
+  const view = timeline()
+  view.open('following')
+  view.hide()
+  expect(view.signal().aborted).toBe(true)
+  view.restore()
+  view.open('all')
+  expect(view.body(1)).toEqual(view.body())
+  await view.finish([success], 1)
+  await view.finish([{ translated: false }])
+  expect(view.card.read()).toEqual(['<Stars>', '<Stars>'])
+})
+
+test.each(['author', 'slug', 'title'])(
+  'F50-AC151 F50-AC153: Given a saved translation, When the %s changes, Then the card requests its own translation',
+  async (field) => {
+    const view = timeline()
+    await view.finish([success])
+    view.open('following')
+    if (field === 'author') view.card.dataset.translationHandle = 'bob'
+    if (field === 'slug') view.card.dataset.translationSlug = 'other'
+    if (field === 'title') view.card.name.data = view.card.cover.data = '月'
+    view.open('all')
+    const title = field === 'title' ? '月' : '星 0'
+    expect(view.card.read()).toEqual([title, title])
+    expect(view.body(1).items).toEqual([
+      {
+        handle: field === 'author' ? 'bob' : 'alice',
+        slug: field === 'slug' ? 'other' : '0',
+        title,
+      },
+    ])
+  },
+)
+
+test('F50-AC151: Given an ineligible title, When unrelated children change, Then the card is released once and reconsidered only after its title changes', () => {
+  const view = setup([20])
+  const [card] = view.cards
+  card.name.data = card.cover.data = 'Stars'
+  const release = vi.spyOn(card, 'removeAttribute')
+  view.start(true)
+  view.removed()
+  view.removed()
+  expect(release).toHaveBeenCalledOnce()
+  card.name.data = card.cover.data = '月'
+  view.removed()
+  vi.advanceTimersByTime(0)
+  expect(view.body().items[0].title).toBe('月')
 })
 
 test('F50-AC153: Given a queued title, When tabs switch before sending and back after translation, Then only the open panel sends and revisiting reuses its translation', async () => {

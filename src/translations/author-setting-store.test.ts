@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { applyMigrations } from '../db/test-migrations'
+import { seedDeck, seedPublic } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import {
   readTranslationAllowed,
@@ -49,7 +50,19 @@ async function generation() {
   return row
 }
 
-test('F50-AC152: Given an author, When they stop and allow translation again, Then each change advances the home generation once and replaces the token', async () => {
+test('F50-AC152: Given only a draft and another author’s public deck, When translation is stopped and allowed again, Then the home generation stays unchanged', async () => {
+  await seedDeck(db, 'draft', 'iris')
+  await seedPublic(db, 'other', 1, 'Other', 'jane')
+  const before = await generation()
+  for (const allowed of [false, true]) {
+    await setTranslationAllowed(db, 'iris', allowed, 10)
+    expect(await readTranslationAllowed(db, 'iris')).toBe(allowed)
+    expect(await generation()).toEqual(before)
+  }
+})
+
+test('F50-AC152: Given an author with a public deck, When they stop and allow translation again, Then each change advances the home generation once and replaces the token', async () => {
+  await seedPublic(db, 'erin-deck', 1, 'Talk', 'erin')
   const before = await generation()
   await setTranslationAllowed(db, 'erin', false, 10)
   const stopped = await generation()
@@ -62,6 +75,7 @@ test('F50-AC152: Given an author, When they stop and allow translation again, Th
 })
 
 test('F50-AC152: Given a saved preference, When the author repeats either setting, Then the home generation stays unchanged', async () => {
+  await seedPublic(db, 'fran-deck', 1, 'Talk', 'fran')
   for (const allowed of [false, true]) {
     await setTranslationAllowed(db, 'fran', allowed, 10)
     const before = await generation()
@@ -71,6 +85,7 @@ test('F50-AC152: Given a saved preference, When the author repeats either settin
 })
 
 test('F50-AC152: Given a rejected generation update, When the author stops translation, Then both the preference and the generation stay unchanged', async () => {
+  await seedPublic(db, 'gail-deck', 1, 'Talk', 'gail')
   const before = await generation()
   await db
     .prepare(

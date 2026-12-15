@@ -138,7 +138,12 @@ describe('timeline title translation', () => {
     maxTotalChars: 100,
   }
 
-  async function read(path: string, language: string, enabled = true) {
+  async function read(
+    path: string,
+    language: string,
+    enabled = true,
+    signedIn = path.startsWith('/api/home/'),
+  ) {
     noticeCache.forget()
     const counted = counting({
       ...env,
@@ -146,7 +151,7 @@ describe('timeline title translation', () => {
     })
     try {
       const headers = new Headers({ 'Accept-Language': language })
-      if (path.startsWith('/api/home/')) headers.set('Cookie', alice)
+      if (signedIn) headers.set('Cookie', alice)
       const response = await server.fetch(
         new Request(TEST_ORIGIN + path, { headers }),
         counted.env,
@@ -224,9 +229,13 @@ describe('timeline title translation', () => {
     await seedPublic(db, 'sea', 20, 'Sea', CAROL)
     await seedPublic(db, 'fallback', 10, null, BOB)
     await setTranslationAllowed(db, CAROL, false, 1)
-    for (const path of ['/api/public/slides', '/api/home/following-slides']) {
-      const ja = await read(path, 'ja')
-      const en = await read(path, 'en')
+    for (const [path, signedIn] of [
+      ['/api/public/slides', false],
+      ['/api/public/slides', true],
+      ['/api/home/following-slides', true],
+    ] as const) {
+      const ja = await read(path, 'ja', true, signedIn)
+      const en = await read(path, 'en', true, signedIn)
       expect(ja.lookups).toHaveLength(1)
       expect(en.lookups).toHaveLength(1)
       expect(en.body).toBe(ja.body)
@@ -237,9 +246,7 @@ describe('timeline title translation', () => {
         { name: 'fallback', translationAllowed: false },
       ])
       expect(ja.headers.get('Cache-Control')).toBe(
-        path === '/api/public/slides'
-          ? 'public, max-age=60'
-          : 'private, no-store',
+        signedIn ? 'private, no-store' : 'public, max-age=60',
       )
       expect(ja.headers.get('Vary')).not.toContain('Accept-Language')
     }
