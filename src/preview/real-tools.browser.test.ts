@@ -923,6 +923,42 @@ test('F50-AC60 F50-AC61 F50-AC70 F50-AC71: Given real peitho and an English read
   )
 }, 60000)
 
+test('F50-AC70: Given a peitho page file with hidden elements, When the page ahead is asked for, Then hidden text is left out, as it is when the page shows', async () => {
+  const delta = (
+    await readFile(
+      new URL(
+        '../../scripts/fixtures/tools/peitho/dist/slides/003-delta.html',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+  ).replace(
+    '</section>',
+    '<p>Shown</p><p hidden>Hidden</p><p style="color: red; display: none">Gone</p></section>',
+  )
+  await withPage(async (page) => {
+    await page.route('**/slides/003-delta.html', (route) =>
+      route.fulfill({ contentType: 'text/html', body: delta }),
+    )
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/3')
+    const deck = page.frameLocator('iframe#deck')
+    const heading = deck.locator('#peitho-canvas h1')
+    await expect
+      .poll(() => heading.innerText(), { timeout: 20000 })
+      .toContain('charlie')
+    expect(
+      await exchangeText(page, { type: 'slide:text-request', page: 4 }),
+    ).toMatchObject({ page: 4, texts: ['四ページ目 delta', 'Shown'] })
+    await page.goto(TEST_ORIGIN + '/@owner/peitho/4')
+    await expect
+      .poll(() => heading.innerText(), { timeout: 20000 })
+      .toContain('delta')
+    expect(
+      await exchangeText(page, { type: 'slide:text-request' }),
+    ).toMatchObject({ page: 4, texts: ['四ページ目 delta', 'Shown'] })
+  })
+}, 60000)
+
 /** Which pages' words are on show in a frame. */
 async function wordsIn(frame: Frame) {
   const text = await frame

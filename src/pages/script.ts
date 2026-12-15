@@ -70,7 +70,9 @@ const RUNNING = 'slide.page-script'
  * For automatic translation (F50) it answers the viewer's request for the
  * sentences of the page on screen, writes the translation the viewer hands
  * back into those text nodes (as characters, never as HTML), and puts the
- * original back when asked. It sends nothing on its own and never calls out.
+ * original back when asked. It sends nothing on its own. The one thing it
+ * fetches is, in a peitho deck, the deck's own manifest and page files from the
+ * same origin, to read the sentences of the pages ahead (F50-AC70).
  * The viewer can also show, update, or clear a translation label on the slide.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
@@ -165,6 +167,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     .then((response) => response.ok ? response.json() : null)
     .then((manifest) => Array.isArray(manifest?.slides) ? manifest.slides : null)
     .catch(() => null)
+    .then((slides) => {
+      // A failure is not kept: the next ask tries again.
+      if (slides === null) peithoManifest = null
+      return slides
+    })
   const watchPeitho = () => {
     if (!peithoCanvas() || peithoManifest) return
     peithoSlides().then((slides) => {
@@ -172,18 +179,32 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       tell()
     })
   }
+  // What a page file shows as hidden, as far as it can be told without a layout.
+  const hiddenInFile = (element, root) => {
+    for (let at = element; at && at !== root.parentElement; at = at.parentElement) {
+      if (at.hidden || /display\\s*:\\s*none/i.test(at.getAttribute('style') ?? '')) return true
+    }
+    return false
+  }
   // The sentences of a page peitho is not showing, as they are when it is shown.
   const peithoTextsOf = async (page) => {
-    const slides = await peithoSlides()
-    const slide = slides?.[page - 1]
-    if (typeof slide?.src !== 'string') return []
-    const url = new URL(slide.src, location.href)
-    if (url.origin !== location.origin) return []
-    const html = await fetch(url).then((response) => response.ok ? response.text() : null).catch(() => null)
-    if (html === null) return []
-    const section = new DOMParser().parseFromString(html, 'text/html').querySelector('section.peitho-slide')
-    if (!section || !matchesPeithoPage(page, slide.index, slide.key, section.dataset.slideKey)) return []
-    return textNodesIn(section, true, true).map((node) => node.data)
+    try {
+      const slides = await peithoSlides()
+      const slide = slides?.[page - 1]
+      if (typeof slide?.src !== 'string') return []
+      const url = new URL(slide.src, location.href)
+      if (url.origin !== location.origin) return []
+      const response = await fetch(url)
+      if (!response.ok) return []
+      const html = await response.text()
+      const section = new DOMParser().parseFromString(html, 'text/html').querySelector('section.peitho-slide')
+      if (!section || !matchesPeithoPage(page, slide.index, slide.key, section.dataset.slideKey)) return []
+      return textNodesIn(section, true, true)
+        .filter((node) => !hiddenInFile(node.parentElement, section))
+        .map((node) => node.data)
+    } catch {
+      return []
+    }
   }
   // The root of a page of the slides: the one on screen by default, or another page
   // (F50-AC60). A tool that cannot show another page's root answers null.

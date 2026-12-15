@@ -207,7 +207,7 @@ peitho を除く実際のツールの出力(`scripts/fixtures/tools/*/dist/`、�
 
 - 実物の `loadDeck` は manifest と各ページの HTML を非同期で読む。`showPosition` は初回とページを送るたびに `history.replaceState` で `?slide=N` を書き、`#peitho-canvas` の `innerHTML` を置き換える。`window.__peithoShadowRoots` に `{ root, key, index }` を追加してから通知する。
 - 枠内の script は canvas と配列で peitho を見分ける。問い合わせごとに、canvas 内の section のうち、URL のページ番号と `index + 1` が一致し、空白でない `key` が `data-slide-key` と一致するものを使う。表示中の根がまだなく、canvas も空のとき(読み込み中)だけ `deferredAsk` に保留し、通知時に再試行する(F50-AC34)。canvas に section があるのに該当する記録がないときは、空の列をすぐ返す。ほかのページの根は返さない。ほかのページの文は、根ではなく、そのページのファイルを取って読む(下の「次のページを先に訳す」の表)。
-- 先に取り出す文は、ファイルの HTML だけから読む。レイアウトの script が表示のあとで作る文字や、表示のときだけ `display: none` になる要素は、ファイルの読み方では違うことがある。違うと、鍵が合わず、先に訳した分が使われず、そのページがもう一度訳される(訳は出る)。この差は測っていない。
+- 先に取り出す文は、ファイルの HTML だけから読む。ファイルには描画がないので、`hidden` と `style` の `display: none` だけを隠れた要素として除く(試験で確かめた)。レイアウトの script が表示のあとで作る文字や、スタイルシートで隠れる要素は、ファイルの読み方では違うことがある。違うと、鍵が合わず、先に訳した分が使われず、そのページがもう一度訳される(訳は出る)。この差は測っていない。
 - 見出し・本文・表を既存の方法で集め、peitho ではさらに `figure.code`、脚注、SVG 配下を除く。ページを戻しても section は新しくなるため、切断されたノードの原文と問い合わせの記録を捨てる。待ち時間中は既存の `style[data-slide-translation-mask]` が新しい要素にも効く(F50-AC66〜F50-AC69)。
 
 ### 分かっている限界
