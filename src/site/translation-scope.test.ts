@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
-import { externalTransmission } from '../legal/texts/external-transmission'
+import {
+  externalTransmission,
+  translationRevision,
+} from '../legal/texts/external-transmission'
 import {
   signIn,
   TEST_ORIGIN,
@@ -34,6 +37,16 @@ test('F50-AC122: Given the external transmission notice, When the Cloudflare pur
   )?.purpose
   expect(purpose).toBeDefined()
   expect(row?.split('|')[3]?.trim()).toBe(purpose)
+})
+
+test('F50-AC122: Given the expanded translation scope, When a reader opens the Japanese external transmission page, Then the dated translation revision appears last in the history', async () => {
+  const response = await server.fetch(
+    new Request(new URL('/privacy/external?lang=ja', TEST_ORIGIN)),
+    env,
+  )
+  expect(response.status).toBe(200)
+  const { date, summary } = translationRevision
+  expect(await response.text()).toContain(`<li>${date}: ${summary}</li></ul>`)
 })
 
 test.each([

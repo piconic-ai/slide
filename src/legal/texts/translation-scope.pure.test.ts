@@ -1,9 +1,6 @@
 import { expect, it } from 'vitest'
-import { historyStrings, isDraft, isEffectiveDate } from '../document'
-import {
-  externalTransmission,
-  translationRevision,
-} from './external-transmission'
+import { isDraft } from '../document'
+import { externalTransmission } from './external-transmission'
 
 it('F50-AC122: Given the external transmission notice, When the Cloudflare purpose is read, Then it includes slide titles, descriptions and published articles', () => {
   const purpose = externalTransmission.rows.find((row) =>
@@ -14,16 +11,13 @@ it('F50-AC122: Given the external transmission notice, When the Cloudflare purpo
   )
 })
 
-it('F50-AC122: Given the translation revision, When the published notice is read, Then its history omits the draft until it has a valid date', () => {
+it('F50-AC122: Given the expanded translation scope, When the published notice is read, Then its history ends with the dated translation revision', () => {
   expect(isDraft(externalTransmission)).toBe(false)
-  const { date, summary } = translationRevision
-  if (date.trim() === '') {
-    const history = historyStrings(externalTransmission).join('\n')
-    expect(history).not.toContain(summary)
-  } else {
-    expect(isEffectiveDate(date)).toBe(true)
-    expect(externalTransmission.history).toContainEqual(translationRevision)
-  }
+  expect(externalTransmission.history.at(-1)).toEqual({
+    date: '2026年12月15日',
+    summary:
+      '自動翻訳のために送る情報に、公開スライドの題名、説明、公開した記事の本文を追記',
+  })
   for (const entry of externalTransmission.history) {
     expect(entry.date.trim()).not.toBe('')
   }

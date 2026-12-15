@@ -1,7 +1,8 @@
 import { isEffectiveDate, type TransmissionText } from '../document'
 
 export const translationRevision = {
-  date: '',
+  // If the release date changes, update this date before publication.
+  date: '2026年12月15日',
   summary:
     '自動翻訳のために送る情報に、公開スライドの題名、説明、公開した記事の本文を追記',
 } as const
