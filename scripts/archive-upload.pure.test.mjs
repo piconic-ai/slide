@@ -291,3 +291,16 @@ test.each([
     expect(isArchiveCall(args)).toBe(expected)
   },
 )
+
+test('Given a put that succeeds only on its second try, When archiving, Then the log names the file once, as uploaded', async () => {
+  const { run } = fakeCf({ failures: { a: 1 } })
+  const logs = []
+  const ok = await archiveFiles(run, [file('a')], {
+    sleep: noSleep,
+    log: (line) => logs.push(line),
+  })
+  expect(ok).toBe(true)
+  expect(logs.filter((line) => line.includes(' a'))).toEqual([
+    'archive: uploaded a',
+  ])
+})
