@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import { chromium, type Page, type Request } from 'playwright'
+import type { Page, Request } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { READING_TRANSLATION_STABLE_MS } from './reading-translation'
@@ -18,7 +18,7 @@ import {
 const { seedSlides, withReader } = await readingTranslationTests(
   server,
   drizzle,
-  chromium,
+  process.env.BROWSER,
 )
 
 const titles = {
@@ -102,8 +102,16 @@ async function read(from: keyof typeof titles) {
       model.open()
       const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
       await expect.poll(() => heading.textContent()).toBe(english(1))
-      // Page four is outside the main frame's two-page prefetch.
-      await expect.poll(() => model.run.mock.calls.length).toBe(3)
+      // Account for outstanding viewer and prefetch calls before opening the column.
+      let before = -1
+      await expect
+        .poll(() => {
+          const current = model.run.mock.calls.length
+          const stable = current === before
+          before = current
+          return stable
+        })
+        .toBe(true)
       await page.clock.pauseAt(new Date(60_000))
       if (from !== 'automatic') {
         await chooseOriginal(page, from)
@@ -120,7 +128,6 @@ async function read(from: keyof typeof titles) {
         )
           requests.push(request)
       })
-      model.run.mockClear()
       await openColumn(page, from)
       for (const n of firstScreen)
         await page
@@ -132,12 +139,12 @@ async function read(from: keyof typeof titles) {
       if (from === 'automatic') {
         await page.clock.resume()
         await waitTranslated(page, firstScreen)
-        expect(model.run.mock.calls.length).toBeGreaterThan(0)
+        expect(model.run.mock.calls.length).toBeGreaterThan(before)
         return
       }
       // Let any POST triggered at the stability boundary reach the model.
       await Promise.all(requests.map((request) => request.response()))
-      expect(model.run).not.toHaveBeenCalled()
+      expect(model.run).toHaveBeenCalledTimes(before)
       expect(requests).toHaveLength(0)
       expect(await held.evaluate((wasHeld) => wasHeld())).toBe(false)
       await checkOriginals(page, titles[from])

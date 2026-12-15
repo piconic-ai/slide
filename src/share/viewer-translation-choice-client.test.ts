@@ -4,7 +4,7 @@ import { watchViewerTranslation } from './viewer-translation-client'
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('F50-AC86: Given two viewers, When a choice changes, Then only active subscribers of that viewer receive the new value', () => {
+test('F50-AC86: Given two independent translation choices, When one changes, Then its active subscriber is notified and the other choice stays unchanged', () => {
   const choice = createTranslationChoice()
   const other = createTranslationChoice()
   const listener = vi.fn(() => choice.read().kind)

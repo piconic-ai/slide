@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import { chromium, firefox, webkit, type Page } from 'playwright'
+import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { pageKeyOf } from '../translations/page-key'
@@ -19,13 +19,10 @@ import {
 } from './reading-translation-test-support'
 import { READING_TRANSLATION_POSITION_EVENT } from './viewer-translation-events'
 
-const engineName = process.env.BROWSER ?? 'chromium'
-const engine = { chromium, webkit, firefox }[engineName]
-if (!engine) throw new Error(`Unknown BROWSER: ${engineName}`)
 const { db, seedSlides, withReader } = await readingTranslationTests(
   server,
   drizzle,
-  engine,
+  process.env.BROWSER,
 )
 
 const longTitle = '長い発表'

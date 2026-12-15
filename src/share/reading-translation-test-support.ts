@@ -1,6 +1,13 @@
 // The model is a stand-in. These tests do not establish that Workers AI works.
 import type { drizzle as connect } from 'drizzle-orm/d1'
-import type { Browser, BrowserType, Page, Route } from 'playwright'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type Page,
+  type Route,
+} from 'playwright'
 import { afterAll, beforeAll, expect, vi } from 'vitest'
 import type app from '../app/routes'
 import { uploadFiles } from '../db/schema'
@@ -22,8 +29,10 @@ export const english = (n: number) => `Chapter ${n}`
 export async function readingTranslationTests(
   server: typeof app,
   drizzle: typeof connect,
-  engine: BrowserType,
+  engineName = 'chromium',
 ) {
+  const engine = { chromium, webkit, firefox }[engineName]
+  if (!engine) throw new Error(`Unknown BROWSER: ${engineName}`)
   const platform = await getPlatformProxy<Env>({ persist: false })
   const { DB: db, UPLOADS: uploads } = platform.env
   const env = {
