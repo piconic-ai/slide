@@ -34,8 +34,12 @@ pnpm build
 | `pnpm exec bf search <term>` | コンポーネントを検索する |
 | `pnpm exec bf add <component>` | コンポーネントを追加する |
 | `pnpm exec bf docs <component>` | コンポーネントの API を読む |
-| `pnpm exec bf debug graph <component>` | `"use client"` コンポーネントの signal の依存関係を調べる |
+| `pnpm exec bf debug graph <component>` | `"use client"` コンポーネントの signal・memo・DOM の対応と依存関係を調べる |
+| `pnpm exec bf debug why-update <component> <binding>` | ある表示(`s0` などの slot、属性名)が、どの signal や prop で更新されるかを調べる |
+| `pnpm exec bf debug trace <component> <signal>` | ある signal の変化が、どこまで伝わるかを調べる |
 | `pnpm exec bf guide` | フレームワークのガイドを読む |
+
+`bf debug graph` の出力は、signals・memos・props・dom bindings・dependency graph の順に並ぶ。依存関係の図は後半にあるので、`head` で切らずに全部読む。`--json` を付けると、必要な項目だけを取り出せる。編集の前に実行し、結果を読んでから変える。`pnpm exec` が動かない環境では `node_modules/.bin/bf` を使う。
 
 `vite build` が生成する `dist/`、`public/components/`(ページ間を移る router の入口 `public/components/assets/router.js` を含む。元は `src/site/router-entry.ts`)、`public/index.html`、`public/_home/`と、旧 HTML 用に `vite build -c vite.drop.config.ts` が生成する `public/drop-core.js`と、`vite build -c vite.offline.config.ts` が生成する `public/offline-sw.js`(一度開いたスライドを手元に残す Service Worker)と `public/offline-client.js`(その script を読む側。元は `src/offline/`)は直接編集せず、ソースを変更して再生成する。`pnpm build` はすべてを実行する。ドロップ枠のブラウザのテスト(`src/drops/drop.browser.test.ts`)と、版の origin が Service Worker を配るテスト(`src/offline/` の配信のテスト)も、生成済みのファイルを読むので、`pnpm build` の後に実行する。トップページのテスト（`src/site/home-routes.test.ts` と `src/site/home.browser.test.ts`）は生成済みのトップページ(日本語は `public/index.html`、英語は `public/_home/en/index.html`)を読むので、`pnpm build` の後に実行する。トップページは生成時のスクリプト名(ハッシュ付き)を参照するので、`vite build` のたびにトップページも書き直す。`pnpm dev` の起動中にトップページの説明を変えたときは、`pnpm build` で生成し直す。
 
