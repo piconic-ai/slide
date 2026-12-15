@@ -4,8 +4,10 @@ import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
+import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 
 export function ListTitleTranslation(props: {
+  viewer?: boolean
   target: 'ja' | 'en'
   maxSentences: number
   maxSentenceChars: number
@@ -17,6 +19,7 @@ export function ListTitleTranslation(props: {
   let stop: (() => void) | undefined
 
   function currentList() {
+    if (props.viewer) return root.closest('.viewer')
     const next = root.nextElementSibling
     return next?.matches('[role="tabpanel"]')
       ? root.parentElement?.querySelector(OPEN_PANEL)
@@ -28,6 +31,7 @@ export function ListTitleTranslation(props: {
     if (!grid) return
     const timeline = grid.matches('[role="tabpanel"]')
     if (
+      !props.viewer &&
       !timeline &&
       !grid.matches('.deck-grid, .followed-community-list, .citation-list') &&
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
@@ -36,6 +40,7 @@ export function ListTitleTranslation(props: {
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
       timeline,
+      viewerNotice: props.viewer ? root.firstElementChild : null,
       choice,
       onShown: setShown,
       target: props.target,
@@ -54,7 +59,8 @@ export function ListTitleTranslation(props: {
     <div
       role="status"
       aria-live="polite"
-      data-viewer-translation=""
+      hidden={props.viewer}
+      data-viewer-translation={props.viewer ? undefined : ''}
       ref={(element: HTMLElement) => {
         root = element
       }}
@@ -82,11 +88,13 @@ export function ListTitleTranslation(props: {
           className="button-secondary"
           disabled={!shown()}
           onClick={() => {
-            currentList()
-              ?.querySelector<HTMLAnchorElement>(
-                '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover, .citation-row a.citation-title',
-              )
-              ?.focus()
+            const list = currentList()
+            const selector = props.viewer
+              ? '[data-reader-lists] .deck-card a.card-title'
+              : '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover, .citation-row a.citation-title'
+            list?.querySelector<HTMLAnchorElement>(selector)?.focus()
+            if (props.viewer)
+              list?.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
             choice.dispatch({ kind: 'original' })
           }}
         >

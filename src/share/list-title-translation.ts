@@ -61,11 +61,12 @@ export function markViewerCards(
   cards: SourcedCitations,
   talks: SourcedTalks,
   translation: CommunityTitleTranslation | undefined,
+  hold: boolean,
 ) {
-  const mark = ({ source, ...card }: SourcedCard) => ({
-    ...card,
-    translation: translation?.titles.get(source.deploymentId),
-  })
+  const mark = ({ source, ...card }: SourcedCard) => {
+    const title = translation?.titles.get(source.deploymentId)
+    return { ...card, translation: title && { ...title, hold } }
+  }
   return {
     citations: {
       cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },

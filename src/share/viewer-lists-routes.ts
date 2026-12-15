@@ -83,7 +83,8 @@ viewerListsRoutes.get('/:handle/:slug', async (c) => {
         viewerCardSources(cards, talks),
         lang,
       )
-  const marked = markViewerCards(cards, talks, translation)
+  const hold = c.req.query('hold') === '1'
+  const marked = markViewerCards(cards, talks, translation, hold)
   const fragments = await Promise.all([
     viewerCitations(marked.citations, lang),
     viewerSameEventFrame(marked.talks, lang),

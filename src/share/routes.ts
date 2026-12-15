@@ -787,6 +787,7 @@ shareRoutes.get('*', async (c, next) => {
           viewer === shared.ownerUserId ? `/my/slides/${path.slug}` : null,
         author: authorShown(author),
         listsVersion: shared.id,
+        listCaps: listTranslationCaps(c.env.TRANSLATION_LIMITS),
         links,
         events,
         article,

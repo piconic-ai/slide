@@ -79,6 +79,13 @@ export function ViewerTranslation(props: {
       () => controls?.showOriginal(),
       { signal: listeners.signal },
     )
+    viewer.addEventListener(
+      TRANSLATION_ORIGINAL_EVENT,
+      (event) => {
+        if (event.target === viewer) controls?.showOriginal()
+      },
+      { signal: listeners.signal },
+    )
     const source = createTranslationSource(props.endpoint, props.target)
     const choice = createTranslationChoice()
     let main: NoticeState = props.expected ? 'reserved' : 'hidden'

@@ -3,6 +3,7 @@ import { isValidElement } from 'hono/jsx'
 import { expect, test, vi } from 'vitest'
 import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
+import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 import { ListTitleTranslation } from './ListTitleTranslation'
 
 const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
@@ -17,6 +18,7 @@ vi.mock('../src/share/list-title-translation-client', () => ({
 function checkList(list: string | null, linkSelector: string | null) {
   const { tree, dispose } = createRoot((dispose) => ({
     tree: ListTitleTranslation({
+      viewer: list === '.viewer',
       target: 'en',
       maxSentences: 10,
       maxSentenceChars: 100,
@@ -32,21 +34,27 @@ function checkList(list: string | null, linkSelector: string | null) {
     if (!isValidElement(button)) throw new Error('Missing original button')
     const events: string[] = []
     const link = { focus: () => events.push('focus') }
-    const grid = {
+    const grid = Object.assign(new EventTarget(), {
       matches: (selector: string) =>
         list !== null && selector.split(/,\s*/).includes(list),
       querySelector: (selector: string) =>
         linkSelector && selector.split(/,\s*/).includes(linkSelector)
           ? link
           : null,
-    }
+    })
+    grid.addEventListener(TRANSLATION_ORIGINAL_EVENT, () =>
+      events.push('viewer'),
+    )
     const timeline = list === '[role="tabpanel"]'
     const parentElement = {
       querySelector: (selector: string) =>
         selector === OPEN_PANEL ? grid : null,
     }
     const hidden = { matches: (selector: string) => selector === list }
+    const notice = {}
     tree.props.ref({
+      firstElementChild: notice,
+      closest: (selector: string) => (selector === '.viewer' ? grid : null),
       nextElementSibling: timeline ? hidden : grid,
       parentElement,
     })
@@ -66,11 +74,18 @@ function checkList(list: string | null, linkSelector: string | null) {
     onShown(true)
     choice.subscribe((state) => events.push(state.kind))
     button.props.onClick()
-    expect(events).toEqual(['focus', 'original'])
+    if (list === '.viewer') {
+      expect(options.viewerNotice).toBe(notice)
+      expect(events).toEqual(['focus', 'viewer', 'original'])
+    } else expect(events).toEqual(['focus', 'original'])
   } finally {
     dispose()
   }
 }
+
+test('F50-AC159 F50-AC162: Given a viewer list, When Show original is pressed, Then the first card receives focus and the same viewer and local choice receive the selection', () => {
+  checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')
+})
 
 test.each(['.deck-grid', '.followed-community-list'])(
   'F50-AC140 F50-AC143: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
