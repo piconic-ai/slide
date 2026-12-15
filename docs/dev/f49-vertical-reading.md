@@ -201,7 +201,7 @@ viewer の側で全画面にし、ページ側の script が「リンク・ボ�
 
 既存のヘッダーと列を使い、翻訳のボタンと案内の場所はまだ取らない。メインと同じ見込みで訳が要りそうな枠だけを透明にし、下の `.reading-page` の地(`var(--secondary)`)を見せる。全画面用の暗転は使わない。訳が要りそうでない枠は原文をすぐ出す。
 
-### 訳と原文を切り替える段階(PR1b)
+### 訳と原文を切り替える段階(PR1c)
 
 - `src/share/pages.tsx` が公開用の `view.translation` の有無と既存の案内文も `src/share/viewer-actions.tsx` 経由で `ViewerReading` に渡す。ボタンの名前は同じ箇所の日本語・英語の文言から渡す。題名は従来のまま。翻訳が無効なら場所も確保しない。
 - `ViewerReading` は高さ 56px のヘッダーの `.reading-switch` の右端に 44px 四方の場所を最初から確保する。中は `button type="button"` と線の SVG(`currentColor`、装飾として扱う)。名前は固定し、選択を `aria-pressed` と押したときの内側の輪郭で表す。焦点の輪郭は外側に残す。訳が一度も出ていない間は中身を隠し、Tab の移動先からも外す。
