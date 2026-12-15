@@ -3,7 +3,15 @@
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchArticleTranslation } from '../src/articles/article-translation-client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
-import { choiceAllowsTranslation } from '../src/share/translation-choice'
+import {
+  choiceAllowsTranslation,
+  type TranslationChoiceEvent,
+} from '../src/share/translation-choice'
+import {
+  type NoticeState,
+  type NoticeText,
+  viewerTranslationNotice,
+} from '../src/share/viewer-translation-notice'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
@@ -30,12 +38,14 @@ export function ViewerTranslation(props: {
   notice: string
   pending: string
   original: string
-  /** The server expects a translation: the row under the slides is kept from the start. */
+  /** Only the main frame's expectation is shared with reading mode. */
   expected: boolean
+  candidates?: NoticeText[]
 }) {
-  const [shown, setShown] = createSignal(false)
+  const [rowState, setRowState] = createSignal<NoticeState>(
+    props.expected || props.candidates?.length ? 'reserved' : 'hidden',
+  )
   const [waiting, setWaiting] = createSignal(false)
-  const [expected, setExpected] = createSignal(props.expected)
   let waitTimer: ReturnType<typeof setTimeout> | undefined
   let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
@@ -71,6 +81,26 @@ export function ViewerTranslation(props: {
     )
     const source = createTranslationSource(props.endpoint, props.target)
     const choice = createTranslationChoice()
+    let main: NoticeState = props.expected ? 'reserved' : 'hidden'
+    let pending = new Set(props.candidates)
+    let resumable: NoticeText[] = []
+    let textShown = false
+    const updateNotice = () => {
+      setRowState(
+        viewerTranslationNotice(choice.read(), main, textShown, pending),
+      )
+    }
+    // A second 'shown' need not change the shared choice.
+    const textChoice = {
+      ...choice,
+      dispatch(event: TranslationChoiceEvent) {
+        if (event.kind === 'shown') {
+          textShown = true
+          updateNotice()
+        }
+        choice.dispatch(event)
+      },
+    }
     let readingShown = false
     const notify = () => {
       viewer.dispatchEvent(
@@ -98,7 +128,9 @@ export function ViewerTranslation(props: {
           request.kind === 'auto' &&
           choice.read().kind === 'original'
         ) {
+          pending = new Set(resumable)
           choice.dispatch(request)
+          updateNotice()
           readingControls?.resume(props.expected)
         }
       },
@@ -106,6 +138,8 @@ export function ViewerTranslation(props: {
     )
     unsubscribe = choice.subscribe((state) => {
       if (!choiceAllowsTranslation(state)) {
+        textShown = false
+        updateNotice()
         readingShown = false
         readingControls?.stop()
       }
@@ -117,9 +151,19 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
-    const textOptions = { source, choice, caps, target: props.target }
+    const textOptions = {
+      source,
+      choice: textChoice,
+      caps,
+      target: props.target,
+      onUntranslated(target: NoticeText) {
+        if (pending.delete(target)) updateNotice()
+      },
+    }
     stopText = watchViewerText(viewer, textOptions)
     stopArticle = watchArticleTranslation(viewer, textOptions)
+    // Targets rejected at setup have no watcher to resume in reading mode.
+    resumable = [...pending]
     readingControls = listenReadingTranslation(
       document,
       () => viewer.querySelector<HTMLElement>('.reading-pages'),
@@ -151,7 +195,10 @@ export function ViewerTranslation(props: {
       label: props.notice,
       caps,
       paused,
-      onExpected: () => setExpected(true),
+      onExpected: () => {
+        if (main === 'hidden') main = 'reserved'
+        updateNotice()
+      },
       // A short wait goes unsaid: only a wait that lasts says it is translating.
       onTranslating: (value) => settling?.set(value),
       onWaiting: (value) => {
@@ -160,9 +207,8 @@ export function ViewerTranslation(props: {
         else waitTimer = setTimeout(() => setWaiting(true), 600)
       },
       onShown: (value) => {
-        setShown(value)
-        // No translation to say: give the row back.
-        if (!value) setExpected(false)
+        main = value ? 'shown' : 'hidden'
+        updateNotice()
         document.dispatchEvent(
           new CustomEvent(TRANSLATION_SHOWN_EVENT, { detail: value }),
         )
@@ -194,15 +240,15 @@ export function ViewerTranslation(props: {
       role="status"
       aria-live="polite"
       data-viewer-translation=""
-      hidden={!expected() && !shown() && !waiting()}
+      hidden={rowState() === 'hidden' && !waiting()}
       ref={(element: HTMLElement) => {
         root = element
       }}
     >
       <div
         className="viewer-notice"
-        aria-hidden={!shown() && !waiting() ? 'true' : 'false'}
-        data-idle={!shown() && !waiting() ? '' : undefined}
+        aria-hidden={rowState() !== 'shown' && !waiting() ? 'true' : 'false'}
+        data-idle={rowState() !== 'shown' && !waiting() ? '' : undefined}
       >
         <p>
           <svg aria-hidden="true" viewBox="0 0 24 24">

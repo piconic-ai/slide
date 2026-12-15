@@ -56,6 +56,7 @@ export function watchReadingTitle(
 }
 
 type TextOptions = {
+  onUntranslated?: (target: 'title' | 'description') => void
   source: ReturnType<typeof createTranslationSource>
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
@@ -90,10 +91,17 @@ function descriptionText(element: HTMLElement, original: string): TextAdapter {
 }
 
 export function watchViewerText(viewer: Element, options: TextOptions) {
-  const stopTitle = watchText(viewer, options, '.viewer-title h1', titleText)
+  const stopTitle = watchText(
+    viewer,
+    options,
+    'title',
+    '.viewer-title h1',
+    titleText,
+  )
   const stopDescription = watchText(
     viewer,
     options,
+    'description',
     '.viewer-description',
     descriptionText,
   )
@@ -106,13 +114,17 @@ export function watchViewerText(viewer: Element, options: TextOptions) {
 function watchText(
   viewer: Element,
   options: TextOptions,
+  target: 'title' | 'description',
   selector: string,
   adapt: (element: HTMLElement, original: string) => TextAdapter,
 ) {
   const element = viewer.querySelector<HTMLElement>(
     `${selector}[${HOLD_ATTRIBUTE}]`,
   )
-  if (!element) return
+  if (!element) {
+    options.onUntranslated?.(target)
+    return
+  }
   const original = element.textContent ?? ''
   const { read, write } = adapt(element, original)
   const texts = viewerTextRequest(original, options.target, options.caps)
@@ -124,6 +136,7 @@ function watchText(
   }
   if (!texts) {
     release()
+    options.onUntranslated?.(target)
     return
   }
 
@@ -146,9 +159,10 @@ function watchText(
   }
   const show = (answer: readonly string[] | null) => {
     release()
-    if (!matches()) return
+    if (!matches()) return options.onUntranslated?.(target)
     write(answer, put)
     if (current !== original) choice.dispatch({ kind: 'shown' })
+    else if (automatic) options.onUntranslated?.(target)
   }
 
   const update = () => {

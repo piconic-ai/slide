@@ -20,6 +20,7 @@ import {
 const ARTICLE_REQUEST_TIMEOUT_MS = 15_000
 
 type Options = {
+  onUntranslated?: (target: 'article') => void
   source: ReturnType<typeof createTranslationSource>
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
@@ -144,16 +145,30 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
   const article = viewer.querySelector<HTMLElement>(
     '.article-text[data-article-translation]',
   )
-  if (!article) return
+  if (!article) {
+    options.onUntranslated?.('article')
+    return
+  }
   const batches = readBatches(article, options)
   if (!batches.length) {
     article.removeAttribute(HOLD_ATTRIBUTE)
+    options.onUntranslated?.('article')
     return
   }
   const { choice, source } = options
   let automatic = choiceAllowsTranslation(choice.read())
   let pending: ReturnType<typeof setTimeout> | undefined
+  // A timeout frees the next batch, but its request can still deliver a translation.
+  let outstanding = 0
   let failures = 0
+  let settled = false
+  const settleUntranslated = () => {
+    if (settled || outstanding > 0) return
+    if (!translationHalted(failures) && batches.some((b) => b.phase !== 'done'))
+      return
+    settled = true
+    options.onUntranslated?.('article')
+  }
   let observer: IntersectionObserver | undefined
   const matches = (batch: Batch) =>
     viewer.isConnected &&
@@ -180,8 +195,10 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     nodes.forEach((node, i) => {
       if (node.data !== current[i]) node.data = current[i]
     })
-    if (current.some((text, i) => text !== texts[i]))
+    if (current.some((text, i) => text !== texts[i])) {
+      settled = true
       choice.dispatch({ kind: 'shown' })
+    }
   }
 
   const check = (intersections?: Map<Element, IntersectionObserverEntry>) => {
@@ -202,6 +219,7 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
       }
     }
     if (pending === undefined && next) request(next)
+    else if (!next) settleUntranslated()
   }
 
   const request = (batch: Batch) => {
@@ -216,16 +234,21 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
       if (translationHalted(failures)) {
         for (const other of batches)
           if (other.phase === 'waiting') show(other, null)
+        settleUntranslated()
         return
       }
       check()
     }
     const timer = setTimeout(() => finish(null), ARTICLE_REQUEST_TIMEOUT_MS)
     pending = timer
+    outstanding++
     void source.get(batch.texts).then((answer) => {
+      outstanding--
       if (pending === timer) return finish(answer)
       // A late reply must never release the next request or change its count.
-      if (automatic && batch.phase === 'done' && answer) show(batch, answer)
+      if (!automatic) return
+      if (batch.phase === 'done' && answer) show(batch, answer)
+      settleUntranslated()
     })
   }
 
@@ -267,6 +290,7 @@ export function watchArticleTranslation(viewer: Element, options: Options) {
     const next = choiceAllowsTranslation(state)
     if (next === automatic) return
     failures = 0
+    settled = false
     if (next)
       for (const batch of batches)
         if (distance(batch, window.innerHeight) < 0) batch.seen = true

@@ -2668,12 +2668,20 @@ test.each([
   ['phone', { width: 390, height: 844 }],
 ])(
   'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
-  async (_name, viewport) => {
+  async (_screen, viewport) => {
+    const slug = `quiet-line-${viewport.width}`
+    const heading = `静かな行${viewport.width}`
     const { run, environment } = await translationReader(
-      `quiet-line-${viewport.width}`,
-      '日本語の発表',
-      `静かな行${viewport.width}`,
+      slug,
+      `Quiet line ${viewport.width}`,
+      heading,
     )
+    // The English title stays fixed. Reserve the row from the description
+    // and share the first slide's gated request with it.
+    await db
+      .prepare('UPDATE deployments SET description = ? WHERE deck_id = ?')
+      .bind(heading, slug)
+      .run()
     const model = gateModel(run)
     model.close()
     await withContext(
@@ -2681,9 +2689,7 @@ test.each([
       async (context) => {
         await context.clearCookies()
         const page = await context.newPage()
-        await page.goto(
-          `${TEST_ORIGIN}/@owner/quiet-line-${viewport.width}?lang=en`,
-        )
+        await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
         const part = page.locator('[data-viewer-translation]')
         const row = part.locator('.viewer-notice')
         const deck = page.locator('iframe#deck')
@@ -2705,6 +2711,12 @@ test.each([
         }).toEqual(before)
 
         model.open()
+        const first = page
+          .frameLocator('iframe#deck')
+          .locator('section[id="1"] h1')
+        await expect
+          .poll(() => first.textContent())
+          .toBe('<b>EN</b> ' + heading)
         const original = row.getByRole('button', {
           name: 'Show original',
           exact: true,
@@ -2766,7 +2778,7 @@ const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
 test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
   const { run, environment } = await translationReader(
     'quiet-turn',
-    '日本語の発表',
+    'Quiet turn',
     '静かな一ページ目',
     '静かな二ページ目',
   )
@@ -2834,21 +2846,21 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
   })
 }, 30000)
 
-test('F50-AC35: Given a translated first page, When the next page cannot be translated, Then the page shows as it is and the line goes', async () => {
+test('F50-AC35: Given a translated first page and a failed title translation, When the next page cannot be translated, Then the original page appears and the notice collapses', async () => {
+  const firstHeading = '静かな解放ページ'
   const { run, environment } = await translationReader(
     'quiet-release',
-    '日本語の発表',
-    '静かな解放ページ',
+    '案内行をたたむ発表',
+    firstHeading,
     '静かな解放の二ページ目',
   )
-  // The first page is translated; every call after it fails, whether the page
-  // after it is translated ahead (F50-AC60) or only when the reader turns to it.
+  // Fail the title and the second page regardless of request order or prefetch.
   const translateFirst = run.getMockImplementation()
   if (!translateFirst) throw new Error('Missing model stand-in')
-  let calls = 0
-  run.mockImplementation(async (...args) => {
-    if (calls++ > 0) throw new Error('down')
-    return translateFirst(...args)
+  run.mockImplementation(async (model, input) => {
+    const user = input.messages.find((message) => message.role === 'user')
+    if (!user || !user.content.includes(firstHeading)) throw new Error('down')
+    return translateFirst(model, input)
   })
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
