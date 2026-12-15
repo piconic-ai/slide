@@ -16,7 +16,7 @@ import {
   recorded,
   visibleHeading,
   waitTranslated,
-} from './reading-translation-test-support'
+} from './test-reading-translation'
 import { READING_TRANSLATION_POSITION_EVENT } from './viewer-translation-events'
 
 const { db, seedSlides, withReader } = await readingTranslationTests(

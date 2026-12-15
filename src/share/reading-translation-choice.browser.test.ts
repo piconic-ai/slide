@@ -13,7 +13,7 @@ import {
   visibleHeading,
   waitTranslated,
   watchColumn,
-} from './reading-translation-test-support'
+} from './test-reading-translation'
 
 const { seedSlides, withReader } = await readingTranslationTests(
   server,
