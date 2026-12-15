@@ -34,6 +34,7 @@ type Options = {
   source: ReturnType<typeof createTranslationSource>
   target: Lang
   caps: ReceiveCaps
+  onShown?: () => void
   now?: () => number
   schedule?: (callback: () => void, delay: number) => number
   cancel?: (timer: number) => void
@@ -57,7 +58,11 @@ function post(entry: Entry, message: unknown) {
   entry.child.postMessage(message, entry.origin)
 }
 
-export function watchReadingTranslation(column: HTMLElement, options: Options) {
+export function watchReadingTranslation(
+  column: HTMLElement,
+  options: Options,
+  holdLoaded = false,
+) {
   const {
     source,
     now = () => performance.now(),
@@ -330,6 +335,7 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
         page: state.page,
       })
       updateHold(entry, 'release')
+      options.onShown?.()
       return
     }
     if (state.kind !== 'waiting-text' || !answersPending(event.data, state))
@@ -354,6 +360,14 @@ export function watchReadingTranslation(column: HTMLElement, options: Options) {
   })
   window.addEventListener('message', receive)
   sync()
+  if (holdLoaded) {
+    for (const entry of entries.values()) {
+      if (entry.verifying || entry.frame.contentDocument !== null) continue
+      entry.frame.setAttribute(HOLD_ATTRIBUTE, '')
+      entry.hold = { kind: 'loading' }
+      updateHold(entry, 'load')
+    }
+  }
 
   function dispose() {
     if (stopped) return

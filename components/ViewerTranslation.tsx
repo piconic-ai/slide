@@ -9,6 +9,8 @@ import { createTranslationSource } from '../src/share/viewer-translation-source-
 import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
 import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
+  parseTranslationRequestDetail,
+  READING_TRANSLATION_REQUEST_EVENT,
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
@@ -65,10 +67,11 @@ export function ViewerTranslation(props: {
     )
     const source = createTranslationSource(props.endpoint, props.target)
     const choice = createTranslationChoice()
+    let readingShown = false
     const notify = () => {
       viewer.dispatchEvent(
         new CustomEvent(READING_TRANSLATION_STATE_EVENT, {
-          detail: { kind: choice.read().kind },
+          detail: { kind: choice.read().kind, readingShown },
         }),
       )
     }
@@ -79,8 +82,29 @@ export function ViewerTranslation(props: {
       },
       { signal: listeners.signal },
     )
+    viewer.addEventListener(
+      READING_TRANSLATION_REQUEST_EVENT,
+      (event) => {
+        if (event.target !== viewer || !(event instanceof CustomEvent)) return
+        const request = parseTranslationRequestDetail(event.detail)
+        if (!request || !paused()) return
+        if (request.kind === 'original') {
+          if (choiceAllowsTranslation(choice.read())) controls?.showOriginal()
+        } else if (
+          request.kind === 'auto' &&
+          choice.read().kind === 'original'
+        ) {
+          choice.dispatch(request)
+          readingControls?.resume(props.expected)
+        }
+      },
+      { signal: listeners.signal },
+    )
     unsubscribe = choice.subscribe((state) => {
-      if (!choiceAllowsTranslation(state)) readingControls?.stop()
+      if (!choiceAllowsTranslation(state)) {
+        readingShown = false
+        readingControls?.stop()
+      }
       notify()
     })
     notify()
@@ -97,6 +121,19 @@ export function ViewerTranslation(props: {
         target: props.target,
         caps,
         allowsTranslation: () => choiceAllowsTranslation(choice.read()),
+        onShown: () => {
+          const state = choice.read()
+          if (readingShown || !paused() || !choiceAllowsTranslation(state))
+            return
+          readingShown = true
+          if (state.kind === 'auto-seen') notify()
+          else choice.dispatch({ kind: 'shown' })
+        },
+        onClosed: () => {
+          if (!readingShown) return
+          readingShown = false
+          notify()
+        },
       },
       paused(),
     )
@@ -107,6 +144,7 @@ export function ViewerTranslation(props: {
       label: props.notice,
       caps,
       paused,
+      onExpected: () => setExpected(true),
       // A short wait goes unsaid: only a wait that lasts says it is translating.
       onTranslating: (value) => settling?.set(value),
       onWaiting: (value) => {
@@ -127,7 +165,8 @@ export function ViewerTranslation(props: {
     const screen = viewer.querySelector('.reading-screen')
     if (!screen) return
     observer = new MutationObserver(() => {
-      if (!paused()) controls?.resume()
+      if (paused()) controls?.pause()
+      else controls?.resume()
     })
     observer.observe(screen, { attributes: true, attributeFilter: ['hidden'] })
   })
