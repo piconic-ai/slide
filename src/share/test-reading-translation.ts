@@ -6,6 +6,7 @@ import {
   webkit,
   type Browser,
   type Page,
+  type Request as BrowserRequest,
   type Route,
 } from 'playwright'
 import { afterAll, beforeAll, expect, vi } from 'vitest'
@@ -89,7 +90,11 @@ export async function readingTranslationTests(
 
   async function withReader(
     slug: string,
-    use: (page: Page, model: ReturnType<typeof gateModel>) => Promise<void>,
+    use: (
+      page: Page,
+      model: ReturnType<typeof gateModel>,
+      posts: ReturnType<typeof trackTranslationPosts>,
+    ) => Promise<void>,
     clock = slug === 'late',
   ) {
     const model = gateModel()
@@ -116,13 +121,14 @@ export async function readingTranslationTests(
     try {
       await context.route('**/*', (route) => serve(route, environment, server))
       const page = await context.newPage()
+      const posts = trackTranslationPosts(page)
       if (clock) await page.clock.install({ time: 0 })
       if (slug === 'long') model.open()
       await page.addInitScript(watchHeading)
       await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
       await pageReady(page)
       await stylesApplied(page)
-      await use(page, model)
+      await use(page, model, posts)
     } finally {
       model.open()
       await context.close()
@@ -130,6 +136,29 @@ export async function readingTranslationTests(
   }
 
   return { db, seedSlides, withReader }
+}
+
+function trackTranslationPosts(page: Page) {
+  const requests: BrowserRequest[] = []
+  const pending = new Set<BrowserRequest>()
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      request.url().includes('/api/public/translations/')
+    ) {
+      requests.push(request)
+      pending.add(request)
+    }
+  })
+  const finish = (request: BrowserRequest) => pending.delete(request)
+  page.on('requestfinished', finish)
+  page.on('requestfailed', finish)
+  return {
+    requests,
+    async waitForIdle() {
+      await expect.poll(() => pending.size).toBe(0)
+    },
+  }
 }
 
 function gateModel() {

@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import type { Page, Request } from 'playwright'
+import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { READING_TRANSLATION_STABLE_MS } from './reading-translation'
@@ -98,20 +98,10 @@ async function checkOriginals(page: Page, title: string) {
 async function read(from: keyof typeof titles) {
   await withReader(
     from,
-    async (page, model) => {
+    async (page, model, posts) => {
       model.open()
       const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
       await expect.poll(() => heading.textContent()).toBe(english(1))
-      // Account for outstanding viewer and prefetch calls before opening the column.
-      let before = -1
-      await expect
-        .poll(() => {
-          const current = model.run.mock.calls.length
-          const stable = current === before
-          before = current
-          return stable
-        })
-        .toBe(true)
       await page.clock.pauseAt(new Date(60_000))
       if (from !== 'automatic') {
         await chooseOriginal(page, from)
@@ -120,14 +110,11 @@ async function read(from: keyof typeof titles) {
           .toBe(original(titles[from], 1))
       }
       const held = await page.evaluateHandle(watchHolds)
-      const requests: Request[] = []
-      page.on('request', (request) => {
-        if (
-          request.method() === 'POST' &&
-          request.url().includes('/api/public/translations/')
-        )
-          requests.push(request)
-      })
+      // Show original stops prefetching, but earlier POSTs may still reach the model.
+      await posts.waitForIdle()
+      const before = model.run.mock.calls.length
+      const { requests } = posts
+      requests.length = 0
       await openColumn(page, from)
       for (const n of firstScreen)
         await page
