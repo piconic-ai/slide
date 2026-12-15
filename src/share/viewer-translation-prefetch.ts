@@ -32,11 +32,12 @@ export function pageAndTotal(
 ): Readonly<{ page: number; total: number | null }> | null {
   if (!isRecord(data) || data.type !== 'slide:page' || !isPage(data.page))
     return null
+  const page = data.page
   const { total, readable } = data
   const counted = [total, readable].find(
-    (count) => isPage(count) && count >= data.page,
+    (count) => isPage(count) && count >= page,
   )
-  return { page: data.page, total: isPage(counted) ? counted : null }
+  return { page, total: isPage(counted) ? counted : null }
 }
 
 /**

@@ -262,7 +262,7 @@ const serveWith = (environment: Env) => async (route: Route) => {
     new Request(url, {
       method: request.method(),
       headers,
-      body: request.postDataBuffer(),
+      body: request.postData() ?? undefined,
       redirect: 'manual',
     }),
     environment,
