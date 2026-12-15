@@ -11,6 +11,8 @@ import {
 } from '../translations/title-limits'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
+export const OPEN_PANEL = ':scope > [role="tabpanel"]:not([hidden])'
+
 export type ListTitle = Readonly<{
   handle: string
   slug: string
@@ -54,10 +56,44 @@ export function listTitleRequest(
   caps: ReceiveCaps | null,
 ): ListTitle | null {
   if (!caps || deck.allowed === false || deck.deploymentId === null) return null
+  return listTitleText(deck, target, caps)
+}
+
+export function listTitleText(
+  deck: Pick<TitleCard, 'handle' | 'slug' | 'title'>,
+  target: Lang,
+  caps: ReceiveCaps,
+): ListTitle | null {
   const request = viewerTextRequest(deck.title, target, caps)
   if (!request) return null
   const item = { handle: deck.handle, slug: deck.slug, title: request[0] }
   return fitsBody([item], target, caps) ? item : null
+}
+
+export function timelineCandidateIds(
+  cards: readonly TitleCard[],
+  caps: ReceiveCaps | undefined,
+  target: Lang | 'json',
+) {
+  if (!caps) return
+  return target === 'json'
+    ? timelineTitleIds(cards, caps)
+    : [...communityTitleCandidates(cards, target, caps).keys()]
+}
+
+/** The shared timeline JSON has no reader language. Both target codes use two bytes. */
+export function timelineTitleIds(
+  cards: readonly TitleCard[],
+  caps: ReceiveCaps,
+) {
+  const ids = new Set<string>()
+  for (const { deploymentId, handle, slug, title } of cards) {
+    if (deploymentId === null || !title?.trim()) continue
+    if (!fits([{ handle, slug, title }], 'ja', caps)) continue
+    ids.add(deploymentId)
+    if (ids.size === maxTitleEligibilityIds) break
+  }
+  return [...ids]
 }
 
 export function communityTitleCandidates(

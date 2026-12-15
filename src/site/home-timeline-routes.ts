@@ -1,4 +1,7 @@
 import { Hono } from 'hono'
+import { listTranslationCaps } from '../translations/list-translation-caps'
+import { timelineCandidateIds } from '../share/list-title-translation'
+import { timelineEligibility } from './home-title-store'
 import { currentOwner } from '../auth/owner-middleware'
 import { readCitedCounts } from '../citations/pair-store'
 import { listNewCommunities } from '../communities/list-store'
@@ -45,7 +48,12 @@ homeTimelineRoutes.get('/api/home/following-slides', async (c) => {
     slides.map((slide) => slide.handle),
     owner.userId,
   )
-  return c.json(toFollowingDecks(slides, contentBaseOf(c.env), citedBy))
+  const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
+  const ids = timelineCandidateIds(slides, caps, 'json')
+  const eligibility = await timelineEligibility(c.env.DB, ids)
+  return c.json(
+    toFollowingDecks(slides, contentBaseOf(c.env), citedBy, eligibility),
+  )
 })
 
 /**

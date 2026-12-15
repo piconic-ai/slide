@@ -16,7 +16,7 @@ import {
   communityTitleCandidates,
   type CommunityTitleTranslation,
 } from '../share/list-title-translation'
-import { parseTranslationLimits } from '../translations/limits'
+import { listTranslationCaps } from '../translations/list-translation-caps'
 import { readTitleEligibility } from '../translations/title-eligibility-store'
 import { langOf } from '../site/lang'
 import {
@@ -92,11 +92,6 @@ const communityIdOf = (id: string) =>
   /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id))
     ? Number(id)
     : null
-
-export function listTranslationCaps(setting: unknown) {
-  const limits = parseTranslationLimits(setting)
-  return limits.kind === 'on' ? limits.caps : undefined
-}
 
 export async function communityTitleTranslation(
   env: Env,

@@ -14,8 +14,17 @@ export function HomeTimelineCard(props: {
   lang: Lang
   cover?: CoverLoading
 }) {
+  // The client checks the reader's language before holding a JSON card.
+  const marked = props.deck.translationAllowed
   return (
-    <div className="timeline-card-body">
+    <div
+      className="timeline-card-body"
+      data-translation-handle={marked ? props.deck.handle : undefined}
+      data-translation-slug={marked ? props.deck.slug : undefined}
+      data-translation-hold={
+        marked && props.cover !== undefined ? '' : undefined
+      }
+    >
       <CompactSlideCover
         href={props.deck.href}
         name={props.deck.name}

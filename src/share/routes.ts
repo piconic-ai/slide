@@ -14,7 +14,6 @@ import {
 import { Hono, type Context } from 'hono'
 import {
   communityTitleTranslation,
-  listTranslationCaps,
   showCommunity,
   type HandlePath,
 } from '../communities/handle-routes'
@@ -33,6 +32,7 @@ import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
+import { listTranslationCaps } from '../translations/list-translation-caps'
 import { parseTranslationLimits } from '../translations/limits'
 import { readTranslationAllowed } from '../translations/author-setting-store'
 import { previewImageUrl } from './cover'

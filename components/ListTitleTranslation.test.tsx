@@ -1,6 +1,7 @@
 import { createRoot } from '@barefootjs/client'
 import { isValidElement } from 'hono/jsx'
 import { expect, test, vi } from 'vitest'
+import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { ListTitleTranslation } from './ListTitleTranslation'
 
@@ -39,7 +40,16 @@ function checkList(list: string | null, linkSelector: string | null) {
           ? link
           : null,
     }
-    tree.props.ref({ nextElementSibling: grid })
+    const timeline = list === '[role="tabpanel"]'
+    const parentElement = {
+      querySelector: (selector: string) =>
+        selector === OPEN_PANEL ? grid : null,
+    }
+    const hidden = { matches: (selector: string) => selector === list }
+    tree.props.ref({
+      nextElementSibling: timeline ? hidden : grid,
+      parentElement,
+    })
     vi.mocked(watchListTitleTranslation).mockClear()
     mount.mock.lastCall![0]()
     if (!list && !linkSelector) {
@@ -47,8 +57,11 @@ function checkList(list: string | null, linkSelector: string | null) {
       return
     }
     expect(watchListTitleTranslation).toHaveBeenCalledOnce()
-    const { choice, onShown } = vi.mocked(watchListTitleTranslation).mock
-      .lastCall![1]
+    const [watched, options] = vi.mocked(watchListTitleTranslation).mock
+      .lastCall!
+    expect(watched).toBe(grid)
+    expect(options.timeline).toBe(timeline)
+    const { choice, onShown } = options
     choice.dispatch({ kind: 'shown' })
     onShown(true)
     choice.subscribe((state) => events.push(state.kind))
@@ -70,4 +83,8 @@ test('F50-AC150: Given a group of compact grids, When Show original is pressed, 
 
 test('F50-AC150: Given a sibling with neither a grid nor a cover link, When the notice mounts, Then the translation client stays inactive', () => {
   checkList(null, null)
+})
+
+test('F50-AC153: Given a hidden first panel, When the shared notice mounts, Then it watches and focuses only the open timeline', () => {
+  checkList('[role="tabpanel"]', '.timeline-card-body a.card-cover')
 })

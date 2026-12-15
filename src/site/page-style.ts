@@ -1268,14 +1268,14 @@ export const pageStyle = html`<style>
     height: 3em;
   }
   .deck-card[data-translation-hold] .deck-name,
-  .deck-card[data-translation-hold]
+  :is(.deck-card, .timeline-card-body)[data-translation-hold]
     .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden]))
     > .deck-cover-name {
     opacity: 0;
     animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
       forwards;
   }
-  .deck-card[data-translation-hold]
+  :is(.deck-card, .timeline-card-body)[data-translation-hold]
     .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden])) {
     background: var(--secondary);
     animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
@@ -1285,12 +1285,12 @@ export const pageStyle = html`<style>
       background-color: var(--stage);
     }
   }
-  :is(.published, .community-page, .followed-communities)
+  :is(.published, .community-page, .followed-communities, .home-tabs)
     [data-viewer-translation]
     .viewer-notice {
     flex-wrap: wrap;
   }
-  :is(.published, .community-page, .followed-communities)
+  :is(.published, .community-page, .followed-communities, .home-tabs)
     [data-viewer-translation]
     .viewer-notice
     p

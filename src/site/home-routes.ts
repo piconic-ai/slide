@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { listTranslationCaps } from '../translations/list-translation-caps'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { getCookie } from 'hono/cookie'
 import { OWNER_COOKIE } from '../auth/config'
@@ -73,7 +74,10 @@ homeRoutes.get('/api/public/slides', async (c) => {
   const owner = await currentOwner(c, { allowSuspended: true })
   c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
-  return c.json(await recentCards(c.env, owner?.userId ?? null, page))
+  const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
+  return c.json(
+    await recentCards(c.env, owner?.userId ?? null, page, caps, 'json'),
+  )
 })
 
 /**

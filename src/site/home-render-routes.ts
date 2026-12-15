@@ -1,4 +1,8 @@
 import type { Context } from 'hono'
+import { listTranslationCaps } from '../translations/list-translation-caps'
+import { timelineCandidateIds } from '../share/list-title-translation'
+import { timelineEligibility } from './home-title-store'
+import type { ReceiveCaps } from '../translations/receive-caps'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
@@ -18,8 +22,12 @@ export async function recentCards(
   env: Env,
   viewer: string | null,
   page: ListPage<DeckAfter>,
+  caps: ReceiveCaps | undefined,
+  target: Lang | 'json',
 ) {
   const decks = await listPublicDecks(env.DB, { ...page, viewer })
+  const ids = timelineCandidateIds(decks, caps, target)
+  const eligibility = await timelineEligibility(env.DB, ids)
   const cited = await readCitedCounts(
     env.DB,
     decks.map((deck) => deck.handle),
@@ -27,7 +35,12 @@ export async function recentCards(
   )
   const base = contentBaseOf(env)
   return decks.map((deck) =>
-    toRecentDeck(deck, base, cited.get(citedKey(deck.handle, deck.slug))),
+    toRecentDeck(
+      deck,
+      base,
+      cited.get(citedKey(deck.handle, deck.slug)),
+      eligibility,
+    ),
   )
 }
 
@@ -38,9 +51,16 @@ export async function renderHome<E extends { Bindings: Env }>(
   member: boolean,
   viewer: string | null,
 ) {
+  const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
   const [asset, cards] = await Promise.all([
     c.env.ASSETS.fetch(new Request(new URL(HOME_ASSET_PATHS[lang], url))),
-    recentCards(c.env, viewer, { limit: HOME_SSR_CARDS, after: null }),
+    recentCards(
+      c.env,
+      viewer,
+      { limit: HOME_SSR_CARDS, after: null },
+      caps,
+      lang,
+    ),
   ])
   if (asset.status !== 200)
     throw new Error('Top page asset answered ' + asset.status)
@@ -72,11 +92,12 @@ export async function renderHome<E extends { Bindings: Env }>(
       lang,
       cards,
       Boolean(viewer),
+      caps,
     )
   return {
     body,
     headers,
     validatorInput: () =>
-      JSON.stringify([asset.headers.get('ETag') ?? shell, lang, cards]),
+      JSON.stringify([asset.headers.get('ETag') ?? shell, lang, cards, caps]),
   }
 }
