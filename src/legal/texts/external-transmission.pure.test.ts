@@ -22,8 +22,15 @@ it('Given the revision history, When read, Then its last line is the one about e
   expect(externalTransmission.history.at(-1)?.summary).toContain('外部スライド')
 })
 
-it('Given the description, When read, Then it explains external slides without naming a screen, a cover, the referrer or sticky notes', () => {
-  const { description } = externalTransmission
+it('Given the page, When read, Then the lead sentence does not carry the external-slide explanation, which sits in the note below the table', () => {
+  expect(externalTransmission.description).not.toContain(
+    '外部サイトに直接接続し',
+  )
+  expect(externalTransmission.note).toContain('外部サイトに直接接続し')
+})
+
+it('Given the note, When read, Then it explains external slides without naming a screen, a cover, the referrer or sticky notes', () => {
+  const description = externalTransmission.note
   expect(description).toContain('外部サイトに直接接続し')
   for (const word of [
     '簡易ビューアー',

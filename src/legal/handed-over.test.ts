@@ -102,6 +102,7 @@ const transmissionLines = (text: TransmissionText): Line[] => [
       `${row.policy.label} (${row.policy.url})`,
     ].join(' | '),
   })),
+  { kind: 'paragraph', text: text.note },
 ]
 
 const historyLines = (text: LegalText): Line[] => [

@@ -13,7 +13,7 @@ export const externalTransmission = {
   form: 'transmission',
   title: '外部への送信',
   description:
-    'プライバシーポリシー第 6 条に基づき、本サービスがプライバシー情報を送る先と、送る情報と目的を示します。送り先が変わったときは、このページを更新します。本サービスの外で公開されているスライドを表示すると、読者のブラウザーが外部サイトに直接接続し、読者の IP アドレス、端末とブラウザーの種類、言語の設定と、ブラウザーの設定に応じて外部サイトの Cookie が伝わります。',
+    'プライバシーポリシー第 6 条に基づき、本サービスがプライバシー情報を送る先と、送る情報と目的を示します。送り先が変わったときは、このページを更新します。',
   columns: ['送り先', '送る情報', '目的', 'その事業者のポリシー'],
   rows: [
     {
@@ -46,6 +46,7 @@ export const externalTransmission = {
       },
     },
   ],
+  note: '本サービスの外で公開されているスライドを表示すると、読者のブラウザーが外部サイトに直接接続し、読者の IP アドレス、端末とブラウザーの種類、言語の設定と、ブラウザーの設定に応じて外部サイトの Cookie が伝わります。',
   // The transmission page keeps its revision history outside the Markdown table.
   history: [
     { date: '2026年11月27日', summary: '制定' },
