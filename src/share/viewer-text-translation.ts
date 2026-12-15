@@ -15,6 +15,20 @@ export function titleRequest(
     : null
 }
 
+export function holdsTitle(
+  view: Readonly<{
+    coverFace: Readonly<{ imageUrl: string | null }> | null
+    title: string | null
+    translation: Readonly<{ caps: ReceiveCaps }> | null
+  }>,
+  lang: Lang,
+): boolean {
+  return (
+    !view.coverFace &&
+    titleRequest(view.title, lang, view.translation?.caps ?? null) !== null
+  )
+}
+
 export type ViewerTitle = Readonly<{ heading: string; tab: string }>
 
 export function displayedTitle(
