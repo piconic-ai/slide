@@ -71,8 +71,8 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   対応を見る。出力は `head` で切らずに全部読む。依存関係の図は出力の後半にある。
   これはソースから読んだ静的な対応で、実行時に何が起きたかは示さない。
   部品の不具合は、ブラウザで再現し、生成されたコード(`public/components/`)を
-  読んで原因を確かめる。使い方は
-  [開発手順](docs/dev/development.md#コンポーネントを調べる)にある。
+  読んで原因を確かめる。手順は `inspect-component` skill
+  (`.agents/skills/inspect-component/SKILL.md`)にある。
 - フレームワークの回避策を足す前に、インストール済みの `bf` のドキュメントを
   確かめ、ブラウザで不具合を再現する。静的解析だけでは、実行時の不具合を
   証明できない。
