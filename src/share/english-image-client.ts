@@ -92,13 +92,16 @@ export function watchEnglishImages(
     const records = observer.takeRecords()
     if (records.length) refresh(records)
     const state = states.get(slot.original)
-    return (
-      state?.kind === 'pending' &&
-      state.id === slot.id &&
+    if (state?.kind !== 'pending' || state.id !== slot.id) return false
+    if (
       sameSlot(slot) &&
       root.querySelector(OPEN_PANEL) === slot.panel &&
       !slot.original.closest('[hidden]')
     )
+      return true
+    // An unobserved change can otherwise leave this request pending forever.
+    discard(state)
+    return false
   }
 
   function check() {
