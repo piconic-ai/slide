@@ -86,6 +86,7 @@ export const OTHER_PATHS = [
   '/link/connpass.com/event/1',
   '/link',
   '/covers/none.png',
+  '/covers/en/none.jpg',
   '/covers/none/none.png',
   '/uploads/none',
   '/api/uploads/none',

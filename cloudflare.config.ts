@@ -119,6 +119,8 @@ const application = {
       // select decks with comma-separated handle/slug pairs (no leading @).
       // Keep this empty in production to leave streaming disabled.
       TRANSLATION_STREAM: bindings.text(''),
+      // Keep English cover capture disabled in production.
+      ENGLISH_COVER_SHOTS: bindings.text(''),
       // Limits and prices of automatic translation (F50). One of them missing
       // keeps the feature off. The owner accepts that posted sentences are
       // not checked against the slide; without that flag the feature is off.

@@ -62,6 +62,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
   })
   expect(variablesOf(worker)).toMatchObject({
     TRANSLATION_STREAM: '',
+    ENGLISH_COVER_SHOTS: '',
     CONTENT_ORIGIN: 'https://slideusercontent.com',
     PUBLIC_ORIGIN: 'https://slide.community',
     OPERATOR_ORIGIN: 'https://admin.slide.community',
