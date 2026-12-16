@@ -1,9 +1,9 @@
 import type { Lang } from '../site/i18n'
-import { parseTranslationAnswer } from './answer'
 import { pageKeyOf, type PageKey } from './page-key'
 import { translationMessages, type ChatMessage } from './prompt'
 import { worthAsking } from './source-language'
 import type { StoredTranslation } from './store'
+import { EMPTY_LINES, lastLine, nextLines, readPageLine } from './stream-lines'
 
 /** What translating a page needs from outside: the store and the model. */
 export type TranslationPorts = Readonly<{
@@ -23,6 +23,24 @@ function pageResult(translation: StoredTranslation): PageTranslation {
   return translation.kind === 'translated'
     ? translation
     : { kind: 'untranslated', reason: 'language' }
+}
+
+function firstAnswer(
+  raw: string,
+  count: number,
+  target: Lang,
+): StoredTranslation | null {
+  const asked = new Map([[1, count]])
+  const settled = new Set<number>()
+  const { lines, state } = nextLines(EMPTY_LINES, raw)
+  const tail = lastLine(state)
+  for (const line of tail === null ? lines : [...lines, tail]) {
+    const answer = readPageLine(line, asked, settled, target)
+    if (answer.kind === 'translated')
+      return { kind: 'translated', texts: answer.texts }
+    if (answer.kind === 'untranslatable') return { kind: 'untranslatable' }
+  }
+  return null
 }
 
 export async function translatePage(
@@ -46,16 +64,12 @@ export async function translatePage(
 
   let raw: string
   try {
-    raw = await ports.ask(translationMessages(sentences, target))
+    raw = await ports.ask(translationMessages([{ page: 1, sentences }], target))
   } catch {
     return { kind: 'untranslated', reason: 'failed' }
   }
-  const answer = parseTranslationAnswer(raw, {
-    count: sentences.length,
-    target,
-  })
-  if (answer.kind === 'failed')
-    return { kind: 'untranslated', reason: 'failed' }
+  const answer = firstAnswer(raw, sentences.length, target)
+  if (!answer) return { kind: 'untranslated', reason: 'failed' }
 
   try {
     await ports.save(key, answer)

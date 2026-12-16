@@ -175,7 +175,7 @@ test('F50-AC168 F50-AC189 Given a late answer, When waitUntil finishes saving, T
   await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)
   expect(await result).toEqual({ ...failed, total: 5 })
   expect(saved.size).toBe(0)
-  answer.resolve('{"source":"ja","texts":["Body"]}')
+  answer.resolve('{"page":1,"source":"ja","texts":["Body"]}')
   await waitUntil.mock.calls[0][0]
   expect(saved.size).toBe(1)
   expect(events).toEqual(requested)

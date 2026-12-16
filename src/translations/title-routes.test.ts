@@ -16,6 +16,7 @@ import { getPlatformProxy } from '../test-platform'
 import { setTranslationAllowed } from './author-setting-store'
 import { MIN_CHARS_PER_PAGE } from './limits'
 import type { ChatMessage } from './prompt'
+import { modelLines, readModelInput } from './test-model'
 import { maxBodyBytes } from './receive-caps'
 
 const alice = { handle: 'alice', slug: 'intro', title: '入門' }
@@ -30,16 +31,14 @@ const translated = (title: string) => ({
 
 const run = vi.fn(
   async (_model: string, input: { messages: readonly ChatMessage[] }) => {
-    const user = input.messages.find((message) => message.role === 'user')
-    if (!user) throw new Error('Missing user message')
-    const { target, texts }: { target: string; texts: string[] } = JSON.parse(
-      user.content,
+    const { target, pages } = readModelInput(input.messages)
+    if (pages.some(({ texts }) => texts.includes(failed.title)))
+      throw new Error('Model failed')
+    const content = modelLines(
+      pages,
+      target === 'en' ? 'ja' : 'en',
+      (text) => target.toUpperCase() + ': ' + text,
     )
-    if (texts.includes(failed.title)) throw new Error('Model failed')
-    const content = JSON.stringify({
-      source: target === 'en' ? 'ja' : 'en',
-      texts: texts.map((text) => target.toUpperCase() + ': ' + text),
-    })
     return { choices: [{ message: { content } }] }
   },
 )
@@ -208,7 +207,7 @@ test('F50-AC128 F50-AC131: Given a stale title before matching duplicates, When 
 test.each([{ texts: ['   '] }, { texts: ['one', 'two'] }])(
   'F50-AC127: Given model texts $texts, When the next author succeeds, Then only the invalid answer falls back',
   async ({ texts }) => {
-    const content = JSON.stringify({ source: 'ja', texts })
+    const content = JSON.stringify({ page: 1, source: 'ja', texts })
     run.mockResolvedValueOnce({ choices: [{ message: { content } }] })
     expect(await titles([alice, same])).toEqual({
       results: [original, translated(alice.title)],

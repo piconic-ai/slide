@@ -2,6 +2,7 @@ import { openTestBrowser } from '../test-open-browser'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi, type Mock } from 'vitest'
 import type { ChatMessage } from '../translations/prompt'
+import { modelLines, readModelInput } from '../translations/test-model'
 import {
   chromium,
   devices,
@@ -2498,13 +2499,8 @@ async function translationReader(
   )
   const run = vi.fn(
     async (_model: string, input: { messages: readonly ChatMessage[] }) => {
-      const user = input.messages.find((message) => message.role === 'user')
-      if (!user) throw new Error('Missing user message')
-      const { texts } = JSON.parse(user.content) as { texts: string[] }
-      const content = JSON.stringify({
-        source: 'ja',
-        texts: texts.map((text) => '<b>EN</b> ' + text),
-      })
+      const { pages } = readModelInput(input.messages)
+      const content = modelLines(pages, 'ja', (text) => '<b>EN</b> ' + text)
       return { choices: [{ message: { content } }] }
     },
   )
@@ -2858,8 +2854,11 @@ test('F50-AC35: Given a translated first page and a failed title translation, Wh
   const translateFirst = run.getMockImplementation()
   if (!translateFirst) throw new Error('Missing model stand-in')
   run.mockImplementation(async (model, input) => {
-    const user = input.messages.find((message) => message.role === 'user')
-    if (!user || !user.content.includes(firstHeading)) throw new Error('down')
+    const { pages } = readModelInput(input.messages)
+    const hasFirst = pages.some(({ texts }) =>
+      texts.some((text) => text.includes(firstHeading)),
+    )
+    if (!hasFirst) throw new Error('down')
     return translateFirst(model, input)
   })
   await withContext({ serving: { environment } }, async (context) => {

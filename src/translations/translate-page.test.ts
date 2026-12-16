@@ -1,9 +1,9 @@
 // The model is a stand-in. This suite shows that stored translations are reused through D1; it does not show that Workers AI works.
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
-import { z } from 'zod'
 import { applyMigrations } from '../db/test-migrations'
 import { findPageTranslation, savePageTranslation } from './store'
+import { modelLines, readModelInput } from './test-model'
 import { translatePage, type TranslationPorts } from './translate-page'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -31,15 +31,8 @@ const ports = (ask: TranslationPorts['ask']): TranslationPorts => ({
 
 function fakeModel() {
   return vi.fn<TranslationPorts['ask']>(async (messages) => {
-    const user = messages.find((message) => message.role === 'user')
-    if (!user) throw new Error('Missing user message')
-    const { texts } = z
-      .object({ texts: z.array(z.string()) })
-      .parse(JSON.parse(user.content))
-    return JSON.stringify({
-      source: 'ja',
-      texts: texts.map((text) => 'EN: ' + text),
-    })
+    const { pages } = readModelInput(messages)
+    return modelLines(pages, 'ja', (text) => 'EN: ' + text)
   })
 }
 

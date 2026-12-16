@@ -22,7 +22,7 @@ const failed = { page: 5, kind: 'failed', reason: 'failed' } as const
 const skipped = { page: 5, kind: 'skipped' } as const
 
 function answer(text: string) {
-  return JSON.stringify({ source: 'ja', texts: [text] })
+  return JSON.stringify({ page: 1, source: 'ja', texts: [text] })
 }
 
 function fakePorts() {

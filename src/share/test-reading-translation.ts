@@ -23,6 +23,7 @@ import { openTestBrowser } from '../test-open-browser'
 import { pageReady, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import type { ChatMessage } from '../translations/prompt'
+import { modelLines, readModelInput } from '../translations/test-model'
 
 export const original = (title: string, n: number) => `${title} 第${n}章`
 export const english = (n: number) => `Chapter ${n}`
@@ -165,16 +166,11 @@ function gateModel() {
   const gate = Promise.withResolvers<void>()
   const run = vi.fn(
     async (_model: string, input: { messages: readonly ChatMessage[] }) => {
-      const user = input.messages.find((m) => m.role === 'user')
-      if (!user) throw new Error('Missing user message')
-      const { texts } = JSON.parse(user.content) as { texts: string[] }
+      const { pages } = readModelInput(input.messages)
       await gate.promise
-      const content = JSON.stringify({
-        source: 'ja',
-        texts: texts.map((text) =>
-          english(Number(text.match(/第(\d+)章/)?.[1])),
-        ),
-      })
+      const content = modelLines(pages, 'ja', (text) =>
+        english(Number(text.match(/第(\d+)章/)?.[1])),
+      )
       return { choices: [{ message: { content } }] }
     },
   )
