@@ -166,6 +166,14 @@ test('F50-AC18: Given a model that answers with the wrong number of texts, When 
   expect(ports.ask).toHaveBeenCalledTimes(2)
 })
 
+test('F50-AC197: Given a single page, When the answer ends with one backslash before LF, Then the translation is returned and saved', async () => {
+  const ports = fakePorts()
+  const line = JSON.stringify({ page: 1, source: 'ja', texts })
+  ports.ask.mockResolvedValue(line + '\\\n')
+  expect(await translatePage(ports, page)).toStrictEqual(translated)
+  expect(await ports.find(await pageKeyOf(page))).toStrictEqual(translated)
+})
+
 test('F50-AC18: Given invalid lines and duplicate answers, When translated, Then only the first valid answer is returned and saved', async () => {
   const ports = fakePorts()
   ports.ask.mockResolvedValue(

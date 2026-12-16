@@ -1,9 +1,10 @@
 import type { Lang } from '../site/i18n'
+import { readModelLine } from './model-line'
 import { pageKeyOf, type PageKey } from './page-key'
 import { translationMessages, type ChatMessage } from './prompt'
 import { worthAsking } from './source-language'
 import type { StoredTranslation } from './store'
-import { EMPTY_LINES, lastLine, nextLines, readPageLine } from './stream-lines'
+import { EMPTY_LINES, lastLine, nextLines } from './stream-lines'
 
 /** What translating a page needs from outside: the store and the model. */
 export type TranslationPorts = Readonly<{
@@ -35,7 +36,7 @@ function firstAnswer(
   const { lines, state } = nextLines(EMPTY_LINES, raw)
   const tail = lastLine(state)
   for (const line of tail === null ? lines : [...lines, tail]) {
-    const answer = readPageLine(line, asked, settled, target)
+    const answer = readModelLine(line, asked, settled, target)
     if (answer.kind === 'translated')
       return { kind: 'translated', texts: answer.texts }
     if (answer.kind === 'untranslatable') return { kind: 'untranslatable' }
