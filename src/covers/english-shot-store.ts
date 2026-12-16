@@ -1,0 +1,65 @@
+import { and, eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { decks, deployments, translationOptOuts } from '../db/schema'
+import { notHidden } from '../publication/takedown-store'
+import { readyListedVersion } from '../share/listed-source-store'
+import type { Reservation } from '../translations/limits'
+import type { ShotTarget } from './shot'
+
+export type EnglishShotEligibility =
+  | Readonly<{ eligibility: 'eligible'; ownerUserId: string }>
+  | Readonly<{ eligibility: 'not-found' }>
+  | Readonly<{ eligibility: 'denied' }>
+
+export async function englishShotEligibility(
+  db: D1Database,
+  target: Extract<ShotTarget, { kind: 'cover' }>,
+): Promise<EnglishShotEligibility> {
+  const row = await drizzle(db)
+    .select({
+      ownerUserId: decks.owner_user_id,
+      coverPath: deployments.cover_path,
+      stoppedTranslation: translationOptOuts.user_id,
+    })
+    .from(decks)
+    .innerJoin(deployments, readyListedVersion)
+    .leftJoin(
+      translationOptOuts,
+      eq(translationOptOuts.user_id, decks.owner_user_id),
+    )
+    .where(
+      and(eq(deployments.id, target.deploymentId.toLowerCase()), notHidden),
+    )
+    .get()
+  if (!row || row.coverPath !== null) return { eligibility: 'not-found' }
+  if (row.stoppedTranslation !== null) return { eligibility: 'denied' }
+  return { eligibility: 'eligible', ownerUserId: row.ownerUserId }
+}
+
+// Only translatePage reserves the actual charge after checking for a saved translation.
+export async function hasShotBudget(
+  db: D1Database,
+  minimum: Reservation,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 WHERE
+       (SELECT COALESCE(SUM(chars), 0) FROM translation_usage
+         WHERE created_at >= ?1) + ?2 <= ?3
+       AND (SELECT COUNT(*) FROM translation_usage
+         WHERE owner_user_id = ?4 AND created_at > ?5) < ?6
+       AND (SELECT COALESCE(SUM(chars), 0) FROM translation_usage
+         WHERE owner_user_id = ?4 AND created_at >= ?1) + ?2 <= ?7`,
+    )
+    .bind(
+      minimum.monthStart,
+      minimum.chars,
+      minimum.monthlyChars,
+      minimum.ownerUserId,
+      minimum.windowStart,
+      minimum.pagesPerWindow,
+      minimum.authorMonthlyChars,
+    )
+    .first()
+  return row !== null
+}
