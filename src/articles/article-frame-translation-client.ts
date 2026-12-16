@@ -28,7 +28,7 @@ type FrameOptions = {
 type Entry = {
   box: HTMLElement
   frame: HTMLIFrameElement
-  child: Window
+  ready: WeakSet<Window>
   state: FrameState
   onLoad: Stop
   timer?: ReturnType<typeof setTimeout>
@@ -36,6 +36,36 @@ type Entry = {
 
 const WAIT_MS = 15_000
 const FRAME = ':scope > iframe'
+
+function loadedWindow(frame: HTMLIFrameElement): WeakSet<Window> {
+  const child = frame.contentWindow
+  if (child) {
+    try {
+      // The initial about:blank is readable. The public deck is cross-origin.
+      void child.location.href
+    } catch {
+      return new WeakSet([child])
+    }
+  }
+  return new WeakSet()
+}
+
+function readyChild(entry: Entry) {
+  const child = entry.frame.contentWindow
+  return child && entry.ready.has(child) ? child : null
+}
+
+function post(entry: Entry, message: unknown) {
+  const child = readyChild(entry)
+  if (!child) return
+  try {
+    child.postMessage(message, entry.state.key.origin)
+  } catch {
+    // Navigation may have started since the check. Resume on the next load.
+    entry.ready.delete(child)
+    clearTimeout(entry.timer)
+  }
+}
 
 export function watchArticleFrameTranslation(
   viewer: Element,
@@ -47,14 +77,14 @@ export function watchArticleFrameTranslation(
   const versionOrigin = () => publicDeckOrigin(viewer, viewer.ownerDocument)
 
   function current(entry: Entry, version = versionOrigin()) {
-    const { box, frame, child, state } = entry
+    const { box, frame, state } = entry
     const { origin, page } = state.key
     return (
       entries.get(box) === entry &&
       frame.isConnected &&
       viewer.contains(box) &&
       box.querySelector(FRAME) === frame &&
-      frame.contentWindow === child &&
+      frame.contentWindow !== null &&
       frame.src === `${origin}/#${page}` &&
       box.dataset.articleFrame === origin &&
       box.dataset.articleFramePage === String(page) &&
@@ -66,18 +96,18 @@ export function watchArticleFrameTranslation(
     const previous = entry.state.kind
     clearTimeout(entry.timer)
     entry.state = state
+    if (!readyChild(entry)) return
     if (framePending(state)) {
       entry.timer = setTimeout(() => {
         advance(entry, { kind: 'timeout', pending: state })
       }, WAIT_MS)
     }
-    const { id, origin } = state.key
-    const post = (message: unknown) => entry.child.postMessage(message, origin)
+    const { id } = state.key
     switch (state.kind) {
       case 'waiting-page':
-        return post({ type: 'slide:page-request' })
+        return post(entry, { type: 'slide:page-request' })
       case 'waiting-text':
-        return post({ type: TEXT_REQUEST, id })
+        return post(entry, { type: TEXT_REQUEST, id })
       case 'asking': {
         const answer = (texts: readonly string[] | null) =>
           advance(entry, { kind: 'answer', request: state, texts })
@@ -87,13 +117,17 @@ export function watchArticleFrameTranslation(
         return
       }
       case 'waiting-ack':
-        return post({ type: TRANSLATION_MESSAGE, id, texts: state.texts })
+        return post(entry, {
+          type: TRANSLATION_MESSAGE,
+          id,
+          texts: state.texts,
+        })
       case 'original':
-        return post({ type: ORIGINAL_MESSAGE })
+        return post(entry, { type: ORIGINAL_MESSAGE })
       case 'failed':
         // The child may have written the translation before the ack arrived.
         if (previous === 'waiting-ack' || previous === 'translated')
-          post({ type: ORIGINAL_MESSAGE })
+          post(entry, { type: ORIGINAL_MESSAGE })
     }
   }
 
@@ -105,9 +139,8 @@ export function watchArticleFrameTranslation(
 
   function register(box: HTMLElement, origin: string) {
     const frame = box.querySelector<HTMLIFrameElement>(FRAME)
-    const child = frame?.contentWindow
     const page = parsePage(box.dataset.articleFramePage ?? '')
-    if (!frame || !child || page === null) return
+    if (!frame || page === null) return
     const state: FrameState = {
       kind: choiceAllowsTranslation(choice.read())
         ? 'waiting-page'
@@ -125,9 +158,12 @@ export function watchArticleFrameTranslation(
     const entry: Entry = {
       box,
       frame,
-      child,
+      ready: loadedWindow(frame),
       state,
-      onLoad: () => advance(entry, { kind: 'load', id: crypto.randomUUID() }),
+      onLoad: () => {
+        entry.ready = loadedWindow(frame)
+        advance(entry, { kind: 'load', id: crypto.randomUUID() })
+      },
     }
     entries.set(box, entry)
     if (!current(entry, origin)) {
@@ -161,8 +197,10 @@ export function watchArticleFrameTranslation(
 
   function receive(event: MessageEvent<unknown>) {
     for (const entry of entries.values()) {
+      const child = readyChild(entry)
       if (
-        entry.child === event.source &&
+        child &&
+        child === event.source &&
         entry.state.key.origin === event.origin
       )
         return advance(entry, { kind: 'message', data: event.data, caps })
