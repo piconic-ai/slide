@@ -96,9 +96,15 @@ export function ViewerTranslation(props: {
     let pending = new Set(props.candidates)
     let resumable: NoticeText[] = []
     let textShown = false
+    let framesShown = false
     const updateNotice = () => {
       setRowState(
-        viewerTranslationNotice(choice.read(), main, textShown, pending),
+        viewerTranslationNotice(
+          choice.read(),
+          main,
+          textShown || framesShown,
+          pending,
+        ),
       )
     }
     // A second 'shown' need not change the shared choice.
@@ -150,6 +156,7 @@ export function ViewerTranslation(props: {
     unsubscribe = choice.subscribe((state) => {
       if (!choiceAllowsTranslation(state)) {
         textShown = false
+        framesShown = false
         updateNotice()
         readingShown = false
         readingControls?.stop()
@@ -178,9 +185,16 @@ export function ViewerTranslation(props: {
       choice,
       caps,
       target: props.target,
+      onNotice(state) {
+        framesShown = state === 'shown'
+        if (state === 'hidden') pending.delete('article-frame')
+        if (state === 'reserved') pending.add('article-frame')
+        if (framesShown) choice.dispatch({ kind: 'shown' })
+        updateNotice()
+      },
     })
-    // Targets rejected at setup have no watcher to resume in reading mode.
-    resumable = [...pending]
+    // Frames report their current boxes again on resume. Text watchers are fixed at setup.
+    resumable = [...pending].filter((target) => target !== 'article-frame')
     readingControls = listenReadingTranslation(
       document,
       () => viewer.querySelector<HTMLElement>('.reading-pages'),

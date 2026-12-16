@@ -3,8 +3,13 @@ import {
   type TranslationChoice,
 } from './translation-choice'
 
-export type NoticeText = 'title' | 'description' | 'article'
+export type NoticeText = 'title' | 'description' | 'article' | 'article-frame'
 export type NoticeState = 'hidden' | 'reserved' | 'shown'
+
+export function frameNotice(states: readonly NoticeState[]): NoticeState {
+  if (states.includes('shown')) return 'shown'
+  return states.includes('reserved') ? 'reserved' : 'hidden'
+}
 
 export function viewerTranslationNotice(
   choice: TranslationChoice,

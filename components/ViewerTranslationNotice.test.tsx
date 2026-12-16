@@ -89,13 +89,16 @@ function mountViewer(target: NoticeText = 'title') {
     title: '.viewer-title h1',
     description: '.viewer-description',
     article: '.article-text',
+    'article-frame': null,
   }
+  const textSelector = selectorFor[target]
   const viewer = Object.assign(new EventTarget(), {
     isConnected: true,
     contains: (node: unknown) => node === heading,
+    querySelectorAll: () => [],
     querySelector(selector: string) {
       if (selector === 'iframe#deck[data-share]') return frame
-      if (selector.startsWith(selectorFor[target])) return heading
+      if (textSelector && selector.startsWith(textSelector)) return heading
       return null
     },
   })
