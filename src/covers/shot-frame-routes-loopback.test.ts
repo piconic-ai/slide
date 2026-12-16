@@ -49,7 +49,15 @@ test.each(['localhost', '127.0.0.1', '[::1]'])(
   },
 )
 
-test.each([viewer, 'https://localhost.example.com'])(
+test.each([
+  viewer,
+  'https://localhost.example.com',
+  'http://localhost@evil.example:8787',
+  'http://localhost.:8787',
+  'http://foo.localhost:8787',
+  'http://0.0.0.0:8787',
+  'http://127.0.0.2:8787',
+])(
   'F50-AC169: Given a public parent at %s, When the shot frame opens, Then no CDP session is created and no permissions are sent',
   async (origin) => {
     const { createCDPSession, send } = await openShot(origin)
