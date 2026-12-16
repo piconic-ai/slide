@@ -7,6 +7,7 @@ import { notHidden } from '../publication/takedown-store'
 import { deckSlugSchema } from '../decks/deck-id'
 import { previewImageUrl } from '../share/cover'
 import { handleSchema } from '../share/handle'
+import { readyListedVersion } from '../share/listed-source-store'
 import { decksOf, pagesWithinLimit, type DeckName } from './embed-decks'
 import { pageKey, type Embed, type PageRef } from './markdown'
 
@@ -63,10 +64,9 @@ const namedRowSchema = z.object({
 /**
  * The people the given handles name, and their public slides among the
  * given ones, with their author's display name, in one query. The handles and
- * the slides go in as JSON values, three bound values however many are asked
- * for (D1 binds at most 100). A handle an operator changed still names its
- * person, as its URL redirects there. The conditions on slides are the
- * viewer's: a public version, no operator's hiding, no stopped author.
+ * the slides go in as JSON values (D1 binds at most 100). A handle changed
+ * by an operator still names its person, as its URL redirects there. The
+ * viewer requires a public version, no operator's hiding, no stopped author.
  */
 async function readNamedDecks(
   database: D1Database,
@@ -92,17 +92,43 @@ async function readNamedDecks(
     JOIN ${accounts} ON ${accounts.user_id} = named.user_id
     LEFT JOIN ${decks} ON ${decks.owner_user_id} = named.user_id
       AND ${wanted} AND ${notHidden}
-    LEFT JOIN ${deployments} ON ${deployments.id} = ${decks.public_deployment_id}
-      AND ${deployments.deck_id} = ${decks.id}
-      AND ${deployments.state} = 'ready'
+    LEFT JOIN ${deployments} ON ${readyListedVersion}
     LEFT JOIN ${profiles} ON ${profiles.user_id} = named.user_id`)
   return namedRowSchema.array().parse(rows)
 }
 
+type Audience = 'reader' | 'author'
+
+function ownPage(
+  audience: Audience,
+  own: OwnDeck,
+  named: readonly z.infer<typeof namedRowSchema>[],
+  base: URL,
+): (page: number) => Embed | null {
+  const version = own.version
+  if (!version) return () => null
+  if (audience === 'author')
+    return (page) => ({
+      kind: 'own',
+      imageUrl: previewImageUrl(base, version, page),
+    })
+  const current = named.find(
+    (row) => row.current === own.handle && row.slug === own.slug,
+  )
+  // The viewer may have read its version just before a withdrawal or swap.
+  if (!current?.id) return () => null
+  const id = current.id.toLowerCase()
+  if (id !== version.id.toLowerCase()) return () => null
+  return (page) => ({
+    kind: 'own-frame',
+    imageUrl: previewImageUrl(base, { id, coverPath: current.coverPath }, page),
+  })
+}
+
 /**
- * Looks up the pages an article shows as images. A page of the article's own
- * slides is shown when it has a version to take it from. A page of other
- * slides is shown when those slides are public now and no operator hid them
+ * Authors may preview their own version before publication. Readers see
+ * only the matching public version. A page of other slides is shown
+ * when those slides are public now and no operator hid them
  * or stopped their author (the conditions every reader's page answers to), with
  * their title and the author's name. Any other page is left out of the answer:
  * what is not public, and what does not exist, cannot be told apart, so the
@@ -116,19 +142,22 @@ export async function resolveEmbeds(
   database: D1Database,
   input: Readonly<{
     pages: readonly PageRef[]
+    audience: Audience
     own: OwnDeck
     contentBase: URL | null
   }>,
 ): Promise<Map<string, Embed>> {
-  const { pages, own, contentBase } = input
+  const { pages, own, contentBase, audience } = input
   const found = new Map<string, Embed>()
   if (!contentBase) return found
-  const named = await readNamedDecks(
-    database,
-    decksOf(
-      pages.filter((ref) => ref.handle !== own.handle || ref.slug !== own.slug),
-    ),
-  )
+  const lookup =
+    audience === 'reader'
+      ? pages
+      : pages.filter(
+          (ref) => ref.handle !== own.handle || ref.slug !== own.slug,
+        )
+  const named = await readNamedDecks(database, decksOf(lookup))
+  const pageOfOwn = ownPage(audience, own, named, contentBase)
   const currentOf = (handle: string) =>
     named.find((row) => row.asked === handle)?.current ?? handle
   const isOwn = (ref: PageRef) =>
@@ -140,11 +169,8 @@ export async function resolveEmbeds(
   for (const ref of shown) {
     const key = pageKey(ref)
     if (isOwn(ref)) {
-      if (own.version)
-        found.set(key, {
-          kind: 'own',
-          imageUrl: previewImageUrl(contentBase, own.version, ref.page),
-        })
+      const embed = pageOfOwn(ref.page)
+      if (embed) found.set(key, embed)
       continue
     }
     const deck = named.find(

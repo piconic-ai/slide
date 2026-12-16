@@ -43,6 +43,7 @@ export async function articleFor<E extends { Bindings: Env }>(
   const parsed = parseArticle(stored.body)
   const pages = embeddedPages(parsed, origin)
   const embeds = await resolveEmbeds(c.env.DB, {
+    audience: deck.seenByAuthor ? 'author' : 'reader',
     pages,
     own: { handle: deck.handle, slug: deck.slug, version: deck.version },
     contentBase: base,

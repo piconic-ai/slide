@@ -135,6 +135,8 @@ export const pageKey = (ref: PageRef) => `${ref.handle}/${ref.slug}/${ref.page}`
 export type Embed =
   /** A page of the article's own slides: pressing it moves the slides above. */
   | Readonly<{ kind: 'own'; imageUrl: string }>
+  /** For readers, this page was matched against the current public version. */
+  | Readonly<{ kind: 'own-frame'; imageUrl: string }>
   /** A page of another author's public slides. */
   | Readonly<{
       kind: 'other'
@@ -215,7 +217,7 @@ type EmbedMeta = Readonly<{ ref: PageRef; embed: Embed; lang: Lang }>
 
 const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
   const t = text[lang]
-  const own = embed.kind === 'own'
+  const own = embed.kind !== 'other'
   const author = own ? '' : (embed.author ?? `@${ref.handle}`)
   const title = own ? '' : embed.title
   const label = own
