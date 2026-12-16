@@ -85,7 +85,7 @@ test('F50-AC172 Given covers and pages, When keyed, Then languages, deployments 
 
 test('F50-AC173 Given changed versions or shifted separators, When revalidating, Then old images and validators miss', async () => {
   const current = await englishShotKey(cover)
-  const version = '@cf/openai/gpt-oss-120b#r1'
+  const version = '@cf/openai/gpt-oss-120b#r2'
   expect(current).toEqual(await englishShotKey(cover, version, 'e1'))
   const revised = await englishShotKey(cover, undefined, 'e10')
   expect(revised.totalUrl).not.toBe(current.totalUrl)
@@ -94,7 +94,7 @@ test('F50-AC173 Given changed versions or shifted separators, When revalidating,
   expect(matchesIfNoneMatch(current.etag, current.tag)).toBe(true)
   const keys = [
     current,
-    await englishShotKey(cover, '@cf/openai/gpt-oss-120b#r2'),
+    await englishShotKey(cover, '@cf/openai/gpt-oss-120b#r1'),
     revised,
     await englishShotKey(cover, 'a/b', 'c'),
     await englishShotKey(cover, 'a', 'b/c'),
