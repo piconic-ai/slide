@@ -78,8 +78,32 @@ test('F50-AC195: Given single characters, When the last line lacks LF, Then all 
   ])
 })
 
+test('F50-AC197: Given three pages, When each line ends with one backslash before LF, Then all three are translated', async () => {
+  const lines = [five, three, four].map((line) => line.trimEnd() + '\\\n')
+  expect(await collect(...lines)).toStrictEqual([first, second, third])
+})
+
+test('F50-AC197: Given a final backslash without LF, When the stream ends cleanly, Then the last page is translated', async () => {
+  expect(await collect(five, three, four.trimEnd() + '\\')).toStrictEqual([
+    first,
+    second,
+    third,
+  ])
+})
+
+test('F50-AC197: Given escaped text, When a line ends with one backslash, Then the path and newline are preserved', async () => {
+  const line = '{"page":5,"source":"ja","texts":["C:\\\\temp\\nFive"]}\\\n'
+  expect(await collect(line, three, four)).toStrictEqual([
+    { ...first, texts: ['C:\\temp\nFive'] },
+    second,
+    third,
+  ])
+})
+
 test.each([
   ['invalid JSON', 'not JSON'],
+  ['two trailing backslashes', four.trimEnd() + '\\\\'],
+  ['a backslash after an incomplete object', four.slice(0, -2) + '\\'],
   ['too few translations', '{"page":4,"source":"ja","texts":["Fourth"]}'],
   ['too many translations', '{"page":4,"source":"ja","texts":["a","b","c"]}'],
   ['an empty translation', '{"page":4,"source":"ja","texts":["Four",""]}'],

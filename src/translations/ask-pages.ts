@@ -28,6 +28,11 @@ async function* answerLines(stream: AsyncIterable<string>) {
   if (tail !== null) yield tail
 }
 
+// The model sometimes appends a single backslash after each JSON object.
+function stripTrailingBackslash(line: string) {
+  return line.endsWith('}\\') ? line.slice(0, -1) : line
+}
+
 export async function* askPages(
   askStream: (messages: readonly ChatMessage[]) => AsyncIterable<string>,
   /** Normalized, numbers unique, at least one. */
@@ -41,7 +46,12 @@ export async function* askPages(
   try {
     const stream = askStream(translationMessages(pages, target))
     for await (const line of answerLines(stream)) {
-      const result = readPageLine(line, asked, settled, target)
+      const result = readPageLine(
+        stripTrailingBackslash(line),
+        asked,
+        settled,
+        target,
+      )
       if (result.kind === 'ignored') continue
       settled.add(result.page)
       yield result

@@ -653,6 +653,10 @@ Answer with the JSON object only.
 {"page":9,"source":"ja","texts":["Summary","Next steps: ","Check the settings"]}
 ```
 
+2026-12-16 に実際の AI が 5 ページのうち最終行を除く各行の末尾に `\` を付けた例がある。ほかの実標本 6 件では出ていない。読み取りでは行末の `}` の直後に `\` を 1 文字だけ許す。冒頭の 2 行を示す。
+- `{"page":1,"source":"ja","texts":["Design of automatic translation","Make slides readable in the reader's language"]}\`
+- `{"page":2,"source":"ja","texts":["Why translate","Deliver the presentation as is to overseas readers"]}\`
+
 #### r1 の応答の例
 
 gpt-oss-120b、`reasoning_effort: 'low'`、2 つの文(`AI_SAMPLE_RESPONSE`)。答えは `choices[0].message.content` の文字列で、`reasoning` と `reasoning_content` は読まない。
