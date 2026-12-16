@@ -62,12 +62,12 @@ const section = async (response: Response) => {
 
 const resolve = (id: string | null, body = pageUrl) =>
   resolveEmbeds(db, {
-    audience: 'reader',
     pages: embeddedPages(body, TEST_ORIGIN),
     own: {
+      audience: 'reader',
       handle: 'owner',
       slug: 'talk',
-      version: id ? { id, coverPath: null } : null,
+      readVersionId: id,
     },
     contentBase,
   })

@@ -42,10 +42,16 @@ export async function articleFor<E extends { Bindings: Env }>(
   // A missing embedded deck can become public without changing this article.
   const parsed = parseArticle(stored.body)
   const pages = embeddedPages(parsed, origin)
+  const name = { handle: deck.handle, slug: deck.slug }
   const embeds = await resolveEmbeds(c.env.DB, {
-    audience: deck.seenByAuthor ? 'author' : 'reader',
     pages,
-    own: { handle: deck.handle, slug: deck.slug, version: deck.version },
+    own: deck.seenByAuthor
+      ? { ...name, audience: 'author', previewVersion: deck.version }
+      : {
+          ...name,
+          audience: 'reader',
+          readVersionId: deck.version?.id ?? null,
+        },
     contentBase: base,
   })
   const html = renderArticle(parsed, { origin, embeds, lang })

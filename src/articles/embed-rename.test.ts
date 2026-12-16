@@ -62,12 +62,12 @@ const rename = (id: string, to: string) =>
 test('F30-AC7: Given alice’s article embeds her own page and bob’s page, When an operator changes alice’s handle, Then the article shows the same pages', async () => {
   const embedsOf = (handle: string) =>
     resolveEmbeds(database, {
-      audience: 'author',
       pages,
       own: {
+        audience: 'author',
         handle,
         slug: 'talk',
-        version: { id: aliceVersion, coverPath: null },
+        previewVersion: { id: aliceVersion, coverPath: null },
       },
       contentBase,
     })
@@ -84,9 +84,13 @@ test('F30-AC7: Given alice’s article embeds her own page and bob’s page, Whe
 test('F30-AC7: Given carol’s article embeds alice’s and bob’s pages, When an operator changes both handles, Then the article shows the same pages with the same authors', async () => {
   const embeds = () =>
     resolveEmbeds(database, {
-      audience: 'author',
       pages,
-      own: { handle: 'carol', slug: 'carol-talk', version: null },
+      own: {
+        audience: 'author',
+        handle: 'carol',
+        slug: 'carol-talk',
+        previewVersion: null,
+      },
       contentBase,
     })
   const before = await embeds()
@@ -105,9 +109,13 @@ test('F30-AC7: Given a changed handle that someone took again after the hold, Wh
     .insert(accounts)
     .values({ user_id: 'u-new-bob', handle: 'bob', created_at: 2 })
   const found = await resolveEmbeds(database, {
-    audience: 'author',
     pages,
-    own: { handle: 'carol', slug: 'carol-talk', version: null },
+    own: {
+      audience: 'author',
+      handle: 'carol',
+      slug: 'carol-talk',
+      previewVersion: null,
+    },
     contentBase,
   })
   expect([...found.keys()]).toEqual(['alice/talk/2'])
@@ -137,12 +145,12 @@ test('F26-AC101, F26-AC102, F30-AC7: Given alice’s article with her pages unde
   const written = [...hers(1, 1), ...bobs, ...hers(2, 44)]
   expect(await rename(OWNER_ID, 'alice-new')).toBe('renamed')
   const found = await resolveEmbeds(database, {
-    audience: 'author',
     pages: written,
     own: {
+      audience: 'author',
       handle: 'alice-new',
       slug: 'talk',
-      version: { id: aliceVersion, coverPath: null },
+      previewVersion: { id: aliceVersion, coverPath: null },
     },
     contentBase,
   })

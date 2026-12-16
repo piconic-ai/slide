@@ -647,9 +647,13 @@ test('F26-AC19: Given twenty pages of twenty other public slides, When the autho
     },
   })
   const found = await resolveEmbeds(counting, {
-    audience: 'author',
     pages,
-    own: { handle: 'owner', slug: 'talk', version: null },
+    own: {
+      audience: 'author',
+      handle: 'owner',
+      slug: 'talk',
+      previewVersion: null,
+    },
     contentBase: new URL('https://content.example'),
   })
   expect(found.size).toBe(20)
@@ -689,18 +693,17 @@ test('F26-AC102: Given thirty pages of one other public slide, When they are loo
   await seedPublic(db, 'd0', 2, 'Deck 0', INVITED_ID)
   await signIn(env, 'reader', { id: INVITED_ID })
   const { resolveEmbeds } = await import('./embed-store')
-  const own = { handle: 'owner', slug: 'talk', version: null }
+  const own = { handle: 'owner', slug: 'talk' }
   const contentBase = new URL('https://content.example')
   const look = async (count: number) => {
     const { database, selects } = recording(db)
     const found = await resolveEmbeds(database, {
-      audience: 'author',
       pages: Array.from({ length: count }, (_, index) => ({
         handle: 'reader',
         slug: 'd0',
         page: index + 1,
       })),
-      own,
+      own: { ...own, audience: 'author', previewVersion: null },
       contentBase,
     })
     expect(found.size).toBe(count)
@@ -729,12 +732,12 @@ test('F26-AC101, F26-AC102, F26-AC103: Given forty-five pages of the own slides 
   ]
   const { database, selects } = recording(db)
   const found = await resolveEmbeds(database, {
-    audience: 'author',
     pages,
     own: {
+      audience: 'author',
       handle: 'owner',
       slug: 'talk',
-      version: { id: talk, coverPath: null },
+      previewVersion: { id: talk, coverPath: null },
     },
     contentBase: new URL('https://content.example'),
   })
@@ -756,9 +759,13 @@ test('F26-AC103: Given forty slides that are not public or do not exist written 
   const { resolveEmbeds } = await import('./embed-store')
   const lookUp = (pages: { handle: string; slug: string; page: number }[]) =>
     resolveEmbeds(db, {
-      audience: 'author',
       pages,
-      own: { handle: 'owner', slug: 'talk', version: null },
+      own: {
+        audience: 'author',
+        handle: 'owner',
+        slug: 'talk',
+        previewVersion: null,
+      },
       contentBase: new URL('https://content.example'),
     })
   const hidden = [
@@ -809,13 +816,17 @@ test('F26-AC102: Given forty other public slides of forty different authors, Whe
   const { resolveEmbeds } = await import('./embed-store')
   const { database, selects } = recording(db)
   const found = await resolveEmbeds(database, {
-    audience: 'author',
     pages: Array.from({ length: 40 }, (_, index) => ({
       handle: `author${index}`,
       slug: `d${index}`,
       page: 1,
     })),
-    own: { handle: 'owner', slug: 'talk', version: null },
+    own: {
+      audience: 'author',
+      handle: 'owner',
+      slug: 'talk',
+      previewVersion: null,
+    },
     contentBase: new URL('https://content.example'),
   })
   expect(found.size).toBe(40)

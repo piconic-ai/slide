@@ -140,9 +140,13 @@ export async function showViewerPreview(
   const parsed = parseArticle(body)
   const [embeds, parts] = await Promise.all([
     resolveEmbeds(c.env.DB, {
-      audience: 'author',
       pages: embeddedPages(parsed, c.env.PUBLIC_ORIGIN),
-      own: { handle: handle.data, slug, version: version ?? null },
+      own: {
+        audience: 'author',
+        handle: handle.data,
+        slug,
+        previewVersion: version ?? null,
+      },
       contentBase: base,
     }),
     version
@@ -241,12 +245,12 @@ export async function renderArticlePane(
   const embeds =
     base && handle.success
       ? await resolveEmbeds(c.env.DB, {
-          audience: 'author',
           pages: embeddedPages(parsed, c.env.PUBLIC_ORIGIN),
           own: {
+            audience: 'author',
             handle: handle.data,
             slug: deck.slug,
-            version: found?.version ?? null,
+            previewVersion: found?.version ?? null,
           },
           contentBase: base,
         })

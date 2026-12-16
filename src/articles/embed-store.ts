@@ -8,14 +8,15 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { previewImageUrl } from '../share/cover'
 import { handleSchema } from '../share/handle'
 import { readyListedVersion } from '../share/listed-source-store'
-import { decksOf, pagesWithinLimit, type DeckName } from './embed-decks'
+import {
+  decksOf,
+  ownPage,
+  pagesWithinLimit,
+  type DeckName,
+  type OwnDeck,
+  type OwnVersion,
+} from './embed-decks'
 import { pageKey, type Embed, type PageRef } from './markdown'
-
-/** What an image of one of the article's own pages is taken from. */
-export type OwnVersion = Readonly<{
-  id: string
-  coverPath: string | null
-}>
 
 /**
  * The newest received version of a deck, which the editing page takes the
@@ -37,14 +38,6 @@ export async function readNewestVersion(
     .get()
   return row ?? null
 }
-
-/** The article's own slides, which its pages are looked up against. */
-export type OwnDeck = Readonly<{
-  handle: string
-  slug: string
-  /** The version its pages are taken from; none when it has no version. */
-  version: OwnVersion | null
-}>
 
 /**
  * What the slides an article names are shown from: who the handle names now
@@ -97,34 +90,6 @@ async function readNamedDecks(
   return namedRowSchema.array().parse(rows)
 }
 
-type Audience = 'reader' | 'author'
-
-function ownPage(
-  audience: Audience,
-  own: OwnDeck,
-  named: readonly z.infer<typeof namedRowSchema>[],
-  base: URL,
-): (page: number) => Embed | null {
-  const version = own.version
-  if (!version) return () => null
-  if (audience === 'author')
-    return (page) => ({
-      kind: 'own',
-      imageUrl: previewImageUrl(base, version, page),
-    })
-  const current = named.find(
-    (row) => row.current === own.handle && row.slug === own.slug,
-  )
-  // The viewer may have read its version just before a withdrawal or swap.
-  if (!current?.id) return () => null
-  const id = current.id.toLowerCase()
-  if (id !== version.id.toLowerCase()) return () => null
-  return (page) => ({
-    kind: 'own-frame',
-    imageUrl: previewImageUrl(base, { id, coverPath: current.coverPath }, page),
-  })
-}
-
 /**
  * Authors may preview their own version before publication. Readers see
  * only the matching public version. A page of other slides is shown
@@ -142,22 +107,21 @@ export async function resolveEmbeds(
   database: D1Database,
   input: Readonly<{
     pages: readonly PageRef[]
-    audience: Audience
     own: OwnDeck
     contentBase: URL | null
   }>,
 ): Promise<Map<string, Embed>> {
-  const { pages, own, contentBase, audience } = input
+  const { pages, own, contentBase } = input
   const found = new Map<string, Embed>()
   if (!contentBase) return found
   const lookup =
-    audience === 'reader'
+    own.audience === 'reader'
       ? pages
       : pages.filter(
           (ref) => ref.handle !== own.handle || ref.slug !== own.slug,
         )
   const named = await readNamedDecks(database, decksOf(lookup))
-  const pageOfOwn = ownPage(audience, own, named, contentBase)
+  const pageOfOwn = ownPage(own, named, contentBase)
   const currentOf = (handle: string) =>
     named.find((row) => row.asked === handle)?.current ?? handle
   const isOwn = (ref: PageRef) =>
