@@ -16,6 +16,8 @@ const limiterOf = (env: Env, group: LimitGroup): RateLimit => {
       return env.MANAGEMENT_RATE_LIMITER
     case 'viewer':
       return env.VIEWER_RATE_LIMITER
+    case 'translationStream':
+      return env.TRANSLATION_STREAM_RATE_LIMITER
     case 'content':
       return env.CONTENT_RATE_LIMITER
   }

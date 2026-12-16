@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, it, test } from 'vitest'
 import { coverShotPath, pageShotPath } from '../covers/shot'
 import { clientKey, limitGroupOf } from './rate-limit-policy'
 
@@ -39,7 +39,6 @@ test.each([
   ['/api/home/communities/', 'management'],
   ['/api/homepage', 'management'],
   ['/api/public/slides', 'viewer'],
-  ['/api/public/translations/alice/talk', 'viewer'],
   ['/reports', 'management'],
   ['/reports/new', 'management'],
   ['/follows', 'management'],
@@ -60,6 +59,25 @@ test.each([
   'Given %s, When classified, Then it is limited as %s',
   (path, group) => {
     expect(limitGroupOf(path)).toBe(group)
+  },
+)
+
+it.each([
+  ['/api/public/translations/alice/talk/stream', 'translationStream'],
+  ['/api/public/translations/alice/talk', 'viewer'],
+  ['/api/public/translations/titles', 'viewer'],
+  ['/api/public/translations/alice/talk/stream/more', 'viewer'],
+  ['/api/public/translations/alice/stream', 'viewer'],
+  ['/api/public/translations//talk/stream', 'viewer'],
+  ['/api/public/other/alice/talk/stream', 'viewer'],
+  ['/api/public/translations/alice/talk/stream/', 'viewer'],
+  ['/api/public/translations/alice/talk/Stream', 'viewer'],
+  ['/api/public/translations/alice/talk/%73tream', 'translationStream'],
+] as const)(
+  'F50-AC236: Given %s, When its decoded path is classified, Then it counts against %s',
+  (path, group) => {
+    // Hono decodes the path before both routing and rate limiting.
+    expect(limitGroupOf(decodeURI(path))).toBe(group)
   },
 )
 

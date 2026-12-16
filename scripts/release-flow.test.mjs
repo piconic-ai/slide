@@ -58,6 +58,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
     VIEWER_RATE_LIMITER: [5000000, 60],
     CONTENT_RATE_LIMITER: [6000000, 60],
     PAGE_SHOT_RATE_LIMITER: [6, 60],
+    TRANSLATION_STREAM_RATE_LIMITER: [30, 60],
   })
   expect(variablesOf(worker)).toMatchObject({
     TRANSLATION_STREAM: '',

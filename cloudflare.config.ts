@@ -5,7 +5,7 @@ import { bindings, defineConfig, exports, triggers } from 'cf/config'
 
 const accountId = 'e680616185a3b617a32987a6571991b7'
 
-// Per-IP budgets per minute, applied by src/site/rate-limit.ts.
+// Per-IP budgets per minute, applied by src/site/rate-limit-middleware.ts.
 const limiter = (namespace: string, limit: number) =>
   bindings.rateLimit({ namespace, simple: { limit, period: 60 } })
 
@@ -84,6 +84,8 @@ const application = {
       // New images of a deck's pages, counted per deployment, not per IP; see
       // PAGE_SHOTS_PER_MINUTE in src/covers/shot.ts.
       PAGE_SHOT_RATE_LIMITER: limiter('1006', 6),
+      // Requests to the multi-page translation stream, per client IP.
+      TRANSLATION_STREAM_RATE_LIMITER: limiter('1009', 30),
       // Origin under which each deployment gets its own content origin. It
       // must be a different site from PUBLIC_ORIGIN.
       CONTENT_ORIGIN: bindings.text('https://slideusercontent.com'),

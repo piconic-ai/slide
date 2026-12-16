@@ -9,6 +9,9 @@ export type LimitGroup =
   | 'uploads'
   | 'management'
   | 'viewer'
+  // The viewer budget is sized for a whole venue. One reader's burst
+  // must not spend the translation budget.
+  | 'translationStream'
   /** Every request to a deployment origin, chosen by host, not by path. */
   | 'content'
 
@@ -18,6 +21,8 @@ export type LimitGroup =
 const ARTICLE_RENDER = /^\/my\/slides\/[^/]+\/article\/render\/?$/
 
 const DECK_UPLOAD_START = /^\/api\/slides\/[^/]+\/uploads\/?$/
+
+const TRANSLATION_STREAM = /^\/api\/public\/translations\/[^/]+\/[^/]+\/stream$/
 
 export function limitGroupOf(path: string): LimitGroup | null {
   if (path === '/auth' || path.startsWith('/auth/')) return 'auth'
@@ -32,6 +37,7 @@ export function limitGroupOf(path: string): LimitGroup | null {
     return 'uploads'
   if (DECK_UPLOAD_START.test(path)) return 'uploads'
   if (ARTICLE_RENDER.test(path)) return 'viewer'
+  if (TRANSLATION_STREAM.test(path)) return 'translationStream'
   // The top page, its list of recent decks and their covers are read like
   // a share URL.
   if (
