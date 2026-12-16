@@ -35,7 +35,11 @@ async function openFrame(page: Page, frame: ShotFrame) {
     if (action === 'respond') {
       first = false
       return request
-        .respond({ contentType: 'text/html', body: frame.body })
+        .respond({
+          contentType: 'text/html',
+          headers: { 'content-security-policy': frame.csp },
+          body: frame.body,
+        })
         .catch(() => {})
     }
     return request[action]().catch(() => {})

@@ -19,7 +19,11 @@ export type FakeBrowserBinding = {
     mainFrame?: boolean
   }>
   continued?: string[]
-  responded?: Array<{ url: string; body: string }>
+  responded?: Array<{
+    url: string
+    body: string
+    headers?: Record<string, string>
+  }>
   evaluate?: (question: unknown) => Promise<unknown>
   aborted?: string[]
   opened?: number
@@ -52,7 +56,10 @@ vi.mock('@cloudflare/puppeteer', () => ({
             frame(): object
             isInterceptResolutionHandled(): boolean
             continue(): Promise<void>
-            respond(response: { body: string }): Promise<void>
+            respond(response: {
+              body: string
+              headers?: Record<string, string>
+            }): Promise<void>
             abort(): Promise<void>
           }) => unknown)
         | undefined
@@ -84,8 +91,12 @@ vi.mock('@cloudflare/puppeteer', () => ({
                 isNavigationRequest: () => request.navigation ?? false,
                 frame: () => (request.mainFrame ? mainFrame : child),
                 isInterceptResolutionHandled: () => false,
-                respond: async ({ body }) => {
-                  ;(binding.responded ??= []).push({ url: request.url, body })
+                respond: async ({ body, headers }) => {
+                  ;(binding.responded ??= []).push({
+                    url: request.url,
+                    body,
+                    headers,
+                  })
                 },
                 continue: async () => {
                   ;(binding.continued ??= []).push(request.url)

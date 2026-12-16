@@ -8,7 +8,7 @@ const viewer = 'https://viewer.example'
 const deck = 'https://deck.example'
 const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 40 }
 
-test('F50-AC169 Given a two-page deck under the management origin, When asking for the cover and numbered pages, Then only matching sentences return', async () => {
+test('F50-AC169 F50-AC179 Given a parent CSP that blocks scripts, When asking for the cover and numbered pages, Then the iframe script returns only matching sentences', async () => {
   const browser = await openTestBrowser()
   try {
     const page = await browser.newPage()
@@ -36,7 +36,12 @@ test('F50-AC169 Given a two-page deck under the management origin, When asking f
       )!
       await page.route(
         frame.url,
-        (route) => route.fulfill({ contentType, body: frame.body }),
+        (route) =>
+          route.fulfill({
+            contentType: 'text/html',
+            headers: { 'content-security-policy': frame.csp },
+            body: frame.body,
+          }),
         { times: 1 },
       )
       await page.goto(frame.url)

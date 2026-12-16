@@ -42,7 +42,8 @@ export function shotFrame(viewer: string, deck: string, target: ShotTarget) {
       referrerpolicy="no-referrer"
       src="${src}"
     ></iframe>`.toString()
-  return { url: parent.href, viewer: parent.origin, origin, page, body }
+  const csp = `default-src 'none'; frame-src ${origin}; style-src 'unsafe-inline'`
+  return { url: parent.href, viewer: parent.origin, origin, page, body, csp }
 }
 
 export type ShotFrame = NonNullable<ReturnType<typeof shotFrame>>

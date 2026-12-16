@@ -18,8 +18,8 @@ async function read(binding: FakeBrowserBinding) {
   return shotSentences(await browser.newPage(), viewer, deck, target, caps)
 }
 
-test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Then only permitted requests went out and no text returns', async () => {
-  const { url, body } = shotFrame(viewer, deck, target)!
+test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Then the parent received its CSP, only permitted requests went out and no text returns', async () => {
+  const { url, body, csp } = shotFrame(viewer, deck, target)!
   const parent = { url, navigation: true, mainFrame: true }
   const cdn = 'https://cdn.example/font'
   const binding: FakeBrowserBinding = {
@@ -41,7 +41,9 @@ test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Th
   }
   expect(await read(binding)).toBeNull()
   expect(binding.seen?.interception).toBe(true)
-  expect(binding.responded).toEqual([{ url, body }])
+  expect(binding.responded).toEqual([
+    { url, body, headers: { 'content-security-policy': csp } },
+  ])
   expect(binding.continued).toEqual([deck, cdn])
   expect(binding.aborted).toEqual([
     url,

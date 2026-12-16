@@ -28,6 +28,16 @@ test('F50-AC169 F50-AC179 Given a shot, When framed, Then only the sandboxed tar
   expect(body).toContain(`src="${origin}/#200"`)
 })
 
+test('F50-AC179 Given a deck URL, When framing a shot, Then the parent CSP allows only frames from the deck origin and inline styles', () => {
+  const frame = shotFrame(viewer, origin + '/index.html', {
+    kind: 'cover',
+    deploymentId,
+  })!
+  expect(frame.csp).toBe(
+    `default-src 'none'; frame-src ${origin}; style-src 'unsafe-inline'`,
+  )
+})
+
 test.each([
   [true, cover.url, 'GET', 'respond'],
   [true, viewer + '/other', 'GET', 'abort'],
