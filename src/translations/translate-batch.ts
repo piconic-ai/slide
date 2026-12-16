@@ -54,8 +54,12 @@ async function* groupPages({
 function* forAll(
   candidate: Candidate,
   outcome: PageOutcome,
+  stopped: Input['stopped'],
 ): Generator<PageOutcome> {
-  for (const page of candidate.numbers) yield { ...outcome, page }
+  for (const page of candidate.numbers) {
+    if (stopped()) return
+    yield { ...outcome, page }
+  }
 }
 
 async function findOutcome(
@@ -79,7 +83,7 @@ async function* readStored(
   for (const candidate of candidates) {
     if (stopped()) return []
     const outcome = await findOutcome(ports, candidate)
-    if (outcome) yield* forAll(candidate, outcome)
+    if (outcome) yield* forAll(candidate, outcome, stopped)
     else missing.push(candidate)
   }
   return missing
@@ -98,11 +102,20 @@ async function* reserveMissing(
     try {
       accepted = await ports.reserve(sentences)
     } catch {
-      yield* forAll(candidate, { page, kind: 'failed', reason: 'failed' })
+      yield* forAll(
+        candidate,
+        { page, kind: 'failed', reason: 'failed' },
+        stopped,
+      )
       continue
     }
     if (accepted) reserved.set(page, candidate)
-    else yield* forAll(candidate, { page, kind: 'failed', reason: 'limit' })
+    else
+      yield* forAll(
+        candidate,
+        { page, kind: 'failed', reason: 'limit' },
+        stopped,
+      )
   }
   return reserved
 }
@@ -125,6 +138,18 @@ async function saveOutcome(
   }
 }
 
+// Ignored lines and partial answers never reach the loop over askPages.
+async function* readWhileActive(
+  stream: AsyncIterable<string>,
+  stopped: Input['stopped'],
+) {
+  for await (const piece of stream) {
+    if (stopped()) return
+    yield piece
+    if (stopped()) return
+  }
+}
+
 export async function* translateBatch(
   ports: BatchPorts,
   input: Input,
@@ -136,10 +161,14 @@ export async function* translateBatch(
   if (!reserved.size || stopped()) return
 
   const pages = [...reserved.values()].map(({ first }) => first)
-  for await (const answer of askPages(ports.askStream, pages, target)) {
+  const ask = (messages: readonly ChatMessage[]) =>
+    readWhileActive(ports.askStream(messages), stopped)
+  for await (const answer of askPages(ask, pages, target)) {
+    if (stopped()) return
     // askPages only yields numbers from this request.
     const candidate = reserved.get(answer.page)!
     const outcome = await saveOutcome(ports, candidate.key, answer)
-    yield* forAll(candidate, outcome)
+    yield* forAll(candidate, outcome, stopped)
+    if (stopped()) return
   }
 }
