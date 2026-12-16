@@ -48,6 +48,15 @@ const answerSchema = z.object({
     .rest(z.unknown()),
 })
 
+function runModel(ai: AiBinding, choice: GatewayChoice, input: unknown) {
+  if (choice.kind === 'invalid')
+    throw new Error('The AI Gateway name is not usable')
+  if (choice.kind === 'direct') return ai.run(TRANSLATION_MODEL, input)
+  return ai.run(TRANSLATION_MODEL, input, {
+    gateway: { id: choice.id, skipCache: true, collectLog: false },
+  })
+}
+
 /**
  * Asks Workers AI through the account's binding and returns the model's text.
  * Rejects on binding failure, an unusable gateway name, or an unknown answer
@@ -60,18 +69,94 @@ export function askWorkersAi(
   choice: GatewayChoice,
 ): (messages: readonly ChatMessage[]) => Promise<string> {
   return async (messages) => {
-    if (choice.kind === 'invalid')
-      throw new Error('The AI Gateway name is not usable')
     const input = { messages, ...TRANSLATION_CALL_OPTIONS }
-    const answer =
-      choice.kind === 'gateway'
-        ? await ai.run(TRANSLATION_MODEL, input, {
-            gateway: { id: choice.id, skipCache: true, collectLog: false },
-          })
-        : await ai.run(TRANSLATION_MODEL, input)
+    const answer = await runModel(ai, choice, input)
     const result = answerSchema.safeParse(answer)
     if (!result.success)
       throw new Error('Workers AI answered in an unknown shape')
     return result.data.choices[0].message.content
+  }
+}
+
+// workers-types promises only a ReadableStream for stream: true. In the
+// 2026-12-16 CLI sample only choices[0].delta.content carried generated text.
+// Reasoning was separate and there was no response field.
+const deltaSchema = z.object({
+  role: z.literal('assistant').optional(),
+  content: z.string().nullish(),
+  reasoning: z.string().optional(),
+  reasoning_content: z.string().optional(),
+})
+const chunkSchema = z.union([
+  z.object({
+    choices: z.tuple([z.object({ delta: deltaSchema })]).rest(z.unknown()),
+  }),
+  z.object({ choices: z.tuple([]).optional(), usage: z.object({}) }),
+])
+
+function readContent(data: string): string | undefined {
+  const chunk = chunkSchema.parse(JSON.parse(data))
+  return chunk.choices?.[0]?.delta.content ?? undefined
+}
+
+function* dataFields(lines: string[]) {
+  for (const line of lines) {
+    if (!line) continue
+    if (!line.includes(':')) throw new Error('Unexpected SSE field')
+    if (line.startsWith('data:')) yield line.slice(5).trim()
+  }
+}
+
+async function* dataLines(stream: ReadableStream<Uint8Array>) {
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false })
+  const reader = stream.getReader()
+  let carry = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      const text = done
+        ? decoder.decode()
+        : decoder.decode(value, { stream: true })
+      const lines = (carry + text).split(/\r?\n/)
+      carry = done ? '' : (lines.pop() ?? '')
+      yield* dataFields(lines)
+      if (done) return
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+
+/**
+ * Asks Workers AI for a streamed answer and yields the generated text piece by piece.
+ * Rejects (throws from the iterator) on binding failure, an unusable gateway name, or an
+ * unknown shape, so the caller can leave the pages as they are.
+ */
+export function askWorkersAiStream(
+  ai: AiBinding,
+  choice: GatewayChoice,
+): (messages: readonly ChatMessage[]) => AsyncIterable<string> {
+  return async function* (messages) {
+    try {
+      const answer = await runModel(ai, choice, {
+        messages,
+        ...TRANSLATION_CALL_OPTIONS,
+        stream: true,
+      })
+      if (!(answer instanceof ReadableStream))
+        throw new Error('Expected a stream')
+      let received = false
+      for await (const data of dataLines(answer)) {
+        if (data === '[DONE]') break
+        const content = readContent(data)
+        if (!content) continue
+        received = true
+        yield content
+      }
+      if (!received) throw new Error('Missing generated text')
+    } catch {
+      throw new Error('Workers AI stream failed')
+    }
   }
 }
