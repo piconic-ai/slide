@@ -321,3 +321,93 @@ test.each([1, 3])(
     expect(ports.askStream).not.toHaveBeenCalled()
   },
 )
+
+test('F50-AC195 F50-AC197: Given pages 5 and 3, When only the first line arrives, Then page 5 is readable before page 3', async () => {
+  const ports = fakePorts()
+  const gate = Promise.withResolvers<void>()
+  ports.askStream.mockImplementationOnce(async function* () {
+    yield line(5) + '\n'
+    await gate.promise
+    yield line(3)
+  })
+  const batch = translateBatch(ports, { ...input, pages: [five, three] })
+  const reader = batch[Symbol.asyncIterator]()
+  expect(await reader.next()).toStrictEqual({
+    done: false,
+    value: translated(5),
+  })
+  expectAsked(ports, [5, 3])
+  gate.resolve()
+  expect(await reader.next()).toStrictEqual({
+    done: false,
+    value: translated(3),
+  })
+  expect((await reader.next()).done).toBe(true)
+})
+
+test('F50-AC18 F50-AC197: Given one valid line for the second page, When the stream throws, Then only the first fails without exception details', async () => {
+  const ports = fakePorts()
+  ports.askStream.mockImplementationOnce(async function* () {
+    yield line(4) + '\n'
+    throw new Error('private')
+  })
+  expect(await collect(ports, [three, four])).toStrictEqual([
+    translated(4),
+    failed(3),
+  ])
+  expectAsked(ports, [3, 4])
+})
+
+test('F50-AC197: Given Japanese text for a Japanese reader, When translating, Then no lookup, reservation or model call is needed', async () => {
+  const ports = fakePorts()
+  const batch = translateBatch(ports, {
+    ...input,
+    target: 'ja',
+    pages: [three],
+  })
+  expect(await Array.fromAsync(batch)).toStrictEqual([
+    { page: 3, kind: 'skipped' },
+  ])
+  for (const port of Object.values(ports)) expect(port).not.toHaveBeenCalled()
+})
+
+test('F50-AC203: Given a stored translation and exclusion, When read together, Then both are reused without a reservation or model call', async () => {
+  const ports = fakePorts()
+  ports.find
+    .mockResolvedValueOnce(stored)
+    .mockResolvedValueOnce({ kind: 'untranslatable' })
+  expect(await collect(ports, [three, four])).toStrictEqual([
+    translated(3, 'Saved'),
+    { page: 4, kind: 'skipped' },
+  ])
+  expect(ports.reserve).not.toHaveBeenCalled()
+  expect(ports.askStream).not.toHaveBeenCalled()
+})
+
+test('F50-AC197: Given one blank sentence in a stored translation, When another stored page is valid, Then only the first fails without a model call', async () => {
+  const ports = fakePorts()
+  ports.find
+    .mockResolvedValueOnce({ kind: 'translated', texts: ['First', '  '] })
+    .mockResolvedValueOnce(stored)
+  const first = { ...three, sentences: ['最初', '続き'] }
+  expect(await collect(ports, [first, four])).toStrictEqual([
+    failed(3),
+    translated(4, 'Saved'),
+  ])
+  expect(ports.reserve).not.toHaveBeenCalled()
+  expect(ports.askStream).not.toHaveBeenCalled()
+})
+
+test.each([{ texts: [] }, { texts: ['First', 'Extra'] }])(
+  'F50-AC197: Given mismatched stored texts $texts, When another page is missing, Then only the missing page is requested',
+  async ({ texts }) => {
+    const ports = fakePorts()
+    ports.find.mockResolvedValueOnce({ kind: 'translated', texts })
+    expect(await collect(ports, [three, four])).toStrictEqual([
+      failed(3),
+      translated(4),
+    ])
+    expect(ports.reserve).toHaveBeenCalledExactlyOnceWith(four.sentences)
+    expectAsked(ports, [4])
+  },
+)

@@ -19,3 +19,25 @@ export function modelLines(
     )
     .join('\n')
 }
+
+// Each piece represents generated text inside one upstream SSE event.
+export function modelStream(...pieces: (string | Promise<string>)[]) {
+  const encoder = new TextEncoder()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const content = await pieces.shift()
+      if (content === undefined) {
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+        controller.close()
+        return
+      }
+      const chunk = {
+        object: 'chat.completion.chunk',
+        choices: [{ index: 0, delta: { content }, finish_reason: null }],
+      }
+      controller.enqueue(
+        encoder.encode('data: ' + JSON.stringify(chunk) + '\n\n'),
+      )
+    },
+  })
+}

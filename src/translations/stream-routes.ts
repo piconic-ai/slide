@@ -3,16 +3,16 @@ import { parseTranslationLimits } from './limits'
 import { TRANSLATION_VERSION } from './prompt'
 import { maxBodyBytes } from './receive-caps'
 import {
+  batchPorts,
   jsonOnly,
   ownOrigin,
   publicDeck,
   readJsonWithin,
-  translationPorts,
 } from './routes'
 import { parseStreamFlag, streamEnabledFor } from './stream-flag'
 import { parseStreamRequest } from './stream-request'
 import { eventStream, withDeadline } from './stream-response'
-import { translatePages } from './translate-pages'
+import { translateBatch } from './translate-batch'
 
 // The 64 fixed bytes in maxBodyBytes cover one {target,texts} envelope.
 // Five {page,texts} objects need extra room even with the same text limits.
@@ -80,10 +80,10 @@ translationStreamRoutes.post(
       if (lookup.kind === 'late') return unavailable()
       const shared = lookup.value
       if (!shared?.translationAllowed) return refused()
-      const ports = translationPorts(c.env, limits, shared.ownerUserId)
+      const ports = batchPorts(c.env, limits, shared.ownerUserId)
       return streamOutcomes(
         (stopped) =>
-          translatePages(ports, {
+          translateBatch(ports, {
             pages: request.pages,
             target: request.target,
             version: TRANSLATION_VERSION,
