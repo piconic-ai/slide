@@ -54,34 +54,52 @@ export function pageOfMessage(data: unknown): number | null {
     : null
 }
 
+type Options = Readonly<{ caps: ReceiveCaps; target: Lang }>
+type SentenceResult =
+  | { kind: 'unrelated' }
+  | { kind: 'invalid' }
+  | { kind: 'excluded' }
+  | { kind: 'send'; texts: readonly string[] }
+
+export function classifySentences(
+  data: unknown,
+  pending: Pending,
+  options: Options,
+): SentenceResult {
+  const message = pendingMessage(data, pending)
+  if (!message) return { kind: 'unrelated' }
+  const texts = message.texts
+  if (!isStringList(texts) || !withinCaps(texts, options.caps))
+    return { kind: 'invalid' }
+  if (!texts.length) return { kind: 'excluded' }
+  const normalized = normalizeSentences(texts)
+  if (!normalized) return { kind: 'invalid' }
+  return worthAsking(normalized, options.target)
+    ? { kind: 'send', texts }
+    : { kind: 'excluded' }
+}
+
 export function sentencesToSend(
   data: unknown,
   pending: Pending,
-  options: Readonly<{ caps: ReceiveCaps; target: Lang }>,
+  options: Options,
 ): readonly string[] | null {
-  if (
-    !isRecord(data) ||
-    data.type !== TEXT_MESSAGE ||
-    data.id !== pending.id ||
-    data.page !== pending.page
-  )
-    return null
-  const texts = data.texts
-  if (!isStringList(texts) || !withinCaps(texts, options.caps)) return null
-  const normalized = normalizeSentences(texts)
-  return normalized !== null && worthAsking(normalized, options.target)
-    ? texts
-    : null
+  const result = classifySentences(data, pending, options)
+  return result.kind === 'send' ? result.texts : null
 }
 
 /** The slides answered the question that was asked, whatever the sentences are. */
 export function answersPending(data: unknown, pending: Pending): boolean {
-  return (
-    isRecord(data) &&
+  return pendingMessage(data, pending) !== null
+}
+
+function pendingMessage(data: unknown, pending: Pending) {
+  return isRecord(data) &&
     data.type === TEXT_MESSAGE &&
     data.id === pending.id &&
     data.page === pending.page
-  )
+    ? data
+    : null
 }
 
 export function saysTranslated(data: unknown, pending: Pending): boolean {

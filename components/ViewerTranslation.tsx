@@ -1,6 +1,7 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import { watchArticleTranslation } from '../src/articles/article-translation-client'
 import { listenReadingTranslation } from '../src/share/reading-translation-listen-client'
 import {
@@ -55,6 +56,7 @@ export function ViewerTranslation(props: {
   let unsubscribe: (() => void) | undefined
   let stopText: (() => void) | undefined
   let stopArticle: (() => void) | undefined
+  let stopArticleFrames: (() => void) | undefined
   let deck: HTMLIFrameElement | undefined
   let settling: ReturnType<typeof answerTranslationSettled> | undefined
 
@@ -171,6 +173,12 @@ export function ViewerTranslation(props: {
     }
     stopText = watchViewerText(viewer, textOptions)
     stopArticle = watchArticleTranslation(viewer, textOptions)
+    stopArticleFrames = watchArticleFrameTranslation(viewer, {
+      source,
+      choice,
+      caps,
+      target: props.target,
+    })
     // Targets rejected at setup have no watcher to resume in reading mode.
     resumable = [...pending]
     readingControls = listenReadingTranslation(
@@ -238,6 +246,7 @@ export function ViewerTranslation(props: {
     unsubscribe?.()
     stopText?.()
     stopArticle?.()
+    stopArticleFrames?.()
     observer?.disconnect()
     readingControls?.dispose()
     controls?.dispose()
