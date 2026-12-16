@@ -13,6 +13,7 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import { setTranslationAllowed } from './author-setting-store'
 import { encodeEvent } from './stream-events'
+import { eventStream } from './stream-response'
 import { STREAM_DEADLINE_MS, streamOutcomes } from './stream-routes'
 import { eventOf, type PageOutcome } from './translate-pages'
 
@@ -23,7 +24,7 @@ const done = encodeEvent({ event: 'done' })
 
 function open(
   outcomes: AsyncIterable<PageOutcome>,
-  deadline?: Promise<void> | number,
+  deadline?: number,
   signal?: AbortSignal,
 ) {
   const app = new Hono<{ Bindings: Env }>()
@@ -56,7 +57,7 @@ test('F50-AC234: Given a page before the deadline, When the stream completes, Th
 })
 
 test('F50-AC234: Given two pages, When the deadline follows the first page, Then error closes the stream without starting the second', async () => {
-  const deadline = Promise.withResolvers<void>()
+  vi.useFakeTimers()
   const gate = Promise.withResolvers<void>()
   const translate = vi.fn((page: number): PageOutcome => ({
     page,
@@ -67,11 +68,11 @@ test('F50-AC234: Given two pages, When the deadline follows the first page, Then
     yield translate(1)
     yield translate(2)
   }
-  const reader = readerOf(await open(source(), deadline.promise))
+  const reader = readerOf(await open(source(), Date.now() + 1))
   const pending = reader.read()
   gate.resolve()
   const result = await pending
-  deadline.resolve()
+  vi.advanceTimersByTime(1)
   expect(new TextDecoder().decode(result.value)).toBe(page)
   expect(new TextDecoder().decode((await reader.read()).value)).toBe(error)
   expect((await reader.read()).done).toBe(true)
@@ -90,11 +91,11 @@ function pendingPage() {
 }
 
 test('F50-AC234: Given an unfinished page, When the deadline passes, Then error closes the stream before the page finishes', async () => {
-  const deadline = Promise.withResolvers<void>()
+  vi.useFakeTimers()
   const { started, gate, outcomes } = pendingPage()
-  const response = await open(outcomes, deadline.promise)
+  const response = await open(outcomes, Date.now() + 1)
   await started
-  deadline.resolve()
+  vi.advanceTimersByTime(1)
   expect(await response.text()).toBe(error)
   gate.resolve()
 })
@@ -113,24 +114,27 @@ test('F50-AC234: Given time spent before streaming, When the connection reaches 
   gate.resolve()
 })
 
-test('F50-AC234: Given no time left, When streaming starts, Then error arrives without starting any page', async () => {
-  vi.useFakeTimers()
-  const translate = vi.fn(() => first)
-  async function* source() {
-    yield translate()
-  }
-  const response = await open(source(), Date.now())
-  expect(await response.text()).toBe(error)
-  expect(translate).not.toHaveBeenCalled()
-  expect(vi.getTimerCount()).toBe(0)
-})
+test.each([0, -1])(
+  'F50-AC234: Given %i ms remaining, When streaming starts, Then error arrives without starting any page',
+  async (remainingMs) => {
+    vi.useFakeTimers()
+    const translate = vi.fn(() => first)
+    async function* source() {
+      yield translate()
+    }
+    const response = await open(source(), Date.now() + remainingMs)
+    expect(await response.text()).toBe(error)
+    expect(translate).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  },
+)
 
 test('F50-AC234: Given a closed stream, When the pending page throws late, Then its rejection is handled without another event', async () => {
-  const deadline = Promise.withResolvers<void>()
+  vi.useFakeTimers()
   const { started, gate, outcomes } = pendingPage()
-  const reader = readerOf(await open(outcomes, deadline.promise))
+  const reader = readerOf(await open(outcomes, Date.now() + 1))
   await started
-  deadline.resolve()
+  vi.advanceTimersByTime(1)
   expect(new TextDecoder().decode((await reader.read()).value)).toBe(error)
   await reader.closed
   // Vitest reports an unhandled rejection if the outstanding read is abandoned.
@@ -148,6 +152,69 @@ test('F50-AC204: Given a pending page, When the request aborts, Then the stream 
   expect(await response.text()).toBe('')
   expect(vi.getTimerCount()).toBe(0)
   gate.resolve()
+})
+
+test('F50-AC204: Given a pending page, When the reader cancels, Then the timer and abort listener are removed', async () => {
+  vi.useFakeTimers()
+  const { signal } = new AbortController()
+  const add = vi.spyOn(signal, 'addEventListener')
+  const remove = vi.spyOn(signal, 'removeEventListener')
+  const { started, gate, outcomes } = pendingPage()
+  const reader = eventStream(outcomes, { signal, remainingMs: 1 }).getReader()
+  await started
+  expect(vi.getTimerCount()).toBe(1)
+  expect(add).toHaveBeenCalledWith('abort', expect.any(Function))
+  await reader.cancel()
+  expect(vi.getTimerCount()).toBe(0)
+  expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1])
+  gate.resolve()
+  expect((await reader.read()).done).toBe(true)
+})
+
+test('F50-AC234: Given a closed stream, When the pending page resolves late, Then no page follows the error', async () => {
+  vi.useFakeTimers()
+  const started = Promise.withResolvers<void>()
+  const pageResult = Promise.withResolvers<IteratorResult<PageOutcome>>()
+  const outcomes = {
+    [Symbol.asyncIterator]() {
+      return {
+        next() {
+          started.resolve()
+          return pageResult.promise
+        },
+      }
+    },
+  }
+  const reader = readerOf(await open(outcomes, Date.now() + 1))
+  await started.promise
+  vi.advanceTimersByTime(1)
+  expect(new TextDecoder().decode((await reader.read()).value)).toBe(error)
+  await reader.closed
+  pageResult.resolve({ done: false, value: first })
+  await pageResult.promise
+  expect((await reader.read()).done).toBe(true)
+})
+
+test('F50-AC204: Given an already aborted request, When streaming starts, Then it closes silently without translating', async () => {
+  vi.useFakeTimers()
+  const translate = vi.fn(() => first)
+  async function* source() {
+    yield translate()
+  }
+  const response = await open(source(), undefined, AbortSignal.abort())
+  expect(await response.text()).toBe('')
+  expect(translate).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F50-AC234: Given an empty source, When streaming completes, Then only done arrives', async () => {
+  vi.useFakeTimers()
+  async function* source() {
+    yield* []
+  }
+  const response = await open(source())
+  expect(await response.text()).toBe(done)
+  expect(vi.getTimerCount()).toBe(0)
 })
 
 const production = await resolvedWorker('production')

@@ -9,10 +9,10 @@ import {
   readJsonWithin,
   translationPorts,
 } from './routes'
-import { encodeEvent, type StreamEvent } from './stream-events'
 import { parseStreamFlag, streamEnabledFor } from './stream-flag'
 import { parseStreamRequest } from './stream-request'
-import { eventOf, translatePages, type PageOutcome } from './translate-pages'
+import { eventStream } from './stream-response'
+import { translatePages } from './translate-pages'
 
 // The 64 fixed bytes in maxBodyBytes cover one {target,texts} envelope.
 // Five {page,texts} objects need extra room even with the same text limits.
@@ -20,70 +20,18 @@ const STREAM_BODY_OVERHEAD_BYTES = 512
 
 export const STREAM_DEADLINE_MS = 30_000
 
-type Outcomes = AsyncIterable<PageOutcome>
-
 export function streamOutcomes(
-  outcomes: Outcomes | ((stopped: () => boolean) => Outcomes),
+  outcomes: Parameters<typeof eventStream>[0],
   c: Context<{ Bindings: Env }>,
-  deadline: number | Promise<void> = Date.now() + STREAM_DEADLINE_MS,
+  deadline = Date.now() + STREAM_DEADLINE_MS,
 ): Response {
-  const encoder = new TextEncoder()
-  const signal = c.req.raw.signal
-  let closed = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const expired = () => typeof deadline === 'number' && Date.now() >= deadline
-  const stopped = () => closed || expired()
-  const source = typeof outcomes === 'function' ? outcomes(stopped) : outcomes
-  const iterator = source[Symbol.asyncIterator]()
-  let controller: ReadableStreamDefaultController<Uint8Array>
-
-  function send(event: StreamEvent) {
-    controller.enqueue(encoder.encode(encodeEvent(event)))
-  }
-
-  function finish(reason: 'done' | 'error' | 'abort' | 'cancel') {
-    if (closed) return
-    closed = true
-    clearTimeout(timer)
-    signal.removeEventListener('abort', abort)
-    if (reason === 'done' || reason === 'error') send({ event: reason })
-    if (reason !== 'cancel') controller.close()
-  }
-
-  const abort = () => finish('abort')
-  const fail = () => finish('error')
-  const stream = new ReadableStream<Uint8Array>({
-    start(output) {
-      controller = output
-      if (signal.aborted) return abort()
-      signal.addEventListener('abort', abort)
-      if (typeof deadline !== 'number') {
-        void deadline.then(fail)
-      } else if (expired()) {
-        fail()
-      } else {
-        timer = setTimeout(fail, deadline - Date.now())
-      }
-    },
-    async pull() {
-      // Let a deadline resolved by the reader take effect before advancing.
-      await Promise.resolve()
-      if (stopped()) return fail()
-      try {
-        const result = await iterator.next()
-        if (stopped()) return fail()
-        if (result.done) return finish('done')
-        send(eventOf(result.value))
-      } catch {
-        fail()
-      }
-    },
-    cancel() {
-      finish('cancel')
-    },
-  })
   c.header('Content-Type', 'text/event-stream')
-  return c.body(stream)
+  return c.body(
+    eventStream(outcomes, {
+      signal: c.req.raw.signal,
+      remainingMs: deadline - Date.now(),
+    }),
+  )
 }
 
 export const translationStreamRoutes = new Hono<{ Bindings: Env }>()
