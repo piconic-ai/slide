@@ -32,6 +32,7 @@ export type FakeBrowserBinding = {
   seen?: {
     onDialog?: (dialog: { dismiss: () => Promise<void> }) => void
     interception?: boolean
+    bypassServiceWorker?: boolean
     viewport?: unknown
     goto?: unknown
     screenshot?: unknown
@@ -74,6 +75,9 @@ vi.mock('@cloudflare/puppeteer', () => ({
           mainFrame: () => mainFrame,
           evaluate: (_fn: unknown, question: unknown) =>
             binding.evaluate?.(question),
+          setBypassServiceWorker: async (flag: boolean) => {
+            seen.bypassServiceWorker = flag
+          },
           setRequestInterception: async (flag: boolean) => {
             seen.interception = flag
           },

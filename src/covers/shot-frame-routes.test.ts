@@ -11,11 +11,12 @@ const target = { kind: 'cover', deploymentId: 'deck' } as const
 const caps = { maxSentences: 2, maxSentenceChars: 10, maxTotalChars: 20 }
 const shoot = () => new Response()
 
-async function read(binding: FakeBrowserBinding) {
+async function read(binding: FakeBrowserBinding, remainingMs?: number) {
   const browser = await puppeteer.launch(
     binding as unknown as Parameters<typeof puppeteer.launch>[0],
   )
-  return shotSentences(await browser.newPage(), viewer, deck, target, caps)
+  const page = await browser.newPage()
+  return shotSentences(page, viewer, deck, target, caps, remainingMs)
 }
 
 test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Then the parent received its CSP, only permitted requests went out and no text returns', async () => {
@@ -39,7 +40,8 @@ test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Th
       throw new Error('frame detached')
     },
   }
-  expect(await read(binding)).toBeNull()
+  expect(await read(binding)).toEqual({ kind: 'unavailable' })
+  expect(binding.seen?.bypassServiceWorker).toBe(true)
   expect(binding.seen?.interception).toBe(true)
   expect(binding.responded).toEqual([
     { url, body, headers: { 'content-security-policy': csp } },
@@ -63,7 +65,30 @@ test('F50-AC171 Given a silent frame, When the shot expires, Then no sentences a
     const result = read({ shoot, evaluate })
     await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)
     expect(evaluate).toHaveBeenCalledOnce()
-    expect(await result).toBeNull()
+    expect(await result).toEqual({ kind: 'unavailable' })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('F50-AC171 Given a shorter remaining deadline, When the page replies after expiry, Then no text request follows', async () => {
+  vi.useFakeTimers()
+  try {
+    let report!: (reply: unknown) => void
+    const late = new Promise<unknown>((resolve) => {
+      report = resolve
+    })
+    const evaluate = vi.fn(() => late)
+    const result = read({ shoot, evaluate }, 50)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(await result).toEqual({ kind: 'unavailable' })
+    report({
+      fromFrame: true,
+      origin: deck,
+      data: { type: 'slide:page', page: 1 },
+    })
+    await late
+    expect(evaluate).toHaveBeenCalledOnce()
   } finally {
     vi.useRealTimers()
   }

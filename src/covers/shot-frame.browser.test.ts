@@ -1,14 +1,32 @@
+import type { Page } from 'playwright'
 import { expect, test } from 'vitest'
 import { pageScript } from '../pages/script'
 import { openTestBrowser } from '../test-open-browser'
-import { shotFrame } from './shot-frame'
+import { shotFrame, type ShotFrame } from './shot-frame'
 import { askFrame, readFrame } from './shot-frame-routes'
 
 const viewer = 'https://viewer.example'
 const deck = 'https://deck.example'
-const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 40 }
+const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 30 }
 
-test('F50-AC169 F50-AC179 Given a parent CSP that blocks scripts, When asking for the cover and numbered pages, Then the iframe script returns only matching sentences', async () => {
+const cover = shotFrame(viewer, deck, { kind: 'cover', deploymentId: 'deck' })!
+const other = 'https://other.example'
+
+async function openParent(page: Page, frame: ShotFrame) {
+  await page.route(
+    frame.url,
+    (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        headers: { 'content-security-policy': frame.csp },
+        body: frame.body,
+      }),
+    { times: 1 },
+  )
+  await page.goto(frame.url)
+}
+
+test('F50-AC169 Given a sandboxed deck, When asking for the cover and numbered pages, Then the iframe script returns only matching sentences', async () => {
   const browser = await openTestBrowser()
   try {
     const page = await browser.newPage()
@@ -34,25 +52,152 @@ test('F50-AC169 F50-AC179 Given a parent CSP that blocks scripts, When asking fo
           ? { kind: 'cover', deploymentId }
           : { kind: 'page', deploymentId, page: number },
       )!
-      await page.route(
-        frame.url,
-        (route) =>
-          route.fulfill({
-            contentType: 'text/html',
-            headers: { 'content-security-policy': frame.csp },
-            body: frame.body,
-          }),
-        { times: 1 },
-      )
-      await page.goto(frame.url)
+      await openParent(page, frame)
       return readFrame(frame, caps, (question) =>
         page.evaluate(askFrame, question),
       )
     }
-    expect(await read()).toEqual(['表紙'])
-    expect(await read(2)).toEqual(['本文'])
-    expect(await read(3)).toBeNull()
+    expect(await read()).toEqual({ kind: 'texts', texts: ['表紙'] })
+    expect(await read(2)).toEqual({ kind: 'texts', texts: ['本文'] })
+    expect(await read(3)).toEqual({ kind: 'unavailable' })
   } finally {
     await browser.close()
   }
 })
+
+test('F50-AC179 Given the parent CSP, When a foreign iframe is added, Then frame-src blocks it before loading', async () => {
+  const browser = await openTestBrowser()
+  try {
+    const page = await browser.newPage()
+    const requests: string[] = []
+    await page.route(other + '/**', (route) => {
+      requests.push(route.request().url())
+      return route.fulfill({ contentType: 'text/html', body: 'foreign' })
+    })
+    await page.route(deck + '/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'deck' }),
+    )
+    await openParent(page, cover)
+    const blocked = await page.evaluate((src) => {
+      return new Promise<string>((resolve) => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          if (event.effectiveDirective === 'frame-src')
+            resolve(event.blockedURI)
+        })
+        const frame = document.createElement('iframe')
+        frame.src = src
+        document.body.appendChild(frame)
+      })
+    }, other + '/')
+    expect(new URL(blocked).origin).toBe(other)
+    expect(requests).toEqual([])
+    expect(page.frames().map((frame) => frame.url())).not.toContain(other + '/')
+  } finally {
+    await browser.close()
+  }
+})
+
+test.each(['early', 'nested', 'foreign'])(
+  'F50-AC169 Given a forged reply (%s), When asking the deck for text, Then only the real page change is reported and text is unavailable',
+  async (mode) => {
+    const browser = await openTestBrowser()
+    try {
+      const page = await browser.newPage()
+      const nested = (mode === 'foreign' ? other : deck) + '/nested'
+      const contentType = 'text/html; charset=utf-8'
+      await page.route(nested, (route) =>
+        route.fulfill({
+          contentType,
+          body: `<script>
+            onmessage = ({ data }) => {
+              top.postMessage({ type: 'slide:page', page: 2 }, '*')
+              top.postMessage({ type: 'slide:text', page: 1, id: data.id, texts: ['偽'] }, '*')
+            }
+          </script>`,
+        }),
+      )
+      await page.route(deck + '/', (route) =>
+        route.fulfill({
+          contentType,
+          body: `<iframe src="${nested}"></iframe><script>
+            const early = ${mode === 'early'}
+            const report = page => top.postMessage({ type: 'slide:page', page }, '*')
+            onmessage = ({ data }) => {
+              if (data.type === 'slide:page-request') {
+                if (early) top.postMessage({ type: 'slide:text', page: 1, id: 'early', texts: ['偽'] }, '*')
+                report(1)
+              }
+              if (data.type === 'slide:text-request') {
+                if (early) report(3)
+                else frames[0].postMessage(data, '*')
+              }
+              if (data === 'sent') report(3)
+            }
+          </script>`,
+        }),
+      )
+      await openParent(page, cover)
+      // End the request only after the forged text has reached the top document.
+      await page.evaluate(() => {
+        window.addEventListener('message', (event) => {
+          if (event.data?.type === 'slide:text' && event.data.id !== 'early')
+            window.frames[0].postMessage('sent', '*')
+        })
+      })
+      const replies: unknown[] = []
+      const result = await readFrame(cover, caps, async (question) => {
+        const reply = await page.evaluate(askFrame, question)
+        replies.push(reply.data)
+        return reply
+      })
+      expect(replies).toMatchObject([
+        { type: 'slide:page', page: 1 },
+        { type: 'slide:page', page: 3 },
+      ])
+      expect(result).toEqual({ kind: 'unavailable' })
+    } finally {
+      await browser.close()
+    }
+  },
+)
+
+test.each([
+  ['count', "Array(10000).fill('文')"],
+  ['sentence length', "['文'.repeat(100000)]"],
+  ['total length', "['文'.repeat(20), '文'.repeat(11)]"],
+])(
+  'F50-AC171 Given excessive %s, When the deck replies, Then evaluation returns null texts without extra properties and text is unavailable',
+  async (_, expression) => {
+    const browser = await openTestBrowser()
+    try {
+      const page = await browser.newPage()
+      await page.route(deck + '/', (route) =>
+        route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<script>
+            onmessage = ({ data }) => {
+              const type = data.id ? 'slide:text' : 'slide:page'
+              top.postMessage({
+                type, id: data.id, page: 1, texts: ${expression}, extra: 'x'.repeat(100000)
+              }, '*')
+            }
+          </script>`,
+        }),
+      )
+      await openParent(page, cover)
+      const replies: unknown[] = []
+      const result = await readFrame(cover, caps, async (question) => {
+        const reply = await page.evaluate(askFrame, question)
+        replies.push(reply.data)
+        return reply
+      })
+      expect(replies).toEqual([
+        { type: 'slide:page', id: null, page: 1, texts: null },
+        { type: 'slide:text', id: expect.any(String), page: 1, texts: null },
+      ])
+      expect(result).toEqual({ kind: 'unavailable' })
+    } finally {
+      await browser.close()
+    }
+  },
+)

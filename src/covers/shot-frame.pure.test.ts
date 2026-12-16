@@ -65,6 +65,7 @@ test.each([
   [false, origin + '/', 'POST', 'abort'],
   [true, cover.url, 'GET', 'abort'],
   [false, viewer + '/private', 'GET', 'abort'],
+  [false, viewer + './private', 'GET', 'abort'],
   [true, 'https://cdn.example/', 'GET', 'abort'],
   [false, 'https://cdn.example/font', 'GET', 'continue'],
   [false, 'http://localhost/', 'GET', 'abort'],
@@ -79,6 +80,34 @@ test.each([
       mainFrame: false,
     }
     expect(frameAction(cover, request, false, true)).toBe(expected)
+  },
+)
+
+test.each([
+  [true, origin + '/', 'continue'],
+  [true, 'https://cdn.example/', 'continue'],
+  [false, 'https://cdn.example/font', 'continue'],
+  [true, viewer + '/private', 'abort'],
+  [false, viewer + './private', 'abort'],
+  [true, 'http://localhost/', 'abort'],
+])(
+  'F50-AC179 Given a grandchild frame (navigation=%s), When requesting %s, Then the action is %s',
+  (navigation, url, expected) => {
+    const request = {
+      url,
+      method: 'GET',
+      preflightFor: null,
+      navigation,
+      mainFrame: false,
+    }
+    expect(frameAction(cover, request, false, false)).toBe(expected)
+  },
+)
+
+test.each(['data:,slide', 'file:///slide.html', 'ftp://deck.example/'])(
+  'F50-AC178 Given a deck at %s, When framing a shot, Then no target opens',
+  (deck) => {
+    expect(shotFrame(viewer, deck, { kind: 'cover', deploymentId })).toBeNull()
   },
 )
 
@@ -104,7 +133,7 @@ test('F50-AC169 Given a cover, When reports are early or unrelated, Then only it
   ])
     expect(nextFrameState(start, cover, event, 'a', caps)).toBe(start)
   if (pending.kind !== 'text') throw new Error('Missing request')
-  expect(frameQuestion(cover, pending).message).toStrictEqual({
+  expect(frameQuestion(cover, pending, caps).message).toStrictEqual({
     type: 'slide:text-request',
     id: text.id,
   })
@@ -115,13 +144,16 @@ test('F50-AC169 Given a pending request, When the source, origin, ID or page dif
   for (const event of [
     { ...reply(text), fromFrame: false },
     { ...reply(text), origin: viewer },
+  ])
+    expect(nextFrameState(pending, cover, event, 'a', caps)).toEqual(pending)
+  for (const event of [
     reply({ ...text, id: 'old' }),
     reply({ ...text, page: 2 }),
     reply({ ...text, page: '01' }),
     reply({ ...notice, page: 2 }),
   ])
-    expect(nextFrameState(pending, cover, event, 'a', caps)).not.toMatchObject({
-      texts: text.texts,
+    expect(nextFrameState(pending, cover, event, 'a', caps)).toEqual({
+      kind: 'unavailable',
     })
 })
 
@@ -131,17 +163,18 @@ test('F50-AC169 F50-AC171 Given one ID, When answers repeat, Then only the first
     nextFrameState(pending, cover, reply({ ...text, texts }), 'a', caps)
   for (const texts of [Array(200).fill('文'), Array(5).fill(full)]) {
     const done = finish(texts)
-    expect(done).toEqual({ kind: 'done', texts })
+    expect(done).toEqual({ kind: 'texts', texts })
     expect(nextFrameState(done, cover, reply(text), 'a', caps)).toBe(done)
   }
+  for (const texts of [[], ['Hello']])
+    expect(finish(texts)).toEqual({ kind: 'not-needed' })
   for (const texts of [
-    [],
+    null,
     [' '],
     [1],
-    ['Hello'],
     Array(201).fill('文'),
     [full + '文'],
     [...Array(5).fill(full), '文'],
   ])
-    expect(finish(texts)).toEqual({ kind: 'done', texts: null })
+    expect(finish(texts)).toEqual({ kind: 'unavailable' })
 })
