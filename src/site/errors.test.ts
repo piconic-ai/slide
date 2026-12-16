@@ -1,11 +1,13 @@
 import { Hono } from 'hono'
+import { defineHandler } from 'hono/handler'
 import { HTTPException } from 'hono/http-exception'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { z } from 'zod'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { signIn, testEnv, TEST_ORIGIN } from '../publication/test-support'
-import { notFound, onError } from './errors'
+import { isServerFault, notFound, onError } from './errors'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 // The top page lists public decks from D1.
@@ -171,6 +173,55 @@ test('Given a deliberate HTTP error, When it is handled, Then its own response i
   expect(response.status).toBe(401)
   expect(response.headers.get('WWW-Authenticate')).toBe('Bearer')
   expect(await response.text()).toBe('Sign in')
+})
+
+test('Given a response that fails its schema, When it is handled, Then the 500 hides the value and the log keeps the issue bounded', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const app = new Hono()
+    app.onError(onError)
+    app.get(
+      '/api/note',
+      defineHandler({ response: z.strictObject({ id: z.string() }) })(() => ({
+        id: 'n1',
+        secret: 'private value',
+      })),
+    )
+    const response = await app.request('/api/note')
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({
+      error: 'Response validation failed',
+    })
+    const entry = JSON.parse(String(log.mock.calls[0]?.[0]))
+    expect(entry).toMatchObject({
+      event: 'server_http_error',
+      path: '/api/note',
+      status: 500,
+    })
+    expect(entry.cause).toContain('Unrecognized key: \\"secret\\"')
+    expect(entry.cause).not.toContain('private value')
+    expect(entry.cause.length).toBeLessThanOrEqual(500)
+  } finally {
+    log.mockRestore()
+  }
+})
+
+test('Given HTTP errors of each class, When judged, Then only a 5xx one or an unexpected error is a server fault', () => {
+  expect(isServerFault(new Error('boom'))).toBe(true)
+  expect(isServerFault(new HTTPException(500))).toBe(true)
+  expect(isServerFault(new HTTPException(503))).toBe(true)
+  expect(isServerFault(new HTTPException(451))).toBe(false)
+  expect(isServerFault(new HTTPException(404))).toBe(false)
+})
+
+test('Given a deliberate 4xx error, When it is handled, Then nothing is logged', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    expect((await failing().request('/denied')).status).toBe(401)
+    expect(log).not.toHaveBeenCalled()
+  } finally {
+    log.mockRestore()
+  }
 })
 
 test('Given maintenance is on, When a deployment origin is requested, Then content delivery stops too', async () => {
