@@ -1,0 +1,145 @@
+import type { Lang } from '../site/i18n'
+import { askPages, type AskedPage } from './ask-pages'
+import { pageKeyOf, type PageKey } from './page-key'
+import type { ChatMessage } from './prompt'
+import { worthAsking } from './source-language'
+import type { StreamPage } from './stream-caps'
+import { pageResult, saveAnswer, type TranslationPorts } from './translate-page'
+import { outcomeOf, type PageOutcome } from './translate-pages'
+
+/** What translating several pages at once needs from outside. */
+export type BatchPorts = Readonly<
+  Pick<TranslationPorts, 'find' | 'reserve' | 'save'> & {
+    /** The iterator throws when the model cannot be reached. */
+    askStream: (messages: readonly ChatMessage[]) => AsyncIterable<string>
+  }
+>
+
+type Input = Readonly<{
+  /** Normalized, numbers unique, in the order the reader wants them. */
+  pages: readonly StreamPage[]
+  target: Lang
+  version: string
+  stopped: () => boolean
+}>
+
+type Candidate = {
+  key: PageKey
+  first: StreamPage
+  numbers: number[]
+}
+
+async function* groupPages({
+  pages,
+  target,
+  version,
+  stopped,
+}: Input): AsyncGenerator<PageOutcome, Candidate[]> {
+  const groups = new Map<string, Candidate>()
+  for (const first of pages) {
+    if (stopped()) return []
+    const { page, sentences } = first
+    if (!worthAsking(sentences, target)) {
+      yield { page, kind: 'skipped' }
+      continue
+    }
+    const key = await pageKeyOf({ sentences, target, version })
+    const group = groups.get(key.pageHash)
+    if (group) group.numbers.push(page)
+    else groups.set(key.pageHash, { key, first, numbers: [page] })
+  }
+  return [...groups.values()]
+}
+
+function* forAll(
+  candidate: Candidate,
+  outcome: PageOutcome,
+): Generator<PageOutcome> {
+  for (const page of candidate.numbers) yield { ...outcome, page }
+}
+
+async function findOutcome(
+  ports: BatchPorts,
+  { first, key }: Candidate,
+): Promise<PageOutcome | null> {
+  try {
+    const stored = await ports.find(key)
+    return stored && outcomeOf(first, key.targetLang, pageResult(stored))
+  } catch {
+    return { page: first.page, kind: 'failed', reason: 'failed' }
+  }
+}
+
+async function* readStored(
+  ports: BatchPorts,
+  candidates: readonly Candidate[],
+  stopped: Input['stopped'],
+): AsyncGenerator<PageOutcome, Candidate[]> {
+  const missing: Candidate[] = []
+  for (const candidate of candidates) {
+    if (stopped()) return []
+    const outcome = await findOutcome(ports, candidate)
+    if (outcome) yield* forAll(candidate, outcome)
+    else missing.push(candidate)
+  }
+  return missing
+}
+
+async function* reserveMissing(
+  ports: BatchPorts,
+  missing: readonly Candidate[],
+  stopped: Input['stopped'],
+): AsyncGenerator<PageOutcome, Map<number, Candidate>> {
+  const reserved = new Map<number, Candidate>()
+  for (const candidate of missing) {
+    if (stopped()) break
+    const { page, sentences } = candidate.first
+    let accepted: boolean
+    try {
+      accepted = await ports.reserve(sentences)
+    } catch {
+      yield* forAll(candidate, { page, kind: 'failed', reason: 'failed' })
+      continue
+    }
+    if (accepted) reserved.set(page, candidate)
+    else yield* forAll(candidate, { page, kind: 'failed', reason: 'limit' })
+  }
+  return reserved
+}
+
+async function saveOutcome(
+  ports: BatchPorts,
+  key: PageKey,
+  answer: AskedPage,
+): Promise<PageOutcome> {
+  const { page } = answer
+  switch (answer.kind) {
+    case 'translated':
+      await saveAnswer(ports, key, { kind: 'translated', texts: answer.texts })
+      return answer
+    case 'untranslatable':
+      await saveAnswer(ports, key, { kind: 'untranslatable' })
+      return { page, kind: 'skipped', source: answer.source }
+    case 'failed':
+      return { page, kind: 'failed', reason: 'failed' }
+  }
+}
+
+export async function* translateBatch(
+  ports: BatchPorts,
+  input: Input,
+): AsyncIterable<PageOutcome> {
+  const { stopped, target } = input
+  const candidates = yield* groupPages(input)
+  const missing = yield* readStored(ports, candidates, stopped)
+  const reserved = yield* reserveMissing(ports, missing, stopped)
+  if (!reserved.size || stopped()) return
+
+  const pages = [...reserved.values()].map(({ first }) => first)
+  for await (const answer of askPages(ports.askStream, pages, target)) {
+    // askPages only yields numbers from this request.
+    const candidate = reserved.get(answer.page)!
+    const outcome = await saveOutcome(ports, candidate.key, answer)
+    yield* forAll(candidate, outcome)
+  }
+}
