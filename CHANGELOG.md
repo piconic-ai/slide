@@ -1,5 +1,27 @@
 # Changelog
 
+## [v0.4.40](https://github.com/piconic-ai/slide/compare/v0.4.39...v0.4.40) - 2026-12-15
+
+- 縦読みで、原文を選んだ読者に訳を出さない(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1362
+- 縦読みで、訳と原文を切り替える(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1363
+- 自動翻訳の送る範囲を、文面・設定・仕様に先に書く(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1364
+- 題名とタブの題名を、読者の言語で自動翻訳する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1365
+- 縦読みのヘッダーの題名も、読者の言語で訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1366
+- 説明も、読者の言語で自動翻訳する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1367
+- 公開した記事の本文を、読者の言語で自動翻訳する(短い記事。F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1368
+- 長い記事も、列に分けて順に自動翻訳する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1369
+- 題名・説明・記事だけが訳されたときも、既存の「原文を表示」を出す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1370
+- Hono を v5 に、BarefootJS を 0.44 に上げる by @kfly8 in https://github.com/piconic-ai/slide/pull/1373
+- エージェントに bf debug を使う場面と読み方を伝える by @kfly8 in https://github.com/piconic-ai/slide/pull/1376
+- 一覧の題名を、まとめて訳す入口を作る(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1375
+- プロフィールのスライドの一覧で、題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1377
+- コミュニティの一覧で、複数の作者の題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1378
+- 表紙だけのカードの一覧(リンク・関連スライド)で、題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1379
+- トップのタイムラインの題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1380
+- プロフィールの引用の組の題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1381
+- viewer の下部の一覧の許可を照会し、印を出す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1382
+- viewer の下部の 4 枠の題名を訳す(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1383
+
 ## [v0.4.39](https://github.com/piconic-ai/slide/compare/v0.4.38...v0.4.39) - 2026-12-15
 
 - 縦読みの各枠を、読者の言語で自動翻訳する(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1359
