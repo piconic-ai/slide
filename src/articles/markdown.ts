@@ -136,7 +136,7 @@ export type Embed =
   /** A page of the article's own slides: pressing it moves the slides above. */
   | Readonly<{ kind: 'own'; imageUrl: string }>
   /** For readers, this page was matched against the current public version. */
-  | Readonly<{ kind: 'own-frame'; imageUrl: string }>
+  | Readonly<{ kind: 'own-frame'; frameOrigin: string }>
   /** A page of another author's public slides. */
   | Readonly<{
       kind: 'other'
@@ -226,13 +226,24 @@ const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
   const caption = own ? t.own(ref.page) : t.other(author, title, ref.page)
   const face = own ? `${ref.page}` : `${title} · ${ref.page}`
   const href = sharePath(ref.handle as Handle, ref.slug as DeckSlug, ref.page)
-  return (
-    `<div class="article-embed">` +
+  const link =
     `<a class="article-embed-link" href="${escape(href)}" aria-label="${escape(label)}"` +
-    `${own ? ` data-article-jump="${ref.page}"` : ''}>` +
-    `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">${escape(face)}</span>` +
-    `<img data-cover src="${escape(embed.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></span>` +
-    `</a><p class="article-embed-caption">${escape(caption)}</p></div>\n`
+    `${own ? ` data-article-jump="${ref.page}"` : ''}>`
+  const content =
+    embed.kind === 'own-frame'
+      ? `<div data-article-frame="${escape(embed.frameOrigin)}" data-article-frame-page="${ref.page}">${link}</a></div>`
+      : link +
+        `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">${escape(face)}</span>` +
+        `<img data-cover src="${escape(embed.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></span></a>`
+  return (
+    `<div class="article-embed">${content}` +
+    `<p class="article-embed-caption">${escape(caption)}</p></div>\n`
+  )
+}
+
+export function hasArticleFrames(html: string): boolean {
+  return /<div data-article-frame="https?:\/\/[^"\/\s<>]+" data-article-frame-page="[1-9]\d{0,3}">/.test(
+    html,
   )
 }
 
@@ -371,7 +382,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     'data-link-check',
     'aria-haspopup',
   ],
-  div: ['class'],
+  div: ['class', 'data-article-frame', 'data-article-frame-page'],
   span: ['class', 'aria-hidden'],
   img: ['data-cover', 'src', 'alt', 'loading', 'referrerpolicy'],
 }

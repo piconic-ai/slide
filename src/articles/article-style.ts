@@ -78,7 +78,7 @@ export const articleStyle = html`<style>
   .article-text th {
     background: var(--secondary);
   }
-  /* A page of slides shown as an image: 16:9, up to 420px wide. */
+  /* A page of slides shown in the article: 16:9, up to 420px wide. */
   .article-embed {
     max-width: 420px;
     margin: 1em 0;
@@ -89,6 +89,29 @@ export const articleStyle = html`<style>
   }
   .article-embed-link .deck-cover {
     margin-bottom: 0;
+  }
+  [data-article-frame] {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius);
+    background: var(--stage);
+  }
+  [data-article-frame] > iframe,
+  [data-article-frame] > .article-embed-link {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  [data-article-frame] > iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    pointer-events: none;
+  }
+  /* Keep the focus outline outside the box and the hairline above the page. */
+  [data-article-frame] > .article-embed-link {
+    z-index: 1;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
   }
   .article-embed-caption {
     margin: 6px 0 0;

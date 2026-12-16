@@ -6,7 +6,7 @@ const imageUrl = '/covers/version/3.jpg'
 const cases = [
   {
     id: 'F26-AC122',
-    embed: { kind: 'own-frame', imageUrl },
+    embed: { kind: 'own-frame', frameOrigin: 'https://d.example' },
     caption: 'Page 3 · press to move the slides to it',
     jump: true,
   },
@@ -25,7 +25,7 @@ const cases = [
 ] satisfies { id: string; embed: Embed; caption: string; jump: boolean }[]
 
 test.each(cases)(
-  '$id: Given an $embed.kind page, When rendered twice in an article, Then both links show the original image and caption with the correct jump behavior',
+  '$id: Given an $embed.kind page, When rendered twice in an article, Then both links keep the page and caption with the correct jump behavior',
   ({ embed, caption, jump }) => {
     const url = origin + '/@alice/talk/3'
     const html = renderArticle([url, url].join('\n\n'), {
@@ -34,7 +34,9 @@ test.each(cases)(
       lang: 'en',
     })
     for (const part of [
-      `<img data-cover src="${imageUrl}"`,
+      embed.kind === 'own-frame'
+        ? 'data-article-frame="https://d.example" data-article-frame-page="3"'
+        : `<img data-cover src="${imageUrl}"`,
       'href="/@alice/talk/3"',
       caption,
     ])
