@@ -19,9 +19,15 @@ function append(
   end: number,
 ): LineBuffer {
   if (state.kind === 'skipping') return state
-  if (state.carry.length + (end - start) > MAX_LINE_CHARS)
+  // Reserve one unit for a possible CR until LF arrives, even across fragments.
+  if (state.carry.length + (end - start) > MAX_LINE_CHARS + 1)
     return { kind: 'skipping' }
-  return { kind: 'collecting', carry: state.carry + text.slice(start, end) }
+  const carry = state.carry + text.slice(start, end)
+  if (carry.length > MAX_LINE_CHARS && !carry.endsWith('\r'))
+    return { kind: 'skipping' }
+  if (text[end] === '\n' && carry.endsWith('\r'))
+    return { kind: 'collecting', carry: carry.slice(0, -1) }
+  return { kind: 'collecting', carry }
 }
 
 export function nextLines(
@@ -37,8 +43,7 @@ export function nextLines(
       return { state: append(current, text, start, text.length), lines }
 
     const line = lastLine(append(current, text, start, end))
-    if (line !== null)
-      lines.push(line.endsWith('\r') ? line.slice(0, -1) : line)
+    if (line !== null) lines.push(line)
     current = EMPTY_LINES
     start = end + 1
   }
@@ -46,8 +51,9 @@ export function nextLines(
 }
 
 export function lastLine(state: LineBuffer): string | null {
-  if (state.kind === 'skipping' || state.carry.trim() === '') return null
-  return state.carry
+  if (state.kind === 'skipping' || state.carry.length > MAX_LINE_CHARS)
+    return null
+  return state.carry.trim() === '' ? null : state.carry
 }
 
 export type PageLine =

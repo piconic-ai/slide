@@ -49,6 +49,23 @@ test('F50-AC197: Given blank lines and an unterminated line, When collecting, Th
 
 const full = '😀'.repeat(16_384)
 
+test('F50-AC197: Given a line at the limit, When terminated by LF or CRLF, Then the full line is returned once', () => {
+  expect(nextLines(EMPTY_LINES, full + '\n').lines).toEqual([full])
+  expect(nextLines(EMPTY_LINES, full + '\r\n').lines).toEqual([full])
+})
+
+test('F50-AC197: Given a line at the limit, When CR and LF arrive separately, Then only LF completes the line', () => {
+  const pending = nextLines(EMPTY_LINES, full + '\r')
+  expect(pending.lines).toEqual([])
+  expect(lastLine(pending.state)).toBeNull()
+  expect(nextLines(pending.state, '\n').lines).toEqual([full])
+})
+
+test('F50-AC197: Given a line one unit over the limit, When terminated by CRLF, Then only the next line is returned', () => {
+  const text = full + 'x\r\n' + first + '\r\n'
+  expect(nextLines(EMPTY_LINES, text).lines).toEqual([first])
+})
+
 test('F50-AC197: Given a line at the limit and one unit over, When both end, Then only the first and following good line survive', () => {
   expect(MAX_LINE_CHARS).toBe(32_768)
   const text = full + '\n' + full + 'x\n' + first + '\n'
