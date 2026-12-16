@@ -14,6 +14,7 @@ import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
@@ -590,8 +591,11 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
   const unsubscribe = choice.subscribe((state) => {
     if (viewerNotice) switchViewer(choiceAllowsTranslation(state))
-    else if (!choiceAllowsTranslation(state)) stop()
-    else options.onShown(state.kind === 'auto-seen')
+    else if (!choiceAllowsTranslation(state)) {
+      if (timeline && grid.parentElement instanceof EventTarget)
+        grid.parentElement.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
+      stop()
+    } else options.onShown(state.kind === 'auto-seen')
   })
   window.addEventListener('pagehide', pagehide)
   window.addEventListener('pageshow', restore)
