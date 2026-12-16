@@ -140,6 +140,7 @@ test('F50-AC166: Given a stand-in browser, When the flag is empty, missing or ON
   }
 })
 
+// Numbered English pages are intentionally 404 until the numbered-page design is decided (F50-AC185 second half is unmet); a later PR reverses this expectation.
 test('F50-AC178: Given a stand-in browser, When paths are malformed, escaped or numbered, Then neither capture nor translation starts', async () => {
   const { id, get, browser, run } = await setup()
   for (const path of [
@@ -229,6 +230,7 @@ test.each([
   },
 )
 
+// Numbered English pages are intentionally 404 until the numbered-page design is decided (F50-AC185 second half is unmet); a later PR reverses this expectation.
 test('F50-AC185: Given a stand-in browser and an author cover, When requested directly in English, Then 404 precedes launch', async () => {
   const { get, browser } = await setup()
   await orm.update(deployments).set({ cover_path: 'cover.jpg' })
