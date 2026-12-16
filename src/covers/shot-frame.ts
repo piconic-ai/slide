@@ -1,6 +1,12 @@
 import { html } from 'hono/html'
 import { PAGE_MESSAGE, PAGE_REQUEST } from '../pages/script'
-import { TEXT_MESSAGE, TEXT_REQUEST } from '../pages/translation'
+import {
+  TEXT_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATED_MESSAGE,
+  TRANSLATION_MESSAGE,
+} from '../pages/translation'
+import { MAX_PAGE } from '../share/path'
 import {
   answersPending,
   pageOfMessage,
@@ -78,29 +84,71 @@ export function frameAction(
     : 'continue'
 }
 
-export type FrameResult =
-  | { kind: 'texts'; texts: string[] }
-  | { kind: 'not-needed' }
-  | { kind: 'unavailable' }
+export const failedShot = { kind: 'unavailable', reason: 'failed' } as const
+
+export type FrameResult = { total?: number } & (
+  | { kind: 'texts'; id: string; texts: string[] }
+  | { kind: 'not-needed'; reason: 'no-text' | 'too-many' }
+  | typeof failedShot
+)
+
+export function frameTotal(
+  frame: ShotFrame,
+  reply: { fromFrame: boolean; origin: string; data: unknown },
+): number | undefined {
+  const { data } = reply
+  if (!reply.fromFrame || reply.origin !== frame.origin) return
+  const page = pageOfMessage(data)
+  if (!page || !data || typeof data !== 'object' || !('total' in data)) return
+  const { total } = data
+  if (
+    typeof total === 'number' &&
+    Number.isInteger(total) &&
+    total >= page &&
+    total <= MAX_PAGE
+  )
+    return total
+}
 
 type Waiting = { kind: 'page' } | { kind: 'text'; id: string }
 export type FrameState = Waiting | FrameResult
 
 export function frameQuestion(
   frame: ShotFrame,
-  state: Waiting,
+  state:
+    | Waiting
+    | { kind: 'apply'; id: string; texts: readonly string[] }
+    | { kind: 'check' },
   caps: ReceiveCaps,
 ) {
-  return {
+  const base = {
     caps,
     origin: frame.origin,
     page: frame.page,
     pageType: PAGE_MESSAGE,
     textType: TEXT_MESSAGE,
-    message:
-      state.kind === 'page'
-        ? { type: PAGE_REQUEST }
-        : { type: TEXT_REQUEST, id: state.id },
+    phase: state.kind,
+  }
+  switch (state.kind) {
+    case 'page':
+    case 'check':
+      return { ...base, reply: PAGE_MESSAGE, message: { type: PAGE_REQUEST } }
+    case 'text':
+      return {
+        ...base,
+        reply: TEXT_MESSAGE,
+        message: { type: TEXT_REQUEST, id: state.id },
+      }
+    case 'apply':
+      return {
+        ...base,
+        reply: TRANSLATED_MESSAGE,
+        message: {
+          type: TRANSLATION_MESSAGE,
+          id: state.id,
+          texts: state.texts,
+        },
+      }
   }
 }
 
@@ -118,28 +166,31 @@ export function nextFrameState(
   )
     return state
   const page = pageOfMessage(reply.data)
-  if (page !== null && page !== frame.page) return { kind: 'unavailable' }
+  if (page !== null && page !== frame.page) return failedShot
   if (state.kind === 'page')
     return page === frame.page ? { kind: 'text', id: `shot-${nonce}` } : state
   const pending = { id: state.id, page: frame.page }
   if (page === frame.page) return state
-  if (!answersPending(reply.data, pending)) return { kind: 'unavailable' }
+  if (!answersPending(reply.data, pending)) return failedShot
   const texts = sentencesToSend(reply.data, pending, { caps, target: 'en' })
-  if (texts) return { kind: 'texts', texts: [...texts] }
+  if (texts) return { kind: 'texts', id: state.id, texts: [...texts] }
   return classifySkipped(reply.data, caps)
 }
 
 function classifySkipped(data: unknown, caps: ReceiveCaps): FrameResult {
-  if (!data || typeof data !== 'object' || !('texts' in data))
-    return { kind: 'unavailable' }
+  if (!data || typeof data !== 'object' || !('texts' in data)) return failedShot
   const { texts } = data
-  if (!Array.isArray(texts) || texts.length > caps.maxSentences)
-    return { kind: 'unavailable' }
+  if (
+    texts === 'too-many' ||
+    (Array.isArray(texts) && texts.length > caps.maxSentences)
+  )
+    return { kind: 'not-needed', reason: 'too-many' }
+  if (!Array.isArray(texts)) return failedShot
   for (const text of texts) {
-    if (typeof text !== 'string') return { kind: 'unavailable' }
+    if (typeof text !== 'string') return failedShot
   }
-  // Only an empty list or a valid list rejected by worthAsking is conclusive.
+  // Distinguish a valid list rejected by worthAsking from malformed text.
   if (texts.length && (!withinCaps(texts, caps) || !normalizeSentences(texts)))
-    return { kind: 'unavailable' }
-  return { kind: 'not-needed' }
+    return failedShot
+  return { kind: 'not-needed', reason: 'no-text' }
 }

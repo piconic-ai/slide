@@ -64,6 +64,12 @@ async function drawShot(
     (await page.screenshot(
       options.screenshotOptions,
     )) as Uint8Array<ArrayBuffer>
+  return retryFlatShot(take)
+}
+
+export async function retryFlatShot(
+  take: () => Promise<Uint8Array<ArrayBuffer>>,
+) {
   const first = await take()
   if (!isFlatShot(first.byteLength)) return first
   // The deck had not painted yet (an entrance animation, late fonts): give

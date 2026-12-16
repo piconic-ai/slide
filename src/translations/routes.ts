@@ -59,7 +59,7 @@ async function publicDeck(
   return readSharedDeployment(db, handle.data, slug.data)
 }
 
-function translationPorts(
+export function translationPorts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,

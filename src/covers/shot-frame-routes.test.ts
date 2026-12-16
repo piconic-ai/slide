@@ -9,6 +9,7 @@ const viewer = 'https://viewer.example'
 const deck = 'https://deck.example'
 const target = { kind: 'cover', deploymentId: 'deck' } as const
 const caps = { maxSentences: 2, maxSentenceChars: 10, maxTotalChars: 20 }
+const failed = { kind: 'unavailable', reason: 'failed' }
 const shoot = () => new Response()
 
 async function read(binding: FakeBrowserBinding, remainingMs?: number) {
@@ -40,7 +41,7 @@ test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Th
       throw new Error('frame detached')
     },
   }
-  expect(await read(binding)).toEqual({ kind: 'unavailable' })
+  expect(await read(binding)).toEqual(failed)
   expect(binding.seen?.bypassServiceWorker).toBe(true)
   expect(binding.seen?.interception).toBe(true)
   expect(binding.responded).toEqual([
@@ -65,7 +66,7 @@ test('F50-AC171 Given a silent frame, When the shot expires, Then no sentences a
     const result = read({ shoot, evaluate })
     await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)
     expect(evaluate).toHaveBeenCalledOnce()
-    expect(await result).toEqual({ kind: 'unavailable' })
+    expect(await result).toEqual(failed)
   } finally {
     vi.useRealTimers()
   }
@@ -81,7 +82,7 @@ test('F50-AC171 Given a shorter remaining deadline, When the page replies after 
     const evaluate = vi.fn(() => late)
     const result = read({ shoot, evaluate }, 50)
     await vi.advanceTimersByTimeAsync(50)
-    expect(await result).toEqual({ kind: 'unavailable' })
+    expect(await result).toEqual(failed)
     report({
       fromFrame: true,
       origin: deck,
@@ -92,4 +93,14 @@ test('F50-AC171 Given a shorter remaining deadline, When the page replies after 
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('F50-AC187 Given a different page, When it reports the deck total, Then the count survives the failed match', async () => {
+  const evaluate = vi.fn(async () => ({
+    fromFrame: true,
+    origin: deck,
+    data: { type: 'slide:page', page: 2, total: 5 },
+  }))
+  expect(await read({ shoot, evaluate })).toEqual({ ...failed, total: 5 })
+  expect(evaluate).toHaveBeenCalledOnce()
 })
