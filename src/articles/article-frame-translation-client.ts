@@ -15,6 +15,7 @@ import {
   type FrameEvent,
   type FrameState,
 } from './article-frame-translation'
+import { publicDeckOrigin } from './article-frames-client'
 
 type Stop = () => void
 type FrameOptions = {
@@ -36,16 +37,6 @@ type Entry = {
 const WAIT_MS = 15_000
 const FRAME = ':scope > iframe'
 
-function versionOrigin(viewer: Element) {
-  const deck = viewer.querySelector<HTMLIFrameElement>(
-    'iframe#deck[data-share][src]:not([data-origin])',
-  )
-  if (!deck || !URL.canParse(deck.src)) return null
-  const url = new URL(deck.src)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-  return url.origin === viewer.ownerDocument.location.origin ? null : url.origin
-}
-
 export function watchArticleFrameTranslation(
   viewer: Element,
   { source, choice, caps, target }: FrameOptions,
@@ -53,7 +44,9 @@ export function watchArticleFrameTranslation(
   const entries = new Map<HTMLElement, Entry>()
   let serial = 0
 
-  function current(entry: Entry, version = versionOrigin(viewer)) {
+  const versionOrigin = () => publicDeckOrigin(viewer, viewer.ownerDocument)
+
+  function current(entry: Entry, version = versionOrigin()) {
     const { box, frame, child, state } = entry
     const { origin, page } = state.key
     return (
@@ -153,7 +146,7 @@ export function watchArticleFrameTranslation(
   }
 
   function sync() {
-    const origin = versionOrigin(viewer)
+    const origin = versionOrigin()
     for (const entry of entries.values()) {
       if (!current(entry, origin)) forget(entry)
     }
