@@ -13,10 +13,36 @@ import {
   type ShotFrame,
 } from './shot-frame'
 
+/**
+ * A local Worker serves both the viewer and the deck from loopback. Chrome
+ * treats the document answered by interception as public and then blocks its
+ * frame (ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS), so the permission is
+ * granted for a loopback viewer only. A public viewer never gets it.
+ */
+async function allowLoopbackFrames(page: Page, frame: ShotFrame) {
+  const { hostname } = new URL(frame.viewer)
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return
+  const session = await page.createCDPSession()
+  // The name differs by Chrome version, so each one is tried on its own.
+  for (const permission of [
+    'localNetworkAccess',
+    'localNetwork',
+    'loopbackNetwork',
+  ] as const) {
+    await session
+      .send('Browser.grantPermissions', {
+        origin: frame.viewer,
+        permissions: [permission],
+      })
+      .catch(() => {})
+  }
+}
+
 async function openFrame(page: Page, frame: ShotFrame) {
   const options = shotOptions(frame.url)
   page.on('dialog', (dialog) => void dialog.dismiss().catch(() => {}))
   await page.setViewport(options.viewport)
+  await allowLoopbackFrames(page, frame)
   await page.setBypassServiceWorker(true)
   await page.setRequestInterception(true)
   let first = true
