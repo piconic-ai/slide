@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.41](https://github.com/piconic-ai/slide/compare/v0.4.40...v0.4.41) - 2026-12-16
+
+- 付箋の作成の API で、defineHandler の schema による検証を試す by @kfly8 in https://github.com/piconic-ai/slide/pull/1385
+- エージェントが部品を変える前後に bf debug で影響を確かめる skill を試す by @kfly8 in https://github.com/piconic-ai/slide/pull/1384
+- 表紙とページ画像の英語版の仕様と設計(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1388
+- 撮影用の親文書でページの文を取り出す(F50 英語画像 2/7) by @kfly8 in https://github.com/piconic-ai/slide/pull/1389
+- 訳を入れて撮る(F50 英語画像 3/7) by @kfly8 in https://github.com/piconic-ai/slide/pull/1390
+- 英語版の URL・鍵・応答の表(F50 英語画像 4a/7) by @kfly8 in https://github.com/piconic-ai/slide/pull/1391
+- 版の履歴の API にも defineHandler を広げ、requireOwner をハンドラーの前に渡して型を付ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1392
+
 ## [v0.4.40](https://github.com/piconic-ai/slide/compare/v0.4.39...v0.4.40) - 2026-12-15
 
 - 縦読みで、原文を選んだ読者に訳を出さない(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1362
