@@ -1,0 +1,88 @@
+import { expect, test } from 'vitest'
+import { frameQuestion, nextFrameState, shotFrame } from './shot-frame'
+import { parsePageFile } from './shot'
+
+const viewer = 'https://viewer.example'
+const origin = 'https://deck.example'
+const deploymentId = '12345678-1234-4234-8234-123456789abc'
+const cover = shotFrame(viewer, origin, { kind: 'cover', deploymentId })!
+const page = (page: number) =>
+  shotFrame(viewer, origin, { kind: 'page', deploymentId, page })
+
+test('F50-AC169 F50-AC179 Given a shot, When framed, Then only the sandboxed target fills the viewport', () => {
+  expect(cover.page).toBe(1)
+  expect(cover.body).toContain(`src="${origin}/"`)
+  expect(page(1)?.body).toContain(`src="${origin}/#1"`)
+  const { body } = page(200)!
+  expect(body.match(/<iframe/g)).toHaveLength(1)
+  expect(body).toContain('width="1280"')
+  expect(body).toContain('height="720"')
+  expect(body).toContain('sandbox="allow-scripts allow-same-origin"')
+  expect(body).toContain('referrerpolicy="no-referrer"')
+  expect(body).not.toContain('fullscreen')
+  expect(body).toContain(`src="${origin}/#200"`)
+})
+
+test('F50-AC178 Given invalid page numbers, When parsed or framed, Then no target opens', () => {
+  expect(parsePageFile(deploymentId, '01.jpg')).toBeNull()
+  for (const n of [0, 1.5, 201, NaN]) expect(page(n)).toBeNull()
+})
+
+const caps = { maxSentences: 200, maxSentenceChars: 2000, maxTotalChars: 10000 }
+const start = { kind: 'page' } as const
+const notice = { type: 'slide:page', page: 1 }
+const reply = (data: unknown) => ({ fromFrame: true, origin, data })
+const pending = nextFrameState(start, cover, reply(notice), 'a', caps)
+const text = { type: 'slide:text', page: 1, id: 'shot-a', texts: ['本文'] }
+
+test('F50-AC169 Given a cover, When reports are early or unrelated, Then only its own page starts one current-page request', () => {
+  for (const event of [
+    { ...reply(notice), fromFrame: false },
+    { ...reply(notice), origin: viewer },
+    reply({ ...notice, page: '01' }),
+    reply(text),
+    reply(null),
+  ])
+    expect(nextFrameState(start, cover, event, 'a', caps)).toBe(start)
+  if (pending.kind !== 'text') throw new Error('Missing request')
+  expect(frameQuestion(cover, pending).message).toStrictEqual({
+    type: 'slide:text-request',
+    id: text.id,
+  })
+  expect(nextFrameState(pending, cover, reply(notice), 'b', caps)).toBe(pending)
+})
+
+test('F50-AC169 Given a pending request, When the source, origin, ID or page differs, Then no sentences are accepted', () => {
+  for (const event of [
+    { ...reply(text), fromFrame: false },
+    { ...reply(text), origin: viewer },
+    reply({ ...text, id: 'old' }),
+    reply({ ...text, page: 2 }),
+    reply({ ...text, page: '01' }),
+    reply({ ...notice, page: 2 }),
+  ])
+    expect(nextFrameState(pending, cover, event, 'a', caps)).not.toMatchObject({
+      texts: text.texts,
+    })
+})
+
+test('F50-AC169 F50-AC171 Given one ID, When answers repeat, Then only the first bounded sentence list counts', () => {
+  const full = '文'.repeat(2000)
+  const finish = (texts: unknown) =>
+    nextFrameState(pending, cover, reply({ ...text, texts }), 'a', caps)
+  for (const texts of [Array(200).fill('文'), Array(5).fill(full)]) {
+    const done = finish(texts)
+    expect(done).toEqual({ kind: 'done', texts })
+    expect(nextFrameState(done, cover, reply(text), 'a', caps)).toBe(done)
+  }
+  for (const texts of [
+    [],
+    [' '],
+    [1],
+    ['Hello'],
+    Array(201).fill('文'),
+    [full + '文'],
+    [...Array(5).fill(full), '文'],
+  ])
+    expect(finish(texts)).toEqual({ kind: 'done', texts: null })
+})
