@@ -1,5 +1,8 @@
 import { externalNoteDocument } from './external-store'
 import { Hono, type MiddlewareHandler } from 'hono'
+import { createFactory } from 'hono/factory'
+import { HTTPException } from 'hono/http-exception'
+import { z } from 'zod'
 import { requireOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
 import { deckSlugSchema } from '../decks/deck-id'
@@ -9,6 +12,7 @@ import { isOwnOrigin } from '../uploads/start-request'
 import {
   createStickyNoteSchema,
   externalStickyNoteSchema,
+  stickyNoteViewSchema,
   updateStickyNoteSchema,
 } from './note'
 import {
@@ -20,10 +24,10 @@ import {
   updateStickyNote,
 } from './store'
 
-export const stickyNoteRoutes = new Hono<{
-  Bindings: Env
-  Variables: { owner: Owner }
-}>()
+type StickyNoteEnv = { Bindings: Env; Variables: { owner: Owner } }
+
+export const stickyNoteRoutes = new Hono<StickyNoteEnv>()
+const { defineHandler } = createFactory<StickyNoteEnv>()
 
 stickyNoteRoutes.use('*', requireOwner)
 
@@ -113,23 +117,34 @@ stickyNoteRoutes.get('/:handle/:slug', async (c) => {
   return c.json({ notes })
 })
 
-stickyNoteRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
-  const body = createStickyNoteSchema.safeParse(
-    await c.req.json().catch(() => null),
-  )
-  if (!body.success) return c.json(invalid, 400)
-  const deck = await publicDeck(c.env.DB, c.req.param())
-  if (!deck) return c.json(notFound, 404)
-  const id = crypto.randomUUID()
-  const note = await createStickyNote(c.env.DB, {
-    id,
-    userId: c.get('owner').userId,
-    deck,
-    input: body.data,
-    now: now(),
-  })
-  return c.json({ note }, note.id === id ? 201 : 200)
-})
+// Trial of defineHandler (#1372): the request body and the response are
+// checked against schemas. A body that fails gets Hono's 400 answer, and a
+// response that fails becomes a 500 that the app's error handler logs.
+// The path is only typed here; publicDeck checks it and answers 404 as before.
+const deckPathSchema = z.object({ handle: z.string(), slug: z.string() })
+const createdNoteSchema = z.strictObject({ note: stickyNoteViewSchema })
+
+stickyNoteRoutes.post(
+  '/:handle/:slug',
+  defineHandler({
+    param: deckPathSchema,
+    json: createStickyNoteSchema,
+    response: createdNoteSchema,
+  })(ownOrigin, jsonOnly, async (c, { param, json }) => {
+    const deck = await publicDeck(c.env.DB, param)
+    if (!deck) throw new HTTPException(404, { res: c.json(notFound, 404) })
+    const id = crypto.randomUUID()
+    const note = await createStickyNote(c.env.DB, {
+      id,
+      userId: c.get('owner').userId,
+      deck,
+      input: json,
+      now: now(),
+    })
+    c.status(note.id === id ? 201 : 200)
+    return { note }
+  }),
+)
 
 stickyNoteRoutes.patch('/:id', ownOrigin, jsonOnly, async (c) => {
   const body = updateStickyNoteSchema.safeParse(

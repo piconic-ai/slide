@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { routePath } from 'hono/route'
-import { HTTPException } from 'hono/http-exception'
 import { authRoutes } from '../auth/routes'
 import { loginRoutes } from '../auth/login-routes'
 import { welcomeFirst } from '../auth/welcome-middleware'
@@ -73,7 +72,7 @@ import {
 import { langMiddleware } from '../site/lang'
 import { rateLimit, withinLimit } from '../site/rate-limit'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
-import { notFound, onError } from '../site/errors'
+import { isServerFault, notFound, onError } from '../site/errors'
 import {
   maintenance,
   plainHeldResponse,
@@ -122,8 +121,8 @@ app.notFound((c) => {
 })
 app.onError(async (error, c) => {
   if (!(error instanceof SuspendedOwnerError)) {
-    // A deliberate HTTP error keeps its own answer and is no fault.
-    if (!(error instanceof HTTPException))
+    // A deliberate HTTP error below 500 keeps its own answer and is no fault.
+    if (isServerFault(error))
       recordFrom(c, {
         name: 'screen_error',
         kind: 'server_error',
