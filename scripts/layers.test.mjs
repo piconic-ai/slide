@@ -23,7 +23,6 @@ const KNOWN = {
   'src/publication/author.ts': ['binding', 'store'],
   'src/site/errors.ts': ['hono'],
   'src/site/lang.ts': ['hono'],
-  'src/site/rate-limit.ts': ['env'],
 }
 
 describe('the source tree', () => {

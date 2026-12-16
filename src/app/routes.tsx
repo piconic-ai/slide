@@ -71,7 +71,7 @@ import {
   siteHeaders,
 } from '../site/middleware'
 import { langMiddleware } from '../site/lang'
-import { rateLimit, withinLimit } from '../site/rate-limit'
+import { rateLimit, withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import { isServerFault, notFound, onError } from '../site/errors'
 import {

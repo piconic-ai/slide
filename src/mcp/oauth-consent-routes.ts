@@ -6,7 +6,7 @@ import type { Owner } from '../auth/owner-session'
 import { currentOwner } from '../auth/owner-middleware'
 import { accountTitles, signInPrompt } from '../decks/pages'
 import { langOf } from '../site/lang'
-import { withinLimit } from '../site/rate-limit'
+import { withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import {
   answerUrl,

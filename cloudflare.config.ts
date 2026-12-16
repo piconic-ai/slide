@@ -5,7 +5,7 @@ import { bindings, defineConfig, exports, triggers } from 'cf/config'
 
 const accountId = 'e680616185a3b617a32987a6571991b7'
 
-// Per-IP budgets per minute, applied by src/site/rate-limit.ts.
+// Per-IP budgets per minute, applied by src/site/rate-limit-middleware.ts.
 const limiter = (namespace: string, limit: number) =>
   bindings.rateLimit({ namespace, simple: { limit, period: 60 } })
 
