@@ -8,6 +8,12 @@ export type PageChunks = Readonly<{
   dropped: readonly number[]
 }>
 
+/**
+ * Assumes validated pages in the form returned by parseStreamRequest, with
+ * unique page numbers and nonempty lists of normalized, nonempty sentences.
+ * Under these conditions, parseStreamRequest accepts each chunk as a request
+ * with the same caps.
+ */
 export function chunkPages(
   pages: readonly StreamPage[],
   caps: ReceiveCaps,

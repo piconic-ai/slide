@@ -1,7 +1,7 @@
 import type { ReceiveCaps } from './receive-caps'
 
 export const STREAM_MAX_PAGES = 5
-export const STREAM_CAPS: ReceiveCaps = {
+const STREAM_CAPS: ReceiveCaps = {
   maxSentences: 200,
   maxSentenceChars: 2000,
   maxTotalChars: 10000,
