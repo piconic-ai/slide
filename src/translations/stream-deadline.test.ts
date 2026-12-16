@@ -16,6 +16,7 @@ import { encodeEvent } from './stream-events'
 import { eventStream, withDeadline } from './stream-response'
 import { STREAM_DEADLINE_MS, streamOutcomes } from './stream-routes'
 import { modelStream } from './test-model'
+import * as batch from './translate-batch'
 import { eventOf, type PageOutcome } from './translate-pages'
 
 const first: PageOutcome = { page: 1, kind: 'skipped' }
@@ -378,11 +379,46 @@ test.each(['body', 'permission check'])(
   },
 )
 
-test('F50-AC204: Given two reserved pages, When the reader cancels before the second line, Then both reservations and only the first translation remain', async () => {
-  const gate = Promise.withResolvers<string>()
+test('F50-AC204: Given two reserved pages, When the reader cancels before the second line ends, Then both reservations and only the first translation remain', async ({
+  onTestFinished,
+}) => {
+  const finished = Promise.withResolvers<void>()
+  const { translateBatch } = batch
+  // Upstream cancellation can precede a save of the buffered last line.
+  const spy = vi
+    .spyOn(batch, 'translateBatch')
+    .mockImplementationOnce(async function* (ports, input) {
+      try {
+        yield* translateBatch(ports, input)
+      } finally {
+        finished.resolve()
+      }
+    })
+  onTestFinished(() => spy.mockRestore())
+
+  const reading = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
   const run = vi.fn(async () => {
-    const content = JSON.stringify({ page: 1, source: 'ja', texts: ['First'] })
-    return modelStream(content + '\n', gate.promise)
+    const one = JSON.stringify({ page: 1, source: 'ja', texts: ['First'] })
+    const two = JSON.stringify({ page: 2, source: 'ja', texts: ['Next'] })
+    // Buffer a valid tail so stopping the input still yields a parsed answer.
+    const source = modelStream(one + '\n' + two, '\n').getReader()
+    return new ReadableStream<Uint8Array>(
+      {
+        async start(controller) {
+          controller.enqueue((await source.read()).value!)
+        },
+        async pull(controller) {
+          reading.resolve()
+          await gate.promise
+          controller.enqueue((await source.read()).value!)
+          controller.close()
+          await source.cancel()
+        },
+      },
+      // Only signal a pending read when the consumer asks for the terminator.
+      { highWaterMark: 0 },
+    )
   })
   const bindings = streamBindings(run)
   const url = new URL('/api/public/translations/alice/talk/stream', TEST_ORIGIN)
@@ -400,8 +436,10 @@ test('F50-AC204: Given two reserved pages, When the reader cancels before the se
   )
   const reader = readerOf(response)
   const result = await reader.read()
+  await reading.promise
   await reader.cancel()
-  gate.resolve(JSON.stringify({ page: 2, source: 'ja', texts: ['Next'] }))
+  gate.resolve()
+  await finished.promise
   expect(new TextDecoder().decode(result.value)).toBe(
     encodeEvent({
       event: 'page',
