@@ -2,8 +2,10 @@ import type { Page } from '@cloudflare/puppeteer'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { SHOT_DEADLINE_MS, shotOptions, type ShotTarget } from './shot'
 import {
+  failedShot,
   frameAction,
   frameQuestion,
+  frameTotal,
   nextFrameState,
   shotFrame,
   type FrameResult,
@@ -62,9 +64,14 @@ export async function askFrame(question: ReturnType<typeof frameQuestion>) {
     )
   }
 
+  function numberOf(value: unknown) {
+    return typeof value === 'number' ? value : undefined
+  }
+
   // Copy only bounded strings so CDP never serializes extra array properties.
   function boundedTexts(value: unknown) {
-    if (!Array.isArray(value) || value.length > caps.maxSentences) return null
+    if (!Array.isArray(value)) return null
+    if (value.length > caps.maxSentences) return 'too-many'
     const texts: string[] = []
     let total = 0
     for (const text of value) {
@@ -99,7 +106,8 @@ export async function askFrame(question: ReturnType<typeof frameQuestion>) {
         const data = {
           type,
           id: event.data.id === id ? id : null,
-          page: typeof event.data.page === 'number' ? event.data.page : null,
+          page: numberOf(event.data.page) ?? null,
+          total: type === pageType ? numberOf(event.data.total) : undefined,
           texts: type === textType ? boundedTexts(event.data.texts) : null,
         }
         resolve({
@@ -124,20 +132,22 @@ export async function readFrame(
   caps: ReceiveCaps,
   ask: typeof askFrame,
   expired = () => false,
+  progress: { total?: number } = {},
 ): Promise<FrameResult> {
   const nonce = crypto.randomUUID()
   let state: FrameState = { kind: 'page' }
   try {
     while (state.kind === 'page' || state.kind === 'text') {
-      if (expired()) return { kind: 'unavailable' }
+      if (expired()) return { ...failedShot, ...progress }
       const reply = await ask(frameQuestion(frame, state, caps))
+      progress.total ??= frameTotal(frame, reply)
       const next: FrameState = nextFrameState(state, frame, reply, nonce, caps)
-      if (next === state) return { kind: 'unavailable' }
+      if (next === state) return { ...failedShot, ...progress }
       state = next
     }
-    return state
+    return { ...state, ...progress }
   } catch {
-    return { kind: 'unavailable' }
+    return { ...failedShot, ...progress }
   }
 }
 
@@ -157,8 +167,14 @@ export async function shotSentences(
     deck,
     target,
     remainingMs,
-    (frame, expired) =>
-      readFrame(frame, caps, (q) => page.evaluate(askFrame, q), expired),
+    (frame, expired, progress) =>
+      readFrame(
+        frame,
+        caps,
+        (q) => page.evaluate(askFrame, q),
+        expired,
+        progress,
+      ),
   )
 }
 
@@ -168,27 +184,34 @@ export async function withShotFrame<T>(
   deck: string,
   target: ShotTarget,
   remainingMs: number,
-  work: (frame: ShotFrame, expired: () => boolean) => Promise<T>,
-): Promise<T | { kind: 'unavailable' }> {
+  work: (
+    frame: ShotFrame,
+    expired: () => boolean,
+    progress: { total?: number },
+  ) => Promise<T>,
+): Promise<T | (typeof failedShot & { total?: number })> {
+  const progress: { total?: number } = {}
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const frame = shotFrame(viewer, deck, target)
-    if (!frame || !(remainingMs > 0)) return { kind: 'unavailable' }
+    if (!frame || !(remainingMs > 0)) return { ...failedShot, ...progress }
     const ms = Math.min(remainingMs, SHOT_DEADLINE_MS)
     const end = Date.now() + ms
     let stopped = false
     const expired = () => stopped || Date.now() >= end
-    const deadline = new Promise<{ kind: 'unavailable' }>((resolve) => {
+    const deadline = new Promise<typeof failedShot>((resolve) => {
       timer = setTimeout(() => {
         stopped = true
-        resolve({ kind: 'unavailable' })
+        resolve(failedShot)
       }, ms)
     })
-    const result = openFrame(page, frame).then(() => work(frame, expired))
+    const result = openFrame(page, frame).then(() =>
+      work(frame, expired, progress),
+    )
     const answer = await Promise.race([result, deadline])
-    return expired() ? { kind: 'unavailable' } : answer
+    return expired() ? { ...failedShot, ...progress } : answer
   } catch {
-    return { kind: 'unavailable' }
+    return { ...failedShot, ...progress }
   } finally {
     clearTimeout(timer)
   }

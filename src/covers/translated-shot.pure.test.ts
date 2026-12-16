@@ -2,13 +2,15 @@ import { expect, test } from 'vitest'
 import { afterReply, shotTranslation } from './translated-shot'
 
 test.each([
-  ['language', 'not-needed'],
-  ['failed', 'unavailable'],
-  ['limit', 'unavailable'],
+  ['language', ['Body'], 'not-needed', 'same-language'],
+  ['language', ['本文'], 'not-needed', 'other-language'],
+  ['failed', ['本文'], 'unavailable', 'failed'],
+  ['limit', ['本文'], 'unavailable', 'limit'],
 ] as const)(
-  'F50-AC167 F50-AC171 F50-AC187 F50-AC188 Given %s, When translation stops, Then the shot is %s',
-  (reason, kind) => {
-    expect(shotTranslation({ kind: 'untranslated', reason })).toEqual({ kind })
+  'F50-AC167 F50-AC171 F50-AC187 F50-AC188 Given %s for %j, When translation stops, Then the shot is %s with reason %s',
+  (reason, sentences, kind, expected) => {
+    const result = shotTranslation({ kind: 'untranslated', reason }, sentences)
+    expect(result).toEqual({ kind, reason: expected })
   },
 )
 

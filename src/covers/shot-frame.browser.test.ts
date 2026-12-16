@@ -1,5 +1,5 @@
 import type { Page } from 'playwright'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { pageScript } from '../pages/script'
 import { openTestBrowser } from '../test-open-browser'
 import { shotFrame, type ShotFrame } from './shot-frame'
@@ -10,6 +10,8 @@ const viewer = 'https://viewer.example'
 const deck = 'https://deck.example'
 const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 30 }
 
+const limits = { caps } as Parameters<typeof shootOpenFrame>[2]['limits']
+const failed = { kind: 'unavailable', reason: 'failed' }
 const cover = shotFrame(viewer, deck, { kind: 'cover', deploymentId: 'deck' })!
 const other = 'https://other.example'
 
@@ -59,8 +61,12 @@ test('F50-AC169 Given a sandboxed deck, When asking for the cover and numbered p
       )
     }
     expect(await read()).toMatchObject({ kind: 'texts', texts: ['表紙'] })
-    expect(await read(2)).toMatchObject({ kind: 'texts', texts: ['本文'] })
-    expect(await read(3)).toEqual({ kind: 'unavailable' })
+    expect(await read(2)).toMatchObject({
+      kind: 'texts',
+      texts: ['本文'],
+      total: 2,
+    })
+    expect(await read(3)).toEqual({ ...failed, total: 2 })
   } finally {
     await browser.close()
   }
@@ -90,7 +96,7 @@ test('F50-AC169 F50-AC170 F50-AC190 Given two slides, When the second is transla
       page as unknown as Parameters<typeof shootOpenFrame>[0],
       frame,
       {
-        caps,
+        limits,
         translate: async (texts) => {
           expect(texts).toEqual(['本文'])
           return { kind: 'translated', texts: [text] }
@@ -105,6 +111,50 @@ test('F50-AC169 F50-AC170 F50-AC190 Given two slides, When the second is transla
     const slide = page.frameLocator('iframe').locator('section:visible')
     expect(await slide.innerText()).toBe(text)
     expect(await slide.locator('img').count()).toBe(0)
+  } finally {
+    await browser.close()
+  }
+})
+
+test('F50-AC190 Given an applied translation, When the deck changes pages before capture, Then the check fails without a screenshot', async () => {
+  const browser = await openTestBrowser()
+  try {
+    const page = await browser.newPage()
+    await page.route(deck + '/', (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><script>${pageScript(viewer)}</script>
+          <section>表紙</section><section hidden>本文</section>
+          <script>
+            addEventListener('message', ({ data }) => {
+              if (data.type !== 'slide:translation') return
+              history.replaceState(null, '', '#2')
+            })
+          </script>`,
+      }),
+    )
+    await openParent(page, cover)
+    const evaluate = vi.spyOn(page, 'evaluate')
+    const screenshot = vi.spyOn(page, 'screenshot')
+    const result = await shootOpenFrame(
+      page as unknown as Parameters<typeof shootOpenFrame>[0],
+      cover,
+      {
+        limits,
+        translate: async () => ({ kind: 'translated', texts: ['Cover'] }),
+        waitUntil: () => {},
+      },
+      () => false,
+    )
+    expect(evaluate).toHaveBeenLastCalledWith(
+      askFrame,
+      expect.objectContaining({ phase: 'check' }),
+    )
+    const slide = page.frameLocator('iframe').locator('section:visible')
+    expect(await slide.innerText()).toBe('Cover')
+    expect(page.frames()[1].url()).toBe(deck + '/#2')
+    expect(result).toEqual({ ...failed, total: 2 })
+    expect(screenshot).not.toHaveBeenCalled()
   } finally {
     await browser.close()
   }
@@ -199,7 +249,7 @@ test.each(['early', 'nested', 'foreign'])(
         { type: 'slide:page', page: 1 },
         { type: 'slide:page', page: 3 },
       ])
-      expect(result).toEqual({ kind: 'unavailable' })
+      expect(result).toEqual(failed)
     } finally {
       await browser.close()
     }
@@ -211,8 +261,8 @@ test.each([
   ['sentence length', "['文'.repeat(100000)]"],
   ['total length', "['文'.repeat(20), '文'.repeat(11)]"],
 ])(
-  'F50-AC171 Given excessive %s, When the deck replies, Then evaluation returns null texts without extra properties and text is unavailable',
-  async (_, expression) => {
+  'F50-AC171 F50-AC187 Given excessive %s, When the deck replies, Then only excess count is conclusive and no text crosses the boundary',
+  async (mode, expression) => {
     const browser = await openTestBrowser()
     try {
       const page = await browser.newPage()
@@ -223,7 +273,7 @@ test.each([
             onmessage = ({ data }) => {
               const type = data.id ? 'slide:text' : 'slide:page'
               top.postMessage({
-                type, id: data.id, page: 1, texts: ${expression}, extra: 'x'.repeat(100000)
+                type, id: data.id, page: 1, total: 4, texts: ${expression}, extra: 'x'.repeat(100000)
               }, '*')
             }
           </script>`,
@@ -237,10 +287,19 @@ test.each([
         return reply
       })
       expect(replies).toEqual([
-        { type: 'slide:page', id: null, page: 1, texts: null },
-        { type: 'slide:text', id: expect.any(String), page: 1, texts: null },
+        { type: 'slide:page', id: null, page: 1, total: 4, texts: null },
+        {
+          type: 'slide:text',
+          id: expect.any(String),
+          page: 1,
+          texts: mode === 'count' ? 'too-many' : null,
+        },
       ])
-      expect(result).toEqual({ kind: 'unavailable' })
+      expect(result).toEqual(
+        mode === 'count'
+          ? { kind: 'not-needed', reason: 'too-many', total: 4 }
+          : { ...failed, total: 4 },
+      )
     } finally {
       await browser.close()
     }

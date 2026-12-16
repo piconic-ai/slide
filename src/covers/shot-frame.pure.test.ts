@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   frameAction,
   frameQuestion,
+  frameTotal,
   nextFrameState,
   shotFrame,
 } from './shot-frame'
@@ -154,6 +155,7 @@ test('F50-AC169 Given a pending request, When the source, origin, ID or page dif
   ])
     expect(nextFrameState(pending, cover, event, 'a', caps)).toEqual({
       kind: 'unavailable',
+      reason: 'failed',
     })
 })
 
@@ -167,14 +169,41 @@ test('F50-AC169 F50-AC171 Given one ID, When answers repeat, Then only the first
     expect(nextFrameState(done, cover, reply(text), 'a', caps)).toBe(done)
   }
   for (const texts of [[], ['Hello']])
-    expect(finish(texts)).toEqual({ kind: 'not-needed' })
+    expect(finish(texts)).toEqual({ kind: 'not-needed', reason: 'no-text' })
   for (const texts of [
     null,
     [' '],
     [1],
-    Array(201).fill('文'),
     [full + '文'],
     [...Array(5).fill(full), '文'],
   ])
-    expect(finish(texts)).toEqual({ kind: 'unavailable' })
+    expect(finish(texts)).toEqual({ kind: 'unavailable', reason: 'failed' })
+})
+
+test('F50-AC187 Given too many sentences, When reading the page, Then the exclusion is final', () => {
+  for (const texts of [Array(201).fill('文'), 'too-many']) {
+    const event = reply({ ...text, texts })
+    expect(nextFrameState(pending, cover, event, 'a', caps)).toEqual({
+      kind: 'not-needed',
+      reason: 'too-many',
+    })
+  }
+})
+
+test('F50-AC187 Given a page report, When reading the total, Then only a valid count from the deck is accepted even on a page mismatch', () => {
+  for (const total of [1, 201, 9999])
+    expect(frameTotal(cover, reply({ ...notice, total }))).toBe(total)
+  expect(frameTotal(cover, reply({ ...notice, page: 2, total: 2 }))).toBe(2)
+  for (const total of [undefined, 0, -1, 1.5, '2', 10000, Number.MAX_VALUE])
+    expect(
+      frameTotal(cover, reply({ ...notice, total, readable: 3 })),
+    ).toBeUndefined()
+  const report = reply({ ...notice, total: 2 })
+  for (const event of [
+    { ...report, fromFrame: false },
+    { ...report, origin: viewer },
+    reply({ ...text, total: 2 }),
+    reply({ ...notice, page: 2, total: 1 }),
+  ])
+    expect(frameTotal(cover, event)).toBeUndefined()
 })

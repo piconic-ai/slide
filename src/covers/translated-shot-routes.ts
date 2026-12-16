@@ -1,13 +1,19 @@
 import type { Page } from '@cloudflare/puppeteer'
 import type { TranslationLimitsOn } from '../translations/limits'
 import { TRANSLATION_VERSION } from '../translations/prompt'
-import type { ReceiveCaps } from '../translations/receive-caps'
-import { parseTranslationRequest } from '../translations/request'
+import { withinCaps } from '../translations/receive-caps'
 import { translationPorts } from '../translations/routes'
+import { normalizeSentences } from '../translations/sentences'
 import { translatePage } from '../translations/translate-page'
 import { retryFlatShot } from './serve-routes'
 import { isFlatShot, shotOptions, type ShotTarget } from './shot'
-import { frameQuestion, type ShotFrame } from './shot-frame'
+import {
+  failedShot,
+  frameQuestion,
+  frameTotal,
+  type FrameResult,
+  type ShotFrame,
+} from './shot-frame'
 import { askFrame, readFrame, withShotFrame } from './shot-frame-routes'
 import {
   afterReply,
@@ -15,72 +21,101 @@ import {
   type ShotTranslation,
 } from './translated-shot'
 
-const unavailable = { kind: 'unavailable' } as const
-
 export async function translateShotTexts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
   texts: readonly string[],
 ): Promise<ShotTranslation> {
-  const request = parseTranslationRequest({ texts, target: 'en' }, limits.caps)
-  if (request.kind !== 'ok') return unavailable
   try {
+    const sentences = normalizeSentences(texts)
+    // NFC can expand the already bounded input.
+    if (!sentences || !withinCaps(sentences, limits.caps)) return failedShot
     const ports = translationPorts(env, limits, ownerUserId)
-    return shotTranslation(
-      await translatePage(ports, {
-        sentences: request.sentences,
-        target: request.target,
-        version: TRANSLATION_VERSION,
-      }),
-    )
+    const result = await translatePage(ports, {
+      sentences,
+      target: 'en',
+      version: TRANSLATION_VERSION,
+    })
+    return shotTranslation(result, sentences)
   } catch {
-    return unavailable
+    return failedShot
   }
 }
 
 type ShotWork = {
-  caps: ReceiveCaps
-  translate: (texts: readonly string[]) => Promise<ShotTranslation>
+  limits: TranslationLimitsOn
+  translate: (
+    texts: readonly string[],
+    limits: TranslationLimitsOn,
+  ) => Promise<ShotTranslation>
   waitUntil: (work: Promise<unknown>) => void
 }
 
-type Result =
+type Result = { total?: number } & (
   | { kind: 'shot'; bytes: Uint8Array<ArrayBuffer> }
-  | { kind: 'not-needed' }
-  | { kind: 'unavailable' }
+  | Exclude<FrameResult, { kind: 'texts' }>
+  | Exclude<ShotTranslation, { kind: 'translated' }>
+)
 
 export async function shootOpenFrame(
   page: Pick<Page, 'evaluate' | 'screenshot'>,
   frame: ShotFrame,
-  { caps, translate, waitUntil }: ShotWork,
+  { limits, translate, waitUntil }: ShotWork,
   expired: () => boolean,
+  progress: { total?: number } = {},
 ): Promise<Result> {
-  const ask: typeof askFrame = (question) => page.evaluate(askFrame, question)
-  const source = await readFrame(frame, caps, ask, expired)
-  if (expired()) return unavailable
+  const { caps } = limits
+  const source = await readFrame(
+    frame,
+    caps,
+    (question) => page.evaluate(askFrame, question),
+    expired,
+    progress,
+  )
+  if (expired()) return { ...failedShot, ...progress }
   if (source.kind !== 'texts') return source
-  const translation = translate(source.texts)
-  waitUntil(translation)
-  const result = await translation
-  if (expired()) return unavailable
-  if (result.kind !== 'translated') return result
-  if (result.texts.length !== source.texts.length) return unavailable
 
+  const ask: typeof askFrame = async (question) => {
+    const reply = await page.evaluate(askFrame, question)
+    progress.total ??= frameTotal(frame, reply)
+    return reply
+  }
   const pending = { origin: frame.origin, page: frame.page, id: source.id }
-  const apply = { kind: 'apply', id: source.id, texts: result.texts } as const
-  const reply = await ask(frameQuestion(frame, apply, caps))
-  const state = afterReply('applying', pending, reply)
-  if (state !== 'checking' || expired()) return unavailable
-  const options = shotOptions(frame.url).screenshotOptions
-  const bytes = await retryFlatShot(async () => {
+
+  async function check() {
     if (expired()) throw new Error('shot expired')
     const report = await ask(frameQuestion(frame, { kind: 'check' }, caps))
-    if (afterReply(state, pending, report) !== 'ready' || expired())
+    if (afterReply('checking', pending, report) !== 'ready' || expired())
       throw new Error('shot unavailable')
-    return (await page.screenshot(options)) as Uint8Array<ArrayBuffer>
-  })
-  return isFlatShot(bytes.byteLength) ? unavailable : { kind: 'shot', bytes }
+  }
+
+  try {
+    const translation = translate(source.texts, limits)
+    waitUntil(translation)
+    const result = await translation
+    if (expired()) return { ...failedShot, ...progress }
+    if (result.kind !== 'translated') return { ...result, ...progress }
+    if (result.texts.length !== source.texts.length)
+      return { ...failedShot, ...progress }
+
+    const apply = { kind: 'apply', id: source.id, texts: result.texts } as const
+    const reply = await ask(frameQuestion(frame, apply, caps))
+    if (afterReply('applying', pending, reply) !== 'checking')
+      return { ...failedShot, ...progress }
+    const options = shotOptions(frame.url).screenshotOptions
+    const bytes = await retryFlatShot(async () => {
+      await check()
+      const image = await page.screenshot(options)
+      await check()
+      return image as Uint8Array<ArrayBuffer>
+    })
+    return isFlatShot(bytes.byteLength)
+      ? { ...failedShot, ...progress }
+      : { kind: 'shot', bytes, ...progress }
+  } catch {
+    return { ...failedShot, ...progress }
+  }
 }
 
 export function takeTranslatedShot(
@@ -99,6 +134,7 @@ export function takeTranslatedShot(
     deck,
     target,
     remainingMs,
-    (frame, expired) => shootOpenFrame(page, frame, input, expired),
+    (frame, expired, progress) =>
+      shootOpenFrame(page, frame, input, expired, progress),
   )
 }

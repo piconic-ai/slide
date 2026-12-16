@@ -3,21 +3,29 @@ import {
   saysTranslated,
   type Pending,
 } from '../share/viewer-translation'
+import { worthAsking } from '../translations/source-language'
 import type { PageTranslation } from '../translations/translate-page'
 
 export type ShotTranslation =
   | Extract<PageTranslation, { kind: 'translated' }>
-  | { kind: 'not-needed' }
-  | { kind: 'unavailable' }
+  | { kind: 'not-needed'; reason: 'same-language' | 'other-language' }
+  | { kind: 'unavailable'; reason: 'limit' | 'failed' }
 
-export function shotTranslation(result: PageTranslation): ShotTranslation {
+export function shotTranslation(
+  result: PageTranslation,
+  sentences: readonly string[],
+): ShotTranslation {
   if (result.kind === 'translated') return result
-  return result.reason === 'language'
-    ? { kind: 'not-needed' }
-    : { kind: 'unavailable' }
+  if (result.reason !== 'language')
+    return { kind: 'unavailable', reason: result.reason }
+  // Stored and fresh model refusals carry no source language.
+  return {
+    kind: 'not-needed',
+    reason: worthAsking(sentences, 'en') ? 'other-language' : 'same-language',
+  }
 }
 
-export type Application = 'applying' | 'checking' | 'ready' | 'unavailable'
+type Application = 'applying' | 'checking' | 'ready' | 'unavailable'
 
 export function afterReply(
   state: Application,
