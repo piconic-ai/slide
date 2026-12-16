@@ -20,10 +20,22 @@ export type PageTranslation =
   | Readonly<{ kind: 'translated'; texts: readonly string[] }>
   | Readonly<{ kind: 'untranslated'; reason: 'language' | 'failed' | 'limit' }>
 
-function pageResult(translation: StoredTranslation): PageTranslation {
+export function pageResult(translation: StoredTranslation): PageTranslation {
   return translation.kind === 'translated'
     ? translation
     : { kind: 'untranslated', reason: 'language' }
+}
+
+export async function saveAnswer(
+  ports: Pick<TranslationPorts, 'save'>,
+  key: PageKey,
+  answer: StoredTranslation,
+): Promise<void> {
+  try {
+    await ports.save(key, answer)
+  } catch {
+    // The reader can still use the answer when saving fails.
+  }
 }
 
 function firstAnswer(
@@ -72,10 +84,6 @@ export async function translatePage(
   const answer = firstAnswer(raw, sentences.length, target)
   if (!answer) return { kind: 'untranslated', reason: 'failed' }
 
-  try {
-    await ports.save(key, answer)
-  } catch {
-    // The reader can still use the answer when saving fails.
-  }
+  await saveAnswer(ports, key, answer)
   return pageResult(answer)
 }
