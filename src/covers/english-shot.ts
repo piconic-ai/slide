@@ -10,8 +10,9 @@ import {
   shotUrl,
   type ShotTarget,
 } from './shot'
-import type { takeTranslatedShot } from './translated-shot-routes'
+import type { TranslatedShotResult } from './translated-shot'
 
+/** Pass the raw path before percent decoding or normalization. */
 export function parseEnglishShotPath(path: string) {
   const prefix = '/covers/en/'
   if (!path.startsWith(prefix)) return null
@@ -35,10 +36,11 @@ export async function englishShotKey(
   )
   // Keep the original revision, deployment and optional page as separate segments.
   const { origin, pathname } = new URL(shotUrl(target))
-  const tag = `en/${target.kind}${pathname}/${hexDigest(digest)}/rev-${encodeURIComponent(revision)}/`
+  const rev = `rev-${encodeURIComponent(revision)}`
+  const tag = `en/${target.kind}${pathname}/${hexDigest(digest)}/${rev}/`
   return {
     url: `${origin}/${tag}`,
-    totalUrl: `${origin}/en/total/${target.deploymentId}`,
+    totalUrl: `${origin}/en/total/${target.deploymentId}/${rev}/`,
     tag,
     etag: weakEtag(tag),
     deploymentId: target.deploymentId,
@@ -49,11 +51,15 @@ const reason = z.enum([
   'same-language',
   'other-language',
   'no-text',
+  'too-many',
   'out-of-range',
 ])
 const memo = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('not-needed'), reason }),
-  z.strictObject({ kind: z.literal('unavailable') }),
+  z.strictObject({
+    kind: z.literal('unavailable'),
+    reason: z.literal('failed'),
+  }),
   z.strictObject({
     kind: z.literal('total'),
     total: z.int().min(1).max(MAX_PAGE),
@@ -62,13 +68,18 @@ const memo = z.discriminatedUnion('kind', [
 type Memo = z.infer<typeof memo>
 const lifetime = { 'not-needed': 86400, unavailable: 60, total: 31536000 }
 
-export function englishShotMemo(value: Memo, nowMs: number) {
+export function englishShotMemo(
+  value: Memo,
+  nowMs: number,
+  deploymentId: string,
+) {
   const seconds = lifetime[value.kind]
   return {
     status: value.kind === 'unavailable' ? 503 : 200,
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': `public, max-age=${seconds}`,
+      'Cache-Tag': shotHeaders(deploymentId)['Cache-Tag'],
     },
     body: JSON.stringify({ value, savedMs: nowMs }),
   }
@@ -104,6 +115,7 @@ const stored = z.strictObject({ value: memo, savedMs: z.int().nonnegative() })
 
 /** A hit never refreshes the original lifetime. */
 export function readEnglishShotMemo(body: string, nowMs: number) {
+  if (!Number.isFinite(nowMs)) return null
   try {
     const { value, savedMs } = stored.parse(JSON.parse(body))
     const age = Math.floor((nowMs - savedMs) / 1000)
@@ -117,15 +129,30 @@ export function readEnglishShotMemo(body: string, nowMs: number) {
   }
 }
 
-type Result = Awaited<ReturnType<typeof takeTranslatedShot>>
-type Shot = Extract<Result, { kind: 'shot' }> & {
-  key: Awaited<ReturnType<typeof englishShotKey>>
+type Shot = Extract<TranslatedShotResult, { kind: 'shot' }>
+
+// The page total is stored separately from the decision for this image.
+export function englishShotResult(
+  result: TranslatedShotResult,
+): Shot | Remembered | { kind: 'budget-limit' } {
+  switch (result.kind) {
+    case 'shot':
+      return result
+    case 'not-needed':
+      return { kind: 'not-needed', reason: result.reason }
+    case 'unavailable':
+      return result.reason === 'limit'
+        ? { kind: 'budget-limit' }
+        : { kind: 'unavailable', reason: result.reason }
+  }
 }
+
 // The caller must supply the confirmed reason before caching a non-image.
 type Outcome =
   | { eligibility: 'not-found' | 'denied' }
   | {
       eligibility: 'eligible'
+      key: Awaited<ReturnType<typeof englishShotKey>>
       result: Shot | Remembered | { kind: 'rate-limit' | 'budget-limit' }
     }
 
@@ -150,13 +177,13 @@ export function englishShotResponse(input: Outcome, nowMs: number): Decision {
         ...noCache,
         'Content-Type': 'image/jpeg',
         'X-Content-Type-Options': 'nosniff',
-        ETag: result.key.etag,
+        ETag: input.key.etag,
       }
       return {
         reader: { status: 200, headers },
         cache: {
           status: 200,
-          headers: shotHeaders(result.key.deploymentId),
+          headers: shotHeaders(input.key.deploymentId),
           body: result.bytes,
         },
       }
@@ -165,7 +192,7 @@ export function englishShotResponse(input: Outcome, nowMs: number): Decision {
     case 'unavailable':
       return {
         reader: rememberedReader(result, lifetime[result.kind]),
-        cache: englishShotMemo(result, nowMs),
+        cache: englishShotMemo(result, nowMs, input.key.deploymentId),
       }
     case 'rate-limit':
       return { reader: retry(60), cache: null }

@@ -5,11 +5,18 @@ import {
 } from '../share/viewer-translation'
 import { worthAsking } from '../translations/source-language'
 import type { PageTranslation } from '../translations/translate-page'
+import type { FrameResult } from './shot-frame'
 
 export type ShotTranslation =
   | Extract<PageTranslation, { kind: 'translated' }>
   | { kind: 'not-needed'; reason: 'same-language' | 'other-language' }
   | { kind: 'unavailable'; reason: 'limit' | 'failed' }
+
+export type TranslatedShotResult = { total?: number } & (
+  | { kind: 'shot'; bytes: Uint8Array<ArrayBuffer> }
+  | Exclude<FrameResult, { kind: 'texts' }>
+  | Exclude<ShotTranslation, { kind: 'translated' }>
+)
 
 export function shotTranslation(
   result: PageTranslation,

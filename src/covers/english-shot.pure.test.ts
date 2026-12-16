@@ -5,6 +5,7 @@ import {
   englishShotKey,
   englishShotMemo,
   englishShotResponse,
+  englishShotResult,
   parseEnglishShotPath,
   readEnglishShotMemo,
 } from './english-shot'
@@ -48,6 +49,12 @@ test.each([
   `${base}.jpg/`,
   `${base}/1.jpg/`,
   `${base}.png`,
+  `/covers/en//${id}.jpg`,
+  `${base}.jpg.jpg`,
+  `${base}.jpg?lang=ja`,
+  `${base}/1/2.jpg`,
+  `${base}%2ejpg`,
+  `${base}/%31.jpg`,
   `${base}/1.jpeg`,
   `/covers/${id}.jpg`,
   `/covers/${id}/1.jpg`,
@@ -63,6 +70,9 @@ test('F50-AC172 Given covers and pages, When keyed, Then languages, deployments 
   expect(keys[0].totalUrl).not.toBe(keys[3].totalUrl)
   for (const [i, key] of keys.entries()) {
     expect(parseShotUrl(key.url)).toBeNull()
+    expect(new URL(key.url).pathname).toBe(`/${key.tag}`)
+    expect(key.tag).toMatch(/^en\//)
+    expect(matchesIfNoneMatch(key.etag, key.tag.slice(3))).toBe(false)
     expect(key).toEqual(await englishShotKey(targets[i]))
     expect(keys.filter((k) => key.url.startsWith(k.url))).toEqual([key])
     expect(keys.filter((k) => key.etag.startsWith(k.etag))).toEqual([key])
@@ -77,12 +87,15 @@ test('F50-AC173 Given changed versions or shifted separators, When revalidating,
   const current = await englishShotKey(cover)
   const version = '@cf/openai/gpt-oss-120b#r1'
   expect(current).toEqual(await englishShotKey(cover, version, 'e1'))
+  const revised = await englishShotKey(cover, undefined, 'e10')
+  expect(revised.totalUrl).not.toBe(current.totalUrl)
+  expect(new URL(revised.totalUrl).pathname).toBe(`/en/total/${id}/rev-e10/`)
   expect(current.tag).toMatch(/\/([a-f0-9]{64})\/rev-e1\/$/)
   expect(matchesIfNoneMatch(current.etag, current.tag)).toBe(true)
   const keys = [
     current,
     await englishShotKey(cover, '@cf/openai/gpt-oss-120b#r2'),
-    await englishShotKey(cover, undefined, 'e10'),
+    revised,
     await englishShotKey(cover, 'a/b', 'c'),
     await englishShotKey(cover, 'a', 'b/c'),
     await englishShotKey(cover, 'a', 'b%2Fc'),
@@ -105,11 +118,15 @@ const eligibility = 'eligible'
 test('F50-AC171 Given a translated JPEG, When served, Then only its bytes are cached for a year', async () => {
   const key = await englishShotKey(page(1))
   const bytes = new Uint8Array([255, 216, 255])
-  const result = { kind: 'shot', bytes, key } as const
-  const answer = englishShotResponse({ eligibility, result }, 0)
-  const headers = { ...noCache, ETag: key.etag, 'Content-Type': 'image/jpeg' }
-  expect(answer.reader).toMatchObject({ status: 200, headers })
-  expect(answer.reader.headers).not.toHaveProperty('Retry-After')
+  const result = englishShotResult({ kind: 'shot', bytes })
+  const answer = englishShotResponse({ eligibility, key, result }, 0)
+  const headers = {
+    ...noCache,
+    ETag: key.etag,
+    'Content-Type': 'image/jpeg',
+    'X-Content-Type-Options': 'nosniff',
+  }
+  expect(answer.reader).toEqual({ status: 200, headers })
   const cache = { status: 200, headers: shotHeaders(id), body: bytes }
   expect(answer.cache).toEqual(cache)
 })
@@ -118,26 +135,40 @@ test.each([
   'same-language',
   'other-language',
   'no-text',
+  'too-many',
   'out-of-range',
 ] as const)(
   'F50-AC187 Given %s, When confirmed, Then a private decision survives one day as internal 200 JSON',
-  (reason) => {
-    const result = { kind: 'not-needed', reason } as const
-    const { reader, cache } = englishShotResponse({ eligibility, result }, 0)
+  async (reason) => {
+    const key = await englishShotKey(page(3))
+    const result =
+      reason === 'out-of-range'
+        ? ({ kind: 'not-needed', reason } as const)
+        : englishShotResult({ kind: 'not-needed', reason, total: 3 })
+    const { reader, cache } = englishShotResponse(
+      { eligibility, key, result },
+      0,
+    )
     if (reason === 'out-of-range')
       expect(reader).toEqual({ status: 404, headers: noCache })
     else expect(reader).toEqual({ status: 204, headers: noStore })
     expect(cache?.status).toBe(200)
     expect(cache?.headers['Cache-Control']).toBe('public, max-age=86400')
+    expect(cache?.headers['Cache-Tag']).toBe(`deployment-${id}`)
     const body = String(cache?.body)
-    expect(readEnglishShotMemo(body, 86399999)).toEqual({ ...result, reader })
+    expect(readEnglishShotMemo(body, 86399999)).toEqual({
+      kind: 'not-needed',
+      reason,
+      reader,
+    })
     expect(readEnglishShotMemo(body, 86400000)).toBeNull()
   },
 )
 
 test('F50-AC187 Given a cached total, When checking before launch, Then only later pages are excluded', () => {
   const value = { kind: 'total', total: 2 } as const
-  const { body } = englishShotMemo(value, 0)
+  const { body, headers } = englishShotMemo(value, 0, id)
+  expect(headers['Cache-Tag']).toBe(`deployment-${id}`)
   expect(readEnglishShotMemo(body, 31535999999)).toEqual(value)
   expect(readEnglishShotMemo(body, 31536000000)).toBeNull()
   expect(checkEnglishShotRange(page(3), 2)?.reason).toBe('out-of-range')
@@ -147,18 +178,37 @@ test('F50-AC187 Given a cached total, When checking before launch, Then only lat
 })
 
 test('F50-AC187 Given malformed or future records, When read, Then all are misses', () => {
-  const future = englishShotMemo({ kind: 'unavailable' }, 1).body
+  const future = englishShotMemo({ kind: 'total', total: 2 }, 1, id).body
   for (const body of ['', '{', 'null', '{}', future])
     expect(readEnglishShotMemo(body, 0)).toBeNull()
   for (const value of [
     ...[0, -1, 1.5, '2', 10000].map((total) => ({ kind: 'total', total })),
     { kind: 'not-needed', reason: 'timeout' },
+    { kind: 'unavailable', reason: 'limit' },
+    { kind: 'unavailable' },
     { kind: 'unavailable', total: 5 },
   ]) {
     const body = JSON.stringify({ value, savedMs: 0 })
     expect(readEnglishShotMemo(body, 0)).toBeNull()
   }
 })
+
+test.each([-1, 0.5, '0'])(
+  'F50-AC187 Given invalid savedMs %s, When reading a total, Then the memo is ignored',
+  (savedMs) => {
+    const body = JSON.stringify({ value: { kind: 'total', total: 2 }, savedMs })
+    expect(readEnglishShotMemo(body, 1)).toBeNull()
+  },
+)
+
+test.each([NaN, Infinity, -Infinity])(
+  'F50-AC171 Given nowMs %s, When reading a failure, Then the memo is ignored',
+  (nowMs) => {
+    const value = { kind: 'unavailable', reason: 'failed' } as const
+    const { body } = englishShotMemo(value, 0, id)
+    expect(readEnglishShotMemo(body, nowMs)).toBeNull()
+  },
+)
 
 test('F50-AC171 Given a missing or denied deployment, When requested, Then no image is stored or served', () => {
   for (const eligibility of ['not-found', 'denied'] as const)
@@ -168,25 +218,52 @@ test('F50-AC171 Given a missing or denied deployment, When requested, Then no im
     })
 })
 
-test('F50-AC171 Given a transient failure, When remembered, Then retry counts down for one minute', () => {
-  const result = { kind: 'unavailable' } as const
-  const { reader, cache } = englishShotResponse({ eligibility, result }, 100)
+test('F50-AC171 F50-AC188 Given a transient failure, When remembered, Then retry counts down for one minute', async () => {
+  const key = await englishShotKey(cover)
+  const result = englishShotResult({
+    kind: 'unavailable',
+    reason: 'failed',
+    total: 2,
+  })
+  const { reader, cache } = englishShotResponse(
+    { eligibility, key, result },
+    100,
+  )
   const headers = { ...noStore, 'Retry-After': '60' }
   expect(reader).toEqual({ status: 503, headers })
   expect(cache?.status).toBe(503)
   expect(cache?.headers['Cache-Control']).toBe('public, max-age=60')
+  expect(cache?.headers['Cache-Tag']).toBe(`deployment-${id}`)
   const body = String(cache?.body)
+  expect(readEnglishShotMemo(body, 100)).toEqual({
+    kind: 'unavailable',
+    reason: 'failed',
+    reader,
+  })
   expect(readEnglishShotMemo(body, 60099)).toMatchObject({
     reader: { headers: { 'Retry-After': '1' } },
   })
   expect(readEnglishShotMemo(body, 60100)).toBeNull()
 })
 
-test('F50-AC188 Given exhausted limits, When refused, Then only rate limits advise retry and neither is cached', () => {
+test('F50-AC188 Given a translation limit, When mapped, Then 503 has no retry or memo', async () => {
+  const key = await englishShotKey(cover)
+  const result = englishShotResult({ kind: 'unavailable', reason: 'limit' })
+  expect(englishShotResponse({ eligibility, key, result }, 0)).toEqual({
+    reader: { status: 503, headers: noStore },
+    cache: null,
+  })
+})
+
+test('F50-AC188 Given exhausted limits, When refused, Then only rate limits advise retry and neither is cached', async () => {
+  const key = await englishShotKey(cover)
   for (const kind of ['rate-limit', 'budget-limit'] as const) {
     const headers =
       kind === 'rate-limit' ? { ...noStore, 'Retry-After': '60' } : noStore
-    const answer = englishShotResponse({ eligibility, result: { kind } }, 0)
+    const answer = englishShotResponse(
+      { eligibility, key, result: { kind } },
+      0,
+    )
     expect(answer).toEqual({ reader: { status: 503, headers }, cache: null })
   }
 })

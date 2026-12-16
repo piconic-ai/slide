@@ -11,7 +11,6 @@ import {
   failedShot,
   frameQuestion,
   frameTotal,
-  type FrameResult,
   type ShotFrame,
 } from './shot-frame'
 import { askFrame, readFrame, withShotFrame } from './shot-frame-routes'
@@ -19,6 +18,7 @@ import {
   afterReply,
   shotTranslation,
   type ShotTranslation,
+  type TranslatedShotResult,
 } from './translated-shot'
 
 export async function translateShotTexts(
@@ -52,19 +52,13 @@ type ShotWork = {
   waitUntil: (work: Promise<unknown>) => void
 }
 
-type Result = { total?: number } & (
-  | { kind: 'shot'; bytes: Uint8Array<ArrayBuffer> }
-  | Exclude<FrameResult, { kind: 'texts' }>
-  | Exclude<ShotTranslation, { kind: 'translated' }>
-)
-
 export async function shootOpenFrame(
   page: Pick<Page, 'evaluate' | 'screenshot'>,
   frame: ShotFrame,
   { limits, translate, waitUntil }: ShotWork,
   expired: () => boolean,
   progress: { total?: number } = {},
-): Promise<Result> {
+): Promise<TranslatedShotResult> {
   const { caps } = limits
   const source = await readFrame(
     frame,
@@ -126,7 +120,7 @@ export function takeTranslatedShot(
     target: ShotTarget
     remainingMs: number
   },
-): Promise<Result> {
+): Promise<TranslatedShotResult> {
   const { viewer, deck, target, remainingMs } = input
   return withShotFrame(
     page,
