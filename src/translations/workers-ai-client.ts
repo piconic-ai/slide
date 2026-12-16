@@ -83,7 +83,7 @@ export function askWorkersAi(
 // Reasoning was separate and there was no response field.
 const deltaSchema = z.object({
   role: z.literal('assistant').optional(),
-  content: z.string().optional(),
+  content: z.string().nullish(),
   reasoning: z.string().optional(),
   reasoning_content: z.string().optional(),
 })
@@ -96,14 +96,14 @@ const chunkSchema = z.union([
 
 function readContent(data: string): string | undefined {
   const chunk = chunkSchema.parse(JSON.parse(data))
-  return chunk.choices?.[0]?.delta.content
+  return chunk.choices?.[0]?.delta.content ?? undefined
 }
 
 function* dataFields(lines: string[]) {
   for (const line of lines) {
-    if (!line || line.startsWith(':')) continue
-    if (!line.startsWith('data:')) throw new Error('Unexpected SSE field')
-    yield line.slice(5).trim()
+    if (!line) continue
+    if (!line.includes(':')) throw new Error('Unexpected SSE field')
+    if (line.startsWith('data:')) yield line.slice(5).trim()
   }
 }
 

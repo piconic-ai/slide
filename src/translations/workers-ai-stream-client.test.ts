@@ -87,6 +87,27 @@ test.each([
   },
 )
 
+test('F50-AC195: Given SSE fields and comments, When read, Then only data contributes text', async () => {
+  const fields = 'event: message\nid: 7\nretry: 1000\n: keep-alive\n'
+  const answer = stream(encoder.encode(metadata + fields + body + done))
+  await expect(collect(ask(answer))).resolves.toEqual(pieces)
+})
+
+test('F50-AC195: Given null content between pieces, When read, Then both pieces arrive', async () => {
+  const text =
+    chunk({ content: 'first' }) +
+    chunk({ content: null }) +
+    chunk({ content: 'last' }) +
+    done
+  const answer = stream(encoder.encode(text))
+  await expect(collect(ask(answer))).resolves.toEqual(['first', 'last'])
+})
+
+test('F50-AC195: Given a line without a colon, When read, Then the iterator fails', async () => {
+  const answer = stream(encoder.encode(body + 'private text\n' + done))
+  await expect(collect(ask(answer))).rejects.toThrow(failure)
+})
+
 test('F50-AC195: Given data after DONE, When read, Then the trailing data is ignored', async () => {
   const answer = stream(encoder.encode(sample + 'data: invalid\n\n'))
   await expect(collect(ask(answer))).resolves.toEqual(pieces)

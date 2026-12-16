@@ -1,11 +1,11 @@
 import type { Lang } from '../site/i18n'
+import { readModelLine } from './model-line'
 import { translationMessages, type ChatMessage } from './prompt'
 import type { StreamPage } from './stream-caps'
 import {
   EMPTY_LINES,
   lastLine,
   nextLines,
-  readPageLine,
   unsettledPages,
   type LineBuffer,
   type PageLine,
@@ -28,11 +28,6 @@ async function* answerLines(stream: AsyncIterable<string>) {
   if (tail !== null) yield tail
 }
 
-// The model sometimes appends a single backslash after each JSON object.
-function stripTrailingBackslash(line: string) {
-  return line.endsWith('}\\') ? line.slice(0, -1) : line
-}
-
 export async function* askPages(
   askStream: (messages: readonly ChatMessage[]) => AsyncIterable<string>,
   /** Normalized, numbers unique, at least one. */
@@ -46,12 +41,7 @@ export async function* askPages(
   try {
     const stream = askStream(translationMessages(pages, target))
     for await (const line of answerLines(stream)) {
-      const result = readPageLine(
-        stripTrailingBackslash(line),
-        asked,
-        settled,
-        target,
-      )
+      const result = readModelLine(line, asked, settled, target)
       if (result.kind === 'ignored') continue
       settled.add(result.page)
       yield result
