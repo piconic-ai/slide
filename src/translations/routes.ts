@@ -25,8 +25,13 @@ import {
   type PageTranslation,
   type TranslationPorts,
 } from './translate-page'
+import type { BatchPorts } from './translate-batch'
 import { reserveTranslation } from './usage-store'
-import { askWorkersAi, parseGateway } from './workers-ai-client'
+import {
+  askWorkersAi,
+  askWorkersAiStream,
+  parseGateway,
+} from './workers-ai-client'
 
 export const translationRoutes = new Hono<{ Bindings: Env }>()
 
@@ -59,11 +64,11 @@ export async function publicDeck(
   return readSharedDeployment(db, handle.data, slug.data)
 }
 
-export function translationPorts(
+function storagePorts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
-): TranslationPorts {
+): Pick<TranslationPorts, 'find' | 'reserve' | 'save'> {
   const now = Math.floor(Date.now() / 1000)
   return {
     find: (key) => findPageTranslation(env.DB, key),
@@ -74,6 +79,31 @@ export function translationPorts(
         env.DB,
         reservationOf(limits, { ownerUserId, sentences, now }),
       ),
+  }
+}
+
+export function batchPorts(
+  env: Env,
+  limits: TranslationLimitsOn,
+  ownerUserId: string,
+): BatchPorts {
+  return {
+    ...storagePorts(env, limits, ownerUserId),
+    askStream: env.AI
+      ? askWorkersAiStream(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
+      : async function* () {
+          throw new Error('Workers AI unavailable')
+        },
+  }
+}
+
+export function translationPorts(
+  env: Env,
+  limits: TranslationLimitsOn,
+  ownerUserId: string,
+): TranslationPorts {
+  return {
+    ...storagePorts(env, limits, ownerUserId),
     ask: env.AI
       ? askWorkersAi(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : () => Promise.reject(new Error('Workers AI unavailable')),

@@ -45,6 +45,7 @@ export function eventStream(
     closed = true
     clearTimeout(timer)
     signal.removeEventListener('abort', abort)
+    if (reason !== 'done') void iterator?.return?.().catch(() => {})
     if (reason === 'done' || reason === 'error') send({ event: reason })
     if (reason !== 'cancel') controller.close()
   }

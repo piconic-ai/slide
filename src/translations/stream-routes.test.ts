@@ -15,7 +15,7 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import { setTranslationAllowed } from './author-setting-store'
 import type { ChatMessage } from './prompt'
-import { modelLines, readModelInput } from './test-model'
+import { modelLines, modelStream, readModelInput } from './test-model'
 import { maxBodyBytes } from './receive-caps'
 import {
   EMPTY_EVENTS,
@@ -26,13 +26,14 @@ import {
 import { streamOutcomes } from './stream-routes'
 import type { PageOutcome } from './translate-pages'
 
-function answer(content: string) {
-  return { choices: [{ message: { content } }] }
-}
-
-async function translate(_model: string, input: { messages: ChatMessage[] }) {
+async function translate(
+  _model: string,
+  input: { messages: ChatMessage[]; stream?: boolean },
+) {
   const { pages } = readModelInput(input.messages)
-  return answer(modelLines(pages, 'ja', (text) => 'EN: ' + text))
+  const content = modelLines(pages, 'ja', (text) => 'EN: ' + text)
+  if (input.stream) return modelStream(content)
+  return { choices: [{ message: { content } }] }
 }
 
 const run = vi.fn(translate)
@@ -321,50 +322,39 @@ test('F50-AC197: Given two Japanese pages, When streaming is on, Then two transl
     next,
     done,
   ])
-  expect(run).toHaveBeenCalledTimes(2)
+  expect(run).toHaveBeenCalledTimes(1)
 })
 
-test('F50-AC195: Given two gated answers, When only the first is released, Then its page is readable before the second finishes', async () => {
-  const a = Promise.withResolvers<ReturnType<typeof answer>>()
-  const b = Promise.withResolvers<ReturnType<typeof answer>>()
-  const started = Promise.withResolvers<void>()
-  const waiting = Promise.withResolvers<void>()
-  run
-    .mockImplementationOnce(() => {
-      started.resolve()
-      return a.promise
-    })
-    .mockImplementationOnce(() => {
-      waiting.resolve()
-      return b.promise
-    })
+function gatedAnswer() {
+  const gate = Promise.withResolvers<string>()
+  const line = modelLines([first], 'ja', (text) => 'EN: ' + text)
+  run.mockImplementationOnce(async () => modelStream(line + '\n', gate.promise))
+  return gate
+}
+
+test('F50-AC195: Given one model stream, When only the first line arrives, Then its page is readable before the second finishes', async () => {
+  const gate = gatedAnswer()
   const reader = events(await post())
-  const firstResult = reader.next()
-  await started.promise
-  a.resolve(
-    answer(JSON.stringify({ page: 1, source: 'ja', texts: translated.texts })),
-  )
   try {
-    expect((await firstResult).value).toStrictEqual(translated)
-    await waiting.promise
+    expect((await reader.next()).value).toStrictEqual(translated)
   } finally {
-    b.resolve(
-      answer(JSON.stringify({ page: 1, source: 'ja', texts: next.texts })),
-    )
+    gate.resolve(modelLines([second], 'ja', (text) => 'EN: ' + text))
   }
   expect(await Array.fromAsync(reader)).toStrictEqual([next, done])
+  expect(run).toHaveBeenCalledTimes(1)
 })
 
-test('F50-AC197 F50-AC18: Given a second model call that throws, When streamed, Then the first translation survives and the failure stays private', async () => {
-  run
-    .mockImplementationOnce(translate)
-    .mockRejectedValueOnce(new Error('Private model error'))
+test('F50-AC197 F50-AC18: Given a model stream that breaks after one line, When streamed, Then the first translation survives and the failure stays private', async () => {
+  const gate = gatedAnswer()
   const chunks: string[] = []
-  expect(await Array.fromAsync(events(await post(), chunks))).toStrictEqual([
-    translated,
+  const reader = events(await post(), chunks)
+  expect((await reader.next()).value).toStrictEqual(translated)
+  gate.reject(new Error('Private model error'))
+  expect(await Array.fromAsync(reader)).toStrictEqual([
     { event: 'page', page: 1, status: 'failed' },
     done,
   ])
+  expect(run).toHaveBeenCalledTimes(1)
   expect(chunks.join('')).not.toContain('Private model error')
 })
 
@@ -390,7 +380,7 @@ test('F50-AC203 F50-AC11: Given two saved pages, When requested again, Then both
       next,
       done,
     ])
-    expect(run).toHaveBeenCalledTimes(2)
+    expect(run).toHaveBeenCalledTimes(1)
   }
 })
 

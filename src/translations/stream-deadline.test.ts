@@ -15,6 +15,8 @@ import { setTranslationAllowed } from './author-setting-store'
 import { encodeEvent } from './stream-events'
 import { eventStream, withDeadline } from './stream-response'
 import { STREAM_DEADLINE_MS, streamOutcomes } from './stream-routes'
+import { modelStream } from './test-model'
+import * as batch from './translate-batch'
 import { eventOf, type PageOutcome } from './translate-pages'
 
 const first: PageOutcome = { page: 1, kind: 'skipped' }
@@ -78,6 +80,37 @@ test('F50-AC234: Given two pages, When the deadline follows the first page, Then
   expect((await reader.read()).done).toBe(true)
   expect(translate).toHaveBeenCalledTimes(1)
 })
+
+test.each(['cancel', 'abort', 'deadline'])(
+  'F50-AC204: Given an iterator suspended at yield, When %s ends the stream, Then its finally block runs',
+  async (reason) => {
+    vi.useFakeTimers()
+    const request = new AbortController()
+    const finalized = vi.fn()
+    const produce = vi.fn(() => first)
+    async function* source() {
+      try {
+        yield produce()
+        yield produce()
+      } finally {
+        finalized()
+      }
+    }
+    const reader = eventStream(source(), {
+      signal: request.signal,
+      remainingMs: 1,
+    }).getReader()
+    // Leave the first event queued so backpressure holds the iterator at yield.
+    await vi.advanceTimersByTimeAsync(0)
+    expect(produce).toHaveBeenCalledOnce()
+    expect(finalized).not.toHaveBeenCalled()
+    if (reason === 'cancel') await reader.cancel()
+    else if (reason === 'abort') request.abort()
+    else vi.advanceTimersByTime(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(finalized).toHaveBeenCalledOnce()
+  },
+)
 
 function pendingPage() {
   const started = Promise.withResolvers<void>()
@@ -346,12 +379,46 @@ test.each(['body', 'permission check'])(
   },
 )
 
-test('F50-AC204: Given two pages, When the reader cancels after the first, Then its translation and reservation remain and the second never starts', async () => {
+test('F50-AC204: Given two reserved pages, When the reader cancels before the second line ends, Then both reservations and only the first translation remain', async ({
+  onTestFinished,
+}) => {
+  const finished = Promise.withResolvers<void>()
+  const { translateBatch } = batch
+  // Upstream cancellation can precede a save of the buffered last line.
+  const spy = vi
+    .spyOn(batch, 'translateBatch')
+    .mockImplementationOnce(async function* (ports, input) {
+      try {
+        yield* translateBatch(ports, input)
+      } finally {
+        finished.resolve()
+      }
+    })
+  onTestFinished(() => spy.mockRestore())
+
+  const reading = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
   const run = vi.fn(async () => {
-    await gate.promise
-    const content = JSON.stringify({ page: 1, source: 'ja', texts: ['First'] })
-    return { choices: [{ message: { content } }] }
+    const one = JSON.stringify({ page: 1, source: 'ja', texts: ['First'] })
+    const two = JSON.stringify({ page: 2, source: 'ja', texts: ['Next'] })
+    // Buffer a valid tail so stopping the input still yields a parsed answer.
+    const source = modelStream(one + '\n' + two, '\n').getReader()
+    return new ReadableStream<Uint8Array>(
+      {
+        async start(controller) {
+          controller.enqueue((await source.read()).value!)
+        },
+        async pull(controller) {
+          reading.resolve()
+          await gate.promise
+          controller.enqueue((await source.read()).value!)
+          controller.close()
+          await source.cancel()
+        },
+      },
+      // Only signal a pending read when the consumer asks for the terminator.
+      { highWaterMark: 0 },
+    )
   })
   const bindings = streamBindings(run)
   const url = new URL('/api/public/translations/alice/talk/stream', TEST_ORIGIN)
@@ -368,10 +435,11 @@ test('F50-AC204: Given two pages, When the reader cancels after the first, Then 
     bindings,
   )
   const reader = readerOf(response)
-  const pending = reader.read()
-  gate.resolve()
-  const result = await pending
+  const result = await reader.read()
+  await reading.promise
   await reader.cancel()
+  gate.resolve()
+  await finished.promise
   expect(new TextDecoder().decode(result.value)).toBe(
     encodeEvent({
       event: 'page',
@@ -382,11 +450,11 @@ test('F50-AC204: Given two pages, When the reader cancels after the first, Then 
     }),
   )
   expect((await reader.read()).done).toBe(true)
-  for (const table of ['page_translations', 'translation_usage']) {
-    const row = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM ${table}`,
-    ).first()
-    expect(row).toEqual({ n: 1 })
-  }
   expect(run).toHaveBeenCalledTimes(1)
+  expect(
+    await env.DB.prepare('SELECT COUNT(*) AS n FROM translation_usage').first(),
+  ).toEqual({ n: 2 })
+  expect(
+    await env.DB.prepare('SELECT COUNT(*) AS n FROM page_translations').first(),
+  ).toEqual({ n: 1 })
 })
