@@ -19,6 +19,7 @@ import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import type { ChatMessage } from '../translations/prompt'
+import { modelLines, readModelInput } from '../translations/test-model'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -27,12 +28,8 @@ const env = {
   CONTENT_ORIGIN: 'https://content.example',
   AI: {
     async run(_model: string, input: { messages: ChatMessage[] }) {
-      const user = input.messages.find((message) => message.role === 'user')!
-      const { texts } = JSON.parse(user.content) as { texts: string[] }
-      const content = JSON.stringify({
-        source: 'en',
-        texts: texts.map((text) => '訳：' + text),
-      })
+      const { pages } = readModelInput(input.messages)
+      const content = modelLines(pages, 'en', (text) => '訳：' + text)
       return { choices: [{ message: { content } }] }
     },
   },

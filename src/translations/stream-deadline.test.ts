@@ -350,7 +350,7 @@ test('F50-AC204: Given two pages, When the reader cancels after the first, Then 
   const gate = Promise.withResolvers<void>()
   const run = vi.fn(async () => {
     await gate.promise
-    const content = JSON.stringify({ source: 'ja', texts: ['First'] })
+    const content = JSON.stringify({ page: 1, source: 'ja', texts: ['First'] })
     return { choices: [{ message: { content } }] }
   })
   const bindings = streamBindings(run)

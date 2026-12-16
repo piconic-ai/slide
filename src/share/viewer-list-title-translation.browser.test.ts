@@ -10,6 +10,7 @@ import { accounts, citations, deployments } from '../db/schema'
 import { OWNER_ID, seedPublic, TEST_ORIGIN } from '../publication/test-support'
 import { stylesApplied } from '../test-page-ready'
 import { setTranslationAllowed } from '../translations/author-setting-store'
+import { modelLines, readModelInput } from '../translations/test-model'
 import {
   english,
   openReading,
@@ -159,12 +160,8 @@ for (const width of [390, 1280]) {
       await page.route('**/covers/**', (route) => route.abort())
       model.open()
       model.run.mockImplementation(async (_model, input) => {
-        const user = input.messages.find((message) => message.role === 'user')!
-        const { texts } = JSON.parse(user.content) as { texts: string[] }
-        const content = JSON.stringify({
-          source: 'en',
-          texts: texts.map((text) => '訳 ' + text),
-        })
+        const { pages } = readModelInput(input.messages)
+        const content = modelLines(pages, 'en', (text) => '訳 ' + text)
         return { choices: [{ message: { content } }] }
       })
       const gates = [

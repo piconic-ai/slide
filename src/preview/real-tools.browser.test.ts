@@ -14,6 +14,7 @@ import {
   type Route,
 } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
+import { modelLines, readModelInput } from '../translations/test-model'
 import server from '../app/routes'
 import { keepArticle } from '../articles/store'
 import { uploadFiles } from '../db/schema'
@@ -861,24 +862,13 @@ test('F50-AC70 F50-AC71: Given real peitho on page 3, When the pages ahead are a
 
 test('F50-AC60 F50-AC61 F50-AC70 F50-AC71: Given real peitho and an English reader, When page 3 is translated and the reader turns to page 4, Then pages 4 and 5 were translated ahead from their own files and turning asks the model for nothing more', async () => {
   // A model stand-in that marks each sentence it is given.
-  const userTexts = (input: {
-    messages: { role: string; content: string }[]
-  }) =>
-    (
-      JSON.parse(
-        input.messages.find((message) => message.role === 'user')!.content,
-      ) as { texts: string[] }
-    ).texts
   const run = vi.fn(
     async (
       _model: string,
       input: { messages: { role: string; content: string }[] },
     ) => {
-      const texts = userTexts(input)
-      const content = JSON.stringify({
-        source: 'ja',
-        texts: texts.map((text) => '<b>EN</b> ' + text),
-      })
+      const { pages } = readModelInput(input.messages)
+      const content = modelLines(pages, 'ja', (text) => '<b>EN</b> ' + text)
       return { choices: [{ message: { content } }] }
     },
   )
@@ -897,7 +887,10 @@ test('F50-AC60 F50-AC61 F50-AC70 F50-AC71: Given real peitho and an English read
     },
     AI: { run },
   } as unknown as Env
-  const asked = () => run.mock.calls.flatMap(([, input]) => userTexts(input))
+  const asked = () =>
+    run.mock.calls.flatMap(([, input]) =>
+      readModelInput(input.messages).pages.flatMap(({ texts }) => texts),
+    )
   await withPage(
     async (page) => {
       await page.goto(`${TEST_ORIGIN}/@owner/peitho/3?lang=en`)

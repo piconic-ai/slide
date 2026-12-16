@@ -15,6 +15,7 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import { setTranslationAllowed } from './author-setting-store'
 import type { ChatMessage } from './prompt'
+import { modelLines, readModelInput } from './test-model'
 import { maxBodyBytes } from './receive-caps'
 import {
   EMPTY_EVENTS,
@@ -25,16 +26,13 @@ import {
 import { streamOutcomes } from './stream-routes'
 import type { PageOutcome } from './translate-pages'
 
-function answer(texts: string[]) {
-  const content = JSON.stringify({ source: 'ja', texts })
+function answer(content: string) {
   return { choices: [{ message: { content } }] }
 }
 
 async function translate(_model: string, input: { messages: ChatMessage[] }) {
-  const user = input.messages.find((message) => message.role === 'user')
-  if (!user) throw new Error('Missing user message')
-  const { texts }: { texts: string[] } = JSON.parse(user.content)
-  return answer(texts.map((text) => 'EN: ' + text))
+  const { pages } = readModelInput(input.messages)
+  return answer(modelLines(pages, 'ja', (text) => 'EN: ' + text))
 }
 
 const run = vi.fn(translate)
@@ -343,12 +341,16 @@ test('F50-AC195: Given two gated answers, When only the first is released, Then 
   const reader = events(await post())
   const firstResult = reader.next()
   await started.promise
-  a.resolve(answer(translated.texts))
+  a.resolve(
+    answer(JSON.stringify({ page: 1, source: 'ja', texts: translated.texts })),
+  )
   try {
     expect((await firstResult).value).toStrictEqual(translated)
     await waiting.promise
   } finally {
-    b.resolve(answer(next.texts))
+    b.resolve(
+      answer(JSON.stringify({ page: 1, source: 'ja', texts: next.texts })),
+    )
   }
   expect(await Array.fromAsync(reader)).toStrictEqual([next, done])
 })

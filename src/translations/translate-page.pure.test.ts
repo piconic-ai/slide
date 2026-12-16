@@ -24,7 +24,7 @@ function fakePorts() {
     }),
     ask: vi
       .fn<TranslationPorts['ask']>()
-      .mockResolvedValue(JSON.stringify({ source: 'ja', texts })),
+      .mockResolvedValue(JSON.stringify({ page: 1, source: 'ja', texts })),
   }
 }
 
@@ -83,7 +83,7 @@ test('Given a Japanese page and an English reader, When translated, Then the tex
   const ports = fakePorts()
   expect(await translatePage(ports, page)).toEqual(translated)
   expect(ports.ask).toHaveBeenCalledWith(
-    translationMessages(page.sentences, page.target),
+    translationMessages([{ page: 1, sentences: page.sentences }], page.target),
   )
   expect(await ports.find(await pageKeyOf(page))).toEqual(translated)
 })
@@ -99,7 +99,9 @@ test('F50-AC12: Given a page translated once, When one sentence has changed, The
   const ports = fakePorts()
   await translatePage(ports, page)
   const updated = ['Hello', 'Japan']
-  ports.ask.mockResolvedValue(JSON.stringify({ source: 'ja', texts: updated }))
+  ports.ask.mockResolvedValue(
+    JSON.stringify({ page: 1, source: 'ja', texts: updated }),
+  )
   expect(
     await translatePage(ports, { ...page, sentences: ['こんにちは', '日本'] }),
   ).toEqual({
@@ -136,7 +138,7 @@ test.each([
   async (_id, _description, source, sentence) => {
     const ports = fakePorts()
     const input = { ...page, sentences: [sentence] }
-    ports.ask.mockResolvedValue(JSON.stringify({ source, texts: [] }))
+    ports.ask.mockResolvedValue(JSON.stringify({ page: 1, source, texts: [] }))
     expect(await translatePage(ports, input)).toEqual(language)
     expect(ports.save).toHaveBeenCalledWith(await pageKeyOf(input), {
       kind: 'untranslatable',
@@ -155,11 +157,39 @@ test('F50-AC18: Given a model that cannot be reached, When translated, Then the 
 
 test('F50-AC18: Given a model that answers with the wrong number of texts, When translated, Then the page stays and nothing is saved, so the next request asks again', async () => {
   const ports = fakePorts()
-  ports.ask.mockResolvedValueOnce(JSON.stringify({ source: 'ja', texts: [] }))
+  ports.ask.mockResolvedValueOnce(
+    JSON.stringify({ page: 1, source: 'ja', texts: [] }),
+  )
   expect(await translatePage(ports, page)).toEqual(failed)
   expect(ports.save).not.toHaveBeenCalled()
   expect(await translatePage(ports, page)).toEqual(translated)
   expect(ports.ask).toHaveBeenCalledTimes(2)
+})
+
+test('F50-AC197: Given a single page, When the answer ends with one backslash before LF, Then the translation is returned and saved', async () => {
+  const ports = fakePorts()
+  const line = JSON.stringify({ page: 1, source: 'ja', texts })
+  ports.ask.mockResolvedValue(line + '\\\n')
+  expect(await translatePage(ports, page)).toStrictEqual(translated)
+  expect(await ports.find(await pageKeyOf(page))).toStrictEqual(translated)
+})
+
+test('F50-AC18: Given invalid lines and duplicate answers, When translated, Then only the first valid answer is returned and saved', async () => {
+  const ports = fakePorts()
+  ports.ask.mockResolvedValue(
+    [
+      'invalid',
+      JSON.stringify({ page: 2, source: 'ja', texts: ['Wrong', 'Page'] }),
+      JSON.stringify({ page: 1, source: 'en', texts }),
+      JSON.stringify({ page: 1, source: 'ja', texts }),
+      JSON.stringify({ page: 1, source: 'other', texts: [] }),
+    ].join('\n'),
+  )
+  expect(await translatePage(ports, page)).toStrictEqual(translated)
+  expect(ports.save).toHaveBeenCalledExactlyOnceWith(
+    await pageKeyOf(page),
+    translated,
+  )
 })
 
 test('Given a store that cannot save, When translated, Then the translation still comes back', async () => {
@@ -181,7 +211,7 @@ test('Given an English page and a Japanese reader, When translated, Then the mod
   const ports = fakePorts()
   const sentences = ['Hello', 'World']
   ports.ask.mockResolvedValue(
-    JSON.stringify({ source: 'en', texts: ['こんにちは', '世界'] }),
+    JSON.stringify({ page: 1, source: 'en', texts: ['こんにちは', '世界'] }),
   )
   expect(
     await translatePage(ports, { ...page, sentences, target: 'ja' }),
@@ -189,7 +219,9 @@ test('Given an English page and a Japanese reader, When translated, Then the mod
     kind: 'translated',
     texts: ['こんにちは', '世界'],
   })
-  expect(ports.ask).toHaveBeenCalledWith(translationMessages(sentences, 'ja'))
+  expect(ports.ask).toHaveBeenCalledWith(
+    translationMessages([{ page: 1, sentences }], 'ja'),
+  )
 })
 
 test.each([['Only one'], ['One', 'Two', 'Three']])(
@@ -197,7 +229,7 @@ test.each([['Only one'], ['One', 'Two', 'Three']])(
   async (...sentences) => {
     const ports = fakePorts()
     const write = (answer: readonly string[]) =>
-      JSON.stringify({ source: 'en', texts: answer })
+      JSON.stringify({ page: 1, source: 'en', texts: answer })
     const answers = sentences.map((sentence) => `JA: ${sentence}`)
     ports.ask.mockResolvedValueOnce(write(answers.slice(1)))
     expect(
@@ -210,7 +242,14 @@ test.each([['Only one'], ['One', 'Two', 'Three']])(
   },
 )
 
-test.each([['Sorry, I cannot help'], [JSON.stringify({ texts: 'x' })]])(
+test.each([
+  ['Sorry, I cannot help'],
+  [JSON.stringify({ page: 1, source: 'ja', texts: 'x' })],
+  [''],
+  [JSON.stringify({ source: 'ja', texts })],
+  [JSON.stringify({ page: 2, source: 'ja', texts })],
+  [JSON.stringify({ page: 1, source: 'en', texts })],
+])(
   'F50-AC18: Given a model that answers %j, When translated, Then the page stays and nothing is saved',
   async (answer) => {
     const ports = fakePorts()

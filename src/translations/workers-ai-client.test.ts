@@ -6,7 +6,7 @@ import { askWorkersAi, parseGateway } from './workers-ai-client'
 const messages = [
   { role: 'user', content: 'こんにちは' },
 ] as const satisfies readonly ChatMessage[]
-const content = '{"source":"ja","texts":["Hello"]}'
+const content = '{"page":1,"source":"ja","texts":["Hello"]}'
 const trialAnswer = {
   id: 'chatcmpl-0ef69f05-51ca-47ba-87ca-a1f0f199d2dc',
   object: 'chat.completion',

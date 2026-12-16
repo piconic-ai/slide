@@ -24,17 +24,13 @@ import {
 import { setTranslationAllowed } from './author-setting-store'
 import { MIN_CHARS_PER_PAGE } from './limits'
 import type { ChatMessage } from './prompt'
+import { modelLines, readModelInput } from './test-model'
 import { maxBodyBytes } from './receive-caps'
 
 const run = vi.fn(
   async (_model: string, input: { messages: ChatMessage[] }) => {
-    const user = input.messages.find((message) => message.role === 'user')
-    if (!user) throw new Error('Missing user message')
-    const { texts }: { texts: string[] } = JSON.parse(user.content)
-    const content = JSON.stringify({
-      source: 'ja',
-      texts: texts.map((text) => 'EN: ' + text),
-    })
+    const { pages } = readModelInput(input.messages)
+    const content = modelLines(pages, 'ja', (text) => 'EN: ' + text)
     return { choices: [{ message: { content } }] }
   },
 )
