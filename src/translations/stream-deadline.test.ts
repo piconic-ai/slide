@@ -13,7 +13,7 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import { setTranslationAllowed } from './author-setting-store'
 import { encodeEvent } from './stream-events'
-import { eventStream } from './stream-response'
+import { eventStream, withDeadline } from './stream-response'
 import { STREAM_DEADLINE_MS, streamOutcomes } from './stream-routes'
 import { eventOf, type PageOutcome } from './translate-pages'
 
@@ -238,14 +238,8 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F50-AC204: Given two pages, When the reader cancels after the first, Then its translation and reservation remain and the second never starts', async () => {
-  const gate = Promise.withResolvers<void>()
-  const run = vi.fn(async () => {
-    await gate.promise
-    const content = JSON.stringify({ source: 'ja', texts: ['First'] })
-    return { choices: [{ message: { content } }] }
-  })
-  const bindings = {
+function streamBindings(run: () => Promise<unknown>) {
+  return {
     ...env,
     AI: new Proxy(env.AI, {
       get(target, key) {
@@ -264,6 +258,102 @@ test('F50-AC204: Given two pages, When the reader cancels after the first, Then 
       maxTotalChars: 40,
     },
   } satisfies Env
+}
+
+test('F50-AC234: Given pending work, When it finishes in time, Then the value arrives and the timer is cleared', async () => {
+  vi.useFakeTimers()
+  const gate = Promise.withResolvers<number>()
+  const result = withDeadline(gate.promise, 10)
+  // Keep unrelated event-loop callbacks out of the fake timer count.
+  vi.advanceTimersByTime(9)
+  expect(vi.getTimerCount()).toBe(1)
+  gate.resolve(42)
+  expect(await result).toEqual({ kind: 'done', value: 42 })
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('F50-AC234: Given time remaining, When work rejects first, Then the rejection propagates and the timer is cleared', async () => {
+  vi.useFakeTimers()
+  const failure = new Error('Failed')
+  await expect(withDeadline(Promise.reject(failure), 10)).rejects.toBe(failure)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test.each([10, 0, -1])(
+  'F50-AC234: Given %i ms remaining, When time runs out, Then late is returned and a later rejection is handled',
+  async (remainingMs) => {
+    vi.useFakeTimers()
+    const gate = Promise.withResolvers<void>()
+    const result = withDeadline(gate.promise, remainingMs)
+    if (remainingMs > 0) vi.advanceTimersByTime(remainingMs)
+    expect(await result).toEqual({ kind: 'late' })
+    expect(vi.getTimerCount()).toBe(0)
+    gate.reject(new Error('Late failure'))
+    await vi.advanceTimersByTimeAsync(0)
+  },
+)
+
+test.each(['body', 'permission check'])(
+  'F50-AC234: Given a stalled %s, When the connection reaches thirty seconds, Then HTTP returns 503 without reserving or calling AI',
+  async (stage) => {
+    vi.useFakeTimers()
+    const run = vi.fn(async () => ({}))
+    const raw = vi.fn(() => Promise.withResolvers<never>().promise)
+    const prepare = vi.fn(() => ({ bind: () => ({ raw }) }))
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        return key === 'prepare' ? prepare : Reflect.get(target, key)
+      },
+    })
+    const url = new URL(
+      '/api/public/translations/alice/talk/stream',
+      TEST_ORIGIN,
+    )
+    let input!: ReadableStreamDefaultController<Uint8Array>
+    const request = new Request(url, {
+      ...{ duplex: 'half' },
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          input = controller
+        },
+      }),
+    })
+    const received = vi.fn((result: Response) => result)
+    const response = Promise.resolve(
+      server.fetch(request, { ...streamBindings(run), DB }),
+    ).then(received)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const pages = [{ page: 1, texts: ['最初'] }]
+    const body = JSON.stringify({ target: 'en', pages })
+    input.enqueue(new TextEncoder().encode(body))
+    if (stage === 'permission check') input.close()
+    await vi.advanceTimersByTimeAsync(19_999)
+    expect(raw).toHaveBeenCalledTimes(stage === 'body' ? 0 : 1)
+    expect(received).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(received).toHaveBeenCalledOnce()
+    const result = await response
+    expect(result.status).toBe(503)
+    expect(await result.json()).toEqual({
+      error: 'Translation is not available right now',
+    })
+    if (stage === 'body') input.close()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(prepare).toHaveBeenCalledTimes(stage === 'body' ? 0 : 1)
+    expect(run).not.toHaveBeenCalled()
+  },
+)
+
+test('F50-AC204: Given two pages, When the reader cancels after the first, Then its translation and reservation remain and the second never starts', async () => {
+  const gate = Promise.withResolvers<void>()
+  const run = vi.fn(async () => {
+    await gate.promise
+    const content = JSON.stringify({ source: 'ja', texts: ['First'] })
+    return { choices: [{ message: { content } }] }
+  })
+  const bindings = streamBindings(run)
   const url = new URL('/api/public/translations/alice/talk/stream', TEST_ORIGIN)
   const pages = [
     { page: 1, texts: ['最初'] },

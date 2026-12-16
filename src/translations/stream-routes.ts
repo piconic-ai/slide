@@ -11,7 +11,7 @@ import {
 } from './routes'
 import { parseStreamFlag, streamEnabledFor } from './stream-flag'
 import { parseStreamRequest } from './stream-request'
-import { eventStream } from './stream-response'
+import { eventStream, withDeadline } from './stream-response'
 import { translatePages } from './translate-pages'
 
 // The 64 fixed bytes in maxBodyBytes cover one {target,texts} envelope.
@@ -52,10 +52,19 @@ translationStreamRoutes.post(
     const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
     if (limits.kind === 'off') return refused()
 
-    const json = await readJsonWithin(
-      c.req.raw,
-      maxBodyBytes(limits.caps) + STREAM_BODY_OVERHEAD_BYTES,
+    const unavailable = () => {
+      console.error('Translation failed')
+      return c.json({ error: 'Translation is not available right now' }, 503)
+    }
+    const body = await withDeadline(
+      readJsonWithin(
+        c.req.raw,
+        maxBodyBytes(limits.caps) + STREAM_BODY_OVERHEAD_BYTES,
+      ),
+      deadline - Date.now(),
     )
+    if (body.kind === 'late') return unavailable()
+    const json = body.value
     const request =
       json.kind === 'ok' ? parseStreamRequest(json.body, limits.caps) : json
     if (request.kind === 'malformed')
@@ -64,7 +73,12 @@ translationStreamRoutes.post(
       return c.json({ error: 'Translation request exceeds limits' }, 413)
 
     try {
-      const shared = await publicDeck(c.env.DB, { handle, slug })
+      const lookup = await withDeadline(
+        publicDeck(c.env.DB, { handle, slug }),
+        deadline - Date.now(),
+      )
+      if (lookup.kind === 'late') return unavailable()
+      const shared = lookup.value
       if (!shared?.translationAllowed) return refused()
       const ports = translationPorts(c.env, limits, shared.ownerUserId)
       return streamOutcomes(
@@ -79,8 +93,7 @@ translationStreamRoutes.post(
         deadline,
       )
     } catch {
-      console.error('Translation failed')
-      return c.json({ error: 'Translation is not available right now' }, 503)
+      return unavailable()
     }
   },
 )

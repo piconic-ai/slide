@@ -3,6 +3,29 @@ import { eventOf, type PageOutcome } from './translate-pages'
 
 type Outcomes = AsyncIterable<PageOutcome>
 
+export async function withDeadline<T>(
+  work: Promise<T>,
+  remainingMs: number,
+): Promise<{ kind: 'done'; value: T } | { kind: 'late' }> {
+  if (remainingMs <= 0) {
+    work.catch(() => {})
+    return { kind: 'late' }
+  }
+
+  // The race keeps observing work even if the timer wins.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      work.then((value) => ({ kind: 'done' as const, value })),
+      new Promise<{ kind: 'late' }>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: 'late' }), remainingMs)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function eventStream(
   outcomes: Outcomes | ((stopped: () => boolean) => Outcomes),
   { signal, remainingMs }: { signal: AbortSignal; remainingMs: number },
