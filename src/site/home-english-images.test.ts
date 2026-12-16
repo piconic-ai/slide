@@ -1,0 +1,103 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import server from '../app/routes'
+import { coverShotPath } from '../covers/shot'
+import { applyMigrations } from '../db/test-migrations'
+import {
+  seedPublic,
+  signIn,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import { getPlatformProxy } from '../test-platform'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+const limits = {
+  uncheckedSentencesAccepted: true,
+  monthlyBudgetUnits: 1000,
+  authorMonthlyBudgetUnits: 1000,
+  unitsPerMillionChars: 100,
+  authorWindowSeconds: 3600,
+  authorPagesPerWindow: 100,
+  maxSentences: 50,
+  maxSentenceChars: 200,
+  maxTotalChars: 2000,
+}
+let cover: string
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  await signIn(env)
+  cover = coverShotPath(await seedPublic(env.DB, 'sky', 1, '空'))
+})
+afterAll(() => platform.dispose())
+
+function get(flag: string, path = '/', tag = '', enabled = true) {
+  const headers = new Headers({ 'Accept-Language': 'en' })
+  if (tag) headers.set('If-None-Match', tag)
+  const bindings = { ...env }
+  Object.assign(bindings, {
+    CONTENT_ORIGIN: 'https://content.example',
+    ENGLISH_COVER_SHOTS: flag,
+    TRANSLATION_LIMITS: enabled ? limits : {},
+  })
+  return server.fetch(new Request(TEST_ORIGIN + path, { headers }), bindings)
+}
+
+function checkObserver(html: string, enabled: boolean) {
+  const markers = DomUtils.findAll(
+    (node) => node.attribs['bf-s']?.startsWith('EnglishImages_') === true,
+    parseDocument(html).children,
+  )
+  expect(markers).toHaveLength(enabled ? 1 : 0)
+  if (enabled)
+    expect(JSON.parse(markers[0].attribs['bf-p'])).toMatchObject({ enabled })
+}
+
+test.each([
+  ['on', 'en', true, true],
+  ['', 'en', true, false],
+  ['on', 'ja', true, false],
+  ['on', 'en', false, false],
+] as const)(
+  'F50-AC164: Given flag %j, lang %s and limits %s, When home renders, Then observer presence is %s',
+  async (flag, lang, valid, enabled) => {
+    const response = await get(flag, '/?lang=' + lang, '', valid)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Security-Policy')).toContain(
+      "connect-src 'self'",
+    )
+    const html = await response.text()
+    expect(html).toContain(`<html lang="${lang}">`)
+    expect(html.includes('/EnglishImages.tsx-')).toBe(lang === 'en')
+    checkObserver(html, enabled)
+  },
+)
+
+test('F50-AC165: Given a published cover, When home and additional cards load, Then both send only original cover URLs', async () => {
+  for (const path of ['/?lang=en', '/api/public/slides']) {
+    const response = await get('on', path)
+    expect(response.status).toBe(200)
+    const body = await response.text()
+    expect(body).toContain(cover)
+    expect(body).not.toMatch(/\/covers\/en\/|data-english-|englishCover/)
+  }
+})
+
+test.each(['', 'on'])(
+  'F50-AC164: Given an anonymous English home with flag %j, When the flag changes, Then the old tag returns 200 and the new tag returns 304',
+  async (flag) => {
+    const before = await get(flag)
+    const old = before.headers.get('ETag') ?? ''
+    expect(old).not.toBe('')
+    checkObserver(await before.text(), flag === 'on')
+    const next = flag ? '' : 'on'
+    const changed = await get(next, '/', old)
+    expect(changed.status).toBe(200)
+    checkObserver(await changed.text(), next === 'on')
+    const tag = changed.headers.get('ETag') ?? ''
+    expect(tag).not.toBe('')
+    expect(tag).not.toBe(old)
+    expect((await get(next, '/', tag)).status).toBe(304)
+  },
+)

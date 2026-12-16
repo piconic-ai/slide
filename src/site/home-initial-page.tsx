@@ -2,6 +2,7 @@
 import type { Context } from 'hono'
 import { RequestContext } from 'hono/jsx-renderer'
 import { HomeTabs } from '@/components/HomeTabs'
+import { EnglishImages } from '@/components/EnglishImages'
 import type { RecentDeck } from '../share/recent'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { Lang } from './i18n'
@@ -15,6 +16,7 @@ export function withInitialSlides(
   decks: readonly RecentDeck[],
   signedIn: boolean,
   translationCaps?: ReceiveCaps,
+  englishImages = false,
 ) {
   const first = shell.indexOf(HOME_TABS_START)
   const last = shell.indexOf(HOME_TABS_END, first + HOME_TABS_START.length)
@@ -27,6 +29,7 @@ export function withInitialSlides(
         signedIn={signedIn}
         translationCaps={translationCaps}
       />
+      {englishImages && <EnglishImages enabled={englishImages} />}
     </RequestContext.Provider>
   )
   return (
