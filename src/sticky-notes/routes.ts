@@ -1,6 +1,6 @@
 import { externalNoteDocument } from './external-store'
 import { Hono, type MiddlewareHandler } from 'hono'
-import { createFactory } from 'hono/factory'
+import { defineHandler } from 'hono/handler'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireOwner } from '../auth/owner-middleware'
@@ -24,12 +24,10 @@ import {
   updateStickyNote,
 } from './store'
 
-type StickyNoteEnv = { Bindings: Env; Variables: { owner: Owner } }
-
-export const stickyNoteRoutes = new Hono<StickyNoteEnv>()
-const { defineHandler } = createFactory<StickyNoteEnv>()
-
-stickyNoteRoutes.use('*', requireOwner)
+export const stickyNoteRoutes = new Hono<{
+  Bindings: Env
+  Variables: { owner: Owner }
+}>()
 
 const ownOrigin: MiddlewareHandler = async (c, next) => {
   if (!isOwnOrigin(c.req.header('origin'), c.req.url))
@@ -71,7 +69,7 @@ const notFound = { error: 'Not found' }
 const invalid = { error: 'Invalid sticky note request' }
 const now = () => Math.floor(Date.now() / 1000)
 
-stickyNoteRoutes.get('/external', async (c) => {
+stickyNoteRoutes.get('/external', requireOwner, async (c) => {
   const userId = c.get('owner').userId
   const doc = await externalNoteDocument(
     c.env.DB,
@@ -82,32 +80,38 @@ stickyNoteRoutes.get('/external', async (c) => {
   if (doc.kind !== 'readable') return c.json(notFound, 404)
   return c.json({ notes: await listExternalNotes(c.env.DB, userId, doc.url) })
 })
-stickyNoteRoutes.post('/external', ownOrigin, jsonOnly, async (c) => {
-  const body = externalStickyNoteSchema.safeParse(
-    await c.req.json().catch(() => null),
-  )
-  if (!body.success) return c.json(invalid, 400)
-  const userId = c.get('owner').userId
-  const doc = await externalNoteDocument(
-    c.env.DB,
-    body.data.key,
-    c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
-    userId,
-  )
-  if (doc.kind !== 'readable') return c.json(notFound, 404)
-  const id = crypto.randomUUID()
-  const note = await createExternalNote(
-    c.env.DB,
-    userId,
-    id,
-    doc,
-    body.data,
-    now(),
-  )
-  return c.json({ note }, note.id === id ? 201 : 200)
-})
+stickyNoteRoutes.post(
+  '/external',
+  requireOwner,
+  ownOrigin,
+  jsonOnly,
+  async (c) => {
+    const body = externalStickyNoteSchema.safeParse(
+      await c.req.json().catch(() => null),
+    )
+    if (!body.success) return c.json(invalid, 400)
+    const userId = c.get('owner').userId
+    const doc = await externalNoteDocument(
+      c.env.DB,
+      body.data.key,
+      c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
+      userId,
+    )
+    if (doc.kind !== 'readable') return c.json(notFound, 404)
+    const id = crypto.randomUUID()
+    const note = await createExternalNote(
+      c.env.DB,
+      userId,
+      id,
+      doc,
+      body.data,
+      now(),
+    )
+    return c.json({ note }, note.id === id ? 201 : 200)
+  },
+)
 
-stickyNoteRoutes.get('/:handle/:slug', async (c) => {
+stickyNoteRoutes.get('/:handle/:slug', requireOwner, async (c) => {
   const deck = await publicDeck(c.env.DB, c.req.param())
   if (!deck) return c.json(notFound, 404)
   const notes = await listStickyNotesOfDeck(c.env.DB, {
@@ -130,7 +134,7 @@ stickyNoteRoutes.post(
     param: deckPathSchema,
     json: createStickyNoteSchema,
     response: createdNoteSchema,
-  })(ownOrigin, jsonOnly, async (c, { param, json }) => {
+  })(requireOwner, ownOrigin, jsonOnly, async (c, { param, json }) => {
     const deck = await publicDeck(c.env.DB, param)
     if (!deck) throw new HTTPException(404, { res: c.json(notFound, 404) })
     const id = crypto.randomUUID()
@@ -146,7 +150,7 @@ stickyNoteRoutes.post(
   }),
 )
 
-stickyNoteRoutes.patch('/:id', ownOrigin, jsonOnly, async (c) => {
+stickyNoteRoutes.patch('/:id', requireOwner, ownOrigin, jsonOnly, async (c) => {
   const body = updateStickyNoteSchema.safeParse(
     await c.req.json().catch(() => null),
   )
@@ -160,7 +164,7 @@ stickyNoteRoutes.patch('/:id', ownOrigin, jsonOnly, async (c) => {
   return note ? c.json({ note }) : c.json(notFound, 404)
 })
 
-stickyNoteRoutes.delete('/:id', ownOrigin, async (c) => {
+stickyNoteRoutes.delete('/:id', requireOwner, ownOrigin, async (c) => {
   const removed = await removeStickyNote(c.env.DB, {
     userId: c.get('owner').userId,
     id: c.req.param('id'),

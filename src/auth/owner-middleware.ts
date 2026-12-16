@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono'
+import { defineMiddleware } from 'hono/handler'
 import type { Suspension } from '../publication/suspension'
 import { readSuspension } from '../publication/suspension-store'
 import { ownerSession, type Owner } from './owner-session'
@@ -29,12 +30,13 @@ export async function currentOwner<E extends { Bindings: Env }>(
 }
 
 function ownerMiddleware(options: OwnerOptions): MiddlewareHandler<OwnerEnv> {
-  return async (c, next) => {
+  // Typed, so a handler defined with defineHandler after it reads the owner.
+  return defineMiddleware<OwnerEnv>(async (c, next) => {
     const owner = await currentOwner(c, options)
     if (!owner) return c.json({ error: 'Sign in as the owner' }, 401)
     c.set('owner', owner)
     await next()
-  }
+  })
 }
 
 export const requireOwner = ownerMiddleware({})
