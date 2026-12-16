@@ -38,8 +38,11 @@ function outcomeOf(
     if (result.reason === 'language') return { page, kind: 'skipped' }
     return { page, kind: 'failed', reason: result.reason }
   }
-  // Stored translations bypass the model answer's count check.
-  if (result.texts.length !== sentences.length)
+  // Stored translations bypass the model answer's count and blank checks.
+  if (
+    result.texts.length !== sentences.length ||
+    result.texts.some((text) => text.trim() === '')
+  )
     return { page, kind: 'failed', reason: 'failed' }
   return {
     page,

@@ -137,6 +137,18 @@ test('F50-AC197: Given a saved translation and a saved exclusion, When requested
   expect(ports.ask).not.toHaveBeenCalled()
 })
 
+test('F50-AC197: Given a stored translation with a whitespace-only sentence, When both pages are read, Then only that page fails without a model call', async () => {
+  const ports = fakePorts()
+  ports.find
+    .mockResolvedValueOnce({ kind: 'translated', texts: ['First', '  '] })
+    .mockResolvedValueOnce({ kind: 'translated', texts: ['Next'] })
+  const pages = [{ ...first, sentences: ['最初', '続き'] }, second]
+  const results = translatePages(ports, { ...input, pages })
+  expect(await Array.fromAsync(results)).toStrictEqual([failed, next])
+  expect(ports.reserve).not.toHaveBeenCalled()
+  expect(ports.ask).not.toHaveBeenCalled()
+})
+
 test.each([{ texts: [] }, { texts: ['First', 'Extra'] }])(
   'F50-AC197: Given mismatched stored texts $texts, When read, Then only that page fails without retry',
   async ({ texts }) => {
