@@ -124,8 +124,14 @@ test('F50-AC166: Given a stand-in browser and an execution context, When capture
   const { id, env, run } = await setup()
   await signIn(env, 'alice')
   const collected: Promise<unknown>[] = []
-  const ctx = {
+  const ctx: ExecutionContext = {
     props: {},
+    exports: {},
+    mapVirtualHost: () => '',
+    abort() {},
+    get tracing(): Tracing {
+      throw new Error('Tracing is unavailable in this test')
+    },
     passThroughOnException() {},
     waitUntil(work: Promise<unknown>) {
       collected.push(work)
