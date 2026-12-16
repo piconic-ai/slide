@@ -187,6 +187,9 @@ test('Given a response that fails its schema, When it is handled, Then the 500 h
         secret: 'private value',
       })),
     )
+    app.get('/api/upstream', () => {
+      throw new HTTPException(502, { cause: new Error('upstream timed out') })
+    })
     const response = await app.request('/api/note')
     expect(response.status).toBe(500)
     expect(await response.json()).toEqual({
@@ -201,6 +204,10 @@ test('Given a response that fails its schema, When it is handled, Then the 500 h
     expect(entry.cause).toContain('Unrecognized key: \\"secret\\"')
     expect(entry.cause).not.toContain('private value')
     expect(entry.cause.length).toBeLessThanOrEqual(500)
+    expect((await app.request('/api/upstream')).status).toBe(502)
+    expect(JSON.parse(String(log.mock.calls[1]?.[0])).cause).toBe(
+      'upstream timed out',
+    )
   } finally {
     log.mockRestore()
   }

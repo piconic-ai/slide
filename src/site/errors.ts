@@ -56,7 +56,10 @@ export const onError: ErrorHandler = (error, c) => {
           status: error.status,
           message: error.message.slice(0, 200),
           // defineHandler puts the schema issues here; they hold no values.
-          cause: JSON.stringify(error.cause ?? null).slice(0, 500),
+          cause: (error.cause instanceof Error
+            ? error.cause.message
+            : JSON.stringify(error.cause ?? null)
+          ).slice(0, 500),
         }),
       )
     const response = error.getResponse()
