@@ -6,6 +6,10 @@ import {
 import { parsePage } from '../share/path'
 import { choiceAllowsTranslation } from '../share/translation-choice'
 import type { createTranslationChoice } from '../share/translation-choice-client'
+import {
+  frameNotice,
+  type NoticeState,
+} from '../share/viewer-translation-notice'
 import type { createTranslationSource } from '../share/viewer-translation-source-client'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
@@ -23,6 +27,7 @@ type FrameOptions = {
   choice: Pick<ReturnType<typeof createTranslationChoice>, 'read' | 'subscribe'>
   caps: ReceiveCaps
   target: Lang
+  onNotice?: (state: NoticeState) => void
 }
 
 type Entry = {
@@ -69,10 +74,27 @@ function post(entry: Entry, message: unknown) {
 
 export function watchArticleFrameTranslation(
   viewer: Element,
-  { source, choice, caps, target }: FrameOptions,
+  { source, choice, caps, target, onNotice }: FrameOptions,
 ): Stop {
   const entries = new Map<HTMLElement, Entry>()
+  const notices = new Map<HTMLElement, NoticeState>()
+  let lastNotice: NoticeState | undefined
   let serial = 0
+
+  function boxNotice([box, state]: [HTMLElement, NoticeState]): NoticeState {
+    // A cached translation can return, but only a mounted frame can show it.
+    if (state === 'shown' && !entries.has(box)) return 'reserved'
+    return state
+  }
+
+  function reportNotice() {
+    const next = choiceAllowsTranslation(choice.read())
+      ? frameNotice(Array.from(notices, boxNotice))
+      : 'hidden'
+    if (next === lastNotice) return
+    lastNotice = next
+    onNotice?.(next)
+  }
 
   const versionOrigin = () => publicDeckOrigin(viewer, viewer.ownerDocument)
 
@@ -96,8 +118,12 @@ export function watchArticleFrameTranslation(
     const previous = entry.state.kind
     clearTimeout(entry.timer)
     entry.state = state
+    const pending = framePending(state)
+    if (pending || state.kind === 'original') notices.set(entry.box, 'reserved')
+    else if (state.kind === 'translated') notices.set(entry.box, 'shown')
+    else notices.set(entry.box, 'hidden')
     if (!readyChild(entry)) return
-    if (framePending(state)) {
+    if (pending) {
       entry.timer = setTimeout(() => {
         advance(entry, { kind: 'timeout', pending: state })
       }, WAIT_MS)
@@ -134,7 +160,9 @@ export function watchArticleFrameTranslation(
   function advance(entry: Entry, event: FrameEvent) {
     if (!current(entry)) return
     const next = nextFrameTranslation(entry.state, event)
-    if (next !== entry.state) apply(entry, next)
+    if (next === entry.state) return
+    apply(entry, next)
+    if (event.kind !== 'choice') reportNotice()
   }
 
   function register(box: HTMLElement, origin: string) {
@@ -186,13 +214,19 @@ export function watchArticleFrameTranslation(
     for (const entry of entries.values()) {
       if (!current(entry, origin)) forget(entry)
     }
-    if (!origin) return
     const boxes = viewer.querySelectorAll<HTMLElement>(
       'div[data-article-frame]',
     )
+    const removed = new Set(notices.keys())
     for (const box of boxes) {
+      if (!origin || box.dataset.articleFrame !== origin) continue
+      removed.delete(box)
+      // A distant box may not have an iframe yet.
+      if (!notices.has(box)) notices.set(box, 'reserved')
       if (!entries.has(box)) register(box, origin)
     }
+    for (const box of removed) notices.delete(box)
+    reportNotice()
   }
 
   function receive(event: MessageEvent<unknown>) {
@@ -212,6 +246,7 @@ export function watchArticleFrameTranslation(
     for (const entry of entries.values()) {
       advance(entry, { kind: 'choice', automatic, id: crypto.randomUUID() })
     }
+    reportNotice()
   })
   const observer = new MutationObserver(sync)
   observer.observe(viewer, {
