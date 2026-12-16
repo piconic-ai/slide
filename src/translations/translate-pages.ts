@@ -29,7 +29,7 @@ type Input = Readonly<{
   stopped: () => boolean
 }>
 
-function outcomeOf(
+export function outcomeOf(
   { page, sentences }: StreamPage,
   target: Lang,
   result: PageTranslation,
