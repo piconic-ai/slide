@@ -10,7 +10,7 @@ it.each([
   (env) => expect(devVars(env)).toEqual({}),
 )
 
-it('CFC-AC6: Given all eight overrides, when reading variables, then each value is preserved', () => {
+it('CFC-AC6: Given all nine overrides, when reading variables, then each value is preserved', () => {
   const expected = {
     PUBLIC_ORIGIN: 'http://localhost:8811',
     CONTENT_ORIGIN: 'https://content.example',
@@ -20,6 +20,7 @@ it('CFC-AC6: Given all eight overrides, when reading variables, then each value 
     MAINTENANCE: '0',
     OPEN_SIGNUP: '1',
     DISCORD_WEBHOOK_URL: 'https://discord.example/webhook',
+    TRANSLATION_STREAM: 'on',
   }
   const env = Object.fromEntries(
     Object.entries(expected).map(([name, value]) => [

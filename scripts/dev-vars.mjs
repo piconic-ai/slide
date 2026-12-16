@@ -7,6 +7,7 @@ export const DEV_VAR_NAMES = [
   'MAINTENANCE',
   'OPEN_SIGNUP',
   'DISCORD_WEBHOOK_URL',
+  'TRANSLATION_STREAM',
 ]
 
 /** @param {Record<string, string | undefined>} env */
