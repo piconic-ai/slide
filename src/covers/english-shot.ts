@@ -167,18 +167,22 @@ type Decision = {
   cache: null | ReturnType<typeof englishShotMemo> | Image
 }
 
+export function englishImageHeaders(etag: string): Record<string, string> {
+  return {
+    ...noCache,
+    'Content-Type': 'image/jpeg',
+    'X-Content-Type-Options': 'nosniff',
+    ETag: etag,
+  }
+}
+
 export function englishShotResponse(input: Outcome, nowMs: number): Decision {
   if (input.eligibility !== 'eligible')
     return { reader: { status: 404, headers: noStore }, cache: null }
   const result = input.result
   switch (result.kind) {
     case 'shot': {
-      const headers = {
-        ...noCache,
-        'Content-Type': 'image/jpeg',
-        'X-Content-Type-Options': 'nosniff',
-        ETag: input.key.etag,
-      }
+      const headers = englishImageHeaders(input.key.etag)
       return {
         reader: { status: 200, headers },
         cache: {

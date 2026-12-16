@@ -21,7 +21,7 @@ import {
 } from './shot'
 
 /** Rejects when the browser has not answered in time. */
-function within<T>(work: Promise<T>, ms: number): Promise<T> {
+export function within<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const expired = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('shot timed out')), ms)
@@ -29,7 +29,15 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([work, expired]).finally(() => clearTimeout(timer))
 }
 
-type Browser = Awaited<ReturnType<typeof puppeteer.launch>>
+export type Browser = Awaited<ReturnType<typeof puppeteer.launch>>
+
+export async function launchBrowser(binding: Env['BROWSER']): Promise<Browser> {
+  // The binding is what puppeteer drives; its type lacks `connect`, which
+  // puppeteer's declaration asks for but never calls.
+  return puppeteer.launch(
+    binding as unknown as Parameters<typeof puppeteer.launch>[0],
+  )
+}
 
 /**
  * Draws a page in an open browser and returns the JPEG. Dialogs the deck
@@ -83,7 +91,7 @@ export async function retryFlatShot(
  * download the deck opened. A close that fails or hangs is only recorded:
  * the picture already taken, or the failure already known, stands.
  */
-async function closeBrowser(browser: Browser) {
+export async function closeBrowser(browser: Browser) {
   try {
     await within(browser.close(), CLOSE_DEADLINE_MS)
   } catch (error) {
@@ -100,11 +108,7 @@ async function takeWithBrowser(
   binding: Env['BROWSER'],
   options: ReturnType<typeof shotOptions>,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
-  // The binding is what puppeteer drives; its type lacks `connect`, which
-  // puppeteer's declaration asks for but never calls.
-  const browser = await puppeteer.launch(
-    binding as unknown as Parameters<typeof puppeteer.launch>[0],
-  )
+  const browser = await launchBrowser(binding)
   try {
     return await within(drawShot(browser, options), SHOT_DEADLINE_MS)
   } catch {
