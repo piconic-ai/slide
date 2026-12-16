@@ -122,12 +122,13 @@ export function watchArticleFrameTranslation(
     if (pending || state.kind === 'original') notices.set(entry.box, 'reserved')
     else if (state.kind === 'translated') notices.set(entry.box, 'shown')
     else notices.set(entry.box, 'hidden')
-    if (!readyChild(entry)) return
+    // A frame can stay on about:blank indefinitely without firing load.
     if (pending) {
       entry.timer = setTimeout(() => {
         advance(entry, { kind: 'timeout', pending: state })
       }, WAIT_MS)
     }
+    if (!readyChild(entry)) return
     const { id } = state.key
     switch (state.kind) {
       case 'waiting-page':
