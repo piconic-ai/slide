@@ -49,12 +49,18 @@ async function openFrame(page: Page, frame: ShotFrame) {
   await page.goto(frame.url, options.gotoOptions)
 }
 
-// Runs in the top document. Keep listening between the two evaluations so
-// a turn after the page report cannot be missed while the worker checks it.
-export function askFrame(question: ReturnType<typeof frameQuestion>) {
+// Keep the first listener alive through translation and both screenshots.
+export async function askFrame(question: ReturnType<typeof frameQuestion>) {
   const frame = document.querySelector('iframe')!
   const child = frame.contentWindow!
   const { origin, message, pageType, textType, caps } = question
+  const id = 'id' in message ? message.id : null
+
+  if (question.phase === 'check') {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+  }
 
   // Copy only bounded strings so CDP never serializes extra array properties.
   function boundedTexts(value: unknown) {
@@ -79,22 +85,34 @@ export function askFrame(question: ReturnType<typeof frameQuestion>) {
         const fromFrame = event.source === child
         if (!fromFrame || event.origin !== origin) return
         const type = event.data?.type
-        if (type !== pageType && type !== textType) return
-        if (type === pageType && event.data.page !== question.page)
-          frame.dataset.changed = 'true'
-        if (message.id) {
-          if (type === pageType && !frame.dataset.changed) return
+        const changed = type === pageType && event.data.page !== question.page
+        if (changed) frame.dataset.changed = 'true'
+        if (!changed && type !== question.reply) return
+        if (
+          type === question.reply &&
+          question.phase === 'apply' &&
+          event.data.id !== id
+        )
+          return
+        if (question.phase !== 'page')
           window.removeEventListener('message', receive)
-        } else if (type !== pageType) return
         const data = {
           type,
-          id: event.data.id === message.id ? (message.id ?? null) : null,
+          id: event.data.id === id ? id : null,
           page: typeof event.data.page === 'number' ? event.data.page : null,
           texts: type === textType ? boundedTexts(event.data.texts) : null,
         }
-        resolve({ fromFrame, origin: event.origin, data })
+        resolve({
+          fromFrame,
+          origin: event.origin,
+          data: frame.dataset.changed && !changed ? null : data,
+        })
       }
       if (frame.dataset.changed) throw new Error('page changed')
+      if (question.phase === 'page')
+        frame.addEventListener('load', () => {
+          frame.dataset.changed = 'true'
+        })
       window.addEventListener('message', receive)
       child.postMessage(message, origin)
     },
@@ -133,26 +151,42 @@ export async function shotSentences(
   caps: ReceiveCaps,
   remainingMs = SHOT_DEADLINE_MS,
 ): Promise<FrameResult> {
+  return withShotFrame(
+    page,
+    viewer,
+    deck,
+    target,
+    remainingMs,
+    (frame, expired) =>
+      readFrame(frame, caps, (q) => page.evaluate(askFrame, q), expired),
+  )
+}
+
+export async function withShotFrame<T>(
+  page: Page,
+  viewer: string,
+  deck: string,
+  target: ShotTarget,
+  remainingMs: number,
+  work: (frame: ShotFrame, expired: () => boolean) => Promise<T>,
+): Promise<T | { kind: 'unavailable' }> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const frame = shotFrame(viewer, deck, target)
-    if (!frame || remainingMs <= 0) return { kind: 'unavailable' }
-    let expired = false
-    const deadline = new Promise<FrameResult>((resolve) => {
+    if (!frame || !(remainingMs > 0)) return { kind: 'unavailable' }
+    const ms = Math.min(remainingMs, SHOT_DEADLINE_MS)
+    const end = Date.now() + ms
+    let stopped = false
+    const expired = () => stopped || Date.now() >= end
+    const deadline = new Promise<{ kind: 'unavailable' }>((resolve) => {
       timer = setTimeout(() => {
-        expired = true
+        stopped = true
         resolve({ kind: 'unavailable' })
-      }, remainingMs)
+      }, ms)
     })
-    const work = openFrame(page, frame).then(() =>
-      readFrame(
-        frame,
-        caps,
-        (question) => page.evaluate(askFrame, question),
-        () => expired,
-      ),
-    )
-    return await Promise.race([work, deadline])
+    const result = openFrame(page, frame).then(() => work(frame, expired))
+    const answer = await Promise.race([result, deadline])
+    return expired() ? { kind: 'unavailable' } : answer
   } catch {
     return { kind: 'unavailable' }
   } finally {

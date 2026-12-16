@@ -4,6 +4,7 @@ import { pageScript } from '../pages/script'
 import { openTestBrowser } from '../test-open-browser'
 import { shotFrame, type ShotFrame } from './shot-frame'
 import { askFrame, readFrame } from './shot-frame-routes'
+import { shootOpenFrame } from './translated-shot-routes'
 
 const viewer = 'https://viewer.example'
 const deck = 'https://deck.example'
@@ -57,9 +58,53 @@ test('F50-AC169 Given a sandboxed deck, When asking for the cover and numbered p
         page.evaluate(askFrame, question),
       )
     }
-    expect(await read()).toEqual({ kind: 'texts', texts: ['表紙'] })
-    expect(await read(2)).toEqual({ kind: 'texts', texts: ['本文'] })
+    expect(await read()).toMatchObject({ kind: 'texts', texts: ['表紙'] })
+    expect(await read(2)).toMatchObject({ kind: 'texts', texts: ['本文'] })
     expect(await read(3)).toEqual({ kind: 'unavailable' })
+  } finally {
+    await browser.close()
+  }
+})
+
+test('F50-AC169 F50-AC170 F50-AC190 Given two slides, When the second is translated and captured, Then its JPEG is returned and markup stays literal', async () => {
+  const browser = await openTestBrowser()
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+    })
+    const frame = shotFrame(viewer, deck, {
+      kind: 'page',
+      deploymentId: 'deck',
+      page: 2,
+    })!
+    await page.route(deck + '/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><script>${pageScript(viewer)}</script>
+          <section hidden>表紙</section><section style="font-size:40px">本文</section>`,
+      }),
+    )
+    await openParent(page, frame)
+    const text = 'Body <img src=x onerror="document.body.remove()">'
+    const result = await shootOpenFrame(
+      page as unknown as Parameters<typeof shootOpenFrame>[0],
+      frame,
+      {
+        caps,
+        translate: async (texts) => {
+          expect(texts).toEqual(['本文'])
+          return { kind: 'translated', texts: [text] }
+        },
+        waitUntil: () => {},
+      },
+      () => false,
+    )
+    expect(result.kind).toBe('shot')
+    if (result.kind === 'shot')
+      expect([...result.bytes.slice(0, 3)]).toEqual([255, 216, 255])
+    const slide = page.frameLocator('iframe').locator('section:visible')
+    expect(await slide.innerText()).toBe(text)
+    expect(await slide.locator('img').count()).toBe(0)
   } finally {
     await browser.close()
   }

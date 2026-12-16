@@ -163,7 +163,7 @@ test('F50-AC169 F50-AC171 Given one ID, When answers repeat, Then only the first
     nextFrameState(pending, cover, reply({ ...text, texts }), 'a', caps)
   for (const texts of [Array(200).fill('文'), Array(5).fill(full)]) {
     const done = finish(texts)
-    expect(done).toEqual({ kind: 'texts', texts })
+    expect(done).toEqual({ kind: 'texts', id: text.id, texts })
     expect(nextFrameState(done, cover, reply(text), 'a', caps)).toBe(done)
   }
   for (const texts of [[], ['Hello']])

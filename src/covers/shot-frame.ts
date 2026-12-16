@@ -1,6 +1,11 @@
 import { html } from 'hono/html'
 import { PAGE_MESSAGE, PAGE_REQUEST } from '../pages/script'
-import { TEXT_MESSAGE, TEXT_REQUEST } from '../pages/translation'
+import {
+  TEXT_MESSAGE,
+  TEXT_REQUEST,
+  TRANSLATED_MESSAGE,
+  TRANSLATION_MESSAGE,
+} from '../pages/translation'
 import {
   answersPending,
   pageOfMessage,
@@ -79,7 +84,7 @@ export function frameAction(
 }
 
 export type FrameResult =
-  | { kind: 'texts'; texts: string[] }
+  | { kind: 'texts'; id: string; texts: string[] }
   | { kind: 'not-needed' }
   | { kind: 'unavailable' }
 
@@ -88,19 +93,40 @@ export type FrameState = Waiting | FrameResult
 
 export function frameQuestion(
   frame: ShotFrame,
-  state: Waiting,
+  state:
+    | Waiting
+    | { kind: 'apply'; id: string; texts: readonly string[] }
+    | { kind: 'check' },
   caps: ReceiveCaps,
 ) {
-  return {
+  const base = {
     caps,
     origin: frame.origin,
     page: frame.page,
     pageType: PAGE_MESSAGE,
     textType: TEXT_MESSAGE,
-    message:
-      state.kind === 'page'
-        ? { type: PAGE_REQUEST }
-        : { type: TEXT_REQUEST, id: state.id },
+    phase: state.kind,
+  }
+  switch (state.kind) {
+    case 'page':
+    case 'check':
+      return { ...base, reply: PAGE_MESSAGE, message: { type: PAGE_REQUEST } }
+    case 'text':
+      return {
+        ...base,
+        reply: TEXT_MESSAGE,
+        message: { type: TEXT_REQUEST, id: state.id },
+      }
+    case 'apply':
+      return {
+        ...base,
+        reply: TRANSLATED_MESSAGE,
+        message: {
+          type: TRANSLATION_MESSAGE,
+          id: state.id,
+          texts: state.texts,
+        },
+      }
   }
 }
 
@@ -125,7 +151,7 @@ export function nextFrameState(
   if (page === frame.page) return state
   if (!answersPending(reply.data, pending)) return { kind: 'unavailable' }
   const texts = sentencesToSend(reply.data, pending, { caps, target: 'en' })
-  if (texts) return { kind: 'texts', texts: [...texts] }
+  if (texts) return { kind: 'texts', id: state.id, texts: [...texts] }
   return classifySkipped(reply.data, caps)
 }
 
