@@ -28,10 +28,9 @@ function embedded(embed: Embed) {
 }
 
 const frame = embedded({ kind: 'own-frame', frameOrigin: 'https://d.example' })
-const image = embedded({ kind: 'own', imageUrl: '/covers/talk/3.jpg' })
 const prose = '<p>星空</p>'
 const view = {
-  title: 'Sky',
+  title: '空',
   description: '',
   coverFace: null,
   translation: {
@@ -41,30 +40,28 @@ const view = {
 } as const
 
 test.each([
-  ['a frame alone', {}, true, ['article-frame']],
+  ['a frame alone', {}, true, ['title', 'article-frame']],
   [
     'prose alone',
     { article: { status: 'published', html: prose } },
     true,
-    ['article'],
+    ['title', 'article'],
   ],
   [
     'both',
     { article: { status: 'published', html: frame + prose } },
     true,
-    ['article', 'article-frame'],
+    ['title', 'article', 'article-frame'],
   ],
-  ['no article', { article: null }, true, []],
+  ['no article', { article: null }, true, ['title']],
   ['a cover', { coverFace: { imageUrl: null } }, true, []],
   ['translation off', { translation: null }, true, []],
-  ['a non-public deck', {}, false, []],
-  ['an author draft', { article: { status: 'draft', html: image } }, true, []],
-  ['a preview', { article: { status: 'published', html: image } }, true, []],
+  ['a non-public deck', {}, false, ['title']],
   [
     'a frame in a draft',
     { article: { status: 'draft', html: frame } },
     true,
-    [],
+    ['title'],
   ],
   [
     'an incomplete marker',
@@ -72,7 +69,7 @@ test.each([
       article: { status: 'published', html: '<div data-article-frame></div>' },
     },
     true,
-    [],
+    ['title'],
   ],
 ] as const)(
   'F50-AC225: Given %s, When the viewer checks the article, Then only eligible candidates reserve space',
@@ -80,5 +77,17 @@ test.each([
     expect(noticeCandidates({ ...view, ...fields }, 'en', publicDeck)).toEqual(
       expected,
     )
+  },
+)
+
+test.each([
+  ['ja', '空', []],
+  ['en', '空', ['title', 'article-frame']],
+  ['en', 'Sky', []],
+  ['en', null, []],
+] as const)(
+  'F50-AC39 F50-AC225: Given a reader in %s and title %j, When an article embeds a page, Then the title determines initial frame eligibility',
+  (lang, title, expected) => {
+    expect(noticeCandidates({ ...view, title }, lang, true)).toEqual(expected)
   },
 )

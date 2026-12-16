@@ -188,7 +188,12 @@ export function ViewerTranslation(props: {
       onNotice(state) {
         framesShown = state === 'shown'
         if (state === 'hidden') pending.delete('article-frame')
-        if (state === 'reserved') pending.add('article-frame')
+        if (
+          state === 'reserved' &&
+          props.candidates?.includes('article-frame')
+        ) {
+          pending.add('article-frame')
+        }
         if (framesShown) choice.dispatch({ kind: 'shown' })
         updateNotice()
       },
