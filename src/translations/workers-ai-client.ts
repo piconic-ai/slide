@@ -81,7 +81,7 @@ export function askWorkersAi(
 // workers-types promises only a ReadableStream for stream: true. In the
 // 2026-12-16 CLI sample only choices[0].delta.content carried generated text.
 // Reasoning was separate and there was no response field.
-const deltaSchema = z.strictObject({
+const deltaSchema = z.object({
   role: z.literal('assistant').optional(),
   content: z.string().optional(),
   reasoning: z.string().optional(),

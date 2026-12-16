@@ -110,7 +110,7 @@ test.each([
   ['only metadata', metadata + done],
   ['an unknown answer', body + event({ response: 'private text' })],
   ['a malformed delta', body + chunk({ content: 42 })],
-  ['an unknown delta', body + chunk({ response: 'private text' })],
+  ['a missing delta', body + event({ choices: [{}], usage })],
 ])(
   'F50-AC18: Given %s, When read, Then the iterator fails without exposing the answer',
   async (_, text) => {
@@ -118,6 +118,20 @@ test.each([
     await expect(collect(ask(answer))).rejects.toThrow(failure)
   },
 )
+
+test('F50-AC195: Given an unknown delta field, When read, Then content still arrives', async () => {
+  const text = chunk({ content: 'first', tool_calls: null }) + done
+  await expect(collect(ask(stream(encoder.encode(text))))).resolves.toEqual([
+    'first',
+  ])
+})
+
+test('F50-AC195: Given numeric content, When read, Then the iterator fails', async () => {
+  const text = chunk({ content: 42 }) + body + done
+  await expect(collect(ask(stream(encoder.encode(text))))).rejects.toThrow(
+    failure,
+  )
+})
 
 test('F50-AC18: Given a binding exception, When read, Then the iterator fails without exposing the message', async () => {
   const run = vi.fn().mockRejectedValue(new Error(messages[0].content))
