@@ -1,7 +1,9 @@
 import { parsePage } from '../share/path'
 import { loadReadingFrame } from '../share/reading-frame-client'
+import { readingScale } from '../share/reading-geometry'
 
 type Stop = () => void
+type MountedFrame = { box: HTMLElement; frame: HTMLIFrameElement }
 
 function publicOrigin(article: HTMLElement): string | null {
   const deck = article
@@ -37,10 +39,23 @@ function createArticleFrame(
   return frame
 }
 
+const scaleProperty = '--article-frame-scale'
+
+function scaleFrame(box: HTMLElement, width: number) {
+  const scale = readingScale(width)
+  if (scale !== null) box.style.setProperty(scaleProperty, String(scale))
+}
+
 export function mountArticleFrames(article: HTMLElement): Stop {
   const origin = publicOrigin(article)
-  const frames: HTMLIFrameElement[] = []
   if (!origin) return () => {}
+  const frames = new Map<Element, MountedFrame>()
+  const resize = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const mounted = frames.get(entry.target)
+      if (mounted) scaleFrame(mounted.box, entry.contentRect.width)
+    }
+  })
   const boxes = article.querySelectorAll<HTMLElement>('div[data-article-frame]')
   for (const box of boxes) {
     if (box.dataset.articleFrame !== origin || box.querySelector('iframe'))
@@ -50,9 +65,16 @@ export function mountArticleFrames(article: HTMLElement): Stop {
       ':scope > a[data-article-jump]',
     )
     if (page === null || link?.dataset.articleJump !== String(page)) continue
-    frames.push(createArticleFrame(box, origin, page))
+    scaleFrame(box, box.getBoundingClientRect().width)
+    frames.set(box, { box, frame: createArticleFrame(box, origin, page) })
+    resize.observe(box)
   }
   return () => {
-    for (const frame of frames) frame.remove()
+    resize.disconnect()
+    for (const { box, frame } of frames.values()) {
+      frame.remove()
+      box.style.removeProperty(scaleProperty)
+    }
+    frames.clear()
   }
 }

@@ -1,4 +1,11 @@
 import { html } from 'hono/html'
+import {
+  READING_FRAME_HEIGHT,
+  READING_FRAME_WIDTH,
+  readingScale,
+} from '../share/reading-geometry'
+
+const embedMaxWidth = 420
 
 /**
  * How an article reads: in the viewer under the slides, and in the editing
@@ -80,7 +87,7 @@ export const articleStyle = html`<style>
   }
   /* A page of slides shown in the article: 16:9, up to 420px wide. */
   .article-embed {
-    max-width: 420px;
+    max-width: ${embedMaxWidth}px;
     margin: 1em 0;
   }
   .article-embed-link {
@@ -92,24 +99,30 @@ export const articleStyle = html`<style>
   }
   [data-article-frame] {
     position: relative;
+    overflow: hidden;
     aspect-ratio: 16 / 9;
     border-radius: var(--radius);
     background: var(--stage);
   }
-  [data-article-frame] > iframe,
-  [data-article-frame] > .article-embed-link {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
   [data-article-frame] > iframe {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: ${READING_FRAME_WIDTH}px;
+    height: ${READING_FRAME_HEIGHT}px;
+    transform-origin: 0 0;
+    /* Until measured, fit the widest box (420 / 1280). */
+    transform: scale(
+      var(--article-frame-scale, ${readingScale(embedMaxWidth)})
+    );
     border: 0;
     pointer-events: none;
   }
   /* The link sits above the frame so its focus outline stays visible at the box edge. */
   [data-article-frame] > .article-embed-link {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
     z-index: 1;
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
   }

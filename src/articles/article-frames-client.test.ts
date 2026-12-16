@@ -26,6 +26,8 @@ function box(page: string, jump = page, address = origin) {
   }
   return {
     dataset: { articleFrame: address, articleFramePage: page },
+    getBoundingClientRect: () => ({ width: 420 }),
+    style: { setProperty: vi.fn(), removeProperty: vi.fn() },
     ownerDocument: { createElement: () => frame },
     querySelector: (selector: string) =>
       selector === 'iframe' ? (attached ? frame : null) : link,
@@ -46,6 +48,13 @@ function box(page: string, jump = page, address = origin) {
 }
 
 test('F50-AC205, F26-AC122: Given repeated and invalid boxes, When mounted twice and disposed, Then only matching pages load once per box and all frames detach', () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
   const boxes = [
     box('1'),
     box('9999'),

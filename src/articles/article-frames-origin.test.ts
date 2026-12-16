@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { mountArticleFrames } from './article-frames-client'
 
 const origin = 'https://d-x.example'
@@ -6,6 +6,10 @@ const viewer = 'https://viewer.example'
 const deck = { id: 'deck', 'data-share': '', src: origin + '/#4' }
 
 type Attributes = Record<string, string>
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 // Evaluate the conditions in the supplied selector so dropping one changes the match.
 function selectIframe(selector: string, attributes: Attributes) {
@@ -26,6 +30,8 @@ function box(address = origin, page = '3', jump = page) {
   return {
     frames,
     dataset: { articleFrame: address, articleFramePage: page },
+    getBoundingClientRect: () => ({ width: 420 }),
+    style: { setProperty: vi.fn() },
     ownerDocument: {
       createElement(tag: string) {
         expect(tag).toBe('iframe')
@@ -49,6 +55,12 @@ function box(address = origin, page = '3', jump = page) {
 }
 
 function mount(attributes: Attributes, ...boxes: ReturnType<typeof box>[]) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+    },
+  )
   const main = {
     querySelector: (selector: string) => selectIframe(selector, attributes),
   }
