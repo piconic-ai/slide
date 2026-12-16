@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeEach, expect, test, vi } from 'vitest'
 import { decks, deployments, suspensions, translationUsage } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -27,10 +27,18 @@ const check = (deploymentId: string) =>
 test('F50-AC166: Given a public cover, When checked, Then it is eligible with its owner ID', async () => {
   const id = await seed()
   await setTranslationAllowed(db, 'other', false, 2)
-  expect(await check(id.toUpperCase())).toEqual({
+  expect(await check(id)).toEqual({
     eligibility: 'eligible',
     ownerUserId: OWNER_ID,
   })
+})
+
+test('F50-AC166: Given the uppercase spelling of a public deployment ID, When checked, Then it is not found, as the original cover route does', async () => {
+  // A random UUID can contain only digits and hyphens.
+  using uuid = vi.spyOn(crypto, 'randomUUID')
+  uuid.mockReturnValueOnce('abcdef01-2345-4678-9abc-def012345678')
+  const id = await seed()
+  expect(await check(id.toUpperCase())).toEqual({ eligibility: 'not-found' })
 })
 
 test('F50-AC166: Given a missing deployment, When checked, Then it is not found', async () => {

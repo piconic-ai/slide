@@ -13,6 +13,7 @@ export type EnglishShotEligibility =
 
 export async function englishShotEligibility(
   db: D1Database,
+  // The caller has already normalized deploymentId to lowercase.
   target: Extract<ShotTarget, { kind: 'cover' }>,
 ): Promise<EnglishShotEligibility> {
   const row = await drizzle(db)
@@ -27,9 +28,7 @@ export async function englishShotEligibility(
       translationOptOuts,
       eq(translationOptOuts.user_id, decks.owner_user_id),
     )
-    .where(
-      and(eq(deployments.id, target.deploymentId.toLowerCase()), notHidden),
-    )
+    .where(and(eq(deployments.id, target.deploymentId), notHidden))
     .get()
   if (!row || row.coverPath !== null) return { eligibility: 'not-found' }
   if (row.stoppedTranslation !== null) return { eligibility: 'denied' }
