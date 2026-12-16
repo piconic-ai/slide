@@ -19,6 +19,12 @@ export type FakeBrowserBinding = {
     mainFrame?: boolean
   }>
   continued?: string[]
+  responded?: Array<{
+    url: string
+    body: string
+    headers?: Record<string, string>
+  }>
+  evaluate?: (question: unknown) => Promise<unknown>
   aborted?: string[]
   opened?: number
   closed?: number
@@ -26,6 +32,7 @@ export type FakeBrowserBinding = {
   seen?: {
     onDialog?: (dialog: { dismiss: () => Promise<void> }) => void
     interception?: boolean
+    bypassServiceWorker?: boolean
     viewport?: unknown
     goto?: unknown
     screenshot?: unknown
@@ -39,7 +46,8 @@ vi.mock('@cloudflare/puppeteer', () => ({
     launch: async (binding: FakeBrowserBinding) => {
       if (binding.launchFails) throw new Error('429 too many browsers')
       binding.opened = (binding.opened ?? 0) + 1
-      const mainFrame = {}
+      const mainFrame = { parentFrame: () => null }
+      const child = { parentFrame: () => mainFrame }
       let onRequest:
         | ((request: {
             url(): string
@@ -49,6 +57,10 @@ vi.mock('@cloudflare/puppeteer', () => ({
             frame(): object
             isInterceptResolutionHandled(): boolean
             continue(): Promise<void>
+            respond(response: {
+              body: string
+              headers?: Record<string, string>
+            }): Promise<void>
             abort(): Promise<void>
           }) => unknown)
         | undefined
@@ -61,6 +73,11 @@ vi.mock('@cloudflare/puppeteer', () => ({
             if (event === 'dialog') seen.onDialog = handler
           },
           mainFrame: () => mainFrame,
+          evaluate: (_fn: unknown, question: unknown) =>
+            binding.evaluate?.(question),
+          setBypassServiceWorker: async (flag: boolean) => {
+            seen.bypassServiceWorker = flag
+          },
           setRequestInterception: async (flag: boolean) => {
             seen.interception = flag
           },
@@ -76,8 +93,15 @@ vi.mock('@cloudflare/puppeteer', () => ({
                 method: () => request.method ?? 'GET',
                 headers: () => request.headers ?? {},
                 isNavigationRequest: () => request.navigation ?? false,
-                frame: () => (request.mainFrame ? mainFrame : {}),
+                frame: () => (request.mainFrame ? mainFrame : child),
                 isInterceptResolutionHandled: () => false,
+                respond: async ({ body, headers }) => {
+                  ;(binding.responded ??= []).push({
+                    url: request.url,
+                    body,
+                    headers,
+                  })
+                },
                 continue: async () => {
                   ;(binding.continued ??= []).push(request.url)
                 },
