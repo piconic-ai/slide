@@ -12,6 +12,7 @@ import {
   type FrameState,
   type ShotFrame,
 } from './shot-frame'
+import { bringShotToFront } from './shot-page'
 
 /**
  * A local Worker serves both the viewer and the deck from loopback. Chrome
@@ -42,6 +43,7 @@ async function openFrame(page: Page, frame: ShotFrame) {
   const options = shotOptions(frame.url)
   page.on('dialog', (dialog) => void dialog.dismiss().catch(() => {}))
   await page.setViewport(options.viewport)
+  await bringShotToFront(page)
   await allowLoopbackFrames(page, frame)
   await page.setBypassServiceWorker(true)
   await page.setRequestInterception(true)

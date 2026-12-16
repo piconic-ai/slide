@@ -19,6 +19,7 @@ import {
   shotRequestAllowed,
   type ShotTarget,
 } from './shot'
+import { bringShotToFront } from './shot-page'
 
 /** Rejects when the browser has not answered in time. */
 export function within<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -50,6 +51,7 @@ async function drawShot(
   const page = await browser.newPage()
   page.on('dialog', (dialog) => void dialog.dismiss().catch(() => {}))
   await page.setViewport(options.viewport)
+  await bringShotToFront(page)
   const deckOrigin = new URL(options.url).origin
   await page.setRequestInterception(true)
   page.on('request', (request) => {
