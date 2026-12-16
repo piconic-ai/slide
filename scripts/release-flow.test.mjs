@@ -60,6 +60,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
     PAGE_SHOT_RATE_LIMITER: [6, 60],
   })
   expect(variablesOf(worker)).toMatchObject({
+    TRANSLATION_STREAM: '',
     CONTENT_ORIGIN: 'https://slideusercontent.com',
     PUBLIC_ORIGIN: 'https://slide.community',
     OPERATOR_ORIGIN: 'https://admin.slide.community',

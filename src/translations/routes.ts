@@ -30,7 +30,7 @@ import { askWorkersAi, parseGateway } from './workers-ai-client'
 
 export const translationRoutes = new Hono<{ Bindings: Env }>()
 
-const ownOrigin: MiddlewareHandler = async (c, next) => {
+export const ownOrigin: MiddlewareHandler = async (c, next) => {
   c.header('Cache-Control', 'private, no-store')
   if (!isOwnOrigin(c.req.header('origin'), c.req.url))
     return c.json(
@@ -40,7 +40,7 @@ const ownOrigin: MiddlewareHandler = async (c, next) => {
   await next()
 }
 
-const jsonOnly: MiddlewareHandler = async (c, next) => {
+export const jsonOnly: MiddlewareHandler = async (c, next) => {
   if (
     c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase() !==
     'application/json'
@@ -49,7 +49,7 @@ const jsonOnly: MiddlewareHandler = async (c, next) => {
   await next()
 }
 
-async function publicDeck(
+export async function publicDeck(
   db: D1Database,
   params: { handle: string; slug: string },
 ) {
@@ -80,9 +80,9 @@ export function translationPorts(
   }
 }
 
-type JsonBody = { kind: 'ok'; body: unknown } | { kind: 'too-large' }
+export type JsonBody = { kind: 'ok'; body: unknown } | { kind: 'too-large' }
 
-async function readJsonWithin(
+export async function readJsonWithin(
   request: Request,
   limit: number,
 ): Promise<JsonBody> {

@@ -113,6 +113,10 @@ const application = {
       // log or cache of the sentences (F50-AC27). Without it the model is
       // called directly.
       TRANSLATION_AI_GATEWAY: bindings.text('slide-translation'),
+      // Enable streaming page translations for all viewers with "on" or
+      // select decks with comma-separated handle/slug pairs (no leading @).
+      // Keep this empty in production to leave streaming disabled.
+      TRANSLATION_STREAM: bindings.text(''),
       // Limits and prices of automatic translation (F50). One of them missing
       // keeps the feature off. The owner accepts that posted sentences are
       // not checked against the slide; without that flag the feature is off.
