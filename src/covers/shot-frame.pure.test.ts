@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { frameQuestion, nextFrameState, shotFrame } from './shot-frame'
+import {
+  frameAction,
+  frameQuestion,
+  nextFrameState,
+  shotFrame,
+} from './shot-frame'
 import { parsePageFile } from './shot'
 
 const viewer = 'https://viewer.example'
@@ -22,6 +27,50 @@ test('F50-AC169 F50-AC179 Given a shot, When framed, Then only the sandboxed tar
   expect(body).not.toContain('fullscreen')
   expect(body).toContain(`src="${origin}/#200"`)
 })
+
+test.each([
+  [true, cover.url, 'GET', 'respond'],
+  [true, viewer + '/other', 'GET', 'abort'],
+  [true, origin + '/', 'GET', 'abort'],
+  [false, cover.url, 'GET', 'abort'],
+  [true, cover.url, 'HEAD', 'abort'],
+  [true, cover.url, 'POST', 'abort'],
+])(
+  'F50-AC179 Given a top-level navigation (first=%s), When requesting %s with %s, Then the action is %s',
+  (first, url, method, expected) => {
+    const request = {
+      url,
+      method,
+      preflightFor: null,
+      navigation: true,
+      mainFrame: true,
+    }
+    expect(frameAction(cover, request, first, false)).toBe(expected)
+  },
+)
+
+test.each([
+  [true, origin + '/', 'GET', 'continue'],
+  [false, origin + '/style.css', 'GET', 'continue'],
+  [false, origin + '/', 'POST', 'abort'],
+  [true, cover.url, 'GET', 'abort'],
+  [false, viewer + '/private', 'GET', 'abort'],
+  [true, 'https://cdn.example/', 'GET', 'abort'],
+  [false, 'https://cdn.example/font', 'GET', 'continue'],
+  [false, 'http://localhost/', 'GET', 'abort'],
+])(
+  'F50-AC179 Given a direct child frame (navigation=%s), When requesting %s with %s, Then the action is %s',
+  (navigation, url, method, expected) => {
+    const request = {
+      url,
+      method,
+      preflightFor: null,
+      navigation,
+      mainFrame: false,
+    }
+    expect(frameAction(cover, request, false, true)).toBe(expected)
+  },
+)
 
 test('F50-AC178 Given invalid page numbers, When parsed or framed, Then no target opens', () => {
   expect(parsePageFile(deploymentId, '01.jpg')).toBeNull()
