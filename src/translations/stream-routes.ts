@@ -18,24 +18,68 @@ import { eventOf, translatePages, type PageOutcome } from './translate-pages'
 // Five {page,texts} objects need extra room even with the same text limits.
 const STREAM_BODY_OVERHEAD_BYTES = 512
 
-/** Writes each outcome as it arrives, then done, or error if the source throws. */
+export const STREAM_DEADLINE_MS = 30_000
+
+type Outcomes = AsyncIterable<PageOutcome>
+
 export function streamOutcomes(
-  outcomes: AsyncIterable<PageOutcome>,
+  outcomes: Outcomes | ((stopped: () => boolean) => Outcomes),
   c: Context<{ Bindings: Env }>,
+  deadline: number | Promise<void> = Date.now() + STREAM_DEADLINE_MS,
 ): Response {
   const encoder = new TextEncoder()
+  const signal = c.req.raw.signal
+  let closed = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = () => typeof deadline === 'number' && Date.now() >= deadline
+  const stopped = () => closed || expired()
+  const source = typeof outcomes === 'function' ? outcomes(stopped) : outcomes
+  const iterator = source[Symbol.asyncIterator]()
+  let controller: ReadableStreamDefaultController<Uint8Array>
+
+  function send(event: StreamEvent) {
+    controller.enqueue(encoder.encode(encodeEvent(event)))
+  }
+
+  function finish(reason: 'done' | 'error' | 'abort' | 'cancel') {
+    if (closed) return
+    closed = true
+    clearTimeout(timer)
+    signal.removeEventListener('abort', abort)
+    if (reason === 'done' || reason === 'error') send({ event: reason })
+    if (reason !== 'cancel') controller.close()
+  }
+
+  const abort = () => finish('abort')
+  const fail = () => finish('error')
   const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const send = (event: StreamEvent) =>
-        controller.enqueue(encoder.encode(encodeEvent(event)))
-      try {
-        for await (const outcome of outcomes) send(eventOf(outcome))
-        send({ event: 'done' })
-      } catch {
-        send({ event: 'error' })
-      } finally {
-        controller.close()
+    start(output) {
+      controller = output
+      if (signal.aborted) return abort()
+      signal.addEventListener('abort', abort)
+      if (typeof deadline !== 'number') {
+        void deadline.then(fail)
+      } else if (expired()) {
+        fail()
+      } else {
+        timer = setTimeout(fail, deadline - Date.now())
       }
+    },
+    async pull() {
+      // Let a deadline resolved by the reader take effect before advancing.
+      await Promise.resolve()
+      if (stopped()) return fail()
+      try {
+        const result = await iterator.next()
+        if (stopped()) return fail()
+        if (result.done) return finish('done')
+        send(eventOf(result.value))
+      } catch {
+        fail()
+      }
+    },
+    cancel() {
+      finish('cancel')
     },
   })
   c.header('Content-Type', 'text/event-stream')
@@ -49,6 +93,7 @@ translationStreamRoutes.post(
   ownOrigin,
   jsonOnly,
   async (c) => {
+    const deadline = Date.now() + STREAM_DEADLINE_MS
     const { handle, slug } = c.req.param()
     const flag: string = c.env.TRANSLATION_STREAM
     if (!streamEnabledFor(parseStreamFlag(flag), handle, slug))
@@ -74,13 +119,17 @@ translationStreamRoutes.post(
       const shared = await publicDeck(c.env.DB, { handle, slug })
       if (!shared?.translationAllowed) return refused()
       const ports = translationPorts(c.env, limits, shared.ownerUserId)
-      const outcomes = translatePages(ports, {
-        pages: request.pages,
-        target: request.target,
-        version: TRANSLATION_VERSION,
-        stopped: () => false,
-      })
-      return streamOutcomes(outcomes, c)
+      return streamOutcomes(
+        (stopped) =>
+          translatePages(ports, {
+            pages: request.pages,
+            target: request.target,
+            version: TRANSLATION_VERSION,
+            stopped,
+          }),
+        c,
+        deadline,
+      )
     } catch {
       console.error('Translation failed')
       return c.json({ error: 'Translation is not available right now' }, 503)
