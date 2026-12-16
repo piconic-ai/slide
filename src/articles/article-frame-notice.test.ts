@@ -41,7 +41,7 @@ test.each([
 ] as const)(
   'F50-AC225: Given the %s fixture, When the article is served in English, Then only a frame or translatable prose reserves the row',
   async (slug, body, reserved) => {
-    await seedPublic(db, slug, 1, 'Sky')
+    await seedPublic(db, slug, 1, slug === 'frame' ? '空' : 'Sky')
     await keepArticle(db, {
       deckId: slug,
       body,
@@ -69,7 +69,7 @@ test.each([
   },
 )
 
-test('F50-AC225 F50-AC226 F50-AC213: Given a distant box and a translated frame, When the frame is removed and translation resumes, Then the row stays reserved until the last failure', () => {
+test('F50-AC225 F50-AC226 F50-AC213: Given a distant box and a translated frame, When the frame is remounted, Then only the new acknowledgement restores the notice before a page mismatch hides it', () => {
   const origin = 'https://d-public.example'
   const child = { postMessage: vi.fn() }
   const frame = Object.assign(new EventTarget(), {
@@ -129,7 +129,16 @@ test('F50-AC225 F50-AC226 F50-AC213: Given a distant box and a translated frame,
     choice.dispatch({ kind: 'auto' })
     boxes.splice(0, 1, mounted)
     sync()
+    send({ type: 'slide:page', page: 3 })
+    const next = child.postMessage.mock.lastCall![0]
+    send({ type: 'slide:text', id: next.id, page: 3, texts: ['星空'] })
+    const translation = child.postMessage.mock.lastCall![0]
+    expect(translation.type).toBe('slide:translation')
+    expect(translation.id).not.toBe(id)
     send({ type: 'slide:translated', id })
+    expect(states.at(-1)).toBe('reserved')
+    send({ type: 'slide:translated', id: translation.id })
+    expect(states.at(-1)).toBe('shown')
     send({ type: 'slide:page', page: 2 })
     expect(states).toEqual([
       'reserved',
@@ -137,6 +146,7 @@ test('F50-AC225 F50-AC226 F50-AC213: Given a distant box and a translated frame,
       'reserved',
       'hidden',
       'reserved',
+      'shown',
       'hidden',
     ])
   } finally {
