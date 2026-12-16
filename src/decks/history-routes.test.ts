@@ -228,3 +228,27 @@ test('given a path with markup, when the history page renders, then it is not ec
   // The page no longer lists files, so the path is not on it at all.
   expect(page).not.toContain('onerror=alert(1)')
 })
+
+test('given a refused history request, when it is answered, then it is not cached and a signed-out reader learns nothing about the cursor', async () => {
+  const session = await signIn()
+  await seedDeployment('talk', 'ready', now, [])
+  for (const [path, status] of [
+    ['/api/slides/missing/deployments', 404],
+    ['/api/slides/talk/deployments?before=x', 400],
+  ] as const) {
+    const response = await request(path, session)
+    expect(response.status).toBe(status)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+  }
+  const invalid = await request(
+    '/api/slides/talk/deployments?before=x',
+    session,
+  )
+  expect(await invalid.json()).toMatchObject({
+    error: 'Validation failed',
+    issues: [{ slot: 'query', issues: [{ path: 'before' }] }],
+  })
+  expect((await request('/api/slides/talk/deployments?before=x')).status).toBe(
+    401,
+  )
+})

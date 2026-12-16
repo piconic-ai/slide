@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest'
 import type { Deployment } from '../db/schema'
 import {
   formatCursor,
+  historyCursorSchema,
   historyEntry,
+  historyEntrySchema,
   historyState,
   MISSING_PATHS_SHOWN,
   parseCursor,
@@ -92,5 +94,38 @@ describe('history cursor', () => {
       id: 'd2b0c7c0-1111-4222-8333-944445555666',
     }
     expect(parseCursor(formatCursor(cursor))).toEqual(cursor)
+  })
+})
+
+describe('history schemas', () => {
+  test('Given entries of every state, when checked against the response schema, then each passes unchanged', () => {
+    for (const state of ['uploading', 'ready', 'failed', 'expired'] as const) {
+      const entry = historyEntry(
+        row({ state, failure_reason: state === 'failed' ? 'x' : null }),
+        { total: 30, received: 1, missing: paths(29) },
+        20,
+      )
+      expect(historyEntrySchema.parse(entry)).toEqual(entry)
+    }
+  })
+
+  test('Given an entry with a field the API does not promise, when checked, then it fails', () => {
+    const entry = historyEntry(
+      row(),
+      { total: 0, received: 0, missing: [] },
+      20,
+    )
+    expect(
+      historyEntrySchema.safeParse({ ...entry, token_hash: 'h' }).success,
+    ).toBe(false)
+  })
+
+  test('Given a before value, when parsed, then a valid one is its cursor and others fail', () => {
+    expect(historyCursorSchema.parse('12.abc')).toEqual({
+      createdAt: 12,
+      id: 'abc',
+    })
+    for (const value of ['', '12', '12.', '.id', '1.a b'])
+      expect(historyCursorSchema.safeParse(value).success).toBe(false)
   })
 })
