@@ -24,9 +24,17 @@ import { Hono } from 'hono'
 import { bodyLength } from '../articles/article'
 import { readArticle } from '../articles/store'
 import { csrf } from 'hono/csrf'
+import { defineHandler } from 'hono/handler'
+import { HTTPException } from 'hono/http-exception'
+import { z } from 'zod'
 import { currentOwner, requireOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
-import { formatCursor, parseCursor, type HistoryEntry } from './history'
+import {
+  formatCursor,
+  historyCursorSchema,
+  historyEntrySchema,
+  type HistoryEntry,
+} from './history'
 import { HISTORY_PAGE_SIZE, listDeckHistory } from './history-store'
 import { markDeckDeleted } from './deletion-store'
 import { deckListBody, deckListTitle } from './deck-list-page'
@@ -523,20 +531,36 @@ deckApi.get('/', requireOwner, async (c) => {
   return c.json({ decks: slugs.map((deck) => ({ deck })) })
 })
 
-deckApi.get('/:deck/deployments', requireOwner, async (c) => {
-  const ownerUserId = c.get('owner').userId
-  const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
-  const raw = c.req.query('before')
-  const before = raw === undefined ? undefined : parseCursor(raw)
-  if (before === null) return c.json({ error: 'Invalid cursor' }, 400)
-  const history =
-    deck &&
-    (await listDeckHistory(c.env.DB, {
-      deckId: deck.id,
-      ownerUserId,
-      now: now(),
-      before,
-    }))
-  if (!deck || !history) return c.json({ error: 'Deck not found' }, 404)
-  return c.json({ deployments: history, nextCursor: nextCursor(history) })
+// Second trial of defineHandler (#1372). requireOwner passed before the
+// handler gives it the owner's type, so no factory is needed.
+const deckPathSchema = z.object({ deck: z.string() })
+const historyQuerySchema = z.object({ before: historyCursorSchema.optional() })
+const historyPageSchema = z.strictObject({
+  deployments: z.array(historyEntrySchema),
+  nextCursor: z.string().nullable(),
 })
+
+deckApi.get(
+  '/:deck/deployments',
+  defineHandler({
+    param: deckPathSchema,
+    query: historyQuerySchema,
+    response: historyPageSchema,
+  })(requireOwner, async (c, { param, query }) => {
+    const ownerUserId = c.get('owner').userId
+    const deck = await resolveDeck(c.env.DB, ownerUserId, param.deck)
+    const history =
+      deck &&
+      (await listDeckHistory(c.env.DB, {
+        deckId: deck.id,
+        ownerUserId,
+        now: now(),
+        before: query.before,
+      }))
+    if (!deck || !history)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Deck not found' }, 404),
+      })
+    return { deployments: history, nextCursor: nextCursor(history) }
+  }),
+)

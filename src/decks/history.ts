@@ -1,5 +1,6 @@
+import { z } from 'zod'
 import { messages, type Lang } from '../site/i18n'
-import type { Deployment, UploadSource } from '../db/schema'
+import { deploymentRowSchema, type Deployment } from '../db/schema'
 
 /** How many unreceived paths one history entry lists. */
 export const MISSING_PATHS_SHOWN = 20
@@ -13,22 +14,25 @@ export type FileProgress = Readonly<{
 
 export type HistoryState = Deployment['state']
 
-export type HistoryEntry = Readonly<{
-  deploymentId: string
+// The shape of a history entry the API returns. Responses are checked
+// against it, so it holds no transforms or defaults.
+export const historyEntrySchema = z.strictObject({
+  deploymentId: z.string(),
   /** Where the version was sent from. */
-  source: UploadSource
-  state: HistoryState
-  createdAt: number
-  readyAt: number | null
-  failureReason: string | null
-  totalBytes: number
-  files: Readonly<{
-    total: number
-    received: number
-    missing: readonly string[]
-    missingNotShown: number
-  }>
-}>
+  source: deploymentRowSchema.shape.source,
+  state: deploymentRowSchema.shape.state,
+  createdAt: z.number().int(),
+  readyAt: z.number().int().nullable(),
+  failureReason: z.string().nullable(),
+  totalBytes: z.number().int(),
+  files: z.strictObject({
+    total: z.number().int(),
+    received: z.number().int(),
+    missing: z.array(z.string()),
+    missingNotShown: z.number().int(),
+  }),
+})
+export type HistoryEntry = Readonly<z.infer<typeof historyEntrySchema>>
 
 /**
  * An uploading session past its expiry is shown as expired even before the
@@ -112,3 +116,11 @@ export function parseCursor(value: string): HistoryCursor | null {
   const match = /^(\d{1,15})\.([A-Za-z0-9-]{1,64})$/.exec(value)
   return match ? { createdAt: Number(match[1]), id: match[2] as string } : null
 }
+
+/** A `before` query value, parsed to the cursor it names. */
+export const historyCursorSchema = z.string().transform((value, ctx) => {
+  const cursor = parseCursor(value)
+  if (cursor) return cursor
+  ctx.addIssue({ code: 'custom', message: 'Invalid cursor' })
+  return z.NEVER
+})
