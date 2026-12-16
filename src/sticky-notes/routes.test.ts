@@ -292,3 +292,23 @@ test.each([3, null])(
     await expectList(slide, alice, [note])
   },
 )
+
+test('Given a new note whose body fails its schema, when it is sent, then the 400 names the field without echoing the value', async () => {
+  const response = await api(
+    'POST',
+    slide,
+    alice,
+    JSON.stringify({ page: 1, color: 'secret-colour' }),
+  )
+  expect(response.status).toBe(400)
+  const body = await response.json<{ error: string; issues: unknown }>()
+  expect(body).toMatchObject({
+    error: 'Validation failed',
+    issues: [{ slot: 'json', issues: [{ path: 'color' }] }],
+  })
+  expect(JSON.stringify(body)).not.toContain('secret-colour')
+  const malformed = await api('POST', slide, alice, '{')
+  expect(malformed.status).toBe(400)
+  expect(await malformed.text()).toBe('Malformed JSON in request body')
+  expect(await db.select().from(stickyNotes)).toEqual([])
+})

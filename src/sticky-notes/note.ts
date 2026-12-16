@@ -32,12 +32,31 @@ export const updateStickyNoteSchema = z.union([
 ])
 export type UpdateStickyNote = z.infer<typeof updateStickyNoteSchema>
 
+// The shape of a note the API returns. Responses are checked against it, so it
+// holds no transforms or defaults: what passes is sent unchanged.
+const noteViewFields = {
+  id: z.string(),
+  note: z.string(),
+  color: stickyColorSchema,
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+}
+export const stickyNoteViewSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    ...noteViewFields,
+    kind: z.literal('deck'),
+    page: z.number().int().nullable(),
+  }),
+  z.strictObject({ ...noteViewFields, kind: z.literal('external') }),
+])
+export type StickyNoteView = z.infer<typeof stickyNoteViewSchema>
+
 type ViewColumns = Pick<
   typeof stickyNotes.$inferSelect,
   'id' | 'target_kind' | 'page' | 'note' | 'color' | 'created_at' | 'updated_at'
 >
 
-export function toStickyNoteView(row: ViewColumns) {
+export function toStickyNoteView(row: ViewColumns): StickyNoteView {
   const fields = {
     id: row.id,
     note: row.note,
@@ -49,5 +68,3 @@ export function toStickyNoteView(row: ViewColumns) {
     ? { ...fields, kind: row.target_kind, page: row.page }
     : { ...fields, kind: row.target_kind }
 }
-
-export type StickyNoteView = ReturnType<typeof toStickyNoteView>
