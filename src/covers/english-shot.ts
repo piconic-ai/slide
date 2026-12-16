@@ -1,0 +1,175 @@
+import { z } from 'zod'
+import { weakEtag } from '../preview/etag'
+import { MAX_PAGE } from '../share/path'
+import { TRANSLATION_VERSION } from '../translations/prompt'
+import { hexDigest } from '../uploads/stored-objects'
+import {
+  parseCoverFile,
+  parsePageFile,
+  shotHeaders,
+  shotUrl,
+  type ShotTarget,
+} from './shot'
+import type { takeTranslatedShot } from './translated-shot-routes'
+
+export function parseEnglishShotPath(path: string) {
+  const prefix = '/covers/en/'
+  if (!path.startsWith(prefix)) return null
+  const [first, file, ...rest] = path.slice(prefix.length).split('/')
+  if (rest.length) return null
+  const target =
+    file === undefined ? parseCoverFile(first) : parsePageFile(first, file)
+  return target && { target, language: 'en' as const }
+}
+
+const ENGLISH_SHOT_REVISION = 'e1'
+
+export async function englishShotKey(
+  target: ShotTarget,
+  version: string = TRANSLATION_VERSION,
+  revision = ENGLISH_SHOT_REVISION,
+) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(version),
+  )
+  // Keep the original revision, deployment and optional page as separate segments.
+  const { origin, pathname } = new URL(shotUrl(target))
+  const tag = `en/${target.kind}${pathname}/${hexDigest(digest)}/rev-${encodeURIComponent(revision)}/`
+  return {
+    url: `${origin}/${tag}`,
+    totalUrl: `${origin}/en/total/${target.deploymentId}`,
+    tag,
+    etag: weakEtag(tag),
+    deploymentId: target.deploymentId,
+  }
+}
+
+const reason = z.enum([
+  'same-language',
+  'other-language',
+  'no-text',
+  'out-of-range',
+])
+const memo = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('not-needed'), reason }),
+  z.strictObject({ kind: z.literal('unavailable') }),
+  z.strictObject({
+    kind: z.literal('total'),
+    total: z.int().min(1).max(MAX_PAGE),
+  }),
+])
+type Memo = z.infer<typeof memo>
+const lifetime = { 'not-needed': 86400, unavailable: 60, total: 31536000 }
+
+export function englishShotMemo(value: Memo, nowMs: number) {
+  const seconds = lifetime[value.kind]
+  return {
+    status: value.kind === 'unavailable' ? 503 : 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': `public, max-age=${seconds}`,
+    },
+    body: JSON.stringify({ value, savedMs: nowMs }),
+  }
+}
+
+export function checkEnglishShotRange(
+  target: ShotTarget,
+  total: number | null,
+) {
+  return target.kind === 'page' && total !== null && target.page > total
+    ? ({ kind: 'not-needed', reason: 'out-of-range' } as const)
+    : null
+}
+
+const corp = { 'Cross-Origin-Resource-Policy': 'same-origin' }
+const noStore = { ...corp, 'Cache-Control': 'no-store' }
+const noCache = { ...corp, 'Cache-Control': 'no-cache' }
+const retry = (seconds: number) => ({
+  status: 503 as const,
+  headers: { ...noStore, 'Retry-After': String(seconds) },
+})
+
+type Remembered = Exclude<Memo, { kind: 'total' }>
+
+function rememberedReader(value: Remembered, left: number) {
+  if (value.kind === 'unavailable') return retry(left)
+  return value.reason === 'out-of-range'
+    ? ({ status: 404, headers: noCache } as const)
+    : ({ status: 204, headers: noStore } as const)
+}
+
+const stored = z.strictObject({ value: memo, savedMs: z.int().nonnegative() })
+
+/** A hit never refreshes the original lifetime. */
+export function readEnglishShotMemo(body: string, nowMs: number) {
+  try {
+    const { value, savedMs } = stored.parse(JSON.parse(body))
+    const age = Math.floor((nowMs - savedMs) / 1000)
+    const left = lifetime[value.kind] - age
+    if (age < 0 || left <= 0) return null
+    return value.kind === 'total'
+      ? value
+      : { ...value, reader: rememberedReader(value, left) }
+  } catch {
+    return null
+  }
+}
+
+type Result = Awaited<ReturnType<typeof takeTranslatedShot>>
+type Shot = Extract<Result, { kind: 'shot' }> & {
+  key: Awaited<ReturnType<typeof englishShotKey>>
+}
+// The caller must supply the confirmed reason before caching a non-image.
+type Outcome =
+  | { eligibility: 'not-found' | 'denied' }
+  | {
+      eligibility: 'eligible'
+      result: Shot | Remembered | { kind: 'rate-limit' | 'budget-limit' }
+    }
+
+type Image = {
+  status: 200
+  headers: ReturnType<typeof shotHeaders>
+  body: Shot['bytes']
+}
+
+type Decision = {
+  reader: { status: 200 | 204 | 404 | 503; headers: Record<string, string> }
+  cache: null | ReturnType<typeof englishShotMemo> | Image
+}
+
+export function englishShotResponse(input: Outcome, nowMs: number): Decision {
+  if (input.eligibility !== 'eligible')
+    return { reader: { status: 404, headers: noStore }, cache: null }
+  const result = input.result
+  switch (result.kind) {
+    case 'shot': {
+      const headers = {
+        ...noCache,
+        'Content-Type': 'image/jpeg',
+        'X-Content-Type-Options': 'nosniff',
+        ETag: result.key.etag,
+      }
+      return {
+        reader: { status: 200, headers },
+        cache: {
+          status: 200,
+          headers: shotHeaders(result.key.deploymentId),
+          body: result.bytes,
+        },
+      }
+    }
+    case 'not-needed':
+    case 'unavailable':
+      return {
+        reader: rememberedReader(result, lifetime[result.kind]),
+        cache: englishShotMemo(result, nowMs),
+      }
+    case 'rate-limit':
+      return { reader: retry(60), cache: null }
+    case 'budget-limit':
+      return { reader: { status: 503, headers: noStore }, cache: null }
+  }
+}
