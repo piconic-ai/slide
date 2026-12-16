@@ -28,6 +28,7 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 | --- | --- | --- |
 | `/auth`（ログイン） | `AUTH_RATE_LIMITER` | 30 |
 | `/api/uploads` と `POST /api/slides/:deck/uploads` | `UPLOAD_RATE_LIMITER` | 600 |
+| ページをまとめて訳す入口 `POST /api/public/translations/:handle/:slug/stream` | `TRANSLATION_STREAM_RATE_LIMITER` | 30 |
 | それ以外の `/api/` と、自分のものを管理する `/my/` の下(`/my/slides`、`/my/communities`) | `MANAGEMENT_RATE_LIMITER` | 120 |
 | 共有 URL（`/@handle/slug`）、トップページ、ヘッダーが読む `/api/session`、表紙とページの画像（`/covers/`） | `VIEWER_RATE_LIMITER` | 5,000,000 |
 | 版の origin（`d-<ID>.<コンテンツドメイン>`）への全 request | `CONTENT_RATE_LIMITER` | 6,000,000 |
@@ -41,7 +42,9 @@ content domain の応答は対象外とする。deployment ごとの origin の�
 - これは一旦の値である。1 つの IP から 1 秒に数万回の読み出しを止めない。ページの画像を Chromium でも遅れて読み込むようにしたあとで、ページの画像の上限を別にするか、値を見直す(#495)。
 - binding の `limit` には、文書に上限の値がない([Rate Limiting の binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)。`period` は 10 か 60)。
 
-版の origin の上限は host で選び、D1 で認可する前に数える。超えたら `private, no-store` の `429` を返す。トップページと、そこから最近公開されたスライドを読む `/api/public/` は、共有 URL と同じ上限で数える。`/robots.txt` と `/uploads/:id` の状態確認ページは数えない。
+版の origin の上限は host で選び、D1 で認可する前に数える。超えたら `private, no-store` の `429` を返す。トップページと、そこから最近公開されたスライドを読む `/api/public/` は、共有 URL と同じ上限で数える。`/api/public/` のうち、ページをまとめて訳す入口だけは別の上限で数える。`/robots.txt` と `/uploads/:id` の状態確認ページは数えない。
+
+翻訳の毎分 30 回は、1 人の連打を抑えるための拠点ごとの目安で、全拠点では合算しない。AI の費用は[翻訳の台帳の上限](f50-auto-translation.md#費用と接続の上限)で抑える。
 
 上限は `cloudflare.config.ts` の `limiter(...)` で変える。binding は Cloudflare の拠点ごとに数えるため、正確な上限ではなく、乱用を止める目安として使う。`CF-Connecting-IP` のない request は、ローカルの開発やテストからのものとみなし、数えない。インターネットから届く request には Cloudflare が必ずこの header を付け、利用者は書き換えられない。将来、Service binding など Worker 間の呼び出しを加える場合は、この扱いを見直す。
 
