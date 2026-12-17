@@ -1,4 +1,5 @@
 import type { Page } from '@cloudflare/puppeteer'
+import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { SHOT_DEADLINE_MS, shotOptions, type ShotTarget } from './shot'
 import {
@@ -156,6 +157,7 @@ export async function askFrame(question: ReturnType<typeof frameQuestion>) {
 export async function readFrame(
   frame: ShotFrame,
   caps: ReceiveCaps,
+  language: Lang,
   ask: typeof askFrame,
   expired = () => false,
   progress: { total?: number } = {},
@@ -167,7 +169,14 @@ export async function readFrame(
       if (expired()) return { ...failedShot, ...progress }
       const reply = await ask(frameQuestion(frame, state, caps))
       progress.total ??= frameTotal(frame, reply)
-      const next: FrameState = nextFrameState(state, frame, reply, nonce, caps)
+      const next: FrameState = nextFrameState(
+        state,
+        frame,
+        reply,
+        nonce,
+        caps,
+        language,
+      )
       if (next === state) return { ...failedShot, ...progress }
       state = next
     }
@@ -185,6 +194,7 @@ export async function shotSentences(
   deck: string,
   target: ShotTarget,
   caps: ReceiveCaps,
+  language: Lang,
   remainingMs = SHOT_DEADLINE_MS,
 ): Promise<FrameResult> {
   return withShotFrame(
@@ -197,6 +207,7 @@ export async function shotSentences(
       readFrame(
         frame,
         caps,
+        language,
         (q) => page.evaluate(askFrame, q),
         expired,
         progress,

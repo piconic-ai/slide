@@ -17,10 +17,10 @@ async function read(binding: FakeBrowserBinding, remainingMs?: number) {
     binding as unknown as Parameters<typeof puppeteer.launch>[0],
   )
   const page = await browser.newPage()
-  return shotSentences(page, viewer, deck, target, caps, remainingMs)
+  return shotSentences(page, viewer, deck, target, caps, 'en', remainingMs)
 }
 
-test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Then the parent received its CSP, only permitted requests went out and no text returns', async () => {
+test('F50-AC248 F50-AC243 Given an intercepted shot, When the frame detaches, Then the parent received its CSP, only permitted requests went out and no text returns', async () => {
   const { url, body, csp } = shotFrame(viewer, deck, target)!
   const parent = { url, navigation: true, mainFrame: true }
   const cdn = 'https://cdn.example/font'
@@ -59,7 +59,7 @@ test('F50-AC179 F50-AC171 Given an intercepted shot, When the frame detaches, Th
   expect(binding.closed).toBeUndefined()
 })
 
-test('F50-AC171 Given a silent frame, When the shot expires, Then no sentences are returned', async () => {
+test('F50-AC243 Given a silent frame, When the shot expires, Then no sentences are returned', async () => {
   vi.useFakeTimers()
   try {
     const evaluate = vi.fn(() => new Promise<never>(() => {}))
@@ -72,7 +72,7 @@ test('F50-AC171 Given a silent frame, When the shot expires, Then no sentences a
   }
 })
 
-test('F50-AC171 Given a shorter remaining deadline, When the page replies after expiry, Then no text request follows', async () => {
+test('F50-AC243 Given a shorter remaining deadline, When the page replies after expiry, Then no text request follows', async () => {
   vi.useFakeTimers()
   try {
     let report!: (reply: unknown) => void
@@ -95,7 +95,7 @@ test('F50-AC171 Given a shorter remaining deadline, When the page replies after 
   }
 })
 
-test('F50-AC187 Given a different page, When it reports the deck total, Then the count survives the failed match', async () => {
+test('F50-AC250 Given a different page, When it reports the deck total, Then the count survives the failed match', async () => {
   const evaluate = vi.fn(async () => ({
     fromFrame: true,
     origin: deck,

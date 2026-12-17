@@ -2,6 +2,7 @@ import type { CachedEntrypoints } from '../app/cached-entrypoints'
 import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch } from '../preview/etag'
 import { deploymentOrigin } from '../preview/origin'
+import type { Lang } from '../site/i18n'
 import {
   parseTranslationLimits,
   reservationOf,
@@ -78,6 +79,7 @@ async function stillEligible(db: D1Database, target: Cover, owner: string) {
 async function capture(
   env: Env,
   target: Cover,
+  language: Lang,
   limits: TranslationLimitsOn,
   ownerUserId: string,
   waitUntil: WaitUntil,
@@ -95,6 +97,7 @@ async function capture(
       viewer: env.PUBLIC_ORIGIN,
       deck: deploymentOrigin(base, target.deploymentId),
       target,
+      language,
       limits,
       remainingMs: SHOT_DEADLINE_MS - (Date.now() - start),
       waitUntil,
@@ -104,7 +107,7 @@ async function capture(
           revoked = true
           return failedShot
         }
-        return translateShotTexts(env, limits, ownerUserId, texts)
+        return translateShotTexts(env, limits, ownerUserId, texts, language)
       },
     })
   } catch {
@@ -218,13 +221,14 @@ export async function takeTranslatedCoverShot(
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
   if (!parsed || limits.kind === 'off') return translatedMissing()
   return withLocalCoverCache(env.PUBLIC_ORIGIN, parsed.key.url, () =>
-    captureOnMiss(env, parsed.target, parsed.key, limits, waitUntil),
+    captureOnMiss(env, parsed.target, 'en', parsed.key, limits, waitUntil),
   )
 }
 
 async function captureOnMiss(
   env: Env,
   target: Cover,
+  language: Lang,
   key: Key,
   limits: TranslationLimitsOn,
   waitUntil: WaitUntil,
@@ -245,7 +249,14 @@ async function captureOnMiss(
   })
   if (!success) return internalAnswer(key, { kind: 'rate-limit' })
 
-  const shot = await capture(env, target, limits, ownerUserId, waitUntil)
+  const shot = await capture(
+    env,
+    target,
+    language,
+    limits,
+    ownerUserId,
+    waitUntil,
+  )
   const allowed = await stillEligible(env.DB, target, ownerUserId)
   if (!allowed || shot.kind === 'revoked') return translatedMissing()
   return internalAnswer(key, translatedImageShotResult(shot.result))
