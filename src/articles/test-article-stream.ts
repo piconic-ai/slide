@@ -14,7 +14,35 @@ export const target = TEST_ORIGIN + '/@owner/destination?lang=en'
 declare global {
   interface Window {
     waitForArticlePage: (page: number) => Promise<void>
+    articleReplies: Set<number>
+    releaseMainText?: () => void
   }
+}
+
+// Hold only the main reply. The article frames still exchange real messages.
+function articlesFirst() {
+  if (window !== top) return
+  window.articleReplies = new Set()
+  function receive(event: MessageEvent) {
+    const { data, origin, source } = event
+    if (!source || data?.type !== 'slide:text') return
+    const deck = document.querySelector<HTMLIFrameElement>('#deck')
+    if (source === deck?.contentWindow) {
+      event.stopImmediatePropagation()
+      // A load can supersede the first question. Release its latest answer.
+      window.releaseMainText = () => {
+        removeEventListener('message', receive, true)
+        dispatchEvent(new MessageEvent('message', { data, origin, source }))
+      }
+      return
+    }
+    const frame = document.querySelector<HTMLIFrameElement>(
+      `[data-article-frame-page="${data.page}"] iframe`,
+    )
+    if (source === frame?.contentWindow && data.texts?.length)
+      window.articleReplies.add(data.page)
+  }
+  addEventListener('message', receive, true)
 }
 
 // Playwright fulfills the whole response. Release one SSE record per read.
@@ -50,6 +78,7 @@ type Visit = {
   legacy: string[][]
   deliver: (page: number) => void
   translateLink: () => void
+  waitForIdle: () => Promise<void>
 }
 
 export async function articleReader(stream: boolean) {
@@ -76,13 +105,14 @@ export async function articleReader(stream: boolean) {
     ).resolves.toBe('kept')
   })
 
-  return async (use: (visit: Visit) => Promise<void>) => {
+  return async (use: (visit: Visit) => Promise<void>, holdMain = false) => {
     const gates = [1, 2, 3].map(() => Promise.withResolvers<void>())
     const link = Promise.withResolvers<void>()
     const streams: Batch[] = []
     const legacy: string[][] = []
     const deliver = (n: number) => gates[n - 1].resolve()
     async function prepare(page: Page) {
+      if (holdMain) await page.addInitScript(articlesFirst)
       if (stream) {
         await page.exposeFunction(
           'waitForArticlePage',
@@ -122,10 +152,17 @@ export async function articleReader(stream: boolean) {
     }
     await withReader(
       slug,
-      async (page, model) => {
+      async (page, model, { waitForIdle }) => {
         model.open()
         const translateLink = () => link.resolve()
-        await use({ page, streams, legacy, deliver, translateLink })
+        await use({
+          page,
+          streams,
+          legacy,
+          deliver,
+          translateLink,
+          waitForIdle,
+        })
       },
       false,
       prepare,

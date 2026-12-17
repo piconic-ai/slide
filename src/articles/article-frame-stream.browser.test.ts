@@ -5,6 +5,10 @@ import { articleReader, label, target, title } from './test-article-stream'
 
 const read = await articleReader(true)
 const legacyReader = await articleReader(false)
+const batch = [1, 2, 3].map((page) => ({
+  page,
+  texts: [title, '第' + page + '章'],
+}))
 const box = (page: Page, n: number) =>
   page.locator(`div[data-article-frame-page="${n}"]`)
 const heading = (page: Page, n: number) =>
@@ -48,18 +52,29 @@ async function roundTrip(page: Page) {
   }
 }
 
-test('F50-AC206: Given two article frames, When page three arrives before page two, Then each frame changes in place without an extra POST', async () => {
-  await read(async ({ page, streams, legacy, deliver, translateLink }) => {
+async function checkSharedPost(holdMain: boolean) {
+  await read(async (visit) => {
+    const { page, streams, legacy, deliver, translateLink, waitForIdle } = visit
     translateLink()
     await page.locator('.article-text').getByText('Next deck').waitFor()
     await box(page, 2).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    if (holdMain) {
+      await page.waitForFunction(
+        () =>
+          !!window.releaseMainText &&
+          window.articleReplies.has(2) &&
+          window.articleReplies.has(3),
+      )
+      await roundTrip(page)
+      await waitForIdle()
+      expect(legacy).toEqual([[label]])
+      expect(streams).toEqual([])
+      await page.evaluate(() => window.releaseMainText!())
+    }
     const two = await remember(page, 2)
     const three = await remember(page, 3)
-    const batch = [1, 2, 3].map((page) => ({
-      page,
-      texts: [title, '第' + page + '章'],
-    }))
     await expect.poll(() => streams).toEqual([batch])
+    expect(legacy).toEqual([[label]])
     deliver(3)
     await three(english(3))
     await two(original(title, 2))
@@ -70,10 +85,23 @@ test('F50-AC206: Given two article frames, When page three arrives before page t
     const main = page.frameLocator('#deck').locator('svg.current h1:visible')
     await expect.poll(() => main.allTextContents()).toEqual([english(1)])
     await roundTrip(page)
+    await waitForIdle()
     expect(streams).toEqual([batch])
     expect(legacy).toEqual([[label]])
-  })
-}, 30_000)
+  }, holdMain)
+}
+
+test(
+  'F50-AC206: Given two article frames, When page three arrives before page two, Then each frame changes in place without an extra POST',
+  () => checkSharedPost(false),
+  30_000,
+)
+
+test(
+  'F50-AC206: Given article frames ready before the main text, When paint runs and the main reply follows, Then only the shared POST sends their sentences',
+  () => checkSharedPost(true),
+  30_000,
+)
 
 test('F50-AC216: Given an emphasized article link, When its translated label is clicked, Then the emphasis remains and the original destination opens', async () => {
   await read(async ({ page, streams, translateLink, deliver }) => {
