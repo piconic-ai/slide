@@ -47,6 +47,8 @@ export function createTranslationSource(
   visit: (texts: readonly string[], returned: boolean) => number
   /** Advances all generations on reselection of automatic translation. */
   reselect: () => void
+  /** Stream only. Reports JSON keys of original texts as they go pending. */
+  onPending?: (notify: (key: string) => void) => () => void
   /** Returns an in-flight answer promise or undefined. Starts no work. */
   joinPending: (
     page: number | undefined,
@@ -67,6 +69,8 @@ export function createTranslationSource(
     options: {
       /** The matching nonempty sentences from classifySentences. */
       normalized: readonly string[]
+      /** Return false to withdraw only this queued subscription. */
+      beforeSend?: () => boolean
       visit?: number
       signal?: AbortSignal
     },
@@ -124,6 +128,7 @@ export function createTranslationSource(
   }
 
   return {
+    onPending: stream?.signal.aborted ? undefined : pages?.onPending,
     joinPending,
     visit(texts, returned) {
       const key = JSON.stringify(texts)
@@ -154,7 +159,15 @@ export function createTranslationSource(
         if (joined) return joined
         if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
         failed.delete(key)
-        const result = pages.request(key, normalized, page, rank, visit, signal)
+        const result = pages.request(
+          key,
+          normalized,
+          page,
+          rank,
+          visit,
+          signal,
+          options.beforeSend,
+        )
         if (result) return resolveStream(result, texts, false, visit, signal)
       }
       return get(texts, false, visit).then((answer) =>

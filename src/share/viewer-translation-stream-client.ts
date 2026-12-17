@@ -118,6 +118,8 @@ type Answer = readonly string[] | null | undefined
 type Subscription = {
   key: string
   complete: (answer: Answer) => void
+  beforeSend?: () => boolean
+  leave: () => void
 }
 
 export function createPageStream(
@@ -132,6 +134,20 @@ export function createPageStream(
   let frame: number | undefined
   let disposed = false
   let fallback = false
+  const listeners = new Set<(key: string) => void>()
+
+  function onPending(notify: (key: string) => void) {
+    const listener = (key: string) => notify(key)
+    if (!disposed) listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
+  function checkQueued() {
+    for (const [token, { key, beforeSend }] of waiting) {
+      if (entries.get(key)?.kind === 'queued' && beforeSend?.() === false)
+        waiting.get(token)?.leave()
+    }
+  }
 
   function answered(key: string) {
     const entry = entries.get(key)
@@ -157,6 +173,7 @@ export function createPageStream(
 
   function pump() {
     while (!disposed && !fallback && frame === undefined) {
+      checkQueued()
       const plan = nextChunk(
         entries,
         [...active.values()].map(({ batch }) => batch),
@@ -171,6 +188,10 @@ export function createPageStream(
       const stop = new AbortController()
       active.set(plan.batch.id, { batch: plan.batch, stop })
       void run(plan.batch, plan.pages, stop.signal)
+      for (const key of plan.batch.keys.values())
+        for (const notify of [...listeners]) {
+          if (listeners.has(notify)) notify(key)
+        }
     }
   }
 
@@ -201,8 +222,11 @@ export function createPageStream(
     )
     if (disposed) return
     active.delete(batch.id)
+    const redirect = failure?.kind === 'http' && failure.status === 404
+    // Snapshot only after checks have detached stale subscriptions.
+    if (redirect) checkQueued()
     const next = new Map(entries)
-    if (failure?.kind === 'http' && failure.status === 404) redirectQueued(next)
+    if (redirect) redirectQueued(next)
     for (const key of batch.keys.values()) {
       const entry = next.get(key)
       if (entry) next.set(key, finish(entry, batch, failure ?? undefined))
@@ -233,6 +257,7 @@ export function createPageStream(
     rank: Rank = 'near',
     visit = 0,
     signal?: AbortSignal,
+    beforeSend?: () => boolean,
   ): Promise<Answer> | undefined {
     if (disposed || signal?.aborted) return Promise.resolve(null)
     const previous = entries.get(key)
@@ -266,7 +291,7 @@ export function createPageStream(
       complete(null)
       if (active.size === 2) schedule()
     }
-    waiting.set(token, { key, complete })
+    waiting.set(token, { key, complete, beforeSend, leave })
     signal?.addEventListener('abort', leave, { once: true })
     if (next.kind === 'queued') schedule()
     return promise
@@ -274,6 +299,7 @@ export function createPageStream(
 
   function dispose() {
     disposed = true
+    listeners.clear()
     if (frame !== undefined) cancelAnimationFrame(frame)
     for (const { stop } of active.values()) stop.abort()
     active.clear()
@@ -281,5 +307,5 @@ export function createPageStream(
     settle()
   }
 
-  return { answered, request, joinPending, dispose }
+  return { answered, request, joinPending, onPending, dispose }
 }
