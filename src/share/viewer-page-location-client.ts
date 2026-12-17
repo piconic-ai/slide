@@ -73,9 +73,25 @@ export function trackViewerPage(viewer: HTMLElement, frame: HTMLIFrameElement) {
   }
   const ask = () =>
     frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
+  // Leaving an entry the page pushed (vertical reading) for one a frame
+  // navigation made, WebKit restores the address the viewer had before it
+  // followed the frame; the frame still shows the same page, so the address
+  // follows it again.
+  const restoreAddress = () => {
+    const path = viewer.dataset.currentSlide
+    const here = location.pathname
+    if (away || !path || here === path) return
+    if (here !== deck && !here.startsWith(deck + '/')) return
+    try {
+      history.replaceState(history.state, '', path + location.search)
+    } catch {
+      // Browsers may rate-limit address changes.
+    }
+  }
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   window.addEventListener('message', receive, options)
+  window.addEventListener('popstate', restoreAddress, options)
   window.addEventListener(
     'pagehide',
     () => {
