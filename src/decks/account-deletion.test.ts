@@ -71,6 +71,7 @@ async function publish(deck: string) {
 const isPublic = async (deploymentId: string) =>
   (
     await readAccessFacts(db, {
+      path: null,
       deploymentId,
       sessionToken: null,
       now: 1,

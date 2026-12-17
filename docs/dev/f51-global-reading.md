@@ -7,7 +7,7 @@
 - 本番の D1(`slide`)は、アジア太平洋(`APAC`)の 1 か所にある。read replication は無効(`cf d1 get` の `read_replication.mode` が `disabled`)。
 - Worker は、読者に近い Cloudflare の拠点で動く。配置の設定(Smart Placement など)はない。D1 への問い合わせは、そのたびに `APAC` まで往復する。
 - 読者が通る経路は、D1 を順に何度も呼ぶ。
-  - 版のファイル(`src/preview/content-routes.ts`): 1 ファイルごとに、`readAccessFacts` と `readDeployedFile`(どちらも `src/preview/access-store.ts`)を順に呼ぶ。ファイルの中身は cache から返っても、この 2 往復は毎回かかる。
+  - 版のファイル(`src/preview/content-routes.ts`): 1 ファイルごとに、許可の判断に使う行と、ファイルの行を、順に 2 往復で読んでいた。ファイルの中身は cache から返っても、この 2 往復は毎回かかった。いまは 1 往復にまとめてある(F51-AC7、[下](#版のファイルの往復を-1-回にするf51-ac7))。
   - 共有 URL(`src/share/routes.ts`): `routeByHolder`、`versionShown`、`Promise.all(...)` の順に、少なくとも 3〜4 往復する。
   - トップ(`src/site/home-cache-routes.ts`): HTML は cache から返るが、`readHomeGeneration` で毎回 1 往復する。
 
@@ -80,7 +80,7 @@ cookie の値は、境界で解析する。D1 の bookmark の形に合わない
 
 ### 版のファイルの往復を 1 回にする(F51-AC7)
 
-`readAccessFacts` は、すでに 2 つの文を 1 つの batch で送っている。この batch に、`readDeployedFile` の文を加える。許可の判断(`decideAccess`)は、今までどおり、R2 からファイルの中身を読む前に行う。許可されなかったときは、ファイルの行を使わずに捨てる。
+`readAccessFacts`(`src/preview/access-store.ts`)は、公開の状態と作者の下見の session を読む 2 つの文に加えて、request の path のファイルの行を読む文を、1 つの batch で送る。以前はファイルの行を別の関数(`readDeployedFile`)で、許可の判断のあとに読んでいた。許可の判断(`decideAccess`)は、今までどおり、R2 からファイルの中身を読む前に行う。許可されなかったときは、ファイルの行を使わずに捨てる。テストは、往復を数える包みで D1 を渡して確かめる(`src/preview/delivery.test.ts` の F51-AC7)。
 
 ### 複製がなくても動く(F51-AC8)
 

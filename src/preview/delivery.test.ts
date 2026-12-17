@@ -402,3 +402,71 @@ test('F17-AC1: Given a published deck and its owner session, When another deploy
   expect(response.status).toBe(200)
   expect(response.headers.get('Cache-Control')).not.toContain('private')
 })
+
+/**
+ * The same database, counting each trip to D1: a batch, or a statement run
+ * on its own. Statements handed to a batch are unwrapped first.
+ */
+function countingTrips(database: D1Database) {
+  let trips = 0
+  const real = new WeakMap<object, D1PreparedStatement>()
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+    const trip = <T>(result: T) => {
+      trips++
+      return result
+    }
+    const wrapped = {
+      bind: (...values: unknown[]) => wrap(statement.bind(...values)),
+      first: (column?: string) =>
+        trip(column ? statement.first(column) : statement.first()),
+      all: () => trip(statement.all()),
+      run: () => trip(statement.run()),
+      raw: (options?: { columnNames?: false }) => trip(statement.raw(options)),
+    }
+    real.set(wrapped, statement)
+    return wrapped as unknown as D1PreparedStatement
+  }
+  const counted = {
+    prepare: (query: string) => wrap(database.prepare(query)),
+    batch: (statements: D1PreparedStatement[]) => {
+      trips++
+      return database.batch(statements.map((s) => real.get(s) ?? s))
+    },
+  }
+  return {
+    database: counted as unknown as D1Database,
+    trips: () => trips,
+  }
+}
+
+test.each([
+  ['a reader opens a public file', 'public', '/a/app.js', false, 200],
+  ['a reader opens the public top page', 'public', '/', false, 200],
+  [
+    'a reader asks for a file the version lacks',
+    'public',
+    '/gone.js',
+    false,
+    404,
+  ],
+  ['a reader asks for a draft', 'draft', '/a/app.js', false, 404],
+  ['the owner opens a draft file', 'draft', '/a/app.js', true, 200],
+] as const)(
+  'F51-AC7: Given a version on its origin, When %s, Then D1 is reached once',
+  async (_, state, path, asOwner, status) => {
+    const owner = await signIn(env)
+    const id = await deploy({ 'index.html': '<h1>A</h1>', 'a/app.js': 'x' })
+    const session = asOwner ? await openAsOwner(owner, id) : ''
+    if (state === 'public')
+      await act(owner, { action: 'publish', deploymentId: id })
+    const counting = countingTrips(db)
+    const response = await server.fetch(
+      new Request(`https://d-${id}.content.example${path}`, {
+        headers: session ? { Cookie: session } : {},
+      }),
+      { ...env, DB: counting.database },
+    )
+    expect(response.status).toBe(status)
+    expect(counting.trips()).toBe(1)
+  },
+)
