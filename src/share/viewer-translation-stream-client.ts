@@ -7,7 +7,20 @@ import {
   type RawEvent,
   type StreamEvent,
 } from '../translations/stream-events'
-import { STREAM_DEADLINE_MS, type Failure } from './viewer-translation-stream'
+import type { ReceiveCaps } from '../translations/receive-caps'
+import {
+  STREAM_DEADLINE_MS,
+  accept,
+  detach,
+  enqueue,
+  finish,
+  nextChunk,
+  revisit,
+  type Batch,
+  type Entry,
+  type Failure,
+  type Rank,
+} from './viewer-translation-stream'
 
 type Receive = (event: Extract<StreamEvent, { event: 'page' }>) => void
 
@@ -97,4 +110,162 @@ export async function readStream(
     stop.removeEventListener('abort', abort)
     abort()
   }
+}
+
+// Only unsent subscriptions resolve to undefined to use the legacy endpoint.
+type Answer = readonly string[] | null | undefined
+type Subscription = {
+  key: string
+  complete: (answer: Answer) => void
+}
+
+export function createPageStream(
+  endpoint: string,
+  target: Lang,
+  caps: ReceiveCaps,
+) {
+  let entries: ReadonlyMap<string, Entry> = new Map()
+  const active = new Map<number, { batch: Batch; stop: AbortController }>()
+  const waiting = new Map<number, Subscription>()
+  let sequence = 0
+  let frame: number | undefined
+  let disposed = false
+  let fallback = false
+
+  function answered(key: string) {
+    const entry = entries.get(key)
+    if (entry?.kind === 'translated') return entry.texts
+    if (entry?.kind === 'skipped') return null
+  }
+
+  function settle() {
+    for (const { key, complete } of waiting.values()) {
+      const entry = entries.get(key)
+      if (entry?.kind !== 'queued' && entry?.kind !== 'pending')
+        complete(answered(key) ?? null)
+    }
+  }
+
+  function schedule() {
+    if (frame !== undefined || disposed || fallback) return
+    frame = requestAnimationFrame(() => {
+      frame = undefined
+      pump()
+    })
+  }
+
+  function pump() {
+    while (!disposed && !fallback && frame === undefined) {
+      const plan = nextChunk(
+        entries,
+        [...active.values()].map(({ batch }) => batch),
+        caps,
+        ++sequence,
+        performance.now() + STREAM_DEADLINE_MS,
+      )
+      entries = plan.entries
+      settle()
+      if (plan.kind === 'cancel') active.get(plan.id)?.stop.abort()
+      if (plan.kind !== 'start') return
+      const stop = new AbortController()
+      active.set(plan.batch.id, { batch: plan.batch, stop })
+      void run(plan.batch, plan.pages, stop.signal)
+    }
+  }
+
+  function redirectQueued(next: Map<string, Entry>) {
+    fallback = true
+    for (const [key, entry] of next) {
+      if (entry.kind !== 'queued') continue
+      next.delete(key)
+      for (const { token } of entry.subscribers)
+        waiting.get(token)?.complete(undefined)
+    }
+  }
+
+  async function run(
+    batch: Batch,
+    pages: readonly StreamPage[],
+    signal: AbortSignal,
+  ) {
+    const failure = await readStream(
+      endpoint,
+      target,
+      pages,
+      signal,
+      (event) => {
+        entries = accept(entries, batch, event, target, performance.now())
+        settle()
+      },
+    )
+    if (disposed) return
+    active.delete(batch.id)
+    const next = new Map(entries)
+    if (failure?.kind === 'http' && failure.status === 404) redirectQueued(next)
+    for (const key of batch.keys.values()) {
+      const entry = next.get(key)
+      if (entry) next.set(key, finish(entry, batch, failure ?? undefined))
+    }
+    entries = next
+    settle()
+    pump()
+  }
+
+  // A title can join an existing page, but never starts a stream of its own.
+  function request(
+    key: string,
+    sentences: readonly string[],
+    page?: number,
+    rank: Rank = 'near',
+    visit = 0,
+    signal?: AbortSignal,
+  ): Promise<Answer> | undefined {
+    if (disposed || signal?.aborted) return Promise.resolve(null)
+    const previous = entries.get(key)
+    const entry = previous && revisit(previous, visit)
+    if (!entry && fallback) return undefined
+    if (entry && entry.kind !== 'queued' && entry.kind !== 'pending')
+      return Promise.resolve(answered(key) ?? null)
+
+    const number =
+      page ?? (entry?.kind === 'queued' ? entry.input.page : entry?.page)
+    if (number === undefined) return undefined
+    const token = ++sequence
+    const demand = { page: number, rank, visit, token }
+    const next = enqueue(entry, { page: number, sentences }, demand)
+    entries = new Map(entries).set(key, next)
+    let resolve!: (answer: Answer) => void
+    const promise = new Promise<Answer>((done) => {
+      resolve = done
+    })
+    const complete = (answer: Answer) => {
+      signal?.removeEventListener('abort', leave)
+      waiting.delete(token)
+      resolve(answer)
+    }
+    const leave = () => {
+      const remaining = detach(entries.get(key)!, token)
+      const updated = new Map(entries)
+      if (remaining) updated.set(key, remaining)
+      else updated.delete(key)
+      entries = updated
+      complete(null)
+      if (active.size === 2) schedule()
+    }
+    waiting.set(token, { key, complete })
+    signal?.addEventListener('abort', leave, { once: true })
+    if (next.kind === 'queued') schedule()
+    return promise
+  }
+
+  function dispose() {
+    disposed = true
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    for (const { stop } of active.values()) stop.abort()
+    active.clear()
+    entries = new Map()
+    settle()
+  }
+
+  return { answered, request, dispose }
 }

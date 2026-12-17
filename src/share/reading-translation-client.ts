@@ -32,7 +32,7 @@ const VERIFYING = 'data-verifying'
 const PROBING = 'data-probing'
 
 type Options = {
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
   target: Lang
   caps: ReceiveCaps
   onShown?: () => void

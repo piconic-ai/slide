@@ -51,7 +51,7 @@ function view() {
     frame as unknown as HTMLIFrameElement,
     {
       choice,
-      source: { answered: () => undefined, get },
+      source: { answered: () => undefined, get, page: get },
       target: 'en',
       label: 'Translated',
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },

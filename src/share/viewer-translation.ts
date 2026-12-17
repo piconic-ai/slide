@@ -59,7 +59,7 @@ type SentenceResult =
   | { kind: 'unrelated' }
   | { kind: 'invalid' }
   | { kind: 'excluded' }
-  | { kind: 'send'; texts: readonly string[] }
+  | { kind: 'send'; texts: readonly string[]; normalized: readonly string[] }
 
 export function classifySentences(
   data: unknown,
@@ -75,7 +75,7 @@ export function classifySentences(
   const normalized = normalizeSentences(texts)
   if (!normalized) return { kind: 'invalid' }
   return worthAsking(normalized, options.target)
-    ? { kind: 'send', texts }
+    ? { kind: 'send', texts, normalized }
     : { kind: 'excluded' }
 }
 

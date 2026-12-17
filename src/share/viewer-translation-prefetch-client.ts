@@ -18,7 +18,7 @@ export type PrefetchOptions = Readonly<{
   caps: ReceiveCaps
   /** True while the reader reads in the vertical screen: nothing is asked for then. */
   paused: () => boolean
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
 }>
 
 /**
