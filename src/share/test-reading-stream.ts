@@ -5,7 +5,7 @@ import { readingWindow } from './reading-window'
 import { READING_TRANSLATION_POSITION_EVENT } from './viewer-translation-events'
 import { createTranslationSource } from './viewer-translation-source-client'
 
-export function reader(viewportHeight = 100) {
+export function reader(viewportHeight = 100, allowsTranslation = () => true) {
   vi.useFakeTimers()
   const clock = { setTimeout, clearTimeout }
   vi.stubGlobal('window', Object.assign(new EventTarget(), clock))
@@ -70,9 +70,12 @@ export function reader(viewportHeight = 100) {
     sync()
   }
   function mount(page: number) {
+    removed.delete(page)
+    return replace(page)
+  }
+  function replace(page: number) {
     const box = createBox(page)
     boxes[page - 1] = box
-    removed.delete(page)
     sync()
     return box
   }
@@ -96,7 +99,7 @@ export function reader(viewportHeight = 100) {
   const controls = listenReadingTranslation(
     column,
     () => column,
-    { ...options, onShown },
+    { ...options, onShown, allowsTranslation },
     true,
   )
   function move(page: number, notify = true) {
@@ -107,6 +110,7 @@ export function reader(viewportHeight = 100) {
     const detail = { ...input, range: readingWindow(input) }
     const type = READING_TRANSLATION_POSITION_EVENT
     column.dispatchEvent(new CustomEvent(type, { detail }))
+    return detail.range
   }
   function paint() {
     for (const fn of frames.splice(0)) fn()
@@ -137,6 +141,6 @@ export function reader(viewportHeight = 100) {
     await writer.write(new TextEncoder().encode(encodeEvent({ event: 'done' })))
     await vi.advanceTimersByTimeAsync(0)
   }
-  const lifecycle = { controls, onShown, column, sync, remove, mount }
+  const lifecycle = { controls, onShown, column, sync, remove, mount, replace }
   return { boxes, fetch, gate, move, paint, finish, source, ...lifecycle }
 }
