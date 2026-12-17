@@ -5,18 +5,17 @@ import { readingScale } from '../share/reading-geometry'
 type Stop = () => void
 type MountedFrame = { box: HTMLElement; frame: HTMLIFrameElement }
 
-function publicOrigin(article: HTMLElement): string | null {
-  const deck = article
-    .closest('main')
-    ?.querySelector<HTMLIFrameElement>(
-      'iframe#deck[data-share][src]:not([data-origin])',
-    )
+export function publicDeckOrigin(
+  scope: Element | null,
+  owner: Document,
+): string | null {
+  const deck = scope?.querySelector<HTMLIFrameElement>(
+    'iframe#deck[data-share][src]:not([data-origin])',
+  )
   if (!deck || !URL.canParse(deck.src)) return null
   const url = new URL(deck.src)
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-  return url.origin === article.ownerDocument.location.origin
-    ? null
-    : url.origin
+  return url.origin === owner.location.origin ? null : url.origin
 }
 
 function createArticleFrame(
@@ -47,7 +46,10 @@ function scaleFrame(box: HTMLElement, width: number) {
 }
 
 export function mountArticleFrames(article: HTMLElement): Stop {
-  const origin = publicOrigin(article)
+  const origin = publicDeckOrigin(
+    article.closest('main'),
+    article.ownerDocument,
+  )
   if (!origin) return () => {}
   const frames = new Map<Element, MountedFrame>()
   const resize = new ResizeObserver((entries) => {
