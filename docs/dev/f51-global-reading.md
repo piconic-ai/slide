@@ -73,7 +73,10 @@ cookie の値は、境界で解析する。D1 の bookmark の形に合わない
 
 トップの gateway(`sharedHomeResponse`)は、`nearest` の session で `readHomeGeneration` を読む。HTML を組み立てる名前付き entrypoint(`AnonymousHome`)は、`ctx.exports` から別に呼ばれ、差し替える前の `env` を受け取るので、主の D1 で読む。
 
-複製の世代が古いとき、entrypoint は、主の世代と、gateway が読んだ世代の違いを見つけて `409` を返す(今の作り)。gateway は cache を使わずに組み立て直す。このため、複製の遅れの間だけ、トップが cache を使わない。古いトップを cache に入れることはない。
+複製の世代が古いときの動きは、その世代の HTML が cache にあるかで分かれる。
+
+- cache にあるとき: cache がそのまま答え、entrypoint は呼ばれない。読者は、複製の遅れの間、古い世代のトップを受け取る。これは、仕様で許した遅れに当たる([仕様の決めたこと](../features/f51-global-reading.md#決めたこと))。
+- cache にないとき: entrypoint が、主の世代と、gateway が読んだ世代の違いを見つけて `409` を返す(今の作り)。gateway は cache を使わずに組み立て直す。古い世代の鍵で、新しい内容を cache に入れることはない。
 
 ### 版のファイルの往復を 1 回にする(F51-AC7)
 
