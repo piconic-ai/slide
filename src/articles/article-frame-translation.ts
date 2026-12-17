@@ -7,6 +7,9 @@ import {
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 
+// Frame replies and loads (F50-AC211) share this default until the owner sets a deadline.
+export const ARTICLE_FRAME_WAIT_MS = 15_000
+
 // One extraction per document and choice. Even repeated embeds have distinct ids.
 type Key = Pending &
   Readonly<{
