@@ -1,4 +1,5 @@
 import type { Page } from '@cloudflare/puppeteer'
+import type { Lang } from '../site/i18n'
 import type { TranslationLimitsOn } from '../translations/limits'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { withinCaps } from '../translations/receive-caps'
@@ -26,6 +27,7 @@ export async function translateShotTexts(
   limits: TranslationLimitsOn,
   ownerUserId: string,
   texts: readonly string[],
+  language: Lang,
 ): Promise<ShotTranslation> {
   try {
     const sentences = normalizeSentences(texts)
@@ -34,16 +36,17 @@ export async function translateShotTexts(
     const ports = translationPorts(env, limits, ownerUserId)
     const result = await translatePage(ports, {
       sentences,
-      target: 'en',
+      target: language,
       version: TRANSLATION_VERSION,
     })
-    return shotTranslation(result, sentences)
+    return shotTranslation(result, sentences, language)
   } catch {
     return failedShot
   }
 }
 
 type ShotWork = {
+  language: Lang
   limits: TranslationLimitsOn
   translate: (
     texts: readonly string[],
@@ -55,7 +58,7 @@ type ShotWork = {
 export async function shootOpenFrame(
   page: Pick<Page, 'evaluate' | 'screenshot'>,
   frame: ShotFrame,
-  { limits, translate, waitUntil }: ShotWork,
+  { limits, language, translate, waitUntil }: ShotWork,
   expired: () => boolean,
   progress: { total?: number } = {},
 ): Promise<TranslatedShotResult> {
@@ -63,6 +66,7 @@ export async function shootOpenFrame(
   const source = await readFrame(
     frame,
     caps,
+    language,
     (question) => page.evaluate(askFrame, question),
     expired,
     progress,

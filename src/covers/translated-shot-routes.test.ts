@@ -65,6 +65,7 @@ function capture(mode = 'ok', translate: Translate = async () => translated) {
       viewer: 'https://viewer.example',
       deck,
       target: { kind: 'cover', deploymentId: 'deck' },
+      language: 'en',
       limits,
       translate: (texts, policy) => {
         events.push('translate')
@@ -83,7 +84,7 @@ const applied = [...requested, 'slide:translation']
 const attempt = ['slide:page-request', 'shoot', 'slide:page-request']
 const shot = [...applied, ...attempt]
 
-test('F50-AC170 F50-AC190 Given a confirmed translation, When capturing, Then the page is checked before and after the JPEG', async () => {
+test('F50-AC242 F50-AC190 Given a confirmed translation, When capturing, Then the page is checked before and after the JPEG', async () => {
   const { result, events, binding } = capture()
   expect(await result).toMatchObject({ kind: 'shot', total: 5 })
   expect(events).toEqual(shot)
@@ -102,7 +103,7 @@ test.each([
   ['error', translated, failed, [...applied, 'slide:page-request', 'shoot']],
   ['flat', translated, failed, [...shot, ...attempt]],
 ] as const)(
-  'F50-AC167 F50-AC171 F50-AC187 F50-AC188 F50-AC190 Given %s, When capturing, Then the reason and total survive and capture stops at the expected step',
+  'F50-AC240 F50-AC243 F50-AC250 F50-AC251 F50-AC190 Given %s, When capturing, Then the reason and total survive and capture stops at the expected step',
   async (mode, answer, outcome, expected) => {
     vi.useFakeTimers()
     const { result, events } = capture(mode, async () => answer)
@@ -119,7 +120,7 @@ test('F50-AC190 Given a non-flat JPEG, When the page changes during capture, The
 })
 
 test.each(['AI', 'D1', 'stored', 'budget'] as const)(
-  'F50-AC171 F50-AC187 F50-AC188 Given a %s outcome, When translating the shot, Then errors, refusals and limits stay distinct',
+  'F50-AC243 F50-AC250 F50-AC251 Given a %s outcome, When translating the shot, Then errors, refusals and limits stay distinct',
   async (mode) => {
     vi.spyOn(routes, 'translationPorts').mockReturnValue({
       find: async () => {
@@ -132,25 +133,29 @@ test.each(['AI', 'D1', 'stored', 'budget'] as const)(
       },
       save: async () => {},
     })
-    const result = await translateShotTexts({} as Env, limits, 'owner', [
-      '本文',
-    ])
+    const result = await translateShotTexts(
+      {} as Env,
+      limits,
+      'owner',
+      ['本文'],
+      'en',
+    )
     const expected = { AI: failed, D1: failed, stored: other, budget: limit }
     expect(result).toEqual(expected[mode])
   },
 )
 
-test('F50-AC171 Given empty or oversized normalized sentences, When translating, Then the request fails before storage or AI', async () => {
+test('F50-AC243 Given empty or oversized normalized sentences, When translating, Then the request fails before storage or AI', async () => {
   const ports = vi.spyOn(routes, 'translationPorts')
   for (const texts of [[], [' '], ['文'.repeat(19) + '\u0344']]) {
-    expect(await translateShotTexts({} as Env, limits, 'owner', texts)).toEqual(
-      failed,
-    )
+    expect(
+      await translateShotTexts({} as Env, limits, 'owner', texts, 'en'),
+    ).toEqual(failed)
   }
   expect(ports).not.toHaveBeenCalled()
 })
 
-test('F50-AC168 F50-AC189 Given a late answer, When waitUntil finishes saving, Then a retry reuses it without another reservation or model call', async () => {
+test('F50-AC241 F50-AC189 Given a late answer, When waitUntil finishes saving, Then a retry reuses it without another reservation or model call', async () => {
   vi.useFakeTimers()
   const started = Promise.withResolvers<void>()
   const answer = Promise.withResolvers<string>()
@@ -169,7 +174,7 @@ test('F50-AC168 F50-AC189 Given a late answer, When waitUntil finishes saving, T
     },
   })
   const translate: Translate = (texts, limits) =>
-    translateShotTexts({} as Env, limits, 'owner', texts)
+    translateShotTexts({} as Env, limits, 'owner', texts, 'en')
   const { result, events, waitUntil } = capture('ok', translate)
   await started.promise
   await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)

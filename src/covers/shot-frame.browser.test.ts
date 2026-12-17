@@ -56,7 +56,7 @@ test('F50-AC169 Given a sandboxed deck, When asking for the cover and numbered p
           : { kind: 'page', deploymentId, page: number },
       )!
       await openParent(page, frame)
-      return readFrame(frame, caps, (question) =>
+      return readFrame(frame, caps, 'en', (question) =>
         page.evaluate(askFrame, question),
       )
     }
@@ -72,7 +72,7 @@ test('F50-AC169 Given a sandboxed deck, When asking for the cover and numbered p
   }
 })
 
-test('F50-AC169 F50-AC170 F50-AC190 Given two slides, When the second is translated and captured, Then its JPEG is returned and markup stays literal', async () => {
+test('F50-AC169 F50-AC242 F50-AC190 Given two slides, When the second is translated and captured, Then its JPEG is returned and markup stays literal', async () => {
   const browser = await openTestBrowser()
   try {
     const page = await browser.newPage({
@@ -96,6 +96,7 @@ test('F50-AC169 F50-AC170 F50-AC190 Given two slides, When the second is transla
       page as unknown as Parameters<typeof shootOpenFrame>[0],
       frame,
       {
+        language: 'en',
         limits,
         translate: async (texts) => {
           expect(texts).toEqual(['本文'])
@@ -140,6 +141,7 @@ test('F50-AC190 Given an applied translation, When the deck changes pages before
       page as unknown as Parameters<typeof shootOpenFrame>[0],
       cover,
       {
+        language: 'en',
         limits,
         translate: async () => ({ kind: 'translated', texts: ['Cover'] }),
         waitUntil: () => {},
@@ -160,7 +162,7 @@ test('F50-AC190 Given an applied translation, When the deck changes pages before
   }
 })
 
-test('F50-AC179 Given the parent CSP, When a foreign iframe is added, Then frame-src blocks it before loading', async () => {
+test('F50-AC248 Given the parent CSP, When a foreign iframe is added, Then frame-src blocks it before loading', async () => {
   const browser = await openTestBrowser()
   try {
     const page = await browser.newPage()
@@ -240,7 +242,7 @@ test.each(['early', 'nested', 'foreign'])(
         })
       })
       const replies: unknown[] = []
-      const result = await readFrame(cover, caps, async (question) => {
+      const result = await readFrame(cover, caps, 'en', async (question) => {
         const reply = await page.evaluate(askFrame, question)
         replies.push(reply.data)
         return reply
@@ -261,7 +263,7 @@ test.each([
   ['sentence length', "['文'.repeat(100000)]"],
   ['total length', "['文'.repeat(20), '文'.repeat(11)]"],
 ])(
-  'F50-AC171 F50-AC187 Given excessive %s, When the deck replies, Then only excess count is conclusive and no text crosses the boundary',
+  'F50-AC243 F50-AC250 Given excessive %s, When the deck replies, Then only excess count is conclusive and no text crosses the boundary',
   async (mode, expression) => {
     const browser = await openTestBrowser()
     try {
@@ -281,7 +283,7 @@ test.each([
       )
       await openParent(page, cover)
       const replies: unknown[] = []
-      const result = await readFrame(cover, caps, async (question) => {
+      const result = await readFrame(cover, caps, 'en', async (question) => {
         const reply = await page.evaluate(askFrame, question)
         replies.push(reply.data)
         return reply

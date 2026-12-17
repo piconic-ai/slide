@@ -7,9 +7,13 @@ test.each([
   ['failed', ['本文'], 'unavailable', 'failed'],
   ['limit', ['本文'], 'unavailable', 'limit'],
 ] as const)(
-  'F50-AC167 F50-AC171 F50-AC187 F50-AC188 Given %s for %j, When translation stops, Then the shot is %s with reason %s',
+  'F50-AC240 F50-AC243 F50-AC250 F50-AC251 Given %s for %j, When translation stops, Then the shot is %s with reason %s',
   (reason, sentences, kind, expected) => {
-    const result = shotTranslation({ kind: 'untranslated', reason }, sentences)
+    const result = shotTranslation(
+      { kind: 'untranslated', reason },
+      sentences,
+      'en',
+    )
     expect(result).toEqual({ kind, reason: expected })
   },
 )

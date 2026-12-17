@@ -12,6 +12,7 @@ import {
   pageOfMessage,
   sentencesToSend,
 } from '../share/viewer-translation'
+import type { Lang } from '../site/i18n'
 import { type ReceiveCaps, withinCaps } from '../translations/receive-caps'
 import { normalizeSentences } from '../translations/sentences'
 import {
@@ -158,6 +159,7 @@ export function nextFrameState(
   reply: { fromFrame: boolean; origin: string; data: unknown },
   nonce: string,
   caps: ReceiveCaps,
+  language: Lang,
 ): FrameState {
   if (
     (state.kind !== 'page' && state.kind !== 'text') ||
@@ -172,7 +174,7 @@ export function nextFrameState(
   const pending = { id: state.id, page: frame.page }
   if (page === frame.page) return state
   if (!answersPending(reply.data, pending)) return failedShot
-  const texts = sentencesToSend(reply.data, pending, { caps, target: 'en' })
+  const texts = sentencesToSend(reply.data, pending, { caps, target: language })
   if (texts) return { kind: 'texts', id: state.id, texts: [...texts] }
   return classifySkipped(reply.data, caps)
 }
