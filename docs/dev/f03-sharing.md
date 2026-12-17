@@ -310,7 +310,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 
 スライドの表紙は 1 枚の画像で、トップページの一覧と、共有 URL を貼られたサービスのプレビュー（`og:image`）が使う。
 
-読者向けの英語版は [F50 表紙とページ画像を英語で撮り直す設計](f50-auto-translation.md#表紙とページ画像を英語で撮り直す設計) に従う。
+読者の画面の言語に訳したトップの表紙は [F50 読者の画面の言語で表紙を撮り直す設計](f50-auto-translation.md#読者の画面の言語で表紙を撮り直す設計) に従う。
 
 - 版が `<meta property="og:image">` で自分の画像ファイルを指すとき（[受領時に読む](f01-local-slice.md)）は、版の origin のその URL が表紙になる。
 - 指さないときは、サービスが 1 枚目を撮る。`GET /covers/<deployment ID>.jpg`（管理 origin）が、[Browser Rendering](https://developers.cloudflare.com/browser-rendering/) の binding `BROWSER` を `@cloudflare/puppeteer` で動かして、版の origin を 1280×720 の画面で開いて JPEG にする（`src/covers/shot.ts`）。
@@ -370,7 +370,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 新しく撮るページの数には、版ごとの上限を置く。1 つの版につき 1 分に 6 ページまでである(`PAGE_SHOT_RATE_LIMITER`、`cloudflare.config.ts` の `limiter(...)`。値は `src/covers/shot.ts` の `PAGE_SHOTS_PER_MINUTE` と同じにする)。
 
 - 理由: 撮影の失敗は鍵ごとに 1 分しか覚えない。表紙だけなら「1 つの版につき 1 分に 1 回」で済むが、ページの鍵は版ごとに 200 個あり、互いの失敗を知らない。通信が落ち着かないスライドの `1.jpg` から `200.jpg` を毎分尋ねると、1 つの IP から毎分 200 回、browser を 15 秒ずつ動かせてしまう。viewer の rate limit(1 つの IP から毎分 5,000,000 回)では止まらない。
-- 数えるのは接続元ではなく版(`page-shots:<deployment ID>`)である。原文のページは拠点ごとに毎分 6 回が目安で、読者向けの英語画像とは鍵も枠も分ける。
+- 数えるのは接続元ではなく版(`page-shots:<deployment ID>`)である。原文のページは拠点ごとに毎分 6 回が目安で、版と訳先の組ごとに数える翻訳画像とは鍵も枠も分ける。
 - 数える場所は、内部 cache の後ろの entrypoint(`takeCoverShot`)である。ここは cache に答えがないときだけ動くので、撮影済みのページと、まだ覚えている失敗は数えない。読まれているページの配信は、上限にかからない。
 - 上限を超えたページは撮らず、内部では `no-store` の `503` を返す。試していないので、失敗として 1 分覚えることもしない。読者には、下の「撮影に失敗したとき」と同じく表紙を返す。枠が空けば、次の要求で撮る。
 - 表紙は数えない。表紙は版に 1 枚で、失敗を 1 分覚えるためである。
