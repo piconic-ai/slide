@@ -1,4 +1,5 @@
-import type { PageRef } from './markdown'
+import { previewImageUrl } from '../share/cover'
+import type { Embed, PageRef } from './markdown'
 
 /** Slides an article's pages belong to, by the share name of the slides. */
 export type DeckName = Readonly<{ handle: string; slug: string }>
@@ -47,4 +48,50 @@ export function pagesWithinLimit(
       .map(deckKey),
   )
   return pages.filter((ref) => isOwn(ref) || counted.has(keyOf(ref)))
+}
+
+export type OwnVersion = Readonly<{
+  id: string
+  coverPath: string | null
+}>
+
+export type OwnDeck = DeckName &
+  /** Authors choose the version to preview, even before publication. */
+  (
+    | Readonly<{ audience: 'author'; previewVersion: OwnVersion | null }>
+    /** Readers supply only the ID they saw. Images use the current public row. */
+    | Readonly<{ audience: 'reader'; readVersionId: string | null }>
+  )
+
+type NamedVersion = Readonly<{
+  current: string
+  slug: string | null
+  id: string | null
+  coverPath: string | null
+}>
+
+export function ownPage(
+  own: OwnDeck,
+  named: readonly NamedVersion[],
+  base: URL,
+): (page: number) => Embed | null {
+  if (own.audience === 'author') {
+    const version = own.previewVersion
+    if (!version) return () => null
+    return (page) => ({
+      kind: 'own',
+      imageUrl: previewImageUrl(base, version, page),
+    })
+  }
+  const current = named.find(
+    (row) => row.current === own.handle && row.slug === own.slug,
+  )
+  // The viewer may have read its version just before a withdrawal or swap.
+  if (!current?.id) return () => null
+  const id = current.id.toLowerCase()
+  if (id !== own.readVersionId?.toLowerCase()) return () => null
+  return (page) => ({
+    kind: 'own-frame',
+    imageUrl: previewImageUrl(base, { id, coverPath: current.coverPath }, page),
+  })
 }
