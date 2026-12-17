@@ -97,6 +97,11 @@ const RECORDED = {
     to: 'the same origin (follow and mute from the viewer)',
     uses: ['fetch'],
   },
+  'src/share/viewer-translation-stream-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (POST /api/public/translations/:handle/:slug/stream with target and pages in the body, no source text in the URL, F50)',
+    uses: ['fetch'],
+  },
   'src/share/viewer-translation-source-client.ts': {
     runs: 'browser',
     to: 'the same origin (the translation of the page on screen and of the pages after it, F50)',
