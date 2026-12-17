@@ -48,15 +48,16 @@ test('Given the service asset package, when the files are staged, then every cli
     expect(headers).toContain(
       '/components/assets/' +
         file +
-        '\n  Cache-Control: public, max-age=0, must-revalidate',
+        '\n  ! Cache-Control\n  Cache-Control: public, max-age=0, must-revalidate',
     )
   const { href } = JSON.parse(await readFile('dist/service-css.json', 'utf8'))
   const css = await readFile(stage + href)
   const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
   expect(href).toBe(`/components/assets/app.${hash}.css`)
   expect(headers).toContain(
-    href + '\n  Cache-Control: public, max-age=31536000, immutable',
+    '/components/assets/*\n  Cache-Control: public, max-age=31536000, immutable',
   )
+  expect(headers).not.toContain(href + '\n')
 })
 
 test('the direct root routes serve the same fixed files as the main app and revalidate on reuse', async () => {
