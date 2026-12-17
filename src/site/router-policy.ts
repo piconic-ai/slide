@@ -160,3 +160,25 @@ export function policyCovers(
 /** Whether the region of a page, as the server wrote it, holds a form. */
 export const regionHasForm = (html: string) =>
   /<form[\s>]/.test(/<main bf-region[\s\S]*?<\/main>/.exec(html)?.[0] ?? '')
+
+/** The history state key naming the page that made an entry. */
+export const PAGE_ENTRY_KEY = 'slidePage'
+
+const stateObject = (state: unknown): object =>
+  typeof state === 'object' && state !== null ? state : {}
+
+/** The entry's state, marked as made by `page`; the state it had is kept. */
+export const markedEntry = (state: unknown, page: string) => ({
+  ...stateObject(state),
+  [PAGE_ENTRY_KEY]: page,
+})
+
+/**
+ * Whether going back or forward to an entry stays on the page on screen,
+ * `page`. The router loads a page whenever the address differs from the one
+ * it last showed, but a page may rewrite its own address (the viewer follows
+ * the slide's page) and add entries of its own (vertical reading), so the
+ * address alone cannot tell; the mark the page left on its entries can.
+ */
+export const entryOfPage = (state: unknown, page: string) =>
+  (stateObject(state) as Record<string, unknown>)[PAGE_ENTRY_KEY] === page
