@@ -1,5 +1,38 @@
 # Changelog
 
+## [v0.4.45](https://github.com/piconic-ai/slide/compare/v0.4.44...v0.4.45) - 2026-12-17
+
+- Key the English cover allowance and parse its internal URL (F50 A4a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1437
+- Serve English covers through the EnglishCoverShots entrypoint (F50 A4b-1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1439
+- Test the English cover memo, allowance and budget refusals over HTTP (F50 A4b-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1441
+- Keep English covers in a local store on loopback origins (F50 A4c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1443
+- feat(f50): ページをまとめて訳す共有の要求の状態と、ストリームの読み取り(C1a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1446
+- docs(f50): トップの表紙の訳先を、読者の画面の言語(ja・en)に広げる(T1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1445
+- feat: ページと題名の訳を 1 本の SSE に束ねる(C1b-1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1450
+- feat(f50): 旗が有効なときだけ、現在のページをストリームで要求する(C1b-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1455
+- refactor(covers): 表紙の撮影側の名前を、英語専用から言語に依らない形に替える(T2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1447
+- refactor: 表紙の旗・entrypoint・制限・読者側の部品の名前を、言語に依らない形に替える(T3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1449
+- refactor: 撮影の経路に訳先を通す(T4a-1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1452
+- feat: 表紙の鍵・メモ・撮影枠を訳先ごとに分ける(T4a-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1453
+- feat: 表紙の公開の入口に日本語(/covers/ja/)を足す(T4b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1454
+- test: 記事が両方の画面言語で翻訳画像を求めないことを確かめる(T5a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1456
+- feat(f50): トップの表紙を、日本語の画面でも英語の画面でも訳した画像にする(T5b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1458
+- feat(f50): ストリームで訳すページの表示の状態と、印つきの問い合わせを足す(C2a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1457
+- feat(f50): トップの表紙を、近い順に、同時 2 件までで求める(A5a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1461
+- feat(f50): トップの表紙が 503 のとき、Retry-After の秒数のあとに求め直す(A5b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1462
+- feat(f50): 旗が有効なとき、原文を先に見せ、表示の状態に沿って待つ(C2b-1、横めくりの現在ページ) by @kfly8 in https://github.com/piconic-ai/slide/pull/1460
+- fix(f50): ストリームの POST が Firefox・WebKit で 403 になる不具合を直し、原文 → 訳 → 戻るを 3 エンジンで通す(C2b-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1463
+- feat(f50): 発行済みの要求への合流と、原文の列ごとの再訪の世代(C3a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1466
+- feat(f50): 縦読みの枠が使う、送信直前の照合と発行後の通知の口(C3b-1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1468
+- feat(f50): 縦読みの訳を、旗が有効なときは共有のページの要求に載せる(C3b-2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1469
+- feat(f50): 縦読みで、原文を最初から読め、訳が届いた枠だけが替わるようにする(C3c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1471
+- test(f50): 縦読みを実ブラウザーで、逆順の応答と速いスクロールで通す(C3d) by @kfly8 in https://github.com/piconic-ai/slide/pull/1472
+- feat(f50): 横めくりの現在ページの返事に、先の 2 枚の文を同梱できるようにする(C4a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1473
+- feat(f50): 横めくりで、親が先の 2 枚をまとめて集め、共有のページの要求に合流する(C4b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1474
+- test(f50): 先読みの遅れ・失敗と、先のページの生の文の一致を試験する(C4c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1475
+- feat(f50): 記事に埋め込まれた発表の枠を、メインと同じ共有のページ要求に合流させる(C5a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1476
+- test(f50): 記事枠が同じ位置で替わり、強調付きリンクの遷移が保たれることを実ブラウザーで試験する(C5b) by @kfly8 in https://github.com/piconic-ai/slide/pull/1477
+
 ## [v0.4.44](https://github.com/piconic-ai/slide/compare/v0.4.43...v0.4.44) - 2026-12-17
 
 - F51 の仕様と設計: 海外の読者も、近くの D1 の複製から読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1429
