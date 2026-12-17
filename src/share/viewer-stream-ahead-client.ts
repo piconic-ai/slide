@@ -75,7 +75,9 @@ export function createStreamAhead(options: ViewerTranslationOptions) {
         void source.page(page, texts, 'near', {
           normalized,
           signal: controller.signal,
-          beforeSend: () => mine === round && mine.live(),
+          // A new round can retain this subscription until its reply arrives.
+          beforeSend: () =>
+            subscriptions.get(page) === controller && mine.live(),
         })
       // Join a pending column before detaching the previous subscriber.
       leave(page)

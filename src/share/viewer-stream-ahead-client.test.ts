@@ -37,10 +37,10 @@ function viewer() {
     frames.add(fn)
     return fn
   })
-  const posts: number[][] = []
+  const batches: { page: number; texts: string[] }[][] = []
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-    const pages: { page: number }[] = JSON.parse(String(init.body)).pages
-    posts.push(pages.map((p) => p.page))
+    const pages: (typeof batches)[number] = JSON.parse(String(init.body)).pages
+    batches.push(pages)
     const body = pages.map(({ page }) =>
       encodeEvent({
         event: 'page',
@@ -114,7 +114,10 @@ function viewer() {
     report,
     turn,
     paint,
-    posts,
+    get posts() {
+      return batches.map((pages) => pages.map((p) => p.page))
+    },
+    batches,
     page,
     onShown,
     controls,
@@ -242,6 +245,27 @@ test('F50-AC62: Given queued neighbours, When page two opens before paint, Then 
   expect(v.posts).toEqual([[2, 3]])
   v.controls.dispose()
 })
+
+test.each([2, 3])(
+  'F50-AC62 F50-AC196: Given queued neighbours, When the reader moves to page %i and paint runs before the new text reply, Then only carried pages send and only the current page is applied',
+  async (page) => {
+    const v = viewer()
+    const first = v.turn()
+    v.report({ ...first.current, ahead: first.ahead })
+    const next = v.turn(page)
+    v.paint()
+    const carried = page === 2 ? [2, 3] : [3]
+    expect(v.batches).toEqual([
+      carried.map((page) => ({ page, texts: texts(page) })),
+    ])
+    v.report({ ...next.current, ahead: next.ahead })
+    v.paint()
+    await Promise.all(v.page.mock.results.map((r) => r.value))
+    expect(v.posts).toHaveLength(1)
+    expect(v.translations().map((m) => m.id)).toEqual([next.current.id])
+    v.controls.dispose()
+  },
+)
 
 test('F50-AC62 F50-AC197: Given an oversized third page, When the reader opens the pending second page, Then one POST serves only the valid pages and only page two is applied', async () => {
   const v = viewer()
