@@ -3,6 +3,7 @@ import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { coverUrl } from '../share/cover'
 import { isPublicDeployment } from '../share/store'
+import { LANGS } from '../site/i18n'
 import { answerTranslatedCover } from './translated-image-shot-routes'
 import { takeCoverShot } from './serve-routes'
 import {
@@ -100,7 +101,8 @@ coverRoutes.get('/covers/:file', async (c) => {
   return answerShot(c, target, (after) => retryLater(c, after))
 })
 
-coverRoutes.get('/covers/en/:rest{.+}', answerTranslatedCover)
+for (const language of LANGS)
+  coverRoutes.get(`/covers/${language}/:rest{.+}`, answerTranslatedCover)
 
 /**
  * The image of one page of a deployment anyone may see now. D1 is read on
