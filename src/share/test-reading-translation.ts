@@ -117,6 +117,7 @@ export async function readingTranslationTests(
     ) => Promise<void>,
     clock = slug === 'late',
     prepare?: (page: Page) => Promise<void>,
+    beforeClose?: () => void,
   ) {
     const model = gateModel()
     const environment = {
@@ -153,6 +154,7 @@ export async function readingTranslationTests(
       await use(page, model, posts)
     } finally {
       model.open()
+      beforeClose?.()
       await context.close()
     }
   }

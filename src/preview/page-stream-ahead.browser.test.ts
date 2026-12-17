@@ -106,10 +106,20 @@ async function fixture(page: Page, peitho: boolean, files: Promise<void>) {
 }
 
 test.each([
-  { slug: 'static', start: 1, original: 'HTML スライドを、' },
-  { slug: 'peitho/3', start: 3, original: '三ページ目 charlie' },
+  {
+    ac: 'F50-AC198',
+    slug: 'static',
+    start: 1,
+    original: 'HTML スライドを、',
+  },
+  {
+    ac: 'F50-AC198 F50-AC199',
+    slug: 'peitho/3',
+    start: 3,
+    original: '三ページ目 charlie',
+  },
 ])(
-  'F50-AC198 F50-AC199: Given $slug, When a prefetched page opens, Then its raw sentences match and no duplicate POST is needed',
+  '$ac: Given $slug, When a prefetched page opens, Then its raw sentences match and no duplicate POST is needed',
   async ({ slug, start, original }) => {
     const peitho = start === 3
     const files = Promise.withResolvers<void>()
@@ -131,49 +141,62 @@ test.each([
           window.rawPages.find((p) => p.page === n && p.at === at)?.texts,
         [next, at],
       )
-    try {
-      await withReader(
-        slug,
-        async (page, _, posts) => {
-          const deck = page.frameLocator('iframe#deck')
-          const selector = peitho ? '#peitho-canvas h1' : 'section:visible h1'
-          const heading = deck.locator(selector)
-          const groups = () =>
-            posts.requests
-              .filter((r) => r.url().endsWith('/stream'))
-              .map((r) => r.postDataJSON().pages.map((p: Row) => p.page))
-          await expect.poll(() => reads.includes(start)).toBe(true)
-          expect(groups()).toEqual(peitho ? [[3]] : [[1, 2, 3]])
-          if (!peitho) expect(reads).toEqual([3, 2, 1])
-          await heading.waitFor({ state: 'visible' })
-          expect(await heading.innerText()).toContain(original)
-          files.resolve()
-          await expect.poll(() => raw(page)).toBeDefined()
-          first.resolve()
-          const text = () => heading.innerText()
-          await expect.poll(text).toContain('Translated-' + start)
-          await expect
-            .poll(() => reads.at(-1) === 0 && reads.filter(Boolean).sort())
-            .toEqual(expected)
-          const before = await raw(page)
-          expect(before?.length).toBeGreaterThan(0)
+    await withReader(
+      slug,
+      async (page, _, posts) => {
+        const deck = page.frameLocator('iframe#deck')
+        const selector = peitho ? '#peitho-canvas h1' : 'section:visible h1'
+        const heading = deck.locator(selector)
+        const groups = () =>
+          posts.requests
+            .filter((r) => r.url().endsWith('/stream'))
+            .map((r) => r.postDataJSON().pages.map((p: Row) => p.page))
+        await expect.poll(() => reads.includes(start)).toBe(true)
+        expect(groups()).toEqual(peitho ? [[3]] : [[1, 2, 3]])
+        if (!peitho) expect(reads).toEqual([3, 2, 1])
+        await heading.waitFor({ state: 'visible' })
+        expect(await heading.innerText()).toContain(original)
+        files.resolve()
+        await expect.poll(() => raw(page)).toBeDefined()
+        first.resolve()
+        const text = () => heading.innerText()
+        await expect.poll(text).toContain('Translated-' + start)
+        await expect
+          .poll(() => reads.at(-1) === 0 && reads.filter(Boolean).sort())
+          .toEqual(expected)
+        const before = await raw(page)
+        expect(before?.length).toBeGreaterThan(0)
+        async function advanceTo(n: number) {
           await deck.locator('body').dispatchEvent('keydown', {
             key: 'ArrowRight',
             bubbles: true,
           })
-          await expect.poll(text).toContain('Translated-' + next)
-          expect(await raw(page, next)).toEqual(before)
-          await posts.waitForIdle()
-          expect(groups().flat().sort()).toEqual(expected)
-          console.log(slug, groups())
-        },
-        false,
-        prepare,
-      )
-    } finally {
-      files.resolve()
-      first.resolve()
-    }
+          await expect.poll(text).toContain('Translated-' + n)
+          // Give work queued by the text reply a chance to send before leaving.
+          await page.evaluate(
+            () =>
+              new Promise<void>((done) => requestAnimationFrame(() => done())),
+          )
+        }
+        await advanceTo(next)
+        expect(await raw(page, next)).toEqual(before)
+        await advanceTo(next + 1)
+        if (peitho) {
+          const beyond = await page.evaluate(() =>
+            window.rawPages.filter((p) => p.page > 5),
+          )
+          expect(beyond).toEqual([])
+        }
+        await posts.waitForIdle()
+        expect(groups().flat().sort()).toEqual(expected)
+      },
+      false,
+      prepare,
+      () => {
+        files.resolve()
+        first.resolve()
+      },
+    )
   },
   40_000,
 )

@@ -132,10 +132,12 @@ test('F50-AC230: Given an acknowledged translation, When a late neighbour alone 
   await v.result(1)
   expect(v.fetch).toHaveBeenCalledTimes(2)
   expect(v.shown.mock.calls).toEqual([[true]])
-  expect(v.applied()).toHaveLength(1)
+  expect(v.applied()).toEqual([
+    { type: 'slide:translation', id: v.id, texts: ['P1'] },
+  ])
 })
 
-test('F50-AC233: Given a pending batch, When the whole POST gets HTTP 429, Then the original stays visible and the wait ends', async () => {
+test('F50-AC233 (一部): Given a pending batch, When the whole POST gets HTTP 429, Then the original stays visible and the wait ends', async () => {
   const v = viewer(429)
   expect(v.waiting).toHaveBeenLastCalledWith(true)
   await v.result(0)
