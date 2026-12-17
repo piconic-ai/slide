@@ -3,6 +3,7 @@ import {
   translatedImagePath,
   imageAction,
   imageDistance,
+  nextImages,
 } from './translated-image'
 import { OPEN_PANEL } from './list-title-translation'
 import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
@@ -20,23 +21,21 @@ type Slot = {
 type Pending = {
   kind: 'pending'
   id: number
-  transfer: {
-    controller: AbortController
-    action: Promise<ReturnType<typeof imageAction>>
-  }
-  phase: 'fetch' | 'waiting' | 'decode'
-}
+  transfer: AbortController
+} & (
+  | { phase: 'fetch' | 'waiting' }
+  | { phase: 'decode'; layer: HTMLImageElement }
+)
+type Candidate = { distance: number; url: string } & (
+  | { kind: 'fetch'; slot: Slot }
+  | { kind: 'decode'; slot: Slot & Pending }
+)
 type Original = Extract<ReturnType<typeof imageAction>, { kind: 'original' }>
 type State = Slot &
   (Pending | { kind: 'ready'; layer: HTMLImageElement } | Original)
 
 function loaded(image: HTMLImageElement) {
   return image.complete && image.naturalWidth > 0 && !image.hidden
-}
-
-function nearby(image: HTMLImageElement) {
-  const { top, bottom } = image.getBoundingClientRect()
-  return imageDistance(top, bottom, window.innerHeight) !== null
 }
 
 function changed(state: State, record: MutationRecord) {
@@ -61,6 +60,7 @@ export function watchTranslatedImages(
   const listeners = new AbortController()
   const { signal } = listeners
   let sequence = 0
+  let active = 0
 
   function current() {
     return (
@@ -85,10 +85,11 @@ export function watchTranslatedImages(
   function discard(state: State) {
     states.delete(state.original)
     if (state.kind === 'pending') {
+      if (state.phase === 'decode') state.layer.removeAttribute?.('src')
       for (const other of states.values())
         if (other.kind === 'pending' && other.transfer === state.transfer)
           return
-      state.transfer.controller.abort()
+      state.transfer.abort()
     }
     if (state.kind === 'ready') state.layer.remove()
   }
@@ -122,81 +123,120 @@ export function watchTranslatedImages(
     if (!current()) return
     const panel = root.querySelector(OPEN_PANEL)
     if (!panel) return
+    const candidates: Candidate[] = []
     for (const original of panel.querySelectorAll<HTMLImageElement>(COVER)) {
-      inspect(panel, original)
+      const candidate = inspect(panel, original)
+      if (candidate) candidates.push(candidate)
+    }
+    for (const item of nextImages(candidates, active)) {
+      active++
+      if (item.kind === 'decode') void decode(item.slot)
+      else start(item.url, candidates)
     }
   }
 
-  function inspect(panel: Element, original: HTMLImageElement) {
+  function start(url: string, candidates: Candidate[]) {
+    const transfer = new AbortController()
+    for (const other of candidates)
+      if (other.kind === 'fetch' && other.url === url)
+        subscribe(other.slot, transfer, 'fetch')
+    void download(url, transfer)
+  }
+
+  function inspect(
+    panel: Element,
+    original: HTMLImageElement,
+  ): Candidate | undefined {
     const parent = original.parentElement
     if (!parent || !loaded(original) || original.closest('[hidden]')) return
     const state = states.get(original)
-    if (state) {
-      if (state.kind === 'pending' && state.phase === 'waiting')
-        void decode(state)
+    if (state && !(state.kind === 'pending' && state.phase === 'waiting'))
       return
-    }
+    const { top, bottom } = original.getBoundingClientRect()
+    const gap = imageDistance(top, bottom, window.innerHeight)
+    if (gap === null) return
+    if (state)
+      return { kind: 'decode', slot: state, url: state.url, distance: gap }
     const src = original.getAttribute('src') ?? ''
     const url = translatedImagePath(src, language)
-    if (!url || !nearby(original)) return
-    const slot: Slot & Pending = {
-      panel,
-      parent,
-      original,
-      src,
-      url,
-      kind: 'pending',
-      id: ++sequence,
-      transfer: transferFor(url),
-      phase: 'fetch',
+    if (!url) return
+    return join({ panel, parent, original, src, url }, gap)
+  }
+
+  function join(slot: Slot, gap: number): Candidate | undefined {
+    const { url } = slot
+    for (const other of states.values()) {
+      if (other.kind !== 'pending' || other.url !== url) continue
+      const phase = other.phase === 'fetch' ? 'fetch' : 'waiting'
+      const joined = subscribe(slot, other.transfer, phase)
+      if (phase === 'waiting')
+        return { kind: 'decode', slot: joined, url, distance: gap }
+      return
     }
-    states.set(original, slot)
-    void request(slot)
+    return { kind: 'fetch', slot, url, distance: gap }
   }
 
-  // Share the response body, but keep each card's decode and lifetime separate.
-  function transferFor(url: string): Pending['transfer'] {
-    for (const state of states.values())
-      if (state.kind === 'pending' && state.url === url) return state.transfer
-    const controller = new AbortController()
-    return { controller, action: download(url, controller.signal) }
+  function subscribe(
+    slot: Slot,
+    transfer: AbortController,
+    phase: 'fetch' | 'waiting',
+  ) {
+    const id = ++sequence
+    const pending: Slot & Pending = {
+      ...slot,
+      kind: 'pending',
+      id,
+      transfer,
+      phase,
+    }
+    states.set(slot.original, pending)
+    return pending
   }
 
-  async function download(url: string, signal: AbortSignal) {
-    const response = await send(url, { mode: 'same-origin', signal })
-    const action = imageAction(response.status)
-    if (action.kind === 'decode') await response.arrayBuffer()
-    return action
+  function release() {
+    active--
+    queueMicrotask(scan)
   }
 
-  function fail(slot: Slot & Pending) {
-    if (live(slot))
-      states.set(slot.original, { ...slot, kind: 'original', reason: 'failed' })
-  }
-
-  async function request(slot: Slot & Pending) {
+  async function download(url: string, transfer: AbortController) {
     try {
-      const action = await slot.transfer.action
-      if (!live(slot)) return
-      if (action.kind === 'original') {
-        states.set(slot.original, { ...slot, ...action })
-        return
-      }
-      await decode(slot)
+      const response = await send(url, {
+        mode: 'same-origin',
+        signal: transfer.signal,
+      })
+      const action = imageAction(response.status)
+      if (action.kind === 'decode') await response.arrayBuffer()
+      else await response.body?.cancel()
+      finish(transfer, action)
     } catch {
-      fail(slot)
+      finish(transfer, { kind: 'original', reason: 'failed' })
+    } finally {
+      release()
+    }
+  }
+
+  // Publish the shared result to all subscribers before filling the free slot.
+  function finish(
+    transfer: AbortController,
+    action: ReturnType<typeof imageAction>,
+  ) {
+    for (const state of states.values()) {
+      if (
+        state.kind !== 'pending' ||
+        state.transfer !== transfer ||
+        !live(state)
+      )
+        continue
+      if (action.kind === 'original')
+        states.set(state.original, { ...state, ...action })
+      else state.phase = 'waiting'
     }
   }
 
   async function decode(slot: Slot & Pending) {
-    if (!nearby(slot.original)) {
-      // Resume the second GET on return without repeating the first.
-      slot.phase = 'waiting'
-      return
-    }
-    slot.phase = 'decode'
     try {
       const layer = new Image()
+      states.set(slot.original, { ...slot, phase: 'decode', layer })
       layer.alt = ''
       layer.referrerPolicy = 'no-referrer'
       if (!live(slot)) return
@@ -213,7 +253,14 @@ export function watchTranslatedImages(
         })
       })
     } catch {
-      fail(slot)
+      if (live(slot))
+        states.set(slot.original, {
+          ...slot,
+          kind: 'original',
+          reason: 'failed',
+        })
+    } finally {
+      release()
     }
   }
 
