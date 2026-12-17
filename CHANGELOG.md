@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.43](https://github.com/piconic-ai/slide/compare/v0.4.42...v0.4.43) - 2026-12-17
+
+- MCP の付箋に、他の作者が決めた題名と作者名を載せない(URL だけを渡す) by @kfly8 in https://github.com/piconic-ai/slide/pull/1423
+- service assets の _headers を 1 つの splat ルールにして、ルール数の上限を超えないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1422
+- Worker を minify し、source map を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1424
+
 ## [v0.4.42](https://github.com/piconic-ai/slide/compare/v0.4.41...v0.4.42) - 2026-12-17
 
 - 自動翻訳の仕様変更:ページをまとめて訳し、届いた順に読む。記事の埋め込みは iframe にする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1394
