@@ -38,11 +38,30 @@ export function nextImages<T extends Candidate>(
     .slice(0, Math.max(0, 2 - active))
 }
 
+export function retryDelay(
+  header: string | null,
+  attempt: number,
+): number | null {
+  if (attempt >= 3 || header === null || !/^[0-9]+$/.test(header)) return null
+  const delay = Number(header) * 1000
+  // A timer overflow could turn a long delay into an immediate retry.
+  return delay <= 2_147_483_647 ? delay : null
+}
+
 type ImageAction =
+  | { kind: 'retry'; delayMs: number }
   | { kind: 'decode' }
   | { kind: 'original'; reason: 'ineligible' | 'failed' }
 
-export function imageAction(status: number): ImageAction {
+export function imageAction(
+  status: number,
+  after: string | null = null,
+  attempt = 0,
+): ImageAction {
+  if (status === 503) {
+    const delayMs = retryDelay(after, attempt)
+    if (delayMs !== null) return { kind: 'retry', delayMs }
+  }
   if (status === 200) return { kind: 'decode' }
   return { kind: 'original', reason: status === 204 ? 'ineligible' : 'failed' }
 }

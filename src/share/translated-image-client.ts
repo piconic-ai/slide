@@ -11,6 +11,14 @@ import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
 const COVER =
   '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
 
+type Delay = { attempt: number; deadline: number }
+type Retry =
+  | (Delay & { kind: 'paused' })
+  | (Delay & { kind: 'scheduled'; timer: ReturnType<typeof setTimeout> })
+  | { kind: 'ready'; attempt: number }
+  | { kind: 'running'; transfer: AbortController }
+  | { kind: 'stopped' }
+
 type Slot = {
   panel: Element
   parent: Element
@@ -57,6 +65,7 @@ export function watchTranslatedImages(
 ) {
   if (!enabled) return
   const states = new Map<HTMLImageElement, State>()
+  const retries = new Map<string, Retry>()
   const listeners = new AbortController()
   const { signal } = listeners
   let sequence = 0
@@ -89,12 +98,17 @@ export function watchTranslatedImages(
       for (const other of states.values())
         if (other.kind === 'pending' && other.transfer === state.transfer)
           return
+      const retry = retries.get(state.url)
+      if (retry?.kind === 'running' && retry.transfer === state.transfer)
+        retries.set(state.url, { kind: 'stopped' })
       state.transfer.abort()
     }
     if (state.kind === 'ready') state.layer.remove()
   }
 
   function refresh(records: MutationRecord[]) {
+    if (records.some((record) => record.attributeName === 'lang'))
+      syncRetries([])
     for (const state of states.values()) {
       if (!sameSlot(state) || records.some((r) => changed(state, r)))
         discard(state)
@@ -119,16 +133,45 @@ export function watchTranslatedImages(
     return false
   }
 
+  function schedule(url: string, { attempt, deadline }: Delay) {
+    const remaining = Math.max(0, Math.ceil(deadline - performance.now()))
+    const timer = setTimeout(() => {
+      if (retries.get(url) !== scheduled) return
+      retries.set(url, { kind: 'paused', attempt, deadline })
+      scan()
+    }, remaining)
+    const scheduled: Retry = { kind: 'scheduled', timer, attempt, deadline }
+    retries.set(url, scheduled)
+  }
+
+  function syncRetries(candidates: Candidate[]) {
+    const nearby = new Set(candidates.map((item) => item.url))
+    for (const [url, retry] of retries) {
+      if (retry.kind === 'scheduled' && !nearby.has(url)) {
+        clearTimeout(retry.timer)
+        const { deadline, attempt } = retry
+        retries.set(url, { kind: 'paused', deadline, attempt })
+      } else if (retry.kind === 'paused' && nearby.has(url)) {
+        if (retry.deadline > performance.now()) schedule(url, retry)
+        else retries.set(url, { kind: 'ready', attempt: retry.attempt })
+      }
+    }
+  }
+
   function check() {
-    if (!current()) return
-    const panel = root.querySelector(OPEN_PANEL)
-    if (!panel) return
+    const panel = current() && root.querySelector(OPEN_PANEL)
+    if (!panel) return syncRetries([])
     const candidates: Candidate[] = []
     for (const original of panel.querySelectorAll<HTMLImageElement>(COVER)) {
       const candidate = inspect(panel, original)
       if (candidate) candidates.push(candidate)
     }
-    for (const item of nextImages(candidates, active)) {
+    syncRetries(candidates)
+    const eligible = candidates.filter(({ url }) => {
+      const retry = retries.get(url)
+      return !retry || retry.kind === 'ready'
+    })
+    for (const item of nextImages(eligible, active)) {
       active++
       if (item.kind === 'decode') void decode(item.slot)
       else start(item.url, candidates)
@@ -140,7 +183,10 @@ export function watchTranslatedImages(
     for (const other of candidates)
       if (other.kind === 'fetch' && other.url === url)
         subscribe(other.slot, transfer, 'fetch')
-    void download(url, transfer)
+    const retry = retries.get(url)
+    const attempt = retry?.kind === 'ready' ? retry.attempt + 1 : 0
+    if (attempt) retries.set(url, { kind: 'running', transfer })
+    void download(url, transfer, attempt)
   }
 
   function inspect(
@@ -198,18 +244,26 @@ export function watchTranslatedImages(
     queueMicrotask(scan)
   }
 
-  async function download(url: string, transfer: AbortController) {
+  async function download(
+    url: string,
+    transfer: AbortController,
+    attempt: number,
+  ) {
     try {
       const response = await send(url, {
         mode: 'same-origin',
         signal: transfer.signal,
       })
-      const action = imageAction(response.status)
+      const action = imageAction(
+        response.status,
+        response.headers.get('Retry-After'),
+        attempt,
+      )
       if (action.kind === 'decode') await response.arrayBuffer()
       else await response.body?.cancel()
-      finish(transfer, action)
+      finish(transfer, action, attempt)
     } catch {
-      finish(transfer, { kind: 'original', reason: 'failed' })
+      finish(transfer, { kind: 'original', reason: 'failed' }, attempt)
     } finally {
       release()
     }
@@ -219,7 +273,9 @@ export function watchTranslatedImages(
   function finish(
     transfer: AbortController,
     action: ReturnType<typeof imageAction>,
+    attempt: number,
   ) {
+    let url: string | undefined
     for (const state of states.values()) {
       if (
         state.kind !== 'pending' ||
@@ -227,10 +283,17 @@ export function watchTranslatedImages(
         !live(state)
       )
         continue
-      if (action.kind === 'original')
+      url = state.url
+      if (action.kind === 'retry') states.delete(state.original)
+      else if (action.kind === 'original')
         states.set(state.original, { ...state, ...action })
       else state.phase = 'waiting'
     }
+    if (!url) return
+    if (action.kind === 'retry')
+      schedule(url, { attempt, deadline: performance.now() + action.delayMs })
+    else if (action.kind === 'decode') retries.delete(url)
+    else if (attempt) retries.set(url, { kind: 'stopped' })
   }
 
   async function decode(slot: Slot & Pending) {
@@ -267,6 +330,8 @@ export function watchTranslatedImages(
   function original() {
     listeners.abort()
     observer.disconnect()
+    syncRetries([])
+    retries.clear()
     for (const state of states.values()) discard(state)
   }
 

@@ -235,7 +235,7 @@ test.each([204, 404, 503, 'fetch', 'body', 'decode'])(
     const v = setup()
     const response = new Response(null, {
       status: typeof failure === 'number' ? failure : 200,
-      headers: { 'Retry-After': '1' },
+      headers: failure === 503 ? undefined : { 'Retry-After': '1' },
     })
     if (failure === 'body')
       vi.spyOn(response, 'arrayBuffer').mockRejectedValue(new Error())
