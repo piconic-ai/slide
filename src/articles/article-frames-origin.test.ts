@@ -30,19 +30,25 @@ function box(address = origin, page = '3', jump = page) {
   return {
     frames,
     dataset: { articleFrame: address, articleFramePage: page },
-    getBoundingClientRect: () => ({ width: 420 }),
-    style: { setProperty: vi.fn() },
+    getBoundingClientRect: () => ({
+      top: 0,
+      bottom: 200,
+      height: 200,
+      width: 420,
+    }),
+    style: { setProperty: vi.fn(), removeProperty: vi.fn() },
     ownerDocument: {
       createElement(tag: string) {
         expect(tag).toBe('iframe')
         const attributes: Attributes = {}
-        return {
+        return Object.assign(new EventTarget(), {
+          remove: vi.fn(),
           attributes,
           getAttribute: (name: string) => attributes[name] ?? null,
           setAttribute(name: string, value: string) {
             attributes[name] = value
           },
-        }
+        })
       },
     },
     querySelector: (selector: string) =>
@@ -55,21 +61,35 @@ function box(address = origin, page = '3', jump = page) {
 }
 
 function mount(attributes: Attributes, ...boxes: ReturnType<typeof box>[]) {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn()
-    },
-  )
+  const draws: FrameRequestCallback[] = []
+  const view = Object.assign(new EventTarget(), {
+    innerHeight: 500,
+    requestAnimationFrame: (callback: FrameRequestCallback) =>
+      draws.push(callback),
+  })
+  vi.stubGlobal('window', view)
+  class Observer {
+    observe = vi.fn()
+    disconnect = vi.fn()
+  }
+  vi.stubGlobal('ResizeObserver', Observer)
+  vi.stubGlobal('IntersectionObserver', Observer)
   const main = {
     querySelector: (selector: string) => selectIframe(selector, attributes),
   }
   const article = Object.assign(new EventTarget() as HTMLElement, {
-    ownerDocument: { location: { origin: viewer } },
+    ownerDocument: {
+      location: { origin: viewer },
+      defaultView: view,
+      body: {},
+    },
+    contains: (item: unknown) => boxes.some((box) => box === item),
     closest: (selector: string) => (selector === 'main' ? main : null),
     querySelectorAll: () => boxes,
   })
-  mountArticleFrames(article)
+  const stop = mountArticleFrames(article)
+  draws.forEach((callback) => callback(0))
+  stop()
   return boxes.flatMap((item) => item.frames.map((frame) => frame.src))
 }
 

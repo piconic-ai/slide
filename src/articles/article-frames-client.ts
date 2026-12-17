@@ -1,9 +1,9 @@
 import { parsePage } from '../share/path'
 import { loadReadingFrame } from '../share/reading-frame-client'
 import { readingScale } from '../share/reading-geometry'
+import { watchArticleFrameWindow } from './article-frame-window-client'
 
 type Stop = () => void
-type MountedFrame = { box: HTMLElement; frame: HTMLIFrameElement }
 
 export function publicDeckOrigin(
   scope: Element | null,
@@ -45,38 +45,60 @@ function scaleFrame(box: HTMLElement, width: number) {
   if (scale !== null) box.style.setProperty(scaleProperty, String(scale))
 }
 
+function matchingPage(box: HTMLElement, origin: string) {
+  if (box.dataset.articleFrame !== origin || box.querySelector('iframe'))
+    return null
+  const page = parsePage(box.dataset.articleFramePage ?? '')
+  const link = box.querySelector<HTMLAnchorElement>(
+    ':scope > a[data-article-jump]',
+  )
+  return link?.dataset.articleJump === String(page) ? page : null
+}
+
 export function mountArticleFrames(article: HTMLElement): Stop {
   const origin = publicDeckOrigin(
     article.closest('main'),
     article.ownerDocument,
   )
   if (!origin) return () => {}
-  const frames = new Map<Element, MountedFrame>()
+  const boxes: HTMLElement[] = []
+  const pages = new Map<Element, { box: HTMLElement; page: number }>()
   const resize = new ResizeObserver((entries) => {
     for (const entry of entries) {
-      const mounted = frames.get(entry.target)
-      if (mounted) scaleFrame(mounted.box, entry.contentRect.width)
+      const target = pages.get(entry.target)
+      if (target) scaleFrame(target.box, entry.contentRect.width)
     }
   })
-  const boxes = article.querySelectorAll<HTMLElement>('div[data-article-frame]')
-  for (const box of boxes) {
-    if (box.dataset.articleFrame !== origin || box.querySelector('iframe'))
-      continue
-    const page = parsePage(box.dataset.articleFramePage ?? '')
-    const link = box.querySelector<HTMLAnchorElement>(
-      ':scope > a[data-article-jump]',
-    )
-    if (page === null || link?.dataset.articleJump !== String(page)) continue
+  for (const box of article.querySelectorAll<HTMLElement>(
+    'div[data-article-frame]',
+  )) {
+    const page = matchingPage(box, origin)
+    if (page === null) continue
     scaleFrame(box, box.getBoundingClientRect().width)
-    frames.set(box, { box, frame: createArticleFrame(box, origin, page) })
+    boxes.push(box)
+    pages.set(box, { box, page })
     resize.observe(box)
   }
+  const stop = watchArticleFrameWindow(article, {
+    boxes,
+    create(slot) {
+      const box = boxes[slot]
+      const page = matchingPage(box, origin)
+      if (
+        page === null ||
+        page !== pages.get(box)?.page ||
+        !article.contains(box) ||
+        publicDeckOrigin(article.closest('main'), article.ownerDocument) !==
+          origin
+      )
+        return null
+      return createArticleFrame(box, origin, page)
+    },
+  })
   return () => {
+    stop()
     resize.disconnect()
-    for (const { box, frame } of frames.values()) {
-      frame.remove()
-      box.style.removeProperty(scaleProperty)
-    }
-    frames.clear()
+    for (const box of boxes) box.style.removeProperty(scaleProperty)
+    pages.clear()
   }
 }
