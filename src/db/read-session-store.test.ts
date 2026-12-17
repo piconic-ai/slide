@@ -51,6 +51,17 @@ test('F51-AC4: Given the bookmark of a write, When a later session starts after 
   expect(row).toEqual({ body: 'after' })
 })
 
+test('F51-AC4: Given a session, When it only reads and then writes, Then it reports a write only after the write is prepared', async () => {
+  const read = openReadSession(db, { kind: 'nearest' })
+  await read.database.prepare('SELECT 1').first()
+  expect(read.wrote()).toBe(false)
+  await read.database
+    .prepare('INSERT INTO notes (body) VALUES (?)')
+    .bind('wrote')
+    .run()
+  expect(read.wrote()).toBe(true)
+})
+
 test('F51-AC6: Given the primary start, When opened, Then the binding itself is used and no bookmark is kept', () => {
   const read = openReadSession(db, { kind: 'primary' })
   expect(read.database).toBe(db)

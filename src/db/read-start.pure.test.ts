@@ -3,6 +3,7 @@ import {
   BOOKMARK_COOKIE,
   bookmarkCookieOf,
   keepsBookmark,
+  onlyReads,
   parseBookmark,
   readStartOf,
   sessionConstraintOf,
@@ -14,6 +15,9 @@ const bookmark = '00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683'
 const facts = (overrides: Partial<ReadFacts>): ReadFacts => ({
   origin: 'management',
   method: 'GET',
+  path: '/',
+  authorization: false,
+  signedIn: false,
   previewCookie: false,
   bookmark: null,
   ...overrides,
@@ -33,6 +37,24 @@ describe('readStartOf', () => {
       expect(readStartOf(facts({ method, bookmark }))).toEqual({
         kind: 'primary_first',
       })
+    },
+  )
+
+  test.each([
+    ['a token', { authorization: true }],
+    ['a token and a bookmark', { authorization: true, bookmark }],
+    ['the address of a file for an agent', { path: '/mcp/files/abc' }],
+  ])(
+    'F51-AC11: Given a GET with %s, When its reads start, Then they start at the primary',
+    (_, overrides) => {
+      expect(readStartOf(facts(overrides))).toEqual({ kind: 'primary_first' })
+    },
+  )
+
+  test.each(['/mcp/files', '/mcp/filesx/abc', '/help/mcp/files/abc'])(
+    'Given the path %s, When its reads start, Then it is no file of an agent and starts at the nearest copy',
+    (path) => {
+      expect(readStartOf(facts({ path }))).toEqual({ kind: 'nearest' })
     },
   )
 
@@ -82,18 +104,30 @@ test.each([
 )
 
 test.each([
-  ['management', 'POST', true],
-  ['management', 'DELETE', true],
-  ['management', 'GET', false],
-  ['management', 'HEAD', false],
-  ['content', 'POST', false],
-  ['operator', 'POST', false],
+  ['management', true, true, false, true],
+  ['management', true, false, true, true],
+  ['management', true, false, false, false],
+  ['management', false, true, true, false],
+  ['content', true, true, true, false],
+  ['operator', true, true, true, false],
 ] as const)(
-  'F51-AC4: Given a %s %s, When it is answered, Then the bookmark is kept: %s',
-  (origin, method, kept) => {
-    expect(keepsBookmark({ origin, method })).toBe(kept)
+  'F51-AC4: Given a %s request that wrote: %s, signed in: %s, signing in: %s, When it is answered, Then the bookmark is kept: %s',
+  (origin, wrote, signedIn, signsIn, kept) => {
+    expect(keepsBookmark({ origin, signedIn }, { wrote, signsIn })).toBe(kept)
   },
 )
+
+test.each([
+  ['select 1', true],
+  ['  SELECT * FROM decks', true],
+  ['with a as (select 1) select * from a', true],
+  ['insert into notes values (1)', false],
+  ['update "decks" set x = 1', false],
+  ['delete from notes', false],
+  ['selection', false],
+])('Given %o, When classified, Then it only reads: %s', (query, expected) => {
+  expect(onlyReads(query)).toBe(expected)
+})
 
 describe('parseBookmark', () => {
   test('Given a bookmark of D1, When parsed, Then it is kept', () => {

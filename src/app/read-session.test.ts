@@ -6,12 +6,15 @@ import { applyMigrations } from '../db/test-migrations'
 import { accounts } from '../db/schema'
 import { BOOKMARK_COOKIE, parseBookmark } from '../db/read-start'
 import { PREVIEW_COOKIE } from '../preview/pages'
+import { authSecret } from '../auth/auth-store'
+import { FILES_PATH, fileUrlKey, signFileUrl } from '../mcp/file-url'
 import {
   emailOf,
   lastCode,
   OWNER_ID,
   resetTables,
   seedPerson,
+  signIn,
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
@@ -49,6 +52,19 @@ const env = {
   ACCESS_AUD: AUDIENCE,
 } as unknown as Env
 
+/** The address of a file of a connection that is not there: D1 is asked. */
+const fileAddress = async () => {
+  const secret = authSecret(env)
+  if (!secret) throw new Error('the test needs an auth secret')
+  const value = await signFileUrl(await fileUrlKey(secret), {
+    grantId: 'no-such-grant',
+    deploymentId: '00000000-0000-4000-8000-000000000000',
+    fileId: 'no-such-file',
+    expiresAt: Math.floor(Date.now() / 1000) + 600,
+  })
+  return `${FILES_PATH}/${value}`
+}
+
 const send = (url: string, init: RequestInit = {}) =>
   server.fetch(new Request(url, init), env)
 
@@ -69,8 +85,9 @@ const form = (body: Record<string, string>) => ({
 test.each(['GET', 'HEAD'])(
   'F51-AC1: Given a reader with no bookmark, When a page of the management origin is asked with %s, Then D1 is read from the nearest copy and no bookmark is kept',
   async (method) => {
-    const response = await send(`${TEST_ORIGIN}/help`, { method })
-    expect(response.status).toBe(200)
+    // A profile looks its handle up in D1; the session opens at that query.
+    const response = await send(`${TEST_ORIGIN}/@nobody-here`, { method })
+    expect(response.status).toBe(404)
     expect(opened).toEqual(['first-unconstrained'])
     expect(bookmarkOf(response)).toBeUndefined()
   },
@@ -108,11 +125,48 @@ test('F51-AC3, F51-AC4, F51-AC9: Given a sign-in, When the code is entered and t
   expect(session.status).toBe(200)
 })
 
-test('F51-AC4: Given a bookmark cookie that is not a bookmark, When a page is asked, Then it is ignored and the reads start at the nearest copy', async () => {
-  const response = await send(`${TEST_ORIGIN}/help`, {
-    headers: { Cookie: `${BOOKMARK_COOKIE}=first-primary` },
+test('F51-AC4: Given a signed-in person, When opening the notifications marks them read, Then the page keeps a bookmark and no shared cache may keep it', async () => {
+  const owner = await signIn(env, 'reader')
+  opened = []
+  const response = await send(`${TEST_ORIGIN}/notifications`, {
+    headers: { Cookie: owner },
   })
   expect(response.status).toBe(200)
+  expect(opened).toEqual(['first-unconstrained'])
+  expect(bookmarkOf(response)).toBeDefined()
+  expect(response.headers.get('Cache-Control')).toMatch(/^private, no-store/)
+})
+
+test('F51-AC4: Given a signed-in person, When a page that writes nothing is opened, Then no bookmark is kept', async () => {
+  const owner = await signIn(env, 'reader')
+  const response = await send(`${TEST_ORIGIN}/help`, {
+    headers: { Cookie: owner },
+  })
+  expect(response.status).toBe(200)
+  expect(bookmarkOf(response)).toBeUndefined()
+})
+
+test.each([
+  [
+    'a tool reads the state of its upload with a token',
+    '/api/uploads/00000000-0000-4000-8000-000000000000',
+    { Authorization: `Bearer ${'t'.repeat(40)}` },
+  ],
+  ['an agent fetches a file by its address', 'file', {}],
+])(
+  'F51-AC11: Given %s, When it is asked, Then D1 is read from the primary',
+  async (_, path, headers) => {
+    const at = path === 'file' ? await fileAddress() : path
+    await send(`${TEST_ORIGIN}${at}`, { headers })
+    expect(opened).toEqual(['first-primary'])
+  },
+)
+
+test('F51-AC4: Given a bookmark cookie that is not a bookmark, When a page is asked, Then it is ignored and the reads start at the nearest copy', async () => {
+  const response = await send(`${TEST_ORIGIN}/@nobody-here`, {
+    headers: { Cookie: `${BOOKMARK_COOKIE}=first-primary` },
+  })
+  expect(response.status).toBe(404)
   expect(opened).toEqual(['first-unconstrained'])
 })
 

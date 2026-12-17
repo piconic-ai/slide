@@ -8,6 +8,7 @@ import {
   readStartOf,
 } from '../db/read-start'
 import { openReadSession } from '../db/read-session-store'
+import { OWNER_COOKIE } from '../auth/config'
 import { routePath } from 'hono/route'
 import { authRoutes } from '../auth/routes'
 import { loginRoutes } from '../auth/login-routes'
@@ -354,16 +355,35 @@ async function withReadSession(
   const facts = {
     origin,
     method: request.method,
+    path: new URL(request.url).pathname,
+    authorization: request.headers.has('Authorization'),
+    signedIn: cookies[OWNER_COOKIE] !== undefined,
     previewCookie: cookies[PREVIEW_COOKIE] !== undefined,
     bookmark: parseBookmark(cookies[BOOKMARK_COOKIE]),
   }
   const read = openReadSession(env.DB, readStartOf(facts))
   const response = await answer({ ...env, DB: read.database })
-  const cookie = keepsBookmark(facts) ? bookmarkCookieOf(read.bookmark()) : null
+  const signsIn = response.headers
+    .getSetCookie()
+    .some((set) => set.startsWith(`${OWNER_COOKIE}=`))
+  const cookie = keepsBookmark(facts, { wrote: read.wrote(), signsIn })
+    ? bookmarkCookieOf(read.bookmark())
+    : null
   if (!cookie) return response
   // A fetched Response has immutable headers; a copy can take the cookie.
   const kept = new Response(response.body, response)
   kept.headers.append('Set-Cookie', cookie)
+  // No shared cache keeps the answer to a write; a page is another matter.
+  if (request.method !== 'GET' && request.method !== 'HEAD') return kept
+  // The cookie is this browser's: no shared cache may keep the page. An
+  // HTML page keeps no-transform, as the renewal of a sign-in does.
+  const transform = /\bno-transform\b/.test(
+    kept.headers.get('Cache-Control') ?? '',
+  )
+  kept.headers.set(
+    'Cache-Control',
+    transform ? 'private, no-store, no-transform' : 'private, no-store',
+  )
   return kept
 }
 
