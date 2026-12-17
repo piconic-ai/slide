@@ -276,4 +276,4 @@ E の `downloadHeaders` を使う。`Content-Type` は `application/octet-stream
 
 `get(sticky_notes)` は `get(account)` と同じ `slides:export` で接続の本人の付箋を読む。色は `color`、メモ・題名・作者の検索は `words` に渡す。一覧画面と同じ条件で絞り、貼った日時の降順、同じ秒では ID の昇順に 50 件ずつ返す。同じ条件と `cursor: nextCursor` で続きを読み、null で終わる。不正なカーソルでは `invalid_cursor` を返す。
 
-読めないスライドへの URL は null。非表示なら題名・作者も null、削除や作者の停止なら貼ったときの写しを返す。どちらも本人のメモ・色・日時は残る。付箋の追加・編集・削除は画面から行う。
+応答には、スライドの題名と作者名を入れない。他の人が自由に決める文字を、AI の文脈に入れないためである(F48-AC86)。スライドを指すのは URL だけで、読めないスライドでは URL が null、`readable` が false になる(F48-AC87)。本人のメモ・色・日時は残る。`words` の検索は、題名と作者も対象にするが、応答にはそれらを返さない。付箋の追加・編集・削除は画面から行う。

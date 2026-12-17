@@ -441,7 +441,7 @@ test('F23-AC56: Given an export-only connection, When it exports a slide, Then i
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
 })
 
-test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
+test('F48-AC80, F48-AC84, F48-AC86, F48-AC87: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
   const deck = {
     deckId: 'keynote',
     slug: 'keynote',
@@ -523,8 +523,6 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
           note: 'My memo',
           readable: false,
           url: null,
-          title: null,
-          author: null,
         },
       ],
     })
@@ -554,8 +552,6 @@ test('F48-AC45, F48-AC80, F48-AC81, F48-AC82, F48-AC84: Given two readers, When 
           note: 'My memo',
           readable: false,
           url: null,
-          title: 'Snapshot',
-          author: '@alice',
         },
       ],
     })

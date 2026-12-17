@@ -50,8 +50,10 @@ export function notesPage<T extends Key>(
 
 export function stickyNoteView(origin: string, row: UpdatedListNote) {
   const { page, note, color, createdAt, updatedAt } = row
+  const { url, readable } = exportedSlide(origin, row)
   return {
-    ...exportedSlide(origin, row),
+    url,
+    readable,
     page,
     note,
     color,
