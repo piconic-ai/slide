@@ -47,6 +47,25 @@ export async function englishShotKey(
   }
 }
 
+export function englishCoverShotBudgetKey(deploymentId: string): string {
+  return `english-cover-shots:${deploymentId.toLowerCase()}`
+}
+
+type Cover = Extract<ShotTarget, { kind: 'cover' }>
+type Key = Awaited<ReturnType<typeof englishShotKey>>
+
+export async function parseEnglishCoverUrl(
+  url: string,
+): Promise<{ target: Cover; key: Key } | null> {
+  const id = /\/en\/cover\/[^/]+\/([^/]+)\//.exec(url)?.[1]
+  if (!id) return null
+  const parsed = parseCoverFile(`${id}.jpg`)
+  if (parsed?.kind !== 'cover') return null
+  const target = { ...parsed, deploymentId: parsed.deploymentId.toLowerCase() }
+  const key = await englishShotKey(target)
+  return key.url === url ? { target, key } : null
+}
+
 const reason = z.enum([
   'same-language',
   'other-language',
@@ -152,7 +171,7 @@ type Outcome =
   | { eligibility: 'not-found' | 'denied' }
   | {
       eligibility: 'eligible'
-      key: Awaited<ReturnType<typeof englishShotKey>>
+      key: Key
       result: Shot | Remembered | { kind: 'rate-limit' | 'budget-limit' }
     }
 
