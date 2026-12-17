@@ -23,29 +23,40 @@ const page = (page: number) =>
   ({ kind: 'page', deploymentId: id, page }) as const
 const base = `/covers/en/${id}`
 
-test('F50-AC247 Given English paths, When parsed, Then only English targets match and en fails the original UUID check', () => {
-  const parsed = parseTranslatedImageShotPath(`${base}.jpg`)
-  expect(parsed).toEqual({ language: 'en', target: cover })
-  expect(parsePageFile('en', `${id}.jpg`)).toBeNull()
-  expect(parsePageFile('en', '1.jpg')).toBeNull()
-  for (const n of [1, 200]) {
-    expect(parseTranslatedImageShotPath(`${base}/${n}.jpg`)).toEqual({
-      language: 'en',
-      target: page(n),
+test.each(['ja', 'en'])(
+  'Given a %s image path, When parsed, Then the cover and pages 1 and 200 retain the target language',
+  (language) => {
+    const path = `/covers/${language}/${id}`
+    expect(parseTranslatedImageShotPath(`${path}.jpg`)).toEqual({
+      language,
+      target: cover,
     })
-  }
-  const upper = id.toUpperCase()
-  expect(
-    parseTranslatedImageShotPath(`/covers/en/${upper}.jpg`)?.target,
-  ).toEqual({
-    ...cover,
-    deploymentId: upper,
-  })
-})
+    expect(parsePageFile(language, `${id}.jpg`)).toBeNull()
+    expect(parsePageFile(language, '1.jpg')).toBeNull()
+    for (const n of [1, 200]) {
+      expect(parseTranslatedImageShotPath(`${path}/${n}.jpg`)).toEqual({
+        language,
+        target: page(n),
+      })
+    }
+    const upper = id.toUpperCase()
+    const upperPath = `/covers/${language}/${upper}.jpg`
+    expect(parseTranslatedImageShotPath(upperPath)).toEqual({
+      language,
+      target: { ...cover, deploymentId: upper },
+    })
+  },
+)
 
 test.each([
-  ...['EN', 'en-US', 'ja', ''].map((lang) => `/covers/${lang}/${id}.jpg`),
-  ...['0', '01', '201', '1.5', '-1', '+1', ''].map((n) => `${base}/${n}.jpg`),
+  ...['EN', 'JA', 'en-US', 'fr', '%65n', '%6Aa', ''].map(
+    (lang) => `/covers/${lang}/${id}.jpg`,
+  ),
+  ...['ja', 'en'].flatMap((lang) =>
+    ['0', '01', '201', '1.5', '-1', '+1', '', '%31'].map(
+      (n) => `/covers/${lang}/${id}/${n}.jpg`,
+    ),
+  ),
   `${base.slice(0, -1)}.jpg`,
   `${base}1/1.jpg`,
   `${base}.jpg/`,
@@ -53,14 +64,12 @@ test.each([
   `${base}.png`,
   `/covers/en//${id}.jpg`,
   `${base}.jpg.jpg`,
-  `${base}.jpg?lang=ja`,
   `${base}/1/2.jpg`,
   `${base}%2ejpg`,
-  `${base}/%31.jpg`,
   `${base}/1.jpeg`,
   `/covers/${id}.jpg`,
   `/covers/${id}/1.jpg`,
-])('F50-AC247 Given %s, When parsed, Then no shot is requested', (path) => {
+])('F50-AC247: Given %s, When parsed, Then no shot is requested', (path) => {
   expect(parseTranslatedImageShotPath(path)).toBeNull()
 })
 

@@ -15,13 +15,13 @@ import type { TranslatedShotResult } from './translated-shot'
 
 /** Pass the raw path before percent decoding or normalization. */
 export function parseTranslatedImageShotPath(path: string) {
-  const prefix = '/covers/en/'
+  const prefix = '/covers/'
   if (!path.startsWith(prefix)) return null
-  const [first, file, ...rest] = path.slice(prefix.length).split('/')
-  if (rest.length) return null
+  const [language, first, file, ...rest] = path.slice(prefix.length).split('/')
+  if (!isLang(language) || !first || rest.length) return null
   const target =
     file === undefined ? parseCoverFile(first) : parsePageFile(first, file)
-  return target && { target, language: 'en' as const }
+  return target && { target, language }
 }
 
 const TRANSLATED_IMAGE_SHOT_REVISION = 'e2'
