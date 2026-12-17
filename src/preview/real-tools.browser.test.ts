@@ -697,9 +697,19 @@ test('F50-AC8: Given the real output of suraido showing its overview of every sl
     await expect
       .poll(() => deck.locator('.deck').innerText(), { timeout: 20000 })
       .toMatch(/charlie/i)
-    await deck.locator('.deck').press('o')
+    // A key pressed while the page settles can be lost (#1304, #1349). One
+    // that arrives opens the overview before the press returns: suraido
+    // renders it in its key handler. So the key is pressed again only while
+    // no overview shows, and a second press never closes it.
+    const overviews = () => deck.locator('.overview').count()
     await expect
-      .poll(() => deck.locator('.overview').count(), { timeout: 20000 })
+      .poll(
+        async () => {
+          if ((await overviews()) === 0) await pressInDeck(page, 'o')
+          return overviews()
+        },
+        { timeout: 20000 },
+      )
       .toBeGreaterThan(0)
     expect(
       await exchangeText(page, { type: 'slide:text-request' }),
