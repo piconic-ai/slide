@@ -122,6 +122,22 @@ export type Batch = Readonly<{
 type Entries = ReadonlyMap<string, Entry>
 const priority = { current: 0, visible: 1, near: 2 }
 
+// The original sentence sequence identifies the work, even across page numbers.
+export function pendingPage(entries: Entries, key: string, page?: number) {
+  const entry = entries.get(key)
+  if (entry?.kind !== 'pending') return undefined
+  const number = page ?? entry.page
+  return Number.isSafeInteger(number) && number > 0 ? number : undefined
+}
+
+// Only the main viewer's existing visit argument can advance a generation.
+// Other frames report a deliberate return to the shared source instead.
+export function retryVisit(shared: number, rank: Rank, visit = 0) {
+  return rank === 'current' && Number.isSafeInteger(visit) && visit > shared
+    ? visit
+    : shared
+}
+
 export function enqueue(
   entry: Entry | undefined,
   input: StreamPage,

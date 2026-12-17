@@ -37,7 +37,10 @@ export type ViewerTranslationOptions = Readonly<{
   source: Pick<
     ReturnType<typeof createTranslationSource>,
     'answered' | 'get' | 'page'
-  >
+  > &
+    Partial<
+      Pick<ReturnType<typeof createTranslationSource>, 'visit' | 'reselect'>
+    >
   stream?: boolean
   /** The reader's language. */
   target: Lang
@@ -80,14 +83,15 @@ export function watchViewerTranslation(
   let subscription: AbortController | undefined
   let lastPage: number | undefined
   let visit = 0
+  let moved = false
   let blockedVisit: number | undefined
   let display: Display = { kind: 'idle' }
   let timer: ReturnType<typeof setTimeout> | undefined
   const forget = () => {
     clearTimeout(timer)
+    pending = null
     subscription?.abort()
     subscription = undefined
-    pending = null
   }
   let shownPage: number | null = null
   const current = (request: Pending) =>
@@ -222,7 +226,10 @@ export function watchViewerTranslation(
     }
     forget()
     // Repeated reports of the same page do not permit another retry.
-    if (lastPage !== undefined && lastPage !== page) visit++
+    if (lastPage !== undefined && lastPage !== page) {
+      visit++
+      moved = true
+    }
     lastPage = page
     pending = { id: crypto.randomUUID(), page, child, src: frame.src }
     if (options.stream) return askStream(pending, child)
@@ -246,12 +253,14 @@ export function watchViewerTranslation(
     }
     const key = JSON.stringify(texts)
     if (!advance(request, { ...request, kind: 'send', key })) return
+    const generation = source.visit?.(texts, moved) ?? visit
+    moved = false
     subscription = new AbortController()
     const answer =
       answered === undefined
         ? await source.page(request.page, texts, 'current', {
             normalized,
-            visit,
+            visit: generation,
             signal: subscription.signal,
           })
         : answered
@@ -387,6 +396,8 @@ export function watchViewerTranslation(
       if (!allowed() || options.paused()) return
       if (prefetchStopped) {
         visit++
+        moved = false
+        if (options.stream) source.reselect?.()
         prefetch?.dispose()
         prefetch = startPrefetch()
         prefetchStopped = false

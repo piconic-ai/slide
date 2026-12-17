@@ -15,6 +15,7 @@ import {
   enqueue,
   finish,
   nextChunk,
+  pendingPage,
   revisit,
   type Batch,
   type Entry,
@@ -211,6 +212,19 @@ export function createPageStream(
     pump()
   }
 
+  function joinPending(
+    key: string,
+    page: number | undefined,
+    rank: Rank,
+    visit: number,
+    signal?: AbortSignal,
+  ) {
+    const number = pendingPage(entries, key, page)
+    if (number === undefined) return undefined
+    // Pending entries already own their input. No sentences can be queued here.
+    return request(key, [], number, rank, visit, signal)
+  }
+
   // A title can join an existing page, but never starts a stream of its own.
   function request(
     key: string,
@@ -267,5 +281,5 @@ export function createPageStream(
     settle()
   }
 
-  return { answered, request, dispose }
+  return { answered, request, joinPending, dispose }
 }
