@@ -1,4 +1,5 @@
 import { openTestBrowser } from '../test-open-browser'
+import { testViewerStream } from './test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi, type Mock } from 'vitest'
 import type { ChatMessage } from '../translations/prompt'
@@ -2811,6 +2812,14 @@ const WATCH_ORIGINAL_SHOWN = (_body: Element, original: string) => {
   }
   requestAnimationFrame(look)
 }
+
+// CI selects this file by name for Firefox and WebKit.
+testViewerStream(translationReader, WATCH_ORIGINAL_SHOWN, (environment, use) =>
+  withContext(
+    { serving: { environment }, viewport: { width: 1280, height: 960 } },
+    use,
+  ),
+)
 
 test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
   const { run, environment } = await translationReader(
