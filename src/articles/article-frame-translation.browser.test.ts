@@ -112,7 +112,7 @@ test('F50-AC206 F50-AC209 F50-AC213 F50-AC215 F50-AC217 F50-AC235: Given a publi
     const covers: string[] = []
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname
-      if (path.startsWith('/covers/en/')) covers.push(path)
+      if (/^\/covers\/(ja|en)\//.test(path)) covers.push(path)
     })
     const check = await readBeforeTranslation(page)
     await check(english(3))
