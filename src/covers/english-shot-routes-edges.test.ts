@@ -16,7 +16,9 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
+import { cacheOf } from './english-cover-cache-test-support'
 import { englishShotKey } from './english-shot'
+import { takeEnglishCoverShot } from './english-shot-routes'
 import * as serveRoutes from './serve-routes'
 
 const production = await resolvedWorker('production')
@@ -124,23 +126,17 @@ test('F50-AC166: Given a stand-in browser and an execution context, When capture
   const { id, env, run } = await setup()
   await signIn(env, 'alice')
   const collected: Promise<unknown>[] = []
-  const ctx: ExecutionContext = {
-    props: {},
-    exports: {},
-    mapVirtualHost: () => '',
-    abort() {},
-    get tracing(): Tracing {
-      throw new Error('Tracing is unavailable in this test')
-    },
-    passThroughOnException() {},
-    waitUntil(work: Promise<unknown>) {
-      collected.push(work)
-    },
-  }
+  const waitUntil = (work: Promise<unknown>) => collected.push(work)
+  const { context: ctx, fetch } = cacheOf({
+    now: () => Date.now(),
+    miss: (request) => takeEnglishCoverShot(env, request, waitUntil),
+  })
+  ctx.waitUntil = waitUntil
   const request = new Request(TEST_ORIGIN + '/covers/en/' + id + '.jpg')
   const response = await server.fetch(request, env, ctx)
   expect(response.status).toBe(200)
   expect(await response.text()).toBe(jpeg)
+  expect(fetch).toHaveBeenCalledOnce()
   expect(collected.length).toBeGreaterThan(0)
   const results = await Promise.all(collected)
   expect(results).toContainEqual(

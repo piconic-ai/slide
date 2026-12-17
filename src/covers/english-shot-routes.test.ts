@@ -110,6 +110,7 @@ async function empty(
   expect(response.status).toBe(status)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
   expect(response.headers.get('Retry-After')).toBe(retry)
+  expect(response.headers.has('Cache-Tag')).toBe(false)
   expect(response.headers.has('Location')).toBe(false)
   expect(await response.text()).toBe('')
 }
@@ -245,6 +246,7 @@ test('F50-AC167: Given an English title and Japanese body in a stand-in browser,
   const key = await englishShotKey({ kind: 'cover', deploymentId: id })
   const response = await get('en/' + id.toUpperCase() + '.jpg')
   expect(response.status).toBe(200)
+  expect(response.headers.has('Cache-Tag')).toBe(false)
   expect(response.headers.get('Content-Type')).toBe('image/jpeg')
   expect(response.headers.get('ETag')).toBe(key.etag)
   expect(response.headers.get('Cache-Control')).toBe('no-cache')
