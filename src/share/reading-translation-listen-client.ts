@@ -25,6 +25,11 @@ export function listenReadingTranslation(
   let active: ReturnType<typeof watchReadingTranslation> | undefined
   const { allowsTranslation = () => true } = options
 
+  function watch(column: HTMLElement, hold = false) {
+    const measure = () => initialPosition(column)
+    return watchReadingTranslation(column, { ...options, measure }, hold)
+  }
+
   function stop() {
     active?.stop()
     active = undefined
@@ -38,7 +43,7 @@ export function listenReadingTranslation(
     if (!active) {
       const column = findColumn()
       if (!column) return
-      active = watchReadingTranslation(column, options)
+      active = watch(column)
     }
     active.update(position)
   }
@@ -57,7 +62,7 @@ export function listenReadingTranslation(
     if (active || !allowsTranslation()) return
     const column = findColumn()
     if (!column) return
-    active = watchReadingTranslation(column, options, holdLoaded)
+    active = watch(column, holdLoaded)
     const position = initialPosition(column)
     if (position) active.update(position)
   }

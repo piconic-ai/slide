@@ -1,5 +1,6 @@
 import type { ReadingWindowInput } from './reading-window'
 import type { Pending } from './viewer-translation'
+import { STREAM_DEADLINE_MS } from './viewer-translation-stream'
 
 export const READING_TRANSLATION_STABLE_MS = 600
 export const READING_TRANSLATION_HOLD_MS = 4000
@@ -56,16 +57,66 @@ export type ReadingTranslation =
   | { kind: 'waiting-page' }
   | ({ kind: 'waiting-text' } & Pending)
   | ({ kind: 'queued'; texts: readonly string[] } & Pending)
+  | ReadingCandidate
+  | { kind: 'failed'; page: number; candidate: ReadingCandidate }
   | ({ kind: 'waiting-answer' } & Pending)
   | ({ kind: 'applying'; texts: readonly string[] } & Pending)
   | { kind: 'translated'; page: number }
   | { kind: 'original'; page: number }
+
+export type ReadingCandidate = Pending & {
+  kind: 'queued'
+  texts: readonly string[]
+  normalized: readonly string[]
+}
+
+type View = ReadingTranslationView | null
+
+function visible(view: View, page: number) {
+  return !!view && page >= view.top && page <= view.bottom
+}
+
+export function readingRank(
+  view: View,
+  range: { first: number; last: number } | null,
+  page: number,
+) {
+  if (!view || !range || !Number.isSafeInteger(page)) return
+  if (page < range.first || page > range.last) return
+  return visible(view, page) ? 'visible' : 'near'
+}
+
+export function readingReturn(previous: View, next: View, page: number) {
+  return !!previous && !visible(previous, page) && visible(next, page)
+}
+
+// A missing frame may still supply the first visible candidate.
+export function readingDelay(
+  view: ReadingTranslationView,
+  states: readonly ReadingTranslation[],
+  now: number,
+) {
+  const elapsed = now - view.since
+  const stable = READING_TRANSLATION_STABLE_MS - elapsed
+  if (stable > 0) return stable
+  const resolved = new Set<number>()
+  for (const state of states) {
+    if (state.kind === 'waiting-page' || state.kind === 'waiting-text') continue
+    if (!visible(view, state.page)) continue
+    if (state.kind === 'queued' || state.kind === 'waiting-answer') return 0
+    resolved.add(state.page)
+  }
+  return resolved.size === view.bottom - view.top + 1
+    ? 0
+    : Math.max(0, STREAM_DEADLINE_MS - elapsed)
+}
 
 export type ReadingTranslationEvent =
   | ({ kind: 'page' } & Pending)
   | ({ kind: 'text'; texts: readonly string[] | null } & Pending)
   | ({ kind: 'sent' } & Pending)
   | ({ kind: 'answer'; texts: readonly string[] | null } & Pending)
+  | ({ kind: 'failed'; candidate: ReadingCandidate } & Pending)
   | ({ kind: 'applied' } & Pending)
 
 // The client supplies validated sentences or null when no translation is available.
@@ -73,7 +124,10 @@ function withTexts(
   kind: 'queued' | 'applying',
   { id, page, texts }: Pending & { texts: readonly string[] | null },
 ): ReadingTranslation {
-  return texts?.length ? { kind, id, page, texts } : { kind: 'original', page }
+  if (!texts?.length) return { kind: 'original', page }
+  return kind === 'queued'
+    ? { kind: 'queued', id, page, texts }
+    : { kind: 'applying', id, page, texts }
 }
 
 export function nextReadingTranslation(
@@ -81,8 +135,8 @@ export function nextReadingTranslation(
   event: ReadingTranslationEvent,
 ): ReadingTranslation {
   const { id, page } = event
-  if (state.kind === 'waiting-page')
-    return event.kind === 'page' ? { kind: 'waiting-text', id, page } : state
+  if (state.kind === 'waiting-page' && event.kind === 'page')
+    return { kind: 'waiting-text', id, page }
   if (!('id' in state) || state.id !== id || state.page !== page) return state
 
   switch (event.kind) {
@@ -96,8 +150,11 @@ export function nextReadingTranslation(
         ? { kind: 'waiting-answer', id, page }
         : state
     case 'answer':
+    case 'failed':
       if (state.kind !== 'waiting-answer') return state
-      return withTexts('applying', event)
+      return event.kind === 'failed'
+        ? { kind: 'failed', page, candidate: event.candidate }
+        : withTexts('applying', event)
     case 'applied':
       return state.kind === 'applying' ? { kind: 'translated', page } : state
   }
