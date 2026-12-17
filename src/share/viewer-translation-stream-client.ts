@@ -122,6 +122,15 @@ type Subscription = {
   leave: () => void
 }
 
+function passesCheck(check: Subscription['beforeSend']) {
+  try {
+    return check?.() !== false
+  } catch {
+    // A broken check invalidates only its own subscription.
+    return false
+  }
+}
+
 export function createPageStream(
   endpoint: string,
   target: Lang,
@@ -143,9 +152,20 @@ export function createPageStream(
   }
 
   function checkQueued() {
-    for (const [token, { key, beforeSend }] of waiting) {
-      if (entries.get(key)?.kind === 'queued' && beforeSend?.() === false)
+    for (const [token, { key, beforeSend }] of [...waiting]) {
+      if (entries.get(key)?.kind === 'queued' && !passesCheck(beforeSend))
         waiting.get(token)?.leave()
+    }
+  }
+
+  function notifyPending(key: string) {
+    for (const notify of [...listeners]) {
+      if (!listeners.has(notify)) continue
+      try {
+        notify(key)
+      } catch {
+        // One listener must not prevent other frames from joining the batch.
+      }
     }
   }
 
@@ -188,10 +208,7 @@ export function createPageStream(
       const stop = new AbortController()
       active.set(plan.batch.id, { batch: plan.batch, stop })
       void run(plan.batch, plan.pages, stop.signal)
-      for (const key of plan.batch.keys.values())
-        for (const notify of [...listeners]) {
-          if (listeners.has(notify)) notify(key)
-        }
+      for (const key of plan.batch.keys.values()) notifyPending(key)
     }
   }
 
