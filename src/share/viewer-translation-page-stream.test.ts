@@ -62,6 +62,28 @@ function viewer(enabled = true, limits = caps) {
   return { source, paint, fetch, send, emit, close, third: third.promise }
 }
 
+test('Given a viewer with no-referrer, When the page stream posts, Then it leaves the request mode unset to preserve the page origin', async () => {
+  const { source, paint, fetch, send, emit, close } = viewer()
+  try {
+    const current = source.page(1, title, 'current', sky)
+    paint()
+    expect(fetch).toHaveBeenCalledOnce()
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe(endpoint + '/stream')
+    expect(init.method).toBe('POST')
+    expect(init).not.toHaveProperty('mode')
+    expect(JSON.parse(String(init.body))).toEqual({
+      target: 'en',
+      pages: [{ page: 1, texts: ['空'] }],
+    })
+    send(0, 1)
+    emit(0, { event: 'done' })
+    expect(await current).toEqual(['Sky'])
+  } finally {
+    close.abort()
+  }
+})
+
 test('Given current and nearby texts, When the next frame runs, Then one ordered POST contains only live subscriptions', async () => {
   const { source, paint, fetch, send, close } = viewer()
   const leave = new AbortController()
