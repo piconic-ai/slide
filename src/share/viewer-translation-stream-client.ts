@@ -7,7 +7,7 @@ import {
   type RawEvent,
   type StreamEvent,
 } from '../translations/stream-events'
-import type { Failure } from './viewer-translation-stream'
+import { STREAM_DEADLINE_MS, type Failure } from './viewer-translation-stream'
 
 type Receive = (event: Extract<StreamEvent, { event: 'page' }>) => void
 
@@ -80,7 +80,7 @@ export async function readStream(
     target,
     pages: pages.map(({ page, sentences }) => ({ page, texts: sentences })),
   })
-  const timer = setTimeout(abort, 30_000)
+  const timer = setTimeout(abort, STREAM_DEADLINE_MS)
   try {
     const request = fetch(endpoint + '/stream', {
       method: 'POST',

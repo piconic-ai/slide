@@ -74,38 +74,76 @@ test('F50-AC203 F50-AC204: Given two pages, When a cached result arrives in spli
   expect(v.receive).toHaveBeenCalledTimes(1)
 })
 
-test('F50-AC197 F50-AC233 F50-AC228: Given a refused or broken request, When reading ends, Then unresolved pages fail without an automatic retry', async () => {
+test.each([429, 403, 404, 500, 503])(
+  'F50-AC233: Given HTTP %i, When the stream is refused, Then the status is returned without delivering pages',
+  async (status) => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status }))
+    const receive = vi.fn()
+    const result = await readStream(
+      endpoint,
+      'ja',
+      pages,
+      new AbortController().signal,
+      receive,
+    )
+    expect(result).toEqual({ kind: 'http', status })
+    expect(receive).not.toHaveBeenCalled()
+  },
+)
+
+test('F50-AC228: Given a 429 with Retry-After of 60 seconds, When a minute passes, Then the request is not retried', async () => {
   vi.useFakeTimers()
-  const receive = vi.fn()
-  const run = () =>
-    readStream(endpoint, 'ja', pages, new AbortController().signal, receive)
-  const fetch = vi.fn()
+  const fetch = vi.fn(
+    async () =>
+      new Response(null, { status: 429, headers: { 'Retry-After': '60' } }),
+  )
   vi.stubGlobal('fetch', fetch)
-  for (const status of [429, 403, 404, 500, 503]) {
-    fetch.mockResolvedValueOnce(
-      new Response(null, { status, headers: { 'Retry-After': '60' } }),
-    )
-    expect(await run()).toEqual({ kind: 'http', status })
-  }
-  fetch
-    .mockResolvedValueOnce(new Response('html'))
-    .mockResolvedValueOnce(new Response(null, { headers }))
-  fetch.mockRejectedValueOnce(new Error('offline'))
-  for (let i = 0; i < 3; i++) expect(await run()).toEqual({ kind: 'network' })
+  const stop = new AbortController()
+  const result = readStream(endpoint, 'ja', pages, stop.signal, vi.fn())
+  expect(await result).toEqual({ kind: 'http', status: 429 })
   await vi.advanceTimersByTimeAsync(60_000)
-  expect(fetch).toHaveBeenCalledTimes(8)
-  expect(receive).not.toHaveBeenCalled()
-  for (const name of ['done', 'error'] as const) {
-    const end = open()
-    end.body.enqueue(new TextEncoder().encode(encodeEvent({ event: name })))
-    expect(await end.result).toEqual(
-      name === 'done' ? null : { kind: 'incomplete' },
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['a non-SSE response', async () => new Response('html')],
+  ['an absent body', async () => new Response(null, { headers })],
+  ['a connection failure', () => Promise.reject(new Error('offline'))],
+] as const)(
+  'F50-AC233: Given %s, When opening the stream, Then the request fails without delivering pages',
+  async (_, fetch) => {
+    vi.stubGlobal('fetch', fetch)
+    const receive = vi.fn()
+    const result = await readStream(
+      endpoint,
+      'ja',
+      pages,
+      new AbortController().signal,
+      receive,
     )
-  }
+    expect(result).toEqual({ kind: 'network' })
+    expect(receive).not.toHaveBeenCalled()
+  },
+)
+
+test.each([
+  ['done', null],
+  ['error', { kind: 'incomplete' }],
+] as const)(
+  'Given a stream ending with %s, When the terminal event arrives, Then the reader returns %j without waiting for EOF',
+  async (name, expected) => {
+    const v = open()
+    v.body.enqueue(new TextEncoder().encode(encodeEvent({ event: name })))
+    expect(await v.result).toEqual(expected)
+  },
+)
+
+test('Given a stream awaiting data, When the caller aborts, Then the reader stops without delivering pages', async () => {
   const v = open()
   await v.consumed
   v.stop.abort()
   expect(await v.result).toEqual({ kind: 'aborted' })
+  expect(v.receive).not.toHaveBeenCalled()
 })
 
 test('F50-AC234 F50-AC204: Given a stalled fetch or body, When thirty seconds elapse, Then reading stops and completed pages survive', async () => {

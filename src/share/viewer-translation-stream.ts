@@ -4,6 +4,8 @@ import type { StreamPage } from '../translations/stream-caps'
 import { chunkPages } from '../translations/stream-chunks'
 import type { StreamEvent } from '../translations/stream-events'
 
+export const STREAM_DEADLINE_MS = 30_000
+
 export type Rank = 'current' | 'visible' | 'near'
 export type Demand = Readonly<{
   page: number
