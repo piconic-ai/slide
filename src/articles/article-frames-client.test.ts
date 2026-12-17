@@ -9,24 +9,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function box(page: string, jump = page, address = origin) {
+function box(page: string, jump = page, address = origin, top = 0) {
   let attached = false
   const link = { dataset: { articleJump: jump }, getAttribute: () => 'Page' }
-  const frame = {
-    getAttribute: () => null,
+  class Frame extends EventTarget {
+    getAttribute = () => null
     set src(value: string) {
       this.setAttribute('src', value)
-    },
+    }
     setAttribute(name: string, value: string) {
       if (name !== 'src') return
       expect(attached).toBe(false)
       addresses.push(value)
-    },
-    remove: () => (attached = false),
+    }
+    remove = () => (attached = false)
   }
+  const frame = new Frame()
   return {
+    load: () => frame.dispatchEvent(new Event('load')),
     dataset: { articleFrame: address, articleFramePage: page },
-    getBoundingClientRect: () => ({ width: 420 }),
+    getBoundingClientRect: () => ({
+      top,
+      bottom: top + 200,
+      height: 200,
+      width: 420,
+    }),
     style: { setProperty: vi.fn(), removeProperty: vi.fn() },
     ownerDocument: { createElement: () => frame },
     querySelector: (selector: string) =>
@@ -48,17 +55,24 @@ function box(page: string, jump = page, address = origin) {
 }
 
 test('F50-AC205, F26-AC122: Given repeated and invalid boxes, When mounted twice and disposed, Then only matching pages load once per box and all frames detach', () => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn()
-      disconnect = vi.fn()
-    },
-  )
+  const draws: FrameRequestCallback[] = []
+  const view = Object.assign(new EventTarget(), {
+    innerHeight: 500,
+    requestAnimationFrame: (callback: FrameRequestCallback) =>
+      draws.push(callback),
+  })
+  const draw = () => draws.splice(0).forEach((callback) => callback(0))
+  vi.stubGlobal('window', view)
+  class Observer {
+    observe = vi.fn()
+    disconnect = vi.fn()
+  }
+  vi.stubGlobal('ResizeObserver', Observer)
+  vi.stubGlobal('IntersectionObserver', Observer)
   const boxes = [
     box('1'),
-    box('9999'),
-    box('1'),
+    box('9999', '9999', origin, 250),
+    box('1', '1', origin, 550),
     box('0'),
     box('10000'),
     box('1.5'),
@@ -68,12 +82,29 @@ test('F50-AC205, F26-AC122: Given repeated and invalid boxes, When mounted twice
     box('3', '3', 'https://d-old.example'),
   ]
   const article = Object.assign(new EventTarget() as HTMLElement, {
-    ownerDocument: { location: { origin: 'https://viewer.example' } },
+    ownerDocument: {
+      location: { origin: 'https://viewer.example' },
+      defaultView: view,
+      body: {},
+    },
+    contains: (item: unknown) => boxes.some((box) => box === item),
     closest: () => ({ querySelector: () => ({ src: origin + '/#4' }) }),
     querySelectorAll: () => boxes,
   })
   const stop = mountArticleFrames(article)
+  draw()
+  expect(addresses).toEqual([origin + '/#1', origin + '/#9999'])
+  expect(boxes.map((item) => item.attached())).toEqual(
+    boxes.map((_, index) => index < 2),
+  )
+  boxes[0].load()
+  draw()
+  expect(boxes[2].attached()).toBe(true)
+  boxes[1].load()
+  boxes[2].load()
+  draw()
   const again = mountArticleFrames(article)
+  draw()
   expect(addresses).toEqual([origin + '/#1', origin + '/#9999', origin + '/#1'])
   again()
   expect(boxes.filter((item) => item.attached())).toHaveLength(3)
