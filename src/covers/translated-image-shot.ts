@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { weakEtag } from '../preview/etag'
 import { MAX_PAGE } from '../share/path'
+import { isLang, LANGS, type Lang } from '../site/i18n'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { hexDigest } from '../uploads/stored-objects'
 import {
@@ -23,10 +24,11 @@ export function parseTranslatedImageShotPath(path: string) {
   return target && { target, language: 'en' as const }
 }
 
-const TRANSLATED_IMAGE_SHOT_REVISION = 'e1'
+const TRANSLATED_IMAGE_SHOT_REVISION = 'e2'
 
 export async function translatedImageShotKey(
   target: ShotTarget,
+  language: Lang,
   version: string = TRANSLATION_VERSION,
   revision = TRANSLATED_IMAGE_SHOT_REVISION,
 ) {
@@ -35,20 +37,26 @@ export async function translatedImageShotKey(
     new TextEncoder().encode(version),
   )
   // Keep the original revision, deployment and optional page as separate segments.
-  const { origin, pathname } = new URL(shotUrl(target))
+  const deploymentId = target.deploymentId.toLowerCase()
+  const { origin, pathname } = new URL(shotUrl({ ...target, deploymentId }))
   const rev = `rev-${encodeURIComponent(revision)}`
-  const tag = `en/${target.kind}${pathname}/${hexDigest(digest)}/${rev}/`
+  const path = `${language}/${target.kind}${pathname}`
+  const tag = `${path}/${hexDigest(digest)}/${rev}/`
   return {
+    language,
     url: `${origin}/${tag}`,
-    totalUrl: `${origin}/en/total/${target.deploymentId}/${rev}/`,
+    totalUrl: `${origin}/${language}/total/${deploymentId}/${rev}/`,
     tag,
     etag: weakEtag(tag),
-    deploymentId: target.deploymentId,
+    deploymentId,
   }
 }
 
-export function translatedCoverShotBudgetKey(deploymentId: string): string {
-  return `english-cover-shots:${deploymentId.toLowerCase()}`
+export function translatedCoverShotBudgetKey(
+  deploymentId: string,
+  language: Lang,
+): string {
+  return `translated-cover-shots:${deploymentId.toLowerCase()}:${language}`
 }
 
 type Cover = Extract<ShotTarget, { kind: 'cover' }>
@@ -57,12 +65,12 @@ type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 export async function parseTranslatedCoverUrl(
   url: string,
 ): Promise<{ target: Cover; key: Key } | null> {
-  const id = /\/en\/cover\/[^/]+\/([^/]+)\//.exec(url)?.[1]
-  if (!id) return null
+  const [, language, id] = /\/([^/]+)\/cover\/[^/]+\/([^/]+)\//.exec(url) ?? []
+  if (!isLang(language) || !id) return null
   const parsed = parseCoverFile(`${id}.jpg`)
   if (parsed?.kind !== 'cover') return null
   const target = { ...parsed, deploymentId: parsed.deploymentId.toLowerCase() }
-  const key = await translatedImageShotKey(target)
+  const key = await translatedImageShotKey(target, language)
   return key.url === url ? { target, key } : null
 }
 
@@ -91,6 +99,7 @@ export function translatedImageShotMemo(
   value: Memo,
   nowMs: number,
   deploymentId: string,
+  language: Lang,
 ) {
   const seconds = lifetime[value.kind]
   return {
@@ -100,7 +109,7 @@ export function translatedImageShotMemo(
       'Cache-Control': `public, max-age=${seconds}`,
       'Cache-Tag': shotHeaders(deploymentId)['Cache-Tag'],
     },
-    body: JSON.stringify({ value, savedMs: nowMs }),
+    body: JSON.stringify({ value, savedMs: nowMs, language }),
   }
 }
 
@@ -130,13 +139,23 @@ function rememberedReader(value: Remembered, left: number) {
     : ({ status: 204, headers: noStore } as const)
 }
 
-const stored = z.strictObject({ value: memo, savedMs: z.int().nonnegative() })
+const stored = z.strictObject({
+  value: memo,
+  savedMs: z.int().nonnegative(),
+  language: z.enum(LANGS),
+})
 
 /** A hit never refreshes the original lifetime. */
-export function readTranslatedImageShotMemo(body: string, nowMs: number) {
+export function readTranslatedImageShotMemo(
+  body: string,
+  nowMs: number,
+  language: Lang,
+) {
   if (!Number.isFinite(nowMs)) return null
   try {
-    const { value, savedMs } = stored.parse(JSON.parse(body))
+    const record = stored.parse(JSON.parse(body))
+    if (record.language !== language) return null
+    const { value, savedMs } = record
     const age = Math.floor((nowMs - savedMs) / 1000)
     const left = lifetime[value.kind] - age
     if (age < 0 || left <= 0) return null
@@ -202,6 +221,7 @@ export function translatedImageShotResponse(
   if (input.eligibility !== 'eligible')
     return { reader: { status: 404, headers: noStore }, cache: null }
   const result = input.result
+  const { deploymentId, language } = input.key
   switch (result.kind) {
     case 'shot': {
       const headers = translatedImageHeaders(input.key.etag)
@@ -209,7 +229,7 @@ export function translatedImageShotResponse(
         reader: { status: 200, headers },
         cache: {
           status: 200,
-          headers: shotHeaders(input.key.deploymentId),
+          headers: shotHeaders(deploymentId),
           body: result.bytes,
         },
       }
@@ -218,7 +238,7 @@ export function translatedImageShotResponse(
     case 'unavailable':
       return {
         reader: rememberedReader(result, lifetime[result.kind]),
-        cache: translatedImageShotMemo(result, nowMs, input.key.deploymentId),
+        cache: translatedImageShotMemo(result, nowMs, deploymentId, language),
       }
     case 'rate-limit':
       return { reader: retry(60), cache: null }

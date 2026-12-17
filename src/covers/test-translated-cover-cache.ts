@@ -95,7 +95,7 @@ export async function setup(
   }
   const limit = vi.fn(async () => ({ success: true }))
   const target = { kind: 'cover', deploymentId: id } as const
-  const key = await translatedImageShotKey(target)
+  const key = await translatedImageShotKey(target, 'en')
   const cache = cacheOf(ports)
   const get = (path = 'en/' + id + '.jpg', init?: RequestInit) =>
     ports.send(new Request(origin + '/covers/' + path, init), cache.context)

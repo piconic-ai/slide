@@ -158,7 +158,8 @@ test('F50-AC247: Given a stand-in browser, When paths are malformed, escaped or 
 
 test('F50-AC239: Given a public cover and a stand-in browser, When HEAD or matching validators arrive, Then no launch or charge occurs and opt-out overrides both', async () => {
   const { id, get, browser } = await setup()
-  const key = await translatedImageShotKey({ kind: 'cover', deploymentId: id })
+  const target = { kind: 'cover', deploymentId: id } as const
+  const key = await translatedImageShotKey(target, 'en')
   const headers = { 'If-None-Match': key.etag }
   const requests = [
     { method: 'HEAD' },
@@ -243,7 +244,8 @@ test('F50-AC240: Given an English title and Japanese body in a stand-in browser,
   using uuid = vi.spyOn(crypto, 'randomUUID')
   uuid.mockReturnValueOnce('abcdef01-2345-4678-9abc-def012345678')
   const { id, get, browser, run } = await setup()
-  const key = await translatedImageShotKey({ kind: 'cover', deploymentId: id })
+  const target = { kind: 'cover', deploymentId: id } as const
+  const key = await translatedImageShotKey(target, 'en')
   const response = await get('en/' + id.toUpperCase() + '.jpg')
   expect(response.status).toBe(200)
   expect(response.headers.has('Cache-Tag')).toBe(false)

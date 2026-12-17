@@ -137,7 +137,7 @@ export async function answerTranslatedCover(
   const access = await translatedImageShotEligibility(c.env.DB, target)
   if (access.eligibility !== 'eligible')
     return translatedMissing(access.eligibility)
-  const key = await translatedImageShotKey(target)
+  const key = await translatedImageShotKey(target, parsed.language)
   const headers = translatedImageHeaders(key.etag)
   if (matchesIfNoneMatch(c.req.header('If-None-Match'), key.tag))
     return c.body(null, 304, headers)
@@ -189,7 +189,7 @@ async function translatedReaderResponse(
 
   const body = await shot.text()
   if (type === 'application/json') {
-    const memo = readTranslatedImageShotMemo(body, Date.now())
+    const memo = readTranslatedImageShotMemo(body, Date.now(), key.language)
     if (
       memo &&
       memo.kind !== 'total' &&
@@ -220,15 +220,15 @@ export async function takeTranslatedCoverShot(
   const parsed = await parseTranslatedCoverUrl(request.url)
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
   if (!parsed || limits.kind === 'off') return translatedMissing()
-  return withLocalCoverCache(env.PUBLIC_ORIGIN, parsed.key.url, () =>
-    captureOnMiss(env, parsed.target, 'en', parsed.key, limits, waitUntil),
+  const { target, key } = parsed
+  return withLocalCoverCache(env.PUBLIC_ORIGIN, key.url, key.language, () =>
+    captureOnMiss(env, target, key, limits, waitUntil),
   )
 }
 
 async function captureOnMiss(
   env: Env,
   target: Cover,
-  language: Lang,
   key: Key,
   limits: TranslationLimitsOn,
   waitUntil: WaitUntil,
@@ -245,14 +245,14 @@ async function captureOnMiss(
   if (!(await hasShotBudget(env.DB, minimum)))
     return internalAnswer(key, { kind: 'budget-limit' })
   const { success } = await env.TRANSLATED_COVER_SHOT_RATE_LIMITER.limit({
-    key: translatedCoverShotBudgetKey(target.deploymentId),
+    key: translatedCoverShotBudgetKey(target.deploymentId, key.language),
   })
   if (!success) return internalAnswer(key, { kind: 'rate-limit' })
 
   const shot = await capture(
     env,
     target,
-    language,
+    key.language,
     limits,
     ownerUserId,
     waitUntil,
