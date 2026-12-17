@@ -21,10 +21,12 @@ import {
   type FrameState,
 } from './article-frame-translation'
 import { publicDeckOrigin } from './article-frames-client'
+import { proximity } from './article-frame-window'
 
 type Stop = () => void
 type FrameOptions = {
   source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
+  stream?: Pick<ReturnType<typeof createTranslationSource>, 'page' | 'visit'>
   choice: Pick<ReturnType<typeof createTranslationChoice>, 'read' | 'subscribe'>
   caps: ReceiveCaps
   target: Lang
@@ -38,6 +40,7 @@ type Entry = {
   state: FrameState
   onLoad: Stop
   timer?: ReturnType<typeof setTimeout>
+  subscription?: AbortController
 }
 
 const FRAME = ':scope > iframe'
@@ -74,7 +77,7 @@ function post(entry: Entry, message: unknown) {
 
 export function watchArticleFrameTranslation(
   viewer: Element,
-  { source, choice, caps, target, onNotice }: FrameOptions,
+  { source, stream, choice, caps, target, onNotice }: FrameOptions,
 ): Stop {
   const entries = new Map<HTMLElement, Entry>()
   const notices = new Map<HTMLElement, NoticeState>()
@@ -114,35 +117,74 @@ export function watchArticleFrameTranslation(
     )
   }
 
+  function cancel(entry: Entry) {
+    clearTimeout(entry.timer)
+    entry.subscription?.abort()
+    entry.subscription = undefined
+  }
+
+  function arm(entry: Entry, pending: FrameState) {
+    clearTimeout(entry.timer)
+    entry.timer = setTimeout(() => {
+      advance(entry, { kind: 'timeout', pending })
+    }, ARTICLE_FRAME_WAIT_MS)
+  }
+
+  function ask(entry: Entry, request: Extract<FrameState, { kind: 'asking' }>) {
+    const { originals, normalized, key } = request
+    const child = readyChild(entry)
+    const live = () =>
+      entry.state === request &&
+      readyChild(entry) === child &&
+      current(entry) &&
+      choiceAllowsTranslation(choice.read())
+    const answer = (texts: readonly string[] | null) => {
+      if (!live()) return
+      if (stream && texts === null && source.answered(originals) === null)
+        return advance(entry, { kind: 'excluded', request })
+      advance(entry, { kind: 'answer', request, texts })
+    }
+    const cached = source.answered(originals)
+    if (cached !== undefined) return answer(cached)
+    if (!stream)
+      return void source.get(originals).then(answer, () => answer(null))
+    const rect = entry.box.getBoundingClientRect()
+    const position = proximity(rect, window.innerHeight)
+    const rank = position?.visible ? 'visible' : 'near'
+    entry.subscription = new AbortController()
+    const result = stream.page(key.page, originals, rank, {
+      normalized,
+      visit: stream.visit(originals, false),
+      signal: entry.subscription.signal,
+      beforeSend: live,
+      article: { onLegacy: () => arm(entry, request) },
+    })
+    void result.then(answer, () => answer(null))
+  }
+
   function apply(entry: Entry, state: FrameState) {
     const previous = entry.state.kind
-    clearTimeout(entry.timer)
+    cancel(entry)
     entry.state = state
     const pending = framePending(state)
     if (pending || state.kind === 'original') notices.set(entry.box, 'reserved')
     else if (state.kind === 'translated') notices.set(entry.box, 'shown')
     else notices.set(entry.box, 'hidden')
     // A frame can stay on about:blank indefinitely without firing load.
-    if (pending) {
-      entry.timer = setTimeout(() => {
-        advance(entry, { kind: 'timeout', pending: state })
-      }, ARTICLE_FRAME_WAIT_MS)
-    }
+    if (pending && !(stream && state.kind === 'asking')) arm(entry, state)
     if (!readyChild(entry)) return
     const { id } = state.key
     switch (state.kind) {
       case 'waiting-page':
         return post(entry, { type: 'slide:page-request' })
       case 'waiting-text':
-        return post(entry, { type: TEXT_REQUEST, id })
-      case 'asking': {
-        const answer = (texts: readonly string[] | null) =>
-          advance(entry, { kind: 'answer', request: state, texts })
-        const cached = source.answered(state.originals)
-        if (cached !== undefined) answer(cached)
-        else void source.get(state.originals).then(answer, () => answer(null))
-        return
-      }
+        return post(entry, {
+          type: TEXT_REQUEST,
+          id,
+          ...(stream && { originalFirst: true }),
+        })
+      case 'asking':
+        return ask(entry, state)
       case 'waiting-ack':
         return post(entry, {
           type: TRANSLATION_MESSAGE,
@@ -152,6 +194,7 @@ export function watchArticleFrameTranslation(
       case 'original':
         return post(entry, { type: ORIGINAL_MESSAGE })
       case 'failed':
+        if (state.reason === 'rejected') return
         // The child may have written the translation before the ack arrived.
         if (previous === 'waiting-ack' || previous === 'translated')
           post(entry, { type: ORIGINAL_MESSAGE })
@@ -210,7 +253,7 @@ export function watchArticleFrameTranslation(
   }
 
   function forget(entry: Entry) {
-    clearTimeout(entry.timer)
+    cancel(entry)
     entry.frame.removeEventListener('load', entry.onLoad)
     entries.delete(entry.box)
   }
@@ -243,7 +286,12 @@ export function watchArticleFrameTranslation(
         child === event.source &&
         entry.state.key.origin === event.origin
       )
-        return advance(entry, { kind: 'message', data: event.data, caps })
+        return advance(entry, {
+          kind: 'message',
+          data: event.data,
+          caps,
+          marked: !!stream,
+        })
     }
   }
 
