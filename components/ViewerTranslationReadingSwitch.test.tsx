@@ -111,6 +111,7 @@ function renderViewer() {
     contains: (node: unknown) => node === reading.frame,
   }
   const viewer = Object.assign(new EventTarget(), {
+    querySelectorAll: () => [],
     querySelector(selector: string) {
       if (selector === 'iframe#deck[data-share]') return main.frame
       if (selector === '.reading-pages') return column
