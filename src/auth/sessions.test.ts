@@ -154,7 +154,9 @@ test('Given a session that another device ends while this request renews it, Whe
   clockAt(start + 2 * HOUR)
   // The renewal finds no row, as when the row went between read and write.
   const racing = new Proxy(db, {
-    get(target, key) {
+    get(target, key, receiver) {
+      // The request entry opens a session (F51); keep its queries here.
+      if (key === 'withSession') return () => receiver
       if (key === 'prepare')
         return (query: string) =>
           target.prepare(

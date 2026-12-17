@@ -1,4 +1,13 @@
 import { Hono } from 'hono'
+import { parse as parseCookies } from 'hono/utils/cookie'
+import {
+  BOOKMARK_COOKIE,
+  bookmarkCookieOf,
+  keepsBookmark,
+  parseBookmark,
+  readStartOf,
+} from '../db/read-start'
+import { openReadSession } from '../db/read-session-store'
 import { routePath } from 'hono/route'
 import { authRoutes } from '../auth/routes'
 import { loginRoutes } from '../auth/login-routes'
@@ -14,7 +23,7 @@ import { deckApi, deckForms } from '../decks/routes'
 import { publicationApi, publicationForms } from '../publication/routes'
 import { contentBaseOf } from '../preview/config'
 import { routeOfHost } from '../preview/origin'
-import { privateHeaders } from '../preview/pages'
+import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
 import { deckUploadsApi, uploadsApi } from '../uploads/api'
 import { uploadReceiptPage } from '../uploads/status-page'
@@ -331,13 +340,44 @@ function originOf(request: Request, env: Env): OriginKind {
 }
 
 /**
+ * Runs the request with D1 opened where its reads start (F51,
+ * docs/dev/f51-global-reading.md), and keeps the bookmark of a write on the
+ * response so the browser's next page reads it (F51-AC4).
+ */
+async function withReadSession(
+  request: Request,
+  env: Env,
+  origin: OriginKind,
+  answer: (env: Env) => Promise<Response> | Response,
+) {
+  const cookies = parseCookies(request.headers.get('Cookie') ?? '')
+  const facts = {
+    origin,
+    method: request.method,
+    previewCookie: cookies[PREVIEW_COOKIE] !== undefined,
+    bookmark: parseBookmark(cookies[BOOKMARK_COOKIE]),
+  }
+  const read = openReadSession(env.DB, readStartOf(facts))
+  const response = await answer({ ...env, DB: read.database })
+  const cookie = keepsBookmark(facts) ? bookmarkCookieOf(read.bookmark()) : null
+  if (!cookie) return response
+  // A fetched Response has immutable headers; a copy can take the cookie.
+  const kept = new Response(response.body, response)
+  kept.headers.append('Set-Cookie', cookie)
+  return kept
+}
+
+/**
  * Answers a request and, for a 5xx or a 429, leaves the one log line that
  * Cloudflare's alerts count (D-62; see src/alerts/response-log.ts).
  */
 async function fetch(request: Request, env: Env, ctx?: ExecutionContext) {
-  const response = await dispatch(request, env, ctx)
+  const origin = originOf(request, env)
+  const response = await withReadSession(request, env, origin, (routed) =>
+    dispatch(request, routed, ctx),
+  )
   const line = responseLogOf(
-    originOf(request, env),
+    origin,
     new URL(request.url).pathname,
     response.status,
     response.headers.has(INTENDED_503_HEADER),

@@ -222,6 +222,10 @@ function withDeckReads(
   return {
     ...env,
     DB: {
+      // The request entry opens a session (F51); keep its queries here.
+      withSession() {
+        return this
+      },
       prepare(sql: string) {
         const statement = db.prepare(sql)
         if (!sql.includes('accounts')) return statement
