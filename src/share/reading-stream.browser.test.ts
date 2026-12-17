@@ -3,6 +3,7 @@ import type { Page, Request } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { encodeEvent } from '../translations/stream-events'
+import { READING_TRANSLATION_STABLE_MS } from './reading-translation'
 import {
   english,
   firstScreen,
@@ -68,7 +69,11 @@ function gatedBody() {
     if (!response.url.endsWith('/stream')) return response
     const events = (await response.text()).trimEnd().split('\n\n')
     const done = events.pop()
+    let cancelled = false
     const body = new ReadableStream({
+      cancel() {
+        cancelled = true
+      },
       async start(controller) {
         const write = (event: string) =>
           controller.enqueue(new TextEncoder().encode(event + '\n\n'))
@@ -76,9 +81,10 @@ function gatedBody() {
           events.map(async (event) => {
             const { page } = JSON.parse(event.split('data: ')[1])
             await window.waitForReadingPage(page)
-            write(event)
+            if (!cancelled) write(event)
           }),
         )
+        if (cancelled) return
         if (done) write(done)
         controller.close()
       },
@@ -111,8 +117,11 @@ async function advance(page: Page, speed: number) {
     return { stride, gap, speed: (1000 * end) / stride / (previous - start) }
   }, speed)
   console.log('Vertical reading', motion)
-  expect(motion.gap).toBeLessThan(600)
-  expect(motion.speed).toBeCloseTo(speed, speed === 1 ? 1 : 0)
+  // Allow a late final frame but keep pauses below the stable-view delay.
+  const maxGap = (READING_TRANSLATION_STABLE_MS * 2) / 3
+  expect(motion.gap).toBeLessThanOrEqual(maxGap)
+  expect(motion.speed).toBeGreaterThanOrEqual(speed * 0.85)
+  expect(motion.speed).toBeLessThanOrEqual(speed * 1.15)
 }
 
 async function history(page: Page) {
@@ -172,6 +181,7 @@ test('F50-AC194 F50-AC195 F50-AC200: Given a portrait reader, When translations 
       'reverse',
       async (page, _model, posts) => {
         await expect.poll(() => streams(posts.requests).length).toBe(1)
+        const start = posts.requests.length
         await openReading(page, 6)
         const expected = six.map((n) => original(title, n))
         const headings = async () => {
@@ -186,7 +196,7 @@ test('F50-AC194 F50-AC195 F50-AC200: Given a portrait reader, When translations 
           await expect.poll(headings).toEqual(expected)
           await painted(page, firstScreen, expected.slice(0, 4))
         }
-        const groups = streams(posts.requests).map((r) =>
+        const groups = streams(posts.requests.slice(start)).map((r) =>
           batch(r).map((p) => p.page),
         )
         expect(groups).toContainEqual(expect.arrayContaining([2, 3, 4]))
