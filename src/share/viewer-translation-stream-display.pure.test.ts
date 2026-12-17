@@ -11,7 +11,7 @@ const apply = { ...send, kind: 'apply' } as const
 const applying = nextDisplay(waiting, apply, 40_000)
 const shown = { ...current, kind: 'shown' } as const
 
-test('F50-AC196 F50-AC201 F50-AC202: Given a current page, When a neighbour finishes or the page changes, Then only the live request controls the wait', () => {
+test('F50-AC202: Given a current page, When a neighbour finishes or the page changes, Then only the live request controls the wait', () => {
   expect(extracting.kind).toBe('extracting')
   expect(nextDisplay(extracting, ask, 500)).toEqual(extracting)
   expect(nextDisplay(extracting, { ...ask, id: 'b' }, 500)).toMatchObject({
