@@ -6,6 +6,80 @@ import type { StreamEvent } from '../translations/stream-events'
 
 export const STREAM_DEADLINE_MS = 30_000
 
+type Current = Readonly<{ id: string; page: number }>
+type Live = Current & { since: number }
+export type Display =
+  | { kind: 'idle' }
+  | (Live & { kind: 'extracting'; deadline: number })
+  | (Live & { kind: 'waiting'; key: string })
+  | (Live & { kind: 'applying'; key: string; deadline: number })
+  | (Current & { kind: 'shown'; key: string })
+  | (Current & { kind: 'excluded' | 'failed' | 'timeout' })
+
+type DisplayEvent = Current &
+  (
+    | { kind: 'ask' | 'leave' | 'excluded' | 'failed' | 'check' | 'shown' }
+    | { kind: 'send' | 'apply'; key: string }
+  )
+
+function extracting(
+  state: Display,
+  { id, page }: Current,
+  now: number,
+): Display {
+  if (state.kind !== 'idle' && state.id === id) return state
+  const same = 'since' in state && state.page === page
+  const since = same ? state.since : now
+  const deadline =
+    same && state.kind === 'extracting'
+      ? state.deadline
+      : now + STREAM_DEADLINE_MS
+  return { kind: 'extracting', id, page, since, deadline }
+}
+
+export function nextDisplay(
+  state: Display,
+  event: DisplayEvent,
+  now: number,
+): Display {
+  const { id, page } = event
+  if (event.kind === 'ask') return extracting(state, event, now)
+  if (state.kind === 'idle' || state.id !== id || state.page !== page)
+    return state
+  if (event.kind === 'leave') return { kind: 'idle' }
+  if (!('since' in state)) return state
+  if ('deadline' in state && now >= state.deadline)
+    return { kind: 'timeout', id, page }
+  if (event.kind === 'failed') return { kind: 'failed', id, page }
+  return progress(state, event, now)
+}
+
+function progress(
+  state: Extract<Display, Live>,
+  event: DisplayEvent,
+  now: number,
+): Display {
+  const { id, page, since } = state
+  if (state.kind !== 'applying' && event.kind === 'excluded')
+    return { kind: 'excluded', id, page }
+  if (state.kind === 'extracting' && event.kind === 'send')
+    return { kind: 'waiting', id, page, since, key: event.key }
+  if (
+    state.kind === 'waiting' &&
+    event.kind === 'apply' &&
+    state.key === event.key
+  )
+    return { ...state, kind: 'applying', deadline: now + STREAM_DEADLINE_MS }
+  if (state.kind === 'applying' && event.kind === 'shown')
+    return { kind: 'shown', id, page, key: state.key }
+  return state
+}
+
+export function displayGate(state: Display): boolean | 'clear' {
+  if ('since' in state) return true
+  return state.kind === 'idle' || state.kind === 'excluded' ? 'clear' : false
+}
+
 export type Rank = 'current' | 'visible' | 'near'
 export type Demand = Readonly<{
   page: number
