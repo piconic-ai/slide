@@ -4,6 +4,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { contentSessions, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { counting } from '../cost/test-counting'
 import { applyOperatorCommand } from '../publication/takedown-store'
 import {
   resetTables,
@@ -403,42 +404,6 @@ test('F17-AC1: Given a published deck and its owner session, When another deploy
   expect(response.headers.get('Cache-Control')).not.toContain('private')
 })
 
-/**
- * The same database, counting each trip to D1: a batch, or a statement run
- * on its own. Statements handed to a batch are unwrapped first.
- */
-function countingTrips(database: D1Database) {
-  let trips = 0
-  const real = new WeakMap<object, D1PreparedStatement>()
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
-    const trip = <T>(result: T) => {
-      trips++
-      return result
-    }
-    const wrapped = {
-      bind: (...values: unknown[]) => wrap(statement.bind(...values)),
-      first: (column?: string) =>
-        trip(column ? statement.first(column) : statement.first()),
-      all: () => trip(statement.all()),
-      run: () => trip(statement.run()),
-      raw: (options?: { columnNames?: false }) => trip(statement.raw(options)),
-    }
-    real.set(wrapped, statement)
-    return wrapped as unknown as D1PreparedStatement
-  }
-  const counted = {
-    prepare: (query: string) => wrap(database.prepare(query)),
-    batch: (statements: D1PreparedStatement[]) => {
-      trips++
-      return database.batch(statements.map((s) => real.get(s) ?? s))
-    },
-  }
-  return {
-    database: counted as unknown as D1Database,
-    trips: () => trips,
-  }
-}
-
 test.each([
   ['a reader opens a public file', 'public', '/a/app.js', false, 200],
   ['a reader opens the public top page', 'public', '/', false, 200],
@@ -459,14 +424,19 @@ test.each([
     const session = asOwner ? await openAsOwner(owner, id) : ''
     if (state === 'public')
       await act(owner, { action: 'publish', deploymentId: id })
-    const counting = countingTrips(db)
-    const response = await server.fetch(
-      new Request(`https://d-${id}.content.example${path}`, {
-        headers: session ? { Cookie: session } : {},
-      }),
-      { ...env, DB: counting.database },
-    )
-    expect(response.status).toBe(status)
-    expect(counting.trips()).toBe(1)
+    // A batch counts as one query: one trip to D1.
+    const counted = counting(env)
+    try {
+      const response = await server.fetch(
+        new Request(`https://d-${id}.content.example${path}`, {
+          headers: session ? { Cookie: session } : {},
+        }),
+        counted.env,
+      )
+      expect(response.status).toBe(status)
+      expect(counted.usage.d1Queries).toBe(1)
+    } finally {
+      counted.restore()
+    }
   },
 )
