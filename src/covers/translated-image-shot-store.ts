@@ -6,16 +6,16 @@ import { readyListedVersion } from '../share/listed-source-store'
 import type { Reservation } from '../translations/limits'
 import type { ShotTarget } from './shot'
 
-export type EnglishShotEligibility =
+export type TranslatedImageShotEligibility =
   | Readonly<{ eligibility: 'eligible'; ownerUserId: string }>
   | Readonly<{ eligibility: 'not-found' }>
   | Readonly<{ eligibility: 'denied' }>
 
-export async function englishShotEligibility(
+export async function translatedImageShotEligibility(
   db: D1Database,
   // The caller has already normalized deploymentId to lowercase.
   target: Extract<ShotTarget, { kind: 'cover' }>,
-): Promise<EnglishShotEligibility> {
+): Promise<TranslatedImageShotEligibility> {
   const row = await drizzle(db)
     .select({
       ownerUserId: decks.owner_user_id,

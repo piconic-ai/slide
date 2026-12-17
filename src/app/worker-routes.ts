@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import server from './routes'
 import { anonymousHome } from '../site/home-cache-routes'
-import { takeEnglishCoverShot } from '../covers/english-shot-routes'
+import { takeTranslatedCoverShot } from '../covers/translated-image-shot-routes'
 import { takeCoverShot } from '../covers/serve-routes'
 import { serveFacePicture } from '../profile/face-picture-store'
 import { serveStoredFile } from '../preview/stored-file-store'
@@ -29,7 +29,7 @@ export class CoverShots extends WorkerEntrypoint<Env> {
 
 export class EnglishCoverShots extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
-    return takeEnglishCoverShot(this.env, request, (work) =>
+    return takeTranslatedCoverShot(this.env, request, (work) =>
       this.ctx.waitUntil(work),
     )
   }

@@ -13,7 +13,7 @@ import {
 import type { TranslatedShotResult } from './translated-shot'
 
 /** Pass the raw path before percent decoding or normalization. */
-export function parseEnglishShotPath(path: string) {
+export function parseTranslatedImageShotPath(path: string) {
   const prefix = '/covers/en/'
   if (!path.startsWith(prefix)) return null
   const [first, file, ...rest] = path.slice(prefix.length).split('/')
@@ -23,12 +23,12 @@ export function parseEnglishShotPath(path: string) {
   return target && { target, language: 'en' as const }
 }
 
-const ENGLISH_SHOT_REVISION = 'e1'
+const TRANSLATED_IMAGE_SHOT_REVISION = 'e1'
 
-export async function englishShotKey(
+export async function translatedImageShotKey(
   target: ShotTarget,
   version: string = TRANSLATION_VERSION,
-  revision = ENGLISH_SHOT_REVISION,
+  revision = TRANSLATED_IMAGE_SHOT_REVISION,
 ) {
   const digest = await crypto.subtle.digest(
     'SHA-256',
@@ -47,14 +47,14 @@ export async function englishShotKey(
   }
 }
 
-export function englishCoverShotBudgetKey(deploymentId: string): string {
+export function translatedCoverShotBudgetKey(deploymentId: string): string {
   return `english-cover-shots:${deploymentId.toLowerCase()}`
 }
 
 type Cover = Extract<ShotTarget, { kind: 'cover' }>
-type Key = Awaited<ReturnType<typeof englishShotKey>>
+type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 
-export async function parseEnglishCoverUrl(
+export async function parseTranslatedCoverUrl(
   url: string,
 ): Promise<{ target: Cover; key: Key } | null> {
   const id = /\/en\/cover\/[^/]+\/([^/]+)\//.exec(url)?.[1]
@@ -62,7 +62,7 @@ export async function parseEnglishCoverUrl(
   const parsed = parseCoverFile(`${id}.jpg`)
   if (parsed?.kind !== 'cover') return null
   const target = { ...parsed, deploymentId: parsed.deploymentId.toLowerCase() }
-  const key = await englishShotKey(target)
+  const key = await translatedImageShotKey(target)
   return key.url === url ? { target, key } : null
 }
 
@@ -87,7 +87,7 @@ const memo = z.discriminatedUnion('kind', [
 type Memo = z.infer<typeof memo>
 const lifetime = { 'not-needed': 86400, unavailable: 60, total: 31536000 }
 
-export function englishShotMemo(
+export function translatedImageShotMemo(
   value: Memo,
   nowMs: number,
   deploymentId: string,
@@ -104,7 +104,7 @@ export function englishShotMemo(
   }
 }
 
-export function checkEnglishShotRange(
+export function checkTranslatedImageShotRange(
   target: ShotTarget,
   total: number | null,
 ) {
@@ -133,7 +133,7 @@ function rememberedReader(value: Remembered, left: number) {
 const stored = z.strictObject({ value: memo, savedMs: z.int().nonnegative() })
 
 /** A hit never refreshes the original lifetime. */
-export function readEnglishShotMemo(body: string, nowMs: number) {
+export function readTranslatedImageShotMemo(body: string, nowMs: number) {
   if (!Number.isFinite(nowMs)) return null
   try {
     const { value, savedMs } = stored.parse(JSON.parse(body))
@@ -151,7 +151,7 @@ export function readEnglishShotMemo(body: string, nowMs: number) {
 type Shot = Extract<TranslatedShotResult, { kind: 'shot' }>
 
 // The page total is stored separately from the decision for this image.
-export function englishShotResult(
+export function translatedImageShotResult(
   result: TranslatedShotResult,
 ): Shot | Remembered | { kind: 'budget-limit' } {
   switch (result.kind) {
@@ -183,10 +183,10 @@ type Image = {
 
 type Decision = {
   reader: { status: 200 | 204 | 404 | 503; headers: Record<string, string> }
-  cache: null | ReturnType<typeof englishShotMemo> | Image
+  cache: null | ReturnType<typeof translatedImageShotMemo> | Image
 }
 
-export function englishImageHeaders(etag: string): Record<string, string> {
+export function translatedImageHeaders(etag: string): Record<string, string> {
   return {
     ...noCache,
     'Content-Type': 'image/jpeg',
@@ -195,13 +195,16 @@ export function englishImageHeaders(etag: string): Record<string, string> {
   }
 }
 
-export function englishShotResponse(input: Outcome, nowMs: number): Decision {
+export function translatedImageShotResponse(
+  input: Outcome,
+  nowMs: number,
+): Decision {
   if (input.eligibility !== 'eligible')
     return { reader: { status: 404, headers: noStore }, cache: null }
   const result = input.result
   switch (result.kind) {
     case 'shot': {
-      const headers = englishImageHeaders(input.key.etag)
+      const headers = translatedImageHeaders(input.key.etag)
       return {
         reader: { status: 200, headers },
         cache: {
@@ -215,7 +218,7 @@ export function englishShotResponse(input: Outcome, nowMs: number): Decision {
     case 'unavailable':
       return {
         reader: rememberedReader(result, lifetime[result.kind]),
-        cache: englishShotMemo(result, nowMs, input.key.deploymentId),
+        cache: translatedImageShotMemo(result, nowMs, input.key.deploymentId),
       }
     case 'rate-limit':
       return { reader: retry(60), cache: null }

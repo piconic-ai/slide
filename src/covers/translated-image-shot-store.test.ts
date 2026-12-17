@@ -11,7 +11,10 @@ import {
 import { getPlatformProxy } from '../test-platform'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { MIN_CHARS_PER_PAGE, type Reservation } from '../translations/limits'
-import { englishShotEligibility, hasShotBudget } from './english-shot-store'
+import {
+  translatedImageShotEligibility,
+  hasShotBudget,
+} from './translated-image-shot-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -22,9 +25,9 @@ afterAll(() => platform.dispose())
 
 const seed = () => seedPublic(db, 'talk', 1, 'Talk')
 const check = (deploymentId: string) =>
-  englishShotEligibility(db, { kind: 'cover', deploymentId })
+  translatedImageShotEligibility(db, { kind: 'cover', deploymentId })
 
-test('F50-AC166: Given a public cover, When checked, Then it is eligible with its owner ID', async () => {
+test('F50-AC239: Given a public cover, When checked, Then it is eligible with its owner ID', async () => {
   const id = await seed()
   await setTranslationAllowed(db, 'other', false, 2)
   expect(await check(id)).toEqual({
@@ -33,7 +36,7 @@ test('F50-AC166: Given a public cover, When checked, Then it is eligible with it
   })
 })
 
-test('F50-AC166: Given the uppercase spelling of a public deployment ID, When checked, Then it is not found, as the original cover route does', async () => {
+test('F50-AC239: Given the uppercase spelling of a public deployment ID, When checked, Then it is not found, as the original cover route does', async () => {
   // A random UUID can contain only digits and hyphens.
   using uuid = vi.spyOn(crypto, 'randomUUID')
   uuid.mockReturnValueOnce('abcdef01-2345-4678-9abc-def012345678')
@@ -41,7 +44,7 @@ test('F50-AC166: Given the uppercase spelling of a public deployment ID, When ch
   expect(await check(id.toUpperCase())).toEqual({ eligibility: 'not-found' })
 })
 
-test('F50-AC166: Given a missing deployment, When checked, Then it is not found', async () => {
+test('F50-AC239: Given a missing deployment, When checked, Then it is not found', async () => {
   await seed()
   expect(await check(crypto.randomUUID())).toEqual({ eligibility: 'not-found' })
 })
@@ -69,7 +72,7 @@ test.each([
       }),
   ],
 ] as const)(
-  'F50-AC166: Given %s, When checked, Then the cover is not found',
+  'F50-AC239: Given %s, When checked, Then the cover is not found',
   async (_, change) => {
     const id = await seed()
     await change()
@@ -78,7 +81,7 @@ test.each([
 )
 
 test.each([true, false])(
-  'F50-AC166: Given translation allowed=%s, When hidden or unpublished, Then the cover is not found regardless of permission',
+  'F50-AC239: Given translation allowed=%s, When hidden or unpublished, Then the cover is not found regardless of permission',
   async (allowed) => {
     const id = await seed()
     await setTranslationAllowed(db, OWNER_ID, allowed, 2)
@@ -96,14 +99,14 @@ test.each([true, false])(
   },
 )
 
-test('F50-AC166: Given a public cover, When its author opts out, Then translation is denied', async () => {
+test('F50-AC239: Given a public cover, When its author opts out, Then translation is denied', async () => {
   const id = await seed()
   await setTranslationAllowed(db, OWNER_ID, false, 2)
   expect(await check(id)).toEqual({ eligibility: 'denied' })
 })
 
 test.each([true, false])(
-  'F50-AC185: Given an author cover and translation allowed=%s, When checked, Then the English cover is not found',
+  'F50-AC249: Given an author cover and translation allowed=%s, When checked, Then the English cover is not found',
   async (allowed) => {
     const id = await seed()
     await orm.update(deployments).set({ cover_path: 'cover.jpg' })
@@ -129,7 +132,7 @@ test.each([
   ['global', 'other', minimum.monthlyChars],
   ['author', OWNER_ID, minimum.authorMonthlyChars],
 ] as const)(
-  'F50-AC188: Given exactly the minimum left in the %s monthly budget, When one more character is spent, Then the check changes from true to false without reserving',
+  'F50-AC251: Given exactly the minimum left in the %s monthly budget, When one more character is spent, Then the check changes from true to false without reserving',
   async (_, owner, cap) => {
     await usage(owner, cap - minimum.chars, minimum.monthStart)
     expect(await orm.$count(translationUsage)).toBe(1)
@@ -141,7 +144,7 @@ test.each([
   },
 )
 
-test('F50-AC188: Given one author slot left, When the window fills, Then the check changes from true to false', async () => {
+test('F50-AC251: Given one author slot left, When the window fills, Then the check changes from true to false', async () => {
   await usage('other', 100, minimum.now)
   await usage(OWNER_ID, 100, minimum.windowStart + 1)
   expect(await hasShotBudget(db, minimum)).toBe(true)
@@ -149,7 +152,7 @@ test('F50-AC188: Given one author slot left, When the window fills, Then the che
   expect(await hasShotBudget(db, minimum)).toBe(false)
 })
 
-test('F50-AC188: Given an empty ledger, When previous-month and window-start rows are added, Then the last slot remains available', async () => {
+test('F50-AC251: Given an empty ledger, When previous-month and window-start rows are added, Then the last slot remains available', async () => {
   const last = { ...minimum, pagesPerWindow: 1 }
   expect(await hasShotBudget(db, last)).toBe(true)
   await usage(OWNER_ID, minimum.monthlyChars, minimum.monthStart - 1)
