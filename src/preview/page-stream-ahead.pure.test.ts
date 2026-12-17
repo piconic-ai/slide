@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { frame, origin } from './page-stream-ahead-test-support'
+import { frame, origin } from './test-page-stream-ahead'
 
 const second = { id: 'b', page: 2 }
 const third = { id: 'c', page: 3 }

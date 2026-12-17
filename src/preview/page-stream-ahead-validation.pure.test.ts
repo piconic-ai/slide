@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { aheadRequests } from '../share/viewer-translation-prefetch'
-import { frame } from './page-stream-ahead-test-support'
+import { frame } from './test-page-stream-ahead'
 
 const current = { id: 'First', page: 1 }
 const second = { id: 'Next-B', page: 2 }
