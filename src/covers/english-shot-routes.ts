@@ -18,6 +18,7 @@ import type { CoverContext } from './routes'
 import {
   closeBrowser,
   launchBrowser,
+  openShotPage,
   within,
   type Browser,
 } from './serve-routes'
@@ -79,7 +80,7 @@ async function capture(
   try {
     browser = await launchBrowser(env.BROWSER)
     const start = Date.now()
-    const page = await within(browser.newPage(), SHOT_DEADLINE_MS)
+    const page = await within(openShotPage(browser), SHOT_DEADLINE_MS)
     result = await takeTranslatedShot(page, {
       viewer: env.PUBLIC_ORIGIN,
       deck: deploymentOrigin(base, target.deploymentId),

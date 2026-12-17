@@ -166,14 +166,17 @@ test('F50-AC171: Given a stand-in browser, When newPage fails, Then the browser 
   const { get, browser } = await setup()
   const { launchBrowser } = serveRoutes
   using launch = vi.spyOn(serveRoutes, 'launchBrowser')
+  const create = vi.fn(async () => {
+    throw new Error('Cannot open page')
+  })
   launch.mockImplementationOnce(async (binding) => {
     const instance = await launchBrowser(binding)
-    instance.newPage = async () => {
-      throw new Error('Cannot open page')
-    }
+    instance.pages = async () => []
+    instance.newPage = create
     return instance
   })
   const response = await get()
+  expect(create).toHaveBeenCalledOnce()
   expect(response.status).toBe(503)
   expect(response.headers.get('Retry-After')).toBe('60')
   expect(response.headers.has('Location')).toBe(false)
