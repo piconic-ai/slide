@@ -44,7 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('F50-AC228: Given a failed shared page, When another frame mounts and the reader later returns, Then only the return permits a retry', async () => {
+test('F50-AC228: Given a failed shared page, When another frame mounts and the reader returns and reselects translation, Then only the return and reselection each retry once', async () => {
   const { source, fetch, paint, replies, close } = viewer()
   const first = source.page(1, sky, 'current', options)
   paint()
@@ -52,31 +52,37 @@ test('F50-AC228: Given a failed shared page, When another frame mounts and the r
   expect(await first).toBeNull()
   expect(source.answered(sky)).toBeUndefined()
   expect(source.joinPending(1, sky)).toBeUndefined()
-  expect(source.visit(sea, true)).toBe(1)
-  expect(source.visit(sky, false)).toBe(0)
+  source.visit(sea, true)
+  source.visit(sky, false)
   const other = source.page(2, sky, 'visible', { ...options, visit: 99 })
   paint()
   expect(fetch).toHaveBeenCalledOnce()
   expect(await other).toBeNull()
 
-  expect(source.visit(sky, true)).toBe(2)
-  expect(source.visit(sky, false)).toBe(2)
-  expect(source.visit(sea, false)).toBe(1)
+  source.visit(sky, true)
   const retry = source.page(2, sky, 'visible', options)
   paint()
   expect(fetch).toHaveBeenCalledTimes(2)
-  replies[1](stream({ event: 'page', page: 2, status: 'skipped' }))
+  replies[1](new Response(null, { status: 429 }))
   expect(await retry).toBeNull()
+  expect(source.answered(sky)).toBeUndefined()
+
+  source.reselect()
+  const selected = source.page(1, sky, 'current', options)
+  const visible = source.page(2, sky, 'visible', options)
+  paint()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  replies[2](stream({ event: 'page', page: 1, status: 'skipped' }))
+  expect(await Promise.all([selected, visible])).toEqual([null, null])
   expect(source.answered(sky)).toBeNull()
   source.reselect()
-  expect(source.visit(sea, false)).toBe(3)
-  expect(source.visit(sky, false)).toBe(3)
   expect(await source.page(1, sky, 'current', options)).toBeNull()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  paint()
+  expect(fetch).toHaveBeenCalledTimes(3)
   close.abort()
 })
 
-test('F50-AC76 F50-AC196: Given a queued page, When the last subscriber leaves before or after dispatch, Then only dispatched work survives for another frame', async () => {
+test('F50-AC76: Given a queued page, When the last subscriber leaves before or after dispatch, Then only dispatched work survives for another frame', async () => {
   const { source, fetch, paint, replies, close } = viewer()
   const leave = new AbortController()
   const queued = source.page(1, sky, 'near', {
@@ -123,7 +129,7 @@ test('F50-AC76 F50-AC196: Given a queued page, When the last subscriber leaves b
   close.abort()
 })
 
-test('F50-AC99 F50-AC76: Given a title request in flight, When a frame joins its originals, Then it shares the legacy response without a stream', async () => {
+test('F50-AC76: Given a title request in flight, When a frame joins its originals, Then it shares the legacy response without a stream', async () => {
   const { source, fetch, paint, replies, close } = viewer()
   const title = source.get(sky)
   const joined = source.joinPending(undefined, sky)

@@ -39,8 +39,15 @@ export function createTranslationSource(
 ): Readonly<{
   /** What was answered for these sentences, or undefined when nothing was. */
   answered: (texts: readonly string[]) => Answer | undefined
+  /**
+   * Returns the shared generation for these texts. Only a return advances it,
+   * never another frame's first visit. After an advance, the first subscriber
+   * retries a failed request, even if it is a different frame.
+   */
   visit: (texts: readonly string[], returned: boolean) => number
+  /** Advances all generations on reselection of automatic translation. */
   reselect: () => void
+  /** Returns an in-flight answer promise or undefined. Starts no work. */
   joinPending: (
     page: number | undefined,
     texts: readonly string[],
@@ -142,9 +149,9 @@ export function createTranslationSource(
         generation = Math.max(generation, visit)
         visits.set(key, visit)
       }
-      const joined = joinPending(page, texts, rank, signal)
-      if (joined) return joined
       if (!answers.has(key)) {
+        const joined = joinPending(page, texts, rank, signal)
+        if (joined) return joined
         if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
         failed.delete(key)
         const result = pages.request(key, normalized, page, rank, visit, signal)
