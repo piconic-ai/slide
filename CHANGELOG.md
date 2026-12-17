@@ -1,5 +1,30 @@
 # Changelog
 
+## [v0.4.42](https://github.com/piconic-ai/slide/compare/v0.4.41...v0.4.42) - 2026-12-17
+
+- 自動翻訳の仕様変更:ページをまとめて訳し、届いた順に読む。記事の埋め込みは iframe にする(F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1394
+- 複数ページの翻訳の要求を検査し、組に分ける(F50 まとめて訳す 1a/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1396
+- AI の本文を行に分け、頼んだページと照合する(F50 まとめて訳す 1b/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1397
+- 新しい入口の前提: 旗・イベント・ページごとの翻訳(F50 まとめて訳す 2a/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1399
+- 旗の内側に、まとめて訳す新しい入口を置く(F50 まとめて訳す 2b/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1400
+- 接続の期限と、読者が離れたときの止め方を足す(F50 まとめて訳す 2c/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1401
+- 新しい入口に、IP ごと毎分 30 回の制限を足す(F50 まとめて訳す 2L/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1402
+- 翻訳の版を r2 に上げ、複数ページ用の指示にする(F50 まとめて訳す 3a/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1403
+- 上流の答えを断片ごとに読み、複数ページを 1 回で聞いて 1 ページずつ返す(F50 まとめて訳す 3b/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1404
+- 保存済みを先に返し、未保存の分を 1 回で聞いて保存する処理(F50 まとめて訳す 4a/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1405
+- 新しい入口を、まとめて訳す処理に切り替える(F50 まとめて訳す 4b/12) by @kfly8 in https://github.com/piconic-ai/slide/pull/1406
+- 英語の表紙の認可と予算の確認(store)、ヘッダーの抽出、共有ブラウザーの export(A1a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1407
+- 英語の表紙の入口を、旗 ENGLISH_COVER_SHOTS の内側に作る(A1b・表紙だけ) by @kfly8 in https://github.com/piconic-ai/slide/pull/1408
+- ローカルの Worker の表紙を撮れるよう、loopback の viewer にだけローカルネットワークの許可を与える(A1c) by @kfly8 in https://github.com/piconic-ai/slide/pull/1410
+- feat/f50 english cover top watch by @kfly8 in https://github.com/piconic-ai/slide/pull/1411
+- feat/f50 english cover top wire by @kfly8 in https://github.com/piconic-ai/slide/pull/1412
+- feat/f26 embed scope by @kfly8 in https://github.com/piconic-ai/slide/pull/1414
+- Show a reader the article's own pages as frames, never to the author by @kfly8 in https://github.com/piconic-ai/slide/pull/1415
+- Translate the slides inside an article's page frames as the article is translated by @kfly8 in https://github.com/piconic-ai/slide/pull/1417
+- Check in a real browser that an article's page frame is translated in place by @kfly8 in https://github.com/piconic-ai/slide/pull/1418
+- Show the translation notice and Show original when only an article frame is translated by @kfly8 in https://github.com/piconic-ai/slide/pull/1419
+- Build article page frames only near the screen, two loading at a time by @kfly8 in https://github.com/piconic-ai/slide/pull/1420
+
 ## [v0.4.41](https://github.com/piconic-ai/slide/compare/v0.4.40...v0.4.41) - 2026-12-16
 
 - 付箋の作成の API で、defineHandler の schema による検証を試す by @kfly8 in https://github.com/piconic-ai/slide/pull/1385
