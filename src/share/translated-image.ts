@@ -15,6 +15,29 @@ export function imageDistance(top: number, bottom: number, height: number) {
   return height > 0 && bottom > top && distance <= height ? distance : null
 }
 
+type Candidate = {
+  kind: 'fetch' | 'decode'
+  url: string
+  distance: number | null
+}
+
+export function nextImages<T extends Candidate>(
+  candidates: readonly T[],
+  active: number,
+) {
+  const seen = new Set<string>()
+  return candidates
+    .filter((item): item is T & { distance: number } => item.distance !== null)
+    .sort((a, b) => a.distance - b.distance)
+    .filter(({ kind, url }) => {
+      if (kind === 'decode') return true
+      if (seen.has(url)) return false
+      seen.add(url)
+      return true
+    })
+    .slice(0, Math.max(0, 2 - active))
+}
+
 type ImageAction =
   | { kind: 'decode' }
   | { kind: 'original'; reason: 'ineligible' | 'failed' }

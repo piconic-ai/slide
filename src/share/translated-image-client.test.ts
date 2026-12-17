@@ -73,6 +73,7 @@ function setup() {
   class Picture {
     src = ''
     decode = decode
+    removeAttribute = vi.fn()
     remove = vi.fn()
     constructor() {
       pictures.push(this)
@@ -128,8 +129,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', () => {
+test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', async () => {
   const v = setup()
+  const first = Promise.withResolvers<Response>()
+  v.send.mockReturnValueOnce(first.promise).mockImplementation(
+    (_, init) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error()))
+      }),
+  )
   v.first.complete = false
   const far = Object.assign(card(), { src: cover.replace('1234', '4321') })
   far.top = 201
@@ -157,10 +165,17 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   expect(v.send).toHaveBeenCalledTimes(2)
   far.top = 200
   window.dispatchEvent(new Event('scroll'))
+  expect(v.send).toHaveBeenCalledTimes(2)
+  first.resolve(new Response(null, { status: 204 }))
+  await flush()
   expect(v.send).toHaveBeenCalledTimes(3)
+  expect(v.send.mock.calls[2][0]).toBe(english.replace('1234', '4321'))
   v.toggle()
   v.refresh()
+  expect(v.send).toHaveBeenCalledTimes(3)
+  await flush()
   expect(v.send).toHaveBeenCalledTimes(4)
+  expect(v.send.mock.calls[3][0]).toBe(english)
 })
 
 function unchanged(image: ReturnType<typeof card>) {
