@@ -7,6 +7,7 @@ import {
   reservationOf,
   type TranslationLimitsOn,
 } from '../translations/limits'
+import { withLocalCoverCache } from './english-cover-dev-routes'
 import {
   englishCoverShotBudgetKey,
   englishImageHeaders,
@@ -201,7 +202,9 @@ export async function takeEnglishCoverShot(
   const parsed = await parseEnglishCoverUrl(request.url)
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
   if (!parsed || limits.kind === 'off') return englishMissing()
-  return captureOnMiss(env, parsed.target, parsed.key, limits, waitUntil)
+  return withLocalCoverCache(env.PUBLIC_ORIGIN, parsed.key.url, () =>
+    captureOnMiss(env, parsed.target, parsed.key, limits, waitUntil),
+  )
 }
 
 async function captureOnMiss(
