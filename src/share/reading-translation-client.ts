@@ -17,6 +17,7 @@ import {
   readingQueued,
   readingRank,
   readingRetryAction,
+  readingReturn,
   readingTranslationPages,
   readingTranslationView,
   type ReadingCandidate,
@@ -29,6 +30,7 @@ import { readingWindow, type ReadingWindowInput } from './reading-window'
 import {
   classifySentences,
   pageOfMessage,
+  saysRejected,
   saysTranslated,
   type Pending,
 } from './viewer-translation'
@@ -42,6 +44,7 @@ type Source = ReturnType<typeof createTranslationSource>
 type Stream = { source: Source; measure: () => ReadingWindowInput | null }
 type Options = {
   source: Source | Pick<Source, 'answered' | 'get'>
+  allowsTranslation?: () => boolean
   target: Lang
   caps: ReceiveCaps
   onShown?: () => void
@@ -97,6 +100,7 @@ export function watchReadingTranslation(
       ? { source, measure: () => measureReadingColumn(column) }
       : undefined
   const failures = new Map<number, ReadingFailure>()
+  const rejected = new Map<number, 'blocked' | 'away'>()
   let lastView: ReadingTranslationView | null = null
   let view: ReadingTranslationView | null = null
   let range: Range = null
@@ -105,12 +109,25 @@ export function watchReadingTranslation(
   const probing = () => column.hasAttribute(PROBING)
   let wasProbing = probing()
 
-  function current(entry: Entry) {
+  function current(entry: Entry, boxes?: NodeListOf<Element>) {
     return (
       entries.get(entry.page) === entry &&
       column.contains(entry.frame) &&
       entry.frame.src === entry.src &&
-      entry.frame.contentWindow === entry.child
+      entry.frame.contentWindow === entry.child &&
+      (!stream ||
+        (entry.frame.isConnected !== false &&
+          (boxes ?? column.querySelectorAll(':scope > .reading-page'))[
+            entry.page - 1
+          ] === entry.frame.parentElement))
+    )
+  }
+
+  function active(entry: Entry) {
+    return (
+      current(entry) &&
+      !entry.frame.hasAttribute(VERIFYING) &&
+      (!stream || (!entry.verifying && options.allowsTranslation?.() !== false))
     )
   }
 
@@ -158,6 +175,7 @@ export function watchReadingTranslation(
     withdraw(entry)
     entry.frame.removeEventListener('load', entry.onLoad)
     clearHoldTimer(entry)
+    rejected.delete(entry.page)
     entries.delete(entry.page)
   }
 
@@ -181,12 +199,7 @@ export function watchReadingTranslation(
     let loaded = frame.contentDocument === null
     function onLoad() {
       // The initial about:blank document is accessible, the slide is cross-origin.
-      if (
-        !current(entry) ||
-        frame.hasAttribute(VERIFYING) ||
-        frame.contentDocument?.URL === 'about:blank'
-      )
-        return
+      if (!active(entry) || frame.contentDocument?.URL === 'about:blank') return
       if (loaded) {
         // Reloads may reuse both the URL and the WindowProxy.
         withdraw(entry)
@@ -236,7 +249,7 @@ export function watchReadingTranslation(
     const boxes = column.querySelectorAll(':scope > .reading-page')
     for (const entry of entries.values()) {
       if (
-        !current(entry) ||
+        !current(entry, boxes) ||
         boxes[entry.page - 1] !== entry.frame.parentElement
       )
         forget(entry)
@@ -264,11 +277,7 @@ export function watchReadingTranslation(
     request: Pending,
     texts: readonly string[] | null,
   ) {
-    if (
-      !current(entry) ||
-      entry.state !== request ||
-      entry.frame.hasAttribute(VERIFYING)
-    )
+    if (!active(entry) || entry.state !== request || (stream && probing()))
       return
     const { id, page } = request
     const candidate = entry.subscription?.candidate
@@ -298,9 +307,8 @@ export function watchReadingTranslation(
       input &&
       next === view &&
       readingRank(view, readingWindow(input), entry.page) &&
-      current(entry) &&
-      !probing() &&
-      !entry.frame.hasAttribute(VERIFYING)
+      active(entry) &&
+      !probing()
     )
       return true
     withdraw(entry)
@@ -345,13 +353,7 @@ export function watchReadingTranslation(
     stable = true,
   ) {
     const state = entry.state
-    if (
-      !readingQueued(state) ||
-      !current(entry) ||
-      entry.frame.hasAttribute(VERIFYING) ||
-      probing()
-    )
-      return
+    if (!readingQueued(state) || !active(entry) || probing()) return
     if (cached === undefined && state.kind === 'stream-queued')
       return subscribe(entry, state, stable)
     const { id, page, texts } = state
@@ -446,6 +448,7 @@ export function watchReadingTranslation(
 
   function revisit(entry: Entry) {
     const { page, state } = entry
+    if (!active(entry)) return
     if (state.kind === 'stream-queued') return retry(state)
     if (state.kind !== 'failed' || failures.get(page)?.visit !== 'returned')
       return
@@ -454,10 +457,24 @@ export function watchReadingTranslation(
     askPage(entry)
   }
 
+  function revisitRejected() {
+    for (const [page, status] of rejected) {
+      if (readingReturn(view, lastView, page)) rejected.set(page, 'away')
+      if (status !== 'away' || !readingReturn(lastView, view, page)) continue
+      rejected.delete(page)
+      const entry = entries.get(page)
+      if (!entry || !active(entry)) continue
+      entry.state = { kind: 'waiting-page' }
+      askPage(entry)
+    }
+  }
+
   function reconcile(changed: boolean) {
-    if (view && view !== lastView)
+    if (view && view !== lastView) {
+      revisitRejected()
       for (const failure of failures.values())
         failure.visit = readingFailureVisit(lastView, view, failure)
+    }
     for (const entry of entries.values()) {
       const rank = readingRank(view, range, entry.page)
       if (!rank || (changed && !entry.subscription?.issued)) withdraw(entry)
@@ -488,6 +505,7 @@ export function watchReadingTranslation(
   }
 
   function onPage(entry: Entry, page: number) {
+    if (rejected.has(entry.page)) return
     if (page !== entry.page) {
       withdraw(entry)
       entry.state = { kind: 'waiting-page' }
@@ -501,24 +519,26 @@ export function watchReadingTranslation(
       id,
       page,
     })
-    post(entry, { type: TEXT_REQUEST, id })
+    if (stream) post(entry, { type: TEXT_REQUEST, id, originalFirst: true })
+    else post(entry, { type: TEXT_REQUEST, id })
   }
 
   function receive(event: MessageEvent<unknown>) {
     const entry = Array.from(entries.values()).find(
       (item) => item.child === event.source,
     )
-    if (
-      !entry ||
-      entry.origin !== event.origin ||
-      !current(entry) ||
-      entry.frame.hasAttribute(VERIFYING)
-    )
-      return
+    if (!entry || entry.origin !== event.origin || !active(entry)) return
     const page = pageOfMessage(event.data)
     if (page !== null) return onPage(entry, page)
     const state = entry.state
-    if (state.kind === 'applying' && saysTranslated(event.data, state)) {
+    if (state.kind === 'applying') {
+      if (stream && probing()) return
+      if (stream && saysRejected(event.data, state)) {
+        rejected.set(entry.page, 'blocked')
+        entry.state = { kind: 'original', page: entry.page }
+        return
+      }
+      if (!saysTranslated(event.data, state)) return
       entry.state = nextReadingTranslation(state, {
         kind: 'applied',
         id: state.id,

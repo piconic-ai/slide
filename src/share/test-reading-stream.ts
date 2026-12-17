@@ -34,7 +34,9 @@ export function reader(viewportHeight = 100) {
     const frame = Object.assign(new EventTarget(), {
       src: origin + '/#' + page,
       contentWindow: child,
-      hasAttribute: () => false,
+      contentDocument: null,
+      setAttribute: vi.fn(),
+      hasAttribute: (): boolean => false,
       removeAttribute: vi.fn(),
     })
     function report(data: unknown) {
@@ -47,6 +49,7 @@ export function reader(viewportHeight = 100) {
       querySelector: () => frame,
       getBoundingClientRect: () => ({ height: 100, top: (1 - top) * 100 }),
       post,
+      report,
       applied(id: string) {
         report({ type: 'slide:translated', id })
       },
@@ -89,7 +92,13 @@ export function reader(viewportHeight = 100) {
   const signal = new AbortController().signal
   const source = createTranslationSource('/translate', 'en', { caps, signal })
   const options = { source, target: 'en', caps } as const
-  listenReadingTranslation(column, () => column, options, true)
+  const onShown = vi.fn()
+  const controls = listenReadingTranslation(
+    column,
+    () => column,
+    { ...options, onShown },
+    true,
+  )
   function move(page: number, notify = true) {
     top = page
     if (!notify) return
@@ -128,5 +137,6 @@ export function reader(viewportHeight = 100) {
     await writer.write(new TextEncoder().encode(encodeEvent({ event: 'done' })))
     await vi.advanceTimersByTimeAsync(0)
   }
-  return { boxes, fetch, gate, move, paint, finish, source, remove, mount }
+  const lifecycle = { controls, onShown, column, sync, remove, mount }
+  return { boxes, fetch, gate, move, paint, finish, source, ...lifecycle }
 }
