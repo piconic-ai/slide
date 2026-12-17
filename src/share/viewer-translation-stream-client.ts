@@ -222,7 +222,10 @@ export function createPageStream(
     const demand = { page: number, rank, visit, token }
     const next = enqueue(entry, { page: number, sentences }, demand)
     entries = new Map(entries).set(key, next)
-    const { promise, resolve } = Promise.withResolvers<Answer>()
+    let resolve!: (answer: Answer) => void
+    const promise = new Promise<Answer>((done) => {
+      resolve = done
+    })
     const complete = (answer: Answer) => {
       signal?.removeEventListener('abort', leave)
       waiting.delete(token)

@@ -1,6 +1,5 @@
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { normalizeSentence } from '../translations/sentences'
 import type { Rank } from './viewer-translation-stream'
 import { createPageStream } from './viewer-translation-stream-client'
 import { textsOfResponse } from './viewer-translation'
@@ -31,8 +30,9 @@ export function createTranslationSource(
     page: number,
     texts: readonly string[],
     rank: Rank,
-    options?: {
-      normalized?: readonly string[]
+    options: {
+      /** The matching nonempty sentences from classifySentences. */
+      normalized: readonly string[]
       visit?: number
       signal?: AbortSignal
     },
@@ -72,7 +72,7 @@ export function createTranslationSource(
       const key = JSON.stringify(texts)
       return answers.has(key) ? answers.get(key) : pages?.answered(key)
     },
-    page(page, texts, rank, options = {}) {
+    page(page, texts, rank, options) {
       const key = JSON.stringify(texts)
       const { visit = 0, signal, normalized } = options
       if (signal?.aborted || stream?.signal.aborted)
@@ -80,14 +80,7 @@ export function createTranslationSource(
       if (pages && !answers.has(key) && !asking.has(key)) {
         if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
         failed.delete(key)
-        const result = pages.request(
-          key,
-          normalized ?? texts.map(normalizeSentence),
-          page,
-          rank,
-          visit,
-          signal,
-        )
+        const result = pages.request(key, normalized, page, rank, visit, signal)
         if (result) return result
       }
       const legacy = get(texts, false, visit)
@@ -105,8 +98,8 @@ export function createTranslationSource(
     if (known !== undefined) return known
     let request = asking.get(key)
     if (!request && visit === undefined && pages) {
-      if (failed.has(key) || stream?.signal.aborted) return null
-      const joined = pages.request(key, texts)
+      if (stream?.signal.aborted) return null
+      const joined = !failed.has(key) && pages.request(key, texts)
       if (joined) return joined
     }
     if (request) request.visit = Math.max(request.visit, visit ?? 0)
