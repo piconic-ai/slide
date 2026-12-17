@@ -124,6 +124,7 @@ export function watchArticleFrameTranslation(
   }
 
   function arm(entry: Entry, pending: FrameState) {
+    clearTimeout(entry.timer)
     entry.timer = setTimeout(() => {
       advance(entry, { kind: 'timeout', pending })
     }, ARTICLE_FRAME_WAIT_MS)

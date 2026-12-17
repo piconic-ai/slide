@@ -15,7 +15,7 @@ const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 40 }
 const originals = [' 海  辺 ', 'か\u3099']
 const data = { type: 'slide:text', id: 'a', page: 3, texts: originals }
 
-test('F50-AC206: Given a marked article frame, When its document rejects the translation, Then a later ACK cannot show it', () => {
+test('F50-AC196: Given a marked article frame, When its document rejects the translation, Then a later ACK cannot show it', () => {
   const request = next(
     { kind: 'waiting-text', key },
     { kind: 'message', data, caps, marked: true },

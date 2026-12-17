@@ -49,10 +49,15 @@ function embed(page: number) {
     postMessage.mock.calls
       .filter(([m]) => m.type === 'slide:translation')
       .map(([m]) => m.texts)
-  return { box, frame, extract, applied }
+  function replyWithoutPages(texts: unknown) {
+    send({ type: 'slide:page', page, total: 1 })
+    const { id } = postMessage.mock.lastCall![0]
+    send({ type: 'slide:text', id, page, texts })
+  }
+  return { box, frame, extract, applied, postMessage, replyWithoutPages }
 }
 
-function setup(enabled = true) {
+function setup(enabled = true, waitForMain = true) {
   vi.useFakeTimers()
   const win = Object.assign(new EventTarget(), { innerHeight: 100 })
   vi.stubGlobal('window', win)
@@ -96,7 +101,7 @@ function setup(enabled = true) {
   const choice = createTranslationChoice()
   const controller = new AbortController()
   const stream = enabled
-    ? { caps, signal: controller.signal, waitForMain: true }
+    ? { caps, signal: controller.signal, waitForMain }
     : undefined
   const source = createTranslationSource('/api', 'en', stream)
   const page = vi.fn(source.page)
@@ -107,15 +112,15 @@ function setup(enabled = true) {
     stream: enabled ? { ...source, page } : undefined,
     onNotice: notice,
   })
-  const controls =
-    enabled &&
-    watchViewerTranslation(main.frame, {
-      ...options,
-      stream: true,
-      paused: () => false,
-      label: 'EN',
-      onShown: vi.fn(),
-    })
+  const controls = enabled
+    ? watchViewerTranslation(main.frame, {
+        ...options,
+        stream: true,
+        paused: () => false,
+        label: 'EN',
+        onShown: vi.fn(),
+      })
+    : undefined
   onTestFinished(() => {
     stop()
     if (controls) controls.dispose()
@@ -134,7 +139,7 @@ function setup(enabled = true) {
     body.enqueue(new TextEncoder().encode(event))
     await vi.advanceTimersByTimeAsync(0)
   }
-  const frames = { main, two, three, boxes, sync }
+  const frames = { main, two, three, boxes, sync, controls, source }
   return { ...frames, fetch, page, notice, emit, paint, stop, choice }
 }
 
@@ -173,7 +178,7 @@ test.each(['before', 'after'])(
 )
 
 test.each(['load', 'remove', 'original', 'dispose'])(
-  'F50-AC196 F50-AC213: Given an article subscription, When %s invalidates it, Then the initial collection sends no stale work',
+  'F50-AC196: Given an article subscription, When %s invalidates it, Then the initial collection sends no stale work',
   (action) => {
     const v = setup()
     v.two.extract()
@@ -191,6 +196,97 @@ test.each(['load', 'remove', 'original', 'dispose'])(
     expect(v.fetch).not.toHaveBeenCalled()
   },
 )
+
+test.each(['excluded', 'failed', 'pause'])(
+  'F50-AC206 (一部): Given a waiting article frame, When main collection ends with %s, Then the frame translates on the next paint',
+  async (reason) => {
+    const v = setup()
+    v.two.extract()
+    v.paint()
+    expect(v.fetch).not.toHaveBeenCalled()
+    if (reason === 'pause') v.controls!.pause()
+    else v.main.replyWithoutPages(reason === 'excluded' ? [] : [null])
+    v.paint()
+    expect(v.fetch).toHaveBeenCalledOnce()
+    expect(JSON.parse(String(v.fetch.mock.calls[0][1].body)).pages).toEqual([
+      { page: 2, texts: ['文2'] },
+    ])
+    await v.emit(2)
+    expect(v.two.applied()).toEqual([['P2']])
+  },
+)
+
+test.each(['showOriginal', 'dispose'] as const)(
+  'F50-AC196: Given a waiting article frame, When the main viewer calls %s, Then the subscription resolves to null without sending',
+  async (action) => {
+    const v = setup()
+    v.two.extract()
+    expect(v.page.mock.settledResults[0].type).toBe('incomplete')
+    v.controls![action]()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(v.page.mock.settledResults).toEqual([
+      { type: 'fulfilled', value: null },
+    ])
+    vi.advanceTimersByTime(30_000)
+    v.paint()
+    expect(v.fetch).not.toHaveBeenCalled()
+    expect(v.two.applied()).toEqual([])
+  },
+)
+
+test('F50-AC206 (一部): Given no main collection wait, When a frame extracts text, Then the first paint sends it without a main reply', async () => {
+  const v = setup(true, false)
+  v.two.extract()
+  v.paint()
+  expect(v.fetch).toHaveBeenCalledOnce()
+  await v.emit(2)
+  expect(v.two.applied()).toEqual([['P2']])
+})
+
+test('F50-AC196: Given a frame removed during collection, When the next frame subscribes, Then only its page is sent and applied', async () => {
+  const v = setup()
+  v.two.extract()
+  v.boxes.shift()
+  v.sync()
+  v.three.extract()
+  v.paint()
+  expect(v.fetch).not.toHaveBeenCalled()
+  v.controls!.pause()
+  v.paint()
+  expect(v.fetch).toHaveBeenCalledOnce()
+  expect(JSON.parse(String(v.fetch.mock.calls[0][1].body)).pages).toEqual([
+    { page: 3, texts: ['文3'] },
+  ])
+  await v.emit(3)
+  expect(v.three.applied()).toEqual([['P3']])
+  expect(v.two.applied()).toEqual([])
+})
+
+test('F50-AC213: Given one translated frame and one pending page, When the reader selects original before the late result, Then existing and newly mounted frames stay original', async () => {
+  const v = setup()
+  v.two.extract()
+  const ack = v.three.extract()
+  v.main.extract()
+  v.paint()
+  await v.emit(3)
+  expect(v.three.applied()).toEqual([['P3']])
+  ack()
+  v.controls!.showOriginal()
+  await v.emit(2)
+  expect(v.source.answered(texts(2))).toEqual(['P2'])
+  expect(v.two.applied()).toEqual([])
+  expect(v.three.applied()).toEqual([['P3']])
+  const added = embed(2)
+  v.boxes.push(added.box)
+  v.sync()
+  for (const frame of [v.two, v.three, added])
+    expect(frame.postMessage).toHaveBeenLastCalledWith(
+      { type: 'slide:original' },
+      origin,
+    )
+  expect(v.notice).toHaveBeenLastCalledWith('hidden')
+  expect(v.fetch).toHaveBeenCalledOnce()
+})
 
 test('F50-AC206: Given a silent main deck, When collection expires, Then the article gets a full connection deadline', async () => {
   const v = setup()
