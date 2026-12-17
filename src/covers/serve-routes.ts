@@ -39,6 +39,14 @@ export async function launchBrowser(binding: Env['BROWSER']): Promise<Browser> {
   )
 }
 
+// In headless Chrome 152 the first Page.captureScreenshot can stall for
+// about nine seconds on a new tab. The initial tab avoided the stall.
+// Chrome 126 showed no stall. Production Browser Rendering is unverified.
+export async function openShotPage(browser: Browser) {
+  const [first] = await browser.pages().catch(() => [])
+  return first ?? browser.newPage()
+}
+
 /**
  * Draws a page in an open browser and returns the JPEG. Dialogs the deck
  * opens are dismissed, so none waits for an answer no one gives.
@@ -47,7 +55,7 @@ async function drawShot(
   browser: Browser,
   options: ReturnType<typeof shotOptions>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const page = await browser.newPage()
+  const page = await openShotPage(browser)
   page.on('dialog', (dialog) => void dialog.dismiss().catch(() => {}))
   await page.setViewport(options.viewport)
   const deckOrigin = new URL(options.url).origin
