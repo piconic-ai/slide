@@ -12,8 +12,9 @@ test.each([
   `${cover} `,
   `/covers/%34${id.slice(1)}.jpg`,
 ])(
-  'F50-AC238: Given source %j, When a cover is parsed, Then no English path is produced',
+  'F50-AC238: Given source %j, When a cover is parsed, Then no translated path is produced',
   (src) => {
-    expect(translatedImagePath(src)).toBeNull()
+    for (const language of ['ja', 'en'] as const)
+      expect(translatedImagePath(src, language)).toBeNull()
   },
 )

@@ -69,7 +69,7 @@ test('F50-AC254: Given a translated timeline cover, When the reader chooses orig
     target: 'en',
     caps: { maxSentences: 10, maxSentenceChars: 100, maxTotalChars: 1000 },
   })
-  watchTranslatedImages(root, true, async () => new Response())
+  watchTranslatedImages(root, true, 'en', async () => new Response())
   await vi.advanceTimersByTimeAsync(0)
   choice.dispatch({ kind: 'shown' })
   expect(image.after).toHaveBeenCalledWith(expect.any(Picture))

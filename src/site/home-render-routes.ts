@@ -54,7 +54,7 @@ export async function renderHome<E extends { Bindings: Env }>(
 ) {
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
   const flag: string = c.env.TRANSLATED_COVER_SHOTS
-  const translatedImages = !!caps && translatedImagesEnabled(flag, lang)
+  const translatedImages = !!caps && translatedImagesEnabled(flag)
   const [asset, cards] = await Promise.all([
     c.env.ASSETS.fetch(new Request(new URL(HOME_ASSET_PATHS[lang], url))),
     recentCards(

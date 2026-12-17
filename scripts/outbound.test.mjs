@@ -79,7 +79,7 @@ const RECORDED = {
   },
   'src/share/translated-image-client.ts': {
     runs: 'browser',
-    to: 'the same origin (GET /covers/en/<deploymentId>.jpg for home covers, F50-AC237)',
+    to: 'the same origin (GET /covers/<ja|en>/<deploymentId>.jpg for home covers, then load the same image only on 200, F50-AC237)',
     uses: ['fetch'],
   },
   'src/share/reading-launch-client.ts': {

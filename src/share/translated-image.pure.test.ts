@@ -11,14 +11,14 @@ const cover = `/covers/${id}.jpg`
 const english = `/covers/en/${id}.jpg`
 
 test.each([
-  ['on', 'en', true],
-  ['on', 'ja', false],
-  ['', 'en', false],
-  ['ON', 'en', false],
+  ['on', true],
+  ['', false],
+  ['ON', false],
+  ['on ', false],
 ] as const)(
-  'F50-AC255: Given flag %j and language %s, When eligibility is checked, Then only on and en enable covers',
-  (flag, lang, expected) => {
-    expect(translatedImagesEnabled(flag, lang)).toBe(expected)
+  'F50-AC237: Given flag %j, When eligibility is checked, Then only on enables covers',
+  (flag, expected) => {
+    expect(translatedImagesEnabled(flag)).toBe(expected)
   },
 )
 
@@ -35,9 +35,12 @@ test.each([
   [cover + '?lang=en', null],
   [cover + '#1', null],
 ] as const)(
-  'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields a distinct English path',
+  'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields distinct translated paths',
   (src, expected) => {
-    expect(translatedImagePath(src)).toBe(expected)
+    expect(translatedImagePath(src, 'en')).toBe(expected)
+    expect(translatedImagePath(src, 'ja')).toBe(
+      expected ? `/covers/ja/${id}.jpg` : null,
+    )
   },
 )
 

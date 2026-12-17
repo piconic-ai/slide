@@ -112,6 +112,7 @@ function setup() {
       watchTranslatedImages(
         document.querySelector('.home-tabs')!,
         enabled,
+        'en',
         send,
       ),
     refresh: () => refresh(),
@@ -130,7 +131,7 @@ afterEach(() => {
 test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', () => {
   const v = setup()
   v.first.complete = false
-  const far = card()
+  const far = Object.assign(card(), { src: cover.replace('1234', '4321') })
   far.top = 201
   v.all.cards.push(
     far,
@@ -149,7 +150,9 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
     english,
     expect.objectContaining({ mode: 'same-origin' }),
   )
-  v.all.cards.push(card())
+  const added = card()
+  added.src = cover.replace('1234', '5678')
+  v.all.cards.push(added)
   v.refresh()
   expect(v.send).toHaveBeenCalledTimes(2)
   far.top = 200

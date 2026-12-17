@@ -69,7 +69,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   )
 
   const send = async () => new Response()
-  watchTranslatedImages(document.querySelector('.home-tabs')!, true, send)
+  watchTranslatedImages(document.querySelector('.home-tabs')!, true, 'en', send)
   await vi.advanceTimersByTimeAsync(0)
   expect(decode).toHaveBeenCalledOnce()
   // Above the tab root, only child list changes reach the observer.
