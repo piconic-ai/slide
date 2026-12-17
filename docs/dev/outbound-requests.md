@@ -18,7 +18,7 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 - 自分で `function fetch` を宣言したファイル(Worker の入口の `src/app/routes.tsx`)では、素の `fetch(...)` はその関数を呼ぶので、数えない。そこでグローバルの `fetch` を使うには `globalThis.fetch` と書くことになり、それは数える。
 - binding を通した通信は数えない。ほとんどは Worker の中で閉じるが、Browser Rendering(`env.BROWSER`)と Workers AI(`env.AI`)は別である(下)。
 
-トップでは、ブラウザーの `src/share/translated-image-client.ts` が、原文の表紙のパスから検証した版 ID だけを使い、同じ origin の `/covers/en/<版 ID>.jpg` を GET する。200 のときだけ同じ URL を画像として読み込む。作者指定の URL や外部の URL には送らない（F50-AC237）。
+トップでは、ブラウザーの `src/share/translated-image-client.ts` が、原文の表紙のパスから検証した版 ID だけを使い、同じ origin の `/covers/<ja|en>/<版 ID>.jpg` を GET する。200 のときだけ同じ URL を画像として読み込む。作者指定の URL や外部の URL には送らない（F50-AC237）。
 
 ### Browser Rendering
 

@@ -96,11 +96,16 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     const blue = await jpeg(page, 'blue')
     const red = await jpeg(page, 'red')
     const requests: string[] = []
+    const japanese: string[] = []
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url()).pathname
       if (url === failed) return route.abort()
       if (url === path)
         return route.fulfill({ contentType: 'image/jpeg', body: blue })
+      if (url.startsWith('/covers/ja/')) {
+        japanese.push(url)
+        return route.fulfill({ status: 204 })
+      }
       if (url.startsWith('/covers/en/')) {
         requests.push(url)
         await gate.promise
@@ -117,12 +122,10 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     )
     await page.goto(TEST_ORIGIN + '/?lang=ja')
     await original.waitFor()
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        ),
-    )
+    const ja = path.replace('/covers/', '/covers/ja/')
+    await expect.poll(() => japanese.length).toBeGreaterThanOrEqual(1)
+    expect(japanese.length).toBeLessThanOrEqual(2)
+    expect(new Set(japanese)).toEqual(new Set([ja]))
     expect(requests).toEqual([])
 
     await page.goto(TEST_ORIGIN + '/?lang=en')

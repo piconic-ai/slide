@@ -1,3 +1,4 @@
+import type { Lang } from '../site/i18n'
 import {
   translatedImagePath,
   imageAction,
@@ -19,7 +20,10 @@ type Slot = {
 type Pending = {
   kind: 'pending'
   id: number
-  controller: AbortController
+  transfer: {
+    controller: AbortController
+    action: Promise<ReturnType<typeof imageAction>>
+  }
   phase: 'fetch' | 'waiting' | 'decode'
 }
 type Original = Extract<ReturnType<typeof imageAction>, { kind: 'original' }>
@@ -49,6 +53,7 @@ function changed(state: State, record: MutationRecord) {
 export function watchTranslatedImages(
   root: Element,
   enabled: boolean,
+  language: Lang,
   send: typeof fetch = fetch,
 ) {
   if (!enabled) return
@@ -61,7 +66,7 @@ export function watchTranslatedImages(
     return (
       !signal.aborted &&
       root.isConnected &&
-      document.documentElement.lang === 'en'
+      document.documentElement.lang === language
     )
   }
 
@@ -79,7 +84,12 @@ export function watchTranslatedImages(
 
   function discard(state: State) {
     states.delete(state.original)
-    if (state.kind === 'pending') state.controller.abort()
+    if (state.kind === 'pending') {
+      for (const other of states.values())
+        if (other.kind === 'pending' && other.transfer === state.transfer)
+          return
+      state.transfer.controller.abort()
+    }
     if (state.kind === 'ready') state.layer.remove()
   }
 
@@ -127,7 +137,7 @@ export function watchTranslatedImages(
       return
     }
     const src = original.getAttribute('src') ?? ''
-    const url = translatedImagePath(src)
+    const url = translatedImagePath(src, language)
     if (!url || !nearby(original)) return
     const slot: Slot & Pending = {
       panel,
@@ -137,11 +147,26 @@ export function watchTranslatedImages(
       url,
       kind: 'pending',
       id: ++sequence,
-      controller: new AbortController(),
+      transfer: transferFor(url),
       phase: 'fetch',
     }
     states.set(original, slot)
     void request(slot)
+  }
+
+  // Share the response body, but keep each card's decode and lifetime separate.
+  function transferFor(url: string): Pending['transfer'] {
+    for (const state of states.values())
+      if (state.kind === 'pending' && state.url === url) return state.transfer
+    const controller = new AbortController()
+    return { controller, action: download(url, controller.signal) }
+  }
+
+  async function download(url: string, signal: AbortSignal) {
+    const response = await send(url, { mode: 'same-origin', signal })
+    const action = imageAction(response.status)
+    if (action.kind === 'decode') await response.arrayBuffer()
+    return action
   }
 
   function fail(slot: Slot & Pending) {
@@ -151,18 +176,13 @@ export function watchTranslatedImages(
 
   async function request(slot: Slot & Pending) {
     try {
-      const response = await send(slot.url, {
-        mode: 'same-origin',
-        signal: slot.controller.signal,
-      })
+      const action = await slot.transfer.action
       if (!live(slot)) return
-      const action = imageAction(response.status)
       if (action.kind === 'original') {
         states.set(slot.original, { ...slot, ...action })
         return
       }
-      await response.arrayBuffer()
-      if (live(slot)) await decode(slot)
+      await decode(slot)
     } catch {
       fail(slot)
     }

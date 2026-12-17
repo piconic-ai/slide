@@ -10,6 +10,7 @@ test('F50-AC238: Given TranslatedImages, When compiled, Then only one hidden mar
   )
   const result = renderToTest(source, 'TranslatedImages.tsx')
   expect(result.errors).toEqual([])
+  expect(result.signals).toEqual([])
   expect(result.root.tag).toBe('span')
   expect(result.root.props.hidden).toBe(true)
   expect(result.root.children).toEqual([])

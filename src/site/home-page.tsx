@@ -40,7 +40,7 @@ const homePage = (lang: Lang) => (
           <HomeDropFrame lang={lang} />
           {raw(HOME_TABS_START)}
           <HomeTabs lang={lang} />
-          {lang === 'en' && <TranslatedImages enabled={false} />}
+          <TranslatedImages enabled={false} language={lang} />
           {raw(HOME_TABS_END)}
         </div>
       </main>

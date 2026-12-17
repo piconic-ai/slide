@@ -29,7 +29,9 @@ export function withInitialSlides(
         signedIn={signedIn}
         translationCaps={translationCaps}
       />
-      {translatedImages && <TranslatedImages enabled={translatedImages} />}
+      {translatedImages && (
+        <TranslatedImages enabled={translatedImages} language={lang} />
+      )}
     </RequestContext.Provider>
   )
   return (
