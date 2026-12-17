@@ -2,9 +2,15 @@
 // Built with the components (vite.config.ts) as /components/assets/router.js,
 // loaded by PageScripts after /share.js. See docs/dev/f03-sharing.md,
 // "画面の移り方".
-import { startRouter } from '@barefootjs/router'
+import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
-import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
+import {
+  entryOfPage,
+  markedEntry,
+  movesInFrame,
+  policyCovers,
+  regionHasForm,
+} from './router-policy'
 
 /**
  * What /share.js offers to the scripts that bind to the page's own markup:
@@ -40,7 +46,26 @@ const policyOfPageOnScreen = async () => {
 const policies = new Map<string, string>()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
 
-startRouter({
+/**
+ * The page on screen leaves its mark on the history entries it stands on.
+ * Every page moved in gets a new mark; entries the page adds itself
+ * (vertical reading) carry the state over, and with it the mark. A popstate
+ * only moves between the entries of this document, so a count within the
+ * document tells its pages apart.
+ */
+let moves = 0
+let shown = ''
+const markPageOnScreen = () => {
+  shown = String((moves += 1))
+  try {
+    history.replaceState(markedEntry(history.state, shown), '')
+  } catch {
+    // Unmarked, going back to the entry loads the page again, as before.
+  }
+}
+markPageOnScreen()
+
+const options: RouterOptions = {
   // A page moved in runs under the policy of the page before it, so a page
   // that needs more than that (a form, where the page before allows none) is
   // not moved in: the answer is refused, and the router loads it whole.
@@ -83,6 +108,7 @@ startRouter({
   // The client runtime is the one the components were built against; it is
   // loaded only when the page that moved in has components.
   rehydrate: async (region) => {
+    markPageOnScreen()
     here = policies.get(withoutHash(location.href)) ?? null
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
@@ -96,4 +122,18 @@ startRouter({
       runtime.disposeScope(region)
     }
   },
+}
+
+// Going back or forward between the entries of the page on screen moves to
+// no other page, even where the page rewrote its address; the router would
+// load that address. Heard before the router's own listener (added first),
+// this stops the router, so it skips the event, and starts it again on the
+// address on screen. Other listeners, such as vertical reading's, still hear
+// the event.
+let router: ReturnType<typeof startRouter> | undefined
+window.addEventListener('popstate', (event) => {
+  if (!router || !entryOfPage(event.state, shown)) return
+  router.stop()
+  router = startRouter(options)
 })
+router = startRouter(options)

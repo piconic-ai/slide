@@ -67,6 +67,7 @@ vi.mock('@cloudflare/puppeteer', () => ({
       let url = ''
       const seen: NonNullable<FakeBrowserBinding['seen']> = (binding.seen = {})
       return {
+        pages: async () => [],
         newPage: async () => ({
           on: (event: string, handler: never) => {
             if (event === 'request') onRequest = handler

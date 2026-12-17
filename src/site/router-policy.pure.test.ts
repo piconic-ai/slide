@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import {
+  entryOfPage,
   isWholePagePath,
+  markedEntry,
   movesInFrame,
   policyCovers,
   regionHasForm,
@@ -237,3 +239,32 @@ test.each([
     expect(isWholePagePath(path)).toBe(false)
   },
 )
+
+test('F49-AC4 F26-AC114: Given an entry the page on screen marked, When the page rewrites its address or adds entries that carry the state, Then going back to them stays on the page', () => {
+  const viewer = markedEntry({ bfRouter: true }, 'p1')
+  expect(viewer).toEqual({ bfRouter: true, slidePage: 'p1' })
+  expect(entryOfPage(viewer, 'p1')).toBe(true)
+  expect(entryOfPage({ ...viewer, reading: 'vertical' }, 'p1')).toBe(true)
+})
+
+test('Given an entry of another page, an unmarked entry or a state that is not an object, When the reader goes back to it, Then the router decides', () => {
+  for (const state of [
+    markedEntry({ bfRouter: true }, 'p0'),
+    { bfRouter: true },
+    { slidePage: undefined },
+    { slidePage: 1 },
+    null,
+    undefined,
+    'p1',
+  ])
+    expect(entryOfPage(state, 'p1')).toBe(false)
+})
+
+test('Given a state that is empty or not an object, When it is marked, Then it holds only the mark; a mark already there is replaced', () => {
+  for (const state of [null, undefined, 'page', 3])
+    expect(markedEntry(state, 'p1')).toEqual({ slidePage: 'p1' })
+  expect(markedEntry({ slidePage: 'p0', reading: 'vertical' }, 'p1')).toEqual({
+    slidePage: 'p1',
+    reading: 'vertical',
+  })
+})
