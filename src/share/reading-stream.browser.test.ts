@@ -35,6 +35,12 @@ function batch(request: Request): Submission[] {
 const streams = (requests: Request[]) =>
   requests.filter((r) => r.url().endsWith('/stream'))
 
+function expectMainBatch(requests: Request[]) {
+  expect(streams(requests).map(batch)).toEqual([
+    [1, 2, 3].map((page) => ({ page, texts: [title, `第${page}章`] })),
+  ])
+}
+
 async function respond(page: Page) {
   await page.route('**/api/public/translations/**/stream', (route) => {
     const events = batch(route.request()).map(({ page }) =>
@@ -181,6 +187,7 @@ test('F50-AC194 F50-AC195 F50-AC200: Given a portrait reader, When translations 
       'reverse',
       async (page, _model, posts) => {
         await expect.poll(() => streams(posts.requests).length).toBe(1)
+        expectMainBatch(posts.requests)
         const start = posts.requests.length
         await openReading(page, 6)
         const expected = six.map((n) => original(title, n))
@@ -190,18 +197,24 @@ test('F50-AC194 F50-AC195 F50-AC200: Given a portrait reader, When translations 
         }
         await expect.poll(headings).toEqual(expected)
         await painted(page, firstScreen, expected.slice(0, 4))
-        for (const n of [1, 4, 3, 2, 6, 5]) {
+        async function deliver(n: number) {
           gates[n - 1].resolve()
           expected[n - 1] = english(n)
           await expect.poll(headings).toEqual(expected)
           await painted(page, firstScreen, expected.slice(0, 4))
         }
-        const groups = streams(posts.requests.slice(start)).map((r) =>
-          batch(r).map((p) => p.page),
-        )
-        expect(groups).toContainEqual(expect.arrayContaining([2, 3, 4]))
+        // The visible frames join the main stream. Only a new current page
+        // can start a second stream while that batch is still open.
+        for (const n of [3, 1, 2]) await deliver(n)
+        const vertical = () =>
+          streams(posts.requests.slice(start)).map((r) =>
+            batch(r).map((p) => p.page),
+          )
+        await expect.poll(vertical).toEqual([[4, 5, 6]])
+        for (const n of [4, 6, 5]) await deliver(n)
         await advance(page, 1)
         await checkPaint(page, six, true)
+        expect(vertical()).toEqual([[4, 5, 6]])
       },
       false,
       prepare,
@@ -218,9 +231,7 @@ test('F50-AC232: Given thirty distinct pages at 390 by 844, When scrolling at te
       const main = page.frameLocator('iframe#deck').locator('svg.current h1')
       await expect.poll(() => main.textContent()).toBe(english(1))
       await posts.waitForIdle()
-      expect(streams(posts.requests).flatMap(batch)).toEqual([
-        { page: 1, texts: [title, '第1章'] },
-      ])
+      expectMainBatch(posts.requests)
       const start = posts.requests.length
       await openReading(page, 30)
       const first = [...six, 7]

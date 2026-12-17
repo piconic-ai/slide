@@ -9,6 +9,7 @@ import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
+import { createStreamAhead } from './viewer-stream-ahead-client'
 import {
   type Pending,
   classifySentences,
@@ -24,6 +25,7 @@ import {
   TURNED_ATTRIBUTE,
   createHold,
 } from './viewer-translation-hold'
+import { pageAndTotal } from './viewer-translation-prefetch'
 import { watchPrefetch } from './viewer-translation-prefetch-client'
 import type { createTranslationSource } from './viewer-translation-source-client'
 import {
@@ -31,6 +33,8 @@ import {
   displayGate,
   nextDisplay,
 } from './viewer-translation-stream'
+
+type FrameRequest = Pending & { child: Window; src: string }
 
 export type ViewerTranslationOptions = Readonly<{
   choice: ReturnType<typeof createTranslationChoice>
@@ -79,7 +83,8 @@ export function watchViewerTranslation(
   const listeners = new AbortController()
   const { source, choice } = options
   const allowed = () => choiceAllowsTranslation(choice.read())
-  let pending: (Pending & { child: Window; src: string }) | null = null
+  const ahead = options.stream ? createStreamAhead(options) : undefined
+  let pending: FrameRequest | null = null
   let subscription: AbortController | undefined
   let lastPage: number | undefined
   let visit = 0
@@ -94,12 +99,12 @@ export function watchViewerTranslation(
     subscription = undefined
   }
   let shownPage: number | null = null
-  const current = (request: Pending) =>
-    pending === request &&
-    pending.child === frame.contentWindow &&
-    pending.src === frame.src &&
+  const attached = (request: FrameRequest) =>
+    request.child === frame.contentWindow &&
+    request.src === frame.src &&
     frame.isConnected !== false &&
     allowed()
+  const current = (request: Pending) => pending === request && attached(pending)
 
   let lastLabel: string | null = null
   const sendLabel = (fullscreen: boolean) => {
@@ -138,6 +143,7 @@ export function watchViewerTranslation(
     setShown(false)
   }
   const pause = () => {
+    ahead?.stop()
     forget()
     if (options.stream) {
       display = { kind: 'idle' }
@@ -189,7 +195,10 @@ export function watchViewerTranslation(
         options.onWaiting?.(true)
       }
     } else if (gate !== true) options.onWaiting?.(false)
-    if (display.kind === 'timeout') blockedVisit = visit
+    if (display.kind === 'timeout') {
+      blockedVisit = visit
+      if (before.kind === 'extracting') ahead?.stop()
+    }
     if (gate !== true && display.kind !== 'shown') {
       forget()
       release()
@@ -198,19 +207,27 @@ export function watchViewerTranslation(
     return display.kind !== 'timeout'
   }
 
-  const askStream = (request: Pending, child: Window) => {
-    if (blockedVisit === visit) return forget()
+  const askStream = (request: FrameRequest, total: number | null) => {
+    if (blockedVisit === visit) {
+      ahead?.stop()
+      return forget()
+    }
     const previouslyShown = shownPage !== null
     if (previouslyShown) clearShown()
     options.onExpected?.(previouslyShown)
     advance(request, { ...request, kind: 'ask' })
-    child.postMessage(
-      { type: TEXT_REQUEST, id: request.id, originalFirst: true },
+    const extra = ahead?.start(
+      request,
+      total,
+      () => attached(request) && !options.paused(),
+    )
+    request.child.postMessage(
+      { type: TEXT_REQUEST, id: request.id, originalFirst: true, ...extra },
       origin,
     )
   }
 
-  const ask = (page: number) => {
+  const ask = (page: number, total: number | null = null) => {
     const child = frame.contentWindow
     if (!child || frame.isConnected === false) return
     if (options.paused()) {
@@ -232,7 +249,7 @@ export function watchViewerTranslation(
     }
     lastPage = page
     pending = { id: crypto.randomUUID(), page, child, src: frame.src }
-    if (options.stream) return askStream(pending, child)
+    if (options.stream) return askStream(pending, total)
     // The page on screen is already translated when it is told again.
     if (shownPage !== page) {
       hold.waiting()
@@ -315,22 +332,36 @@ export function watchViewerTranslation(
     if (display.kind !== 'extracting') return
     const result = classifySentences(data, request, options)
     if (result.kind === 'unrelated') return
+    // translate registers current synchronously, before the first await.
     if (result.kind === 'send')
-      return void translate(request, result.texts, result.normalized)
-    const kind = result.kind === 'excluded' ? 'excluded' : 'failed'
-    advance(request, { ...request, kind })
+      void translate(request, result.texts, result.normalized)
+    else {
+      const kind = result.kind === 'excluded' ? 'excluded' : 'failed'
+      advance(request, { ...request, kind })
+    }
+    ahead?.release(request, data)
   }
 
   const receive = (event: MessageEvent<unknown>) => {
     if (!allowed()) return
     if (event.source !== frame.contentWindow || event.origin !== origin) return
-    const page = pageOfMessage(event.data)
-    if (page !== null) return ask(page)
+    if (ahead) {
+      const told = pageAndTotal(event.data)
+      if (told) return ask(told.page, told.total)
+      if (ahead.receive(event.data)) return
+    } else {
+      const page = pageOfMessage(event.data)
+      if (page !== null) return ask(page)
+    }
     if (pending === null || !current(pending)) return
     if (options.stream) return receiveStream(event.data, pending)
-    if (saysTranslated(event.data, pending)) {
+    receiveLegacy(event.data, pending)
+  }
+
+  const receiveLegacy = (data: unknown, request: Pending) => {
+    if (saysTranslated(data, request)) {
       if (options.paused()) return pause()
-      shownPage = pending.page
+      shownPage = request.page
       // The first translation fades in; the next ones appear at once, as pages do.
       if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
       turned = true
@@ -342,12 +373,12 @@ export function watchViewerTranslation(
       choice.dispatch({ kind: 'shown' })
       return
     }
-    const result = classifySentences(event.data, pending, options)
+    const result = classifySentences(data, request, options)
     if (result.kind === 'unrelated') return
     if (options.paused()) return pause()
     // Nothing to translate on this page: show it, and hold the next one again.
     if (result.kind !== 'send') return showAsIs()
-    void translate(pending, result.texts, result.normalized)
+    void translate(request, result.texts, result.normalized)
   }
 
   window.addEventListener('message', receive, { signal: listeners.signal })
@@ -379,6 +410,7 @@ export function watchViewerTranslation(
   if (allowed() && !options.paused()) askPage()
   return {
     showOriginal() {
+      ahead?.stop()
       choice.dispatch({ kind: 'original' })
       prefetch?.stop()
       prefetchStopped = true
@@ -411,6 +443,7 @@ export function watchViewerTranslation(
       askPage()
     },
     dispose() {
+      ahead?.stop()
       listeners.abort()
       prefetch?.dispose()
       screen.dispose()

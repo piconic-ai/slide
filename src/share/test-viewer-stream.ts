@@ -284,7 +284,10 @@ export function testViewerStream(
       'stream-turn',
       title,
       heading(first, 2),
-      heading(second, 1),
+      // Keep CSS outside the observed heading so its text stays unchanged.
+      heading(second, 1) +
+        '</h1><style>section[id="2"]:not(:target) h1 {display:none}</style>' +
+        '<h1 hidden>',
     )
     await visit(await streaming(environment), async (context) => {
       await context.clearCookies()
