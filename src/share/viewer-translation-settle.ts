@@ -16,28 +16,32 @@ export function createTranslationGate(
 ) {
   let held = awaited
   let doneAt = Number.NEGATIVE_INFINITY
-  let released: (() => void)[] = []
+  const released = new Set<() => void>()
   const wake = () => {
-    const waiting = released
-    released = []
-    for (const resolve of waiting) resolve()
+    for (const resolve of released) resolve()
+    released.clear()
   }
   return {
-    /** The frame now awaits a translation (true) or no longer does (false). */
-    set(value: boolean) {
-      if (held && !value) doneAt = now()
-      held = value
-      if (!value) wake()
+    /** Hold, finish with quiet time, or clear the wait for an untranslated page. */
+    set(value: boolean | 'clear') {
+      if (value === 'clear') doneAt = Number.NEGATIVE_INFINITY
+      else if (held && !value) doneAt = now()
+      held = value === true
+      if (!held) wake()
     },
     async settled(): Promise<void> {
       for (;;) {
-        if (held) {
-          await new Promise<void>((resolve) => released.push(resolve))
-          continue
-        }
-        const rest = doneAt + quietMs - now()
+        const rest = held ? Infinity : doneAt + quietMs - now()
         if (rest <= 0) return
-        await sleep(rest)
+        // A page with no translation can clear a previous page's quiet time.
+        await new Promise<void>((resolve) => {
+          released.add(resolve)
+          if (held) return
+          void sleep(rest).then(() => {
+            released.delete(resolve)
+            resolve()
+          })
+        })
       }
     },
     dispose: wake,
