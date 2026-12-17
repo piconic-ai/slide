@@ -14,6 +14,7 @@ import {
   classifySentences,
   labelToSend,
   pageOfMessage,
+  saysRejected,
   saysTranslated,
 } from './viewer-translation'
 import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
@@ -25,6 +26,11 @@ import {
 } from './viewer-translation-hold'
 import { watchPrefetch } from './viewer-translation-prefetch-client'
 import type { createTranslationSource } from './viewer-translation-source-client'
+import {
+  type Display,
+  displayGate,
+  nextDisplay,
+} from './viewer-translation-stream'
 
 export type ViewerTranslationOptions = Readonly<{
   choice: ReturnType<typeof createTranslationChoice>
@@ -41,15 +47,15 @@ export type ViewerTranslationOptions = Readonly<{
   paused: () => boolean
   /** Told true when the page on screen is a translation, false when it stops being one. */
   onShown: (shown: boolean) => void
-  onExpected?: () => void
+  onExpected?: (previouslyShown?: boolean) => void
   /** Told true while a page waits for its translation, false when the wait is over. */
   onWaiting?: (waiting: boolean) => void
   /**
    * Told true while a translation of the page on screen is asked for and not yet
    * answered or given up. Unlike `onWaiting`, it stays true after the hold has let
-   * go of the frame, for as long as the answer is on its way.
+   * go of the frame. 'clear' also cancels a previous page's quiet time.
    */
-  onTranslating?: (translating: boolean) => void
+  onTranslating?: (translating: boolean | 'clear') => void
 }>
 
 /**
@@ -74,7 +80,11 @@ export function watchViewerTranslation(
   let subscription: AbortController | undefined
   let lastPage: number | undefined
   let visit = 0
+  let blockedVisit: number | undefined
+  let display: Display = { kind: 'idle' }
+  let timer: ReturnType<typeof setTimeout> | undefined
   const forget = () => {
+    clearTimeout(timer)
     subscription?.abort()
     subscription = undefined
     pending = null
@@ -115,17 +125,28 @@ export function watchViewerTranslation(
   }
   const waiting = (value: boolean) => {
     options.onWaiting?.(value)
-    options.onTranslating?.(value)
+    options.onTranslating?.(options.stream && !value ? 'clear' : value)
+  }
+  const release = () =>
+    frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
+  const clearShown = () => {
+    shownPage = null
+    setShown(false)
   }
   const pause = () => {
     forget()
+    if (options.stream) {
+      display = { kind: 'idle' }
+      release()
+      clearShown()
+    }
     hold.letGo()
     waiting(false)
   }
   // No translation will come for the page on screen: show it as it is.
   const stop = () => {
     waiting(false)
-    frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
+    release()
     setShown(false)
   }
   // This page shows as it is, and the next one is still expected to be translated.
@@ -135,14 +156,66 @@ export function watchViewerTranslation(
   }
   let turned = false
 
+  const arm = (request: Pending) => {
+    clearTimeout(timer)
+    if (!('deadline' in display)) return
+    timer = setTimeout(
+      () => {
+        if (pending !== request) return
+        if (!current(request) || options.paused()) return pause()
+        advance(request, { ...request, kind: 'check' })
+      },
+      Math.max(0, display.deadline - performance.now()),
+    )
+  }
+
+  const advance = (
+    request: Pending,
+    event: Parameters<typeof nextDisplay>[1],
+  ) => {
+    const before = display
+    display = nextDisplay(display, event, performance.now())
+    arm(request)
+    if (display === before) return false
+    const gate = displayGate(display)
+    options.onTranslating?.(gate)
+    if (display.kind === 'extracting') {
+      if (!('since' in before) || before.page !== display.page) {
+        options.onWaiting?.(false)
+        options.onWaiting?.(true)
+      }
+    } else if (gate !== true) options.onWaiting?.(false)
+    if (display.kind === 'timeout') blockedVisit = visit
+    if (gate !== true && display.kind !== 'shown') {
+      forget()
+      release()
+      clearShown()
+    }
+    return display.kind !== 'timeout'
+  }
+
+  const askStream = (request: Pending, child: Window) => {
+    if (blockedVisit === visit) return forget()
+    const previouslyShown = shownPage !== null
+    if (previouslyShown) clearShown()
+    options.onExpected?.(previouslyShown)
+    advance(request, { ...request, kind: 'ask' })
+    child.postMessage(
+      { type: TEXT_REQUEST, id: request.id, originalFirst: true },
+      origin,
+    )
+  }
+
   const ask = (page: number) => {
     const child = frame.contentWindow
     if (!child || frame.isConnected === false) return
     if (options.paused()) {
+      if (options.stream) return pause()
       if (shownPage === null) showAsIs()
       return
     }
-    if (shownPage !== null && shownPage !== page) {
+    if (options.stream) release()
+    else if (shownPage !== null && shownPage !== page) {
       // The notice stays: a page turn does not move or blink it.
       shownPage = null
       sendLabel(screen.fullscreen())
@@ -152,6 +225,7 @@ export function watchViewerTranslation(
     if (lastPage !== undefined && lastPage !== page) visit++
     lastPage = page
     pending = { id: crypto.randomUUID(), page, child, src: frame.src }
+    if (options.stream) return askStream(pending, child)
     // The page on screen is already translated when it is told again.
     if (shownPage !== page) {
       hold.waiting()
@@ -165,16 +239,30 @@ export function watchViewerTranslation(
     texts: readonly string[],
     normalized: readonly string[],
   ) => {
-    if (subscription) return
     const answered = source.answered(texts)
-    if (answered !== undefined) return handOver(request, answered)
-    if (!options.stream) return handOver(request, await source.get(texts))
+    if (!options.stream) {
+      const answer = answered === undefined ? await source.get(texts) : answered
+      return handOver(request, answer)
+    }
+    const key = JSON.stringify(texts)
+    if (!advance(request, { ...request, kind: 'send', key })) return
     subscription = new AbortController()
-    const answer = await source.page(request.page, texts, 'current', {
-      normalized,
-      visit,
-      signal: subscription.signal,
-    })
+    const answer =
+      answered === undefined
+        ? await source.page(request.page, texts, 'current', {
+            normalized,
+            visit,
+            signal: subscription.signal,
+          })
+        : answered
+    if (pending !== request) return
+    if (!current(request) || options.paused()) return pause()
+    if (answer === null) {
+      const kind = source.answered(texts) === null ? 'excluded' : 'failed'
+      advance(request, { ...request, kind })
+      return
+    }
+    if (!advance(request, { ...request, kind: 'apply', key })) return
     handOver(request, answer)
   }
 
@@ -198,12 +286,39 @@ export function watchViewerTranslation(
     stop()
   }
 
+  const receiveStream = (data: unknown, request: Pending) => {
+    if (options.paused()) return pause()
+    if (display.kind === 'applying') {
+      if (saysRejected(data, request)) {
+        blockedVisit = visit
+        advance(request, { ...request, kind: 'failed' })
+      } else if (
+        saysTranslated(data, request) &&
+        advance(request, { ...request, kind: 'shown' })
+      ) {
+        shownPage = request.page
+        lastLabel = null
+        setShown(true)
+        choice.dispatch({ kind: 'shown' })
+      }
+      return
+    }
+    if (display.kind !== 'extracting') return
+    const result = classifySentences(data, request, options)
+    if (result.kind === 'unrelated') return
+    if (result.kind === 'send')
+      return void translate(request, result.texts, result.normalized)
+    const kind = result.kind === 'excluded' ? 'excluded' : 'failed'
+    advance(request, { ...request, kind })
+  }
+
   const receive = (event: MessageEvent<unknown>) => {
     if (!allowed()) return
     if (event.source !== frame.contentWindow || event.origin !== origin) return
     const page = pageOfMessage(event.data)
     if (page !== null) return ask(page)
     if (pending === null || !current(pending)) return
+    if (options.stream) return receiveStream(event.data, pending)
     if (saysTranslated(event.data, pending)) {
       if (options.paused()) return pause()
       shownPage = pending.page
@@ -232,7 +347,7 @@ export function watchViewerTranslation(
   frame.addEventListener(
     'animationend',
     (event) => {
-      if (event.animationName !== HOLD_ANIMATION) return
+      if (options.stream || event.animationName !== HOLD_ANIMATION) return
       hold.letGo()
       // The slides show again: a wait no translation answered must not outlast it.
       options.onWaiting?.(false)
@@ -242,6 +357,16 @@ export function watchViewerTranslation(
   const askPage = () => {
     frame.contentWindow?.postMessage({ type: 'slide:page-request' }, origin)
   }
+  if (options.stream) {
+    frame.addEventListener(
+      'load',
+      () => {
+        pause()
+        if (allowed() && !options.paused()) askPage()
+      },
+      { signal: listeners.signal },
+    )
+  }
   if (allowed() && !options.paused()) askPage()
   return {
     showOriginal() {
@@ -249,6 +374,7 @@ export function watchViewerTranslation(
       prefetch?.stop()
       prefetchStopped = true
       forget()
+      display = { kind: 'idle' }
       lastPage = undefined
       shownPage = null
       hold.released()
@@ -265,9 +391,9 @@ export function watchViewerTranslation(
         prefetch = startPrefetch()
         prefetchStopped = false
         hold = createHold(expected, mark)
-        mark(expected)
+        if (!options.stream) mark(expected)
       }
-      if (shownPage === null) {
+      if (!options.stream && shownPage === null) {
         hold.waiting()
         if (frame.hasAttribute(HOLD_ATTRIBUTE)) options.onExpected?.()
       }

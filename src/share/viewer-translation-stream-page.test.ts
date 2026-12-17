@@ -77,7 +77,7 @@ test.each([
   { flag: 'private/other', enabled: false },
   { flag: '@owner/talk', enabled: false },
 ])(
-  'F50-AC94: Given flag "$flag", When the English viewer opens, Then its HTML keeps the original texts and holds and exposes only the stream decision',
+  'F50-AC94: Given flag "$flag", When the English viewer opens, Then its HTML keeps the original texts and only legacy decks are held',
   async ({ flag, enabled }) => {
     const html = await view(flag)
     const nodes = parseDocument(html).children
@@ -90,8 +90,9 @@ test.each([
     expect(props.endpoint).toBe('/api/public/translations/owner/talk')
     expect(props.stream).toBe(enabled ? true : undefined)
     expect(html).not.toContain('private/other')
-    expect(html.match(/<iframe[^>]*id="deck"[^>]*>/)?.[0]).toContain(
-      'data-translation-hold',
+    const deck = DomUtils.findOne((node) => node.attribs.id === 'deck', nodes)
+    expect(deck?.attribs['data-translation-hold']).toBe(
+      enabled ? undefined : '',
     )
     const heading = DomUtils.findOne((node) => node.name === 'h1', nodes)
     const summary = DomUtils.findOne(

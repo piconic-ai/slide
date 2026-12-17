@@ -1,4 +1,8 @@
-import { TEXT_MESSAGE, TRANSLATED_MESSAGE } from '../pages/translation'
+import {
+  TEXT_MESSAGE,
+  TRANSLATED_MESSAGE,
+  TRANSLATION_REJECTED,
+} from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import { type ReceiveCaps, withinCaps } from '../translations/receive-caps'
 import { normalizeSentences } from '../translations/sentences'
@@ -105,6 +109,14 @@ function pendingMessage(data: unknown, pending: Pending) {
 export function saysTranslated(data: unknown, pending: Pending): boolean {
   return (
     isRecord(data) && data.type === TRANSLATED_MESSAGE && data.id === pending.id
+  )
+}
+
+export function saysRejected(data: unknown, pending: Pending): boolean {
+  return (
+    isRecord(data) &&
+    data.type === TRANSLATION_REJECTED &&
+    data.id === pending.id
   )
 }
 
