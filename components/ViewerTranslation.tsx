@@ -69,12 +69,13 @@ export function ViewerTranslation(props: {
     )
     if (!frame) return
     deck = frame
+    const stream = props.stream === true
     const paused = () =>
       viewer.querySelector('.reading-screen:not([hidden])') !== null
     // The end card waits for a page that is still being translated.
     settling = answerTranslationSettled(
       viewer,
-      frame.hasAttribute(HOLD_ATTRIBUTE),
+      stream ? props.expected : frame.hasAttribute(HOLD_ATTRIBUTE),
     )
     listeners = new AbortController()
     document.addEventListener(
@@ -169,7 +170,6 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
-    const stream = props.stream === true
     const source = stream
       ? createTranslationSource(props.endpoint, props.target, {
           caps,
@@ -239,7 +239,8 @@ export function ViewerTranslation(props: {
       label: props.notice,
       caps,
       paused,
-      onExpected: () => {
+      onExpected: (previouslyShown) => {
+        if (stream && !props.expected && !previouslyShown) return
         if (main === 'hidden') main = 'reserved'
         updateNotice()
       },

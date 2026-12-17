@@ -403,6 +403,9 @@ function viewerStage(
   card: ReturnType<typeof endCard>,
 ) {
   const { handle, launch } = view
+  const stream = view.translation?.stream
+  const hold = stream ? undefined : holdMark(view.translation, name, lang)
+  const turned = stream ? '' : undefined
   return (
     <div class="stage">
       {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
@@ -421,7 +424,8 @@ function viewerStage(
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}
-            data-translation-hold={holdMark(view.translation, name, lang)}
+            data-translation-hold={hold}
+            data-translation-turned={turned}
             src={launch ? undefined : view.contentUrl}
             title={name}
             sandbox="allow-scripts allow-same-origin"
