@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchEnglishImages } from './english-image-client'
+import { watchTranslatedImages } from './translated-image-client'
 import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
@@ -109,7 +109,11 @@ function setup() {
     attribute,
     toggle,
     start: (enabled = true) =>
-      watchEnglishImages(document.querySelector('.home-tabs')!, enabled, send),
+      watchTranslatedImages(
+        document.querySelector('.home-tabs')!,
+        enabled,
+        send,
+      ),
     refresh: () => refresh(),
     removed: (...removedNodes: object[]) =>
       records.push({ type: 'childList', removedNodes }),
@@ -123,7 +127,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC164: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', () => {
+test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', () => {
   const v = setup()
   v.first.complete = false
   const far = card()
@@ -162,7 +166,7 @@ function unchanged(image: ReturnType<typeof card>) {
   expect(image.parentElement.dataset).toEqual({ loaded: '' })
 }
 
-test('F50-AC218: Given a loaded original, When decoding completes, Then one decoded layer appears above the unchanged original', async () => {
+test('F50-AC252: Given a loaded original, When decoding completes, Then one decoded layer appears above the unchanged original', async () => {
   const v = setup()
   const body = Promise.withResolvers<ArrayBuffer>()
   const decoded = Promise.withResolvers<void>()
@@ -208,7 +212,7 @@ test('F50-AC218: Given a loaded original, When decoding completes, Then one deco
 })
 
 test.each([204, 404, 503, 'fetch', 'body', 'decode'])(
-  'F50-AC218: Given an unsuccessful image (%s), When the list refreshes, Then the original remains unchanged',
+  'F50-AC252: Given an unsuccessful image (%s), When the list refreshes, Then the original remains unchanged',
   async (failure) => {
     const v = setup()
     const response = new Response(null, {
@@ -326,7 +330,7 @@ test.each(['success', 'failure'])(
 )
 
 test.each([true, false])(
-  'F50-AC220: Given translated covers, When the original event arrives with Following open=%s, Then both panels and later cards stay original',
+  'F50-AC254: Given translated covers, When the original event arrives with Following open=%s, Then both panels and later cards stay original',
   async (following) => {
     const v = setup()
     v.start()

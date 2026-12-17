@@ -29,7 +29,7 @@ const platform = await getPlatformProxy<Env>({
     ...production,
     env: {
       ...production.env,
-      ENGLISH_COVER_SHOTS: { type: 'text', value: 'on' },
+      TRANSLATED_COVER_SHOTS: { type: 'text', value: 'on' },
       CONTENT_ORIGIN: { type: 'text', value: 'https://content.example' },
     },
   },

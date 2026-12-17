@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchEnglishImages } from './english-image-client'
+import { watchTranslatedImages } from './translated-image-client'
 import { OPEN_PANEL } from './list-title-translation'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC220: Given a translated timeline cover, When the reader chooses original, Then the tabs receive the event and the layer disappears', async () => {
+test('F50-AC254: Given a translated timeline cover, When the reader chooses original, Then the tabs receive the event and the layer disappears', async () => {
   vi.useFakeTimers()
   const remove = vi.fn()
   class Picture {
@@ -69,7 +69,7 @@ test('F50-AC220: Given a translated timeline cover, When the reader chooses orig
     target: 'en',
     caps: { maxSentences: 10, maxSentenceChars: 100, maxTotalChars: 1000 },
   })
-  watchEnglishImages(root, true, async () => new Response())
+  watchTranslatedImages(root, true, async () => new Response())
   await vi.advanceTimersByTimeAsync(0)
   choice.dispatch({ kind: 'shown' })
   expect(image.after).toHaveBeenCalledWith(expect.any(Picture))

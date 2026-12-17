@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchEnglishImages } from './english-image-client'
+import { watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const selector =
@@ -69,7 +69,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   )
 
   const send = async () => new Response()
-  watchEnglishImages(document.querySelector('.home-tabs')!, true, send)
+  watchTranslatedImages(document.querySelector('.home-tabs')!, true, send)
   await vi.advanceTimersByTimeAsync(0)
   expect(decode).toHaveBeenCalledOnce()
   // Above the tab root, only child list changes reach the observer.

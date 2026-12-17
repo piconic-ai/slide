@@ -1,4 +1,8 @@
-import { englishImagePath, imageAction, imageDistance } from './english-image'
+import {
+  translatedImagePath,
+  imageAction,
+  imageDistance,
+} from './translated-image'
 import { OPEN_PANEL } from './list-title-translation'
 import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
 
@@ -42,7 +46,7 @@ function changed(state: State, record: MutationRecord) {
   return state.kind === 'pending' && record.target.contains(original)
 }
 
-export function watchEnglishImages(
+export function watchTranslatedImages(
   root: Element,
   enabled: boolean,
   send: typeof fetch = fetch,
@@ -123,7 +127,7 @@ export function watchEnglishImages(
       return
     }
     const src = original.getAttribute('src') ?? ''
-    const url = englishImagePath(src)
+    const url = translatedImagePath(src)
     if (!url || !nearby(original)) return
     const slot: Slot & Pending = {
       panel,

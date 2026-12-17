@@ -27,7 +27,7 @@ export class CoverShots extends WorkerEntrypoint<Env> {
   }
 }
 
-export class EnglishCoverShots extends WorkerEntrypoint<Env> {
+export class TranslatedCoverShots extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
     return takeTranslatedCoverShot(this.env, request, (work) =>
       this.ctx.waitUntil(work),

@@ -176,8 +176,8 @@ test('F50-AC244: Given a stored cover on a loopback origin, When the English cov
   Object.assign(env, {
     PUBLIC_ORIGIN: local,
     CONTENT_ORIGIN: 'https://content.example',
-    ENGLISH_COVER_SHOTS: 'on',
-    ENGLISH_COVER_SHOT_RATE_LIMITER: { limit: shot.limit },
+    TRANSLATED_COVER_SHOTS: 'on',
+    TRANSLATED_COVER_SHOT_RATE_LIMITER: { limit: shot.limit },
     TRANSLATION_LIMITS: shot.limits,
     AI: { run: shot.run },
   })

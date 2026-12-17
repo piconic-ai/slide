@@ -1,14 +1,14 @@
 'use client'
 
 import { onCleanup, onMount } from '@barefootjs/client'
-import { watchEnglishImages } from '../src/share/english-image-client'
+import { watchTranslatedImages } from '../src/share/translated-image-client'
 
-export function EnglishImages(props: { enabled: boolean }) {
+export function TranslatedImages(props: { enabled: boolean }) {
   let marker: HTMLElement
   let stop: (() => void) | undefined
   onMount(() => {
     const root = marker.parentElement?.querySelector('.home-tabs')
-    if (root) stop = watchEnglishImages(root, props.enabled)
+    if (root) stop = watchTranslatedImages(root, props.enabled)
   })
   onCleanup(() => stop?.())
   return (

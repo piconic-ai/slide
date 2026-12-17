@@ -77,9 +77,9 @@ const RECORDED = {
     to: 'the same origin (session and upload requests)',
     uses: ['fetch'],
   },
-  'src/share/english-image-client.ts': {
+  'src/share/translated-image-client.ts': {
     runs: 'browser',
-    to: 'the same origin (GET /covers/en/<deploymentId>.jpg for home covers, F50-AC164)',
+    to: 'the same origin (GET /covers/en/<deploymentId>.jpg for home covers, F50-AC237)',
     uses: ['fetch'],
   },
   'src/share/reading-launch-client.ts': {
