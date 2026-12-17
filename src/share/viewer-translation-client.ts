@@ -11,11 +11,10 @@ import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
 import {
   type Pending,
-  answersPending,
+  classifySentences,
   labelToSend,
   pageOfMessage,
   saysTranslated,
-  sentencesToSend,
 } from './viewer-translation'
 import { observeFrameFullscreen } from './viewer-translation-fullscreen-client'
 import {
@@ -29,7 +28,11 @@ import type { createTranslationSource } from './viewer-translation-source-client
 
 export type ViewerTranslationOptions = Readonly<{
   choice: ReturnType<typeof createTranslationChoice>
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<
+    ReturnType<typeof createTranslationSource>,
+    'answered' | 'get' | 'page'
+  >
+  stream?: boolean
   /** The reader's language. */
   target: Lang
   label: string
@@ -68,6 +71,14 @@ export function watchViewerTranslation(
   const { source, choice } = options
   const allowed = () => choiceAllowsTranslation(choice.read())
   let pending: (Pending & { child: Window; src: string }) | null = null
+  let subscription: AbortController | undefined
+  let lastPage: number | undefined
+  let visit = 0
+  const forget = () => {
+    subscription?.abort()
+    subscription = undefined
+    pending = null
+  }
   let shownPage: number | null = null
   const current = (request: Pending) =>
     pending === request &&
@@ -90,7 +101,9 @@ export function watchViewerTranslation(
     paused: () => !allowed() || options.paused(),
     source,
   }
-  let prefetch = watchPrefetch(frame, origin, prefetchOptions)
+  const startPrefetch = () =>
+    options.stream ? undefined : watchPrefetch(frame, origin, prefetchOptions)
+  let prefetch = startPrefetch()
   let prefetchStopped = false
   // The server marks the frame when it expects a translation (F50-AC33).
   const expected = frame.hasAttribute(HOLD_ATTRIBUTE)
@@ -105,7 +118,7 @@ export function watchViewerTranslation(
     options.onTranslating?.(value)
   }
   const pause = () => {
-    pending = null
+    forget()
     hold.letGo()
     waiting(false)
   }
@@ -134,6 +147,10 @@ export function watchViewerTranslation(
       shownPage = null
       sendLabel(screen.fullscreen())
     }
+    forget()
+    // Repeated reports of the same page do not permit another retry.
+    if (lastPage !== undefined && lastPage !== page) visit++
+    lastPage = page
     pending = { id: crypto.randomUUID(), page, child, src: frame.src }
     // The page on screen is already translated when it is told again.
     if (shownPage !== page) {
@@ -143,12 +160,22 @@ export function watchViewerTranslation(
     child.postMessage({ type: TEXT_REQUEST, id: pending.id }, origin)
   }
 
-  const translate = async (request: Pending, texts: readonly string[]) => {
+  const translate = async (
+    request: Pending,
+    texts: readonly string[],
+    normalized: readonly string[],
+  ) => {
+    if (subscription) return
     const answered = source.answered(texts)
-    handOver(
-      request,
-      answered !== undefined ? answered : await source.get(texts),
-    )
+    if (answered !== undefined) return handOver(request, answered)
+    if (!options.stream) return handOver(request, await source.get(texts))
+    subscription = new AbortController()
+    const answer = await source.page(request.page, texts, 'current', {
+      normalized,
+      visit,
+      signal: subscription.signal,
+    })
+    handOver(request, answer)
   }
 
   const handOver = (
@@ -177,10 +204,8 @@ export function watchViewerTranslation(
     const page = pageOfMessage(event.data)
     if (page !== null) return ask(page)
     if (pending === null || !current(pending)) return
-    const translated = saysTranslated(event.data, pending)
-    if (!translated && !answersPending(event.data, pending)) return
-    if (options.paused()) return pause()
-    if (translated) {
+    if (saysTranslated(event.data, pending)) {
+      if (options.paused()) return pause()
       shownPage = pending.page
       // The first translation fades in; the next ones appear at once, as pages do.
       if (turned) frame.toggleAttribute(TURNED_ATTRIBUTE, true)
@@ -193,10 +218,12 @@ export function watchViewerTranslation(
       choice.dispatch({ kind: 'shown' })
       return
     }
-    const texts = sentencesToSend(event.data, pending, options)
+    const result = classifySentences(event.data, pending, options)
+    if (result.kind === 'unrelated') return
+    if (options.paused()) return pause()
     // Nothing to translate on this page: show it, and hold the next one again.
-    if (texts === null) return showAsIs()
-    void translate(pending, texts)
+    if (result.kind !== 'send') return showAsIs()
+    void translate(pending, result.texts, result.normalized)
   }
 
   window.addEventListener('message', receive, { signal: listeners.signal })
@@ -219,9 +246,10 @@ export function watchViewerTranslation(
   return {
     showOriginal() {
       choice.dispatch({ kind: 'original' })
-      prefetch.stop()
+      prefetch?.stop()
       prefetchStopped = true
-      pending = null
+      forget()
+      lastPage = undefined
       shownPage = null
       hold.released()
       waiting(false)
@@ -232,8 +260,9 @@ export function watchViewerTranslation(
     resume() {
       if (!allowed() || options.paused()) return
       if (prefetchStopped) {
-        prefetch.dispose()
-        prefetch = watchPrefetch(frame, origin, prefetchOptions)
+        visit++
+        prefetch?.dispose()
+        prefetch = startPrefetch()
         prefetchStopped = false
         hold = createHold(expected, mark)
         mark(expected)
@@ -246,9 +275,9 @@ export function watchViewerTranslation(
     },
     dispose() {
       listeners.abort()
-      prefetch.dispose()
+      prefetch?.dispose()
       screen.dispose()
-      pending = null
+      forget()
     },
   }
 }

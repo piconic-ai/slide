@@ -31,6 +31,7 @@ import {
 export function ViewerTranslation(props: {
   /** Where this slide's sentences are posted for translation. */
   endpoint: string
+  stream?: boolean
   /** The reader's language. */
   target: 'ja' | 'en'
   maxSentences: number
@@ -90,7 +91,6 @@ export function ViewerTranslation(props: {
       },
       { signal: listeners.signal },
     )
-    const source = createTranslationSource(props.endpoint, props.target)
     const choice = createTranslationChoice()
     let main: NoticeState = props.expected ? 'reserved' : 'hidden'
     let pending = new Set(props.candidates)
@@ -169,6 +169,13 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
+    const stream = props.stream === true
+    const source = stream
+      ? createTranslationSource(props.endpoint, props.target, {
+          caps,
+          signal: listeners.signal,
+        })
+      : createTranslationSource(props.endpoint, props.target)
     const textOptions = {
       source,
       choice: textChoice,
@@ -227,6 +234,7 @@ export function ViewerTranslation(props: {
     controls = watchViewerTranslation(frame, {
       choice,
       source,
+      stream,
       target: props.target,
       label: props.notice,
       caps,

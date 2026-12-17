@@ -341,6 +341,7 @@ type ViewerPageData = {
    */
   translation: Readonly<{
     endpoint: string
+    stream?: boolean
     caps: Readonly<{
       maxSentences: number
       maxSentenceChars: number
@@ -542,6 +543,7 @@ function pageNavRow(
         <ViewerTranslation
           __instanceId="ViewerTranslation_viewer"
           endpoint={view.translation.endpoint}
+          stream={view.translation.stream || undefined}
           target={lang}
           maxSentences={view.translation.caps.maxSentences}
           maxSentenceChars={view.translation.caps.maxSentenceChars}
