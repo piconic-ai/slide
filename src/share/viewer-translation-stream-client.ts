@@ -142,7 +142,7 @@ export function createPageStream(
   let sequence = 0
   let frame: number | undefined
   let disposed = false
-  let fallback = false
+  let mode: 'stream' | 'redirecting' | 'legacy' = 'stream'
   const listeners = new Set<(key: string) => void>()
 
   function onPending(notify: (key: string) => void) {
@@ -151,11 +151,42 @@ export function createPageStream(
     return () => listeners.delete(listener)
   }
 
-  function checkQueued() {
+  function checkPass(checked: Set<number>, limit: number) {
     for (const [token, { key, beforeSend }] of [...waiting]) {
-      if (entries.get(key)?.kind === 'queued' && !passesCheck(beforeSend))
-        waiting.get(token)?.leave()
+      if (checked.size >= limit) break
+      if (checked.has(token) || !waiting.has(token)) continue
+      if (entries.get(key)?.kind !== 'queued') continue
+      checked.add(token)
+      if (!passesCheck(beforeSend)) waiting.get(token)?.leave()
     }
+  }
+
+  function checkQueued(redirect: boolean) {
+    const checked = new Set<number>()
+    const limit = waiting.size + 100
+    let start: number
+    do {
+      start = sequence
+      checkPass(checked, limit)
+      // A busy stream already has a paint scheduled for new demands.
+      if (active.size && !redirect) break
+    } while (sequence !== start && checked.size < limit)
+    return checked
+  }
+
+  function checkedEntries(redirect = false) {
+    const checked = checkQueued(redirect)
+    const ready = new Map(entries)
+    const deferred = new Map<string, Entry>()
+    for (const [key, entry] of entries) {
+      if (entry.kind !== 'queued') continue
+      // A single unchecked subscriber can change the representative page.
+      if (entry.subscribers.every(({ token }) => checked.has(token))) continue
+      ready.delete(key)
+      deferred.set(key, entry)
+    }
+    if (deferred.size) schedule()
+    return { ready, deferred }
   }
 
   function notifyPending(key: string) {
@@ -184,23 +215,25 @@ export function createPageStream(
   }
 
   function schedule() {
-    if (frame !== undefined || disposed || fallback) return
+    if (frame !== undefined || disposed || mode === 'legacy') return
     frame = requestAnimationFrame(() => {
       frame = undefined
-      pump()
+      if (mode === 'redirecting') redirectQueued()
+      else pump()
     })
   }
 
   function pump() {
-    while (!disposed && !fallback && frame === undefined) {
-      checkQueued()
+    while (!disposed && mode === 'stream' && frame === undefined) {
+      const { ready, deferred } = checkedEntries()
       const plan = nextChunk(
-        entries,
+        ready,
         [...active.values()].map(({ batch }) => batch),
         caps,
         ++sequence,
         performance.now() + STREAM_DEADLINE_MS,
       )
+      for (const [key, entry] of deferred) plan.entries.set(key, entry)
       entries = plan.entries
       settle()
       if (plan.kind === 'cancel') active.get(plan.id)?.stop.abort()
@@ -212,14 +245,17 @@ export function createPageStream(
     }
   }
 
-  function redirectQueued(next: Map<string, Entry>) {
-    fallback = true
-    for (const [key, entry] of next) {
+  function redirectQueued() {
+    const { ready, deferred } = checkedEntries(true)
+    // Reentrant requests must still pass their checks while the queue drains.
+    mode = deferred.size ? 'redirecting' : 'legacy'
+    for (const [key, entry] of ready) {
       if (entry.kind !== 'queued') continue
-      next.delete(key)
+      ready.delete(key)
       for (const { token } of entry.subscribers)
         waiting.get(token)?.complete(undefined)
     }
+    entries = new Map([...ready, ...deferred])
   }
 
   async function run(
@@ -239,11 +275,8 @@ export function createPageStream(
     )
     if (disposed) return
     active.delete(batch.id)
-    const redirect = failure?.kind === 'http' && failure.status === 404
-    // Snapshot only after checks have detached stale subscriptions.
-    if (redirect) checkQueued()
+    if (failure?.kind === 'http' && failure.status === 404) redirectQueued()
     const next = new Map(entries)
-    if (redirect) redirectQueued(next)
     for (const key of batch.keys.values()) {
       const entry = next.get(key)
       if (entry) next.set(key, finish(entry, batch, failure ?? undefined))
@@ -279,7 +312,7 @@ export function createPageStream(
     if (disposed || signal?.aborted) return Promise.resolve(null)
     const previous = entries.get(key)
     const entry = previous && revisit(previous, visit)
-    if (!entry && fallback) return undefined
+    if (!entry && mode === 'legacy') return undefined
     if (entry && entry.kind !== 'queued' && entry.kind !== 'pending')
       return Promise.resolve(answered(key) ?? null)
 
