@@ -1,5 +1,4 @@
 import { expect, test, vi } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
 import type { TranslationLimitsOn } from '../translations/limits'
 import * as routes from '../translations/routes'
 import { readModelInput } from '../translations/test-model'
@@ -16,7 +15,6 @@ const limits: TranslationLimitsOn = {
 }
 
 test('F50-AC240: Given a Japanese target, When translating English, Japanese and French text, Then only English yields a translation and Japanese skips the model', async () => {
-  const { env, dispose } = await getPlatformProxy<Env>()
   const requests: ReturnType<typeof readModelInput>[] = []
   const ports = vi.spyOn(routes, 'translationPorts').mockReturnValue({
     find: async () => null,
@@ -32,7 +30,7 @@ test('F50-AC240: Given a Japanese target, When translating English, Japanese and
   })
   try {
     const translate = (text: string) =>
-      translateShotTexts(env, limits, 'owner', [text], 'ja')
+      translateShotTexts({} as Env, limits, 'owner', [text], 'ja')
     expect(await translate('Body')).toEqual({
       kind: 'translated',
       texts: ['本文'],
@@ -51,6 +49,5 @@ test('F50-AC240: Given a Japanese target, When translating English, Japanese and
     ])
   } finally {
     ports.mockRestore()
-    await dispose()
   }
 })
