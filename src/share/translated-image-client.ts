@@ -16,7 +16,7 @@ type Retry =
   | (Delay & { kind: 'paused' })
   | (Delay & { kind: 'scheduled'; timer: ReturnType<typeof setTimeout> })
   | { kind: 'ready'; attempt: number }
-  | { kind: 'running'; transfer: AbortController }
+  | { kind: 'running'; transfer: AbortController; attempt: number }
   | { kind: 'stopped' }
 
 type Slot = {
@@ -98,12 +98,23 @@ export function watchTranslatedImages(
       for (const other of states.values())
         if (other.kind === 'pending' && other.transfer === state.transfer)
           return
-      const retry = retries.get(state.url)
-      if (retry?.kind === 'running' && retry.transfer === state.transfer)
-        retries.set(state.url, { kind: 'stopped' })
-      state.transfer.abort()
+      abortTransfer(state.url, state.transfer)
     }
     if (state.kind === 'ready') state.layer.remove()
+  }
+
+  function abortTransfer(url: string, transfer: AbortController) {
+    const retry = retries.get(url)
+    if (retry?.kind === 'running' && retry.transfer === transfer) {
+      // The delay already elapsed, but the aborted request spent one attempt.
+      retries.set(
+        url,
+        current() && retry.attempt < 3
+          ? { kind: 'ready', attempt: retry.attempt }
+          : { kind: 'stopped' },
+      )
+    }
+    transfer.abort()
   }
 
   function refresh(records: MutationRecord[]) {
@@ -185,7 +196,7 @@ export function watchTranslatedImages(
         subscribe(other.slot, transfer, 'fetch')
     const retry = retries.get(url)
     const attempt = retry?.kind === 'ready' ? retry.attempt + 1 : 0
-    if (attempt) retries.set(url, { kind: 'running', transfer })
+    if (attempt) retries.set(url, { kind: 'running', transfer, attempt })
     void download(url, transfer, attempt)
   }
 
