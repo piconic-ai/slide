@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.4.44](https://github.com/piconic-ai/slide/compare/v0.4.43...v0.4.44) - 2026-12-17
+
+- F51 の仕様と設計: 海外の読者も、近くの D1 の複製から読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1429
+- F50-AC8 の suraido の一覧のテストで、一覧が出るまで o を押し直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1432
+- 版のファイルを返すまでの D1 の往復を 1 回にする(F51-AC7) by @kfly8 in https://github.com/piconic-ai/slide/pull/1433
+- Take cover shots in the browser's first tab (stops the 9 s screenshot stall) by @kfly8 in https://github.com/piconic-ai/slide/pull/1434
+- 記事のプレビューで縦読みを閉じても、プレビューにとどまる by @kfly8 in https://github.com/piconic-ai/slide/pull/1438
+- 読者の読み出しを、近くの D1 の複製から受ける(F51) by @kfly8 in https://github.com/piconic-ai/slide/pull/1436
+
 ## [v0.4.43](https://github.com/piconic-ai/slide/compare/v0.4.42...v0.4.43) - 2026-12-17
 
 - MCP の付箋に、他の作者が決めた題名と作者名を載せない(URL だけを渡す) by @kfly8 in https://github.com/piconic-ai/slide/pull/1423
