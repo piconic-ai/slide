@@ -49,6 +49,33 @@ test('F50-AC211 F26-AC118: Given 25 distinct embedded pages, When the reader scr
       viewport: { width: 1280, height: 1200 },
     })
     let held = 0
+    await page.addInitScript(() => {
+      if (window !== window.top) return
+      const loading = new Set<Node>()
+      let peak = 0
+      const finish = (event: Event) => {
+        if (event.target instanceof HTMLIFrameElement)
+          loading.delete(event.target)
+      }
+      document.addEventListener('load', finish, true)
+      document.addEventListener('error', finish, true)
+      // Track the entire load, including frames removed before they respond.
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (
+            !(record.target instanceof Element) ||
+            !record.target.matches('div[data-article-frame]')
+          )
+            continue
+          for (const node of record.removedNodes) loading.delete(node)
+          for (const node of record.addedNodes) {
+            if (node instanceof HTMLIFrameElement) loading.add(node)
+          }
+          peak = Math.max(peak, loading.size)
+          document.documentElement.dataset.peakArticleLoads = String(peak)
+        }
+      }).observe(document, { childList: true, subtree: true })
+    })
     await page.route('**/*', (route) => serve(route, env))
     await page.route('https://*.content.example/**', async (route) => {
       const request = route.request()
@@ -99,6 +126,9 @@ test('F50-AC211 F26-AC118: Given 25 distinct embedded pages, When the reader scr
       const section = box.frameLocator('iframe').locator('section:visible')
       await expect.poll(() => section.allTextContents()).toEqual([`Page ${n}`])
     }
+    expect(
+      await page.locator('html').getAttribute('data-peak-article-loads'),
+    ).toBe('2')
     expect(await boxes.first().locator('iframe').count()).toBe(0)
     expect(await boxes.first().locator('a[data-article-jump]').count()).toBe(1)
     expect(await page.locator('.article-embed-caption').count()).toBe(25)
