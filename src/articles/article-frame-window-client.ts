@@ -35,15 +35,20 @@ export function watchArticleFrameWindow(
     const entry = active.get(slot)
     active.delete(slot)
     if (entry?.phase === 'loading') entry.cancel()
-    if (entry && entry.phase !== 'failed') entry.frame.remove()
+    if (entry?.phase === 'failed')
+      delete ports.boxes[slot].dataset?.articleFrameFailed
+    else entry?.frame.remove()
   }
 
-  function settle(slot: number, generation: number, failed = false) {
+  function settle(slot: number, visit: number, failed = false) {
     const entry = active.get(slot)
-    if (entry?.phase !== 'loading' || entry.generation !== generation) return
+    if (entry?.phase !== 'loading' || entry.generation !== visit) return
     entry.cancel()
     if (failed) {
       active.set(slot, { phase: 'failed' })
+      // The translation watcher sees the failure with the removal mutation.
+      const { dataset } = ports.boxes[slot]
+      if (dataset) dataset.articleFrameFailed = ''
       entry.frame.remove()
     } else {
       // Load only frees capacity. The translation watcher verifies the page.

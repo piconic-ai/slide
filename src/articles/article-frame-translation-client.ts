@@ -168,8 +168,13 @@ export function watchArticleFrameTranslation(
 
   function register(box: HTMLElement, origin: string) {
     const frame = box.querySelector<HTMLIFrameElement>(FRAME)
+    if (!frame) {
+      if (box.dataset.articleFrameFailed !== undefined)
+        notices.set(box, 'hidden')
+      return
+    }
     const page = parsePage(box.dataset.articleFramePage ?? '')
-    if (!frame || page === null) return
+    if (page === null) return
     const state: FrameState = {
       kind: choiceAllowsTranslation(choice.read())
         ? 'waiting-page'
