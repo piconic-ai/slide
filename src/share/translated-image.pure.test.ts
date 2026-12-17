@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import {
-  englishImagePath,
-  englishImagesEnabled,
+  translatedImagePath,
+  translatedImagesEnabled,
   imageAction,
   imageDistance,
-} from './english-image'
+} from './translated-image'
 
 const id = '12345678-1234-4123-8123-123456789abc'
 const cover = `/covers/${id}.jpg`
@@ -16,9 +16,9 @@ test.each([
   ['', 'en', false],
   ['ON', 'en', false],
 ] as const)(
-  'F50-AC221: Given flag %j and language %s, When eligibility is checked, Then only on and en enable covers',
+  'F50-AC255: Given flag %j and language %s, When eligibility is checked, Then only on and en enable covers',
   (flag, lang, expected) => {
-    expect(englishImagesEnabled(flag, lang)).toBe(expected)
+    expect(translatedImagesEnabled(flag, lang)).toBe(expected)
   },
 )
 
@@ -35,9 +35,9 @@ test.each([
   [cover + '?lang=en', null],
   [cover + '#1', null],
 ] as const)(
-  'F50-AC165: Given source %j, When a cover is parsed, Then only a generated cover yields a distinct English path',
+  'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields a distinct English path',
   (src, expected) => {
-    expect(englishImagePath(src)).toBe(expected)
+    expect(translatedImagePath(src)).toBe(expected)
   },
 )
 
@@ -51,14 +51,14 @@ test.each([
   [1, 0, 100, null],
   [0, 1, 0, null],
 ] as const)(
-  'F50-AC221: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
+  'F50-AC255: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
   (top, bottom, height, expected) => {
     expect(imageDistance(top, bottom, height)).toBe(expected)
   },
 )
 
 test.each([200, 201, 204, 206, 404, 503])(
-  'F50-AC218: Given HTTP %i, When choosing an action, Then only 200 permits decoding',
+  'F50-AC252: Given HTTP %i, When choosing an action, Then only 200 permits decoding',
   (status) => {
     const reason = status === 204 ? 'ineligible' : 'failed'
     expect(imageAction(status)).toEqual(

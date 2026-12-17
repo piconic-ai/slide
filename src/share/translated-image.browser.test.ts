@@ -65,12 +65,12 @@ function monitor(original: Locator) {
   })
 }
 
-test('F50-AC218 F50-AC219 F50-AC220 F50-AC164: Given a visible original, When English arrives and Show original is clicked, Then the cover stays in place and Japanese makes no English requests', async () => {
+test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When English arrives and Show original is clicked, Then the cover stays in place and Japanese makes no English requests', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {
     CONTENT_ORIGIN: 'https://content.example',
-    ENGLISH_COVER_SHOTS: 'on',
+    TRANSLATED_COVER_SHOTS: 'on',
     TRANSLATION_LIMITS: {
       uncheckedSentencesAccepted: true,
       monthlyBudgetUnits: 1000,

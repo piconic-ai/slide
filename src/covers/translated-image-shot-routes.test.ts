@@ -30,7 +30,7 @@ const platform = await getPlatformProxy<Env>({
     ...production,
     env: {
       ...production.env,
-      ENGLISH_COVER_SHOTS: { type: 'text', value: 'on' },
+      TRANSLATED_COVER_SHOTS: { type: 'text', value: 'on' },
       CONTENT_ORIGIN: { type: 'text', value: 'https://content.example' },
     },
   },
@@ -117,22 +117,22 @@ async function empty(
 
 test('F50-AC239: Given a stand-in browser, When the flag is empty, missing or ON or limits are invalid, Then 404 precedes launch', async () => {
   const { env, get, browser } = await setup()
-  const flags = await getPlatformProxy<Pick<Env, 'ENGLISH_COVER_SHOTS'>>({
+  const flags = await getPlatformProxy<Pick<Env, 'TRANSLATED_COVER_SHOTS'>>({
     persist: false,
     worker: {
-      env: { ENGLISH_COVER_SHOTS: production.env.ENGLISH_COVER_SHOTS },
+      env: { TRANSLATED_COVER_SHOTS: production.env.TRANSLATED_COVER_SHOTS },
     },
   })
   try {
-    const enabled = env.ENGLISH_COVER_SHOTS
-    env.ENGLISH_COVER_SHOTS = flags.env.ENGLISH_COVER_SHOTS
-    expect(env.ENGLISH_COVER_SHOTS).toBe('')
+    const enabled = env.TRANSLATED_COVER_SHOTS
+    env.TRANSLATED_COVER_SHOTS = flags.env.TRANSLATED_COVER_SHOTS
+    expect(env.TRANSLATED_COVER_SHOTS).toBe('')
     await empty(await get(), 404)
-    Reflect.deleteProperty(env, 'ENGLISH_COVER_SHOTS')
+    Reflect.deleteProperty(env, 'TRANSLATED_COVER_SHOTS')
     await empty(await get(), 404)
-    Reflect.set(env, 'ENGLISH_COVER_SHOTS', 'ON')
+    Reflect.set(env, 'TRANSLATED_COVER_SHOTS', 'ON')
     await empty(await get(), 404)
-    env.ENGLISH_COVER_SHOTS = enabled
+    env.TRANSLATED_COVER_SHOTS = enabled
     env.TRANSLATION_LIMITS = {}
     await empty(await get(), 404)
     expect(browser.opened).toBeUndefined()

@@ -38,7 +38,7 @@ function get(flag: string, path = '/', tag = '', enabled = true) {
   const bindings = { ...env }
   Object.assign(bindings, {
     CONTENT_ORIGIN: 'https://content.example',
-    ENGLISH_COVER_SHOTS: flag,
+    TRANSLATED_COVER_SHOTS: flag,
     TRANSLATION_LIMITS: enabled ? limits : {},
   })
   return server.fetch(new Request(TEST_ORIGIN + path, { headers }), bindings)
@@ -46,7 +46,7 @@ function get(flag: string, path = '/', tag = '', enabled = true) {
 
 function checkObserver(html: string, enabled: boolean) {
   const markers = DomUtils.findAll(
-    (node) => node.attribs['bf-s']?.startsWith('EnglishImages_') === true,
+    (node) => node.attribs['bf-s']?.startsWith('TranslatedImages_') === true,
     parseDocument(html).children,
   )
   expect(markers).toHaveLength(enabled ? 1 : 0)
@@ -60,7 +60,7 @@ test.each([
   ['on', 'ja', true, false],
   ['on', 'en', false, false],
 ] as const)(
-  'F50-AC164: Given flag %j, lang %s and limits %s, When home renders, Then observer presence is %s',
+  'F50-AC237: Given flag %j, lang %s and limits %s, When home renders, Then observer presence is %s',
   async (flag, lang, valid, enabled) => {
     const response = await get(flag, '/?lang=' + lang, '', valid)
     expect(response.status).toBe(200)
@@ -69,23 +69,25 @@ test.each([
     )
     const html = await response.text()
     expect(html).toContain(`<html lang="${lang}">`)
-    expect(html.includes('/EnglishImages.tsx-')).toBe(lang === 'en')
+    expect(html.includes('/TranslatedImages.tsx-')).toBe(lang === 'en')
     checkObserver(html, enabled)
   },
 )
 
-test('F50-AC165: Given a published cover, When home and additional cards load, Then both send only original cover URLs', async () => {
+test('F50-AC238: Given a published cover, When home and additional cards load, Then both send only original cover URLs', async () => {
   for (const path of ['/?lang=en', '/api/public/slides']) {
     const response = await get('on', path)
     expect(response.status).toBe(200)
     const body = await response.text()
     expect(body).toContain(cover)
-    expect(body).not.toMatch(/\/covers\/en\/|data-english-|englishCover/)
+    expect(body).not.toMatch(
+      /\/covers\/en\/|data-english-|englishCover|data-translated-|translatedCover/,
+    )
   }
 })
 
 test.each(['', 'on'])(
-  'F50-AC164: Given an anonymous English home with flag %j, When the flag changes, Then the old tag returns 200 and the new tag returns 304',
+  'F50-AC237: Given an anonymous English home with flag %j, When the flag changes, Then the old tag returns 200 and the new tag returns 304',
   async (flag) => {
     const before = await get(flag)
     const old = before.headers.get('ETag') ?? ''

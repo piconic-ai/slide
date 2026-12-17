@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchEnglishImages } from './english-image-client'
+import { watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
@@ -64,7 +64,7 @@ function setup(lang: string) {
     original,
     send,
     start: () =>
-      watchEnglishImages(document.querySelector('.home-tabs')!, true, send),
+      watchTranslatedImages(document.querySelector('.home-tabs')!, true, send),
     frame: () => frames.splice(0).forEach((fn) => fn(0)),
   }
 }
@@ -100,7 +100,7 @@ test('F50-AC224: Given a pending English image, When a non-observed ancestor is 
   )
 })
 
-test('F50-AC164: Given a document that is not English from the start, When the watcher starts, Then no request is made', () => {
+test('F50-AC237: Given a document that is not English from the start, When the watcher starts, Then no request is made', () => {
   const v = setup('ja')
   v.start()
   expect(v.send).not.toHaveBeenCalled()

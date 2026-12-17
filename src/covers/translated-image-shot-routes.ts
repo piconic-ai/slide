@@ -118,7 +118,7 @@ async function capture(
 export async function answerTranslatedCover(
   c: CoverContext,
 ): Promise<Response> {
-  const flag: string = c.env.ENGLISH_COVER_SHOTS
+  const flag: string = c.env.TRANSLATED_COVER_SHOTS
   if (flag !== 'on') return translatedMissing()
   // Parse the raw pathname so escaped spellings never reach the lookup.
   const path = new URL(c.req.url).pathname
@@ -149,7 +149,7 @@ async function fetchTranslatedCover(
 ): Promise<Response> {
   const ctx = executionContext(c)
   const entries = ctx?.exports as CachedEntrypoints | undefined
-  const cached = entries?.EnglishCoverShots
+  const cached = entries?.TranslatedCoverShots
   const request = new Request(key.url)
   try {
     const shot = cached
@@ -212,7 +212,7 @@ export async function takeTranslatedCoverShot(
   request: Request,
   waitUntil: WaitUntil,
 ): Promise<Response> {
-  const flag: string = env.ENGLISH_COVER_SHOTS
+  const flag: string = env.TRANSLATED_COVER_SHOTS
   if (flag !== 'on' || request.method !== 'GET') return translatedMissing()
   const parsed = await parseTranslatedCoverUrl(request.url)
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
@@ -240,7 +240,7 @@ async function captureOnMiss(
   })
   if (!(await hasShotBudget(env.DB, minimum)))
     return internalAnswer(key, { kind: 'budget-limit' })
-  const { success } = await env.ENGLISH_COVER_SHOT_RATE_LIMITER.limit({
+  const { success } = await env.TRANSLATED_COVER_SHOT_RATE_LIMITER.limit({
     key: translatedCoverShotBudgetKey(target.deploymentId),
   })
   if (!success) return internalAnswer(key, { kind: 'rate-limit' })

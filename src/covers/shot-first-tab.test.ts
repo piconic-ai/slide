@@ -24,7 +24,7 @@ const platform = await getPlatformProxy<Env>({
     ...production,
     env: {
       ...production.env,
-      ENGLISH_COVER_SHOTS: { type: 'text', value: 'on' },
+      TRANSLATED_COVER_SHOTS: { type: 'text', value: 'on' },
       CONTENT_ORIGIN: { type: 'text', value: 'https://content.example' },
     },
   },
@@ -60,7 +60,7 @@ test.each(['no tabs', 'a failed lookup'])(
   },
 )
 
-test('F50-AC171: Given no tabs, When opening a tab fails, Then the caller receives the failure', async () => {
+test('F50-AC243: Given no tabs, When opening a tab fails, Then the caller receives the failure', async () => {
   const browser = await launchBrowser(testEnv(platform.env).BROWSER)
   const error = new Error('Cannot open page')
   vi.spyOn(browser, 'newPage').mockRejectedValueOnce(error)
@@ -127,7 +127,7 @@ async function setup() {
 }
 
 test.each(['original', 'English'])(
-  'F05-AC14, F50-AC166: Given a blank tab, When taking the %s cover, Then that tab captures the JPEG without opening another',
+  'F05-AC14, F50-AC239: Given a blank tab, When taking the %s cover, Then that tab captures the JPEG without opening another',
   async (kind) => {
     const { browser, state, get } = await setup()
     const first = await browser.newPage()
@@ -147,7 +147,7 @@ test.each(['original', 'English'])(
 )
 
 test.each(['original', 'English'])(
-  'F05-AC14, F50-AC166: Given no tabs, When taking the %s cover, Then one new tab captures the JPEG',
+  'F05-AC14, F50-AC239: Given no tabs, When taking the %s cover, Then one new tab captures the JPEG',
   async (kind) => {
     const { browser, state, get } = await setup()
     const create = vi.spyOn(browser, 'newPage')
@@ -163,7 +163,7 @@ test.each(['original', 'English'])(
 )
 
 test.each(['original', 'English'])(
-  'F05-AC18, F50-AC171: Given a failed tab lookup, When opening a tab for the %s cover also fails, Then the browser closes and 503 allows a later retry',
+  'F05-AC18, F50-AC243: Given a failed tab lookup, When opening a tab for the %s cover also fails, Then the browser closes and 503 allows a later retry',
   async (kind) => {
     const { browser, state, get } = await setup()
     const list = vi.spyOn(browser, 'pages')

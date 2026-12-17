@@ -3,7 +3,7 @@ import { raw } from 'hono/html'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
 import { HomeTabs } from '@/components/HomeTabs'
-import { EnglishImages } from '@/components/EnglishImages'
+import { TranslatedImages } from '@/components/TranslatedImages'
 import { SiteFooter } from '@/components/SiteFooter'
 import { serviceHeader } from './service-header'
 import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
@@ -40,7 +40,7 @@ const homePage = (lang: Lang) => (
           <HomeDropFrame lang={lang} />
           {raw(HOME_TABS_START)}
           <HomeTabs lang={lang} />
-          {lang === 'en' && <EnglishImages enabled={false} />}
+          {lang === 'en' && <TranslatedImages enabled={false} />}
           {raw(HOME_TABS_END)}
         </div>
       </main>

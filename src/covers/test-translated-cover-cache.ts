@@ -40,7 +40,7 @@ export function cacheOf({ now, miss }: Pick<Ports, 'now' | 'miss'>) {
       throw new Error('Tracing is unavailable in this test')
     },
   }
-  const entries: CachedEntrypoints = { EnglishCoverShots: { fetch } }
+  const entries: CachedEntrypoints = { TranslatedCoverShots: { fetch } }
   Object.assign(context.exports, entries)
   return { context, stored, fetch }
 }

@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { listTranslationCaps } from '../translations/list-translation-caps'
-import { englishImagesEnabled } from '../share/english-image'
+import { translatedImagesEnabled } from '../share/translated-image'
 import { timelineCandidateIds } from '../share/list-title-translation'
 import { timelineEligibility } from './home-title-store'
 import type { ReceiveCaps } from '../translations/receive-caps'
@@ -53,8 +53,8 @@ export async function renderHome<E extends { Bindings: Env }>(
   viewer: string | null,
 ) {
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
-  const flag: string = c.env.ENGLISH_COVER_SHOTS
-  const englishImages = !!caps && englishImagesEnabled(flag, lang)
+  const flag: string = c.env.TRANSLATED_COVER_SHOTS
+  const translatedImages = !!caps && translatedImagesEnabled(flag, lang)
   const [asset, cards] = await Promise.all([
     c.env.ASSETS.fetch(new Request(new URL(HOME_ASSET_PATHS[lang], url))),
     recentCards(
@@ -96,13 +96,13 @@ export async function renderHome<E extends { Bindings: Env }>(
       cards,
       Boolean(viewer),
       caps,
-      englishImages,
+      translatedImages,
     )
   const version = asset.headers.get('ETag') ?? shell
   return {
     body,
     headers,
     validatorInput: () =>
-      JSON.stringify([version, lang, cards, caps, englishImages]),
+      JSON.stringify([version, lang, cards, caps, translatedImages]),
   }
 }

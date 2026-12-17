@@ -29,7 +29,7 @@ async function fixture(text = '本文') {
   const id = await seedPublic(db, 'talk', 1, 'Talk')
   const env = { ...testEnv(platform.env) }
   Object.assign(env, {
-    ENGLISH_COVER_SHOTS: 'on',
+    TRANSLATED_COVER_SHOTS: 'on',
     CONTENT_ORIGIN: 'https://content.example',
   })
   const ports = {
@@ -45,7 +45,7 @@ async function fixture(text = '本文') {
   })
   const pageLimit = vi.fn(async () => ({ success: true }))
   env.PAGE_SHOT_RATE_LIMITER = { limit: pageLimit }
-  env.ENGLISH_COVER_SHOT_RATE_LIMITER = { limit: shot.limit }
+  env.TRANSLATED_COVER_SHOT_RATE_LIMITER = { limit: shot.limit }
   env.TRANSLATION_LIMITS = shot.limits
   return { ...shot, browser, clock, pageLimit, ports }
 }

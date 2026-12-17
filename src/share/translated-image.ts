@@ -1,10 +1,10 @@
 import { parseCoverFile } from '../covers/shot'
 import type { Lang } from '../site/i18n'
 
-export const englishImagesEnabled = (flag: string, lang: Lang) =>
+export const translatedImagesEnabled = (flag: string, lang: Lang) =>
   flag === 'on' && lang === 'en'
 
-export function englishImagePath(src: string): string | null {
+export function translatedImagePath(src: string): string | null {
   const match = /^\/covers\/([^/]+)$/.exec(src)
   const target = match && parseCoverFile(match[1])
   return target ? `/covers/en/${target.deploymentId.toLowerCase()}.jpg` : null
