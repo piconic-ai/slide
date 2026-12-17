@@ -48,11 +48,29 @@ export function builtEnvProblems(expectedEnv, builtEnv) {
   return problems
 }
 
+/**
+ * What is wrong with the source maps of a Worker's modules: each JavaScript
+ * module of the bundle needs its map beside it, or `cf deploy` uploads none
+ * and the stack traces of the minified Worker cannot be read. `bundleFiles`
+ * are the paths of the files under the bundle directory.
+ */
+export function sourceMapProblems(bundleFiles) {
+  if (!Array.isArray(bundleFiles)) return ['Worker bundle files are missing']
+  const files = new Set(bundleFiles)
+  const modules = bundleFiles.filter((file) => file.endsWith('.js'))
+  if (modules.length === 0) return ['Worker bundle has no JavaScript module']
+  return modules
+    .filter((file) => !files.has(`${file}.map`))
+    .sort()
+    .map((file) => `Worker module ${file} has no source map`)
+}
+
 export function checkWorkerOutput({
   expectedName,
   config,
   assetCount,
   expectedEnv,
+  bundleFiles,
 }) {
   const problems = []
   if (!isPlainObject(config)) {
@@ -68,5 +86,6 @@ export function checkWorkerOutput({
   if (!Number.isInteger(assetCount) || assetCount <= 0) {
     problems.push(`Expected a positive integer asset count, got ${assetCount}`)
   }
+  problems.push(...sourceMapProblems(bundleFiles))
   return problems
 }
