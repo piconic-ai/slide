@@ -115,6 +115,7 @@ async function seedPublicDeck(deck = 'talk') {
 const isPublic = async (deploymentId: string) =>
   (
     await readAccessFacts(db, {
+      path: null,
       deploymentId,
       sessionToken: null,
       now: deletedAt,

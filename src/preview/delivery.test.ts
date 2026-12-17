@@ -4,6 +4,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { contentSessions, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { counting } from '../cost/test-counting'
 import { applyOperatorCommand } from '../publication/takedown-store'
 import {
   resetTables,
@@ -402,3 +403,40 @@ test('F17-AC1: Given a published deck and its owner session, When another deploy
   expect(response.status).toBe(200)
   expect(response.headers.get('Cache-Control')).not.toContain('private')
 })
+
+test.each([
+  ['a reader opens a public file', 'public', '/a/app.js', false, 200],
+  ['a reader opens the public top page', 'public', '/', false, 200],
+  [
+    'a reader asks for a file the version lacks',
+    'public',
+    '/gone.js',
+    false,
+    404,
+  ],
+  ['a reader asks for a draft', 'draft', '/a/app.js', false, 404],
+  ['the owner opens a draft file', 'draft', '/a/app.js', true, 200],
+] as const)(
+  'F51-AC7: Given a version on its origin, When %s, Then D1 is reached once',
+  async (_, state, path, asOwner, status) => {
+    const owner = await signIn(env)
+    const id = await deploy({ 'index.html': '<h1>A</h1>', 'a/app.js': 'x' })
+    const session = asOwner ? await openAsOwner(owner, id) : ''
+    if (state === 'public')
+      await act(owner, { action: 'publish', deploymentId: id })
+    // A batch counts as one query: one trip to D1.
+    const counted = counting(env)
+    try {
+      const response = await server.fetch(
+        new Request(`https://d-${id}.content.example${path}`, {
+          headers: session ? { Cookie: session } : {},
+        }),
+        counted.env,
+      )
+      expect(response.status).toBe(status)
+      expect(counted.usage.d1Queries).toBe(1)
+    } finally {
+      counted.restore()
+    }
+  },
+)

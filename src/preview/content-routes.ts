@@ -21,7 +21,7 @@ import { consumeLaunch } from './store'
 import { versionOfflineRoutes } from '../offline/version-routes'
 import { VERSION_WORKER_PATH } from '../offline/limits'
 import { decideAccess, requestedFile } from './access'
-import { readAccessFacts, readDeployedFile } from './access-store'
+import { readAccessFacts } from './access-store'
 import { matchesIfNoneMatch, weakEtag } from './etag'
 import { storedFileUrl, type StoredFileRef } from './stored-file'
 import { serveStoredFile } from './stored-file-store'
@@ -128,8 +128,10 @@ export function contentApp(
       deploymentId,
       sessionToken: ownSession ? sessionToken.data : null,
       now: at,
+      path,
     })
-    // Authorization comes before any stored byte is read.
+    // Authorization comes before any stored byte is read; the file's row
+    // came in the same trip and is used only once access is granted.
     const access = decideAccess(facts, at)
     const failure =
       (access.kind === 'reopen' || access.kind === 'not_found') &&
@@ -142,8 +144,8 @@ export function contentApp(
         401,
       )
     if (access.kind === 'not_found') return c.text('Not found', 404)
-    const file = path && (await readDeployedFile(c.env.DB, deploymentId, path))
-    if (!file) return c.text('Not found', 404)
+    const { file } = facts
+    if (!path || !file) return c.text('Not found', 404)
     const headers = fileHeaders(
       file.mediaType,
       frameAncestorOf(access.kind, c.env.PUBLIC_ORIGIN),
