@@ -1,0 +1,192 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { encodeEvent } from '../translations/stream-events'
+import { createTranslationSource } from './viewer-translation-source-client'
+
+const endpoint = '/api/public/translations/owner/talk'
+const caps = { maxSentences: 20, maxSentenceChars: 50, maxTotalChars: 500 }
+const title = ['空']
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+function viewer(enabled = true) {
+  const close = new AbortController()
+  const stream = enabled ? { caps, signal: close.signal } : undefined
+  const source = createTranslationSource(endpoint, 'en', stream)
+  const frames = new Set<() => void>()
+  vi.stubGlobal('requestAnimationFrame', (fn: () => void) => {
+    frames.add(fn)
+    return fn
+  })
+  vi.stubGlobal('cancelAnimationFrame', (fn: () => void) => frames.delete(fn))
+  function paint() {
+    expect(frames.size).toBe(1)
+    for (const fn of [...frames]) {
+      frames.delete(fn)
+      fn()
+    }
+  }
+
+  const bodies: ReadableStreamDefaultController<Uint8Array>[] = []
+  const third = Promise.withResolvers<void>()
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === endpoint)
+      return Response.json({ translated: true, texts: ['Sky'] })
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        bodies.push(controller)
+      },
+    })
+    if (bodies.length === 3) third.resolve()
+    return new Response(body, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    })
+  })
+  vi.stubGlobal('fetch', fetch)
+  function send(index: number, page: number, text = 'Sky') {
+    const line = encodeEvent({
+      event: 'page',
+      page,
+      status: 'translated',
+      source: 'ja',
+      texts: [text],
+    })
+    bodies[index].enqueue(new TextEncoder().encode(line))
+  }
+  return { source, paint, fetch, send, close, third: third.promise }
+}
+
+test('F50-AC196 F50-AC197: Given current and nearby texts, When the next frame runs, Then one ordered POST contains only live subscriptions', async () => {
+  const { source, paint, fetch, send, close } = viewer()
+  const leave = new AbortController()
+  const gone = source.page(1, ['山'], 'near', { signal: leave.signal })
+  const near = source.page(3, ['海'], 'near')
+  const current = source.page(2, [' 空 '], 'current')
+  leave.abort()
+  expect(await gone).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+  paint()
+  expect(fetch).toHaveBeenCalledOnce()
+  const [url, init] = fetch.mock.calls[0]
+  expect(url).toBe(endpoint + '/stream')
+  expect(JSON.parse(String(init.body)).pages).toEqual([
+    { page: 2, texts: title },
+    { page: 3, texts: ['海'] },
+  ])
+  send(0, 3, 'Sea')
+  expect(await near).toEqual(['Sea'])
+  expect(source.answered([' 空 '])).toBeUndefined()
+  send(0, 2)
+  expect(await current).toEqual(['Sky'])
+  close.abort()
+})
+
+test('F50-AC196: Given two active streams, When the current page changes, Then a third waits for an idle stream to close and disposal stops the rest', async () => {
+  const { source, paint, fetch, send, close, third } = viewer()
+  const leave = new AbortController()
+  const old = source.page(1, ['山'], 'current', { signal: leave.signal })
+  paint()
+  const second = source.page(2, ['海'], 'current')
+  paint()
+  const current = source.page(3, title, 'current')
+  paint()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  leave.abort()
+  paint()
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await third
+  send(2, 3)
+  expect(await current).toEqual(['Sky'])
+  expect(await old).toBeNull()
+  close.abort()
+  expect(await second).toBeNull()
+  expect(fetch.mock.calls.every(([, init]) => init.signal?.aborted)).toBe(true)
+})
+
+test('F50-AC228 F50-AC234: Given a timed out page, When requested again, Then only a new visit starts another stream', async () => {
+  vi.useFakeTimers()
+  const { source, paint, fetch, send, close } = viewer()
+  const first = source.page(1, title, 'current')
+  paint()
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(await first).toBeNull()
+  expect(await source.page(1, title, 'current')).toBeNull()
+  expect(await source.get(title)).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
+  const again = source.page(1, title, 'current', { visit: 1 })
+  paint()
+  send(1, 1)
+  expect(await again).toEqual(['Sky'])
+  close.abort()
+})
+
+test.each([true, false])(
+  'F50-AC99: Given streaming is %s, When the title is requested before the page, Then both share one legacy POST',
+  async (enabled) => {
+    const { source, fetch, close } = viewer(enabled)
+    const first = source.get(title)
+    expect(await source.page(1, title, 'current')).toEqual(['Sky'])
+    expect(await first).toEqual(['Sky'])
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([endpoint])
+    close.abort()
+  },
+)
+
+test('F50-AC99: Given a queued page, When its title joins before and after sending, Then both use the same stream and a renamed title uses the legacy endpoint', async () => {
+  const { source, paint, fetch, send, close } = viewer()
+  const page = source.page(1, title, 'current')
+  const queued = source.get(title)
+  paint()
+  const pending = source.get(title)
+  send(0, 1)
+  for (const answer of [page, queued, pending])
+    expect(await answer).toEqual(['Sky'])
+  expect(await source.get(title)).toEqual(['Sky'])
+  await source.get(['青空'])
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    endpoint + '/stream',
+    endpoint,
+  ])
+  close.abort()
+})
+
+test('F50-AC99 F50-AC228: Given a failed title request, When the same page is requested again, Then it waits for a new visit before using the stream', async () => {
+  const { source, paint, fetch, send, close } = viewer()
+  fetch.mockRejectedValueOnce(new Error('offline'))
+  const first = source.get(title)
+  expect(await source.page(1, title, 'current')).toBeNull()
+  expect(await first).toBeNull()
+  expect(await source.page(1, title, 'current')).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
+  const next = source.page(1, title, 'current', { visit: 1 })
+  paint()
+  send(0, 1)
+  expect(await next).toEqual(['Sky'])
+  expect(await source.get(title)).toEqual(['Sky'])
+  close.abort()
+})
+
+test('F50-AC228 F50-AC233: Given two streams, When one returns 404, Then only new requests use the old endpoint and neither batch is replayed', async () => {
+  const { source, paint, fetch, send, close } = viewer()
+  const first = source.page(1, title, 'current')
+  paint()
+  fetch.mockResolvedValueOnce(new Response(null, { status: 404 }))
+  const missing = source.page(2, ['海'], 'current')
+  paint()
+  expect(await missing).toBeNull()
+  expect(await source.get(['海'])).toBeNull()
+  const joined = source.get(title)
+  await source.page(3, ['山'], 'current')
+  send(0, 1)
+  expect(await first).toEqual(['Sky'])
+  expect(await joined).toEqual(['Sky'])
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    endpoint + '/stream',
+    endpoint + '/stream',
+    endpoint,
+  ])
+  close.abort()
+})

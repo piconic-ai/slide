@@ -21,7 +21,7 @@ const ARTICLE_REQUEST_TIMEOUT_MS = 15_000
 
 type Options = {
   onUntranslated?: (target: 'article') => void
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
   target: Lang

@@ -24,7 +24,7 @@ import { publicDeckOrigin } from './article-frames-client'
 
 type Stop = () => void
 type FrameOptions = {
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
   choice: Pick<ReturnType<typeof createTranslationChoice>, 'read' | 'subscribe'>
   caps: ReceiveCaps
   target: Lang

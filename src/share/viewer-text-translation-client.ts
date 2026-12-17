@@ -57,7 +57,7 @@ export function watchReadingTitle(
 
 type TextOptions = {
   onUntranslated?: (target: 'title' | 'description') => void
-  source: ReturnType<typeof createTranslationSource>
+  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
   target: Lang

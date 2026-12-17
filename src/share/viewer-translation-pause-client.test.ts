@@ -47,7 +47,7 @@ function view() {
   const choice = createTranslationChoice()
   const answer = Promise.withResolvers<readonly string[] | null>()
   const get = vi.fn(() => answer.promise)
-  const source = { answered: () => undefined, get }
+  const source = { answered: () => undefined, get, page: get }
   const onShown = vi.fn()
   const onWaiting = vi.fn()
   const controls = watchViewerTranslation(

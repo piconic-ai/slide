@@ -1,4 +1,8 @@
 import type { Lang } from '../site/i18n'
+import type { ReceiveCaps } from '../translations/receive-caps'
+import { normalizeSentence } from '../translations/sentences'
+import type { Rank } from './viewer-translation-stream'
+import { createPageStream } from './viewer-translation-stream-client'
 import { textsOfResponse } from './viewer-translation'
 
 /** What the service made of a page's sentences: a translation, or none. */
@@ -13,6 +17,7 @@ type Answer = readonly string[] | null
 export function createTranslationSource(
   endpoint: string,
   target: Lang,
+  stream?: { caps: ReceiveCaps; signal: AbortSignal },
 ): Readonly<{
   /** What was answered for these sentences, or undefined when nothing was. */
   answered: (texts: readonly string[]) => Answer | undefined
@@ -22,9 +27,26 @@ export function createTranslationSource(
    * made none: the limits it met may be gone by the time the page is read.
    */
   get: (texts: readonly string[], ahead?: boolean) => Promise<Answer>
+  page: (
+    page: number,
+    texts: readonly string[],
+    rank: Rank,
+    options?: {
+      normalized?: readonly string[]
+      visit?: number
+      signal?: AbortSignal
+    },
+  ) => Promise<Answer>
 }> {
+  const pages = stream && createPageStream(endpoint, target, stream.caps)
+  if (pages)
+    stream?.signal.addEventListener('abort', pages.dispose, { once: true })
+  const failed = new Map<string, number>()
   const answers = new Map<string, Answer>()
-  const asking = new Map<string, Promise<Answer | undefined>>()
+  const asking = new Map<
+    string,
+    { promise: Promise<Answer | undefined>; visit: number }
+  >()
 
   const send = async (
     texts: readonly string[],
@@ -46,23 +68,68 @@ export function createTranslationSource(
   }
 
   return {
-    answered: (texts) => answers.get(JSON.stringify(texts)),
-    async get(texts, ahead = false) {
+    answered(texts) {
       const key = JSON.stringify(texts)
-      const known = answers.get(key)
-      if (known !== undefined) return known
-      let request = asking.get(key)
-      if (!request) {
-        request = send(texts, ahead)
-        asking.set(key, request)
-        void request.then((answer) => {
-          asking.delete(key)
-          // A failure is asked again later. So is a page sent ahead that got none.
-          if (answer !== undefined && (answer !== null || !ahead))
-            answers.set(key, answer)
-        })
-      }
-      return (await request) ?? null
+      return answers.has(key) ? answers.get(key) : pages?.answered(key)
     },
+    page(page, texts, rank, options = {}) {
+      const key = JSON.stringify(texts)
+      const { visit = 0, signal, normalized } = options
+      if (signal?.aborted || stream?.signal.aborted)
+        return Promise.resolve(null)
+      if (pages && !answers.has(key) && !asking.has(key)) {
+        if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
+        failed.delete(key)
+        const result = pages.request(
+          key,
+          normalized ?? texts.map(normalizeSentence),
+          page,
+          rank,
+          visit,
+          signal,
+        )
+        if (result) return result
+      }
+      const legacy = get(texts, false, visit)
+      if (!stream) return legacy
+      return legacy.then((answer) =>
+        signal?.aborted || stream.signal.aborted ? null : answer,
+      )
+    },
+    get: (texts, ahead = false) => get(texts, ahead),
+  }
+
+  async function get(texts: readonly string[], ahead: boolean, visit?: number) {
+    const key = JSON.stringify(texts)
+    const known = answers.get(key)
+    if (known !== undefined) return known
+    let request = asking.get(key)
+    if (!request && visit === undefined && pages) {
+      if (failed.has(key) || stream?.signal.aborted) return null
+      const joined = pages.request(key, texts)
+      if (joined) return joined
+    }
+    if (request) request.visit = Math.max(request.visit, visit ?? 0)
+    else request = startLegacy(key, texts, ahead, visit ?? 0)
+    return (await request.promise) ?? null
+  }
+
+  function startLegacy(
+    key: string,
+    texts: readonly string[],
+    ahead: boolean,
+    visit: number,
+  ) {
+    const request = { promise: send(texts, ahead), visit }
+    asking.set(key, request)
+    void request.promise.then((answer) => {
+      asking.delete(key)
+      // A failed title must not immediately send the same page over SSE.
+      if (pages && answer === undefined) failed.set(key, request.visit)
+      else failed.delete(key)
+      if (answer !== undefined && (answer !== null || !ahead))
+        answers.set(key, answer)
+    })
+    return request
   }
 }
