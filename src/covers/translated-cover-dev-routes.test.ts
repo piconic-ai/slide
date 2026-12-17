@@ -39,7 +39,7 @@ function fixture(origin = local) {
   const open = vi.fn(async () => cache)
   vi.stubGlobal('caches', { open })
   const miss = vi.fn(async () => image())
-  const get = () => withLocalCoverCache(origin, url, miss)
+  const get = () => withLocalCoverCache(origin, url, 'en', miss)
   return { cache, put, open, miss, get }
 }
 
@@ -48,7 +48,7 @@ test.each([local, 'http://127.0.0.1:8787', 'http://[::1]:8787'])(
   async (origin) => {
     const { get, miss, put, open } = fixture(origin)
     expect(await (await get()).text()).toBe('stored')
-    expect(open).toHaveBeenCalledWith('english-cover-shots-dev')
+    expect(open).toHaveBeenCalledWith('translated-cover-shots-dev')
     expect(put).toHaveBeenCalledWith(url, expect.any(Response))
     expect(await (await get()).text()).toBe('stored')
     expect(miss).toHaveBeenCalledOnce()
@@ -76,19 +76,19 @@ test.each([
 const exclusion = { kind: 'not-needed', reason: 'no-text' } as const
 test('F50-AC250: Given a loopback exclusion, When fetched again, Then a stored decision avoids a second miss', async () => {
   const { get, miss } = fixture()
-  const memo = translatedImageShotMemo(exclusion, Date.now(), 'test')
+  const memo = translatedImageShotMemo(exclusion, Date.now(), 'test', 'en')
   miss.mockResolvedValueOnce(new Response(memo.body, memo))
   expect(await (await get()).text()).toBe(memo.body)
   expect(await (await get()).text()).toBe(memo.body)
   expect(miss).toHaveBeenCalledOnce()
 })
 
-test('F50-AC251: Given a local cache rejecting 503, When a failure is read, Then only a transient error has a stored countdown', async () => {
+test('F50-AC243: Given a local cache rejecting 503, When a failure is read, Then only a transient error has a stored countdown', async () => {
   const { get, miss, cache } = fixture()
   const start = Date.now()
   vi.setSystemTime(start)
   const failure = { kind: 'unavailable', reason: 'failed' } as const
-  const memo = translatedImageShotMemo(failure, start, 'test')
+  const memo = translatedImageShotMemo(failure, start, 'test', 'en')
   miss.mockResolvedValueOnce(new Response(memo.body, memo))
   expect((await get()).status).toBe(503)
   const copy = await cache.match(url)
@@ -100,7 +100,7 @@ test('F50-AC251: Given a local cache rejecting 503, When a failure is read, Then
   const hit = await get()
   expect(hit.status).toBe(503)
   expect(
-    readTranslatedImageShotMemo(await hit.text(), Date.now()),
+    readTranslatedImageShotMemo(await hit.text(), Date.now(), 'en'),
   ).toMatchObject({
     reader: { headers: { 'Retry-After': '1' } },
   })
@@ -110,15 +110,19 @@ test('F50-AC251: Given a local cache rejecting 503, When a failure is read, Then
   expect(miss).toHaveBeenCalledTimes(2)
 })
 
-test('F50-AC251: Given unusable records, When read on loopback, Then each causes a miss', async () => {
+test('Given unusable records, When read on loopback, Then each causes a miss', async () => {
   const savedMs = Date.now()
   vi.setSystemTime(savedMs)
   const { cache, get, miss } = fixture()
-  const { headers } = translatedImageShotMemo(exclusion, savedMs, 'test')
+  const { headers } = translatedImageShotMemo(exclusion, savedMs, 'test', 'en')
   for (const record of [
     new Response('{', { headers }),
-    Response.json({ value: exclusion, savedMs: savedMs + 1 }),
-    Response.json({ value: { kind: 'total', total: 1 }, savedMs }),
+    Response.json({ language: 'en', value: exclusion, savedMs: savedMs + 1 }),
+    Response.json({
+      language: 'en',
+      value: { kind: 'total', total: 1 },
+      savedMs,
+    }),
     new Response('unknown'),
   ]) {
     await cache.put(url, record)
@@ -185,7 +189,7 @@ test('F50-AC244: Given a stored cover on a loopback origin, When the English cov
   const budget = vi.spyOn(store, 'hasShotBudget')
   await cache.put(shot.key.url, image())
   expect(await (await shot.get()).text()).toBe('stored')
-  expect(open).toHaveBeenCalledWith('english-cover-shots-dev')
+  expect(open).toHaveBeenCalledWith('translated-cover-shots-dev')
   expect(budget).not.toHaveBeenCalled()
   expect(shot.limit).not.toHaveBeenCalled()
   expect(browser.opened).toBe(0)

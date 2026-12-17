@@ -75,8 +75,8 @@ test('F50-AC246: Given an exhausted English cover allowance, When originals are 
   expect((await get('en/' + other + '.jpg')).status).toBe(200)
   expect(pageLimit.mock.calls).toEqual([[{ key: pageShotBudgetKey(id) }]])
   expect(limit.mock.calls).toEqual([
-    [{ key: translatedCoverShotBudgetKey(id) }],
-    [{ key: translatedCoverShotBudgetKey(other) }],
+    [{ key: translatedCoverShotBudgetKey(id, 'en') }],
+    [{ key: translatedCoverShotBudgetKey(other, 'en') }],
   ])
 })
 
@@ -151,6 +151,7 @@ test('F50-AC243: Given a transient failure, When the clock advances, Then the de
 })
 
 const exclusion = { kind: 'not-needed', reason: 'no-text' }
+const record = { language: 'en', value: exclusion }
 test.each([
   [
     'missing JPEG',
@@ -173,10 +174,14 @@ test.each([
   ],
   [
     'total',
-    Response.json({ value: { kind: 'total', total: 1 }, savedMs: start }),
+    Response.json({
+      language: 'en',
+      value: { kind: 'total', total: 1 },
+      savedMs: start,
+    }),
   ],
-  ['future', Response.json({ value: exclusion, savedMs: start + 1 })],
-  ['expired', Response.json({ value: exclusion, savedMs: start - 86_400_000 })],
+  ['future', Response.json({ ...record, savedMs: start + 1 })],
+  ['expired', Response.json({ ...record, savedMs: start - 86_400_000 })],
 ] as const)(
   'F50-AC243: Given broken cache responses, When fetched, Then no budget refusal or direct capture is inferred (%s)',
   async (_, response) => {

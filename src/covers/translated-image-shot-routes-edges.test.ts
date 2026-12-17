@@ -109,13 +109,11 @@ test.each(['%65n/<id>.jpg', 'EN/<id>.jpg', 'en/<id>.jpg/', 'en'])(
   },
 )
 
-test('F50-AC251: Given a monthly budget one character short and a stand-in browser, When HEAD and a matching GET arrive, Then 200 and 304 need no launch', async () => {
+test('F50-AC246: Given a monthly budget one character short and a stand-in browser, When HEAD and a matching GET arrive, Then 200 and 304 need no launch', async () => {
   const { id, get, browser, limits } = await setup()
   limits.monthlyBudgetUnits = 99
-  const { etag } = await translatedImageShotKey({
-    kind: 'cover',
-    deploymentId: id,
-  })
+  const target = { kind: 'cover', deploymentId: id } as const
+  const { etag } = await translatedImageShotKey(target, 'en')
   const head = await get(undefined, { method: 'HEAD' })
   expect(head.status).toBe(200)
   expect(await head.text()).toBe('')

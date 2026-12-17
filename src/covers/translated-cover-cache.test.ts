@@ -117,8 +117,8 @@ test.each(['translation', 'capture'])(
     const { get, target, stored, key } = await fixture()
     const old =
       revision === 'translation'
-        ? await translatedImageShotKey(target, 'old')
-        : await translatedImageShotKey(target, undefined, 'old')
+        ? await translatedImageShotKey(target, 'en', 'old')
+        : await translatedImageShotKey(target, 'en', undefined, 'old')
     const response = new Response('old', {
       headers: { 'Content-Type': 'image/jpeg' },
     })
