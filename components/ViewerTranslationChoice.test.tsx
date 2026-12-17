@@ -35,6 +35,7 @@ function renderViewer() {
   })
   let column: EventTarget | null = null
   const viewer = Object.assign(new EventTarget(), {
+    querySelectorAll: () => [],
     querySelector: (selector: string) => {
       if (selector === 'iframe#deck[data-share]') return frame
       if (selector === '.reading-pages') return column
