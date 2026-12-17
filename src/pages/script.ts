@@ -274,7 +274,50 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   let askedText = null
   let deferredAsk = null
-  const answerText = (id, askedPage, marked) => {
+  // Never use the legacy numbered request path for bundled pages: a turn
+  // could make one of them current and replace the nodes awaiting translation.
+  const questionsOf = ({ id, basePage, ahead }) => {
+    if (!Array.isArray(ahead) || basePage !== pageOf() || !Number.isInteger(basePage) || basePage < 1) return []
+    const ids = new Set([id.toLowerCase()])
+    const questions = []
+    for (let i = 0; i < 2; i++) {
+      const page = basePage + i + 1
+      const key = translationId(ahead[i]?.id)?.toLowerCase()
+      if (!key || ids.has(key) || ahead[i].page !== page || page > 9999) continue
+      ids.add(key)
+      questions.push({ id: key, page })
+    }
+    return questions
+  }
+  const readPeithoAhead = async (ask, questions) => {
+    const slides = await peithoSlides()
+    const live = () => askedText === ask && pageOf() === ask.page && peithoCanvas() === ask.canvas
+    if (!slides || !live()) return
+    for (const { id, page } of questions) {
+      if (page > slides.length) continue
+      peithoTextsOf(page).then((texts) => {
+        if (live()) parent.postMessage({ type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }, ${JSON.stringify(viewerOrigin)})
+      })
+    }
+  }
+  const readAhead = (ask, questions, message) => {
+    if (!questions?.length || ask.page !== pageOf()) return
+    if (ask.canvas) return readPeithoAhead(ask, questions)
+    for (const { id, page } of questions) {
+      try {
+        const total = reportableTotal(ask.page, totalOf(ask.page))
+        if (total === null || page > total) continue
+        const root = pageRoot(page, null)
+        if (!root) continue
+        const texts = textNodesIn(root, true, null).map(currentOriginal)
+        message.ahead ??= []
+        message.ahead.push({ id, page, texts })
+      } catch {
+        // A tool may not have mounted this page yet. Keep the other answers.
+      }
+    }
+  }
+  const answerText = (id, askedPage, marked, questions) => {
     // A request with a page asks for the text of another page, to translate it ahead
     // (F50-AC60). Its answer is not the translation's counterpart, so it keeps no
     // nodes: the translation of the page on screen is still handed over to its own.
@@ -291,21 +334,22 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     // Peitho fetches the manifest and slide HTML after the document is parsed: wait only
     // for the matching section. Legacy requests wait only for an empty canvas.
     if (canvas && ahead === null && !root && (marked || !canvas.firstElementChild)) {
-      deferredAsk = { id, page: askedPage, marked, at: page }
+      deferredAsk = { id, page: askedPage, marked, at: page, questions }
       return
     }
     const nodes = root ? textNodesIn(root, ahead !== null, canvas) : []
     const texts = nodes.map(currentOriginal)
     if (ahead === null) askedText = { id, nodes, texts, marked, page, root, canvas }
     const message = { type: ${JSON.stringify(TEXT_MESSAGE)}, id, page, texts }
+    if (marked && ahead === null) readAhead(askedText, questions, message)
     parent.postMessage(message, ${JSON.stringify(viewerOrigin)})
   }
   const resumeText = () => {
     if (deferredAsk === null || document.readyState === 'loading') return
-    const { id, page, marked, at } = deferredAsk
+    const { id, page, marked, at, questions } = deferredAsk
     deferredAsk = null
     if (marked && at !== pageOf()) return
-    answerText(id, page, marked)
+    answerText(id, page, marked, questions)
   }
   const stillCurrent = (ask) => {
     const canvas = peithoCanvas()
@@ -355,6 +399,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       const page = event.data.page
       const current = page === undefined || page === pageOf()
       const marked = current && event.data.originalFirst === true
+      const questions = marked && page === undefined ? questionsOf(event.data) : null
       if (current) {
         originalFirst = marked
         if (marked) mask(false)
@@ -365,10 +410,10 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       // would tell the viewer there is nothing to translate (F50-AC34).
       if (document.readyState === 'loading') {
         // Keep the current page separate from the optional read-ahead target.
-        deferredAsk = { id, page, marked, at: marked ? pageOf() : undefined }
+        deferredAsk = { id, page, marked, at: marked ? pageOf() : undefined, questions }
         return
       }
-      answerText(id, page, marked)
+      answerText(id, page, marked, questions)
     } else if (type === ${JSON.stringify(TRANSLATION_MESSAGE)}) {
       if (!askedText || askedText.closed || translationId(event.data.id) !== askedText.id) return
       const texts = fittingTexts(event.data.texts, askedText.nodes.length)

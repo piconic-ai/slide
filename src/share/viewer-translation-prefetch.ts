@@ -57,6 +57,32 @@ export function pagesToPrefetch(
   return pages
 }
 
+type Question = Readonly<{ id: string; page: number }>
+
+/** Keep the original slots so a bad first ID cannot shift the second page. */
+export function aheadRequests(
+  current: Question,
+  total: number | null,
+  ahead: unknown,
+): Question[] {
+  const result: Question[] = []
+  const valid = (id: unknown): id is string =>
+    typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id)
+  if (!valid(current.id) || !isPage(current.page) || !isPage(total))
+    return result
+  if (!Array.isArray(ahead)) return result
+  const ids = new Set([current.id.toLowerCase()])
+  pagesToPrefetch(current.page, total).forEach((page, index) => {
+    const item: unknown = ahead[index]
+    if (!isRecord(item) || item.page !== page || !valid(item.id)) return
+    const id = item.id.toLowerCase()
+    if (ids.has(id)) return
+    ids.add(id)
+    result.push({ id, page })
+  })
+  return result
+}
+
 /**
  * The sentences of a `slide:text` answer, when they are worth sending for
  * translation: within the caps, with something to translate. The same test
