@@ -130,6 +130,9 @@ if (process.env.VITE_EXTRA_BINDING === mode) {
 writeFileSync('.cloudflare/output/v1/workers/default/worker.config.json', JSON.stringify(config))
 NODE
 [ "$VITE_NO_ASSETS" = yes ] || echo '1' > "$output/assets/a.js"
+mkdir -p "$output/bundle"
+echo '1' > "$output/bundle/index.js"
+[ "$VITE_NO_MAPS" = yes ] || echo '{}' > "$output/bundle/index.js.map"
 `
 
 const GIT_STUB = `#!/bin/sh
@@ -334,6 +337,11 @@ test.each([
   [
     'the Build Output holds no assets',
     { VITE_NO_ASSETS: 'yes' },
+    [BUILD_ASSETS],
+  ],
+  [
+    'the Worker bundle has no source maps',
+    { VITE_NO_MAPS: 'yes' },
     [BUILD_ASSETS],
   ],
 ])(

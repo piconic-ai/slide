@@ -49,11 +49,14 @@ async function outputProblems(name, expectedEnv) {
       withFileTypes: true,
     })
     const assetCount = entries.filter((entry) => entry.isFile()).length
+    // Relative paths of everything under the bundle; directories never end in .js.
+    const bundleFiles = await readdir(`${output}/bundle`, { recursive: true })
     return checkWorkerOutput({
       expectedName: name,
       expectedEnv,
       config,
       assetCount,
+      bundleFiles,
     })
   } catch (error) {
     return [`prepare: could not read ${name} Worker output: ${error.message}`]

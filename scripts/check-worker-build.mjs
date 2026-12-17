@@ -28,12 +28,15 @@ for (const { mode, name } of WORKERS) {
     recursive: true,
     withFileTypes: true,
   }).filter((entry) => entry.isFile()).length
+  // Relative paths of everything under the bundle; directories never end in .js.
+  const bundleFiles = readdirSync(`${output}/bundle`, { recursive: true })
   runPnpm(DRY_RUN_ARGS)
   const problems = checkWorkerOutput({
     expectedName: name,
     config,
     assetCount,
     expectedEnv: loaded.worker?.env,
+    bundleFiles,
   })
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) process.exit(1)

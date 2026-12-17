@@ -27,6 +27,13 @@ function firstExisting(base: string) {
 // build and deploy the two one after the other.
 export default defineConfig(({ mode, command }) => ({
   publicDir: mode === 'service-assets' ? 'dist/service-assets' : 'public',
+  // The Cloudflare plugin builds the Worker as the `ssr` environment, which
+  // Vite leaves unminified; a smaller Worker starts faster. Source maps keep
+  // stack traces readable: `cf deploy` uploads the maps it finds in the Build
+  // Output. The plugin emits them only for a Worker with observability on, so
+  // they are asked for here, for both Workers. The client environment is left
+  // alone: its files are public, and a map there would be served.
+  environments: { ssr: { build: { minify: true, sourcemap: true } } },
   plugins: [
     {
       // Mirrors the `@/components/*` paths of tsconfig.json: the compiled

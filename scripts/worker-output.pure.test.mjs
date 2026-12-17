@@ -7,6 +7,7 @@ import {
   viteBuildArgs,
   DRY_RUN_ARGS,
   checkWorkerOutput,
+  sourceMapProblems,
 } from './worker-output.mjs'
 
 test('CFC-AC4: Given both Workers, When preparing builds, Then production runs first with the default mode', () => {
@@ -38,6 +39,13 @@ const valid = {
   expectedEnv: {},
   config: { name: 'slide', env: {} },
   assetCount: 1,
+  bundleFiles: [
+    'assets',
+    'assets/index-a.js',
+    'assets/index-a.js.map',
+    'index.js',
+    'index.js.map',
+  ],
 }
 
 test('CFC-AC4: Given a matching name and one asset, When checked, Then the output passes', () => {
@@ -119,5 +127,40 @@ test.each([
   'CFC-AC6: Given envs %j and %j, When either has the wrong shape, Then the missing env is reported once',
   (expected, built) => {
     expect(builtEnvProblems(expected, built)).toEqual(['built env is missing'])
+  },
+)
+
+test('Given a bundle whose modules all have maps, When checking source maps, Then there are no problems', () => {
+  expect(sourceMapProblems(valid.bundleFiles)).toEqual([])
+})
+
+test('Given modules without maps, When checking the output, Then each module without a map is named in order', () => {
+  const bundleFiles = [
+    'index.js',
+    'assets/z.js',
+    'assets/a.js',
+    'assets/a.js.map',
+  ]
+  expect(checkWorkerOutput({ ...valid, bundleFiles })).toEqual([
+    'Worker module assets/z.js has no source map',
+    'Worker module index.js has no source map',
+  ])
+})
+
+test('Given a map without its module, When checking source maps, Then only modules count', () => {
+  expect(sourceMapProblems(['index.js', 'index.js.map', 'old.js.map'])).toEqual(
+    [],
+  )
+})
+
+test.each([
+  [[], 'Worker bundle has no JavaScript module'],
+  [['assets', 'index.js.map'], 'Worker bundle has no JavaScript module'],
+  [undefined, 'Worker bundle files are missing'],
+  ['index.js', 'Worker bundle files are missing'],
+])(
+  'Given bundle files %j, When checking source maps, Then %s',
+  (bundleFiles, problem) => {
+    expect(sourceMapProblems(bundleFiles)).toEqual([problem])
   },
 )
