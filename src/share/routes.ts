@@ -34,6 +34,7 @@ import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
 import { listTranslationCaps } from '../translations/list-translation-caps'
 import { parseTranslationLimits } from '../translations/limits'
+import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
@@ -585,6 +586,7 @@ function translationOf(
   preview: unknown,
   setting: unknown,
   path: { handle: string; slug: string },
+  flag: string,
 ) {
   if (!allowed || preview !== null) return null
   const limits = parseTranslationLimits(setting)
@@ -592,6 +594,7 @@ function translationOf(
   return {
     endpoint: '/api/public/translations/' + path.handle + '/' + path.slug,
     caps: limits.caps,
+    stream: streamEnabledFor(parseStreamFlag(flag), path.handle, path.slug),
   }
 }
 
@@ -760,6 +763,7 @@ shareRoutes.get('*', async (c, next) => {
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
+  const flag: string = c.env.TRANSLATION_STREAM
   return c.html(
     viewerPage(
       c,
@@ -797,6 +801,7 @@ shareRoutes.get('*', async (c, next) => {
           preview,
           c.env.TRANSLATION_LIMITS,
           path,
+          flag,
         ),
         coverFace: null,
         offline: offlineOf(preview, base),
