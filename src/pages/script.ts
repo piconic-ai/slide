@@ -200,6 +200,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const tell = (rebuilt = false) => {
     if (!viewed) return
     const page = pageOf()
+    if (deferredAsk?.marked && deferredAsk.at !== page) deferredAsk = null
     if (page === null) return
     const total = reportableTotal(page, totalOf(page))
     const readable = peithoCanvas() ? reportableTotal(page, readableCount) : null
@@ -290,7 +291,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     // Peitho fetches the manifest and slide HTML after the document is parsed: wait only
     // for the matching section. Legacy requests wait only for an empty canvas.
     if (canvas && ahead === null && !root && (marked || !canvas.firstElementChild)) {
-      deferredAsk = { id, page: askedPage, marked }
+      deferredAsk = { id, page: askedPage, marked, at: page }
       return
     }
     const nodes = root ? textNodesIn(root, ahead !== null, canvas) : []
@@ -301,8 +302,9 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   }
   const resumeText = () => {
     if (deferredAsk === null || document.readyState === 'loading') return
-    const { id, page, marked } = deferredAsk
+    const { id, page, marked, at } = deferredAsk
     deferredAsk = null
+    if (marked && at !== pageOf()) return
     answerText(id, page, marked)
   }
   const stillCurrent = (ask) => {
@@ -362,7 +364,8 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       // While the document loads, the page has no root yet, and an empty answer
       // would tell the viewer there is nothing to translate (F50-AC34).
       if (document.readyState === 'loading') {
-        deferredAsk = { id, page, marked }
+        // Keep the current page separate from the optional read-ahead target.
+        deferredAsk = { id, page, marked, at: marked ? pageOf() : undefined }
         return
       }
       answerText(id, page, marked)
