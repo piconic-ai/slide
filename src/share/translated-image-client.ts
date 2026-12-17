@@ -85,7 +85,7 @@ export function watchTranslatedImages(
   function discard(state: State) {
     states.delete(state.original)
     if (state.kind === 'pending') {
-      if (state.phase === 'decode') state.layer.removeAttribute?.('src')
+      if (state.phase === 'decode') state.layer.removeAttribute('src')
       for (const other of states.values())
         if (other.kind === 'pending' && other.transfer === state.transfer)
           return

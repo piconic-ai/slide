@@ -53,6 +53,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   }
   class Picture {
     decode = decode
+    removeAttribute = vi.fn()
   }
   vi.stubGlobal('MutationObserver', Observer)
   vi.stubGlobal('Image', Picture)

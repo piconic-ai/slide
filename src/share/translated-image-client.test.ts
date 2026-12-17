@@ -73,6 +73,7 @@ function setup() {
   class Picture {
     src = ''
     decode = decode
+    removeAttribute = vi.fn()
     remove = vi.fn()
     constructor() {
       pictures.push(this)

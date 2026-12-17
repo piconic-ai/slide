@@ -35,6 +35,7 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
   const decode = vi.fn(() => decoded.promise)
   class Picture {
     decode = decode
+    removeAttribute = vi.fn()
   }
   class Observer {
     observe() {}

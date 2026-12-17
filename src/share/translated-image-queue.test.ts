@@ -39,8 +39,16 @@ function setup(...cards: ReturnType<typeof card>[]) {
     takeRecords = () => []
   }
   const decode = vi.fn(async () => {})
+  const pictures: Picture[] = []
   class Picture {
+    src?: string
     decode = decode
+    removeAttribute(name: string) {
+      if (name === 'src') delete this.src
+    }
+    constructor() {
+      pictures.push(this)
+    }
   }
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal('MutationObserver', Observer)
@@ -61,6 +69,7 @@ function setup(...cards: ReturnType<typeof card>[]) {
     cards,
     gates,
     decode,
+    pictures,
     urls: () => send.mock.calls.map(([url]) => url),
   }
 }
@@ -72,7 +81,8 @@ afterEach(() => {
 
 test('F50-AC255: Given two busy slots, When a body finishes after scrolling, Then only the nearest eligible operation starts', async () => {
   const [a, b, d] = [card(1), card(2), card(4, 180)]
-  const v = setup(d, card(3, 120), a, b)
+  const c = card(3, 120)
+  const v = setup(a, b, c, d)
   const body = Promise.withResolvers<ArrayBuffer>()
   const response = new Response()
   vi.spyOn(response, 'arrayBuffer').mockReturnValue(body.promise)
@@ -85,29 +95,52 @@ test('F50-AC255: Given two busy slots, When a body finishes after scrolling, The
   body.resolve(new ArrayBuffer(1))
   await flush()
   expect(v.urls()).toEqual([a.url, b.url, d.url])
+  // Leave a slot free so capacity cannot mask an out-of-range decode.
+  c.top = 201
+  v.gates[1].resolve(new Response(null, { status: 204 }))
+  await flush()
+  expect(v.pictures).toHaveLength(0)
+  expect(v.decode).not.toHaveBeenCalled()
 })
 
-test('F50-AC255: Given a shared download, When a distant card returns during contention, Then it waits for capacity without another fetch', async () => {
-  const [a, b, copy] = [card(1), card(2), card(1)]
-  const v = setup(a, b, card(3, 150))
-  v.cards.push(copy)
-  scroll()
-  copy.top = 201
-  const decoded = Promise.withResolvers<void>()
-  v.decode.mockReturnValueOnce(decoded.promise)
-  v.gates[0].resolve(new Response())
-  await flush()
-  copy.top = 0
-  scroll()
-  expect(v.decode).toHaveBeenCalledOnce()
-  v.gates[1].reject(new Error())
-  await flush()
-  expect(copy.after).toHaveBeenCalledOnce()
-  expect(a.after).not.toHaveBeenCalled()
-  decoded.resolve()
-  await flush()
-  expect(v.urls()).toEqual([a.url, b.url, card(3).url])
-})
+test.each(['resolve', 'reject'])(
+  'F50-AC224 F50-AC255: Given a shared download and a returning copy, When a discarded decode settles via %s, Then its source is cleared but its slot stays busy until settlement',
+  async (outcome) => {
+    const [a, b, copy] = [card(1), card(2), card(1)]
+    const c = card(3, 150)
+    const d = card(4, 180)
+    const v = setup(a, b, c, d)
+    v.cards.push(copy)
+    scroll()
+    copy.top = 201
+    const decoded = Promise.withResolvers<void>()
+    v.decode.mockReturnValueOnce(decoded.promise)
+    v.gates[0].resolve(new Response())
+    await flush()
+    copy.top = 0
+    scroll()
+    expect(v.decode).toHaveBeenCalledOnce()
+    v.gates[1].reject(new Error())
+    await flush()
+    expect(copy.after).toHaveBeenCalledOnce()
+    expect(a.after).not.toHaveBeenCalled()
+    expect(v.pictures[0].src).toBe(a.url)
+    expect(v.urls()).toEqual([a.url, b.url, c.url])
+
+    // Removing the image cancels its load, but decode is still unsettled.
+    v.cards.shift()
+    scroll()
+    await flush()
+    expect(v.pictures[0]).not.toHaveProperty('src')
+    expect(v.pictures[1].src).toBe(copy.url)
+    expect(v.urls()).toEqual([a.url, b.url, c.url])
+    if (outcome === 'resolve') decoded.resolve()
+    else decoded.reject(new Error())
+    await flush()
+    expect(v.urls()).toEqual([a.url, b.url, c.url, d.url])
+    expect(a.after).not.toHaveBeenCalled()
+  },
+)
 
 test('F50-AC224: Given a removed subscriber, When a shared download completes, Then only the remaining card changes', async () => {
   const [a, b] = [card(1), card(1)]
