@@ -3,7 +3,7 @@ import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { coverUrl } from '../share/cover'
 import { isPublicDeployment } from '../share/store'
-import { answerEnglishCover } from './english-shot-routes'
+import { answerTranslatedCover } from './translated-image-shot-routes'
 import { takeCoverShot } from './serve-routes'
 import {
   NO_STORE_HEADERS,
@@ -100,7 +100,7 @@ coverRoutes.get('/covers/:file', async (c) => {
   return answerShot(c, target, (after) => retryLater(c, after))
 })
 
-coverRoutes.get('/covers/en/:rest{.+}', answerEnglishCover)
+coverRoutes.get('/covers/en/:rest{.+}', answerTranslatedCover)
 
 /**
  * The image of one page of a deployment anyone may see now. D1 is read on

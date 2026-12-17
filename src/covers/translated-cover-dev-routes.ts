@@ -1,4 +1,4 @@
-import { readEnglishShotMemo } from './english-shot'
+import { readTranslatedImageShotMemo } from './translated-image-shot'
 
 function localCopy(response: Response): Response {
   const copy = response.clone()
@@ -14,7 +14,7 @@ async function localHit(hit: Response | undefined): Promise<Response | null> {
   if (type === 'image/jpeg') return hit
   if (type !== 'application/json') return null
   const body = await hit.text()
-  const memo = readEnglishShotMemo(body, Date.now())
+  const memo = readTranslatedImageShotMemo(body, Date.now())
   if (!memo || memo.kind === 'total') return null
   const status = memo.kind === 'unavailable' ? 503 : 200
   return new Response(body, { status, headers: hit.headers })

@@ -3,7 +3,7 @@ import type { CachedEntrypoints } from '../app/cached-entrypoints'
 import type { FakeBrowserBinding } from '../test-browser-setup'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
-import { englishShotKey } from './english-shot'
+import { translatedImageShotKey } from './translated-image-shot'
 
 type Ports = {
   now: () => number
@@ -95,7 +95,7 @@ export async function setup(
   }
   const limit = vi.fn(async () => ({ success: true }))
   const target = { kind: 'cover', deploymentId: id } as const
-  const key = await englishShotKey(target)
+  const key = await translatedImageShotKey(target)
   const cache = cacheOf(ports)
   const get = (path = 'en/' + id + '.jpg', init?: RequestInit) =>
     ports.send(new Request(origin + '/covers/' + path, init), cache.context)

@@ -13,12 +13,12 @@ import {
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
-import { englishShotKey } from './english-shot'
+import { translatedImageShotKey } from './translated-image-shot'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import * as usage from '../translations/usage-store'
-import { takeEnglishCoverShot } from './english-shot-routes'
-import * as store from './english-shot-store'
-import { jpeg, setup } from './test-english-cover-cache'
+import { takeTranslatedCoverShot } from './translated-image-shot-routes'
+import * as store from './translated-image-shot-store'
+import { jpeg, setup } from './test-translated-cover-cache'
 
 const production = await resolvedWorker('production')
 const platform = await getPlatformProxy<Env>({
@@ -50,7 +50,7 @@ async function fixture() {
   const reserve = vi.spyOn(usage, 'reserveTranslation')
   const shot = await setup(id, TEST_ORIGIN, {
     now: () => Date.now(),
-    miss: (request) => takeEnglishCoverShot(env, request, () => {}),
+    miss: (request) => takeTranslatedCoverShot(env, request, () => {}),
     send: (request, context) => server.fetch(request, env, context),
   })
   const browser = Object.assign(env.BROWSER, shot.browser)
@@ -70,7 +70,7 @@ async function missing(response: Response) {
   expect(await response.text()).toBe('')
 }
 
-test('F50-AC172: Given reader headers and a query, When a cover is requested, Then only the canonical GET reaches the cache', async () => {
+test('F50-AC244: Given reader headers and a query, When a cover is requested, Then only the canonical GET reaches the cache', async () => {
   const { get, id, key, fetch } = await fixture()
   const headers = {
     Cookie: 'k=v',
@@ -87,7 +87,7 @@ test('F50-AC172: Given reader headers and a query, When a cover is requested, Th
   expect(Array.from(request.headers.keys())).toEqual([])
 })
 
-test('F50-AC172: Given a saved JPEG, When the UUID changes case, Then the same bytes return without another budget check or launch', async () => {
+test('F50-AC244: Given a saved JPEG, When the UUID changes case, Then the same bytes return without another budget check or launch', async () => {
   using uuid = vi.spyOn(crypto, 'randomUUID')
   uuid.mockReturnValueOnce('abcdef01-2345-4678-9abc-def012345678')
   const { get, id, key, fetch, stored, browser, budget, limit, run, reserve } =
@@ -112,13 +112,13 @@ test('F50-AC172: Given a saved JPEG, When the UUID changes case, Then the same b
 })
 
 test.each(['translation', 'capture'])(
-  'F50-AC173: Given an old %s revision, When revalidated, Then the old image and validator miss',
+  'F50-AC245: Given an old %s revision, When revalidated, Then the old image and validator miss',
   async (revision) => {
     const { get, target, stored, key } = await fixture()
     const old =
       revision === 'translation'
-        ? await englishShotKey(target, 'old')
-        : await englishShotKey(target, undefined, 'old')
+        ? await translatedImageShotKey(target, 'old')
+        : await translatedImageShotKey(target, undefined, 'old')
     const response = new Response('old', {
       headers: { 'Content-Type': 'image/jpeg' },
     })
@@ -131,7 +131,7 @@ test.each(['translation', 'capture'])(
   },
 )
 
-test('F50-AC174: Given a cold cover, When HEAD and matching validators arrive, Then neither cache nor limiter is called', async () => {
+test('F50-AC246: Given a cold cover, When HEAD and matching validators arrive, Then neither cache nor limiter is called', async () => {
   const { get, key, fetch, limit, budget } = await fixture()
   expect((await get(undefined, { method: 'HEAD' })).status).toBe(200)
   const headers = { 'If-None-Match': key.etag }
@@ -141,7 +141,7 @@ test('F50-AC174: Given a cold cover, When HEAD and matching validators arrive, T
   expect(budget).not.toHaveBeenCalled()
 })
 
-test('F50-AC166: Given a warm cover, When permission is revoked, Then GET, HEAD and revalidation return 404 before cache lookup', async () => {
+test('F50-AC239: Given a warm cover, When permission is revoked, Then GET, HEAD and revalidation return 404 before cache lookup', async () => {
   const { get, key, fetch } = await fixture()
   expect((await get()).status).toBe(200)
   await setTranslationAllowed(db, OWNER_ID, false, 2)
@@ -153,7 +153,7 @@ test('F50-AC166: Given a warm cover, When permission is revoked, Then GET, HEAD 
 })
 
 test.each([200, 500])(
-  'F50-AC166: Given a capture returning %i, When publication stops, Then neither bytes nor a memo are stored',
+  'F50-AC239: Given a capture returning %i, When publication stops, Then neither bytes nor a memo are stored',
   async (status) => {
     const { get, browser, stored } = await fixture()
     browser.shoot = async () => {

@@ -8,9 +8,9 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
-import { setup } from './test-english-cover-cache'
-import { englishCoverShotBudgetKey } from './english-shot'
-import { takeEnglishCoverShot } from './english-shot-routes'
+import { setup } from './test-translated-cover-cache'
+import { translatedCoverShotBudgetKey } from './translated-image-shot'
+import { takeTranslatedCoverShot } from './translated-image-shot-routes'
 import { pageShotBudgetKey } from './shot'
 import * as shots from './translated-shot-routes'
 
@@ -34,7 +34,7 @@ async function fixture(text = '本文') {
   })
   const ports = {
     now: clock,
-    miss: (request: Request) => takeEnglishCoverShot(env, request, () => {}),
+    miss: (request: Request) => takeTranslatedCoverShot(env, request, () => {}),
     send: (request: Request, ctx: ExecutionContext) =>
       server.fetch(request, env, ctx),
   }
@@ -61,7 +61,7 @@ async function empty(
   expect(await response.text()).toBe('')
 }
 
-test('F50-AC174: Given an exhausted English cover allowance, When originals are requested, Then their images and page allowance remain available', async () => {
+test('F50-AC246: Given an exhausted English cover allowance, When originals are requested, Then their images and page allowance remain available', async () => {
   const { get, id, limit, pageLimit, ports, browser } = await fixture()
   limit.mockResolvedValueOnce({ success: false })
   await empty(await get(), 503, '60')
@@ -75,12 +75,12 @@ test('F50-AC174: Given an exhausted English cover allowance, When originals are 
   expect((await get('en/' + other + '.jpg')).status).toBe(200)
   expect(pageLimit.mock.calls).toEqual([[{ key: pageShotBudgetKey(id) }]])
   expect(limit.mock.calls).toEqual([
-    [{ key: englishCoverShotBudgetKey(id) }],
-    [{ key: englishCoverShotBudgetKey(other) }],
+    [{ key: translatedCoverShotBudgetKey(id) }],
+    [{ key: translatedCoverShotBudgetKey(other) }],
   ])
 })
 
-test('F50-AC188: Given a rate refusal, When the allowance returns, Then the uncached 503 with a 60 second delay no longer blocks capture', async () => {
+test('F50-AC251: Given a rate refusal, When the allowance returns, Then the uncached 503 with a 60 second delay no longer blocks capture', async () => {
   const { get, limit, browser, stored } = await fixture()
   limit.mockResolvedValueOnce({ success: false })
   await empty(await get(), 503, '60')
@@ -91,7 +91,7 @@ test('F50-AC188: Given a rate refusal, When the allowance returns, Then the unca
 })
 
 test.each(['same-language', 'other-language', 'no-text', 'too-many'] as const)(
-  'F50-AC187: Given a confirmed exclusion, When requested twice within one day, Then both responses are empty 204s with one launch (%s)',
+  'F50-AC250: Given a confirmed exclusion, When requested twice within one day, Then both responses are empty 204s with one launch (%s)',
   async (reason) => {
     const { get, browser, clock } = await fixture()
     vi.spyOn(shots, 'takeTranslatedShot').mockResolvedValue({
@@ -112,7 +112,7 @@ test.each([
   [99, 0],
   [100, 1],
 ])(
-  'F50-AC188: Given a budget refusal, When the budget recovers, Then no failure memo delays a new attempt (%i units)',
+  'F50-AC251: Given a budget refusal, When the budget recovers, Then no failure memo delays a new attempt (%i units)',
   async (budget, launches) => {
     const { get, limits, browser, stored, run } = await fixture(
       '文'.repeat(101),
@@ -128,7 +128,7 @@ test.each([
   },
 )
 
-test('F50-AC171: Given a transient failure, When the clock advances, Then the delay counts down and the memo expires', async () => {
+test('F50-AC243: Given a transient failure, When the clock advances, Then the delay counts down and the memo expires', async () => {
   const { get, browser, clock, stored } = await fixture()
   vi.spyOn(browser, 'shoot').mockReturnValueOnce(
     new Response(null, { status: 500 }),
@@ -178,7 +178,7 @@ test.each([
   ['future', Response.json({ value: exclusion, savedMs: start + 1 })],
   ['expired', Response.json({ value: exclusion, savedMs: start - 86_400_000 })],
 ] as const)(
-  'F50-AC171: Given broken cache responses, When fetched, Then no budget refusal or direct capture is inferred (%s)',
+  'F50-AC243: Given broken cache responses, When fetched, Then no budget refusal or direct capture is inferred (%s)',
   async (_, response) => {
     const { get, fetch, browser, limit } = await fixture()
     fetch.mockResolvedValueOnce(response)

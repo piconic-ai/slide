@@ -16,9 +16,9 @@ import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
-import { cacheOf } from './test-english-cover-cache'
-import { englishShotKey } from './english-shot'
-import { takeEnglishCoverShot } from './english-shot-routes'
+import { cacheOf } from './test-translated-cover-cache'
+import { translatedImageShotKey } from './translated-image-shot'
+import { takeTranslatedCoverShot } from './translated-image-shot-routes'
 import * as serveRoutes from './serve-routes'
 
 const production = await resolvedWorker('production')
@@ -99,7 +99,7 @@ async function setup() {
 }
 
 test.each(['%65n/<id>.jpg', 'EN/<id>.jpg', 'en/<id>.jpg/', 'en'])(
-  'F50-AC178: Given a public cover and a stand-in browser, When requesting /covers/%s, Then 404 precedes launch and translation',
+  'F50-AC247: Given a public cover and a stand-in browser, When requesting /covers/%s, Then 404 precedes launch and translation',
   async (path) => {
     const { id, get, browser, run } = await setup()
     const response = await get(path.replace('<id>', id))
@@ -109,10 +109,13 @@ test.each(['%65n/<id>.jpg', 'EN/<id>.jpg', 'en/<id>.jpg/', 'en'])(
   },
 )
 
-test('F50-AC188: Given a monthly budget one character short and a stand-in browser, When HEAD and a matching GET arrive, Then 200 and 304 need no launch', async () => {
+test('F50-AC251: Given a monthly budget one character short and a stand-in browser, When HEAD and a matching GET arrive, Then 200 and 304 need no launch', async () => {
   const { id, get, browser, limits } = await setup()
   limits.monthlyBudgetUnits = 99
-  const { etag } = await englishShotKey({ kind: 'cover', deploymentId: id })
+  const { etag } = await translatedImageShotKey({
+    kind: 'cover',
+    deploymentId: id,
+  })
   const head = await get(undefined, { method: 'HEAD' })
   expect(head.status).toBe(200)
   expect(await head.text()).toBe('')
@@ -122,14 +125,14 @@ test('F50-AC188: Given a monthly budget one character short and a stand-in brows
   expect(browser.opened ?? 0).toBe(0)
 })
 
-test('F50-AC166: Given a stand-in browser and an execution context, When capture succeeds, Then waitUntil tracks the translation and the viewer reuses it without another charge', async () => {
+test('F50-AC239: Given a stand-in browser and an execution context, When capture succeeds, Then waitUntil tracks the translation and the viewer reuses it without another charge', async () => {
   const { id, env, run } = await setup()
   await signIn(env, 'alice')
   const collected: Promise<unknown>[] = []
   const waitUntil = (work: Promise<unknown>) => collected.push(work)
   const { context: ctx, fetch } = cacheOf({
     now: () => Date.now(),
-    miss: (request) => takeEnglishCoverShot(env, request, waitUntil),
+    miss: (request) => takeTranslatedCoverShot(env, request, waitUntil),
   })
   ctx.waitUntil = waitUntil
   const request = new Request(TEST_ORIGIN + '/covers/en/' + id + '.jpg')
@@ -158,7 +161,7 @@ test('F50-AC166: Given a stand-in browser and an execution context, When capture
   expect(await charges()).toBe(1)
 })
 
-test('F50-AC171: Given a stand-in browser, When newPage fails, Then the browser closes and 503 allows retry after sixty seconds without redirecting', async () => {
+test('F50-AC243: Given a stand-in browser, When newPage fails, Then the browser closes and 503 allows retry after sixty seconds without redirecting', async () => {
   const { get, browser } = await setup()
   const { launchBrowser } = serveRoutes
   using launch = vi.spyOn(serveRoutes, 'launchBrowser')

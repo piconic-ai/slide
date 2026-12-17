@@ -19,7 +19,7 @@ import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
-import { englishShotKey } from './english-shot'
+import { translatedImageShotKey } from './translated-image-shot'
 import * as serveRoutes from './serve-routes'
 
 const production = await resolvedWorker('production')
@@ -115,7 +115,7 @@ async function empty(
   expect(await response.text()).toBe('')
 }
 
-test('F50-AC166: Given a stand-in browser, When the flag is empty, missing or ON or limits are invalid, Then 404 precedes launch', async () => {
+test('F50-AC239: Given a stand-in browser, When the flag is empty, missing or ON or limits are invalid, Then 404 precedes launch', async () => {
   const { env, get, browser } = await setup()
   const flags = await getPlatformProxy<Pick<Env, 'ENGLISH_COVER_SHOTS'>>({
     persist: false,
@@ -142,7 +142,7 @@ test('F50-AC166: Given a stand-in browser, When the flag is empty, missing or ON
 })
 
 // Numbered English pages are intentionally 404 until the numbered-page design is decided (F50-AC185 second half is unmet); a later PR reverses this expectation.
-test('F50-AC178: Given a stand-in browser, When paths are malformed, escaped or numbered, Then neither capture nor translation starts', async () => {
+test('F50-AC247: Given a stand-in browser, When paths are malformed, escaped or numbered, Then neither capture nor translation starts', async () => {
   const { id, get, browser, run } = await setup()
   for (const path of [
     'fr/' + id + '.jpg',
@@ -156,9 +156,9 @@ test('F50-AC178: Given a stand-in browser, When paths are malformed, escaped or 
   expect(run).not.toHaveBeenCalled()
 })
 
-test('F50-AC166: Given a public cover and a stand-in browser, When HEAD or matching validators arrive, Then no launch or charge occurs and opt-out overrides both', async () => {
+test('F50-AC239: Given a public cover and a stand-in browser, When HEAD or matching validators arrive, Then no launch or charge occurs and opt-out overrides both', async () => {
   const { id, get, browser } = await setup()
-  const key = await englishShotKey({ kind: 'cover', deploymentId: id })
+  const key = await translatedImageShotKey({ kind: 'cover', deploymentId: id })
   const headers = { 'If-None-Match': key.etag }
   const requests = [
     { method: 'HEAD' },
@@ -182,7 +182,7 @@ test('F50-AC166: Given a public cover and a stand-in browser, When HEAD or match
   expect(await charges()).toBe(0)
 })
 
-test('F50-AC166: Given a missing deployment and a stand-in browser, When revalidated, Then 404 precedes launch', async () => {
+test('F50-AC239: Given a missing deployment and a stand-in browser, When revalidated, Then 404 precedes launch', async () => {
   const { get, browser } = await setup()
   const path = 'en/' + crypto.randomUUID() + '.jpg'
   await empty(await get(path, { headers: { 'If-None-Match': '*' } }), 404)
@@ -220,7 +220,7 @@ test.each([
       }),
   ],
 ] as const)(
-  'F50-AC166: Given a stand-in browser and a %s deck, When revalidated, Then 404 precedes launch',
+  'F50-AC239: Given a stand-in browser and a %s deck, When revalidated, Then 404 precedes launch',
   async (_, change) => {
     const { get, browser } = await setup()
     await change()
@@ -232,18 +232,18 @@ test.each([
 )
 
 // Numbered English pages are intentionally 404 until the numbered-page design is decided (F50-AC185 second half is unmet); a later PR reverses this expectation.
-test('F50-AC185: Given a stand-in browser and an author cover, When requested directly in English, Then 404 precedes launch', async () => {
+test('F50-AC249: Given a stand-in browser and an author cover, When requested directly in English, Then 404 precedes launch', async () => {
   const { get, browser } = await setup()
   await orm.update(deployments).set({ cover_path: 'cover.jpg' })
   await empty(await get(), 404)
   expect(browser.opened).toBeUndefined()
 })
 
-test('F50-AC167: Given an English title and Japanese body in a stand-in browser, When requested by uppercase UUID, Then the JPEG has the lowercase validator', async () => {
+test('F50-AC240: Given an English title and Japanese body in a stand-in browser, When requested by uppercase UUID, Then the JPEG has the lowercase validator', async () => {
   using uuid = vi.spyOn(crypto, 'randomUUID')
   uuid.mockReturnValueOnce('abcdef01-2345-4678-9abc-def012345678')
   const { id, get, browser, run } = await setup()
-  const key = await englishShotKey({ kind: 'cover', deploymentId: id })
+  const key = await translatedImageShotKey({ kind: 'cover', deploymentId: id })
   const response = await get('en/' + id.toUpperCase() + '.jpg')
   expect(response.status).toBe(200)
   expect(response.headers.has('Cache-Tag')).toBe(false)
@@ -258,7 +258,7 @@ test('F50-AC167: Given an English title and Japanese body in a stand-in browser,
   expect(run).toHaveBeenCalledTimes(1)
 })
 
-test('F50-AC167: Given English text in a stand-in browser, When requested, Then 204 needs no translation', async () => {
+test('F50-AC240: Given English text in a stand-in browser, When requested, Then 204 needs no translation', async () => {
   const { get, browser, run } = await setup('Body')
   await empty(await get(), 204)
   expect(browser.closed).toBe(1)
@@ -266,7 +266,7 @@ test('F50-AC167: Given English text in a stand-in browser, When requested, Then 
 })
 
 test.each(['viewer', 'cover'])(
-  'F50-AC168: Given a stand-in browser and model, When the %s translates first, Then both reuse one translation and charge',
+  'F50-AC241: Given a stand-in browser and model, When the %s translates first, Then both reuse one translation and charge',
   async (first) => {
     const { env, get, run } = await setup()
     await signIn(env, 'alice')
@@ -290,7 +290,7 @@ test.each(['viewer', 'cover'])(
   },
 )
 
-test('F50-AC166: Given opt-out before a stand-in browser returns text, When translation would start, Then 404 avoids model calls and charges', async () => {
+test('F50-AC239: Given opt-out before a stand-in browser returns text, When translation would start, Then 404 avoids model calls and charges', async () => {
   const { get, browser, run } = await setup('本文', optOut)
   await empty(await get(), 404)
   expect(browser.closed).toBe(1)
@@ -298,7 +298,7 @@ test('F50-AC166: Given opt-out before a stand-in browser returns text, When tran
   expect(await charges()).toBe(0)
 })
 
-test('F50-AC166: Given the author opts out before translation and opts in again before the response, When requested, Then it stays 404 and the model is not called', async () => {
+test('F50-AC239: Given the author opts out before translation and opts in again before the response, When requested, Then it stays 404 and the model is not called', async () => {
   const { get, browser, run } = await setup('本文', optOut)
   // Denied translations skip the screenshot, so restore permission at close.
   const { closeBrowser } = serveRoutes
@@ -322,7 +322,7 @@ test.each([
     () => orm.update(decks).set({ owner_user_id: 'other' }),
   ],
 ] as const)(
-  'F50-AC166: Given a stand-in browser, When %s during capture, Then the JPEG is discarded with 404 and the browser closes',
+  'F50-AC239: Given a stand-in browser, When %s during capture, Then the JPEG is discarded with 404 and the browser closes',
   async (_, change) => {
     const { get, browser } = await setup()
     browser.shoot = async () => {
@@ -336,7 +336,7 @@ test.each([
 )
 
 test.each(['launch', 'capture'])(
-  'F50-AC171: Given a stand-in browser, When %s fails, Then 503 has a sixty-second retry delay and no fallback',
+  'F50-AC243: Given a stand-in browser, When %s fails, Then 503 has a sixty-second retry delay and no fallback',
   async (phase) => {
     const { get, browser } = await setup()
     browser.launchFails = phase === 'launch'
@@ -347,7 +347,7 @@ test.each(['launch', 'capture'])(
 )
 
 test.each(['monthlyBudgetUnits', 'authorMonthlyBudgetUnits'] as const)(
-  'F50-AC188: Given a stand-in browser, When %s covers 99 then 100 characters, Then only the exact minimum allows launch without prepayment',
+  'F50-AC251: Given a stand-in browser, When %s covers 99 then 100 characters, Then only the exact minimum allows launch without prepayment',
   async (budget) => {
     const { get, browser, limits } = await setup()
     limits[budget] = 99
@@ -360,14 +360,14 @@ test.each(['monthlyBudgetUnits', 'authorMonthlyBudgetUnits'] as const)(
   },
 )
 
-test('F50-AC188: Given an exhausted author window, When requested, Then 503 has no retry delay and the stand-in browser stays closed', async () => {
+test('F50-AC251: Given an exhausted author window, When requested, Then 503 has no retry delay and the stand-in browser stays closed', async () => {
   const { get, browser, limits } = await setup()
   limits.authorPagesPerWindow = 0
   await empty(await get(), 503)
   expect(browser.opened).toBeUndefined()
 })
 
-test('F50-AC188: Given room for 100 characters, When a stand-in browser returns 101, Then 503 has no retry delay or charge', async () => {
+test('F50-AC251: Given room for 100 characters, When a stand-in browser returns 101, Then 503 has no retry delay or charge', async () => {
   const { get, browser, limits, run } = await setup('文'.repeat(101))
   limits.maxSentenceChars = 101
   limits.maxTotalChars = 101

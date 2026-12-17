@@ -7,18 +7,21 @@ import {
   reservationOf,
   type TranslationLimitsOn,
 } from '../translations/limits'
-import { withLocalCoverCache } from './english-cover-dev-routes'
+import { withLocalCoverCache } from './translated-cover-dev-routes'
 import {
-  englishCoverShotBudgetKey,
-  englishImageHeaders,
-  englishShotKey,
-  englishShotResponse,
-  englishShotResult,
-  parseEnglishCoverUrl,
-  parseEnglishShotPath,
-  readEnglishShotMemo,
-} from './english-shot'
-import { englishShotEligibility, hasShotBudget } from './english-shot-store'
+  translatedCoverShotBudgetKey,
+  translatedImageHeaders,
+  translatedImageShotKey,
+  translatedImageShotResponse,
+  translatedImageShotResult,
+  parseTranslatedCoverUrl,
+  parseTranslatedImageShotPath,
+  readTranslatedImageShotMemo,
+} from './translated-image-shot'
+import {
+  translatedImageShotEligibility,
+  hasShotBudget,
+} from './translated-image-shot-store'
 import type { CoverContext } from './routes'
 import {
   closeBrowser,
@@ -36,20 +39,22 @@ import {
 } from './translated-shot-routes'
 
 type Cover = Extract<ShotTarget, { kind: 'cover' }>
-type Key = Awaited<ReturnType<typeof englishShotKey>>
+type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 type WaitUntil = (work: Promise<unknown>) => void
-type Result = ReturnType<typeof englishShotResult> | { kind: 'rate-limit' }
+type Result =
+  | ReturnType<typeof translatedImageShotResult>
+  | { kind: 'rate-limit' }
 type Capture =
   | { kind: 'revoked' }
   | { kind: 'finished'; result: TranslatedShotResult }
 
-function englishMissing(eligibility: 'not-found' | 'denied' = 'not-found') {
-  const { reader } = englishShotResponse({ eligibility }, Date.now())
+function translatedMissing(eligibility: 'not-found' | 'denied' = 'not-found') {
+  const { reader } = translatedImageShotResponse({ eligibility }, Date.now())
   return new Response(null, reader)
 }
 
 function internalAnswer(key: Key, result: Result): Response {
-  const { reader, cache } = englishShotResponse(
+  const { reader, cache } = translatedImageShotResponse(
     { eligibility: 'eligible', key, result },
     Date.now(),
   )
@@ -66,7 +71,7 @@ function executionContext(c: CoverContext) {
 }
 
 async function stillEligible(db: D1Database, target: Cover, owner: string) {
-  const current = await englishShotEligibility(db, target)
+  const current = await translatedImageShotEligibility(db, target)
   return current.eligibility === 'eligible' && current.ownerUserId === owner
 }
 
@@ -110,33 +115,38 @@ async function capture(
   return revoked ? { kind: 'revoked' } : { kind: 'finished', result }
 }
 
-export async function answerEnglishCover(c: CoverContext): Promise<Response> {
+export async function answerTranslatedCover(
+  c: CoverContext,
+): Promise<Response> {
   const flag: string = c.env.ENGLISH_COVER_SHOTS
-  if (flag !== 'on') return englishMissing()
+  if (flag !== 'on') return translatedMissing()
   // Parse the raw pathname so escaped spellings never reach the lookup.
   const path = new URL(c.req.url).pathname
-  const parsed = parseEnglishShotPath(path)
-  if (parsed?.target.kind !== 'cover') return englishMissing()
+  const parsed = parseTranslatedImageShotPath(path)
+  if (parsed?.target.kind !== 'cover') return translatedMissing()
   const target: Cover = {
     kind: 'cover',
     deploymentId: parsed.target.deploymentId.toLowerCase(),
   }
   const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return englishMissing()
+  if (limits.kind === 'off') return translatedMissing()
 
-  const access = await englishShotEligibility(c.env.DB, target)
+  const access = await translatedImageShotEligibility(c.env.DB, target)
   if (access.eligibility !== 'eligible')
-    return englishMissing(access.eligibility)
-  const key = await englishShotKey(target)
-  const headers = englishImageHeaders(key.etag)
+    return translatedMissing(access.eligibility)
+  const key = await translatedImageShotKey(target)
+  const headers = translatedImageHeaders(key.etag)
   if (matchesIfNoneMatch(c.req.header('If-None-Match'), key.tag))
     return c.body(null, 304, headers)
   if (c.req.method === 'HEAD') return c.body(null, 200, headers)
 
-  return fetchEnglishCover(c, key)
+  return fetchTranslatedCover(c, key)
 }
 
-async function fetchEnglishCover(c: CoverContext, key: Key): Promise<Response> {
+async function fetchTranslatedCover(
+  c: CoverContext,
+  key: Key,
+): Promise<Response> {
   const ctx = executionContext(c)
   const entries = ctx?.exports as CachedEntrypoints | undefined
   const cached = entries?.EnglishCoverShots
@@ -144,10 +154,10 @@ async function fetchEnglishCover(c: CoverContext, key: Key): Promise<Response> {
   try {
     const shot = cached
       ? await cached.fetch(request)
-      : await takeEnglishCoverShot(c.env, request, (work) =>
+      : await takeTranslatedCoverShot(c.env, request, (work) =>
           ctx?.waitUntil(work),
         )
-    return await englishReaderResponse(shot, key)
+    return await translatedReaderResponse(shot, key)
   } catch {
     // The entrypoint may have already spent the allowance.
     return unavailable(key)
@@ -157,21 +167,26 @@ async function fetchEnglishCover(c: CoverContext, key: Key): Promise<Response> {
 function unavailable(key: Key) {
   const result = { kind: 'unavailable', reason: 'failed' } as const
   const input = { eligibility: 'eligible', key, result } as const
-  return new Response(null, englishShotResponse(input, Date.now()).reader)
+  return new Response(
+    null,
+    translatedImageShotResponse(input, Date.now()).reader,
+  )
 }
 
-async function englishReaderResponse(
+async function translatedReaderResponse(
   shot: Response,
   key: Key,
 ): Promise<Response> {
   const type = shot.headers.get('Content-Type')
-  if (shot.status === 404) return englishMissing()
+  if (shot.status === 404) return translatedMissing()
   if (shot.status === 200 && type === 'image/jpeg' && shot.body)
-    return new Response(shot.body, { headers: englishImageHeaders(key.etag) })
+    return new Response(shot.body, {
+      headers: translatedImageHeaders(key.etag),
+    })
 
   const body = await shot.text()
   if (type === 'application/json') {
-    const memo = readEnglishShotMemo(body, Date.now())
+    const memo = readTranslatedImageShotMemo(body, Date.now())
     if (
       memo &&
       memo.kind !== 'total' &&
@@ -192,16 +207,16 @@ async function englishReaderResponse(
   return unavailable(key)
 }
 
-export async function takeEnglishCoverShot(
+export async function takeTranslatedCoverShot(
   env: Env,
   request: Request,
   waitUntil: WaitUntil,
 ): Promise<Response> {
   const flag: string = env.ENGLISH_COVER_SHOTS
-  if (flag !== 'on' || request.method !== 'GET') return englishMissing()
-  const parsed = await parseEnglishCoverUrl(request.url)
+  if (flag !== 'on' || request.method !== 'GET') return translatedMissing()
+  const parsed = await parseTranslatedCoverUrl(request.url)
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
-  if (!parsed || limits.kind === 'off') return englishMissing()
+  if (!parsed || limits.kind === 'off') return translatedMissing()
   return withLocalCoverCache(env.PUBLIC_ORIGIN, parsed.key.url, () =>
     captureOnMiss(env, parsed.target, parsed.key, limits, waitUntil),
   )
@@ -214,9 +229,9 @@ async function captureOnMiss(
   limits: TranslationLimitsOn,
   waitUntil: WaitUntil,
 ): Promise<Response> {
-  const access = await englishShotEligibility(env.DB, target)
+  const access = await translatedImageShotEligibility(env.DB, target)
   if (access.eligibility !== 'eligible')
-    return englishMissing(access.eligibility)
+    return translatedMissing(access.eligibility)
   const { ownerUserId } = access
   const minimum = reservationOf(limits, {
     ownerUserId,
@@ -226,12 +241,12 @@ async function captureOnMiss(
   if (!(await hasShotBudget(env.DB, minimum)))
     return internalAnswer(key, { kind: 'budget-limit' })
   const { success } = await env.ENGLISH_COVER_SHOT_RATE_LIMITER.limit({
-    key: englishCoverShotBudgetKey(target.deploymentId),
+    key: translatedCoverShotBudgetKey(target.deploymentId),
   })
   if (!success) return internalAnswer(key, { kind: 'rate-limit' })
 
   const shot = await capture(env, target, limits, ownerUserId, waitUntil)
   const allowed = await stillEligible(env.DB, target, ownerUserId)
-  if (!allowed || shot.kind === 'revoked') return englishMissing()
-  return internalAnswer(key, englishShotResult(shot.result))
+  if (!allowed || shot.kind === 'revoked') return translatedMissing()
+  return internalAnswer(key, translatedImageShotResult(shot.result))
 }
