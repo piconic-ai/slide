@@ -22,6 +22,7 @@ import {
 import { openTestBrowser } from '../test-open-browser'
 import { pageReady, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
+import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
 
@@ -32,10 +33,24 @@ export async function readingTranslationTests(
   server: typeof app,
   drizzle: typeof connect,
   engineName = 'chromium',
+  stream = false,
 ) {
   const engine = { chromium, webkit, firefox }[engineName]
   if (!engine) throw new Error(`Unknown BROWSER: ${engineName}`)
-  const platform = await getPlatformProxy<Env>({ persist: false })
+  const worker = stream && (await resolvedWorker('production'))
+  const platform = await getPlatformProxy<Env>({
+    persist: false,
+    ...(worker && {
+      assetsDirectory: ASSETS_DIRECTORY.production,
+      worker: {
+        ...worker,
+        env: {
+          ...worker.env,
+          TRANSLATION_STREAM: { type: 'text', value: 'on' },
+        },
+      },
+    }),
+  })
   const { DB: db, UPLOADS: uploads } = platform.env
   const env = {
     ...testEnv(platform.env),
@@ -45,10 +60,14 @@ export async function readingTranslationTests(
 
   async function seedSlides(slug: string, title: string, count: number) {
     const id = await seedPublic(db, slug, 1, title)
+    const heading = (n: number) =>
+      stream
+        ? `<span>${title}</span> <span>第${n}章</span>`
+        : original(title, n)
     const slides = Array.from(
       { length: count },
       (_, i) => `<svg data-marpit-svg="" viewBox="0 0 640 360">
-    <foreignObject width="640" height="360"><section id="${i + 1}"><h1>${original(title, i + 1)}</h1></section></foreignObject>
+    <foreignObject width="640" height="360"><section id="${i + 1}"><h1>${heading(i + 1)}</h1></section></foreignObject>
     </svg>`,
     )
     const body = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
@@ -97,6 +116,7 @@ export async function readingTranslationTests(
       posts: ReturnType<typeof trackTranslationPosts>,
     ) => Promise<void>,
     clock = slug === 'late',
+    prepare?: (page: Page) => Promise<void>,
   ) {
     const model = gateModel()
     const environment = {
@@ -124,8 +144,9 @@ export async function readingTranslationTests(
       const page = await context.newPage()
       const posts = trackTranslationPosts(page)
       if (clock) await page.clock.install({ time: 0 })
-      if (slug === 'long') model.open()
-      await page.addInitScript(watchHeading)
+      if (slug === 'long' || stream) model.open()
+      await page.addInitScript(watchHeading, stream)
+      await prepare?.(page)
       await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
       await pageReady(page)
       await stylesApplied(page)
@@ -215,7 +236,7 @@ async function serve(route: Route, environment: Env, server: typeof app) {
   })
 }
 
-type Heading = { at: number; text: string }
+type Heading = { at: number; text: string; documentId?: string }
 type Sample = {
   at: number
   n: number
@@ -224,6 +245,7 @@ type Sample = {
   x: number
   y: number
   height: number
+  obscured?: boolean
 }
 export type ReadingWindow = Window & {
   heading: () => string
@@ -232,11 +254,31 @@ export type ReadingWindow = Window & {
 }
 
 // Report transitions at their source time, not the later time the parent handles the message.
-function watchHeading() {
+function watchHeading(stream = false) {
+  if (stream && window === top) Object.assign(window, { readingStream: true })
   if (window === top || !location.hostname.endsWith('.content.example')) return
+  const documentId = stream ? crypto.randomUUID() : undefined
+  function obscured(el: Element) {
+    const css = getComputedStyle(el)
+    return (
+      css.color !== 'rgb(0, 0, 0)' ||
+      css.opacity !== '1' ||
+      css.filter !== 'none' ||
+      !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+    )
+  }
   function heading() {
     const el = document.querySelector('svg.current h1')
     if (!el) return ''
+    if (
+      stream &&
+      (document.querySelector('[data-slide-translation-mask]') ||
+        getComputedStyle(document.body).backgroundColor !==
+          'rgb(255, 255, 255)' ||
+        obscured(el) ||
+        Array.from(el.querySelectorAll('span')).some(obscured))
+    )
+      return ''
     const rect = el.getBoundingClientRect()
     const css = getComputedStyle(el)
     if (
@@ -253,14 +295,16 @@ function watchHeading() {
     return el.textContent ?? ''
   }
   Object.assign(window, { heading })
-  let last = ''
+  let last = stream ? undefined : ''
   function report() {
+    if (last === undefined && !document.querySelector('svg.current h1')) return
     const text = heading()
     if (last === text) return
     last = text
     parent.postMessage(
       {
         kind: 'reading-heading',
+        documentId,
         text,
         at: performance.timeOrigin + performance.now(),
       },
@@ -281,6 +325,7 @@ function watchHeading() {
 }
 
 export function watchColumn() {
+  const stream = 'readingStream' in window
   const column = document.querySelector<HTMLElement>('.reading-pages')!
   const boxes = () => column.querySelectorAll(':scope > .reading-page')
   const samples: Sample[] = []
@@ -295,8 +340,19 @@ export function watchColumn() {
     const n = Array.from(boxes()).indexOf(frame.parentElement!) + 1
     if (n === 0) return
     const history = (changes[n] ??= [])
-    history.push({ at: event.data.at, text: event.data.text })
+    const { at, text, documentId } = event.data
+    history.push({ at, text, documentId })
   })
+  function obscured(el: Element) {
+    const css = getComputedStyle(el)
+    return (
+      el.hasAttribute('data-translation-hold') ||
+      css.opacity !== '1' ||
+      css.visibility !== 'visible' ||
+      css.filter !== 'none' ||
+      css.transitionDuration.split(',').some((v) => parseFloat(v) !== 0)
+    )
+  }
   function tick() {
     const viewport = column.getBoundingClientRect()
     const at = performance.timeOrigin + performance.now()
@@ -321,6 +377,7 @@ export function watchColumn() {
         x: rect.x - viewport.x,
         y: rect.y - viewport.y + column.scrollTop,
         height: rect.height,
+        obscured: stream && (!frame || obscured(frame) || obscured(box)),
       })
     })
     requestAnimationFrame(tick)
