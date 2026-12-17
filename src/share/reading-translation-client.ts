@@ -6,22 +6,29 @@ import {
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { measureReadingPosition } from './reading-scroll-client'
 import {
   READING_TRANSLATION_HOLD_MS,
   READING_TRANSLATION_STABLE_MS,
   nextReadingHold,
   nextReadingTranslation,
+  readingDelay,
+  readingFailureVisit,
+  readingQueued,
+  readingRank,
+  readingRetryAction,
   readingTranslationPages,
   readingTranslationView,
+  type ReadingCandidate,
+  type ReadingFailure,
   type ReadingHold,
   type ReadingTranslation,
   type ReadingTranslationView,
 } from './reading-translation'
-import type { ReadingWindowInput } from './reading-window'
+import { readingWindow, type ReadingWindowInput } from './reading-window'
 import {
-  answersPending,
+  classifySentences,
   pageOfMessage,
-  sentencesToSend,
   saysTranslated,
   type Pending,
 } from './viewer-translation'
@@ -31,8 +38,10 @@ import type { createTranslationSource } from './viewer-translation-source-client
 const VERIFYING = 'data-verifying'
 const PROBING = 'data-probing'
 
+type Source = ReturnType<typeof createTranslationSource>
+type Stream = { source: Source; measure: () => ReadingWindowInput | null }
 type Options = {
-  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
+  source: Source | Pick<Source, 'answered' | 'get'>
   target: Lang
   caps: ReceiveCaps
   onShown?: () => void
@@ -49,6 +58,11 @@ type Entry = {
   src: string
   origin: string
   state: ReadingTranslation
+  subscription?: {
+    controller: AbortController
+    candidate: ReadingCandidate
+    issued: boolean
+  }
   verifying: boolean
   hold: ReadingHold
   holdTimer?: number
@@ -57,6 +71,12 @@ type Entry = {
 
 function post(entry: Entry, message: unknown) {
   entry.child.postMessage(message, entry.origin)
+}
+
+export function measureReadingColumn(column: HTMLElement) {
+  const boxes = column.querySelectorAll(':scope > .reading-page')
+  const first = boxes[0]
+  return first ? measureReadingPosition(column, first, boxes.length) : null
 }
 
 export function watchReadingTranslation(
@@ -72,6 +92,12 @@ export function watchReadingTranslation(
     cancel = (timer: number) => window.clearTimeout(timer),
   } = options
   const entries = new Map<number, Entry>()
+  const stream: Stream | undefined =
+    'onPending' in source && source.onPending
+      ? { source, measure: () => measureReadingColumn(column) }
+      : undefined
+  const failures = new Map<number, ReadingFailure>()
+  let lastView: ReadingTranslationView | null = null
   let view: ReadingTranslationView | null = null
   let range: Range = null
   let timer: number | undefined
@@ -120,7 +146,16 @@ export function watchReadingTranslation(
     post(entry, { type: RELEASE_MESSAGE })
   }
 
+  function withdraw(entry: Entry) {
+    const sub = entry.subscription
+    if (!sub) return
+    entry.state = sub.candidate
+    delete entry.subscription
+    sub.controller.abort()
+  }
+
   function forget(entry: Entry) {
+    withdraw(entry)
     entry.frame.removeEventListener('load', entry.onLoad)
     clearHoldTimer(entry)
     entries.delete(entry.page)
@@ -154,6 +189,7 @@ export function watchReadingTranslation(
         return
       if (loaded) {
         // Reloads may reuse both the URL and the WindowProxy.
+        withdraw(entry)
         entry.state = { kind: 'waiting-page' }
         post(entry, { type: 'slide:page-request' })
       }
@@ -190,6 +226,7 @@ export function watchReadingTranslation(
     )
       return
     entry.verifying = verifying
+    withdraw(entry)
     entry.state = { kind: 'waiting-page' }
     if (!verifying) askPage(entry)
   }
@@ -214,6 +251,8 @@ export function watchReadingTranslation(
     })
     const finished = wasProbing && !probing()
     wasProbing = probing()
+    if (stream && wasProbing)
+      for (const entry of entries.values()) withdraw(entry)
     if (finished) {
       for (const entry of entries.values()) applyCached(entry)
       flush()
@@ -232,6 +271,15 @@ export function watchReadingTranslation(
     )
       return
     const { id, page } = request
+    const candidate = entry.subscription?.candidate
+    delete entry.subscription
+    if (candidate && !texts && source.answered(candidate.texts) === undefined) {
+      const event = { kind: 'failed', id, page, candidate } as const
+      entry.state = nextReadingTranslation(entry.state, event)
+      if (entry.state.kind === 'failed') rememberFailure(entry.state)
+      return release(entry)
+    }
+    failures.delete(page)
     entry.state = nextReadingTranslation(entry.state, {
       kind: 'answer',
       id,
@@ -243,15 +291,69 @@ export function watchReadingTranslation(
     else release(entry)
   }
 
-  function send(entry: Entry, cached?: readonly string[] | null) {
+  function beforeSend(entry: Entry, stream: Stream) {
+    const input = stream.measure()
+    const next = input && readingTranslationView(input, view, now())
+    if (
+      input &&
+      next === view &&
+      readingRank(view, readingWindow(input), entry.page) &&
+      current(entry) &&
+      !probing() &&
+      !entry.frame.hasAttribute(VERIFYING)
+    )
+      return true
+    withdraw(entry)
+    // Do not register new demands inside the shared queue's selection loop.
+    queueMicrotask(refresh)
+    return false
+  }
+
+  function subscribe(
+    entry: Entry,
+    candidate: ReadingCandidate,
+    stable: boolean,
+  ) {
+    const { page, texts, normalized, id } = candidate
+    const rank = readingRank(view, range, page)
+    if (!stream || !rank) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const pending = stream.source.joinPending(page, texts, rank, signal)
+    if (!pending && !stable) return
+    const request = { kind: 'waiting-answer', id, page } as const
+    entry.state = request
+    entry.subscription = { controller, candidate, issued: !!pending }
+    const answer =
+      pending ??
+      stream.source.page(page, texts, rank, {
+        normalized,
+        visit: stream.source.visit(texts, false),
+        signal,
+        beforeSend: () => beforeSend(entry, stream),
+      })
+    void answer.then((texts) => {
+      if (entry.state !== request) return
+      if (probing()) withdraw(entry)
+      else deliver(entry, request, texts)
+    })
+  }
+
+  function send(
+    entry: Entry,
+    cached?: readonly string[] | null,
+    stable = true,
+  ) {
     const state = entry.state
     if (
-      state.kind !== 'queued' ||
+      !readingQueued(state) ||
       !current(entry) ||
       entry.frame.hasAttribute(VERIFYING) ||
       probing()
     )
       return
+    if (cached === undefined && state.kind === 'stream-queued')
+      return subscribe(entry, state, stable)
     const { id, page, texts } = state
     const request = nextReadingTranslation(state, { kind: 'sent', id, page })
     if (request.kind !== 'waiting-answer') return
@@ -265,44 +367,129 @@ export function watchReadingTranslation(
   }
 
   function applyCached(entry: Entry) {
-    if (entry.state.kind !== 'queued' || probing()) return
+    if (probing()) return
+    if (stream && !readingRank(view, range, entry.page)) return
+    if (entry.state.kind === 'failed') {
+      const { candidate } = entry.state
+      if (source.answered(candidate.texts) === undefined) return
+      entry.state = candidate
+    }
+    if (!readingQueued(entry.state)) return
     const cached = source.answered(entry.state.texts)
-    if (cached !== undefined) send(entry, cached)
+    if (stream || cached !== undefined) send(entry, cached, false)
+  }
+
+  const off = stream?.source.onPending?.((key) => {
+    for (const entry of entries.values()) {
+      const sub = entry.subscription
+      if (sub && JSON.stringify(sub.candidate.texts) === key) sub.issued = true
+      else if (readingQueued(entry.state)) applyCached(entry)
+    }
+  })
+
+  function refresh() {
+    if (stopped || !stream) return
+    const input = stream.measure()
+    position(
+      input ? readingTranslationView(input, view, now()) : null,
+      input ? readingWindow(input) : null,
+    )
   }
 
   function flush() {
     if (stopped || !view || probing()) return
     const time = now()
-    const remaining = READING_TRANSLATION_STABLE_MS - (time - view.since)
+    const states = Array.from(entries.values(), (entry) => entry.state)
+    const remaining = stream
+      ? readingDelay(view, states, time)
+      : READING_TRANSLATION_STABLE_MS - (time - view.since)
     if (remaining > 0) {
       if (timer === undefined)
-        timer = schedule(() => {
-          timer = undefined
-          flush()
-        }, remaining)
+        timer = schedule(
+          () => {
+            timer = undefined
+            if (stream) refresh()
+            else flush()
+          },
+          stream ? Math.ceil(remaining) : remaining,
+        )
       return
     }
-    const states = Array.from(entries.values(), (entry) => entry.state)
     for (const page of readingTranslationPages(view, range, states, time)) {
       const entry = entries.get(page)
       if (entry) send(entry)
     }
   }
 
-  function update(input: ReadingWindowInput & { range: Range }) {
-    if (stopped) return
-    const next = readingTranslationView(input, view, now())
-    if (next !== view && timer !== undefined) {
+  function rememberFailure(state: ReadingFailure['state']) {
+    const { page } = state
+    const visit = failures.get(page)?.visit ?? 'unseen'
+    failures.set(page, {
+      state,
+      visit: readingFailureVisit(view, view, { state, visit }),
+    })
+  }
+
+  function retry(candidate: ReadingCandidate) {
+    const { page, texts } = candidate
+    const failure = failures.get(page)
+    if (!stream || !failure) return
+    const action = readingRetryAction(
+      failure,
+      texts,
+      source.answered(texts) !== undefined,
+    )
+    if (action === 'keep') return
+    failures.delete(page)
+    if (action === 'advance') stream.source.visit(texts, true)
+  }
+
+  function revisit(entry: Entry) {
+    const { page, state } = entry
+    if (state.kind === 'stream-queued') return retry(state)
+    if (state.kind !== 'failed' || failures.get(page)?.visit !== 'returned')
+      return
+    if (source.answered(state.candidate.texts) !== undefined) return
+    entry.state = { kind: 'waiting-page' }
+    askPage(entry)
+  }
+
+  function reconcile(changed: boolean) {
+    if (view && view !== lastView)
+      for (const failure of failures.values())
+        failure.visit = readingFailureVisit(lastView, view, failure)
+    for (const entry of entries.values()) {
+      const rank = readingRank(view, range, entry.page)
+      if (!rank || (changed && !entry.subscription?.issued)) withdraw(entry)
+      if (rank === 'visible') revisit(entry)
+      if (rank) applyCached(entry)
+    }
+    if (view) lastView = view
+  }
+
+  function position(next: ReadingTranslationView | null, bounds: Range) {
+    const changed = next !== view
+    if (changed && timer !== undefined) {
       cancel(timer)
       timer = undefined
     }
     view = next
-    range = input.range
+    range = bounds
+    if (stream) reconcile(changed)
     flush()
+  }
+
+  function update(input: ReadingWindowInput & { range: Range }) {
+    if (stopped) return
+    position(
+      readingTranslationView(input, view, now()),
+      stream ? readingWindow(input) : input.range,
+    )
   }
 
   function onPage(entry: Entry, page: number) {
     if (page !== entry.page) {
+      withdraw(entry)
       entry.state = { kind: 'waiting-page' }
       return
     }
@@ -341,16 +528,36 @@ export function watchReadingTranslation(
       options.onShown?.()
       return
     }
-    if (state.kind !== 'waiting-text' || !answersPending(event.data, state))
+    if (state.kind === 'waiting-text') extract(entry, state, event.data)
+  }
+
+  function extract(
+    entry: Entry,
+    state: Extract<ReadingTranslation, { kind: 'waiting-text' }>,
+    data: unknown,
+  ) {
+    const result = classifySentences(data, state, options)
+    if (result.kind === 'unrelated') return
+    const { id, page } = state
+    if (stream && result.kind === 'send') {
+      const { texts, normalized } = result
+      entry.state = { kind: 'stream-queued', id, page, texts, normalized }
+      retry(entry.state)
+    } else {
+      failures.delete(page)
+      const texts = result.kind === 'send' ? result.texts : null
+      entry.state = nextReadingTranslation(state, {
+        kind: 'text',
+        id,
+        page,
+        texts,
+      })
+    }
+    if (result.kind !== 'send') {
+      release(entry)
+      if (stream) flush()
       return
-    const texts = sentencesToSend(event.data, state, options)
-    entry.state = nextReadingTranslation(state, {
-      kind: 'text',
-      id: state.id,
-      page: state.page,
-      texts,
-    })
-    if (!texts) return release(entry)
+    }
     applyCached(entry)
     flush()
   }
@@ -382,6 +589,8 @@ export function watchReadingTranslation(
   function dispose() {
     if (stopped) return
     stopped = true
+    failures.clear()
+    off?.()
     observer.disconnect()
     window.removeEventListener('message', receive)
     if (timer !== undefined) cancel(timer)

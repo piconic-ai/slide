@@ -1,17 +1,12 @@
-import { measureReadingPosition } from './reading-scroll-client'
-import { watchReadingTranslation } from './reading-translation-client'
+import {
+  measureReadingColumn,
+  watchReadingTranslation,
+} from './reading-translation-client'
 import {
   parseReadingTranslationPosition,
   READING_TRANSLATION_CLOSED_EVENT,
   READING_TRANSLATION_POSITION_EVENT,
 } from './viewer-translation-events'
-
-// The reading screen may have sent its first position before this component mounted.
-function initialPosition(column: HTMLElement) {
-  const boxes = column.querySelectorAll(':scope > .reading-page')
-  const first = boxes[0]
-  return first ? measureReadingPosition(column, first, boxes.length) : null
-}
 
 export function listenReadingTranslation(
   events: EventTarget,
@@ -58,7 +53,8 @@ export function listenReadingTranslation(
     const column = findColumn()
     if (!column) return
     active = watchReadingTranslation(column, options, holdLoaded)
-    const position = initialPosition(column)
+    // The first position event may have preceded this component's mount.
+    const position = measureReadingColumn(column)
     if (position) active.update(position)
   }
 
