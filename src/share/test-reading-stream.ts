@@ -5,7 +5,7 @@ import { readingWindow } from './reading-window'
 import { READING_TRANSLATION_POSITION_EVENT } from './viewer-translation-events'
 import { createTranslationSource } from './viewer-translation-source-client'
 
-export function reader(viewportHeight = 100) {
+export function reader(viewportHeight = 100, allowsTranslation = () => true) {
   vi.useFakeTimers()
   const clock = { setTimeout, clearTimeout }
   vi.stubGlobal('window', Object.assign(new EventTarget(), clock))
@@ -34,7 +34,9 @@ export function reader(viewportHeight = 100) {
     const frame = Object.assign(new EventTarget(), {
       src: origin + '/#' + page,
       contentWindow: child,
-      hasAttribute: () => false,
+      contentDocument: null,
+      setAttribute: vi.fn(),
+      hasAttribute: (): boolean => false,
       removeAttribute: vi.fn(),
     })
     function report(data: unknown) {
@@ -47,6 +49,7 @@ export function reader(viewportHeight = 100) {
       querySelector: () => frame,
       getBoundingClientRect: () => ({ height: 100, top: (1 - top) * 100 }),
       post,
+      report,
       applied(id: string) {
         report({ type: 'slide:translated', id })
       },
@@ -67,9 +70,12 @@ export function reader(viewportHeight = 100) {
     sync()
   }
   function mount(page: number) {
+    removed.delete(page)
+    return replace(page)
+  }
+  function replace(page: number) {
     const box = createBox(page)
     boxes[page - 1] = box
-    removed.delete(page)
     sync()
     return box
   }
@@ -89,7 +95,13 @@ export function reader(viewportHeight = 100) {
   const signal = new AbortController().signal
   const source = createTranslationSource('/translate', 'en', { caps, signal })
   const options = { source, target: 'en', caps } as const
-  listenReadingTranslation(column, () => column, options, true)
+  const onShown = vi.fn()
+  const controls = listenReadingTranslation(
+    column,
+    () => column,
+    { ...options, onShown, allowsTranslation },
+    true,
+  )
   function move(page: number, notify = true) {
     top = page
     if (!notify) return
@@ -98,6 +110,7 @@ export function reader(viewportHeight = 100) {
     const detail = { ...input, range: readingWindow(input) }
     const type = READING_TRANSLATION_POSITION_EVENT
     column.dispatchEvent(new CustomEvent(type, { detail }))
+    return detail.range
   }
   function paint() {
     for (const fn of frames.splice(0)) fn()
@@ -128,5 +141,6 @@ export function reader(viewportHeight = 100) {
     await writer.write(new TextEncoder().encode(encodeEvent({ event: 'done' })))
     await vi.advanceTimersByTimeAsync(0)
   }
-  return { boxes, fetch, gate, move, paint, finish, source, remove, mount }
+  const lifecycle = { controls, onShown, column, sync, remove, mount, replace }
+  return { boxes, fetch, gate, move, paint, finish, source, ...lifecycle }
 }

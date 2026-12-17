@@ -687,6 +687,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
                   }
                 : undefined,
               translationExpected:
+                !view.translation?.stream &&
                 holdMark(view.translation, name, lang) === '',
               slide,
               shareUrl: deckUrl,

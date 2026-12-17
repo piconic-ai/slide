@@ -40,7 +40,7 @@ export function ViewerTranslation(props: {
   notice: string
   pending: string
   original: string
-  /** Only the main frame's expectation is shared with reading mode. */
+  /** Only legacy reading frames share the main frame's hold. */
   expected: boolean
   candidates?: NoticeText[]
 }) {
@@ -149,7 +149,7 @@ export function ViewerTranslation(props: {
           pending = new Set(resumable)
           choice.dispatch(request)
           updateNotice()
-          readingControls?.resume(props.expected)
+          readingControls?.resume(!stream && props.expected)
         }
       },
       { signal: listeners.signal },
