@@ -126,6 +126,29 @@ export const articleStyle = html`<style>
     z-index: 1;
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
   }
+  .article-embed-print-url {
+    display: none;
+  }
+  @media print {
+    [data-article-frame] {
+      position: static;
+      aspect-ratio: auto;
+      overflow: visible;
+      background: none;
+    }
+    [data-article-frame] > iframe {
+      display: none;
+    }
+    [data-article-frame] > .article-embed-link {
+      position: static;
+      box-shadow: none;
+    }
+    .article-embed-print-url {
+      display: block;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+  }
   .article-embed-caption {
     margin: 6px 0 0;
     color: var(--muted-foreground);

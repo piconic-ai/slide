@@ -34,7 +34,7 @@ test('F26-AC12, F26-AC122, F50-AC209: Given raw HTML and repeated own URLs, When
   expect(html).not.toMatch(/<iframe|<img/)
   expect(html.match(/<div data-article-frame="/g)).toHaveLength(2)
   expect(html).toContain(
-    `<div data-article-frame="${frameOrigin}" data-article-frame-page="3"><a class="article-embed-link" href="/@owner/talk/3" aria-label="Move the slides to page 3" data-article-jump="3"></a></div><p class="article-embed-caption">Page 3 · press to move the slides to it</p>`,
+    `<div data-article-frame="${frameOrigin}" data-article-frame-page="3"><a class="article-embed-link" href="/@owner/talk/3" aria-label="Move the slides to page 3" data-article-jump="3"><span class="article-embed-print-url">${origin}/@owner/talk/3</span></a></div><p class="article-embed-caption">Page 3 · press to move the slides to it</p>`,
   )
 })
 

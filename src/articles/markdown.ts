@@ -215,7 +215,7 @@ parser.renderer.rules.ordered_list_open = (tokens, index) => {
 
 type EmbedMeta = Readonly<{ ref: PageRef; embed: Embed; lang: Lang }>
 
-const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
+const embedHtml = (ref: PageRef, embed: Embed, lang: Lang, origin: string) => {
   const t = text[lang]
   const own = embed.kind !== 'other'
   const author = own ? '' : (embed.author ?? `@${ref.handle}`)
@@ -231,7 +231,8 @@ const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
     `${own ? ` data-article-jump="${ref.page}"` : ''}>`
   const content =
     embed.kind === 'own-frame'
-      ? `<div data-article-frame="${escape(embed.frameOrigin)}" data-article-frame-page="${ref.page}">${link}</a></div>`
+      ? `<div data-article-frame="${escape(embed.frameOrigin)}" data-article-frame-page="${ref.page}">${link}` +
+        `<span class="article-embed-print-url">${escape(origin + href)}</span></a></div>`
       : link +
         `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">${escape(face)}</span>` +
         `<img data-cover src="${escape(embed.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></span></a>`
@@ -247,9 +248,9 @@ export function hasArticleFrames(html: string): boolean {
   )
 }
 
-parser.renderer.rules.article_embed = (tokens, index) => {
+parser.renderer.rules.article_embed = (tokens, index, _options, env) => {
   const { ref, embed, lang } = tokens[index]!.meta as EmbedMeta
-  return embedHtml(ref, embed, lang)
+  return embedHtml(ref, embed, lang, (env as RenderEnv).origin)
 }
 
 /** The paragraph's text when the whole paragraph is one bare share URL. */
