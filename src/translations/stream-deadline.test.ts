@@ -333,8 +333,10 @@ test.each(['body', 'permission check'])(
     const run = vi.fn(async () => ({}))
     const raw = vi.fn(() => Promise.withResolvers<never>().promise)
     const prepare = vi.fn(() => ({ bind: () => ({ raw }) }))
-    const DB = new Proxy(env.DB, {
+    const DB: D1Database = new Proxy(env.DB, {
       get(target, key) {
+        // A read session (F51) must go through this stand-in too.
+        if (key === 'withSession') return () => DB
         return key === 'prepare' ? prepare : Reflect.get(target, key)
       },
     })
