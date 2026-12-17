@@ -6,14 +6,16 @@ import {
 } from '../pages/translation'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { measureReadingPosition } from './reading-scroll-client'
 import {
   READING_TRANSLATION_HOLD_MS,
   READING_TRANSLATION_STABLE_MS,
   nextReadingHold,
   nextReadingTranslation,
   readingDelay,
+  readingQueued,
   readingRank,
-  readingReturn,
+  readingRetry,
   readingTranslationPages,
   readingTranslationView,
   type ReadingCandidate,
@@ -35,9 +37,9 @@ const VERIFYING = 'data-verifying'
 const PROBING = 'data-probing'
 
 type Source = ReturnType<typeof createTranslationSource>
+type Stream = { source: Source; measure: () => ReadingWindowInput | null }
 type Options = {
   source: Source | Pick<Source, 'answered' | 'get'>
-  measure?: () => ReadingWindowInput | null
   target: Lang
   caps: ReceiveCaps
   onShown?: () => void
@@ -59,6 +61,7 @@ type Entry = {
     candidate: ReadingCandidate
     issued: boolean
   }
+  retryKey?: string
   verifying: boolean
   hold: ReadingHold
   holdTimer?: number
@@ -67,6 +70,12 @@ type Entry = {
 
 function post(entry: Entry, message: unknown) {
   entry.child.postMessage(message, entry.origin)
+}
+
+export function measureReadingColumn(column: HTMLElement) {
+  const boxes = column.querySelectorAll(':scope > .reading-page')
+  const first = boxes[0]
+  return first ? measureReadingPosition(column, first, boxes.length) : null
 }
 
 export function watchReadingTranslation(
@@ -82,9 +91,11 @@ export function watchReadingTranslation(
     cancel = (timer: number) => window.clearTimeout(timer),
   } = options
   const entries = new Map<number, Entry>()
-  const stream = 'onPending' in source && source.onPending ? source : undefined
-  const history = new Map<number, string>()
-  const returning = new Set<number>()
+  const stream: Stream | undefined =
+    'onPending' in source && source.onPending
+      ? { source, measure: () => measureReadingColumn(column) }
+      : undefined
+  const seen = new Set<number>()
   let lastView: ReadingTranslationView | null = null
   let view: ReadingTranslationView | null = null
   let range: Range = null
@@ -277,8 +288,8 @@ export function watchReadingTranslation(
     else release(entry)
   }
 
-  function beforeSend(entry: Entry) {
-    const input = options.measure?.()
+  function beforeSend(entry: Entry, stream: Stream) {
+    const input = stream.measure()
     const next = input && readingTranslationView(input, view, now())
     if (
       input &&
@@ -305,18 +316,18 @@ export function watchReadingTranslation(
     if (!stream || !rank) return
     const controller = new AbortController()
     const { signal } = controller
-    const pending = stream.joinPending(page, texts, rank, signal)
+    const pending = stream.source.joinPending(page, texts, rank, signal)
     if (!pending && !stable) return
     const request = { kind: 'waiting-answer', id, page } as const
     entry.state = request
     entry.subscription = { controller, candidate, issued: !!pending }
     const answer =
       pending ??
-      stream.page(page, texts, rank, {
+      stream.source.page(page, texts, rank, {
         normalized,
-        visit: stream.visit(texts, false),
+        visit: stream.source.visit(texts, false),
         signal,
-        beforeSend: () => beforeSend(entry),
+        beforeSend: () => beforeSend(entry, stream),
       })
     void answer.then((texts) => {
       if (entry.state !== request) return
@@ -332,13 +343,13 @@ export function watchReadingTranslation(
   ) {
     const state = entry.state
     if (
-      state.kind !== 'queued' ||
+      !readingQueued(state) ||
       !current(entry) ||
       entry.frame.hasAttribute(VERIFYING) ||
       probing()
     )
       return
-    if (cached === undefined && 'normalized' in state)
+    if (cached === undefined && state.kind === 'stream-queued')
       return subscribe(entry, state, stable)
     const { id, page, texts } = state
     const request = nextReadingTranslation(state, { kind: 'sent', id, page })
@@ -360,22 +371,22 @@ export function watchReadingTranslation(
       if (source.answered(candidate.texts) === undefined) return
       entry.state = candidate
     }
-    if (entry.state.kind !== 'queued') return
+    if (!readingQueued(entry.state)) return
     const cached = source.answered(entry.state.texts)
     if (stream || cached !== undefined) send(entry, cached, false)
   }
 
-  const off = stream?.onPending?.((key) => {
+  const off = stream?.source.onPending?.((key) => {
     for (const entry of entries.values()) {
       const sub = entry.subscription
       if (sub && JSON.stringify(sub.candidate.texts) === key) sub.issued = true
-      else if (entry.state.kind === 'queued') applyCached(entry)
+      else if (readingQueued(entry.state)) applyCached(entry)
     }
   })
 
   function refresh() {
-    if (stopped) return
-    const input = options.measure?.()
+    if (stopped || !stream) return
+    const input = stream.measure()
     position(
       input ? readingTranslationView(input, view, now()) : null,
       input ? readingWindow(input) : null,
@@ -409,39 +420,23 @@ export function watchReadingTranslation(
 
   function revisit(entry: Entry) {
     const { page, state } = entry
-    if (readingRank(view, range, page) !== 'visible') return
-    if (entry.subscription || state.kind === 'applying') returning.delete(page)
-    const candidate =
-      state.kind === 'failed'
-        ? state.candidate
-        : (entry.subscription?.candidate ?? state)
-    if (candidate.kind !== 'queued') return
-    if (returning.has(page) && source.answered(candidate.texts) === undefined) {
-      entry.state = { kind: 'waiting-page' }
-      return askPage(entry)
-    }
-    history.set(page, JSON.stringify(candidate.texts))
-  }
-
-  function trackReturns() {
-    if (view && view !== lastView) {
-      for (const page of history.keys()) {
-        if (readingRank(view, range, page) !== 'visible') returning.delete(page)
-        if (readingReturn(lastView, view, page)) returning.add(page)
-      }
-      lastView = view
-    }
+    const texts = readingRetry(lastView, view, state, seen.has(page))
+    seen.add(page)
+    if (!texts || source.answered(texts) !== undefined) return
+    entry.retryKey = JSON.stringify(texts)
+    entry.state = { kind: 'waiting-page' }
+    askPage(entry)
   }
 
   function reconcile(changed: boolean) {
-    trackReturns()
     for (const entry of entries.values()) {
       const rank = readingRank(view, range, entry.page)
       if (!rank || (changed && !entry.subscription?.issued)) withdraw(entry)
-      if (!rank) continue
-      revisit(entry)
-      applyCached(entry)
+      if (rank === 'visible') revisit(entry)
+      else delete entry.retryKey
+      if (rank) applyCached(entry)
     }
+    if (view) lastView = view
   }
 
   function position(next: ReadingTranslationView | null, bounds: Range) {
@@ -516,13 +511,12 @@ export function watchReadingTranslation(
     const result = classifySentences(data, state, options)
     if (result.kind === 'unrelated') return
     const { id, page } = state
+    const { retryKey } = entry
+    delete entry.retryKey
     if (stream && result.kind === 'send') {
       const { texts, normalized } = result
-      const key = JSON.stringify(texts)
-      if (returning.delete(page) && history.get(page) === key)
-        stream.visit(texts, true)
-      if (readingRank(view, range, page) === 'visible') history.set(page, key)
-      entry.state = { kind: 'queued', id, page, texts, normalized }
+      if (retryKey === JSON.stringify(texts)) stream.source.visit(texts, true)
+      entry.state = { kind: 'stream-queued', id, page, texts, normalized }
     } else {
       const texts = result.kind === 'send' ? result.texts : null
       entry.state = nextReadingTranslation(state, {

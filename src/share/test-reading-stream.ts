@@ -44,6 +44,9 @@ export function reader(viewportHeight = 100) {
       querySelector: () => frame,
       getBoundingClientRect: () => ({ height: 100, top: (1 - top) * 100 }),
       post,
+      applied(id: string) {
+        report({ type: 'slide:translated', id })
+      },
       answer(texts = ['空']) {
         report({ type: 'slide:page', page })
         const id = post.mock.lastCall![0].id
@@ -78,21 +81,29 @@ export function reader(viewportHeight = 100) {
   function paint() {
     for (const fn of frames.splice(0)) fn()
   }
-  async function finish(page: number, beforeDone = () => {}) {
-    const translated = encodeEvent({
-      event: 'page',
-      page,
-      status: 'translated',
-      source: 'ja',
-      texts: ['Sky'],
-    })
+  async function finish(
+    page: number,
+    beforeDone = () => {},
+    laterPage?: number,
+  ) {
     const body = new TransformStream()
     const writer = body.writable.getWriter()
     const headers = { 'Content-Type': 'text/event-stream' }
     gate.resolve(new Response(body.readable, { headers }))
-    await writer.write(new TextEncoder().encode(translated))
-    await vi.advanceTimersByTimeAsync(0)
+    async function translate(page: number, text: string) {
+      const translated = encodeEvent({
+        event: 'page',
+        page,
+        status: 'translated',
+        source: 'ja',
+        texts: [text],
+      })
+      await writer.write(new TextEncoder().encode(translated))
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    await translate(page, 'Sky')
     beforeDone()
+    if (laterPage !== undefined) await translate(laterPage, 'Sea')
     await writer.write(new TextEncoder().encode(encodeEvent({ event: 'done' })))
     await vi.advanceTimersByTimeAsync(0)
   }

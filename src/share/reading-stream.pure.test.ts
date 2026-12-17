@@ -14,14 +14,14 @@ const input = { count: 30, stride: 100, viewportHeight: 200, scrollTop: 300 }
 const range = readingWindow(input)
 const view = readingTranslationView(input, null, 0)!
 const queued = (page: number): ReadingCandidate => ({
-  kind: 'queued',
+  kind: 'stream-queued',
   page,
   id: String(page),
   texts: [' 空 '],
   normalized: ['空'],
 })
 
-test('F50-AC229 F50-AC232: Given changing window edges, When the view settles for 600 ms, Then visible pages precede nearby pages and retained pages stay out', () => {
+test('F50-AC229 (一部) F50-AC232 (一部): Given changing window edges, When the view settles for 600 ms, Then visible pages precede nearby pages and retained pages stay out', () => {
   const frames = [9, 8, 7, 6, 5, 4, 3, 2, 1, 3].map(queued)
   let previous = view
   for (let i = 1; i <= 20; i++) {
@@ -41,7 +41,7 @@ test('F50-AC229 F50-AC232: Given changing window edges, When the view settles fo
   expect(readingRank(back, range, 9)).toBeUndefined()
 })
 
-test('F50-AC232: Given empty or invalid candidates, When the window settles, Then nothing is sent', () => {
+test('F50-AC232 (一部): Given empty or invalid candidates, When the window settles, Then nothing is sent', () => {
   for (const pages of [[], [1, 9], [NaN, 3.5, -1]])
     expect(
       readingTranslationPages(view, range, pages.map(queued), 600),
@@ -50,7 +50,7 @@ test('F50-AC232: Given empty or invalid candidates, When the window settles, The
   expect(readingTranslationView({ ...input, stride: 0 }, view, 0)).toBeNull()
 })
 
-test('F50-AC229: Given a silent visible frame, When extraction ends or expires, Then nearby pages can proceed', () => {
+test('F50-AC229 (一部): Given a silent visible frame, When extraction ends or expires, Then nearby pages can proceed', () => {
   const empty = { kind: 'original', page: 4 } as const
   expect(readingDelay(view, [empty, queued(6)], 29999)).toBe(1)
   expect(readingDelay(view, [empty, queued(6)], 30000)).toBe(0)

@@ -65,9 +65,13 @@ export type ReadingTranslation =
   | { kind: 'original'; page: number }
 
 export type ReadingCandidate = Pending & {
-  kind: 'queued'
+  kind: 'stream-queued'
   texts: readonly string[]
   normalized: readonly string[]
+}
+
+export function readingQueued(state: ReadingTranslation) {
+  return state.kind === 'queued' || state.kind === 'stream-queued'
 }
 
 type View = ReadingTranslationView | null
@@ -90,12 +94,23 @@ export function readingReturn(previous: View, next: View, page: number) {
   return !!previous && !visible(previous, page) && visible(next, page)
 }
 
+export function readingRetry(
+  previous: View,
+  next: View,
+  state: ReadingTranslation,
+  seen: boolean,
+) {
+  if (state.kind !== 'failed' || !seen) return
+  if (readingReturn(previous, next, state.page)) return state.candidate.texts
+}
+
 // A missing frame may still supply the first visible candidate.
 export function readingDelay(
   view: ReadingTranslationView,
   states: readonly ReadingTranslation[],
   now: number,
 ) {
+  // Missing frames share the deadline that starts when the view edges change.
   const elapsed = now - view.since
   const stable = READING_TRANSLATION_STABLE_MS - elapsed
   if (stable > 0) return stable
@@ -103,7 +118,7 @@ export function readingDelay(
   for (const state of states) {
     if (state.kind === 'waiting-page' || state.kind === 'waiting-text') continue
     if (!visible(view, state.page)) continue
-    if (state.kind === 'queued' || state.kind === 'waiting-answer') return 0
+    if (readingQueued(state) || state.kind === 'waiting-answer') return 0
     resolved.add(state.page)
   }
   return resolved.size === view.bottom - view.top + 1
@@ -146,9 +161,7 @@ export function nextReadingTranslation(
       if (state.kind !== 'waiting-text') return state
       return withTexts('queued', event)
     case 'sent':
-      return state.kind === 'queued'
-        ? { kind: 'waiting-answer', id, page }
-        : state
+      return readingQueued(state) ? { kind: 'waiting-answer', id, page } : state
     case 'answer':
     case 'failed':
       if (state.kind !== 'waiting-answer') return state
@@ -183,7 +196,7 @@ export function readingTranslationPages(
   const handled = new Set<number>()
   for (const frame of frames) {
     if (frame.kind === 'waiting-page' || frame.kind === 'waiting-text') continue
-    if (frame.kind === 'queued') queued.add(frame.page)
+    if (readingQueued(frame)) queued.add(frame.page)
     else handled.add(frame.page)
   }
   const distance = (page: number) => Math.max(0, top - page, page - bottom)

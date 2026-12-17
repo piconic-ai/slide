@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('F50-AC76 F50-AC195 F50-AC200: Given waiting frames, When the second page arrives first, Then visible and nearby frames share it immediately and keep it on entry', async () => {
+test('F50-AC76 F50-AC195 F50-AC200: Given waiting frames, When advancing one page per second, Then applied translations persist and upcoming frames share pending and cached answers', async () => {
   const { source, boxes, paint, fetch, finish, move } = reader(200)
   const texts = ['空']
   void source.page(1, ['海'], 'current', { normalized: ['海'] })
@@ -14,22 +14,51 @@ test('F50-AC76 F50-AC195 F50-AC200: Given waiting frames, When the second page a
   boxes[0].answer(['海'])
   boxes[1].answer()
   const id = boxes[2].answer()
+  const sea = boxes[5].answer(['海'])
+  const sky = boxes[6].answer()
   paint()
-  await finish(2, () => {
-    expect(boxes[0].post.mock.lastCall![0].type).toBe('slide:text-request')
-    expect(boxes[1].post.mock.lastCall![0].type).toBe('slide:translation')
-  })
-  expect(boxes[2].post.mock.lastCall![0]).toEqual({
+  await finish(
+    2,
+    () => {
+      expect(boxes[0].post.mock.lastCall![0].type).toBe('slide:text-request')
+      expect(boxes[1].post.mock.lastCall![0].type).toBe('slide:translation')
+      expect(boxes[2].post.mock.lastCall![0]).toEqual({
+        type: 'slide:translation',
+        id,
+        texts: ['Sky'],
+      })
+      boxes[2].applied(id)
+      boxes[2].post.mockClear()
+      vi.advanceTimersByTime(1000)
+      expect(boxes[5].post.mock.lastCall![0].type).toBe('slide:text-request')
+      move(2)
+      vi.advanceTimersByTime(600)
+      paint()
+    },
+    1,
+  )
+  expect(boxes[5].post.mock.lastCall![0]).toEqual({
     type: 'slide:translation',
-    id,
+    id: sea,
+    texts: ['Sea'],
+  })
+  vi.advanceTimersByTime(400)
+  move(3)
+  expect(boxes[6].post.mock.lastCall![0]).toEqual({
+    type: 'slide:translation',
+    id: sky,
     texts: ['Sky'],
   })
-  move(2)
-  expect(boxes[2].post.mock.lastCall![0].type).toBe('slide:translation')
+  for (const page of [4, 5, 6, 7]) {
+    vi.advanceTimersByTime(1000)
+    move(page)
+    paint()
+  }
+  expect(boxes[2].post).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-test('F50-AC229 F50-AC232: Given early nearby text, When visible text arrives, Then it leads the batch and retained frames stay out', () => {
+test('F50-AC229 (一部) F50-AC232 (一部): Given early nearby text, When visible text arrives, Then it leads the batch and retained frames stay out', () => {
   const { boxes, paint, fetch } = reader()
   boxes[1].answer(['海'])
   boxes[4].answer(['山'])
@@ -45,7 +74,7 @@ test('F50-AC229 F50-AC232: Given early nearby text, When visible text arrives, T
 })
 
 test.each([NaN, 2])(
-  'F50-AC232: Given a silent position change to %s, When the timer and dispatch remeasure, Then neither sends the stale page',
+  'F50-AC232 (一部): Given a silent position change to %s, When the timer and dispatch remeasure, Then neither sends the stale page',
   async (top) => {
     const { boxes, move, paint, fetch, source } = reader()
     const page = vi.spyOn(source, 'page')
@@ -85,7 +114,7 @@ test('F50-AC228: Given a failed page, When it repeats then leaves and returns, T
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
-test('F50-AC196 F50-AC232: Given a queued and an issued page, When both leave, Then only the issued result survives for reentry', async () => {
+test('F50-AC196 F50-AC232 (一部): Given a queued and an issued page, When both leave, Then only the issued result survives for reentry', async () => {
   const { boxes, move, paint, fetch, finish } = reader()
   boxes[0].answer()
   vi.advanceTimersByTime(600)
@@ -98,4 +127,6 @@ test('F50-AC196 F50-AC232: Given a queued and an issued page, When both leave, T
   expect(boxes[0].post.mock.lastCall![0].type).toBe('slide:text-request')
   move(1)
   expect(boxes[0].post.mock.lastCall![0].type).toBe('slide:translation')
+  paint()
+  expect(fetch).toHaveBeenCalledOnce()
 })

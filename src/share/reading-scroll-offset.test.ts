@@ -6,7 +6,8 @@ import { verifyReadingFrames } from './reading-verify-client'
 
 const update = vi.hoisted(() => vi.fn())
 vi.mock('./reading-pages-client', () => ({ observeReadingPages: vi.fn() }))
-vi.mock('./reading-translation-client', () => ({
+vi.mock('./reading-translation-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./reading-translation-client')>()),
   watchReadingTranslation: () => ({ update, dispose: vi.fn() }),
 }))
 
