@@ -43,7 +43,10 @@ export type ViewerTranslationOptions = Readonly<{
     'answered' | 'get' | 'page'
   > &
     Partial<
-      Pick<ReturnType<typeof createTranslationSource>, 'visit' | 'reselect'>
+      Pick<
+        ReturnType<typeof createTranslationSource>,
+        'visit' | 'reselect' | 'mainCollected'
+      >
     >
   stream?: boolean
   /** The reader's language. */
@@ -142,7 +145,7 @@ export function watchViewerTranslation(
     shownPage = null
     setShown(false)
   }
-  const pause = () => {
+  const reset = () => {
     ahead?.stop()
     forget()
     if (options.stream) {
@@ -152,6 +155,10 @@ export function watchViewerTranslation(
     }
     hold.letGo()
     waiting(false)
+  }
+  const pause = () => {
+    reset()
+    source.mainCollected?.()
   }
   // No translation will come for the page on screen: show it as it is.
   const stop = () => {
@@ -340,6 +347,7 @@ export function watchViewerTranslation(
       advance(request, { ...request, kind })
     }
     ahead?.release(request, data)
+    source.mainCollected?.()
   }
 
   const receive = (event: MessageEvent<unknown>) => {
@@ -401,7 +409,8 @@ export function watchViewerTranslation(
     frame.addEventListener(
       'load',
       () => {
-        pause()
+        // A new document can still supply the first batch.
+        reset()
         if (allowed() && !options.paused()) askPage()
       },
       { signal: listeners.signal },
@@ -410,6 +419,7 @@ export function watchViewerTranslation(
   if (allowed() && !options.paused()) askPage()
   return {
     showOriginal() {
+      source.mainCollected?.(true)
       ahead?.stop()
       choice.dispatch({ kind: 'original' })
       prefetch?.stop()
@@ -443,6 +453,7 @@ export function watchViewerTranslation(
       askPage()
     },
     dispose() {
+      source.mainCollected?.(true)
       ahead?.stop()
       listeners.abort()
       prefetch?.dispose()

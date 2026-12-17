@@ -7,7 +7,10 @@ export type Box = {
 
 type FramePlan = { remove: number[]; start: number[]; queued: number[] }
 
-function proximity({ top, bottom }: Box, height: number) {
+export function proximity(
+  { top, bottom }: Pick<Box, 'top' | 'bottom'>,
+  height: number,
+) {
   if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top)
     return null
   return {

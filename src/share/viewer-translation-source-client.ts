@@ -1,11 +1,47 @@
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { retryVisit, type Rank } from './viewer-translation-stream'
+import {
+  retryVisit,
+  STREAM_DEADLINE_MS,
+  type Rank,
+} from './viewer-translation-stream'
 import { createPageStream } from './viewer-translation-stream-client'
 import { textsOfResponse } from './viewer-translation'
 
 /** What the service made of a page's sentences: a translation, or none. */
 type Answer = readonly string[] | null
+
+function initialCollection(signal: AbortSignal) {
+  const waiting = new Set<(discard: boolean) => void>()
+  const timer = setTimeout(() => finish(), STREAM_DEADLINE_MS)
+  const cancel = () => finish(true)
+  signal.addEventListener('abort', cancel, { once: true })
+  let collecting = true
+  function finish(discard = false) {
+    collecting = false
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+    for (const resume of waiting) resume(discard)
+  }
+  function defer(
+    article: boolean,
+    start: () => Promise<Answer>,
+    subscriber?: AbortSignal,
+  ) {
+    if (!article || !collecting) return
+    return new Promise<Answer>((resolve) => {
+      const leave = () => resume(true)
+      function resume(discard: boolean) {
+        waiting.delete(resume)
+        subscriber?.removeEventListener('abort', leave)
+        resolve(discard ? null : start())
+      }
+      waiting.add(resume)
+      subscriber?.addEventListener('abort', leave, { once: true })
+    })
+  }
+  return { finish, defer }
+}
 
 // Leaving a frame must not cancel the title's own request.
 function followLegacy(
@@ -35,8 +71,9 @@ function followLegacy(
 export function createTranslationSource(
   endpoint: string,
   target: Lang,
-  stream?: { caps: ReceiveCaps; signal: AbortSignal },
+  stream?: { caps: ReceiveCaps; signal: AbortSignal; waitForMain?: boolean },
 ): Readonly<{
+  mainCollected?: (discard?: boolean) => void
   /** What was answered for these sentences, or undefined when nothing was. */
   answered: (texts: readonly string[]) => Answer | undefined
   /**
@@ -71,12 +108,18 @@ export function createTranslationSource(
       normalized: readonly string[]
       /** Return false to withdraw only this queued subscription. */
       beforeSend?: () => boolean
+      /** Article frames time legacy I/O separately from collection. */
+      article?: { onLegacy: () => void }
       visit?: number
       signal?: AbortSignal
     },
   ) => Promise<Answer>
 }> {
   const pages = stream && createPageStream(endpoint, target, stream.caps)
+  const initial =
+    stream?.waitForMain && !stream.signal.aborted
+      ? initialCollection(stream.signal)
+      : undefined
   if (pages)
     stream?.signal.addEventListener('abort', pages.dispose, { once: true })
   const failed = new Map<string, number>()
@@ -114,12 +157,14 @@ export function createTranslationSource(
     texts: readonly string[],
     rank: Rank = 'visible',
     signal?: AbortSignal,
+    onLegacy?: () => void,
   ): Promise<Answer> | undefined {
     if (signal?.aborted || stream?.signal.aborted) return undefined
     const key = JSON.stringify(texts)
     const visit = shared(key)
     const legacy = asking.get(key)
     if (legacy) {
+      onLegacy?.()
       legacy.visit = Math.max(legacy.visit, visit)
       return followLegacy(legacy.promise, signal, stream?.signal)
     }
@@ -128,6 +173,7 @@ export function createTranslationSource(
   }
 
   return {
+    mainCollected: initial?.finish,
     onPending: stream?.signal.aborted ? undefined : pages?.onPending,
     joinPending,
     visit(texts, returned) {
@@ -143,20 +189,22 @@ export function createTranslationSource(
       const key = JSON.stringify(texts)
       return answers.has(key) ? answers.get(key) : pages?.answered(key)
     },
-    page(page, texts, rank, options) {
+    page: function request(page, texts, rank, options): Promise<Answer> {
       const key = JSON.stringify(texts)
-      const { signal, normalized } = options
+      const { signal, normalized, article } = options
       if (signal?.aborted || stream?.signal.aborted)
         return Promise.resolve(null)
       if (!pages) return get(texts, false, options.visit ?? 0)
-      const visit = retryVisit(shared(key), rank, options.visit)
-      if (visit > shared(key)) {
-        generation = Math.max(generation, visit)
-        visits.set(key, visit)
-      }
+      const visit = visitFor(key, rank, options.visit)
       if (!answers.has(key)) {
-        const joined = joinPending(page, texts, rank, signal)
+        const joined = joinPending(page, texts, rank, signal, article?.onLegacy)
         if (joined) return joined
+        const waiting = initial?.defer(
+          !!article,
+          () => request(page, texts, rank, options),
+          signal,
+        )
+        if (waiting) return waiting
         if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
         failed.delete(key)
         const result = pages.request(
@@ -168,8 +216,9 @@ export function createTranslationSource(
           signal,
           options.beforeSend,
         )
-        if (result) return resolveStream(result, texts, false, visit, signal)
+        if (result) return resolveStream(result, texts, false, visit, options)
       }
+      article?.onLegacy()
       return get(texts, false, visit).then((answer) =>
         signal?.aborted || stream?.signal.aborted ? null : answer,
       )
@@ -177,17 +226,28 @@ export function createTranslationSource(
     get: (texts, ahead = false) => get(texts, ahead),
   }
 
+  function visitFor(key: string, rank: Rank, requested?: number) {
+    const visit = retryVisit(shared(key), rank, requested)
+    if (visit > shared(key)) {
+      generation = Math.max(generation, visit)
+      visits.set(key, visit)
+    }
+    return visit
+  }
+
   async function resolveStream(
     result: Promise<Answer | undefined>,
     texts: readonly string[],
     ahead: boolean,
     visit: number,
-    signal?: AbortSignal,
+    options?: { signal?: AbortSignal; article?: { onLegacy: () => void } },
   ): Promise<Answer> {
+    const signal = options?.signal
     const answer = await result
     if (answer !== undefined) return answer
     if (signal?.aborted || stream?.signal.aborted) return null
     // Recheck the shared request because another subscriber may have switched first.
+    options?.article?.onLegacy()
     const legacy = await get(texts, ahead, visit)
     return signal?.aborted || stream?.signal.aborted ? null : legacy
   }

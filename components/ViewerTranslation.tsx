@@ -174,6 +174,7 @@ export function ViewerTranslation(props: {
       ? createTranslationSource(props.endpoint, props.target, {
           caps,
           signal: listeners.signal,
+          waitForMain: !!frame.contentWindow && !paused(),
         })
       : createTranslationSource(props.endpoint, props.target)
     const textOptions = {
@@ -189,6 +190,7 @@ export function ViewerTranslation(props: {
     stopArticle = watchArticleTranslation(viewer, textOptions)
     stopArticleFrames = watchArticleFrameTranslation(viewer, {
       source,
+      stream: stream ? source : undefined,
       choice,
       caps,
       target: props.target,

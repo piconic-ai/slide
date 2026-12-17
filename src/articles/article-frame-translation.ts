@@ -1,6 +1,7 @@
 import {
   classifySentences,
   pageOfMessage,
+  saysRejected,
   saysTranslated,
   type Pending,
 } from '../share/viewer-translation'
@@ -20,7 +21,12 @@ type Key = Pending &
     target: Lang
   }>
 
-type Asking = { kind: 'asking'; key: Key; originals: readonly string[] }
+type Asking = {
+  kind: 'asking'
+  key: Key
+  originals: readonly string[]
+  normalized: readonly string[]
+}
 
 export type FrameState =
   | { kind: 'waiting-page'; key: Key }
@@ -38,14 +44,15 @@ export type FrameState =
   | {
       kind: 'failed'
       key: Key
-      reason: 'page' | 'invalid' | 'unknown' | 'count' | 'timeout'
+      reason: 'page' | 'invalid' | 'unknown' | 'count' | 'timeout' | 'rejected'
     }
 
 export type FrameEvent =
   | { kind: 'load'; id: string }
   | { kind: 'choice'; automatic: boolean; id: string }
-  | { kind: 'message'; data: unknown; caps: ReceiveCaps }
+  | { kind: 'message'; data: unknown; caps: ReceiveCaps; marked?: boolean }
   | { kind: 'answer'; request: Asking; texts: readonly string[] | null }
+  | { kind: 'excluded'; request: Asking }
   | { kind: 'timeout'; pending: FrameState }
 
 export function framePending(state: FrameState): boolean {
@@ -61,6 +68,7 @@ function receive(
   state: FrameState,
   data: unknown,
   caps: ReceiveCaps,
+  marked = false,
 ): FrameState {
   if (!framePending(state) && state.kind !== 'translated') return state
   const { key } = state
@@ -71,6 +79,8 @@ function receive(
   }
   if (state.kind === 'waiting-ack' && saysTranslated(data, key))
     return { kind: 'translated', key }
+  if (marked && state.kind === 'waiting-ack' && saysRejected(data, key))
+    return { kind: 'failed', key, reason: 'rejected' }
   if (state.kind !== 'waiting-text') return state
   const result = classifySentences(data, key, { caps, target: key.target })
   switch (result.kind) {
@@ -81,7 +91,12 @@ function receive(
     case 'excluded':
       return { kind: 'excluded', key }
     case 'send':
-      return { kind: 'asking', key, originals: result.texts }
+      return {
+        kind: 'asking',
+        key,
+        originals: result.texts,
+        normalized: result.normalized,
+      }
   }
 }
 
@@ -112,10 +127,12 @@ export function nextFrameTranslation(
         key: { ...key, selection: key.selection + 1, id: event.id },
       }
     case 'message':
-      return receive(state, event.data, event.caps)
+      return receive(state, event.data, event.caps, event.marked)
+    case 'excluded':
     case 'answer':
       // Identity covers the entire request, including the original sentences.
       if (state.kind !== 'asking' || state !== event.request) return state
+      if (event.kind === 'excluded') return { kind: 'excluded', key }
       return answered(state, event.texts)
     case 'timeout':
       return state === event.pending && framePending(state)
