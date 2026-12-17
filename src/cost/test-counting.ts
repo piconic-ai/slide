@@ -145,6 +145,15 @@ function countingDatabase(
           new CountedStatement(target.prepare(sql), sql, usage, counted, () =>
             target.prepare(sql),
           )
+      // The request entry reads through a session of the Sessions API (F51);
+      // its queries are counted the same.
+      if (property === 'withSession')
+        return (constraint?: string) =>
+          countingDatabase(
+            target.withSession(constraint) as unknown as D1Database,
+            usage,
+            log,
+          )
       if (property === 'batch')
         return async (statements: CountedStatement[]) => {
           const results = await target.batch(

@@ -264,7 +264,9 @@ test('F47-AC20: Given many claimed rows, When readers open a meeting, Then the c
   const open = async () => {
     let reads = 0
     const counted = new Proxy(database, {
-      get(target, key) {
+      get(target, key, receiver) {
+        // The request entry opens a session (F51); keep its queries here.
+        if (key === 'withSession') return () => receiver
         if (key === 'prepare')
           return (sql: string) => {
             reads++

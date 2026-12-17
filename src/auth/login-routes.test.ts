@@ -1064,7 +1064,12 @@ test('F28-AC73: Given a person who has an account, When they post to leave with 
   })
   expect(left.status).toBe(303)
   expect(left.headers.get('location')).toBe('/@owner/talk')
-  expect(left.headers.getSetCookie()).toEqual([])
+  // Only the sign-in matters here; a write also keeps a bookmark (F51-AC4).
+  expect(
+    left.headers
+      .getSetCookie()
+      .filter((set) => set.startsWith('__Host-slide_owner=')),
+  ).toEqual([])
   expect((await visit('/auth/owner', cookie)).status).toBe(200)
 })
 

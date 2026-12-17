@@ -206,7 +206,9 @@ test('F42-AC31: Given 30 slides that other starts at once made after this start 
   try {
     // The clock moves on once the start has tried to make its slide.
     const later = new Proxy(platform.env.DB, {
-      get(target, key) {
+      get(target, key, receiver) {
+        // The request entry opens a session (F51); keep its queries here.
+        if (key === 'withSession') return () => receiver
         const value = Reflect.get(target, key)
         if (key !== 'batch') {
           return typeof value === 'function' ? value.bind(target) : value

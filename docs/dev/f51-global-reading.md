@@ -1,6 +1,6 @@
 # 海外の読者も待たずに開く仕組みの実装設計
 
-[海外の読者も、待たずにスライドを開く](../features/f51-global-reading.md)の実装設計。状態は、未実装の設計案である。
+[海外の読者も、待たずにスライドを開く](../features/f51-global-reading.md)の実装設計。状態は、F51-AC7(#1427)と、読み始めの選び方(#1426)を実装済みで、本番の read replication は未設定である([本番で有効にする](#本番で有効にする))。
 
 ## いまの構造
 
@@ -19,7 +19,7 @@ D1 は 1 つのまま、[read replication](https://developers.cloudflare.com/d1/
 
 ### どこから読み始めるか
 
-入口は `src/app/routes.tsx` の `dispatch` である。運営の host、管理 origin、版の origin の振り分けは、ここにまとまっている。ここで、request ごとの読み始めを決め、`env.DB` をその session に差し替えてから、各 app に渡す。cron(`src/app/cron-routes.ts`)は `dispatch` を通らないので、変わらない(F51-AC6)。
+入口は `src/app/routes.tsx` の `fetch` である。ここで `originOf` が request の origin(運営の host、管理 origin、版の origin)を決め、`withReadSession` が読み始めを決めて、`env.DB` をその session に差し替えてから `dispatch` に渡す。cron(`src/app/cron-routes.ts`)は `fetch` を通らないので、変わらない(F51-AC6)。
 
 読み始めは、判別可能な union で表す(純粋。`src/db/read-start.ts`)。
 
@@ -31,7 +31,7 @@ type ReadStart =
   | { kind: 'after'; bookmark: string } // withSession(bookmark)
 ```
 
-`readStartOf` が、origin の種類、method、作者の下見の cookie の有無、書き込みのあとの cookie の値から決める。
+`readStartOf` が、origin の種類、method、path、`Authorization` ヘッダーの有無、ログインの cookie と作者の下見の cookie の有無、書き込みのあとの cookie の値から決める。表は上から順に当てはめる。
 
 | request | 読み始め | 受け入れ条件 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ type ReadStart =
 | 管理 origin の `GET`・`HEAD`、書き込みのあとの cookie なし | `nearest` | F51-AC1 |
 | 管理 origin の `GET`・`HEAD`、書き込みのあとの cookie あり | `after` | F51-AC4 |
 | 管理 origin の、それ以外の method | `primary_first` | F51-AC3 |
+| 管理 origin の `GET`・`HEAD` のうち、`Authorization` ヘッダーを持つもの、またはエージェントのファイルの URL(`/mcp/files/…`) | `primary_first` | F51-AC11 |
 | 版の origin、作者の下見の cookie(`PREVIEW_COOKIE`)あり | `primary` | F51-AC5 |
 | 版の origin、それ以外 | `nearest` | F51-AC2 |
 
@@ -50,11 +51,13 @@ cookie の値は、境界で解析する。D1 の bookmark の形に合わない
 
 店の関数は、引数に `D1Database` を取る(約 390 か所)。これを変えないために、session を `D1Database` として渡すアダプターを置く(store。`src/db/read-session-store.ts`)。アダプターは、`prepare` と `batch` を session に渡し、`withSession` を元の binding に渡す。`exec` と `dump` は、主の D1 に送らずに例外を投げる(使う箇所が増えたら、テストで気づく)。drizzle の型が `D1DatabaseSession` を受け付けないことも、このアダプターで吸収する。
 
-アダプターは、最後の bookmark を返す `bookmark()` も持つ。`dispatch` は、応答を返したあとで、これを cookie に使う。
+アダプターは、最後の bookmark を返す `bookmark()` と、書き込みの文を準備したかを返す `wrote()` も持つ。`withReadSession` は、応答を返したあとで、これらを cookie に使う。書き込みの文かどうかは、文の先頭が `select` か `with` でないことで見分ける(`onlyReads`)。
+
+session は、最初の問い合わせのときに開く。メンテナンス中の画面やヘルプのように、D1 を読まない request は、D1 に触れない。
 
 ### 書き込みのあとの画面(F51-AC4・F51-AC9)
 
-管理 origin の、`GET`・`HEAD` 以外の request に答えるとき、`dispatch` は、その request の session の bookmark を cookie に入れる。次の `GET` は、その bookmark から読み始める(`after`)。Sessions API は、session の中の問い合わせが、渡した bookmark より古い版を読まないことを保証する。そのため、ログインのあとの画面や、付箋を貼ったあとの一覧に、書き込んだ内容が出る。
+管理 origin の request が書き込みの文を準備し、ログインしている人の request か、その応答でログインする(ログインの cookie を付ける)とき、`withReadSession` は、その request の session の bookmark を cookie に入れる。method は問わない。次の `GET` は、その bookmark から読み始める(`after`)。Sessions API は、session の中の問い合わせが、渡した bookmark より古い版を読まないことを保証する。そのため、ログインのあとの画面や、付箋を貼ったあとの一覧に、書き込んだ内容が出る。
 
 | 属性 | 値 | 理由 |
 | --- | --- | --- |
@@ -65,7 +68,15 @@ cookie の値は、境界で解析する。D1 の bookmark の形に合わない
 
 値は D1 の版を表す文字列で、利用者を識別しない(F51-AC9)。[プライバシーポリシー](../../src/legal/texts/privacy.ts)の第 7 条「本サービスを使いやすくするための情報を、利用者のブラウザに残します」に当たるので、規約は変えない。
 
-`GET` の中で行う書き込み(session の延長、閲覧の記録、下見の launch の発行)も、session を通して主の D1 に送られる。この書き込みは、次の画面に出すものではないので、cookie を出さない。
+`GET` の中で行う書き込み(通知を開いたときの既読、session の延長、下見の launch の発行)も、session を通して主の D1 に送られる。上の条件は `GET` にも当てはまるので、通知を開いたあとに別の画面に移っても、ベルの未読の数が戻らない。cookie を付けた `GET` の応答は、ログインの延長と同じく `Cache-Control: private, no-store` にして、共有の cache に入れない。
+
+ログインしていない人には、cookie を付けない。ログインのコードを頼む `POST /login` は、登録したアドレスかどうかで書き込みが変わる。cookie の有無で、それが分からないようにする(F42-AC14)。ログインしていない読者の `GET` は D1 に書かない(閲覧の記録は Analytics Engine に書く)ので、読者に cookie は付かない。
+
+エージェントと道具(MCP、アップロードの道具)は cookie を持たないので、bookmark を持ち回れない。接続した直後、権限を足した直後、版を置いた直後に読む行が、複製にまだないことがある。そのため、`Authorization` ヘッダーを持つ request と、エージェントがファイルを取り出す URL は、主の D1 から読む(F51-AC11)。
+
+#### 並行する書き込み
+
+同じブラウザーが書き込みを 2 つ並行して送り、応答が逆の順に届くと、cookie は、あとに届いた応答の、古いほうの bookmark で上書きされる。次の画面は、先に書いたほうを含まない複製から読みうる。サーバーは、もう一方の応答をすでに返したかを知らないので、直さない。起きるのは、並行する書き込みの応答が逆順に届き、かつ複製が遅れている間だけで、複製が追いつけば、次の画面で出る。
 
 版の origin は管理 origin と別の site なので、この cookie は届かない。版の origin で読者が読むのは公開された内容だけで、遅れは許す([仕様の決めたこと](../features/f51-global-reading.md#決めたこと))。作者の下見は、主の D1 で読む(F51-AC5)。
 
@@ -132,12 +143,16 @@ EOF
 
 | 確かめること | 層 |
 | --- | --- |
-| `readStartOf` が、表のとおりに読み始めを決める。壊れた cookie、空の cookie、`HEAD`、運営の host | Vitest(`src/db/read-start.pure.test.ts`) |
-| アダプターが、`prepare`・`batch` を session に渡し、`exec`・`dump` で例外を投げる | ローカルの D1 を通すテスト |
-| 書き込みの応答に `__Host-db-bookmark` が付き、`GET` の応答には付かない。次の `GET` が、その値から読み始める | ローカルの HTTP・D1 を通すテスト |
-| ログインした直後の画面と、付箋を貼った直後の一覧が、書き込みを反映する | ローカルの HTTP・D1 を通すテスト(主の 1 つしかないので、遅れは再現しない) |
-| 版のファイルを 1 つ返すまでの往復が 1 回である | ローカルの D1 を、往復を数える包みで渡すテスト |
+| `readStartOf` が、表のとおりに読み始めを決める。壊れた cookie、空の cookie、`HEAD`、運営の host、エージェントのファイルの URL に似た path。`keepsBookmark` の組み合わせ、`onlyReads` | Vitest(`src/db/read-start.pure.test.ts`) |
+| アダプターが、`prepare`・`batch` を session に渡し、`exec`・`dump` で例外を投げる。bookmark から始めた session が、その書き込みを読む | ローカルの D1 を通すテスト(`src/db/read-session-store.test.ts`) |
+| request の種類ごとの読み始め(`withSession` に渡した値)。書き込みの応答に `__Host-db-bookmark` が付き、`GET` の応答には付かない。次の `GET` が、その値から読み始める | ローカルの HTTP・D1 を通すテスト(`src/app/read-session.test.ts`) |
+| ログインした直後の画面が、ログインした状態で出る | ローカルの HTTP・D1 を通すテスト(主の 1 つしかないので、遅れは再現しない) |
+| 版のファイルを 1 つ返すまでの往復が 1 回である | ローカルの D1 を、往復を数える包み(`src/cost/test-counting.ts`)で渡すテスト |
 | 既存のテストが、すべて通る(F51-AC8) | CI |
+
+### D1 を包むテスト
+
+テストで `env.DB` を `Proxy` などで包み、`server.fetch` に渡すと、入口が `withSession` を呼ぶ。包みが `withSession` を元の binding に渡すと、session の問い合わせは包みを通らない。数える包みや、競合を起こす包みが、黙って効かなくなる。包みは、`withSession` で自分自身を返す(主の D1 を、包みを通して読む)か、`src/cost/test-counting.ts` のように session も同じように包む。
 
 ### 人の確認
 

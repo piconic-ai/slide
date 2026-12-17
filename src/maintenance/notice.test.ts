@@ -419,6 +419,8 @@ function counting(real: D1Database) {
   const count = { prepared: 0 }
   const proxy = new Proxy(real, {
     get(target, key, receiver) {
+      // A read session (F51) must go through this stand-in too.
+      if (key === 'withSession') return () => receiver
       if (key === 'prepare' || key === 'batch' || key === 'exec')
         count.prepared += 1
       const value = Reflect.get(target, key, receiver)

@@ -181,8 +181,10 @@ function throwingDatabase() {
   const prepare = vi.fn(() => {
     throw new Error('Private database error')
   })
-  const DB = new Proxy(env.DB, {
+  const DB: D1Database = new Proxy(env.DB, {
     get(target, key) {
+      // A read session (F51) must go through this stand-in too.
+      if (key === 'withSession') return () => DB
       return key === 'prepare' ? prepare : Reflect.get(target, key)
     },
   })

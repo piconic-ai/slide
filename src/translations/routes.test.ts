@@ -296,8 +296,10 @@ function throwingDatabase() {
   const prepare = vi.fn(() => {
     throw new Error('Database unavailable')
   })
-  const db = new Proxy(env.DB, {
+  const db: D1Database = new Proxy(env.DB, {
     get(target, key) {
+      // A read session (F51) must go through this stand-in too.
+      if (key === 'withSession') return () => db
       return key === 'prepare' ? prepare : Reflect.get(target, key)
     },
   })
