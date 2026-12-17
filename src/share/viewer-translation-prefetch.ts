@@ -75,10 +75,10 @@ export function aheadRequests(
   pagesToPrefetch(current.page, total).forEach((page, index) => {
     const item: unknown = ahead[index]
     if (!isRecord(item) || item.page !== page || !valid(item.id)) return
-    const id = item.id.toLowerCase()
-    if (ids.has(id)) return
-    ids.add(id)
-    result.push({ id, page })
+    const key = item.id.toLowerCase()
+    if (ids.has(key)) return
+    ids.add(key)
+    result.push({ id: item.id, page })
   })
   return result
 }

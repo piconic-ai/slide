@@ -282,10 +282,11 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     const questions = []
     for (let i = 0; i < 2; i++) {
       const page = basePage + i + 1
-      const key = translationId(ahead[i]?.id)?.toLowerCase()
+      const requestedId = translationId(ahead[i]?.id)
+      const key = requestedId?.toLowerCase()
       if (!key || ids.has(key) || ahead[i].page !== page || page > 9999) continue
       ids.add(key)
-      questions.push({ id: key, page })
+      questions.push({ id: requestedId, page })
     }
     return questions
   }
