@@ -40,7 +40,11 @@ export function createStreamAhead(options: ViewerTranslationOptions) {
     )
     for (const page of subscriptions.keys())
       if (page !== current.page && !pages.includes(page)) leave(page)
-    const waiting = new Map(ahead.map((item) => [item.id, item]))
+    const waiting = new Map<string, Pending>()
+    for (const item of ahead) {
+      const id = item.id.toLowerCase()
+      waiting.set(id, { id, page: item.page })
+    }
     round = { current, live, waiting, ready: new Map(), released: false }
     if (!ahead.length) return
     timer = setTimeout(() => {

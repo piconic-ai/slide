@@ -173,16 +173,44 @@ test('F50-AC199 F50-AC198: Given peitho replies, When one arrives early and one 
   v.controls.dispose()
 })
 
-test.each([
-  'load',
-  'pause',
-  'showOriginal',
-  'dispose',
-  'move',
-  'timeout',
-  'src',
-])(
-  'F50-AC196 F50-AC198: Given an open question, When %s invalidates it, Then a late neighbour starts no work',
+test('F50-AC198: Given mixed-case question IDs, When the frame echoes them, Then both neighbours join the current POST exactly once', () => {
+  const v = viewer()
+  let sequence = 0
+  vi.stubGlobal('crypto', { randomUUID: () => 'Page-' + ++sequence })
+  const { current, ahead } = v.turn()
+  expect(ahead.map(({ id }) => id)).toEqual(['Page-2', 'Page-3'])
+  v.report({ ...current, ahead: [ahead[0]] })
+  v.report({ type: 'slide:text', ...ahead[1] })
+  v.report({ type: 'slide:text', ...ahead[0], id: 'PAGE-2' })
+  expect(v.page.mock.calls.map(([page]) => page)).toEqual([1, 2, 3])
+  v.paint()
+  expect(v.posts).toEqual([[1, 2, 3]])
+  v.controls.dispose()
+})
+
+test.each(['showOriginal', 'dispose'] as const)(
+  'F50-AC198: Given one queued neighbour and one unanswered question, When %s stops translation, Then the subscription and timer are cancelled and late replies start no work',
+  (action) => {
+    const v = viewer()
+    const baseline = vi.getTimerCount()
+    const { current, ahead } = v.turn()
+    v.report({ ...current, ahead: [ahead[0]] })
+    const [page, , rank, { signal }] = v.page.mock.calls[1]
+    expect([page, rank, signal?.aborted]).toEqual([2, 'near', false])
+    expect(vi.getTimerCount()).toBe(baseline + 1)
+    v.controls[action]()
+    expect(signal?.aborted).toBe(true)
+    expect(vi.getTimerCount()).toBe(baseline)
+    v.report({ type: 'slide:text', ...ahead[1] })
+    expect(v.page).toHaveBeenCalledTimes(2)
+    v.paint()
+    expect(v.posts).toEqual([])
+    if (action === 'showOriginal') v.controls.dispose()
+  },
+)
+
+test.each(['load', 'pause', 'move', 'timeout', 'src'])(
+  'F50-AC198: Given an open question, When %s invalidates it, Then a late neighbour starts no work',
   (action) => {
     const v = viewer()
     const { current, ahead } = v.turn()
@@ -191,15 +219,14 @@ test.each([
     if (action === 'src') v.frame.src += '?other'
     if (action === 'move') v.turn(2)
     if (action === 'timeout') vi.advanceTimersByTime(3000)
-    if (action === 'pause' || action === 'showOriginal' || action === 'dispose')
-      v.controls[action]()
+    if (action === 'pause') v.controls.pause()
     v.report({ type: 'slide:text', ...ahead[0] })
     expect(v.page).toHaveBeenCalledOnce()
     v.controls.dispose()
   },
 )
 
-test('F50-AC62 F50-AC196: Given queued neighbours, When page two opens before paint, Then its new subscription precedes detachment and page one is dropped', () => {
+test('F50-AC62: Given queued neighbours, When page two opens before paint, Then its new subscription precedes detachment and page one is dropped', () => {
   const v = viewer()
   const first = v.turn()
   v.report({ ...first.current, ahead: first.ahead })
@@ -216,7 +243,7 @@ test('F50-AC62 F50-AC196: Given queued neighbours, When page two opens before pa
   v.controls.dispose()
 })
 
-test('F50-AC62 F50-AC230: Given an oversized third page, When the reader opens the pending second page, Then one POST serves only the valid pages and only page two is applied', async () => {
+test('F50-AC62 F50-AC197: Given an oversized third page, When the reader opens the pending second page, Then one POST serves only the valid pages and only page two is applied', async () => {
   const v = viewer()
   const { current, ahead } = v.turn()
   ahead[1].texts = ['山'.repeat(21)]
