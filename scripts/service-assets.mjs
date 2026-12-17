@@ -3,13 +3,17 @@ import {
   glob,
   mkdir,
   mkdtemp,
+  readdir,
   rename,
   rm,
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { archiveFiles } from './archive-upload.mjs'
+import { archivedAsset, headerRules } from './service-assets-headers.mjs'
+
+export { archivedAsset }
 
 // Pages from older releases can still refer to these stable URLs.
 export const fixedServiceFiles = [
@@ -24,9 +28,6 @@ export const fixedServiceFiles = [
   'welcome.js',
 ]
 
-export const archivedAsset = (path) =>
-  /(?:-[A-Za-z0-9_-]{8}\.js|\.[a-f0-9]{20}\.css)$/u.test(path)
-
 /** Package only the service build; the main Worker's public/ also contains internal documents. */
 export async function stageServiceAssets(root) {
   const source = join(root, 'public/components/assets')
@@ -37,24 +38,18 @@ export async function stageServiceAssets(root) {
     await cp(source, join(stage, 'components/assets'), { recursive: true })
     for (const name of fixedServiceFiles)
       await cp(join(root, 'public', name), join(stage, name))
-    const revalidate = '  Cache-Control: public, max-age=0, must-revalidate'
-    const rules = [
-      "/*\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'",
-      ...[
-        'components/assets/router.js',
-        'components/assets/picture-client.js',
-        ...fixedServiceFiles,
-      ].map((name) => '/' + name + '\n' + revalidate),
-    ]
-    for await (const path of glob('**/*', { cwd: source })) {
-      if (!archivedAsset(path)) continue
-      rules.push(
-        '/components/assets/' +
-          path +
-          '\n  Cache-Control: public, max-age=31536000, immutable',
-      )
-    }
-    await writeFile(join(stage, '_headers'), rules.join('\n') + '\n')
+    const entries = await readdir(source, {
+      recursive: true,
+      withFileTypes: true,
+    })
+    const files = entries
+      .filter((entry) => entry.isFile())
+      .map(({ parentPath, name }) => {
+        const path = relative(source, join(parentPath, name))
+        return path.split(sep).join('/')
+      })
+    const headers = headerRules(files, fixedServiceFiles)
+    await writeFile(join(stage, '_headers'), headers)
     await rm(destination, { force: true, recursive: true })
     await rename(stage, destination)
   } finally {
