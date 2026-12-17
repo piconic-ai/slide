@@ -95,9 +95,9 @@ export async function readStream(
   })
   const timer = setTimeout(abort, STREAM_DEADLINE_MS)
   try {
+    // Keep the default mode so a no-referrer page sends its Origin on POST.
     const request = fetch(endpoint + '/stream', {
       method: 'POST',
-      mode: 'same-origin',
       signal,
       body,
       headers: { 'Content-Type': 'application/json' },
