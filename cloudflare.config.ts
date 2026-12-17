@@ -27,6 +27,7 @@ const application = {
       ContentFiles: exports.worker({ cache: { enabled: true } }),
       // Screenshots of public decks' first slides; see src/covers.
       CoverShots: exports.worker({ cache: { enabled: true } }),
+      EnglishCoverShots: exports.worker({ cache: { enabled: true } }),
       // Uploaded profile pictures; see src/profile/face-picture-store.ts.
       FacePictures: exports.worker({ cache: { enabled: true } }),
     },
@@ -84,6 +85,7 @@ const application = {
       // New images of a deck's pages, counted per deployment, not per IP; see
       // PAGE_SHOTS_PER_MINUTE in src/covers/shot.ts.
       PAGE_SHOT_RATE_LIMITER: limiter('1006', 6),
+      ENGLISH_COVER_SHOT_RATE_LIMITER: limiter('1007', 1),
       // Requests to the multi-page translation stream, per client IP.
       TRANSLATION_STREAM_RATE_LIMITER: limiter('1009', 30),
       // Origin under which each deployment gets its own content origin. It

@@ -1,3 +1,4 @@
+import type { CachedEntrypoints } from '../app/cached-entrypoints'
 import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch } from '../preview/etag'
 import { deploymentOrigin } from '../preview/origin'
@@ -7,11 +8,14 @@ import {
   type TranslationLimitsOn,
 } from '../translations/limits'
 import {
+  englishCoverShotBudgetKey,
   englishImageHeaders,
   englishShotKey,
   englishShotResponse,
   englishShotResult,
+  parseEnglishCoverUrl,
   parseEnglishShotPath,
+  readEnglishShotMemo,
 } from './english-shot'
 import { englishShotEligibility, hasShotBudget } from './english-shot-store'
 import type { CoverContext } from './routes'
@@ -31,6 +35,9 @@ import {
 } from './translated-shot-routes'
 
 type Cover = Extract<ShotTarget, { kind: 'cover' }>
+type Key = Awaited<ReturnType<typeof englishShotKey>>
+type WaitUntil = (work: Promise<unknown>) => void
+type Result = ReturnType<typeof englishShotResult> | { kind: 'rate-limit' }
 type Capture =
   | { kind: 'revoked' }
   | { kind: 'finished'; result: TranslatedShotResult }
@@ -40,15 +47,12 @@ function englishMissing(eligibility: 'not-found' | 'denied' = 'not-found') {
   return new Response(null, reader)
 }
 
-function readerResponse(
-  key: Awaited<ReturnType<typeof englishShotKey>>,
-  result: ReturnType<typeof englishShotResult>,
-) {
-  const { reader } = englishShotResponse(
+function internalAnswer(key: Key, result: Result): Response {
+  const { reader, cache } = englishShotResponse(
     { eligibility: 'eligible', key, result },
     Date.now(),
   )
-  return new Response(result.kind === 'shot' ? result.bytes : null, reader)
+  return cache ? new Response(cache.body, cache) : new Response(null, reader)
 }
 
 function executionContext(c: CoverContext) {
@@ -70,7 +74,7 @@ async function capture(
   target: Cover,
   limits: TranslationLimitsOn,
   ownerUserId: string,
-  waitUntil: (work: Promise<unknown>) => void,
+  waitUntil: WaitUntil,
 ): Promise<Capture> {
   const base = contentBaseOf(env)
   if (!base) return { kind: 'finished', result: failedShot }
@@ -128,20 +132,103 @@ export async function answerEnglishCover(c: CoverContext): Promise<Response> {
     return c.body(null, 304, headers)
   if (c.req.method === 'HEAD') return c.body(null, 200, headers)
 
+  return fetchEnglishCover(c, key)
+}
+
+async function fetchEnglishCover(c: CoverContext, key: Key): Promise<Response> {
+  const ctx = executionContext(c)
+  const entries = ctx?.exports as CachedEntrypoints | undefined
+  const cached = entries?.EnglishCoverShots
+  const request = new Request(key.url)
+  try {
+    const shot = cached
+      ? await cached.fetch(request)
+      : await takeEnglishCoverShot(c.env, request, (work) =>
+          ctx?.waitUntil(work),
+        )
+    return await englishReaderResponse(shot, key)
+  } catch {
+    // The entrypoint may have already spent the allowance.
+    return unavailable(key)
+  }
+}
+
+function unavailable(key: Key) {
+  const result = { kind: 'unavailable', reason: 'failed' } as const
+  const input = { eligibility: 'eligible', key, result } as const
+  return new Response(null, englishShotResponse(input, Date.now()).reader)
+}
+
+async function englishReaderResponse(
+  shot: Response,
+  key: Key,
+): Promise<Response> {
+  const type = shot.headers.get('Content-Type')
+  if (shot.status === 404) return englishMissing()
+  if (shot.status === 200 && type === 'image/jpeg' && shot.body)
+    return new Response(shot.body, { headers: englishImageHeaders(key.etag) })
+
+  const body = await shot.text()
+  if (type === 'application/json') {
+    const memo = readEnglishShotMemo(body, Date.now())
+    if (
+      memo &&
+      memo.kind !== 'total' &&
+      shot.status === (memo.kind === 'unavailable' ? 503 : 200)
+    )
+      return new Response(null, memo.reader)
+  }
+  if (
+    shot.status === 503 &&
+    !type &&
+    !body &&
+    shot.headers.get('Cache-Control') === 'no-store'
+  ) {
+    const retry = shot.headers.get('Retry-After')
+    if (retry === null) return internalAnswer(key, { kind: 'budget-limit' })
+    if (retry === '60') return internalAnswer(key, { kind: 'rate-limit' })
+  }
+  return unavailable(key)
+}
+
+export async function takeEnglishCoverShot(
+  env: Env,
+  request: Request,
+  waitUntil: WaitUntil,
+): Promise<Response> {
+  const flag: string = env.ENGLISH_COVER_SHOTS
+  if (flag !== 'on' || request.method !== 'GET') return englishMissing()
+  const parsed = await parseEnglishCoverUrl(request.url)
+  const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
+  if (!parsed || limits.kind === 'off') return englishMissing()
+  return captureOnMiss(env, parsed.target, parsed.key, limits, waitUntil)
+}
+
+async function captureOnMiss(
+  env: Env,
+  target: Cover,
+  key: Key,
+  limits: TranslationLimitsOn,
+  waitUntil: WaitUntil,
+): Promise<Response> {
+  const access = await englishShotEligibility(env.DB, target)
+  if (access.eligibility !== 'eligible')
+    return englishMissing(access.eligibility)
   const { ownerUserId } = access
   const minimum = reservationOf(limits, {
     ownerUserId,
     sentences: [],
     now: Math.floor(Date.now() / 1000),
   })
-  if (!(await hasShotBudget(c.env.DB, minimum)))
-    return readerResponse(key, { kind: 'budget-limit' })
+  if (!(await hasShotBudget(env.DB, minimum)))
+    return internalAnswer(key, { kind: 'budget-limit' })
+  const { success } = await env.ENGLISH_COVER_SHOT_RATE_LIMITER.limit({
+    key: englishCoverShotBudgetKey(target.deploymentId),
+  })
+  if (!success) return internalAnswer(key, { kind: 'rate-limit' })
 
-  const ctx = executionContext(c)
-  const shot = await capture(c.env, target, limits, ownerUserId, (work) =>
-    ctx?.waitUntil(work),
-  )
-  const allowed = await stillEligible(c.env.DB, target, ownerUserId)
+  const shot = await capture(env, target, limits, ownerUserId, waitUntil)
+  const allowed = await stillEligible(env.DB, target, ownerUserId)
   if (!allowed || shot.kind === 'revoked') return englishMissing()
-  return readerResponse(key, englishShotResult(shot.result))
+  return internalAnswer(key, englishShotResult(shot.result))
 }
