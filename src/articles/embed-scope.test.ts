@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
 import { decks, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { deploymentOrigin } from '../preview/origin'
 import { applyOperatorCommand } from '../publication/takedown-store'
 import {
   INVITED_ID,
@@ -86,15 +87,15 @@ async function expectLinkOnly(id: string | null) {
   )
 }
 
-test('F26-AC122, F50-AC212: Given a public page, When its version changes, Then readers see the new image and a stale version gives only a link', async () => {
+test('F26-AC122, F50-AC212: Given a public page, When its version changes, Then readers see the new frame and a stale version gives only a link', async () => {
   const first = await seedPublic(db, 'talk', 1, title)
   await write(pageUrl, 'published')
   expect(await section(await open(viewer))).toContain(
-    `src="/covers/${first}/3.jpg"`,
+    `data-article-frame="${deploymentOrigin(new URL(env.CONTENT_ORIGIN), first)}"`,
   )
   expect((await resolve(first.toUpperCase())).get('owner/talk/3')).toEqual({
     kind: 'own-frame',
-    imageUrl: `/covers/${first}/3.jpg`,
+    frameOrigin: `https://d-${first}.content.example`,
   })
   await expectLinkOnly(null)
   const next = await seedDeployment(db, 'talk')
@@ -105,7 +106,9 @@ test('F26-AC122, F50-AC212: Given a public page, When its version changes, Then 
     .where(eq(decks.id, 'talk'))
   await expectLinkOnly(first)
   const article = await section(await open(viewer))
-  expect(article).toContain(`src="/covers/${next}/3.jpg"`)
+  expect(article).toContain(
+    `data-article-frame="${deploymentOrigin(new URL(env.CONTENT_ORIGIN), next)}"`,
+  )
   expect(article).not.toContain(first)
 })
 

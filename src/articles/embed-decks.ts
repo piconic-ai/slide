@@ -1,3 +1,4 @@
+import { deploymentOrigin } from '../preview/origin'
 import { previewImageUrl } from '../share/cover'
 import type { Embed, PageRef } from './markdown'
 
@@ -59,7 +60,7 @@ export type OwnDeck = DeckName &
   /** Authors choose the version to preview, even before publication. */
   (
     | Readonly<{ audience: 'author'; previewVersion: OwnVersion | null }>
-    /** Readers supply only the ID they saw. Images use the current public row. */
+    /** Readers supply only the ID they saw. Frames use the current public row. */
     | Readonly<{ audience: 'reader'; readVersionId: string | null }>
   )
 
@@ -90,8 +91,6 @@ export function ownPage(
   if (!current?.id) return () => null
   const id = current.id.toLowerCase()
   if (id !== own.readVersionId?.toLowerCase()) return () => null
-  return (page) => ({
-    kind: 'own-frame',
-    imageUrl: previewImageUrl(base, { id, coverPath: current.coverPath }, page),
-  })
+  const frameOrigin = deploymentOrigin(base, id)
+  return () => ({ kind: 'own-frame', frameOrigin })
 }

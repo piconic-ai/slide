@@ -1,11 +1,13 @@
 /** @jsxImportSource hono/jsx */
 import { StatusChip } from '@/components/StatusChip'
 import { raw } from 'hono/html'
+import { ArticlePageFrames } from '@/components/ArticlePageFrames'
 import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
 import { messages, type Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { ArticleStatus } from './article'
 import { markedArticleHtml } from './article-translation'
+import { hasArticleFrames } from './markdown'
 
 const text = messages({
   ja: { label: '記事', draft: '下書き' },
@@ -56,6 +58,9 @@ export const viewerArticleSection = (
       </div>
       {article.html.includes(' data-article-jump="') && (
         <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
+      )}
+      {article.status === 'published' && hasArticleFrames(article.html) && (
+        <ArticlePageFrames __instanceId="ArticlePageFrames_article" />
       )}
     </section>
   )

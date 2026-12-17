@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
+import { deploymentOrigin } from '../preview/origin'
 import { renameHandle } from '../handles/store'
 import {
   OWNER_ID,
@@ -68,7 +69,9 @@ test("F26-AC122 F26-AC123: Given an article that names its own pages by a former
   const article = await openArticle('/@owner-new/talk')
   for (const n of pages) {
     expect(article).toContain(`data-article-jump="${n}"`)
-    expect(article).toContain(`src="/covers/${id}/${n}.jpg"`)
+    expect(article).toContain(
+      `data-article-frame="${deploymentOrigin(new URL(env.CONTENT_ORIGIN), id)}" data-article-frame-page="${n}"`,
+    )
   }
 })
 
@@ -80,7 +83,9 @@ test('F26-AC122: Given 21 or more distinct own pages in a public article, When a
     pages.map((n) => `data-article-jump="${n}"`),
   )
   for (const n of pages)
-    expect(article).toContain(`src="/covers/${id}/${n}.jpg"`)
+    expect(article).toContain(
+      `data-article-frame="${deploymentOrigin(new URL(env.CONTENT_ORIGIN), id)}" data-article-frame-page="${n}"`,
+    )
 })
 
 test("F26-AC119: Given a published article, When its author opens it with a version that is not the public one, Then the author's preview image is still shown", async () => {

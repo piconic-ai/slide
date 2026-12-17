@@ -268,17 +268,16 @@ test('F26-AC11, F26-AC12, F26-AC13, F26-AC14: Given hostile text, When the viewe
     expect(script).toMatch(/src="\/(share\.js|components\/)/)
 })
 
-test('F26-AC17: Given a paragraph of only the article’s own page 3 URL, When the viewer shows it, Then the page image stands there as a link that moves the slides', async () => {
+test('F26-AC122: Given a paragraph of only the article’s own page 3 URL, When the viewer shows it, Then the frame has a link that moves the slides', async () => {
   await write(`${TEST_ORIGIN}/@owner/talk/3`)
   const section = sectionOf(await viewer()) ?? ''
   expect(section).toContain('class="article-embed"')
   expect(section).toContain('href="/@owner/talk/3"')
   expect(section).toContain('data-article-jump="3"')
   expect(section).toContain(
-    'class="deck-cover-name" aria-hidden="true">3</span>',
+    `data-article-frame="https://d-${talk}.content.example" data-article-frame-page="3"`,
   )
-  // Every version has its pages taken (F05-AC23).
-  expect(section).toContain(`src="/covers/${talk}/3.jpg"`)
+  expect(section).not.toContain('<img')
   expect(section).toContain('3 ページ · 押すとスライドがこのページに移る')
 })
 
@@ -382,7 +381,7 @@ test('F26-AC22: Given a URL of a page of slides that are private and one that do
   expect(a).toBe(b)
 })
 
-test('F26-AC17, F26-AC101: Given forty-five pages of the article’s own slides, When the viewer shows them, Then every one is an image and none is a plain link', async () => {
+test('F26-AC122: Given forty-five pages of the article’s own slides, When the viewer shows them, Then every one has a frame box and none is a plain link', async () => {
   await write(
     Array.from(
       { length: 45 },
@@ -390,7 +389,7 @@ test('F26-AC17, F26-AC101: Given forty-five pages of the article’s own slides,
     ).join('\n\n'),
   )
   const section = sectionOf(await viewer()) ?? ''
-  expect(section.match(/class="article-embed"/g)).toHaveLength(45)
+  expect(section.match(/data-article-frame="/g)).toHaveLength(45)
   expect(section).toContain(`/@owner/talk/45`)
   expect(section).not.toMatch(/<p><a href=/)
 })
