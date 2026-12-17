@@ -81,7 +81,7 @@ export function createTranslationSource(
         if ((failed.get(key) ?? -1) >= visit) return Promise.resolve(null)
         failed.delete(key)
         const result = pages.request(key, normalized, page, rank, visit, signal)
-        if (result) return result
+        if (result) return resolveStream(result, texts, false, visit, signal)
       }
       const legacy = get(texts, false, visit)
       if (!stream) return legacy
@@ -92,6 +92,21 @@ export function createTranslationSource(
     get: (texts, ahead = false) => get(texts, ahead),
   }
 
+  async function resolveStream(
+    result: Promise<Answer | undefined>,
+    texts: readonly string[],
+    ahead: boolean,
+    visit: number,
+    signal?: AbortSignal,
+  ): Promise<Answer> {
+    const answer = await result
+    if (answer !== undefined) return answer
+    if (signal?.aborted || stream?.signal.aborted) return null
+    // Recheck the shared request because another subscriber may have switched first.
+    const legacy = await get(texts, ahead, visit)
+    return signal?.aborted || stream?.signal.aborted ? null : legacy
+  }
+
   async function get(texts: readonly string[], ahead: boolean, visit?: number) {
     const key = JSON.stringify(texts)
     const known = answers.get(key)
@@ -100,7 +115,7 @@ export function createTranslationSource(
     if (!request && visit === undefined && pages) {
       if (stream?.signal.aborted) return null
       const joined = !failed.has(key) && pages.request(key, texts)
-      if (joined) return joined
+      if (joined) return resolveStream(joined, texts, ahead, 0)
     }
     if (request) request.visit = Math.max(request.visit, visit ?? 0)
     else request = startLegacy(key, texts, ahead, visit ?? 0)

@@ -112,7 +112,8 @@ export async function readStream(
   }
 }
 
-type Answer = readonly string[] | null
+// Only unsent subscriptions resolve to undefined to use the legacy endpoint.
+type Answer = readonly string[] | null | undefined
 type Subscription = {
   key: string
   complete: (answer: Answer) => void
@@ -146,7 +147,7 @@ export function createPageStream(
   }
 
   function schedule() {
-    if (frame !== undefined || disposed) return
+    if (frame !== undefined || disposed || fallback) return
     frame = requestAnimationFrame(() => {
       frame = undefined
       pump()
@@ -154,21 +155,32 @@ export function createPageStream(
   }
 
   function pump() {
-    if (disposed || frame !== undefined) return
-    const plan = nextChunk(
-      entries,
-      [...active.values()].map(({ batch }) => batch),
-      caps,
-      ++sequence,
-      performance.now() + STREAM_DEADLINE_MS,
-    )
-    entries = plan.entries
-    settle()
-    if (plan.kind === 'cancel') active.get(plan.id)?.stop.abort()
-    if (plan.kind !== 'start') return
-    const stop = new AbortController()
-    active.set(plan.batch.id, { batch: plan.batch, stop })
-    void run(plan.batch, plan.pages, stop.signal)
+    while (!disposed && !fallback && frame === undefined) {
+      const plan = nextChunk(
+        entries,
+        [...active.values()].map(({ batch }) => batch),
+        caps,
+        ++sequence,
+        performance.now() + STREAM_DEADLINE_MS,
+      )
+      entries = plan.entries
+      settle()
+      if (plan.kind === 'cancel') active.get(plan.id)?.stop.abort()
+      if (plan.kind !== 'start') return
+      const stop = new AbortController()
+      active.set(plan.batch.id, { batch: plan.batch, stop })
+      void run(plan.batch, plan.pages, stop.signal)
+    }
+  }
+
+  function redirectQueued(next: Map<string, Entry>) {
+    fallback = true
+    for (const [key, entry] of next) {
+      if (entry.kind !== 'queued') continue
+      next.delete(key)
+      for (const { token } of entry.subscribers)
+        waiting.get(token)?.complete(undefined)
+    }
   }
 
   async function run(
@@ -187,9 +199,9 @@ export function createPageStream(
       },
     )
     if (disposed) return
-    if (failure?.kind === 'http' && failure.status === 404) fallback = true
     active.delete(batch.id)
     const next = new Map(entries)
+    if (failure?.kind === 'http' && failure.status === 404) redirectQueued(next)
     for (const key of batch.keys.values()) {
       const entry = next.get(key)
       if (entry) next.set(key, finish(entry, batch, failure ?? undefined))

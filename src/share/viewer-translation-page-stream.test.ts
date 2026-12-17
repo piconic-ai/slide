@@ -14,9 +14,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function viewer(enabled = true) {
+function viewer(enabled = true, limits = caps) {
   const close = new AbortController()
-  const stream = enabled ? { caps, signal: close.signal } : undefined
+  const stream = enabled ? { caps: limits, signal: close.signal } : undefined
   const source = createTranslationSource(endpoint, 'en', stream)
   const frames = new Set<() => void>()
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => {
@@ -182,6 +182,65 @@ test('F50-AC99 F50-AC228: Given a failed title request, When the same page is re
   send(0, 1)
   expect(await next).toEqual(['Sky'])
   expect(await source.get(title)).toEqual(['Sky'])
+  close.abort()
+})
+
+test('F50-AC228 F50-AC233: Given one occupied connection and two current chunks, When the first chunk returns 404, Then only the unsent page and its title share one legacy POST', async () => {
+  const { source, paint, fetch, send, close } = viewer(true, {
+    ...caps,
+    maxSentences: 1,
+  })
+  const active = source.page(1, ['山'], 'current', mountain)
+  paint()
+  fetch.mockResolvedValueOnce(new Response(null, { status: 404 }))
+  const missing = source.page(2, ['海'], 'current', sea)
+  const queued = source.page(3, [' 空 '], 'current', sky)
+  const joined = source.get([' 空 '])
+  paint()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(await missing).toBeNull()
+  expect(await source.page(2, ['海'], 'current', sea)).toBeNull()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    endpoint + '/stream',
+    endpoint + '/stream',
+    endpoint,
+  ])
+  expect(JSON.parse(String(fetch.mock.calls[2][1].body))).toEqual({
+    target: 'en',
+    texts: [' 空 '],
+  })
+  expect(await queued).toEqual(['Sky'])
+  expect(await joined).toEqual(['Sky'])
+  send(0, 1, 'Mountain')
+  expect(await active).toEqual(['Mountain'])
+  expect(fetch).toHaveBeenCalledTimes(3)
+  close.abort()
+})
+
+test('Given three current chunks, When one frame runs, Then two POSTs start and the third waits for a connection to close', async () => {
+  const { source, paint, fetch, send, emit, close, third } = viewer(true, {
+    ...caps,
+    maxSentences: 1,
+  })
+  const first = source.page(1, title, 'current', sky)
+  const second = source.page(2, ['海'], 'current', sea)
+  const last = source.page(3, ['山'], 'current', mountain)
+  paint()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  send(1, 2, 'Sea')
+  expect(await second).toEqual(['Sea'])
+  expect(fetch).toHaveBeenCalledTimes(2)
+  emit(1, { event: 'done' })
+  await third
+  expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+    [endpoint + '/stream', 'POST'],
+    [endpoint + '/stream', 'POST'],
+    [endpoint + '/stream', 'POST'],
+  ])
+  send(2, 3, 'Mountain')
+  expect(await last).toEqual(['Mountain'])
+  send(0, 1)
+  expect(await first).toEqual(['Sky'])
   close.abort()
 })
 
