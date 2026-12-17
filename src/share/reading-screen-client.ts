@@ -48,10 +48,19 @@ export function createReadingScreenEffects(ports: {
 }
 
 export function createReadingHistoryPort(win: Window): ReadingHistoryPort {
+  // The entry keeps what the page put in the state, such as the mark that
+  // keeps the router from loading the page again when the reader goes back.
+  const carried = (state: { reading: string }) => {
+    const current: unknown = win.history.state
+    return {
+      ...(typeof current === 'object' && current !== null ? current : {}),
+      ...state,
+    }
+  }
   return {
     push(state) {
       try {
-        win.history.pushState(state, '')
+        win.history.pushState(carried(state), '')
         return true
       } catch {
         return false
@@ -59,7 +68,7 @@ export function createReadingHistoryPort(win: Window): ReadingHistoryPort {
     },
     replace(state) {
       try {
-        win.history.replaceState(state, '')
+        win.history.replaceState(carried(state), '')
       } catch {
         // Reading can still switch modes when the browser denies history access.
       }

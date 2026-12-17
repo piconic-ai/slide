@@ -53,6 +53,7 @@ function view(earlyPage?: string, earlyTotal?: string) {
     )
   return {
     window,
+    location,
     viewer,
     frame,
     history,
@@ -144,4 +145,58 @@ test('Given an early total, When only the total changes, Then listeners see both
     [v.share + '/3', '9999'],
   ])
   expect(v.history.replaceState).toHaveBeenCalledOnce()
+})
+
+test('F49-AC4 F49-AC59: Given the browser put back an older address of this deck when the reader went back, When popstate fires, Then the address follows the page on screen again', () => {
+  const v = view('3')
+  v.history.replaceState.mockClear()
+  // The address the page is already at, and addresses of other pages, stay.
+  for (const pathname of [
+    v.share + '/3',
+    '/@owner/talk-2',
+    '/@owner/other/3',
+    '/my/slides/talk/article',
+  ]) {
+    v.location.pathname = pathname
+    v.window.dispatchEvent(new Event('popstate'))
+  }
+  expect(v.history.replaceState).not.toHaveBeenCalled()
+  for (const pathname of [v.share, v.share + '/2']) {
+    v.location.pathname = pathname
+    v.window.dispatchEvent(new Event('popstate'))
+  }
+  expect(v.history.replaceState.mock.calls).toEqual([
+    [v.history.state, '', v.share + '/3?lang=en'],
+    [v.history.state, '', v.share + '/3?lang=en'],
+  ])
+})
+
+test('Given the page has not reported yet, has been left, or stopped tracking, When popstate fires, Then the address is left alone', () => {
+  const fresh = view()
+  fresh.location.pathname = fresh.share + '/2'
+  fresh.window.dispatchEvent(new Event('popstate'))
+  expect(fresh.history.replaceState).not.toHaveBeenCalled()
+
+  const left = view('3')
+  left.history.replaceState.mockClear()
+  left.location.pathname = left.share
+  left.window.dispatchEvent(new Event('pagehide'))
+  left.window.dispatchEvent(new Event('popstate'))
+  expect(left.history.replaceState).not.toHaveBeenCalled()
+
+  const stopped = view('3')
+  stopped.history.replaceState.mockClear()
+  stopped.location.pathname = stopped.share
+  stopped.stop?.()
+  stopped.window.dispatchEvent(new Event('popstate'))
+  expect(stopped.history.replaceState).not.toHaveBeenCalled()
+})
+
+test('Given a rate-limited history, When popstate asks the address back, Then nothing throws', () => {
+  const v = view('3')
+  v.history.replaceState.mockImplementation(() => {
+    throw new DOMException('Too many calls', 'SecurityError')
+  })
+  v.location.pathname = v.share
+  expect(() => v.window.dispatchEvent(new Event('popstate'))).not.toThrow()
 })

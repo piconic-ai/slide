@@ -32,6 +32,30 @@ test('F49-AC3: Given writable history, When push is called, Then it adds the sta
   expect(history.pushState.mock.calls).toEqual([[state, '']])
 })
 
+test('F49-AC4 F49-AC59: Given an entry whose state the page marked, When reading pushes and then switches modes, Then each entry keeps that state and adds the reading mode', () => {
+  const { history, port } = setup()
+  Object.assign(history, { state: { slidePage: 'p1', bfRouter: true } })
+  port.push({ reading: 'vertical' })
+  port.replace({ reading: 'fullscreen' })
+  expect(history.pushState.mock.calls).toEqual([
+    [{ slidePage: 'p1', bfRouter: true, reading: 'vertical' }, ''],
+  ])
+  expect(history.replaceState.mock.calls).toEqual([
+    [{ slidePage: 'p1', bfRouter: true, reading: 'fullscreen' }, ''],
+  ])
+})
+
+test('F49-AC3: Given an entry whose state is not an object, When reading pushes, Then the state holds only the reading mode', () => {
+  for (const state of [null, 'page', 3]) {
+    const { history, port } = setup()
+    Object.assign(history, { state })
+    port.push({ reading: 'vertical' })
+    expect(history.pushState.mock.calls).toEqual([
+      [{ reading: 'vertical' }, ''],
+    ])
+  }
+})
+
 test('F49-AC4: Given pushState throws a SecurityError, When push is called, Then it returns false', () => {
   const { history, port } = setup()
   history.pushState.mockImplementation(() => {

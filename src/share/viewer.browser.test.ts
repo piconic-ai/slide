@@ -944,6 +944,47 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
   })
 }, 30000)
 
+test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, When vertical reading opens and either back action closes it, Then the same page stays without being loaded again', async () => {
+  await seedPaged()
+  await withContext(
+    { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
+    async (context) => {
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@owner/paged`)
+      await page.frameLocator('iframe#deck').locator('#hash').click()
+      await expect
+        .poll(() => new URL(page.url()).pathname)
+        .toBe('/@owner/paged/3')
+      // The router marks the page while it loads another in its place; a
+      // whole load would also drop the mark set here on the window.
+      await page.evaluate(() => {
+        const seen = window as { routerMoves?: number }
+        seen.routerMoves = 0
+        new MutationObserver(() => {
+          if (document.documentElement.hasAttribute('data-bf-navigating'))
+            seen.routerMoves = (seen.routerMoves ?? 0) + 1
+        }).observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-bf-navigating'],
+        })
+      })
+      const screen = page.locator('.reading-screen')
+      const moves = () =>
+        page.evaluate(() => (window as { routerMoves?: number }).routerMoves)
+      for (const close of ['button', 'browser'] as const) {
+        await page.getByRole('button', { name: '縦読み' }).click()
+        await screen.waitFor()
+        if (close === 'button')
+          await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
+        else await page.goBack()
+        await screen.waitFor({ state: 'hidden' })
+        expect(await moves()).toBe(0)
+        expect(new URL(page.url()).pathname).toBe('/@owner/paged/3')
+      }
+    },
+  )
+}, 30000)
+
 test('Given the viewer starts on page two, when slides move to page five, the language link opens page five in either tab', async () => {
   await seedPaged()
   await withContext({}, async (context) => {
