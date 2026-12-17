@@ -13,12 +13,14 @@ import {
   nextReadingHold,
   nextReadingTranslation,
   readingDelay,
+  readingFailureVisit,
   readingQueued,
   readingRank,
-  readingRetry,
+  readingRetryAction,
   readingTranslationPages,
   readingTranslationView,
   type ReadingCandidate,
+  type ReadingFailure,
   type ReadingHold,
   type ReadingTranslation,
   type ReadingTranslationView,
@@ -61,7 +63,6 @@ type Entry = {
     candidate: ReadingCandidate
     issued: boolean
   }
-  retryKey?: string
   verifying: boolean
   hold: ReadingHold
   holdTimer?: number
@@ -95,7 +96,7 @@ export function watchReadingTranslation(
     'onPending' in source && source.onPending
       ? { source, measure: () => measureReadingColumn(column) }
       : undefined
-  const seen = new Set<number>()
+  const failures = new Map<number, ReadingFailure>()
   let lastView: ReadingTranslationView | null = null
   let view: ReadingTranslationView | null = null
   let range: Range = null
@@ -275,8 +276,10 @@ export function watchReadingTranslation(
     if (candidate && !texts && source.answered(candidate.texts) === undefined) {
       const event = { kind: 'failed', id, page, candidate } as const
       entry.state = nextReadingTranslation(entry.state, event)
+      if (entry.state.kind === 'failed') rememberFailure(entry.state)
       return release(entry)
     }
+    failures.delete(page)
     entry.state = nextReadingTranslation(entry.state, {
       kind: 'answer',
       id,
@@ -418,22 +421,47 @@ export function watchReadingTranslation(
     }
   }
 
+  function rememberFailure(state: ReadingFailure['state']) {
+    const { page } = state
+    const visit = failures.get(page)?.visit ?? 'unseen'
+    failures.set(page, {
+      state,
+      visit: readingFailureVisit(view, view, { state, visit }),
+    })
+  }
+
+  function retry(candidate: ReadingCandidate) {
+    const { page, texts } = candidate
+    const failure = failures.get(page)
+    if (!stream || !failure) return
+    const action = readingRetryAction(
+      failure,
+      texts,
+      source.answered(texts) !== undefined,
+    )
+    if (action === 'keep') return
+    failures.delete(page)
+    if (action === 'advance') stream.source.visit(texts, true)
+  }
+
   function revisit(entry: Entry) {
     const { page, state } = entry
-    const texts = readingRetry(lastView, view, state, seen.has(page))
-    seen.add(page)
-    if (!texts || source.answered(texts) !== undefined) return
-    entry.retryKey = JSON.stringify(texts)
+    if (state.kind === 'stream-queued') return retry(state)
+    if (state.kind !== 'failed' || failures.get(page)?.visit !== 'returned')
+      return
+    if (source.answered(state.candidate.texts) !== undefined) return
     entry.state = { kind: 'waiting-page' }
     askPage(entry)
   }
 
   function reconcile(changed: boolean) {
+    if (view && view !== lastView)
+      for (const failure of failures.values())
+        failure.visit = readingFailureVisit(lastView, view, failure)
     for (const entry of entries.values()) {
       const rank = readingRank(view, range, entry.page)
       if (!rank || (changed && !entry.subscription?.issued)) withdraw(entry)
       if (rank === 'visible') revisit(entry)
-      else delete entry.retryKey
       if (rank) applyCached(entry)
     }
     if (view) lastView = view
@@ -511,13 +539,12 @@ export function watchReadingTranslation(
     const result = classifySentences(data, state, options)
     if (result.kind === 'unrelated') return
     const { id, page } = state
-    const { retryKey } = entry
-    delete entry.retryKey
     if (stream && result.kind === 'send') {
       const { texts, normalized } = result
-      if (retryKey === JSON.stringify(texts)) stream.source.visit(texts, true)
       entry.state = { kind: 'stream-queued', id, page, texts, normalized }
+      retry(entry.state)
     } else {
+      failures.delete(page)
       const texts = result.kind === 'send' ? result.texts : null
       entry.state = nextReadingTranslation(state, {
         kind: 'text',
@@ -562,6 +589,7 @@ export function watchReadingTranslation(
   function dispose() {
     if (stopped) return
     stopped = true
+    failures.clear()
     off?.()
     observer.disconnect()
     window.removeEventListener('message', receive)

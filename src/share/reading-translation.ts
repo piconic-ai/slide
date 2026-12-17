@@ -104,6 +104,37 @@ export function readingRetry(
   if (readingReturn(previous, next, state.page)) return state.candidate.texts
 }
 
+export type ReadingFailure = {
+  state: Extract<ReadingTranslation, { kind: 'failed' }>
+  visit: 'unseen' | 'seen' | 'returned'
+}
+
+// Position events can precede the frame's remount. Keep the return until
+// extraction consumes it or the page leaves the screen again.
+export function readingFailureVisit(
+  previous: View,
+  next: View,
+  { state, visit }: ReadingFailure,
+): ReadingFailure['visit'] {
+  if (!next) return visit
+  if (!visible(next, state.page)) return visit === 'unseen' ? 'unseen' : 'seen'
+  if (visit === 'returned') return visit
+  return readingRetry(previous, next, state, visit === 'seen')
+    ? 'returned'
+    : 'seen'
+}
+
+export function readingRetryAction(
+  failure: ReadingFailure,
+  texts: readonly string[],
+  answered: boolean,
+) {
+  const previous = failure.state.candidate.texts
+  if (answered || JSON.stringify(previous) !== JSON.stringify(texts))
+    return 'forget'
+  return failure.visit === 'returned' ? 'advance' : 'keep'
+}
+
 // A missing frame may still supply the first visible candidate.
 export function readingDelay(
   view: ReadingTranslationView,

@@ -10,9 +10,13 @@ export function reader(viewportHeight = 100) {
   const clock = { setTimeout, clearTimeout }
   vi.stubGlobal('window', Object.assign(new EventTarget(), clock))
   vi.stubGlobal('getComputedStyle', () => ({ marginBottom: '0px' }))
+  let sync = () => {}
   vi.stubGlobal(
     'MutationObserver',
     class {
+      constructor(callback: () => void) {
+        sync = callback
+      }
       observe() {}
       disconnect() {}
     },
@@ -24,10 +28,9 @@ export function reader(viewportHeight = 100) {
   vi.stubGlobal('fetch', fetch)
   const origin = 'https://deck.example'
   let top = 1
-  const boxes = Array.from({ length: 10 }, (_, i) => {
+  function createBox(page: number) {
     const post = vi.fn()
     const child = { postMessage: post }
-    const page = i + 1
     const frame = Object.assign(new EventTarget(), {
       src: origin + '/#' + page,
       contentWindow: child,
@@ -56,13 +59,31 @@ export function reader(viewportHeight = 100) {
     }
     Object.assign(frame, { parentElement: box })
     return box
-  })
+  }
+  const boxes = Array.from({ length: 10 }, (_, i) => createBox(i + 1))
+  const removed = new Set<number>()
+  function remove(page: number) {
+    removed.add(page)
+    sync()
+  }
+  function mount(page: number) {
+    const box = createBox(page)
+    boxes[page - 1] = box
+    removed.delete(page)
+    sync()
+    return box
+  }
   const column = Object.assign(new EventTarget() as HTMLElement, {
     clientHeight: viewportHeight,
     getBoundingClientRect: () => ({ top: 0 }),
     hasAttribute: () => false,
     contains: () => true,
-    querySelectorAll: () => boxes,
+    querySelectorAll: () =>
+      boxes.map((box, i) =>
+        removed.has(i + 1)
+          ? { getBoundingClientRect: box.getBoundingClientRect }
+          : box,
+      ),
   })
   const caps = { maxSentences: 20, maxSentenceChars: 50, maxTotalChars: 500 }
   const signal = new AbortController().signal
@@ -107,5 +128,5 @@ export function reader(viewportHeight = 100) {
     await writer.write(new TextEncoder().encode(encodeEvent({ event: 'done' })))
     await vi.advanceTimersByTimeAsync(0)
   }
-  return { boxes, fetch, gate, move, paint, finish, source }
+  return { boxes, fetch, gate, move, paint, finish, source, remove, mount }
 }
