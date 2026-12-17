@@ -18,7 +18,7 @@ import { setTranslationAllowed } from '../translations/author-setting-store'
 import * as usage from '../translations/usage-store'
 import { takeEnglishCoverShot } from './english-shot-routes'
 import * as store from './english-shot-store'
-import { jpeg, setup } from './english-cover-cache-test-support'
+import { jpeg, setup } from './test-english-cover-cache'
 
 const production = await resolvedWorker('production')
 const platform = await getPlatformProxy<Env>({
