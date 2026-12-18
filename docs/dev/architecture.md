@@ -107,6 +107,19 @@ type Publication =
 
 リクエスト、外部からの応答、設定(`env`)、保存済みのデータは、信頼できない入力として扱う。routes・client・store が zod のスキーマでドメインの型に解析し、純粋な処理には解析済みの値だけを渡す。純粋な処理の中で、同じ検証を繰り返さない。行の型と検証スキーマは、テーブル定義から導く([D1 のクエリとスキーマを変更する](development.md#d1-のクエリとスキーマを変更する))。
 
+### ルートのハンドラー
+
+ルートのハンドラーは、すべて Hono の `defineHandler` で書く(#1505)。
+
+- **`defineHandler` の取り方**: `src/app/handler-routes.ts` から読み込む。これは `createFactory<{ Bindings: Env }>()` から取ったもので、型引数を書かなくても `c.env` に型が付く。Hono の app が、アプリ共通の Env にない変数(`c.set` で書く値、`use()` の middleware が置く値)を持つファイルだけは、そのファイルで `createFactory<その Env>()` から取る。型引数で補わない。
+- **middleware**: ルートに渡す middleware(`requireOwner`・`ownOrigin`・`jsonOnly`・`formOnly`・`csrf()` など)は、`defineHandler(...)` の中、ハンドラーの前に渡す。`requireOwner` を前に渡すと、`c.get('owner')` に型が付く。`use()` で掛ける middleware は、そのまま使ってよい。
+- **パスの値**: `param` に `z.object({ 名前: z.string() })` を渡し、ハンドラーの第 2 引数から読む。
+- **JSON の応答**: 成功の応答は `response` に `z.strictObject` の schema を渡し、値を返す。schema に変換(`transform`・`default`・`coerce`)を使わない。2xx でも 200 でないときは `c.status()` で決める。検証は本番でも常に行い、schema に合わない応答は 500 になって、`onError` がログに残す。エラーの JSON は、本文を変えずに `HTTPException` として投げる(`throw new HTTPException(404, { res: c.json(本文, 404) })`)。
+- **JSON でない応答**: HTML、リダイレクト、ファイルを返すルートと、共通の関数(`afterChange`・`signedOut` など)が返す応答をそのまま返すルートには、`response` を渡さない。
+- **リクエストの検証**: `json`・`query`・`form` の schema に任せると、失敗したときの 400 の本文が `{ "error": "Validation failed", "issues": [...] }` になる。クライアントが今の本文を読むルートや、失敗を HTML やリダイレクトで返すルートは、ハンドラーの中で検証する。
+
+`scripts/route-handlers.test.mjs` が、`src/` のルートの登録を読み、最後のハンドラーが `defineHandler` で作ったものかを確かめる。例外は、共有のページの `GET *` だけである。共有のパスでなければ `next()` で後ろのルートに渡す振り分けなので、ハンドラーではない(処理は `defineHandler` で作った `answerShare` にある)。
+
 ## テストの書き方
 
 自動テストに最大限投資する。人の手による確認は、AI が自分で進められる範囲を狭めるので、最小限にする。
