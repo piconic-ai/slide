@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { ASSETS_DIRECTORY, resolvedWorker } from './test-worker-config'
 import {
+  OFF_IN_TESTS_VARS,
   miniflareWorker,
   unsupportedBinding,
   withoutProductionOnlyVars,
@@ -33,9 +34,14 @@ export async function getPlatformProxy<Env = Record<string, unknown>>(
       `Unknown mode "${mode}": use ${Object.keys(ASSETS_DIRECTORY).join(' or ')}, or pass a worker`,
     )
   const label = options.worker ? 'the given worker' : mode
-  const worker = withoutProductionOnlyVars(
-    options.worker ?? (await resolvedWorker(mode)),
-  )
+  // A worker the test gives may turn on a variable that production turns on
+  // (TRANSLATION_STREAM); the Worker of a mode starts with it off.
+  const worker = options.worker
+    ? withoutProductionOnlyVars(options.worker)
+    : withoutProductionOnlyVars(
+        withoutProductionOnlyVars(await resolvedWorker(mode)),
+        OFF_IN_TESTS_VARS,
+      )
   const unsupported = unsupportedBinding(worker)
   if (unsupported)
     throw new Error(
