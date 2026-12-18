@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { defineHandler } from 'hono/handler'
 import { raw } from 'hono/html'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
@@ -58,4 +59,7 @@ export const homeSite = new Hono().use(
   jsxRenderer(({ children }) => <>{children}</>, { docType: true }),
 )
 for (const lang of LANGS)
-  homeSite.get(HOME_ASSET_PATHS[lang], (c) => c.render(homePage(lang)))
+  homeSite.get(
+    HOME_ASSET_PATHS[lang],
+    defineHandler((c) => c.render(homePage(lang))),
+  )
