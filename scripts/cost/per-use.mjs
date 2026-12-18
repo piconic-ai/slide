@@ -17,7 +17,7 @@ export const PER_USE = {
     view: {
       workerRequests: 9,
       internalRequests: 5,
-      d1Queries: 17,
+      d1Queries: 16,
       cpuMs: 306,
       d1RowsRead: 40042,
       d1RowsWritten: 0,
@@ -27,7 +27,7 @@ export const PER_USE = {
     revisit: {
       workerRequests: 9,
       internalRequests: 0,
-      d1Queries: 17,
+      d1Queries: 16,
       cpuMs: 152,
       d1RowsRead: 40042,
       d1RowsWritten: 0,
@@ -49,7 +49,7 @@ export const PER_USE = {
     view: {
       workerRequests: 34,
       internalRequests: 30,
-      d1Queries: 42,
+      d1Queries: 41,
       cpuMs: 641,
       d1RowsRead: 40117,
       d1RowsWritten: 0,
@@ -59,7 +59,7 @@ export const PER_USE = {
     revisit: {
       workerRequests: 34,
       internalRequests: 0,
-      d1Queries: 42,
+      d1Queries: 41,
       cpuMs: 551,
       d1RowsRead: 40117,
       d1RowsWritten: 0,
@@ -81,7 +81,7 @@ export const PER_USE = {
     view: {
       workerRequests: 104,
       internalRequests: 100,
-      d1Queries: 112,
+      d1Queries: 111,
       cpuMs: 2248,
       d1RowsRead: 40327,
       d1RowsWritten: 0,
@@ -91,7 +91,7 @@ export const PER_USE = {
     revisit: {
       workerRequests: 104,
       internalRequests: 0,
-      d1Queries: 112,
+      d1Queries: 111,
       cpuMs: 1957,
       d1RowsRead: 40327,
       d1RowsWritten: 0,

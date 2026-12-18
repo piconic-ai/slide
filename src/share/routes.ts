@@ -12,7 +12,9 @@ import {
   showOwnUnpublishedDocument,
 } from '../external-slides/viewer-routes'
 import { Hono, type Context } from 'hono'
+import { getCookie } from 'hono/cookie'
 import {
+  communityPathOf,
   communityTitleTranslation,
   showCommunity,
   type HandlePath,
@@ -56,7 +58,7 @@ import {
   viewerPolicy,
 } from './pages'
 import { currentOwner } from '../auth/owner-middleware'
-import { randomToken } from '../auth/owner-session'
+import { OWNER_COOKIE, randomToken } from '../auth/owner-session'
 import { homePagePolicy } from '../decks/pages'
 import { servicePage } from '../site/service-page'
 import { PROFILE_DECKS_SHOWN } from './list-pages'
@@ -408,6 +410,7 @@ const authorShown = (profile: StoredProfile | null) => ({
 const now = () => Math.floor(Date.now() / 1000)
 
 type DeckPath = Extract<SharePath, { kind: 'deck' | 'page' }>
+type SharedRead = Awaited<ReturnType<typeof readSharedDeployment>>
 
 /**
  * What `Sec-Fetch-Dest` says of a load of the page itself. `empty` is one
@@ -510,6 +513,7 @@ async function versionShown<E extends { Bindings: Env }>(
   path: DeckPath,
   viewer: string | null,
   base: URL,
+  firstRead: SharedRead | undefined,
 ) {
   const owned = await showOwnerPreview(c, { path, owner: viewer, base })
   // A version the address names that the deck does not have is shown as none.
@@ -523,7 +527,9 @@ async function versionShown<E extends { Bindings: Env }>(
         translationAllowed: true,
         ...owned.card,
       }
-    : await readSharedDeployment(c.env.DB, path.handle, path.slug)
+    : firstRead === undefined
+      ? await readSharedDeployment(c.env.DB, path.handle, path.slug)
+      : firstRead
   return { preview: owned, shared }
 }
 
@@ -550,9 +556,26 @@ async function routeByHolder<E extends { Bindings: Env }>(
   unavailable: (kind?: UnavailableKind) => Response | Promise<Response>,
 ): Promise<
   | Readonly<{ kind: 'answered'; response: Response }>
-  | Readonly<{ kind: 'deck'; path: DeckPath }>
+  | Readonly<{
+      kind: 'deck'
+      path: DeckPath
+      firstRead: SharedRead | undefined
+    }>
 > {
   const profile = isProfilePath(path)
+  // A public deployment joins the current account, so its handle cannot
+  // belong to a community or be a redirect. Keep a miss (null) too. The
+  // paths only a community answers (`/@club/slides`) are not looked up.
+  let firstRead: SharedRead | undefined
+  if (
+    !profile &&
+    communityPathOf(path) === null &&
+    c.req.header('Sec-Fetch-Dest') !== 'iframe' &&
+    getCookie(c, OWNER_COOKIE) === undefined
+  ) {
+    firstRead = await readSharedDeployment(c.env.DB, path.handle, path.slug)
+    if (firstRead) return { kind: 'deck', path, firstRead }
+  }
   const holder = profile
     ? await resolveProfileHandle(c.env.DB, path.handle)
     : await resolveHandle(c.env.DB, path.handle)
@@ -577,7 +600,7 @@ async function routeByHolder<E extends { Bindings: Env }>(
       showProfile(c, path, holder.userId, () => unavailable('profile')),
     )
   }
-  return { kind: 'deck', path }
+  return { kind: 'deck', path, firstRead }
 }
 
 /**
@@ -743,7 +766,13 @@ shareRoutes.get('*', async (c, next) => {
   const base = contentBaseOf(c.env)
   if (!base) return unavailable()
   const viewer = await viewerId(c)
-  const { preview, shared } = await versionShown(c, path, viewer, base)
+  const { preview, shared } = await versionShown(
+    c,
+    path,
+    viewer,
+    base,
+    routed.firstRead,
+  )
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null

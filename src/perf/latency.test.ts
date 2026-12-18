@@ -1,4 +1,7 @@
 import { afterAll, expect, it } from 'vitest'
+// @ts-expect-error -- plain ES module without type declarations
+import { roundTrips } from '../../scripts/perf/trips.mjs'
+import { noticeCache } from '../maintenance/notice-middleware'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish } from '../exports/test-upload'
@@ -211,12 +214,14 @@ it('PERF-AC2: Given the same seed, When repeating calls after reset, Then their 
   expect(waits).toEqual([...first, ...first])
 })
 
-it('PERF-AC2: Given a published slide, When opening its share URL, Then the request takes a replica trip', async () => {
+it('PERF-AC2: Given a published slide, When an anonymous reader opens its share URL, Then the first response takes at most two serial D1 trips on the replica', async () => {
   const member = await signIn(baseEnv, 'alice')
   const { slug, deploymentId } = await placeFiles(baseEnv, member, {
     'index.html': '<!doctype html><title>Talk</title><h1>Talk</h1>',
   })
   await publish(database, slug, deploymentId)
+  // Exclude the periodic maintenance notice refresh, as in the cost fixture.
+  await noticeCache.get(baseEnv)
   const { env, trips } = setup()
   const context = {
     waitUntil() {},
@@ -239,6 +244,7 @@ it('PERF-AC2: Given a published slide, When opening its share URL, Then the requ
     env,
     context,
   )
+  expect(roundTrips(trips).d1.serial).toBeLessThanOrEqual(2)
   await response.text()
   expect(response.status).toBe(200)
   expect(trips.some((t) => t.place === 'replica')).toBe(true)
