@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compareReports, renderComparison } from './compare.mjs'
 import { buildReport } from './report.mjs'
+import { signatureOf } from './signature.mjs'
 import { NOISE } from './tables.mjs'
 
 const cell = {
@@ -13,16 +14,23 @@ const cell = {
   d1: { serial: 4, total: 6, primary: 0 },
   r2: { serial: 0, total: 2 },
 }
+const share = signatureOf({
+  status: 200,
+  html: '<title>Slide</title>',
+  url: 'https://example.com/',
+})
 const before = buildReport({
   commit: 'abc',
   tablesVersion: 'v1',
   seed: 'sample',
   cache: 'warm',
   reads: 'primary',
+  signatures: { share },
   cells: [cell],
 })
 const after = buildReport({
   ...before,
+  commit: 'def',
   cells: [
     {
       ...cell,
@@ -35,6 +43,63 @@ const after = buildReport({
 })
 
 describe('compareReports', () => {
+  it('PERF-AC6/8: Given changed content, When compared, Then the error names the screen and differing fields', () => {
+    const signatures = { share: { ...share, title: null, links: 1 } }
+    const compare = () =>
+      compareReports(before, { ...after, signatures }, NOISE)
+    expect(compare).toThrow(RangeError)
+    expect(compare).toThrow(/share.*title.*links/)
+  })
+
+  it.each(['seed', 'tablesVersion'])(
+    'PERF-AC8: Given different %s values, When compared, Then a RangeError is thrown',
+    (key) => {
+      expect(() =>
+        compareReports(before, { ...after, [key]: 'different' }, NOISE),
+      ).toThrow(RangeError)
+    },
+  )
+
+  it('PERF-AC8: Given a different n for one cell, When compared, Then a RangeError is thrown', () => {
+    const cells = [{ ...cell, n: cell.n + 1 }]
+    expect(() => compareReports(before, { ...after, cells }, NOISE)).toThrow(
+      RangeError,
+    )
+  })
+
+  it('PERF-AC8: Given one fewer trip and a timing change within noise, When compared, Then only trips improve', () => {
+    const sample = (/** @type {number} */ value) => {
+      const trips = { serial: value, primary: value, total: value }
+      const times = { p50: value, p90: value }
+      return {
+        ...before,
+        cells: [
+          {
+            ...cell,
+            first: times,
+            whole: times,
+            firstD1: trips,
+            d1: trips,
+            r2: trips,
+          },
+        ],
+      }
+    }
+    const rows = compareReports(sample(20), sample(19), NOISE)
+    expect(
+      Object.fromEntries(rows.map((row) => [row.metric, row.verdict])),
+    ).toEqual({
+      'first.p50': 'same',
+      'first.p90': 'same',
+      'whole.p50': 'same',
+      'whole.p90': 'same',
+      'firstD1.serial': 'better',
+      'd1.serial': 'better',
+      'd1.primary': 'better',
+      'r2.serial': 'better',
+    })
+  })
+
   it('PERF-AC8: Given changes at and beyond the noise boundary, When compared, Then only changes beyond it count', () => {
     const rows = compareReports(before, after, NOISE)
     expect(
@@ -106,7 +171,11 @@ describe('compareReports', () => {
       r2: null,
     }
     expect(() =>
-      compareReports(before, { ...after, cells: [empty] }, NOISE),
+      compareReports(
+        { ...before, cells: [empty] },
+        { ...after, cells: [empty] },
+        NOISE,
+      ),
     ).toThrow(RangeError)
   })
 })

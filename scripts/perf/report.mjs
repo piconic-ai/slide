@@ -1,7 +1,43 @@
 /**
  * @typedef {{ region: string, screen: string } & ReturnType<typeof import('./cells.mjs').summarizeCell>} Cell
- * @typedef {{ commit: string, tablesVersion: string, seed: string, cache: 'cold' | 'warm', reads: 'replica' | 'primary', cells: readonly Cell[] }} Report
+ * @typedef {ReturnType<typeof import('./signature.mjs').signatureOf>} Signature
+ * @typedef {{ commit: string, tablesVersion: string, seed: string, cache: 'cold' | 'warm', reads: 'replica' | 'primary', signatures: Record<string, Signature>, cells: readonly Cell[] }} Report
  */
+
+/** @param {Signature} value */
+function validSignature(value) {
+  return (
+    value != null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Number.isInteger(value.status) &&
+    (value.title === null || typeof value.title === 'string') &&
+    Array.isArray(value.headings) &&
+    value.headings.every((heading) => typeof heading === 'string') &&
+    Number.isSafeInteger(value.links) &&
+    value.links >= 0 &&
+    Number.isSafeInteger(value.resources) &&
+    value.resources >= 0
+  )
+}
+
+/** @param {Pick<Report, 'signatures' | 'cells'>} input */
+function checkSignatures({ signatures, cells }) {
+  if (
+    !signatures ||
+    typeof signatures !== 'object' ||
+    Array.isArray(signatures)
+  )
+    throw new RangeError('Expected signatures by screen')
+  for (const { screen } of cells) {
+    if (!Object.hasOwn(signatures, screen))
+      throw new RangeError(`Missing signature for ${screen}`)
+  }
+  for (const [screen, signature] of Object.entries(signatures)) {
+    if (!validSignature(signature))
+      throw new RangeError(`Invalid signature for ${screen}`)
+  }
+}
 
 /**
  * @param {string} a
@@ -21,6 +57,7 @@ export function buildReport({
   seed,
   cache,
   reads,
+  signatures,
   cells,
 }) {
   if (cache !== 'cold' && cache !== 'warm') {
@@ -29,12 +66,14 @@ export function buildReport({
   if (reads !== 'replica' && reads !== 'primary') {
     throw new RangeError('reads must be replica or primary')
   }
+  checkSignatures({ signatures, cells })
   return {
     commit,
     tablesVersion,
     seed,
     cache,
     reads,
+    signatures,
     cells: [...cells].sort(
       (a, b) => compare(a.region, b.region) || compare(a.screen, b.screen),
     ),

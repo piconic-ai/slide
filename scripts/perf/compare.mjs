@@ -1,4 +1,5 @@
 import { buildReport } from './report.mjs'
+import { compareSignatures } from './signature.mjs'
 
 /**
  * @typedef {import('./report.mjs').Report} Report
@@ -25,19 +26,38 @@ function metrics({ region, screen, first, whole, firstD1, d1, r2 }) {
 /**
  * @param {number} before
  * @param {number} after
- * @param {number} noise
+ * @param {number | null} noise
  * @returns {{before: number, after: number, change: number | null, verdict: 'same' | 'better' | 'worse'}}
  */
 function compareMetric(before, after, noise) {
   const change = before === 0 ? null : after / before - 1
   // Allow for rounding at the inclusive noise boundary.
   const same =
-    change === null ? after === 0 : Math.abs(change) <= noise + Number.EPSILON
+    noise === null || change === null
+      ? before === after
+      : Math.abs(change) <= noise + Number.EPSILON
   return {
     before,
     after,
     change,
     verdict: same ? 'same' : after < before ? 'better' : 'worse',
+  }
+}
+
+/**
+ * @param {Report['signatures']} before
+ * @param {Report['signatures']} after
+ */
+function requireMatchingSignatures(before, after) {
+  const screens = new Set([...Object.keys(before), ...Object.keys(after)])
+  for (const screen of screens) {
+    if (!Object.hasOwn(before, screen) || !Object.hasOwn(after, screen))
+      throw new RangeError(`Missing signature for ${screen}`)
+    const match = compareSignatures(before[screen], after[screen])
+    if (!match.ok)
+      throw new RangeError(
+        `Different signature for ${screen}: ${match.differences.join(', ')}`,
+      )
   }
 }
 
@@ -50,8 +70,12 @@ export function compareReports(before, after, noise) {
   if (before.cache !== after.cache)
     throw new RangeError('Different cache modes')
   if (before.reads !== after.reads) throw new RangeError('Different read modes')
+  if (before.tablesVersion !== after.tablesVersion)
+    throw new RangeError('Different tablesVersion')
+  if (before.seed !== after.seed) throw new RangeError('Different seed')
   const left = buildReport(before).cells
   const right = buildReport(after).cells
+  requireMatchingSignatures(before.signatures, after.signatures)
   if (left.length !== right.length) throw new RangeError('Different cell sets')
   return left.flatMap((cell, index) => {
     const { region, screen } = cell
@@ -59,6 +83,8 @@ export function compareReports(before, after, noise) {
     if (region !== other.region || screen !== other.screen) {
       throw new RangeError('Different cell sets')
     }
+    if (cell.n !== other.n)
+      throw new RangeError(`Different n for ${region}/${screen}`)
     const start = metrics(cell)
     const end = metrics(other)
     const names = /** @type {(keyof typeof start)[]} */ (Object.keys(start))
@@ -66,7 +92,13 @@ export function compareReports(before, after, noise) {
       region,
       screen,
       metric,
-      ...compareMetric(start[metric], end[metric], noise),
+      ...compareMetric(
+        start[metric],
+        end[metric],
+        metric.startsWith('first.') || metric.startsWith('whole.')
+          ? noise
+          : null,
+      ),
     }))
   })
 }

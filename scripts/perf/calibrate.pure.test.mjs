@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calibrate } from './calibrate.mjs'
 import { buildReport } from './report.mjs'
+import { signatureOf } from './signature.mjs'
 import { PRODUCTION } from './tables.mjs'
 
 const production = {
@@ -29,17 +30,53 @@ function cell(screen, p50) {
 
 /** @param {import('./report.mjs').Report['cells']} cells */
 function report(cells) {
+  const signature = signatureOf({
+    status: 200,
+    html: '',
+    url: 'https://example.com/',
+  })
   return buildReport({
     commit: 'abc',
     tablesVersion: 'v1',
     seed: 'sample',
     cache: 'warm',
     reads: 'primary',
+    signatures: Object.fromEntries(
+      cells.map(({ screen }) => [screen, signature]),
+    ),
     cells,
   })
 }
 
 describe('calibrate', () => {
+  it.each(['primary', 'replica'])(
+    'PERF-AC11: Given a production region without cells, When calibrated for %s, Then the missing region fails the report',
+    (reads) => {
+      const value = reads === 'primary' ? 1000 : 500
+      const input = report([cell('share', value), cell('profile', value)])
+      expect(
+        calibrate(
+          { ...input, reads },
+          {
+            ...production,
+            before: { ...production.before, US: 900 },
+            after: { ...production.after, EU: 450 },
+          },
+        ),
+      ).toMatchObject({
+        ok: false,
+        rows: [
+          { region: 'JP', ok: true },
+          {
+            region: reads === 'primary' ? 'US' : 'EU',
+            ok: false,
+            reason: 'no cells',
+          },
+        ],
+      })
+    },
+  )
+
   it.each([
     [699, false],
     [700, true],

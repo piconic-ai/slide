@@ -95,9 +95,11 @@ async function prepare(platformEnv: Env) {
   }
 }
 
-function context(env: Env, files: FileCache) {
+function context(env: Env, files: FileCache, pending: Promise<unknown>[]) {
   return {
-    waitUntil() {},
+    waitUntil(promise: Promise<unknown>) {
+      pending.push(promise)
+    },
     passThroughOnException() {},
     exports: {
       ContentFiles: {
@@ -126,7 +128,8 @@ async function visit(
     wait: realWait,
     now,
   })
-  const ctx = context(env, files)
+  const pending: Promise<unknown>[] = []
+  const ctx = context(env, files, pending)
   const records: { name: string; status: number | null; ms: number }[] = []
   let first: { response: Response; url: string } | undefined
   let firstStartedAt: number | undefined
@@ -152,6 +155,7 @@ async function visit(
     await openSlide({ client, base: TEST_ORIGIN, slidePath: urls.share })
   else await client.request(screen, urls[screen])
   const wholeMs = now() - start
+  await Promise.allSettled(pending)
   const firstMs = records[0]?.ms
   const firstEndedAt =
     firstStartedAt === undefined || firstMs === undefined
@@ -214,8 +218,8 @@ function measureCells(
   ) {
     const files = cache === 'warm' ? new Map<string, Response>() : null
     const runs = []
-    // Reader -1 primes the cache without shifting the measured seeds.
-    for (let i = files ? -1 : 0; i < readers; i++) {
+    // Reader -1 prepares both modes without shifting the measured seeds.
+    for (let i = -1; i < readers; i++) {
       const key = `${seed}:${region}:${screen}:${i}`
       const { signature, check, run } = await visit(
         fixture,
@@ -246,7 +250,7 @@ function measureCells(
       for (const screen of Object.keys(SCREENS) as Screen[])
         cells.push(await measureCell(cache, region, delays, screen))
     }
-    return cells
+    return { cells, signatures: Object.fromEntries(baselines) }
   }
 }
 
@@ -267,8 +271,8 @@ function writeReport(path: string, report: ReturnType<typeof buildReport>) {
 }
 
 describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
-  it('PERF-AC1/4/7/9: Given regional delays, When readers visit one at a time, Then report timings only for equivalent visits', async () => {
-    const readers = Number(process.env.PERF_BENCH_READERS ?? 6)
+  it('PERF-AC1/4/6/7/9/11: Given regional delays, When readers visit one at a time, Then report timings only for equivalent visits', async () => {
+    const readers = Number(process.env.PERF_BENCH_READERS ?? 12)
     if (!Number.isSafeInteger(readers) || readers < 1)
       throw new RangeError('PERF_BENCH_READERS must be a positive integer')
     const seed = process.env.PERF_BENCH_SEED ?? 'perf-1'
@@ -290,7 +294,7 @@ describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
       const fixture = await prepare(platform.env)
       const measure = measureCells(fixture, seed, readers, reads, failures)
       for (const { cache, path } of outputs) {
-        const cells = await measure(cache)
+        const { cells, signatures } = await measure(cache)
         reports.push({
           path,
           report: buildReport({
@@ -299,6 +303,7 @@ describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
             seed,
             cache,
             reads,
+            signatures,
             cells,
           }),
         })

@@ -15,6 +15,7 @@ export function calibrate(report, production) {
   const medians =
     report.reads === 'primary' ? production.before : production.after
   const regions = new Set(report.cells.map((cell) => cell.region))
+  for (const region of Object.keys(medians)) regions.add(region)
   const rows = [...regions].map((region) => {
     const cells = report.cells.filter((cell) => cell.region === region)
     const share = cells.find((cell) => cell.screen === 'share')?.first?.p50
@@ -31,7 +32,10 @@ export function calibrate(report, production) {
         production: reference,
         ratio: null,
         ok: false,
-        reason: `Missing first.p50 for ${missing.join(', ')}`,
+        reason:
+          cells.length === 0
+            ? 'no cells'
+            : `Missing first.p50 for ${missing.join(', ')}`,
       }
     }
     const bench = (share + profile) / 2
