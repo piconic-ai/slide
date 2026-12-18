@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.47](https://github.com/piconic-ai/slide/compare/v0.4.46...v0.4.47) - 2026-12-18
+
+- 読者の待ち時間の bench の条件を文書にし、perf-loop skill を足す (1/3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1481
+- 読者の待ち時間の bench: D1 と R2 の往復に遅延を入れる包み (2/3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1483
+- feat(f50): 本番でトップの表紙の翻訳を有効にし、全拠点で共有する撮影の上限(F50-AC186)を作らない by @kfly8 in https://github.com/piconic-ai/slide/pull/1482
+- 読者の待ち時間の bench: 台本・集計・コマンド・校正 (3/3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1485
+- プロフィールの引用数を、内容と同じ往復で読む(perf-loop 周 1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1487
+- 作者の確認と停止の確認を 1 つの SQL にする(perf-loop 周 2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1489
+- プロフィールの handle の解決と作者の確認を 1 つの SQL にする(perf-loop 周 3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1491
+
 ## [v0.4.46](https://github.com/piconic-ai/slide/compare/v0.4.45...v0.4.46) - 2026-12-18
 
 - feat(f50): 本番でページをまとめて訳すストリームを、すべての公開 viewer で有効にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1478
