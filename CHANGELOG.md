@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.50](https://github.com/piconic-ai/slide/compare/v0.4.49...v0.4.50) - 2026-12-18
+
+- chore: ルートのハンドラーを defineHandler で書く決まりを文書にし、検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/1518
+
 ## [v0.4.49](https://github.com/piconic-ai/slide/compare/v0.4.48...v0.4.49) - 2026-12-18
 
 - test: 縦読みのページ番号の確認で時計を止め、自動消去との競合をなくす(F49-AC37) by @kfly8 in https://github.com/piconic-ai/slide/pull/1501
