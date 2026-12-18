@@ -12,6 +12,7 @@
     "check:worker-build": "node scripts/check-worker-build.mjs",
     "check:watcher-build": "node scripts/check-watcher-build.mjs",
     "test": "vitest run",
+    "bench:perf": "PERF_BENCH=1 vitest run src/perf/bench.test.ts",
     "test:pure": "vitest run --config vitest.pure.config.ts",
     "test:non-pure": "vitest run --exclude \"**/*.pure.{test,spec}.?(c|m)[jt]s?(x)\"",
     "test:coverage": "vitest run --coverage",
