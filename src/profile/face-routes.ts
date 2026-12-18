@@ -1,4 +1,6 @@
 import { Hono, type Context } from 'hono'
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import {
   faceCacheControl,
   facePictureUrl,
@@ -199,31 +201,36 @@ async function servedFace(
  * upload, or the picture itself where the upload has none, and Gravatar's
  * picture at 96.
  */
-faceRoutes.get('/avatars/:userId', async (c) => {
-  const userId = c.req.param('userId')
-  if (!isUserId(userId)) return noPicture()
-  const facts = await readFaceFacts(c.env.DB, userId)
-  const served = facts
-    ? await servedFace(
-        c.env,
-        cachedPictures(c),
-        userId,
-        facts,
-        faceSizeOf(c.req.query('s')),
-      )
-    : null
-  if (!served) return noPicture()
-  return new Response(served.body, {
-    headers: {
-      ...IMAGE_HEADERS,
-      'Content-Type': served.contentType,
-      // Shows whether the bytes came from the edge cache, for operators.
-      'X-Content-Cache': served.edgeCache,
-      'Cache-Control': faceCacheControl(
-        c.req.query('v'),
-        served.source,
-        Math.floor(Date.now() / 1000),
-      ),
+faceRoutes.get(
+  '/avatars/:userId',
+  defineHandler({ param: z.object({ userId: z.string() }) })(
+    async (c, { param }) => {
+      const userId = param.userId
+      if (!isUserId(userId)) return noPicture()
+      const facts = await readFaceFacts(c.env.DB, userId)
+      const served = facts
+        ? await servedFace(
+            c.env,
+            cachedPictures(c),
+            userId,
+            facts,
+            faceSizeOf(c.req.query('s')),
+          )
+        : null
+      if (!served) return noPicture()
+      return new Response(served.body, {
+        headers: {
+          ...IMAGE_HEADERS,
+          'Content-Type': served.contentType,
+          // Shows whether the bytes came from the edge cache, for operators.
+          'X-Content-Cache': served.edgeCache,
+          'Cache-Control': faceCacheControl(
+            c.req.query('v'),
+            served.source,
+            Math.floor(Date.now() / 1000),
+          ),
+        },
+      })
     },
-  })
-})
+  ),
+)

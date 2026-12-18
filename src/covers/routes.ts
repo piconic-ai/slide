@@ -1,4 +1,6 @@
 import { Hono, type Context } from 'hono'
+import { createFactory } from 'hono/factory'
+import { z } from 'zod'
 import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { coverUrl } from '../share/cover'
@@ -26,6 +28,9 @@ const COVER_CACHE = 'no-cache'
 
 type CoverEnv = { Bindings: Env; Variables: { embeddableImage?: boolean } }
 export type CoverContext = Context<CoverEnv>
+// Cover handlers mark their answer embeddable, a variable of this Env only,
+// so they are defined from a factory bound to it rather than the app's.
+const { defineHandler } = createFactory<CoverEnv>()
 
 export const coverRoutes = new Hono<CoverEnv>()
 
@@ -93,34 +98,47 @@ async function answerShot(
  * every request, before the internal cache, so a stopped or replaced deck's
  * cover is no longer given out.
  */
-coverRoutes.get('/covers/:file', async (c) => {
-  const target = parseCoverFile(c.req.param('file'))
-  if (!target || !(await isPublicDeployment(c.env.DB, target.deploymentId)))
-    return notFound(c)
-  c.set('embeddableImage', true)
-  return answerShot(c, target, (after) => retryLater(c, after))
-})
+coverRoutes.get(
+  '/covers/:file',
+  defineHandler({ param: z.object({ file: z.string() }) })(
+    async (c, { param }) => {
+      const target = parseCoverFile(param.file)
+      if (!target || !(await isPublicDeployment(c.env.DB, target.deploymentId)))
+        return notFound(c)
+      c.set('embeddableImage', true)
+      return answerShot(c, target, (after) => retryLater(c, after))
+    },
+  ),
+)
 
 for (const language of LANGS)
-  coverRoutes.get(`/covers/${language}/:rest{.+}`, answerTranslatedCover)
+  coverRoutes.get(
+    `/covers/${language}/:rest{.+}`,
+    defineHandler(answerTranslatedCover),
+  )
 
 /**
  * The image of one page of a deployment anyone may see now. D1 is read on
  * every request, as for the cover.
  */
-coverRoutes.get('/covers/:deployment/:file', async (c) => {
-  const target = parsePageFile(c.req.param('deployment'), c.req.param('file'))
-  if (!target) return notFound(c)
-  const [isPublic, source] = await Promise.all([
-    isPublicDeployment(c.env.DB, target.deploymentId),
-    readPageSource(c.env.DB, target.deploymentId),
-  ])
-  if (!isPublic || !source) return notFound(c)
-  c.set('embeddableImage', true)
-  return answerShot(c, target, () =>
-    coverInstead(c, target.deploymentId, source.coverPath),
-  )
-})
+coverRoutes.get(
+  '/covers/:deployment/:file',
+  defineHandler({
+    param: z.object({ deployment: z.string(), file: z.string() }),
+  })(async (c, { param }) => {
+    const target = parsePageFile(param.deployment, param.file)
+    if (!target) return notFound(c)
+    const [isPublic, source] = await Promise.all([
+      isPublicDeployment(c.env.DB, target.deploymentId),
+      readPageSource(c.env.DB, target.deploymentId),
+    ])
+    if (!isPublic || !source) return notFound(c)
+    c.set('embeddableImage', true)
+    return answerShot(c, target, () =>
+      coverInstead(c, target.deploymentId, source.coverPath),
+    )
+  }),
+)
 
 /**
  * The deck's cover, for a page the browser could not take. It is not the

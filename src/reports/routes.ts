@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
+import { defineHandler } from '../app/handler-routes'
 import { currentOwner } from '../auth/owner-middleware'
 import { embedPath } from '../embed/code'
 import { PAGE_POLICY } from '../decks/pages'
@@ -47,100 +48,106 @@ const targetOf = (input: unknown) => {
  */
 const REPORT_PAGE_POLICY = `${PAGE_POLICY}; frame-src 'self'`
 
-reportForms.get('/new', async (c) => {
-  const target = targetOf(c.req.query('slide'))
-  if (!target) return c.notFound()
-  const lang = langOf(c)
-  const title = reportTitle(lang)
-  const owner = await currentOwner(c)
-  if (!owner)
-    return privatePage(
-      c,
-      title,
-      reportSignInBody(target.slide, lang),
-      401,
-      'narrow',
-    )
-  const shared = await readSharedDeployment(
-    c.env.DB,
-    target.handle,
-    target.slug,
-  )
-  if (!shared) return c.notFound()
-  const received = c.req.query('result') === 'received'
-  const body = received
-    ? reportReceivedBody(target.slide, lang)
-    : reportFormBody(
-        {
-          slide: target.slide,
-          embed: target.embed,
-          reason: '',
-          note: '',
-          error: null,
-        },
-        lang,
+reportForms.get(
+  '/new',
+  defineHandler(async (c) => {
+    const target = targetOf(c.req.query('slide'))
+    if (!target) return c.notFound()
+    const lang = langOf(c)
+    const title = reportTitle(lang)
+    const owner = await currentOwner(c)
+    if (!owner)
+      return privatePage(
+        c,
+        title,
+        reportSignInBody(target.slide, lang),
+        401,
+        'narrow',
       )
-  return privatePage(
-    c,
-    title,
-    body,
-    200,
-    'narrow',
-    received ? PAGE_POLICY : REPORT_PAGE_POLICY,
-  )
-})
+    const shared = await readSharedDeployment(
+      c.env.DB,
+      target.handle,
+      target.slug,
+    )
+    if (!shared) return c.notFound()
+    const received = c.req.query('result') === 'received'
+    const body = received
+      ? reportReceivedBody(target.slide, lang)
+      : reportFormBody(
+          {
+            slide: target.slide,
+            embed: target.embed,
+            reason: '',
+            note: '',
+            error: null,
+          },
+          lang,
+        )
+    return privatePage(
+      c,
+      title,
+      body,
+      200,
+      'narrow',
+      received ? PAGE_POLICY : REPORT_PAGE_POLICY,
+    )
+  }),
+)
 
-reportForms.post('/', csrf(), async (c) => {
-  const form = await c.req.parseBody({ all: true })
-  const target = targetOf(form.slide)
-  if (!target) return c.notFound()
-  const lang = langOf(c)
-  const title = reportTitle(lang)
-  const owner = await currentOwner(c)
-  if (!owner)
-    return privatePage(
-      c,
-      title,
-      reportSignInBody(target.slide, lang),
-      401,
-      'narrow',
+reportForms.post(
+  '/',
+  defineHandler(csrf(), async (c) => {
+    const form = await c.req.parseBody({ all: true })
+    const target = targetOf(form.slide)
+    if (!target) return c.notFound()
+    const lang = langOf(c)
+    const title = reportTitle(lang)
+    const owner = await currentOwner(c)
+    if (!owner)
+      return privatePage(
+        c,
+        title,
+        reportSignInBody(target.slide, lang),
+        401,
+        'narrow',
+      )
+    const shared = await readSharedDeployment(
+      c.env.DB,
+      target.handle,
+      target.slug,
     )
-  const shared = await readSharedDeployment(
-    c.env.DB,
-    target.handle,
-    target.slug,
-  )
-  if (!shared) return c.notFound()
-  const parsed = parseReport({ reason: form.reason, note: form.note })
-  if (parsed.kind !== 'valid')
-    return privatePage(
-      c,
-      title,
-      reportFormBody(
-        {
-          slide: target.slide,
-          embed: target.embed,
-          reason: typeof form.reason === 'string' ? form.reason : '',
-          note: typeof form.note === 'string' ? form.note : '',
-          error: parsed.kind,
-        },
-        lang,
-      ),
-      400,
-      'narrow',
-      REPORT_PAGE_POLICY,
+    if (!shared) return c.notFound()
+    const parsed = parseReport({ reason: form.reason, note: form.note })
+    if (parsed.kind !== 'valid')
+      return privatePage(
+        c,
+        title,
+        reportFormBody(
+          {
+            slide: target.slide,
+            embed: target.embed,
+            reason: typeof form.reason === 'string' ? form.reason : '',
+            note: typeof form.note === 'string' ? form.note : '',
+            error: parsed.kind,
+          },
+          lang,
+        ),
+        400,
+        'narrow',
+        REPORT_PAGE_POLICY,
+      )
+    await saveReport(c.env.DB, {
+      deckId: shared.deckId,
+      deploymentId: shared.id,
+      sharePath: target.slide,
+      reason: parsed.reason,
+      note: parsed.note,
+      reporterUserId: owner.userId,
+      now: Math.floor(Date.now() / 1000),
+    })
+    return c.redirect(
+      `/reports/new?slide=${encodeURIComponent(target.slide)}&result=received`,
+      303,
     )
-  await saveReport(c.env.DB, {
-    deckId: shared.deckId,
-    deploymentId: shared.id,
-    sharePath: target.slide,
-    reason: parsed.reason,
-    note: parsed.note,
-    reporterUserId: owner.userId,
-    now: Math.floor(Date.now() / 1000),
-  })
-  return c.redirect(
-    `/reports/new?slide=${encodeURIComponent(target.slide)}&result=received`,
-    303,
-  )
-})
+  }),
+)

@@ -3,6 +3,8 @@ import { externalSharePath } from '../external-slides/share-path'
 import { ownDocumentForPreview } from '../external-slides/viewer-store'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type MiddlewareHandler } from 'hono'
+import { defineHandler } from '../app/handler-routes'
+import { HTTPException } from 'hono/http-exception'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
 import { currentOwner, requireOwner } from '../auth/owner-middleware'
@@ -84,14 +86,36 @@ publicationApi.use('*', async (c, next) => {
   await next()
 })
 
-publicationApi.get('/:deck/publication', requireOwner, async (c) => {
-  const ownerUserId = c.get('owner').userId
-  const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
-  const publication =
-    deck && (await readPublication(c.env.DB, deck.id, ownerUserId))
-  if (!publication) return c.json({ error: 'Deck not found' }, 404)
-  return c.json({ publication })
+const deckPathSchema = z.object({ deck: z.string() })
+const deckPublicationSchema = z.strictObject({
+  publication: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('draft') }),
+    z.strictObject({ kind: z.literal('public'), deploymentId: z.string() }),
+    z.strictObject({
+      kind: z.literal('paused'),
+      resumeTo: z.string().nullable(),
+    }),
+  ]),
+  revision: revisionSchema,
 })
+
+publicationApi.get(
+  '/:deck/publication',
+  defineHandler({
+    param: deckPathSchema,
+    response: z.strictObject({ publication: deckPublicationSchema }),
+  })(requireOwner, async (c, { param }) => {
+    const ownerUserId = c.get('owner').userId
+    const deck = await resolveDeck(c.env.DB, ownerUserId, param.deck)
+    const publication =
+      deck && (await readPublication(c.env.DB, deck.id, ownerUserId))
+    if (!publication)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Deck not found' }, 404),
+      })
+    return { publication }
+  }),
+)
 
 /**
  * The session cookie authorizes a publication change, so the request must
@@ -110,17 +134,26 @@ const ownOrigin: MiddlewareHandler = async (c, next) => {
 
 publicationApi.post(
   '/:deck/publication',
-  ownOrigin,
-  requireOwner,
-  async (c) => {
+  defineHandler({
+    param: deckPathSchema,
+    response: z.strictObject({
+      result: z.enum(['applied', 'unchanged']),
+      publication: deckPublicationSchema,
+    }),
+  })(ownOrigin, requireOwner, async (c, { param }) => {
     const ownerUserId = c.get('owner').userId
-    const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
-    if (!deck) return c.json({ error: 'Deck not found' }, 404)
+    const deck = await resolveDeck(c.env.DB, ownerUserId, param.deck)
+    if (!deck)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Deck not found' }, 404),
+      })
     const body = authorRequestSchema.safeParse(
       await c.req.json().catch(() => null),
     )
     if (!body.success)
-      return c.json({ error: 'Invalid publication request' }, 400)
+      throw new HTTPException(400, {
+        res: c.json({ error: 'Invalid publication request' }, 400),
+      })
     const result = await applyAuthorCommand(c.env.DB, {
       deckId: deck.id,
       ownerUserId,
@@ -129,7 +162,9 @@ publicationApi.post(
       now: now(),
     })
     if (result.kind === 'not_found')
-      return c.json({ error: 'Deck not found' }, 404)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Deck not found' }, 404),
+      })
     if (result.kind === 'applied' && body.data.action === 'publish')
       await recordPublished(c, {
         deckId: deck.id,
@@ -137,34 +172,45 @@ publicationApi.post(
         at: now(),
       })
     const [payload, status] = respond(result)
-    return c.json(payload, status)
-  },
+    if (payload.error !== undefined)
+      throw new HTTPException(status, { res: c.json(payload, status) })
+    return payload
+  }),
 )
 
 const previewLaunchSchema = z.strictObject({ deploymentId: z.uuid() })
 
 publicationApi.post(
   '/:deck/preview-launch',
-  ownOrigin,
-  requireOwner,
-  async (c) => {
+  defineHandler({
+    param: deckPathSchema,
+    response: z.strictObject({ token: z.string().min(1) }),
+  })(ownOrigin, requireOwner, async (c, { param }) => {
     const ownerUserId = c.get('owner').userId
-    const deck = await resolveDeck(c.env.DB, ownerUserId, c.req.param('deck'))
-    if (!deck) return c.json({ error: 'Deck not found' }, 404)
+    const deck = await resolveDeck(c.env.DB, ownerUserId, param.deck)
+    if (!deck)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Deck not found' }, 404),
+      })
     const body = previewLaunchSchema.safeParse(
       await c.req.json().catch(() => null),
     )
     if (!body.success)
-      return c.json({ error: 'Invalid preview launch request' }, 400)
+      throw new HTTPException(400, {
+        res: c.json({ error: 'Invalid preview launch request' }, 400),
+      })
     const token = await issueLaunch(c.env.DB, {
       deckId: deck.id,
       deploymentId: body.data.deploymentId,
       ownerUserId,
       now: now(),
     })
-    if (token === null) return c.json({ error: 'Version not found' }, 404)
-    return c.json({ token })
-  },
+    if (token === null)
+      throw new HTTPException(404, {
+        res: c.json({ error: 'Version not found' }, 404),
+      })
+    return { token }
+  }),
 )
 
 /** The form version of an author request; browsers send strings. */
@@ -246,56 +292,62 @@ export const publicationForms = new Hono<{
   Variables: { owner: Owner }
 }>()
 
-publicationForms.post('/:deck/publication', csrf(), async (c) => {
-  // A form posted after the owner session ended shows the sign-in page.
-  const owner = await currentOwner(c)
-  if (!owner) return privateAccessPage(c, 'sign-in')
-  const deck = await resolveDeck(c.env.DB, owner.userId, c.req.param('deck'))
-  if (!deck) return c.text('Deck not found', 404)
-  const { next, ...fields } = await c.req.parseBody()
-  const back = (result: string) =>
-    c.redirect(`/my/slides/${deck.slug}?result=${result}`, 303)
-  if (
-    fields.action === 'publish_external' ||
-    fields.action === 'pause_external'
-  ) {
-    const destination = await externalFormDestination(c.env.DB, {
-      deck,
-      owner: owner.userId,
-      action: fields.action,
-      expectedRevision: fields.expectedRevision,
-      next,
-    })
-    return destination
-      ? c.redirect(destination, 303)
-      : c.text('Deck not found', 404)
-  }
-  const body = formRequestSchema.safeParse(fields)
-  if (!body.success) return back('invalid')
-  const result = await applyAuthorCommand(c.env.DB, {
-    deckId: deck.id,
-    ownerUserId: owner.userId,
-    command: commandOf(body.data),
-    expectedRevision: body.data.expectedRevision,
-    now: now(),
-  })
-  if (result.kind === 'not_found') return c.text('Deck not found', 404)
-  if (result.kind === 'applied' && body.data.action === 'publish')
-    await recordPublished(c, {
+publicationForms.post(
+  '/:deck/publication',
+  defineHandler({ param: deckPathSchema })(csrf(), async (c, { param }) => {
+    // A form posted after the owner session ended shows the sign-in page.
+    const owner = await currentOwner(c)
+    if (!owner) return privateAccessPage(c, 'sign-in')
+    const deck = await resolveDeck(c.env.DB, owner.userId, param.deck)
+    if (!deck) return c.text('Deck not found', 404)
+    const { next, ...fields } = await c.req.parseBody()
+    const back = (result: string) =>
+      c.redirect(`/my/slides/${deck.slug}?result=${result}`, 303)
+    if (
+      fields.action === 'publish_external' ||
+      fields.action === 'pause_external'
+    ) {
+      const destination = await externalFormDestination(c.env.DB, {
+        deck,
+        owner: owner.userId,
+        action: fields.action,
+        expectedRevision: fields.expectedRevision,
+        next,
+      })
+      return destination
+        ? c.redirect(destination, 303)
+        : c.text('Deck not found', 404)
+    }
+    const body = formRequestSchema.safeParse(fields)
+    if (!body.success) return back('invalid')
+    const result = await applyAuthorCommand(c.env.DB, {
       deckId: deck.id,
-      deploymentId: body.data.deploymentId,
-      at: now(),
+      ownerUserId: owner.userId,
+      command: commandOf(body.data),
+      expectedRevision: body.data.expectedRevision,
+      now: now(),
     })
-  // The viewer's notice publishes from there and returns there when it worked,
-  // or when the version it asked for is already public (a second press);
-  // any other refusal is explained on the deck page.
-  const done =
-    result.kind === 'applied' ||
-    result.kind === 'unchanged' ||
-    (result.kind === 'conflict' && alreadyPublic(result.publication, body.data))
-  const handle =
-    next === 'viewer' && done ? await readHandle(c.env.DB, owner.userId) : null
-  return handle
-    ? c.redirect(`/@${handle}/${deck.slug}`, 303)
-    : back(result.kind)
-})
+    if (result.kind === 'not_found') return c.text('Deck not found', 404)
+    if (result.kind === 'applied' && body.data.action === 'publish')
+      await recordPublished(c, {
+        deckId: deck.id,
+        deploymentId: body.data.deploymentId,
+        at: now(),
+      })
+    // The viewer's notice publishes from there and returns there when it worked,
+    // or when the version it asked for is already public (a second press);
+    // any other refusal is explained on the deck page.
+    const done =
+      result.kind === 'applied' ||
+      result.kind === 'unchanged' ||
+      (result.kind === 'conflict' &&
+        alreadyPublic(result.publication, body.data))
+    const handle =
+      next === 'viewer' && done
+        ? await readHandle(c.env.DB, owner.userId)
+        : null
+    return handle
+      ? c.redirect(`/@${handle}/${deck.slug}`, 303)
+      : back(result.kind)
+  }),
+)

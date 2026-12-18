@@ -1,4 +1,7 @@
 import { Hono, type MiddlewareHandler } from 'hono'
+import { defineHandler } from '../app/handler-routes'
+import { HTTPException } from 'hono/http-exception'
+import { z } from 'zod'
 import { deckSlugSchema, type DeckId } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
@@ -232,53 +235,89 @@ async function translateTitles(
   return titleResponse(pages)
 }
 
-translationRoutes.post('/titles', ownOrigin, jsonOnly, async (c) => {
-  const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return c.json({ translated: false })
+const untranslatedSchema = z.strictObject({ translated: z.literal(false) })
+const titleResultSchema = z.union([
+  untranslatedSchema,
+  z.strictObject({ translated: z.literal(true), texts: z.tuple([z.string()]) }),
+])
 
-  const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
-  const request =
-    json.kind === 'ok' ? parseTitleRequest(json.body, limits.caps) : json
-  if (request.kind === 'malformed')
-    return c.json({ error: 'Invalid translation request' }, 400)
-  if (request.kind === 'too-large')
-    return c.json({ error: 'Translation request exceeds limits' }, 413)
+translationRoutes.post(
+  '/titles',
+  defineHandler({
+    response: z.union([
+      untranslatedSchema,
+      z.strictObject({ results: z.array(titleResultSchema) }),
+    ]),
+  })(ownOrigin, jsonOnly, async (c) => {
+    const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
+    if (limits.kind === 'off') return { translated: false }
 
-  return c.json(await translateTitles(c.env, limits, request))
-})
+    const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
+    const request =
+      json.kind === 'ok' ? parseTitleRequest(json.body, limits.caps) : json
+    if (request.kind === 'malformed')
+      throw new HTTPException(400, {
+        res: c.json({ error: 'Invalid translation request' }, 400),
+      })
+    if (request.kind === 'too-large')
+      throw new HTTPException(413, {
+        res: c.json({ error: 'Translation request exceeds limits' }, 413),
+      })
 
-translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
-  const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
-  if (limits.kind === 'off') return c.json({ translated: false })
+    return translateTitles(c.env, limits, request)
+  }),
+)
 
-  const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
-  const request =
-    json.kind === 'ok' ? parseTranslationRequest(json.body, limits.caps) : json
-  if (request.kind === 'malformed')
-    return c.json({ error: 'Invalid translation request' }, 400)
-  if (request.kind === 'too-large')
-    return c.json({ error: 'Translation request exceeds limits' }, 413)
+translationRoutes.post(
+  '/:handle/:slug',
+  defineHandler({
+    param: z.object({ handle: z.string(), slug: z.string() }),
+    response: z.union([
+      untranslatedSchema,
+      z.strictObject({
+        translated: z.literal(true),
+        texts: z.array(z.string()),
+      }),
+    ]),
+  })(ownOrigin, jsonOnly, async (c, { param }) => {
+    const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
+    if (limits.kind === 'off') return { translated: false }
 
-  try {
-    const shared = await publicDeck(c.env.DB, c.req.param())
-    if (!shared) return c.json({ translated: false })
-    if (!shared.translationAllowed) return c.json({ translated: false })
-    const ports = translationPorts(
-      c.env,
-      limits,
-      shared.ownerUserId,
-      shared.deckId,
-    )
-    const result = await translatePage(ports, {
-      sentences: request.sentences,
-      target: request.target,
-      version: TRANSLATION_VERSION,
-    })
-    if (result.kind === 'translated')
-      return c.json({ translated: true, texts: result.texts })
-    if (result.reason === 'failed') console.error('Translation failed')
-  } catch {
-    console.error('Translation failed')
-  }
-  return c.json({ translated: false })
-})
+    const json = await readJsonWithin(c.req.raw, maxBodyBytes(limits.caps))
+    const request =
+      json.kind === 'ok'
+        ? parseTranslationRequest(json.body, limits.caps)
+        : json
+    if (request.kind === 'malformed')
+      throw new HTTPException(400, {
+        res: c.json({ error: 'Invalid translation request' }, 400),
+      })
+    if (request.kind === 'too-large')
+      throw new HTTPException(413, {
+        res: c.json({ error: 'Translation request exceeds limits' }, 413),
+      })
+
+    try {
+      const shared = await publicDeck(c.env.DB, param)
+      if (!shared) return { translated: false }
+      if (!shared.translationAllowed) return { translated: false }
+      const ports = translationPorts(
+        c.env,
+        limits,
+        shared.ownerUserId,
+        shared.deckId,
+      )
+      const result = await translatePage(ports, {
+        sentences: request.sentences,
+        target: request.target,
+        version: TRANSLATION_VERSION,
+      })
+      if (result.kind === 'translated')
+        return { translated: true, texts: [...result.texts] }
+      if (result.reason === 'failed') console.error('Translation failed')
+    } catch {
+      console.error('Translation failed')
+    }
+    return { translated: false }
+  }),
+)

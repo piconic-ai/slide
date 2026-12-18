@@ -1,5 +1,7 @@
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
+import { defineHandler } from '../app/handler-routes'
+import { HTTPException } from 'hono/http-exception'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
 import {
@@ -194,74 +196,91 @@ const signedOutPage = (c: Context<{ Bindings: Env }>) => {
   )
 }
 
-settingsRoutes.get('/settings', async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return signedOutPage(c)
-  const done = c.req.query('saved')
-  return settingsPage(
-    c,
-    owner,
-    {
-      saved: done === 'profile',
-      picture:
-        done === 'picture'
-          ? { kind: 'changed' }
-          : done === 'picture-removed'
-            ? { kind: 'removed' }
-            : undefined,
-      devices: done === 'signed-out-device' ? done : 'none',
-    },
-    200,
-  )
-})
+settingsRoutes.get(
+  '/settings',
+  defineHandler(async (c) => {
+    const owner = await currentOwner(c)
+    if (!owner) return signedOutPage(c)
+    const done = c.req.query('saved')
+    return settingsPage(
+      c,
+      owner,
+      {
+        saved: done === 'profile',
+        picture:
+          done === 'picture'
+            ? { kind: 'changed' }
+            : done === 'picture-removed'
+              ? { kind: 'removed' }
+              : undefined,
+        devices: done === 'signed-out-device' ? done : 'none',
+      },
+      200,
+    )
+  }),
+)
 
 const translationPreferenceSchema = z.object({ allowed: z.enum(['0', '1']) })
 
-settingsRoutes.post('/settings/translation', csrf(), async (c) => {
-  c.header('Cache-Control', 'private, no-store')
-  const wantsJson = c.req
-    .header('Accept')
-    ?.split(',')
-    .some((type) => type.trim() === 'application/json')
-  const owner = await currentOwner(c)
-  if (!owner)
-    return wantsJson
-      ? c.json({ error: 'unauthorized' }, 401)
-      : c.redirect('/settings', 303)
-  const preference = translationPreferenceSchema.safeParse(
-    await c.req.parseBody({ all: true }),
-  )
-  if (preference.success) {
-    const allowed = preference.data.allowed === '1'
-    await setTranslationAllowed(
-      c.env.DB,
-      owner.userId,
-      allowed,
-      Math.floor(Date.now() / 1000),
-    )
-    if (wantsJson) return c.json({ allowed })
-  } else if (wantsJson) {
-    return c.json({ error: 'invalid_preference' }, 400)
-  }
-  return c.redirect('/settings#translation', 303)
-})
+settingsRoutes.post(
+  '/settings/translation',
+  defineHandler({ response: z.strictObject({ allowed: z.boolean() }) })(
+    csrf(),
+    async (c) => {
+      c.header('Cache-Control', 'private, no-store')
+      const wantsJson = c.req
+        .header('Accept')
+        ?.split(',')
+        .some((type) => type.trim() === 'application/json')
+      const owner = await currentOwner(c)
+      if (!owner) {
+        if (wantsJson)
+          throw new HTTPException(401, {
+            res: c.json({ error: 'unauthorized' }, 401),
+          })
+        return c.redirect('/settings', 303)
+      }
+      const preference = translationPreferenceSchema.safeParse(
+        await c.req.parseBody({ all: true }),
+      )
+      if (preference.success) {
+        const allowed = preference.data.allowed === '1'
+        await setTranslationAllowed(
+          c.env.DB,
+          owner.userId,
+          allowed,
+          Math.floor(Date.now() / 1000),
+        )
+        if (wantsJson) return { allowed }
+      } else if (wantsJson) {
+        throw new HTTPException(400, {
+          res: c.json({ error: 'invalid_preference' }, 400),
+        })
+      }
+      return c.redirect('/settings#translation', 303)
+    },
+  ),
+)
 
-settingsRoutes.post('/settings/profile', csrf(), async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return signedOutPage(c)
-  const body = await c.req.parseBody({ all: true })
-  const current = await readProfile(c.env.DB, owner.userId)
-  const fields = fieldsOfForm(body, current?.useGravatar ?? true)
-  const check = checkProfile(fields)
-  if (check.kind === 'invalid')
-    return settingsPage(c, owner, { fields, problems: check.problems }, 400)
-  await saveProfile(c.env.DB, owner.userId, check.profile)
-  // Turned off, the kept Gravatar picture has no use: it goes (saveProfile
-  // forgets when it was asked).
-  if (current?.useGravatar !== false && !check.profile.useGravatar)
-    await forgetGravatar(c.env.UPLOADS, owner.userId)
-  return c.redirect('/settings?saved=profile#profile', 303)
-})
+settingsRoutes.post(
+  '/settings/profile',
+  defineHandler(csrf(), async (c) => {
+    const owner = await currentOwner(c)
+    if (!owner) return signedOutPage(c)
+    const body = await c.req.parseBody({ all: true })
+    const current = await readProfile(c.env.DB, owner.userId)
+    const fields = fieldsOfForm(body, current?.useGravatar ?? true)
+    const check = checkProfile(fields)
+    if (check.kind === 'invalid')
+      return settingsPage(c, owner, { fields, problems: check.problems }, 400)
+    await saveProfile(c.env.DB, owner.userId, check.profile)
+    // Turned off, the kept Gravatar picture has no use: it goes (saveProfile
+    // forgets when it was asked).
+    if (current?.useGravatar !== false && !check.profile.useGravatar)
+      await forgetGravatar(c.env.UPLOADS, owner.userId)
+    return c.redirect('/settings?saved=profile#profile', 303)
+  }),
+)
 
 /** Room for the form around a picture's bytes. */
 const FORM_OVERHEAD_BYTES = 64 * 1024
@@ -285,46 +304,52 @@ async function smallCopyOf(
  * The service keeps those PNGs, stripped of the chunks they are not shown
  * with, and refuses anything else, however it was sent.
  */
-settingsRoutes.post('/settings/picture', csrf(), async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return signedOutPage(c)
-  const refuse = (reason: PictureRefusal) =>
-    settingsPage(c, owner, { picture: { kind: 'refused', reason } }, 400)
-  // A body far over the limit is refused before it is read.
-  const declared = Number(c.req.header('Content-Length') ?? 0)
-  if (
-    declared >
-    PICTURE_PNG_MAX_BYTES + PICTURE_SMALL_PNG_MAX_BYTES + FORM_OVERHEAD_BYTES
-  )
-    return refuse('not_shrunk')
-  const body = await c.req.parseBody()
-  const file = body.picture
-  if (!(file instanceof File) || file.size === 0) return refuse('no_file')
-  if (file.size > PICTURE_PNG_MAX_BYTES) return refuse('not_shrunk')
-  const picture = cleanPicturePng(new Uint8Array(await file.arrayBuffer()))
-  if (picture.kind === 'refused') return refuse('not_shrunk')
-  const small = await smallCopyOf(body.picture_small)
-  if (small === 'refused') return refuse('not_shrunk')
-  await savePicture(
-    { database: c.env.DB, bucket: c.env.UPLOADS },
-    {
-      userId: owner.userId,
-      bytes: picture.bytes,
-      small,
-      contentType: 'image/png',
-      // In milliseconds: the time is the picture's version in its address.
-      now: Date.now(),
-    },
-  )
-  return c.redirect('/settings?saved=picture#profile', 303)
-})
+settingsRoutes.post(
+  '/settings/picture',
+  defineHandler(csrf(), async (c) => {
+    const owner = await currentOwner(c)
+    if (!owner) return signedOutPage(c)
+    const refuse = (reason: PictureRefusal) =>
+      settingsPage(c, owner, { picture: { kind: 'refused', reason } }, 400)
+    // A body far over the limit is refused before it is read.
+    const declared = Number(c.req.header('Content-Length') ?? 0)
+    if (
+      declared >
+      PICTURE_PNG_MAX_BYTES + PICTURE_SMALL_PNG_MAX_BYTES + FORM_OVERHEAD_BYTES
+    )
+      return refuse('not_shrunk')
+    const body = await c.req.parseBody()
+    const file = body.picture
+    if (!(file instanceof File) || file.size === 0) return refuse('no_file')
+    if (file.size > PICTURE_PNG_MAX_BYTES) return refuse('not_shrunk')
+    const picture = cleanPicturePng(new Uint8Array(await file.arrayBuffer()))
+    if (picture.kind === 'refused') return refuse('not_shrunk')
+    const small = await smallCopyOf(body.picture_small)
+    if (small === 'refused') return refuse('not_shrunk')
+    await savePicture(
+      { database: c.env.DB, bucket: c.env.UPLOADS },
+      {
+        userId: owner.userId,
+        bytes: picture.bytes,
+        small,
+        contentType: 'image/png',
+        // In milliseconds: the time is the picture's version in its address.
+        now: Date.now(),
+      },
+    )
+    return c.redirect('/settings?saved=picture#profile', 303)
+  }),
+)
 
-settingsRoutes.post('/settings/picture/remove', csrf(), async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return signedOutPage(c)
-  await removePicture(
-    { database: c.env.DB, bucket: c.env.UPLOADS },
-    owner.userId,
-  )
-  return c.redirect('/settings?saved=picture-removed#profile', 303)
-})
+settingsRoutes.post(
+  '/settings/picture/remove',
+  defineHandler(csrf(), async (c) => {
+    const owner = await currentOwner(c)
+    if (!owner) return signedOutPage(c)
+    await removePicture(
+      { database: c.env.DB, bucket: c.env.UPLOADS },
+      owner.userId,
+    )
+    return c.redirect('/settings?saved=picture-removed#profile', 303)
+  }),
+)
