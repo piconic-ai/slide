@@ -1,11 +1,11 @@
 # 海外の読者も待たずに開く仕組みの実装設計
 
-[海外の読者も、待たずにスライドを開く](../features/f51-global-reading.md)の実装設計。状態は、F51-AC7(#1427)と、読み始めの選び方(#1426)を実装済みで、本番の read replication は未設定である([本番で有効にする](#本番で有効にする))。
+[海外の読者も、待たずにスライドを開く](../features/f51-global-reading.md)の実装設計。状態は、F51-AC7(#1427)と、読み始めの選び方(#1426)を実装済みで、本番の D1 の read replication は 2026-12-17 に有効にし、同日 08:34 UTC の v0.4.44 から読み出しが複製に向いている([本番で有効にする](#本番で有効にする))。
 
 ## いまの構造
 
-- 本番の D1(`slide`)は、アジア太平洋(`APAC`)の 1 か所にある。read replication は無効(`cf d1 get` の `read_replication.mode` が `disabled`)。
-- Worker は、読者に近い Cloudflare の拠点で動く。配置の設定(Smart Placement など)はない。D1 への問い合わせは、そのたびに `APAC` まで往復する。
+- 本番の D1(`slide`)の主はアジア太平洋(`APAC`)にある。2026-12-17 に read replication を有効にし、同日 08:34 UTC の v0.4.44 から読者の読み出しが複製に向いている。
+- Worker は、読者に近い Cloudflare の拠点で動く。配置の設定(Smart Placement など)はない。主の D1 への問い合わせは、そのたびに `APAC` まで往復する。
 - 読者が通る経路は、D1 を順に何度も呼ぶ。
   - 版のファイル(`src/preview/content-routes.ts`): 1 ファイルごとに、許可の判断に使う行と、ファイルの行を、順に 2 往復で読んでいた。ファイルの中身は cache から返っても、この 2 往復は毎回かかった。いまは 1 往復にまとめてある(F51-AC7、[下](#版のファイルの往復を-1-回にするf51-ac7))。
   - 共有 URL(`src/share/routes.ts`): `routeByHolder`、`versionShown`、`Promise.all(...)` の順に、少なくとも 3〜4 往復する。
@@ -128,6 +128,8 @@ EOF
 どの拠点の複製が答えたかは、D1 の結果の `meta.served_by_region` と `meta.served_by_primary` でわかる。read replication を有効にしたあと、一度だけ確かめるときに使う。記録に残す仕組みは作らない。
 
 ## 本番で有効にする
+
+2026-12-17 に有効にした。
 
 本番の D1 の設定を変えるので、依頼者が行う。エージェントは行わない。
 
