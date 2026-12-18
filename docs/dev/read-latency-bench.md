@@ -52,7 +52,7 @@
 
 ## 走らせ方
 
-リポジトリのルートで次の順に実行する。読者 12 人、`warm` のみ、4 地域で約 2〜4 分かかる。
+リポジトリのルートで次の順に実行する。既定(読者 12 人、`cold` と `warm` の両方、4 地域)で約 5 分、`warm` だけなら約 2 分かかる。
 
 ```sh
 pnpm build
@@ -61,7 +61,7 @@ pnpm bench:perf
 
 | 環境変数 | 設定 | 既定 |
 | --- | --- | --- |
-| `PERF_BENCH_READERS` | 地域・画面・cache の組み合わせごとの読者数(正の整数) | `6` |
+| `PERF_BENCH_READERS` | 地域・画面・cache の組み合わせごとの読者数(正の整数)。計測の前に準備の読者を 1 人流すが、集計に入れない | `12` |
 | `PERF_BENCH_SEED` | 遅延の揺らぎを決める乱数の種 | `perf-1` |
 | `PERF_BENCH_CACHE` | `cold` または `warm` | 両方 |
 | `PERF_BENCH_READS` | `replica` は複製を使い、`primary` は複製への読み出しにも主の遅延を使う | `replica` |
