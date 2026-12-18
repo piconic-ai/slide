@@ -64,6 +64,19 @@ it('PERF-AC2: Given no session, When a bound statement runs, Then it takes one p
   ])
 })
 
+it('PERF-AC2: Given a session without arguments, When selecting, Then the trip goes to the replica', async () => {
+  const { env, trips } = setup()
+  await env.DB.withSession().prepare('SELECT 1').all()
+  expect(trips.map((t) => t.place)).toEqual(['replica'])
+})
+
+it('PERF-AC2: Given a session started with a bookmark, When selecting, Then the trip goes to the primary', async () => {
+  const { env, trips } = setup()
+  const bookmark = '00000001-00000001-00000001-' + 'a'.repeat(32)
+  await env.DB.withSession(bookmark).prepare('SELECT 1').all()
+  expect(trips.map((t) => t.place)).toEqual(['primary'])
+})
+
 it('PERF-AC2: Given first-unconstrained, When selecting and inserting, Then only the select goes to the replica', async () => {
   await database.prepare('CREATE TABLE latency_sample (n INTEGER)').run()
   const { env, trips } = setup()
@@ -98,7 +111,25 @@ it('PERF-AC2: Given three selects, When batched in an unconstrained session, The
   expect(trips).toMatchObject([{ kind: 'd1', place: 'replica', sqls }])
 })
 
-it('PERF-AC2: Given three concurrent reads, When none has been released, Then all three are waiting', async () => {
+it('PERF-AC2: Given first-unconstrained, When batching a select and an insert, Then they take one primary trip', async () => {
+  await database.prepare('CREATE TABLE latency_batch (n INTEGER)').run()
+  const { env, trips, waits } = setup()
+  const session = env.DB.withSession('first-unconstrained')
+  const sqls = ['SELECT 1', 'INSERT INTO latency_batch VALUES (1)']
+  await session.batch(sqls.map((sql) => session.prepare(sql)))
+  expect(waits).toEqual([delayMs(delays.primary, seed, 0)])
+  expect(trips).toMatchObject([{ kind: 'd1', place: 'primary', sqls }])
+})
+
+it('PERF-AC2: Given a statement prepared outside the wrapper, When batching it, Then batch throws a TypeError before any trip', () => {
+  const { env, trips, waits } = setup()
+  const statement = database.prepare('SELECT 1')
+  expect(() => env.DB.batch([statement])).toThrow(TypeError)
+  expect(trips).toHaveLength(0)
+  expect(waits).toHaveLength(0)
+})
+
+it('PERF-AC2: Given three concurrent reads, When releasing all three waits, Then the reads finish after the longest delay', async () => {
   const { env, trips, waits, pending } = setup(true)
   const reads = Promise.all(
     [1, 2, 3].map((n) => env.DB.prepare(`SELECT ${n}`).all()),
@@ -113,10 +144,12 @@ it('PERF-AC2: Given three concurrent reads, When none has been released, Then al
     ['SELECT 3'],
   ])
   expect(trips.map((t) => t.startedAt)).toEqual([0, 0, 0])
+  const longest = Math.max(...waits)
+  expect(trips.map((t) => t.endedAt)).toEqual([longest, longest, longest])
 })
 
-it('PERF-AC2: Given three sequential reads, When awaiting each one, Then only one wait is pending at a time', async () => {
-  const { env, waits, pending } = setup(true)
+it('PERF-AC2: Given three sequential reads, When awaiting each one, Then their delays accumulate', async () => {
+  const { env, trips, waits, pending } = setup(true)
   for (let i = 1; i <= 3; i++) {
     const read = env.DB.prepare('SELECT 1').all()
     expect(waits).toHaveLength(i)
@@ -124,6 +157,8 @@ it('PERF-AC2: Given three sequential reads, When awaiting each one, Then only on
     pending.shift()!()
     await read
   }
+  const [a, b, c] = waits
+  expect(trips.map((t) => t.endedAt)).toEqual([a, a + b, a + b + c])
 })
 
 it('PERF-AC2: Given a missing object, When getting it, Then R2 takes one trip', async () => {
@@ -131,6 +166,29 @@ it('PERF-AC2: Given a missing object, When getting it, Then R2 takes one trip', 
   expect(await env.UPLOADS.get('latency-missing')).toBeNull()
   expect(waits).toEqual([delayMs(delays.r2, seed, 0)])
   expect(trips).toMatchObject([{ kind: 'r2', place: 'r2' }])
+})
+
+it('PERF-AC2: Given an object key, When calling put, list and delete, Then each takes one R2 trip', async () => {
+  const { env, trips, waits } = setup()
+  const key = 'latency-object'
+  const r2 = { kind: 'r2', place: 'r2' }
+  await env.UPLOADS.put(key, 'sample')
+  expect(trips).toMatchObject([r2])
+  await env.UPLOADS.list({ prefix: key })
+  expect(trips).toMatchObject([r2, r2])
+  await env.UPLOADS.delete(key)
+  expect(trips).toMatchObject([r2, r2, r2])
+  expect(waits).toEqual([0, 1, 2].map((i) => delayMs(delays.r2, seed, i)))
+})
+
+it('PERF-AC2: Given a bucket, When creating and aborting a multipart upload, Then each operation takes one R2 trip', async () => {
+  const { env, trips, waits } = setup()
+  const r2 = { kind: 'r2', place: 'r2' }
+  const upload = await env.UPLOADS.createMultipartUpload('latency-multipart')
+  expect(trips).toMatchObject([r2])
+  await upload.abort()
+  expect(trips).toMatchObject([r2, r2])
+  expect(waits).toEqual([0, 1].map((i) => delayMs(delays.r2, seed, i)))
 })
 
 it('PERF-AC2: Given the same seed, When repeating calls after reset, Then their delays repeat', async () => {
@@ -184,4 +242,6 @@ it('PERF-AC2: Given a published slide, When opening its share URL, Then the requ
   await response.text()
   expect(response.status).toBe(200)
   expect(trips.some((t) => t.place === 'replica')).toBe(true)
+  // An anonymous reader of a public slide reads nothing from the primary.
+  expect(trips.filter((t) => t.place === 'primary')).toEqual([])
 }, 120_000)
