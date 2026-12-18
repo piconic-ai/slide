@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.46](https://github.com/piconic-ai/slide/compare/v0.4.45...v0.4.46) - 2026-12-18
+
+- feat(f50): 本番でページをまとめて訳すストリームを、すべての公開 viewer で有効にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1478
+
 ## [v0.4.45](https://github.com/piconic-ai/slide/compare/v0.4.44...v0.4.45) - 2026-12-17
 
 - Key the English cover allowance and parse its internal URL (F50 A4a) by @kfly8 in https://github.com/piconic-ai/slide/pull/1437
