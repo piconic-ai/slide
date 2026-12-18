@@ -1481,6 +1481,7 @@ test('F49-AC37 F49-AC38 F49-AC39 F49-AC40: Given the real output of peitho, whic
 test("F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame script counts pages of, When the reader opens vertical reading on a phone, Then it stacks one frame per page up to the last page and no frame beyond it, and the viewer's own page navigation is unchanged", async () => {
   await withPage(async (page) => {
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
     await page.goto(TEST_ORIGIN + '/@owner/slidev')
     await pageReady(page)
     await stylesApplied(page)
@@ -1518,12 +1519,15 @@ test("F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame
         elements.map((frame) => new URL(frame.src).hash),
       ),
     ).toEqual(WORDS.map((_, index) => '#' + (index + 1)))
+    await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
     await pages.evaluate((el) => {
       el.scrollTop = el.scrollHeight
     })
     const label = page.locator('.reading-page-number')
     await label.waitFor({ state: 'visible' })
     await expect.poll(() => label.textContent()).toBe('5/5')
+    await page.clock.runFor(1200)
+    expect(await label.textContent()).toBe('')
     expect(
       await page.locator('.viewer').getAttribute('data-slide-total'),
     ).toBeNull()
