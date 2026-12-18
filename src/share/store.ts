@@ -2,6 +2,7 @@ import { listedSourceSchema } from './listed-source'
 import {
   listedDeckVisibleTo,
   readyListedVersion,
+  visibleSharedDeployment,
   publishedExternalSource,
   listedAt,
   listedTitle,
@@ -71,20 +72,9 @@ export async function readSharedDeployment(
     .from(accounts)
     .innerJoin(
       decks,
-      and(
-        eq(decks.owner_user_id, accounts.user_id),
-        eq(decks.slug, slug),
-        notHidden,
-      ),
+      and(eq(decks.owner_user_id, accounts.user_id), eq(decks.slug, slug)),
     )
-    .innerJoin(
-      deployments,
-      and(
-        eq(deployments.id, decks.public_deployment_id),
-        eq(deployments.deck_id, decks.id),
-        eq(deployments.state, 'ready'),
-      ),
-    )
+    .innerJoin(deployments, visibleSharedDeployment)
     .leftJoin(
       translationOptOuts,
       eq(translationOptOuts.user_id, decks.owner_user_id),

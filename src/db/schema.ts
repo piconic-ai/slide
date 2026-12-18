@@ -1365,3 +1365,33 @@ export const pageTranslations = sqliteTable(
     ),
   ],
 )
+
+/** Decks that have used a shared page translation (F50-AC259). */
+export const deckTranslations = sqliteTable(
+  'deck_translations',
+  {
+    deck_id: text().notNull(),
+    page_hash: text().notNull(),
+    source_lang: text().notNull(),
+    target_lang: text().notNull(),
+    version: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.deck_id,
+        table.page_hash,
+        table.source_lang,
+        table.target_lang,
+        table.version,
+      ],
+    }),
+    index('deck_translations_key').on(
+      table.page_hash,
+      table.source_lang,
+      table.target_lang,
+      table.version,
+      table.deck_id,
+    ),
+  ],
+)

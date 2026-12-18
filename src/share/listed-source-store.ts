@@ -14,6 +14,8 @@ export const readyListedVersion = and(
   eq(deployments.state, 'ready'),
 )
 
+export const visibleSharedDeployment = and(readyListedVersion, notHidden)
+
 export const publishedExternalSource = and(
   eq(externalSlides.deck_id, decks.id),
   isNull(externalSlides.released_at),

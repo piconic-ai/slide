@@ -38,6 +38,7 @@ erDiagram
     community_moderators
     community_repo_links
     content_sessions
+    deck_translations
     decks
     deployments
     events
@@ -819,10 +820,17 @@ erDiagram
 
 読者の言語に訳したページの保存と、新しい訳の台帳と、訳を止めた作者。
 
-表: `page_translations`、`translation_usage`、`translation_opt_outs`
+表: `page_translations`、`deck_translations`、`translation_usage`、`translation_opt_outs`
 
 ```mermaid
 erDiagram
+    deck_translations {
+        TEXT deck_id PK
+        TEXT page_hash PK
+        TEXT source_lang PK
+        TEXT target_lang PK
+        TEXT version PK
+    }
     page_translations {
         TEXT page_hash PK
         TEXT source_lang PK
