@@ -1,3 +1,5 @@
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { withinLimit } from '../site/rate-limit-middleware'
@@ -52,14 +54,38 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 export const oauthRoutes = new Hono<{ Bindings: Env }>()
 
 for (const path of [RESOURCE_METADATA_PATH, ROOT_RESOURCE_METADATA_PATH])
-  oauthRoutes.get(path, (c) =>
-    c.json(resourceMetadata(c.env.PUBLIC_ORIGIN), 200, {
-      'Cache-Control': METADATA_CACHE,
+  oauthRoutes.get(
+    path,
+    defineHandler({
+      response: z.strictObject({
+        resource: z.string(),
+        authorization_servers: z.array(z.string()),
+        bearer_methods_supported: z.array(z.string()),
+        scopes_supported: z.array(z.string()).readonly(),
+      }),
+    })((c) => {
+      c.header('Cache-Control', METADATA_CACHE)
+      return resourceMetadata(c.env.PUBLIC_ORIGIN)
     }),
   )
-oauthRoutes.get(SERVER_METADATA_PATH, (c) =>
-  c.json(serverMetadata(c.env.PUBLIC_ORIGIN), 200, {
-    'Cache-Control': METADATA_CACHE,
+oauthRoutes.get(
+  SERVER_METADATA_PATH,
+  defineHandler({
+    response: z.strictObject({
+      issuer: z.string(),
+      authorization_endpoint: z.string(),
+      token_endpoint: z.string(),
+      registration_endpoint: z.string(),
+      response_types_supported: z.array(z.string()),
+      grant_types_supported: z.array(z.string()),
+      code_challenge_methods_supported: z.array(z.string()),
+      token_endpoint_auth_methods_supported: z.array(z.string()),
+      scopes_supported: z.array(z.string()).readonly(),
+      authorization_response_iss_parameter_supported: z.boolean(),
+    }),
+  })((c) => {
+    c.header('Cache-Control', METADATA_CACHE)
+    return serverMetadata(c.env.PUBLIC_ORIGIN)
   }),
 )
 
@@ -75,36 +101,55 @@ async function readJson(request: Request, maximum: number): Promise<unknown> {
   }
 }
 
-oauthRoutes.post(REGISTER_PATH, async (c) => {
-  // Anyone may register, and each registration writes a row.
-  if (!(await withinLimit(c.env, 'auth', c.req.raw)))
-    return c.json({ error: 'rate_limited' }, 429, {
-      ...NO_STORE,
-      'Retry-After': String(RETRY_AFTER_SECONDS),
-    })
-  const parsed = parseClientRegistration(
-    await readJson(c.req.raw, MAX_REGISTRATION_BYTES),
-  )
-  if (!parsed.ok)
-    return c.json(
-      { error: parsed.error, error_description: parsed.description },
-      400,
-      NO_STORE,
+oauthRoutes.post(
+  REGISTER_PATH,
+  defineHandler({
+    response: z.strictObject({
+      client_id: z.string(),
+      client_id_issued_at: z.number().int(),
+      client_name: z.string(),
+      redirect_uris: z.array(z.string()).readonly(),
+      token_endpoint_auth_method: z.string(),
+      grant_types: z.array(z.string()),
+      response_types: z.array(z.string()),
+    }),
+  })(async (c) => {
+    // Anyone may register, and each registration writes a row.
+    if (!(await withinLimit(c.env, 'auth', c.req.raw)))
+      throw new HTTPException(429, {
+        res: c.json({ error: 'rate_limited' }, 429, {
+          ...NO_STORE,
+          'Retry-After': String(RETRY_AFTER_SECONDS),
+        }),
+      })
+    const parsed = parseClientRegistration(
+      await readJson(c.req.raw, MAX_REGISTRATION_BYTES),
     )
-  const id = `mcp_${crypto.randomUUID()}`
-  const issuedAt = now()
-  if (!(await insertClient(c.env.DB, { id, ...parsed.client }, issuedAt)))
-    return c.json(
-      {
-        error: 'temporarily_unavailable',
-        error_description:
-          'Too many clients are waiting to connect; retry later',
-      },
-      503,
-      { ...NO_STORE, 'Retry-After': String(RETRY_AFTER_SECONDS) },
-    )
-  return c.json(
-    {
+    if (!parsed.ok)
+      throw new HTTPException(400, {
+        res: c.json(
+          { error: parsed.error, error_description: parsed.description },
+          400,
+          NO_STORE,
+        ),
+      })
+    const id = `mcp_${crypto.randomUUID()}`
+    const issuedAt = now()
+    if (!(await insertClient(c.env.DB, { id, ...parsed.client }, issuedAt)))
+      throw new HTTPException(503, {
+        res: c.json(
+          {
+            error: 'temporarily_unavailable',
+            error_description:
+              'Too many clients are waiting to connect; retry later',
+          },
+          503,
+          { ...NO_STORE, 'Retry-After': String(RETRY_AFTER_SECONDS) },
+        ),
+      })
+    c.status(201)
+    c.header('Cache-Control', NO_STORE['Cache-Control'])
+    return {
       client_id: id,
       client_id_issued_at: issuedAt,
       client_name: parsed.client.name,
@@ -112,11 +157,9 @@ oauthRoutes.post(REGISTER_PATH, async (c) => {
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-    },
-    201,
-    NO_STORE,
-  )
-})
+    }
+  }),
+)
 
 const MAX_TOKEN_REQUEST_BYTES = 16 * 1024
 const MAX_CLIENT_ID_LENGTH = 100
@@ -214,36 +257,49 @@ async function readForm(request: Request) {
   }
 }
 
-oauthRoutes.post(TOKEN_PATH, async (c) => {
-  const refuse = (error: TokenError) => c.json({ error }, 400, NO_STORE)
-  if (!(await withinLimit(c.env, 'auth', c.req.raw)))
-    return c.json({ error: 'rate_limited' }, 429, {
-      ...NO_STORE,
-      'Retry-After': String(RETRY_AFTER_SECONDS),
-    })
-  const form = await readForm(c.req.raw)
-  if (!form) return refuse('invalid_request')
-  const parsed = parseTokenRequest(form, mcpResource(c.env.PUBLIC_ORIGIN))
-  if (!parsed.ok) return refuse(parsed.error)
-  // A client that is gone is told so, as RFC 6749 5.2 says, so that an
-  // agent holding its ID registers again instead of retrying for ever.
-  const { clientId } = parsed.request
-  if (
-    clientId.length > MAX_CLIENT_ID_LENGTH ||
-    !(await readClient(c.env.DB, clientId))
-  )
-    return c.json({ error: 'invalid_client' }, 401, NO_STORE)
-  const tokens = await grant(c.env.DB, parsed.request, now())
-  if (!tokens) return refuse('invalid_grant')
-  return c.json(
-    {
+oauthRoutes.post(
+  TOKEN_PATH,
+  defineHandler({
+    response: z.strictObject({
+      access_token: z.string(),
+      token_type: z.string(),
+      expires_in: z.number().int(),
+      refresh_token: z.string(),
+      scope: z.string(),
+    }),
+  })(async (c) => {
+    const refuse = (error: TokenError) =>
+      new HTTPException(400, { res: c.json({ error }, 400, NO_STORE) })
+    if (!(await withinLimit(c.env, 'auth', c.req.raw)))
+      throw new HTTPException(429, {
+        res: c.json({ error: 'rate_limited' }, 429, {
+          ...NO_STORE,
+          'Retry-After': String(RETRY_AFTER_SECONDS),
+        }),
+      })
+    const form = await readForm(c.req.raw)
+    if (!form) throw refuse('invalid_request')
+    const parsed = parseTokenRequest(form, mcpResource(c.env.PUBLIC_ORIGIN))
+    if (!parsed.ok) throw refuse(parsed.error)
+    // A client that is gone is told so, as RFC 6749 5.2 says, so that an
+    // agent holding its ID registers again instead of retrying for ever.
+    const { clientId } = parsed.request
+    if (
+      clientId.length > MAX_CLIENT_ID_LENGTH ||
+      !(await readClient(c.env.DB, clientId))
+    )
+      throw new HTTPException(401, {
+        res: c.json({ error: 'invalid_client' }, 401, NO_STORE),
+      })
+    const tokens = await grant(c.env.DB, parsed.request, now())
+    if (!tokens) throw refuse('invalid_grant')
+    c.header('Cache-Control', NO_STORE['Cache-Control'])
+    return {
       access_token: tokens.access,
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_SECONDS,
       refresh_token: tokens.refresh,
       scope: scopeText(tokens.scopes),
-    },
-    200,
-    NO_STORE,
-  )
-})
+    }
+  }),
+)
