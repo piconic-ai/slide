@@ -1,5 +1,6 @@
 import { newestFirst } from '../links/gather'
 import { Hono, type Context } from 'hono'
+import { defineHandler } from '../app/handler-routes'
 import { routePath } from 'hono/route'
 import { currentOwner } from '../auth/owner-middleware'
 import { communityTitleTranslation } from '../communities/handle-routes'
@@ -187,10 +188,13 @@ export const linkPageRoutes = new Hono<{ Bindings: Env }>()
  * starts `/link/<host>`: nothing else, so no other site, is led to.
  * Registered before `/link/*`, which would also match `/link`.
  */
-linkPageRoutes.get('/link', (c) => {
-  const path = gatheringReturnPath(c.req.query('to'))
-  return path ? c.redirect(path, 302) : refused(c)
-})
+linkPageRoutes.get(
+  '/link',
+  defineHandler((c) => {
+    const path = gatheringReturnPath(c.req.query('to'))
+    return path ? c.redirect(path, 302) : refused(c)
+  }),
+)
 
 /**
  * The page of the links to one address; an address nothing is gathered at
@@ -201,20 +205,23 @@ linkPageRoutes.get('/link', (c) => {
  * compare away what tells it from another event (its `www.`, the form its
  * site's rule rewrites).
  */
-linkPageRoutes.get('/link/*', async (c) => {
-  const page = await readLinkPage(
-    c.env.DB,
-    sentRestOf(c),
-    async () => (await currentOwner(c))?.userId ?? null,
-  )
-  switch (page.kind) {
-    case 'refused':
-      return refused(c)
-    case 'moved':
-      return c.redirect(PREFIX + page.rest, 301)
-    case 'missing':
-      return missing(c, page.target)
-    case 'shown':
-      return shownPage(c, page.target, page.read, page.viewer, page.external)
-  }
-})
+linkPageRoutes.get(
+  '/link/*',
+  defineHandler(async (c) => {
+    const page = await readLinkPage(
+      c.env.DB,
+      sentRestOf(c),
+      async () => (await currentOwner(c))?.userId ?? null,
+    )
+    switch (page.kind) {
+      case 'refused':
+        return refused(c)
+      case 'moved':
+        return c.redirect(PREFIX + page.rest, 301)
+      case 'missing':
+        return missing(c, page.target)
+      case 'shown':
+        return shownPage(c, page.target, page.read, page.viewer, page.external)
+    }
+  }),
+)
