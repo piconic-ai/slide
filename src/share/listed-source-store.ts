@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { decks, deployments, externalSlides } from '../db/schema'
 
-import { notHidden } from '../publication/takedown-store'
+import { notHidden } from '../publication/visibility-store'
 import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 

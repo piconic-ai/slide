@@ -1,4 +1,4 @@
-import { inArray, notInArray, sql } from 'drizzle-orm'
+import { and, inArray, sql, type SQL } from 'drizzle-orm'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import {
   decks,
@@ -76,6 +76,41 @@ export async function saveLinkedTranslation(
   ])
 }
 
+// Delete cache rows while their links still identify them. Later chunks
+// see earlier link removals, so the last user can be in any chunk.
+function releaseSteps(db: DrizzleD1Database, selected: SQL) {
+  return [
+    db.delete(pageTranslations).where(sql`
+      (${keyColumns(pageTranslations)}) IN (
+        SELECT ${keyColumns(deckTranslations)} FROM ${deckTranslations}
+        WHERE ${selected}
+      ) AND NOT EXISTS (
+        SELECT 1 FROM ${deckTranslations}
+        WHERE (${keyColumns(deckTranslations)}) = (${keyColumns(pageTranslations)})
+          AND NOT (${selected})
+      )
+    `),
+    db.delete(deckTranslations).where(selected),
+  ] as const
+}
+
+// Evaluate visibility after the write in the same batch.
+export function releaseInvisibleDeckTranslationSteps(
+  db: DrizzleD1Database,
+  ofTarget: SQL,
+) {
+  const invisible = db
+    .select({ id: decks.id })
+    .from(decks)
+    .where(
+      and(
+        ofTarget,
+        sql`NOT EXISTS (SELECT 1 FROM ${deployments} WHERE ${visibleSharedDeployment})`,
+      ),
+    )
+  return releaseSteps(db, inArray(deckTranslations.deck_id, invisible))
+}
+
 // Each ID is bound twice in the first delete. D1 allows 100 parameters.
 const chunkSize = 50
 
@@ -87,21 +122,8 @@ export async function releaseDeckTranslations(
   const statements = []
   for (let i = 0; i < deckIds.length; i += chunkSize) {
     const ids = deckIds.slice(i, i + chunkSize)
-    const selected = inArray(deckTranslations.deck_id, ids)
-    // Delete cache rows while their links still identify them. Later chunks
-    // see earlier link removals, so the last user can be in any chunk.
     statements.push(
-      orm.delete(pageTranslations).where(sql`
-        (${keyColumns(pageTranslations)}) IN (
-          SELECT ${keyColumns(deckTranslations)} FROM ${deckTranslations}
-          WHERE ${selected}
-        ) AND NOT EXISTS (
-          SELECT 1 FROM ${deckTranslations}
-          WHERE (${keyColumns(deckTranslations)}) = (${keyColumns(pageTranslations)})
-            AND ${notInArray(deckTranslations.deck_id, ids)}
-        )
-      `),
-      orm.delete(deckTranslations).where(selected),
+      ...releaseSteps(orm, inArray(deckTranslations.deck_id, ids)),
     )
   }
   const [first, ...rest] = statements

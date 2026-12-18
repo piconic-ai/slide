@@ -45,6 +45,7 @@ import {
 import { authSession, authUser } from '../db/auth-schema'
 import { OPEN_SIGNUP_INVITER } from '../auth/signup-mode'
 import { releaseHandleSteps } from '../handles/store'
+import { releaseInvisibleDeckTranslationSteps } from '../translations/deck-link-store'
 import { START_WINDOW_SECONDS, type UploadLimits } from '../uploads/limits'
 
 export type DeletionResult = 'deleted' | 'not_found'
@@ -82,6 +83,7 @@ export function deletionSteps(
         change_id: crypto.randomUUID(),
       })
       .where(and(ofTarget, isNull(decks.deleted_at))),
+    ...releaseInvisibleDeckTranslationSteps(db, ofTarget),
     // No other claimant can take over a registration after it has disappeared.
     db
       .update(authorshipDisputes)
