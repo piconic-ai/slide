@@ -18,7 +18,7 @@ import {
   type HandlePath,
 } from '../communities/handle-routes'
 import { movedPath } from '../handles/moved'
-import { resolveHandle } from '../handles/store'
+import { resolveHandle, resolveProfileHandle } from '../handles/store'
 import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
 import { articleFor } from '../articles/viewer-article-routes'
@@ -68,7 +68,6 @@ import {
 } from './profile-page'
 import {
   countPublicDecks,
-  findVisibleAuthor,
   listProfileDecks,
   readHandleOwner,
   readSharedDeployment,
@@ -257,33 +256,32 @@ async function profileTranslationCaps(env: Env, author: string) {
 /**
  * An author's profile, open at their slides or at one of their lists of
  * people. The lists are public; a signed-in reader's mutes shape the lists
- * and the counts they see. When nobody visible holds the handle, or the
- * list's page is not one, `unavailable` answers.
+ * and the counts they see. Invalid page numbers get `unavailable`.
  */
 async function showProfile<E extends { Bindings: Env }>(
   c: Context<E>,
   path: ProfilePath,
+  userId: string,
   unavailable: () => Response | Promise<Response>,
 ) {
   const url = new URL(c.req.url)
   // Every list has pages; the slides have one.
   const page =
     path.kind === 'profile' ? 1 : parsePeoplePage(url.searchParams.get('page'))
-  const author = await findVisibleAuthor(c.env.DB, path.handle)
-  if (!author || page === null) return unavailable()
+  if (page === null) return unavailable()
   const database = c.env.DB
   const base = contentBaseOf(c.env)
   const viewer = await viewerId(c)
   // Who may follow and unfollow on this page: a reader who is not stopped.
   const active =
     viewer !== null && !(await readSuspension(database, viewer)) ? viewer : null
-  const people = { of: author.userId, viewer }
+  const people = { of: userId, viewer }
   const [profile, slides, decks, reader, counts, listed, followed, cited] =
     await Promise.all([
-      readProfile(database, author.userId),
+      readProfile(database, userId),
       countPublicDecks(database, path.handle),
       listProfileDecks(database, path.handle, PROFILE_DECKS_SHOWN),
-      profileReader(database, viewer, active, author.userId),
+      profileReader(database, viewer, active, userId),
       countProfileFollows(database, people),
       path.kind === 'people'
         ? listPeople(database, {
@@ -299,7 +297,7 @@ async function showProfile<E extends { Bindings: Env }>(
       // The citations read nothing of the lists above, so they go out in
       // the same round trip instead of after it.
       readCitationLists(database, {
-        author: author.userId,
+        author: userId,
         handle: path.handle,
         viewer,
         list: path.kind === 'citations' ? path.list : null,
@@ -347,10 +345,7 @@ async function showProfile<E extends { Bindings: Env }>(
               decks,
               contentBase: base,
               citedBy: cited.onCards,
-              translationCaps: await profileTranslationCaps(
-                c.env,
-                author.userId,
-              ),
+              translationCaps: await profileTranslationCaps(c.env, userId),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   c.header('Cache-Control', 'no-store')
@@ -557,7 +552,10 @@ async function routeByHolder<E extends { Bindings: Env }>(
   | Readonly<{ kind: 'answered'; response: Response }>
   | Readonly<{ kind: 'deck'; path: DeckPath }>
 > {
-  const holder = await resolveHandle(c.env.DB, path.handle)
+  const profile = isProfilePath(path)
+  const holder = profile
+    ? await resolveProfileHandle(c.env.DB, path.handle)
+    : await resolveHandle(c.env.DB, path.handle)
   const answered = async (response: Response | Promise<Response>) =>
     ({ kind: 'answered', response: await response }) as const
   if (holder.kind === 'moved')
@@ -573,8 +571,12 @@ async function routeByHolder<E extends { Bindings: Env }>(
         unavailable(),
       ),
     )
-  if (isProfilePath(path))
-    return answered(showProfile(c, path, () => unavailable('profile')))
+  if (profile) {
+    if (holder.kind !== 'author') return answered(unavailable('profile'))
+    return answered(
+      showProfile(c, path, holder.userId, () => unavailable('profile')),
+    )
+  }
   return { kind: 'deck', path }
 }
 

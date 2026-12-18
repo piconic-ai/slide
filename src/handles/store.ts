@@ -1,7 +1,13 @@
 import { and, eq, not, sql, type SQL } from 'drizzle-orm'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
-import { handles, releasedHandles, type HANDLE_OWNER_KINDS } from '../db/schema'
+import {
+  accounts,
+  handles,
+  releasedHandles,
+  suspensions,
+  type HANDLE_OWNER_KINDS,
+} from '../db/schema'
 import { handleSchema, type Handle } from '../share/handle'
 import { heldSince } from './hold'
 
@@ -184,6 +190,51 @@ export async function resolveHandle(
   if (!row) return { kind: 'none' }
   if (row.kind === 'person' && row.id !== null)
     return { kind: 'person', userId: row.id }
+  if (row.kind === 'community' && row.id !== null)
+    return { kind: 'community', communityId: row.id }
+  const moved = handleSchema.safeParse(row.moved)
+  return moved.success
+    ? { kind: 'moved', handle: moved.data }
+    : { kind: 'none' }
+}
+
+type ResolvedProfileHandle =
+  | Exclude<ResolvedHandle, { kind: 'person' }>
+  | Readonly<{ kind: 'author'; userId: string }>
+  | Readonly<{ kind: 'hidden' }>
+
+/** CASE keeps the visibility lookup local to a current person holder. */
+export async function resolveProfileHandle(
+  database: D1Database,
+  handle: Handle,
+): Promise<ResolvedProfileHandle> {
+  const row = await drizzle(database).get<{
+    kind: string
+    id: string | null
+    moved: string | null
+  }>(
+    sql`SELECT ${handles.owner_kind} AS kind,
+        CASE WHEN ${handles.owner_kind} = 'person' THEN (
+          SELECT ${accounts.user_id} FROM ${accounts}
+          WHERE ${accounts.handle} = ${handle}
+            AND NOT EXISTS (SELECT 1 FROM ${suspensions}
+              WHERE ${suspensions.user_id} = ${accounts.user_id})
+        ) ELSE ${handles.owner_id} END AS id,
+        NULL AS moved, 0 AS rank
+      FROM ${handles} WHERE ${handles.handle} = ${handle}
+    UNION ALL
+    SELECT 'moved', NULL, cur.handle, 1
+      FROM ${releasedHandles} AS gone
+      JOIN ${handles} AS cur ON cur.owner_kind = gone.moved_to_kind
+        AND cur.owner_id = gone.moved_to_id
+      WHERE gone.handle = ${handle}
+    ORDER BY rank LIMIT 1`,
+  )
+  if (!row) return { kind: 'none' }
+  if (row.kind === 'person')
+    return row.id === null
+      ? { kind: 'hidden' }
+      : { kind: 'author', userId: row.id }
   if (row.kind === 'community' && row.id !== null)
     return { kind: 'community', communityId: row.id }
   const moved = handleSchema.safeParse(row.moved)

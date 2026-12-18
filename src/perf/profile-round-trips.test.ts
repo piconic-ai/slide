@@ -16,7 +16,7 @@ const baseEnv = {
   CONTENT_ORIGIN: 'https://content.example',
 } as unknown as Env
 
-it('Given a public profile, When an anonymous reader opens it, Then it takes at most 3 serial D1 rounds', async () => {
+it('Given a public profile, When an anonymous reader opens it, Then it takes at most 2 serial D1 rounds', async () => {
   const member = await signIn(baseEnv, 'alice')
   const { slug, deploymentId } = await placeFiles(baseEnv, member, {
     'index.html': '<!doctype html><title>Talk</title><h1>Talk</h1>',
@@ -53,7 +53,7 @@ it('Given a public profile, When an anonymous reader opens it, Then it takes at 
   }
 
   expect((await response).status).toBe(200)
-  expect(rounds).toBeLessThanOrEqual(3)
+  expect(rounds).toBeLessThanOrEqual(2)
   expect(trips.filter((trip) => trip.kind === 'd1').length).toBeLessThanOrEqual(
     11,
   )
