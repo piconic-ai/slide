@@ -1,4 +1,5 @@
 import type { Context, Hono, MiddlewareHandler } from 'hono'
+import { createFactory } from 'hono/factory'
 import type { OperatorEnv } from './operator-env'
 import { readAlertsFrame } from '../alerts/alerts-frame-routes'
 import { readBackupsFrame } from '../backups/backup-routes'
@@ -8,6 +9,9 @@ import { operationsPage, type OperationsView } from './operations-pages'
 import { mountSignupsPause } from './operations-signups-routes'
 import { readSignupsFrame } from './operations-signups-store'
 import { readFrames } from './operator-frames'
+
+// The operator app's access middleware sets the operator variable.
+const { defineHandler } = createFactory<OperatorEnv>()
 
 /**
  * The readers of the operations page's frames. The work behind a frame
@@ -61,12 +65,17 @@ export function mountOperations(
     )
   }
 
-  app.get('/operations', (c) => {
-    const result = parseNoticeResult(c.req.query('maintenance'))
-    return page(c, (frames) =>
-      result === null ? {} : { maintenance: { ...frames.maintenance, result } },
-    )
-  })
+  app.get(
+    '/operations',
+    defineHandler((c) => {
+      const result = parseNoticeResult(c.req.query('maintenance'))
+      return page(c, (frames) =>
+        result === null
+          ? {}
+          : { maintenance: { ...frames.maintenance, result } },
+      )
+    }),
+  )
 
   mountNotice(app, sameOrigin, (c, maintenance, status) =>
     page(c, () => ({ maintenance }), status),
