@@ -120,7 +120,7 @@ test('F50-AC239: Given a stand-in browser, When the flag is empty, missing or ON
   const flags = await getPlatformProxy<Pick<Env, 'TRANSLATED_COVER_SHOTS'>>({
     persist: false,
     worker: {
-      env: { TRANSLATED_COVER_SHOTS: production.env.TRANSLATED_COVER_SHOTS },
+      env: { TRANSLATED_COVER_SHOTS: { type: 'text', value: '' } },
     },
   })
   try {

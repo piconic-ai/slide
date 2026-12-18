@@ -121,8 +121,8 @@ const application = {
       // viewers. Empty disables them; comma-separated handle/slug pairs (no
       // leading @) enable select decks.
       TRANSLATION_STREAM: bindings.text('on'),
-      // Keep translated cover capture disabled in production.
-      TRANSLATED_COVER_SHOTS: bindings.text(''),
+      // Translated top-page covers: "on" enables them. Empty disables them.
+      TRANSLATED_COVER_SHOTS: bindings.text('on'),
       // Limits and prices of automatic translation (F50). One of them missing
       // keeps the feature off. The owner accepts that posted sentences are
       // not checked against the slide; without that flag the feature is off.

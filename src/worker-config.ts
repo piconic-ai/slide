@@ -41,7 +41,10 @@ export const PRODUCTION_ONLY_VARS = [
 ]
 
 /** Variables that production turns on. Tests start from the same config with them off. */
-export const OFF_IN_TESTS_VARS = ['TRANSLATION_STREAM']
+export const OFF_IN_TESTS_VARS = [
+  'TRANSLATION_STREAM',
+  'TRANSLATED_COVER_SHOTS',
+]
 
 export function withoutProductionOnlyVars(
   worker: ResolvedWorker,
