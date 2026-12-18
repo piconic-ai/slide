@@ -185,3 +185,21 @@ it('Given other receivers, when checked, then unrelated calls are ignored', () =
 it('Given no Hono app, when checked, then no routes are reported', () => {
   expect(bareRoutes("const app = new Router(); app.get('/', h)")).toEqual([])
 })
+
+it('Given registrations without a path, when checked, then bare handlers on the current path are listed', () => {
+  expect(
+    bareRoutes(
+      app +
+        `
+    app.get(c => c.text('ok'))
+    app.post(async function (c) { return c.text('ok') }, h)
+    app.put(defineHandler(h))
+    app.patch(defineHandler(mw), h)
+  `,
+    ),
+  ).toEqual([
+    'GET (current path)',
+    'PATCH (current path)',
+    'POST (current path)',
+  ])
+})

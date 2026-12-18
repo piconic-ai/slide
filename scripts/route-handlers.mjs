@@ -109,15 +109,30 @@ function routeText(node) {
   return ts.isStringLiteral(node) ? node.text : node.getText()
 }
 
+// Hono registers `app.get(handler)` on the current path, so a lone argument
+// or a leading function is a handler, not a path.
+function hasPath(args) {
+  const first = args[0]
+  return (
+    args.length > 1 &&
+    !ts.isArrowFunction(first) &&
+    !ts.isFunctionExpression(first) &&
+    !definedHandler(first)
+  )
+}
+
 function bareRegistration(call, binding) {
   const method = routeMethod(call, binding)
   const args = call.arguments
-  const pathIndex = method === 'on' ? 1 : 0
-  if (!method || args.length < pathIndex + 2) return []
+  if (!method || args.length === 0) return []
+  if (method === 'on' && args.length < 3) return []
   const handler = args.at(-1)
   if (definedHandler(handler) || binding(handler) === 'handler') return []
-  const path = routeText(args[pathIndex])
-  if (method !== 'on') return [method.toUpperCase() + ' ' + path]
+  if (method !== 'on') {
+    const path = hasPath(args) ? routeText(args[0]) : '(current path)'
+    return [method.toUpperCase() + ' ' + path]
+  }
+  const path = routeText(args[1])
   const verbs = ts.isArrayLiteralExpression(args[0])
     ? args[0].elements
     : [args[0]]
