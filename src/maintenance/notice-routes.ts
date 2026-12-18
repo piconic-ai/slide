@@ -1,4 +1,5 @@
 import type { Context, Hono, MiddlewareHandler } from 'hono'
+import { defineHandler } from '../app/handler-routes'
 import { parseNoticeForm, isShown, type NoticeForm } from './notice'
 import { clearNotice, readNotice, saveNotice } from './notice-store'
 import { noticeCache } from './notice-middleware'
@@ -43,37 +44,43 @@ export function mountNotice(
   sameOrigin: MiddlewareHandler<OperatorEnv>,
   render: Render,
 ) {
-  app.post('/operations/maintenance', sameOrigin, async (c) => {
-    const body = await c.req.parseBody()
-    const form: NoticeForm = {
-      startsAt: field(body.starts_at),
-      endsAt: field(body.ends_at),
-      reason: field(body.reason),
-    }
-    const now = nowSeconds()
-    const input = parseNoticeForm(form, now)
-    if (input.kind === 'invalid') {
-      const current = await readNotice(c.env.DB)
-      return render(
-        c,
-        {
-          ...readyView(current, current !== null && isShown(current, now)),
-          form,
-          problem: input.problem,
-        },
-        400,
-      )
-    }
-    await saveNotice(c.env.DB, input.notice, now)
-    noticeCache.forget()
-    const result = input.soon ? 'saved_soon' : 'saved'
-    return c.redirect(`/operations?maintenance=${result}#maintenance`, 303)
-  })
+  app.post(
+    '/operations/maintenance',
+    defineHandler(sameOrigin, async (c) => {
+      const body = await c.req.parseBody()
+      const form: NoticeForm = {
+        startsAt: field(body.starts_at),
+        endsAt: field(body.ends_at),
+        reason: field(body.reason),
+      }
+      const now = nowSeconds()
+      const input = parseNoticeForm(form, now)
+      if (input.kind === 'invalid') {
+        const current = await readNotice(c.env.DB)
+        return render(
+          c,
+          {
+            ...readyView(current, current !== null && isShown(current, now)),
+            form,
+            problem: input.problem,
+          },
+          400,
+        )
+      }
+      await saveNotice(c.env.DB, input.notice, now)
+      noticeCache.forget()
+      const result = input.soon ? 'saved_soon' : 'saved'
+      return c.redirect(`/operations?maintenance=${result}#maintenance`, 303)
+    }),
+  )
 
-  app.post('/operations/maintenance/clear', sameOrigin, async (c) => {
-    const had = await clearNotice(c.env.DB)
-    noticeCache.forget()
-    const result = had ? 'cleared' : 'nothing_to_clear'
-    return c.redirect(`/operations?maintenance=${result}#maintenance`, 303)
-  })
+  app.post(
+    '/operations/maintenance/clear',
+    defineHandler(sameOrigin, async (c) => {
+      const had = await clearNotice(c.env.DB)
+      noticeCache.forget()
+      const result = had ? 'cleared' : 'nothing_to_clear'
+      return c.redirect(`/operations?maintenance=${result}#maintenance`, 303)
+    }),
+  )
 }
