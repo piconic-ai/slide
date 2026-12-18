@@ -942,13 +942,17 @@ test('F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100",
       const deck =
         document.querySelector<HTMLIFrameElement>('iframe#deck')?.contentWindow
       if (!deck) throw new Error('Missing deck frame')
-      const reportAfter = (message: { type: string; mode?: string }) =>
+      const reportAfter = (
+        message: { type: string; mode?: string },
+        accepts: (data: { total?: unknown }) => boolean = () => true,
+      ) =>
         new Promise<unknown>((resolve) => {
           const receive = (event: MessageEvent) => {
             if (
               event.source !== deck ||
               event.origin !== origin ||
-              event.data?.type !== 'slide:page'
+              event.data?.type !== 'slide:page' ||
+              !accepts(event.data)
             )
               return
             removeEventListener('message', receive)
@@ -958,10 +962,12 @@ test('F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100",
           deck.postMessage(message, origin)
         })
       const before = await reportAfter({ type: 'slide:page-request' })
-      const vertical = await reportAfter({
-        type: 'slide:reading',
-        mode: 'vertical',
-      })
+      // Queue a report without a total ahead of the vertical reading response.
+      deck.postMessage({ type: 'slide:page-request' }, origin)
+      const vertical = await reportAfter(
+        { type: 'slide:reading', mode: 'vertical' },
+        (data) => typeof data.total === 'number',
+      )
       return { before, vertical }
     }, origin)
     expect(reports.before).toEqual({ type: 'slide:page', page: 1 })
