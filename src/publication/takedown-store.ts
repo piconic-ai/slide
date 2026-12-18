@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks } from '../db/schema'
-import { notSuspendedOf, type DeckColumns } from './suspension-store'
+import { releaseInvisibleDeckTranslationSteps } from '../translations/deck-link-store'
 import {
   decideOperator,
   parseTakedown,
@@ -10,14 +10,7 @@ import {
   type Takedown,
 } from './takedown'
 
-/**
- * The condition that no operator has hidden the deck or suspended its owner.
- * Every query that shows a deck or its files to a reader carries it.
- */
-export const notHiddenOf = (deck: DeckColumns) =>
-  and(isNull(deck.hidden_at), notSuspendedOf(deck))
-
-export const notHidden = notHiddenOf(decks)
+export { notHidden, notHiddenOf } from './visibility-store'
 
 export const takedownFields = {
   hidden_at: decks.hidden_at,
@@ -68,7 +61,8 @@ export async function saveTakedown(
     next: Takedown | null
   }>,
 ): Promise<boolean> {
-  const saved = await drizzle(database)
+  const db = drizzle(database)
+  const update = db
     .update(decks)
     .set(takedownColumns(input.next))
     .where(
@@ -79,7 +73,11 @@ export async function saveTakedown(
       ),
     )
     .returning({ id: decks.id })
-    .all()
+  if (!input.next) return (await update.all()).length > 0
+  const [saved] = await db.batch([
+    update,
+    ...releaseInvisibleDeckTranslationSteps(db, eq(decks.id, input.deckId)),
+  ])
   return saved.length > 0
 }
 

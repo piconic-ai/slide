@@ -12,6 +12,7 @@ import {
   notifyCommunityPublished,
   notifyFolloweePublished,
 } from '../notifications/store'
+import { releaseInvisibleDeckTranslationSteps } from '../translations/deck-link-store'
 import {
   parseDeckPublication,
   publicationColumns,
@@ -129,8 +130,8 @@ export async function saveTransition(
     )
   // Revocation runs in the same transaction and only if this update was
   // stored: it writes a fresh change ID that only it can match.
-  const landed = sql`EXISTS (SELECT 1 FROM ${decks}
-    WHERE ${decks.id} = ${deckId} AND ${decks.change_id} = ${changeId})`
+  const changedDeck = and(eq(decks.id, deckId), eq(decks.change_id, changeId))!
+  const landed = sql`EXISTS (SELECT 1 FROM ${decks} WHERE ${changedDeck})`
   const [previous, result] = await db.batch([
     db
       .select({ firstPublishedAt: decks.first_published_at })
@@ -138,6 +139,7 @@ export async function saveTransition(
       .where(eq(decks.id, deckId)),
     update,
     ...revocations(db, deckId, transition.revoke, landed),
+    ...releaseInvisibleDeckTranslationSteps(db, changedDeck),
   ])
   const saved = result.meta.changes > 0
   if (saved && publishing) {

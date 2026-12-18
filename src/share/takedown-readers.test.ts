@@ -150,7 +150,8 @@ test('F19-AC2: Given sources that use notHidden, When their mute conditions are 
     'src/preview/access-store.ts', // Authorizes access to a deck opened directly.
     'src/preview/owner-view-store.ts', // The author's own deck, shown to them.
     'src/publication/store.ts', // Changes the author's own publication.
-    'src/publication/takedown-store.ts', // Defines the shared notHidden condition.
+    'src/publication/takedown-store.ts', // Re-exports the shared notHidden condition.
+    'src/publication/visibility-store.ts', // Defines the shared notHidden condition.
     'src/translations/author-setting-store.ts', // Invalidates the anonymous home cache for the author's own decks, independent of reader mutes.
     'src/translations/title-eligibility-store.ts', // Reports only the author's translation permission for cards a list already filtered by the reader's mutes.
   ]

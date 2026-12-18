@@ -1,4 +1,5 @@
 import type { Page } from '@cloudflare/puppeteer'
+import type { DeckId } from '../decks/deck-id'
 import type { Lang } from '../site/i18n'
 import type { TranslationLimitsOn } from '../translations/limits'
 import { TRANSLATION_VERSION } from '../translations/prompt'
@@ -26,6 +27,7 @@ export async function translateShotTexts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
+  deckId: DeckId,
   texts: readonly string[],
   language: Lang,
 ): Promise<ShotTranslation> {
@@ -33,7 +35,7 @@ export async function translateShotTexts(
     const sentences = normalizeSentences(texts)
     // NFC can expand the already bounded input.
     if (!sentences || !withinCaps(sentences, limits.caps)) return failedShot
-    const ports = translationPorts(env, limits, ownerUserId)
+    const ports = translationPorts(env, limits, ownerUserId, deckId)
     const result = await translatePage(ports, {
       sentences,
       target: language,

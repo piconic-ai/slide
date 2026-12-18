@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
-import { findPageTranslation, savePageTranslation } from './store'
+import { seedPublic } from '../publication/test-support'
+import { findLinkedTranslation, saveLinkedTranslation } from './deck-link-store'
 import { modelLines, readModelInput } from './test-model'
 import { translatePage, type TranslationPorts } from './translate-page'
 
@@ -15,17 +16,22 @@ const page = {
 } as const
 const translated = { kind: 'translated', texts: ['EN: こんにちは', 'EN: 世界'] }
 
-beforeAll(() => applyMigrations(database))
+const deckId = 'talk'
+beforeAll(async () => {
+  await applyMigrations(database)
+  await seedPublic(database, deckId, 1, 'Talk')
+})
 beforeEach(async () => {
+  await database.prepare('DELETE FROM deck_translations').run()
   await database.prepare('DELETE FROM page_translations').run()
 })
 afterAll(() => platform.dispose())
 
 const ports = (ask: TranslationPorts['ask']): TranslationPorts => ({
-  find: (key) => findPageTranslation(database, key),
+  find: (key) => findLinkedTranslation(database, deckId, key),
   reserve: async () => true,
   save: (key, translation) =>
-    savePageTranslation(database, { key, translation, now: 1 }),
+    saveLinkedTranslation(database, { deckId, key, translation, now: 1 }),
   ask,
 })
 

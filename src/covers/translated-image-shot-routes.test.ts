@@ -6,6 +6,7 @@ import { decks, deployments, suspensions, translationUsage } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
+  linkedDeckIds,
   resetTables,
   seedDeployment,
   seedPublic,
@@ -221,13 +222,19 @@ test.each([
       }),
   ],
 ] as const)(
-  'F50-AC239: Given a stand-in browser and a %s deck, When revalidated, Then 404 precedes launch',
+  'F50-AC239 F50-AC263: Given a stand-in browser and a %s deck, When revalidated, Then 404 precedes launch',
   async (_, change) => {
     const { get, browser } = await setup()
     await change()
     const headers = { 'If-None-Match': '*' }
     await empty(await get(undefined, { headers }), 404)
     await empty(await get(undefined, { method: 'HEAD' }), 404)
+    expect(
+      await db.prepare('SELECT * FROM deck_translations').first(),
+    ).toBeNull()
+    expect(
+      await db.prepare('SELECT * FROM page_translations').first(),
+    ).toBeNull()
     expect(browser.opened).toBeUndefined()
   },
 )
@@ -268,12 +275,13 @@ test('F50-AC240: Given English text in a stand-in browser, When requested, Then 
 })
 
 test.each(['viewer', 'cover'])(
-  'F50-AC241: Given a stand-in browser and model, When the %s translates first, Then both reuse one translation and charge',
+  'F50-AC241 F50-AC259: Given two decks, When the %s translates first, Then the viewer and cover link both decks with one charge',
   async (first) => {
     const { env, get, run } = await setup()
     await signIn(env, 'alice')
+    await seedPublic(db, 'viewer-deck', 1, 'Viewer', OWNER_ID, 'viewer')
     const viewer = async () => {
-      const url = TEST_ORIGIN + '/api/public/translations/alice/talk'
+      const url = TEST_ORIGIN + '/api/public/translations/alice/viewer'
       const request = new Request(url, {
         method: 'POST',
         headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
@@ -284,9 +292,16 @@ test.each(['viewer', 'cover'])(
         texts: ['Body'],
       })
     }
-    if (first === 'viewer') await viewer()
+    if (first === 'viewer') {
+      await viewer()
+      expect(await linkedDeckIds(db, ['本文'])).toEqual(['viewer-deck'])
+    }
     expect((await get()).status).toBe(200)
-    if (first === 'cover') await viewer()
+    if (first === 'cover') {
+      expect(await linkedDeckIds(db, ['本文'])).toEqual(['talk'])
+      await viewer()
+    }
+    expect(await linkedDeckIds(db, ['本文'])).toEqual(['talk', 'viewer-deck'])
     expect(run).toHaveBeenCalledTimes(1)
     expect(await charges()).toBe(1)
   },

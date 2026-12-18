@@ -80,7 +80,7 @@ translationStreamRoutes.post(
       if (lookup.kind === 'late') return unavailable()
       const shared = lookup.value
       if (!shared?.translationAllowed) return refused()
-      const ports = batchPorts(c.env, limits, shared.ownerUserId)
+      const ports = batchPorts(c.env, limits, shared.ownerUserId, shared.deckId)
       return streamOutcomes(
         (stopped) =>
           translateBatch(ports, {

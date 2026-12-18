@@ -1,7 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm'
-import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, suspensionRowSchema, suspensions } from '../db/schema'
+import { releaseInvisibleDeckTranslationSteps } from '../translations/deck-link-store'
 import {
   decideSuspension,
   type Suspension,
@@ -9,16 +9,7 @@ import {
   type SuspensionDecision,
 } from './suspension'
 
-/** The columns of a deck, or of an alias of `decks`, the conditions read. */
-export type DeckColumns = Readonly<{
-  owner_user_id: AnySQLiteColumn
-  hidden_at: AnySQLiteColumn
-}>
-
-/** No suspension on the deck's owner; `deck` is an alias when two decks meet. */
-export const notSuspendedOf = (deck: DeckColumns) =>
-  sql`NOT EXISTS (SELECT 1 FROM ${suspensions}
-  WHERE ${suspensions.user_id} = ${deck.owner_user_id})`
+export { type DeckColumns, notSuspendedOf } from './visibility-store'
 
 /** The suspension of a user, or null when they are not suspended. */
 export async function readSuspension(
@@ -62,7 +53,7 @@ export async function saveSuspension(
   const { userId, from, next } = input
   if (next) {
     if (from) return false
-    const saved = await db
+    const insert = db
       .insert(suspensions)
       .values({
         user_id: userId,
@@ -72,6 +63,13 @@ export async function saveSuspension(
       })
       .onConflictDoNothing()
       .returning({ userId: suspensions.user_id })
+    const [saved] = await db.batch([
+      insert,
+      ...releaseInvisibleDeckTranslationSteps(
+        db,
+        eq(decks.owner_user_id, userId),
+      ),
+    ])
     return saved.length > 0
   }
   if (!from) return false
