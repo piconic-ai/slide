@@ -1,6 +1,10 @@
 import type { Hono, MiddlewareHandler } from 'hono'
+import { createFactory } from 'hono/factory'
 import { setSignupPause } from '../auth/signup-pause-store'
 import type { OperatorEnv } from './operator-env'
+
+// The operator app's access middleware sets the operator variable.
+const { defineHandler } = createFactory<OperatorEnv>()
 
 /**
  * `POST /operations/signups/pause` and `.../resume`: one press of "新しい登録を
@@ -17,18 +21,21 @@ export function mountSignupsPause(
     ['/operations/signups/pause', true],
     ['/operations/signups/resume', false],
   ] as const)
-    app.post(path, sameOrigin, async (c) => {
-      const result = await setSignupPause(c.env.DB, {
-        paused,
-        by: c.get('operator').email,
-        now: Math.floor(Date.now() / 1000),
-      })
-      console.log(
-        JSON.stringify({
-          event: paused ? 'signup_paused' : 'signup_resumed',
-          result,
-        }),
-      )
-      return c.redirect('/operations#signups', 303)
-    })
+    app.post(
+      path,
+      defineHandler(sameOrigin, async (c) => {
+        const result = await setSignupPause(c.env.DB, {
+          paused,
+          by: c.get('operator').email,
+          now: Math.floor(Date.now() / 1000),
+        })
+        console.log(
+          JSON.stringify({
+            event: paused ? 'signup_paused' : 'signup_resumed',
+            result,
+          }),
+        )
+        return c.redirect('/operations#signups', 303)
+      }),
+    )
 }

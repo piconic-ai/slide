@@ -4,6 +4,7 @@
  * (F33-AC15); see feedModeOf.
  */
 import { Hono } from 'hono'
+import { defineHandler } from '../app/handler-routes'
 import { feedModeOf } from './feed-mode'
 import type { FeedTransport } from './luma-client'
 import { LUMA_FEED_PATH } from './luma-url'
@@ -91,4 +92,7 @@ mockFeedRoutes.use(async (c, next) => {
   if (mode !== 'mock') return c.notFound()
   await next()
 })
-mockFeedRoutes.get(LUMA_FEED_PATH, (c) => answerFeed(c.req.raw))
+mockFeedRoutes.get(
+  LUMA_FEED_PATH,
+  defineHandler((c) => answerFeed(c.req.raw)),
+)
