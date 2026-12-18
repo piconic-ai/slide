@@ -6,6 +6,7 @@ const metadata = /** @type {const} */ ({
   tablesVersion: 'v1',
   seed: 'sample',
   cache: 'cold',
+  reads: 'replica',
 })
 const cell = {
   region: 'a',
@@ -13,6 +14,7 @@ const cell = {
   n: 2,
   first: { p50: 10, p90: 30 },
   whole: { p50: 40, p90: 80 },
+  firstD1: { serial: 0.5, total: 1, primary: 0 },
   d1: { serial: 1, total: 2.5, primary: 0 },
   r2: { serial: 2, total: 3 },
 }
@@ -27,6 +29,18 @@ describe('buildReport', () => {
       ...metadata,
       cells: [cell, ay, bx],
     })
+  })
+
+  it('PERF-AC4: Given primary reads, When building a report, Then the read mode is preserved', () => {
+    expect(
+      buildReport({ ...metadata, reads: 'primary', cells: [] }).reads,
+    ).toBe('primary')
+  })
+
+  it('PERF-AC4: Given an unknown read mode, When building a report, Then a RangeError is thrown', () => {
+    expect(() =>
+      buildReport({ ...metadata, reads: 'auto', cells: [] }),
+    ).toThrow(RangeError)
   })
 
   it('PERF-AC4: Given an unknown cache mode, When building a report, Then a RangeError is thrown', () => {
@@ -44,6 +58,7 @@ describe('renderTable', () => {
       n: 0,
       first: null,
       whole: null,
+      firstD1: null,
       d1: null,
       r2: null,
     }
@@ -54,10 +69,10 @@ describe('renderTable', () => {
     })
     expect(renderTable(report)).toBe(
       [
-        '| 地域 | 画面 | n | 最初の応答 p50/p90 | 動き全体 p50/p90 | D1 直列/総数/主 | R2 直列/総数 |',
-        '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
-        '| a | x | 2 | 10/30 | 40/80 | 1/2.5/0 | 2/3 |',
-        '| b | x | 0 | - | - | - | - |',
+        '| 地域 | 画面 | n | 最初の応答 p50/p90 | 動き全体 p50/p90 | 最初の応答 D1 直列/総数 | D1 直列/総数/主 | R2 直列/総数 |',
+        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+        '| a | x | 2 | 10/30 | 40/80 | 0.5/1 | 1/2.5/0 | 2/3 |',
+        '| b | x | 0 | - | - | - | - | - |',
       ].join('\n'),
     )
   })

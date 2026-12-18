@@ -118,13 +118,18 @@ async function visit(
   const ctx = context(env, files)
   const records: { name: string; status: number | null; ms: number }[] = []
   let first: { response: Response; url: string } | undefined
+  let firstStartedAt: number | undefined
   const client = makeClient({
     async send(url: string, init: RequestInit) {
       const response = await server.fetch(new Request(url, init), env, ctx)
       first ??= { response: response.clone(), url }
       return response
     },
-    now,
+    now() {
+      const time = now()
+      firstStartedAt ??= time
+      return time
+    },
     records,
     maxRequests: 1000,
     timeoutMs: 30_000,
@@ -136,6 +141,12 @@ async function visit(
     await openSlide({ client, base: TEST_ORIGIN, slidePath: urls.share })
   else await client.request(screen, urls[screen])
   const wholeMs = now() - start
+  const firstMs = records[0]?.ms
+  const firstEndedAt =
+    firstStartedAt === undefined || firstMs === undefined
+      ? -Infinity
+      : firstStartedAt + firstMs
+  const firstTrips = trips.filter(({ endedAt }) => endedAt <= firstEndedAt)
   const signature =
     first &&
     signatureOf({
@@ -146,7 +157,7 @@ async function visit(
   return {
     signature,
     check: checkVisit(records),
-    run: { firstMs: records[0]?.ms, wholeMs, trips },
+    run: { firstMs, wholeMs, trips, firstTrips },
   }
 }
 
@@ -179,6 +190,7 @@ function measureCells(
   fixture: Fixture,
   seed: string,
   readers: number,
+  reads: 'replica' | 'primary',
   failures: string[],
 ) {
   const baselines = new Map<Screen, ReturnType<typeof signatureOf>>()
@@ -215,9 +227,14 @@ function measureCells(
 
   return async (cache: CacheMode) => {
     const cells = []
-    for (const [region, delays] of Object.entries<RegionDelays>(REGIONS))
+    for (const [region, regional] of Object.entries<RegionDelays>(REGIONS)) {
+      const delays =
+        reads === 'primary'
+          ? { ...regional, replica: regional.primary }
+          : regional
       for (const screen of Object.keys(SCREENS) as Screen[])
         cells.push(await measureCell(cache, region, delays, screen))
+    }
     return cells
   }
 }
@@ -244,6 +261,9 @@ describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
     if (!Number.isSafeInteger(readers) || readers < 1)
       throw new RangeError('PERF_BENCH_READERS must be a positive integer')
     const seed = process.env.PERF_BENCH_SEED ?? 'perf-1'
+    const reads = process.env.PERF_BENCH_READS ?? 'replica'
+    if (reads !== 'replica' && reads !== 'primary')
+      throw new RangeError('PERF_BENCH_READS must be replica or primary')
     const commit =
       process.env.PERF_BENCH_COMMIT ??
       execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
@@ -257,7 +277,7 @@ describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
     const platform = await getPlatformProxy<Env>({ persist: false })
     try {
       const fixture = await prepare(platform.env)
-      const measure = measureCells(fixture, seed, readers, failures)
+      const measure = measureCells(fixture, seed, readers, reads, failures)
       for (const { cache, path } of outputs) {
         const cells = await measure(cache)
         reports.push({
@@ -267,6 +287,7 @@ describe.skipIf(!process.env.PERF_BENCH)('local read latency', () => {
             tablesVersion: TABLES_VERSION,
             seed,
             cache,
+            reads,
             cells,
           }),
         })

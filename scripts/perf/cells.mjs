@@ -1,12 +1,16 @@
 import { percentile } from '../load/stats.mjs'
 import { roundTrips } from './trips.mjs'
 
-/** @typedef {{ firstMs: number, wholeMs: number, trips: Parameters<typeof roundTrips>[0] }} Run */
+/** @typedef {Parameters<typeof roundTrips>[0]} Trips */
+/** @typedef {{ firstMs: number, wholeMs: number, trips: Trips, firstTrips: Trips }} Run */
 
 /** @param {number[]} times */
 function latency(times) {
   const sorted = times.sort((a, b) => a - b)
-  return { p50: percentile(sorted, 50), p90: percentile(sorted, 90) }
+  return {
+    p50: Math.round(percentile(sorted, 50) * 10) / 10,
+    p90: Math.round(percentile(sorted, 90) * 10) / 10,
+  }
 }
 
 /**
@@ -18,21 +22,27 @@ function median(counts) {
   return (sorted[Math.floor(middle)] + sorted[Math.ceil(middle)]) / 2
 }
 
+/** @param {ReturnType<typeof roundTrips>[]} counts */
+function medianD1(counts) {
+  return {
+    serial: median(counts.map(({ d1 }) => d1.serial)),
+    total: median(counts.map(({ d1 }) => d1.total)),
+    primary: median(counts.map(({ d1 }) => d1.primary)),
+  }
+}
+
 /** @param {readonly Run[]} runs */
 export function summarizeCell(runs) {
   if (runs.length === 0) {
-    return { n: 0, first: null, whole: null, d1: null, r2: null }
+    return { n: 0, first: null, whole: null, firstD1: null, d1: null, r2: null }
   }
   const counts = runs.map((run) => roundTrips(run.trips))
   return {
     n: runs.length,
     first: latency(runs.map((run) => run.firstMs)),
     whole: latency(runs.map((run) => run.wholeMs)),
-    d1: {
-      serial: median(counts.map(({ d1 }) => d1.serial)),
-      total: median(counts.map(({ d1 }) => d1.total)),
-      primary: median(counts.map(({ d1 }) => d1.primary)),
-    },
+    firstD1: medianD1(runs.map((run) => roundTrips(run.firstTrips))),
+    d1: medianD1(counts),
     r2: {
       serial: median(counts.map(({ r2 }) => r2.serial)),
       total: median(counts.map(({ r2 }) => r2.total)),
