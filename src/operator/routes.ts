@@ -1,6 +1,8 @@
 import { css as operatorCss } from '../../dist/operator-css.json'
 import { OPERATOR_STYLESHEET } from './operator-document'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { createFactory } from 'hono/factory'
+import { z } from 'zod'
 import type { JWTVerifyGetKey } from 'jose'
 import { addInvite, listInvites, removeInvite } from '../auth/invites-store'
 import { deckIdSchema } from '../decks/deck-id'
@@ -40,6 +42,9 @@ import {
 import { parsePage } from './pagination'
 import { parseSuspensionTarget } from './suspension-target'
 import { parseTakedownTarget } from './target'
+
+// The operator app's access middleware sets the operator variable.
+const { defineHandler } = createFactory<OperatorEnv>()
 
 /** The operator host's settings; null when none is configured. */
 export function operatorConfigOf(env: Env): OperatorConfig | null {
@@ -103,10 +108,7 @@ async function suspendAccount(c: Context<OperatorEnv>) {
   return c.redirect(`/?result=${suspendMessage[result.kind]}`, 303)
 }
 
-async function releaseSuspension(
-  c: Context<OperatorEnv, '/suspensions/:user/release'>,
-) {
-  const userId = c.req.param('user')
+async function releaseSuspension(c: Context<OperatorEnv>, userId: string) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(userId))
     return c.redirect('/?result=not_found', 303)
   const result = await applySuspensionCommand(c.env.DB, {
@@ -146,7 +148,10 @@ export function operatorApp(
     console.error(JSON.stringify({ event: 'operator_error', name: error.name }))
     return c.text('Internal error', 500)
   })
-  app.get('/robots.txt', (c) => c.text(OPERATOR_ROBOTS_TXT))
+  app.get(
+    '/robots.txt',
+    defineHandler((c) => c.text(OPERATOR_ROBOTS_TXT)),
+  )
   app.use(async (c, next) => {
     if (!config.access) return c.notFound()
     const result = await verifyAccessToken(
@@ -167,24 +172,30 @@ export function operatorApp(
     c.set('operator', result.operator)
     await next()
   })
-  app.get(OPERATOR_STYLESHEET, (c) =>
-    c.body(operatorCss, 200, { 'Content-Type': 'text/css; charset=utf-8' }),
+  app.get(
+    OPERATOR_STYLESHEET,
+    defineHandler((c) =>
+      c.body(operatorCss, 200, { 'Content-Type': 'text/css; charset=utf-8' }),
+    ),
   )
-  app.get('/', async (c) =>
-    c.html(
-      operatorHome({
-        operator: c.get('operator'),
-        reported: await listReportedSlides(c.env.DB),
-        disputes: await listAuthorshipDisputes(c.env.DB),
-        suspended: await listSuspendedAccounts(c.env.DB),
-        invites: await listInvites(c.env.DB),
-        ...(await listHiddenDecks(c.env.DB, parsePage(c.req.query('page')))),
-        result: parseOperatorResult(c.req.query('result')),
-        communities: await listOperatorCommunities(c.env.DB),
-        stoppedFeeds: await listStoppedFeeds(c.env.DB),
-      }),
-      200,
-      { 'Content-Security-Policy': OPERATOR_PAGE_POLICY },
+  app.get(
+    '/',
+    defineHandler(async (c) =>
+      c.html(
+        operatorHome({
+          operator: c.get('operator'),
+          reported: await listReportedSlides(c.env.DB),
+          disputes: await listAuthorshipDisputes(c.env.DB),
+          suspended: await listSuspendedAccounts(c.env.DB),
+          invites: await listInvites(c.env.DB),
+          ...(await listHiddenDecks(c.env.DB, parsePage(c.req.query('page')))),
+          result: parseOperatorResult(c.req.query('result')),
+          communities: await listOperatorCommunities(c.env.DB),
+          stoppedFeeds: await listStoppedFeeds(c.env.DB),
+        }),
+        200,
+        { 'Content-Security-Policy': OPERATOR_PAGE_POLICY },
+      ),
     ),
   )
   mountMetrics(app, OPERATOR_PAGE_POLICY)
@@ -197,109 +208,143 @@ export function operatorApp(
     await next()
   }
   mountOperations(app, OPERATOR_PAGE_POLICY, sameOrigin)
-  app.post('/authorship-disputes/:id', sameOrigin, async (c) => {
-    const { decision } = await c.req.parseBody()
-    if (decision !== 'accepted' && decision !== 'rejected')
-      return c.text('Bad request', 400)
-    const changed = await decideAuthorshipDispute(
-      c.env.DB,
-      c.req.param('id'),
-      decision,
-      now(),
-    )
-    return c.redirect(
-      done(changed ? 'dispute_decided' : 'dispute_unavailable'),
-      303,
-    )
-  })
-  app.post('/external-talks/hide', sameOrigin, async (c) => {
-    const { talkId } = await c.req.parseBody()
-    const id =
-      typeof talkId === 'string' && /^[1-9][0-9]*$/u.test(talkId)
-        ? Number(talkId)
-        : NaN
-    const hidden =
-      Number.isSafeInteger(id) && (await hideExternalTalk(c.env.DB, id, now()))
-    return c.redirect(done(hidden ? 'hidden' : 'external_not_found'), 303)
-  })
-  app.post('/takedowns', sameOrigin, async (c) => {
-    const form = await c.req.parseBody()
-    const target =
-      typeof form.target === 'string'
-        ? parseTakedownTarget(form.target, c.env.PUBLIC_ORIGIN)
-        : null
-    if (!target) return c.redirect(done('invalid_target'), 303)
-    const deckId = await findDeck(c.env.DB, target)
-    if (!deckId) return c.redirect(done('not_found'), 303)
-    const result = await applyOperatorCommand(c.env.DB, {
-      deckId,
-      command: {
-        kind: 'hide',
-        reason: typeof form.reason === 'string' ? form.reason : '',
-        operator: c.get('operator').email,
+  app.post(
+    '/authorship-disputes/:id',
+    defineHandler({ param: z.object({ id: z.string() }) })(
+      sameOrigin,
+      async (c, { param }) => {
+        const { decision } = await c.req.parseBody()
+        if (decision !== 'accepted' && decision !== 'rejected')
+          return c.text('Bad request', 400)
+        const changed = await decideAuthorshipDispute(
+          c.env.DB,
+          param.id,
+          decision,
+          now(),
+        )
+        return c.redirect(
+          done(changed ? 'dispute_decided' : 'dispute_unavailable'),
+          303,
+        )
       },
-      now: now(),
-    })
-    return c.redirect(done(hideMessage[result.kind]), 303)
-  })
-  app.post('/takedowns/:deck/release', sameOrigin, async (c) => {
-    const deck = deckIdSchema.safeParse(c.req.param('deck'))
-    if (!deck.success) return c.redirect(done('not_found'), 303)
-    const result = await applyOperatorCommand(c.env.DB, {
-      deckId: deck.data,
-      command: { kind: 'release' },
-      now: now(),
-    })
-    return c.redirect(done(releaseMessage[result.kind]), 303)
-  })
-  app.post('/invites', sameOrigin, async (c) => {
-    const form = await c.req.parseBody()
-    const email = normalizeAddress(form.email)
-    if (!email) return c.redirect(done('invalid_email'), 303)
-    await addInvite(c.env.DB, {
-      email,
-      invitedBy: c.get('operator').email,
-      now: now(),
-    })
-    return c.redirect(done('invited'), 303)
-  })
-  // The address travels in the body, not the path, so no log keeps it.
-  app.post('/invites/remove', sameOrigin, async (c) => {
-    const form = await c.req.parseBody()
-    const email = normalizeAddress(form.email)
-    if (!email) return c.redirect(done('invalid_email'), 303)
-    await removeInvite(c.env.DB, email)
-    return c.redirect(done('invite_removed'), 303)
-  })
-  app.post('/pictures/remove', sameOrigin, async (c) => {
-    const form = await c.req.parseBody()
-    const handle =
-      typeof form.target === 'string'
-        ? parseSuspensionTarget(form.target, c.env.PUBLIC_ORIGIN)
-        : null
-    if (!handle) return c.redirect(done('invalid_target'), 303)
-    const reason = checkRemovalReason(form.reason)
-    if (reason.kind === 'invalid')
-      return c.redirect(done('invalid_reason'), 303)
-    const userId = await findAccount(c.env.DB, handle)
-    if (!userId) return c.redirect(done('not_found'), 303)
-    const result = await removePictureAsOperator(
-      { database: c.env.DB, bucket: c.env.UPLOADS },
-      {
-        userId,
-        operator: c.get('operator').email,
-        reason: reason.reason,
+    ),
+  )
+  app.post(
+    '/external-talks/hide',
+    defineHandler(sameOrigin, async (c) => {
+      const { talkId } = await c.req.parseBody()
+      const id =
+        typeof talkId === 'string' && /^[1-9][0-9]*$/u.test(talkId)
+          ? Number(talkId)
+          : NaN
+      const hidden =
+        Number.isSafeInteger(id) &&
+        (await hideExternalTalk(c.env.DB, id, now()))
+      return c.redirect(done(hidden ? 'hidden' : 'external_not_found'), 303)
+    }),
+  )
+  app.post(
+    '/takedowns',
+    defineHandler(sameOrigin, async (c) => {
+      const form = await c.req.parseBody()
+      const target =
+        typeof form.target === 'string'
+          ? parseTakedownTarget(form.target, c.env.PUBLIC_ORIGIN)
+          : null
+      if (!target) return c.redirect(done('invalid_target'), 303)
+      const deckId = await findDeck(c.env.DB, target)
+      if (!deckId) return c.redirect(done('not_found'), 303)
+      const result = await applyOperatorCommand(c.env.DB, {
+        deckId,
+        command: {
+          kind: 'hide',
+          reason: typeof form.reason === 'string' ? form.reason : '',
+          operator: c.get('operator').email,
+        },
         now: now(),
+      })
+      return c.redirect(done(hideMessage[result.kind]), 303)
+    }),
+  )
+  app.post(
+    '/takedowns/:deck/release',
+    defineHandler({ param: z.object({ deck: z.string() }) })(
+      sameOrigin,
+      async (c, { param }) => {
+        const deck = deckIdSchema.safeParse(param.deck)
+        if (!deck.success) return c.redirect(done('not_found'), 303)
+        const result = await applyOperatorCommand(c.env.DB, {
+          deckId: deck.data,
+          command: { kind: 'release' },
+          now: now(),
+        })
+        return c.redirect(done(releaseMessage[result.kind]), 303)
       },
-    )
-    return c.redirect(
-      done(result === 'removed' ? 'picture_removed' : 'no_picture'),
-      303,
-    )
-  })
+    ),
+  )
+  app.post(
+    '/invites',
+    defineHandler(sameOrigin, async (c) => {
+      const form = await c.req.parseBody()
+      const email = normalizeAddress(form.email)
+      if (!email) return c.redirect(done('invalid_email'), 303)
+      await addInvite(c.env.DB, {
+        email,
+        invitedBy: c.get('operator').email,
+        now: now(),
+      })
+      return c.redirect(done('invited'), 303)
+    }),
+  )
+  // The address travels in the body, not the path, so no log keeps it.
+  app.post(
+    '/invites/remove',
+    defineHandler(sameOrigin, async (c) => {
+      const form = await c.req.parseBody()
+      const email = normalizeAddress(form.email)
+      if (!email) return c.redirect(done('invalid_email'), 303)
+      await removeInvite(c.env.DB, email)
+      return c.redirect(done('invite_removed'), 303)
+    }),
+  )
+  app.post(
+    '/pictures/remove',
+    defineHandler(sameOrigin, async (c) => {
+      const form = await c.req.parseBody()
+      const handle =
+        typeof form.target === 'string'
+          ? parseSuspensionTarget(form.target, c.env.PUBLIC_ORIGIN)
+          : null
+      if (!handle) return c.redirect(done('invalid_target'), 303)
+      const reason = checkRemovalReason(form.reason)
+      if (reason.kind === 'invalid')
+        return c.redirect(done('invalid_reason'), 303)
+      const userId = await findAccount(c.env.DB, handle)
+      if (!userId) return c.redirect(done('not_found'), 303)
+      const result = await removePictureAsOperator(
+        { database: c.env.DB, bucket: c.env.UPLOADS },
+        {
+          userId,
+          operator: c.get('operator').email,
+          reason: reason.reason,
+          now: now(),
+        },
+      )
+      return c.redirect(
+        done(result === 'removed' ? 'picture_removed' : 'no_picture'),
+        303,
+      )
+    }),
+  )
   mountCommunityOperator(app, sameOrigin)
   mountFeedOperator(app, sameOrigin)
-  app.post('/suspensions', sameOrigin, suspendAccount)
-  app.post('/suspensions/:user/release', sameOrigin, releaseSuspension)
+  app.post('/suspensions', defineHandler(sameOrigin, suspendAccount))
+  app.post(
+    '/suspensions/:user/release',
+    defineHandler({ param: z.object({ user: z.string() }) })(
+      sameOrigin,
+      (c, { param }) => releaseSuspension(c, param.user),
+    ),
+  )
   return app
 }
