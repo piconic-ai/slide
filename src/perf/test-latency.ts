@@ -77,7 +77,7 @@ function delayingDatabase(database: D1Database, travel: Travel) {
           return (sql: string) => statement(source.prepare(sql), sql)
         if (property === 'withSession' && source === database)
           return (next?: string) =>
-            wrap(database.withSession(next), next ?? null)
+            wrap(database.withSession(next), next ?? 'first-unconstrained')
         if (property === 'batch')
           return (batch: D1PreparedStatement[]) => {
             const entries = batch.map((item) => {
