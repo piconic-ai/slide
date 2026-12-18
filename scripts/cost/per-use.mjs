@@ -133,7 +133,7 @@ export const PER_USE = {
     profile: {
       workerRequests: 1,
       internalRequests: 0,
-      d1Queries: 11,
+      d1Queries: 10,
       cpuMs: 138,
       d1RowsRead: 30473,
       d1RowsWritten: 0,
