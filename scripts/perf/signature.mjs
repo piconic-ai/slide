@@ -1,7 +1,7 @@
 import { subresources } from '../load/html-resources.mjs'
 
 /**
- * @typedef {{ status: number, title: string | null, headings: string[], links: number, resources: number }} Signature
+ * @typedef {{ status: number, title: string | null, headings: string[], links: number, resources: number, visit?: Record<string, number> }} Signature
  * @typedef {{ ok: true } | { ok: false, differences: string[] }} Check
  */
 
@@ -38,6 +38,20 @@ export function signatureOf({ status, html, url }) {
 }
 
 /**
+ * @param {readonly { name: string, status: number | null }[]} records
+ * @returns {Record<string, number>}
+ */
+export function visitShape(records) {
+  const counts = new Map()
+  for (const { name } of records) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  return Object.fromEntries(
+    [...counts.keys()].sort().map((name) => [name, counts.get(name)]),
+  )
+}
+
+/**
  * @param {Signature} baseline
  * @param {Signature} actual
  * @returns {Check}
@@ -50,6 +64,7 @@ export function compareSignatures(baseline, actual) {
     'headings',
     'links',
     'resources',
+    'visit',
   ])) {
     const before = JSON.stringify(baseline[key])
     const after = JSON.stringify(actual[key])

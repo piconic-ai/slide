@@ -38,6 +38,7 @@ import {
   checkVisit,
   compareSignatures,
   signatureOf,
+  visitShape,
   // @ts-expect-error -- plain ES module without type declarations
 } from '../../scripts/perf/signature.mjs'
 import {
@@ -162,13 +163,14 @@ async function visit(
       ? -Infinity
       : firstStartedAt + firstMs
   const firstTrips = trips.filter(({ endedAt }) => endedAt <= firstEndedAt)
-  const signature =
-    first &&
-    signatureOf({
+  const signature = first && {
+    ...signatureOf({
       status: first.response.status,
       html: await first.response.text(),
       url: first.url,
-    })
+    }),
+    visit: visitShape(records),
+  }
   return {
     signature,
     check: checkVisit(records),

@@ -1,15 +1,75 @@
 import { expect, it } from 'vitest'
-import { checkVisit, compareSignatures, signatureOf } from './signature.mjs'
+import {
+  checkVisit,
+  compareSignatures,
+  signatureOf,
+  visitShape,
+} from './signature.mjs'
 
 const url = 'https://example.org/slides/'
 const html =
   '<title>Slides</title><h1>Intro</h1><h2>Demo</h2><a href="/">Home</a><img src="demo.png">'
 const baseline = signatureOf({ status: 200, html, url })
 
-it('PERF-AC6: Given identical HTML, When comparing two responses, Then they match', () => {
+const records = [
+  { name: 'viewer-page', status: 200 },
+  { name: 'slide-page', status: 200 },
+  { name: 'slide-file', status: 200 },
+  { name: 'slide-file', status: 200 },
+]
+
+it('PERF-AC6: Given repeated requests, When summarizing a visit, Then counts are ordered by name regardless of status', () => {
+  const visit = visitShape([...records, { name: 'slide-file', status: null }])
+  expect(Object.entries(visit)).toEqual([
+    ['slide-file', 3],
+    ['slide-page', 1],
+    ['viewer-page', 1],
+  ])
+})
+
+it('PERF-AC6: Given no requests, When summarizing a visit, Then the shape is empty', () => {
+  expect(visitShape([])).toEqual({})
+})
+
+it('PERF-AC6: Given the same request counts, When request order changes, Then the signatures match', () => {
+  expect(
+    compareSignatures(
+      { ...baseline, visit: visitShape(records) },
+      { ...baseline, visit: visitShape([...records].reverse()) },
+    ),
+  ).toEqual({ ok: true })
+})
+
+it('PERF-AC6: Given identical responses, When only a request count changes, Then only the visit differs', () => {
+  expect(
+    compareSignatures(
+      { ...baseline, visit: { 'slide-file': 29 } },
+      { ...baseline, visit: { 'slide-file': 28 } },
+    ),
+  ).toEqual({
+    ok: false,
+    differences: ['visit: {"slide-file":29} -> {"slide-file":28}'],
+  })
+})
+
+it('PERF-AC6: Given identical HTML, When neither signature includes a visit, Then they match', () => {
   expect(
     compareSignatures(baseline, signatureOf({ status: 200, html, url })),
   ).toEqual({ ok: true })
+})
+
+it('PERF-AC6: Given identical viewer HTML, When the iframe and slide files disappear, Then the visit difference is reported', () => {
+  const complete = {
+    ...baseline,
+    visit: { 'slide-file': 29, 'slide-page': 1, 'viewer-page': 1 },
+  }
+  const missing = { ...baseline, visit: { 'viewer-page': 1 } }
+  expect(compareSignatures(complete, missing)).toEqual({
+    ok: false,
+    differences: [
+      'visit: {"slide-file":29,"slide-page":1,"viewer-page":1} -> {"viewer-page":1}',
+    ],
+  })
 })
 
 it('PERF-AC6: Given identical HTML, When the status changes, Then the status difference is reported', () => {
