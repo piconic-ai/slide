@@ -4,6 +4,8 @@
 import { recordFrom } from '../metrics/record-routes'
 import type { ExportKind } from '../metrics/events'
 import { Hono, type Context } from 'hono'
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { readArticle } from '../articles/store'
 import { currentOwner } from '../auth/owner-middleware'
 import type { Owner } from '../auth/owner-session'
@@ -175,48 +177,59 @@ async function infoOf(c: ExportContext, owner: Owner, deck: SlideSummary) {
   })
 }
 
-exportRoutes.get('/my/slides/:deck/export/:file', async (c) => {
-  const file = slideFileOf(c.req.param('file'))
-  const owner = await ownerOf(c)
-  if (owner instanceof Response) return owner
-  const deck = await readExportDeck(c.env.DB, owner.userId, c.req.param('deck'))
-  if (!deck || file === null) return slideNotFound(c)
-  const answered = (what: ExportKind, response: Response | Promise<Response>) =>
-    Promise.resolve(response).then((made) => {
-      // A HEAD reads nothing out, so it is no download.
-      if (made.ok && c.req.method === 'GET')
-        recordFrom(c, { name: 'export_downloaded', what })
-      return made
-    })
-  switch (file) {
-    case 'published.zip':
-      return answered('slide', zipOf(c, owner, deck, 'published'))
-    case 'prepared.zip':
-      return answered('slide', zipOf(c, owner, deck, 'prepared'))
-    case 'article.md':
-      return answered('article', articleOf(c, deck))
-    case 'slide.json':
-      return answered('info', infoOf(c, owner, deck))
-  }
-})
+exportRoutes.get(
+  '/my/slides/:deck/export/:file',
+  defineHandler({ param: z.object({ deck: z.string(), file: z.string() }) })(
+    async (c, { param }) => {
+      const file = slideFileOf(param.file)
+      const owner = await ownerOf(c)
+      if (owner instanceof Response) return owner
+      const deck = await readExportDeck(c.env.DB, owner.userId, param.deck)
+      if (!deck || file === null) return slideNotFound(c)
+      const answered = (
+        what: ExportKind,
+        response: Response | Promise<Response>,
+      ) =>
+        Promise.resolve(response).then((made) => {
+          // A HEAD reads nothing out, so it is no download.
+          if (made.ok && c.req.method === 'GET')
+            recordFrom(c, { name: 'export_downloaded', what })
+          return made
+        })
+      switch (file) {
+        case 'published.zip':
+          return answered('slide', zipOf(c, owner, deck, 'published'))
+        case 'prepared.zip':
+          return answered('slide', zipOf(c, owner, deck, 'prepared'))
+        case 'article.md':
+          return answered('article', articleOf(c, deck))
+        case 'slide.json':
+          return answered('info', infoOf(c, owner, deck))
+      }
+    },
+  ),
+)
 
-exportRoutes.get('/account/export/account.json', async (c) => {
-  const owner = await ownerOf(c)
-  if (owner instanceof Response) return owner
-  const info = await readAccountInfo(c.env.DB, {
-    userId: owner.userId,
-    origin: c.env.PUBLIC_ORIGIN,
-    now: now(),
-  })
-  if (!info) return slideNotFound(c)
-  recordFrom(c, { name: 'export_downloaded', what: 'account' })
-  return new Response(jsonText(info), {
-    headers: downloadHeaders({
-      contentType: 'application/json; charset=utf-8',
-      fileName: `${owner.login}.json`,
-    }),
-  })
-})
+exportRoutes.get(
+  '/account/export/account.json',
+  defineHandler(async (c) => {
+    const owner = await ownerOf(c)
+    if (owner instanceof Response) return owner
+    const info = await readAccountInfo(c.env.DB, {
+      userId: owner.userId,
+      origin: c.env.PUBLIC_ORIGIN,
+      now: now(),
+    })
+    if (!info) return slideNotFound(c)
+    recordFrom(c, { name: 'export_downloaded', what: 'account' })
+    return new Response(jsonText(info), {
+      headers: downloadHeaders({
+        contentType: 'application/json; charset=utf-8',
+        fileName: `${owner.login}.json`,
+      }),
+    })
+  }),
+)
 
 /**
  * One kept copy of the person's own picture, as a download: the picture, or
@@ -242,10 +255,12 @@ async function pictureDownload(
   })
 }
 
-exportRoutes.get('/account/export/picture', (c) =>
-  pictureDownload(c, readPictureObject, ''),
+exportRoutes.get(
+  '/account/export/picture',
+  defineHandler((c) => pictureDownload(c, readPictureObject, '')),
 )
 
-exportRoutes.get('/account/export/picture-small', (c) =>
-  pictureDownload(c, readSmallPictureObject, '-96'),
+exportRoutes.get(
+  '/account/export/picture-small',
+  defineHandler((c) => pictureDownload(c, readSmallPictureObject, '-96')),
 )

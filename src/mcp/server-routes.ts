@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import {
   createMcpHandler,
   McpServer,
@@ -476,61 +477,65 @@ async function readMessage(request: Request): Promise<Message> {
  */
 export const mcpServerRoutes = new Hono<{ Bindings: Env }>()
 
-mcpServerRoutes.all(MCP_PATH, async (c) => {
-  const origin = c.env.PUBLIC_ORIGIN
-  if (!isAllowedOrigin(c.req.header('origin'), origin))
-    return c.json({ error: 'Origin not allowed' }, 403, NO_STORE)
-  if (c.req.method !== 'POST')
-    return c.json({ error: 'Method not allowed' }, 405, {
-      ...NO_STORE,
-      Allow: 'POST',
-    })
-  if (!(await withinLimit(c.env, 'uploads', c.req.raw)))
-    return c.json({ error: 'Too many requests; retry later' }, 429, {
-      ...NO_STORE,
-      'Retry-After': String(RETRY_AFTER_SECONDS),
-    })
-  const token = bearerOf(c.req.header('authorization'))
-  const at = now()
-  const grant = token && (await readGrant(c.env.DB, await hashToken(token), at))
-  if (!token || !grant)
-    return c.json({ error: 'Authorization required' }, 401, {
-      ...NO_STORE,
-      'WWW-Authenticate': challengeOf(origin, token !== null),
-    })
-  const body = await readMessage(c.req.raw)
-  if (!body.ok)
-    return c.json(
+mcpServerRoutes.all(
+  MCP_PATH,
+  defineHandler(async (c) => {
+    const origin = c.env.PUBLIC_ORIGIN
+    if (!isAllowedOrigin(c.req.header('origin'), origin))
+      return c.json({ error: 'Origin not allowed' }, 403, NO_STORE)
+    if (c.req.method !== 'POST')
+      return c.json({ error: 'Method not allowed' }, 405, {
+        ...NO_STORE,
+        Allow: 'POST',
+      })
+    if (!(await withinLimit(c.env, 'uploads', c.req.raw)))
+      return c.json({ error: 'Too many requests; retry later' }, 429, {
+        ...NO_STORE,
+        'Retry-After': String(RETRY_AFTER_SECONDS),
+      })
+    const token = bearerOf(c.req.header('authorization'))
+    const at = now()
+    const grant =
+      token && (await readGrant(c.env.DB, await hashToken(token), at))
+    if (!token || !grant)
+      return c.json({ error: 'Authorization required' }, 401, {
+        ...NO_STORE,
+        'WWW-Authenticate': challengeOf(origin, token !== null),
+      })
+    const body = await readMessage(c.req.raw)
+    if (!body.ok)
+      return c.json(
+        {
+          jsonrpc: '2.0',
+          error: { code: body.code, message: body.message },
+          id: null,
+        },
+        body.status,
+        NO_STORE,
+      )
+    await touchGrant(c.env.DB, grant.id, at)
+    let eligibility: Promise<boolean> | undefined
+    const session = {
+      onPublished: (event: Published) => recordPublished(c, event),
+      mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
+      env: c.env,
+      ownerUserId: grant.ownerUserId,
+      grantId: grant.id,
+      scopes: grant.scopes,
+    }
+    const response = await createMcpHandler(() => slideServer(session)).fetch(
+      c.req.raw,
       {
-        jsonrpc: '2.0',
-        error: { code: body.code, message: body.message },
-        id: null,
+        authInfo: {
+          resourceMetadataUrl: new URL(RESOURCE_METADATA_PATH, origin).href,
+          token,
+          clientId: grant.clientId,
+          scopes: [...grant.scopes],
+        },
+        parsedBody: body.message,
       },
-      body.status,
-      NO_STORE,
     )
-  await touchGrant(c.env.DB, grant.id, at)
-  let eligibility: Promise<boolean> | undefined
-  const session = {
-    onPublished: (event: Published) => recordPublished(c, event),
-    mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
-    env: c.env,
-    ownerUserId: grant.ownerUserId,
-    grantId: grant.id,
-    scopes: grant.scopes,
-  }
-  const response = await createMcpHandler(() => slideServer(session)).fetch(
-    c.req.raw,
-    {
-      authInfo: {
-        resourceMetadataUrl: new URL(RESOURCE_METADATA_PATH, origin).href,
-        token,
-        clientId: grant.clientId,
-        scopes: [...grant.scopes],
-      },
-      parsedBody: body.message,
-    },
-  )
-  response.headers.set('Cache-Control', 'no-store')
-  return response
-})
+    response.headers.set('Cache-Control', 'no-store')
+    return response
+  }),
+)

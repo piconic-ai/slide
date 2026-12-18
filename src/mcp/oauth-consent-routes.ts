@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -123,21 +124,24 @@ oauthConsentRoutes.use(AUTHORIZE_PATH, async (c, next) => {
   })
 })
 
-oauthConsentRoutes.get(AUTHORIZE_PATH, async (c) => {
-  const fields = c.req.query()
-  if (fields.client_id === undefined) return resumeKept(c)
-  const decision = await decide(c, fields)
-  if (decision.kind === 'untrusted') return failed(c, decision.reason)
-  const owner = await currentOwner(c)
-  if (!owner) return signInFirst(c, decision.request)
-  const previous = await previousGrant(
-    c.env.DB,
-    decision.request.clientId,
-    owner.userId,
-    now(),
-  )
-  return consentPage(c, decision.request, owner, previous)
-})
+oauthConsentRoutes.get(
+  AUTHORIZE_PATH,
+  defineHandler(async (c) => {
+    const fields = c.req.query()
+    if (fields.client_id === undefined) return resumeKept(c)
+    const decision = await decide(c, fields)
+    if (decision.kind === 'untrusted') return failed(c, decision.reason)
+    const owner = await currentOwner(c)
+    if (!owner) return signInFirst(c, decision.request)
+    const previous = await previousGrant(
+      c.env.DB,
+      decision.request.clientId,
+      owner.userId,
+      now(),
+    )
+    return consentPage(c, decision.request, owner, previous)
+  }),
+)
 
 /** The page that asks the author, with the permissions it lists. */
 function consentPage(
@@ -167,49 +171,52 @@ async function formFields(c: C): Promise<Fields> {
   )
 }
 
-oauthConsentRoutes.post(AUTHORIZE_PATH, csrf(), async (c) => {
-  const fields = await formFields(c)
-  // Nothing the page carried is trusted: the request is checked again.
-  const decision = await decide(c, fields)
-  if (decision.kind === 'untrusted') return failed(c, decision.reason)
-  const { request } = decision
-  const owner = await currentOwner(c)
-  const lang = langOf(c)
-  if (!owner)
-    return privatePage(
-      c,
-      accountTitles(lang).signInTitle,
-      signInPrompt(lang),
-      401,
+oauthConsentRoutes.post(
+  AUTHORIZE_PATH,
+  defineHandler(csrf(), async (c) => {
+    const fields = await formFields(c)
+    // Nothing the page carried is trusted: the request is checked again.
+    const decision = await decide(c, fields)
+    if (decision.kind === 'untrusted') return failed(c, decision.reason)
+    const { request } = decision
+    const owner = await currentOwner(c)
+    const lang = langOf(c)
+    if (!owner)
+      return privatePage(
+        c,
+        accountTitles(lang).signInTitle,
+        signInPrompt(lang),
+        401,
+      )
+    if (fields.decision !== 'allow')
+      return answer(c, request.redirectUri, request.state, {
+        error: 'access_denied',
+      })
+    // What the author answered is what their page listed. A page opened
+    // before the list changed (or one that never said) asks again.
+    const previous = await previousGrant(
+      c.env.DB,
+      request.clientId,
+      owner.userId,
+      now(),
     )
-  if (fields.decision !== 'allow')
-    return answer(c, request.redirectUri, request.state, {
-      error: 'access_denied',
+    const scopes = consentScopes(request, previous?.scopes ?? [])
+    if (
+      fields[SHOWN_SCOPE_FIELD] !== scopeText(scopes) ||
+      (fields[PREVIOUS_GRANT_FIELD] ?? '') !== (previous?.id ?? '')
+    )
+      return consentPage(c, request, owner, previous)
+    const code = tokenOf(crypto.getRandomValues(new Uint8Array(32)))
+    await insertCode(c.env.DB, {
+      codeHash: await hashToken(code),
+      previousGrantId: previous?.id ?? null,
+      clientId: request.clientId,
+      ownerUserId: owner.userId,
+      redirectUri: request.redirectUri,
+      codeChallenge: request.codeChallenge,
+      scopes,
+      expiresAt: now() + CODE_SECONDS,
     })
-  // What the author answered is what their page listed. A page opened
-  // before the list changed (or one that never said) asks again.
-  const previous = await previousGrant(
-    c.env.DB,
-    request.clientId,
-    owner.userId,
-    now(),
-  )
-  const scopes = consentScopes(request, previous?.scopes ?? [])
-  if (
-    fields[SHOWN_SCOPE_FIELD] !== scopeText(scopes) ||
-    (fields[PREVIOUS_GRANT_FIELD] ?? '') !== (previous?.id ?? '')
-  )
-    return consentPage(c, request, owner, previous)
-  const code = tokenOf(crypto.getRandomValues(new Uint8Array(32)))
-  await insertCode(c.env.DB, {
-    codeHash: await hashToken(code),
-    previousGrantId: previous?.id ?? null,
-    clientId: request.clientId,
-    ownerUserId: owner.userId,
-    redirectUri: request.redirectUri,
-    codeChallenge: request.codeChallenge,
-    scopes,
-    expiresAt: now() + CODE_SECONDS,
-  })
-  return answer(c, request.redirectUri, request.state, { code })
-})
+    return answer(c, request.redirectUri, request.state, { code })
+  }),
+)

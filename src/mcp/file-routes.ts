@@ -5,6 +5,8 @@
 // signed can learn that it has run out (410). The value and the address are
 // never logged: nothing here writes a log, and the app's error log names
 // this route by its pattern. See docs/dev/f35-agent-export.md.
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { Hono, type Context } from 'hono'
 import { authSecret } from '../auth/auth-store'
 import { readVersionFile } from '../exports/deck-export-store'
@@ -26,7 +28,7 @@ export const fileRoutes = new Hono<{ Bindings: Env }>()
 
 type C = Context<{ Bindings: Env }>
 
-async function serve(c: C): Promise<Response> {
+async function serve(c: C, value: string): Promise<Response> {
   if (c.req.method !== 'GET')
     return c.body(null, 405, { ...NO_STORE, Allow: 'GET' })
   // One request a file, so the budget is the one uploads have.
@@ -38,11 +40,7 @@ async function serve(c: C): Promise<Response> {
   const secret = authSecret(c.env)
   if (!secret) return gone()
   const at = now()
-  const opened = await openFileUrl(
-    await fileUrlKey(secret),
-    c.req.param('value') ?? '',
-    at,
-  )
+  const opened = await openFileUrl(await fileUrlKey(secret), value, at)
   if (opened.kind === 'invalid') return gone()
   if (opened.kind === 'expired')
     return c.json(
@@ -86,18 +84,23 @@ async function serve(c: C): Promise<Response> {
   })
 }
 
-fileRoutes.all(`${FILES_PATH}/:value`, async (c) => {
-  try {
-    return await serve(c)
-  } catch (error) {
-    // The app's own error handler would name the path, and the path is the
-    // credential. This names the kind of error only.
-    console.error(
-      JSON.stringify({
-        event: 'export_file_error',
-        name: error instanceof Error ? error.name : 'unknown',
-      }),
-    )
-    return c.body(null, 500, NO_STORE)
-  }
-})
+fileRoutes.all(
+  `${FILES_PATH}/:value`,
+  defineHandler({ param: z.object({ value: z.string() }) })(
+    async (c, { param }) => {
+      try {
+        return await serve(c, param.value)
+      } catch (error) {
+        // The app's own error handler would name the path, and the path is the
+        // credential. This names the kind of error only.
+        console.error(
+          JSON.stringify({
+            event: 'export_file_error',
+            name: error instanceof Error ? error.name : 'unknown',
+          }),
+        )
+        return c.body(null, 500, NO_STORE)
+      }
+    },
+  ),
+)

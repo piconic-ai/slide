@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { ownerSessionApplies } from './fetch-site'
@@ -70,101 +71,123 @@ export function contentApp(
     for (const [name, value] of Object.entries(privateHeaders))
       if (!c.res.headers.has(name)) c.header(name, value)
   })
-  app.post('/_preview/launch', async (c) => {
-    // Only the viewer's frame opens slides as their author: the session is
-    // a cookie for that frame alone.
-    if (c.req.header('Sec-Fetch-Dest') !== 'iframe')
-      return c.text('Not found', 404)
-    const form = await c.req.parseBody().catch(() => ({}))
-    const token = tokenSchema.safeParse(
-      'token' in form ? form.token : undefined,
-    )
-    const session =
-      token.success &&
-      (await consumeLaunch(c.env.DB, {
-        token: token.data,
-        deploymentId,
-        now: now(),
-      }))
-    if (!session)
-      return c.html(
-        reopenPage(new URL('/my/slides', c.env.PUBLIC_ORIGIN).href, langOf(c)),
-        403,
+  app.post(
+    '/_preview/launch',
+    defineHandler(async (c) => {
+      // Only the viewer's frame opens slides as their author: the session is
+      // a cookie for that frame alone.
+      if (c.req.header('Sec-Fetch-Dest') !== 'iframe')
+        return c.text('Not found', 404)
+      const form = await c.req.parseBody().catch(() => ({}))
+      const token = tokenSchema.safeParse(
+        'token' in form ? form.token : undefined,
       )
-    setCookie(c, PREVIEW_COOKIE, session, {
-      path: '/',
-      secure: true,
-      httpOnly: true,
-      sameSite: 'None',
-      partitioned: true,
-      maxAge: FRAME_SESSION_SECONDS,
-    })
-    const page = /^[1-9][0-9]{0,3}$/.exec(c.req.query('page') ?? '')?.[0]
-    const target = page ? `/#${page}` : '/'
-    c.header(
-      'Content-Security-Policy',
-      launchedFramePolicy(new URL(c.env.PUBLIC_ORIGIN).origin),
-    )
-    return c.html(launchedFrame(target))
-  })
-  // The same for every reader and every version, and holds nothing private.
-  app.get(PAGE_SCRIPT_PATH, (c) =>
-    c.body(pageScript(viewerOrigin(c)), 200, {
-      'Content-Type': 'text/javascript; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Content-Type-Options': 'nosniff',
+      const session =
+        token.success &&
+        (await consumeLaunch(c.env.DB, {
+          token: token.data,
+          deploymentId,
+          now: now(),
+        }))
+      if (!session)
+        return c.html(
+          reopenPage(
+            new URL('/my/slides', c.env.PUBLIC_ORIGIN).href,
+            langOf(c),
+          ),
+          403,
+        )
+      setCookie(c, PREVIEW_COOKIE, session, {
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        sameSite: 'None',
+        partitioned: true,
+        maxAge: FRAME_SESSION_SECONDS,
+      })
+      const page = /^[1-9][0-9]{0,3}$/.exec(c.req.query('page') ?? '')?.[0]
+      const target = page ? `/#${page}` : '/'
+      c.header(
+        'Content-Security-Policy',
+        launchedFramePolicy(new URL(c.env.PUBLIC_ORIGIN).origin),
+      )
+      return c.html(launchedFrame(target))
     }),
   )
+  // The same for every reader and every version, and holds nothing private.
+  app.get(
+    PAGE_SCRIPT_PATH,
+    defineHandler((c) =>
+      c.body(pageScript(viewerOrigin(c)), 200, {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff',
+      }),
+    ),
+  )
   versionOfflineRoutes(app)
-  app.get('*', async (c) => {
-    const at = now()
-    const path = requestedFile(c.req.path)
-    const sessionToken = tokenSchema.safeParse(getCookie(c, PREVIEW_COOKIE))
-    // Another deployment's page gets no more than an anonymous reader.
-    const ownSession =
-      sessionToken.success &&
-      ownerSessionApplies(c.req.header('Sec-Fetch-Site'))
-    const facts = await readAccessFacts(c.env.DB, {
-      deploymentId,
-      sessionToken: ownSession ? sessionToken.data : null,
-      now: at,
-      path,
-    })
-    // Authorization comes before any stored byte is read; the file's row
-    // came in the same trip and is used only once access is granted.
-    const access = decideAccess(facts, at)
-    const failure =
-      (access.kind === 'reopen' || access.kind === 'not_found') &&
-      frameFailureOf(c, access.kind)
-    if (failure)
-      return frameUnavailable(c, failure, access.kind === 'reopen' ? 401 : 404)
-    if (access.kind === 'reopen')
-      return c.html(
-        reopenPage(new URL('/my/slides', c.env.PUBLIC_ORIGIN).href, langOf(c)),
-        401,
-      )
-    if (access.kind === 'not_found') return c.text('Not found', 404)
-    const { file } = facts
-    if (!path || !file) return c.text('Not found', 404)
-    const headers = fileHeaders(
-      file.mediaType,
-      frameAncestorOf(access.kind, c.env.PUBLIC_ORIGIN),
-      workerSrcOf(access.kind, new URL(c.req.url).origin),
-    )
-    const injection = isTopPage(path, file.mediaType)
-      ? await pageInjection(c)
-      : null
-    return access.kind === 'owner'
-      ? serveOwnerFile(c, file, headers, injection)
-      : servePublicFile(
+  app.get(
+    '*',
+    defineHandler(async (c) => {
+      const at = now()
+      const path = requestedFile(c.req.path)
+      const sessionToken = tokenSchema.safeParse(getCookie(c, PREVIEW_COOKIE))
+      // Another deployment's page gets no more than an anonymous reader.
+      const ownSession =
+        sessionToken.success &&
+        ownerSessionApplies(c.req.header('Sec-Fetch-Site'))
+      const facts = await readAccessFacts(c.env.DB, {
+        deploymentId,
+        sessionToken: ownSession ? sessionToken.data : null,
+        now: at,
+        path,
+      })
+      // Authorization comes before any stored byte is read; the file's row
+      // came in the same trip and is used only once access is granted.
+      const access = decideAccess(facts, at)
+      const failure =
+        (access.kind === 'reopen' || access.kind === 'not_found') &&
+        frameFailureOf(c, access.kind)
+      if (failure)
+        return frameUnavailable(
           c,
-          { deploymentId, ...file },
-          headers,
-          cachedFiles,
-          injection,
+          failure,
+          access.kind === 'reopen' ? 401 : 404,
         )
-  })
-  app.all('*', (c) => c.text('Not found', 404))
+      if (access.kind === 'reopen')
+        return c.html(
+          reopenPage(
+            new URL('/my/slides', c.env.PUBLIC_ORIGIN).href,
+            langOf(c),
+          ),
+          401,
+        )
+      if (access.kind === 'not_found') return c.text('Not found', 404)
+      const { file } = facts
+      if (!path || !file) return c.text('Not found', 404)
+      const headers = fileHeaders(
+        file.mediaType,
+        frameAncestorOf(access.kind, c.env.PUBLIC_ORIGIN),
+        workerSrcOf(access.kind, new URL(c.req.url).origin),
+      )
+      const injection = isTopPage(path, file.mediaType)
+        ? await pageInjection(c)
+        : null
+      return access.kind === 'owner'
+        ? serveOwnerFile(c, file, headers, injection)
+        : servePublicFile(
+            c,
+            { deploymentId, ...file },
+            headers,
+            cachedFiles,
+            injection,
+          )
+    }),
+  )
+  app.all(
+    '*',
+    defineHandler((c) => c.text('Not found', 404)),
+  )
   return app
 }
 
