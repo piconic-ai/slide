@@ -80,7 +80,7 @@ test('F50-AC246: Given an exhausted English cover allowance, When originals are 
   ])
 })
 
-test('F50-AC251: Given a rate refusal, When the allowance returns, Then the uncached 503 with a 60 second delay no longer blocks capture', async () => {
+test('F50-AC258: Given a rate refusal, When the allowance returns, Then the uncached 503 with a 60 second delay no longer blocks capture', async () => {
   const { get, limit, browser, stored } = await fixture()
   limit.mockResolvedValueOnce({ success: false })
   await empty(await get(), 503, '60')
@@ -112,7 +112,7 @@ test.each([
   [99, 0],
   [100, 1],
 ])(
-  'F50-AC251: Given a budget refusal, When the budget recovers, Then no failure memo delays a new attempt (%i units)',
+  'F50-AC258: Given a budget refusal, When the budget recovers, Then no failure memo delays a new attempt (%i units)',
   async (budget, launches) => {
     const { get, limits, browser, stored, run } = await fixture(
       '文'.repeat(101),

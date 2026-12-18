@@ -131,7 +131,7 @@ test('Given unusable records, When read on loopback, Then each causes a miss', a
   expect(miss).toHaveBeenCalledTimes(4)
 })
 
-test('F50-AC251: Given a refusal or a missing page, When a cover is fetched on loopback, Then nothing is stored', async () => {
+test('F50-AC258: Given a refusal or a missing page, When a cover is fetched on loopback, Then nothing is stored', async () => {
   const { get, miss, put } = fixture()
   const headers = { 'Cache-Control': 'no-store' }
   const rate = { ...headers, 'Retry-After': '60' }
@@ -149,7 +149,7 @@ test('F50-AC251: Given a refusal or a missing page, When a cover is fetched on l
 })
 
 test.each(['open', 'put'] as const)(
-  'F50-AC251: Given a failed cache %s, When fetched, Then the single miss response survives',
+  'F50-AC258: Given a failed cache %s, When fetched, Then the single miss response survives',
   async (operation) => {
     const { get, miss, open, put } = fixture()
     const response = image()

@@ -132,7 +132,7 @@ test.each([
   ['global', 'other', minimum.monthlyChars],
   ['author', OWNER_ID, minimum.authorMonthlyChars],
 ] as const)(
-  'F50-AC251: Given exactly the minimum left in the %s monthly budget, When one more character is spent, Then the check changes from true to false without reserving',
+  'F50-AC258: Given exactly the minimum left in the %s monthly budget, When one more character is spent, Then the check changes from true to false without reserving',
   async (_, owner, cap) => {
     await usage(owner, cap - minimum.chars, minimum.monthStart)
     expect(await orm.$count(translationUsage)).toBe(1)
@@ -144,7 +144,7 @@ test.each([
   },
 )
 
-test('F50-AC251: Given one author slot left, When the window fills, Then the check changes from true to false', async () => {
+test('F50-AC258: Given one author slot left, When the window fills, Then the check changes from true to false', async () => {
   await usage('other', 100, minimum.now)
   await usage(OWNER_ID, 100, minimum.windowStart + 1)
   expect(await hasShotBudget(db, minimum)).toBe(true)
@@ -152,7 +152,7 @@ test('F50-AC251: Given one author slot left, When the window fills, Then the che
   expect(await hasShotBudget(db, minimum)).toBe(false)
 })
 
-test('F50-AC251: Given an empty ledger, When previous-month and window-start rows are added, Then the last slot remains available', async () => {
+test('F50-AC258: Given an empty ledger, When previous-month and window-start rows are added, Then the last slot remains available', async () => {
   const last = { ...minimum, pagesPerWindow: 1 }
   expect(await hasShotBudget(db, last)).toBe(true)
   await usage(OWNER_ID, minimum.monthlyChars, minimum.monthStart - 1)
