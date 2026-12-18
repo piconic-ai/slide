@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import { recordFrom } from '../metrics/record-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -55,15 +56,19 @@ async function changeFollow(c: Context<{ Bindings: Env }>, change: Change) {
   }))
 }
 
-communityFollowForms.post(COMMUNITY_FOLLOW_PATH, formOnly, csrf(), (c) =>
-  changeFollow(c, (database, pair) =>
-    followCommunity(database, {
-      ...pair,
-      now: Math.floor(Date.now() / 1000),
-    }),
+communityFollowForms.post(
+  COMMUNITY_FOLLOW_PATH,
+  defineHandler(formOnly, csrf(), (c) =>
+    changeFollow(c, (database, pair) =>
+      followCommunity(database, {
+        ...pair,
+        now: Math.floor(Date.now() / 1000),
+      }),
+    ),
   ),
 )
 
-communityFollowForms.post(COMMUNITY_RELEASE_PATH, formOnly, csrf(), (c) =>
-  changeFollow(c, unfollowCommunity),
+communityFollowForms.post(
+  COMMUNITY_RELEASE_PATH,
+  defineHandler(formOnly, csrf(), (c) => changeFollow(c, unfollowCommunity)),
 )

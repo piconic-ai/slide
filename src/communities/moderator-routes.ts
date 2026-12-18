@@ -1,3 +1,5 @@
+import { createFactory } from 'hono/factory'
+import { z } from 'zod'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
 import { isUserId } from '../profile/face'
@@ -17,6 +19,9 @@ type ModeratorEnv = {
   Variables: { admin: NonNullable<Awaited<ReturnType<typeof adminRequest>>> }
 }
 
+// The middleware sets admin for the handlers.
+const { defineHandler } = createFactory<ModeratorEnv>()
+
 export const moderatorRoutes = new Hono<ModeratorEnv>()
 const path = '/communities/:id/moderators'
 moderatorRoutes.use(`${path}/*`, async (c, next) => {
@@ -27,17 +32,33 @@ moderatorRoutes.use(`${path}/*`, async (c, next) => {
   return next()
 })
 
-moderatorRoutes.get(`${path}/accounts`, async (c) => {
-  const query = handleSchema.safeParse(
-    c.req.query('q')?.trim().replace(/^@/u, '').toLowerCase(),
-  )
-  return c.json(
-    query.success ? await searchModeratorAccounts(c.env.DB, query.data) : [],
-  )
+const moderatorSchema = z.strictObject({
+  userId: z.string(),
+  handle: handleSchema,
+  name: z.string().nullable(),
 })
 
-moderatorRoutes.get(path, async (c) =>
-  c.json(await listCommunityModerators(c.env.DB, c.get('admin').community.id)),
+moderatorRoutes.get(
+  `${path}/accounts`,
+  defineHandler({
+    response: z.array(
+      moderatorSchema.extend({ avatarUrl: z.string().nullable() }),
+    ),
+  })(async (c) => {
+    const query = handleSchema.safeParse(
+      c.req.query('q')?.trim().replace(/^@/u, '').toLowerCase(),
+    )
+    return query.success
+      ? await searchModeratorAccounts(c.env.DB, query.data)
+      : []
+  }),
+)
+
+moderatorRoutes.get(
+  path,
+  defineHandler({ response: z.array(moderatorSchema).readonly() })((c) =>
+    listCommunityModerators(c.env.DB, c.get('admin').community.id),
+  ),
 )
 
 function mutationResult(c: Context<ModeratorEnv>, notice: ModeratorNotice) {
@@ -55,28 +76,37 @@ function mutationResult(c: Context<ModeratorEnv>, notice: ModeratorNotice) {
   )
 }
 
-moderatorRoutes.post(path, csrf(), async (c) => {
-  const admin = c.get('admin')
-  const { userId, handle } = await c.req.parseBody({ all: true })
-  const selected = handleSchema.safeParse(handle)
-  if (!selected.success || typeof userId !== 'string' || !isUserId(userId))
-    return mutationResult(c, 'moderator-unknown')
-  const notice = await appointModerator(c.env.DB, {
-    adminId: admin.owner.userId,
-    communityId: admin.community.id,
-    userId,
-    handle: selected.data,
-    now: Math.floor(Date.now() / 1000),
-  })
-  return mutationResult(c, notice)
-})
+moderatorRoutes.post(
+  path,
+  defineHandler(csrf(), async (c) => {
+    const admin = c.get('admin')
+    const { userId, handle } = await c.req.parseBody({ all: true })
+    const selected = handleSchema.safeParse(handle)
+    if (!selected.success || typeof userId !== 'string' || !isUserId(userId))
+      return mutationResult(c, 'moderator-unknown')
+    const notice = await appointModerator(c.env.DB, {
+      adminId: admin.owner.userId,
+      communityId: admin.community.id,
+      userId,
+      handle: selected.data,
+      now: Math.floor(Date.now() / 1000),
+    })
+    return mutationResult(c, notice)
+  }),
+)
 
-moderatorRoutes.post(`${path}/:user/remove`, csrf(), async (c) => {
-  const admin = c.get('admin')
-  const notice = await removeModerator(c.env.DB, {
-    adminId: admin.owner.userId,
-    communityId: admin.community.id,
-    userId: c.req.param('user'),
-  })
-  return mutationResult(c, notice)
-})
+moderatorRoutes.post(
+  `${path}/:user/remove`,
+  defineHandler({ param: z.object({ user: z.string() }) })(
+    csrf(),
+    async (c, { param }) => {
+      const admin = c.get('admin')
+      const notice = await removeModerator(c.env.DB, {
+        adminId: admin.owner.userId,
+        communityId: admin.community.id,
+        userId: param.user,
+      })
+      return mutationResult(c, notice)
+    },
+  ),
+)
