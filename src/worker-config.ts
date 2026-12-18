@@ -38,6 +38,8 @@ export type ResolvedWorker = {
 export const PRODUCTION_ONLY_VARS = [
   'TRANSLATION_LIMITS',
   'TRANSLATION_AI_GATEWAY',
+  // Production turns streaming on; tests keep it off unless they set it.
+  'TRANSLATION_STREAM',
 ]
 
 export function withoutProductionOnlyVars(

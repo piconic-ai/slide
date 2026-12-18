@@ -104,6 +104,7 @@ test('Given production translation variables, When filtered, Then only the other
         KEPT: kept,
         TRANSLATION_LIMITS: { type: 'json', value: {} },
         TRANSLATION_AI_GATEWAY: { type: 'text', value: 'gateway' },
+        TRANSLATION_STREAM: { type: 'text', value: 'on' },
       },
     }),
   ).toEqual({ ...worker, env: { KEPT: kept } })

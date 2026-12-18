@@ -124,7 +124,6 @@ test('Given the production mode, When the bindings are opened, Then env holds ex
     'PUBLIC_ORIGIN',
     'TRANSLATED_COVER_SHOTS',
     'TRANSLATED_COVER_SHOT_RATE_LIMITER',
-    'TRANSLATION_STREAM',
     'TRANSLATION_STREAM_RATE_LIMITER',
     'UPLOADS',
     'UPLOADS_BACKUP',

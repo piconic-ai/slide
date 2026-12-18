@@ -71,7 +71,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
   expect(worker.exports.TranslatedCoverShots.cache.enabled).toBe(true)
   expect(worker.exports.default.cache.enabled).toBe(false)
   expect(variablesOf(worker)).toMatchObject({
-    TRANSLATION_STREAM: '',
+    TRANSLATION_STREAM: 'on',
     TRANSLATED_COVER_SHOTS: '',
     CONTENT_ORIGIN: 'https://slideusercontent.com',
     PUBLIC_ORIGIN: 'https://slide.community',
