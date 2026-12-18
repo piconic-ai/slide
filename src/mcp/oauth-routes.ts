@@ -135,18 +135,20 @@ oauthRoutes.post(
       })
     const id = `mcp_${crypto.randomUUID()}`
     const issuedAt = now()
-    if (!(await insertClient(c.env.DB, { id, ...parsed.client }, issuedAt)))
-      throw new HTTPException(503, {
-        res: c.json(
-          {
-            error: 'temporarily_unavailable',
-            error_description:
-              'Too many clients are waiting to connect; retry later',
-          },
-          503,
-          { ...NO_STORE, 'Retry-After': String(RETRY_AFTER_SECONDS) },
-        ),
-      })
+    if (!(await insertClient(c.env.DB, { id, ...parsed.client }, issuedAt))) {
+      const busy = c.json(
+        {
+          error: 'temporarily_unavailable',
+          error_description:
+            'Too many clients are waiting to connect; retry later',
+        },
+        503,
+        { ...NO_STORE, 'Retry-After': String(RETRY_AFTER_SECONDS) },
+      )
+      // Returned, not thrown: a full registration queue is expected load, so
+      // onError must not log it or count it as an error screen.
+      return new Response(busy.body, busy)
+    }
     c.status(201)
     c.header('Cache-Control', NO_STORE['Cache-Control'])
     return {
