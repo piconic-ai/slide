@@ -21,11 +21,11 @@ ISUCON と違う点が 3 つある。
 - **この文書が持つもの。** 手順のすべて。bench の要件、校正、1 周の進め方、残す条件、cache の決まり、不正をしない決まり、PR の仕上げと merge、Codex への渡し方、止まる条件、報告である。`/goal` の文は、終わりの条件の細部(地域の分け方、標本の下限)と止まる条件を、この文書に任せている。
 - 2 つが食い違ったら、`/goal` の文と、依頼者のそのあとの指示を優先する。食い違いは依頼者に報告する。
 
-この文書の正本は、リポジトリの skill `perf-loop` である。置き場は `.claude/skills/perf-loop/SKILL.md` と、同じ内容の `.agents/skills/perf-loop/SKILL.md` の 2 つで、ほかの skill(`dev-loop` など)と同じ形にする。
+この文書の正本は、リポジトリの skill `perf-loop` である。実体は `.agents/skills/perf-loop/SKILL.md` の 1 つである。`.claude/skills` は `.agents/skills` への symlink なので、`.claude/skills/perf-loop/SKILL.md` でも読めるが、git は symlink をたどらない。`git show` と `git cat-file` には、`.agents/skills/...` のパスを使う(`/goal` の文にある `.claude/skills/...` のパスは、git では失敗する)。
 
-- **正本が `origin/main` にあるとき。** それを読む。メインの checkout は古いことがあるので、`git fetch origin` のあと `git show origin/main:.claude/skills/perf-loop/SKILL.md` で読む。リポジトリの外の写し(`/goal` の文にあるパス)は、もう読まない。
-- **まだないとき。** リポジトリの外の写しを読む。そして、Phase 0 の最初の PR で、その写しを 2 つの置き場に足す。先頭の frontmatter(`name` と `description`)も含めて、`cp` でそのまま写す。書き写さず、Codex にも渡さない。リンクは skill の置き場からの相対パスで書いてあるので、直さない。`diff` で 2 つが同じであることを確かめる。
-- **直すとき。** 改善の PR と混ぜず、別の PR で 2 つの写しを同じに直す。「不正をしない」の「決まりを自分で緩めない」に従う。
+- **正本が `origin/main` にあるとき。** それを読む。メインの checkout は古いことがあるので、`git fetch origin` のあと `git show origin/main:.agents/skills/perf-loop/SKILL.md` で読む。リポジトリの外の写し(`/goal` の文にあるパス)は、もう読まない。
+- **まだないとき。** リポジトリの外の写しを読む。そして、Phase 0 の最初の PR で、その写しを `.agents/skills/perf-loop/SKILL.md` に足す。先頭の frontmatter(`name` と `description`)も含めて、`cp` でそのまま写す。書き写さず、Codex にも渡さない。リンクは skill の置き場からの相対パスで書いてあるので、直さない。`diff` で元の写しと同じであることを確かめる。
+- **直すとき。** 改善の PR と混ぜず、別の PR で直す。「不正をしない」の「決まりを自分で緩めない」に従う。
 
 この文書は、周のたびに読み直す前提で書いてある。細部はリポジトリの文書に置き、ここからはパスで指す。bench が `main` に入ったあとは、末尾の「付録: Phase 0」の手前まで読めば足りる。会話は丁寧な日本語、issue・PR・文書は日本語、コードのコメントと commit の文は英語で書く。
 
@@ -49,7 +49,7 @@ CPU の時間はどの地域でも 0.1 秒を下回る。遠い読者の待ち�
 
 F51 のあとに入った F50(自動翻訳)で、ビューアの画面に翻訳のストリーミングの request が増えた(`src/share/viewer-translation-stream*.ts`。本番のすべての公開 viewer で有効にする #1478 が開いている)。読者の動き全体を測るときは、これを含めるかを台本で決める。F51 の作業の issue は #1426 と #1427 で、本番の確認を待って開いている。v0.4.45 は 2026-12-17 23:25 UTC に出た(上の数字は、その前までの記録である)。
 
-仕組みと、本番の記録の読み方は [F51 の仕様](../../../docs/features/f51-global-reading.md)と[実装設計](../../../docs/dev/f51-global-reading.md)にある。どちらも「read replication は未設定」と書いたままなので、Phase 0 で直す。
+仕組みと、本番の記録の読み方は [F51 の仕様](../../../docs/features/f51-global-reading.md)と[実装設計](../../../docs/dev/f51-global-reading.md)にある。どちらも「read replication は未設定」と書いていた(Phase 0 の PR 1 で直した)。
 
 ## 目標
 
@@ -159,7 +159,7 @@ node $CODEX cancel <job-id> --cwd <worktree>       # 止める
 
 前の周のことは覚えていない前提で、状態をリポジトリと GitHub から読み直す。
 
-1. `git fetch origin` のあと、この文書の正本が `origin/main` にあるかを見る(`git cat-file -e origin/main:.claude/skills/perf-loop/SKILL.md`)。あれば、いま読んでいるのがそれであることを確かめ、違えば正本を読み直す(「この文書と `/goal` の文」)。続けて、`git grep -l 'PERF-AC' origin/main -- docs/dev scripts src` で、perf の文書と bench があるかを見る。なければ、末尾の「付録: Phase 0」から始める。途中まであれば、開いている issue と PR を読んで続きから進める。
+1. `git fetch origin` のあと、この文書の正本が `origin/main` にあるかを見る(`git cat-file -e origin/main:.agents/skills/perf-loop/SKILL.md`)。あれば、いま読んでいるのがそれであることを確かめ、違えば正本を読み直す(「この文書と `/goal` の文」)。続けて、`git grep -l 'PERF-AC' origin/main -- docs/dev scripts src` で、perf の文書と bench があるかを見る。なければ、末尾の「付録: Phase 0」から始める。途中まであれば、開いている issue と PR を読んで続きから進める。
 2. 記録用の issue(仮-3)を読む。試した仮説、捨てた理由、最後に読んだ本番の数字、まだ本番に出ていない変更がそこにある。同じ仮説を、理由なく試し直さない。
 3. `gh release list --limit 5` で、最後に本番の数字を読んだあとにリリースがあったかを見る。あれば、先に「リリースのあと」を行う。
 4. `node $CODEX setup` と、作業中の worktree の `status` を見る。前の周の Codex の job が残っていたら、差分を読んでから、続けるか止めるかを決める。
@@ -294,7 +294,7 @@ bench が `main` にあれば、この付録は読まない(要件は perf の�
 
 | PR | 自分が決めて書く | Codex に step で渡す | 自分が確かめる |
 | --- | --- | --- | --- |
-| 1 文書と skill | skill `perf-loop`(この文書を `cp` で 2 つの置き場に。最初の commit にする)。`PERF-AC` の文、score の定義、残す条件。F51 の仕様の「決めたこと」「未決事項」「作らないこと」の書き換え。記録用の issue(先に検索する) | 決めた内容の清書(走らせ方、表、[開発ガイド](../../../docs/dev/index.md)からのリンク、perf の文書から skill へのリンク)。手本は `docs/dev/scale-cost.md`。`python3 scripts/check-docs.py` | skill の 2 つの写しが同じか(`diff`)。仕様の文が、決めたこと 1〜4 と仮-1〜3 に合っているか |
+| 1 文書と skill | skill `perf-loop`(この文書を `cp` で `.agents/skills/perf-loop/` に。最初の commit にする)。`PERF-AC` の文、score の定義、残す条件。F51 の仕様の「決めたこと」「未決事項」「作らないこと」の書き換え。記録用の issue(先に検索する) | 決めた内容の清書(走らせ方、表、[開発ガイド](../../../docs/dev/index.md)からのリンク、perf の文書から skill へのリンク)。手本は `docs/dev/scale-cost.md`。`python3 scripts/check-docs.py` | skill が元の写しと同じか(`diff`)。仕様の文が、決めたこと 1〜4 と仮-1〜3 に合っているか |
 | 2 遅延を入れる包み | 包みの口(どちらの D1 に行くかの決め方、時計と待ちを外から渡す形)、置き場、作らないもの | 包みと、純粋なテスト(にせの D1・R2 と、渡した時計で確かめる。実際には待たない) | `src/cost/per-use.test.ts` と同じ形の統合テスト、`layers`・`fixed-sleeps` の検査 |
 | 3 台本・集計・コマンド | 画面の表、出力の項目、直列の往復数の定義、応答の検査の要点。遅延の表の値(本番の記録から計算する) | 台本、集計と純粋なテスト、コマンド | ローカルのサーバーで bench を通す。揺れの幅。校正 |
 
@@ -325,7 +325,7 @@ perf の文書に、次を `PERF-AC` の ID を付けて書き、テストで確
 
 ### F51 の仕様の直し(PR 1)
 
-状態(read replication を 2026-12-17 に有効にし、同日 08:34 UTC の v0.4.44 で読み出しが複製に向いたこと)。目標の数字を「未決事項」から「決めたこと」へ。決めたこと 1〜4 を「決めたこと」へ、仮-1〜3 を「未決事項」へ。「作らないこと」の「ビューアの画面を組み立てる間の、順に並んだ問い合わせを減らすこと」は、このループが扱うことになったので、書き換える。ほかの「作らないこと」は、そのまま残る。
+状態(read replication を 2026-12-17 に有効にし、同日 08:34 UTC の v0.4.44 で読み出しが複製に向いたこと)。目標の数字を「未決事項」から「決めたこと」へ。決めたこと 1〜4 を「決めたこと」へ、仮-1〜3 を「未決事項」へ。「作らないこと」の「ビューアの画面を組み立てる間の、順に並んだ問い合わせを減らすこと」は、このループが扱うことになったので、削る。ほかの「作らないこと」は、そのまま残る。
 
 ### 校正(自分が行う)
 
