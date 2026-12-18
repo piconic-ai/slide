@@ -1,3 +1,5 @@
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { Hono } from 'hono'
 import { parse as parseCookies } from 'hono/utils/cookie'
 import {
@@ -152,33 +154,42 @@ app.onError(async (error, c) => {
   )
 })
 // Crawlers read a 5xx robots.txt as a full disallow, so it stays up.
-app.get('/robots.txt', robotsTxt)
+app.get(
+  '/robots.txt',
+  defineHandler((c) => robotsTxt(c, async () => {})),
+)
 // The terms, the privacy policy, its page of destinations, the contact point and
 // the help stay readable during maintenance.
 for (const kind of legalKinds)
-  app.get(legalPath(kind), async (c) => {
-    // Someone who came to the contact page from a help article did not find
-    // the answer there (F40-AC13).
-    const article =
-      kind === 'contact'
-        ? helpArticleOfReferrer(c.req.header('Referer'), c.env.PUBLIC_ORIGIN)
-        : null
-    if (article) recordFrom(c, { name: 'help_to_contact', article })
-    return c.html(
-      kind === 'contact'
-        ? await contactPage(c)
-        : await legalPage(c, kind, c.env.ASSETS),
-      200,
-      {
-        'Content-Security-Policy': LEGAL_PAGE_POLICY,
-      },
-    )
-  })
+  app.get(
+    legalPath(kind),
+    defineHandler(async (c) => {
+      // Someone who came to the contact page from a help article did not find
+      // the answer there (F40-AC13).
+      const article =
+        kind === 'contact'
+          ? helpArticleOfReferrer(c.req.header('Referer'), c.env.PUBLIC_ORIGIN)
+          : null
+      if (article) recordFrom(c, { name: 'help_to_contact', article })
+      return c.html(
+        kind === 'contact'
+          ? await contactPage(c)
+          : await legalPage(c, kind, c.env.ASSETS),
+        200,
+        {
+          'Content-Security-Policy': LEGAL_PAGE_POLICY,
+        },
+      )
+    }),
+  )
 // The page after leaving the service; it reads nothing and changes nothing.
-app.get(GOODBYE_PATH, async (c) =>
-  c.html(await goodbyePage(c), 200, {
-    'Content-Security-Policy': GOODBYE_PAGE_POLICY,
-  }),
+app.get(
+  GOODBYE_PATH,
+  defineHandler(async (c) =>
+    c.html(await goodbyePage(c), 200, {
+      'Content-Security-Policy': GOODBYE_PAGE_POLICY,
+    }),
+  ),
 )
 app.route('/', helpRoutes)
 // The management host's side of the entrance (F38-AC19): before the hold, which
@@ -230,7 +241,12 @@ app.route('/', exportRoutes)
 app.route('/', embedRoutes)
 app.route('/', mcpRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
-app.get('/uploads/:id', (c) => uploadReceiptPage(c, c.req.param('id')))
+app.get(
+  '/uploads/:id',
+  defineHandler({ param: z.object({ id: z.string() }) })((c, { param }) =>
+    uploadReceiptPage(c, param.id),
+  ),
+)
 
 /**
  * The service's own static files exist on the management host only. The

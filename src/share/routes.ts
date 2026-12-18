@@ -1,3 +1,4 @@
+import { createFactory } from 'hono/factory'
 import { launchAddress } from '../preview/launch-address'
 import {
   parseExternalSharePath,
@@ -96,10 +97,14 @@ import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 
-export const shareRoutes = new Hono<{
+type ShareEnv = {
   Bindings: Env
   Variables: { framedBySelf?: boolean }
-}>()
+}
+// The handler sets framedBySelf for the site headers middleware.
+const { defineHandler } = createFactory<ShareEnv>()
+
+export const shareRoutes = new Hono<ShareEnv>()
 
 /**
  * The signed-in reader, whose mutes shape the lists on the page. A page made
@@ -728,9 +733,8 @@ async function routeOwnUnpublished<E extends { Bindings: Env }>(
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
  */
-shareRoutes.get('*', async (c, next) => {
+const answerShare = defineHandler(async (c) => {
   const raw = new URL(c.req.url).pathname
-  if (!isSharePath(raw)) return next()
   // Readers revalidate, so a stop or replacement shows on the next visit.
   c.header('Cache-Control', 'no-cache')
   const lang = langOf(c)
@@ -843,3 +847,9 @@ shareRoutes.get('*', async (c, next) => {
     ),
   )
 })
+
+// A catch-all that hands other paths on to later routes, so it dispatches
+// rather than answers: only share paths reach the handler above.
+shareRoutes.get('*', (c, next) =>
+  isSharePath(new URL(c.req.url).pathname) ? answerShare(c, next) : next(),
+)

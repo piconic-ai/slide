@@ -1,3 +1,5 @@
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { Hono, type Context } from 'hono'
 import { signupModeOf, type SignupMode } from '../auth/signup-mode'
 import { HELP_BOT_PAGE_POLICY, helpBotPage } from '../site/help-bot-page'
@@ -63,73 +65,85 @@ const pageHeaders = (origin: string, url: URL, policy: string) => ({
   Link: alternateLinks(origin, url),
 })
 
-helpRoutes.get(HELP_PATH, async (c) => {
-  const url = new URL(c.req.url)
-  const lang = langOf(c)
-  const query = parseQuery(c.req.query(HELP_QUERY_PARAM))
-  const view = viewOf(c)
-  if (query.kind === 'empty')
-    return c.html(
-      await helpEntryPage(c, view.catalog),
-      200,
-      pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_SEARCH_PAGE_POLICY),
-    )
-  const hits = searchHelp(await view.index(), query, lang)
-  // Only the words that found nothing are kept, to see what is missing.
-  if (hits.length === 0)
-    recordFrom(c, { name: 'help_search_empty', term: query.shown })
-  // A page of results is no page to list: it is not given alternates either.
-  return c.html(await helpSearchPage(c, query, hits), 200, {
-    'Content-Security-Policy': HELP_SEARCH_PAGE_POLICY,
-    'X-Robots-Tag': 'noindex',
-  })
-})
+helpRoutes.get(
+  HELP_PATH,
+  defineHandler(async (c) => {
+    const url = new URL(c.req.url)
+    const lang = langOf(c)
+    const query = parseQuery(c.req.query(HELP_QUERY_PARAM))
+    const view = viewOf(c)
+    if (query.kind === 'empty')
+      return c.html(
+        await helpEntryPage(c, view.catalog),
+        200,
+        pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_SEARCH_PAGE_POLICY),
+      )
+    const hits = searchHelp(await view.index(), query, lang)
+    // Only the words that found nothing are kept, to see what is missing.
+    if (hits.length === 0)
+      recordFrom(c, { name: 'help_search_empty', term: query.shown })
+    // A page of results is no page to list: it is not given alternates either.
+    return c.html(await helpSearchPage(c, query, hits), 200, {
+      'Content-Security-Policy': HELP_SEARCH_PAGE_POLICY,
+      'X-Robots-Tag': 'noindex',
+    })
+  }),
+)
 
 // The bot's page keeps its URL, which a User-Agent names (D-46); it is
 // registered before the aims so that no aim path can hide it.
-helpRoutes.get(HELP_BOT_PATH, async (c) => {
-  const url = new URL(c.req.url)
-  return c.html(await helpBotPage(c), 200, {
-    'Content-Security-Policy': HELP_BOT_PAGE_POLICY,
-    Link: alternateLinks(c.env.PUBLIC_ORIGIN, url),
-  })
-})
+helpRoutes.get(
+  HELP_BOT_PATH,
+  defineHandler(async (c) => {
+    const url = new URL(c.req.url)
+    return c.html(await helpBotPage(c), 200, {
+      'Content-Security-Policy': HELP_BOT_PAGE_POLICY,
+      Link: alternateLinks(c.env.PUBLIC_ORIGIN, url),
+    })
+  }),
+)
 
-helpRoutes.get(`${HELP_PATH}/:aim`, async (c) => {
-  const aim = c.req.param('aim')
-  if (!isHelpAim(aim)) return c.notFound()
-  const url = new URL(c.req.url)
-  const view = viewOf(c)
-  return c.html(
-    await helpAimPage(c, aim, view.catalog, view.numbers),
-    200,
-    pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
-  )
-})
+helpRoutes.get(
+  `${HELP_PATH}/:aim`,
+  defineHandler({ param: z.object({ aim: z.string() }) })(
+    async (c, { param }) => {
+      const aim = param.aim
+      if (!isHelpAim(aim)) return c.notFound()
+      const url = new URL(c.req.url)
+      const view = viewOf(c)
+      return c.html(
+        await helpAimPage(c, aim, view.catalog, view.numbers),
+        200,
+        pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
+      )
+    },
+  ),
+)
 
-helpRoutes.get(`${HELP_PATH}/:aim/:slug`, async (c) => {
-  const view = viewOf(c)
-  const entry = findArticle(
-    view.catalog,
-    c.req.param('aim'),
-    c.req.param('slug'),
-  )
-  if (!entry) return c.notFound()
-  recordFrom(c, {
-    name: 'help_article_viewed',
-    article: `${c.req.param('aim')}/${c.req.param('slug')}`,
-  })
-  const url = new URL(c.req.url)
-  const lang = langOf(c)
-  const mode = signupModeOf(c.env.OPEN_SIGNUP)
-  const body = await c.env.ASSETS.fetch(
-    new URL('/_help/' + mode + '/' + lang + '/' + entry.key + '.txt', url),
-  )
-    .then((asset) => (asset.status === 200 ? asset.text() : undefined))
-    .catch(() => undefined)
-  return c.html(
-    await helpArticlePage(c, entry, view.catalog, view.numbers, body),
-    200,
-    pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
-  )
-})
+helpRoutes.get(
+  `${HELP_PATH}/:aim/:slug`,
+  defineHandler({ param: z.object({ aim: z.string(), slug: z.string() }) })(
+    async (c, { param }) => {
+      const view = viewOf(c)
+      const entry = findArticle(view.catalog, param.aim, param.slug)
+      if (!entry) return c.notFound()
+      recordFrom(c, {
+        name: 'help_article_viewed',
+        article: `${param.aim}/${param.slug}`,
+      })
+      const url = new URL(c.req.url)
+      const lang = langOf(c)
+      const mode = signupModeOf(c.env.OPEN_SIGNUP)
+      const body = await c.env.ASSETS.fetch(
+        new URL('/_help/' + mode + '/' + lang + '/' + entry.key + '.txt', url),
+      )
+        .then((asset) => (asset.status === 200 ? asset.text() : undefined))
+        .catch(() => undefined)
+      return c.html(
+        await helpArticlePage(c, entry, view.catalog, view.numbers, body),
+        200,
+        pageHeaders(c.env.PUBLIC_ORIGIN, url, HELP_PAGE_POLICY),
+      )
+    },
+  ),
+)

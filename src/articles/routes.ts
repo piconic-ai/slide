@@ -1,3 +1,6 @@
+import { createFactory } from 'hono/factory'
+import { z } from 'zod'
+import { HTTPException } from 'hono/http-exception'
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -46,6 +49,9 @@ import { readHandle } from '../share/store'
 import { renderArticlePane, showViewerPreview } from './viewer-preview-routes'
 
 type ArticleEnv = { Bindings: Env; Variables: { owner: Owner } }
+
+// The editor helpers require ArticleEnv even on the route without requireOwner.
+const { defineHandler } = createFactory<ArticleEnv>()
 
 /** The author's editing page for the article under one of their slides. */
 export const articleForms = new Hono<ArticleEnv>()
@@ -108,31 +114,36 @@ async function showEditor(
   )
 }
 
-articleForms.get('/:deck/article', async (c) => {
-  const owner = await currentOwner(c)
-  const lang = langOf(c)
-  if (!owner)
-    return privatePage(
-      c,
-      accountTitles(lang).signInTitle,
-      signInPrompt(lang),
-      401,
-    )
-  const deck = await resolveDeck(c.env.DB, owner.userId, c.req.param('deck'))
-  // Unknown, foreign and deleted decks look the same.
-  if (!deck || deck.deleted)
-    return privatePage(
-      c,
-      deckTitles(lang).notFoundTitle,
-      notFoundBody(lang),
-      404,
-    )
-  return showEditor(c, deck, owner, {
-    body: null,
-    notice: RESULTS[c.req.query('result') ?? ''] ?? null,
-    status: 200,
-  })
-})
+const deckPathSchema = z.object({ deck: z.string() })
+
+articleForms.get(
+  '/:deck/article',
+  defineHandler({ param: deckPathSchema })(async (c, { param }) => {
+    const owner = await currentOwner(c)
+    const lang = langOf(c)
+    if (!owner)
+      return privatePage(
+        c,
+        accountTitles(lang).signInTitle,
+        signInPrompt(lang),
+        401,
+      )
+    const deck = await resolveDeck(c.env.DB, owner.userId, param.deck)
+    // Unknown, foreign and deleted decks look the same.
+    if (!deck || deck.deleted)
+      return privatePage(
+        c,
+        deckTitles(lang).notFoundTitle,
+        notFoundBody(lang),
+        404,
+      )
+    return showEditor(c, deck, owner, {
+      body: null,
+      notice: RESULTS[c.req.query('result') ?? ''] ?? null,
+      status: 200,
+    })
+  }),
+)
 
 /** What a form sent: the text in the box, the revision it loaded, the button. */
 type Sent = Readonly<{
@@ -268,12 +279,8 @@ async function discardEdit(
 }
 
 /** The slides of the signed-in author, or the same 404 for any other. */
-async function ownDeck(c: Context<ArticleEnv>, owner: Owner) {
-  const deck = await resolveDeck(
-    c.env.DB,
-    owner.userId,
-    c.req.param('deck') ?? '',
-  )
+async function ownDeck(c: Context<ArticleEnv>, owner: Owner, value: string) {
+  const deck = await resolveDeck(c.env.DB, owner.userId, value)
   return deck && !deck.deleted ? deck : null
 }
 
@@ -285,29 +292,36 @@ const notFound = (c: Context<ArticleEnv>) =>
     404,
   )
 
-articleForms.post('/:deck/article', csrf(), requireOwner, async (c) => {
-  const owner = c.get('owner')
-  // Unknown, foreign and deleted decks look the same; nothing is written.
-  const deck = await ownDeck(c, owner)
-  if (!deck) return notFound(c)
-  const form = await c.req.parseBody()
-  const sent: Sent = {
-    body: typeof form.body === 'string' ? form.body : null,
-    known: revisionOf(form.revision),
-    asked: String(form.action ?? ''),
-  }
-  if (sent.asked === 'write' || sent.asked === 'preview')
-    return showText(c, deck, owner, sent)
-  const action = buttonOf(sent.asked)
-  if (action === 'update') return publishText(c, deck, owner, sent, action)
-  if (action === 'discard') return discardEdit(c, deck, owner, sent)
-  return showEditor(c, deck, owner, {
-    body: sent.body,
-    known: sent.known ?? null,
-    notice: null,
-    status: 400,
-  })
-})
+articleForms.post(
+  '/:deck/article',
+  defineHandler({ param: deckPathSchema })(
+    csrf(),
+    requireOwner,
+    async (c, { param }) => {
+      const owner = c.get('owner')
+      // Unknown, foreign and deleted decks look the same; nothing is written.
+      const deck = await ownDeck(c, owner, param.deck)
+      if (!deck) return notFound(c)
+      const form = await c.req.parseBody()
+      const sent: Sent = {
+        body: typeof form.body === 'string' ? form.body : null,
+        known: revisionOf(form.revision),
+        asked: String(form.action ?? ''),
+      }
+      if (sent.asked === 'write' || sent.asked === 'preview')
+        return showText(c, deck, owner, sent)
+      const action = buttonOf(sent.asked)
+      if (action === 'update') return publishText(c, deck, owner, sent, action)
+      if (action === 'discard') return discardEdit(c, deck, owner, sent)
+      return showEditor(c, deck, owner, {
+        body: sent.body,
+        known: sent.known ?? null,
+        notice: null,
+        status: 400,
+      })
+    },
+  ),
+)
 
 /** The small answers the page's script reads. */
 const reply = (
@@ -324,34 +338,44 @@ const reply = (
  */
 articleForms.post(
   '/:deck/article/autosave',
-  csrf(),
-  requireOwner,
-  async (c) => {
+  defineHandler({
+    param: deckPathSchema,
+    response: z.strictObject({
+      revision: z.number().int(),
+      pending: z.boolean(),
+      savedAt: z.number().int(),
+    }),
+  })(csrf(), requireOwner, async (c, { param }) => {
     const owner = c.get('owner')
-    const deck = await ownDeck(c, owner)
-    if (!deck) return reply(c, 404, { error: 'not_found' })
+    const deck = await ownDeck(c, owner, param.deck)
+    if (!deck)
+      throw new HTTPException(404, {
+        res: reply(c, 404, { error: 'not_found' }),
+      })
     const form = await c.req.parseBody()
     const known = revisionOf(form.revision)
     const checked = checkBody(typeof form.body === 'string' ? form.body : '', {
       publishing: false,
     })
     if (typeof form.body !== 'string' || known === undefined)
-      return reply(c, 400, { error: 'invalid' })
-    if (!checked.ok) return reply(c, 400, { error: checked.reason })
+      throw new HTTPException(400, { res: reply(c, 400, { error: 'invalid' }) })
+    if (!checked.ok)
+      throw new HTTPException(400, {
+        res: reply(c, 400, { error: checked.reason }),
+      })
     const saved = await autosaveArticle(c.env.DB, {
       deckId: deck.id,
       body: checked.body,
       known,
       now: now(),
     })
-    return saved.result === 'conflict'
-      ? reply(c, 409, { error: 'conflict' })
-      : reply(c, 200, {
-          revision: saved.revision,
-          pending: saved.pending,
-          savedAt: now(),
-        })
-  },
+    if (saved.result === 'conflict')
+      throw new HTTPException(409, {
+        res: reply(c, 409, { error: 'conflict' }),
+      })
+    c.header('Cache-Control', 'private, no-store')
+    return { revision: saved.revision, pending: saved.pending, savedAt: now() }
+  }),
 )
 
 /**
@@ -361,45 +385,47 @@ articleForms.post(
  */
 articleForms.post(
   '/:deck/article/publication',
-  csrf(),
-  requireOwner,
-  async (c) => {
-    const owner = c.get('owner')
-    const lang = langOf(c)
-    const deck = await ownDeck(c, owner)
-    if (!deck) return notFound(c)
-    const form = await c.req.parseBody()
-    const action = publicationOf(form.action)
-    const known = revisionOf(form.revision)
-    const current = await readArticle(c.env.DB, deck.id)
-    const refuse = (reason: 'stale' | 'empty', status: 400 | 409) =>
-      privatePage(
-        c,
-        editTitle(lang),
-        refusalBody(deck.slug, reason, lang),
-        status,
-      )
-    // A button that fits no state of the article is one of an old page.
-    const fits =
-      action === 'publish'
-        ? current?.status === 'draft'
-        : action === 'unpublish' && current?.status === 'published'
-    if (!current || !fits || known === undefined || known === null)
-      return refuse('stale', 409)
-    const kept =
-      action === 'publish'
-        ? await publishKept(c, deck, owner, current.body, known)
-        : await unpublishArticle(c.env.DB, {
-            deckId: deck.id,
-            known,
-            now: now(),
-          })
-    if (kept === 'empty') return refuse('empty', 400)
-    if (kept === 'not_kept') return refuse('stale', 409)
-    if (action === 'publish')
-      recordFrom(c, { name: 'article_published', deckId: deck.id })
-    return c.redirect(`/my/slides/${deck.slug}`, 303)
-  },
+  defineHandler({ param: deckPathSchema })(
+    csrf(),
+    requireOwner,
+    async (c, { param }) => {
+      const owner = c.get('owner')
+      const lang = langOf(c)
+      const deck = await ownDeck(c, owner, param.deck)
+      if (!deck) return notFound(c)
+      const form = await c.req.parseBody()
+      const action = publicationOf(form.action)
+      const known = revisionOf(form.revision)
+      const current = await readArticle(c.env.DB, deck.id)
+      const refuse = (reason: 'stale' | 'empty', status: 400 | 409) =>
+        privatePage(
+          c,
+          editTitle(lang),
+          refusalBody(deck.slug, reason, lang),
+          status,
+        )
+      // A button that fits no state of the article is one of an old page.
+      const fits =
+        action === 'publish'
+          ? current?.status === 'draft'
+          : action === 'unpublish' && current?.status === 'published'
+      if (!current || !fits || known === undefined || known === null)
+        return refuse('stale', 409)
+      const kept =
+        action === 'publish'
+          ? await publishKept(c, deck, owner, current.body, known)
+          : await unpublishArticle(c.env.DB, {
+              deckId: deck.id,
+              known,
+              now: now(),
+            })
+      if (kept === 'empty') return refuse('empty', 400)
+      if (kept === 'not_kept') return refuse('stale', 409)
+      if (action === 'publish')
+        recordFrom(c, { name: 'article_published', deckId: deck.id })
+      return c.redirect(`/my/slides/${deck.slug}`, 303)
+    },
+  ),
 )
 
 /** Publishes the kept text of a draft, with the links it makes. */
@@ -430,16 +456,27 @@ async function publishKept(
  * The article as the viewer draws it, from the text sent, as HTML for the
  * page to put beside the box. Reads only; nothing is saved.
  */
-articleForms.post('/:deck/article/render', csrf(), requireOwner, async (c) => {
-  const owner = c.get('owner')
-  const deck = await ownDeck(c, owner)
-  if (!deck) return reply(c, 404, { error: 'not_found' })
-  const form = await c.req.parseBody()
-  const checked = checkBody(typeof form.body === 'string' ? form.body : '', {
-    publishing: false,
-  })
-  if (typeof form.body !== 'string') return reply(c, 400, { error: 'invalid' })
-  if (!checked.ok) return reply(c, 400, { error: checked.reason })
-  c.header('Cache-Control', 'private, no-store')
-  return c.html(await renderArticlePane(c, deck, owner, checked.body))
-})
+articleForms.post(
+  '/:deck/article/render',
+  defineHandler({ param: deckPathSchema })(
+    csrf(),
+    requireOwner,
+    async (c, { param }) => {
+      const owner = c.get('owner')
+      const deck = await ownDeck(c, owner, param.deck)
+      if (!deck) return reply(c, 404, { error: 'not_found' })
+      const form = await c.req.parseBody()
+      const checked = checkBody(
+        typeof form.body === 'string' ? form.body : '',
+        {
+          publishing: false,
+        },
+      )
+      if (typeof form.body !== 'string')
+        return reply(c, 400, { error: 'invalid' })
+      if (!checked.ok) return reply(c, 400, { error: checked.reason })
+      c.header('Cache-Control', 'private, no-store')
+      return c.html(await renderArticlePane(c, deck, owner, checked.body))
+    },
+  ),
+)
