@@ -72,7 +72,7 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
   expect(worker.exports.default.cache.enabled).toBe(false)
   expect(variablesOf(worker)).toMatchObject({
     TRANSLATION_STREAM: 'on',
-    TRANSLATED_COVER_SHOTS: '',
+    TRANSLATED_COVER_SHOTS: 'on',
     CONTENT_ORIGIN: 'https://slideusercontent.com',
     PUBLIC_ORIGIN: 'https://slide.community',
     OPERATOR_ORIGIN: 'https://admin.slide.community',

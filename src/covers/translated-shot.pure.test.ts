@@ -7,7 +7,7 @@ test.each([
   ['failed', ['本文'], 'unavailable', 'failed'],
   ['limit', ['本文'], 'unavailable', 'limit'],
 ] as const)(
-  'F50-AC240 F50-AC243 F50-AC250 F50-AC251 Given %s for %j, When translation stops, Then the shot is %s with reason %s',
+  'F50-AC240 F50-AC243 F50-AC250 F50-AC258 Given %s for %j, When translation stops, Then the shot is %s with reason %s',
   (reason, sentences, kind, expected) => {
     const result = shotTranslation(
       { kind: 'untranslated', reason },

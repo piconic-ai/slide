@@ -120,7 +120,7 @@ test('F50-AC239: Given a stand-in browser, When the flag is empty, missing or ON
   const flags = await getPlatformProxy<Pick<Env, 'TRANSLATED_COVER_SHOTS'>>({
     persist: false,
     worker: {
-      env: { TRANSLATED_COVER_SHOTS: production.env.TRANSLATED_COVER_SHOTS },
+      env: { TRANSLATED_COVER_SHOTS: { type: 'text', value: '' } },
     },
   })
   try {
@@ -349,7 +349,7 @@ test.each(['launch', 'capture'])(
 )
 
 test.each(['monthlyBudgetUnits', 'authorMonthlyBudgetUnits'] as const)(
-  'F50-AC251: Given a stand-in browser, When %s covers 99 then 100 characters, Then only the exact minimum allows launch without prepayment',
+  'F50-AC258: Given a stand-in browser, When %s covers 99 then 100 characters, Then only the exact minimum allows launch without prepayment',
   async (budget) => {
     const { get, browser, limits } = await setup()
     limits[budget] = 99
@@ -362,14 +362,14 @@ test.each(['monthlyBudgetUnits', 'authorMonthlyBudgetUnits'] as const)(
   },
 )
 
-test('F50-AC251: Given an exhausted author window, When requested, Then 503 has no retry delay and the stand-in browser stays closed', async () => {
+test('F50-AC258: Given an exhausted author window, When requested, Then 503 has no retry delay and the stand-in browser stays closed', async () => {
   const { get, browser, limits } = await setup()
   limits.authorPagesPerWindow = 0
   await empty(await get(), 503)
   expect(browser.opened).toBeUndefined()
 })
 
-test('F50-AC251: Given room for 100 characters, When a stand-in browser returns 101, Then 503 has no retry delay or charge', async () => {
+test('F50-AC258: Given room for 100 characters, When a stand-in browser returns 101, Then 503 has no retry delay or charge', async () => {
   const { get, browser, limits, run } = await setup('文'.repeat(101))
   limits.maxSentenceChars = 101
   limits.maxTotalChars = 101

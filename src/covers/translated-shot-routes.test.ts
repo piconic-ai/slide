@@ -103,7 +103,7 @@ test.each([
   ['error', translated, failed, [...applied, 'slide:page-request', 'shoot']],
   ['flat', translated, failed, [...shot, ...attempt]],
 ] as const)(
-  'F50-AC240 F50-AC243 F50-AC250 F50-AC251 F50-AC190 Given %s, When capturing, Then the reason and total survive and capture stops at the expected step',
+  'F50-AC240 F50-AC243 F50-AC250 F50-AC258 F50-AC190 Given %s, When capturing, Then the reason and total survive and capture stops at the expected step',
   async (mode, answer, outcome, expected) => {
     vi.useFakeTimers()
     const { result, events } = capture(mode, async () => answer)
@@ -120,7 +120,7 @@ test('F50-AC190 Given a non-flat JPEG, When the page changes during capture, The
 })
 
 test.each(['AI', 'D1', 'stored', 'budget'] as const)(
-  'F50-AC243 F50-AC250 F50-AC251 Given a %s outcome, When translating the shot, Then errors, refusals and limits stay distinct',
+  'F50-AC243 F50-AC250 F50-AC258 Given a %s outcome, When translating the shot, Then errors, refusals and limits stay distinct',
   async (mode) => {
     vi.spyOn(routes, 'translationPorts').mockReturnValue({
       find: async () => {

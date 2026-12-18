@@ -239,7 +239,7 @@ test('F50-AC243 Given a missing or denied deployment, When requested, Then no im
     })
 })
 
-test('F50-AC243 F50-AC251 Given a transient failure, When remembered, Then retry counts down for one minute', async () => {
+test('F50-AC243 F50-AC258 Given a transient failure, When remembered, Then retry counts down for one minute', async () => {
   const key = await translatedImageShotKey(cover, 'en')
   const result = translatedImageShotResult({
     kind: 'unavailable',
@@ -267,7 +267,7 @@ test('F50-AC243 F50-AC251 Given a transient failure, When remembered, Then retry
   expect(readTranslatedImageShotMemo(body, 60100, 'en')).toBeNull()
 })
 
-test('F50-AC251 Given a translation limit, When mapped, Then 503 has no retry or memo', async () => {
+test('F50-AC258 Given a translation limit, When mapped, Then 503 has no retry or memo', async () => {
   const key = await translatedImageShotKey(cover, 'en')
   const result = translatedImageShotResult({
     kind: 'unavailable',
@@ -279,7 +279,7 @@ test('F50-AC251 Given a translation limit, When mapped, Then 503 has no retry or
   })
 })
 
-test('F50-AC251 Given exhausted limits, When refused, Then only rate limits advise retry and neither is cached', async () => {
+test('F50-AC258 Given exhausted limits, When refused, Then only rate limits advise retry and neither is cached', async () => {
   const key = await translatedImageShotKey(cover, 'en')
   for (const kind of ['rate-limit', 'budget-limit'] as const) {
     const headers =
