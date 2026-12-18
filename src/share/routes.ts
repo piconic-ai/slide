@@ -278,7 +278,7 @@ async function showProfile<E extends { Bindings: Env }>(
   const active =
     viewer !== null && !(await readSuspension(database, viewer)) ? viewer : null
   const people = { of: author.userId, viewer }
-  const [profile, slides, decks, reader, counts, listed, followed] =
+  const [profile, slides, decks, reader, counts, listed, followed, cited] =
     await Promise.all([
       readProfile(database, author.userId),
       countPublicDecks(database, path.handle),
@@ -296,15 +296,17 @@ async function showProfile<E extends { Bindings: Env }>(
       path.kind === 'communities'
         ? readProfileCommunities(database, { ...people, page })
         : null,
+      // The citations read nothing of the lists above, so they go out in
+      // the same round trip instead of after it.
+      readCitationLists(database, {
+        author: author.userId,
+        handle: path.handle,
+        viewer,
+        list: path.kind === 'citations' ? path.list : null,
+        slides: path.kind === 'profile',
+        page,
+      }),
     ])
-  const cited = await readCitationLists(database, {
-    author: author.userId,
-    handle: path.handle,
-    viewer,
-    list: path.kind === 'citations' ? path.list : null,
-    slides: path.kind === 'profile',
-    page,
-  })
   const lang = langOf(c)
   const citationPairs = async () => ({
     rows: cited.rows,
