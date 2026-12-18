@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { buildReport } from './report.mjs'
-import { NOISE } from './tables.mjs'
 
 /**
  * @typedef {import('./report.mjs').Report} Report
@@ -86,13 +83,4 @@ export function renderComparison(result) {
       },
     ),
   ].join('\n')
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const before = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-  const after = JSON.parse(readFileSync(process.argv[3], 'utf8'))
-  console.log(renderComparison(compareReports(before, after, NOISE)))
 }

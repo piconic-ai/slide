@@ -1,7 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
-import { PRODUCTION } from './tables.mjs'
-
 /**
  * @typedef {import('./report.mjs').Report} Report
  * @typedef {Record<string, number>} Medians
@@ -60,15 +56,4 @@ export function calibrate(report, production) {
     }
   })
   return { rows, ok: rows.length > 0 && rows.every((row) => row.ok) }
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const report = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-  const { rows, ok } = calibrate(report, PRODUCTION)
-  console.table(rows)
-  console.log(ok ? '合格' : '不合格')
-  if (!ok) process.exitCode = 1
 }
