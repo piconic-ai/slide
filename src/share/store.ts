@@ -24,6 +24,7 @@ import {
   follows,
   profilePictures,
   profiles,
+  suspensions,
   translationOptOuts,
 } from '../db/schema'
 import { authorFaceFields } from '../profile/author-face-store'
@@ -36,7 +37,6 @@ import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { handleSchema, type Handle } from './handle'
 import type { DeckAfter } from '../site/home-more'
-import { readSuspension } from '../publication/suspension-store'
 import { notHidden } from '../publication/takedown-store'
 
 /**
@@ -136,9 +136,20 @@ export async function findAuthor(database: D1Database, input: unknown) {
 
 /** Readers see the same result for a suspended and an unknown author. */
 export async function findVisibleAuthor(database: D1Database, input: unknown) {
-  const author = await findAuthor(database, input)
-  if (!author || (await readSuspension(database, author.userId))) return null
-  return author
+  const handle = handleSchema.safeParse(input)
+  if (!handle.success) return null
+  const row = await drizzle(database)
+    .select({ userId: accounts.user_id })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.handle, handle.data),
+        sql`NOT EXISTS (SELECT 1 FROM ${suspensions}
+          WHERE ${suspensions.user_id} = ${accounts.user_id})`,
+      ),
+    )
+    .get()
+  return row ? { handle: handle.data, userId: row.userId } : null
 }
 
 const publicDeckRow = z.object({
