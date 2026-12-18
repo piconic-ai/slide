@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { accountTitles, signInPrompt } from '../decks/pages'
@@ -15,20 +16,23 @@ export const communityManageRoutes = new Hono<{ Bindings: Env }>()
  * list of their slides, someone not signed in is asked to sign in, coming
  * back here (F30-AC62), and a suspended person is refused by currentOwner.
  */
-communityManageRoutes.get(COMMUNITY_MANAGE_PATH, async (c) => {
-  const owner = await currentOwner(c)
-  const lang = langOf(c)
-  if (!owner)
+communityManageRoutes.get(
+  COMMUNITY_MANAGE_PATH,
+  defineHandler(async (c) => {
+    const owner = await currentOwner(c)
+    const lang = langOf(c)
+    if (!owner)
+      return privatePage(
+        c,
+        accountTitles(lang).signInTitle,
+        signInPrompt(lang, COMMUNITY_MANAGE_PATH),
+        401,
+      )
+    const managed = await listManagedCommunities(c.env.DB, owner.userId)
     return privatePage(
       c,
-      accountTitles(lang).signInTitle,
-      signInPrompt(lang, COMMUNITY_MANAGE_PATH),
-      401,
+      communityManageTitle(lang),
+      communityManageBody(managed, lang),
     )
-  const managed = await listManagedCommunities(c.env.DB, owner.userId)
-  return privatePage(
-    c,
-    communityManageTitle(lang),
-    communityManageBody(managed, lang),
-  )
-})
+  }),
+)
