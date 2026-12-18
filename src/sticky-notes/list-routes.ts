@@ -1,5 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
+import { defineHandler } from '../app/handler-routes'
+import { z } from 'zod'
 import { homePagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
 import { currentOwner } from '../auth/owner-middleware'
@@ -19,33 +21,43 @@ function login(c: Context) {
   return privatePage(c, listText[lang].title, notesLogin(lang), 401, 'narrow')
 }
 
-noteListRoutes.get('/', async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return login(c)
-  const lang = langOf(c)
-  const contentBase = contentBaseOf(c.env)
-  const rows = await listStickyNotesOfUser(
-    c.env.DB,
-    owner.userId,
-    c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
-    contentBase,
-  )
-  const query = parseListQuery(c.req.query())
-  return privatePage(
-    c,
-    listText[lang].title,
-    listBody(rows, query, lang, Date.now()),
-    200,
-    'wide',
-    noteListPolicy(homePagePolicy(contentBase), filterNotes(rows, query)),
-  )
-})
-noteListRoutes.post('/:id/remove', formOnly, csrf(), async (c) => {
-  const owner = await currentOwner(c)
-  if (!owner) return login(c)
-  await removeStickyNote(c.env.DB, {
-    userId: owner.userId,
-    id: c.req.param('id'),
-  })
-  return c.redirect(listPath(parseListQuery(c.req.query())), 303)
-})
+noteListRoutes.get(
+  '/',
+  defineHandler(async (c) => {
+    const owner = await currentOwner(c)
+    if (!owner) return login(c)
+    const lang = langOf(c)
+    const contentBase = contentBaseOf(c.env)
+    const rows = await listStickyNotesOfUser(
+      c.env.DB,
+      owner.userId,
+      c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
+      contentBase,
+    )
+    const query = parseListQuery(c.req.query())
+    return privatePage(
+      c,
+      listText[lang].title,
+      listBody(rows, query, lang, Date.now()),
+      200,
+      'wide',
+      noteListPolicy(homePagePolicy(contentBase), filterNotes(rows, query)),
+    )
+  }),
+)
+noteListRoutes.post(
+  '/:id/remove',
+  defineHandler({ param: z.object({ id: z.string() }) })(
+    formOnly,
+    csrf(),
+    async (c, { param }) => {
+      const owner = await currentOwner(c)
+      if (!owner) return login(c)
+      await removeStickyNote(c.env.DB, {
+        userId: owner.userId,
+        id: param.id,
+      })
+      return c.redirect(listPath(parseListQuery(c.req.query())), 303)
+    },
+  ),
+)
