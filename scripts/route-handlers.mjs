@@ -26,6 +26,24 @@ function definedHandler(node) {
   )
 }
 
+function isApp(node, binding) {
+  while (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression)
+  ) {
+    if (
+      node.expression.name.text === 'createApp' &&
+      node.arguments.length === 0
+    )
+      return true
+    node = node.expression.expression
+  }
+  return (
+    (ts.isNewExpression(node) && named(node.expression, 'Hono')) ||
+    binding?.(node) === 'app'
+  )
+}
+
 function bindingKind(node) {
   if (ts.isParameter(node)) {
     if (
@@ -38,14 +56,7 @@ function bindingKind(node) {
   }
   const value = node.initializer
   if (!value) return 'other'
-  if (ts.isNewExpression(value) && named(value.expression, 'Hono')) return 'app'
-  if (
-    ts.isCallExpression(value) &&
-    ts.isPropertyAccessExpression(value.expression) &&
-    value.expression.name.text === 'createApp' &&
-    value.arguments.length === 0
-  )
-    return 'app'
+  if (isApp(value)) return 'app'
   if (node.parent.flags & ts.NodeFlags.Const && definedHandler(value))
     return 'handler'
   return 'other'
@@ -64,6 +75,11 @@ function bindingsIn(file) {
         node.parent,
         (parent) =>
           ts.isBlock(parent) ||
+          ts.isCatchClause(parent) ||
+          (node.parent.flags & ts.NodeFlags.BlockScoped &&
+            (ts.isForOfStatement(parent) ||
+              ts.isForInStatement(parent) ||
+              ts.isForStatement(parent))) ||
           ts.isFunctionLike(parent) ||
           ts.isSourceFile(parent),
       )
@@ -86,12 +102,7 @@ function routeMethod(call, binding) {
   const access = call.expression
   if (!ts.isPropertyAccessExpression(access) || !methods.has(access.name.text))
     return
-  const receiver = access.expression
-  if (
-    binding(receiver) === 'app' ||
-    (ts.isCallExpression(receiver) && routeMethod(receiver, binding))
-  )
-    return access.name.text
+  if (isApp(access.expression, binding)) return access.name.text
 }
 
 function routeText(node) {

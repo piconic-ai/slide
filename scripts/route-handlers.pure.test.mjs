@@ -76,6 +76,69 @@ it('Given chained registrations, when checked, then each call is checked indepen
   ).toEqual(['GET /', 'PUT /'])
 })
 
+it('Given routes chained from new Hono, when checked, then bare registrations are found', () => {
+  expect(
+    bareRoutes(`
+    export const r = new Hono<E>().get('/x', (c) => c.text(''))
+    new Hono().use(mw).post('/y', h)
+  `),
+  ).toEqual(['GET /x', 'POST /y'])
+})
+
+it('Given apps initialized through use and basePath, when checked, then their routes are found', () => {
+  expect(
+    bareRoutes(`
+    const homeSite = new Hono().use(mw)
+    const api = new Hono().basePath('/api')
+    homeSite.get('/', h)
+    api.post('/items', h)
+  `),
+  ).toEqual(['GET /', 'POST /items'])
+})
+
+it('Given createApp chains, when checked, then direct and named app routes are found', () => {
+  expect(
+    bareRoutes(`
+    factory.createApp().get('/x', h)
+    const api = factory.createApp().basePath('/api').use(mw)
+    api.get('/y', h)
+  `),
+  ).toEqual(['GET /x', 'GET /y'])
+})
+
+it('Given use and route chains on an app, when checked, then only registrations are listed', () => {
+  expect(
+    bareRoutes(
+      app +
+        `
+    app.use(mw).get('/x', h)
+    app.route('/', sub).get('/y', h)
+    app.use('*', mw).basePath('/api').get('/z', defineHandler(h))
+  `,
+    ),
+  ).toEqual(['GET /x', 'GET /y'])
+})
+
+it.each([
+  'for (const app of apps)',
+  'for (const app in apps)',
+  'for (let app = 0;;)',
+  'try {} catch (app)',
+])(
+  'Given %s, when checked, then only the outer app registration is found',
+  (statement) => {
+    expect(
+      bareRoutes(
+        app +
+          `
+    ${statement} { app.get('/inner', h) }
+    app.get('/outer', h)
+  `,
+      ),
+    ).toEqual(['GET /outer'])
+  },
+)
+
 it('Given Hono parameters, when checked, then only their own registrations are found', () => {
   expect(
     bareRoutes(`
