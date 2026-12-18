@@ -14,6 +14,7 @@ import {
 import { Hono, type Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import {
+  communityPathOf,
   communityTitleTranslation,
   showCommunity,
   type HandlePath,
@@ -563,10 +564,12 @@ async function routeByHolder<E extends { Bindings: Env }>(
 > {
   const profile = isProfilePath(path)
   // A public deployment joins the current account, so its handle cannot
-  // belong to a community or be a redirect. Keep a miss (null) too.
+  // belong to a community or be a redirect. Keep a miss (null) too. The
+  // paths only a community answers (`/@club/slides`) are not looked up.
   let firstRead: SharedRead | undefined
   if (
     !profile &&
+    communityPathOf(path) === null &&
     c.req.header('Sec-Fetch-Dest') !== 'iframe' &&
     getCookie(c, OWNER_COOKIE) === undefined
   ) {
