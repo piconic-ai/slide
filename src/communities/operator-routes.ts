@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import type { Hono, MiddlewareHandler } from 'hono'
 import { checkHandle } from '../auth/handle-rules'
 import type { Operator } from '../operator/access'
@@ -58,75 +59,87 @@ export function mountCommunityOperator(
   guard: MiddlewareHandler<OperatorEnv>,
 ) {
   const done = (result: CommunityResult) => `/?result=${result}`
-  app.post('/communities/admins/add', guard, async (c) => {
-    const form = await c.req.parseBody()
-    const community = await communityOf(c.env.DB, form.community)
-    if (!community) return c.redirect(done('community_not_found'), 303)
-    const person = handleOf(form.person)
-    const result =
-      person === null
-        ? 'no_person'
-        : await addCommunityAdmin(c.env.DB, {
-            communityId: community.id,
-            handle: person,
-            now: now(),
-          })
-    const message = {
-      added: 'community_admin_added',
-      already: 'community_admin_already',
-      no_person: 'community_person_unknown',
-    } as const
-    return c.redirect(done(message[result]), 303)
-  })
-  app.post('/communities/admins/remove', guard, async (c) => {
-    const form = await c.req.parseBody()
-    const community = await communityOf(c.env.DB, form.community)
-    if (!community) return c.redirect(done('community_not_found'), 303)
-    const person = handleOf(form.person)
-    const userId =
-      person === null ? null : await findPersonByHandle(c.env.DB, person)
-    if (userId === null)
-      return c.redirect(done('community_person_unknown'), 303)
-    const result = await removeCommunityAdmin(c.env.DB, {
-      communityId: community.id,
-      userId,
-    })
-    const message = {
-      removed: 'community_admin_removed',
-      last: 'community_admin_last',
-      not_admin: 'community_person_unknown',
-    } as const
-    return c.redirect(done(message[result]), 303)
-  })
-  app.post('/communities/rename', guard, async (c) => {
-    const form = await c.req.parseBody()
-    const community = await communityOf(c.env.DB, form.community)
-    if (!community) return c.redirect(done('community_not_found'), 303)
-    const to = handleOf(form.to)
-    if (to === null) return c.redirect(done('community_handle_invalid'), 303)
-    const result = await renameHandle(c.env.DB, {
-      owner: communityOwner(community.id),
-      to,
-      now: now(),
-    })
-    const message = {
-      renamed: 'community_renamed',
-      taken: 'community_handle_taken',
-      held: 'community_handle_held',
-      no_handle: 'community_not_found',
-    } as const
-    return c.redirect(done(message[result]), 303)
-  })
-  app.post('/communities/delete', guard, async (c) => {
-    const form = await c.req.parseBody()
-    const community = await communityOf(c.env.DB, form.community)
-    if (!community) return c.redirect(done('community_not_found'), 303)
-    if (handleOf(form.confirm) !== community.handle)
-      return c.redirect(done('community_confirm_mismatch'), 303)
-    await deleteCommunity(
-      { database: c.env.DB, bucket: c.env.UPLOADS },
-      { communityId: community.id, now: now() },
-    )
-    return c.redirect(done('community_deleted'), 303)
-  })
+  app.post(
+    '/communities/admins/add',
+    defineHandler(guard, async (c) => {
+      const form = await c.req.parseBody()
+      const community = await communityOf(c.env.DB, form.community)
+      if (!community) return c.redirect(done('community_not_found'), 303)
+      const person = handleOf(form.person)
+      const result =
+        person === null
+          ? 'no_person'
+          : await addCommunityAdmin(c.env.DB, {
+              communityId: community.id,
+              handle: person,
+              now: now(),
+            })
+      const message = {
+        added: 'community_admin_added',
+        already: 'community_admin_already',
+        no_person: 'community_person_unknown',
+      } as const
+      return c.redirect(done(message[result]), 303)
+    }),
+  )
+  app.post(
+    '/communities/admins/remove',
+    defineHandler(guard, async (c) => {
+      const form = await c.req.parseBody()
+      const community = await communityOf(c.env.DB, form.community)
+      if (!community) return c.redirect(done('community_not_found'), 303)
+      const person = handleOf(form.person)
+      const userId =
+        person === null ? null : await findPersonByHandle(c.env.DB, person)
+      if (userId === null)
+        return c.redirect(done('community_person_unknown'), 303)
+      const result = await removeCommunityAdmin(c.env.DB, {
+        communityId: community.id,
+        userId,
+      })
+      const message = {
+        removed: 'community_admin_removed',
+        last: 'community_admin_last',
+        not_admin: 'community_person_unknown',
+      } as const
+      return c.redirect(done(message[result]), 303)
+    }),
+  )
+  app.post(
+    '/communities/rename',
+    defineHandler(guard, async (c) => {
+      const form = await c.req.parseBody()
+      const community = await communityOf(c.env.DB, form.community)
+      if (!community) return c.redirect(done('community_not_found'), 303)
+      const to = handleOf(form.to)
+      if (to === null) return c.redirect(done('community_handle_invalid'), 303)
+      const result = await renameHandle(c.env.DB, {
+        owner: communityOwner(community.id),
+        to,
+        now: now(),
+      })
+      const message = {
+        renamed: 'community_renamed',
+        taken: 'community_handle_taken',
+        held: 'community_handle_held',
+        no_handle: 'community_not_found',
+      } as const
+      return c.redirect(done(message[result]), 303)
+    }),
+  )
+  app.post(
+    '/communities/delete',
+    defineHandler(guard, async (c) => {
+      const form = await c.req.parseBody()
+      const community = await communityOf(c.env.DB, form.community)
+      if (!community) return c.redirect(done('community_not_found'), 303)
+      if (handleOf(form.confirm) !== community.handle)
+        return c.redirect(done('community_confirm_mismatch'), 303)
+      await deleteCommunity(
+        { database: c.env.DB, bucket: c.env.UPLOADS },
+        { communityId: community.id, now: now() },
+      )
+      return c.redirect(done('community_deleted'), 303)
+    }),
+  )
 }

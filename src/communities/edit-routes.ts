@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { defineHandler } from '../app/handler-routes'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -141,55 +143,67 @@ export async function showCommunityEdit<E extends AppEnv>(
 const backToEdit = (community: Community, notice: EditNotice | AdminNotice) =>
   `${profilePath(community.handle)}/edit${notice ? `?notice=${notice}` : ''}`
 
+const communityPathSchema = z.object({ id: z.string() })
+const imagePathSchema = communityPathSchema.extend({ image: z.string() })
+const adminPathSchema = communityPathSchema.extend({ user: z.string() })
+
 /**
  * Saves what an admin changed (F30-AC69, F30-AC45): the name, the
  * description, the color, the other links and the links. A link another community holds is not taken,
  * and nothing is saved.
  */
-communityEditForms.post('/communities/:id/edit', csrf(), async (c) => {
-  const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
-  if (!asked) return notFound(c)
-  const { community } = asked
-  const viewer = asked.owner.userId
-  const read = readEditForm((await c.req.parseBody({ all: true })) as FormBody)
-  if (read.kind === 'edited')
-    return editPage(c, { community, viewer, form: read.form, notice: null })
-  if (read.kind === 'refused')
-    return editPage(
-      c,
-      { community, viewer, form: read.form, notice: null },
-      400,
-    )
-  const at = Math.floor(Date.now() / 1000)
-  const links = await replaceCommunityLinks(c.env.DB, {
-    communityId: community.id,
-    links: read.links,
-    now: at,
-  })
-  if (links.kind === 'links')
-    return editPage(
-      c,
-      {
-        community,
-        viewer,
-        form: {
-          ...read.form,
-          links: markTaken(read.form.links, links.conflicts),
-        },
-        notice: null,
-      },
-      409,
-    )
-  await updateCommunity(c.env.DB, {
-    communityId: community.id,
-    name: read.name,
-    description: read.description,
-    color: read.color,
-    sites: read.sites,
-  })
-  await readNewCalendarsSoon(c.env, waitUntilOf(c), community.id, at)
-  return c.redirect(backToEdit(community, 'saved'), 303)
-})
+communityEditForms.post(
+  '/communities/:id/edit',
+  defineHandler({ param: communityPathSchema })(
+    csrf(),
+    async (c, { param }) => {
+      const asked = await adminRequest(c, communityIdOf(param.id))
+      if (!asked) return notFound(c)
+      const { community } = asked
+      const viewer = asked.owner.userId
+      const read = readEditForm(
+        (await c.req.parseBody({ all: true })) as FormBody,
+      )
+      if (read.kind === 'edited')
+        return editPage(c, { community, viewer, form: read.form, notice: null })
+      if (read.kind === 'refused')
+        return editPage(
+          c,
+          { community, viewer, form: read.form, notice: null },
+          400,
+        )
+      const at = Math.floor(Date.now() / 1000)
+      const links = await replaceCommunityLinks(c.env.DB, {
+        communityId: community.id,
+        links: read.links,
+        now: at,
+      })
+      if (links.kind === 'links')
+        return editPage(
+          c,
+          {
+            community,
+            viewer,
+            form: {
+              ...read.form,
+              links: markTaken(read.form.links, links.conflicts),
+            },
+            notice: null,
+          },
+          409,
+        )
+      await updateCommunity(c.env.DB, {
+        communityId: community.id,
+        name: read.name,
+        description: read.description,
+        color: read.color,
+        sites: read.sites,
+      })
+      await readNewCalendarsSoon(c.env, waitUntilOf(c), community.id, at)
+      return c.redirect(backToEdit(community, 'saved'), 303)
+    },
+  ),
+)
 
 /** Room for the form around a picture's bytes. */
 const FORM_OVERHEAD_BYTES = 64 * 1024
@@ -202,10 +216,9 @@ const FORM_OVERHEAD_BYTES = 64 * 1024
  */
 communityEditForms.post(
   '/communities/:id/:image{(?:logo|cover)}',
-  csrf(),
-  async (c) => {
-    const image = c.req.param('image')
-    const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
+  defineHandler({ param: imagePathSchema })(csrf(), async (c, { param }) => {
+    const image = param.image
+    const asked = await adminRequest(c, communityIdOf(param.id))
     if (!asked || !isCommunityImage(image)) return notFound(c)
     const { community } = asked
     const rule = IMAGE_RULES[image].png
@@ -233,16 +246,15 @@ communityEditForms.post(
       { communityId: community.id, image, bytes: png.bytes, now: Date.now() },
     )
     return c.redirect(backToEdit(community, image), 303)
-  },
+  }),
 )
 
 /** Back to the initial, or to the default pattern (F30-AC31). */
 communityEditForms.post(
   '/communities/:id/:image{(?:logo|cover)}/remove',
-  csrf(),
-  async (c) => {
-    const image = c.req.param('image')
-    const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
+  defineHandler({ param: imagePathSchema })(csrf(), async (c, { param }) => {
+    const image = param.image
+    const asked = await adminRequest(c, communityIdOf(param.id))
     if (!asked || !isCommunityImage(image)) return notFound(c)
     await removeCommunityImage(
       { database: c.env.DB, bucket: c.env.UPLOADS },
@@ -252,7 +264,7 @@ communityEditForms.post(
       backToEdit(asked.community, `${image}-removed` as const),
       303,
     )
-  },
+  }),
 )
 
 /** What every picture answer says: an image and nothing else. */
@@ -265,60 +277,69 @@ const IMAGE_HEADERS = {
  * A community's logo or cover, as it was put up. Asked for under its own
  * version, it may be kept long; otherwise it is asked for again.
  */
-communityEditForms.get('/communities/:id/:image{(?:logo|cover)}', async (c) => {
-  const communityId = communityIdOf(c.req.param('id'))
-  const image = c.req.param('image') as CommunityImage
-  const community =
-    communityId === null ? null : await findCommunity(c.env.DB, communityId)
-  const at = community
-    ? image === 'logo'
-      ? community.logoAt
-      : community.coverAt
-    : null
-  const stored =
-    community && at !== null
-      ? await readCommunityImage(c.env.UPLOADS, community.id, image)
+communityEditForms.get(
+  '/communities/:id/:image{(?:logo|cover)}',
+  defineHandler({ param: imagePathSchema })(async (c, { param }) => {
+    const communityId = communityIdOf(param.id)
+    const image = param.image as CommunityImage
+    const community =
+      communityId === null ? null : await findCommunity(c.env.DB, communityId)
+    const at = community
+      ? image === 'logo'
+        ? community.logoAt
+        : community.coverAt
       : null
-  if (!stored)
-    return new Response(null, {
-      status: 404,
-      headers: { ...IMAGE_HEADERS, 'Cache-Control': FACE_ASKED_AGAIN },
+    const stored =
+      community && at !== null
+        ? await readCommunityImage(c.env.UPLOADS, community.id, image)
+        : null
+    if (!stored)
+      return new Response(null, {
+        status: 404,
+        headers: { ...IMAGE_HEADERS, 'Cache-Control': FACE_ASKED_AGAIN },
+      })
+    return new Response(stored.body, {
+      headers: {
+        ...IMAGE_HEADERS,
+        'Content-Type': 'image/png',
+        'Cache-Control':
+          c.req.query('v') === String(at) ? FACE_KEPT : FACE_ASKED_AGAIN,
+      },
     })
-  return new Response(stored.body, {
-    headers: {
-      ...IMAGE_HEADERS,
-      'Content-Type': 'image/png',
-      'Cache-Control':
-        c.req.query('v') === String(at) ? FACE_KEPT : FACE_ASKED_AGAIN,
-    },
-  })
-})
+  }),
+)
 
 /** Makes the person a handle names an admin too (F30-AC27). */
-communityEditForms.post('/communities/:id/admins', csrf(), async (c) => {
-  const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
-  if (!asked) return notFound(c)
-  const typed = (await c.req.parseBody()).handle
-  const handle = checkHandle(
-    typeof typed === 'string'
-      ? typed.trim().replace(/^@/u, '').toLowerCase()
-      : '',
-  )
-  const result =
-    handle.kind === 'refused'
-      ? 'no_person'
-      : await addCommunityAdmin(c.env.DB, {
-          communityId: asked.community.id,
-          handle: handle.handle,
-          now: Math.floor(Date.now() / 1000),
-        })
-  const notice = {
-    added: 'admin-added',
-    already: 'admin-already',
-    no_person: 'admin-unknown',
-  } as const
-  return c.redirect(backToEdit(asked.community, notice[result]), 303)
-})
+communityEditForms.post(
+  '/communities/:id/admins',
+  defineHandler({ param: communityPathSchema })(
+    csrf(),
+    async (c, { param }) => {
+      const asked = await adminRequest(c, communityIdOf(param.id))
+      if (!asked) return notFound(c)
+      const typed = (await c.req.parseBody()).handle
+      const handle = checkHandle(
+        typeof typed === 'string'
+          ? typed.trim().replace(/^@/u, '').toLowerCase()
+          : '',
+      )
+      const result =
+        handle.kind === 'refused'
+          ? 'no_person'
+          : await addCommunityAdmin(c.env.DB, {
+              communityId: asked.community.id,
+              handle: handle.handle,
+              now: Math.floor(Date.now() / 1000),
+            })
+      const notice = {
+        added: 'admin-added',
+        already: 'admin-already',
+        no_person: 'admin-unknown',
+      } as const
+      return c.redirect(backToEdit(asked.community, notice[result]), 303)
+    },
+  ),
+)
 
 /**
  * Takes an admin off (F30-AC27): another admin, or oneself, who then goes
@@ -327,11 +348,10 @@ communityEditForms.post('/communities/:id/admins', csrf(), async (c) => {
  */
 communityEditForms.post(
   '/communities/:id/admins/:user/remove',
-  csrf(),
-  async (c) => {
-    const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
+  defineHandler({ param: adminPathSchema })(csrf(), async (c, { param }) => {
+    const asked = await adminRequest(c, communityIdOf(param.id))
     if (!asked) return notFound(c)
-    const userId = c.req.param('user')
+    const userId = param.user
     const result = await removeCommunityAdmin(c.env.DB, {
       communityId: asked.community.id,
       userId,
@@ -345,31 +365,40 @@ communityEditForms.post(
       ),
       303,
     )
-  },
+  }),
 )
 
 /**
  * Deletes the community (F30-AC32, F30-AC71) once its handle is typed: the
  * page enables "delete" only then, and the service checks it again.
  */
-communityEditForms.post('/communities/:id/delete', csrf(), async (c) => {
-  const asked = await adminRequest(c, communityIdOf(c.req.param('id')))
-  if (!asked) return notFound(c)
-  const confirm = (await c.req.parseBody()).confirm
-  if (typeof confirm !== 'string' || confirm.trim() !== asked.community.handle)
-    return editPage(
-      c,
-      {
-        community: asked.community,
-        viewer: asked.owner.userId,
-        form: editFormOf(asked.community),
-        notice: 'delete-mismatch',
-      },
-      400,
-    )
-  await deleteCommunity(
-    { database: c.env.DB, bucket: c.env.UPLOADS },
-    { communityId: asked.community.id, now: Math.floor(Date.now() / 1000) },
-  )
-  return c.redirect('/settings', 303)
-})
+communityEditForms.post(
+  '/communities/:id/delete',
+  defineHandler({ param: communityPathSchema })(
+    csrf(),
+    async (c, { param }) => {
+      const asked = await adminRequest(c, communityIdOf(param.id))
+      if (!asked) return notFound(c)
+      const confirm = (await c.req.parseBody()).confirm
+      if (
+        typeof confirm !== 'string' ||
+        confirm.trim() !== asked.community.handle
+      )
+        return editPage(
+          c,
+          {
+            community: asked.community,
+            viewer: asked.owner.userId,
+            form: editFormOf(asked.community),
+            notice: 'delete-mismatch',
+          },
+          400,
+        )
+      await deleteCommunity(
+        { database: c.env.DB, bucket: c.env.UPLOADS },
+        { communityId: asked.community.id, now: Math.floor(Date.now() / 1000) },
+      )
+      return c.redirect('/settings', 303)
+    },
+  ),
+)
