@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.48](https://github.com/piconic-ai/slide/compare/v0.4.47...v0.4.48) - 2026-12-18
+
+- 匿名の共有 URL は、handle の解決を待たずに公開版を読む(perf-loop 周 4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1493
+- Specify deleting translations of slides that stop being published (F50) by @kfly8 in https://github.com/piconic-ai/slide/pull/1497
+- Delete translations of slides that stop being published (F50-AC259..AC265) by @kfly8 in https://github.com/piconic-ai/slide/pull/1498
+- perf-loop の仮の前提と realWait の置き場を、依頼者の決定として写す by @kfly8 in https://github.com/piconic-ai/slide/pull/1496
+
 ## [v0.4.47](https://github.com/piconic-ai/slide/compare/v0.4.46...v0.4.47) - 2026-12-18
 
 - 読者の待ち時間の bench の条件を文書にし、perf-loop skill を足す (1/3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1481
