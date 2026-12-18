@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.4.49](https://github.com/piconic-ai/slide/compare/v0.4.48...v0.4.49) - 2026-12-18
+
+- test: 縦読みのページ番号の確認で時計を止め、自動消去との競合をなくす(F49-AC37) by @kfly8 in https://github.com/piconic-ai/slide/pull/1501
+- test: 縦読みの答えを、総数のある slide:page に限って待つ(F49-AC38) by @kfly8 in https://github.com/piconic-ai/slide/pull/1503
+- test: F49-AC59 の枠の読み込みを、全部の枠が自分のページに着いてから数える by @kfly8 in https://github.com/piconic-ai/slide/pull/1504
+- chore: 付箋とスライドのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1506
+- chore: アップロードの API を defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1507
+- chore: 読者の操作・表紙・リンクのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1508
+- chore: 公開・翻訳・通知のルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1509
+- chore: ログインのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1510
+- chore: トップと設定のルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1511
+- chore: コミュニティのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1512
+- chore: 記事・閲覧ページ・埋め込み・アプリの入口のルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1513
+- chore: 運営とエクスポートのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1514
+- chore: MCP と OAuth のルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1515
+- chore: 通報・登録の受付・翻訳のストリームなど、残りのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1516
+- chore: コミュニティの残りのルートを defineHandler で書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1517
+
 ## [v0.4.48](https://github.com/piconic-ai/slide/compare/v0.4.47...v0.4.48) - 2026-12-18
 
 - 匿名の共有 URL は、handle の解決を待たずに公開版を読む(perf-loop 周 4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1493
