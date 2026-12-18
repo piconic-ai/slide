@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { createFactory } from 'hono/factory'
 import { z } from 'zod'
 import { contentBaseOf } from '../preview/config'
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
@@ -28,6 +28,9 @@ const COVER_CACHE = 'no-cache'
 
 type CoverEnv = { Bindings: Env; Variables: { embeddableImage?: boolean } }
 export type CoverContext = Context<CoverEnv>
+// Cover handlers mark their answer embeddable, a variable of this Env only,
+// so they are defined from a factory bound to it rather than the app's.
+const { defineHandler } = createFactory<CoverEnv>()
 
 export const coverRoutes = new Hono<CoverEnv>()
 
