@@ -1,3 +1,4 @@
+import { defineHandler } from '../app/handler-routes'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { Operator } from '../operator/access'
 import { lumaFeedTarget } from './luma-url'
@@ -20,17 +21,20 @@ export function mountFeedOperator(
   guard: MiddlewareHandler<OperatorEnv>,
 ) {
   const done = (result: FeedResult) => `/?result=${result}`
-  app.post('/feeds/resume', guard, async (c) => {
-    const form = await c.req.parseBody()
-    const url = typeof form.url === 'string' ? lumaFeedTarget(form.url) : null
-    if (url === null) return c.redirect(done('feed_not_stopped'), 303)
-    const record = await readFeedRecord(c.env.DB, url)
-    if (record.state.kind !== 'stopped')
-      return c.redirect(done('feed_not_stopped'), 303)
-    await writeFeedRecord(
-      c.env.DB,
-      resumedRecord(record, Math.floor(Date.now() / 1000)),
-    )
-    return c.redirect(done('feed_resumed'), 303)
-  })
+  app.post(
+    '/feeds/resume',
+    defineHandler(guard, async (c) => {
+      const form = await c.req.parseBody()
+      const url = typeof form.url === 'string' ? lumaFeedTarget(form.url) : null
+      if (url === null) return c.redirect(done('feed_not_stopped'), 303)
+      const record = await readFeedRecord(c.env.DB, url)
+      if (record.state.kind !== 'stopped')
+        return c.redirect(done('feed_not_stopped'), 303)
+      await writeFeedRecord(
+        c.env.DB,
+        resumedRecord(record, Math.floor(Date.now() / 1000)),
+      )
+      return c.redirect(done('feed_resumed'), 303)
+    }),
+  )
 }
