@@ -22,11 +22,16 @@ const enabled = await getPlatformProxy<Pick<Env, 'TRANSLATION_STREAM'>>({
   persist: false,
   worker: { env: { TRANSLATION_STREAM: { type: 'text', value: 'on' } } },
 })
+const disabled = await getPlatformProxy<Pick<Env, 'TRANSLATION_STREAM'>>({
+  persist: false,
+  worker: { env: { TRANSLATION_STREAM: { type: 'text', value: '' } } },
+})
 const run = vi.fn()
 const viewer = vi.fn(async () => ({ success: true }))
 const limit = vi.fn<RateLimit['limit']>(async () => ({ success: false }))
 const env = {
   ...testEnv(platform.env),
+  TRANSLATION_STREAM: disabled.env.TRANSLATION_STREAM,
   AI: new Proxy(platform.env.AI, {
     get(target, key) {
       return key === 'run' ? run : Reflect.get(target, key)

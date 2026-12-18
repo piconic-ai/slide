@@ -40,13 +40,16 @@ export const PRODUCTION_ONLY_VARS = [
   'TRANSLATION_AI_GATEWAY',
 ]
 
+/** Variables that production turns on. Tests start from the same config with them off. */
+export const OFF_IN_TESTS_VARS = ['TRANSLATION_STREAM']
+
 export function withoutProductionOnlyVars(
   worker: ResolvedWorker,
+  names: readonly string[] = PRODUCTION_ONLY_VARS,
 ): ResolvedWorker {
-  if (!PRODUCTION_ONLY_VARS.some((name) => Object.hasOwn(worker.env, name)))
-    return worker
+  if (!names.some((name) => Object.hasOwn(worker.env, name))) return worker
   const env = { ...worker.env }
-  for (const name of PRODUCTION_ONLY_VARS) delete env[name]
+  for (const name of names) delete env[name]
   return { ...worker, env }
 }
 

@@ -5,6 +5,7 @@ import {
   variableOf,
   variablesOf,
   unsupportedBinding,
+  OFF_IN_TESTS_VARS,
   withoutProductionOnlyVars,
   type ResolvedWorker,
 } from './worker-config'
@@ -107,6 +108,26 @@ test('Given production translation variables, When filtered, Then only the other
       },
     }),
   ).toEqual({ ...worker, env: { KEPT: kept } })
+})
+
+test('Given variables that production turns on, When they are named, Then only those are removed', () => {
+  const kept = { type: 'text', value: 'yes' }
+  expect(
+    withoutProductionOnlyVars(
+      {
+        ...worker,
+        env: {
+          KEPT: kept,
+          TRANSLATION_LIMITS: { type: 'json', value: {} },
+          TRANSLATION_STREAM: { type: 'text', value: 'on' },
+        },
+      },
+      OFF_IN_TESTS_VARS,
+    ),
+  ).toEqual({
+    ...worker,
+    env: { KEPT: kept, TRANSLATION_LIMITS: { type: 'json', value: {} } },
+  })
 })
 
 test('Given no production-only variables, When filtered, Then the worker is returned unchanged', () => {
