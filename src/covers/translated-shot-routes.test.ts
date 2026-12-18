@@ -1,6 +1,7 @@
 import puppeteer from '@cloudflare/puppeteer'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FakeBrowserBinding } from '../test-browser-setup'
+import { deckIdSchema } from '../decks/deck-id'
 import * as routes from '../translations/routes'
 import type { StoredTranslation } from '../translations/store'
 import { FLAT_SHOT_RETRY_MS, SHOT_DEADLINE_MS } from './shot'
@@ -137,6 +138,7 @@ test.each(['AI', 'D1', 'stored', 'budget'] as const)(
       {} as Env,
       limits,
       'owner',
+      deckIdSchema.parse('talk'),
       ['本文'],
       'en',
     )
@@ -149,7 +151,14 @@ test('F50-AC243 Given empty or oversized normalized sentences, When translating,
   const ports = vi.spyOn(routes, 'translationPorts')
   for (const texts of [[], [' '], ['文'.repeat(19) + '\u0344']]) {
     expect(
-      await translateShotTexts({} as Env, limits, 'owner', texts, 'en'),
+      await translateShotTexts(
+        {} as Env,
+        limits,
+        'owner',
+        deckIdSchema.parse('talk'),
+        texts,
+        'en',
+      ),
     ).toEqual(failed)
   }
   expect(ports).not.toHaveBeenCalled()
@@ -174,7 +183,14 @@ test('F50-AC241 F50-AC189 Given a late answer, When waitUntil finishes saving, T
     },
   })
   const translate: Translate = (texts, limits) =>
-    translateShotTexts({} as Env, limits, 'owner', texts, 'en')
+    translateShotTexts(
+      {} as Env,
+      limits,
+      'owner',
+      deckIdSchema.parse('talk'),
+      texts,
+      'en',
+    )
   const { result, events, waitUntil } = capture('ok', translate)
   await started.promise
   await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)

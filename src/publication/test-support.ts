@@ -29,6 +29,7 @@ import {
   mailOutbox,
   mutes,
   stickyNotes,
+  deckTranslations,
   pageTranslations,
   translationUsage,
   translationOptOuts,
@@ -46,6 +47,8 @@ import {
   uploadFiles,
 } from '../db/schema'
 import server from '../app/routes'
+import { pageKeyOf } from '../translations/page-key'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 
 export const TEST_ORIGIN = 'https://slide.example'
 export const OWNER_ID = '722500'
@@ -233,6 +236,21 @@ export async function signIn(
   )
 }
 
+export async function linkedDeckIds(db: D1Database, sentences: string[]) {
+  const key = await pageKeyOf({
+    sentences,
+    target: 'en',
+    version: TRANSLATION_VERSION,
+  })
+  const { results } = await db
+    .prepare(
+      'SELECT deck_id FROM deck_translations WHERE page_hash = ? AND source_lang = ? AND target_lang = ? AND version = ? ORDER BY deck_id',
+    )
+    .bind(key.pageHash, key.sourceLang, key.targetLang, key.version)
+    .all<{ deck_id: string }>()
+  return results.map((row) => row.deck_id)
+}
+
 /** Clears the tables that publication tests use. */
 export async function resetTables(db: D1Database) {
   const orm = drizzle(db)
@@ -253,6 +271,7 @@ export async function resetTables(db: D1Database) {
       follows,
       mutes,
       stickyNotes,
+      deckTranslations,
       pageTranslations,
       translationUsage,
       translationOptOuts,

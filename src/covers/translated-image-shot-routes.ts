@@ -22,6 +22,7 @@ import {
 import {
   translatedImageShotEligibility,
   hasShotBudget,
+  type TranslatedImageShotEligibility,
 } from './translated-image-shot-store'
 import type { CoverContext } from './routes'
 import {
@@ -81,7 +82,10 @@ async function capture(
   target: Cover,
   language: Lang,
   limits: TranslationLimitsOn,
-  ownerUserId: string,
+  {
+    ownerUserId,
+    deckId,
+  }: Extract<TranslatedImageShotEligibility, { eligibility: 'eligible' }>,
   waitUntil: WaitUntil,
 ): Promise<Capture> {
   const base = contentBaseOf(env)
@@ -107,7 +111,14 @@ async function capture(
           revoked = true
           return failedShot
         }
-        return translateShotTexts(env, limits, ownerUserId, texts, language)
+        return translateShotTexts(
+          env,
+          limits,
+          ownerUserId,
+          deckId,
+          texts,
+          language,
+        )
       },
     })
   } catch {
@@ -254,7 +265,7 @@ async function captureOnMiss(
     target,
     key.language,
     limits,
-    ownerUserId,
+    access,
     waitUntil,
   )
   const allowed = await stillEligible(env.DB, target, ownerUserId)

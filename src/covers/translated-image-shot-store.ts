@@ -1,13 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments, translationOptOuts } from '../db/schema'
+import { deckIdSchema, type DeckId } from '../decks/deck-id'
 import { notHidden } from '../publication/takedown-store'
 import { readyListedVersion } from '../share/listed-source-store'
 import type { Reservation } from '../translations/limits'
 import type { ShotTarget } from './shot'
 
 export type TranslatedImageShotEligibility =
-  | Readonly<{ eligibility: 'eligible'; ownerUserId: string }>
+  | Readonly<{ eligibility: 'eligible'; ownerUserId: string; deckId: DeckId }>
   | Readonly<{ eligibility: 'not-found' }>
   | Readonly<{ eligibility: 'denied' }>
 
@@ -19,6 +20,7 @@ export async function translatedImageShotEligibility(
   const row = await drizzle(db)
     .select({
       ownerUserId: decks.owner_user_id,
+      deckId: decks.id,
       coverPath: deployments.cover_path,
       stoppedTranslation: translationOptOuts.user_id,
     })
@@ -32,7 +34,11 @@ export async function translatedImageShotEligibility(
     .get()
   if (!row || row.coverPath !== null) return { eligibility: 'not-found' }
   if (row.stoppedTranslation !== null) return { eligibility: 'denied' }
-  return { eligibility: 'eligible', ownerUserId: row.ownerUserId }
+  return {
+    eligibility: 'eligible',
+    ownerUserId: row.ownerUserId,
+    deckId: deckIdSchema.parse(row.deckId),
+  }
 }
 
 // Only translatePage reserves the actual charge after checking for a saved translation.

@@ -1,5 +1,5 @@
 import { Hono, type MiddlewareHandler } from 'hono'
-import { deckSlugSchema } from '../decks/deck-id'
+import { deckSlugSchema, type DeckId } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
@@ -12,7 +12,7 @@ import { pageKeyOf } from './page-key'
 import { TRANSLATION_VERSION } from './prompt'
 import { maxBodyBytes } from './receive-caps'
 import { parseTranslationRequest } from './request'
-import { findPageTranslation, savePageTranslation } from './store'
+import { findLinkedTranslation, saveLinkedTranslation } from './deck-link-store'
 import {
   matchedTitleSentences,
   parseTitleRequest,
@@ -68,12 +68,13 @@ function storagePorts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
+  deckId: DeckId,
 ): Pick<TranslationPorts, 'find' | 'reserve' | 'save'> {
   const now = Math.floor(Date.now() / 1000)
   return {
-    find: (key) => findPageTranslation(env.DB, key),
+    find: (key) => findLinkedTranslation(env.DB, deckId, key),
     save: (key, translation) =>
-      savePageTranslation(env.DB, { key, translation, now }),
+      saveLinkedTranslation(env.DB, { deckId, key, translation, now }),
     reserve: (sentences) =>
       reserveTranslation(
         env.DB,
@@ -86,9 +87,10 @@ export function batchPorts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
+  deckId: DeckId,
 ): BatchPorts {
   return {
-    ...storagePorts(env, limits, ownerUserId),
+    ...storagePorts(env, limits, ownerUserId, deckId),
     askStream: env.AI
       ? askWorkersAiStream(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : async function* () {
@@ -101,9 +103,10 @@ export function translationPorts(
   env: Env,
   limits: TranslationLimitsOn,
   ownerUserId: string,
+  deckId: DeckId,
 ): TranslationPorts {
   return {
-    ...storagePorts(env, limits, ownerUserId),
+    ...storagePorts(env, limits, ownerUserId, deckId),
     ask: env.AI
       ? askWorkersAi(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : () => Promise.reject(new Error('Workers AI unavailable')),
@@ -165,7 +168,12 @@ async function translateTitle(
       limits.caps,
     )
     if (!sentences) return null
-    const ports = translationPorts(env, limits, shared.ownerUserId)
+    const ports = translationPorts(
+      env,
+      limits,
+      shared.ownerUserId,
+      shared.deckId,
+    )
     return await translatePage(ports, {
       sentences,
       target,
@@ -179,6 +187,7 @@ async function translateTitle(
 
 async function savedTitle(
   env: Env,
+  deckId: DeckId,
   target: TitleBatch['target'],
   title: string,
 ) {
@@ -188,7 +197,7 @@ async function savedTitle(
       target,
       version: TRANSLATION_VERSION,
     })
-    const saved = await findPageTranslation(env.DB, key)
+    const saved = await findLinkedTranslation(env.DB, deckId, key)
     return saved?.kind === 'translated' ? saved : null
   } catch {
     console.error('Translation failed')
@@ -204,18 +213,20 @@ async function translateTitles(
   const pages = new Array<PageTranslation | null>(items.length)
   await runTitleGroups(titleGroups(items), async (group, title) => {
     const decks = new Map<string, ReturnType<typeof publicDeck>>()
-    const limited: number[] = []
+    const limited: { deckId: DeckId; indexes: number[] }[] = []
     for (const { item, deck, indexes } of group) {
       const lookup = decks.get(deck) ?? publicDeck(env.DB, item)
       decks.set(deck, lookup)
       const page = await translateTitle(env, limits, target, lookup, item.title)
-      if (page?.kind === 'untranslated' && page.reason === 'limit')
-        limited.push(...indexes)
+      if (page?.kind === 'untranslated' && page.reason === 'limit') {
+        const shared = await lookup
+        if (shared) limited.push({ deckId: shared.deckId, indexes })
+      }
       for (const index of indexes) pages[index] = page
     }
-    if (limited.length) {
-      const saved = await savedTitle(env, target, title)
-      for (const index of limited) pages[index] = saved
+    for (const { deckId, indexes } of limited) {
+      const saved = await savedTitle(env, deckId, target, title)
+      for (const index of indexes) pages[index] = saved
     }
   })
   return titleResponse(pages)
@@ -252,7 +263,12 @@ translationRoutes.post('/:handle/:slug', ownOrigin, jsonOnly, async (c) => {
     const shared = await publicDeck(c.env.DB, c.req.param())
     if (!shared) return c.json({ translated: false })
     if (!shared.translationAllowed) return c.json({ translated: false })
-    const ports = translationPorts(c.env, limits, shared.ownerUserId)
+    const ports = translationPorts(
+      c.env,
+      limits,
+      shared.ownerUserId,
+      shared.deckId,
+    )
     const result = await translatePage(ports, {
       sentences: request.sentences,
       target: request.target,

@@ -14,6 +14,7 @@ import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
+  linkedDeckIds,
   seedDeck,
   seedDeployment,
   seedPublic,
@@ -59,6 +60,7 @@ beforeAll(async () => {
   await seedDeck(env.DB, 'draft')
 })
 beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM deck_translations').run()
   await env.DB.prepare('DELETE FROM page_translations').run()
   await env.DB.prepare('DELETE FROM translation_usage').run()
   run.mockClear()
@@ -106,6 +108,43 @@ async function untranslated(response: Response) {
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ translated: false })
 }
+
+test('F50-AC259: Given two public decks with the same page, When one translates and the other reuses it, Then both link to the same translation', async () => {
+  await seedPublic(env.DB, 'twin-deck', 1, 'Twin', OWNER_ID, 'twin')
+  const texts = ['こんにちは']
+  const expected = { translated: true, texts: ['EN: こんにちは'] }
+  expect(await (await post()).json()).toEqual(expected)
+  expect(await linkedDeckIds(env.DB, texts)).toEqual(['talk'])
+  expect(await (await post({ path: 'alice/twin' })).json()).toEqual(expected)
+  expect(await linkedDeckIds(env.DB, texts)).toEqual(['talk', 'twin-deck'])
+  expect(run).toHaveBeenCalledOnce()
+})
+
+async function expectNoTranslationWrites() {
+  for (const table of ['page_translations', 'deck_translations']) {
+    expect(await env.DB.prepare(`SELECT * FROM ${table}`).first()).toBeNull()
+  }
+}
+
+test('F50-AC263: Given a public deck, When publication stops during translation, Then neither the late answer nor a link is stored', async () => {
+  await seedPublic(env.DB, 'late', 1, 'Late')
+  run.mockImplementationOnce(async (_, input) => {
+    await env.DB.prepare(
+      "UPDATE decks SET public_deployment_id = NULL WHERE id = 'late'",
+    ).run()
+    const { pages } = readModelInput(input.messages)
+    return {
+      choices: [
+        { message: { content: modelLines(pages, 'ja', () => 'Hello') } },
+      ],
+    }
+  })
+  expect(await (await post({ path: 'alice/late' })).json()).toEqual({
+    translated: true,
+    texts: ['Hello'],
+  })
+  await expectNoTranslationWrites()
+})
 
 test('F50-AC7: Given a public Japanese page and an English reader, When its sentences are posted, Then the translation comes back, never to be cached', async () => {
   const response = await post({ body: page(['最初の文', '次の文']) })
@@ -383,10 +422,11 @@ test('F50-AC19: Given a body over the caps and a database that throws, When post
   expect(prepare).not.toHaveBeenCalled()
 })
 
-test('Given a slide whose version is ready but not public, When its page is posted, Then nothing is translated and the model is not asked', async () => {
+test('F50-AC263: Given a ready but unpublished slide, When its page is posted, Then no translation or link is written', async () => {
   await seedDeck(env.DB, 'unpublished')
   await seedDeployment(env.DB, 'unpublished', 'ready')
   await untranslated(await post({ path: 'alice/unpublished' }))
+  await expectNoTranslationWrites()
   expect(run).not.toHaveBeenCalled()
 })
 

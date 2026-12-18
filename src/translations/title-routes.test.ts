@@ -5,6 +5,7 @@ import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
+  linkedDeckIds,
   seedDeck,
   seedDeployment,
   seedPublic,
@@ -83,6 +84,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  await db.prepare('DELETE FROM deck_translations').run()
   await db.prepare('DELETE FROM page_translations').run()
   await db.prepare('DELETE FROM translation_usage').run()
   run.mockClear()
@@ -226,6 +228,7 @@ function withDeckReads(
       withSession() {
         return this
       },
+      batch: db.batch.bind(db),
       prepare(sql: string) {
         const statement = db.prepare(sql)
         if (!sql.includes('accounts')) return statement
@@ -307,7 +310,7 @@ test('F50-AC131: Given five keys and a repeated key, When lookups and model call
   expect(run).toHaveBeenCalledTimes(5)
 })
 
-test('F50-AC129: Given external, private and invalid items beside a public title, When posted, Then only the public title is translated', async () => {
+test('F50-AC129 F50-AC263: Given external, private and invalid items beside a public title, When posted, Then only the public title is translated', async () => {
   const items = [
     { ...alice, slug: 'external' },
     { ...alice, slug: 'draft' },
@@ -318,6 +321,7 @@ test('F50-AC129: Given external, private and invalid items beside a public title
   expect(await titles(items)).toEqual({
     results: [original, original, original, original, translated(alice.title)],
   })
+  expect(await linkedDeckIds(db, [alice.title])).toEqual(['intro'])
   expect(run).toHaveBeenCalledTimes(1)
 })
 
@@ -379,6 +383,15 @@ test('F50-AC130: Given a stored title, When one author opts out, Then only the o
   }
 })
 
+test('F50-AC259: Given two decks with matching normalized titles, When one translates and the other reuses the result, Then both decks are linked', async () => {
+  const saved = translated(alice.title)
+  expect(await titles([alice])).toEqual({ results: [saved] })
+  expect(await linkedDeckIds(db, [alice.title])).toEqual(['intro'])
+  expect(await titles([same])).toEqual({ results: [saved] })
+  expect(await linkedDeckIds(db, [alice.title])).toEqual(['intro', 'same'])
+  expect(run).toHaveBeenCalledOnce()
+})
+
 test('F50-AC131: Given one normalized key, When authors repeat it, Then only the first author pays', async () => {
   const saved = translated(alice.title)
   expect(await titles([same, alice, same])).toEqual({
@@ -390,16 +403,30 @@ test('F50-AC131: Given one normalized key, When authors repeat it, Then only the
   ])
 })
 
-test('F50-AC130: Given an exhausted author, When a second author requests the same key, Then the second can pay and the first can reuse it', async () => {
+test('F50-AC130 F50-AC259: Given an exhausted author, When a second author requests the same key, Then the second can pay and the first can reuse it', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: { ...env.TRANSLATION_LIMITS, authorPagesPerWindow: 1 },
   }
   await titles([bob], bindings)
   const saved = translated(alice.title)
-  expect(await titles([same, alice, same], bindings)).toEqual({
-    results: [saved, saved, saved],
+  const another = { ...same, slug: 'another' }
+  await seedPublic(
+    db,
+    'another-deck',
+    1,
+    another.title,
+    INVITED_ID,
+    another.slug,
+  )
+  expect(await titles([same, another, alice, same], bindings)).toEqual({
+    results: [saved, saved, saved, saved],
   })
+  expect(await linkedDeckIds(db, [alice.title])).toEqual([
+    'another-deck',
+    'intro',
+    'same',
+  ])
   expect(await ledger()).toEqual([
     { owner_user_id: OWNER_ID, chars: MIN_CHARS_PER_PAGE },
     { owner_user_id: INVITED_ID, chars: 101 },

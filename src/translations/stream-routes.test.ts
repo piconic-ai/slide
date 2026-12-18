@@ -5,6 +5,7 @@ import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
+  linkedDeckIds,
   seedDeck,
   seedPublic,
   signIn,
@@ -91,6 +92,7 @@ beforeAll(async () => {
   await seedDeck(env.DB, 'draft')
 })
 beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM deck_translations').run()
   await env.DB.prepare('DELETE FROM page_translations').run()
   await env.DB.prepare('DELETE FROM translation_usage').run()
   await setTranslationAllowed(env.DB, OWNER_ID, true, 2)
@@ -294,7 +296,7 @@ test('F50-AC19: Given five pages at the byte limit, When posted, Then the envelo
 
 const unavailable = 'Translation is not available for this slide'
 
-test('F50-AC214: Given disabled settings, an unpublished, missing or invalid deck, or an opt-out, When posted, Then the refusal is identical', async () => {
+test('F50-AC214 F50-AC263: Given disabled settings, an unpublished, missing or invalid deck, or an opt-out, When posted, Then the refusal is identical', async () => {
   const bindings = { ...env, TRANSLATION_LIMITS: undefined }
   await refused(await post({ bindings }), 403, unavailable)
   for (const path of ['alice/draft', 'alice/missing', 'alice/invalid!']) {
@@ -302,6 +304,12 @@ test('F50-AC214: Given disabled settings, an unpublished, missing or invalid dec
   }
   await setTranslationAllowed(env.DB, OWNER_ID, false, 1)
   await refused(await post(), 403, unavailable)
+  expect(
+    await env.DB.prepare('SELECT * FROM deck_translations').first(),
+  ).toBeNull()
+  expect(
+    await env.DB.prepare('SELECT * FROM page_translations').first(),
+  ).toBeNull()
 })
 
 test('F50-AC214 F50-AC29: Given a stored translation, When the author opts out, Then the stream refuses even the saved page', async () => {
@@ -373,6 +381,24 @@ test('F50-AC197 F50-AC16: Given no budget, When one page is already English and 
     done,
   ])
   expect(run).not.toHaveBeenCalled()
+})
+
+test('F50-AC259: Given two public decks, When both stream the same batch, Then each page is linked on creation and reuse', async () => {
+  await seedPublic(env.DB, 'second-deck', 1, 'Second', OWNER_ID, 'second')
+  for (const slug of ['talk', 'second']) {
+    const response = await post({ path: 'alice/' + slug + '/stream' })
+    expect(await Array.fromAsync(events(response))).toStrictEqual([
+      translated,
+      next,
+      done,
+    ])
+    for (const { texts } of [first, second]) {
+      expect(await linkedDeckIds(env.DB, texts)).toEqual(
+        slug === 'talk' ? ['talk'] : ['second-deck', 'talk'],
+      )
+    }
+  }
+  expect(run).toHaveBeenCalledOnce()
 })
 
 test('F50-AC203 F50-AC11: Given two saved pages, When requested again, Then both translations arrive without more model calls', async () => {

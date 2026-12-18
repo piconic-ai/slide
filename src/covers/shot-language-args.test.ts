@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import type { TranslationLimitsOn } from '../translations/limits'
+import { deckIdSchema } from '../decks/deck-id'
 import * as routes from '../translations/routes'
 import { readModelInput } from '../translations/test-model'
 import { translateShotTexts } from './translated-shot-routes'
@@ -30,7 +31,14 @@ test('F50-AC240: Given a Japanese target, When translating English, Japanese and
   })
   try {
     const translate = (text: string) =>
-      translateShotTexts({} as Env, limits, 'owner', [text], 'ja')
+      translateShotTexts(
+        {} as Env,
+        limits,
+        'owner',
+        deckIdSchema.parse('talk'),
+        [text],
+        'ja',
+      )
     expect(await translate('Body')).toEqual({
       kind: 'translated',
       texts: ['本文'],

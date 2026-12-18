@@ -27,11 +27,12 @@ const seed = () => seedPublic(db, 'talk', 1, 'Talk')
 const check = (deploymentId: string) =>
   translatedImageShotEligibility(db, { kind: 'cover', deploymentId })
 
-test('F50-AC239: Given a public cover, When checked, Then it is eligible with its owner ID', async () => {
+test('F50-AC239: Given a public cover, When checked, Then it is eligible with its owner and deck IDs', async () => {
   const id = await seed()
   await setTranslationAllowed(db, 'other', false, 2)
   expect(await check(id)).toEqual({
     eligibility: 'eligible',
+    deckId: 'talk',
     ownerUserId: OWNER_ID,
   })
 })
