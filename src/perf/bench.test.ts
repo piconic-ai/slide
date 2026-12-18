@@ -53,8 +53,19 @@ type Screen = keyof Fixture['urls']
 type Fixture = Awaited<ReturnType<typeof prepare>>
 
 async function prepare(platformEnv: Env) {
+  // Miniflare's asset binding can lose a response body that is read after a
+  // long wait (the bench's D1 delays). Read each asset at once; the asset is
+  // local and costs no round trip in the bench.
+  const assets = platformEnv.ASSETS
+  const eagerAssets = {
+    async fetch(request: Request) {
+      const response = await assets.fetch(request)
+      return new Response(await response.arrayBuffer(), response)
+    },
+  }
   const baseEnv = {
     ...testEnv(platformEnv),
+    ASSETS: eagerAssets,
     CONTENT_ORIGIN: 'https://content.example',
     UPLOAD_LIMITS: { activeSessions: 20, startsPerDay: 1000, files: 500 },
   } as unknown as Env
