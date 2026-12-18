@@ -1,5 +1,6 @@
 // The tables of the latency bench (docs/dev/read-latency-bench.md).
-// PROVISIONAL (仮-1, 仮-2): the owner has not decided them yet.
+// 仮-1, 仮-2: the owner accepted this method on 2026-12-18. The values are
+// reviewed at every release.
 
 export const TABLES_VERSION = 'calibrated-1 (2026-12-18)'
 

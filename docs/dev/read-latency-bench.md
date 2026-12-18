@@ -83,7 +83,7 @@ D1 と R2 の呼び出しを bench 側で包み、往復ごとに地域の表に
 
 D1 は[本番の読み始めの選び方](f51-global-reading.md#どこから読み始めるか)に合わせる。`first-unconstrained` で始まる session の読み出しには近くの複製の遅延を使う。主から始まる session、session を通さない `env.DB` の呼び出し、書き込みには主の遅延を使う。[session の呼び出しも測れるように](f51-global-reading.md#d1-を包むテスト)、`withSession` の戻り値も包む。
 
-実際に待つのは `scripts/perf/delay-clock.mjs` の `realWait` だけで、`setTimeout` を使う。この待ちは測定対象の遅延そのものであり、処理の同期には使わない。`realWait` は `scripts/fixed-sleeps.test.mjs` の検査対象(`*.test.*`、`test-*.ts` など)の外に置いた。この置き場の判断が PERF-AC10 で依頼者に確認する事項に当たる。
+実際に待つのは `scripts/perf/delay-clock.mjs` の `realWait` だけで、`setTimeout` を使う。この待ちは測定対象の遅延そのものであり、処理の同期には使わない。`realWait` は `scripts/fixed-sleeps.test.mjs` の検査対象(`*.test.*`、`test-*.ts` など)の外に置いた。この置き場の判断は PERF-AC10 で依頼者に確認し、2026-12-18 に、そのままでよいと決まった。
 
 ## 直列の往復数の定義
 
@@ -127,7 +127,7 @@ D1 は[本番の読み始めの選び方](f51-global-reading.md#どこから読�
 
 ## 状態
 
-実装済み。表の値は仮(仮-1・仮-2)。
+実装済み。表の値(仮-1・仮-2)は、2026-12-18 に依頼者が、提案のままでよいと決めた。リリースのたびに見直す。
 
 ## 受け入れ条件
 
@@ -142,6 +142,6 @@ D1 は[本番の読み始めの選び方](f51-global-reading.md#どこから読�
 | PERF-AC7 | 初回と cache が温まった場合の結果を分ける。版のファイルとトップの cache 付き entrypoint のローカルでの動作と本番との差を文書に残す | `src/perf/bench.test.ts` の `cold` と `warm` |
 | PERF-AC8 | 同じ種で遅延を再現し、読者を 1 人ずつ流す。回数と外れ値の扱いを固定し、同じ commit の連続測定から揺れの幅を出す | `scripts/perf/cells.pure.test.mjs` の `spreadOf`、`scripts/perf/compare.pure.test.mjs` |
 | PERF-AC9 | コマンド 1 つで数分で終わり、送信先は `origin-guard.mjs` を通す。JSON はリポジトリ外の session の一時ディレクトリに書き、commit しない | `src/perf/bench.test.ts` の出力先の検査 |
-| PERF-AC10 | 意図した遅延が固定の待ちや層の検査に掛かったら、検出を避けたり無断で `KNOWN` に加えたりせず、扱いを PR に書いて依頼者に確認する | [遅延の入れ方](#遅延の入れ方)に記した `realWait` の置き場について、依頼者に確認を依頼中 |
+| PERF-AC10 | 意図した遅延が固定の待ちや層の検査に掛かったら、検出を避けたり無断で `KNOWN` に加えたりせず、扱いを PR に書いて依頼者に確認する | [遅延の入れ方](#遅延の入れ方)に記した `realWait` の置き場は、2026-12-18 に依頼者が、そのままでよいと確認した |
 | PERF-AC11 | 主だけで読む場合と複製を使う場合の両方で、地域ごとの `/@…` の中央値が対応する本番の中央値の ±30%(初期値)以内に収まる。外れたときは改善に進まず、依頼者に報告する | `scripts/perf/calibrate.pure.test.mjs` |
 | PERF-AC12 | 改善の PR では bench の台本・表・データ・重み・集計・応答の検査を変えない。変更は別の PR に分け、基準を測り直す | 手順として別 PR に分け、基準を測り直す。コードの検査はない |
