@@ -3,6 +3,7 @@ import {
   excludePattern,
   includePattern,
   quarantinedFiles,
+  quarantinedIssues,
 } from './quarantine.mjs'
 
 const entries = [
@@ -19,6 +20,9 @@ const entries = [
     issue: 2,
   },
 ]
+// Vitest's full name: the describe titles, then the title.
+const full = (entry, describe = '') =>
+  [describe, entry.test].filter(Boolean).join(' ')
 
 it('Given no entry for an engine, when patterns are built, then they are empty so the run is not filtered', () => {
   expect(excludePattern(entries, 'firefox')).toBe('')
@@ -27,21 +31,21 @@ it('Given no entry for an engine, when patterns are built, then they are empty s
   expect(excludePattern([], 'chromium')).toBe('')
 })
 
-it('Given quarantined titles with regex characters, when the exclude pattern is used, then only those exact titles are left out', () => {
+it('Given quarantined titles with regex characters, when the exclude pattern is used, then only those titles are left out', () => {
   const pattern = new RegExp(excludePattern(entries, 'webkit'))
-  expect(pattern.test(entries[0].test)).toBe(false)
-  expect(pattern.test('describe title ' + entries[1].test)).toBe(false)
+  expect(pattern.test(full(entries[0]))).toBe(false)
+  expect(pattern.test(full(entries[1], 'a describe'))).toBe(false)
   expect(
     pattern.test('F1-AC1: Given "1 / 100" (a decoy), When read. Then ok'),
   ).toBe(true)
-  expect(pattern.test(entries[1].test + ' and more')).toBe(true)
+  expect(pattern.test(full(entries[1]) + ' and more')).toBe(true)
   expect(pattern.test('F3-AC3: another test')).toBe(true)
 })
 
 it('Given an engine, when the include pattern is used, then only its quarantined tests run', () => {
   const pattern = new RegExp(includePattern(entries, 'chromium'))
-  expect(pattern.test(entries[1].test)).toBe(true)
-  expect(pattern.test(entries[0].test)).toBe(false)
+  expect(pattern.test(full(entries[1]))).toBe(true)
+  expect(pattern.test(full(entries[0]))).toBe(false)
   expect(pattern.test('F3-AC3: another test')).toBe(false)
 })
 
@@ -53,4 +57,9 @@ it('Given entries over several files, when files are listed, then each file appe
   expect(quarantinedFiles(entries, 'chromium')).toEqual([
     'src/a.browser.test.ts',
   ])
+})
+
+it('Given the list, when its issues are read, then each issue appears once', () => {
+  expect(quarantinedIssues([...entries, entries[0]])).toEqual(new Set([1, 2]))
+  expect(quarantinedIssues([])).toEqual(new Set())
 })

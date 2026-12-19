@@ -117,17 +117,19 @@ jobs:
       - if: env.CODE == 'true' && matrix.shard != 'pure'
         run: |
           args=()
-          pattern=$(node scripts/quarantine.mjs exclude chromium)
+          pattern=$(node scripts/quarantine-run.mjs exclude chromium)
           if [ -n "$pattern" ]; then args=(--testNamePattern "$pattern"); fi
           pnpm test:non-pure --coverage --no-coverage.thresholds \
             --shard=${{ matrix.shard }}/6 \
             --reporter=default --reporter=./scripts/slow-test-reporter.mjs --reporter=blob --outputFile.blob=vitest-reports/shard-${{ matrix.shard }}.json \
             "${args[@]}"
+      # Runs even when the blocking step failed, so a quarantined test is
+      # still tried on every run.
       - id: quarantined
-        if: env.CODE == 'true' && matrix.shard == 1
+        if: ${{ !cancelled() && env.CODE == 'true' && matrix.shard == 1 }}
         continue-on-error: true
-        run: node scripts/quarantine.mjs run chromium
-      - if: steps.quarantined.outcome == 'failure'
+        run: node scripts/quarantine-run.mjs run chromium
+      - if: ${{ !cancelled() && steps.quarantined.outcome == 'failure' }}
         run: echo "::warning::A quarantined test failed on chromium. See the issues in scripts/quarantine.mjs."
       - if: env.CODE == 'true'
         uses: actions/upload-artifact@v7.0.2
@@ -219,19 +221,19 @@ jobs:
       - if: env.CODE == 'true'
         run: |
           args=()
-          pattern=$(node scripts/quarantine.mjs exclude "$BROWSER")
+          pattern=$(node scripts/quarantine-run.mjs exclude "$BROWSER")
           if [ -n "$pattern" ]; then args=(--testNamePattern "$pattern"); fi
           pnpm exec vitest run src/communities/external-viewer.browser.test.ts src/share/viewer.browser.test.ts src/preview/cross-deck.browser.test.ts src/preview/page-script.browser.test.ts src/profile/picture-auto.browser.test.ts src/share/link-check.browser.test.ts src/offline/frame-support.browser.test.ts src/offline/version-offline.browser.test.ts src/offline/viewer-offline.browser.test.ts \
             "${args[@]}"
         env:
           BROWSER: ${{ matrix.browser }}
       - id: quarantined
-        if: env.CODE == 'true'
+        if: ${{ !cancelled() && env.CODE == 'true' }}
         continue-on-error: true
-        run: node scripts/quarantine.mjs run "$BROWSER"
+        run: node scripts/quarantine-run.mjs run "$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
-      - if: steps.quarantined.outcome == 'failure'
+      - if: ${{ !cancelled() && steps.quarantined.outcome == 'failure' }}
         run: echo "::warning::A quarantined test failed on ${{ matrix.browser }}. See the issues in scripts/quarantine.mjs."
   cognitive-complexity:
     name: Cognitive complexity
