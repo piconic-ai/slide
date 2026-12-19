@@ -35,11 +35,27 @@ function declares(call, runners) {
 
 /**
  * Names bound to a runner anywhere in the file, such as
+ * `import { test as browserTest } from 'vitest'`,
  * `const chromiumOnly = test.skipIf(...)` or `const t = test.extend({...})`.
  * Repeated until no new name appears, so an alias of an alias is found.
  */
 function runnerNames(file) {
   const runners = new Set(['it', 'test'])
+  // `import { test as browserTest } from 'vitest'` names a runner too.
+  for (const statement of file.statements) {
+    const bindings = ts.isImportDeclaration(statement)
+      ? statement.importClause?.namedBindings
+      : undefined
+    if (
+      !bindings ||
+      !ts.isNamedImports(bindings) ||
+      statement.moduleSpecifier.text !== 'vitest'
+    )
+      continue
+    for (const element of bindings.elements)
+      if (['it', 'test'].includes((element.propertyName ?? element.name).text))
+        runners.add(element.name.text)
+  }
   for (let grew = true; grew;) {
     grew = false
     const visit = (node) => {

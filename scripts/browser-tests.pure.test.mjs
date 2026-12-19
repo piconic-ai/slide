@@ -85,3 +85,14 @@ it('Given runners kept under other names, when counted, then calls through the n
   `
   expect(testDeclarations(source)).toBe(3)
 })
+
+it('Given runners imported from vitest under other names, when counted, then calls through those names count', () => {
+  const source = `
+    import { expect, test as browserTest, it as check } from 'vitest'
+    import { helper as notVitest } from './helpers'
+    browserTest('a', () => {})
+    check.skip('b', () => {})
+    notVitest('c', () => {})
+  `
+  expect(testDeclarations(source)).toBe(2)
+})
