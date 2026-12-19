@@ -1,24 +1,63 @@
 import ts from 'typescript'
 
-const RUNNERS = new Set(['it', 'test'])
-// `it.each(table)` and friends return the function that declares the test;
-// the declaration is the outer call, so the inner one is not counted.
-const FACTORIES = new Set(['each', 'for', 'skipIf', 'runIf'])
+// `it.each(table)`, `test.extend(fixtures)` and the like return a function
+// that declares tests; the declaration is the call of that function, so the
+// factory call itself is not counted.
+const FACTORIES = new Set(['each', 'for', 'skipIf', 'runIf', 'extend'])
 
-function runnerMember(callee) {
-  if (ts.isIdentifier(callee)) return RUNNERS.has(callee.text) ? '' : null
-  if (!ts.isPropertyAccessExpression(callee)) return null
-  const owner = runnerMember(callee.expression)
-  return owner === null ? null : callee.name.text
+function lastMember(callee) {
+  return ts.isPropertyAccessExpression(callee) ? callee.name.text : null
 }
 
-function declares(call) {
-  const member = runnerMember(call.expression)
-  if (member !== null) return !FACTORIES.has(member)
+/** Whether an expression evaluates to a function that declares a test. */
+function isRunner(node, runners) {
+  if (ts.isIdentifier(node)) return runners.has(node.text)
+  if (ts.isPropertyAccessExpression(node))
+    return isRunner(node.expression, runners)
+  if (ts.isCallExpression(node))
+    return (
+      FACTORIES.has(lastMember(node.expression) ?? '') &&
+      isRunner(node.expression, runners)
+    )
+  if (ts.isTaggedTemplateExpression(node))
+    return (
+      FACTORIES.has(lastMember(node.tag) ?? '') && isRunner(node.tag, runners)
+    )
+  return false
+}
+
+function declares(call, runners) {
   return (
-    ts.isCallExpression(call.expression) &&
-    FACTORIES.has(runnerMember(call.expression.expression) ?? '')
+    !FACTORIES.has(lastMember(call.expression) ?? '') &&
+    isRunner(call.expression, runners)
   )
+}
+
+/**
+ * Names bound to a runner anywhere in the file, such as
+ * `const chromiumOnly = test.skipIf(...)` or `const t = test.extend({...})`.
+ * Repeated until no new name appears, so an alias of an alias is found.
+ */
+function runnerNames(file) {
+  const runners = new Set(['it', 'test'])
+  for (let grew = true; grew;) {
+    grew = false
+    const visit = (node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        !runners.has(node.name.text) &&
+        isRunner(node.initializer, runners)
+      ) {
+        runners.add(node.name.text)
+        grew = true
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  return runners
 }
 
 /** The number of test declarations (`it`, `test` and their variants) in a source. */
@@ -30,9 +69,10 @@ export function testDeclarations(source, fileName = 'file.ts') {
     true,
     fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
+  const runners = runnerNames(file)
   let count = 0
   const visit = (node) => {
-    if (ts.isCallExpression(node) && declares(node)) count += 1
+    if (ts.isCallExpression(node) && declares(node, runners)) count += 1
     ts.forEachChild(node, visit)
   }
   visit(file)

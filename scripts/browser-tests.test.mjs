@@ -7,7 +7,8 @@ import { testDeclarations } from './browser-tests.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
- * Test declarations in each browser test file (`*.browser.test.*`), as of
+ * Test declarations in each browser test file (`*.browser.test.*` and
+ * `*.browser.spec.*`), as of
  * the commit that added this check. Browser tests are the slowest and most
  * often flaky layer, so they are written only for what a browser alone
  * decides (docs/dev/architecture.md, どの層で確かめるか).
@@ -119,14 +120,18 @@ it('Given the test tree, when browser test declarations are counted, then they m
         (file) => dir + '/' + file.replaceAll('\\', '/'),
       ),
     )
-    .filter((path) => /\.browser\.test\.[jt]sx?$/.test(path))
+    .filter((path) =>
+      /\.browser\.(?:test|spec)\.(?:[jt]sx?|[mc][jt]s)$/.test(path),
+    )
     .filter((path) => !path.includes('/node_modules/'))
     .sort()
   const found = Object.fromEntries(
-    paths.map((path) => [
-      path,
-      testDeclarations(readFileSync(join(ROOT, path), 'utf8'), path),
-    ]),
+    paths
+      .map((path) => [
+        path,
+        testDeclarations(readFileSync(join(ROOT, path), 'utf8'), path),
+      ])
+      .filter(([, count]) => count > 0),
   )
   expect(found).toEqual(KNOWN)
 })

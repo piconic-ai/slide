@@ -60,3 +60,28 @@ it('Given a TSX test file, when counted, then JSX does not break the count', () 
   `
   expect(testDeclarations(source, 'card.browser.test.tsx')).toBe(1)
 })
+
+it('Given tagged-template tables and chained factories, when counted, then the declaring call counts once', () => {
+  const source = [
+    'it.each`',
+    '  a | b',
+    '  ${1} | ${2}',
+    "`('adds $a and $b', () => {})",
+    "it.skipIf(process.env.CI).each([1])('row %i', () => {})",
+  ].join('\n')
+  expect(testDeclarations(source)).toBe(2)
+})
+
+it('Given runners kept under other names, when counted, then calls through the names count and the factory calls do not', () => {
+  const source = `
+    const chromiumOnly = test.skipIf(browserName !== 'chromium')
+    const withPage = test.extend({ page: async ({}, use) => use(1) })
+    const alsoChromium = chromiumOnly
+    chromiumOnly('a', () => {})
+    withPage('b', () => {})
+    alsoChromium.skip('c', () => {})
+    const notARunner = helper()
+    notARunner('d')
+  `
+  expect(testDeclarations(source)).toBe(3)
+})
