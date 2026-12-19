@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.51](https://github.com/piconic-ai/slide/compare/v0.4.50...v0.4.51) - 2026-12-19
+
+- ブラウザーテストの宣言の数を、ファイルごとに記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1522
+- 揺れたテストを隔離し、main を止めずに流し続ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1523
+- Codex への渡し方を skill に分け、Codex に読ませる範囲を絞る by @kfly8 in https://github.com/piconic-ai/slide/pull/1525
+
 ## [v0.4.50](https://github.com/piconic-ai/slide/compare/v0.4.49...v0.4.50) - 2026-12-18
 
 - chore: ルートのハンドラーを defineHandler で書く決まりを文書にし、検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/1518
