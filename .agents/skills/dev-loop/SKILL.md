@@ -54,7 +54,7 @@ pnpm install --frozen-lockfile
 
 ## 3. 作る
 
-受け入れ条件ごとに、次の順で進める。
+受け入れ条件ごとに、次の順で進める。実装を Codex に渡すときは、[codex-handoff](../codex-handoff/SKILL.md) に従う。
 
 1. 条件を確かめるテストを先に書き、失敗することを見る。先に書けなかったときは、実装のあとで、守っている条件を一時的に外してテストが失敗することを確かめ、元に戻す(戻すときに `git stash` は使わない。`git diff <file> > <scratchpad>/x.patch`、`git checkout <file>`、確認、`git apply` の順で行う)。テスト名に ID を入れる(`F17-AC7: Given ... When ... Then ...`)。
 2. 層の決まりに従って実装する。判断と変換は純粋なファイルに、D1・R2 は `*store.ts` に、HTTP は `*routes.ts` に置く。新しいファイルには、層を表す名前を付ける。`scripts/layers.test.mjs` の `KNOWN` に行を足さない。
