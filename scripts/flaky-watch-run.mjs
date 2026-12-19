@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { QUARANTINE, quarantinedIssues } from './quarantine.mjs'
 import {
   candidateAttempts,
   failedTestIds,
@@ -82,7 +83,11 @@ function reproduced(id, eventAttempt) {
 function sweep(days) {
   if (!Number.isInteger(days) || days < 1) throw Error('Invalid quiet period')
   const now = Date.now()
+  // A quarantined test fails only in a step that warns, which leaves no
+  // record here; its issue stays open until the fix removes the entry.
+  const held = quarantinedIssues(QUARANTINE)
   for (const issue of issues('open')) {
+    if (held.has(issue.number)) continue
     if (!isQuiet(lastReproduction(issue, comments(issue)), now, days)) continue
     comment(
       issue,
