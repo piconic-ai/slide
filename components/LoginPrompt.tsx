@@ -1,4 +1,5 @@
 'use client'
+import { routeOf } from '@/zero/shared'
 
 import { stickyReturnPath } from '../src/share/path'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
@@ -44,16 +45,16 @@ export function LoginPrompt(props: LoginPromptProps) {
         <div className="login-prompt-actions">
           <a
             className="button-primary"
-            href={
-              '/login?to=' +
-              encodeURIComponent(
-                props.kind === 'sticky'
-                  ? stickyReturnPath(returnTo())
-                  : props.kind === 'card'
-                    ? returnTo() + '?sticky=card'
-                    : returnTo(),
-              )
-            }
+            href={routeOf('GET /login', {
+              query: {
+                to:
+                  props.kind === 'sticky'
+                    ? stickyReturnPath(returnTo())
+                    : props.kind === 'card'
+                      ? returnTo() + '?sticky=card'
+                      : returnTo(),
+              },
+            })}
           >
             {t.continue}
           </a>

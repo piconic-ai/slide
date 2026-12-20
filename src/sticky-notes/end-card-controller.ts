@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { ViewerDeletes } from './pending-delete'
 import { cardPhase, cardSaveEvent, freshCard } from './end-card'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
@@ -66,7 +67,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
 
   function login(page: number | null) {
     const path = new URL(deps.url).pathname + (page === 1 ? '' : '/' + page)
-    deps.assign('/login?to=' + encodeURIComponent(path + '?sticky=card'))
+    deps.assign(routeOf('GET /login', { query: { to: path + '?sticky=card' } }))
   }
 
   function finishWrite(

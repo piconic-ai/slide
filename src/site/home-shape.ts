@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 /**
  * How many slides of the people the visitor follows the "following" tab
  * shows first: two rows of four at 1280px (F03-AC161). The tab holds room
@@ -17,7 +18,7 @@ export const homeTabId = (tab: HomeTab): string => `home-tab-${tab}`
  * Where a "sign in to follow" of the top page leads: the sign-in, which
  * returns to the top page (src/auth/landing.ts).
  */
-export const HOME_SIGN_IN_PATH = '/login?to=top'
+export const HOME_SIGN_IN_PATH = routeOf('GET /login', { query: { to: 'top' } })
 
 /**
  * How many recent slides the top page holds room for while they are fetched.

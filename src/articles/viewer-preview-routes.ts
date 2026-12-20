@@ -95,7 +95,9 @@ async function previewStage(
 /** The image a service shows for these slides, for the page's head. */
 const imageOf = (version: Version | null, base: URL, origin: string) =>
   new URL(
-    version ? previewImageUrl(base, version, null) : '/covers/none.jpg',
+    version
+      ? previewImageUrl(base, version, null)
+      : routeOf('GET /covers/:file', { params: { file: 'none.jpg' } }),
     origin,
   ).href
 

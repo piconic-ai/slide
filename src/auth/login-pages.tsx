@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { SERVICE_NAME } from '../site/service'
 import type { Child } from 'hono/jsx'
@@ -264,7 +265,7 @@ export const loginPage = (
       ) : (
         ''
       )}
-      <form method="post" action="/login">
+      <form method="post" action={routeOf('POST /login')}>
         {carried(input.carry)}
         <div class="field">
           <label for="login-email">{t.email}</label>
@@ -325,7 +326,7 @@ export const codePage = (
       ) : (
         ''
       )}
-      <form method="post" action="/login/code">
+      <form method="post" action={routeOf('POST /login/code')}>
         {carried(input.carry)}
         <input type="hidden" name="email" value={input.email} />
         <div class="field">
@@ -345,7 +346,7 @@ export const codePage = (
         </button>
       </form>
       <div class="secondary-actions">
-        <form method="post" action="/login">
+        <form method="post" action={routeOf('POST /login')}>
           {carried(input.carry)}
           <input type="hidden" name="email" value={input.email} />
           {turnstileWidget(input.siteKey, t.botCheck)}
@@ -353,7 +354,10 @@ export const codePage = (
             {t.resend}
           </button>
         </form>
-        <a class="tap-area" href={'/login' + loginQuery(input.carry)}>
+        <a
+          class="tap-area"
+          href={routeOf('GET /login') + loginQuery(input.carry)}
+        >
           {t.changeEmail}
         </a>
       </div>

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 export function RelationshipSignIn(props: {
   layout: 'narrow' | 'block-confirm'
   heading: string
@@ -6,7 +7,7 @@ export function RelationshipSignIn(props: {
   signIn: string
   backLabel: string
 }) {
-  const loginHref = `/login?to=${encodeURIComponent(props.back)}`
+  const loginHref = routeOf('GET /login', { query: { to: props.back } })
   return (
     <div className={props.layout}>
       <h1>{props.heading}</h1>

@@ -44,7 +44,7 @@ export function communityFollowForm(
   return followButton(
     state,
     {
-      signIn: `/login?to=${encodeURIComponent(back)}`,
+      signIn: routeOf('GET /login', { query: { to: back } }),
       follow: { action: routeOf('POST /communities/follows'), fields },
       release: { action: routeOf('POST /communities/follows/release'), fields },
       followName: text[lang].followOf(community.name),

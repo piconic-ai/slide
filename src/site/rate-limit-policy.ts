@@ -28,9 +28,9 @@ const TRANSLATION_STREAM = /^\/api\/public\/translations\/[^/]+\/[^/]+\/stream$/
 export function limitGroupOf(path: string): LimitGroup | null {
   if (path === '/auth' || path.startsWith('/auth/')) return 'auth'
   if (
-    path === '/login' ||
+    path === routeOf('GET /login') ||
     path.startsWith('/login/') ||
-    path === '/welcome' ||
+    path === routeOf('GET /welcome') ||
     path.startsWith('/welcome/')
   )
     return 'auth'

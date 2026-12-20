@@ -24,7 +24,7 @@ import {
   hasShotBudget,
   type TranslatedImageShotEligibility,
 } from './translated-image-shot-store'
-import type { CoverContext } from './routes'
+import type { CoverContext } from './cover-shared-routes'
 import {
   closeBrowser,
   launchBrowser,

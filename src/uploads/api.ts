@@ -255,7 +255,10 @@ async function receipt(c: UploadScope, row: Deployment) {
     state: row.state,
     expiresAt: row.expires_at,
     credentialExpiresAt: row.credential_expires_at,
-    statusUrl: new URL(`/uploads/${row.id}`, c.req.url).href,
+    statusUrl: new URL(
+      routeOf('GET /uploads/:id', { params: { id: row.id } }),
+      c.req.url,
+    ).href,
     failureReason: row.failure_reason,
     files: (await files(c, row.id)).map((file) => ({
       id: file.id,

@@ -15,7 +15,7 @@
 | `scripts/home-ssg.mjs`、`src/routes/index.get.ts`、`src/routes/api/public/slides.get.ts`、`components/HomeTabs.tsx`・`HomeTimeline.tsx` | 言語別 SSG の枠と後読み。/ は利用者マーク、保守表示、CSP、言語、ETag を扱う。現行の匿名一覧 API は短い public キャッシュ | トップを例外とし、先頭最大2件を SSR。匿名 HTML を共有、ログイン中は閲覧者用に合成 |
 | `components/CompactSlideCover.tsx`、`components/CompactDeckCard.tsx`、`src/site/compact-deck-page.tsx`、`public/share.js` | #815 でトップとリンク集のサイト内資料が表紙を共用。クリック・Enter で viewer、マウスで先頭3ページをプレビュー | この部品を再利用し、手書きの UI イベントを BarefootJS に寄せる。旧ワイヤーのカード内 iframe に戻さない |
 | `src/communities/community-page.tsx`、`src/links/link-page.ts`、`src/routes/view/*.get.ts` | 回の資料は内部・外部の順に同じグリッドに並ぶ。外部資料は公開中の掲載から簡易 viewer を開く | グリッド、表紙の代替表示、掲載単位の編集権限、外部 viewer の正規 URL を維持する（F46-AC37〜38・42〜47） |
-| `cloudflare.config.ts`、`src/site/static-assets.test.ts`、`src/covers/routes.ts` | 管理・運営・作者のホストを分離するため Worker-first。ContentFiles、CoverShots、FacePictures は内部 Workers Cache 対応 | 認可の外に作者のファイルを出さず、サービス固有の静的経路だけを Assets 直配信へ |
+| `cloudflare.config.ts`、`src/site/static-assets.test.ts`、`src/covers/cover-shared-routes.ts` | 管理・運営・作者のホストを分離するため Worker-first。ContentFiles、CoverShots、FacePictures は内部 Workers Cache 対応 | 認可の外に作者のファイルを出さず、サービス固有の静的経路だけを Assets 直配信へ |
 
 内部カードの作者アイコンと、内部・外部 viewer の関連リンクにある X 投稿の埋め込み・表示失敗時の元リンクも引き継ぐ（F03-AC209〜210、F46-AC48）。
 

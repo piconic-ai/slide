@@ -6,7 +6,9 @@ export function loginContent(
   text: Readonly<{ signIn: string; signInLink: string }>,
   returnTo?: string,
 ) {
-  const href = returnTo ? `/login?to=${encodeURIComponent(returnTo)}` : '/login'
+  const href = returnTo
+    ? routeOf('GET /login', { query: { to: returnTo } })
+    : routeOf('GET /login')
   return (
     <>
       <h1>{SERVICE_NAME}</h1>

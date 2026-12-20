@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { SignupConsent } from '@/components/SignupConsent'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
@@ -50,7 +51,7 @@ export const welcomePage = (
       ) : (
         ''
       )}
-      <form method="post" action="/welcome">
+      <form method="post" action={routeOf('POST /welcome')}>
         {carried(input.carry)}
         <div class="field">
           <label for="welcome-handle">{t.handle}</label>
@@ -116,7 +117,7 @@ export const welcomePage = (
         />
       </form>
       <div class="leave">
-        <form method="post" action="/welcome/leave">
+        <form method="post" action={routeOf('POST /welcome/leave')}>
           <button class="link-button" type="submit">
             {t.leave}
           </button>

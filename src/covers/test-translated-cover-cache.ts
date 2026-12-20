@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { vi } from 'vitest'
 import type { CachedEntrypoints } from '../app/cached-entrypoints'
 import type { FakeBrowserBinding } from '../test-browser-setup'
@@ -98,6 +99,12 @@ export async function setup(
   const key = await translatedImageShotKey(target, 'en')
   const cache = cacheOf(ports)
   const get = (path = 'en/' + id + '.jpg', init?: RequestInit) =>
-    ports.send(new Request(origin + '/covers/' + path, init), cache.context)
+    ports.send(
+      new Request(
+        origin + routeOf('GET /covers/:file', { params: { file: '' } }) + path,
+        init,
+      ),
+      cache.context,
+    )
   return { ...cache, get, id, key, target, browser, run, limit, limits }
 }

@@ -23,7 +23,7 @@
 いまのソースを調べて、実際に触れているものから作った。
 
 - **列(14)。** 登録者のメールアドレス 4: `auth_user.email`、`invited_emails.email`、`mail_outbox.to_address`、`auth_verification.identifier`(Better Auth が、ログインのコードの行を `sign-in-otp-` とメールアドレスで名づける。名前に `email` は無いが、アドレスが入るので載せた)。鍵つきのハッシュ 1: `login_code_requests.address_hash`。運営の人のメールアドレス 6: `invited_emails.invited_by`、`decks.hidden_by`、`suspensions.suspended_by`、`picture_removals.removed_by`、`signup_pause_events.changed_by`、`events.named_by`。名前が似ているだけ 3: `auth_user.email_verified`、`auth_session.ip_address`、`alerts.mailed_at`。
-- **読んでよいファイル(18)。** 認証の側 6(`auth-store`、`invites-store`、`login-pages`、`login-routes`、`registered-store`、`signup-store`)、招待の照合の問い合わせ 1(`db/invitation-schema`)、退会 1(`decks/deletion-store`)、書き出し 2(`exports/account-export-store`、`account-info`)、ローカルの送信箱 1(`mail/outbox-store`)、運営の画面 2(`operator/pages`、`routes`)、プロフィールの側 2(`profile/face-routes`、`store`)、設定 3(`site/settings-account-frame`、`settings-pages`、`settings-routes`)。
+- **読んでよいファイル(19)。** 認証の側 7(`auth-store`、`invites-store`、`login-pages`、`routes/login/index.post`、`routes/login/code.post`、`registered-store`、`signup-store`)、招待の照合の問い合わせ 1(`db/invitation-schema`)、退会 1(`decks/deletion-store`)、書き出し 2(`exports/account-export-store`、`account-info`)、ローカルの送信箱 1(`mail/outbox-store`)、運営の画面 2(`operator/pages`、`routes`)、プロフィールの側 2(`profile/face-routes`、`store`)、設定 3(`site/settings-account-frame`、`settings-pages`、`settings-routes`)。
 - **出てよい場所(6)。** 本人の設定(`GET /settings`)、本人の書き出し(画面は `GET /account/export/account.json`、AI エージェントは `get(account)`)、ログインの画面(本人が入れた値の表示。`POST /login`)、ログインのメールの宛先、運営の画面の招待の一覧(運営のホストの `GET /`)。
 
 ## テストの調べ方
@@ -68,7 +68,7 @@
 ## ハッシュの決まり(AC10、AC11)
 
 - 鍵なしのハッシュ(MD5、SHA-1、SHA-256)は、D1 にも R2 にも保存しない。Gravatar に送る値は、顔写真を出すたびに作る(`src/profile/gravatar.ts`)。D1 の全部の表と R2 の全部の物を調べる(`src/auth/email-traces.test.ts`)。
-- 保存してよい、アドレスから作った値は、ログインのコードの請求を数える `login_code_requests.address_hash` だけである。`src/auth/login-keys.ts`(もとは `login-routes.ts` の `keysOf`)が、`login-address:` と `BETTER_AUTH_SECRET` とアドレスを SHA-256 にかけて作る。同じ鍵と同じアドレスは同じ値、鍵が違えば違う値になる。鍵を知らなければ、アドレスから値は作れない。鍵を替えると、数えていた回数が 1 時間ぶんだけ初めに戻る(害は無い)。
+- 保存してよい、アドレスから作った値は、ログインのコードの請求を数える `login_code_requests.address_hash` だけである。`src/auth/login-keys.ts`(もとはログイン処理の `keysOf`)が、`login-address:` と `BETTER_AUTH_SECRET` とアドレスを SHA-256 にかけて作る。同じ鍵と同じアドレスは同じ値、鍵が違えば違う値になる。鍵を知らなければ、アドレスから値は作れない。鍵を替えると、数えていた回数が 1 時間ぶんだけ初めに戻る(害は無い)。
 
 ## 本番のデータを写すときの手段(AC14、AC15)
 

@@ -23,7 +23,7 @@ import {
 export function AccountMenu(props: { lang: Lang }) {
   const t = accountText[props.lang]
   const [view, setView] = createSignal<SessionView | null>(null)
-  const [loginHref, setLoginHref] = createSignal('/login')
+  const [loginHref, setLoginHref] = createSignal(routeOf('GET /login'))
   const member = createMemo(() => {
     const current = view()
     return current?.signedIn ? current : null

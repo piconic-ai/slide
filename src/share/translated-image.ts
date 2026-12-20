@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { parseCoverFile } from '../covers/shot'
 import type { Lang } from '../site/i18n'
 
@@ -7,7 +8,9 @@ export function translatedImagePath(src: string, language: Lang) {
   const match = /^\/covers\/([^/]+)$/.exec(src)
   const target = match && parseCoverFile(match[1])
   if (!target) return null
-  return `/covers/${language}/${target.deploymentId.toLowerCase()}.jpg`
+  return routeOf(`GET /covers/${language}/:rest`, {
+    params: { rest: `${target.deploymentId.toLowerCase()}.jpg` },
+  })
 }
 
 export function imageDistance(top: number, bottom: number, height: number) {

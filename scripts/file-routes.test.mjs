@@ -148,6 +148,7 @@ const KNOWN = {
     '/auth/logout',
     '/follows',
     '/link',
+    '/login',
     '/mutes',
     '/my/communities',
     '/my/slides',
@@ -160,8 +161,10 @@ const KNOWN = {
     // Global middleware matches a wildcard across all sticky note endpoints.
     '/api/sticky-notes',
   ],
-  // The sign-in destination /my/sticky-notes/new has no route file yet.
-  'src/auth/login-routes.ts': ['/my/sticky-notes'],
+  // The comment compares handle validation with the welcome form.
+  'src/communities/new-form.ts': ['/welcome'],
+  // The parser checks the raw prefix before decoding any path segments.
+  'src/covers/translated-image-shot.ts': ['/covers'],
   // Operator forms use literal actions because the route is not a file yet.
   'src/communities/operator-page.tsx': ['/communities'],
   // Operator handlers register paths because the route is not a file yet.
@@ -177,7 +180,13 @@ const KNOWN = {
     '/my/communities',
   ],
   // The welcome gate lists prefixes that are open before sign-in.
-  'src/auth/welcome-middleware.ts': ['/mcp', '/oembed'],
+  'src/auth/welcome-middleware.ts': [
+    '/covers',
+    '/login',
+    '/mcp',
+    '/oembed',
+    '/welcome',
+  ],
   // The frame policy comment describes the timeline embed prefix.
   'src/decks/pages.ts': ['/embed'],
   // These comments describe the raw address that follows the link prefix.
@@ -189,25 +198,36 @@ const KNOWN = {
   // The privacy inventory names the pages that expose an email address.
   'src/privacy/email-exposure.ts': [
     '/account/export/account.json',
+    '/login',
     '/settings',
   ],
   // Error reports mask signed file URLs by prefix and show only the route pattern.
   'src/site/error-pages.tsx': ['/mcp'],
   // The indexing policy lists private prefixes and documents public link pages.
-  'src/site/indexing.ts': ['/link', '/settings'],
+  'src/site/indexing.ts': ['/link', '/settings', '/uploads'],
   // The comment explains which query belongs to the external address.
   'src/site/lang.ts': ['/link'],
   // These prefixes require a full page load outside the client router.
-  'src/site/router-policy.ts': ['/embed', '/mcp', '/oembed'],
+  'src/site/router-policy.ts': [
+    '/embed',
+    '/login',
+    '/mcp',
+    '/oembed',
+    '/uploads',
+    '/welcome',
+  ],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
     '/blocks',
     '/communities',
+    '/covers',
     '/embed',
     '/follows',
+    '/login',
     '/mutes',
     '/notifications',
     '/reports',
+    '/welcome',
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
@@ -224,11 +244,12 @@ const KNOWN = {
     '/avatars',
     '/blocks',
     '/communities',
-    '/covers/external-talk',
+    '/covers',
     '/embed',
     '/events',
     '/follows',
     '/link',
+    '/login',
     '/mutes',
     '/my/communities',
     '/my/slides',
@@ -237,10 +258,10 @@ const KNOWN = {
     '/oembed',
     '/reports',
     '/start',
+    '/uploads',
     '/view',
+    '/welcome',
   ],
-  // The note link targets /my/sticky-notes/new, which has no route file yet.
-  'src/sticky-notes/viewer-note.ts': ['/my/sticky-notes'],
 }
 
 describe('the places that link to a route that is a file', () => {

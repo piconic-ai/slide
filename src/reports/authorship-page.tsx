@@ -95,7 +95,10 @@ export const authorshipTitle = (lang: Lang) => words[lang].title
 export const authorshipSignInBody = (path: string, lang: Lang) => (
   <>
     <h1>{words[lang].title}</h1>
-    <a class="button-primary" href={'/login?to=' + encodeURIComponent(path)}>
+    <a
+      class="button-primary"
+      href={routeOf('GET /login', { query: { to: path } })}
+    >
       {words[lang].login}
     </a>
   </>

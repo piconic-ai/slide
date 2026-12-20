@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
 import { privatePage } from '../../site/private-page-routes'
@@ -19,7 +20,7 @@ export default defineHandler(async (c) => {
   const link = carriedLink(c.req.query('link'))
   if (!owner)
     return c.redirect(
-      `/login?to=${encodeURIComponent(newCommunityPath(link))}`,
+      routeOf('GET /login', { query: { to: newCommunityPath(link) } }),
       303,
     )
   const lang = langOf(c)

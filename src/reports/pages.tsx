@@ -70,7 +70,7 @@ export const reportSignInBody = (slide: string, lang: Lang) => {
       <p>
         <a
           class="button-primary"
-          href={'/login?to=' + encodeURIComponent(slide)}
+          href={routeOf('GET /login', { query: { to: slide } })}
         >
           {t.signIn}
         </a>

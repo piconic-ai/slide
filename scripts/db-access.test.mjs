@@ -11,8 +11,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  * one of them. Never add a file; put new queries in `*-store.ts`.
  */
 const KNOWN = [
-  'src/auth/login-routes.ts',
   'src/auth/owner-session.ts',
+  'src/routes/login/code.post.ts',
   'src/uploads/api.ts',
 ]
 

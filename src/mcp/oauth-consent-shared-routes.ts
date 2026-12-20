@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privatePage } from '../site/private-page-routes'
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
@@ -22,7 +23,9 @@ export type Fields = Readonly<Record<string, string | undefined>>
 export const KEPT_REQUEST_COOKIE = '__Host-slide_authorize'
 
 /** Where sign-in is started so that it lands back on the kept request. */
-export const SIGN_IN_FOR_AGENT = '/login?to=agent'
+export const SIGN_IN_FOR_AGENT = routeOf('GET /login', {
+  query: { to: 'agent' },
+})
 
 export const MAX_CLIENT_ID_LENGTH = 100
 
