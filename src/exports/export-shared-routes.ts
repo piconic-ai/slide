@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { recordFrom } from '../metrics/record-routes'
 import type { Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
@@ -28,7 +29,7 @@ export async function ownerOf(c: ExportContext): Promise<Owner | Response> {
   const owner = await currentOwner(c)
   if (!owner) {
     c.header('Cache-Control', 'no-store')
-    return c.redirect('/login', 303)
+    return c.redirect(routeOf('GET /login'), 303)
   }
   return owner
 }

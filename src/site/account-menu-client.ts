@@ -39,15 +39,17 @@ export function accountView(value: unknown): SessionView {
   return { signedIn: true, login: value.login, handle, avatarUrl, unread }
 }
 export function accountLoginPath(path: string) {
-  if (path === routeOf('GET /')) return '/login?to=top'
-  if (path === routeOf('GET /settings')) return '/login?to=settings'
+  if (path === routeOf('GET /'))
+    return routeOf('GET /login', { query: { to: 'top' } })
+  if (path === routeOf('GET /settings'))
+    return routeOf('GET /login', { query: { to: 'settings' } })
   if (
     path === routeOf('GET /my/sticky-notes') ||
     path === routeOf('GET /my/communities') ||
     path.startsWith('/@')
   )
-    return '/login?to=' + encodeURIComponent(path)
-  return '/login'
+    return routeOf('GET /login', { query: { to: path } })
+  return routeOf('GET /login')
 }
 type Host = Window & { slideSession?: Promise<unknown> }
 export function mountAccountMenu(

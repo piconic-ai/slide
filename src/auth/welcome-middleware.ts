@@ -48,7 +48,7 @@ export const welcomeFirst: MiddlewareHandler<{ Bindings: Env }> = async (
     (await signInState(c)).kind === 'needs_welcome'
   )
     return c.redirect(
-      `/welcome${loginQuery({ to: returnToOf(c.req.path) })}`,
+      routeOf('GET /welcome') + loginQuery({ to: returnToOf(c.req.path) }),
       303,
     )
   return next()

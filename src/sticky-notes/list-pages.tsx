@@ -31,7 +31,7 @@ export function notesLogin(lang: Lang) {
       <p>{t.signIn}</p>
       <a
         class="button-primary"
-        href={'/login?to=' + encodeURIComponent(NOTES_PATH)}
+        href={routeOf('GET /login', { query: { to: NOTES_PATH } })}
       >
         {accountText[lang].signIn}
       </a>

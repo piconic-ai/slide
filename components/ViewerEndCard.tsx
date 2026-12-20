@@ -172,7 +172,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           hidden
           data-login-prompt="card"
           data-slide={slide()}
-          href={'/login?to=' + encodeURIComponent(slide() + '?sticky=card')}
+          href={routeOf('GET /login', {
+            query: { to: slide() + '?sticky=card' },
+          })}
         />
       )}
     </div>

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { welcomePage, type WelcomeProblem } from '../../auth/welcome-pages'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
@@ -28,7 +29,7 @@ export default defineHandler(csrf(), async (c) => {
   if (state.kind === 'owner')
     return c.redirect(landingOf(carry.to, carry.drop), 303)
   if (state.kind !== 'needs_welcome')
-    return c.redirect(`/login${loginQuery(carry)}`, 303)
+    return c.redirect(routeOf('GET /login') + loginQuery(carry), 303)
   const lang = langOf(c)
   const handleText = typeof form.handle === 'string' ? form.handle.trim() : ''
   const typedName = typeof form.name === 'string' ? form.name : ''
@@ -73,7 +74,8 @@ export default defineHandler(csrf(), async (c) => {
   if (result === 'handle_taken') return show({ handle: 'taken' }, 409)
   if (result === 'handle_held') return show({ handle: 'held' }, 409)
   // They left, or were swept, while the form was open: nobody is signed in.
-  if (result === 'no_user') return c.redirect(`/login${loginQuery(carry)}`, 303)
+  if (result === 'no_user')
+    return c.redirect(routeOf('GET /login') + loginQuery(carry), 303)
   // A surge of new sign-ups is told to the operator at once (F42-AC10).
   if (result === 'created') await later(c, reportSignupSurge(c.env))
   return c.redirect(landingOf(carry.to, carry.drop), 303)

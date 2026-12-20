@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { readSignupPause } from '../../auth/signup-pause-store'
 import { signupModeOf } from '../../auth/signup-mode'
@@ -13,7 +14,7 @@ export default defineHandler(async (c) => {
   if (state.kind === 'owner')
     return c.redirect(landingOf(carry.to, carry.drop), 303)
   if (state.kind === 'needs_welcome')
-    return c.redirect(`/welcome${loginQuery(carry)}`, 303)
+    return c.redirect(routeOf('GET /welcome') + loginQuery(carry), 303)
   return html(
     c,
     loginPage(langOf(c), {

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 
 /**
@@ -37,11 +38,13 @@ const INTERNAL_HOST = 'https://cover-shots.internal'
 
 /** The management path of a deployment's generated cover. */
 export const coverShotPath = (deploymentId: string) =>
-  `/covers/${deploymentId}.jpg`
+  routeOf('GET /covers/:file', { params: { file: `${deploymentId}.jpg` } })
 
 /** The management path of the image of one page of a deployment. */
 export const pageShotPath = (deploymentId: string, page: number) =>
-  `/covers/${deploymentId}/${page}.jpg`
+  routeOf('GET /covers/:deployment/:file', {
+    params: { deployment: deploymentId, file: `${page}.jpg` },
+  })
 
 const deploymentIdSchema = z.uuid()
 

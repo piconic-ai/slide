@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { Browser, BrowserContext, Page, Route } from 'playwright'
 import { expect } from 'vitest'
 import server from '../app/routes'
@@ -99,7 +100,7 @@ export async function openPage(
     const content = isUnder(url.hostname, options.contentHost)
     if (url.origin !== TEST_ORIGIN && !content) return route.abort()
     const method = request.method()
-    if (options.signIn && url.pathname === '/login') {
+    if (options.signIn && url.pathname === routeOf('GET /login')) {
       signedInAs = await options.signIn()
       exchanges.push({ method, path: url.pathname, status: 303 })
       // A redirect's next request would not come through this route.

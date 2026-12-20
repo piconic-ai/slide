@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { recordFrom } from '../metrics/record-routes'
 import type { Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
@@ -32,7 +33,7 @@ export async function changeFollow(
   const owner = await currentOwner(c)
   if (!owner)
     return signedOut(c, () =>
-      c.redirect(`/login?to=${encodeURIComponent(back)}`, 303),
+      c.redirect(routeOf('GET /login', { query: { to: back } }), 303),
     )
   const handle = handleSchema.safeParse(form.handle)
   const communityId = handle.success

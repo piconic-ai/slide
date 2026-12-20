@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { focusListMemo } from './list-note-dom'
 import type { PendingEntry } from './pending-delete'
 import type { SavedMemo } from './end-card'
@@ -50,7 +51,8 @@ export function createListNoteController<Timer>(
           ? view.patch(action, { keepalive: true })
           : Promise.resolve({ kind: 'gone' }),
       login() {
-        if (!hidden) view.assign('/login?to=' + encodeURIComponent(view.path()))
+        if (!hidden)
+          view.assign(routeOf('GET /login', { query: { to: view.path() } }))
       },
       feedback(key) {
         if (hidden) return

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { csrf } from 'hono/csrf'
@@ -47,7 +48,8 @@ export default defineHandler(csrf(), async (c) => {
   const email = normalizeAddress(form.email)
   const code = String(form.code ?? '').trim()
   const auth = createAuth(c.env)
-  if (!email || !auth) return c.redirect(`/login${loginQuery(carry)}`, 303)
+  if (!email || !auth)
+    return c.redirect(routeOf('GET /login') + loginQuery(carry), 303)
   const paused = (await readSignupPause(c.env.DB)).kind === 'paused'
   const retry = async (status: number) => {
     recordFrom(c, { name: 'login_code_entered', outcome: 'rejected' })
@@ -130,5 +132,5 @@ export default defineHandler(csrf(), async (c) => {
     c.header('Set-Cookie', cookie, { append: true })
   recordFrom(c, { name: 'login_code_entered', outcome: 'accepted' })
   // The welcome page sends someone who already has a handle on at once.
-  return c.redirect(`/welcome${loginQuery(carry)}`, 303)
+  return c.redirect(routeOf('GET /welcome') + loginQuery(carry), 303)
 })
