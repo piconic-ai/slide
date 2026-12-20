@@ -1,8 +1,8 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { EmptyNote } from '@/components/EmptyNote'
 import { neighbourPages } from '../follows/people'
 import { messages, type Lang } from '../site/i18n'
-import { NEW_COMMUNITIES_PATH } from '../site/home-shape'
 import { communityCard } from './card-markup'
 import type { CommunityCard } from './community-card'
 
@@ -28,7 +28,9 @@ const text = messages({
 export const newCommunitiesTitle = (lang: Lang) => text[lang].title
 
 const pagePath = (page: number) =>
-  page === 1 ? NEW_COMMUNITIES_PATH : `${NEW_COMMUNITIES_PATH}?page=${page}`
+  page === 1
+    ? routeOf('GET /communities')
+    : routeOf('GET /communities', { query: { page: String(page) } })
 
 /**
  * Every community, the newest made first, 50 to a page with the way to the

@@ -1,10 +1,8 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { ExternalAddLink } from '@/components/ExternalAddLink'
 import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
-import {
-  NEW_COMMUNITY_PATH,
-  type EventCommunityView,
-} from '../communities/community'
+import { type EventCommunityView } from '../communities/community'
 import {
   externalTalkMenu,
   type ShownExternalTalk,
@@ -88,7 +86,7 @@ const communityPrompt = (view: LinkPageView, lang: Lang) => {
       {t.noCommunity}{' '}
       <a
         class="button-secondary"
-        href={NEW_COMMUNITY_PATH + '?link=' + encodeURIComponent(group)}
+        href={routeOf('GET /communities/new', { query: { link: group } })}
       >
         {t.create}
       </a>

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { DeckSlug } from '../decks/deck-id'
 import type { ExternalTalkRow } from './external-talk-rows'
 import type { NamedEvent } from '../links/link-heading'
@@ -58,9 +59,15 @@ export type CommunityLink = NamedEvent &
 
 /** Where a community's logo and cover are served, by its number. */
 export const logoPath = (communityId: number, at: number) =>
-  `/communities/${communityId}/logo?v=${at}`
+  routeOf('GET /communities/:id/:image', {
+    params: { id: String(communityId), image: 'logo' },
+    query: { v: String(at) },
+  })
 export const coverPath = (communityId: number, at: number) =>
-  `/communities/${communityId}/cover?v=${at}`
+  routeOf('GET /communities/:id/:image', {
+    params: { id: String(communityId), image: 'cover' },
+    query: { v: String(at) },
+  })
 
 /** The community an event is shown with, on its page and in its rows. */
 export type EventCommunityView = Readonly<{
@@ -71,9 +78,6 @@ export type EventCommunityView = Readonly<{
   logoAt: number | null
   coverAt: number | null
 }>
-
-/** Where a community is made, with the group's page already filled in. */
-export const NEW_COMMUNITY_PATH = '/communities/new'
 
 /** Where a community's page is. */
 export const communityHref = (handle: Handle) => `/@${handle}`
@@ -88,7 +92,3 @@ export const communityCoverOf = (
   community.coverAt === null
     ? { kind: 'pattern', color: community.color, seed: community.id }
     : { kind: 'image', url: coverPath(community.id, community.coverAt) }
-
-/** Where the editing forms of one community post. */
-export const communityActionPath = (communityId: number, action: string) =>
-  `/communities/${communityId}/${action}`

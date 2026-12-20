@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { NEW_COMMUNITY_PATH } from './community'
+import { routeOf } from '@/zero/shared'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { HelpArticleLink } from '@/components/HelpArticleLink'
 import { messages, type Lang } from '../site/i18n'
@@ -89,7 +89,11 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
           label={t.help}
         />
       </p>
-      <form class="community-form" method="post" action={NEW_COMMUNITY_PATH}>
+      <form
+        class="community-form"
+        method="post"
+        action={routeOf('POST /communities/new')}
+      >
         {defaultSubmit(t.create)}
         <div class="field">
           <label for="community-handle">{t.handle}</label>

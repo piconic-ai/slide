@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { externalAddBody } from '../../../../../communities/external-talk-form-page'
 import type { Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -7,17 +8,13 @@ import { localDeckPath } from '../../../../../communities/linked-deck-url'
 import { sharePath } from '../../../../../share/path'
 import { langOf } from '../../../../../site/lang'
 import { valueOf } from '../../../../../communities/new-form'
-import {
-  externalAddPath,
-  externalAddTitle,
-} from '../../../../../communities/external-talk-page'
+import { externalAddTitle } from '../../../../../communities/external-talk-page'
 import type { ExternalTalkFields } from '../../../../../communities/external-talk-input'
 import { addExternalTalk } from '../../../../../communities/external-talk-store'
 import {
   defineHandler,
   ExternalEnv,
   addReturnPath,
-  path,
 } from '../../../../../communities/external-talk-shared-routes'
 
 async function resolveAddFields(
@@ -74,10 +71,14 @@ export default defineHandler(csrf(), async (c) => {
   if (result.kind === 'added')
     return c.redirect(
       returnTo ??
-        externalAddPath(community.id) +
-          '?added=1&meetingUrl=' +
-          encodeURIComponent(fields.meetingUrl) +
-          (fromGathered === fields.meetingUrl ? '&from=gathered' : ''),
+        routeOf('GET /communities/:id/external-talks/new', {
+          params: { id: String(community.id) },
+          query: {
+            added: '1',
+            meetingUrl: fields.meetingUrl,
+            ...(fromGathered === fields.meetingUrl ? { from: 'gathered' } : {}),
+          },
+        }),
       303,
     )
   return privatePage(

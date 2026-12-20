@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { externalDocumentKey } from '../communities/external-document'
 import { parseExternalSharePath } from '../external-slides/share-path'
 import { stickyReturnPath } from './path'
@@ -16,7 +17,8 @@ export function externalStickyReturn(input: string) {
     stickyReturnPath(path) !== input
   )
     return null
-  if (path.startsWith('/view/') && externalDocumentKey(path.slice(6)))
+  const prefix = routeOf('GET /view') + '/'
+  if (path.startsWith(prefix) && externalDocumentKey(path.slice(prefix.length)))
     return path
   return parseExternalSharePath(url.pathname, url.search) ? path : null
 }

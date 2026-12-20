@@ -6,7 +6,6 @@ import {
   defineHandler,
   ExternalEnv,
   addReturnPath,
-  path,
 } from '../../../../../communities/external-talk-shared-routes'
 
 export default defineHandler((c) => {

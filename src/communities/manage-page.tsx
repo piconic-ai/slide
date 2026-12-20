@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import type { CommunityColor } from '../site/cover-pattern'
@@ -6,7 +7,6 @@ import { FrameHelpLink } from '@/components/FrameHelpLink'
 import { messages, type Lang } from '../site/i18n'
 import { CommunityLogo } from '@/components/CommunityLogo'
 import { logoInput } from './logo'
-import { NEW_COMMUNITY_LANDING } from './new-landing'
 
 const text = messages({
   ja: {
@@ -47,7 +47,7 @@ const createFrame = (lang: Lang) => {
   return (
     <section class="community-create">
       <p class="drop-title">{t.createTitle}</p>
-      <a class="button-secondary" href={NEW_COMMUNITY_LANDING}>
+      <a class="button-secondary" href={routeOf('GET /communities/new')}>
         {t.create}
       </a>
       <p class="drop-note">{t.createNote}</p>

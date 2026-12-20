@@ -6,7 +6,6 @@ import {
   defineHandler,
   ExternalEnv,
   rowBack,
-  path,
 } from '../../../../../communities/external-talk-shared-routes'
 
 export default defineHandler(csrf(), async (c) => {

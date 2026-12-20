@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { parseExternalSharePath } from '../external-slides/share-path'
 import { isSharePath } from '../share/path'
 import type { Context, MiddlewareHandler } from 'hono'
@@ -31,13 +32,13 @@ const detectAnywhere = languageDetector({
 })
 
 /**
- * Whether the whole query belongs to another site's address: under `/link/` or `/view/`
+ * Whether the whole query belongs to another site's address: under `/link/` or the external document viewer
  * the path and query name a link, so `lang` there is the link's own
  * (F45-AC33). `/link` itself, where the footer's switch lands, is not one.
  */
 const queryIsALink = (c: Context) =>
   c.req.path.startsWith('/link/') ||
-  c.req.path.startsWith('/view/') ||
+  c.req.path.startsWith(routeOf('GET /view') + '/') ||
   (isSharePath(c.req.path) &&
     parseExternalSharePath(c.req.path, new URL(c.req.url).search) !== null)
 

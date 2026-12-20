@@ -39,7 +39,9 @@ export const followRequest = (
       fields: { handle, slide: FOLLOW_RETURN },
     }
   return {
-    path: release ? '/communities/follows/release' : '/communities/follows',
+    path: release
+      ? routeOf('POST /communities/follows/release')
+      : routeOf('POST /communities/follows'),
     fields: { handle, back: FOLLOW_RETURN },
   }
 }

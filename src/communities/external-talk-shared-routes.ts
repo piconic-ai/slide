@@ -24,8 +24,6 @@ export type ExternalEnv = {
 // The middleware sets editor, target and talk for the handlers.
 export const { defineHandler } = createFactory<ExternalEnv>()
 
-export const path = '/communities/:id/external-talks/new'
-
 export function addReturnPath(c: Context<ExternalEnv>) {
   const path = c.req.query('returnTo')
   const community = profilePath(c.get('editor').community.handle)

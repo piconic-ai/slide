@@ -43,7 +43,7 @@ export function accountLoginPath(path: string) {
   if (path === '/settings') return '/login?to=settings'
   if (
     path === routeOf('GET /my/sticky-notes') ||
-    path === '/my/communities' ||
+    path === routeOf('GET /my/communities') ||
     path.startsWith('/@')
   )
     return '/login?to=' + encodeURIComponent(path)

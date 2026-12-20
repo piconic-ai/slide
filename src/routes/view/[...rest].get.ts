@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import type { Context, Next } from 'hono'
 import { relatedFrameSources } from '../../share/x-post'
@@ -13,7 +14,6 @@ import { eventPagePath } from '../../links/link-address'
 import {
   externalDocumentKey,
   externalDocumentPath,
-  DOCUMENT_PREFIX,
 } from '../../communities/external-document'
 import { readExternalDocument } from '../../communities/external-document-store'
 import { servicePage } from '../../site/service-page'
@@ -66,7 +66,8 @@ const MAX_MEETING_CARDS = 10
 export default defineHandler(
   async (c: Context<{ Bindings: Env }>, next: Next) => {
     const url = new URL(c.req.url)
-    const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
+    const rest =
+      url.pathname.slice(routeOf('GET /view').length + 1) + url.search
     const bare = rest.replace(/^https?:\/\//iu, '')
     if (bare === rest) return next()
     return externalDocumentKey(bare)
@@ -75,7 +76,8 @@ export default defineHandler(
   },
   async (c) => {
     const url = new URL(c.req.url)
-    const rest = url.pathname.slice(DOCUMENT_PREFIX.length) + url.search
+    const rest =
+      url.pathname.slice(routeOf('GET /view').length + 1) + url.search
     const key = externalDocumentKey(rest)
     if (!key) return c.notFound()
     const claimed = await redirectClaimedDocument(c, key)
@@ -161,7 +163,7 @@ export default defineHandler(
         {
           pageClass: 'viewer',
           languageSwitchUrl: new URL(
-            `/view?to=${encodeURIComponent(url.pathname + url.search)}`,
+            routeOf('GET /view', { query: { to: url.pathname + url.search } }),
             url,
           ),
         },

@@ -1,4 +1,5 @@
 'use client'
+import { routeOf } from '@/zero/shared'
 
 import {
   createMutation,
@@ -17,7 +18,7 @@ import type { Moderator } from '../src/communities/moderator-store'
 import type { Lang } from '../src/site/i18n'
 
 interface ModeratorPanelProps {
-  action: string
+  communityId: string
   initial: readonly Moderator[]
   notice?: ModeratorNotice
   lang: Lang
@@ -26,7 +27,12 @@ interface ModeratorPanelProps {
 export function ModeratorPanel(props: ModeratorPanelProps) {
   const t = moderatorText[props.lang]
   const [roster, refresh] = createQuery(
-    () => http.get<readonly Moderator[]>(props.action),
+    () =>
+      http.get<readonly Moderator[]>(
+        routeOf('GET /communities/:id/moderators', {
+          params: { id: props.communityId },
+        }),
+      ),
     { initial: props.initial },
   )
   const [message, setMessage] = createSignal(
@@ -78,13 +84,20 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
       <h2 id="community-moderators">{t.title}</h2>
       <p className="field-note">{t.scope}</p>
       <p role="status">{message()}</p>
-      <form method="post" action={props.action}>
+      <form
+        method="post"
+        action={routeOf('POST /communities/:id/moderators', {
+          params: { id: props.communityId },
+        })}
+      >
         <AccountPicker
           id="moderator-account"
           label={t.handle}
           submitLabel={t.appoint}
           lang={props.lang}
-          searchPath={props.action + '/accounts'}
+          searchPath={routeOf('GET /communities/:id/moderators/accounts', {
+            params: { id: props.communityId },
+          })}
         />
       </form>
       <h3>{t.roster}</h3>
@@ -104,12 +117,15 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
                   <p>{t.removeNote(person.handle)}</p>
                   <form
                     method="post"
-                    action={
-                      props.action +
-                      '/' +
-                      encodeURIComponent(person.userId) +
-                      '/remove'
-                    }
+                    action={routeOf(
+                      'POST /communities/:id/moderators/:user/remove',
+                      {
+                        params: {
+                          id: props.communityId,
+                          user: String(person.userId),
+                        },
+                      },
+                    )}
                   >
                     <button className="button-danger" disabled={busy()}>
                       {t.confirm}

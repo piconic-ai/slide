@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { followButton, type FollowState } from '../follows/pages'
 import { peopleListBody } from '../follows/people-pages'
 import type { PeopleReader } from '../follows/people'
@@ -7,10 +8,6 @@ import type { Handle } from '../share/handle'
 import { peoplePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt } from '../site/login-prompt'
-
-/** Where the forms that follow and unfollow a community are sent. */
-export const COMMUNITY_FOLLOW_PATH = '/communities/follows'
-export const COMMUNITY_RELEASE_PATH = '/communities/follows/release'
 
 const text = messages({
   ja: {
@@ -48,8 +45,8 @@ export function communityFollowForm(
     state,
     {
       signIn: `/login?to=${encodeURIComponent(back)}`,
-      follow: { action: COMMUNITY_FOLLOW_PATH, fields },
-      release: { action: COMMUNITY_RELEASE_PATH, fields },
+      follow: { action: routeOf('POST /communities/follows'), fields },
+      release: { action: routeOf('POST /communities/follows/release'), fields },
       followName: text[lang].followOf(community.name),
       releaseName: text[lang].releaseOf(community.name),
       prompt: 'follow-community',

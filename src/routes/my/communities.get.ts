@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
 import { accountTitles, signInPrompt } from '../../decks/pages'
@@ -8,7 +9,6 @@ import {
   communityManageBody,
   communityManageTitle,
 } from '../../communities/manage-page'
-import { COMMUNITY_MANAGE_PATH } from '../../communities/new-landing'
 
 /**
  * The communities the signed-in person runs (F30-AC60, F30-AC61). Like the
@@ -22,7 +22,7 @@ export default defineHandler(async (c) => {
     return privatePage(
       c,
       accountTitles(lang).signInTitle,
-      signInPrompt(lang, COMMUNITY_MANAGE_PATH),
+      signInPrompt(lang, routeOf('GET /my/communities')),
       401,
     )
   const managed = await listManagedCommunities(c.env.DB, owner.userId)
