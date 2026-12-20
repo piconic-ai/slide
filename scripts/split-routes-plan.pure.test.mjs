@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, splitRoutes } from './split-routes-plan.mjs'
+import { exportedString, fileOf, splitRoutes } from './split-routes-plan.mjs'
 
 const source = `
 import { Hono, type Context } from 'hono'
@@ -714,4 +714,199 @@ describe('fileOf', () => {
       expect(fileOf(mount, sub, method, '.ts', children)).toBe(file)
     },
   )
+})
+
+describe('imported paths and scoped middleware', () => {
+  const resolveImported = (specifier, name) =>
+    specifier === './paths' && name === 'BASE' ? '/communities' : undefined
+  const scoped = (code) =>
+    split({
+      mount: '/',
+      resolveImported,
+      source: `import { BASE as base } from './paths'
+const forms = new Hono()
+${code}`,
+    })
+
+  it('Given an imported path alias, when concatenated with a constrained parameter, then the route keeps its constraint', () => {
+    const result = scoped("forms.get(base + '/:id{[1-9][0-9]*}', h)")
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/communities/[id].get.ts']).toContain(
+      "id: '[1-9][0-9]*'",
+    )
+  })
+
+  it('Given an unresolved import, when used as a route path, then the split stops', () => {
+    const result = split({
+      resolveImported,
+      source: "import { UNKNOWN } from './paths'\nforms.get(UNKNOWN, h)",
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join()).toMatch(/string path/)
+  })
+
+  it('Given an exact leaf path, when a sibling has a similar prefix, then only the leaf gets middleware', () => {
+    const result = scoped(`
+const leaf = base + '/new'
+forms.use(leaf, guard)
+forms.get(leaf, h)
+forms.get('/communities/news/item', h)`)
+    expect(result.problems).toEqual([])
+    expect(
+      byPath(result)['src/routes/communities/new/_middleware.ts'],
+    ).toContain('export default guard')
+  })
+
+  it('Given nested middleware after a sibling route, when split, then both directories keep their guards', () => {
+    const result = scoped(`
+forms.use(base + '/*', first)
+forms.get('/news/new', h)
+const row = base + '/:id'
+forms.use(\`\${row}/*\`, second)
+forms.post(row + '/edit', h)`)
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/communities/_middleware.ts']).toContain(
+      'export default first',
+    )
+    expect(
+      byPath(result)['src/routes/communities/[id]/_middleware.ts'],
+    ).toContain('export default second')
+  })
+
+  it.each([
+    ["forms.use(base, guard)\nforms.get(base + '/item', h)", /child routes/],
+    ["forms.use('/:id{[0-9]+}/*', guard)", /pattern/],
+    ['forms.use(makePath(), guard)', /static path/],
+    ["forms.get(base, h)\nforms.use(base + '/*', guard)", /earlier routes/],
+  ])(
+    'Given unsafe middleware %s, when split, then no files are emitted',
+    (code, reason) => {
+      const result = scoped(code)
+      expect(result.files).toEqual([])
+      expect(result.problems.join()).toMatch(reason)
+    },
+  )
+
+  it.each(['', 'other', 'guard'])(
+    'Given another app with guard "%s", when directories coincide across mounts, then only matching guards are shared',
+    (guard) => {
+      const result = split({
+        apps: [
+          { name: 'forms', mount: '/' },
+          { name: 'api', mount: '/communities' },
+        ],
+        source: `
+const forms = new Hono()
+const api = new Hono()
+forms.use('/communities/*', guard)
+${guard ? 'api.use(' + guard + ')' : ''}
+forms.get('/communities', h)
+api.post('/item', h)`,
+      })
+      if (guard === 'guard') {
+        expect(result.problems).toEqual([])
+        expect(
+          result.files.filter((f) => f.path.endsWith('_middleware.ts')),
+        ).toHaveLength(1)
+      } else {
+        expect(result.files).toEqual([])
+        expect(result.problems.join()).toMatch(/different middleware/)
+      }
+    },
+  )
+})
+
+it('Given two path constants for one directory, when split, then both guards remain in order without unused constants', () => {
+  const result = split({
+    source: `
+const forms = new Hono()
+const one = '/new'
+const two = '/new/*'
+forms.use(one, first)
+forms.use(two, second)
+forms.get('/new', h)`,
+  })
+  expect(result.problems).toEqual([])
+  expect(byPath(result)['src/routes/mutes/new/_middleware.ts']).toContain(
+    'export default [first, second]',
+  )
+})
+
+it('Given local and exported declarations, when resolving a path, then only static exported constants are returned', () => {
+  const read = (name) =>
+    exportedString(
+      'paths.ts',
+      `
+const root = '/communities'
+export const PATH = \`\${root}/\` + 'new'
+export const DYNAMIC = makePath()
+export let mutable = '/bad'`,
+      name,
+    )
+  expect(read('PATH')).toBe('/communities/new')
+  for (const name of ['root', 'DYNAMIC', 'mutable', 'missing'])
+    expect(read(name)).toBeUndefined()
+})
+
+it('Given a terminal wildcard, when split, then the rest file is beside the index', () => {
+  const result = split({
+    mount: '/',
+    source:
+      "const forms = new Hono()\nforms.get('/view', h)\nforms.get('/view/*', h)",
+  })
+  expect(result.problems).toEqual([])
+  expect(result.files.map((file) => file.path)).toEqual([
+    'src/routes/view/index.get.ts',
+    'src/routes/view/[...rest].get.ts',
+  ])
+})
+
+it('Given a wildcard in the middle, when split, then no files are emitted', () => {
+  const result = split({
+    source: "const forms = new Hono()\nforms.get('/view/*/more', h)",
+  })
+  expect(result.files).toEqual([])
+  expect(result.problems.join()).toMatch(/wildcard/)
+})
+
+it.each([
+  ['/communities/new', '/communities/:id/*'],
+  [
+    '/communities/:id/external-talks/new',
+    '/communities/:id/external-talks/:talk/*',
+  ],
+  [
+    '/communities/:id/external-talks/new/preview',
+    '/communities/:id/external-talks/:talk/*',
+  ],
+  ['/communities/:id', '/communities/new'],
+  ['/communities/*', '/communities/new/edit'],
+])(
+  'Given GET %s before use(%s), when the paths overlap, then the split reports the earlier route',
+  (path, guard) => {
+    const result = split({
+      mount: '/',
+      source: `const forms = new Hono()
+forms.get('${path}', h)
+forms.use('${guard}', guard)`,
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join()).toContain(
+      `use(${guard}) comes after GET ${path}`,
+    )
+  },
+)
+
+it('Given a guard matching only later routes, when split, then the middleware keeps its directory', () => {
+  const result = split({
+    mount: '/',
+    source: `const forms = new Hono()
+forms.get('/communities/new', h)
+forms.use('/communities/:id/edit/*', guard)
+forms.post('/communities/:id/edit', h)`,
+  })
+  expect(result.problems).toEqual([])
+  expect(
+    byPath(result)['src/routes/communities/[id]/edit/_middleware.ts'],
+  ).toContain('export default guard')
 })

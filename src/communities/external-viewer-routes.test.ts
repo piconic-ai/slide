@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
@@ -13,7 +14,6 @@ import {
 } from '../publication/test-support'
 import * as discovery from './external-oembed-client'
 import { addExternalTalk } from './external-talk-store'
-import { EXTERNAL_VIEWER_PATH } from './external-viewer'
 import { seedCommunity } from './test-communities'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -50,7 +50,9 @@ test('F46-AC30 F46-AC31: Given a published external HTML talk, When its player i
       playerUrl: null,
     })
     if (talk.kind !== 'added') throw new Error('Could not list fixture')
-    const path = EXTERNAL_VIEWER_PATH + talk.id
+    const path = routeOf('GET /embed/external-talk/:id', {
+      params: { id: String(talk.id) },
+    })
     const list = await get('/link/events.openwebconf.org/2026')
     expect(await list.text()).toContain(
       'href="/view/talks.openwebconf.org/presentation"',
@@ -77,7 +79,13 @@ test('F46-AC30 F46-AC31: Given a published external HTML talk, When its player i
       .where(eq(externalTalks.id, talk.id))
     expect((await get(path)).status).toBe(404)
     expect(
-      (await get(EXTERNAL_VIEWER_PATH + '99999999999999999999')).status,
+      (
+        await get(
+          routeOf('GET /embed/external-talk/:id', {
+            params: { id: '99999999999999999999' },
+          }),
+        )
+      ).status,
     ).toBe(404)
     expect(resolve).toHaveBeenCalledTimes(2)
   } finally {
@@ -102,7 +110,9 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
     playerUrl: null,
   })
   if (talk.kind !== 'added') throw new Error('Could not list fixture')
-  const path = EXTERNAL_VIEWER_PATH + talk.id
+  const path = routeOf('GET /embed/external-talk/:id', {
+    params: { id: String(talk.id) },
+  })
   const provider = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
     Response.json({
       type: 'rich',

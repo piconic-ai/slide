@@ -82,7 +82,7 @@ export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
     ),
     article: viewerArticleSection(article, lang),
     languageSwitchUrl: new URL(
-      '/view?to=' + encodeURIComponent(canonical),
+      routeOf('GET /view', { query: { to: canonical } }),
       c.req.url,
     ),
   })
@@ -128,7 +128,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     article: viewerArticleSection(article, langOf(c)),
     shareUrl,
     languageSwitchUrl: new URL(
-      '/view?to=' + encodeURIComponent(canonical),
+      routeOf('GET /view', { query: { to: canonical } }),
       c.req.url,
     ),
   })

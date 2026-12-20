@@ -147,6 +147,7 @@ const KNOWN = {
     '/auth/logout',
     '/follows',
     '/mutes',
+    '/my/communities',
     '/my/slides',
     '/notifications',
   ],
@@ -158,6 +159,10 @@ const KNOWN = {
   ],
   // The sign-in destination /my/sticky-notes/new has no route file yet.
   'src/auth/login-routes.ts': ['/my/sticky-notes'],
+  // Operator forms use literal actions because the route is not a file yet.
+  'src/communities/operator-page.tsx': ['/communities'],
+  // Operator handlers register paths because the route is not a file yet.
+  'src/communities/operator-routes.ts': ['/communities'],
   // Both POSTs start uploads, and the route is not a file yet.
   'src/drops/send.ts': ['/api/slides'],
   // This registers the export endpoint itself.
@@ -166,9 +171,16 @@ const KNOWN = {
   'src/exports/links.ts': ['/my/slides'],
   // The browser test matches a URL fragment across translation requests.
   'src/share/test-reading-translation.ts': ['/api/public/translations'],
+  // In these help articles the text shows the path to readers.
+  'src/help/articles/community/community-admins.tsx': ['/my/communities'],
+  'src/help/articles/community/create-community.tsx': [
+    '/communities',
+    '/my/communities',
+  ],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
     '/blocks',
+    '/communities',
     '/follows',
     '/mutes',
     '/notifications',
@@ -181,12 +193,17 @@ const KNOWN = {
     '/api/viewer-lists',
     '/auth/owner',
     '/blocks',
+    '/communities',
+    '/covers/external-talk',
+    '/embed/external-talk',
     '/follows',
     '/mutes',
+    '/my/communities',
     '/my/slides',
     '/my/sticky-notes',
     '/notifications',
     '/reports',
+    '/view',
   ],
   // The note link targets /my/sticky-notes/new, which has no route file yet.
   'src/sticky-notes/viewer-note.ts': ['/my/sticky-notes'],

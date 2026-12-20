@@ -1,11 +1,15 @@
+import { routeOf } from '@/zero/shared'
 import { normalizedUrlOf } from '../links/normalize'
 import { externalHttpUrl } from './external-talk-input'
 
-export const DOCUMENT_PREFIX = '/view/'
-
 /** The comparison key identifies a listing; only its stored source is ever opened. */
 export function externalDocumentPath(source: string) {
-  return DOCUMENT_PREFIX + normalizedUrlOf(source).slice('https://'.length)
+  // The normalized URL already owns its escaping and query.
+  return (
+    routeOf('GET /view') +
+    '/' +
+    normalizedUrlOf(source).slice('https://'.length)
+  )
 }
 
 export function externalDocumentKey(rest: string) {

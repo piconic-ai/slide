@@ -2,9 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { routeOf } from './shared'
 
 // The keys come from the generated table, so these tests use the routes that
-// src/routes/mutes/ defines.
+// src/routes/mutes/ and src/routes/view/ define.
 
 describe('routeOf', () => {
+  it('Given a wildcard with multiple segments, when building a URL, then each segment is escaped separately', () => {
+    expect(
+      routeOf('GET /view/*', {
+        params: { '*': 'a b/c?d#e/%2F' },
+        query: { page: '1' },
+      }),
+    ).toBe('/view/a%20b/c%3Fd%23e/%252F?page=1')
+  })
+
+  it('Given an empty wildcard, when building a URL, then it fails', () => {
+    expect(() => routeOf('GET /view/*', { params: { '*': '' } })).toThrow(
+      /non-empty/,
+    )
+  })
+
   it('Given a route without parameters, when asked, then it is the path', () => {
     expect(routeOf('POST /mutes')).toBe('/mutes')
   })
@@ -43,6 +58,10 @@ describe('routeOf', () => {
 
 // These lines are checked by tsc, not by Vitest.
 function typeChecks() {
+  // @ts-expect-error A wildcard requires a value.
+  routeOf('GET /view/*')
+  // @ts-expect-error The wildcard key is '*'.
+  routeOf('GET /view/*', { params: { rest: 'a/b' } })
   // @ts-expect-error The route does not exist.
   routeOf('GET /mutes/missing')
   // @ts-expect-error The parameter is required.

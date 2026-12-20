@@ -1,10 +1,11 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { CommunityDeleteForm } from '@/components/CommunityDeleteForm'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import type { AdminNotice } from './admin-notice'
 import type { CommunityAdmin } from './admin-store'
-import { communityActionPath, type Community } from './community'
+import type { Community } from './community'
 
 const text = messages({
   ja: {
@@ -88,10 +89,9 @@ function adminRow(
   const t = text[lang]
   const own = admin.userId === input.viewer
   const stuck = own && input.last
-  const path = communityActionPath(
-    input.community.id,
-    `admins/${encodeURIComponent(admin.userId)}/remove`,
-  )
+  const path = routeOf('POST /communities/:id/admins/:user/remove', {
+    params: { id: String(input.community.id), user: String(admin.userId) },
+  })
   return (
     <li class="community-admin">
       <div class="community-admin-line">
@@ -133,7 +133,6 @@ export function adminsPanel(
   lang: Lang,
 ) {
   const t = text[lang]
-  const action = (name: string) => communityActionPath(input.community.id, name)
   const last = input.admins.length === 1
   return (
     <>
@@ -151,7 +150,9 @@ export function adminsPanel(
         <form
           class="community-admin-add"
           method="post"
-          action={action('admins')}
+          action={routeOf('POST /communities/:id/admins', {
+            params: { id: String(input.community.id) },
+          })}
         >
           <label for="community-admin-handle">{t.add}</label>
           <div class="community-link-line">
@@ -191,7 +192,9 @@ export function deletePanel(community: Community, lang: Lang) {
       <h2 id="community-delete">{t.delete}</h2>
       <p class="field-note">{t.deleteNote}</p>
       <CommunityDeleteForm
-        action={communityActionPath(community.id, 'delete')}
+        action={routeOf('POST /communities/:id/delete', {
+          params: { id: String(community.id) },
+        })}
         handle={community.handle}
         label={t.deleteConfirm(community.handle)}
         submit={t.deleteButton}

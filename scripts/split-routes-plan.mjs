@@ -174,6 +174,8 @@ function parsePath(path) {
       return ':' + name
     },
   )
+  if (subpath.split('/').slice(0, -1).includes('*'))
+    problem ??= 'a wildcard must be the last path segment'
   if (problem) return { problem }
   return { subpath, constraints }
 }
@@ -195,6 +197,7 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
     .split('/')
     .filter(Boolean)
     .map((s) => s.replace(/^:(.+)$/, '[$1]'))
+  if (segments.at(-1) === '*') segments[segments.length - 1] = '[...rest]'
   const name = hasChildren || segments.length === 0 ? 'index' : segments.pop()
   return [...segments, `${name}.${method}${ext}`].join('/')
 }
@@ -216,6 +219,42 @@ function appProblem(statement, app) {
   return init && ts.isNewExpression(init)
     ? null
     : `${app} is not created by \`new Hono()\`: not split`
+}
+
+function stringBindings(imports, resolveImported) {
+  const constants = new Map()
+  const named = new Map(
+    imports
+      .filter((e) => e.kind === 'named' && !e.typeOnly)
+      .map((e) => [e.local, e]),
+  )
+  return {
+    set: (name, value) => constants.set(name, value),
+    get(name) {
+      const entry = named.get(name)
+      if (entry && !constants.has(name))
+        constants.set(name, resolveImported?.(entry.module, entry.imported))
+      return constants.get(name)
+    },
+  }
+}
+
+export function exportedString(sourcePath, source, name, resolveImported) {
+  const file = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest)
+  const constants = stringBindings(importedNames(file), resolveImported)
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    collectStrings(statement, constants)
+    if (
+      statement.modifiers?.some(
+        (m) => m.kind === ts.SyntaxKind.ExportKeyword,
+      ) &&
+      statement.declarationList.declarations.some(
+        (d) => ts.isIdentifier(d.name) && d.name.text === name,
+      )
+    )
+      return constants.get(name)
+  }
 }
 
 function collectStrings(statement, constants) {
@@ -266,7 +305,7 @@ function routeCall(statement, app, constants) {
     return null
   const name = target.name.text
   const args = call.arguments
-  if (name === 'use') return useCall(args, statement)
+  if (name === 'use') return useCall(args, statement, constants)
   const methods = routeMethods(name, args)
   if (!methods) return null
   const path = routePathInfo(args.at(-2), constants)
@@ -280,7 +319,7 @@ function routeCall(statement, app, constants) {
   }
 }
 
-function useCall(args, statement) {
+function useCall(args, statement, constants) {
   const [path, handler] = args
   if (
     args.length === 1 &&
@@ -288,16 +327,55 @@ function useCall(args, statement) {
     !ts.isSpreadElement(path)
   )
     return { method: 'use', handler: path, statement }
+  const value = args.length === 2 && stringValue(path, constants)
+  if (!value || ts.isSpreadElement(handler))
+    return { problem: 'use requires one middleware and a static path' }
+  if (value === '*')
+    return { method: 'use', handler, statement, expression: path }
+  const exact = !value.endsWith('/*')
+  const directory = exact ? value : value.slice(0, -2) || '/'
+  if (/[{}]/.test(directory))
+    return { problem: 'middleware path has a parameter pattern: not split' }
   if (
-    args.length === 2 &&
-    ts.isStringLiteral(path) &&
-    path.text === '*' &&
-    !ts.isSpreadElement(handler)
+    directory.includes('*') ||
+    !directory.startsWith('/') ||
+    directory.split('/').includes('..')
   )
-    return { method: 'use', handler, statement }
+    return { problem: 'unsupported middleware path' }
   return {
-    problem: "use requires one middleware and only accepts the path '*'",
+    method: 'use',
+    handler,
+    statement,
+    expression: path,
+    directory,
+    usePath: value,
+    exact,
   }
+}
+
+function pathsOverlap(left, right) {
+  const a = left.split('/').filter(Boolean)
+  const b = right.split('/').filter(Boolean)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i]
+    const y = b[i]
+    if (x === '*' || y === '*') return true
+    if (!x || !y) return false
+    if (x !== y && !x.startsWith(':') && !y.startsWith(':')) return false
+  }
+  return true
+}
+
+function covers(directory, path, childrenOnly = false) {
+  const prefix = directory.split('/').filter(Boolean)
+  const segments = path.split('/').filter(Boolean)
+  if (segments.length < prefix.length + Number(childrenOnly)) return false
+  return prefix.every(
+    (part, i) =>
+      part === segments[i] ||
+      part.startsWith(':') ||
+      segments[i].startsWith(':'),
+  )
 }
 
 function routeMethods(name, args) {
@@ -345,16 +423,16 @@ function declare(statement, names, groups, decls, problems) {
 }
 
 function place(file, statement, route, routes, middlewares, problems) {
+  let reason =
+    route?.problem ?? 'not a route with a string path and one handler'
   if (route && !route.problem) {
     if (route.method !== 'use') return routes.push(route)
-    if (!routes.length) return middlewares.push(route)
+    const path = route.usePath ?? '*'
+    const earlier = routes.find((other) => pathsOverlap(path, other.subpath))
+    if (!earlier) return middlewares.push(route)
+    reason = `use(${path}) comes after ${earlier.method.toUpperCase()} ${earlier.subpath} that it would also match: not a route split that preserves earlier routes`
   }
   const line = file.getLineAndCharacterOfPosition(statement.getStart()).line + 1
-  const reason =
-    route?.problem ??
-    (route
-      ? 'not a route: moving middleware before earlier routes would change their behavior'
-      : 'not a route with a string path and one handler')
   problems.push(`line ${line}: ${reason}: ${statement.getText().slice(0, 60)}`)
 }
 
@@ -381,20 +459,16 @@ function placeRoute(file, statement, groups, constants, problems) {
   }
   const { name, routes, middlewares } = group
   const route = routeCall(statement, name, constants)
-  const before = middlewares.length
   place(file, statement, route, routes, middlewares, problems)
-  if (middlewares.length > before)
-    group.handlers.push(middlewareTokens(route.handler, file))
 }
 
-function collect(file, apps) {
+function collect(file, apps, constants) {
   const decls = new Map()
-  const constants = new Map()
   const groups = new Map()
   const problems = []
   for (const { name, mount } of apps) {
     if (groups.has(name)) problems.push(`duplicate app: ${name}`)
-    groups.set(name, { name, mount, routes: [], middlewares: [], handlers: [] })
+    groups.set(name, { name, mount, routes: [], middlewares: [] })
   }
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
@@ -449,11 +523,14 @@ function mutableStateProblems(entries) {
     .map(({ names }) => `${names} is mutable module state: not moved`)
 }
 
-function classify(routes, decls, multiple) {
+function classify(routes, decls, groups) {
+  const multiple = groups.length > 1
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
-  const pathNames = routes.flatMap((route) =>
-    route.expression ? [...mentions(route.expression)] : [],
-  )
+  const pathNames = groups
+    .flatMap((group) => [...group.routes, ...group.middlewares])
+    .flatMap((route) =>
+      route.expression ? [...mentions(route.expression)] : [],
+    )
   const pathEntries = reach(decls, pathNames)
   const usedBy = new Map()
   for (const set of needs)
@@ -611,40 +688,76 @@ function fileClashes(files) {
  * that several routes use go; `outDir` is the routes directory. Returns the
  * files to write, and anything it could not place.
  */
-function uniqueMiddleware(group, seen, problems) {
-  const { name, mount, handlers } = group
-  if (handlers.length && (mount === '/' || mount === ''))
+function checkScope(directory, owners, groups, problems) {
+  if (!directory || directory === '/')
     problems.push('Middleware mounted at / would apply to every request')
-  const previous = seen.get(mount)
-  if (!previous) {
-    seen.set(mount, group)
-    return true
-  }
-  if (JSON.stringify(previous.handlers) !== JSON.stringify(handlers))
-    problems.push(
-      `different middleware at ${mount} for ${previous.name} and ${name}`,
+  const [first] = owners.keys()
+  const exact = [...owners.values()].flat().some((m) => m.exact)
+  for (const group of groups) {
+    const paths = group.routes.map((route) =>
+      fullPath(group.mount, route.subpath),
     )
-  return false
+    if (exact && paths.some((path) => covers(directory, path, true)))
+      problems.push(
+        `use only accepts the path ${directory} without /* when it has no child routes`,
+      )
+    if (!owners.has(group) && paths.some((path) => covers(directory, path)))
+      problems.push(
+        `different middleware at ${directory} for ${first.name} and ${group.name}`,
+      )
+  }
 }
 
-function entriesFor(groups, file, problems) {
-  const seen = new Map()
-  return groups.flatMap((group) => {
-    const { mount, routes, middlewares } = group
-    if (/:\w+\{/.test(mount))
-      problems.push('the mount has a parameter pattern: not split')
-    const entries = routes.map((route) => ({ group, route, middleware: false }))
-    if (!uniqueMiddleware(group, seen, problems) || !middlewares.length)
-      return entries
-    const middleware = {
+function middlewareScopes(groups) {
+  const scopes = new Map()
+  for (const group of groups) {
+    for (const middleware of group.middlewares) {
+      const path =
+        fullPath(group.mount, middleware.directory ?? '/').replace(/\/$/, '') ||
+        '/'
+      if (!scopes.has(path)) scopes.set(path, new Map())
+      const owners = scopes.get(path)
+      if (!owners.has(group)) owners.set(group, [])
+      owners.get(group).push(middleware)
+    }
+  }
+  return scopes
+}
+
+function middlewareEntries(groups, file, problems) {
+  const entries = []
+  for (const [directory, owners] of middlewareScopes(groups)) {
+    checkScope(directory, owners, groups, problems)
+    const [[group, middlewares]] = owners
+    const tokens = (list) =>
+      JSON.stringify(list.map((m) => middlewareTokens(m.handler, file)))
+    const expected = tokens(middlewares)
+    for (const [other, list] of owners) {
+      if (tokens(list) !== expected)
+        problems.push(
+          `different middleware at ${directory} for ${group.name} and ${other.name}`,
+        )
+    }
+    entries.push({
       group,
       route: middlewareEntry(middlewares, file),
       middleware: true,
-    }
-    // Keep the original single-app output order.
+    })
+  }
+  return entries
+}
+
+function entriesFor(groups, file, problems) {
+  const guards = middlewareEntries(groups, file, problems)
+  return groups.flatMap((group) => {
+    const { mount, routes } = group
+    if (/:\w+\{/.test(mount))
+      problems.push('the mount has a parameter pattern: not split')
+    const entries = routes.map((route) => ({ group, route, middleware: false }))
+    const middleware = guards.filter((entry) => entry.group === group)
     return groups.length === 1
-      ? [...entries, middleware]
-      : [middleware, ...entries]
+      ? [...entries, ...middleware]
+      : [...middleware, ...entries]
   })
 }
 
@@ -667,6 +780,7 @@ export function splitRoutes({
   app,
   mount,
   apps = [{ name: app, mount }],
+  resolveImported,
   shared,
   outDir,
 }) {
@@ -678,7 +792,12 @@ export function splitRoutes({
     true,
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
-  const { decls, groups, problems } = collect(file, apps)
+  const imports = importedNames(file)
+  const { decls, groups, problems } = collect(
+    file,
+    apps,
+    stringBindings(imports, resolveImported),
+  )
   const entries = entriesFor(groups, file, problems)
   for (const { group, route } of entries) {
     const path = fullPath(group.mount, route.subpath)
@@ -695,7 +814,7 @@ export function splitRoutes({
   } = classify(
     entries.map((entry) => entry.route),
     decls,
-    groups.length > 1,
+    groups,
   )
   problems.push(...mutableStateProblems(sharedEntries))
   if (problems.length) return { files: [], problems }
@@ -706,7 +825,7 @@ export function splitRoutes({
     outDir,
     shared,
     routes: groups.flatMap((group) => group.routes),
-    imports: importedNames(file),
+    imports,
     rewriteFrom: rewriter(sourcePath),
     sharedNames: new Set(sharedEntries.flatMap((e) => e.names)),
   }
@@ -727,7 +846,10 @@ export function splitRoutes({
 
 function middlewareEntry(middlewares, file) {
   const first = middlewares[0]
-  const entry = { ...first, subpath: '/_middleware' }
+  const entry = {
+    ...first,
+    subpath: posix.join(first.directory ?? '/', '_middleware'),
+  }
   if (middlewares.length === 1 && ts.isIdentifier(first.handler)) return entry
 
   // Restore the contextual typing that inline functions had in app.use().

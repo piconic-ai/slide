@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { Child } from '../types'
 import { externalDocumentPath } from '../src/communities/external-document'
 import { CoverLink } from './CoverLink'
@@ -12,7 +13,9 @@ export function ExternalDocumentCard(props: {
       <CoverLink
         name={props.talk.title}
         href={externalDocumentPath(props.talk.url)}
-        image={'/covers/external-talk/' + props.talk.id}
+        image={routeOf('GET /covers/external-talk/:id', {
+          params: { id: String(props.talk.id) },
+        })}
         holdName
         id={props.anchor}
       />

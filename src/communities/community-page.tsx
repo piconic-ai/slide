@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { EmptyNote } from '@/components/EmptyNote'
 import { ExternalAddLink } from '@/components/ExternalAddLink'
 import type { Child } from 'hono/jsx'
@@ -8,11 +9,7 @@ import {
   type ShownExternalTalk,
 } from './external-talk-rows'
 import { linkCheckPrompt } from '../share/link-check-prompt'
-import {
-  externalAddEntry,
-  externalAddPath,
-  talkActionPath,
-} from './external-talk-page'
+import { externalAddEntry, talkActionPath } from './external-talk-page'
 import { eventPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
 import { websiteLabel } from '../profile/profile-lines'
@@ -346,11 +343,10 @@ function tabBody(
           {managedCommunityId !== null && (
             <p class="community-add-unlisted">
               <a
-                href={
-                  externalAddPath(managedCommunityId) +
-                  '?' +
-                  new URLSearchParams({ returnTo })
-                }
+                href={routeOf('GET /communities/:id/external-talks/new', {
+                  params: { id: String(managedCommunityId) },
+                  query: { returnTo },
+                })}
               >
                 {t.addUnlisted}
               </a>

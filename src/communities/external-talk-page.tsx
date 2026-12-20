@@ -1,9 +1,7 @@
+import { routeOf } from '@/zero/shared'
 import type { Lang } from '../site/i18n'
-import { communityActionPath } from './community'
 import { talkText as text } from './external-talk-text'
 
-export const externalAddPath = (id: number) =>
-  communityActionPath(id, 'external-talks/new')
 export const externalAddTitle = (lang: Lang) => text[lang].add
 export function externalAddEntry(
   id: number,
@@ -16,14 +14,17 @@ export function externalAddEntry(
     appearance?: 'text'
   }>,
 ): Readonly<{ href: string; label: string; appearance: 'text' | 'button' }> {
-  const query = new URLSearchParams()
+  const query: Record<string, string> = {}
   if (entry) {
-    query.set('meetingUrl', entry.meetingUrl)
-    if (entry.fromGathered) query.set('from', 'gathered')
-    query.set('returnTo', entry.returnTo)
+    query.meetingUrl = entry.meetingUrl
+    if (entry.fromGathered) query.from = 'gathered'
+    query.returnTo = entry.returnTo
   }
   return {
-    href: externalAddPath(id) + (entry ? '?' + query : ''),
+    href: routeOf('GET /communities/:id/external-talks/new', {
+      params: { id: String(id) },
+      query,
+    }),
     label:
       externalAddTitle(lang) +
       (entry?.communityName ? ` (${entry.communityName})` : ''),
@@ -37,8 +38,17 @@ export function talkActionPath(
   action: 'edit' | 'remove',
   returnTo?: string,
 ) {
-  const path = communityActionPath(id, `external-talks/${talk}/${action}`)
-  return returnTo ? path + '?' + new URLSearchParams({ returnTo }) : path
+  const params = { id: String(id), talk: String(talk) }
+  const query: Record<string, string> = returnTo ? { returnTo } : {}
+  return action === 'edit'
+    ? routeOf('GET /communities/:id/external-talks/:talk/edit', {
+        params,
+        query,
+      })
+    : routeOf('GET /communities/:id/external-talks/:talk/remove', {
+        params,
+        query,
+      })
 }
 
 export const externalRemoveTitle = (lang: Lang) =>

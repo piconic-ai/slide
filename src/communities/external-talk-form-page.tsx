@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { ExternalSlidePreview } from '@/components/ExternalSlidePreview'
 import type { Lang } from '../site/i18n'
@@ -6,11 +7,7 @@ import type {
   ExternalTalkEdit,
   ExternalTalkFields,
 } from './external-talk-input'
-import {
-  externalAddPath,
-  externalRemoveTitle,
-  talkActionPath,
-} from './external-talk-page'
+import { externalRemoveTitle, talkActionPath } from './external-talk-page'
 import { talkText as text } from './external-talk-text'
 
 type Problem = keyof typeof text.ja.problems | 'stale' | null
@@ -93,7 +90,7 @@ export function externalAddBody(
   initialPreview = '',
 ) {
   const t = text[lang]
-  const path = externalAddPath(id)
+  const params = { id: String(id) }
   const problem = notice === 'saved' ? null : notice
   return (
     <div class="community-form-page">
@@ -111,9 +108,10 @@ export function externalAddBody(
       <form
         class="community-form"
         method="post"
-        action={
-          path + (returnTo ? '?' + new URLSearchParams({ returnTo }) : '')
-        }
+        action={routeOf('POST /communities/:id/external-talks/new', {
+          params,
+          query: returnTo ? { returnTo } : {},
+        })}
       >
         {fromGathered && (
           <input type="hidden" name="fromGathered" value={fromGathered} />
@@ -126,7 +124,9 @@ export function externalAddBody(
         />
         <ExternalSlidePreview
           initialPreview={initialPreview}
-          endpoint={path + '/preview'}
+          endpoint={routeOf('GET /communities/:id/external-talks/new/preview', {
+            params,
+          })}
           help={t.localHelp}
         >
           <>
@@ -174,7 +174,10 @@ export function externalEditBody(
       <form
         method="post"
         class="community-form"
-        action={talkActionPath(id, talk, 'edit', returnTo)}
+        action={routeOf('POST /communities/:id/external-talks/:talk/edit', {
+          params: { id: String(id), talk: String(talk) },
+          query: returnTo ? { returnTo } : {},
+        })}
       >
         <input type="hidden" name="originalUrl" value={fields.originalUrl} />
         <TalkField
@@ -211,7 +214,10 @@ export function externalRemoveBody(
       <form
         method="post"
         class="community-form"
-        action={talkActionPath(id, talk, 'remove', back)}
+        action={routeOf('POST /communities/:id/external-talks/:talk/remove', {
+          params: { id: String(id), talk: String(talk) },
+          query: back ? { returnTo: back } : {},
+        })}
       >
         <button type="submit" class="button-danger">
           {lang === 'ja' ? '削除する' : 'Remove'}

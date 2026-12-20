@@ -1,7 +1,13 @@
-import { EXTERNAL_COVER_PREFIX, type ListNote, type NoteImage } from './list'
+import { routeOf } from '@/zero/shared'
+import type { ListNote, NoteImage } from './list'
 
 function isExternalCover(image: NoteImage) {
-  return image.kind === 'image' && image.url.startsWith(EXTERNAL_COVER_PREFIX)
+  return (
+    image.kind === 'image' &&
+    image.url.startsWith(
+      routeOf('GET /covers/external-talk/:id', { params: { id: '' } }),
+    )
+  )
 }
 
 /** Whether a listed note shows an external slide's cover, which redirects to its https source. */

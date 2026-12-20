@@ -8,7 +8,9 @@ type ParamNames<P extends string> = P extends `${string}:${infer Rest}`
   ? Rest extends `${infer Name}/${infer Tail}`
     ? Name | ParamNames<`/${Tail}`>
     : Rest
-  : never
+  : P extends `${string}/*`
+    ? '*'
+    : never
 
 type Options<K extends RouteKey> = {
   query?: Readonly<Record<string, string>>
@@ -35,10 +37,15 @@ export function routeOf<K extends RouteKey>(
   const path = key.slice(key.indexOf(' ') + 1)
   const params: Readonly<Record<string, string | undefined>> =
     options?.params ?? {}
-  const filled = path.replace(/:([A-Za-z0-9]+)/g, (_, name: string) => {
+  const filled = path.replace(/:[A-Za-z0-9]+|\*$/g, (token) => {
+    const name = token === '*' ? token : token.slice(1)
     const value = params[name]
     if (value === undefined)
       throw new Error(`${key} needs the parameter ${name}`)
+    if (name === '*') {
+      if (value === '') throw new Error(`${key} needs a non-empty wildcard`)
+      return value.split('/').map(encodeURIComponent).join('/')
+    }
     return encodeURIComponent(value)
   })
   const query = new URLSearchParams(options?.query).toString()

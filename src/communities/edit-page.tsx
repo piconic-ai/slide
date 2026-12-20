@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { CommunityAppearance } from '@/components/CommunityAppearance'
 import type { CommunityPicture } from '../../components/CommunityPictureField'
@@ -8,12 +9,7 @@ import type { ModeratorNotice } from './moderator-text'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
-import {
-  communityActionPath,
-  communityCoverOf,
-  logoPath,
-  type Community,
-} from './community'
+import { communityCoverOf, logoPath, type Community } from './community'
 import { adminNoticeText, adminsPanel, deletePanel } from './admin-page'
 import { isRefusal, type AdminNotice } from './admin-notice'
 import {
@@ -289,7 +285,7 @@ export function editPageBody(
   const { community, form } = input
   const cover = communityCoverOf(community)
   const path = profilePath(community.handle)
-  const action = (name: string) => communityActionPath(community.id, name)
+  const id = String(community.id)
   return (
     <div class="community-form-page">
       <p>
@@ -302,25 +298,37 @@ export function editPageBody(
         id="community-logo-form"
         method="post"
         enctype="multipart/form-data"
-        action={action('logo')}
+        action={routeOf('POST /communities/:id/:image', {
+          params: { id, image: 'logo' },
+        })}
       ></form>
       <form
         id="community-cover-form"
         method="post"
         enctype="multipart/form-data"
-        action={action('cover')}
+        action={routeOf('POST /communities/:id/:image', {
+          params: { id, image: 'cover' },
+        })}
       ></form>
       <form
         id="community-logo-remove-form"
         method="post"
-        action={action('logo/remove')}
+        action={routeOf('POST /communities/:id/:image/remove', {
+          params: { id, image: 'logo' },
+        })}
       ></form>
       <form
         id="community-cover-remove-form"
         method="post"
-        action={action('cover/remove')}
+        action={routeOf('POST /communities/:id/:image/remove', {
+          params: { id, image: 'cover' },
+        })}
       ></form>
-      <form class="community-form" method="post" action={action('edit')}>
+      <form
+        class="community-form"
+        method="post"
+        action={routeOf('POST /communities/:id/edit', { params: { id } })}
+      >
         {defaultSubmit(t.save)}
         <div class="field">
           <p class="field-label">{t.handle}</p>
@@ -422,7 +430,7 @@ export function editPageBody(
       </form>
       {adminsPanel(input, lang)}
       <ModeratorPanel
-        action={communityActionPath(community.id, 'moderators')}
+        communityId={id}
         initial={input.moderators}
         notice={input.moderatorNotice}
         lang={lang}
