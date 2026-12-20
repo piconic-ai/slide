@@ -1,5 +1,5 @@
-import type { Handler, Hono } from 'hono'
-import { fileRoutes } from './route-table.gen'
+import type { Hono, MiddlewareHandler } from 'hono'
+import { fileMiddlewares, fileRoutes } from './route-table.gen'
 
 /**
  * Registers every route that is defined by a file under src/routes/, in the
@@ -7,6 +7,13 @@ import { fileRoutes } from './route-table.gen'
  * routes it replaces were mounted: Hono answers with the first match.
  */
 export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
+  type Handler = MiddlewareHandler<{ Bindings: Env }>
+  const middlewares: readonly {
+    path: string
+    handler: Handler | readonly Handler[]
+  }[] = fileMiddlewares
+  for (const { path, handler } of middlewares)
+    app.use(path, ...[handler].flat())
   for (const { method, path, handler } of fileRoutes)
     // Each handler is typed by its own path, validators and variables, and
     // they differ from file to file. The app only has to call it.

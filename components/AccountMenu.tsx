@@ -34,7 +34,7 @@ export function AccountMenu(props: { lang: Lang }) {
   )
   // Asking for JSON makes the server answer 204 instead of the form's 303.
   const [, endSession] = createMutation(() =>
-    http.post<undefined>('/auth/logout', new URLSearchParams(), {
+    http.post<undefined>(routeOf('POST /auth/logout'), new URLSearchParams(), {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     }),
@@ -124,7 +124,7 @@ export function AccountMenu(props: { lang: Lang }) {
               <a href="/my/communities">{t.communities}</a>
               <a href={routeOf('GET /my/sticky-notes')}>{t.notes}</a>
               <a href="/settings">{t.settings}</a>
-              <form method="post" action="/auth/logout">
+              <form method="post" action={routeOf('POST /auth/logout')}>
                 <button type="submit">{t.logout}</button>
               </form>
             </div>

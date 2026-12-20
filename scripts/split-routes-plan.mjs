@@ -147,15 +147,35 @@ function appProblem(statement, app) {
     : `${app} is not created by \`new Hono()\`: not split`
 }
 
+/** `app.use(mw)` or `app.use('*', mw)` as a middleware, or why it cannot be one. */
+function useCall(args, statement) {
+  const [path, handler] = args
+  const plain =
+    args.length === 1 &&
+    !ts.isStringLiteralLike(path) &&
+    !ts.isSpreadElement(path)
+  if (plain) return { method: 'use', handler: path, statement }
+  const everywhere =
+    args.length === 2 &&
+    ts.isStringLiteral(path) &&
+    path.text === '*' &&
+    !ts.isSpreadElement(handler)
+  if (everywhere) return { method: 'use', handler, statement }
+  return {
+    problem: "use requires one middleware and only accepts the path '*'",
+  }
+}
+
 /** `app.get('/path', handler)` as a route, or null. */
 function routeCall(statement, app) {
   const call = ts.isExpressionStatement(statement) ? statement.expression : null
   const target = call && ts.isCallExpression(call) ? call.expression : null
   if (!target || !ts.isPropertyAccessExpression(target)) return null
+  if (!ts.isIdentifier(target.expression) || target.expression.text !== app)
+    return null
+  if (target.name.text === 'use') return useCall(call.arguments, statement)
   const [path, handler] = call.arguments
   const isRoute =
-    ts.isIdentifier(target.expression) &&
-    target.expression.text === app &&
     METHODS.includes(target.name.text) &&
     call.arguments.length === 2 &&
     ts.isStringLiteral(path)
@@ -178,22 +198,26 @@ function declare(statement, names, app, decls, problems) {
   for (const name of names) decls.set(name, entry)
 }
 
-function place(file, statement, app, routes, problems) {
+function place(file, statement, app, routes, middlewares, problems) {
   const route = routeCall(statement, app)
-  if (route) routes.push(route)
-  else {
-    const line =
-      file.getLineAndCharacterOfPosition(statement.getStart()).line + 1
-    problems.push(
-      `line ${line}: not a route with a string path and one handler: ${statement.getText().slice(0, 60)}`,
-    )
+  if (route && !route.problem) {
+    if (route.method !== 'use') return routes.push(route)
+    if (!routes.length) return middlewares.push(route)
   }
+  const line = file.getLineAndCharacterOfPosition(statement.getStart()).line + 1
+  const reason =
+    route?.problem ??
+    (route
+      ? 'not a route: moving middleware before earlier routes would change their behavior'
+      : 'not a route with a string path and one handler')
+  problems.push(`line ${line}: ${reason}: ${statement.getText().slice(0, 60)}`)
 }
 
 /** The declarations, the routes, and what could not be placed. */
 function collect(file, app) {
   const decls = new Map()
   const routes = []
+  const middlewares = []
   const problems = []
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
@@ -204,11 +228,20 @@ function collect(file, app) {
         )
       continue
     }
+    if (
+      ts.isExportDeclaration(statement) &&
+      !statement.moduleSpecifier &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause) &&
+      statement.exportClause.elements.length === 1 &&
+      statement.exportClause.elements[0].propertyName?.text === app
+    )
+      continue
     const names = declaredNames(statement)
     if (names) declare(statement, names, app, decls, problems)
-    else place(file, statement, app, routes, problems)
+    else place(file, statement, app, routes, middlewares, problems)
   }
-  return { decls, routes, problems }
+  return { decls, routes, middlewares, problems }
 }
 
 /** The declarations that `names` need, through the ones they use. */
@@ -356,10 +389,16 @@ export function splitRoutes({
     true,
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
-  const { decls, routes, problems } = collect(file, app)
+  const { decls, routes, middlewares, problems } = collect(file, app)
+  if (middlewares.length && (mount === '/' || mount === ''))
+    problems.push('Middleware mounted at / would apply to every request')
   if (problems.length) return { files: [], problems }
 
-  const { needs, shared: sharedEntries, unused } = classify(routes, decls)
+  const middleware = middlewares.length
+    ? middlewareEntry(middlewares, file)
+    : null
+  const entries = middleware ? [...routes, middleware] : routes
+  const { needs, shared: sharedEntries, unused } = classify(entries, decls)
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
     file,
@@ -376,9 +415,36 @@ export function splitRoutes({
     ...(sharedEntries.length ? [renderShared(context, sharedEntries)] : []),
     ...routes.map((route, i) => renderRoute(context, route, needs[i])),
   ]
+  if (middleware) {
+    const output = renderRoute(context, middleware, needs[routes.length])
+    files.push({
+      path: output.path.replace(/_middleware\.use\.tsx?$/, `_middleware${ext}`),
+      text: output.text,
+    })
+  }
   // A clash would overwrite a route: write nothing.
   const clashes = fileClashes(files)
   return clashes.length
     ? { files: [], problems: [...problems, ...clashes] }
     : { files, problems }
+}
+
+function middlewareEntry(middlewares, file) {
+  const first = middlewares[0]
+  const entry = { ...first, subpath: '/_middleware' }
+  if (middlewares.length === 1 && ts.isIdentifier(first.handler)) return entry
+
+  // Restore the contextual typing that inline functions had in app.use().
+  const expressions = middlewares.map(({ handler }) => handler.getText())
+  const multiple = expressions.length > 1
+  const value = multiple ? `[${expressions.join(', ')}]` : `(${expressions[0]})`
+  const type = "import('hono').MiddlewareHandler<{ Bindings: Env }>"
+  const typed = ts.createSourceFile(
+    file.fileName,
+    `${value} satisfies ${type}${multiple ? '[]' : ''}`,
+    ts.ScriptTarget.Latest,
+    true,
+    file.scriptKind,
+  )
+  return { ...entry, handler: typed.statements[0].expression }
 }

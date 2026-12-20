@@ -50,6 +50,93 @@ const byPath = (result) =>
   Object.fromEntries(result.files.map((f) => [f.path, f.text]))
 
 describe('splitRoutes', () => {
+  const withMiddleware = (code) =>
+    source.replace('/** The list. */', code + '\n/** The list. */')
+
+  it('Given one wildcard middleware, when split, then it keeps its own declarations and imports shared ones', () => {
+    const result = split({
+      source: withMiddleware(`
+function guard(c: Context) { return shared(c) }
+forms.use('*', guard)`),
+    })
+    expect(result.problems).toEqual([])
+    const text = byPath(result)['src/routes/mutes/_middleware.ts']
+    expect(text).toContain('function guard(c: Context)')
+    expect(text).toContain("import { shared } from '../../mutes/shared-routes'")
+    expect(text).toContain('export default guard')
+  })
+
+  it('Given an inline middleware, when split, then Hono still supplies its parameter types', () => {
+    const result = split({
+      source: withMiddleware(
+        "forms.use('*', async (c, next) => { await next() })",
+      ),
+    })
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/mutes/_middleware.ts']).toContain(
+      "export default (async (c, next) => { await next() }) satisfies import('hono').MiddlewareHandler<{ Bindings: Env }>",
+    )
+  })
+
+  it('Given multiple middleware calls, when split, then the default array preserves registration order', () => {
+    const result = split({
+      source: withMiddleware(`
+const first = () => 1
+const second = () => 2
+forms.use(first)
+forms.use('*', second)`),
+    })
+    expect(result.problems).toEqual([])
+    const text = byPath(result)['src/routes/mutes/_middleware.ts']
+    expect(text).toContain('const first')
+    expect(text).toContain('const second')
+    expect(text).toContain('export default [first, second]')
+  })
+
+  it('Given middleware with an empty mount, when split, then it stops to avoid affecting every request', () => {
+    const result = split({
+      source: withMiddleware('forms.use(logger)'),
+      mount: '',
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/every request/)
+  })
+
+  it('Given middleware with JSX, when split from a TSX file, then it keeps the TSX extension', () => {
+    const result = split({
+      sourcePath: 'src/mutes/routes.tsx',
+      source: withMiddleware('forms.use((c) => c.html(<div>Denied</div>))'),
+    })
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/mutes/_middleware.tsx']).toContain(
+      '<div>Denied</div>',
+    )
+  })
+
+  it('Given middleware mounted at /, when split, then it stops to avoid affecting every request', () => {
+    const result = split({
+      source: withMiddleware('forms.use(logger)'),
+      mount: '/',
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/every request/)
+  })
+
+  it('Given middleware scoped to a path, when split, then it refuses to broaden the scope', () => {
+    const result = split({
+      source: withMiddleware("forms.use('/new', logger)"),
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/only accepts the path/)
+  })
+
+  it('Given an app exported under an alias, when split, then the export is ignored', () => {
+    const result = split({
+      source: source + '\nexport { forms as formRoutes }',
+    })
+    expect(result).toEqual(split())
+  })
+
   it('Given three routes, when split, then each gets a file named after its route', () => {
     expect(Object.keys(byPath(split())).toSorted()).toEqual([
       'src/mutes/shared-routes.ts',

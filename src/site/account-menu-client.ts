@@ -125,7 +125,7 @@ export function mountAccountMenu(
       invalidate()
       forget()
     }
-    if (action === '/auth/logout') {
+    if (action === routeOf('POST /auth/logout')) {
       event.preventDefault()
       void signOut()
     }

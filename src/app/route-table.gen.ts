@@ -9,19 +9,23 @@ import r4 from '../routes/api/sticky-notes/[id].delete'
 import r5 from '../routes/api/sticky-notes/[handle]/[slug].get'
 import r6 from '../routes/api/sticky-notes/[handle]/[slug].post'
 import r7 from '../routes/api/viewer-lists/[handle]/[slug].get'
-import r8 from '../routes/blocks/index.post'
-import r9 from '../routes/blocks/new.get'
-import r10 from '../routes/blocks/[handle]/release.post'
-import r11 from '../routes/follows/index.post'
-import r12 from '../routes/follows/new.get'
-import r13 from '../routes/follows/[handle]/release.post'
-import r14 from '../routes/mutes/index.post'
-import r15 from '../routes/mutes/new.get'
-import r16 from '../routes/mutes/[handle]/release.post'
-import r17 from '../routes/my/sticky-notes/index.get'
-import r18 from '../routes/my/sticky-notes/[id]/remove.post'
-import r19 from '../routes/notifications/index.get'
-import r20 from '../routes/notifications/preferences.post'
+import r8 from '../routes/auth/logout.post'
+import r9 from '../routes/auth/logout-device.post'
+import r10 from '../routes/auth/owner.get'
+import r11 from '../routes/blocks/index.post'
+import r12 from '../routes/blocks/new.get'
+import r13 from '../routes/blocks/[handle]/release.post'
+import r14 from '../routes/follows/index.post'
+import r15 from '../routes/follows/new.get'
+import r16 from '../routes/follows/[handle]/release.post'
+import r17 from '../routes/mutes/index.post'
+import r18 from '../routes/mutes/new.get'
+import r19 from '../routes/mutes/[handle]/release.post'
+import r20 from '../routes/my/sticky-notes/index.get'
+import r21 from '../routes/my/sticky-notes/[id]/remove.post'
+import r22 from '../routes/notifications/index.get'
+import r23 from '../routes/notifications/preferences.post'
+import m0 from '../routes/auth/_middleware'
 
 export type RouteKey =
   | 'POST /account/delete'
@@ -32,6 +36,9 @@ export type RouteKey =
   | 'GET /api/sticky-notes/:handle/:slug'
   | 'POST /api/sticky-notes/:handle/:slug'
   | 'GET /api/viewer-lists/:handle/:slug'
+  | 'POST /auth/logout'
+  | 'POST /auth/logout-device'
+  | 'GET /auth/owner'
   | 'POST /blocks'
   | 'GET /blocks/new'
   | 'POST /blocks/:handle/release'
@@ -46,6 +53,8 @@ export type RouteKey =
   | 'GET /notifications'
   | 'POST /notifications/preferences'
 
+export const fileMiddlewares = [{ path: '/auth/*', handler: m0 }] as const
+
 export const fileRoutes = [
   { method: 'POST', path: '/account/delete', handler: r0 },
   { method: 'GET', path: '/api/sticky-notes/external', handler: r1 },
@@ -55,17 +64,20 @@ export const fileRoutes = [
   { method: 'GET', path: '/api/sticky-notes/:handle/:slug', handler: r5 },
   { method: 'POST', path: '/api/sticky-notes/:handle/:slug', handler: r6 },
   { method: 'GET', path: '/api/viewer-lists/:handle/:slug', handler: r7 },
-  { method: 'POST', path: '/blocks', handler: r8 },
-  { method: 'GET', path: '/blocks/new', handler: r9 },
-  { method: 'POST', path: '/blocks/:handle/release', handler: r10 },
-  { method: 'POST', path: '/follows', handler: r11 },
-  { method: 'GET', path: '/follows/new', handler: r12 },
-  { method: 'POST', path: '/follows/:handle/release', handler: r13 },
-  { method: 'POST', path: '/mutes', handler: r14 },
-  { method: 'GET', path: '/mutes/new', handler: r15 },
-  { method: 'POST', path: '/mutes/:handle/release', handler: r16 },
-  { method: 'GET', path: '/my/sticky-notes', handler: r17 },
-  { method: 'POST', path: '/my/sticky-notes/:id/remove', handler: r18 },
-  { method: 'GET', path: '/notifications', handler: r19 },
-  { method: 'POST', path: '/notifications/preferences', handler: r20 },
+  { method: 'POST', path: '/auth/logout', handler: r8 },
+  { method: 'POST', path: '/auth/logout-device', handler: r9 },
+  { method: 'GET', path: '/auth/owner', handler: r10 },
+  { method: 'POST', path: '/blocks', handler: r11 },
+  { method: 'GET', path: '/blocks/new', handler: r12 },
+  { method: 'POST', path: '/blocks/:handle/release', handler: r13 },
+  { method: 'POST', path: '/follows', handler: r14 },
+  { method: 'GET', path: '/follows/new', handler: r15 },
+  { method: 'POST', path: '/follows/:handle/release', handler: r16 },
+  { method: 'POST', path: '/mutes', handler: r17 },
+  { method: 'GET', path: '/mutes/new', handler: r18 },
+  { method: 'POST', path: '/mutes/:handle/release', handler: r19 },
+  { method: 'GET', path: '/my/sticky-notes', handler: r20 },
+  { method: 'POST', path: '/my/sticky-notes/:id/remove', handler: r21 },
+  { method: 'GET', path: '/notifications', handler: r22 },
+  { method: 'POST', path: '/notifications/preferences', handler: r23 },
 ] as const
