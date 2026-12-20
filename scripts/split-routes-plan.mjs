@@ -187,6 +187,10 @@ function indexProblems(entries) {
     const path = fullPath(group.mount, route.subpath)
     if (posix.basename(path) === 'index')
       problems.push(`${path} ends in the reserved segment index: not split`)
+    if (path.split('/')[1] === 'well-known')
+      problems.push(
+        `${path} starts with well-known, which stands for /.well-known: not split`,
+      )
   }
   return problems
 }

@@ -156,6 +156,7 @@ export function middlewareOf(path) {
         `${path}: "${segment}" is not a path segment (expected ${SEGMENT})`,
       )
   }
+  if (segments[0] === 'well-known') segments[0] = '.well-known'
   return {
     path:
       '/' +

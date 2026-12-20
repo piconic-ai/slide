@@ -249,6 +249,15 @@ forms.post('/increment', () => ++count)
     },
   )
 
+  it('Given a route under /well-known, when split, then the split stops because the directory means /.well-known', () => {
+    const result = split({
+      mount: '/',
+      source: `const forms = new Hono()\nforms.get('/well-known/x', h)`,
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toContain('/well-known/x')
+  })
+
   it('Given a parameter repeated across mount and subpath, when split, then the duplicate is reported', () => {
     const result = split({
       mount: '/org/:id',

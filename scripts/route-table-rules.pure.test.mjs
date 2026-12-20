@@ -100,6 +100,12 @@ describe('duplicateMiddlewareErrors', () => {
 })
 
 describe('middlewareOf', () => {
+  it('Given middleware in a well-known directory, when classified, then it guards /.well-known', () => {
+    expect(middlewareOf('well-known/_middleware.ts')).toEqual({
+      path: '/.well-known/*',
+    })
+  })
+
   it('Given middleware in an invalid directory, when classified, then the error names the offending segment', () => {
     const result = middlewareOf('auth/[Handle]/_middleware.tsx')
     expect(result).toBeInstanceOf(Error)
