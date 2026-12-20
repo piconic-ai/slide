@@ -58,7 +58,11 @@ function createImageServer() {
     )
     return createServer(
       { key: readFileSync(key), cert: readFileSync(cert) },
-      (_, response) => {
+      (request, response) => {
+        if (request.url !== new URL(imageUrl).pathname) {
+          response.writeHead(404).end()
+          return
+        }
         response.writeHead(200, { 'Content-Type': 'image/png' })
         response.end(png)
       },
