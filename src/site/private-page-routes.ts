@@ -11,9 +11,8 @@ import { servicePage } from './service-page'
 import type { PageWidth } from './shell'
 
 /**
- * A signed-in page of the service. Its styles come from the service's
- * stylesheet alone; a page that needs style attributes passes a policy that
- * already allows them (`withStyleAttributes`).
+ * A signed-in page of the service. All service pages use the service's
+ * stylesheet alone. None allow inline styles.
  */
 export async function privatePage(
   c: Context,

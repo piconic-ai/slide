@@ -6,6 +6,7 @@ import server from '../app/routes'
 import { seedCommunity } from '../communities/test-communities'
 import { communities } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { dropFiles } from '../drops/test-browser'
 import { png } from '../profile/test-picture'
 import {
   emailOf,
@@ -14,6 +15,7 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
+  withInvited,
 } from '../publication/test-support'
 import { pageReady } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
@@ -22,8 +24,7 @@ import { openTestBrowser } from '../test-open-browser'
 // no style attribute, no style element. Each test loads one with scripts on,
 // goes through what a person does there, and expects the browser to have
 // blocked nothing. A style attribute written by a page or a component, or a
-// widened policy, fails here. The pages with a DropZone (the top page and
-// /my/slides…) still allow style attributes for its progress bar.
+// widened policy, fails here. No service page allows inline styles.
 
 // Saves, uploads and page moves take longer than the default 5 seconds.
 vi.setConfig({ testTimeout: 60_000 })
@@ -73,6 +74,7 @@ async function visit(
   signedIn: boolean,
   noFullscreen = false,
   mobileReading = false,
+  requestEnv = env,
 ) {
   const page = await browser.newPage({
     locale: 'ja-JP',
@@ -139,7 +141,7 @@ async function visit(
         },
         body: post && body ? new Uint8Array(body) : undefined,
       }),
-      env,
+      requestEnv,
     )
     const policy = response.headers.get('content-security-policy')
     if (
@@ -298,6 +300,38 @@ test('Given an author on settings, When they edit the profile, choose a picture,
   await expect
     .poll(() => page.url(), SETTLE)
     .toContain('/settings?saved=picture')
+  await expectNoInlineStyle(seen)
+})
+
+test('Given an author on their slides, When they drop a file and it is received, Then nothing inline is allowed or blocked', async () => {
+  const seen = await visit('/my/slides', true, false, false, withInvited(env))
+  const { page } = seen
+  const zone = '[data-drop-zone="new"]'
+  await hydrated(page.locator(`${zone} [data-drop-choose]`))
+
+  const release = Promise.withResolvers<void>()
+  await page.route('**/*', async (route) => {
+    if (route.request().method() === 'PUT') await release.promise
+    await route.fallback()
+  })
+  const bar = page.locator(`${zone} [role="progressbar"]`)
+  try {
+    await dropFiles(page, zone, [
+      {
+        name: 'My Talk.html',
+        type: 'text/html',
+        text: '<!doctype html><head><title>Slow Talk</title></head><body><h1>one</h1></body>',
+      },
+    ])
+    await expect.poll(() => bar.isVisible(), SETTLE).toBe(true)
+  } finally {
+    release.resolve()
+  }
+  await expect.poll(() => bar.isVisible(), SETTLE).toBe(false)
+  // Received: the zone opens the new slide's check page, not a refusal.
+  await expect
+    .poll(() => new URL(page.url()).pathname, SETTLE)
+    .toBe('/@owner/slow-talk')
   await expectNoInlineStyle(seen)
 })
 

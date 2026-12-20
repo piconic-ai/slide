@@ -295,8 +295,10 @@ export function DropZone(props: DropZoneProps) {
       <p className="drop-note" data-drop-note="" hidden={!note()}>
         {note()}
       </p>
-      <div
+      <progress
         className="drop-progress"
+        value={progress()?.received ?? 0}
+        max={progress()?.total}
         role={mounted() ? 'progressbar' : undefined}
         aria-valuemin="0"
         aria-valuemax={progress()?.total}
@@ -307,16 +309,7 @@ export function DropZone(props: DropZoneProps) {
             : undefined
         }
         hidden={!progress()}
-      >
-        <span
-          style={{
-            width:
-              (progress()
-                ? (100 * progress()!.received) / progress()!.total
-                : 0) + '%',
-          }}
-        />
-      </div>
+      />
       <p
         className="drop-status"
         role={refusal() ? 'alert' : progress() ? 'status' : undefined}

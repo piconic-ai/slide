@@ -49,7 +49,6 @@ import {
   accountTitles,
   deckTitles,
   homePagePolicy,
-  withStyleAttributes,
   notFoundBody,
   signInPrompt,
 } from './pages'
@@ -141,7 +140,10 @@ deckForms.get(
       ),
       200,
       'wide',
-      withStyleAttributes(homePagePolicy(contentBase)),
+      homePagePolicy(contentBase).replace(
+        "style-src 'unsafe-inline'",
+        "style-src 'self'",
+      ),
     )
   }),
 )
@@ -349,7 +351,10 @@ deckForms.get(
       ),
       200,
       'wide',
-      withStyleAttributes(homePagePolicy(contentBase)),
+      homePagePolicy(contentBase).replace(
+        "style-src 'unsafe-inline'",
+        "style-src 'self'",
+      ),
     )
   }),
 )

@@ -21,7 +21,7 @@ test('F44-AC27: Given the shared home policy, When the top policy is made, Then 
   for (const content of [CONTENT, null]) {
     const shared = homePagePolicy(content)
     const top = topPagePolicy(content, ORIGIN)
-    expect(directive(top, 'style-src')).toEqual(["'self'", "'unsafe-inline'"])
+    expect(directive(top, 'style-src')).toEqual(["'self'"])
     expect(
       top
         .split('; ')
@@ -41,7 +41,11 @@ test('F44-AC27: Given the shared home policy, When it is made, Then it frames no
 })
 
 test('F44-AC27: Given the top policy and the shared one, When a move between them is judged, Then moving from the top to the others needs no page load, and moving to the top from the others does', () => {
-  const shared = homePagePolicy(CONTENT)
+  // The pages that share the home policy serve it with style-src 'self'.
+  const shared = homePagePolicy(CONTENT).replace(
+    "style-src 'unsafe-inline'",
+    "style-src 'self'",
+  )
   const top = topPagePolicy(CONTENT, ORIGIN)
   expect(policyCovers(top, shared, false)).toBe(true)
   expect(policyCovers(shared, top, false)).toBe(false)
