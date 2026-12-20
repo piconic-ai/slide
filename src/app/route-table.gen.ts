@@ -134,11 +134,12 @@ import r120 from '../routes/settings/picture/remove.post'
 import r121 from '../routes/settings/profile.post'
 import r122 from '../routes/settings/translation.post'
 import r123 from '../routes/start.get'
-import r124 from '../routes/view/index.get'
-import r125 from '../routes/view/[...rest].get'
-import r126 from '../routes/welcome/index.get'
-import r127 from '../routes/welcome/index.post'
-import r128 from '../routes/welcome/leave.post'
+import r124 from '../routes/uploads/[id].get'
+import r125 from '../routes/view/index.get'
+import r126 from '../routes/view/[...rest].get'
+import r127 from '../routes/welcome/index.get'
+import r128 from '../routes/welcome/index.post'
+import r129 from '../routes/welcome/leave.post'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
@@ -274,6 +275,7 @@ export type RouteKey =
   | 'POST /settings/profile'
   | 'POST /settings/translation'
   | 'GET /start'
+  | 'GET /uploads/:id'
   | 'GET /view'
   | 'GET /view/*'
   | 'GET /welcome'
@@ -822,9 +824,10 @@ export const fileRoutes = [
     constraints: null,
   },
   { method: 'GET', path: '/start', handler: r123, constraints: null },
-  { method: 'GET', path: '/view', handler: r124, constraints: null },
-  { method: 'GET', path: '/view/*', handler: r125, constraints: null },
-  { method: 'GET', path: '/welcome', handler: r126, constraints: null },
-  { method: 'POST', path: '/welcome', handler: r127, constraints: null },
-  { method: 'POST', path: '/welcome/leave', handler: r128, constraints: null },
+  { method: 'GET', path: '/uploads/:id', handler: r124, constraints: null },
+  { method: 'GET', path: '/view', handler: r125, constraints: null },
+  { method: 'GET', path: '/view/*', handler: r126, constraints: null },
+  { method: 'GET', path: '/welcome', handler: r127, constraints: null },
+  { method: 'POST', path: '/welcome', handler: r128, constraints: null },
+  { method: 'POST', path: '/welcome/leave', handler: r129, constraints: null },
 ] as const

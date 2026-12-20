@@ -204,7 +204,7 @@ const KNOWN = {
   // Error reports mask signed file URLs by prefix and show only the route pattern.
   'src/site/error-pages.tsx': ['/mcp'],
   // The indexing policy lists private prefixes and documents public link pages.
-  'src/site/indexing.ts': ['/link', '/settings'],
+  'src/site/indexing.ts': ['/link', '/settings', '/uploads'],
   // The comment explains which query belongs to the external address.
   'src/site/lang.ts': ['/link'],
   // These prefixes require a full page load outside the client router.
@@ -213,6 +213,7 @@ const KNOWN = {
     '/login',
     '/mcp',
     '/oembed',
+    '/uploads',
     '/welcome',
   ],
   // Rate limits match path prefixes as well as individual routes.
@@ -257,6 +258,7 @@ const KNOWN = {
     '/oembed',
     '/reports',
     '/start',
+    '/uploads',
     '/view',
     '/welcome',
   ],

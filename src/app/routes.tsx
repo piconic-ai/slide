@@ -1,5 +1,4 @@
 import { defineHandler } from '@/zero/server'
-import { z } from 'zod'
 import { Hono } from 'hono'
 import { parse as parseCookies } from 'hono/utils/cookie'
 import {
@@ -23,7 +22,6 @@ import { routeOfHost } from '../preview/origin'
 import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
 import { deckUploadsApi, uploadsApi } from '../uploads/api'
-import { uploadReceiptPage } from '../uploads/status-page'
 import { helpRoutes } from '../help/routes'
 import { LEGAL_PAGE_POLICY, legalPage, contactPage } from '../site/legal-pages'
 import { legalKinds, legalPath } from '../site/legal-paths'
@@ -168,12 +166,6 @@ app.route('/api/slides', deckUploadsApi)
 app.route('/', evictRoutes)
 app.route('/', shareRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
-app.get(
-  '/uploads/:id',
-  defineHandler({ param: z.object({ id: z.string() }) })((c, { param }) =>
-    uploadReceiptPage(c, param.id),
-  ),
-)
 
 /**
  * The service's own static files exist on the management host only. The
