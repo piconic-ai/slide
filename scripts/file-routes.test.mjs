@@ -153,6 +153,8 @@ const KNOWN = {
   'src/app/routes.tsx': ['/api/sticky-notes'],
   // The sign-in destination /my/sticky-notes/new has no route file yet.
   'src/auth/login-routes.ts': ['/my/sticky-notes'],
+  // The browser test matches a URL fragment across translation requests.
+  'src/share/test-reading-translation.ts': ['/api/public/translations'],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
     '/blocks',

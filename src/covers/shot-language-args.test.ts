@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import type { TranslationLimitsOn } from '../translations/limits'
 import { deckIdSchema } from '../decks/deck-id'
-import * as routes from '../translations/routes'
+import * as routes from '../translations/shared-routes'
 import { readModelInput } from '../translations/test-model'
 import { translateShotTexts } from './translated-shot-routes'
 

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import {
@@ -165,12 +166,15 @@ async function requestTitles(
   signal: AbortSignal,
 ) {
   try {
-    const response = await fetch('/api/public/translations/titles', {
-      method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target, items }),
-    })
+    const response = await fetch(
+      routeOf('POST /api/public/translations/titles'),
+      {
+        method: 'POST',
+        signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, items }),
+      },
+    )
     if (response.ok) return listTitleResponse(items, await response.json())
   } catch {
     // A failed request releases the entire batch.

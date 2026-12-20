@@ -38,8 +38,6 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
-import { translationRoutes } from '../translations/routes'
-import { translationStreamRoutes } from '../translations/stream-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
 import { eventRoutes } from '../events/routes'
@@ -195,8 +193,6 @@ app.route('/my/slides', articleForms)
 app.route('/my/slides', publicationForms)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
-app.route('/api/public/translations', translationRoutes)
-app.route('/api/public/translations', translationStreamRoutes)
 app.route('/api/slides', deckApi)
 app.route('/api/slides', deckUploadsApi)
 app.route('/api/slides', publicationApi)
