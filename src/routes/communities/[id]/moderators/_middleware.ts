@@ -1,3 +1,4 @@
+import type { ModeratorEnv } from '../../../../communities/moderator-shared-routes'
 import {
   adminRequest,
   communityIdOf,
@@ -9,4 +10,4 @@ export default (async (c, next) => {
   if (!admin) return c.notFound()
   c.set('admin', admin)
   return next()
-}) satisfies import('hono').MiddlewareHandler<{ Bindings: Env }>
+}) satisfies import('hono').MiddlewareHandler<ModeratorEnv>

@@ -1,3 +1,4 @@
+import type { ExternalEnv } from '../../../../communities/external-talk-shared-routes'
 import { currentOwner } from '../../../../auth/owner-middleware'
 import { communityIdOf } from '../../../../communities/edit-shared-routes'
 import { findCommunity } from '../../../../communities/page-store'
@@ -13,4 +14,4 @@ export default (async (c, next) => {
   if (!community) return c.notFound()
   c.set('editor', { owner, community })
   return next()
-}) satisfies import('hono').MiddlewareHandler<{ Bindings: Env }>
+}) satisfies import('hono').MiddlewareHandler<ExternalEnv>
