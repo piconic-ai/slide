@@ -1,5 +1,7 @@
+import { recordCitations } from '../citations/citation-store'
+import { uploadResourcePolicy } from './content-policy'
 import { routeOf } from '@/zero/shared'
-import { and, eq, exists, gt } from 'drizzle-orm'
+import { and, eq, exists, gt, isNull, lte, notExists, or } from 'drizzle-orm'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import type { Context, ErrorHandler, MiddlewareHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -1029,6 +1031,206 @@ export async function readEntryText(c: UploadContext, id: string) {
   }
 }
 
+export async function serveContent(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema>,
+) {
+  const row = await deployment(c, param.id)
+  if (row.state !== 'ready') fail(409, 'Deployment is not ready')
+  const path = c.req.path.slice(
+    c.req.path.indexOf('/content/') + '/content/'.length,
+  )
+  const file = await drizzle(c.env.DB)
+    .select()
+    .from(uploadFiles)
+    .where(
+      and(
+        eq(uploadFiles.deployment_id, row.id),
+        eq(uploadFiles.path, decodeURIComponent(path ?? '')),
+      ),
+    )
+    .get()
+    .then((result) => uploadFileRowSchema.optional().parse(result))
+  if (!file?.object_key) fail(404, 'File not found')
+  const object = await c.env.UPLOADS.get(file.object_key)
+  if (!object) fail(404, 'Stored file not found')
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': file.media_type,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': `sandbox; ${uploadResourcePolicy}`,
+      'Content-Disposition': 'inline',
+    },
+  })
+}
+export async function receiveFile(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema> & { fileId: string },
+) {
+  const row = await deployment(c, param.id)
+  assertWritable(row)
+  const db = drizzle(c.env.DB)
+  const file = await db
+    .select()
+    .from(uploadFiles)
+    .where(
+      and(
+        eq(uploadFiles.deployment_id, row.id),
+        eq(uploadFiles.id, param.fileId),
+      ),
+    )
+    .get()
+    .then((result) => uploadFileRowSchema.optional().parse(result))
+  if (!file) fail(404, 'Unknown upload file')
+  if (file.object_key) return { received: true as const, id: file.id }
+  const lease = crypto.randomUUID()
+  const leaseSeconds = uploadLimits(c).receiveLeaseSeconds
+  const acquired = await db
+    .update(deployments)
+    .set({ lease_id: lease, lease_until: now() + leaseSeconds })
+    .where(
+      and(
+        eq(deployments.id, row.id),
+        eq(deployments.state, 'uploading'),
+        gt(deployments.expires_at, now()),
+        or(isNull(deployments.lease_id), lte(deployments.lease_until, now())),
+      ),
+    )
+    .run()
+  if (!acquired.meta.changes)
+    await failRefusedWrite(c, row.id, 'Another file is being received; retry')
+  const key = `${row.id}/${file.id}/${lease}`
+  try {
+    const bytes = await readBounded(c.req.raw, file.size)
+    if (bytes.byteLength !== file.size || (await sha256(bytes)) !== file.sha256)
+      fail(400, 'File size or SHA-256 mismatch')
+    // Cleanup expires sessions by dropping their lease, and sweeps a prefix
+    // only after the longest lease. Checking the lease right before writing
+    // keeps a stalled receive from adding an object after that sweep.
+    if (!(await holdsLease(c, row.id, lease)))
+      await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
+    await c.env.UPLOADS.put(key, bytes, {
+      httpMetadata: { contentType: file.media_type },
+      // R2 rejects the write if the stored bytes differ, and keeps the
+      // checksum so finalize can verify the object later.
+      sha256: file.sha256,
+    })
+    const stored = await db
+      .update(uploadFiles)
+      .set({ object_key: key })
+      .where(
+        and(
+          eq(uploadFiles.deployment_id, row.id),
+          eq(uploadFiles.id, file.id),
+          exists(
+            db
+              .select({ id: deployments.id })
+              .from(deployments)
+              .where(
+                and(
+                  eq(deployments.id, row.id),
+                  eq(deployments.state, 'uploading'),
+                  eq(deployments.lease_id, lease),
+                  gt(deployments.lease_until, now()),
+                  gt(deployments.expires_at, now()),
+                ),
+              ),
+          ),
+        ),
+      )
+      .run()
+    if (!stored.meta.changes) {
+      await c.env.UPLOADS.delete(key)
+      await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
+    }
+    return { received: true as const, id: file.id }
+  } finally {
+    await db
+      .update(deployments)
+      .set({ lease_id: null, lease_until: null })
+      .where(and(eq(deployments.id, row.id), eq(deployments.lease_id, lease)))
+      .run()
+  }
+}
+export async function finalizeUpload(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema>,
+) {
+  const row = await deployment(c, param.id)
+  if (row.state === 'ready') return receipt(c, row)
+  assertWritable(row)
+  const missing = await unverifiedFiles(c, row.id)
+  if (missing.length) {
+    // A concurrent finalize may have made the deployment ready meanwhile.
+    const current = await readDeployment(c, row.id)
+    if (current?.state === 'ready') return receipt(c, current)
+    throw new HTTPException(409, {
+      res: c.json(
+        {
+          error: 'Files are missing',
+          code: 'files_missing',
+          missing: missing.map((file) => file.path),
+        },
+        409,
+      ),
+    })
+  }
+  const entryText = await readEntryText(c, row.id)
+  // Before the deployment is ready, so a retried finalize records them too.
+  const cited = await recordCitations(c.env, row.id)
+  const db = drizzle(c.env.DB)
+  const result = await db
+    .update(deployments)
+    .set({ state: 'ready', ready_at: now(), ...entryText })
+    .where(
+      and(
+        eq(deployments.id, row.id),
+        eq(deployments.state, 'uploading'),
+        gt(deployments.expires_at, now()),
+        or(isNull(deployments.lease_id), lte(deployments.lease_until, now())),
+        exists(
+          db
+            .select({ id: uploadFiles.id })
+            .from(uploadFiles)
+            .where(
+              and(
+                eq(uploadFiles.deployment_id, row.id),
+                eq(uploadFiles.path, 'index.html'),
+              ),
+            ),
+        ),
+        notExists(
+          db
+            .select({ id: uploadFiles.id })
+            .from(uploadFiles)
+            .where(
+              and(
+                eq(uploadFiles.deployment_id, row.id),
+                isNull(uploadFiles.object_key),
+              ),
+            ),
+        ),
+      ),
+    )
+    .run()
+  const ready = await readDeployment(c, row.id)
+  // Only the request that made the version ready counts it.
+  if (ready?.state === 'ready' && result.meta.changes) {
+    if (row.deck_id)
+      record(c.env, {
+        name: 'upload_finished',
+        source: row.source,
+        deckId: row.deck_id,
+      })
+    if (cited > 0) record(c.env, { name: 'citation_made' })
+  }
+  // A concurrent finalize may have won; its result is this one's too.
+  if (ready?.state === 'ready') return receipt(c, ready)
+  if (!result.meta.changes)
+    await failRefusedWrite(c, row.id, 'Upload is in progress; retry finalize')
+  throw new Error('Ready deployment disappeared')
+}
 export const handleUploadError: ErrorHandler = (error, c) => {
   if (error instanceof SuspendedOwnerError)
     return c.json({ error: 'Account suspended' }, 403)

@@ -12,9 +12,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  */
 const KNOWN = [
   'src/auth/owner-session.ts',
-  'src/routes/api/uploads/[id]/content/[...rest].get.ts',
-  'src/routes/api/uploads/[id]/files/[fileId].put.ts',
-  'src/routes/api/uploads/[id]/finalize.post.ts',
   'src/routes/login/code.post.ts',
   'src/uploads/api-shared-routes.ts',
 ]
