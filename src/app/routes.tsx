@@ -12,7 +12,6 @@ import {
 import { openReadSession } from '../db/read-session-store'
 import { OWNER_COOKIE } from '../auth/config'
 import { routePath } from 'hono/route'
-import { loginRoutes } from '../auth/login-routes'
 import { welcomeFirst } from '../auth/welcome-middleware'
 import { SuspendedOwnerError } from '../auth/owner-middleware'
 import {
@@ -35,9 +34,8 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
-import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
-import { coverRoutes } from '../covers/routes'
+import { shareRoutes } from '../share/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
@@ -164,13 +162,11 @@ app.use(ENTER_PATH, acceptEntrance)
 app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
 app.route('/api/uploads', uploadsApi)
-app.route('/', loginRoutes)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
 app.route('/api/slides', deckUploadsApi)
 app.route('/', evictRoutes)
 app.route('/', shareRoutes)
-app.route('/', coverRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
 app.get(
   '/uploads/:id',

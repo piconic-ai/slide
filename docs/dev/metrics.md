@@ -21,8 +21,8 @@
 | `upload_refused` | 置くのを断った数 | `src/uploads/api.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`not_allowed`) | F40-AC6 |
 | `deck_published` | 公開された数。値は、版が ready になってから公開されるまでの秒数 | `src/routes/api/slides/[deck]/publication.post.ts`、`src/routes/my/slides/[deck]/publication.post.ts` | スライドの番号、値(秒) | F40-AC2、F40-AC7 |
 | `deck_opened` | 読者がスライドを開いた数。作者が自分で開いたもの、作者だけの確認用の表示は数えない | `src/share/routes.ts`、`src/routes/embed/[...rest].get.ts` | `via`(`page`・`embed`・`timeline`)、スライドの番号、参照元のホスト名 | F40-AC3、F40-AC10、F40-AC11 |
-| `login_code_sent` | ログインのコードを送った数(招待されていない宛先は、送らないので数えない) | `src/auth/login-routes.ts` | なし | F40-AC4 |
-| `login_code_entered` | コードが入れられた数 | `src/auth/login-routes.ts` | `outcome`(`accepted`・`rejected`) | F40-AC4 |
+| `login_code_sent` | ログインのコードを送った数(招待されていない宛先は、送らないので数えない) | `src/routes/login/index.post.ts` | なし | F40-AC4 |
+| `login_code_entered` | コードが入れられた数 | `src/routes/login/code.post.ts` | `outcome`(`accepted`・`rejected`) | F40-AC4 |
 | `article_published` | 記事を公開した数(下書きから公開へ) | `src/routes/my/slides/[deck]/article/publication.post.ts` | スライドの番号 | F40-AC8 |
 | `related_link_added` | 関連リンクを足した数(画面と AI エージェントの道具) | `src/routes/my/slides/[deck]/links/index.post.ts`、`src/mcp/article-api.ts` | スライドの番号 | F40-AC8 |
 | `citation_made` | ほかのスライドへのリンクを含む版が置かれた数 | `src/uploads/api.ts` の finalize | なし | F40-AC8 |

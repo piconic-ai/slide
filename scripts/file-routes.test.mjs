@@ -161,7 +161,6 @@ const KNOWN = {
     '/api/sticky-notes',
   ],
   // The sign-in destination /my/sticky-notes/new has no route file yet.
-  'src/auth/login-routes.ts': ['/my/sticky-notes'],
   // Operator forms use literal actions because the route is not a file yet.
   'src/communities/operator-page.tsx': ['/communities'],
   // Operator handlers register paths because the route is not a file yet.

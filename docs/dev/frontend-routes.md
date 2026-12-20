@@ -18,8 +18,8 @@
 | /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | 共通 JSX 文書・ProfileTabs・共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
 | /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | 共通 JSX 文書・ProfileTabs・共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
 | /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | 共通 JSX 文書・ProfileTabs・ページ付き URL と件数を維持 | src/communities/routes.test.ts |
-| /login | 未ログインは登録方式・受付状態に応じた入口。登録途中は /welcome、登録済みは復帰先に 303 | loginPage、メール・Turnstile | U12。認証サービスへの送信、戻り先と下書きの引継ぎ | src/auth/login-routes.ts |
-| /welcome | 初回認証後に登録を完了。ログイン前と登録済みはそれぞれ 303 | welcomePage、登録停止とフォームエラー | U12。通常フォームと同意の検証 | src/auth/login-routes.ts |
+| /login | 未ログインは登録方式・受付状態に応じた入口。登録途中は /welcome、登録済みは復帰先に 303 | loginPage、メール・Turnstile | U12。認証サービスへの送信、戻り先と下書きの引継ぎ | src/routes/login/ |
+| /welcome | 初回認証後に登録を完了。ログイン前と登録済みはそれぞれ 303 | welcomePage、登録停止とフォームエラー | U12。通常フォームと同意の検証 | src/routes/welcome/ |
 | /settings | 本人のみ。匿名は 401 | settingsPage、プロフィール・画像・端末の更新結果 | U12。入力エラー時に入力値を保持 | src/routes/settings/index.get.ts |
 | /start | トップへ 303 | start-routes。HTML は遷移先で描画 | U06。既存の入口を維持 | src/site/start-routes.test.ts |
 
@@ -86,7 +86,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /communities/:id/logo、/cover（同じ ID 配下）、それぞれの /remove、/communities/:id/delete | 画像が不適切な場合と削除を拒んだ場合は編集フォームを再表示。管理権限がない場合は 404 文書 | U01・U12、src/routes/communities/[id]/[image]/、src/routes/communities/[id]/delete.post.ts |
 | /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/routes/communities/[id]/admins/ |
 | /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/routes/communities/new.post.ts、src/routes/communities/[id]/external-talks/ |
-| /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/auth/login-routes.ts |
+| /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/routes/login/、src/routes/welcome/ |
 | /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/routes/settings/profile.post.ts、src/routes/settings/picture/index.post.ts、src/routes/settings/picture/remove.post.ts、src/routes/settings/agents/[id]/revoke.post.ts、src/routes/account/delete.post.ts |
 | /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/routes/my/slides/[deck]/slug.post.ts、src/routes/my/slides/[deck]/links/、src/routes/my/slides/[deck]/delete.post.ts、src/routes/my/slides/[deck]/publication.post.ts |
 | /my/slides/:deck/article、同 /article/publication | 下書きの表示、viewer プレビュー、競合や空の記事。/article/render は HTML 断片、/article/autosave は JSON | U12、src/routes/my/slides/[deck]/article/ |

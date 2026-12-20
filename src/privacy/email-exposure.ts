@@ -180,10 +180,16 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The sign-in screens show the address the person typed back to them.',
   },
   {
-    file: 'src/auth/login-routes.ts',
+    file: 'src/routes/login/code.post.ts',
     touches: ['.email', 'auth_verification.identifier'],
     reason:
-      'Takes the address typed, asks for the code to be sent, counts requests by keyed hash, and counts the wrong tries left of the pending code.',
+      'Checks the code for the address typed and counts the remaining tries.',
+  },
+  {
+    file: 'src/routes/login/index.post.ts',
+    touches: ['.email'],
+    reason:
+      'Requests a code for the address typed and counts requests by keyed hash.',
   },
   {
     file: 'src/auth/registered-store.ts',

@@ -390,7 +390,7 @@ migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 
 乗り換えを小さくするため、SQL を書く場所を保つ。D-145 は「`src/db/` の外に SQL を書かない」と書くが、いまの決まりは、ファイル名が表す層に沿っている。**SQL は、`src/db/` ではなく、機能ごとの `*-store.ts`(と `store.ts`)に書く。** `src/db/` には、表の定義(`schema.ts`、`auth-schema.ts`、`invitation-schema.ts`)がある。
 
 - 層のテスト(`scripts/layers.test.mjs`)は、純粋なファイル、`*-pages.ts`、`*-client.ts`、`*-schema.ts` が、`drizzle-orm`、D1 と R2 の handle に触れないことを守る。`*-routes.ts` と `api.ts` と `middleware.ts` は、何も検査されない(アーキテクチャの文書の「名前による抜け道」)。
-- そのため、store と schema の外で D1 に触れているファイルが、3 つある(`src/auth/login-routes.ts`、`src/auth/owner-session.ts`、`src/uploads/api.ts`)。`scripts/db-access.test.mjs` が、この一覧を固定する(COST-AC12)。新しいファイルが store の外で D1 に触れると、テストが失敗する。一覧は減らすだけにする。
+- そのため、store と schema の外で D1 に触れているファイルが、3 つある(`src/routes/login/code.post.ts`、`src/auth/owner-session.ts`、`src/uploads/api.ts`)。`scripts/db-access.test.mjs` が、この一覧を固定する(COST-AC12)。新しいファイルが store の外で D1 に触れると、テストが失敗する。一覧は減らすだけにする。
 
 ## 受け入れ条件
 
