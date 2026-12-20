@@ -211,9 +211,9 @@ export const viewerActions = (
                 __instanceId="ViewerStickyNote_viewer"
                 lang={lang}
                 slide={view.slide}
-                endpoint={
-                  '/api/sticky-notes/' + view.handle + '/' + view.stickySlug
-                }
+                endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
+                  params: { handle: view.handle, slug: view.stickySlug },
+                })}
               />
             ))}
           <ViewerShareMenu

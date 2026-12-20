@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
 import { coverUrl } from '../share/cover'
 import { sharePath } from '../share/path'
@@ -97,13 +98,13 @@ export function parseListQuery(raw: {
   }
 }
 
-export const NOTES_PATH = '/my/sticky-notes'
+export const NOTES_PATH = routeOf('GET /my/sticky-notes')
 export function listPath(query: ListQuery) {
-  const params = new URLSearchParams()
-  if (query.arrange !== 'slide') params.set('arrange', query.arrange)
-  if (query.words) params.set('q', query.words)
-  if (query.color) params.set('color', query.color)
-  return params.size ? NOTES_PATH + '?' + params : NOTES_PATH
+  const params: Record<string, string> = {}
+  if (query.arrange !== 'slide') params.arrange = query.arrange
+  if (query.words) params.q = query.words
+  if (query.color) params.color = query.color
+  return routeOf('GET /my/sticky-notes', { query: params })
 }
 
 export function filterNotes<T extends ListNote>(

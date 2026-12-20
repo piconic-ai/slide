@@ -66,15 +66,41 @@ describe('the files under src/routes/', () => {
 })
 
 /**
- * Places that name a route's path by hand although the route is a file. A
- * table of paths, such as a rate limit policy, may; a page that links to the
- * route must use routeOf. This list only shrinks.
+ * Only path tables (including middleware patterns), unbundled scripts and
+ * links to routes without files may use literal paths. Use routeOf for links
+ * to file routes.
  */
 const KNOWN = {
-  // A plain script that the build does not touch, so it cannot call routeOf.
-  'public/share.js': ['/follows', '/mutes'],
-  'src/site/rate-limit-policy.ts': ['/blocks', '/follows', '/mutes'],
-  'src/site/test-no-email-pages.ts': ['/blocks', '/follows', '/mutes'],
+  // This plain script runs without a build and cannot import routeOf.
+  'public/share.js': [
+    '/account/delete',
+    '/follows',
+    '/mutes',
+    '/notifications',
+  ],
+  // Global middleware matches a wildcard across all sticky note endpoints.
+  'src/app/routes.tsx': ['/api/sticky-notes'],
+  // The sign-in destination /my/sticky-notes/new has no route file yet.
+  'src/auth/login-routes.ts': ['/my/sticky-notes'],
+  // Rate limits match path prefixes as well as individual routes.
+  'src/site/rate-limit-policy.ts': [
+    '/blocks',
+    '/follows',
+    '/mutes',
+    '/notifications',
+  ],
+  // The email exposure checks use a table of concrete request paths.
+  'src/site/test-no-email-pages.ts': [
+    '/api/sticky-notes',
+    '/api/viewer-lists',
+    '/blocks',
+    '/follows',
+    '/mutes',
+    '/my/sticky-notes',
+    '/notifications',
+  ],
+  // The note link targets /my/sticky-notes/new, which has no route file yet.
+  'src/sticky-notes/viewer-note.ts': ['/my/sticky-notes'],
 }
 
 describe('the places that link to a route that is a file', () => {

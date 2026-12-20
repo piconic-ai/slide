@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -41,7 +42,7 @@ export function accountLoginPath(path: string) {
   if (path === '/') return '/login?to=top'
   if (path === '/settings') return '/login?to=settings'
   if (
-    path === '/my/sticky-notes' ||
+    path === routeOf('GET /my/sticky-notes') ||
     path === '/my/communities' ||
     path.startsWith('/@')
   )
@@ -120,7 +121,7 @@ export function mountAccountMenu(
     const form = event.target
     if (!(form instanceof HTMLFormElement)) return
     const action = form.getAttribute('action')
-    if (action === '/account/delete') {
+    if (action === routeOf('POST /account/delete')) {
       invalidate()
       forget()
     }

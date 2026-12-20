@@ -1,4 +1,5 @@
 'use client'
+import { routeOf } from '@/zero/shared'
 import { FACE_SHOWN, faceSizes, faceSrcsetOf } from '../src/profile/face-size'
 import {
   createMemo,
@@ -67,7 +68,7 @@ export function AccountMenu(props: { lang: Lang }) {
         <>
           <a
             className="bell"
-            href="/notifications"
+            href={routeOf('GET /notifications')}
             aria-label={
               member()?.unread
                 ? t.unread.replace('{count}', String(member()?.unread))
@@ -121,7 +122,7 @@ export function AccountMenu(props: { lang: Lang }) {
               )}
               <a href="/my/slides">{t.decks}</a>
               <a href="/my/communities">{t.communities}</a>
-              <a href="/my/sticky-notes">{t.notes}</a>
+              <a href={routeOf('GET /my/sticky-notes')}>{t.notes}</a>
               <a href="/settings">{t.settings}</a>
               <form method="post" action="/auth/logout">
                 <button type="submit">{t.logout}</button>

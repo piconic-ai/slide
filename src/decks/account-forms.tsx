@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { Lang } from '../site/i18n'
 import { accountTitles } from './pages'
@@ -24,7 +25,7 @@ export const accountDeletion = (
           {t.exportFirst} <a href={options.exportHref}>{t.exportFirstLink}</a>
         </p>
       )}
-      <form method="post" action="/account/delete">
+      <form method="post" action={routeOf('POST /account/delete')}>
         <label for="leave-confirm">{t.deleteAccountConfirm}</label>
         <input
           class="text-input"
