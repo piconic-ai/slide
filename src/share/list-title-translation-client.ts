@@ -168,7 +168,6 @@ async function requestTitles(
     const response = await fetch('/api/public/translations/titles', {
       method: 'POST',
       signal,
-      mode: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ target, items }),
     })

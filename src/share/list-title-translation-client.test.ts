@@ -484,7 +484,7 @@ test('F50-AC136: Given nearby cards on both sides, When one moves away before se
   expect(view.send).toHaveBeenCalledTimes(1)
   expect(view.send).toHaveBeenCalledWith(
     '/api/public/translations/titles',
-    expect.objectContaining({ method: 'POST', mode: 'same-origin' }),
+    expect.objectContaining({ method: 'POST' }),
   )
   expect(view.body()).toEqual({
     target: 'en',
@@ -493,6 +493,16 @@ test('F50-AC136: Given nearby cards on both sides, When one moves away before se
       { handle: 'alice', slug: '1', title: '星 1' },
     ],
   })
+})
+
+test('Given a page served with no referrer, When the titles are posted, Then the request sets no fetch mode so Firefox and WebKit send the real Origin', () => {
+  const view = setup([20])
+  view.start()
+  view.intersect()
+  vi.advanceTimersByTime(0)
+  const call = view.send.mock.calls[0]
+  expect(call).toHaveProperty('1.method', 'POST')
+  expect(call).not.toHaveProperty('1.mode')
 })
 
 test('F50-AC136: Given 41 visible titles, When notifications repeat, Then requests contain 40 and one without resending', () => {
