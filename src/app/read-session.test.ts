@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -7,7 +8,7 @@ import { accounts } from '../db/schema'
 import { BOOKMARK_COOKIE, parseBookmark } from '../db/read-start'
 import { PREVIEW_COOKIE } from '../preview/pages'
 import { authSecret } from '../auth/auth-store'
-import { FILES_PATH, fileUrlKey, signFileUrl } from '../mcp/file-url'
+import { fileUrlKey, signFileUrl } from '../mcp/file-url'
 import {
   emailOf,
   lastCode,
@@ -62,7 +63,7 @@ const fileAddress = async () => {
     fileId: 'no-such-file',
     expiresAt: Math.floor(Date.now() / 1000) + 600,
   })
-  return `${FILES_PATH}/${value}`
+  return routeOf('ALL /mcp/files/:value', { params: { value } })
 }
 
 const send = (url: string, init: RequestInit = {}) =>

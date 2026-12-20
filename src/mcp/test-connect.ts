@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -31,7 +32,7 @@ export async function registerClient(
 ): Promise<string> {
   const response = await post(
     env,
-    '/oauth/register',
+    routeOf('POST /oauth/register'),
     JSON.stringify({ client_name: name, redirect_uris: redirectUris }),
     { 'Content-Type': 'application/json' },
   )
@@ -64,7 +65,7 @@ export async function openConsentForm(
   const { shown_scope, ...query } = fields
   const page = await server.fetch(
     new Request(
-      `${TEST_ORIGIN}/oauth/authorize?${new URLSearchParams(query)}`,
+      `${TEST_ORIGIN}${routeOf('GET /oauth/authorize')}?${new URLSearchParams(query)}`,
       {
         headers: { Cookie: cookie },
       },
@@ -73,7 +74,9 @@ export async function openConsentForm(
   )
   const html = await page.text()
   const form = DomUtils.findOne(
-    (el) => el.name === 'form' && el.attribs.action === '/oauth/authorize',
+    (el) =>
+      el.name === 'form' &&
+      el.attribs.action === routeOf('POST /oauth/authorize'),
     parseDocument(html).children,
   )
   // A rejected GET has no form. Tests can still POST the rejected request.
@@ -90,7 +93,7 @@ export async function openConsentForm(
     answer(decision: 'allow' | 'deny', origin: string = TEST_ORIGIN) {
       const submitted = new URLSearchParams(body)
       submitted.set('decision', decision)
-      return post(env, '/oauth/authorize', submitted, {
+      return post(env, routeOf('POST /oauth/authorize'), submitted, {
         Cookie: cookie,
         Origin: origin,
       })
@@ -111,7 +114,7 @@ export async function answerConsent(
 
 /** Posts a form to the token endpoint, with no cookie. */
 export const requestToken = (env: Env, fields: Record<string, string>) =>
-  post(env, '/oauth/token', new URLSearchParams(fields), {
+  post(env, routeOf('POST /oauth/token'), new URLSearchParams(fields), {
     'Content-Type': 'application/x-www-form-urlencoded',
   })
 
@@ -160,7 +163,7 @@ export const callMcp = (
   method = 'POST',
 ) =>
   server.fetch(
-    new Request(new URL('/mcp', TEST_ORIGIN), {
+    new Request(new URL(routeOf('ALL /mcp'), TEST_ORIGIN), {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -190,10 +193,14 @@ export async function mcpClient(
     { versionNegotiation: { mode } },
   )
   await client.connect(
-    new StreamableHTTPClientTransport(new URL('/mcp', TEST_ORIGIN), {
-      requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },
-      fetch: async (input, init) => server.fetch(new Request(input, init), env),
-    }),
+    new StreamableHTTPClientTransport(
+      new URL(routeOf('ALL /mcp'), TEST_ORIGIN),
+      {
+        requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },
+        fetch: async (input, init) =>
+          server.fetch(new Request(input, init), env),
+      },
+    ),
   )
   return client
 }

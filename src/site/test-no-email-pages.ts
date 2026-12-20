@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { HELP_CATALOG } from '../help/default-catalog'
 import { TEST_ORIGIN } from '../publication/test-support'
 
@@ -46,7 +47,7 @@ export const PAGES = [
   '/api/slides',
   '/avatars/722500',
   '/avatars/1234',
-  '/.well-known/oauth-authorization-server',
+  routeOf('GET /.well-known/oauth-authorization-server'),
 ]
 
 /** The pages the fourth scope added, and the exports of one slide. */
@@ -101,9 +102,9 @@ export const OTHER_PATHS = [
   '/account/export/picture',
   '/account/export/picture-small',
   '/_offline/evict',
-  '/oauth/authorize',
-  '/.well-known/oauth-protected-resource',
-  '/.well-known/oauth-protected-resource/mcp',
+  routeOf('GET /oauth/authorize'),
+  routeOf('GET /.well-known/oauth-protected-resource'),
+  routeOf('GET /.well-known/oauth-protected-resource/mcp'),
   '/__mock/luma/ics/get',
 ]
 

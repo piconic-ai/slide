@@ -177,7 +177,7 @@ const KNOWN = {
     '/my/communities',
   ],
   // The welcome gate lists prefixes that are open before sign-in.
-  'src/auth/welcome-middleware.ts': ['/oembed'],
+  'src/auth/welcome-middleware.ts': ['/mcp', '/oembed'],
   // The frame policy comment describes the timeline embed prefix.
   'src/decks/pages.ts': ['/embed'],
   // These comments describe the raw address that follows the link prefix.
@@ -191,14 +191,14 @@ const KNOWN = {
     '/account/export/account.json',
     '/settings',
   ],
+  // Error reports mask signed file URLs by prefix and show only the route pattern.
+  'src/site/error-pages.tsx': ['/mcp'],
   // The indexing policy lists private prefixes and documents public link pages.
   'src/site/indexing.ts': ['/link', '/settings'],
   // The comment explains which query belongs to the external address.
   'src/site/lang.ts': ['/link'],
   // These prefixes require a full page load outside the client router.
-  'src/site/router-policy.ts': ['/embed', '/oembed'],
-  // The agent revocation form uses a literal action because the route is not a file yet.
-  'src/site/settings-agent-frame.tsx': ['/settings'],
+  'src/site/router-policy.ts': ['/embed', '/mcp', '/oembed'],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
     '/blocks',

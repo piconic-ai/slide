@@ -7,14 +7,17 @@
 // so no value made for another use can be taken for an address, and the
 // address names nothing it was not signed for. See
 // docs/dev/f35-agent-export.md.
+import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 
 /** Where the addresses are: `<origin>/mcp/files/<value>`. */
-export const FILES_PATH = '/mcp/files'
+export const FILES_PATH = routeOf('ALL /mcp/files/:value', {
+  params: { value: '' },
+}).slice(0, -1)
 
 /** The address of a signed value, against the service's own origin. */
 export const fileUrlOf = (origin: string, value: string): string =>
-  new URL(`${FILES_PATH}/${value}`, origin).href
+  new URL(routeOf('ALL /mcp/files/:value', { params: { value } }), origin).href
 
 /** How long an address opens its file. */
 export const FILE_URL_SECONDS = 60 * 60
