@@ -388,10 +388,12 @@ describe('app directories', () => {
     )
   })
 
-  it('Given an early operator route, when rendered, then it is rejected', () => {
-    expect(() =>
-      renderTable([{ ...route('@operator/a.get.ts'), early: true }]),
-    ).toThrow(/early/)
+  it('Given an early operator route, when rendered, then only operator middleware conflicts', () => {
+    const early = { ...route('@operator/a.get.ts'), early: true }
+    const main = { ...middlewareOf('_middleware.ts'), module: '_middleware' }
+    expect(renderTable([early], [main])).toContain('early: e0')
+    const operator = { ...main, app: 'operator' }
+    expect(() => renderTable([early], [operator])).toThrow(/early.*skip/)
   })
 
   it('Given two main GET /a files, when rendered, then they conflict', () => {

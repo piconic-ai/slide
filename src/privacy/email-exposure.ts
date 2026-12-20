@@ -244,9 +244,14 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The operator’s list of invitations shows each address, by design (F43 leaves it as it is).',
   },
   {
-    file: 'src/operator/routes.ts',
+    file: 'src/routes/@operator/invites.post.ts',
     touches: ['.email'],
-    reason: 'Takes the address an operator types to invite or remove a person.',
+    reason: 'Takes the address an operator types to invite a person.',
+  },
+  {
+    file: 'src/routes/@operator/invites/remove.post.ts',
+    touches: ['.email'],
+    reason: 'Takes the address an operator types to remove an invited person.',
   },
   {
     file: 'src/routes/avatars/[userId].get.ts',

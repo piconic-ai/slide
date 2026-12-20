@@ -145,11 +145,9 @@ function sortByApp(rows, compare) {
 function checkEarly(routes, middlewares) {
   for (const route of routes) {
     if (!route.early) continue
-    if (appOf(route) !== 'main')
-      throw new Error(`${route.module} is early outside the main app`)
     // A directory middleware at /a/* also answers /a itself.
     const middleware = middlewares.find(
-      (m) => appOf(m) === 'main' && covers(m.path, route.path),
+      (m) => appOf(m) === appOf(route) && covers(m.path, route.path),
     )
     if (middleware)
       throw new Error(

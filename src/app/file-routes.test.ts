@@ -12,6 +12,7 @@ function mark(name: string): MiddlewareHandler<{ Bindings: Env }> {
 }
 
 const route: Table['fileRoutes'][number] = {
+  app: 'main',
   method: 'GET',
   path: '/api/uploads/fail',
   constraints: null,
@@ -32,9 +33,9 @@ const table: Table = {
     { ...route, path: '/outside' },
   ],
   fileMiddlewares: [
-    { path: '/api/*', handler: mark('ancestor') },
-    { path: '/api/uploads/*', handler: mark('directory') },
-    { path: '/api/uploads/nested/*', handler: mark('nested') },
+    { app: 'main', path: '/api/*', handler: mark('ancestor') },
+    { app: 'main', path: '/api/uploads/*', handler: mark('directory') },
+    { app: 'main', path: '/api/uploads/nested/*', handler: mark('nested') },
   ],
 }
 
