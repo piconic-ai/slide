@@ -361,7 +361,7 @@ describe('app directories', () => {
     expect(middlewareOf('@x/_middleware.ts')).toBeInstanceOf(Error)
   })
 
-  it('Given root middleware in two apps, when checked, then each guards only its app', () => {
+  it('Given root middleware in two apps, when checked, then they are not duplicates and the row names its app', () => {
     const module = '@operator/_middleware.ts'
     const middleware = middlewareOf(module)
     expect(middleware).toEqual({ app: 'operator', path: '/*' })
