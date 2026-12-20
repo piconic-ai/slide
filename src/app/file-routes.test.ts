@@ -12,6 +12,7 @@ function mark(name: string): MiddlewareHandler<{ Bindings: Env }> {
 }
 
 const route: Table['fileRoutes'][number] = {
+  app: 'main',
   method: 'GET',
   path: '/api/uploads/fail',
   constraints: null,
@@ -32,9 +33,9 @@ const table: Table = {
     { ...route, path: '/outside' },
   ],
   fileMiddlewares: [
-    { path: '/api/*', handler: mark('ancestor') },
-    { path: '/api/uploads/*', handler: mark('directory') },
-    { path: '/api/uploads/nested/*', handler: mark('nested') },
+    { app: 'main', path: '/api/*', handler: mark('ancestor') },
+    { app: 'main', path: '/api/uploads/*', handler: mark('directory') },
+    { app: 'main', path: '/api/uploads/nested/*', handler: mark('nested') },
   ],
 }
 
@@ -84,4 +85,40 @@ it('Given a nested route, when it throws, then only middleware under the prefix 
   expect(response.headers.has('ancestor')).toBe(false)
   expect(response.headers.get('directory')).toBe('yes')
   expect(response.headers.get('nested')).toBe('yes')
+})
+
+it('Given rows of two apps, when one app is mounted, then only its routes and middleware run', async () => {
+  const both: Table = {
+    fileRoutes: [
+      {
+        ...route,
+        app: 'main',
+        path: '/same',
+        handler: async (c) => c.text('main'),
+      },
+      {
+        ...route,
+        app: 'operator',
+        path: '/same',
+        handler: async (c) => c.text('operator'),
+      },
+      {
+        ...route,
+        app: 'operator',
+        path: '/only-operator',
+        handler: async (c) => c.text('only'),
+      },
+    ],
+    fileMiddlewares: [
+      { app: 'main', path: '/*', handler: mark('main-guard') },
+      { app: 'operator', path: '/*', handler: mark('operator-guard') },
+    ],
+  }
+  const app = new Hono<{ Bindings: Env }>()
+  mountFileRoutes(app, 'main', both, 'operator')
+  const same = await app.request('/same')
+  expect(await same.text()).toBe('operator')
+  expect(same.headers.get('operator-guard')).toBe('yes')
+  expect(same.headers.has('main-guard')).toBe(false)
+  expect((await app.request('/only-operator')).status).toBe(200)
 })

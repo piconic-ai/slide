@@ -164,12 +164,6 @@ const KNOWN = {
   'src/communities/new-form.ts': ['/welcome'],
   // The parser checks the raw prefix before decoding any path segments.
   'src/covers/translated-image-shot.ts': ['/covers'],
-  // The operator host registers its own robots.txt handler.
-  'src/operator/routes.ts': ['/robots.txt'],
-  // Operator forms use literal actions because the route is not a file yet.
-  'src/communities/operator-page.tsx': ['/communities'],
-  // Operator handlers register paths because the route is not a file yet.
-  'src/communities/operator-routes.ts': ['/communities'],
   // MCP selects the upload route group by its mount prefix.
   'src/mcp/receive-api.ts': ['/api/uploads'],
   // Test clients select route groups by their mount prefixes.
@@ -306,7 +300,7 @@ describe('the places that link to a route that is a file', () => {
             return middlewareOf(relative) ?? fileRoute(relative)
           })
           // A misnamed file is reported by the first test.
-          .filter((route) => !(route instanceof Error))
+          .filter((route) => route.app === 'main')
           .map((route) => staticHead(route.path))
           .filter(Boolean),
       ),
@@ -324,6 +318,8 @@ describe('the places that link to a route that is a file', () => {
         /\.(tsx?|js)$/.test(path) &&
         !/\.(test|spec)\./.test(path) &&
         !path.startsWith('src/routes/') &&
+        !path.startsWith('src/operator/') &&
+        !path.endsWith('/operator-page.tsx') &&
         path !== 'src/app/route-table.gen.ts',
     )
     const directories = Object.keys(KNOWN).filter((key) => key.endsWith('/'))
@@ -355,7 +351,7 @@ describe('the pages that stay readable during maintenance', () => {
   const earlyGets = routeFiles
     .filter((path) => exportsEarly(readFileSync(join(ROOT, path), 'utf8')))
     .map((path) => fileRoute(path.slice('src/routes/'.length)))
-    .filter((route) => route.method === 'GET')
+    .filter((route) => route.app === 'main' && route.method === 'GET')
     .map((route) => route.path)
 
   it.each(legalKinds)(
