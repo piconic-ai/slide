@@ -4,6 +4,7 @@ import {
   duplicateMiddlewareErrors,
   fileRoute,
   middlewareOf,
+  exportsConstraints,
   renderTable,
 } from './route-table-rules.mjs'
 
@@ -120,7 +121,57 @@ describe('middlewareOf', () => {
   })
 })
 
+describe('exportsConstraints', () => {
+  it('Given an exported constant, when the file is read, then constraints are detected', () => {
+    expect(
+      exportsConstraints("export const constraints = { id: '[1-9][0-9]*' }"),
+    ).toBe(true)
+  })
+
+  it('Given a shared handler, when constraints are re-exported, then they are detected', () => {
+    expect(
+      exportsConstraints("export { default, constraints } from './[id].get'"),
+    ).toBe(true)
+  })
+
+  it('Given local constraints, when only the default is re-exported, then constraints are absent', () => {
+    expect(
+      exportsConstraints(
+        "const constraints = {}\nexport { default } from './[id].get'",
+      ),
+    ).toBe(false)
+  })
+})
+
 describe('renderTable', () => {
+  it('Given routes with and without constraints, when rendered, then only constrained rows use an import and keys stay plain', () => {
+    const table = renderTable([
+      {
+        method: 'GET',
+        path: '/reports/external/:id',
+        module: '../routes/reports/external/[id].get',
+        constraints: true,
+      },
+      {
+        method: 'GET',
+        path: '/about',
+        module: '../routes/about.get',
+        constraints: false,
+      },
+    ])
+    expect(table).toContain(
+      "import { constraints as c1 } from '../routes/reports/external/[id].get'",
+    )
+    expect(table).not.toContain('constraints as c0')
+    expect(table).toContain("| 'GET /reports/external/:id'")
+    expect(table).toContain(
+      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1 },",
+    )
+    expect(table).toContain(
+      "{ method: 'GET', path: '/about', handler: r0, constraints: null },",
+    )
+  })
+
   it('Given no middleware, when the table is rendered, then it exports an empty list', () => {
     expect(renderTable([])).toContain(
       'export const fileMiddlewares = [] as const',
@@ -160,7 +211,7 @@ import m3 from '../routes/auth/[id]/_middleware'`)
       "  | 'GET /mutes/new'\n  | 'POST /mutes/:handle/release'",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/mutes/new', handler: r0 },",
+      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null },",
     )
   })
 

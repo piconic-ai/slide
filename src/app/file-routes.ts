@@ -1,6 +1,16 @@
 import type { Hono, MiddlewareHandler } from 'hono'
 import { fileMiddlewares, fileRoutes } from './route-table.gen'
 
+function constrainedPath(
+  path: string,
+  constraints: Record<string, string> | null,
+) {
+  if (!constraints) return path
+  return path.replace(/:([^/]+)/g, (param, name: string) =>
+    Object.hasOwn(constraints, name) ? `${param}{${constraints[name]}}` : param,
+  )
+}
+
 /**
  * Registers every route that is defined by a file under src/routes/, in the
  * order of the generated table (scripts/route-table.mjs). Mount it where the
@@ -14,8 +24,12 @@ export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
   }[] = fileMiddlewares
   for (const { path, handler } of middlewares)
     app.use(path, ...[handler].flat())
-  for (const { method, path, handler } of fileRoutes)
+  for (const { method, path, handler, constraints } of fileRoutes)
     // Each handler is typed by its own path, validators and variables, and
     // they differ from file to file. The app only has to call it.
-    app.on(method, path, handler as unknown as Handler)
+    app.on(
+      method,
+      constrainedPath(path, constraints),
+      handler as unknown as Handler,
+    )
 }
