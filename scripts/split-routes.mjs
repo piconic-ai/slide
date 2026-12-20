@@ -1,0 +1,48 @@
+// A codemod: split the routes that one file registers on a Hono app into one
+// file per route under src/routes/ (see scripts/route-table.mjs). The plan is
+// made by scripts/split-routes-plan.mjs; this file reads the source and writes
+// the files.
+//
+//   node scripts/split-routes.mjs src/mutes/routes.ts \
+//     --app muteForms --mount /mutes --shared src/mutes/shared-routes.ts
+//
+// It prints the plan. With --write it writes the files and formats them. It
+// does not delete the source or change the code that mounts the app: do that
+// by hand, then run scripts/route-table.mjs.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, posix } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { splitRoutes } from './split-routes-plan.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+function formatted(path, text) {
+  return execFileSync(
+    join(ROOT, 'node_modules/.bin/oxfmt'),
+    [`--stdin-filepath=${path}`],
+    { cwd: ROOT, input: text, encoding: 'utf8' },
+  )
+}
+
+const args = process.argv.slice(2)
+const flag = (name) =>
+  args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined
+const sourcePath = args[0]
+const result = splitRoutes({
+  source: readFileSync(join(ROOT, sourcePath), 'utf8'),
+  sourcePath,
+  app: flag('app'),
+  mount: flag('mount'),
+  shared: flag('shared') ?? posix.join(dirname(sourcePath), 'shared-routes.ts'),
+  outDir: flag('out') ?? 'src/routes',
+})
+for (const problem of result.problems) console.error(`! ${problem}`)
+if (result.problems.length && !result.files.length) process.exit(1)
+for (const { path, text } of result.files) {
+  console.log(`${args.includes('--write') ? 'write' : 'plan '} ${path}`)
+  if (args.includes('--write')) {
+    mkdirSync(dirname(join(ROOT, path)), { recursive: true })
+    writeFileSync(join(ROOT, path), formatted(path, text))
+  }
+}

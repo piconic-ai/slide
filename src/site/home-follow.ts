@@ -5,6 +5,8 @@
  * browser, so it holds no parser.
  */
 
+import { routeOf } from '../app/route-of'
+
 /** What a card's button follows. */
 export type FollowKind = 'person' | 'community'
 
@@ -21,7 +23,7 @@ export const FOLLOW_RETURN = '/'
 /**
  * The request that follows (`release` false) or unfollows (`release` true)
  * the person or community `handle` names. The forms' own names: a person's
- * are in src/follows/routes.ts, a community's in
+ * are in src/routes/follows/, a community's in
  * src/communities/follow-frames.ts.
  */
 export const followRequest = (
@@ -32,8 +34,8 @@ export const followRequest = (
   if (kind === 'person')
     return {
       path: release
-        ? `/follows/${encodeURIComponent(handle)}/release`
-        : '/follows',
+        ? routeOf('POST /follows/:handle/release', { params: { handle } })
+        : routeOf('POST /follows'),
       fields: { handle, slide: FOLLOW_RETURN },
     }
   return {

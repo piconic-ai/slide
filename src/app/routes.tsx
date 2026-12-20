@@ -61,10 +61,8 @@ import { communityManageRoutes } from '../communities/manage-routes'
 import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
 import { reportForms } from '../reports/routes'
-import { muteForms } from '../mutes/routes'
+import { mountFileRoutes } from './file-routes'
 import { noteListRoutes } from '../sticky-notes/list-routes'
-import { blockForms } from '../blocks/routes'
-import { followForms } from '../follows/routes'
 import { notificationRoutes } from '../notifications/routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { homeRoutes } from '../site/home-routes'
@@ -205,10 +203,9 @@ app.route('/my/slides', deckForms)
 app.route('/my/slides', articleForms)
 app.route('/my/slides', publicationForms)
 app.route('/reports', reportForms)
-app.route('/mutes', muteForms)
+// The routes that are files under src/routes/ (scripts/route-table.mjs).
+mountFileRoutes(app)
 app.route('/my/sticky-notes', noteListRoutes)
-app.route('/blocks', blockForms)
-app.route('/follows', followForms)
 app.route('/notifications', notificationRoutes)
 app.route('/api/viewer-lists', viewerListsRoutes)
 app.route('/api/sticky-notes', stickyNoteRoutes)

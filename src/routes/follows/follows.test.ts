@@ -2,18 +2,18 @@ import { drizzle } from 'drizzle-orm/d1'
 import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
-import { withoutBfMarks } from '../site/test-bf-marks'
+import { getPlatformProxy } from '../../test-platform'
+import server from '../../app/routes'
+import { withoutBfMarks } from '../../site/test-bf-marks'
 import {
   follows,
   mutes,
   notificationOptOuts,
   notifications,
   suspensions,
-} from '../db/schema'
-import { LANG_COOKIE } from '../site/i18n'
-import { applyMigrations } from '../db/test-migrations'
+} from '../../db/schema'
+import { LANG_COOKIE } from '../../site/i18n'
+import { applyMigrations } from '../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -21,7 +21,7 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
+} from '../../publication/test-support'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB

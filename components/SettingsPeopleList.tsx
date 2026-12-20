@@ -1,13 +1,16 @@
 export function SettingsPeopleList(props: {
-  rows: readonly Readonly<{ handle: string; releaseName: string }>[]
-  action: '/mutes' | '/blocks'
+  rows: readonly Readonly<{
+    handle: string
+    releaseName: string
+    releaseAction: string
+  }>[]
   releaseLabel: string
 }) {
   return (
     <ul className="settings-rows" role="list">
       {props.rows.map((row) => (
         <li key={row.handle}>
-          <form method="post" action={`${props.action}/${row.handle}/release`}>
+          <form method="post" action={row.releaseAction}>
             <a href={`/@${row.handle}`}>@{row.handle}</a>
             <button
               className="button-secondary"

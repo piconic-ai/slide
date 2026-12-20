@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '../app/route-of'
 import { messages, type Lang } from './i18n'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
@@ -48,8 +49,10 @@ export function settingsBlocksFrame(
           rows={blocked.map(({ handle }) => ({
             handle,
             releaseName: t.unblock.name(handle),
+            releaseAction: routeOf('POST /blocks/:handle/release', {
+              params: { handle },
+            }),
           }))}
-          action="/blocks"
           releaseLabel={t.unblock.label}
         />
       )}

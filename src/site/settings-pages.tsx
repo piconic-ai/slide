@@ -20,6 +20,7 @@ import {
   type ProfileFormView,
 } from './settings-profile-frame'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
+import { routeOf } from '../app/route-of'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
@@ -80,8 +81,10 @@ const mutesSection = (owner: SettingsOwner, lang: Lang) => {
           rows={owner.muted.map(({ handle }) => ({
             handle,
             releaseName: t.release.name(handle),
+            releaseAction: routeOf('POST /mutes/:handle/release', {
+              params: { handle },
+            }),
           }))}
-          action="/mutes"
           releaseLabel={t.release.label}
         />
       )}

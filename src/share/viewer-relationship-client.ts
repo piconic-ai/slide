@@ -1,9 +1,25 @@
+import { routeOf } from '../app/route-of'
 export type Relationship = 'can-follow' | 'following' | 'muted'
 export type RelationshipAction = 'follow' | 'mute'
 export type RelationshipView = {
   state: Relationship
   slide: string
   pending: RelationshipAction | null
+}
+
+/** The path a request to follow, mute, or release goes to. */
+function changePath(
+  action: RelationshipAction,
+  wanted: boolean,
+  handle: string,
+) {
+  if (action === 'mute')
+    return wanted
+      ? routeOf('POST /mutes')
+      : routeOf('POST /mutes/:handle/release', { params: { handle } })
+  return wanted
+    ? routeOf('POST /follows')
+    : routeOf('POST /follows/:handle/release', { params: { handle } })
 }
 
 const sessions = new WeakMap<HTMLElement, ReturnType<typeof session>>()
@@ -62,8 +78,7 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     const request = new AbortController()
     active = request
     const wanted = view.state !== (action === 'follow' ? 'following' : 'muted')
-    const collection = action === 'follow' ? '/follows' : '/mutes'
-    const path = wanted ? collection : collection + '/' + handle + '/release'
+    const path = changePath(action, wanted, handle)
     const form = new URL(link.dataset.muteHref ?? link.href, location.href)
       .searchParams
     update({ pending: action, slide: form.get('slide') ?? view.slide })

@@ -9,6 +9,7 @@ import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
+import { routeOf } from '../app/route-of'
 
 import { pageNavText } from './page-nav-text'
 
@@ -101,7 +102,7 @@ export function signedOutMuteLink(handle: string, slide: string, lang: Lang) {
         data-slide-return=""
         data-login-prompt="mute"
         aria-haspopup="dialog"
-        href={'/mutes/new?' + new URLSearchParams({ handle, slide })}
+        href={routeOf('GET /mutes/new', { query: { handle, slide } })}
         title={t.muteEffect}
       >
         {t.mute}
@@ -120,7 +121,7 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
   return (
     <a
       data-slide-return=""
-      href={'/blocks/new?' + new URLSearchParams({ handle, slide })}
+      href={routeOf('GET /blocks/new', { query: { handle, slide } })}
     >
       {text[lang].block}
     </a>

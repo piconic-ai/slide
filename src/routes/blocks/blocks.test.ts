@@ -1,9 +1,9 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
-import { blocks, follows, suspensions } from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+import { getPlatformProxy } from '../../test-platform'
+import server from '../../app/routes'
+import { blocks, follows, suspensions } from '../../db/schema'
+import { applyMigrations } from '../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -12,7 +12,7 @@ import {
   TEST_ORIGIN,
   testEnv,
   withInvited,
-} from '../publication/test-support'
+} from '../../publication/test-support'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB

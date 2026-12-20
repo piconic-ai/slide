@@ -5,6 +5,10 @@ import ts from 'typescript'
 /** Layers, from the name of a file under src/. The first match wins. */
 const LAYERS = [
   ['routes', /(^|[-/])(routes|api|middleware)\.tsx?$/],
+  // A file under src/routes/ is a route by where it is, whatever its name
+  // (the import of one is a relative path like ../routes/mutes/new.get).
+  ['routes', /^(src\/|(\.\.\/)+)routes\//],
+  ['routes', /(^|\/)route-table\.gen\.ts$/],
   ['store', /(^|[-/])store\.ts$/],
   ['client', /(^|[-/])client\.ts$/],
   ['pages', /(^|[-/])pages?\.tsx?$/],
