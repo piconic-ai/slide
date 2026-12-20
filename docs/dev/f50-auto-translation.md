@@ -170,7 +170,7 @@ PR1a で各枠の本文を自動翻訳する。縦読みの中にボタンや案
 
 ### 枠から訳まで(PR1a)
 
-1. `src/share/routes.ts` の `translationOf` が許可した公開 viewer だけで、`ViewerTranslation` が `createTranslationSource(endpoint, target)` を 1 個持つ。今は `watchViewerTranslation` 内で作っているものを引数で渡し、メイン、既存の先読み、縦読みで共有する。別の viewer には渡さない。この部品が縦読みの開閉に合わせて監視を開始・終了する。最初の監視時にも開閉を読み、既存の枠を拾う。列内の枠の追加・除去と照合の終了は MutationObserver で追う。
+1. `src/share/answer-shared-routes.ts` の `translationOf` が許可した公開 viewer だけで、`ViewerTranslation` が `createTranslationSource(endpoint, target)` を 1 個持つ。今は `watchViewerTranslation` 内で作っているものを引数で渡し、メイン、既存の先読み、縦読みで共有する。別の viewer には渡さない。この部品が縦読みの開閉に合わせて監視を開始・終了する。最初の監視時にも開閉を読み、既存の枠を拾う。列内の枠の追加・除去と照合の終了は MutationObserver で追う。
 2. `ViewerReading` の `.reading-pages` はトップ文書の要素で、`iframe.reading-frame` は `iframe#deck` の兄弟に当たる別の閲覧コンテキストである。`src/pages/script.ts` の `viewed = parent !== window && parent === top` が真になる。さらに送信元が親で origin が設定済みの viewer と一致すれば、既存の文の要求に答える。埋め込み先の二重の枠と撮影時のトップ文書は外れる。これはコードでの確認で、実機確認はこれから行う。
 3. `reading-translation-client.ts` は列内の表示枠だけを登録する。版の URL から求めた origin、登録中の非 null の `contentWindow`、`pageOfMessage` の番号と箱の番号の一致を確かめる。すでに読み込まれた枠や通知を取り逃した枠には `slide:page-request` で現在地を聞く。下記の照合を要する場合を除き、最初の正しい `slide:page` で、その枠に新しい id の `slide:text-request` を送る。`page` は指定しない。同じページの総数だけの再通知で要求を重ねない。読み込み中の文は既存の `deferredAsk` が解析後に返す。load 前に受けた通知が仮の番号で、load 後の番号が異なれば古い要求を捨てる。
 4. `slide:text` の id とページを照合し、`sentencesToSend` で文字列の配列、200 文、各 2,000 字、計 10,000 字の上限、正規化後の空と `worthAsking` を検査する。対象外なら直ちに解放する。対象なら下の送信条件を適用する。通信は既存の `viewer-translation-source-client.ts` だけが行う。生の文の列が同じなら応答待ちの Promise と取得済みの答えを共用する。

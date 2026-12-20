@@ -60,7 +60,7 @@ D-15 の語を足す(F30-AC3)。
 
 ## `/@ハンドル` の振り分け
 
-`src/share/routes.ts` の `/@` の入口は、経路を読んだあと(綴りの転送と、読めない経路の 404 のあと)、`resolveHandle(database, handle)` で表を引く。
+`src/share/answer-shared-routes.ts` の `/@` の入口は、経路を読んだあと(綴りの転送と、読めない経路の 404 のあと)、`resolveHandle(database, handle)` で表を引く。
 
 | 結果 | 出すもの |
 | --- | --- |

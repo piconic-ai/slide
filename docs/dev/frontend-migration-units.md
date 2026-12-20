@@ -17,7 +17,7 @@ U00 の CSS 基準測定には [CSS 配信案](frontend-css.md) の3条件を使
 証拠：現行 [設計](frontend-migration.md) の操作、同名候補、古い応答、二重任命、解除と同時の書き込み、他コミュニティ、送信失敗を確認。`src/site/account-picker.browser.test.tsx`、`src/communities/moderators.test.ts`、部品 IR。管理者追加への再利用は管理者固有の制約もテストする。
 
 ### U03　公開 viewer と記事の初回 HTML を JSX 化する
-依存 U01、U02 の後に着手。実行：`src/share/pages.ts`、`src/share/routes.ts`、`src/articles/viewer-article.ts` の公開経路で、記事・共有リンクの主要情報を共通レイアウトから返す。記事は現行 viewer の同じ URL に載せる。作者 HTML の実行、別オリジン、CSP は維持。版下見、非公開、運営停止、外部資料は各経路の契約に合わせる。
+依存 U01、U02 の後に着手。実行：`src/share/pages.ts`、`src/share/answer-shared-routes.ts`、`src/articles/viewer-article.ts` の公開経路で、記事・共有リンクの主要情報を共通レイアウトから返す。記事は現行 viewer の同じ URL に載せる。作者 HTML の実行、別オリジン、CSP は維持。版下見、非公開、運営停止、外部資料は各経路の契約に合わせる。
 証拠：初回 GET のみで題名・正しい canonical・OG・記事本文を解析でき、非公開応答では漏れない。管理側に作者の script が入らない。ページ番号付き URL、記事内の画像・リンク・移動、関連リンクの X 投稿と埋め込み失敗時の元リンク（F03-AC210）を確認する。`src/share/page-image.test.ts`、`src/articles/viewer.test.ts`、`src/articles/viewer.browser.test.ts`。
 
 ### U04　引用欄を表示領域の近くで1回だけ読む
