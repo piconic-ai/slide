@@ -22,7 +22,7 @@ export type ToolUse = Readonly<{
 /** Counts a tool call. Never throws and never waits: a count is not an answer. */
 export function recordToolUse(_env: Env, _use: ToolUse): void {
   // The write to Analytics Engine is made beside the call of this function,
-  // in `guarded` of src/mcp/server-routes.ts (work A, F40-AC9): this file is
+  // in `guarded` of src/routes/mcp.all.ts (work A, F40-AC9): this file is
   // in the pure layer and may not reach the binding.
 }
 

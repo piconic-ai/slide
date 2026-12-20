@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { dayFormats } from '../share/dates'
 import { CopyField } from '@/components/CopyField'
 import { messages, type Lang } from './i18n'
@@ -83,7 +84,9 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
             <li>
               <form
                 method="post"
-                action={`/settings/agents/${encodeURIComponent(agent.id)}/revoke`}
+                action={routeOf('POST /settings/agents/:id/revoke', {
+                  params: { id: agent.id },
+                })}
               >
                 <span class="agent-name">
                   <strong>{agent.name}</strong>

@@ -18,7 +18,7 @@ import {
 } from '../publication/test-support'
 import server from '../app/routes'
 import { LAST_USED_STEP_SECONDS } from './access-store'
-import { MAX_MESSAGE_BYTES } from './server-routes'
+import { MAX_MESSAGE_BYTES } from './server-shared-routes'
 import {
   callMcp,
   callTool,

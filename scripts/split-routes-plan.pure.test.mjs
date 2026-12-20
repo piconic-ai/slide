@@ -249,6 +249,15 @@ forms.post('/increment', () => ++count)
     },
   )
 
+  it('Given a route under /well-known, when split, then the split stops because the directory means /.well-known', () => {
+    const result = split({
+      mount: '/',
+      source: `const forms = new Hono()\nforms.get('/well-known/x', h)`,
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toContain('/well-known/x')
+  })
+
   it('Given a parameter repeated across mount and subpath, when split, then the duplicate is reported', () => {
     const result = split({
       mount: '/org/:id',
@@ -916,4 +925,83 @@ forms.post('/communities/:id/edit', h)`,
   expect(
     byPath(result)['src/routes/communities/[id]/edit/_middleware.ts'],
   ).toContain('export default guard')
+})
+
+it('writes only a leading .well-known segment without the dot', () => {
+  expect(fileOf('/', '/.well-known/mcp', 'get', '.ts', false)).toBe(
+    'well-known/mcp.get.ts',
+  )
+  expect(fileOf('/a', '/well-known', 'get', '.ts', false)).toBe(
+    'a/well-known.get.ts',
+  )
+  expect(fileOf('/a', '/.well-known', 'get', '.ts', false)).toBe(
+    'a/.well-known.get.ts',
+  )
+})
+
+function planRoutes(source, resolveImported) {
+  return splitRoutes({
+    source: `const app = new Hono(); ${source}`,
+    sourcePath: 'src/example.ts',
+    mount: '/',
+    app: 'app',
+    shared: 'src/shared.ts',
+    outDir: 'src/routes',
+    resolveImported,
+  })
+}
+
+it('splits app.all into a single all-method handler', () => {
+  const plan = planRoutes("app.all('/mcp', handler)")
+  expect(plan.problems).toEqual([])
+  expect(plan.files).toEqual([
+    {
+      path: 'src/routes/mcp.all.ts',
+      text: expect.stringContaining('export default handler'),
+    },
+  ])
+})
+
+it('expands imported languages and preserves the parameter constraint', () => {
+  const plan = planRoutes(
+    "import { languages } from './languages'; " +
+      'for (const language of languages) { app.get(`/covers/${language}/:rest{.+}`, handler) }',
+    (_, name) =>
+      exportedString(
+        'src/languages.ts',
+        "export const languages = ['ja', 'en'] as const",
+        name,
+      ),
+  )
+  expect(plan.problems).toEqual([])
+  expect(plan.files.map((file) => file.path)).toEqual([
+    'src/routes/covers/ja/[rest].get.ts',
+    'src/routes/covers/en/[rest].get.ts',
+  ])
+  for (const file of plan.files) expect(file.text).toContain("rest: '.+'")
+})
+
+it.each(['[A_PATH, B_PATH]', 'paths'])('expands paths from %s', (array) => {
+  const plan = planRoutes(
+    `const A_PATH = '/a', B_PATH = '/b'
+     ${array === 'paths' ? 'const paths = [A_PATH, B_PATH]' : ''}
+     for (const path of ${array}) app.get(path, handler)`,
+  )
+  expect(plan.problems).toEqual([])
+  expect(plan.files.map((file) => file.path)).toEqual([
+    'src/routes/a.get.ts',
+    'src/routes/b.get.ts',
+  ])
+})
+
+it.each([
+  ["for (const x of ['/a']) app.get(x, () => x)", 'handler references'],
+  ["for (const x of ['/a']) app.get('/a', handler)", 'path does not use'],
+  ['for (const x of unknown) app.get(x, handler)', 'constant string array'],
+  ["for (const x of ['/a', 2]) app.get(x, handler)", 'constant string array'],
+  ["for (const x of ['/a']) { app.get(x, h); app.post(x, h) }", 'one route'],
+])('rejects unsafe expansion of %s', (source, reason) => {
+  const plan = planRoutes(source)
+  expect(plan.files).toEqual([])
+  expect(plan.problems.join(' ')).toContain(reason)
 })

@@ -187,6 +187,10 @@ function indexProblems(entries) {
     const path = fullPath(group.mount, route.subpath)
     if (posix.basename(path) === 'index')
       problems.push(`${path} ends in the reserved segment index: not split`)
+    if (path.split('/')[1] === 'well-known')
+      problems.push(
+        `${path} starts with well-known, which stands for /.well-known: not split`,
+      )
   }
   return problems
 }
@@ -197,6 +201,7 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
     .split('/')
     .filter(Boolean)
     .map((s) => s.replace(/^:(.+)$/, '[$1]'))
+  if (segments[0] === '.well-known') segments[0] = 'well-known'
   if (segments.at(-1) === '*') segments[segments.length - 1] = '[...rest]'
   const name = hasChildren || segments.length === 0 ? 'index' : segments.pop()
   return [...segments, `${name}.${method}${ext}`].join('/')
@@ -263,14 +268,30 @@ function collectStrings(statement, constants) {
   if (!(list.flags & ts.NodeFlags.Const)) return
   for (const { name, initializer } of list.declarations) {
     if (!ts.isIdentifier(name) || !initializer) continue
-    const value = stringValue(initializer, constants)
+    const value =
+      arrayValue(initializer, constants) ?? stringValue(initializer, constants)
     if (value !== undefined) constants.set(name.text, value)
   }
 }
 
+function arrayValue(node, constants) {
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node))
+    return arrayValue(node.expression, constants)
+  if (ts.isIdentifier(node)) {
+    const value = constants.get(node.text)
+    return Array.isArray(value) ? value : undefined
+  }
+  if (!ts.isArrayLiteralExpression(node)) return
+  const values = node.elements.map((item) => stringValue(item, constants))
+  if (values.every((value) => typeof value === 'string')) return values
+}
+
 function stringValue(node, constants) {
   if (ts.isStringLiteralLike(node)) return node.text
-  if (ts.isIdentifier(node)) return constants.get(node.text)
+  if (ts.isIdentifier(node)) {
+    const value = constants.get(node.text)
+    return typeof value === 'string' ? value : undefined
+  }
   if (ts.isParenthesizedExpression(node))
     return stringValue(node.expression, constants)
   if (
@@ -451,6 +472,8 @@ function middlewareTokens(handler, file) {
 }
 
 function placeRoute(file, statement, groups, constants, problems) {
+  if (ts.isForOfStatement(statement))
+    return placeLoop(file, statement, groups, constants, problems)
   const call = statement.expression
   const group = groups.get(call?.expression?.expression?.text)
   if (!group) {
@@ -460,6 +483,59 @@ function placeRoute(file, statement, groups, constants, problems) {
   const { name, routes, middlewares } = group
   const route = routeCall(statement, name, constants)
   place(file, statement, route, routes, middlewares, problems)
+}
+
+function loopProblem(call, variable) {
+  if (mentions(call.arguments.at(-1)).has(variable))
+    return `handler references loop variable ${variable}`
+  if (!mentions(call.arguments.at(-2)).has(variable))
+    return `path does not use loop variable ${variable}`
+}
+
+function placeLoop(file, loop, groups, constants, problems) {
+  const fail = (problem) => place(file, loop, { problem }, [], [], problems)
+  const list = loop.initializer
+  const body = ts.isBlock(loop.statement)
+    ? loop.statement.statements
+    : [loop.statement]
+  const call = body[0]?.expression
+  const target = call?.expression
+  const group = groups.get(target?.expression?.text)
+  if (
+    loop.awaitModifier ||
+    !ts.isVariableDeclarationList(list) ||
+    !(list.flags & ts.NodeFlags.Const) ||
+    list.declarations.length !== 1 ||
+    !ts.isIdentifier(list.declarations[0].name)
+  )
+    return fail('expected one const loop variable')
+  if (
+    body.length !== 1 ||
+    !group ||
+    !ts.isExpressionStatement(body[0]) ||
+    !ts.isCallExpression(call) ||
+    !ts.isPropertyAccessExpression(target) ||
+    !routeMethods(target.name.text, call.arguments)
+  )
+    return fail('expected one route statement in the loop')
+  const variable = list.declarations[0].name.text
+  const problem = loopProblem(call, variable)
+  if (problem) return fail(problem)
+  const values = arrayValue(loop.expression, constants)
+  if (!values?.length) return fail('expected a non-empty constant string array')
+  for (const value of values) {
+    const scope = {
+      get: (name) => (name === variable ? value : constants.get(name)),
+    }
+    const route = routeCall(body[0], group.name, scope)
+    if (!route || route.problem)
+      return fail(route?.problem ?? 'cannot evaluate loop route path')
+    route.pathNames = [
+      ...mentions(loop.expression),
+      ...[...mentions(route.expression)].filter((name) => name !== variable),
+    ]
+    place(file, loop, route, group.routes, group.middlewares, problems)
+  }
 }
 
 function collect(file, apps, constants) {
@@ -528,8 +604,10 @@ function classify(routes, decls, groups) {
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
   const pathNames = groups
     .flatMap((group) => [...group.routes, ...group.middlewares])
-    .flatMap((route) =>
-      route.expression ? [...mentions(route.expression)] : [],
+    .flatMap(
+      (route) =>
+        route.pathNames ??
+        (route.expression ? [...mentions(route.expression)] : []),
     )
   const pathEntries = reach(decls, pathNames)
   const usedBy = new Map()

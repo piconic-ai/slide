@@ -100,6 +100,12 @@ describe('duplicateMiddlewareErrors', () => {
 })
 
 describe('middlewareOf', () => {
+  it('Given middleware in a well-known directory, when classified, then it guards /.well-known', () => {
+    expect(middlewareOf('well-known/_middleware.ts')).toEqual({
+      path: '/.well-known/*',
+    })
+  })
+
   it('Given middleware in an invalid directory, when classified, then the error names the offending segment', () => {
     const result = middlewareOf('auth/[Handle]/_middleware.tsx')
     expect(result).toBeInstanceOf(Error)
@@ -299,4 +305,23 @@ it('Given a rest directory or an unsupported spelling, when parsing files, then 
   expect(fileRoute('view/[...rest]/index.get.ts')).toBeInstanceOf(Error)
   expect(fileRoute('view/[...other].get.ts')).toBeInstanceOf(Error)
   expect(middlewareOf('view/[...rest]/_middleware.ts')).toBeInstanceOf(Error)
+})
+
+it('registers ALL after specific methods on the same path', () => {
+  const routes = ['all', 'delete', 'get'].map((m) => fileRoute(`mcp.${m}.ts`))
+  expect(routes.sort(compareRoutes)).toEqual([
+    { method: 'GET', path: '/mcp' },
+    { method: 'DELETE', path: '/mcp' },
+    { method: 'ALL', path: '/mcp' },
+  ])
+})
+
+it('maps only a leading well-known segment and rejects hidden files', () => {
+  expect(fileRoute('well-known/oauth-protected-resource/mcp.get.ts')).toEqual({
+    method: 'GET',
+    path: '/.well-known/oauth-protected-resource/mcp',
+  })
+  expect(fileRoute('a/well-known.get.ts').path).toBe('/a/well-known')
+  expect(fileRoute('.well-known/mcp.get.ts')).toBeInstanceOf(Error)
+  expect(fileRoute('.well-known.get.ts')).toBeInstanceOf(Error)
 })

@@ -1,16 +1,21 @@
+import { routeOf } from '@/zero/shared'
 import { SCOPES } from './scope'
 
-export const MCP_PATH = '/mcp'
-export const AUTHORIZE_PATH = '/oauth/authorize'
-export const TOKEN_PATH = '/oauth/token'
-export const REGISTER_PATH = '/oauth/register'
-/** Where RFC 9728 puts the metadata of a resource at `/mcp`. */
-export const RESOURCE_METADATA_PATH =
-  '/.well-known/oauth-protected-resource/mcp'
+export const MCP_PATH = routeOf('ALL /mcp')
+export const AUTHORIZE_PATH = routeOf('GET /oauth/authorize')
+export const TOKEN_PATH = routeOf('POST /oauth/token')
+export const REGISTER_PATH = routeOf('POST /oauth/register')
+/** Where RFC 9728 puts the metadata of a resource at MCP_PATH. */
+export const RESOURCE_METADATA_PATH = routeOf(
+  'GET /.well-known/oauth-protected-resource/mcp',
+)
 /** The same document at the root, for clients that look only there. */
-export const ROOT_RESOURCE_METADATA_PATH =
-  '/.well-known/oauth-protected-resource'
-export const SERVER_METADATA_PATH = '/.well-known/oauth-authorization-server'
+export const ROOT_RESOURCE_METADATA_PATH = routeOf(
+  'GET /.well-known/oauth-protected-resource',
+)
+export const SERVER_METADATA_PATH = routeOf(
+  'GET /.well-known/oauth-authorization-server',
+)
 
 const at = (origin: string, path: string) => new URL(path, origin).href
 

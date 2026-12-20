@@ -23,6 +23,10 @@
 // A source that depends on another order (a wildcard route before a static
 // one, a child use before its parent, a regex parameter spanning segments
 // before a use) is not detected.
+// A use on an exact path becomes a directory middleware, which also covers the
+// paths below it (use('/a') guards /a/x as well).
+// A for-of loop over an array that the source mutates before the loop
+// (push, splice) expands only the literal elements.
 // Always review the diff and regenerate the route table to verify the output.
 import { execFileSync } from 'node:child_process'
 import {
