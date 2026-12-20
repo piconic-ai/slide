@@ -121,7 +121,17 @@ type Publication =
 - **JSON でない応答**: HTML、リダイレクト、ファイルを返すルートと、共通の関数(`afterChange`・`signedOut` など)が返す応答をそのまま返すルートには、`response` を渡さない。
 - **リクエストの検証**: `json`・`query`・`form` の schema に任せると、失敗したときの 400 の本文が `{ "error": "Validation failed", "issues": [...] }` になる。クライアントが今の本文を読むルートや、失敗を HTML やリダイレクトで返すルートは、ハンドラーの中で検証する。
 
-`scripts/route-handlers.test.mjs` が、`src/` のルートの登録を読み、最後のハンドラーが `defineHandler` で作ったものかを確かめる。app は、同じファイルの `new Hono()` や `createApp()` から(`.use()`・`.basePath()` などをつないだものも含めて)たどる。例外は、共有のページの `GET *` だけである。共有のパスでなければ `next()` で後ろのルートに渡す振り分けなので、ハンドラーではない(処理は `defineHandler` で作った `answerShare` にある)。
+`scripts/route-handlers.test.mjs` が、`src/` に手書きで登録されたルートを読み、最後のハンドラーが `defineHandler` で作ったものかを確かめる。いまは、手書きで登録するルートはなく、例外の一覧(`KNOWN`)は空である。`src/routes/` のファイルは、`scripts/file-routes.test.mjs` が、default export が `defineHandler` であることを確かめる。
+
+### ルートはファイル
+
+ルートは `src/routes/` のファイルで、ファイルのパスがそのまま HTTP のルートになる。`ls src/routes` が、ルートの一覧である。
+
+- **名前**: `mutes/[handle]/release.post.ts` は `POST /mutes/:handle/release`。`index` はそのディレクトリ自身、`[...rest]` は末尾の `*`、メソッドは `get`・`post`・`put`・`patch`・`delete`・`all`。`_` で始まるディレクトリはそのまま使える(`_offline/evict.get.ts`)。`_` や `test-` で始まるファイルは、ルートではない補助である。
+- **`_middleware.ts`**: そのディレクトリ以下に、ルートより先に掛かる(`export default` に middleware を 1 つか配列で)。
+- **`export const early = true`**: 保守中のゲートやレート制限より前に答えるルート(ヘルプ、利用規約など)。`export const constraints`(パラメーターの正規表現)と、`export const onError`(そのルートの例外だけを扱う)も、ファイルが決める。
+- **別のホストのアプリ**: 最初のディレクトリが `@operator`、`@content`、`@home` のファイルは、それぞれ operator ホスト、デプロイごとの content origin、匿名トップページの入口のルートになる(`@operator/metrics.get.ts` は operator ホストの `GET /metrics`)。アプリは、リクエストごとの部分(Access の確認、デプロイの番号など)だけを持ち、残りは表を読んで登録する(`operatorApp`、`contentApp`、`anonymousHome`)。
+- **表と検査**: `node scripts/route-table.mjs` が、ファイルから `src/app/route-table.gen.ts` を作る(手で編集しない。古いと CI が落ちる)。`routeOf('POST /mutes/:handle/release', { params })`(`@/zero/shared`)が、表のキー(main のルートだけ)から URL を作る。コードの中のパスの手書きは、`scripts/file-routes.test.mjs` の `KNOWN` に載せたものだけが許される。同じ形のルートを、まとめて移す道具が `scripts/split-routes.mjs` にある。
 
 ## テストの書き方
 

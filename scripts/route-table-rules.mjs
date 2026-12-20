@@ -16,7 +16,7 @@ const SEGMENT =
 function appPath(path) {
   const [dir, ...rest] = path.split('/')
   if (!dir.startsWith('@') || !rest.length) return { app: 'main', path }
-  if (dir !== '@operator' && dir !== '@content')
+  if (dir !== '@operator' && dir !== '@content' && dir !== '@home')
     return new Error(`${path}: unknown app "${dir}"`)
   return { app: dir.slice(1), path: rest.join('/') }
 }

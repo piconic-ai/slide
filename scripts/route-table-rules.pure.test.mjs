@@ -352,6 +352,11 @@ describe('app directories', () => {
     ['@operator/index.get.ts', 'operator', '/'],
     ['@operator/metrics.get.ts', 'operator', '/metrics'],
     ['@content/[...rest].get.ts', 'content', '*'],
+    [
+      '@home/_home/shared/[build]/[lang]/[generation].get.ts',
+      'home',
+      '/_home/shared/:build/:lang/:generation',
+    ],
   ])('Given %s, when parsed, then %s serves %s', (file, app, path) => {
     expect(fileRoute(file)).toEqual({ app, method: 'GET', path })
   })
