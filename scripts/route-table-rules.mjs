@@ -4,13 +4,14 @@
 //
 // The path of a file is the route. `mutes/[handle]/release.post.ts` answers
 // `POST /mutes/:handle/release`; `mutes/index.post.ts` answers `POST /mutes`.
+// Leading underscores are literal in directories and reserve file stems for helpers and middleware.
 // A leading well-known segment represents /.well-known to keep files visible.
 
 export const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all']
 
 const ROUTE_FILE = new RegExp(`^(.+)\\.(${METHODS.join('|')})\\.tsx?$`)
 const SEGMENT =
-  /^(?:[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*|\[[a-z][A-Za-z0-9]*\])$/
+  /^(?:_*[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*|\[[a-z][A-Za-z0-9]*\])$/
 
 /**
  * What a file under src/routes/ is, from its path below that directory:

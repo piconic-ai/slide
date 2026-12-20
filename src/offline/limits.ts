@@ -2,6 +2,8 @@
 // meet: the version's worker, the viewer's script, and the service's routes.
 // See docs/dev/f37-offline-reading.md.
 
+import { routeOf } from '@/zero/shared'
+
 /** How long a stored version may be shown, counted from the last time the service answered for it (D-94). */
 export const OFFLINE_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -17,7 +19,7 @@ export const FRAME_SCRIPT_PATH = '/_preview/offline.js'
 export const EVICT_PATH = '/_preview/evict'
 
 /** The management origin's page that opens a version's eviction page, which the viewer may frame (its own policy does not name old versions). */
-export const MANAGEMENT_EVICT_PATH = '/_offline/evict'
+export const MANAGEMENT_EVICT_PATH = routeOf('GET /_offline/evict')
 
 /** Built files of this directory, served from the management origin's assets. */
 export const WORKER_ASSET_PATH = '/offline-sw.js'

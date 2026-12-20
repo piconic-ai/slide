@@ -16,7 +16,7 @@ import { lumaFeedTarget } from './luma-url'
 
 /**
  * What sends a request. Workers' own fetch in production; the local feed
- * (src/feeds/mock-routes.ts) when started locally, and a fake in tests.
+ * (src/feeds/mock-shared-routes.ts) when started locally, and a fake in tests.
  */
 export type FeedTransport = (request: Request) => Promise<Response>
 

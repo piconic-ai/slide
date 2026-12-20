@@ -19,7 +19,7 @@
 | `src/feeds/store.ts` | store | 記録の表と門の読み書き |
 | `src/feeds/reader-routes.ts` | routes | 門を取り、読み、記録し、コミュニティに入れる流れ。定期の実行と前倒しの入口 |
 | `src/feeds/feed-mode.ts` | 純粋 | 設定から、取得の先(Luma、模擬配信、なし)を決める |
-| `src/feeds/mock-feed.ts`、`src/feeds/mock-routes.ts` | 純粋、routes | 模擬配信 |
+| `src/feeds/mock-feed.ts`、`src/feeds/mock-shared-routes.ts`、`src/routes/__mock/luma/_middleware.ts`、`src/routes/__mock/luma/ics/get.get.ts` | 純粋、routes | 模擬配信 |
 | `src/feeds/operator-page.tsx`、`src/feeds/operator-routes.ts` | pages、routes | 運営の画面の「止まった配信」 |
 
 ## 取得の口

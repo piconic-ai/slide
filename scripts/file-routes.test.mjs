@@ -231,6 +231,8 @@ const KNOWN = {
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
+    '/__mock/luma/ics/get',
+    '/_offline/evict',
     '/account/export/picture-small',
     '/account/export/picture',
     '/api/home',

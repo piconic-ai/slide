@@ -716,6 +716,9 @@ describe('fileOf', () => {
       'mutes/[handle]/release.post.ts',
     ],
     ['/', '/', 'get', false, 'index.get.ts'],
+    ['/', '/_x', 'get', false, '_x/index.get.ts'],
+    ['/', '/_offline/evict', 'get', false, '_offline/evict.get.ts'],
+    ['/__mock/luma', '/ics/get', 'get', false, '__mock/luma/ics/get.get.ts'],
     [
       '/',
       '/account/export/account.json',

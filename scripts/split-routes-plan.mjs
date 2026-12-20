@@ -203,7 +203,12 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
     .map((s) => s.replace(/^:(.+)$/, '[$1]'))
   if (segments[0] === '.well-known') segments[0] = 'well-known'
   if (segments.at(-1) === '*') segments[segments.length - 1] = '[...rest]'
-  const name = hasChildren || segments.length === 0 ? 'index' : segments.pop()
+  const name =
+    hasChildren ||
+    segments.length === 0 ||
+    (method !== 'use' && segments.at(-1).startsWith('_'))
+      ? 'index'
+      : segments.pop()
   return [...segments, `${name}.${method}${ext}`].join('/')
 }
 
