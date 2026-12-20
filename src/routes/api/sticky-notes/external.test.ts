@@ -1,21 +1,26 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import { listStickyNotesOfUser } from './list-store'
-import server from '../app/routes'
-import { hideExternalTalk } from '../operator/store'
-import { addExternalTalk } from '../communities/external-talk-store'
-import { seedCommunity } from '../communities/test-communities'
-import { decks, externalSlides, externalTalks, stickyNotes } from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+import { getPlatformProxy } from '../../../test-platform'
+import { listStickyNotesOfUser } from '../../../sticky-notes/list-store'
+import server from '../../../app/routes'
+import { hideExternalTalk } from '../../../operator/store'
+import { addExternalTalk } from '../../../communities/external-talk-store'
+import { seedCommunity } from '../../../communities/test-communities'
+import {
+  decks,
+  externalSlides,
+  externalTalks,
+  stickyNotes,
+} from '../../../db/schema'
+import { applyMigrations } from '../../../db/test-migrations'
 import {
   OWNER_ID,
   TEST_ORIGIN,
   seedDeck,
   signIn,
   testEnv,
-} from '../publication/test-support'
+} from '../../../publication/test-support'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)

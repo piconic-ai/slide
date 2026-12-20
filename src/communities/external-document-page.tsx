@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { stickyLoginHref } from '../sticky-notes/viewer-note'
@@ -132,7 +133,7 @@ function stickyControls(view: DocumentView, lang: Lang) {
       </>
     )
   const key = externalNoteKey(view.source, view.title, view.presenter).url
-  const endpoint = '/api/sticky-notes/external'
+  const endpoint = routeOf('GET /api/sticky-notes/external')
   return (
     <ViewerStickyNote
       title={view.title}

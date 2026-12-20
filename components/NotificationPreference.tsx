@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import { createMutation, createSignal, http } from '@barefootjs/client'
 
 interface PreferenceProps {
@@ -44,7 +45,11 @@ export function NotificationPreference(props: PreferenceProps) {
   }
   return (
     <li>
-      <form method="post" action="/notifications/preferences" onSubmit={submit}>
+      <form
+        method="post"
+        action={routeOf('POST /notifications/preferences')}
+        onSubmit={submit}
+      >
         <span className="preference-kind">{props.label}</span>
         <span className="preference-state" aria-live="polite">
           {receive() ? props.on : props.off}

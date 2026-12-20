@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { EmptyState } from '@/components/EmptyState'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyListNote } from '@/components/StickyListNote'
@@ -142,11 +143,9 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
         <form
           method="post"
           action={
-            NOTES_PATH +
-            '/' +
-            encodeURIComponent(row.id) +
-            '/remove' +
-            listPath(query).slice(NOTES_PATH.length)
+            routeOf('POST /my/sticky-notes/:id/remove', {
+              params: { id: row.id },
+            }) + listPath(query).slice(NOTES_PATH.length)
           }
         >
           <button

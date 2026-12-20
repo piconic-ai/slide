@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { noteOnPage, readViewerNotes } from './viewer-list'
 import { createMemoBody, viewerNotesUrl } from './viewer-note'
 import { savedNoteId, type nextSave } from './end-card'
@@ -16,7 +17,7 @@ export async function writeCardMemo(
     const response = await fetchImpl(
       creating
         ? endpoint
-        : '/api/sticky-notes/' + encodeURIComponent(action.id),
+        : routeOf('PATCH /api/sticky-notes/:id', { params: { id: action.id } }),
       {
         ...options,
         method: creating ? 'POST' : 'PATCH',

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { DeleteResult } from './pending-delete'
 
 export async function deleteStickyNote(
@@ -9,7 +10,7 @@ export async function deleteStickyNote(
 ): Promise<DeleteResult> {
   try {
     const response = await fetchImpl(
-      '/api/sticky-notes/' + encodeURIComponent(id),
+      routeOf('DELETE /api/sticky-notes/:id', { params: { id } }),
       {
         method: 'DELETE',
         credentials: 'same-origin',

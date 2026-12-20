@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
@@ -390,7 +391,9 @@ function endCard(
       endpoint={
         view.controls === 'signed-out'
           ? null
-          : '/api/sticky-notes/' + view.handle + '/' + view.slug
+          : routeOf('GET /api/sticky-notes/:handle/:slug', {
+              params: { handle: view.handle, slug: view.slug },
+            })
       }
     />
   )
@@ -629,11 +632,14 @@ function previewNotices(
 
 function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   if (!view.listsVersion) return null
-  const params = new URLSearchParams({ version: view.listsVersion, lang })
-  if (view.preview || view.articlePreview) params.set('preview', '1')
+  const params: Record<string, string> = { version: view.listsVersion, lang }
+  if (view.preview || view.articlePreview) params.preview = '1'
   const caps = publicDeck ? view.listCaps : undefined
-  if (caps) params.set('hold', '1')
-  const url = `/api/viewer-lists/${view.handle}/${view.slug}?${params}`
+  if (caps) params.hold = '1'
+  const url = routeOf('GET /api/viewer-lists/:handle/:slug', {
+    params: { handle: view.handle, slug: view.slug },
+    query: params,
+  })
   return (
     <>
       <ViewerLists __instanceId="ViewerLists_public" url={url} />

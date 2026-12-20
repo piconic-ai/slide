@@ -1,4 +1,4 @@
-import type { Hono } from 'hono'
+import type { Handler, Hono } from 'hono'
 import { fileRoutes } from './route-table.gen'
 
 /**
@@ -8,5 +8,7 @@ import { fileRoutes } from './route-table.gen'
  */
 export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
   for (const { method, path, handler } of fileRoutes)
-    app.on(method, path, handler)
+    // Each handler is typed by its own path, validators and variables, and
+    // they differ from file to file. The app only has to call it.
+    app.on(method, path, handler as unknown as Handler)
 }

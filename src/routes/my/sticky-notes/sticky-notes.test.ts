@@ -1,8 +1,8 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
+import { getPlatformProxy } from '../../../test-platform'
+import server from '../../../app/routes'
 import {
   accounts,
   decks,
@@ -10,8 +10,8 @@ import {
   profilePictures,
   stickyNotes,
   suspensions,
-} from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+} from '../../../db/schema'
+import { applyMigrations } from '../../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -19,13 +19,13 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
-import { addExternalTalk } from '../communities/external-talk-store'
-import { seedCommunity } from '../communities/test-communities'
-import { createStickyNote } from './store'
-import { landingOf } from '../auth/landing'
-import { listStickyNotesOfUser } from './list-store'
-import { NOTES_PATH } from './list'
+} from '../../../publication/test-support'
+import { addExternalTalk } from '../../../communities/external-talk-store'
+import { seedCommunity } from '../../../communities/test-communities'
+import { createStickyNote } from '../../../sticky-notes/store'
+import { landingOf } from '../../../auth/landing'
+import { listStickyNotesOfUser } from '../../../sticky-notes/list-store'
+import { NOTES_PATH } from '../../../sticky-notes/list'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)

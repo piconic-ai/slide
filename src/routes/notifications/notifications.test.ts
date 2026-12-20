@@ -2,8 +2,8 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
+import { getPlatformProxy } from '../../test-platform'
+import server from '../../app/routes'
 import {
   citations,
   communities,
@@ -11,9 +11,9 @@ import {
   notificationOptOuts,
   notifications,
   suspensions,
-} from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
-import { applyAuthorCommand } from '../publication/author'
+} from '../../db/schema'
+import { applyMigrations } from '../../db/test-migrations'
+import { applyAuthorCommand } from '../../publication/author'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -24,8 +24,8 @@ import {
   TEST_ORIGIN,
   testEnv,
   withInvited,
-} from '../publication/test-support'
-import { dayFormats } from '../share/dates'
+} from '../../publication/test-support'
+import { dayFormats } from '../../share/dates'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB

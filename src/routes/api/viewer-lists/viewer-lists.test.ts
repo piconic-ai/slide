@@ -1,20 +1,20 @@
-import { followViewerLists } from './viewer-lists-test-support'
+import { followViewerLists } from '../../../share/viewer-lists-test-support'
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { counting } from '../cost/test-counting'
-import { setTranslationAllowed } from '../translations/author-setting-store'
-import { addExternalTalk } from '../communities/external-talk-store'
+import { counting } from '../../../cost/test-counting'
+import { setTranslationAllowed } from '../../../translations/author-setting-store'
+import { addExternalTalk } from '../../../communities/external-talk-store'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
-import { saveCitations } from '../citations/store'
+import { getPlatformProxy } from '../../../test-platform'
+import server from '../../../app/routes'
+import { saveCitations } from '../../../citations/store'
 import {
   resetCommunities,
   seedCommunity,
   seedTalkLink,
-} from '../communities/test-communities'
-import { blocks, decks, externalSlides, mutes } from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+} from '../../../communities/test-communities'
+import { blocks, decks, externalSlides, mutes } from '../../../db/schema'
+import { applyMigrations } from '../../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -23,7 +23,7 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
+} from '../../../publication/test-support'
 import { eq } from 'drizzle-orm'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
