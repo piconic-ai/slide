@@ -92,6 +92,7 @@ const KNOWN = {
   // This plain script runs without a build and cannot import routeOf.
   'public/share.js': [
     '/account/delete',
+    '/auth/logout',
     '/follows',
     '/mutes',
     '/notifications',
@@ -111,6 +112,7 @@ const KNOWN = {
   'src/site/test-no-email-pages.ts': [
     '/api/sticky-notes',
     '/api/viewer-lists',
+    '/auth/owner',
     '/blocks',
     '/follows',
     '/mutes',
