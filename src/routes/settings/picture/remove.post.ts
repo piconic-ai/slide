@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../../../auth/owner-middleware'
@@ -11,5 +12,9 @@ export default defineHandler(csrf(), async (c) => {
     { database: c.env.DB, bucket: c.env.UPLOADS },
     owner.userId,
   )
-  return c.redirect('/settings?saved=picture-removed#profile', 303)
+  return c.redirect(
+    routeOf('GET /settings', { query: { saved: 'picture-removed' } }) +
+      '#profile',
+    303,
+  )
 })

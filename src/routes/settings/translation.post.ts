@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { HTTPException } from 'hono/http-exception'
 import { csrf } from 'hono/csrf'
@@ -21,7 +22,7 @@ export default defineHandler({
       throw new HTTPException(401, {
         res: c.json({ error: 'unauthorized' }, 401),
       })
-    return c.redirect('/settings', 303)
+    return c.redirect(routeOf('GET /settings'), 303)
   }
   const preference = translationPreferenceSchema.safeParse(
     await c.req.parseBody({ all: true }),
@@ -40,5 +41,5 @@ export default defineHandler({
       res: c.json({ error: 'invalid_preference' }, 400),
     })
   }
-  return c.redirect('/settings#translation', 303)
+  return c.redirect(routeOf('GET /settings') + '#translation', 303)
 })

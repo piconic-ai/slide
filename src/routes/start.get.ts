@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 
 /**
@@ -5,4 +6,4 @@ import { defineHandler } from '@/zero/server'
  * are put, and the header's way in goes to the login page. Old links land
  * on the top page.
  */
-export default defineHandler((c) => c.redirect('/', 303))
+export default defineHandler((c) => c.redirect(routeOf('GET /'), 303))

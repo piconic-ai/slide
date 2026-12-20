@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import {
   parsePlayerUrl,
   speakerDeckPlayer,
@@ -104,10 +105,11 @@ async function pageDestination(
     url.origin !== new URL(env.PUBLIC_ORIGIN).origin ||
     url.username ||
     url.password ||
-    !url.pathname.startsWith('/link/')
+    !url.pathname.startsWith(routeOf('GET /link') + '/')
   )
     return { reply: invalidPage() }
-  let rest = url.pathname.slice('/link/'.length) + url.search
+  let rest =
+    url.pathname.slice((routeOf('GET /link') + '/').length) + url.search
   // A noncanonical address can redirect to its canonical key and then a Luma alias.
   for (let hop = 0; hop <= 2; hop++) {
     const page = await readLinkPage(env.DB, rest, async () => ownerUserId)

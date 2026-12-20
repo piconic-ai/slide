@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -22,7 +23,7 @@ connectionRoutes.post(
         param.id,
         Math.floor(Date.now() / 1000),
       )
-      return c.redirect('/settings#agents', 303)
+      return c.redirect(routeOf('GET /settings') + '#agents', 303)
     },
   ),
 )

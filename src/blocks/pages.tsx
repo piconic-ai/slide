@@ -159,7 +159,7 @@ export function profileBlockAction(
     label: block === 'blocking' ? t.blocking : t.blockPerson,
     href:
       block === 'blocking'
-        ? '/settings#blocks'
+        ? routeOf('GET /settings') + '#blocks'
         : routeOf('GET /blocks/new', {
             query: { handle, slide: profilePath(handle) },
           }),

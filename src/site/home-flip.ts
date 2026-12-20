@@ -1,4 +1,4 @@
-import { EMBED_PREFIX } from '../embed/code'
+import { routeOf } from '@/zero/shared'
 import { COMPACT_SHAPE } from '../embed/shape'
 
 /**
@@ -15,7 +15,14 @@ const DECK_PATH = /^\/@[^/?#]+\/[^/?#]+$/
  * is not the viewer of a deck, which no card turns into.
  */
 export const flipFramePath = (href: string): string | undefined =>
-  DECK_PATH.test(href) ? `${EMBED_PREFIX}${href}?t=${COMPACT_SHAPE}` : undefined
+  DECK_PATH.test(href)
+    ? decodeURIComponent(
+        routeOf('GET /embed/*', {
+          params: { '*': href.slice(1) },
+          query: { t: COMPACT_SHAPE },
+        }),
+      )
+    : undefined
 
 /** The part of a document the check below reads. */
 export type FramedDocument = Readonly<{

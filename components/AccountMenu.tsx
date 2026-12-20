@@ -29,7 +29,12 @@ export function AccountMenu(props: { lang: Lang }) {
     return current?.signedIn ? current : null
   })
   const [, read] = createQuery(
-    () => http.get<unknown>('/api/session', {}, { credentials: 'same-origin' }),
+    () =>
+      http.get<unknown>(
+        routeOf('GET /api/session'),
+        {},
+        { credentials: 'same-origin' },
+      ),
     { initial: null, ttl: 0 },
   )
   // Asking for JSON makes the server answer 204 instead of the form's 303.
@@ -123,7 +128,7 @@ export function AccountMenu(props: { lang: Lang }) {
               <a href={routeOf('GET /my/slides')}>{t.decks}</a>
               <a href={routeOf('GET /my/communities')}>{t.communities}</a>
               <a href={routeOf('GET /my/sticky-notes')}>{t.notes}</a>
-              <a href="/settings">{t.settings}</a>
+              <a href={routeOf('GET /settings')}>{t.settings}</a>
               <form method="post" action={routeOf('POST /auth/logout')}>
                 <button type="submit">{t.logout}</button>
               </form>

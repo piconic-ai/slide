@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
@@ -13,7 +14,8 @@ export default defineHandler({ param: z.object({ handle: z.string() }) })(
   csrf(),
   async (c, { param }) => {
     const owner = await currentOwner(c)
-    if (!owner) return signedOut(c, () => c.redirect('/settings', 303))
+    if (!owner)
+      return signedOut(c, () => c.redirect(routeOf('GET /settings'), 303))
     // A suspended person can be unblocked too, so the list can always shrink.
     const author = await findAuthor(c.env.DB, param.handle)
     if (author)
@@ -21,6 +23,6 @@ export default defineHandler({ param: z.object({ handle: z.string() }) })(
         blocker: owner.userId,
         blocked: author.userId,
       })
-    return c.redirect('/settings#blocks', 303)
+    return c.redirect(routeOf('GET /settings') + '#blocks', 303)
   },
 )

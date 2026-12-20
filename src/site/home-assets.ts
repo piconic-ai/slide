@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { Lang } from './i18n'
 
 /**
@@ -6,7 +7,7 @@ import type { Lang } from './i18n'
  * `/` itself is the Japanese file so the default needs no lookup.
  */
 export const HOME_ASSET_PATHS: Readonly<Record<Lang, string>> = {
-  ja: '/',
+  ja: routeOf('GET /'),
   en: '/_home/en/',
 }
 
@@ -19,4 +20,6 @@ export const HOME_TABS_END = '<!--home-tabs-end-->'
  * the page headers.
  */
 export const isHomeAssetPath = (pathname: string) =>
-  pathname === '/' || pathname === '/_home' || pathname.startsWith('/_home/')
+  pathname === routeOf('GET /') ||
+  pathname === '/_home' ||
+  pathname.startsWith('/_home/')

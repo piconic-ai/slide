@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { Hono, type Context } from 'hono'
 import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
@@ -30,7 +31,7 @@ anonymousHome.get(
     const { body, headers } = await renderHome(
       c,
       lang,
-      new URL('/', c.env.PUBLIC_ORIGIN),
+      new URL(routeOf('GET /'), c.env.PUBLIC_ORIGIN),
       false,
       null,
     )

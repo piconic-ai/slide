@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { newestFirst } from '../../links/gather'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
@@ -28,7 +29,6 @@ import {
 } from '../../links/link-page-resolution-store'
 import {
   C,
-  PREFIX,
   refused,
   countNotFound,
   switchUrlOf,
@@ -37,7 +37,7 @@ import {
 /** What follows `/link/` as it was sent: `c.req.path` would decode it. */
 function sentRestOf(c: C): string {
   const url = new URL(c.req.url)
-  return url.pathname.slice(PREFIX.length) + url.search
+  return url.pathname.slice((routeOf('GET /link') + '/').length) + url.search
 }
 
 type Shown = Readonly<{
@@ -105,7 +105,7 @@ async function shownPage(
     body: linkPageBody(
       {
         ...read,
-        path: PREFIX + target.rest,
+        path: routeOf('GET /link') + '/' + target.rest,
         talks: shown,
         translation: await communityTitleTranslation(c.env, shown, lang),
         externalTalks: externalTalks
@@ -173,7 +173,7 @@ export default defineHandler(async (c) => {
     case 'refused':
       return refused(c)
     case 'moved':
-      return c.redirect(PREFIX + page.rest, 301)
+      return c.redirect(routeOf('GET /link') + '/' + page.rest, 301)
     case 'missing':
       return missing(c, page.target)
     case 'shown':

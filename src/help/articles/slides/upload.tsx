@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { defineArticle } from '../../article'
 import { SERVICE_NAME } from '../../../site/service'
 
@@ -12,7 +13,7 @@ export default defineArticle({
     body: (n) => (
       <>
         <p>
-          <a href="/">トップページ</a>
+          <a href={routeOf('GET /')}>トップページ</a>
           を開き、「スライドをここにドロップ」と書かれた枠を探します。
         </p>
         <img

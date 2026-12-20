@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { isLang, LANG_COOKIE, type Lang } from './i18n'
 
 /** Only a plain request for the management home may reuse anonymous HTML. */
@@ -5,7 +6,7 @@ export function canShareHome(request: Request, publicOrigin: string) {
   const url = new URL(request.url)
   if (
     url.origin !== publicOrigin ||
-    url.pathname !== '/' ||
+    url.pathname !== routeOf('GET /') ||
     url.search ||
     !['GET', 'HEAD'].includes(request.method) ||
     request.headers.has('Authorization')

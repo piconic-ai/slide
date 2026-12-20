@@ -222,7 +222,7 @@ export function listBody(
       {rows.length === 0 ? (
         <EmptyState>
           <p>{t.empty}</p>
-          <a class="button-secondary" href="/">
+          <a class="button-secondary" href={routeOf('GET /')}>
             {t.browse}
           </a>
         </EmptyState>

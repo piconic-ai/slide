@@ -1,11 +1,10 @@
+import { routeOf } from '@/zero/shared'
 import type { Context } from 'hono'
 import { routePath } from 'hono/route'
 import { recordFrom } from '../metrics/record-routes'
 import { errorResponse } from '../site/errors'
 
 export type C = Context<{ Bindings: Env }>
-
-export const PREFIX = '/link/'
 
 /**
  * What the footer's language switch reopens. Under `/link/` the query is
@@ -15,7 +14,11 @@ export const PREFIX = '/link/'
  */
 export const switchUrlOf = (c: C, rest: string | null) =>
   new URL(
-    rest === null ? '/link' : `/link?to=${encodeURIComponent(PREFIX + rest)}`,
+    rest === null
+      ? routeOf('GET /link')
+      : routeOf('GET /link', {
+          query: { to: routeOf('GET /link') + '/' + rest },
+        }),
     c.req.url,
   )
 

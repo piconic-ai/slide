@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 /**
  * Request groups with their own per-IP rate limit. An upload sends one
  * request per file, so uploads get a separate, larger budget than owner pages.
@@ -41,16 +42,16 @@ export function limitGroupOf(path: string): LimitGroup | null {
   // The top page, its list of recent decks and their covers are read like
   // a share URL.
   if (
-    path === '/' ||
-    path === '/start' ||
+    path === routeOf('GET /') ||
+    path === routeOf('GET /start') ||
     // Every page with the header asks it, readers' pages among them.
-    path === '/api/session' ||
+    path === routeOf('GET /api/session') ||
     // The top page asks it for every visitor, signed in or not; counted
     // with owner pages, readers at one venue would lock its authors out.
-    path === '/api/home' ||
-    path === '/api/home/communities' ||
-    path === '/api/home/following-slides' ||
-    path === '/api/home/discover' ||
+    path === routeOf('GET /api/home') ||
+    path === routeOf('GET /api/home/communities') ||
+    path === routeOf('GET /api/home/following-slides') ||
+    path === routeOf('GET /api/home/discover') ||
     path.startsWith('/api/public/') ||
     path.startsWith('/covers/')
   )
@@ -61,7 +62,7 @@ export function limitGroupOf(path: string): LimitGroup | null {
     // their communities.
     path === '/my' ||
     path.startsWith('/my/') ||
-    path === '/settings' ||
+    path === routeOf('GET /settings') ||
     path.startsWith('/account/') ||
     path === '/follows' ||
     path.startsWith('/follows/') ||
@@ -85,7 +86,7 @@ export function limitGroupOf(path: string): LimitGroup | null {
     path.startsWith('/@') ||
     path.toLowerCase().startsWith('/%40') ||
     path.startsWith('/embed/') ||
-    path === '/oembed'
+    path === routeOf('GET /oembed')
   )
     return 'viewer'
   return null

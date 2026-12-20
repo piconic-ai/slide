@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { csrf } from 'hono/csrf'
 import { currentOwner } from '../../auth/owner-middleware'
@@ -25,5 +26,8 @@ export default defineHandler(csrf(), async (c) => {
   // forgets when it was asked).
   if (current?.useGravatar !== false && !check.profile.useGravatar)
     await forgetGravatar(c.env.UPLOADS, owner.userId)
-  return c.redirect('/settings?saved=profile#profile', 303)
+  return c.redirect(
+    routeOf('GET /settings', { query: { saved: 'profile' } }) + '#profile',
+    303,
+  )
 })

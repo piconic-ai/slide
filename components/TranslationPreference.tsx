@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import { createMutation, createSignal, http } from '@barefootjs/client'
 
 interface PreferenceProps {
@@ -42,7 +43,11 @@ export function TranslationPreference(props: PreferenceProps) {
   }
   return (
     <div>
-      <form method="post" action="/settings/translation" onSubmit={submit}>
+      <form
+        method="post"
+        action={routeOf('POST /settings/translation')}
+        onSubmit={submit}
+      >
         <span className="preference-state" aria-live="polite">
           {allowed() ? props.on : props.off}
         </span>

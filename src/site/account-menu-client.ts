@@ -39,8 +39,8 @@ export function accountView(value: unknown): SessionView {
   return { signedIn: true, login: value.login, handle, avatarUrl, unread }
 }
 export function accountLoginPath(path: string) {
-  if (path === '/') return '/login?to=top'
-  if (path === '/settings') return '/login?to=settings'
+  if (path === routeOf('GET /')) return '/login?to=top'
+  if (path === routeOf('GET /settings')) return '/login?to=settings'
   if (
     path === routeOf('GET /my/sticky-notes') ||
     path === routeOf('GET /my/communities') ||

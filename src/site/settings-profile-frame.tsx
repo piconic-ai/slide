@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
 import {
@@ -206,7 +207,11 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
       ) : (
         ''
       )}
-      <form method="post" action="/settings/profile" class="profile-form">
+      <form
+        method="post"
+        action={routeOf('POST /settings/profile')}
+        class="profile-form"
+      >
         <div class="field">
           <label for="profile-name">{t.name}</label>
           <input
@@ -314,7 +319,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
       <form
         id="picture-upload"
         method="post"
-        action="/settings/picture"
+        action={routeOf('POST /settings/picture')}
         enctype="multipart/form-data"
       >
         {/* The script puts the small copy of the chosen picture here. */}
@@ -323,7 +328,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
       <form
         id="picture-remove"
         method="post"
-        action="/settings/picture/remove"
+        action={routeOf('POST /settings/picture/remove')}
       />
     </section>
   )

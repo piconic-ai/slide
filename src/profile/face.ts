@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 import type { FaceSize } from './face-size'
 import { GRAVATAR_KEEP_SECONDS } from './gravatar'
@@ -57,7 +58,10 @@ export function faceVersion(source: FaceSource): string {
  * everywhere at once and no browser shows the one it kept before.
  */
 export const facePath = (userId: string, source: FaceSource) =>
-  `/avatars/${userId}?v=${faceVersion(source)}`
+  routeOf('GET /avatars/:userId', {
+    params: { userId },
+    query: { v: faceVersion(source) },
+  })
 
 /**
  * Bumped whenever the bytes the internal entrypoint returns would change for

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { contentBaseOf } from '../../preview/config'
 import { deploymentOrigin } from '../../preview/origin'
 import { readProfile } from '../../profile/store'
@@ -6,7 +7,6 @@ import { parseSharePath, sharePath } from '../../share/path'
 import { readSharedDeployment } from '../../share/store'
 import { recordFrom } from '../../metrics/record-routes'
 import { langOf } from '../../site/lang'
-import { EMBED_PREFIX } from '../../embed/code'
 import { href as embedStylesheet } from '../../../dist/embed-css.json'
 import { embedPage, embedPolicy } from '../../embed/pages'
 import { embedShapeOf, embedViaOf } from '../../embed/shape'
@@ -29,10 +29,15 @@ export default defineHandler(async (c) => {
     return c.html(unavailablePage(c), 404)
   }
   // The raw path, read as the share path it ends in.
-  const path = parseSharePath(url.pathname.slice(EMBED_PREFIX.length))
+  const path = parseSharePath(url.pathname.slice(url.pathname.indexOf('/', 1)))
   // The query is kept, so the shape asked for survives the move.
   if (path.kind === 'redirect')
-    return c.redirect(`${EMBED_PREFIX}${path.path}${url.search}`, 301)
+    return c.redirect(
+      decodeURIComponent(
+        routeOf('GET /embed/*', { params: { '*': path.path.slice(1) } }),
+      ) + url.search,
+      301,
+    )
   if (path.kind !== 'deck' && path.kind !== 'page') return unavailable()
   const base = contentBaseOf(c.env)
   if (!base) return unavailable()

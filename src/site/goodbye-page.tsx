@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { SERVICE_NAME } from './service'
 import { messages } from './i18n'
 import { PLAIN_PAGE_POLICY } from './shell'
@@ -36,7 +37,7 @@ export const goodbyePage = (c: Context) => {
       <h1>{t.title}</h1>
       <p>{t.thanks}</p>
       <p>
-        <a class="button-primary" href="/">
+        <a class="button-primary" href={routeOf('GET /')}>
           {t.top}
         </a>
       </p>

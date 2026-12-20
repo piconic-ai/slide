@@ -144,12 +144,15 @@ const KNOWN = {
   // This plain script runs without a build and cannot import routeOf.
   'public/share.js': [
     '/account/delete',
+    '/api/session',
     '/auth/logout',
     '/follows',
+    '/link',
     '/mutes',
     '/my/communities',
     '/my/slides',
     '/notifications',
+    '/settings',
   ],
   'src/app/routes.tsx': [
     // This mounts the upload API because the route is not a file yet.
@@ -175,10 +178,36 @@ const KNOWN = {
     '/communities',
     '/my/communities',
   ],
+  // The welcome gate lists prefixes that are open before sign-in.
+  'src/auth/welcome-middleware.ts': ['/oembed'],
+  // The frame policy comment describes the timeline embed prefix.
+  'src/decks/pages.ts': ['/embed'],
+  // These comments describe the raw address that follows the link prefix.
+  'src/links/link-address.ts': ['/link'],
+  // The missing-page comment explains why the address is not a destination.
+  'src/links/link-missing-page.tsx': ['/link'],
+  // The language switch comment shows how to return to the original address.
+  'src/links/link-page-shared-routes.ts': ['/link'],
+  // The handler registers agent revocation because the route is not a file yet.
+  'src/mcp/connection-routes.ts': ['/settings'],
+  // The privacy inventory names the pages that expose an email address.
+  'src/privacy/email-exposure.ts': [
+    '/account/export/account.json',
+    '/settings',
+  ],
+  // The indexing policy lists private prefixes and documents public link pages.
+  'src/site/indexing.ts': ['/link', '/settings'],
+  // The comment explains which query belongs to the external address.
+  'src/site/lang.ts': ['/link'],
+  // These prefixes require a full page load outside the client router.
+  'src/site/router-policy.ts': ['/embed', '/oembed'],
+  // The agent revocation form uses a literal action because the route is not a file yet.
+  'src/site/settings-agent-frame.tsx': ['/settings'],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
     '/blocks',
     '/communities',
+    '/embed',
     '/follows',
     '/mutes',
     '/notifications',
@@ -186,21 +215,32 @@ const KNOWN = {
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
+    '/account/export/picture-small',
+    '/account/export/picture',
+    '/api/home',
+    '/api/public/communities',
+    '/api/public/slides',
+    '/api/session',
     '/api/slides',
     '/api/sticky-notes',
     '/api/viewer-lists',
     '/auth/owner',
+    '/avatars',
     '/blocks',
     '/communities',
     '/covers/external-talk',
-    '/embed/external-talk',
+    '/embed',
+    '/events',
     '/follows',
+    '/link',
     '/mutes',
     '/my/communities',
     '/my/slides',
     '/my/sticky-notes',
     '/notifications',
+    '/oembed',
     '/reports',
+    '/start',
     '/view',
   ],
   // The note link targets /my/sticky-notes/new, which has no route file yet.

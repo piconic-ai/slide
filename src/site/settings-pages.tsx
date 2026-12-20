@@ -124,7 +124,9 @@ const leaveSection = (owner: SettingsOwner, lang: Lang) => (
     {accountDeletion(
       owner.login,
       lang,
-      owner.dataExport ? { exportHref: '/settings#export' } : {},
+      owner.dataExport
+        ? { exportHref: routeOf('GET /settings') + '#export' }
+        : {},
     )}
   </section>
 )

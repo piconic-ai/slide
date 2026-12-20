@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { Hono } from 'hono'
 import { defineHandler } from 'hono/handler'
 import { raw } from 'hono/html'
@@ -17,7 +18,7 @@ import { PageScripts } from './page-scripts'
 import { SERVICE_NAME } from './service'
 
 // Only the path matters: the switcher links back to the top page.
-const topUrl = new URL('/', 'https://slide.invalid')
+const topUrl = new URL(routeOf('GET /'), 'https://slide.invalid')
 
 /**
  * The top page explains nothing: it begins with the place to drop slides,

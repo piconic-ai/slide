@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { welcomePage, type WelcomeProblem } from './welcome-pages'
 import { servicePage } from '../site/service-page'
 import { html as markup } from 'hono/html'
@@ -498,6 +499,6 @@ loginRoutes.post(
     if (state.kind === 'needs_welcome')
       await leaveBeforeSignup(c.env.DB, state.userId)
     deleteCookie(c, OWNER_COOKIE, { path: '/', secure: true })
-    return c.redirect('/', 303)
+    return c.redirect(routeOf('GET /'), 303)
   }),
 )

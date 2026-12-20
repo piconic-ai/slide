@@ -1,5 +1,6 @@
 // What the settings page lists of a person's slides for export (02-PAGES 09).
 // Pure: summaries in, rows and page numbers out.
+import { routeOf } from '@/zero/shared'
 import type { DownloadLink } from '../site/download-links'
 import type { Lang } from '../site/i18n'
 import { slideDownloadLinks } from './links'
@@ -62,6 +63,9 @@ export function exportPageHref(url: URL, page: number): string {
   params.delete('saved')
   if (page <= 1) params.delete('export')
   else params.set('export', String(page))
-  const query = params.toString()
-  return `/settings${query ? `?${query}` : ''}#export`
+  const query = Object.fromEntries(params)
+  // A record can lose repeated keys or reorder integer keys.
+  if (new URLSearchParams(query).toString() !== params.toString())
+    return routeOf('GET /settings') + '?' + params.toString() + '#export'
+  return routeOf('GET /settings', { query }) + '#export'
 }

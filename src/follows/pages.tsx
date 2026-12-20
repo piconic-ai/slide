@@ -303,7 +303,7 @@ export function mutedFollowBody(handle: Handle, slide: string, lang: Lang) {
       <h1>{t.follow}</h1>
       <p>{t.muted(handle)}</p>
       <p>
-        <a class="button-primary" href="/settings#mutes">
+        <a class="button-primary" href={routeOf('GET /settings') + '#mutes'}>
           {t.settings}
         </a>
       </p>

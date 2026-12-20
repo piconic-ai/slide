@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import {
   createEffect,
   createMemo,
@@ -97,7 +98,18 @@ export function HomeTimeline(props: HomeTimelineProps) {
     () =>
       http.get<TimelineDeck[] | null>(
         followVersioned(
-          `${props.scope === 'all' ? '/api/public/slides' : '/api/home/following-slides'}${after() ?? timelineInitialQuery(props.initial)}`,
+          routeOf(
+            props.scope === 'all'
+              ? 'GET /api/public/slides'
+              : 'GET /api/home/following-slides',
+            {
+              query: Object.fromEntries(
+                new URLSearchParams(
+                  after() ?? timelineInitialQuery(props.initial),
+                ),
+              ),
+            },
+          ),
           askedAt(),
         ),
       ),

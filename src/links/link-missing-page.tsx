@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { messages, type Lang } from '../site/i18n'
 
 const text = messages({
@@ -31,7 +32,7 @@ export function linkMissingBody(address: string, lang: Lang) {
       <p class="link-missing-address">{address}</p>
       <p>{t.how}</p>
       <p>
-        <a class="button-primary" href="/">
+        <a class="button-primary" href={routeOf('GET /')}>
           {t.top}
         </a>
       </p>
