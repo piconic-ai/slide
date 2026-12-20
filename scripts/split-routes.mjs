@@ -18,6 +18,11 @@
 // At a shared mount, registration order is unchecked when an app with use
 // is mounted between another app's routes.
 // route-table.mjs rejects overlaps differing only by parameter name (:id vs :slug).
+// Hono runs routes in registration order; the file router puts static segments
+// before parameters before a wildcard, and parent middleware before child.
+// A source that depends on another order (a wildcard route before a static
+// one, a child use before its parent, a regex parameter spanning segments
+// before a use) is not detected.
 // Always review the diff and regenerate the route table to verify the output.
 import { execFileSync } from 'node:child_process'
 import {
