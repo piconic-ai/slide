@@ -8,7 +8,12 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fileRoute, middlewareOf, renderTable } from './route-table-rules.mjs'
+import {
+  duplicateMiddlewareErrors,
+  fileRoute,
+  middlewareOf,
+  renderTable,
+} from './route-table-rules.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = 'src/app/route-table.gen.ts'
@@ -29,11 +34,17 @@ function filesBelow(dir) {
 export function currentTable() {
   const routes = []
   const middlewares = []
+  const middlewarePaths = []
   const errors = []
   for (const path of filesBelow('src/routes')) {
     const module = '../routes/' + path.replace(/\.tsx?$/, '')
     const middleware = middlewareOf(path)
+    if (middleware instanceof Error) {
+      errors.push(middleware.message)
+      continue
+    }
     if (middleware) {
+      middlewarePaths.push(path)
       middlewares.push({ ...middleware, module })
       continue
     }
@@ -42,6 +53,7 @@ export function currentTable() {
     if (route instanceof Error) errors.push(route.message)
     else routes.push({ ...route, module })
   }
+  errors.push(...duplicateMiddlewareErrors(middlewarePaths))
   if (errors.length) throw new Error(errors.join('\n'))
   const raw = renderTable(routes, middlewares)
   return execFileSync('node_modules/.bin/oxfmt', ['--stdin-filepath=' + OUT], {

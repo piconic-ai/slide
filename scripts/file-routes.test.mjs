@@ -25,7 +25,10 @@ const routeFiles = below('src/routes').filter(
 describe('the files under src/routes/', () => {
   it('Given the directory, when its files are named, then each is a route, a test, or a helper', () => {
     const errors = below('src/routes')
-      .map((path) => fileRoute(path.slice('src/routes/'.length)))
+      .map((path) => {
+        const relative = path.slice('src/routes/'.length)
+        return middlewareOf(relative) ?? fileRoute(relative)
+      })
       .filter((route) => route instanceof Error)
       .map((error) => error.message)
     expect(errors).toEqual([])
@@ -37,20 +40,40 @@ describe('the files under src/routes/', () => {
     )
   })
 
+  function hasMiddlewareDefault(path, source) {
+    const file = ts.createSourceFile(
+      path,
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    )
+    return file.statements.some(
+      (statement) =>
+        (ts.isExportAssignment(statement) && !statement.isExportEquals) ||
+        (ts.isFunctionDeclaration(statement) &&
+          statement.modifiers?.some(
+            (modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword,
+          )),
+    )
+  }
+
+  it.each([
+    ['export default async function guard() {}', true],
+    ['export default function guard() {}', true],
+    ['export function guard() {}', false],
+  ])(
+    'Given %s, when middleware exports are checked, then default export detection returns %s',
+    (source, expected) => {
+      expect(hasMiddlewareDefault('_middleware.ts', source)).toBe(expected)
+    },
+  )
+
   it('Given middleware files, when their exports are read, then each has a default export', () => {
     const wrong = below('src/routes').filter((path) => {
-      if (!middlewareOf(path.slice('src/routes/'.length))) return false
-      const file = ts.createSourceFile(
-        path,
-        readFileSync(join(ROOT, path), 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-        path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-      )
-      return !file.statements.some(
-        (statement) =>
-          ts.isExportAssignment(statement) && !statement.isExportEquals,
-      )
+      const middleware = middlewareOf(path.slice('src/routes/'.length))
+      if (!middleware || middleware instanceof Error) return false
+      return !hasMiddlewareDefault(path, readFileSync(join(ROOT, path), 'utf8'))
     })
     expect(wrong, 'export default in each middleware file').toEqual([])
   })
@@ -142,7 +165,10 @@ describe('the places that link to a route that is a file', () => {
     const heads = [
       ...new Set(
         routeFiles
-          .map((path) => fileRoute(path.slice('src/routes/'.length)))
+          .map((path) => {
+            const relative = path.slice('src/routes/'.length)
+            return middlewareOf(relative) ?? fileRoute(relative)
+          })
           // A misnamed file is reported by the first test.
           .filter((route) => !(route instanceof Error))
           .map((route) => staticHead(route.path))

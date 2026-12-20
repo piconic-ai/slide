@@ -388,7 +388,7 @@ export function splitRoutes({
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
   const { decls, routes, middlewares, problems } = collect(file, app)
-  if (middlewares.length && mount === '/')
+  if (middlewares.length && (mount === '/' || mount === ''))
     problems.push('Middleware mounted at / would apply to every request')
   if (problems.length) return { files: [], problems }
 
@@ -416,7 +416,7 @@ export function splitRoutes({
   if (middleware) {
     const output = renderRoute(context, middleware, needs[routes.length])
     files.push({
-      path: output.path.replace(/_middleware\.use\.tsx?$/, '_middleware.ts'),
+      path: output.path.replace(/_middleware\.use\.tsx?$/, `_middleware${ext}`),
       text: output.text,
     })
   }

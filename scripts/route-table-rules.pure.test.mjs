@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compareRoutes,
+  duplicateMiddlewareErrors,
   fileRoute,
   middlewareOf,
   renderTable,
@@ -75,7 +76,27 @@ describe('compareRoutes', () => {
   })
 })
 
+describe('duplicateMiddlewareErrors', () => {
+  it('Given both middleware extensions in one directory, when checked, then only that directory is reported', () => {
+    expect(
+      duplicateMiddlewareErrors([
+        'auth/_middleware.ts',
+        'other/_middleware.tsx',
+        'auth/_middleware.tsx',
+      ]),
+    ).toEqual(['auth has two middleware files'])
+  })
+})
+
 describe('middlewareOf', () => {
+  it('Given middleware in an invalid directory, when classified, then the error names the offending segment', () => {
+    const result = middlewareOf('auth/[Handle]/_middleware.tsx')
+    expect(result).toBeInstanceOf(Error)
+    expect(result.message).toContain(
+      'auth/[Handle]/_middleware.tsx: "[Handle]" is not a path segment',
+    )
+  })
+
   it.each([
     ['_middleware.ts', '/*'],
     ['auth/_middleware.ts', '/auth/*'],

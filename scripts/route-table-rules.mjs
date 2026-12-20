@@ -120,10 +120,26 @@ export function renderTable(routes, middlewares = []) {
 export function middlewareOf(path) {
   const segments = path.split('/')
   if (!/^_middleware\.tsx?$/.test(segments.pop())) return null
-  if (segments.some((segment) => !SEGMENT.test(segment))) return null
+  for (const segment of segments) {
+    if (!SEGMENT.test(segment))
+      return new Error(
+        `${path}: "${segment}" is not a path segment (expected ${SEGMENT})`,
+      )
+  }
   return {
     path:
       '/' +
       [...segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')), '*'].join('/'),
   }
+}
+
+export function duplicateMiddlewareErrors(paths) {
+  const seen = new Set()
+  const errors = []
+  for (const path of paths) {
+    const dir = path.split('/').slice(0, -1).join('/') || '.'
+    if (seen.has(dir)) errors.push(`${dir} has two middleware files`)
+    seen.add(dir)
+  }
+  return errors
 }

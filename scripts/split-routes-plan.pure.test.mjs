@@ -93,6 +93,26 @@ forms.use('*', second)`),
     expect(text).toContain('export default [first, second]')
   })
 
+  it('Given middleware with an empty mount, when split, then it stops to avoid affecting every request', () => {
+    const result = split({
+      source: withMiddleware('forms.use(logger)'),
+      mount: '',
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/every request/)
+  })
+
+  it('Given middleware with JSX, when split from a TSX file, then it keeps the TSX extension', () => {
+    const result = split({
+      sourcePath: 'src/mutes/routes.tsx',
+      source: withMiddleware('forms.use((c) => c.html(<div>Denied</div>))'),
+    })
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/mutes/_middleware.tsx']).toContain(
+      '<div>Denied</div>',
+    )
+  })
+
   it('Given middleware mounted at /, when split, then it stops to avoid affecting every request', () => {
     const result = split({
       source: withMiddleware('forms.use(logger)'),
