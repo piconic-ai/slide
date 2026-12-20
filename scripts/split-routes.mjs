@@ -13,6 +13,7 @@
 // by hand, then run scripts/route-table.mjs.
 //
 // Limits
+// Each app may register one onError handler by name.
 // --early applies to every route and cannot be used under directory middleware.
 // Middleware token comparison can miss whitespace inside regex literals
 // and differences in automatic semicolon insertion.

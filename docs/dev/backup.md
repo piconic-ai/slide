@@ -16,7 +16,7 @@ R2 の `slide-uploads` に置いているものは、次のとおりです(2026-
 
 | キー | 置くもの | 置く所 | 写す |
 | --- | --- | --- | --- |
-| `<deployment ID>/<file ID>/<lease>` | スライドのファイル(版ごと) | `src/uploads/api.ts` | 写す |
+| `<deployment ID>/<file ID>/<lease>` | スライドのファイル(版ごと) | `src/routes/api/uploads/[id]/files/[fileId].put.ts` | 写す |
 | `avatars/<user ID>` | 作者が置いたプロフィール画像 | `src/profile/picture-store.ts` | 写す |
 | `avatars-small/<user ID>` | プロフィール画像の縮小版(96×96) | `src/profile/picture-store.ts` | 写す |
 | `communities/<ID>/<logo か cover>` | コミュニティのロゴと表紙 | `src/communities/image-store.ts` | 写す |

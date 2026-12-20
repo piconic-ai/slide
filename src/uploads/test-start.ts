@@ -1,5 +1,5 @@
 import { testEnv } from '../publication/test-support'
-import { deckUploadsApi } from './api'
+import { deckUploadsApi } from './test-api'
 
 /**
  * Starts an upload of a new version as a signed-in author's browser does:

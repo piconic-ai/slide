@@ -15,7 +15,8 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
-import { deckUploadsApi as startApi, startUpload, uploadsApi } from './api'
+import { startUpload } from './api-shared-routes'
+import { deckUploadsApi as startApi, uploadsApi } from './test-api'
 import { parseInventoryStructure } from './inventory'
 import { attemptSchema } from './start-request'
 import { deckIdSchema, deckSlugSchema } from '../decks/deck-id'

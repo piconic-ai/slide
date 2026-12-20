@@ -16,16 +16,16 @@
 
 | 出来事(`name`) | 何を数えるか | 書く場所 | 付ける項目 | 受け入れ条件 |
 | --- | --- | --- | --- | --- |
-| `upload_started` | 置く操作を始めた数。同じ試行の再送は数えない | `src/uploads/api.ts` の `startUpload` | `source`(`browser`・`mcp`) | F40-AC5 |
-| `upload_finished` | 置く操作が終わった数(版が ready になった数)。同時の finalize のうち、ready にした 1 つだけが数える | `src/uploads/api.ts` の finalize | `source`、スライドの番号 | F40-AC1、F40-AC5 |
-| `upload_refused` | 置くのを断った数 | `src/uploads/api.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`not_allowed`) | F40-AC6 |
+| `upload_started` | 置く操作を始めた数。同じ試行の再送は数えない | `src/uploads/api-shared-routes.ts` の `startUpload` | `source`(`browser`・`mcp`) | F40-AC5 |
+| `upload_finished` | 置く操作が終わった数(版が ready になった数)。同時の finalize のうち、ready にした 1 つだけが数える | `src/routes/api/uploads/[id]/finalize.post.ts` の finalize | `source`、スライドの番号 | F40-AC1、F40-AC5 |
+| `upload_refused` | 置くのを断った数 | `src/uploads/api-shared-routes.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`not_allowed`) | F40-AC6 |
 | `deck_published` | 公開された数。値は、版が ready になってから公開されるまでの秒数 | `src/routes/api/slides/[deck]/publication.post.ts`、`src/routes/my/slides/[deck]/publication.post.ts` | スライドの番号、値(秒) | F40-AC2、F40-AC7 |
 | `deck_opened` | 読者がスライドを開いた数。作者が自分で開いたもの、作者だけの確認用の表示は数えない | `src/share/routes.ts`、`src/routes/embed/[...rest].get.ts` | `via`(`page`・`embed`・`timeline`)、スライドの番号、参照元のホスト名 | F40-AC3、F40-AC10、F40-AC11 |
 | `login_code_sent` | ログインのコードを送った数(招待されていない宛先は、送らないので数えない) | `src/routes/login/index.post.ts` | なし | F40-AC4 |
 | `login_code_entered` | コードが入れられた数 | `src/routes/login/code.post.ts` | `outcome`(`accepted`・`rejected`) | F40-AC4 |
 | `article_published` | 記事を公開した数(下書きから公開へ) | `src/routes/my/slides/[deck]/article/publication.post.ts` | スライドの番号 | F40-AC8 |
 | `related_link_added` | 関連リンクを足した数(画面と AI エージェントの道具) | `src/routes/my/slides/[deck]/links/index.post.ts`、`src/mcp/article-api.ts` | スライドの番号 | F40-AC8 |
-| `citation_made` | ほかのスライドへのリンクを含む版が置かれた数 | `src/uploads/api.ts` の finalize | なし | F40-AC8 |
+| `citation_made` | ほかのスライドへのリンクを含む版が置かれた数 | `src/routes/api/uploads/[id]/finalize.post.ts` の finalize | なし | F40-AC8 |
 | `oembed_served` | 埋め込みの方法を、ほかのサイトに答えた数(oEmbed) | `src/routes/oembed.get.ts` | なし | F40-AC8 |
 | `community_created` | コミュニティを作った数 | `src/routes/communities/new.post.ts` | コミュニティの番号 | F40-AC8 |
 | `community_followed` | コミュニティのフォローが新しく増えた数 | `src/communities/follow-shared-routes.ts` | コミュニティの番号 | F40-AC8 |

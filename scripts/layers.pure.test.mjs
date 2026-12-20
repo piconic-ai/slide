@@ -5,7 +5,7 @@ describe('layerOf', () => {
   it.each([
     ['src/decks/routes.ts', 'routes'],
     ['src/site/settings-routes.ts', 'routes'],
-    ['src/uploads/api.ts', 'routes'],
+    ['src/uploads/api-shared-routes.ts', 'routes'],
     ['src/site/middleware.ts', 'routes'],
     ['src/decks/store.ts', 'store'],
     ['src/uploads/start-store.ts', 'store'],

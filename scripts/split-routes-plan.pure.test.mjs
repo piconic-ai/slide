@@ -1008,3 +1008,46 @@ it.each([
   expect(plan.files).toEqual([])
   expect(plan.problems.join(' ')).toContain(reason)
 })
+
+it('Given two apps, when split, then only routes of the guarded app export its error handler', () => {
+  const result = split({
+    apps: [
+      { name: 'api', mount: '/api' },
+      { name: 'forms', mount: '/forms' },
+    ],
+    source: `
+const api = new Hono()
+const forms = new Hono()
+api.use('*', guard)
+api.get('/read', read)
+api.post('/write', write)
+forms.get('/read', read)
+const handle = (error, c) => c.text(error.message)
+api.onError(handle)
+`,
+  })
+  expect(result.problems).toEqual([])
+  const files = byPath(result)
+  expect(files['src/mutes/shared-routes.ts']).toContain('export const handle')
+  for (const name of ['read.get', 'write.post'])
+    expect(files[`src/routes/api/${name}.ts`]).toContain(
+      "export { handle as onError } from '../../mutes/shared-routes'",
+    )
+  expect(files['src/routes/api/_middleware.ts']).not.toContain('onError')
+  expect(files['src/routes/forms/read.get.ts']).not.toContain('onError')
+})
+
+it('Given a single route, when split, then its imported error handler is shared', () => {
+  const result = split({
+    source: `
+import { handle } from './errors'
+const forms = new Hono()
+forms.get('/read', read)
+forms.onError(handle)
+`,
+  })
+  expect(result.problems).toEqual([])
+  expect(byPath(result)['src/mutes/shared-routes.ts']).toContain(
+    'export { handle }',
+  )
+})

@@ -485,6 +485,18 @@ function placeRoute(file, statement, groups, constants, problems) {
     place(file, statement, null, [], [], problems)
     return
   }
+  if (ts.isCallExpression(call) && call.expression.name?.text === 'onError') {
+    if (
+      group.onError ||
+      call.arguments.length !== 1 ||
+      !ts.isIdentifier(call.arguments[0])
+    )
+      problems.push(
+        `${group.name}.onError requires one named handler registered once`,
+      )
+    else group.onError = call.arguments[0].text
+    return
+  }
   const { name, routes, middlewares } = group
   const route = routeCall(statement, name, constants)
   place(file, statement, route, routes, middlewares, problems)
@@ -623,7 +635,8 @@ function classify(routes, decls, groups) {
   const exportedNames = entries
     .filter((e) => e.exported)
     .flatMap((e) => e.names)
-  const publicEntries = reach(decls, exportedNames)
+  const handlers = groups.map((group) => group.onError).filter(Boolean)
+  const publicEntries = reach(decls, [...exportedNames, ...handlers])
   return {
     needs,
     exportedNames,
@@ -644,13 +657,28 @@ function classify(routes, decls, groups) {
 
 const byPosition = (a, b) => a.statement.pos - b.statement.pos
 
+function importedErrorHandlers(groups, decls, imports, problems) {
+  const importedHandlers = new Set()
+  for (const { onError } of groups) {
+    if (!onError || decls.has(onError)) continue
+    if (imports.some((entry) => entry.local === onError))
+      importedHandlers.add(onError)
+    else problems.push(`unknown onError handler: ${onError}`)
+  }
+  return importedHandlers
+}
+
 function renderShared(context, entries) {
-  const { file, imports, rewriteFrom, shared } = context
+  const { file, imports, rewriteFrom, shared, importedHandlers } = context
   const body = entries.toSorted(byPosition).map(({ statement, exported }) => {
     const comments = leadingComments(file, statement)
     return `${comments ? comments + '\n' : ''}${exported ? '' : 'export '}${statement.getText()}`
   })
   const used = new Set(entries.flatMap((e) => [...mentions(e.statement)]))
+  for (const name of importedHandlers) {
+    used.add(name)
+    body.push(`export { ${name} }`)
+  }
   return {
     path: shared,
     text: [
@@ -678,13 +706,17 @@ function routePath(context, route) {
   )
 }
 
-function importFromShared(context, path, names) {
-  if (!names.length) return []
+function sharedModule(context, path) {
   const module = posix.relative(
     dirname(path),
     context.shared.replace(/\.tsx?$/, ''),
   )
-  const target = module.startsWith('.') ? module : './' + module
+  return module.startsWith('.') ? module : './' + module
+}
+
+function importFromShared(context, path, names) {
+  if (!names.length) return []
+  const target = sharedModule(context, path)
   return [`import { ${names.join(', ')} } from '${target}'`]
 }
 
@@ -695,6 +727,16 @@ function renderConstraints(constraints) {
     return `${name}: '${escaped}'`
   })
   return [`export const constraints = { ${entries.join(', ')} }`, '']
+}
+
+function routeExports(context, path) {
+  const lines = context.early ? ['export const early = true', ''] : []
+  if (context.onError)
+    lines.push(
+      `export { ${context.onError} as onError } from '${sharedModule(context, path)}'`,
+      '',
+    )
+  return lines
 }
 
 function renderRoute(context, route, needed) {
@@ -718,7 +760,7 @@ function renderRoute(context, route, needed) {
       const c = leadingComments(file, entry.statement)
       return `${c ? c + '\n' : ''}${entry.statement.getText()}\n`
     }),
-    ...(context.early ? ['export const early = true', ''] : []),
+    ...routeExports(context, path),
     ...renderConstraints(route.constraints),
     `${comments ? comments + '\n' : ''}export default ${route.handler.getText()}`,
     '',
@@ -733,7 +775,7 @@ function renderMethods(context, route, needed) {
   const others = route.otherMethods.map((method) => ({
     path: routePath(context, { ...route, method }),
     text: [
-      ...(context.early ? ['export const early = true', ''] : []),
+      ...routeExports(context, first.path),
       `export { ${names} } from './${module}'`,
       '',
     ].join('\n'),
@@ -851,7 +893,8 @@ function entriesFor(groups, file, problems) {
 
 function renderEntry(context, { group, route, middleware }, needs) {
   const local = { ...context, mount: group.mount, routes: group.routes }
-  if (!middleware) return renderMethods(local, route, needs)
+  if (!middleware)
+    return renderMethods({ ...local, onError: group.onError }, route, needs)
   const output = renderRoute({ ...local, early: false }, route, needs)
   return {
     path: output.path.replace(
@@ -887,6 +930,12 @@ export function splitRoutes({
     apps,
     stringBindings(imports, resolveImported),
   )
+  const importedHandlers = importedErrorHandlers(
+    groups,
+    decls,
+    imports,
+    problems,
+  )
   const entries = entriesFor(groups, file, problems)
   for (const { group, route } of entries) {
     const path = fullPath(group.mount, route.subpath)
@@ -917,10 +966,13 @@ export function splitRoutes({
     routes: groups.flatMap((group) => group.routes),
     imports,
     rewriteFrom: rewriter(sourcePath),
+    importedHandlers,
     sharedNames: new Set(sharedEntries.flatMap((e) => e.names)),
   }
   const files = [
-    ...(sharedEntries.length ? [renderShared(context, sharedEntries)] : []),
+    ...(sharedEntries.length || importedHandlers.size
+      ? [renderShared(context, sharedEntries)]
+      : []),
     ...entries.flatMap((entry, i) => renderEntry(context, entry, needs[i])),
   ]
   // A clash would overwrite a route: write nothing.

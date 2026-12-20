@@ -1,6 +1,7 @@
 import { listOwnDecks } from '../decks/own-decks-store'
 import { HTTPException } from 'hono/http-exception'
-import { startUpload, uploadsApi, type UploadTarget } from '../uploads/api'
+import { fileRoutesApp } from '../app/file-routes'
+import { startUpload, type UploadTarget } from '../uploads/api-shared-routes'
 import type { UploadInventory } from '../uploads/inventory'
 import { attemptSchema } from '../uploads/start-request'
 import { MCP_PATH } from './oauth-metadata'
@@ -101,7 +102,7 @@ export async function finalizeUpload(
   uploadId: string,
   credential: string,
 ): Promise<Outcome<{ uploadId: string }>> {
-  const response = await uploadsApi.request(
+  const response = await fileRoutesApp('/api/uploads').request(
     `/${encodeURIComponent(uploadId)}/finalize`,
     { method: 'POST', headers: { Authorization: `Bearer ${credential}` } },
     env,
@@ -123,7 +124,7 @@ export async function sendAndFinalize(
     const body = bytes.get(file.path)
     if (file.received) continue
     if (!body) return { ok: false, refusal: FAILED }
-    const response = await uploadsApi.request(
+    const response = await fileRoutesApp('/api/uploads').request(
       `/${started.deploymentId}/files/${file.id}`,
       {
         method: 'PUT',

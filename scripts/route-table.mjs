@@ -12,6 +12,7 @@ import {
   duplicateMiddlewareErrors,
   exportsConstraints,
   exportsEarly,
+  exportsOnError,
   fileRoute,
   middlewareOf,
   renderTable,
@@ -60,6 +61,7 @@ export function currentTable() {
         module,
         constraints: exportsConstraints(text),
         early: exportsEarly(text),
+        onError: exportsOnError(text),
       })
     }
   }
