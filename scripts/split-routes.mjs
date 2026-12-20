@@ -10,9 +10,10 @@
 // does not delete the source or change the code that mounts the app: do that
 // by hand, then run scripts/route-table.mjs.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { rewriteImports } from './rewrite-imports.mjs'
 import { splitRoutes } from './split-routes-plan.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -23,6 +24,26 @@ function formatted(path, text) {
     [`--stdin-filepath=${path}`],
     { cwd: ROOT, input: text, encoding: 'utf8' },
   )
+}
+
+function rewriteConsumers(moved) {
+  const skip = new Set([posix.normalize(moved.from), posix.normalize(moved.to)])
+  for (const filePath of globSync(
+    '{src,components,scripts}/**/*.{ts,tsx,mjs}',
+    { cwd: ROOT },
+  )) {
+    if (skip.has(filePath)) continue
+    const path = join(ROOT, filePath)
+    const text = readFileSync(path, 'utf8')
+    const result = rewriteImports({ text, filePath, moved })
+    for (const { line, names } of result.conflicts) {
+      console.error(
+        `! ${filePath}:${line}: ${names.join(', ')} is still imported from ${moved.from}`,
+      )
+    }
+    if (result.text !== text)
+      writeFileSync(path, formatted(filePath, result.text))
+  }
 }
 
 const args = process.argv.slice(2)
@@ -46,3 +67,4 @@ for (const { path, text } of result.files) {
     writeFileSync(join(ROOT, path), formatted(path, text))
   }
 }
+if (args.includes('--write') && result.moved) rewriteConsumers(result.moved)

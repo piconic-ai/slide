@@ -308,8 +308,7 @@ function declare(statement, names, app, decls, problems) {
   const exported = statement.modifiers?.some(
     (m) => m.kind === ts.SyntaxKind.ExportKeyword,
   )
-  if (exported) problems.push(`${names.join(', ')} is exported: not moved`)
-  const entry = { names, statement }
+  const entry = { names, statement, exported }
   for (const name of names) decls.set(name, entry)
 }
 
@@ -389,14 +388,24 @@ function classify(routes, decls) {
     for (const entry of set) usedBy.set(entry, (usedBy.get(entry) ?? 0) + 1)
   // One statement may declare several names; it is one entry.
   const entries = [...new Set(decls.values())]
+  const exportedNames = entries
+    .filter((e) => e.exported)
+    .flatMap((e) => e.names)
+  const publicEntries = reach(decls, exportedNames)
   return {
     needs,
+    exportedNames,
     shared: entries.filter(
       (entry) =>
-        usedBy.has(entry) && (usedBy.get(entry) >= 2 || pathEntries.has(entry)),
+        publicEntries.has(entry) ||
+        (usedBy.has(entry) &&
+          (usedBy.get(entry) >= 2 || pathEntries.has(entry))),
     ),
     unused: entries.filter(
-      (entry) => !usedBy.has(entry) && !pathEntries.has(entry),
+      (entry) =>
+        !publicEntries.has(entry) &&
+        !usedBy.has(entry) &&
+        !pathEntries.has(entry),
     ),
   }
 }
@@ -405,9 +414,9 @@ const byPosition = (a, b) => a.statement.pos - b.statement.pos
 
 function renderShared(context, entries) {
   const { file, imports, rewriteFrom, shared } = context
-  const body = entries.toSorted(byPosition).map(({ statement }) => {
+  const body = entries.toSorted(byPosition).map(({ statement, exported }) => {
     const comments = leadingComments(file, statement)
-    return `${comments ? comments + '\n' : ''}export ${statement.getText()}`
+    return `${comments ? comments + '\n' : ''}${exported ? '' : 'export '}${statement.getText()}`
   })
   const used = new Set(entries.flatMap((e) => [...mentions(e.statement)]))
   return {
@@ -550,7 +559,12 @@ export function splitRoutes({
     ? middlewareEntry(middlewares, file)
     : null
   const entries = middleware ? [...routes, middleware] : routes
-  const { needs, shared: sharedEntries, unused } = classify(entries, decls)
+  const {
+    needs,
+    shared: sharedEntries,
+    unused,
+    exportedNames,
+  } = classify(entries, decls)
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
     file,
@@ -576,9 +590,13 @@ export function splitRoutes({
   }
   // A clash would overwrite a route: write nothing.
   const clashes = fileClashes(files)
-  return clashes.length
-    ? { files: [], problems: [...problems, ...clashes] }
-    : { files, problems }
+  if (clashes.length) return { files: [], problems: [...problems, ...clashes] }
+  if (!exportedNames.length) return { files, problems }
+  return {
+    files,
+    problems,
+    moved: { from: sourcePath, to: shared, names: exportedNames },
+  }
 }
 
 function middlewareEntry(middlewares, file) {

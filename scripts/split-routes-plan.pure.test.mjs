@@ -258,6 +258,34 @@ forms.use('*', second)`),
     expect(result.problems.join('\n')).toMatch(/only accepts the path/)
   })
 
+  it('Given public declarations and an exported app, when split, then only the public helpers move with their dependencies', () => {
+    const result = split({
+      sourcePath: 'src/mutes/routes.ts',
+      source: `
+        import { Hono } from 'hono'
+        export const forms = new Hono()
+        const prefix = 'hello'
+        export const greeting = prefix + '!'
+        export type Message = string
+        export function message(): Message { return greeting }
+        forms.get('/', c => c.text(greeting))
+      `,
+    })
+    expect(result.problems).toEqual([])
+    expect(result.moved).toEqual({
+      from: 'src/mutes/routes.ts',
+      to: 'src/mutes/shared-routes.ts',
+      names: ['greeting', 'Message', 'message'],
+    })
+    const shared = byPath(result)['src/mutes/shared-routes.ts']
+    expect(shared).toContain("const prefix = 'hello'")
+    expect(shared).toContain('export const greeting')
+    expect(shared).toContain('export type Message')
+    expect(shared).toContain('export function message')
+    expect(shared).not.toContain('export export')
+    expect(shared).not.toContain('forms')
+  })
+
   it('Given an app exported under an alias, when split, then the export is ignored', () => {
     const result = split({
       source: source + '\nexport { forms as formRoutes }',
