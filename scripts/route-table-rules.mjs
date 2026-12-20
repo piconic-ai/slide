@@ -50,6 +50,10 @@ export function exportsConstraints(text) {
 }
 
 export function exportsEarly(text) {
+  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ')
+  // `early = false` is not early: only the literal true counts.
+  if (/\bexport\s+const\s+early\b/.test(code))
+    return /\bexport\s+const\s+early\s*(?::[^=]+)?=\s*true\b/.test(code)
   return exportsName(text, 'early')
 }
 
@@ -99,9 +103,11 @@ export function compareRoutes(a, b) {
 export function renderTable(routes, middlewares = []) {
   for (const route of routes) {
     if (!route.early) continue
-    const middleware = middlewares.find((m) =>
-      route.module.startsWith(m.module.slice(0, m.module.lastIndexOf('/') + 1)),
-    )
+    // A directory middleware at /a/* also answers /a itself.
+    const middleware = middlewares.find((m) => {
+      const base = m.path.replace(/\/\*$/, '')
+      return route.path === base || route.path.startsWith(base + '/')
+    })
     if (middleware)
       throw new Error(
         `${route.module} is early and would skip directory middleware ${middleware.module}`,

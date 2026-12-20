@@ -208,10 +208,10 @@ describe('renderTable', () => {
     expect(table).not.toContain('constraints as c0')
     expect(table).toContain("| 'GET /reports/external/:id'")
     expect(table).toContain(
-      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1 },",
+      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1, early: false },",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/about', handler: r0, constraints: null },",
+      "{ method: 'GET', path: '/about', handler: r0, constraints: null, early: false },",
     )
   })
 
@@ -254,7 +254,7 @@ import m3 from '../routes/auth/[id]/_middleware'`)
       "  | 'GET /mutes/new'\n  | 'POST /mutes/:handle/release'",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null },",
+      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null, early: false },",
     )
   })
 

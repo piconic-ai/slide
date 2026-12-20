@@ -26,15 +26,34 @@ it('uses the exported early value and defaults other routes to main', () => {
 
 it('rejects early routes that would bypass directory middleware', () => {
   const middleware = { path: '/help/*', module: '../routes/help/_middleware' }
-  for (const module of [route.module, '../routes/help/topic/index.get']) {
-    expect(() => renderTable([{ ...route, module }], [middleware])).toThrow(
+  for (const path of ['/help', '/help/bot', '/help/:aim/:slug']) {
+    expect(() => renderTable([{ ...route, path }], [middleware])).toThrow(
       /early.*skip.*help\/_middleware/,
     )
   }
   const main = { ...route, early: false }
-  const sibling = { ...route, module: '../routes/helper/index.get' }
+  const sibling = { ...route, path: '/helper', module: '../routes/helper' }
   expect(() => renderTable([main], [middleware])).not.toThrow()
   expect(() => renderTable([sibling], [middleware])).not.toThrow()
+})
+
+it('treats a leaf route as covered by the middleware of its own directory', () => {
+  const middleware = {
+    path: '/communities/new/*',
+    module: '../routes/communities/new/_middleware',
+  }
+  const leaf = {
+    method: 'GET',
+    path: '/communities/new',
+    module: '../routes/communities/new.get',
+    early: true,
+  }
+  expect(() => renderTable([leaf], [middleware])).toThrow(/early.*skip/)
+})
+
+it('counts only the literal true as early', () => {
+  expect(exportsEarly('export const early = false')).toBe(false)
+  expect(exportsEarly('export const early: boolean = true')).toBe(true)
 })
 
 it('marks each generated method but leaves shared code unmarked', () => {
