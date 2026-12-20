@@ -718,6 +718,7 @@ function renderRoute(context, route, needed) {
       const c = leadingComments(file, entry.statement)
       return `${c ? c + '\n' : ''}${entry.statement.getText()}\n`
     }),
+    ...(context.early ? ['export const early = true', ''] : []),
     ...renderConstraints(route.constraints),
     `${comments ? comments + '\n' : ''}export default ${route.handler.getText()}`,
     '',
@@ -731,7 +732,11 @@ function renderMethods(context, route, needed) {
   const names = route.constraints.size ? 'default, constraints' : 'default'
   const others = route.otherMethods.map((method) => ({
     path: routePath(context, { ...route, method }),
-    text: `export { ${names} } from './${module}'\n`,
+    text: [
+      ...(context.early ? ['export const early = true', ''] : []),
+      `export { ${names} } from './${module}'`,
+      '',
+    ].join('\n'),
   }))
   return [first, ...others]
 }
@@ -847,7 +852,7 @@ function entriesFor(groups, file, problems) {
 function renderEntry(context, { group, route, middleware }, needs) {
   const local = { ...context, mount: group.mount, routes: group.routes }
   if (!middleware) return renderMethods(local, route, needs)
-  const output = renderRoute(local, route, needs)
+  const output = renderRoute({ ...local, early: false }, route, needs)
   return {
     path: output.path.replace(
       /_middleware\.use\.tsx?$/,
@@ -863,6 +868,7 @@ export function splitRoutes({
   app,
   mount,
   apps = [{ name: app, mount }],
+  early = false,
   resolveImported,
   shared,
   outDir,
@@ -903,6 +909,7 @@ export function splitRoutes({
   if (problems.length) return { files: [], problems }
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
+    early,
     file,
     ext,
     outDir,

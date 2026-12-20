@@ -1,4 +1,3 @@
-import { defineHandler } from '@/zero/server'
 import { Hono } from 'hono'
 import { parse as parseCookies } from 'hono/utils/cookie'
 import {
@@ -22,26 +21,12 @@ import { routeOfHost } from '../preview/origin'
 import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
 import { deckUploadsApi, uploadsApi } from '../uploads/api'
-import { helpRoutes } from '../help/routes'
-import { LEGAL_PAGE_POLICY, legalPage, contactPage } from '../site/legal-pages'
-import { legalKinds, legalPath } from '../site/legal-paths'
-import {
-  GOODBYE_PAGE_POLICY,
-  GOODBYE_PATH,
-  goodbyePage,
-} from '../site/goodbye-page'
-import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
 import { shareRoutes } from '../share/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
-import {
-  noBodyRewrite,
-  noindexPrivate,
-  robotsTxt,
-  siteHeaders,
-} from '../site/middleware'
+import { noBodyRewrite, noindexPrivate, siteHeaders } from '../site/middleware'
 import { langMiddleware } from '../site/lang'
 import { rateLimit, withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
@@ -113,45 +98,8 @@ app.onError(async (error, c) => {
     403,
   )
 })
-// Crawlers read a 5xx robots.txt as a full disallow, so it stays up.
-app.get(
-  '/robots.txt',
-  defineHandler((c) => robotsTxt(c, async () => {})),
-)
-// The terms, the privacy policy, its page of destinations, the contact point and
-// the help stay readable during maintenance.
-for (const kind of legalKinds)
-  app.get(
-    legalPath(kind),
-    defineHandler(async (c) => {
-      // Someone who came to the contact page from a help article did not find
-      // the answer there (F40-AC13).
-      const article =
-        kind === 'contact'
-          ? helpArticleOfReferrer(c.req.header('Referer'), c.env.PUBLIC_ORIGIN)
-          : null
-      if (article) recordFrom(c, { name: 'help_to_contact', article })
-      return c.html(
-        kind === 'contact'
-          ? await contactPage(c)
-          : await legalPage(c, kind, c.env.ASSETS),
-        200,
-        {
-          'Content-Security-Policy': LEGAL_PAGE_POLICY,
-        },
-      )
-    }),
-  )
-// The page after leaving the service; it reads nothing and changes nothing.
-app.get(
-  GOODBYE_PATH,
-  defineHandler(async (c) =>
-    c.html(await goodbyePage(c), 200, {
-      'Content-Security-Policy': GOODBYE_PAGE_POLICY,
-    }),
-  ),
-)
-app.route('/', helpRoutes)
+// These pages stay available during maintenance and before rate limiting.
+mountFileRoutes(app, 'early')
 // The management host's side of the entrance (F38-AC19): before the hold, which
 // would answer it, and nothing at all when the service is not held.
 app.use(ENTER_PATH, acceptEntrance)
@@ -159,7 +107,7 @@ app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
 app.route('/api/uploads', uploadsApi)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
-mountFileRoutes(app)
+mountFileRoutes(app, 'main')
 app.route('/api/slides', deckUploadsApi)
 app.route('/', shareRoutes)
 

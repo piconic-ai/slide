@@ -16,7 +16,10 @@ function constrainedPath(
  * order of the generated table (scripts/route-table.mjs). Mount it where the
  * routes it replaces were mounted: Hono answers with the first match.
  */
-export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
+export function mountFileRoutes(
+  app: Hono<{ Bindings: Env }>,
+  phase: 'early' | 'main',
+) {
   type Handler = MiddlewareHandler<{ Bindings: Env }>
   // A directory's middleware is typed with the variables it sets (editor,
   // admin, ...); the app only has to call it, as for the route handlers.
@@ -24,9 +27,12 @@ export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
     path: string
     handler: Handler | readonly Handler[]
   }[]
-  for (const { path, handler } of middlewares)
-    app.use(path, ...[handler].flat())
-  for (const { method, path, handler, constraints } of fileRoutes)
+  if (phase === 'main') {
+    for (const { path, handler } of middlewares)
+      app.use(path, ...[handler].flat())
+  }
+  for (const { method, path, handler, constraints, early } of fileRoutes) {
+    if (early !== (phase === 'early')) continue
     // Each handler is typed by its own path, validators and variables, and
     // they differ from file to file. The app only has to call it.
     app.on(
@@ -34,4 +40,5 @@ export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
       constrainedPath(path, constraints),
       handler as unknown as Handler,
     )
+  }
 }
