@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { compareRoutes, fileRoute, renderTable } from './route-table.mjs'
+
+describe('fileRoute', () => {
+  it.each([
+    ['mutes/new.get.ts', 'GET', '/mutes/new'],
+    ['mutes/index.post.ts', 'POST', '/mutes'],
+    ['index.get.tsx', 'GET', '/'],
+    ['mutes/[handle]/release.post.ts', 'POST', '/mutes/:handle/release'],
+    ['api/slides/[deck]/index.delete.ts', 'DELETE', '/api/slides/:deck'],
+    ['a/[x]/b/[y].put.ts', 'PUT', '/a/:x/b/:y'],
+  ])('Given %s, then it answers %s %s', (path, method, route) => {
+    expect(fileRoute(path)).toEqual({ method, path: route })
+  })
+
+  it.each([
+    'mutes/mutes.test.ts',
+    'mutes/new.get.test.ts',
+    'mutes/test-support.ts',
+    'mutes/_shared.ts',
+  ])('Given %s, which is not a handler, then it is not a route', (path) => {
+    expect(fileRoute(path)).toBeNull()
+  })
+
+  it.each([
+    ['mutes/new.ts', /named <path>/],
+    ['mutes/new.gett.ts', /named <path>/],
+    ['mutes/New.get.ts', /not a path segment/],
+    ['mutes/[...rest].get.ts', /not a path segment/],
+    ['mutes/[Handle]/x.get.ts', /not a path segment/],
+    ['mutes/a_b.get.ts', /not a path segment/],
+  ])('Given the misnamed %s, then it is an error', (path, message) => {
+    const result = fileRoute(path)
+    expect(result).toBeInstanceOf(Error)
+    expect(result.message).toMatch(message)
+  })
+})
+
+describe('compareRoutes', () => {
+  const order = (routes) =>
+    [...routes].sort(compareRoutes).map((r) => `${r.method} ${r.path}`)
+
+  it('Given a static and a parameter segment at the same place, then the static one comes first', () => {
+    expect(
+      order([
+        { method: 'GET', path: '/mutes/:handle' },
+        { method: 'GET', path: '/mutes/new' },
+      ]),
+    ).toEqual(['GET /mutes/new', 'GET /mutes/:handle'])
+  })
+
+  it('Given a path and a longer one, then the shorter comes first, and methods follow their usual order', () => {
+    expect(
+      order([
+        { method: 'DELETE', path: '/a' },
+        { method: 'GET', path: '/a/b' },
+        { method: 'POST', path: '/a' },
+        { method: 'GET', path: '/a' },
+      ]),
+    ).toEqual(['GET /a', 'POST /a', 'DELETE /a', 'GET /a/b'])
+  })
+})
+
+describe('renderTable', () => {
+  it('Given routes in any order, then the table lists keys and imports in route order', () => {
+    const table = renderTable([
+      { method: 'POST', path: '/mutes/:handle/release', module: '../routes/a' },
+      { method: 'GET', path: '/mutes/new', module: '../routes/b' },
+    ])
+    expect(table).toContain("import r0 from '../routes/b'")
+    expect(table).toContain("import r1 from '../routes/a'")
+    expect(table).toContain(
+      "  | 'GET /mutes/new'\n  | 'POST /mutes/:handle/release'",
+    )
+    expect(table).toContain(
+      "{ method: 'GET', path: '/mutes/new', handler: r0 },",
+    )
+  })
+
+  it('Given no routes, then no key is valid', () => {
+    expect(renderTable([])).toContain('export type RouteKey =\n  never')
+  })
+
+  it('Given two files for one route, then it is refused', () => {
+    const route = { method: 'GET', path: '/a', module: '../routes/a' }
+    expect(() =>
+      renderTable([route, { ...route, module: '../routes/b' }]),
+    ).toThrow(/GET \/a is defined twice/)
+  })
+})

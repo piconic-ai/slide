@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import { fileOf, splitRoutes } from './split-routes.mjs'
+
+const source = `
+import { Hono, type Context } from 'hono'
+import { z } from 'zod'
+import { defineHandler } from '../app/handler-routes'
+import { helper } from './helper'
+import { unrelated } from './unrelated'
+
+export const forms = new Hono<{ Bindings: Env }>()
+
+function shared(c: Context) {
+  return helper(c)
+}
+
+function once() {
+  return z.string()
+}
+
+/** The list. */
+forms.get(
+  '/',
+  defineHandler((c) => shared(c)),
+)
+
+forms.post(
+  '/:id/go',
+  defineHandler(async (c) => {
+    once()
+    return shared(c)
+  }),
+)
+
+forms.get('/new', defineHandler(() => 'x'))
+`
+
+const split = (overrides = {}) =>
+  splitRoutes({
+    source,
+    sourcePath: 'src/mutes/routes.ts',
+    app: 'forms',
+    mount: '/mutes',
+    shared: 'src/mutes/shared-routes.ts',
+    outDir: 'src/routes',
+    ...overrides,
+  })
+
+const byPath = (result) =>
+  Object.fromEntries(result.files.map((f) => [f.path, f.text]))
+
+describe('splitRoutes', () => {
+  it('Given three routes, when split, then each gets a file named after its route', () => {
+    expect(Object.keys(byPath(split())).toSorted()).toEqual([
+      'src/mutes/shared-routes.ts',
+      'src/routes/mutes/[id]/go.post.ts',
+      'src/routes/mutes/index.get.ts',
+      'src/routes/mutes/new.get.ts',
+    ])
+  })
+
+  it('Given a declaration that two routes use, when split, then it is exported from the shared file and imported by both', () => {
+    const files = byPath(split())
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      'export function shared(c: Context)',
+    )
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      "import type { Context } from 'hono'",
+    )
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      "import { helper } from './helper'",
+    )
+    expect(files['src/routes/mutes/index.get.ts']).toContain(
+      "import { shared } from '../../mutes/shared-routes'",
+    )
+    expect(files['src/routes/mutes/[id]/go.post.ts']).toContain(
+      "import { shared } from '../../../mutes/shared-routes'",
+    )
+  })
+
+  it('Given a declaration that one route uses, when split, then it moves into that route and nowhere else', () => {
+    const files = byPath(split())
+    expect(files['src/routes/mutes/[id]/go.post.ts']).toContain(
+      'function once()',
+    )
+    expect(files['src/mutes/shared-routes.ts']).not.toContain('once')
+    expect(files['src/routes/mutes/index.get.ts']).not.toContain('once')
+  })
+
+  it('Given imports, when split, then each file keeps only what it uses, from a path that still points at the same module', () => {
+    const files = byPath(split())
+    expect(files['src/routes/mutes/new.get.ts']).toBe(
+      [
+        "import { defineHandler } from '../../app/handler-routes'",
+        '',
+        "export default defineHandler(() => 'x')",
+        '',
+      ].join('\n'),
+    )
+    expect(files['src/routes/mutes/[id]/go.post.ts']).toContain(
+      "import { z } from 'zod'",
+    )
+    expect(JSON.stringify(files)).not.toContain('unrelated')
+  })
+
+  it('Given a comment above a route, when split, then it stays above the handler', () => {
+    expect(byPath(split())['src/routes/mutes/index.get.ts']).toContain(
+      '/** The list. */\nexport default defineHandler',
+    )
+  })
+
+  it('Given something that is not a route, when split, then nothing is written and the line is named', () => {
+    const result = split({ source: source + "\nforms.use('*', logger)\n" })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/not a route/)
+  })
+
+  it('Given a path that is not a string, when split, then it is refused', () => {
+    const result = split({ source: source + '\nforms.get(PATH, h)\n' })
+    expect(result.files).toEqual([])
+  })
+})
+
+describe('fileOf', () => {
+  it.each([
+    ['/mutes', '/', 'post', true, 'mutes/index.post.ts'],
+    ['/mutes', '/new', 'get', false, 'mutes/new.get.ts'],
+    [
+      '/mutes',
+      '/:handle/release',
+      'post',
+      false,
+      'mutes/[handle]/release.post.ts',
+    ],
+    ['/', '/', 'get', false, 'index.get.ts'],
+    ['/api/slides', '/:deck', 'get', true, 'api/slides/[deck]/index.get.ts'],
+  ])(
+    'Given mount %s and path %s (%s), then the file is %s',
+    (mount, sub, method, children, file) => {
+      expect(fileOf(mount, sub, method, '.ts', children)).toBe(file)
+    },
+  )
+})
