@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { recordFrom } from '../metrics/record-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'

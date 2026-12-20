@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import type { Context, Next } from 'hono'
 import { relatedFrameSources } from '../share/x-post'
 import { Hono } from 'hono'

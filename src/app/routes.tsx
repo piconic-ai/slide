@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { Hono } from 'hono'
 import { parse as parseCookies } from 'hono/utils/cookie'

@@ -14,6 +14,7 @@ export default mergeConfig(
     resolve: {
       alias: {
         '@/components': resolve(import.meta.dirname, 'dist/components'),
+        '@/zero': resolve(import.meta.dirname, 'zero'),
       },
     },
   },

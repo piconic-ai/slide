@@ -5,7 +5,7 @@
  * browser, so it holds no parser.
  */
 
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 
 /** What a card's button follows. */
 export type FollowKind = 'person' | 'community'

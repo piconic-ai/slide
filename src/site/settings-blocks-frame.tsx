@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 import { messages, type Lang } from './i18n'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
 import { FrameHelpLink } from '@/components/FrameHelpLink'

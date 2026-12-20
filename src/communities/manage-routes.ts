@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { Hono } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { accountTitles, signInPrompt } from '../decks/pages'

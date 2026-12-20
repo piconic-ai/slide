@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { Hono } from 'hono'
 import { PAGE_POLICY } from '../decks/pages'
 import { servicePage } from '../site/service-page'

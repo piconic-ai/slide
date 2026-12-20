@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { Operator } from '../operator/access'
 import { lumaFeedTarget } from './luma-url'

@@ -1,6 +1,6 @@
 'use client'
 
-import { routeOf } from '../src/app/route-of'
+import { routeOf } from '@/zero/shared'
 import { FaceImage } from './FaceImage'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'

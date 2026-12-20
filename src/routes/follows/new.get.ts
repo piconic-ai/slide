@@ -1,4 +1,4 @@
-import { defineHandler } from '../../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
 import { privatePage } from '../../site/private-page-routes'
 import { hasMuted } from '../../mutes/store'

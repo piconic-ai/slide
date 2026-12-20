@@ -1,4 +1,4 @@
-import type { RouteKey } from './route-table.gen'
+import type { RouteKey } from '../src/app/route-table.gen'
 
 /** `'POST /mutes/:handle/release'` -> `'/mutes/:handle/release'`. */
 type PathOf<K extends string> = K extends `${string} ${infer P}` ? P : never

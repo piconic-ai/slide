@@ -20,7 +20,7 @@ import {
   type ProfileFormView,
 } from './settings-profile-frame'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({

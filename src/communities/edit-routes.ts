@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { privateAccessPage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'

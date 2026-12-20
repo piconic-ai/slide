@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { currentOwner } from '../auth/owner-middleware'
 import { countUnread } from '../notifications/store'

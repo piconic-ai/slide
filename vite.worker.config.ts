@@ -41,6 +41,11 @@ export default defineConfig(({ mode, command }) => ({
       name: 'slide-components-alias',
       enforce: 'pre',
       resolveId(id) {
+        if (id.startsWith('@/zero/'))
+          return (
+            firstExisting(resolve(HERE, 'zero', id.slice('@/zero/'.length))) ??
+            null
+          )
         if (!id.startsWith('@/components/')) return null
         const rest = id.slice('@/components/'.length)
         return (

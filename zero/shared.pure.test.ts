@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeOf } from './route-of'
+import { routeOf } from './shared'
 
 // The keys come from the generated table, so these tests use the routes that
 // src/routes/mutes/ defines.

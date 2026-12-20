@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import {
   faceCacheControl,

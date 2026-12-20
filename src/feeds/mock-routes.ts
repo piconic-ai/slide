@@ -4,7 +4,7 @@
  * (F33-AC15); see feedModeOf.
  */
 import { Hono } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { feedModeOf } from './feed-mode'
 import type { FeedTransport } from './luma-client'
 import { LUMA_FEED_PATH } from './luma-url'

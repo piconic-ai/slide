@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../auth/owner-middleware'
 import { embedPath } from '../embed/code'
 import { PAGE_POLICY } from '../decks/pages'

@@ -9,7 +9,7 @@ import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 
 import { pageNavText } from './page-nav-text'
 

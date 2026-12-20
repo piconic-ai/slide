@@ -1,6 +1,6 @@
 import { recordFrom } from '../../metrics/record-routes'
 import { csrf } from 'hono/csrf'
-import { defineHandler } from '../../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
 import { returnToShare } from '../../share/path'
 import { findVisibleAuthor } from '../../share/store'

@@ -44,6 +44,6 @@ it('Given the src tree, when routes are checked, then only recorded dispatchers 
   )
   expect(
     found,
-    'Wrap the handler with defineHandler from src/app/handler-routes.ts',
+    'Wrap the handler with defineHandler from @/zero/server',
   ).toEqual(KNOWN)
 })

@@ -20,6 +20,8 @@ describe('layerOf', () => {
     ['src/routes/mutes/[handle]/release.post.ts', 'routes'],
     ['../routes/mutes/new.get.ts', 'routes'],
     ['src/app/route-table.gen.ts', 'routes'],
+    ['zero/server.ts', 'routes'],
+    ['zero/shared.ts', 'pure'],
   ])('Given %s, then its layer is %s', (path, layer) => {
     expect(layerOf(path)).toBe(layer)
   })
@@ -159,6 +161,27 @@ describe('violations', () => {
     ['src/x/github-client.ts', `import { read } from './store'`, ['store']],
     ['src/x/github-client.ts', `import { page } from './help-page'`, ['pages']],
     ['src/db/schema.ts', `import { read } from '../x/store'`, ['store']],
+    [
+      'src/x/pages.tsx',
+      `import { defineHandler } from '@/zero/server'`,
+      ['@/zero/server'],
+    ],
+    [
+      'src/x/github-client.ts',
+      `import { defineHandler } from '@/zero/server'`,
+      ['@/zero/server'],
+    ],
+    [
+      'src/x/logic.ts',
+      `import { defineHandler } from '@/zero/server'`,
+      ['@/zero/server'],
+    ],
+    // A component that reaches the browser is judged by this one rule only.
+    [
+      'components/Toggle.tsx',
+      `'use client'\nimport { defineHandler } from '@/zero/server'`,
+      ['@/zero/server'],
+    ],
   ])(
     'Given %s with `%s`, which points against the one-way dependency, then %j is reported',
     (path, line, labels) => {
@@ -173,6 +196,16 @@ describe('violations', () => {
     ['src/x/store.ts', `import { deckSchema } from '../db/schema'`],
     ['src/x/store.ts', `import { other } from '../y/store'`],
     ['src/x/routes.ts', `import { a } from './store'`],
+    ['src/x/routes.ts', `import { defineHandler } from '@/zero/server'`],
+    [
+      'src/routes/x/new.get.ts',
+      `import { defineHandler } from '@/zero/server'`,
+    ],
+    ['src/x/pages.tsx', `import { routeOf } from '@/zero/shared'`],
+    [
+      'components/Toggle.tsx',
+      `'use client'\nimport { routeOf } from '@/zero/shared'`,
+    ],
   ])(
     'Given %s with `%s`, which follows the dependency, then nothing is reported',
     (path, line) => {

@@ -2,7 +2,7 @@
 import { type Context, Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../auth/owner-middleware'
 import { deckIdSchema } from '../decks/deck-id'
 import { ownershipDisputePath } from '../external-slides/notice'
