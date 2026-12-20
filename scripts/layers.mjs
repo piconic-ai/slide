@@ -9,7 +9,9 @@
 // can flag `fetch(` or `env.NAME` inside a string or an HTML template. A file
 // named `*-routes.ts` is a routes file and is not checked, so review that
 // routes only connect. Targets are `src/` and the server components of
-// `components/` (no 'use client'); client components are not checked.
+// `components/` (no 'use client'); a client component is checked only for
+// reading `@/zero/server`. A server component may not call `fetch` either
+// (a page may, for the script it carries).
 import { dirname, join } from 'node:path/posix'
 import ts from 'typescript'
 

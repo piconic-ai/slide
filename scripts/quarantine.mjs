@@ -5,8 +5,11 @@
  * flaky-watch sweep keeps the listed issues open.
  *
  * Add an entry only for a test that failed on `main` at least twice and has
- * an open issue about the flake. Remove the entry in the pull request that
- * fixes the flake. `test` is the test's own title, exactly as written.
+ * an open issue about the flake; a single failure is investigated as before.
+ * Entries are added by hand, never automatically: a real bug can show up as a
+ * flake. Remove the entry in the pull request that fixes the flake, and close
+ * the issue there too (a failure in the warn-only step is not recorded by
+ * flaky-watch, so the issue stays open until then). `test` is the test's own title, exactly as written.
  * See docs/dev/architecture.md (揺れたテストを隔離する).
  */
 export const QUARANTINE = []

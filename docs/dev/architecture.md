@@ -33,7 +33,7 @@
 | client の部品 | ファイルの先頭が `'use client'` | 状態、イベントハンドラー、`ref`、`onMount` | 部品ごとの JS |
 | サーバーコンポーネント | `'use client'` がない | props と `children` だけ | なし |
 
-サーバーコンポーネントが触れてよいものは pages の層と同じで、`scripts/layers.test.mjs` が見る。BarefootJS は、サーバーコンポーネントに client の部品へ渡す関数(BF004)、イベントハンドラーと `ref`(BF005)、`/* @client */`(BF006)、`Context.Provider`(BF007)、key のない `.map()`(BF023)を書くとコンパイルを止める。コンパイルが通っても起きる落とし穴は、piconic-ai/barefootjs#4157 にある。レビューでは、特に次を見る。
+サーバーコンポーネントが触れてよいものは pages の層に近く(`fetch` も使えない)、`scripts/layers.test.mjs` が見る。client の部品は調べないが、`@/zero/server` を読み込むと落ちる。BarefootJS は、サーバーコンポーネントに client の部品へ渡す関数(BF004)、イベントハンドラーと `ref`(BF005)、`/* @client */`(BF006)、`Context.Provider`(BF007)、key のない `.map()`(BF023)を書くとコンパイルを止める。コンパイルが通っても起きる落とし穴は、piconic-ai/barefootjs#4157 にある。レビューでは、特に次を見る。
 
 - 関数を client の部品へ渡していないこと(BF004 は、オブジェクトの中の関数や、関数の呼び出しの戻り値を見逃す)。
 - `'use client'` の部品からも使う共有の部品は、状態がなくても `'use client'` のままにする(BF003)。client の部品が `children` を出し入れし、その `children` をサーバーコンポーネントが渡す形は、黙って壊れるので避ける。
