@@ -147,6 +147,25 @@ function appProblem(statement, app) {
     : `${app} is not created by \`new Hono()\`: not split`
 }
 
+/** `app.use(mw)` or `app.use('*', mw)` as a middleware, or why it cannot be one. */
+function useCall(args, statement) {
+  const [path, handler] = args
+  const plain =
+    args.length === 1 &&
+    !ts.isStringLiteralLike(path) &&
+    !ts.isSpreadElement(path)
+  if (plain) return { method: 'use', handler: path, statement }
+  const everywhere =
+    args.length === 2 &&
+    ts.isStringLiteral(path) &&
+    path.text === '*' &&
+    !ts.isSpreadElement(handler)
+  if (everywhere) return { method: 'use', handler, statement }
+  return {
+    problem: "use requires one middleware and only accepts the path '*'",
+  }
+}
+
 /** `app.get('/path', handler)` as a route, or null. */
 function routeCall(statement, app) {
   const call = ts.isExpressionStatement(statement) ? statement.expression : null
@@ -154,25 +173,8 @@ function routeCall(statement, app) {
   if (!target || !ts.isPropertyAccessExpression(target)) return null
   if (!ts.isIdentifier(target.expression) || target.expression.text !== app)
     return null
+  if (target.name.text === 'use') return useCall(call.arguments, statement)
   const [path, handler] = call.arguments
-  if (target.name.text === 'use') {
-    if (
-      call.arguments.length === 1 &&
-      !ts.isStringLiteralLike(path) &&
-      !ts.isSpreadElement(path)
-    )
-      return { method: 'use', handler: path, statement }
-    if (
-      call.arguments.length === 2 &&
-      ts.isStringLiteral(path) &&
-      path.text === '*' &&
-      !ts.isSpreadElement(handler)
-    )
-      return { method: 'use', handler, statement }
-    return {
-      problem: "use requires one middleware and only accepts the path '*'",
-    }
-  }
   const isRoute =
     METHODS.includes(target.name.text) &&
     call.arguments.length === 2 &&
