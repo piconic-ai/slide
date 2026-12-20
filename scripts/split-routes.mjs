@@ -20,11 +20,17 @@
 // route-table.mjs rejects overlaps differing only by parameter name (:id vs :slug).
 // Always review the diff and regenerate the route table to verify the output.
 import { execFileSync } from 'node:child_process'
-import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  globSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rewriteImports } from './rewrite-imports.mjs'
-import { splitRoutes } from './split-routes-plan.mjs'
+import { exportedString, splitRoutes } from './split-routes-plan.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -84,10 +90,28 @@ function appOptions(args) {
   })
 }
 
+function resolver(from, depth = 0) {
+  return (specifier, name) => {
+    if (depth >= 3 || !/^\.{1,2}\//.test(specifier)) return
+    const base = join(dirname(from), specifier)
+    const path = [base + '.ts', base + '.tsx', join(base, 'index.ts')].find(
+      existsSync,
+    )
+    if (path)
+      return exportedString(
+        path,
+        readFileSync(path, 'utf8'),
+        name,
+        resolver(path, depth + 1),
+      )
+  }
+}
+
 const sourcePath = args[0]
 const result = splitRoutes({
   source: readFileSync(join(ROOT, sourcePath), 'utf8'),
   sourcePath,
+  resolveImported: resolver(join(ROOT, sourcePath)),
   apps: appOptions(args),
   shared: flag('shared') ?? posix.join(dirname(sourcePath), 'shared-routes.ts'),
   outDir: flag('out') ?? 'src/routes',
