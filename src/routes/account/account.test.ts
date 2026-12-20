@@ -7,7 +7,7 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
+import { getPlatformProxy } from '../../test-platform'
 import { count, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -16,11 +16,11 @@ import {
   invitedEmails,
   stickyNotes,
   translationOptOuts,
-} from '../db/schema'
-import { authSession, authUser } from '../db/auth-schema'
-import server from '../app/routes'
-import { applyMigrations } from '../db/test-migrations'
-import { readAccessFacts } from '../preview/access-store'
+} from '../../db/schema'
+import { authSession, authUser } from '../../db/auth-schema'
+import server from '../../app/routes'
+import { applyMigrations } from '../../db/test-migrations'
+import { readAccessFacts } from '../../preview/access-store'
 import {
   OWNER_ID,
   resetTables,
@@ -29,12 +29,12 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
+} from '../../publication/test-support'
 import {
   markAccountDeleted,
   markDeckDeleted,
   purgeDeletedDecks,
-} from './deletion-store'
+} from '../../decks/deletion-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB

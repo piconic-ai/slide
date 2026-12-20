@@ -13,7 +13,7 @@
 | /help/bot | Bot の説明。目的別ページより先に照合 | helpBotPage、専用 CSP | U10・U11。固有 URL とポリシーを維持 | src/help/routes.test.ts |
 | /help/:aim | 目的が無効なら 404 | helpAimPage、言語・登録方式別の目次 | U10・U11。共通 CSS と固定本文 | src/help/routes.test.ts |
 | /help/:aim/:slug | 現在のカタログに記事がなければ 404 | helpArticlePage、閲覧計測 | U10・U11。記事と計測を維持 | src/help/help.browser.test.ts |
-| /notifications | 会員の直近50件、匿名は 401 | notificationsBody と renderPage。開くと既読処理 | U12。認証後に個人用 HTML を返す | src/notifications/routes.test.ts |
+| /notifications | 会員の直近50件、匿名は 401 | notificationsBody と renderPage。開くと既読処理 | U12。認証後に個人用 HTML を返す | src/routes/notifications/notifications.test.ts |
 | /events/:id | 公開中の発表がある回はリンクページへ 301、それ以外は 404 | events/routes の旧 URL。成功時の文書は遷移先で描画 | U11。F45-AC9 の互換経路 | リンクページへの Location と不存在時の応答 |
 | /@コミュニティ | 公開。読者に応じて資料と件数を絞り、管理者・モデレーターに追加導線を出す | handle-routes → communityPage。内部・外部資料をリンクごとに集約 | 共通 JSX 文書・ProfileTabs・共通表紙、掲載の編集権限、重複除外 | src/communities/community.browser.test.ts |
 | /@コミュニティ/slides | 読者条件を満たす資料 | 同じ handle-routes の slides タブ | 共通 JSX 文書・ProfileTabs・共通グリッドと読者フィルター | src/communities/community.browser.test.ts |
@@ -87,7 +87,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/communities/edit-routes.ts |
 | /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/communities/routes.ts、src/communities/external-talk-routes.ts |
 | /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/auth/login-routes.ts |
-| /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/site/settings-routes.ts、src/mcp/connection-routes.ts、src/decks/account-routes.ts |
+| /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/site/settings-routes.ts、src/mcp/connection-routes.ts、src/routes/account/delete.post.ts |
 | /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/decks/routes.ts、src/publication/routes.ts |
 | /my/slides/:deck/article、同 /article/publication | 下書きの表示、viewer プレビュー、競合や空の記事。/article/render は HTML 断片、/article/autosave は JSON | U12、src/articles/routes.ts |
 | /oauth/authorize | 要求を再検証し、未信頼の要求は失敗文書、セッション切れは 401 の案内を表示 | U12、src/mcp/oauth-consent-routes.ts |

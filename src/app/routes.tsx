@@ -20,7 +20,6 @@ import {
   SUSPENSION_PAGE_POLICY,
   suspensionPage,
 } from '../auth/suspension-pages'
-import { accountForms } from '../decks/account-routes'
 import { articleForms } from '../articles/routes'
 import { deckApi, deckForms } from '../decks/routes'
 import { publicationApi, publicationForms } from '../publication/routes'
@@ -40,10 +39,8 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
-import { stickyNoteRoutes } from '../sticky-notes/routes'
 import { translationRoutes } from '../translations/routes'
 import { translationStreamRoutes } from '../translations/stream-routes'
-import { viewerListsRoutes } from '../share/viewer-lists-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
 import { eventRoutes } from '../events/routes'
@@ -62,8 +59,6 @@ import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
 import { reportForms } from '../reports/routes'
 import { mountFileRoutes } from './file-routes'
-import { noteListRoutes } from '../sticky-notes/list-routes'
-import { notificationRoutes } from '../notifications/routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { homeRoutes } from '../site/home-routes'
 import { homeTimelineRoutes } from '../site/home-timeline-routes'
@@ -198,17 +193,12 @@ app.use(welcomeFirst)
 app.route('/api/uploads', uploadsApi)
 app.route('/auth', authRoutes)
 app.route('/', loginRoutes)
-app.route('/account', accountForms)
 app.route('/my/slides', deckForms)
 app.route('/my/slides', articleForms)
 app.route('/my/slides', publicationForms)
 app.route('/reports', reportForms)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
-app.route('/my/sticky-notes', noteListRoutes)
-app.route('/notifications', notificationRoutes)
-app.route('/api/viewer-lists', viewerListsRoutes)
-app.route('/api/sticky-notes', stickyNoteRoutes)
 app.route('/api/public/translations', translationRoutes)
 app.route('/api/public/translations', translationStreamRoutes)
 app.route('/api/slides', deckApi)

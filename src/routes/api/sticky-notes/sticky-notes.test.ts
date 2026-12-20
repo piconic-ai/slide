@@ -1,9 +1,9 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
-import { stickyNotes } from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
+import { getPlatformProxy } from '../../../test-platform'
+import server from '../../../app/routes'
+import { stickyNotes } from '../../../db/schema'
+import { applyMigrations } from '../../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -13,8 +13,8 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
-import type { StickyNoteView } from './note'
+} from '../../../publication/test-support'
+import type { StickyNoteView } from '../../../sticky-notes/note'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
