@@ -1,5 +1,6 @@
 // The layer of a source file, read from its name, and what each layer may
 // use. See docs/dev/architecture.md. Pure: no file system, no globals.
+import { dirname, join } from 'node:path/posix'
 import ts from 'typescript'
 
 /** Layers, from the name of a file under src/. The first match wins. */
@@ -171,6 +172,17 @@ function runtimeModules(declarations) {
     .map((declaration) => declaration.module)
 }
 
+/**
+ * A relative path to zero/server is the same import as the alias, so it is
+ * judged the same way (../zero/server from a page, ./server from zero/shared).
+ */
+function asAlias(path, module) {
+  return module.startsWith('.') &&
+    join(dirname(path), module).replace(/\.tsx?$/, '') === 'zero/server'
+    ? '@/zero/server'
+    : module
+}
+
 /** The source without its module declarations, which are judged by name. */
 function body(declarations, source) {
   return declarations
@@ -186,7 +198,9 @@ export function violations(path, source) {
   const file = parseSource(path, source)
   const component = isServerComponent(path, file)
   const declarations = moduleDeclarations(file)
-  const modules = runtimeModules(declarations)
+  const modules = runtimeModules(declarations).map((module) =>
+    asAlias(path, module),
+  )
   if (path.startsWith('components/') && !component)
     return modules.some((module) => ZERO_SERVER[1].test(module))
       ? [ZERO_SERVER[0]]
