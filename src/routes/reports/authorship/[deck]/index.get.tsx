@@ -36,7 +36,7 @@ export default defineHandler({ param: deckPathSchema })(async (
     authorshipTitle(lang),
     authorshipBody(
       {
-        path: who.page,
+        path: { deck: who.deck },
         source: claim.source,
         claim: claimStateOf(claim),
         result: parseCheckResult(

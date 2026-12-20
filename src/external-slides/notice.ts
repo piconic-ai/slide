@@ -1,8 +1,9 @@
+import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 import { messages } from '../site/i18n'
 
 export const ownershipDisputePath = (deckId: string) =>
-  '/reports/authorship/' + encodeURIComponent(deckId)
+  routeOf('GET /reports/authorship/:deck', { params: { deck: deckId } })
 
 export const registrationNotice = z.enum([
   'url_invalid',

@@ -159,6 +159,7 @@ const KNOWN = {
     '/follows',
     '/mutes',
     '/notifications',
+    '/reports',
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
@@ -170,6 +171,7 @@ const KNOWN = {
     '/mutes',
     '/my/sticky-notes',
     '/notifications',
+    '/reports',
   ],
   // The note link targets /my/sticky-notes/new, which has no route file yet.
   'src/sticky-notes/viewer-note.ts': ['/my/sticky-notes'],

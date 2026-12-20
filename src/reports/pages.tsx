@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { eventPagePath } from '../links/link-address'
 import { messages, type Lang } from '../site/i18n'
@@ -151,7 +152,11 @@ export function reportFormBody(
       <form
         method="post"
         action={
-          'talkId' in view ? '/reports/external/' + view.talkId : '/reports'
+          'talkId' in view
+            ? routeOf('POST /reports/external/:id', {
+                params: { id: String(view.talkId) },
+              })
+            : routeOf('POST /reports')
         }
       >
         {'slide' in view && (

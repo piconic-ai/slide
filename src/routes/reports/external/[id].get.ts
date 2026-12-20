@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
 import { defineHandler } from '@/zero/server'
@@ -28,7 +29,10 @@ export default defineHandler({ param: z.object({ id: z.string() }) })(
       return privatePage(
         c,
         title,
-        reportSignInBody(c.req.path, lang),
+        reportSignInBody(
+          routeOf('GET /reports/external/:id', { params: { id: param.id } }),
+          lang,
+        ),
         401,
         'narrow',
       )
@@ -54,7 +58,13 @@ export default defineHandler({ param: z.object({ id: z.string() }) })(
         Math.floor(Date.now() / 1000),
       )
       return saved
-        ? c.redirect(c.req.path + '?result=received', 303)
+        ? c.redirect(
+            routeOf('GET /reports/external/:id', {
+              params: { id: param.id },
+              query: { result: 'received' },
+            }),
+            303,
+          )
         : c.notFound()
     }
     return privatePage(

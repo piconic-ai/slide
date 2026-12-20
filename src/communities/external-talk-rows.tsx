@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { MoreMenu } from '@/components/MoreMenu'
 import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import { talkActionPath } from './external-talk-page'
@@ -45,7 +46,13 @@ export function externalTalkMenu(
           </a>
         </>
       )}
-      <a href={'/reports/external/' + talk.id}>{reportTitle(lang)}</a>
+      <a
+        href={routeOf('GET /reports/external/:id', {
+          params: { id: String(talk.id) },
+        })}
+      >
+        {reportTitle(lang)}
+      </a>
     </MoreMenu>
   )
 }

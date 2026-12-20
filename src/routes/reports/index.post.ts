@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
@@ -63,7 +64,9 @@ export default defineHandler(csrf(), async (c) => {
     now: Math.floor(Date.now() / 1000),
   })
   return c.redirect(
-    `/reports/new?slide=${encodeURIComponent(target.slide)}&result=received`,
+    routeOf('GET /reports/new', {
+      query: { slide: target.slide, result: 'received' },
+    }),
     303,
   )
 })
