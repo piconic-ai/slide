@@ -18,10 +18,12 @@ function constrainedPath(
  */
 export function mountFileRoutes(app: Hono<{ Bindings: Env }>) {
   type Handler = MiddlewareHandler<{ Bindings: Env }>
-  const middlewares: readonly {
+  // A directory's middleware is typed with the variables it sets (editor,
+  // admin, ...); the app only has to call it, as for the route handlers.
+  const middlewares = fileMiddlewares as unknown as readonly {
     path: string
     handler: Handler | readonly Handler[]
-  }[] = fileMiddlewares
+  }[]
   for (const { path, handler } of middlewares)
     app.use(path, ...[handler].flat())
   for (const { method, path, handler, constraints } of fileRoutes)
