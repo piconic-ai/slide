@@ -197,7 +197,7 @@ test('F48-AC54: Given a list without external covers, When an HTTPS image is add
       const failed = new Promise<void>((resolve) => {
         img.onerror = () => resolve()
       })
-      document.body.append(img)
+      document.body.appendChild(img)
       img.src = url
       await Promise.all([violation, failed])
       return img.naturalWidth
