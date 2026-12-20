@@ -20,7 +20,7 @@
 | `src/share/viewer-links-frame.tsx` | 純粋(HTML の部品) | viewer の「関連リンク」の節 |
 | `components/LinkCheckPrompt.tsx`・`src/share/link-check-client.ts` | ブラウザー | 出典の URL を確認するダイアログ、通常リンクの遷移、取り消し・フォーカスの復帰 |
 | `src/share/link-check.ts` | 純粋(HTML の部品) | リンクに付ける印(`data-link-check`)。記事の中のリンクも使う |
-| `src/decks/routes.ts` | routes | `POST /my/slides/:deck/links`、`POST /my/slides/:deck/links/:link/delete` |
+| `src/routes/my/slides/[deck]/links/index.post.ts`、`src/routes/my/slides/[deck]/links/[link]/delete.post.ts` | routes | `POST /my/slides/:deck/links`、`POST /my/slides/:deck/links/:link/delete` |
 
 ## 表
 

@@ -19,9 +19,6 @@ import {
   SUSPENSION_PAGE_POLICY,
   suspensionPage,
 } from '../auth/suspension-pages'
-import { articleForms } from '../articles/routes'
-import { deckApi, deckForms } from '../decks/routes'
-import { publicationApi, publicationForms } from '../publication/routes'
 import { contentBaseOf } from '../preview/config'
 import { routeOfHost } from '../preview/origin'
 import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
@@ -188,14 +185,9 @@ app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
 app.route('/api/uploads', uploadsApi)
 app.route('/', loginRoutes)
-app.route('/my/slides', deckForms)
-app.route('/my/slides', articleForms)
-app.route('/my/slides', publicationForms)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
-app.route('/api/slides', deckApi)
 app.route('/api/slides', deckUploadsApi)
-app.route('/api/slides', publicationApi)
 app.route('/', evictRoutes)
 app.route('/', shareRoutes)
 app.route('/', eventRoutes)

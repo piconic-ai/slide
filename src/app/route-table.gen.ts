@@ -5,47 +5,74 @@ import r0 from '../routes/account/delete.post'
 import r1 from '../routes/api/public/translations/titles.post'
 import r2 from '../routes/api/public/translations/[handle]/[slug].post'
 import r3 from '../routes/api/public/translations/[handle]/[slug]/stream.post'
-import r4 from '../routes/api/sticky-notes/external.get'
-import r5 from '../routes/api/sticky-notes/external.post'
-import r6 from '../routes/api/sticky-notes/[id].patch'
-import r7 from '../routes/api/sticky-notes/[id].delete'
-import r8 from '../routes/api/sticky-notes/[handle]/[slug].get'
-import r9 from '../routes/api/sticky-notes/[handle]/[slug].post'
-import r10 from '../routes/api/viewer-lists/[handle]/[slug].get'
-import r11 from '../routes/auth/logout.post'
-import r12 from '../routes/auth/logout-device.post'
-import r13 from '../routes/auth/owner.get'
-import r14 from '../routes/blocks/index.post'
-import r15 from '../routes/blocks/new.get'
-import r16 from '../routes/blocks/[handle]/release.post'
-import r17 from '../routes/follows/index.post'
-import r18 from '../routes/follows/new.get'
-import r19 from '../routes/follows/[handle]/release.post'
-import r20 from '../routes/mutes/index.post'
-import r21 from '../routes/mutes/new.get'
-import r22 from '../routes/mutes/[handle]/release.post'
-import r23 from '../routes/my/sticky-notes/index.get'
-import r24 from '../routes/my/sticky-notes/[id]/remove.post'
-import r25 from '../routes/notifications/index.get'
-import r26 from '../routes/notifications/preferences.post'
-import r27 from '../routes/reports/index.post'
-import r28 from '../routes/reports/authorship/[deck]/index.get'
-import r29 from '../routes/reports/authorship/[deck]/check.post'
-import r30 from '../routes/reports/authorship/[deck]/code.post'
-import r31 from '../routes/reports/authorship/[deck]/request.post'
-import r32 from '../routes/reports/external/[id].get'
-import { constraints as c32 } from '../routes/reports/external/[id].get'
-import r33 from '../routes/reports/external/[id].post'
-import { constraints as c33 } from '../routes/reports/external/[id].post'
-import r34 from '../routes/reports/new.get'
+import r4 from '../routes/api/slides/index.get'
+import r5 from '../routes/api/slides/[deck]/deployments.get'
+import r6 from '../routes/api/slides/[deck]/preview-launch.post'
+import r7 from '../routes/api/slides/[deck]/publication.get'
+import r8 from '../routes/api/slides/[deck]/publication.post'
+import r9 from '../routes/api/sticky-notes/external.get'
+import r10 from '../routes/api/sticky-notes/external.post'
+import r11 from '../routes/api/sticky-notes/[id].patch'
+import r12 from '../routes/api/sticky-notes/[id].delete'
+import r13 from '../routes/api/sticky-notes/[handle]/[slug].get'
+import r14 from '../routes/api/sticky-notes/[handle]/[slug].post'
+import r15 from '../routes/api/viewer-lists/[handle]/[slug].get'
+import r16 from '../routes/auth/logout.post'
+import r17 from '../routes/auth/logout-device.post'
+import r18 from '../routes/auth/owner.get'
+import r19 from '../routes/blocks/index.post'
+import r20 from '../routes/blocks/new.get'
+import r21 from '../routes/blocks/[handle]/release.post'
+import r22 from '../routes/follows/index.post'
+import r23 from '../routes/follows/new.get'
+import r24 from '../routes/follows/[handle]/release.post'
+import r25 from '../routes/mutes/index.post'
+import r26 from '../routes/mutes/new.get'
+import r27 from '../routes/mutes/[handle]/release.post'
+import r28 from '../routes/my/slides/index.get'
+import r29 from '../routes/my/slides/new.get'
+import r30 from '../routes/my/slides/register-external.post'
+import r31 from '../routes/my/slides/[deck]/index.get'
+import r32 from '../routes/my/slides/[deck]/article/index.get'
+import r33 from '../routes/my/slides/[deck]/article/index.post'
+import r34 from '../routes/my/slides/[deck]/article/autosave.post'
+import r35 from '../routes/my/slides/[deck]/article/publication.post'
+import r36 from '../routes/my/slides/[deck]/article/render.post'
+import r37 from '../routes/my/slides/[deck]/delete.post'
+import r38 from '../routes/my/slides/[deck]/links/index.post'
+import r39 from '../routes/my/slides/[deck]/links/kinds.post'
+import r40 from '../routes/my/slides/[deck]/links/[link]/delete.post'
+import r41 from '../routes/my/slides/[deck]/metadata.post'
+import r42 from '../routes/my/slides/[deck]/publication.post'
+import r43 from '../routes/my/slides/[deck]/slug.post'
+import r44 from '../routes/my/sticky-notes/index.get'
+import r45 from '../routes/my/sticky-notes/[id]/remove.post'
+import r46 from '../routes/notifications/index.get'
+import r47 from '../routes/notifications/preferences.post'
+import r48 from '../routes/reports/index.post'
+import r49 from '../routes/reports/authorship/[deck]/index.get'
+import r50 from '../routes/reports/authorship/[deck]/check.post'
+import r51 from '../routes/reports/authorship/[deck]/code.post'
+import r52 from '../routes/reports/authorship/[deck]/request.post'
+import r53 from '../routes/reports/external/[id].get'
+import { constraints as c53 } from '../routes/reports/external/[id].get'
+import r54 from '../routes/reports/external/[id].post'
+import { constraints as c54 } from '../routes/reports/external/[id].post'
+import r55 from '../routes/reports/new.get'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/reports/_middleware'
+import m2 from '../routes/api/slides/_middleware'
 
 export type RouteKey =
   | 'POST /account/delete'
   | 'POST /api/public/translations/titles'
   | 'POST /api/public/translations/:handle/:slug'
   | 'POST /api/public/translations/:handle/:slug/stream'
+  | 'GET /api/slides'
+  | 'GET /api/slides/:deck/deployments'
+  | 'POST /api/slides/:deck/preview-launch'
+  | 'GET /api/slides/:deck/publication'
+  | 'POST /api/slides/:deck/publication'
   | 'GET /api/sticky-notes/external'
   | 'POST /api/sticky-notes/external'
   | 'PATCH /api/sticky-notes/:id'
@@ -65,6 +92,22 @@ export type RouteKey =
   | 'POST /mutes'
   | 'GET /mutes/new'
   | 'POST /mutes/:handle/release'
+  | 'GET /my/slides'
+  | 'GET /my/slides/new'
+  | 'POST /my/slides/register-external'
+  | 'GET /my/slides/:deck'
+  | 'GET /my/slides/:deck/article'
+  | 'POST /my/slides/:deck/article'
+  | 'POST /my/slides/:deck/article/autosave'
+  | 'POST /my/slides/:deck/article/publication'
+  | 'POST /my/slides/:deck/article/render'
+  | 'POST /my/slides/:deck/delete'
+  | 'POST /my/slides/:deck/links'
+  | 'POST /my/slides/:deck/links/kinds'
+  | 'POST /my/slides/:deck/links/:link/delete'
+  | 'POST /my/slides/:deck/metadata'
+  | 'POST /my/slides/:deck/publication'
+  | 'POST /my/slides/:deck/slug'
   | 'GET /my/sticky-notes'
   | 'POST /my/sticky-notes/:id/remove'
   | 'GET /notifications'
@@ -81,6 +124,7 @@ export type RouteKey =
 export const fileMiddlewares = [
   { path: '/auth/*', handler: m0 },
   { path: '/reports/*', handler: m1 },
+  { path: '/api/slides/*', handler: m2 },
 ] as const
 
 export const fileRoutes = [
@@ -103,130 +147,236 @@ export const fileRoutes = [
     handler: r3,
     constraints: null,
   },
+  { method: 'GET', path: '/api/slides', handler: r4, constraints: null },
+  {
+    method: 'GET',
+    path: '/api/slides/:deck/deployments',
+    handler: r5,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/api/slides/:deck/preview-launch',
+    handler: r6,
+    constraints: null,
+  },
+  {
+    method: 'GET',
+    path: '/api/slides/:deck/publication',
+    handler: r7,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/api/slides/:deck/publication',
+    handler: r8,
+    constraints: null,
+  },
   {
     method: 'GET',
     path: '/api/sticky-notes/external',
-    handler: r4,
+    handler: r9,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/api/sticky-notes/external',
-    handler: r5,
+    handler: r10,
     constraints: null,
   },
   {
     method: 'PATCH',
     path: '/api/sticky-notes/:id',
-    handler: r6,
+    handler: r11,
     constraints: null,
   },
   {
     method: 'DELETE',
     path: '/api/sticky-notes/:id',
-    handler: r7,
+    handler: r12,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/api/sticky-notes/:handle/:slug',
-    handler: r8,
+    handler: r13,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/api/sticky-notes/:handle/:slug',
-    handler: r9,
+    handler: r14,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/api/viewer-lists/:handle/:slug',
-    handler: r10,
+    handler: r15,
     constraints: null,
   },
-  { method: 'POST', path: '/auth/logout', handler: r11, constraints: null },
+  { method: 'POST', path: '/auth/logout', handler: r16, constraints: null },
   {
     method: 'POST',
     path: '/auth/logout-device',
-    handler: r12,
+    handler: r17,
     constraints: null,
   },
-  { method: 'GET', path: '/auth/owner', handler: r13, constraints: null },
-  { method: 'POST', path: '/blocks', handler: r14, constraints: null },
-  { method: 'GET', path: '/blocks/new', handler: r15, constraints: null },
+  { method: 'GET', path: '/auth/owner', handler: r18, constraints: null },
+  { method: 'POST', path: '/blocks', handler: r19, constraints: null },
+  { method: 'GET', path: '/blocks/new', handler: r20, constraints: null },
   {
     method: 'POST',
     path: '/blocks/:handle/release',
-    handler: r16,
+    handler: r21,
     constraints: null,
   },
-  { method: 'POST', path: '/follows', handler: r17, constraints: null },
-  { method: 'GET', path: '/follows/new', handler: r18, constraints: null },
+  { method: 'POST', path: '/follows', handler: r22, constraints: null },
+  { method: 'GET', path: '/follows/new', handler: r23, constraints: null },
   {
     method: 'POST',
     path: '/follows/:handle/release',
-    handler: r19,
-    constraints: null,
-  },
-  { method: 'POST', path: '/mutes', handler: r20, constraints: null },
-  { method: 'GET', path: '/mutes/new', handler: r21, constraints: null },
-  {
-    method: 'POST',
-    path: '/mutes/:handle/release',
-    handler: r22,
-    constraints: null,
-  },
-  { method: 'GET', path: '/my/sticky-notes', handler: r23, constraints: null },
-  {
-    method: 'POST',
-    path: '/my/sticky-notes/:id/remove',
     handler: r24,
     constraints: null,
   },
-  { method: 'GET', path: '/notifications', handler: r25, constraints: null },
+  { method: 'POST', path: '/mutes', handler: r25, constraints: null },
+  { method: 'GET', path: '/mutes/new', handler: r26, constraints: null },
+  {
+    method: 'POST',
+    path: '/mutes/:handle/release',
+    handler: r27,
+    constraints: null,
+  },
+  { method: 'GET', path: '/my/slides', handler: r28, constraints: null },
+  { method: 'GET', path: '/my/slides/new', handler: r29, constraints: null },
+  {
+    method: 'POST',
+    path: '/my/slides/register-external',
+    handler: r30,
+    constraints: null,
+  },
+  { method: 'GET', path: '/my/slides/:deck', handler: r31, constraints: null },
+  {
+    method: 'GET',
+    path: '/my/slides/:deck/article',
+    handler: r32,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/article',
+    handler: r33,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/article/autosave',
+    handler: r34,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/article/publication',
+    handler: r35,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/article/render',
+    handler: r36,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/delete',
+    handler: r37,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/links',
+    handler: r38,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/links/kinds',
+    handler: r39,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/links/:link/delete',
+    handler: r40,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/metadata',
+    handler: r41,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/publication',
+    handler: r42,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/slug',
+    handler: r43,
+    constraints: null,
+  },
+  { method: 'GET', path: '/my/sticky-notes', handler: r44, constraints: null },
+  {
+    method: 'POST',
+    path: '/my/sticky-notes/:id/remove',
+    handler: r45,
+    constraints: null,
+  },
+  { method: 'GET', path: '/notifications', handler: r46, constraints: null },
   {
     method: 'POST',
     path: '/notifications/preferences',
-    handler: r26,
+    handler: r47,
     constraints: null,
   },
-  { method: 'POST', path: '/reports', handler: r27, constraints: null },
+  { method: 'POST', path: '/reports', handler: r48, constraints: null },
   {
     method: 'GET',
     path: '/reports/authorship/:deck',
-    handler: r28,
+    handler: r49,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/reports/authorship/:deck/check',
-    handler: r29,
+    handler: r50,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/reports/authorship/:deck/code',
-    handler: r30,
+    handler: r51,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/reports/authorship/:deck/request',
-    handler: r31,
+    handler: r52,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/reports/external/:id',
-    handler: r32,
-    constraints: c32,
+    handler: r53,
+    constraints: c53,
   },
   {
     method: 'POST',
     path: '/reports/external/:id',
-    handler: r33,
-    constraints: c33,
+    handler: r54,
+    constraints: c54,
   },
-  { method: 'GET', path: '/reports/new', handler: r34, constraints: null },
+  { method: 'GET', path: '/reports/new', handler: r55, constraints: null },
 ] as const

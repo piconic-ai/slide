@@ -131,7 +131,7 @@ C は、画像の上限と権限の制約を持ち込むだけで、B より得�
 
 3 つ目の案。作者の認証つきで、枠ごとに、新しい token を 1 枚ずつ発行する。
 
-- 発行の口は `POST /api/slides/:deck/preview-launch`(`src/publication/routes.ts`。本文 `{ "deploymentId": "<uuid>" }`、応答 `{ "token": "..." }`)。公開の設定を変える口(`publicationApi`)と同じ決まりで守る。作者の session(`requireOwner`)と、サービス自身の origin からの要求(`ownOrigin`)が要り、別の作者のスライド、別のスライドの版、準備のできていない版は、404 になる。発行の判断は、すでにある `issueLaunch` に任せ、この口は、token のほかに何も返さない(版の origin やファイル名も返さない)。
+- 発行の口は `POST /api/slides/:deck/preview-launch`(`src/routes/api/slides/[deck]/preview-launch.post.ts`。本文 `{ "deploymentId": "<uuid>" }`、応答 `{ "token": "..." }`)。公開の設定を変える口(`publicationApi`)と同じ決まりで守る。作者の session(`requireOwner`)と、サービス自身の origin からの要求(`ownOrigin`)が要り、別の作者のスライド、別のスライドの版、準備のできていない版は、404 になる。発行の判断は、すでにある `issueLaunch` に任せ、この口は、token のほかに何も返さない(版の origin やファイル名も返さない)。
 - 画面の側(`src/share/reading-launch-client.ts`、順番は純粋な `src/share/reading-launch.ts`)は、枠が作られるたび、**1 枚ずつ**、token を取り、版の origin の `/_preview/launch?page=N` に、枠(`name` を持つ `iframe`)を `target` にしたフォームで送る。最初の枠と同じ仕組みである。1 枚ずつにするのは、token が 60 秒で切れること、未使用の token が 20 枚を超えると古い順に捨てられること(`MAX_UNUSED_LAUNCHES`)を、守るため。画面の近くのページにだけ枠を作る(F49-AC48)ので、同時に開く枠の数は、せいぜい 10 枚である。
 - 枠のセッションは 5 分で切れるが、読み込み済みの枠は、読み続けられる。長く読んで、あとから作られる枠は、そのとき新しい token と新しいセッションを得るので、5 分を超えても開ける(F49-AC47)。
 - 総ページ数を伝えない資料のための確認用の枠(`iframe.reading-probe`)も、同じ仕組みで開く。
