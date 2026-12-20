@@ -11,10 +11,17 @@ import ts from 'typescript'
 import { METHODS } from './route-table-rules.mjs'
 
 /** The names a declaration statement introduces, or null if it is not one. */
+function bindingNames(name) {
+  if (ts.isIdentifier(name)) return [name.text]
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : bindingNames(element.name),
+  )
+}
+
 function declaredNames(statement) {
   if (ts.isVariableStatement(statement))
     return statement.declarationList.declarations.flatMap((d) =>
-      ts.isIdentifier(d.name) ? [d.name.text] : [],
+      bindingNames(d.name),
     )
   if (
     ts.isFunctionDeclaration(statement) ||
@@ -152,13 +159,21 @@ function patternHasSlash(path, start) {
 
 function parsePath(path) {
   const constraints = new Map()
+  const names = new Set()
+  let problem
   const subpath = path.replace(
-    /:([\w]+)\{([^/]+)\}(?=\/|$)/g,
+    /:(\w+)(?:\{([^/]+)\})?(?=\/|$)/g,
     (_, name, pattern) => {
-      constraints.set(name, pattern)
+      if (names.has(name)) {
+        problem ??= `parameter :${name} appears twice`
+        return ':' + name
+      }
+      names.add(name)
+      if (pattern) constraints.set(name, pattern)
       return ':' + name
     },
   )
+  if (problem) return { problem }
   return { subpath, constraints }
 }
 

@@ -173,6 +173,74 @@ export const forms = new Hono()
 ${code}`,
     })
 
+  it('Given a destructured factory used by two routes, when split, then both import the shared handler', () => {
+    const result = split({
+      source: `
+import { Hono } from 'hono'
+import { createFactory } from 'hono/factory'
+export const forms = new Hono()
+const { defineHandler } = createFactory<ArticleEnv>()
+forms.get('/x', defineHandler(h))
+forms.post('/y', defineHandler(h))
+`,
+    })
+    expect(result.problems).toEqual([])
+    const files = byPath(result)
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      'export const { defineHandler } = createFactory<ArticleEnv>()',
+    )
+    for (const route of ['x.get', 'y.post'])
+      expect(files[`src/routes/mutes/${route}.ts`]).toContain(
+        "import { defineHandler } from '../../mutes/shared-routes'",
+      )
+  })
+
+  it('Given exported destructuring, when split, then only the bound names move with their dependency', () => {
+    const result = reports(`
+const { source: values } = makeValues()
+export const { x } = values
+export const { a, b: c, nested: [first, , { last }], ...rest } = values
+export const [left, right] = values
+forms.get('/', h)
+`)
+    expect(result.problems).toEqual([])
+    expect(result.moved.names).toEqual([
+      'x',
+      'a',
+      'c',
+      'first',
+      'last',
+      'rest',
+      'left',
+      'right',
+    ])
+    const shared = byPath(result)['src/mutes/shared-routes.ts']
+    expect(shared).toContain('const { source: values } = makeValues()')
+    expect(shared).toContain('export const { x } = values')
+    expect(shared).not.toContain('export export')
+  })
+
+  it('Given unused destructuring, when split, then the local name is reported', () => {
+    const result = reports("const { key: local } = values\nforms.get('/', h)")
+    expect(result.problems).toEqual(['local is not used'])
+  })
+
+  it.each([
+    '/:id{[0-9]+}/:id{[a-z]+}',
+    '/:id/:id',
+    '/:id{[0-9]+}/:id',
+    '/:id/:id{[a-z]+}',
+  ])(
+    'Given a repeated parameter in %s, when split, then the parameter is named and no files are written',
+    (path) => {
+      const result = reports(`forms.get('${path}', h)`)
+      expect(result.problems.join('\n')).toContain(
+        'parameter :id appears twice',
+      )
+      expect(result.files).toEqual([])
+    },
+  )
+
   it('Given string constants used only in paths, when split, then concatenations and templates become file names without declarations', () => {
     const result = reports(`
 const base = \`/authorship\`
