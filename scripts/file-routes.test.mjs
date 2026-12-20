@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { currentTable } from './route-table.mjs'
-import { fileRoute, middlewareOf } from './route-table-rules.mjs'
+import { legalKinds, legalPath } from '../src/site/legal-paths'
+import { exportsEarly, fileRoute, middlewareOf } from './route-table-rules.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -345,5 +346,33 @@ describe('the places that link to a route that is a file', () => {
       found[dir].sort()
     }
     expect(found).toEqual(KNOWN)
+  })
+})
+
+describe('the pages that stay readable during maintenance', () => {
+  const earlyGets = routeFiles
+    .filter((path) => exportsEarly(readFileSync(join(ROOT, path), 'utf8')))
+    .map((path) => fileRoute(path.slice('src/routes/'.length)))
+    .filter((route) => route.method === 'GET')
+    .map((route) => route.path)
+
+  it.each(legalKinds)(
+    'Given the legal kind %s, when the routes are read, then its page is registered before the gates',
+    (kind) => {
+      expect(earlyGets).toContain(legalPath(kind))
+    },
+  )
+
+  it('Given help, robots.txt and goodbye, when the routes are read, then they are registered before the gates', () => {
+    expect(earlyGets).toEqual(
+      expect.arrayContaining([
+        '/help',
+        '/help/bot',
+        '/help/:aim',
+        '/help/:aim/:slug',
+        '/robots.txt',
+        '/goodbye',
+      ]),
+    )
   })
 })
