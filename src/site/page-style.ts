@@ -1776,6 +1776,8 @@ export const pageStyle = html`<style>
     font-weight: 600;
   }
   .drop-progress {
+    appearance: none;
+    border: 0;
     width: 100%;
     max-width: 28em;
     height: 8px;
@@ -1783,12 +1785,15 @@ export const pageStyle = html`<style>
     border-radius: 999px;
     background: var(--muted);
   }
-  .drop-progress span {
-    display: block;
-    width: 0;
-    height: 100%;
+  .drop-progress::-webkit-progress-bar {
+    background: var(--muted);
+  }
+  .drop-progress::-webkit-progress-value {
     background: var(--foreground);
     transition: width 0.2s;
+  }
+  .drop-progress::-moz-progress-bar {
+    background: var(--foreground);
   }
   button:disabled {
     opacity: 0.5;
