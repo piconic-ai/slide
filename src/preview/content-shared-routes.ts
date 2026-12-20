@@ -5,7 +5,6 @@ import { randomToken } from '../auth/owner-session'
 import { VERSION_WORKER_PATH } from '../offline/limits'
 import { injectedValidator, injectIntoBytes } from '../pages/inject'
 import { pageScript, scriptHashSource } from '../pages/script'
-import type { CachedFiles, ContentEnv } from './content-env'
 import { matchesIfNoneMatch, weakEtag } from './etag'
 import {
   type FrameFailure,
@@ -14,6 +13,16 @@ import {
 } from './pages'
 import { storedFileUrl, type StoredFileRef } from './stored-file'
 import { serveStoredFile } from './stored-file-store'
+
+/** The cached entrypoint holding stored bytes, from ctx.exports. */
+export type CachedFiles = Readonly<{
+  fetch(request: Request): Promise<Response>
+}>
+
+export type ContentEnv = {
+  Bindings: Env
+  Variables: { deploymentId: string; cachedFiles: CachedFiles | null }
+}
 
 export const { defineHandler } = createFactory<ContentEnv>()
 

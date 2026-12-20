@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { mountFileRoutes } from '../app/file-routes'
 import { contentLangDetector } from '../site/lang'
-import type { CachedFiles, ContentEnv } from './content-env'
+import type { CachedFiles, ContentEnv } from './content-shared-routes'
 import { privateHeaders } from './pages'
 
 /**
