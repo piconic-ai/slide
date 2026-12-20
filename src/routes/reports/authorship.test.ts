@@ -2,10 +2,10 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import { withoutBfMarks } from '../site/test-bf-marks'
-import server from '../app/routes'
-import * as discovery from '../communities/external-oembed-client'
+import { getPlatformProxy } from '../../test-platform'
+import { withoutBfMarks } from '../../site/test-bf-marks'
+import server from '../../app/routes'
+import * as discovery from '../../communities/external-oembed-client'
 import {
   articles,
   authorshipDisputes,
@@ -13,10 +13,10 @@ import {
   externalSlides,
   relatedLinks,
   suspensions,
-} from '../db/schema'
-import { applyMigrations } from '../db/test-migrations'
-import { parseRegistration } from '../external-slides/registration'
-import { registerExternalSlide } from '../external-slides/registration-store'
+} from '../../db/schema'
+import { applyMigrations } from '../../db/test-migrations'
+import { parseRegistration } from '../../external-slides/registration'
+import { registerExternalSlide } from '../../external-slides/registration-store'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -24,7 +24,7 @@ import {
   testEnv,
   TEST_ORIGIN,
   withInvited,
-} from '../publication/test-support'
+} from '../../publication/test-support'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = withInvited(testEnv(platform.env))

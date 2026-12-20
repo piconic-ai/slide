@@ -122,9 +122,49 @@ function fullPath(mount, subpath) {
   return subpath === '/' ? mount : posix.join(mount, subpath)
 }
 
+// Ignore escaped braces and braces in character classes, but keep every slash.
+function* patternDelimiters(path, start) {
+  let inClass = false
+  let escaped = false
+  for (let i = start; i < path.length; i++) {
+    const char = path[i]
+    if (char === '/') yield char
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (char === '\\') escaped = true
+    if (char === '[') inClass = true
+    if (char === ']') inClass = false
+    if (!inClass && (char === '{' || char === '}')) yield char
+  }
+}
+
+function patternHasSlash(path, start) {
+  let depth = 1
+  for (const char of patternDelimiters(path, start)) {
+    if (char === '/') return true
+    if (char === '{') depth++
+    if (char === '}' && --depth === 0) return false
+  }
+  return false
+}
+
+function parsePath(path) {
+  const constraints = new Map()
+  const subpath = path.replace(
+    /:([\w]+)\{([^/]+)\}(?=\/|$)/g,
+    (_, name, pattern) => {
+      constraints.set(name, pattern)
+      return ':' + name
+    },
+  )
+  return { subpath, constraints }
+}
+
 /** Where the file of a route goes, relative to the routes directory. */
 export function fileOf(mount, subpath, method, ext, hasChildren) {
-  const path = fullPath(mount, subpath)
+  const path = parsePath(fullPath(mount, subpath)).subpath
   const segments = path
     .split('/')
     .filter(Boolean)
@@ -147,41 +187,116 @@ function appProblem(statement, app) {
     : `${app} is not created by \`new Hono()\`: not split`
 }
 
-/** `app.use(mw)` or `app.use('*', mw)` as a middleware, or why it cannot be one. */
-function useCall(args, statement) {
-  const [path, handler] = args
-  const plain =
-    args.length === 1 &&
-    !ts.isStringLiteralLike(path) &&
-    !ts.isSpreadElement(path)
-  if (plain) return { method: 'use', handler: path, statement }
-  const everywhere =
-    args.length === 2 &&
-    ts.isStringLiteral(path) &&
-    path.text === '*' &&
-    !ts.isSpreadElement(handler)
-  if (everywhere) return { method: 'use', handler, statement }
-  return {
-    problem: "use requires one middleware and only accepts the path '*'",
+function collectStrings(statement, constants) {
+  if (!ts.isVariableStatement(statement)) return
+  const list = statement.declarationList
+  if (!(list.flags & ts.NodeFlags.Const)) return
+  for (const { name, initializer } of list.declarations) {
+    if (!ts.isIdentifier(name) || !initializer) continue
+    const value = stringValue(initializer, constants)
+    if (value !== undefined) constants.set(name.text, value)
   }
 }
 
-/** `app.get('/path', handler)` as a route, or null. */
-function routeCall(statement, app) {
+function stringValue(node, constants) {
+  if (ts.isStringLiteralLike(node)) return node.text
+  if (ts.isIdentifier(node)) return constants.get(node.text)
+  if (ts.isParenthesizedExpression(node))
+    return stringValue(node.expression, constants)
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.PlusToken
+  )
+    return concatenatedValue(node, constants)
+  if (ts.isTemplateExpression(node)) return templateValue(node, constants)
+}
+
+function concatenatedValue(node, constants) {
+  const left = stringValue(node.left, constants)
+  const right = stringValue(node.right, constants)
+  if (left !== undefined && right !== undefined) return left + right
+}
+
+function templateValue(node, constants) {
+  let value = node.head.text
+  for (const span of node.templateSpans) {
+    const part = stringValue(span.expression, constants)
+    if (part === undefined) return undefined
+    value += part + span.literal.text
+  }
+  return value
+}
+
+function routeCall(statement, app, constants) {
   const call = ts.isExpressionStatement(statement) ? statement.expression : null
   const target = call && ts.isCallExpression(call) ? call.expression : null
   if (!target || !ts.isPropertyAccessExpression(target)) return null
   if (!ts.isIdentifier(target.expression) || target.expression.text !== app)
     return null
-  if (target.name.text === 'use') return useCall(call.arguments, statement)
-  const [path, handler] = call.arguments
-  const isRoute =
-    METHODS.includes(target.name.text) &&
-    call.arguments.length === 2 &&
-    ts.isStringLiteral(path)
-  return isRoute
-    ? { method: target.name.text, subpath: path.text, handler, statement }
-    : null
+  const name = target.name.text
+  const args = call.arguments
+  if (name === 'use') return useCall(args, statement)
+  const methods = routeMethods(name, args)
+  if (!methods) return null
+  const path = routePathInfo(args.at(-2), constants)
+  if (!path) return null
+  return {
+    method: methods[0],
+    otherMethods: methods.slice(1),
+    ...path,
+    handler: args.at(-1),
+    statement,
+  }
+}
+
+function useCall(args, statement) {
+  const [path, handler] = args
+  if (
+    args.length === 1 &&
+    !ts.isStringLiteralLike(path) &&
+    !ts.isSpreadElement(path)
+  )
+    return { method: 'use', handler: path, statement }
+  if (
+    args.length === 2 &&
+    ts.isStringLiteral(path) &&
+    path.text === '*' &&
+    !ts.isSpreadElement(handler)
+  )
+    return { method: 'use', handler, statement }
+  return {
+    problem: "use requires one middleware and only accepts the path '*'",
+  }
+}
+
+function routeMethods(name, args) {
+  const multi = name === 'on'
+  const methods = multi ? literalMethods(args[0]) : [name]
+  if (!methods?.length || !METHODS.includes(methods[0])) return null
+  if (args.length !== (multi ? 3 : 2)) return null
+  return methods
+}
+
+function routePathInfo(expression, constants) {
+  const value = stringValue(expression, constants)
+  if (value === undefined) return null
+  for (const match of value.matchAll(/:\w+\{/g)) {
+    if (patternHasSlash(value, match.index + match[0].length))
+      return { problem: 'a parameter pattern contains a slash: not split' }
+  }
+  return { ...parsePath(value), expression }
+}
+
+function literalMethods(node) {
+  if (!node || !ts.isArrayLiteralExpression(node)) return null
+  const methods = []
+  for (const element of node.elements) {
+    if (!ts.isStringLiteralLike(element)) return null
+    const method = element.text.toLowerCase()
+    if (!METHODS.includes(method) || methods.includes(method)) return null
+    methods.push(method)
+  }
+  return methods
 }
 
 function declare(statement, names, app, decls, problems) {
@@ -198,8 +313,7 @@ function declare(statement, names, app, decls, problems) {
   for (const name of names) decls.set(name, entry)
 }
 
-function place(file, statement, app, routes, middlewares, problems) {
-  const route = routeCall(statement, app)
+function place(file, statement, route, routes, middlewares, problems) {
   if (route && !route.problem) {
     if (route.method !== 'use') return routes.push(route)
     if (!routes.length) return middlewares.push(route)
@@ -216,6 +330,7 @@ function place(file, statement, app, routes, middlewares, problems) {
 /** The declarations, the routes, and what could not be placed. */
 function collect(file, app) {
   const decls = new Map()
+  const constants = new Map()
   const routes = []
   const middlewares = []
   const problems = []
@@ -238,8 +353,13 @@ function collect(file, app) {
     )
       continue
     const names = declaredNames(statement)
-    if (names) declare(statement, names, app, decls, problems)
-    else place(file, statement, app, routes, middlewares, problems)
+    if (names) {
+      collectStrings(statement, constants)
+      declare(statement, names, app, decls, problems)
+    } else {
+      const route = routeCall(statement, app, constants)
+      place(file, statement, route, routes, middlewares, problems)
+    }
   }
   return { decls, routes, middlewares, problems }
 }
@@ -260,6 +380,10 @@ function reach(decls, names) {
 /** What each route needs, and which declarations are shared or unused. */
 function classify(routes, decls) {
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
+  const pathNames = routes.flatMap((route) =>
+    route.expression ? [...mentions(route.expression)] : [],
+  )
+  const pathEntries = reach(decls, pathNames)
   const usedBy = new Map()
   for (const set of needs)
     for (const entry of set) usedBy.set(entry, (usedBy.get(entry) ?? 0) + 1)
@@ -267,8 +391,13 @@ function classify(routes, decls) {
   const entries = [...new Set(decls.values())]
   return {
     needs,
-    shared: entries.filter((entry) => (usedBy.get(entry) ?? 0) >= 2),
-    unused: entries.filter((entry) => !usedBy.has(entry)),
+    shared: entries.filter(
+      (entry) =>
+        usedBy.has(entry) && (usedBy.get(entry) >= 2 || pathEntries.has(entry)),
+    ),
+    unused: entries.filter(
+      (entry) => !usedBy.has(entry) && !pathEntries.has(entry),
+    ),
   }
 }
 
@@ -318,6 +447,15 @@ function importFromShared(context, path, names) {
   return [`import { ${names.join(', ')} } from '${target}'`]
 }
 
+function renderConstraints(constraints) {
+  if (!constraints?.size) return []
+  const entries = Array.from(constraints, ([name, pattern]) => {
+    const escaped = pattern.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
+    return `${name}: '${escaped}'`
+  })
+  return [`export const constraints = { ${entries.join(', ')} }`, '']
+}
+
 function renderRoute(context, route, needed) {
   const { file, imports, rewriteFrom, sharedNames } = context
   const path = routePath(context, route)
@@ -339,10 +477,22 @@ function renderRoute(context, route, needed) {
       const c = leadingComments(file, entry.statement)
       return `${c ? c + '\n' : ''}${entry.statement.getText()}\n`
     }),
+    ...renderConstraints(route.constraints),
     `${comments ? comments + '\n' : ''}export default ${route.handler.getText()}`,
     '',
   ]
   return { path, text: lines.join('\n') }
+}
+
+function renderMethods(context, route, needed) {
+  const first = renderRoute(context, route, needed)
+  const module = posix.basename(first.path, context.ext)
+  const names = route.constraints.size ? 'default, constraints' : 'default'
+  const others = route.otherMethods.map((method) => ({
+    path: routePath(context, { ...route, method }),
+    text: `export { ${names} } from './${module}'\n`,
+  }))
+  return [first, ...others]
 }
 
 /** Import paths of the source, as they read from the file `fromFile`. */
@@ -390,6 +540,8 @@ export function splitRoutes({
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
   const { decls, routes, middlewares, problems } = collect(file, app)
+  if (/:\w+\{/.test(mount))
+    problems.push('the mount has a parameter pattern: not split')
   if (middlewares.length && (mount === '/' || mount === ''))
     problems.push('Middleware mounted at / would apply to every request')
   if (problems.length) return { files: [], problems }
@@ -413,7 +565,7 @@ export function splitRoutes({
   }
   const files = [
     ...(sharedEntries.length ? [renderShared(context, sharedEntries)] : []),
-    ...routes.map((route, i) => renderRoute(context, route, needs[i])),
+    ...routes.flatMap((route, i) => renderMethods(context, route, needs[i])),
   ]
   if (middleware) {
     const output = renderRoute(context, middleware, needs[routes.length])

@@ -111,6 +111,9 @@ type Publication =
 
 ルートのハンドラーは、すべて Hono の `defineHandler` で書く(#1505)。
 
+ルートのファイルで `export const constraints = { id: '[1-9][0-9]*' }` のようにパラメーター名ごとの正規表現を指定すると、Hono に登録するパスだけに制約が付き、`RouteKey` は変わらない。
+同じディレクトリの別のルートとハンドラーを共有するときは、`export { default, constraints } from './[id].get'` のように default と必要な制約を再エクスポートできる。
+
 - **`defineHandler` の取り方**: `@/zero/server`(`zero/server.ts`)から読み込む。基盤の入口は 2 つで、`@/zero/server` は Worker だけのコード(`defineHandler`)、`@/zero/shared` はブラウザーに出てもよいコード(`routeOf`)である。`@/zero/server` は、routes の層だけが読む。ほかの層と、ブラウザーに出る部品が読むと、`scripts/layers.mjs` の検査が落ちる。これは `createFactory<{ Bindings: Env }>()` から取ったもので、型引数を書かなくても `c.env` に型が付く。Hono の app が、アプリ共通の Env にない変数(`c.set` で書く値、`use()` の middleware が置く値)を持つファイルだけは、そのファイルで `createFactory<その Env>()` から取る。型引数で補わない。静的に生成するトップの app(`src/site/home-page.tsx` の `homeSite`)は pages の層にあり、routes の層の `zero/server.ts` を読み込めない。`c.env` も使わないので、`hono/handler` から読み込む。
 - **middleware**: ルートに渡す middleware(`requireOwner`・`ownOrigin`・`jsonOnly`・`formOnly`・`csrf()` など)は、`defineHandler(...)` の中、ハンドラーの前に渡す。`requireOwner` を前に渡すと、`c.get('owner')` に型が付く。`use()` で掛ける middleware は、そのまま使ってよい。ディレクトリ以下の全ルートに掛ける middleware は、そのディレクトリの `_middleware.ts` から default export する。一部のルートだけに掛けるものは、各ルートの `defineHandler` に渡す。
 - **パスの値**: `param` に `z.object({ 名前: z.string() })` を渡し、ハンドラーの第 2 引数から読む。

@@ -56,7 +56,6 @@ import { communityFollowForms } from '../communities/follow-routes'
 import { communityManageRoutes } from '../communities/manage-routes'
 import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
-import { reportForms } from '../reports/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { homeRoutes } from '../site/home-routes'
@@ -194,7 +193,6 @@ app.route('/', loginRoutes)
 app.route('/my/slides', deckForms)
 app.route('/my/slides', articleForms)
 app.route('/my/slides', publicationForms)
-app.route('/reports', reportForms)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
 app.route('/api/public/translations', translationRoutes)

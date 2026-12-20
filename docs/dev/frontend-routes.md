@@ -91,7 +91,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/decks/routes.ts、src/publication/routes.ts |
 | /my/slides/:deck/article、同 /article/publication | 下書きの表示、viewer プレビュー、競合や空の記事。/article/render は HTML 断片、/article/autosave は JSON | U12、src/articles/routes.ts |
 | /oauth/authorize | 要求を再検証し、未信頼の要求は失敗文書、セッション切れは 401 の案内を表示 | U12、src/mcp/oauth-consent-routes.ts |
-| /reports、/reports/external/:id、/blocks、/mutes、/follows、/follows/:handle/release | 通報の入力エラー・受付と、未認証で送信した場合の案内。フォームと JSON の応答を区別する | U12、src/reports/routes.ts、src/reports/external-routes.ts、各操作の routes.ts |
+| /reports、/reports/external/:id、/blocks、/mutes、/follows、/follows/:handle/release | 通報の入力エラー・受付と、未認証で送信した場合の案内。フォームと JSON の応答を区別する | U12、src/routes/reports/new.get.ts、src/routes/reports/external/[id].get.ts、各操作の routes.ts |
 | 運営 /operations/maintenance | 告知の入力が不正なときは入力値を残して operationsPage を 400 で返す。保存成功は 303 | U12、src/maintenance/notice-routes.ts |
 
 ## 作者配信とオフライン

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import {
   ownershipDisputePath,
   parseAvailableAt,
@@ -36,23 +37,28 @@ export function parseCheckResult(
 
 /** Where a check leads the claimant, by what it came to. */
 export function checkOutcomePath(deckId: string, outcome: CheckOutcome) {
-  const page = ownershipDisputePath(deckId)
+  const params = { deck: deckId }
   switch (outcome.kind) {
     case 'switched':
       return `/my/slides/${outcome.slug}?authorship=verified`
     case 'missing':
     case 'wait':
-      return page + '?result=' + outcome.kind
+      return routeOf('GET /reports/authorship/:deck', {
+        params,
+        query: { result: outcome.kind },
+      })
     case 'unavailable':
-      return page
+      return ownershipDisputePath(deckId)
     case 'refused': {
-      const query = new URLSearchParams({ result: outcome.registration.kind })
+      const query: Record<string, string> = {
+        result: outcome.registration.kind,
+      }
       if (
         outcome.registration.kind === 'new_author_limit' &&
         outcome.registration.availableAt !== null
       )
-        query.set('available', String(outcome.registration.availableAt))
-      return page + '?' + query
+        query.available = String(outcome.registration.availableAt)
+      return routeOf('GET /reports/authorship/:deck', { params, query })
     }
   }
 }

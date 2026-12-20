@@ -138,7 +138,7 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
       data-slide-return=""
       data-login-prompt={view.controls === 'signed-out' ? 'report' : undefined}
       aria-haspopup={view.controls === 'signed-out' ? 'dialog' : undefined}
-      href={'/reports/new?slide=' + encodeURIComponent(view.slide)}
+      href={routeOf('GET /reports/new', { query: { slide: view.slide } })}
     >
       {text[lang].report}
     </a>

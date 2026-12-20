@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { NoticeBlock } from '@/components/NoticeBlock'
 import { CopyField } from '@/components/CopyField'
@@ -102,8 +103,8 @@ export const authorshipSignInBody = (path: string, lang: Lang) => (
 
 /** What the claimant's page shows besides their dispute's state. */
 export type AuthorshipView = Readonly<{
-  /** The page's own path; its forms post below it. */
-  path: string
+  /** The unencoded path parameter shared by the forms. */
+  path: { deck: string }
   /** The disputed document's address (F47-AC57); never its title. */
   source: string
   claim: ClaimState
@@ -197,13 +198,21 @@ function codeSection(
       )}
       <div class="block-actions">
         {postButton(
-          view.path + '/check',
+          routeOf('POST /reports/authorship/:deck/check', {
+            params: view.path,
+          }),
           missed ? t.checkAgain : t.check,
           true,
         )}
         {missed &&
           claim.kind === 'issued' &&
-          postButton(view.path + '/request', t.request, false)}
+          postButton(
+            routeOf('POST /reports/authorship/:deck/request', {
+              params: view.path,
+            }),
+            t.request,
+            false,
+          )}
       </div>
     </>
   )
@@ -238,7 +247,13 @@ export function authorshipBody(view: AuthorshipView, lang: Lang) {
           </ol>
           {claim.kind === 'open' ? (
             <div class="block-actions">
-              {postButton(view.path + '/code', t.issue, true)}
+              {postButton(
+                routeOf('POST /reports/authorship/:deck/code', {
+                  params: view.path,
+                }),
+                t.issue,
+                true,
+              )}
             </div>
           ) : (
             codeSection(view, claim, lang)

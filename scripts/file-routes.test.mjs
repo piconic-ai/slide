@@ -79,7 +79,31 @@ describe('the files under src/routes/', () => {
   })
 
   it('Given a route file, when its default export is read, then it is a defineHandler', () => {
-    const wrong = routeFiles.filter((path) => {
+    const modules = new Map(
+      routeFiles.map((path) => [path.replace(/\.tsx?$/, ''), path]),
+    )
+
+    function reexportTarget(file) {
+      for (const statement of file.statements) {
+        if (!ts.isExportDeclaration(statement) || statement.isTypeOnly) continue
+        const { exportClause, moduleSpecifier } = statement
+        if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) continue
+        if (!exportClause || !ts.isNamedExports(exportClause)) continue
+        const sharesDefault = exportClause.elements.some(
+          (item) =>
+            !item.isTypeOnly &&
+            item.name.text === 'default' &&
+            (item.propertyName ?? item.name).text === 'default',
+        )
+        const sibling = /^\.\/([^/\\]+)$/.exec(moduleSpecifier.text)
+        if (sharesDefault && sibling)
+          return modules.get(join(file.fileName, '..', sibling[1]))
+      }
+    }
+
+    function hasHandler(path, seen = new Set()) {
+      if (seen.has(path)) return false
+      seen.add(path)
       const file = ts.createSourceFile(
         path,
         readFileSync(join(ROOT, path), 'utf8'),
@@ -88,17 +112,22 @@ describe('the files under src/routes/', () => {
         path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       )
       const exported = file.statements.find(ts.isExportAssignment)
-      if (!exported) return true
+      if (!exported) {
+        const target = reexportTarget(file)
+        return target !== undefined && hasHandler(target, seen)
+      }
+      if (exported.isExportEquals) return false
       let call = exported.expression
       // defineHandler({ ... })(handler) is a call of a call.
       if (ts.isCallExpression(call) && ts.isCallExpression(call.expression))
         call = call.expression
-      return !(
+      return (
         ts.isCallExpression(call) &&
         ts.isIdentifier(call.expression) &&
         call.expression.text === 'defineHandler'
       )
-    })
+    }
+    const wrong = routeFiles.filter((path) => !hasHandler(path))
     expect(
       wrong,
       'export default defineHandler(...) in each route file',
@@ -130,6 +159,7 @@ const KNOWN = {
     '/follows',
     '/mutes',
     '/notifications',
+    '/reports',
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
@@ -141,6 +171,7 @@ const KNOWN = {
     '/mutes',
     '/my/sticky-notes',
     '/notifications',
+    '/reports',
   ],
   // The note link targets /my/sticky-notes/new, which has no route file yet.
   'src/sticky-notes/viewer-note.ts': ['/my/sticky-notes'],
