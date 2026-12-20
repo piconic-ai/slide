@@ -8,7 +8,7 @@
 - Worker は、読者に近い Cloudflare の拠点で動く。配置の設定(Smart Placement など)はない。主の D1 への問い合わせは、そのたびに `APAC` まで往復する。
 - 読者が通る経路は、D1 を順に何度も呼ぶ。
   - 版のファイル(`src/preview/content-routes.ts`): 1 ファイルごとに、許可の判断に使う行と、ファイルの行を、順に 2 往復で読んでいた。ファイルの中身は cache から返っても、この 2 往復は毎回かかった。いまは 1 往復にまとめてある(F51-AC7、[下](#版のファイルの往復を-1-回にするf51-ac7))。
-  - 共有 URL(`src/share/routes.ts`): `routeByHolder`、`versionShown`、`Promise.all(...)` の順に、少なくとも 3〜4 往復する。
+  - 共有 URL(`src/share/answer-shared-routes.ts`): `routeByHolder`、`versionShown`、`Promise.all(...)` の順に、少なくとも 3〜4 往復する。
   - トップ(`src/site/home-cache-routes.ts`): HTML は cache から返るが、`readHomeGeneration` で毎回 1 往復する。
 
 測った数字は、[仕様の利用場面](../features/f51-global-reading.md#利用場面)にある。

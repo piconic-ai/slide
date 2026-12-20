@@ -1,5 +1,4 @@
 import { routeOf } from '@/zero/shared'
-import { createFactory } from 'hono/factory'
 import { launchAddress } from '../preview/launch-address'
 import {
   parseExternalSharePath,
@@ -13,7 +12,7 @@ import {
   showAuthorDocument,
   showOwnUnpublishedDocument,
 } from '../external-slides/viewer-routes'
-import { Hono, type Context } from 'hono'
+import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import {
   communityPathOf,
@@ -43,7 +42,6 @@ import { readTranslationAllowed } from '../translations/author-setting-store'
 import { previewImageUrl } from './cover'
 import type { Handle } from './handle'
 import {
-  isSharePath,
   parseSharePath,
   sharePath,
   type CitationList,
@@ -98,14 +96,10 @@ import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 
-type ShareEnv = {
+export type ShareEnv = {
   Bindings: Env
   Variables: { framedBySelf?: boolean }
 }
-// The handler sets framedBySelf for the site headers middleware.
-const { defineHandler } = createFactory<ShareEnv>()
-
-export const shareRoutes = new Hono<ShareEnv>()
 
 /**
  * The signed-in reader, whose mutes shape the lists on the page. A page made
@@ -740,7 +734,7 @@ async function routeOwnUnpublished<E extends { Bindings: Env }>(
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
  */
-const answerShare = defineHandler(async (c) => {
+export async function answerShare(c: Context<ShareEnv>) {
   const raw = new URL(c.req.url).pathname
   // Readers revalidate, so a stop or replacement shows on the next visit.
   c.header('Cache-Control', 'no-cache')
@@ -855,10 +849,4 @@ const answerShare = defineHandler(async (c) => {
       lang,
     ),
   )
-})
-
-// A catch-all that hands other paths on to later routes, so it dispatches
-// rather than answers: only share paths reach the handler above.
-shareRoutes.get('*', (c, next) =>
-  isSharePath(new URL(c.req.url).pathname) ? answerShare(c, next) : next(),
-)
+}

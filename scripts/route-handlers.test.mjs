@@ -11,11 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  * only shrinks. Remove entries when dispatchers disappear and move them on
  * renames or splits. Never add a route to make the check pass.
  */
-const KNOWN = {
-  // Calls the module-level answerShare handler for share paths and passes
-  // other paths to later routes with next().
-  'src/share/routes.ts': ['GET *'],
-}
+const KNOWN = {}
 
 /**
  * Registers the generated table of src/routes/. Each of those files is checked

@@ -21,7 +21,6 @@ import { routeOfHost } from '../preview/origin'
 import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
 import { recordFrom } from '../metrics/record-routes'
-import { shareRoutes } from '../share/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
@@ -106,7 +105,6 @@ app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app, 'main')
-app.route('/', shareRoutes)
 
 /**
  * The service's own static files exist on the management host only. The

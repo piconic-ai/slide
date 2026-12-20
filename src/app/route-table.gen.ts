@@ -174,6 +174,7 @@ import r144 from '../routes/view/[...rest].get'
 import r145 from '../routes/welcome/index.get'
 import r146 from '../routes/welcome/index.post'
 import r147 from '../routes/welcome/leave.post'
+import r148 from '../routes/[...rest].get'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
@@ -335,6 +336,7 @@ export type RouteKey =
   | 'GET /welcome'
   | 'POST /welcome'
   | 'POST /welcome/leave'
+  | 'GET /*'
 
 export const fileMiddlewares = [
   { path: '/auth/*', handler: m0 },
@@ -1531,6 +1533,14 @@ export const fileRoutes = [
     method: 'POST',
     path: '/welcome/leave',
     handler: r147,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    method: 'GET',
+    path: '/*',
+    handler: r148,
     constraints: null,
     early: false,
     onError: null,
