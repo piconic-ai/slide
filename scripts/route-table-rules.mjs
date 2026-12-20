@@ -63,7 +63,9 @@ export function exportsOnError(text) {
 
 function exportsName(text, name) {
   const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ')
-  for (const [, id] of code.matchAll(/\bexport\s+const\s+([\w$]+)/g))
+  for (const [, id] of code.matchAll(
+    /\bexport\s+(?:const|(?:async\s+)?function)\s+([\w$]+)/g,
+  ))
     if (id === name) return true
   for (const [, names] of code.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
     if (
@@ -108,10 +110,13 @@ function covers(middlewarePath, routePath) {
   const base = middlewarePath.replace(/\/\*$/, '').split('/').filter(Boolean)
   const segments = routePath.split('/').filter(Boolean)
   const loose = (segment) => segment.startsWith(':') || segment === '*'
-  return (
-    segments.length >= base.length &&
-    base.every((s, i) => s === segments[i] || loose(s) || loose(segments[i]))
-  )
+  // A trailing wildcard of the route answers every path below it.
+  const star = segments.indexOf('*')
+  return base.every((s, i) => {
+    if (star !== -1 && i >= star) return true
+    if (i >= segments.length) return false
+    return s === segments[i] || loose(s) || loose(segments[i])
+  })
 }
 
 /**

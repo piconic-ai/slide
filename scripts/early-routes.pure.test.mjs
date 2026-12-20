@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import { exportsEarly, renderTable } from './route-table-rules.mjs'
+import {
+  exportsEarly,
+  exportsOnError,
+  renderTable,
+} from './route-table-rules.mjs'
 import { splitRoutes } from './split-routes-plan.mjs'
 
 const route = {
@@ -67,6 +71,26 @@ it('sees a middleware with a parameter that a static route can fall under', () =
   )
   expect(() => renderTable([early('/communities')], [middleware])).not.toThrow()
   expect(() => renderTable([early('/other/new')], [middleware])).not.toThrow()
+})
+
+it('sees a wildcard route that reaches below a deeper middleware', () => {
+  const middleware = {
+    path: '/communities/:id/moderators/*',
+    module: '../routes/communities/[id]/moderators/_middleware',
+  }
+  const route = {
+    method: 'GET',
+    path: '/communities/*',
+    module: '../routes/communities/[...rest].get',
+    early: true,
+  }
+  expect(() => renderTable([route], [middleware])).toThrow(/early.*skip/)
+})
+
+it('reads onError from a function declaration too', () => {
+  expect(exportsOnError('export function onError(error, c) {}')).toBe(true)
+  expect(exportsOnError('export async function onError(e, c) {}')).toBe(true)
+  expect(exportsOnError('function onError() {}')).toBe(false)
 })
 
 it('counts only the literal true as early', () => {
