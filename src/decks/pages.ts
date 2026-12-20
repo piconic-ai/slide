@@ -28,19 +28,10 @@ export const homePagePolicy = (contentBase: URL | null) =>
  * frames nothing; this one is not theirs to share.
  */
 export const topPagePolicy = (contentBase: URL | null, origin: string) =>
-  `${withStyleAttributes(homePagePolicy(contentBase))}; frame-src ${origin}/embed/`
-
-/**
- * The service's stylesheet and, in addition, style attributes. Only the
- * pages that hold a `DropZone` take this: its progress bar's width is known
- * only while the bytes arrive, so BarefootJS writes it as a style attribute.
- * Every other service page allows the stylesheet alone (`style-src 'self'`).
- */
-export const withStyleAttributes = (policy: string) =>
-  policy.replace(
+  `${homePagePolicy(contentBase).replace(
     "style-src 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
-  )
+    "style-src 'self'",
+  )}; frame-src ${origin}/embed/`
 
 const accountText = messages({
   ja: {
