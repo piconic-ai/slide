@@ -13,6 +13,12 @@ describe('fileRoute', () => {
     ['mutes/new.get.ts', 'GET', '/mutes/new'],
     ['mutes/index.post.ts', 'POST', '/mutes'],
     ['index.get.tsx', 'GET', '/'],
+    [
+      'account/export/account.json.get.ts',
+      'GET',
+      '/account/export/account.json',
+    ],
+    ['a.get.post.tsx', 'POST', '/a.get'],
     ['mutes/[handle]/release.post.ts', 'POST', '/mutes/:handle/release'],
     ['api/slides/[deck]/index.delete.ts', 'DELETE', '/api/slides/:deck'],
     ['a/[x]/b/[y].put.ts', 'PUT', '/a/:x/b/:y'],
@@ -36,6 +42,10 @@ describe('fileRoute', () => {
     ['mutes/[...other].get.ts', /not a path segment/],
     ['mutes/[Handle]/x.get.ts', /not a path segment/],
     ['mutes/a_b.get.ts', /not a path segment/],
+    ['.a.get.ts', /not a path segment/],
+    ['a..b.get.ts', /not a path segment/],
+    ['a..get.ts', /not a path segment/],
+    ['[a.b].get.ts', /not a path segment/],
   ])('Given the misnamed %s, then it is an error', (path, message) => {
     const result = fileRoute(path)
     expect(result).toBeInstanceOf(Error)

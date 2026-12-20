@@ -8,7 +8,8 @@
 export const METHODS = ['get', 'post', 'put', 'patch', 'delete']
 
 const ROUTE_FILE = new RegExp(`^(.+)\\.(${METHODS.join('|')})\\.tsx?$`)
-const SEGMENT = /^(?:[a-z0-9][a-z0-9-]*|\[[a-z][A-Za-z0-9]*\])$/
+const SEGMENT =
+  /^(?:[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*|\[[a-z][A-Za-z0-9]*\])$/
 
 /**
  * What a file under src/routes/ is, from its path below that directory:

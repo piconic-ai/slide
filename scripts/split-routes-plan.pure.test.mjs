@@ -707,6 +707,13 @@ describe('fileOf', () => {
       'mutes/[handle]/release.post.ts',
     ],
     ['/', '/', 'get', false, 'index.get.ts'],
+    [
+      '/',
+      '/account/export/account.json',
+      'get',
+      false,
+      'account/export/account.json.get.ts',
+    ],
     ['/api/slides', '/:deck', 'get', true, 'api/slides/[deck]/index.get.ts'],
   ])(
     'Given mount %s and path %s (%s), then the file is %s',

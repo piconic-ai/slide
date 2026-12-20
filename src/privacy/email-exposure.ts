@@ -243,7 +243,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
     reason: 'Takes the address an operator types to invite or remove a person.',
   },
   {
-    file: 'src/profile/face-routes.ts',
+    file: 'src/routes/avatars/[userId].get.ts',
     touches: ['auth_user.email'],
     reason:
       'Asks Gravatar for a picture by the hash of the address, made each time and never kept.',
@@ -266,7 +266,7 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'Hands the person’s own address to the settings page’s account frame.',
   },
   {
-    file: 'src/site/settings-routes.ts',
+    file: 'src/site/settings-shared-routes.ts',
     touches: ['auth_user.email'],
     reason: 'Reads the person’s own address for their settings page.',
   },

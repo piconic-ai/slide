@@ -12,13 +12,13 @@
 | `src/links/normalize.ts` | 純粋 | 比べる形(`normalizedUrlOf`)。中身は、除く名前を足せる `comparedUrlOf` |
 | `src/links/gather.ts` | 純粋 | 集める鍵(`gatherKeyOf`)、書かれたホスト名(`linkHostOf`) |
 | `src/links/link-address.ts` | 純粋 | `/link/` の後ろの読み方(`parseLinkPath`)、引く鍵と正規の形(`linkTargetOf`)、ページの path(`linkPagePath`、`eventPagePath`)、イベントを引く鍵(`eventKeysOf`) |
-| `src/links/link-page-routes.ts` | routes | `GET /link/*`、`GET /link` |
+| `src/routes/link/[...rest].get.ts`、`src/routes/link/index.get.ts` | routes | `GET /link/*`、`GET /link` |
 | `src/links/link-page-store.ts` | store | 鍵からイベントを引く(`findEventIdsByKey`)、Luma の番号から名前への対応(`findAliasedKey`)、ページの読み出し(`readLinkPage`。イベントは `readEventPage`、イベントでないリンクは `readGatheredPage`)、番号から転送先を引く(`findShownEventUrl`)、一覧の行に最初の題名を足す SQL(`firstPublicTitle`)、1 本のスライドの関連リンクのうちページの出ているもの(`listShownLinks`) |
 | `src/links/link-missing-page.tsx` | pages | 「まだありません」のページ(F45-AC40、F45-AC29) |
 | `public/share.js` | ブラウザー | フッターの言語の切り替えの行き先を、`/link/…` では `/link?to=…` にする |
 | `src/links/link-page.tsx` | pages | ページ(`linkPageBody`、`linkPageTitle`) |
 | `src/links/link-heading.ts` | 純粋 | 見出し(`headingOf`)、サイト名(`siteNameOf`)、元のページへのリンクの文と行き先(`sourceLinkTextOf`、`sourceOf`) |
-| `src/events/routes.ts` | routes | `GET /events/:id` の 301 |
+| `src/routes/events/[id].get.ts` | routes | `GET /events/:id` の 301 |
 | `src/events/store.ts` | store | 1 本のスライドの入っているイベント(`listDeckEvents`) |
 | `src/communities/store.ts` | store | コミュニティに入るリンクとスライドの条件(`linkInCommunity`、`deckInCommunity`)。イベントだけの条件(`inCommunity`)も残る |
 | `src/communities/event-communities-store.ts` | store | イベントでないリンクのページに出すコミュニティ(`findLinkCommunity`) |
@@ -105,7 +105,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 ## 経路
 
-`GET /link/*`(`src/links/link-page-routes.ts`)は、次の順で答える(F45-AC13 の順)。
+`GET /link/*`(`src/routes/link/[...rest].get.ts`)は、次の順で答える(F45-AC13 の順)。
 
 1. `new URL(c.req.url)` の `pathname` と `search` から、`/link/` の後ろを取り、`parseLinkPath` で読む。断られたものは、共通の 404 のページ(`errorPage`)で答える。入れられた文字列は、本文にも href にも出さない。フッターの言語の切り替えは `/link?lang=…` を指す。
 2. ほかのサイトの URL(イベントの形でないもの)は、転送の前に、書かれた URL の鍵(`eventKey`)でイベントを引く。一般公開中のスライドのあるイベントが見つかれば、届いた書き方が `eventRest` と違うときは `/link/<eventRest>` へ 301 し、同じならイベントのページを 200 で出す。見つからないとき(イベントが無い、一般公開中のスライドが無い)は、次へ進む。だれも入れていない URL と応答が同じになる。
@@ -122,7 +122,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 ## `/events/:id` の転送と、ページを出す条件
 
-`GET /events/:id`(`src/events/routes.ts`)は、番号からイベントを引き(`findShownEventUrl`)、一般公開中のスライドが 1 本でもあれば、`eventPagePath(events.url)` へ 301 で転送する(F45-AC9)。数字でない番号、無い番号、一般公開中のスライドの無いイベントは、共通の 404。見る人を当てないので、だれが開いても同じ応答になる。クエリ(`?lang=` を含む)は、転送先に持ち越さない。
+`GET /events/:id`(`src/routes/events/[id].get.ts`)は、番号からイベントを引き(`findShownEventUrl`)、一般公開中のスライドが 1 本でもあれば、`eventPagePath(events.url)` へ 301 で転送する(F45-AC9)。数字でない番号、無い番号、一般公開中のスライドの無いイベントは、共通の 404。見る人を当てないので、だれが開いても同じ応答になる。クエリ(`?lang=` を含む)は、転送先に持ち越さない。
 
 - `events.url` は、`eventRefOf` が作る `https://` の URL である。`eventPagePath` は、connpass、Doorkeeper、Luma では正規の形、ほかのサイトでは書かれたとおりの鍵(`www.` を残す)の path を作るので、転送は 1 回で終わる。Luma の番号のイベントで、名前との対応があるものだけ、`/link/…` の側でもう 1 回転送される(F45-AC26)。
 - ほかのサイトのイベントで、`www.` 有りと無しの両方がイベントになっているとき、それぞれの番号は、それぞれのページ(`/link/www.example.com/conf`、`/link/example.com/conf`)へ転送され、自分のスライドが並ぶ(#741 の指摘を受けて直した)。
@@ -228,7 +228,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ## イベントでないリンクのページ
 
-経路(`src/links/link-page-routes.ts`)は、F45-AC35 の順で読む(順は上の「経路」)。
+経路(`src/routes/link/[...rest].get.ts`)は、F45-AC35 の順で読む(順は上の「経路」)。
 
 1. `readEventPageOf(db, target, viewer)`: `eventKeysOf(target)` の鍵のイベントに、一般公開中のスライドがあれば、そのイベントのページ(`readEventPage`)。同じ URL をイベント以外の種類で添えたスライドも並ぶ(F45-AC38。上の「レビューを受けて決めた規則」)。
 2. 無ければ、`readGatheredPage(db, target, viewer)`: `related_links.gather_key = target.gatherKey` で、`related_link_events` に行の無いリンクを引く。

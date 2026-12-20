@@ -1,0 +1,38 @@
+import type { Context } from 'hono'
+import { routePath } from 'hono/route'
+import { recordFrom } from '../metrics/record-routes'
+import { errorResponse } from '../site/errors'
+
+export type C = Context<{ Bindings: Env }>
+
+export const PREFIX = '/link/'
+
+/**
+ * What the footer's language switch reopens. Under `/link/` the query is
+ * the link's own, `lang` included (F45-AC33), so the switch goes through
+ * `/link?to=<path>&lang=…`, which keeps the choice and comes back
+ * (F45-AC34). Without a page to come back to, it is `/link` alone.
+ */
+export const switchUrlOf = (c: C, rest: string | null) =>
+  new URL(
+    rest === null ? '/link' : `/link?to=${encodeURIComponent(PREFIX + rest)}`,
+    c.req.url,
+  )
+
+/** A 404 counts as an error page shown by this route (F40-AC14). */
+export const countNotFound = (c: C) =>
+  recordFrom(c, {
+    name: 'screen_error',
+    kind: 'not_found',
+    screen: routePath(c),
+  })
+
+/**
+ * The answer to what cannot be read as an https address (F45-AC13): the
+ * common 404. What was written is in no text and no href of it, the footer
+ * included.
+ */
+export function refused(c: C) {
+  countNotFound(c)
+  return errorResponse(c, 'not_found', switchUrlOf(c, null))
+}

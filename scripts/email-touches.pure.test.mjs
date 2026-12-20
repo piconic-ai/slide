@@ -114,12 +114,17 @@ describe('touchesOf: a function that returns an address', () => {
   it.each([
     [
       'from a file beside',
-      'src/profile/face-routes.ts',
+      'src/profile/x.ts',
       `import { readEmail } from './store'`,
     ],
     [
+      'from a nested route',
+      'src/routes/avatars/[userId].get.ts',
+      `import { readEmail } from '../../profile/store'`,
+    ],
+    [
       'from another folder',
-      'src/site/settings-routes.ts',
+      'src/site/settings-shared-routes.ts',
       `import { readEmail } from '../profile/store'`,
     ],
     [

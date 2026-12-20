@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono'
+import type { Context } from 'hono'
 import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import {
@@ -7,21 +7,23 @@ import {
   isUserId,
   type FaceFacts,
   type FaceSource,
-} from './face'
-import { gravatarHash, isFresh } from './gravatar'
-import { fetchGravatar } from './gravatar-client'
+} from '../../profile/face'
+import { gravatarHash, isFresh } from '../../profile/gravatar'
+import { fetchGravatar } from '../../profile/gravatar-client'
 import {
   keepGravatar,
   readCachedGravatar,
   type CachedGravatar,
-} from './gravatar-store'
-import { serveFacePicture } from './face-picture-store'
-import { faceSizeOf, type FaceSize } from './face-size'
-import { cachedEntrypointsOf } from '../app/cached-entrypoints'
-import { servedPictureType } from './picture-policy'
-import { markGravatarAsked, readEmail, readFaceFacts } from './store'
-
-export const faceRoutes = new Hono<{ Bindings: Env }>()
+} from '../../profile/gravatar-store'
+import { serveFacePicture } from '../../profile/face-picture-store'
+import { faceSizeOf, type FaceSize } from '../../profile/face-size'
+import { cachedEntrypointsOf } from '../../app/cached-entrypoints'
+import { servedPictureType } from '../../profile/picture-policy'
+import {
+  markGravatarAsked,
+  readEmail,
+  readFaceFacts,
+} from '../../profile/store'
 
 /**
  * What every answer says: a picture is an image and nothing else. How long
@@ -201,36 +203,33 @@ async function servedFace(
  * upload, or the picture itself where the upload has none, and Gravatar's
  * picture at 96.
  */
-faceRoutes.get(
-  '/avatars/:userId',
-  defineHandler({ param: z.object({ userId: z.string() }) })(
-    async (c, { param }) => {
-      const userId = param.userId
-      if (!isUserId(userId)) return noPicture()
-      const facts = await readFaceFacts(c.env.DB, userId)
-      const served = facts
-        ? await servedFace(
-            c.env,
-            cachedPictures(c),
-            userId,
-            facts,
-            faceSizeOf(c.req.query('s')),
-          )
-        : null
-      if (!served) return noPicture()
-      return new Response(served.body, {
-        headers: {
-          ...IMAGE_HEADERS,
-          'Content-Type': served.contentType,
-          // Shows whether the bytes came from the edge cache, for operators.
-          'X-Content-Cache': served.edgeCache,
-          'Cache-Control': faceCacheControl(
-            c.req.query('v'),
-            served.source,
-            Math.floor(Date.now() / 1000),
-          ),
-        },
-      })
-    },
-  ),
+export default defineHandler({ param: z.object({ userId: z.string() }) })(
+  async (c, { param }) => {
+    const userId = param.userId
+    if (!isUserId(userId)) return noPicture()
+    const facts = await readFaceFacts(c.env.DB, userId)
+    const served = facts
+      ? await servedFace(
+          c.env,
+          cachedPictures(c),
+          userId,
+          facts,
+          faceSizeOf(c.req.query('s')),
+        )
+      : null
+    if (!served) return noPicture()
+    return new Response(served.body, {
+      headers: {
+        ...IMAGE_HEADERS,
+        'Content-Type': served.contentType,
+        // Shows whether the bytes came from the edge cache, for operators.
+        'X-Content-Cache': served.edgeCache,
+        'Cache-Control': faceCacheControl(
+          c.req.query('v'),
+          served.source,
+          Math.floor(Date.now() / 1000),
+        ),
+      },
+    })
+  },
 )

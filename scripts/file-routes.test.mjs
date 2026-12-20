@@ -165,8 +165,6 @@ const KNOWN = {
   'src/communities/operator-routes.ts': ['/communities'],
   // Both POSTs start uploads, and the route is not a file yet.
   'src/drops/send.ts': ['/api/slides'],
-  // This registers the export endpoint itself.
-  'src/exports/export-routes.ts': ['/my/slides'],
   // Export downloads use a literal path because the route is not a file yet.
   'src/exports/links.ts': ['/my/slides'],
   // The browser test matches a URL fragment across translation requests.
