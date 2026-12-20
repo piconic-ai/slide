@@ -33,7 +33,7 @@ describe('fileRoute', () => {
     ['mutes/new.ts', /named <path>/],
     ['mutes/new.gett.ts', /named <path>/],
     ['mutes/New.get.ts', /not a path segment/],
-    ['mutes/[...rest].get.ts', /not a path segment/],
+    ['mutes/[...other].get.ts', /not a path segment/],
     ['mutes/[Handle]/x.get.ts', /not a path segment/],
     ['mutes/a_b.get.ts', /not a path segment/],
   ])('Given the misnamed %s, then it is an error', (path, message) => {
@@ -265,4 +265,28 @@ import m3 from '../routes/auth/[id]/_middleware'`)
       ]),
     ).not.toThrow()
   })
+})
+
+it('Given a terminal rest file, when building the table, then the wildcard follows the parent, static and parameter routes', () => {
+  const wildcard = fileRoute('view/[...rest].get.ts')
+  expect(wildcard).toEqual({ method: 'GET', path: '/view/*' })
+  const table = renderTable(
+    ['view/[...rest]', 'view/[id]', 'view/new', 'view/index'].map((module) => ({
+      ...fileRoute(module + '.get.ts'),
+      module,
+    })),
+  )
+  expect(table.match(/GET \/view[^']*/g)).toEqual([
+    'GET /view',
+    'GET /view/new',
+    'GET /view/:id',
+    'GET /view/*',
+  ])
+})
+
+it('Given a rest directory or an unsupported spelling, when parsing files, then the path is rejected', () => {
+  expect(fileRoute('view/[...rest]/more.get.ts')).toBeInstanceOf(Error)
+  expect(fileRoute('view/[...rest]/index.get.ts')).toBeInstanceOf(Error)
+  expect(fileRoute('view/[...other].get.ts')).toBeInstanceOf(Error)
+  expect(middlewareOf('view/[...rest]/_middleware.ts')).toBeInstanceOf(Error)
 })

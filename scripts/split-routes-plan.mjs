@@ -174,6 +174,8 @@ function parsePath(path) {
       return ':' + name
     },
   )
+  if (subpath.split('/').slice(0, -1).includes('*'))
+    problem ??= 'a wildcard must be the last path segment'
   if (problem) return { problem }
   return { subpath, constraints }
 }
@@ -195,6 +197,7 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
     .split('/')
     .filter(Boolean)
     .map((s) => s.replace(/^:(.+)$/, '[$1]'))
+  if (segments.at(-1) === '*') segments[segments.length - 1] = '[...rest]'
   const name = hasChildren || segments.length === 0 ? 'index' : segments.pop()
   return [...segments, `${name}.${method}${ext}`].join('/')
 }

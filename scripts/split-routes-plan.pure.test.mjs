@@ -847,3 +847,24 @@ export let mutable = '/bad'`,
   for (const name of ['root', 'DYNAMIC', 'mutable', 'missing'])
     expect(read(name)).toBeUndefined()
 })
+
+it('Given a terminal wildcard, when split, then the rest file is beside the index', () => {
+  const result = split({
+    mount: '/',
+    source:
+      "const forms = new Hono()\nforms.get('/view', h)\nforms.get('/view/*', h)",
+  })
+  expect(result.problems).toEqual([])
+  expect(result.files.map((file) => file.path)).toEqual([
+    'src/routes/view/index.get.ts',
+    'src/routes/view/[...rest].get.ts',
+  ])
+})
+
+it('Given a wildcard in the middle, when split, then no files are emitted', () => {
+  const result = split({
+    source: "const forms = new Hono()\nforms.get('/view/*/more', h)",
+  })
+  expect(result.files).toEqual([])
+  expect(result.problems.join()).toMatch(/wildcard/)
+})

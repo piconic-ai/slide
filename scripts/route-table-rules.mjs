@@ -26,12 +26,14 @@ export function fileRoute(path) {
   const [, stem, method] = match
   const segments = stem.split('/')
   const last = segments.pop()
-  if (last !== 'index') segments.push(last)
+  const wildcard = last === '[...rest]'
+  if (!wildcard && last !== 'index') segments.push(last)
   const bad = segments.find((segment) => !SEGMENT.test(segment))
   if (bad !== undefined)
     return new Error(
       `${path}: "${bad}" is not a path segment (lowercase words, or [name] for a parameter)`,
     )
+  if (wildcard) segments.push('*')
   const route = {
     method: method.toUpperCase(),
     path: '/' + segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')).join('/'),
@@ -53,16 +55,21 @@ export function exportsConstraints(text) {
   return false
 }
 
-/** Static segments before parameters, then by name, then by method. A parameter's name is ignored. */
+function segmentRank(segment) {
+  if (segment === '*') return 2
+  return segment.startsWith(':') ? 1 : 0
+}
+
+/** Static segments before parameters before wildcards, then by method. */
 export function compareRoutes(a, b) {
   const left = a.path.split('/').slice(1).filter(Boolean)
   const right = b.path.split('/').slice(1).filter(Boolean)
   for (let i = 0; i < Math.min(left.length, right.length); i++) {
     const [x, y] = [left[i], right[i]]
-    const [px, py] = [x.startsWith(':'), y.startsWith(':')]
-    if (px !== py) return px ? 1 : -1
+    const rank = segmentRank(x) - segmentRank(y)
+    if (rank) return rank
     // The name of a parameter does not tell requests apart.
-    if (!px && x !== y) return x < y ? -1 : 1
+    if (!x.startsWith(':') && x !== y) return x < y ? -1 : 1
   }
   if (left.length !== right.length) return left.length - right.length
   return (
