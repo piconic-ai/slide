@@ -244,7 +244,9 @@ export const uploadPlan = (
       path: file.path,
       method: 'PUT' as const,
       url: new URL(
-        `/api/uploads/${started.deploymentId}/files/${file.id}`,
+        routeOf('PUT /api/uploads/:id/files/:fileId', {
+          params: { id: started.deploymentId, fileId: file.id },
+        }),
         origin,
       ).href,
     })),

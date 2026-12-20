@@ -157,8 +157,6 @@ const KNOWN = {
     '/settings',
   ],
   'src/app/routes.tsx': [
-    // This mounts the upload API because the route is not a file yet.
-    '/api/slides',
     // Global middleware matches a wildcard across all sticky note endpoints.
     '/api/sticky-notes',
   ],
@@ -172,8 +170,10 @@ const KNOWN = {
   'src/communities/operator-page.tsx': ['/communities'],
   // Operator handlers register paths because the route is not a file yet.
   'src/communities/operator-routes.ts': ['/communities'],
-  // Both POSTs start uploads, and the route is not a file yet.
-  'src/drops/send.ts': ['/api/slides'],
+  // MCP selects the upload route group by its mount prefix.
+  'src/mcp/receive-api.ts': ['/api/uploads'],
+  // Test clients select route groups by their mount prefixes.
+  'src/uploads/test-api.ts': ['/api/slides', '/api/uploads'],
   // The browser test matches a URL fragment across translation requests.
   'src/share/test-reading-translation.ts': ['/api/public/translations'],
   // These comments describe the URL format of help aims and articles.
@@ -226,6 +226,7 @@ const KNOWN = {
   ],
   // Rate limits match path prefixes as well as individual routes.
   'src/site/rate-limit-policy.ts': [
+    '/api/uploads',
     '/blocks',
     '/communities',
     '/covers',
@@ -249,6 +250,7 @@ const KNOWN = {
     '/api/session',
     '/api/slides',
     '/api/sticky-notes',
+    '/api/uploads',
     '/api/viewer-lists',
     '/auth/owner',
     '/avatars',
