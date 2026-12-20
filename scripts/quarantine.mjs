@@ -9,26 +9,7 @@
  * fixes the flake. `test` is the test's own title, exactly as written.
  * See docs/dev/architecture.md (揺れたテストを隔離する).
  */
-export const QUARANTINE = [
-  {
-    file: 'src/preview/real-tools.browser.test.ts',
-    test: "F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame script counts pages of, When the reader opens vertical reading on a phone, Then it stacks one frame per page up to the last page and no frame beyond it, and the viewer's own page navigation is unchanged",
-    engines: ['chromium'],
-    issue: 1500,
-  },
-  {
-    file: 'src/share/viewer.browser.test.ts',
-    test: 'F49-AC59: Given a phone viewer, When the reader opens vertical reading, switches to fullscreen and goes back, Then each page frame loads its page once and the viewer comes back',
-    engines: ['webkit'],
-    issue: 1340,
-  },
-  {
-    file: 'src/preview/page-script.browser.test.ts',
-    test: 'F49-AC38: Given slides of Slidev whose first page holds a decoy "1 / 100", When the viewer tells the frame vertical reading, Then the total is the one of the controls label',
-    engines: ['webkit'],
-    issue: 1435,
-  },
-]
+export const QUARANTINE = []
 
 export const ENGINES = ['chromium', 'webkit', 'firefox']
 
