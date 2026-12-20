@@ -10,6 +10,9 @@ import {
 
 describe('fileRoute', () => {
   it.each([
+    ['_offline/evict.get.ts', 'GET', '/_offline/evict'],
+    ['__mock/luma/ics/get.get.ts', 'GET', '/__mock/luma/ics/get'],
+    ['_x/index.get.ts', 'GET', '/_x'],
     ['mutes/new.get.ts', 'GET', '/mutes/new'],
     ['mutes/index.post.ts', 'POST', '/mutes'],
     ['index.get.tsx', 'GET', '/'],
@@ -31,6 +34,7 @@ describe('fileRoute', () => {
     'mutes/new.get.test.ts',
     'mutes/test-support.ts',
     'mutes/_shared.ts',
+    '__mock/_x.get.ts',
   ])('Given %s, which is not a handler, then it is not a route', (path) => {
     expect(fileRoute(path)).toBeNull()
   })
@@ -116,6 +120,7 @@ describe('middlewareOf', () => {
 
   it.each([
     ['_middleware.ts', '/*'],
+    ['__mock/luma/_middleware.ts', '/__mock/luma/*'],
     ['auth/_middleware.ts', '/auth/*'],
     ['a/[x]/b/[y]/_middleware.tsx', '/a/:x/b/:y/*'],
   ])(
