@@ -122,6 +122,34 @@ function fullPath(mount, subpath) {
   return subpath === '/' ? mount : posix.join(mount, subpath)
 }
 
+// Ignore escaped braces and braces in character classes, but keep every slash.
+function* patternDelimiters(path, start) {
+  let inClass = false
+  let escaped = false
+  for (let i = start; i < path.length; i++) {
+    const char = path[i]
+    if (char === '/') yield char
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (char === '\\') escaped = true
+    if (char === '[') inClass = true
+    if (char === ']') inClass = false
+    if (!inClass && (char === '{' || char === '}')) yield char
+  }
+}
+
+function patternHasSlash(path, start) {
+  let depth = 1
+  for (const char of patternDelimiters(path, start)) {
+    if (char === '/') return true
+    if (char === '{') depth++
+    if (char === '}' && --depth === 0) return false
+  }
+  return false
+}
+
 function parsePath(path) {
   const constraints = new Map()
   const subpath = path.replace(
@@ -252,6 +280,10 @@ function routeMethods(name, args) {
 function routePathInfo(expression, constants) {
   const value = stringValue(expression, constants)
   if (value === undefined) return null
+  for (const match of value.matchAll(/:\w+\{/g)) {
+    if (patternHasSlash(value, match.index + match[0].length))
+      return { problem: 'a parameter pattern contains a slash: not split' }
+  }
   return { ...parsePath(value), expression }
 }
 
@@ -508,6 +540,8 @@ export function splitRoutes({
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
   const { decls, routes, middlewares, problems } = collect(file, app)
+  if (/:\w+\{/.test(mount))
+    problems.push('the mount has a parameter pattern: not split')
   if (middlewares.length && (mount === '/' || mount === ''))
     problems.push('Middleware mounted at / would apply to every request')
   if (problems.length) return { files: [], problems }

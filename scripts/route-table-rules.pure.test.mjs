@@ -122,6 +122,28 @@ describe('middlewareOf', () => {
 })
 
 describe('exportsConstraints', () => {
+  it.each([
+    'const constraints = {}\nexport { constraints }',
+    'const x = {}; export { x as constraints }',
+  ])(
+    'Given %s, when local exports are read, then constraints are detected',
+    (text) => {
+      expect(exportsConstraints(text)).toBe(true)
+    },
+  )
+
+  it.each([
+    '/*\nexport const constraints = {}\n*/',
+    '// export const constraints = {}',
+    'export { default, /* constraints, */ other }',
+    'export { constraints as other }',
+  ])(
+    'Given %s, when no active export is named constraints, then constraints are absent',
+    (text) => {
+      expect(exportsConstraints(text)).toBe(false)
+    },
+  )
+
   it('Given an exported constant, when the file is read, then constraints are detected', () => {
     expect(
       exportsConstraints("export const constraints = { id: '[1-9][0-9]*' }"),

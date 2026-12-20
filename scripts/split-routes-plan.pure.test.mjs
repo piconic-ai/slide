@@ -50,6 +50,31 @@ const byPath = (result) =>
   Object.fromEntries(result.files.map((f) => [f.path, f.text]))
 
 describe('splitRoutes', () => {
+  it('Given a parameter pattern in the mount, when split, then no files are written and the mount is named', () => {
+    const result = split({ mount: '/org/:org{[0-9]+}' })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/mount has a parameter pattern/)
+  })
+
+  it.each(['/:id{[^/]+}', '/:id{a{2}/b}', '/:id{[}][^/]+}'])(
+    'Given a slash inside the pattern in %s, when split, then the pattern is refused',
+    (path) => {
+      const result = split({ source: source + `\nforms.get('${path}', h)` })
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toMatch(/parameter pattern.*slash/)
+    },
+  )
+
+  it('Given a slash after a nested quantifier and its enclosing pattern, when split, then it separates directories', () => {
+    const result = split({
+      source: source + "\nforms.get('/:id{a{2}}/next', h)",
+    })
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/mutes/[id]/next.get.ts']).toContain(
+      "export const constraints = { id: 'a{2}' }",
+    )
+  })
+
   const reports = (code) =>
     split({
       mount: '/reports',

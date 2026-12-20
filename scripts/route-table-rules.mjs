@@ -40,9 +40,17 @@ export function fileRoute(path) {
 }
 
 export function exportsConstraints(text) {
-  return /^\s*export\s+(?:const\s+constraints\b|\{[^}]*\bconstraints\b[^}]*\}\s*from\b)/m.test(
-    text,
-  )
+  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ')
+  if (/\bexport\s+const\s+constraints\b/.test(code)) return true
+  for (const [, names] of code.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
+    if (
+      names
+        .split(',')
+        .some((name) => /^(?:[\w$]+\s+as\s+)?constraints$/.test(name.trim()))
+    )
+      return true
+  }
+  return false
 }
 
 /** Static segments before parameters, then by name, then by method. A parameter's name is ignored. */
