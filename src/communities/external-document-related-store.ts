@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { and, eq, isNull, sql, type SQLWrapper } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
@@ -32,7 +33,7 @@ async function meetingMaterials(
   const externalKeys = new Set(keys)
   for (const key of keys) {
     const url = new URL(key)
-    if (url.pathname === '/' && !url.search && !url.hash) {
+    if (url.pathname === routeOf('GET /') && !url.search && !url.hash) {
       externalKeys.add(url.origin)
       externalKeys.add(url.origin + '/')
     }
@@ -122,7 +123,7 @@ export async function externalDocumentRelated(
   const links = source ? await listShownLinks(database, source.deckId) : []
   const nativeMeetings = links.map(({ path }) => ({
     href: path,
-    label: 'https://' + path.slice('/link/'.length),
+    label: 'https://' + path.slice((routeOf('GET /link') + '/').length),
   }))
   const keys = new Set([
     ...meetingKeys,

@@ -123,10 +123,12 @@ export default defineHandler(
         // the first few meetings are asked; the rest stay plain links. A card
         // is an extra: a page that cannot be read leaves the plain link.
         const card =
-          index < MAX_MEETING_CARDS && href.startsWith('/link/')
-            ? await readLinkCard(c.env.DB, href.slice('/link/'.length)).catch(
-                () => null,
-              )
+          index < MAX_MEETING_CARDS &&
+          href.startsWith(routeOf('GET /link') + '/')
+            ? await readLinkCard(
+                c.env.DB,
+                href.slice((routeOf('GET /link') + '/').length),
+              ).catch(() => null)
             : null
         return card
           ? { href, label: card.label, community: card.community }

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 /** How long a file picked before signing in is kept in the browser. */
 export const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -69,7 +70,9 @@ export const stashSignInPath = (token: string): string =>
 
 /** Where a sign-in for a kept file lands: the top page, with its token. */
 export const stashLanding = (token: unknown): string =>
-  isStashToken(token) ? `/?${STASH_RETURN_PARAM}=${token}` : '/'
+  isStashToken(token)
+    ? routeOf('GET /', { query: { [STASH_RETURN_PARAM]: token } })
+    : routeOf('GET /')
 
 /**
  * The mark one press of "sign in to continue" leaves: which kept file, the

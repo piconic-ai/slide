@@ -17,9 +17,6 @@ export type FollowRequest = Readonly<{
   fields: Readonly<Record<string, string>>
 }>
 
-/** Where the sign-in leads back to: the top page (src/auth/landing.ts). */
-export const FOLLOW_RETURN = '/'
-
 /**
  * The request that follows (`release` false) or unfollows (`release` true)
  * the person or community `handle` names. The forms' own names: a person's
@@ -36,13 +33,13 @@ export const followRequest = (
       path: release
         ? routeOf('POST /follows/:handle/release', { params: { handle } })
         : routeOf('POST /follows'),
-      fields: { handle, slide: FOLLOW_RETURN },
+      fields: { handle, slide: routeOf('GET /') },
     }
   return {
     path: release
       ? routeOf('POST /communities/follows/release')
       : routeOf('POST /communities/follows'),
-    fields: { handle, back: FOLLOW_RETURN },
+    fields: { handle, back: routeOf('GET /') },
   }
 }
 

@@ -2,6 +2,7 @@
  * What the page of links of an address reads from D1 (F45): the event the
  * address stands for, or the links gathered by its key.
  */
+import { routeOf } from '@/zero/shared'
 import { listedSourceSchema } from '../share/listed-source'
 import {
   listedDeckVisibleTo,
@@ -552,7 +553,7 @@ function pathOfKey(key: string, rows: readonly KeyRow[]): string | null {
     eventShaped: target.eventShaped,
     inCommunity: gathered.held === 1,
   })
-  return shown ? `/link/${target.rest}` : null
+  return shown ? routeOf('GET /link') + '/' + target.rest : null
 }
 
 /**
@@ -564,10 +565,13 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
   for (const key of missing) {
     const target = linkTargetOf(key)
     if (target.gatherKey !== key) continue
-    candidates.set(key, '/link/' + target.rest)
+    candidates.set(key, routeOf('GET /link') + '/' + target.rest)
     // A root event's key drops the last slash; its page keeps that spelling.
     if (target.eventKey && target.eventRest && target.eventKey !== key)
-      candidates.set(target.eventKey, '/link/' + target.eventRest)
+      candidates.set(
+        target.eventKey,
+        routeOf('GET /link') + '/' + target.eventRest,
+      )
   }
   const shown = new Map<string, string>()
   if (!candidates.size) return shown

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { ownerSession } from '../../auth/owner-session'
@@ -10,5 +11,9 @@ export default defineHandler(csrf(), async (c) => {
   const target = typeof form.session === 'string' ? form.session : ''
   // Only the person's own rows match; anything else ends nothing (F28-AC110).
   if (target) await endSession(c.env.DB, session.owner, target)
-  return c.redirect('/settings?saved=signed-out-device#account', 303)
+  return c.redirect(
+    routeOf('GET /settings', { query: { saved: 'signed-out-device' } }) +
+      '#account',
+    303,
+  )
 })

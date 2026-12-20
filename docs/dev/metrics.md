@@ -20,17 +20,17 @@
 | `upload_finished` | 置く操作が終わった数(版が ready になった数)。同時の finalize のうち、ready にした 1 つだけが数える | `src/uploads/api.ts` の finalize | `source`、スライドの番号 | F40-AC1、F40-AC5 |
 | `upload_refused` | 置くのを断った数 | `src/uploads/api.ts`(`startUpload`、`requireAuthor`) | `reason`(`too_many_files`・`file_too_large`・`deployment_too_large`・`author_bytes_exceeded`・`daily_starts_exceeded`・`not_allowed`) | F40-AC6 |
 | `deck_published` | 公開された数。値は、版が ready になってから公開されるまでの秒数 | `src/routes/api/slides/[deck]/publication.post.ts`、`src/routes/my/slides/[deck]/publication.post.ts` | スライドの番号、値(秒) | F40-AC2、F40-AC7 |
-| `deck_opened` | 読者がスライドを開いた数。作者が自分で開いたもの、作者だけの確認用の表示は数えない | `src/share/routes.ts`、`src/embed/routes.ts` | `via`(`page`・`embed`・`timeline`)、スライドの番号、参照元のホスト名 | F40-AC3、F40-AC10、F40-AC11 |
+| `deck_opened` | 読者がスライドを開いた数。作者が自分で開いたもの、作者だけの確認用の表示は数えない | `src/share/routes.ts`、`src/routes/embed/[...rest].get.ts` | `via`(`page`・`embed`・`timeline`)、スライドの番号、参照元のホスト名 | F40-AC3、F40-AC10、F40-AC11 |
 | `login_code_sent` | ログインのコードを送った数(招待されていない宛先は、送らないので数えない) | `src/auth/login-routes.ts` | なし | F40-AC4 |
 | `login_code_entered` | コードが入れられた数 | `src/auth/login-routes.ts` | `outcome`(`accepted`・`rejected`) | F40-AC4 |
 | `article_published` | 記事を公開した数(下書きから公開へ) | `src/routes/my/slides/[deck]/article/publication.post.ts` | スライドの番号 | F40-AC8 |
 | `related_link_added` | 関連リンクを足した数(画面と AI エージェントの道具) | `src/routes/my/slides/[deck]/links/index.post.ts`、`src/mcp/article-api.ts` | スライドの番号 | F40-AC8 |
 | `citation_made` | ほかのスライドへのリンクを含む版が置かれた数 | `src/uploads/api.ts` の finalize | なし | F40-AC8 |
-| `oembed_served` | 埋め込みの方法を、ほかのサイトに答えた数(oEmbed) | `src/embed/routes.ts` | なし | F40-AC8 |
+| `oembed_served` | 埋め込みの方法を、ほかのサイトに答えた数(oEmbed) | `src/routes/oembed.get.ts` | なし | F40-AC8 |
 | `community_created` | コミュニティを作った数 | `src/routes/communities/new.post.ts` | コミュニティの番号 | F40-AC8 |
 | `community_followed` | コミュニティのフォローが新しく増えた数 | `src/communities/follow-shared-routes.ts` | コミュニティの番号 | F40-AC8 |
 | `author_followed` | 作者のフォローが新しく増えた数 | `src/routes/follows/` | なし | F40-AC8 |
-| `export_downloaded` | 書き出しを受け取った数。HEAD は数えない | `src/exports/export-routes.ts` | `what`(`slide`・`article`・`info`・`account`・`picture`) | F40-AC8 |
+| `export_downloaded` | 書き出しを受け取った数。HEAD は数えない | `src/routes/my/slides/[deck]/export/[file].get.ts`、`src/routes/account/export/account.json.get.ts`、`src/exports/export-shared-routes.ts` | `what`(`slide`・`article`・`info`・`account`・`picture`) | F40-AC8 |
 | `mcp_tool_called` | AI エージェントの道具の呼び出し。断られた呼び出しも数える | `src/mcp/server-routes.ts` の `guarded`(作業 G の `recordToolUse` と同じ場所。`tool-use.ts` は純粋の層で binding に触れないので、書くのは `guarded` の中の `record`) | `tool`(道具の名前) | F40-AC9 |
 | `help_search_empty` | ヘルプの検索で 0 件だった語 | `src/help/routes.ts` | 語(50 文字まで) | F40-AC12 |
 | `help_article_viewed` | ヘルプの記事の閲覧 | `src/help/routes.ts` | 記事(`<狙い>/<名前>`) | F40-AC13 |

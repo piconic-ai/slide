@@ -56,7 +56,7 @@ const RECORDED = {
     to: 'gravatar.com (second scope)',
     uses: ['fetch'],
   },
-  'src/profile/face-routes.ts': {
+  'src/routes/avatars/[userId].get.ts': {
     runs: 'worker',
     to: 'gravatar.com, by handing the global fetch to gravatar-client',
     uses: ['fetch'],

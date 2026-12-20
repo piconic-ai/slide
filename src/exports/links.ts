@@ -1,4 +1,5 @@
 // The addresses and labels of what a person can take out (02-PAGES 08, 09). Pure.
+import { routeOf } from '@/zero/shared'
 import type { DownloadLink } from '../site/download-links'
 import { messages, type Lang } from '../site/i18n'
 import type { ExportRole, ExportVersions } from './versions'
@@ -7,11 +8,14 @@ import type { ExportRole, ExportVersions } from './versions'
 export const slideExportPath = (
   slug: string,
   file: `${ExportRole}.zip` | 'article.md' | 'slide.json',
-) => `/my/slides/${encodeURIComponent(slug)}/export/${file}`
+) =>
+  routeOf('GET /my/slides/:deck/export/:file', { params: { deck: slug, file } })
 
-export const ACCOUNT_EXPORT_PATH = '/account/export/account.json'
-export const PICTURE_EXPORT_PATH = '/account/export/picture'
-export const SMALL_PICTURE_EXPORT_PATH = '/account/export/picture-small'
+export const ACCOUNT_EXPORT_PATH = routeOf('GET /account/export/account.json')
+export const PICTURE_EXPORT_PATH = routeOf('GET /account/export/picture')
+export const SMALL_PICTURE_EXPORT_PATH = routeOf(
+  'GET /account/export/picture-small',
+)
 
 const text = messages({
   ja: {

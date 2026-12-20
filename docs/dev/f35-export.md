@@ -43,7 +43,7 @@
 | `slide-rows-store.ts` | store | 設定の一覧、アカウントの書き出し、個別の書き出しで共用する資料の読み取り |
 | `lease-store.ts`、`lease.ts` | store、純粋 | 1 人につき同時に 1 つの zip(R2 の上のリース) |
 | `zip-source-store.ts` | store | R2 から版のファイルを読む。zip の流れに繋ぐ |
-| `export-routes.ts` | routes | 上の URL |
+| `src/routes/my/slides/[deck]/export/[file].get.ts`、`src/routes/account/export/` | routes | 上の URL |
 
 ## どの版を書き出すか(D-31)
 

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
@@ -12,10 +13,11 @@ export default defineHandler({
   param: z.object({ handle: z.string() }),
 })(formOnly, csrf(), async (c, { param }) => {
   const owner = await currentOwner(c)
-  if (!owner) return signedOut(c, () => c.redirect('/settings', 303))
+  if (!owner)
+    return signedOut(c, () => c.redirect(routeOf('GET /settings'), 303))
   const author = await findAuthor(c.env.DB, param.handle)
   const pair = author && { muter: owner.userId, muted: author.userId }
   if (pair) await unmute(c.env.DB, pair)
   const visible = await findVisibleAuthor(c.env.DB, param.handle)
-  return afterMute(c, pair, '/settings', visible !== null)
+  return afterMute(c, pair, routeOf('GET /settings'), visible !== null)
 })

@@ -29,7 +29,7 @@ U00 の CSS 基準測定には [CSS 配信案](frontend-css.md) の3条件を使
 証拠：同じ版では生成が再利用され、再公開・表紙変更後は新しい画像、公開停止後は旧 URL でも閲覧不可。認可結果、署名、一回限りのセッションを共有しない。`src/covers/page-routes.test.ts`、`src/share/takedown-readers.test.ts` とコスト計測。
 
 ### U06　トップの最初の2枚を SSR する
-依存 U01、U03。実行：`src/site/home-page.tsx`、`home-routes.ts`、`HomeTimeline` で初回最大2件を共有の CompactSlideCover と作者で描画。既存 SSG の共通部分を使い、完成 HTML にカードが存在するようにする。現行の noscript が最初のカードも隠す点、CompactSlideCover の一律 lazy 属性、読み込み中に discover が一覧全体を待たせる点を一緒に修正する。
+依存 U01、U03。実行：`src/site/home-page.tsx`、`src/routes/index.get.ts`、`HomeTimeline` で初回最大2件を共有の CompactSlideCover と作者で描画。既存 SSG の共通部分を使い、完成 HTML にカードが存在するようにする。現行の noscript が最初のカードも隠す点、CompactSlideCover の一律 lazy 属性、読み込み中に discover が一覧全体を待たせる点を一緒に修正する。
 証拠：JS 無効のブラウザーと生 HTML で0件・1件・2件、ログイン時の除外、クリック・Enter で資料へ。hydration 前後で先頭のカードが消えない。#815 の先頭3ページのマウスプレビュー・失敗時の表紙を保つ。`src/site/home-cover.browser.test.ts`、`src/site/home-routes.test.ts`。
 
 ### U07　トップの後読みとフォロー更新を必要な時だけ行う

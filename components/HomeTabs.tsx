@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import {
   createEffect,
   createQuery,
@@ -54,7 +55,7 @@ export function HomeTabs(props: HomeTabsProps) {
   const [tab, setTab] = createSignal<HomeTab>('all')
   const [openedFollowing, setOpenedFollowing] = createSignal(false)
   const [discover, discoverQuery] = createQuery(
-    () => http.get<HomeDiscover>('/api/home/discover'),
+    () => http.get<HomeDiscover>(routeOf('GET /api/home/discover')),
     {},
   )
   // Set on the client only: the request never runs on the server.

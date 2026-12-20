@@ -65,7 +65,11 @@ export function ViewerAuthorToggle(props: ViewerAuthorToggleProps) {
         data-following={isMute ? undefined : String(active())}
         data-mute-href={isMute ? confirmation() : undefined}
         hidden={!isMute && muted()}
-        href={isMute && muted() ? '/settings#mutes' : confirmation()}
+        href={
+          isMute && muted()
+            ? routeOf('GET /settings') + '#mutes'
+            : confirmation()
+        }
         aria-busy={view().pending === props.kind ? 'true' : undefined}
         title={active() ? props.releaseName : props.hint}
         aria-label={active() ? props.releaseName : props.label}

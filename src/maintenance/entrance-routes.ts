@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { Context, MiddlewareHandler } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { verifyAccessToken, ACCESS_TOKEN_HEADER } from '../operator/access'
@@ -123,5 +124,5 @@ function grant(c: Context<{ Bindings: Env }>, pass: string) {
   log('accepted')
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
-  return c.redirect('/', 303)
+  return c.redirect(routeOf('GET /'), 303)
 }

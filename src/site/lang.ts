@@ -37,7 +37,7 @@ const detectAnywhere = languageDetector({
  * (F45-AC33). `/link` itself, where the footer's switch lands, is not one.
  */
 const queryIsALink = (c: Context) =>
-  c.req.path.startsWith('/link/') ||
+  c.req.path.startsWith(routeOf('GET /link') + '/') ||
   c.req.path.startsWith(routeOf('GET /view') + '/') ||
   (isSharePath(c.req.path) &&
     parseExternalSharePath(c.req.path, new URL(c.req.url).search) !== null)

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { HELP_AIMS } from '../help/aims'
 import type { LegalText } from '../legal/document'
 import {
@@ -47,11 +48,11 @@ export const isIndexablePath = (
   path: string,
   legal: Readonly<Record<LegalTextKind, LegalText>> = LEGAL_TEXTS,
 ): boolean =>
-  path === '/' ||
+  path === routeOf('GET /') ||
   path === '/help' ||
   path === '/help/bot' ||
   HELP_PAGE.test(path) ||
   path === '/robots.txt' ||
   path.startsWith('/@') ||
-  path.startsWith('/link/') ||
+  path.startsWith(routeOf('GET /link') + '/') ||
   indexableLegalPaths(legal).has(path)

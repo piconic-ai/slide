@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { DeckSlug } from '../decks/deck-id'
 import type { Handle } from '../share/handle'
 import { parseSharePath } from '../share/path'
@@ -8,9 +9,6 @@ import {
   embedSizeAt,
   type EmbedSize,
 } from './code'
-
-/** Where a site asks how to embed a share URL; see https://oembed.com. */
-export const OEMBED_PATH = '/oembed'
 
 /**
  * The slides a consumer asks about: `input` must be a share URL of this
@@ -94,4 +92,5 @@ export const oembedResponse = (
 
 /** The address a consumer finds in the viewer's head, for these slides. */
 export const oembedUrl = (shareUrl: string) =>
-  `${new URL(shareUrl).origin}${OEMBED_PATH}?${new URLSearchParams({ url: shareUrl, format: 'json' })}`
+  new URL(shareUrl).origin +
+  routeOf('GET /oembed', { query: { url: shareUrl, format: 'json' } })

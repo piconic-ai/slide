@@ -1,13 +1,17 @@
+import { routeOf } from '@/zero/shared'
 import type { DeckSlug } from '../decks/deck-id'
 import type { Handle } from '../share/handle'
 import { sharePath } from '../share/path'
 
-/** Under this prefix, a share path names the page made to be framed. */
-export const EMBED_PREFIX = '/embed'
+// Share paths are already URL paths. Keep their @ and any existing escapes.
+const framePath = (path: string) =>
+  decodeURIComponent(
+    routeOf('GET /embed/*', { params: { '*': path.slice(1) } }),
+  )
 
 /** The path of the page to frame: the slides, or one of their pages. */
 export const embedPath = (handle: Handle, slug: DeckSlug, page?: number) =>
-  `${EMBED_PREFIX}${sharePath(handle, slug, page)}`
+  framePath(sharePath(handle, slug, page))
 
 /** The size a frame's attributes name, in pixels. */
 export type EmbedSize = Readonly<{ width: number; height: number }>
@@ -75,7 +79,7 @@ export const embedCode = (
 export function embedCodeOf(shareUrl: string, title: string, size?: EmbedSize) {
   const url = new URL(shareUrl)
   return embedCode({
-    src: `${url.origin}${EMBED_PREFIX}${url.pathname}`,
+    src: url.origin + framePath(url.pathname),
     title,
     size,
   })

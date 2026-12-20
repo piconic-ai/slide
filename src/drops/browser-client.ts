@@ -156,7 +156,9 @@ export const returned = () => {
 /** Asks the service whether the visitor is signed in; null when it did not say. */
 export const askSession = async () => {
   try {
-    const response = await fetch('/api/session', { credentials: 'same-origin' })
+    const response = await fetch(routeOf('GET /api/session'), {
+      credentials: 'same-origin',
+    })
     if (!response.ok) return null
     const session: unknown = await response.json()
     return (

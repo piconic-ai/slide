@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import type { DeckEvent } from '../events/deck-event'
 import { linkPagePath } from '../links/link-address'
 import { headingOf } from '../links/link-heading'
@@ -33,7 +34,7 @@ export type PlacedPage = Readonly<{
  */
 const headingOfLink = (link: StoredLink): string => {
   const url = new URL(
-    `https://${linkPagePath(link.href).slice('/link/'.length)}`,
+    `https://${linkPagePath(link.href).slice((routeOf('GET /link') + '/').length)}`,
   )
   return headingOf({
     service: 'web',

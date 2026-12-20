@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { eventRefOf, isEventAddress } from '../events/event-url'
 import { gatherKeyOf } from './gather'
 
@@ -185,12 +186,16 @@ export const gatheredPageKey = (target: LinkTarget, storedEvent: boolean) =>
     ? target.eventKey
     : target.gatherKey
 
+// The rest already includes the external URL's escapes and query.
+const pathOfRest = (rest: string) =>
+  decodeURIComponent(routeOf('GET /link/*', { params: { '*': rest } }))
+
 /**
  * The one path of the page of links an https address belongs to: the page
  * links of any kind but "event" are gathered on.
  */
 export const linkPagePath = (url: string): string =>
-  `/link/${linkTargetOf(url).rest}`
+  pathOfRest(linkTargetOf(url).rest)
 
 /**
  * The path of the page of an event, from the event's own address
@@ -200,16 +205,16 @@ export const linkPagePath = (url: string): string =>
  */
 export function eventPagePath(eventUrl: string): string {
   const target = linkTargetOf(eventUrl)
-  return `/link/${target.eventRest ?? target.rest}`
+  return pathOfRest(target.eventRest ?? target.rest)
 }
 
 /** The local gathering to reopen, preserving the spelling of a separate event. */
 export function gatheringReturnPath(path: string | undefined): string | null {
-  const prefix = '/link/'
+  const prefix = routeOf('GET /link') + '/'
   if (!path?.startsWith(prefix)) return null
   const rest = path.slice(prefix.length)
   const read = parseLinkPath(rest)
   if (read.kind === 'refused') return null
   const target = linkTargetOf(read.url)
-  return prefix + (rest === target.eventRest ? rest : target.rest)
+  return pathOfRest(rest === target.eventRest ? rest : target.rest)
 }

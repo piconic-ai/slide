@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { getCookie } from 'hono/cookie'
 import type { MiddlewareHandler } from 'hono'
 import { OWNER_COOKIE } from './config'
@@ -25,7 +26,11 @@ const isOpen = (path: string) =>
 
 /** The destination the welcome page should return to, as `landingOf` reads it. */
 export const returnToOf = (path: string): string =>
-  path === '/' ? 'top' : path === '/settings' ? 'settings' : path
+  path === routeOf('GET /')
+    ? 'top'
+    : path === routeOf('GET /settings')
+      ? 'settings'
+      : path
 
 /**
  * Until a first sign-in has chosen a handle and a name, every page leads

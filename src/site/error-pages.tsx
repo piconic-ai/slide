@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { messages, type Lang } from './i18n'
 
 /**
@@ -74,7 +75,7 @@ export function errorContent(kind: ErrorKind, lang: Lang) {
         <h1>{title}</h1>
         <p>{message}</p>
         <p>
-          <a class="button-primary" href="/">
+          <a class="button-primary" href={routeOf('GET /')}>
             {t.top}
           </a>
         </p>

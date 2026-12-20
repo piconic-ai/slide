@@ -26,5 +26,5 @@ export function landingOf(to: string | undefined, drop?: string): string {
   const community = newCommunityLanding(to)
   if (community !== null) return community
   if (to === routeOf('GET /my/communities')) return to
-  return to === 'settings' ? '/settings' : returnToShare(to)
+  return to === 'settings' ? routeOf('GET /settings') : returnToShare(to)
 }

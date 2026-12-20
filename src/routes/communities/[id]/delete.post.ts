@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { csrf } from 'hono/csrf'
 import { editFormOf } from '../../../communities/edit-form'
@@ -39,6 +40,6 @@ export default defineHandler({ param: communityPathSchema })(
       { database: c.env.DB, bucket: c.env.UPLOADS },
       { communityId: asked.community.id, now: Math.floor(Date.now() / 1000) },
     )
-    return c.redirect('/settings', 303)
+    return c.redirect(routeOf('GET /settings'), 303)
   },
 )

@@ -37,21 +37,12 @@ import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
-import { eventRoutes } from '../events/routes'
-import { linkPageRoutes } from '../links/link-page-routes'
-import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
-import { homeRoutes } from '../site/home-routes'
-import { homeTimelineRoutes } from '../site/home-timeline-routes'
-import { faceRoutes } from '../profile/face-routes'
-import { exportRoutes } from '../exports/export-routes'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
-import { settingsRoutes } from '../site/settings-routes'
 import { mcpRoutes } from '../mcp/routes'
 import { MOCK_FEED_BASE, mockFeedRoutes } from '../feeds/mock-routes'
-import { startRoutes } from '../site/start-routes'
 import {
   noBodyRewrite,
   noindexPrivate,
@@ -180,16 +171,7 @@ mountFileRoutes(app)
 app.route('/api/slides', deckUploadsApi)
 app.route('/', evictRoutes)
 app.route('/', shareRoutes)
-app.route('/', eventRoutes)
-app.route('/', linkPageRoutes)
 app.route('/', coverRoutes)
-app.route('/', homeRoutes)
-app.route('/', homeTimelineRoutes)
-app.route('/', startRoutes)
-app.route('/', settingsRoutes)
-app.route('/', faceRoutes)
-app.route('/', exportRoutes)
-app.route('/', embedRoutes)
 app.route('/', mcpRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
 app.get(

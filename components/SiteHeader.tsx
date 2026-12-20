@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { raw } from 'hono/html'
 import type { Child } from '../types'
 import type { Lang } from '../src/site/i18n'
@@ -18,7 +19,7 @@ export function SiteHeader(props: {
   const brand = SERVICE_NAME + ' α'
   return (
     <header className="site-header">
-      <a className="brand" href="/" aria-label={brand}>
+      <a className="brand" href={routeOf('GET /')} aria-label={brand}>
         {wordmark}
       </a>
       {props.account !== 'none' && (

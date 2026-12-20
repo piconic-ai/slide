@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { EmptyState } from '@/components/EmptyState'
 import { dayFormats } from '../share/dates'
 import { deckName } from '../share/list-pages'
@@ -106,14 +107,16 @@ export function notificationsBody(items: readonly Notification[], lang: Lang) {
             {items.map((item) => notificationItem(item, lang))}
           </ul>
           <p>
-            <a href="/settings#notifications">{t.preferences}</a>
+            <a href={routeOf('GET /settings') + '#notifications'}>
+              {t.preferences}
+            </a>
           </p>
         </>
       ) : (
         <EmptyState>
           <p>{t.empty}</p>
           <p>
-            <a class="cta" href="/settings#notifications">
+            <a class="cta" href={routeOf('GET /settings') + '#notifications'}>
               {t.preferences}
             </a>
           </p>
