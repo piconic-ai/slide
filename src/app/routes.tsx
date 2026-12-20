@@ -12,7 +12,6 @@ import {
 import { openReadSession } from '../db/read-session-store'
 import { OWNER_COOKIE } from '../auth/config'
 import { routePath } from 'hono/route'
-import { authRoutes } from '../auth/routes'
 import { loginRoutes } from '../auth/login-routes'
 import { welcomeFirst } from '../auth/welcome-middleware'
 import { SuspendedOwnerError } from '../auth/owner-middleware'
@@ -191,7 +190,6 @@ app.use(ENTER_PATH, acceptEntrance)
 app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
 app.route('/api/uploads', uploadsApi)
-app.route('/auth', authRoutes)
 app.route('/', loginRoutes)
 app.route('/my/slides', deckForms)
 app.route('/my/slides', articleForms)
