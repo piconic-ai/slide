@@ -10,7 +10,8 @@
 // `[name]` is `:name`, `index` is the directory itself, `[...rest]` is a
 // trailing `*`. A `_middleware.ts` runs before the routes of its directory
 // and below it. A route file may also export `early = true` (answers before
-// the maintenance gate and the rate limit; only the literal `true`),
+// the maintenance gate and the rate limit; the table reads the exported
+// value, which must be `true`),
 // `constraints` (a regular expression per parameter; `RouteKey` is
 // unchanged) and `onError` (handles that route's errors only). A first
 // directory `@operator`, `@content` or `@home` makes the file a route of that
