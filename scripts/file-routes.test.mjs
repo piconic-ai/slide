@@ -355,7 +355,7 @@ describe('the pages that stay readable during maintenance', () => {
   const earlyGets = routeFiles
     .filter((path) => exportsEarly(readFileSync(join(ROOT, path), 'utf8')))
     .map((path) => fileRoute(path.slice('src/routes/'.length)))
-    .filter((route) => route.method === 'GET')
+    .filter((route) => route.app === 'main' && route.method === 'GET')
     .map((route) => route.path)
 
   it.each(legalKinds)(

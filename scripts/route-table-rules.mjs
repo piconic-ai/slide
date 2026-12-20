@@ -13,15 +13,25 @@ const ROUTE_FILE = new RegExp(`^(.+)\\.(${METHODS.join('|')})\\.tsx?$`)
 const SEGMENT =
   /^(?:_*[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*|\[[a-z][A-Za-z0-9]*\])$/
 
+function appPath(path) {
+  const [dir, ...rest] = path.split('/')
+  if (!dir.startsWith('@') || !rest.length) return { app: 'main', path }
+  if (dir !== '@operator' && dir !== '@content')
+    return new Error(`${path}: unknown app "${dir}"`)
+  return { app: dir.slice(1), path: rest.join('/') }
+}
+
 /**
  * What a file under src/routes/ is, from its path below that directory:
- * a route (`{ method, path }`), a file that is not a handler (`null`: a test,
+ * a route (`{ app, method, path }`), a file that is not a handler (`null`: a test,
  * a helper whose name starts with `test-` or `_`), or a mistake (`Error`).
  */
 export function fileRoute(path) {
-  const name = path.split('/').at(-1)
+  const target = appPath(path)
+  if (target instanceof Error) return target
+  const name = target.path.split('/').at(-1)
   if (/\.test\.tsx?$/.test(name) || /^(test-|_)/.test(name)) return null
-  const match = ROUTE_FILE.exec(path)
+  const match = ROUTE_FILE.exec(target.path)
   if (!match)
     return new Error(
       `${path}: a route file is named <path>.<${METHODS.join('|')}>.ts`,
@@ -37,8 +47,11 @@ export function fileRoute(path) {
       `${path}: "${bad}" is not a path segment (lowercase words, or [name] for a parameter)`,
     )
   if (segments[0] === 'well-known') segments[0] = '.well-known'
+  if (wildcard && !segments.length)
+    return { app: target.app, method: method.toUpperCase(), path: '*' }
   if (wildcard) segments.push('*')
   const route = {
+    app: target.app,
     method: method.toUpperCase(),
     path: '/' + segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')).join('/'),
   }
@@ -85,6 +98,8 @@ function segmentRank(segment) {
 
 /** Static segments before parameters before wildcards, then by method. */
 export function compareRoutes(a, b) {
+  if (a.path !== b.path && (a.path === '*' || b.path === '*'))
+    return a.path === '*' ? 1 : -1
   const left = a.path.split('/').slice(1).filter(Boolean)
   const right = b.path.split('/').slice(1).filter(Boolean)
   for (let i = 0; i < Math.min(left.length, right.length); i++) {
@@ -119,26 +134,42 @@ function covers(middlewarePath, routePath) {
   })
 }
 
-/**
- * The source of src/app/route-table.gen.ts. `routes` are
- * `{ method, path, module }`, where `module` is the import path of the
- * handler file, without its extension.
- */
-export function renderTable(routes, middlewares = []) {
+const appOf = (row) => row.app ?? 'main'
+
+function sortByApp(rows, compare) {
+  return [...Map.groupBy(rows, appOf).values()].flatMap((group) =>
+    group.sort(compare),
+  )
+}
+
+function checkEarly(routes, middlewares) {
   for (const route of routes) {
     if (!route.early) continue
+    if (appOf(route) !== 'main')
+      throw new Error(`${route.module} is early outside the main app`)
     // A directory middleware at /a/* also answers /a itself.
-    const middleware = middlewares.find((m) => covers(m.path, route.path))
+    const middleware = middlewares.find(
+      (m) => appOf(m) === 'main' && covers(m.path, route.path),
+    )
     if (middleware)
       throw new Error(
         `${route.module} is early and would skip directory middleware ${middleware.module}`,
       )
   }
-  const sorted = [...routes].sort(compareRoutes)
+}
+
+/**
+ * The source of src/app/route-table.gen.ts. `routes` are
+ * `{ app, method, path, module }`, where `module` is the import path of the
+ * handler file, without its extension.
+ */
+export function renderTable(routes, middlewares = []) {
+  checkEarly(routes, middlewares)
+  const sorted = sortByApp(routes, compareRoutes)
   const keys = sorted.map((r) => `${r.method} ${r.path}`)
   // Routes that differ only in the name of a parameter match the same requests.
   const shape = (key) => key.replace(/:[^/]+/g, ':')
-  const shapes = keys.map(shape)
+  const shapes = keys.map((key, i) => `${appOf(sorted[i])} ${shape(key)}`)
   const again = shapes.findIndex((value, i) => shapes.indexOf(value) !== i)
   if (again !== -1) {
     const first = shapes.indexOf(shapes[again])
@@ -148,13 +179,14 @@ export function renderTable(routes, middlewares = []) {
         : `${keys[again]} and ${keys[first]} match the same requests`,
     )
   }
-  const ordered = [...middlewares].sort(
+  const ordered = sortByApp(
+    middlewares,
     (a, b) =>
       a.path.split('/').length - b.path.split('/').length ||
       a.path.localeCompare(b.path),
   )
   const middlewareRows = ordered.map(
-    (m, i) => `  { path: '${m.path}', handler: m${i} },`,
+    (m, i) => `  { app: '${appOf(m)}', path: '${m.path}', handler: m${i} },`,
   )
   const imports = sorted.flatMap((r, i) => {
     const lines = [`import r${i} from '${r.module}'`]
@@ -165,12 +197,13 @@ export function renderTable(routes, middlewares = []) {
       lines.push(`import { onError as error${i} } from '${r.module}'`)
     return lines
   })
-  const union = keys.length
-    ? keys.map((key) => `  | '${key}'`).join('\n')
+  const mainKeys = keys.filter((_, i) => appOf(sorted[i]) === 'main')
+  const union = mainKeys.length
+    ? mainKeys.map((key) => `  | '${key}'`).join('\n')
     : '  never'
   const rows = sorted.map(
     (r, i) =>
-      `  { method: '${r.method}', path: '${r.path}', handler: r${i}, constraints: ${r.constraints ? `c${i}` : 'null'}, early: ${r.early ? `e${i}` : 'false'}, onError: ${r.onError ? `error${i}` : 'null'} },`,
+      `  { app: '${appOf(r)}', method: '${r.method}', path: '${r.path}', handler: r${i}, constraints: ${r.constraints ? `c${i}` : 'null'}, early: ${r.early ? `e${i}` : 'false'}, onError: ${r.onError ? `error${i}` : 'null'} },`,
   )
   return [
     '// Generated by scripts/route-table.mjs from the files under src/routes/.',
@@ -198,7 +231,9 @@ export function renderTable(routes, middlewares = []) {
 }
 
 export function middlewareOf(path) {
-  const segments = path.split('/')
+  const target = appPath(path)
+  if (target instanceof Error) return target
+  const segments = target.path.split('/')
   if (!/^_middleware\.tsx?$/.test(segments.pop())) return null
   for (const segment of segments) {
     if (!SEGMENT.test(segment))
@@ -208,6 +243,7 @@ export function middlewareOf(path) {
   }
   if (segments[0] === 'well-known') segments[0] = '.well-known'
   return {
+    app: target.app,
     path:
       '/' +
       [...segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')), '*'].join('/'),

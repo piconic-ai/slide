@@ -13,8 +13,11 @@ function constrainedPath(
 
 type AppEnv = { Bindings: Env }
 type Handler = MiddlewareHandler<AppEnv>
+type RouteApp = 'main' | 'operator' | 'content'
+
 type Table = {
   fileRoutes: readonly {
+    app: RouteApp
     method: string
     path: string
     handler: Handler
@@ -23,6 +26,7 @@ type Table = {
     onError: ErrorHandler<AppEnv> | null
   }[]
   fileMiddlewares: readonly {
+    app: RouteApp
     path: string
     handler: Handler | readonly Handler[]
   }[]
@@ -43,15 +47,21 @@ function register(
   app: Hono<AppEnv>,
   table: Table,
   phase: 'early' | 'main' | 'all',
+  which: RouteApp,
   mapPath: (path: string) => string | null,
 ) {
   const middlewares = phase === 'early' ? [] : table.fileMiddlewares
   for (const middleware of middlewares) {
+    if (middleware.app !== which) continue
     const path = mapPath(middleware.path)
     if (path !== null) app.use(path, ...[middleware.handler].flat())
   }
-  for (const route of table.fileRoutes) {
-    if (phase !== 'all' && route.early !== (phase === 'early')) continue
+  const routes = table.fileRoutes.filter(
+    (route) =>
+      route.app === which &&
+      (phase === 'all' || route.early === (phase === 'early')),
+  )
+  for (const route of routes) {
     const path = mapPath(route.path)
     if (path === null) continue
     const { method, handler, constraints, onError } = route
@@ -65,8 +75,9 @@ export function mountFileRoutes(
   app: Hono<AppEnv>,
   phase: 'early' | 'main',
   table = defaultTable,
+  which: RouteApp = 'main',
 ) {
-  register(app, table, phase, (path) => path)
+  register(app, table, phase, which, (path) => path)
 }
 
 const apps = new WeakMap<Table, Map<string, Hono<AppEnv>>>()
@@ -83,7 +94,7 @@ export function fileRoutesApp(
   const cached = cache.get(prefix)
   if (cached) return cached
   const app = new Hono<AppEnv>()
-  register(app, table, 'all', (path) =>
+  register(app, table, 'all', 'main', (path) =>
     path === prefix || path.startsWith(prefix + '/')
       ? path.slice(prefix.length) || '/'
       : null,

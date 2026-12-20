@@ -27,7 +27,7 @@ describe('fileRoute', () => {
     ['api/slides/[deck]/index.delete.ts', 'DELETE', '/api/slides/:deck'],
     ['a/[x]/b/[y].put.ts', 'PUT', '/a/:x/b/:y'],
   ])('Given %s, then it answers %s %s', (path, method, route) => {
-    expect(fileRoute(path)).toEqual({ method, path: route })
+    expect(fileRoute(path)).toEqual({ app: 'main', method, path: route })
   })
 
   it.each([
@@ -107,6 +107,7 @@ describe('duplicateMiddlewareErrors', () => {
 describe('middlewareOf', () => {
   it('Given middleware in a well-known directory, when classified, then it guards /.well-known', () => {
     expect(middlewareOf('well-known/_middleware.ts')).toEqual({
+      app: 'main',
       path: '/.well-known/*',
     })
   })
@@ -127,7 +128,7 @@ describe('middlewareOf', () => {
   ])(
     'Given %s, when classified, then it covers %s and is not a route',
     (file, path) => {
-      expect(middlewareOf(file)).toEqual({ path })
+      expect(middlewareOf(file)).toEqual({ app: 'main', path })
       expect(fileRoute(file)).toBeNull()
     },
   )
@@ -220,10 +221,10 @@ describe('renderTable', () => {
     expect(table).not.toContain('constraints as c0')
     expect(table).toContain("| 'GET /reports/external/:id'")
     expect(table).toContain(
-      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1, early: false, onError: null },",
+      "{ app: 'main', method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1, early: false, onError: null },",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/about', handler: r0, constraints: null, early: false, onError: null },",
+      "{ app: 'main', method: 'GET', path: '/about', handler: r0, constraints: null, early: false, onError: null },",
     )
   })
 
@@ -248,10 +249,10 @@ import m1 from '../routes/auth/_middleware'
 import m2 from '../routes/mutes/_middleware'
 import m3 from '../routes/auth/[id]/_middleware'`)
     expect(table).toContain(`export const fileMiddlewares = [
-  { path: '/*', handler: m0 },
-  { path: '/auth/*', handler: m1 },
-  { path: '/mutes/*', handler: m2 },
-  { path: '/auth/:id/*', handler: m3 },
+  { app: 'main', path: '/*', handler: m0 },
+  { app: 'main', path: '/auth/*', handler: m1 },
+  { app: 'main', path: '/mutes/*', handler: m2 },
+  { app: 'main', path: '/auth/:id/*', handler: m3 },
 ] as const`)
   })
 
@@ -266,7 +267,7 @@ import m3 from '../routes/auth/[id]/_middleware'`)
       "  | 'GET /mutes/new'\n  | 'POST /mutes/:handle/release'",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null, early: false, onError: null },",
+      "{ app: 'main', method: 'GET', path: '/mutes/new', handler: r0, constraints: null, early: false, onError: null },",
     )
   })
 
@@ -302,7 +303,7 @@ import m3 from '../routes/auth/[id]/_middleware'`)
 
 it('Given a terminal rest file, when building the table, then the wildcard follows the parent, static and parameter routes', () => {
   const wildcard = fileRoute('view/[...rest].get.ts')
-  expect(wildcard).toEqual({ method: 'GET', path: '/view/*' })
+  expect(wildcard).toEqual({ app: 'main', method: 'GET', path: '/view/*' })
   const table = renderTable(
     ['view/[...rest]', 'view/[id]', 'view/new', 'view/index'].map((module) => ({
       ...fileRoute(module + '.get.ts'),
@@ -327,18 +328,75 @@ it('Given a rest directory or an unsupported spelling, when parsing files, then 
 it('registers ALL after specific methods on the same path', () => {
   const routes = ['all', 'delete', 'get'].map((m) => fileRoute(`mcp.${m}.ts`))
   expect(routes.sort(compareRoutes)).toEqual([
-    { method: 'GET', path: '/mcp' },
-    { method: 'DELETE', path: '/mcp' },
-    { method: 'ALL', path: '/mcp' },
+    { app: 'main', method: 'GET', path: '/mcp' },
+    { app: 'main', method: 'DELETE', path: '/mcp' },
+    { app: 'main', method: 'ALL', path: '/mcp' },
   ])
 })
 
 it('maps only a leading well-known segment and rejects hidden files', () => {
   expect(fileRoute('well-known/oauth-protected-resource/mcp.get.ts')).toEqual({
+    app: 'main',
     method: 'GET',
     path: '/.well-known/oauth-protected-resource/mcp',
   })
   expect(fileRoute('a/well-known.get.ts').path).toBe('/a/well-known')
   expect(fileRoute('.well-known/mcp.get.ts')).toBeInstanceOf(Error)
   expect(fileRoute('.well-known.get.ts')).toBeInstanceOf(Error)
+})
+
+describe('app directories', () => {
+  const route = (module) => ({ ...fileRoute(module), module })
+
+  it.each([
+    ['@operator/index.get.ts', 'operator', '/'],
+    ['@operator/metrics.get.ts', 'operator', '/metrics'],
+    ['@content/[...rest].get.ts', 'content', '*'],
+  ])('Given %s, when parsed, then %s serves %s', (file, app, path) => {
+    expect(fileRoute(file)).toEqual({ app, method: 'GET', path })
+  })
+
+  it('Given an unknown app, when parsed, then its files are rejected', () => {
+    expect(fileRoute('@x/a.get.ts')).toBeInstanceOf(Error)
+    expect(middlewareOf('@x/_middleware.ts')).toBeInstanceOf(Error)
+  })
+
+  it('Given root middleware in two apps, when checked, then each guards only its app', () => {
+    const module = '@operator/_middleware.ts'
+    const middleware = middlewareOf(module)
+    expect(middleware).toEqual({ app: 'operator', path: '/*' })
+    expect(duplicateMiddlewareErrors(['_middleware.ts', module])).toEqual([])
+    const table = renderTable(
+      [{ ...route('a.get.ts'), early: true }],
+      [{ ...middleware, module }],
+    )
+    expect(table).toContain("{ app: 'operator', path: '/*', handler: m0 }")
+  })
+
+  it('Given shared paths, when rendered, then only main contributes route keys', () => {
+    const table = renderTable([
+      route('@operator/a.get.ts'),
+      route('a.get.ts'),
+      route('@content/[...rest].get.ts'),
+      route('@content/index.get.ts'),
+    ])
+    expect(table.match(/\| 'GET [^']+'/g)).toEqual(["| 'GET /a'"])
+    expect(table).toContain("app: 'operator', method: 'GET', path: '/a'")
+    expect(table).toContain("app: 'content', method: 'GET', path: '*'")
+    expect(table.indexOf('@content/index')).toBeLessThan(
+      table.indexOf('@content/[...rest]'),
+    )
+  })
+
+  it('Given an early operator route, when rendered, then it is rejected', () => {
+    expect(() =>
+      renderTable([{ ...route('@operator/a.get.ts'), early: true }]),
+    ).toThrow(/early/)
+  })
+
+  it('Given two main GET /a files, when rendered, then they conflict', () => {
+    expect(() =>
+      renderTable([route('a.get.ts'), route('a/index.get.ts')]),
+    ).toThrow(/GET \/a is defined twice/)
+  })
 })

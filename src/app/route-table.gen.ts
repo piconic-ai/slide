@@ -339,21 +339,22 @@ export type RouteKey =
   | 'GET /*'
 
 export const fileMiddlewares = [
-  { path: '/auth/*', handler: m0 },
-  { path: '/login/*', handler: m1 },
-  { path: '/reports/*', handler: m2 },
-  { path: '/welcome/*', handler: m3 },
-  { path: '/__mock/luma/*', handler: m4 },
-  { path: '/api/slides/*', handler: m5 },
-  { path: '/api/uploads/*', handler: m6 },
-  { path: '/communities/new/*', handler: m7 },
-  { path: '/oauth/authorize/*', handler: m8 },
-  { path: '/communities/:id/external-talks/*', handler: m9 },
-  { path: '/communities/:id/moderators/*', handler: m10 },
+  { app: 'main', path: '/auth/*', handler: m0 },
+  { app: 'main', path: '/login/*', handler: m1 },
+  { app: 'main', path: '/reports/*', handler: m2 },
+  { app: 'main', path: '/welcome/*', handler: m3 },
+  { app: 'main', path: '/__mock/luma/*', handler: m4 },
+  { app: 'main', path: '/api/slides/*', handler: m5 },
+  { app: 'main', path: '/api/uploads/*', handler: m6 },
+  { app: 'main', path: '/communities/new/*', handler: m7 },
+  { app: 'main', path: '/oauth/authorize/*', handler: m8 },
+  { app: 'main', path: '/communities/:id/external-talks/*', handler: m9 },
+  { app: 'main', path: '/communities/:id/moderators/*', handler: m10 },
 ] as const
 
 export const fileRoutes = [
   {
+    app: 'main',
     method: 'GET',
     path: '/',
     handler: r0,
@@ -362,6 +363,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/.well-known/oauth-authorization-server',
     handler: r1,
@@ -370,6 +372,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/.well-known/oauth-protected-resource',
     handler: r2,
@@ -378,6 +381,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/.well-known/oauth-protected-resource/mcp',
     handler: r3,
@@ -386,6 +390,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/__mock/luma/ics/get',
     handler: r4,
@@ -394,6 +399,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/_offline/evict',
     handler: r5,
@@ -402,6 +408,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/account/delete',
     handler: r6,
@@ -410,6 +417,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/account/export/account.json',
     handler: r7,
@@ -418,6 +426,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/account/export/picture',
     handler: r8,
@@ -426,6 +435,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/account/export/picture-small',
     handler: r9,
@@ -434,6 +444,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/home',
     handler: r10,
@@ -442,6 +453,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/home/communities',
     handler: r11,
@@ -450,6 +462,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/home/discover',
     handler: r12,
@@ -458,6 +471,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/home/following-slides',
     handler: r13,
@@ -466,6 +480,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/public/communities',
     handler: r14,
@@ -474,6 +489,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/public/slides',
     handler: r15,
@@ -482,6 +498,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/public/translations/titles',
     handler: r16,
@@ -490,6 +507,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/public/translations/:handle/:slug',
     handler: r17,
@@ -498,6 +516,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/public/translations/:handle/:slug/stream',
     handler: r18,
@@ -506,6 +525,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/session',
     handler: r19,
@@ -514,6 +534,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/slides',
     handler: r20,
@@ -522,6 +543,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/slides',
     handler: r21,
@@ -530,6 +552,7 @@ export const fileRoutes = [
     onError: error21,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/slides/:deck/deployments',
     handler: r22,
@@ -538,6 +561,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/slides/:deck/preview-launch',
     handler: r23,
@@ -546,6 +570,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/slides/:deck/publication',
     handler: r24,
@@ -554,6 +579,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/slides/:deck/publication',
     handler: r25,
@@ -562,6 +588,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/slides/:deck/uploads',
     handler: r26,
@@ -570,6 +597,7 @@ export const fileRoutes = [
     onError: error26,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/sticky-notes/external',
     handler: r27,
@@ -578,6 +606,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/sticky-notes/external',
     handler: r28,
@@ -586,6 +615,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'PATCH',
     path: '/api/sticky-notes/:id',
     handler: r29,
@@ -594,6 +624,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'DELETE',
     path: '/api/sticky-notes/:id',
     handler: r30,
@@ -602,6 +633,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/sticky-notes/:handle/:slug',
     handler: r31,
@@ -610,6 +642,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/sticky-notes/:handle/:slug',
     handler: r32,
@@ -618,6 +651,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/uploads/:id',
     handler: r33,
@@ -626,6 +660,7 @@ export const fileRoutes = [
     onError: error33,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/uploads/:id/content/*',
     handler: r34,
@@ -634,6 +669,7 @@ export const fileRoutes = [
     onError: error34,
   },
   {
+    app: 'main',
     method: 'PUT',
     path: '/api/uploads/:id/files/:fileId',
     handler: r35,
@@ -642,6 +678,7 @@ export const fileRoutes = [
     onError: error35,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/api/uploads/:id/finalize',
     handler: r36,
@@ -650,6 +687,7 @@ export const fileRoutes = [
     onError: error36,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/api/viewer-lists/:handle/:slug',
     handler: r37,
@@ -658,6 +696,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/auth/logout',
     handler: r38,
@@ -666,6 +705,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/auth/logout-device',
     handler: r39,
@@ -674,6 +714,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/auth/owner',
     handler: r40,
@@ -682,6 +723,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/avatars/:userId',
     handler: r41,
@@ -690,6 +732,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/blocks',
     handler: r42,
@@ -698,6 +741,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/blocks/new',
     handler: r43,
@@ -706,6 +750,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/blocks/:handle/release',
     handler: r44,
@@ -714,6 +759,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities',
     handler: r45,
@@ -722,6 +768,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/follows',
     handler: r46,
@@ -730,6 +777,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/follows/release',
     handler: r47,
@@ -738,6 +786,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/new',
     handler: r48,
@@ -746,6 +795,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/new',
     handler: r49,
@@ -754,6 +804,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/admins',
     handler: r50,
@@ -762,6 +813,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/admins/:user/remove',
     handler: r51,
@@ -770,6 +822,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/delete',
     handler: r52,
@@ -778,6 +831,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/edit',
     handler: r53,
@@ -786,6 +840,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/external-talks/new',
     handler: r54,
@@ -794,6 +849,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/external-talks/new',
     handler: r55,
@@ -802,6 +858,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/external-talks/new/preview',
     handler: r56,
@@ -810,6 +867,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/external-talks/:talk/edit',
     handler: r57,
@@ -818,6 +876,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/external-talks/:talk/edit',
     handler: r58,
@@ -826,6 +885,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/external-talks/:talk/remove',
     handler: r59,
@@ -834,6 +894,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/external-talks/:talk/remove',
     handler: r60,
@@ -842,6 +903,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/moderators',
     handler: r61,
@@ -850,6 +912,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/moderators',
     handler: r62,
@@ -858,6 +921,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/moderators/accounts',
     handler: r63,
@@ -866,6 +930,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/moderators/:user/remove',
     handler: r64,
@@ -874,6 +939,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/communities/:id/:image',
     handler: r65,
@@ -882,6 +948,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/:image',
     handler: r66,
@@ -890,6 +957,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/communities/:id/:image/remove',
     handler: r67,
@@ -898,6 +966,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/contact',
     handler: r68,
@@ -906,6 +975,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/covers/en/:rest',
     handler: r69,
@@ -914,6 +984,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/covers/external-talk/:id',
     handler: r70,
@@ -922,6 +993,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/covers/ja/:rest',
     handler: r71,
@@ -930,6 +1002,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/covers/:file',
     handler: r72,
@@ -938,6 +1011,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/covers/:deployment/:file',
     handler: r73,
@@ -946,6 +1020,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/embed/external-talk/:id',
     handler: r74,
@@ -954,6 +1029,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/embed/*',
     handler: r75,
@@ -962,6 +1038,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/events/:id',
     handler: r76,
@@ -970,6 +1047,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/follows',
     handler: r77,
@@ -978,6 +1056,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/follows/new',
     handler: r78,
@@ -986,6 +1065,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/follows/:handle/release',
     handler: r79,
@@ -994,6 +1074,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/goodbye',
     handler: r80,
@@ -1002,6 +1083,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/help',
     handler: r81,
@@ -1010,6 +1092,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/help/bot',
     handler: r82,
@@ -1018,6 +1101,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/help/:aim',
     handler: r83,
@@ -1026,6 +1110,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/help/:aim/:slug',
     handler: r84,
@@ -1034,6 +1119,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/link',
     handler: r85,
@@ -1042,6 +1128,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/link/*',
     handler: r86,
@@ -1050,6 +1137,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/login',
     handler: r87,
@@ -1058,6 +1146,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/login',
     handler: r88,
@@ -1066,6 +1155,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/login/code',
     handler: r89,
@@ -1074,6 +1164,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'ALL',
     path: '/mcp',
     handler: r90,
@@ -1082,6 +1173,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'ALL',
     path: '/mcp/files/:value',
     handler: r91,
@@ -1090,6 +1182,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/mutes',
     handler: r92,
@@ -1098,6 +1191,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/mutes/new',
     handler: r93,
@@ -1106,6 +1200,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/mutes/:handle/release',
     handler: r94,
@@ -1114,6 +1209,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/communities',
     handler: r95,
@@ -1122,6 +1218,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/slides',
     handler: r96,
@@ -1130,6 +1227,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/slides/new',
     handler: r97,
@@ -1138,6 +1236,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/register-external',
     handler: r98,
@@ -1146,6 +1245,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/slides/:deck',
     handler: r99,
@@ -1154,6 +1254,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/slides/:deck/article',
     handler: r100,
@@ -1162,6 +1263,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/article',
     handler: r101,
@@ -1170,6 +1272,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/article/autosave',
     handler: r102,
@@ -1178,6 +1281,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/article/publication',
     handler: r103,
@@ -1186,6 +1290,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/article/render',
     handler: r104,
@@ -1194,6 +1299,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/delete',
     handler: r105,
@@ -1202,6 +1308,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/slides/:deck/export/:file',
     handler: r106,
@@ -1210,6 +1317,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/links',
     handler: r107,
@@ -1218,6 +1326,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/links/kinds',
     handler: r108,
@@ -1226,6 +1335,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/links/:link/delete',
     handler: r109,
@@ -1234,6 +1344,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/metadata',
     handler: r110,
@@ -1242,6 +1353,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/publication',
     handler: r111,
@@ -1250,6 +1362,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/slides/:deck/slug',
     handler: r112,
@@ -1258,6 +1371,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/sticky-notes',
     handler: r113,
@@ -1266,6 +1380,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/my/sticky-notes/new',
     handler: r114,
@@ -1274,6 +1389,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/my/sticky-notes/:id/remove',
     handler: r115,
@@ -1282,6 +1398,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/notifications',
     handler: r116,
@@ -1290,6 +1407,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/notifications/preferences',
     handler: r117,
@@ -1298,6 +1416,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/oauth/authorize',
     handler: r118,
@@ -1306,6 +1425,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/oauth/authorize',
     handler: r119,
@@ -1314,6 +1434,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/oauth/register',
     handler: r120,
@@ -1322,6 +1443,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/oauth/token',
     handler: r121,
@@ -1330,6 +1452,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/oembed',
     handler: r122,
@@ -1338,6 +1461,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/privacy',
     handler: r123,
@@ -1346,6 +1470,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/privacy/external',
     handler: r124,
@@ -1354,6 +1479,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/reports',
     handler: r125,
@@ -1362,6 +1488,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/reports/authorship/:deck',
     handler: r126,
@@ -1370,6 +1497,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/check',
     handler: r127,
@@ -1378,6 +1506,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/code',
     handler: r128,
@@ -1386,6 +1515,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/request',
     handler: r129,
@@ -1394,6 +1524,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/reports/external/:id',
     handler: r130,
@@ -1402,6 +1533,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/reports/external/:id',
     handler: r131,
@@ -1410,6 +1542,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/reports/new',
     handler: r132,
@@ -1418,6 +1551,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/robots.txt',
     handler: r133,
@@ -1426,6 +1560,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/settings',
     handler: r134,
@@ -1434,6 +1569,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/settings/agents/:id/revoke',
     handler: r135,
@@ -1442,6 +1578,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/settings/picture',
     handler: r136,
@@ -1450,6 +1587,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/settings/picture/remove',
     handler: r137,
@@ -1458,6 +1596,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/settings/profile',
     handler: r138,
@@ -1466,6 +1605,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/settings/translation',
     handler: r139,
@@ -1474,6 +1614,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/start',
     handler: r140,
@@ -1482,6 +1623,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/terms',
     handler: r141,
@@ -1490,6 +1632,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/uploads/:id',
     handler: r142,
@@ -1498,6 +1641,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/view',
     handler: r143,
@@ -1506,6 +1650,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/view/*',
     handler: r144,
@@ -1514,6 +1659,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'GET',
     path: '/welcome',
     handler: r145,
@@ -1522,6 +1668,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/welcome',
     handler: r146,
@@ -1530,6 +1677,7 @@ export const fileRoutes = [
     onError: null,
   },
   {
+    app: 'main',
     method: 'POST',
     path: '/welcome/leave',
     handler: r147,
