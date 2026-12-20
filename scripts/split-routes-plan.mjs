@@ -162,8 +162,9 @@ function parsePath(path) {
   const names = new Set()
   let problem
   const subpath = path.replace(
-    /:(\w+)(?:\{([^/]+)\})?(?=\/|$)/g,
-    (_, name, pattern) => {
+    /:(\w+)(?:\{([^/]+)\})?(\?)?(?=\/|$)/g,
+    (_, name, pattern, optional) => {
+      if (optional) problem ??= `optional parameter :${name} is not supported`
       if (names.has(name)) {
         problem ??= `parameter :${name} appears twice`
         return ':' + name
@@ -190,6 +191,11 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
 
 /** Why the app's declaration cannot be left out, or null. */
 function appProblem(statement, app) {
+  if (
+    ts.isVariableStatement(statement) &&
+    statement.declarationList.declarations.length > 1
+  )
+    return `${app} must be the only declarator in its statement`
   // Anything chained onto the app (.use, .route) would be lost.
   const declaration = ts.isVariableStatement(statement)
     ? statement.declarationList.declarations.find(
@@ -343,6 +349,19 @@ function place(file, statement, route, routes, middlewares, problems) {
 }
 
 /** The declarations, the routes, and what could not be placed. */
+function middlewareTokens(handler, file) {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    true,
+    file.languageVariant,
+    handler.getText(file),
+  )
+  const tokens = []
+  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken)
+    tokens.push(scanner.getTokenText())
+  return tokens.join(' ')
+}
+
 function placeRoute(file, statement, groups, constants, problems) {
   const call = statement.expression
   const group = groups.get(call?.expression?.expression?.text)
@@ -355,11 +374,7 @@ function placeRoute(file, statement, groups, constants, problems) {
   const before = middlewares.length
   place(file, statement, route, routes, middlewares, problems)
   if (middlewares.length > before)
-    group.handlers.push(
-      ...call.arguments
-        .slice(call.arguments[0]?.text === '*' ? 1 : 0)
-        .map((handler) => handler.getText(file).replace(/\s/g, '')),
-    )
+    group.handlers.push(middlewareTokens(route.handler, file))
 }
 
 function collect(file, apps) {
@@ -554,12 +569,19 @@ function rewriter(sourcePath) {
 
 /** Messages for files that two routes would both be written to. */
 function fileClashes(files) {
-  const written = new Set()
+  const written = new Map()
   const clashes = []
   for (const { path } of files) {
-    if (written.has(path))
+    // A leaf and its directory index register the same method and path.
+    const key = path.replace(/\/index(?=\.[^.\/]+\.tsx?$)/, '')
+    const previous = written.get(key)
+    if (previous === path)
       clashes.push(`two routes would be written to the same file: ${path}`)
-    written.add(path)
+    else if (previous)
+      clashes.push(
+        `two files would register the same route: ${previous} and ${path}`,
+      )
+    written.set(key, path)
   }
   return clashes
 }
@@ -571,7 +593,7 @@ function fileClashes(files) {
  */
 function uniqueMiddleware(group, seen, problems) {
   const { name, mount, handlers } = group
-  if (mount === '/' || mount === '')
+  if (handlers.length && (mount === '/' || mount === ''))
     problems.push('Middleware mounted at / would apply to every request')
   const previous = seen.get(mount)
   if (!previous) {
@@ -592,7 +614,7 @@ function entriesFor(groups, file, problems) {
     if (/:\w+\{/.test(mount))
       problems.push('the mount has a parameter pattern: not split')
     const entries = routes.map((route) => ({ group, route, middleware: false }))
-    if (!middlewares.length || !uniqueMiddleware(group, seen, problems))
+    if (!uniqueMiddleware(group, seen, problems) || !middlewares.length)
       return entries
     const middleware = {
       group,
@@ -638,6 +660,11 @@ export function splitRoutes({
   )
   const { decls, groups, problems } = collect(file, apps)
   const entries = entriesFor(groups, file, problems)
+  for (const { group, route } of entries) {
+    const path = fullPath(group.mount, route.subpath)
+    const { problem } = parsePath(path)
+    if (problem) problems.push(`${path}: ${problem}`)
+  }
   if (problems.length) return { files: [], problems }
 
   const {

@@ -119,6 +119,83 @@ api.post('/', h)
       expect(result.problems.join('\n')).toContain(name)
   })
 
+  const sameMount = (code) =>
+    split({
+      apps: apps.map(({ name }) => ({ name, mount: '/slides' })),
+      source: `
+const forms = new Hono()
+const api = new Hono()
+${code}
+`,
+    })
+
+  it.each(['api = new Hono().use(auth)', 'helper = makeHelper()'])(
+    'Given an app declared alongside %s, when split, then the declaration is refused',
+    (other) => {
+      const result = split({
+        apps,
+        source: `const forms = new Hono(), ${other}\nforms.get('/', h)`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toMatch(/forms.*declarator/)
+    },
+  )
+
+  it('Given middleware differing only in comments, when split, then one middleware is written', () => {
+    const result = sameMount(`
+forms.use('*', guard(/* reason */ 'a b'))
+api.use('*', guard('a b'))
+forms.get('/', h)
+api.post('/', h)
+`)
+    expect(result.problems).toEqual([])
+    expect(
+      result.files.filter((f) => f.path.endsWith('/_middleware.ts')),
+    ).toHaveLength(1)
+  })
+
+  it.each([
+    ["guard('a b')", "guard('ab')"],
+    ['first', ''],
+    ['', 'first'],
+    ['first;second', 'second;first'],
+    ['first;first', 'first'],
+  ])(
+    'Given middleware lists "%s" and "%s", when sharing a mount, then a mismatch stops both apps',
+    (a, b) => {
+      const uses = (name, list) =>
+        list
+          .split(';')
+          .filter(Boolean)
+          .map((handler) => `${name}.use('*', ${handler})`)
+          .join('\n')
+      const result = sameMount(`
+${uses('forms', a)}
+${uses('api', b)}
+forms.get('/', h)
+api.post('/', h)
+`)
+      expect(result.files).toEqual([])
+      for (const name of ['/slides', 'forms', 'api'])
+        expect(result.problems.join('\n')).toContain(name)
+    },
+  )
+
+  it.each(['', "forms.get('/new', h)"])(
+    'Given two GET roots with child route "%s", when sharing a mount, then the overlapping route stops the split',
+    (child) => {
+      const result = sameMount(`forms.get('/', h)\napi.get('/', h)\n${child}`)
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toMatch(/slides.*get/)
+    },
+  )
+
+  it('Given a file and an index file for the same GET path, when split, then neither is written', () => {
+    const result = sameMount("forms.get('/item', h)\napi.get('/item/index', h)")
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/item.*get/)
+  })
+
   it('Given a legacy app and mount, when split, then the result matches a single apps entry', () => {
     expect(split()).toEqual(
       split({ apps: [{ name: 'forms', mount: '/mutes' }] }),
@@ -139,6 +216,29 @@ api.post('/', h)
 })
 
 describe('splitRoutes', () => {
+  it('Given a parameter repeated across mount and subpath, when split, then the duplicate is reported', () => {
+    const result = split({
+      mount: '/org/:id',
+      source: "const forms = new Hono()\nforms.get('/:id', h)",
+    })
+    expect(result.problems.join('\n')).toContain('parameter :id appears twice')
+    expect(result.files).toEqual([])
+  })
+
+  it.each([
+    ['/org', '/:id?'],
+    ['/org/:id?', '/show'],
+  ])(
+    'Given an optional parameter in %s and %s, when split, then no files are written',
+    (mount, path) => {
+      const result = split({
+        mount,
+        source: `const forms = new Hono()\nforms.get('${path}', h)`,
+      })
+      expect(result.problems.join('\n')).toMatch(/optional parameter :id/)
+      expect(result.files).toEqual([])
+    },
+  )
   it('Given a parameter pattern in the mount, when split, then no files are written and the mount is named', () => {
     const result = split({ mount: '/org/:org{[0-9]+}' })
     expect(result.files).toEqual([])
