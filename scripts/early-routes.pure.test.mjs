@@ -51,6 +51,24 @@ it('treats a leaf route as covered by the middleware of its own directory', () =
   expect(() => renderTable([leaf], [middleware])).toThrow(/early.*skip/)
 })
 
+it('sees a middleware with a parameter that a static route can fall under', () => {
+  const middleware = {
+    path: '/communities/:id/*',
+    module: '../routes/communities/[id]/_middleware',
+  }
+  const early = (path) => ({
+    method: 'GET',
+    path,
+    module: '../routes/x',
+    early: true,
+  })
+  expect(() => renderTable([early('/communities/new')], [middleware])).toThrow(
+    /early.*skip/,
+  )
+  expect(() => renderTable([early('/communities')], [middleware])).not.toThrow()
+  expect(() => renderTable([early('/other/new')], [middleware])).not.toThrow()
+})
+
 it('counts only the literal true as early', () => {
   expect(exportsEarly('export const early = false')).toBe(false)
   expect(exportsEarly('export const early: boolean = true')).toBe(true)

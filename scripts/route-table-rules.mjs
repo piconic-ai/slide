@@ -100,6 +100,21 @@ export function compareRoutes(a, b) {
 }
 
 /**
+ * Whether a directory middleware (`/a/:id/*`) can answer a request that the
+ * route (`/a/new`) answers: its segments are a prefix of the route's, where a
+ * parameter on either side may stand for the other.
+ */
+function covers(middlewarePath, routePath) {
+  const base = middlewarePath.replace(/\/\*$/, '').split('/').filter(Boolean)
+  const segments = routePath.split('/').filter(Boolean)
+  const loose = (segment) => segment.startsWith(':') || segment === '*'
+  return (
+    segments.length >= base.length &&
+    base.every((s, i) => s === segments[i] || loose(s) || loose(segments[i]))
+  )
+}
+
+/**
  * The source of src/app/route-table.gen.ts. `routes` are
  * `{ method, path, module }`, where `module` is the import path of the
  * handler file, without its extension.
@@ -108,10 +123,7 @@ export function renderTable(routes, middlewares = []) {
   for (const route of routes) {
     if (!route.early) continue
     // A directory middleware at /a/* also answers /a itself.
-    const middleware = middlewares.find((m) => {
-      const base = m.path.replace(/\/\*$/, '')
-      return route.path === base || route.path.startsWith(base + '/')
-    })
+    const middleware = middlewares.find((m) => covers(m.path, route.path))
     if (middleware)
       throw new Error(
         `${route.module} is early and would skip directory middleware ${middleware.module}`,
