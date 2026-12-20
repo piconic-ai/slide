@@ -38,17 +38,7 @@ import { recordFrom } from '../metrics/record-routes'
 import { shareRoutes } from '../share/routes'
 import { evictRoutes } from '../offline/evict-routes'
 import { eventRoutes } from '../events/routes'
-import { externalDocumentRoutes } from '../communities/external-document-routes'
-import { externalCoverRoutes } from '../communities/external-cover-routes'
-import { externalViewerRoutes } from '../communities/external-viewer-routes'
 import { linkPageRoutes } from '../links/link-page-routes'
-import { communityForms } from '../communities/routes'
-import { communityListRoutes } from '../communities/list-routes'
-import { externalTalkRoutes } from '../communities/external-talk-routes'
-import { moderatorRoutes } from '../communities/moderator-routes'
-import { communityEditForms } from '../communities/edit-routes'
-import { communityFollowForms } from '../communities/follow-routes'
-import { communityManageRoutes } from '../communities/manage-routes'
 import { embedRoutes } from '../embed/routes'
 import { coverRoutes } from '../covers/routes'
 import { mountFileRoutes } from './file-routes'
@@ -192,16 +182,6 @@ app.route('/', evictRoutes)
 app.route('/', shareRoutes)
 app.route('/', eventRoutes)
 app.route('/', linkPageRoutes)
-app.route('/', externalDocumentRoutes)
-app.route('/', externalCoverRoutes)
-app.route('/', externalViewerRoutes)
-app.route('/', communityForms)
-app.route('/', communityListRoutes)
-app.route('/', communityEditForms)
-app.route('/', moderatorRoutes)
-app.route('/', externalTalkRoutes)
-app.route('/', communityFollowForms)
-app.route('/', communityManageRoutes)
 app.route('/', coverRoutes)
 app.route('/', homeRoutes)
 app.route('/', homeTimelineRoutes)

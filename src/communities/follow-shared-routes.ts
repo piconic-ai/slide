@@ -1,26 +1,17 @@
-import { defineHandler } from '@/zero/server'
 import { recordFrom } from '../metrics/record-routes'
-import { Hono, type Context } from 'hono'
-import { csrf } from 'hono/csrf'
+import type { Context } from 'hono'
 import { currentOwner } from '../auth/owner-middleware'
 import { handleSchema } from '../share/handle'
 import { returnToShare } from '../share/path'
-import { formOnly } from '../site/form-only-middleware'
 import { afterChange, signedOut } from '../site/form-response-routes'
-import { COMMUNITY_FOLLOW_PATH, COMMUNITY_RELEASE_PATH } from './follow-frames'
 import {
   findCommunityIdByHandle,
-  followCommunity,
   isFollowingCommunity,
-  unfollowCommunity,
   type CommunityFollowPair,
 } from './follow-store'
 
-/** The forms that follow and unfollow a community (F31-AC1, F31-AC2). */
-export const communityFollowForms = new Hono<{ Bindings: Env }>()
-
 /** Answers whether the change was a new follow, which is the one counted. */
-type Change = (
+export type Change = (
   database: D1Database,
   pair: CommunityFollowPair,
 ) => Promise<unknown>
@@ -32,7 +23,10 @@ type Change = (
  * whether they follow it now. A reader who is not signed in is sent to sign
  * in and back, and nothing is changed: the follow is not carried over.
  */
-async function changeFollow(c: Context<{ Bindings: Env }>, change: Change) {
+export async function changeFollow(
+  c: Context<{ Bindings: Env }>,
+  change: Change,
+) {
   const form = await c.req.parseBody()
   const back = returnToShare(form.back)
   const owner = await currentOwner(c)
@@ -55,20 +49,3 @@ async function changeFollow(c: Context<{ Bindings: Env }>, change: Change) {
     following: pair !== null && (await isFollowingCommunity(c.env.DB, pair)),
   }))
 }
-
-communityFollowForms.post(
-  COMMUNITY_FOLLOW_PATH,
-  defineHandler(formOnly, csrf(), (c) =>
-    changeFollow(c, (database, pair) =>
-      followCommunity(database, {
-        ...pair,
-        now: Math.floor(Date.now() / 1000),
-      }),
-    ),
-  ),
-)
-
-communityFollowForms.post(
-  COMMUNITY_RELEASE_PATH,
-  defineHandler(formOnly, csrf(), (c) => changeFollow(c, unfollowCommunity)),
-)

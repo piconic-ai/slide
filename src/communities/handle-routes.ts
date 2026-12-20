@@ -37,7 +37,7 @@ import {
   communityFollowFrame,
   communityFollowState,
 } from './follow-frames'
-import { showCommunityEdit } from './edit-routes'
+import { showCommunityEdit } from './edit-shared-routes'
 import { communityRole } from './role-store'
 import { isFollowingCommunity } from './follow-store'
 import {

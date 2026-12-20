@@ -9,7 +9,7 @@
 U00 の CSS 基準測定には [CSS 配信案](frontend-css.md) の3条件を使う。HTML と CSS の合計転送量、FCP・LCP・CLS と測定条件を進行台帳に記録する。
 
 ### U01　最初の画面としてコミュニティ編集を JSX と UnoCSS に載せる
-依存 U00。実行：`src/communities/edit-routes.ts` 配下の既存ページを起点に、管理者が編集フォームを開ける1画面を共通 JSX レイアウト経由にする。本文領域、言語、head、通知、CSP、CSS、BfScripts を整理し、UnoCSS の抽出対象と CSS 配信を揃える。静的な TS の CSS と UnoCSS をビルド時に合成し、内容ハッシュ付きの共通 CSS をマニフェスト経由で head から読む。JS 無効の直リンクでも適用され、Router 遷移後も必要な CSS が揃うことを検査する。既存の全ページを一度に差し替えず、この入口で契約を固定する。
+依存 U00。実行：`src/communities/edit-shared-routes.ts` で描画する既存ページを起点に、管理者が編集フォームを開ける1画面を共通 JSX レイアウト経由にする。本文領域、言語、head、通知、CSP、CSS、BfScripts を整理し、UnoCSS の抽出対象と CSS 配信を揃える。静的な TS の CSS と UnoCSS をビルド時に合成し、内容ハッシュ付きの共通 CSS をマニフェスト経由で head から読む。JS 無効の直リンクでも適用され、Router 遷移後も必要な CSS が揃うことを検査する。既存の全ページを一度に差し替えず、この入口で契約を固定する。
 証拠：管理者 200・他者 404、ja/en、直接表示と Router 遷移でフォーム・生成済みモジュール・スタイルが動く。戻る／再入場でもイベントが二重登録されない。`src/communities/edit.test.ts`、`src/site/router.browser.test.ts`、HTML/IR を使用する。
 
 ### U02　任命・解除を query / mutation で完結させる

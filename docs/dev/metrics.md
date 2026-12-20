@@ -27,8 +27,8 @@
 | `related_link_added` | 関連リンクを足した数(画面と AI エージェントの道具) | `src/routes/my/slides/[deck]/links/index.post.ts`、`src/mcp/article-api.ts` | スライドの番号 | F40-AC8 |
 | `citation_made` | ほかのスライドへのリンクを含む版が置かれた数 | `src/uploads/api.ts` の finalize | なし | F40-AC8 |
 | `oembed_served` | 埋め込みの方法を、ほかのサイトに答えた数(oEmbed) | `src/embed/routes.ts` | なし | F40-AC8 |
-| `community_created` | コミュニティを作った数 | `src/communities/routes.ts` | コミュニティの番号 | F40-AC8 |
-| `community_followed` | コミュニティのフォローが新しく増えた数 | `src/communities/follow-routes.ts` | コミュニティの番号 | F40-AC8 |
+| `community_created` | コミュニティを作った数 | `src/routes/communities/new.post.ts` | コミュニティの番号 | F40-AC8 |
+| `community_followed` | コミュニティのフォローが新しく増えた数 | `src/communities/follow-shared-routes.ts` | コミュニティの番号 | F40-AC8 |
 | `author_followed` | 作者のフォローが新しく増えた数 | `src/routes/follows/` | なし | F40-AC8 |
 | `export_downloaded` | 書き出しを受け取った数。HEAD は数えない | `src/exports/export-routes.ts` | `what`(`slide`・`article`・`info`・`account`・`picture`) | F40-AC8 |
 | `mcp_tool_called` | AI エージェントの道具の呼び出し。断られた呼び出しも数える | `src/mcp/server-routes.ts` の `guarded`(作業 G の `recordToolUse` と同じ場所。`tool-use.ts` は純粋の層で binding に触れないので、書くのは `guarded` の中の `record`) | `tool`(道具の名前) | F40-AC9 |

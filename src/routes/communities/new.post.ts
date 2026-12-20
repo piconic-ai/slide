@@ -1,0 +1,91 @@
+import { defineHandler } from '@/zero/server'
+import { recordFrom } from '../../metrics/record-routes'
+import { csrf } from 'hono/csrf'
+import { currentOwner } from '../../auth/owner-middleware'
+import { accountTitles, signInPrompt } from '../../decks/pages'
+import { profilePath } from '../../share/path'
+import { COMMUNITY_COLORS } from '../../site/cover-pattern'
+import { privatePage } from '../../site/private-page-routes'
+import { langOf } from '../../site/lang'
+import {
+  readNewCommunityForm,
+  withSaveProblem,
+  type FormBody,
+} from '../../communities/new-form'
+import {
+  newCommunityBody,
+  newCommunityTitle,
+  type NewCommunityForm,
+} from '../../communities/new-page'
+import { createCommunity } from '../../communities/store'
+import { readNewCalendarsSoon, waitUntilOf } from '../../feeds/reader-routes'
+
+/** A community's number: a random positive integer that fits a double. */
+function randomCommunityId(): number {
+  const [high = 0, low = 0] = crypto.getRandomValues(new Uint32Array(2))
+  // 21 bits and 32 bits: at most 2^53 - 1, and never 0.
+  return (high & 0x1fffff) * 2 ** 32 + low || 1
+}
+
+/** One of the five colors, picked at random (D-45). */
+function randomColor() {
+  const [value = 0] = crypto.getRandomValues(new Uint32Array(1))
+  return COMMUNITY_COLORS[value % COMMUNITY_COLORS.length] ?? 'red'
+}
+
+const now = () => Math.floor(Date.now() / 1000)
+
+/**
+ * Makes a community (F30-AC9): the one who sends the form is its first
+ * admin, and goes to its page. A row added or removed draws the form again;
+ * a refused field says why under it and keeps what was typed.
+ */
+export default defineHandler(csrf(), async (c) => {
+  const owner = await currentOwner(c)
+  const lang = langOf(c)
+  if (!owner)
+    return privatePage(
+      c,
+      accountTitles(lang).signInTitle,
+      signInPrompt(lang),
+      401,
+    )
+  const show = (form: NewCommunityForm, status: 200 | 400 | 409) =>
+    privatePage(
+      c,
+      newCommunityTitle(lang),
+      newCommunityBody(form, lang),
+      status,
+      'narrow',
+    )
+  const read = readNewCommunityForm(
+    (await c.req.parseBody({ all: true })) as FormBody,
+  )
+  if (read.kind === 'edited') return show(read.form, 200)
+  if (read.kind === 'refused') return show(read.form, 400)
+  const id = randomCommunityId()
+  const at = now()
+  const result = await createCommunity(c.env.DB, {
+    id,
+    handle: read.handle,
+    name: read.name,
+    color: randomColor(),
+    links: read.links,
+    creator: owner.userId,
+    now: at,
+  })
+  if (result.kind === 'created') {
+    recordFrom(c, { name: 'community_created', communityId: String(id) })
+    await readNewCalendarsSoon(c.env, waitUntilOf(c), id, at)
+    return c.redirect(profilePath(read.handle), 303)
+  }
+  return show(
+    withSaveProblem(
+      read.form,
+      result.kind === 'handle'
+        ? { kind: 'handle', reason: result.reason }
+        : { kind: 'links', owners: result.conflicts },
+    ),
+    409,
+  )
+})

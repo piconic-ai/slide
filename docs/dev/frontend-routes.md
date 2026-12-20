@@ -82,10 +82,10 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 | 経路 | 再表示する文書・確認する状態 | 担当・照合先 |
 | --- | --- | --- |
-| /communities/:id/edit | 編集中のフォームを 200、入力不正を 400、リンク競合を 409 で描画。保存成功は編集画面へ 303 | U01・U02、src/communities/edit-routes.ts |
-| /communities/:id/logo、/cover（同じ ID 配下）、それぞれの /remove、/communities/:id/delete | 画像が不適切な場合と削除を拒んだ場合は編集フォームを再表示。管理権限がない場合は 404 文書 | U01・U12、src/communities/edit-routes.ts |
-| /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/communities/edit-routes.ts |
-| /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/communities/routes.ts、src/communities/external-talk-routes.ts |
+| /communities/:id/edit | 編集中のフォームを 200、入力不正を 400、リンク競合を 409 で描画。保存成功は編集画面へ 303 | U01・U02、src/routes/communities/[id]/edit.post.ts |
+| /communities/:id/logo、/cover（同じ ID 配下）、それぞれの /remove、/communities/:id/delete | 画像が不適切な場合と削除を拒んだ場合は編集フォームを再表示。管理権限がない場合は 404 文書 | U01・U12、src/routes/communities/[id]/[image]/、src/routes/communities/[id]/delete.post.ts |
+| /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/routes/communities/[id]/admins/ |
+| /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/routes/communities/new.post.ts、src/routes/communities/[id]/external-talks/ |
 | /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/auth/login-routes.ts |
 | /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/site/settings-routes.ts、src/mcp/connection-routes.ts、src/routes/account/delete.post.ts |
 | /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/routes/my/slides/[deck]/slug.post.ts、src/routes/my/slides/[deck]/links/、src/routes/my/slides/[deck]/delete.post.ts、src/routes/my/slides/[deck]/publication.post.ts |
