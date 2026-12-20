@@ -299,8 +299,9 @@ function literalMethods(node) {
   return methods
 }
 
-function declare(statement, names, app, decls, problems) {
-  if (names.includes(app)) {
+function declare(statement, names, groups, decls, problems) {
+  const app = names.find((name) => groups.has(name))
+  if (app) {
     const problem = appProblem(statement, app)
     if (problem) problems.push(problem)
     return
@@ -327,12 +328,34 @@ function place(file, statement, route, routes, middlewares, problems) {
 }
 
 /** The declarations, the routes, and what could not be placed. */
-function collect(file, app) {
+function placeRoute(file, statement, groups, constants, problems) {
+  const call = statement.expression
+  const group = groups.get(call?.expression?.expression?.text)
+  if (!group) {
+    place(file, statement, null, [], [], problems)
+    return
+  }
+  const { name, routes, middlewares } = group
+  const route = routeCall(statement, name, constants)
+  const before = middlewares.length
+  place(file, statement, route, routes, middlewares, problems)
+  if (middlewares.length > before)
+    group.handlers.push(
+      ...call.arguments
+        .slice(call.arguments[0]?.text === '*' ? 1 : 0)
+        .map((handler) => handler.getText(file).replace(/\s/g, '')),
+    )
+}
+
+function collect(file, apps) {
   const decls = new Map()
   const constants = new Map()
-  const routes = []
-  const middlewares = []
+  const groups = new Map()
   const problems = []
+  for (const { name, mount } of apps) {
+    if (groups.has(name)) problems.push(`duplicate app: ${name}`)
+    groups.set(name, { name, mount, routes: [], middlewares: [], handlers: [] })
+  }
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
       // `import './setup'` brings in no name, so no route could say it needs it.
@@ -348,19 +371,18 @@ function collect(file, app) {
       statement.exportClause &&
       ts.isNamedExports(statement.exportClause) &&
       statement.exportClause.elements.length === 1 &&
-      statement.exportClause.elements[0].propertyName?.text === app
+      groups.has(statement.exportClause.elements[0].propertyName?.text)
     )
       continue
     const names = declaredNames(statement)
     if (names) {
       collectStrings(statement, constants)
-      declare(statement, names, app, decls, problems)
+      declare(statement, names, groups, decls, problems)
     } else {
-      const route = routeCall(statement, app, constants)
-      place(file, statement, route, routes, middlewares, problems)
+      placeRoute(file, statement, groups, constants, problems)
     }
   }
-  return { decls, routes, middlewares, problems }
+  return { decls, groups: [...groups.values()], problems }
 }
 
 /** The declarations that `names` need, through the ones they use. */
@@ -377,7 +399,7 @@ function reach(decls, names) {
 }
 
 /** What each route needs, and which declarations are shared or unused. */
-function classify(routes, decls) {
+function classify(routes, decls, multiple) {
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
   const pathNames = routes.flatMap((route) =>
     route.expression ? [...mentions(route.expression)] : [],
@@ -399,7 +421,7 @@ function classify(routes, decls) {
       (entry) =>
         publicEntries.has(entry) ||
         (usedBy.has(entry) &&
-          (usedBy.get(entry) >= 2 || pathEntries.has(entry))),
+          (multiple || usedBy.get(entry) >= 2 || pathEntries.has(entry))),
     ),
     unused: entries.filter(
       (entry) =>
@@ -532,11 +554,62 @@ function fileClashes(files) {
  * that several routes use go; `outDir` is the routes directory. Returns the
  * files to write, and anything it could not place.
  */
+function uniqueMiddleware(group, seen, problems) {
+  const { name, mount, handlers } = group
+  if (mount === '/' || mount === '')
+    problems.push('Middleware mounted at / would apply to every request')
+  const previous = seen.get(mount)
+  if (!previous) {
+    seen.set(mount, group)
+    return true
+  }
+  if (JSON.stringify(previous.handlers) !== JSON.stringify(handlers))
+    problems.push(
+      `different middleware at ${mount} for ${previous.name} and ${name}`,
+    )
+  return false
+}
+
+function entriesFor(groups, file, problems) {
+  const seen = new Map()
+  return groups.flatMap((group) => {
+    const { mount, routes, middlewares } = group
+    if (/:\w+\{/.test(mount))
+      problems.push('the mount has a parameter pattern: not split')
+    const entries = routes.map((route) => ({ group, route, middleware: false }))
+    if (!middlewares.length || !uniqueMiddleware(group, seen, problems))
+      return entries
+    const middleware = {
+      group,
+      route: middlewareEntry(middlewares, file),
+      middleware: true,
+    }
+    // Keep the original single-app output order.
+    return groups.length === 1
+      ? [...entries, middleware]
+      : [middleware, ...entries]
+  })
+}
+
+function renderEntry(context, { group, route, middleware }, needs) {
+  const local = { ...context, mount: group.mount, routes: group.routes }
+  if (!middleware) return renderMethods(local, route, needs)
+  const output = renderRoute(local, route, needs)
+  return {
+    path: output.path.replace(
+      /_middleware\.use\.tsx?$/,
+      `_middleware${context.ext}`,
+    ),
+    text: output.text,
+  }
+}
+
 export function splitRoutes({
   source,
   sourcePath,
   app,
   mount,
+  apps = [{ name: app, mount }],
   shared,
   outDir,
 }) {
@@ -548,46 +621,35 @@ export function splitRoutes({
     true,
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
-  const { decls, routes, middlewares, problems } = collect(file, app)
-  if (/:\w+\{/.test(mount))
-    problems.push('the mount has a parameter pattern: not split')
-  if (middlewares.length && (mount === '/' || mount === ''))
-    problems.push('Middleware mounted at / would apply to every request')
+  const { decls, groups, problems } = collect(file, apps)
+  const entries = entriesFor(groups, file, problems)
   if (problems.length) return { files: [], problems }
 
-  const middleware = middlewares.length
-    ? middlewareEntry(middlewares, file)
-    : null
-  const entries = middleware ? [...routes, middleware] : routes
   const {
     needs,
     shared: sharedEntries,
     unused,
     exportedNames,
-  } = classify(entries, decls)
+  } = classify(
+    entries.map((entry) => entry.route),
+    decls,
+    groups.length > 1,
+  )
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
     file,
     ext,
-    mount,
     outDir,
     shared,
-    routes,
+    routes: groups.flatMap((group) => group.routes),
     imports: importedNames(file),
     rewriteFrom: rewriter(sourcePath),
     sharedNames: new Set(sharedEntries.flatMap((e) => e.names)),
   }
   const files = [
     ...(sharedEntries.length ? [renderShared(context, sharedEntries)] : []),
-    ...routes.flatMap((route, i) => renderMethods(context, route, needs[i])),
+    ...entries.flatMap((entry, i) => renderEntry(context, entry, needs[i])),
   ]
-  if (middleware) {
-    const output = renderRoute(context, middleware, needs[routes.length])
-    files.push({
-      path: output.path.replace(/_middleware\.use\.tsx?$/, `_middleware${ext}`),
-      text: output.text,
-    })
-  }
   // A clash would overwrite a route: write nothing.
   const clashes = fileClashes(files)
   if (clashes.length) return { files: [], problems: [...problems, ...clashes] }

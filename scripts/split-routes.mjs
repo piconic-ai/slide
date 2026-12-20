@@ -5,6 +5,8 @@
 //
 //   node scripts/split-routes.mjs src/mutes/routes.ts \
 //     --app muteForms --mount /mutes --shared src/mutes/shared-routes.ts
+//   node scripts/split-routes.mjs src/decks/routes.ts \
+//     --app deckForms=/my/slides --app deckApi=/api/slides
 //
 // It prints the plan. With --write it writes the files and formats them. It
 // does not delete the source or change the code that mounts the app: do that
@@ -49,12 +51,36 @@ function rewriteConsumers(moved) {
 const args = process.argv.slice(2)
 const flag = (name) =>
   args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined
+
+function appOptions(args) {
+  const values = args.flatMap((arg, i) =>
+    arg === '--app' ? [args[i + 1]] : [],
+  )
+  const mount = flag('mount')
+  if (
+    values.length === 1 &&
+    values[0] &&
+    !values[0].includes('=') &&
+    mount !== undefined
+  )
+    return [{ name: values[0], mount }]
+  if (!values.length || args.includes('--mount'))
+    throw new Error('Use --app name --mount path or repeat --app name=path')
+  return values.map((value) => {
+    const separator = value?.indexOf('=') ?? -1
+    if (separator < 1) throw new Error('Expected --app name=path')
+    return {
+      name: value.slice(0, separator),
+      mount: value.slice(separator + 1),
+    }
+  })
+}
+
 const sourcePath = args[0]
 const result = splitRoutes({
   source: readFileSync(join(ROOT, sourcePath), 'utf8'),
   sourcePath,
-  app: flag('app'),
-  mount: flag('mount'),
+  apps: appOptions(args),
   shared: flag('shared') ?? posix.join(dirname(sourcePath), 'shared-routes.ts'),
   outDir: flag('out') ?? 'src/routes',
 })

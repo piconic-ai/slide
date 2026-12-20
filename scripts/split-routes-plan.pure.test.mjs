@@ -49,6 +49,95 @@ const split = (overrides = {}) =>
 const byPath = (result) =>
   Object.fromEntries(result.files.map((f) => [f.path, f.text]))
 
+describe('splitRoutes with multiple apps', () => {
+  const apps = [
+    { name: 'api', mount: '/api/slides' },
+    { name: 'forms', mount: '/my/slides' },
+  ]
+  const both = `
+export const forms = new Hono()
+export const api = new Hono()
+const label = 'slide'
+const title = 'new'
+forms.get('/', () => label)
+api.post('/save', () => label)
+forms.get('/new', () => title)
+api.get('/', h)
+`
+
+  it('Given interleaved routes, when split by app, then one shared file precedes the mounts in argument order', () => {
+    const result = split({ apps, source: both })
+    expect(result.problems).toEqual([])
+    expect(result.files.map((f) => f.path)).toEqual([
+      'src/mutes/shared-routes.ts',
+      'src/routes/api/slides/save.post.ts',
+      'src/routes/api/slides/index.get.ts',
+      'src/routes/my/slides/index.get.ts',
+      'src/routes/my/slides/new.get.ts',
+    ])
+    expect(result.files[0].text).toContain("export const label = 'slide'")
+    expect(result.files[0].text).toContain("export const title = 'new'")
+  })
+
+  const guards = (body) => ({
+    apps: apps.map(({ name }) => ({ name, mount: '/slides' })),
+    source: `
+export const forms = new Hono()
+export const api = new Hono()
+forms.use('*', (c, next) => { return next() })
+api.use('*', (c,next)=>{${body}})
+forms.get('/', h)
+api.post('/', h)
+`,
+  })
+
+  it('Given identical middleware except for whitespace, when mounts coincide, then one middleware is emitted', () => {
+    const result = split(guards('return next()'))
+    expect(result.problems).toEqual([])
+    expect(
+      result.files.filter((f) => f.path.endsWith('/_middleware.ts')),
+    ).toHaveLength(1)
+  })
+
+  it('Given separate mounts, when each app uses middleware, then each guard precedes its own routes', () => {
+    const result = split({ ...guards('return c.text("blocked")'), apps })
+    expect(result.problems).toEqual([])
+    expect(result.files.map((f) => f.path)).toEqual([
+      'src/routes/api/slides/_middleware.ts',
+      'src/routes/api/slides.post.ts',
+      'src/routes/my/slides/_middleware.ts',
+      'src/routes/my/slides.get.ts',
+    ])
+    expect(result.files[0].text).toContain('return c.text("blocked")')
+    expect(result.files[2].text).toContain('return next()')
+  })
+
+  it('Given different middleware, when mounts coincide, then both apps and the mount are reported without files', () => {
+    const result = split(guards('return c.text("blocked")'))
+    expect(result.files).toEqual([])
+    for (const name of ['/slides', 'forms', 'api'])
+      expect(result.problems.join('\n')).toContain(name)
+  })
+
+  it('Given a legacy app and mount, when split, then the result matches a single apps entry', () => {
+    expect(split()).toEqual(
+      split({ apps: [{ name: 'forms', mount: '/mutes' }] }),
+    )
+  })
+
+  it('Given an unlisted app, when splitting its routes, then no files are emitted', () => {
+    const result = split({ apps, source: both + "\nother.get('/', h)" })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/not a route/)
+  })
+
+  it('Given two declared apps, when only one is selected, then the other app stops the split', () => {
+    const result = split({ apps: apps.slice(0, 1), source: both })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/not a route.*forms\.get/)
+  })
+})
+
 describe('splitRoutes', () => {
   it('Given a parameter pattern in the mount, when split, then no files are written and the mount is named', () => {
     const result = split({ mount: '/org/:org{[0-9]+}' })
