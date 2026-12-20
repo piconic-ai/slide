@@ -13,7 +13,7 @@ function constrainedPath(
 
 type AppEnv = { Bindings: Env }
 type Handler = MiddlewareHandler<AppEnv>
-type RouteApp = 'main' | 'operator' | 'content'
+type RouteApp = 'main' | 'operator' | 'content' | 'home'
 
 type Table = {
   fileRoutes: readonly {
