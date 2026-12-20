@@ -6,6 +6,17 @@
 // `POST /mutes/:handle/release`; `mutes/index.post.ts` answers `POST /mutes`.
 // Leading underscores are literal in directories and reserve file stems for helpers and middleware.
 // A leading well-known segment represents /.well-known to keep files visible.
+//
+// `[name]` is `:name`, `index` is the directory itself, `[...rest]` is a
+// trailing `*`. A `_middleware.ts` runs before the routes of its directory
+// and below it. A route file may also export `early = true` (answers before
+// the maintenance gate and the rate limit; the table reads the exported
+// value, which must be `true`),
+// `constraints` (a regular expression per parameter; `RouteKey` is
+// unchanged) and `onError` (handles that route's errors only). A first
+// directory `@operator`, `@content` or `@home` makes the file a route of that
+// app (the operator host, a deployment's content origin, the anonymous home
+// entrypoint); only the main app's routes are in `RouteKey`.
 
 export const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all']
 

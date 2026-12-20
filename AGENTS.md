@@ -99,7 +99,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 ## ドキュメント
 
 - この AGENTS.md は、エージェントの起動時に読み込まれる。作業の途中で開き直さない。リンク先の文書は、作業に関係する節だけを読む。
-  `docs/dev/architecture.md` のような長い文書は、全体を `cat` や `Read` で読まない。見出しの一覧(`outline <文書>`、または `rg -n '^#' <文書>`)で節の行範囲を調べ、その節だけを読む(例: `outline docs/dev/architecture.md 'ルートのハンドラー'`)。
+  `docs/dev/architecture.md` のような長い文書は、全体を `cat` や `Read` で読まない。見出しの一覧(`outline <文書>`、または `rg -n '^#' <文書>`)で節の行範囲を調べ、その節だけを読む(例: `outline docs/dev/architecture.md 'ルートはファイル'`)。
 - README.md は、プロジェクトの短い説明と、ドキュメントへのリンクにとどめる。
 - セットアップ、コマンド、構成、検証は [開発ガイド](docs/dev/index.md) を読む。
   技術文書は docs/dev/ に置く。
@@ -156,5 +156,5 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 | 固定の待ちを足さない(既知の一覧は減らすだけ) | CI の `pnpm test:coverage`(`scripts/fixed-sleeps.test.mjs`)。`src/`・`components/`・`scripts/`・`watcher/` のテスト(`*.test.*`、`*.spec.*`)と補助ファイル(`test-*.ts`、`*-test-support.ts`)で、`waitForTimeout`、タイマーだけで解決する `Promise`、`timers/promises` の `setTimeout` を数える。自作の待ち関数は定義で一度だけ数える。`page['waitForTimeout']` などの別表記と、同じファイルで待ちを一つ消して別の待ちを足す変更は検出できない。これらはレビューで確かめる。 |
 | ブラウザーテストは、ブラウザーでしか確かめられないものに絞る(数を増やすときは、PR の本文に理由を書く) | CI の `pnpm test:coverage`(`scripts/browser-tests.test.mjs`)。`*.browser.test.*`・`*.browser.spec.*` のファイルごとに、`it`・`test` とその変形(別名に入れたものを含む)の宣言を数え、記録と一致させる。ファイル名に `browser` を含まないテストが実ブラウザーを開く場合(`openTestBrowser` を使う `*.test.ts` など)と、ループで作られるテストの実際の数は検出できない。増えた数が下の層で確かめられないものかと合わせて、レビューで確かめる |
 | `main` で 2 回以上落ちた揺れたテストは、issue を付けて隔離し、直したら戻す | CI の `pnpm test:coverage`(`scripts/quarantine.test.mjs`)。`scripts/quarantine.mjs` の一覧の各行が、実在するテスト・知られたエンジン・issue の番号を持つことを確かめる。入れる条件を満たしているか、直した PR で行を消したかは、レビューで確かめる |
-| ルートのハンドラーを `defineHandler` で書く(既知の一覧は減らすだけ) | CI の `pnpm test:coverage`(`scripts/route-handlers.test.mjs`)。`src/` の同じファイルで `new Hono()`・`createApp()` から作った app(`.use()` などをつないだものも含む)と、型が `Hono` の引数に登録したルートの、最後の引数を見る。別のファイルから読み込んだ app、別の名前の変数に入れ直した app、型の別名や分割代入で受けた引数への登録と、別のファイルで作ったハンドラーを渡すルートは検出できない。これらと、`response` の schema の有無は、レビューで確かめる。 |
+| ルートは `src/routes/` のファイルで、ハンドラーを `defineHandler` で書く(実行時に手書きで登録するルートはなく、例外の一覧は空。ビルド時に静的なトップを作る `homeSite` だけが手書き) | CI の `pnpm test:coverage`(`scripts/file-routes.test.mjs`、`scripts/route-handlers.test.mjs`)。`src/` の同じファイルで `new Hono()`・`createApp()` から作った app(`.use()` などをつないだものも含む)と、型が `Hono` の引数に登録したルートの、最後の引数を見る。別のファイルから読み込んだ app、別の名前の変数に入れ直した app、型の別名や分割代入で受けた引数への登録と、別のファイルで作ったハンドラーを渡すルートは検出できない。これらと、`response` の schema の有無は、レビューで確かめる。 |
 | viewer が Chromium・Firefox・WebKit で動く | CI の `pnpm test` と `Viewer on firefox`・`Viewer on webkit` |

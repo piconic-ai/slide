@@ -1,5 +1,17 @@
 // The layer of a source file, read from its name, and what each layer may
 // use. See docs/dev/architecture.md. Pure: no file system, no globals.
+//
+// Imports are read as syntax (`import` and `export ... from`; type-only ones
+// do not count). Everything else (`env`, `fetch`, time, randomness, D1 and R2
+// handles) is found by matching strings in the body without comments, so the
+// net is coarse and passing is not proof. It misses an aliased function, a
+// dynamic `import()`, `globalThis.fetch` and traffic inside a library, and it
+// can flag `fetch(` or `env.NAME` inside a string or an HTML template. A file
+// named `*-routes.ts` is a routes file and is not checked, so review that
+// routes only connect. Targets are `src/` and the server components of
+// `components/` (no 'use client'); a client component is checked only for
+// reading `@/zero/server`. A server component may not call `fetch` either
+// (a page may, for the script it carries).
 import { dirname, join } from 'node:path/posix'
 import ts from 'typescript'
 
