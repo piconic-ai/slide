@@ -186,8 +186,6 @@ const KNOWN = {
   'src/links/link-missing-page.tsx': ['/link'],
   // The language switch comment shows how to return to the original address.
   'src/links/link-page-shared-routes.ts': ['/link'],
-  // The handler registers agent revocation because the route is not a file yet.
-  'src/mcp/connection-routes.ts': ['/settings'],
   // The privacy inventory names the pages that expose an email address.
   'src/privacy/email-exposure.ts': [
     '/account/export/account.json',

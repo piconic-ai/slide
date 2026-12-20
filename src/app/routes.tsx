@@ -41,7 +41,6 @@ import { coverRoutes } from '../covers/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
-import { mcpRoutes } from '../mcp/routes'
 import { MOCK_FEED_BASE, mockFeedRoutes } from '../feeds/mock-routes'
 import {
   noBodyRewrite,
@@ -172,7 +171,6 @@ app.route('/api/slides', deckUploadsApi)
 app.route('/', evictRoutes)
 app.route('/', shareRoutes)
 app.route('/', coverRoutes)
-app.route('/', mcpRoutes)
 app.route(MOCK_FEED_BASE, mockFeedRoutes)
 app.get(
   '/uploads/:id',

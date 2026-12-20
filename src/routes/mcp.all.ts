@@ -4,7 +4,6 @@ import {
   McpServer,
   type ScopeChallengeHandler,
 } from '@modelcontextprotocol/server'
-import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { listOwnDecks } from '../decks/own-decks-store'
 import { resolveDeck } from '../decks/store'
@@ -16,25 +15,30 @@ import { withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import { SERVICE_NAME } from '../site/service'
 import { readBounded, type UploadTarget } from '../uploads/api'
-import { bearerOf, challengeOf, isAllowedOrigin } from './access'
-import { readGrant, touchGrant } from './access-store'
-import { hashToken } from './authorization'
+import { bearerOf, challengeOf, isAllowedOrigin } from '../mcp/access'
+import { readGrant, touchGrant } from '../mcp/access-store'
+import { hashToken } from '../mcp/authorization'
 import {
   addRelatedLink,
   getArticleDraft,
   linksView,
   putArticleDraft,
   removeRelatedLink,
-} from './article-api'
-import { addTalk, listTalks, removeTalk, updateTalk } from './external-talk-api'
+} from '../mcp/article-api'
+import {
+  addTalk,
+  listTalks,
+  removeTalk,
+  updateTalk,
+} from '../mcp/external-talk-api'
 import { communityRole } from '../communities/role-store'
-import { getStickyNotes } from './sticky-notes-api'
-import { exportAccount } from './export-api'
-import { getSlideFiles } from './slide-files-api'
-import { saveExternalSlide } from './external-slide-api'
-import { changeSlidePublication } from './publication-api'
-import { mayAct } from './may-act-store'
-import { prepareTextFiles, type TextFile } from './files'
+import { getStickyNotes } from '../mcp/sticky-notes-api'
+import { exportAccount } from '../mcp/export-api'
+import { getSlideFiles } from '../mcp/slide-files-api'
+import { saveExternalSlide } from '../mcp/external-slide-api'
+import { changeSlidePublication } from '../mcp/publication-api'
+import { mayAct } from '../mcp/may-act-store'
+import { prepareTextFiles, type TextFile } from '../mcp/files'
 import {
   acceptedScopes,
   getInput,
@@ -43,11 +47,11 @@ import {
   type GetPayload,
   type SavePayload,
   type RemovePayload,
-} from './object-tools'
-import { MCP_PATH, RESOURCE_METADATA_PATH } from './oauth-metadata'
-import type { Scope } from './scope'
-import { finalizeUpload, sendAndFinalize, startFor } from './receive-api'
-import { readNewestUpload, readUploadSlide } from './slides-store'
+} from '../mcp/object-tools'
+import { RESOURCE_METADATA_PATH } from '../mcp/oauth-metadata'
+import type { Scope } from '../mcp/scope'
+import { finalizeUpload, sendAndFinalize, startFor } from '../mcp/receive-api'
+import { readNewestUpload, readUploadSlide } from '../mcp/slides-store'
 import {
   putView,
   refusalResult,
@@ -59,13 +63,15 @@ import {
   toolResult,
   uploadPlan,
   type ToolResult,
-} from './tools'
-import { outcomeOf, recordToolUse, type ToolName } from './tool-use'
-import { withHelpUrl } from './refusal-help'
+} from '../mcp/tools'
+import { outcomeOf, recordToolUse, type ToolName } from '../mcp/tool-use'
+import { withHelpUrl } from '../mcp/refusal-help'
 import { recordPublished, type Published } from '../metrics/published-routes'
 import { record } from '../metrics/record-routes'
+import { MAX_MESSAGE_BYTES } from '../mcp/server-shared-routes'
 
 const now = () => Math.floor(Date.now() / 1000)
+
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
 /** What a tool needs of the request it serves. */
@@ -178,6 +184,7 @@ async function putFiles(
     ),
   )
 }
+
 type PreparedText = Extract<
   Awaited<ReturnType<typeof prepareTextFiles>>,
   { ok: true }
@@ -255,6 +262,7 @@ async function beginUpload(
   if (!start.ok) return refusalResult(start.refusal.code, start.refusal.message)
   return toolResult(uploadPlan(env.PUBLIC_ORIGIN, start.started))
 }
+
 type BeginArguments = Readonly<{
   slide?: string
   title?: string
@@ -424,12 +432,6 @@ function slideServer(session: Session): McpServer {
   return server
 }
 
-/**
- * The largest request read: a megabyte of text in a tool's arguments, with
- * room for what JSON adds when it escapes it.
- */
-export const MAX_MESSAGE_BYTES = 3 * 1024 * 1024
-
 type Message =
   | Readonly<{ ok: true; message: unknown }>
   | Readonly<{ ok: false; status: 400 | 413; code: number; message: string }>
@@ -471,71 +473,61 @@ async function readMessage(request: Request): Promise<Message> {
     : { ok: true, message }
 }
 
-/**
- * The MCP endpoint. It acts on a bearer token alone and never reads a
- * cookie: the author's browser session means nothing here.
- */
-export const mcpServerRoutes = new Hono<{ Bindings: Env }>()
-
-mcpServerRoutes.all(
-  MCP_PATH,
-  defineHandler(async (c) => {
-    const origin = c.env.PUBLIC_ORIGIN
-    if (!isAllowedOrigin(c.req.header('origin'), origin))
-      return c.json({ error: 'Origin not allowed' }, 403, NO_STORE)
-    if (c.req.method !== 'POST')
-      return c.json({ error: 'Method not allowed' }, 405, {
-        ...NO_STORE,
-        Allow: 'POST',
-      })
-    if (!(await withinLimit(c.env, 'uploads', c.req.raw)))
-      return c.json({ error: 'Too many requests; retry later' }, 429, {
-        ...NO_STORE,
-        'Retry-After': String(RETRY_AFTER_SECONDS),
-      })
-    const token = bearerOf(c.req.header('authorization'))
-    const at = now()
-    const grant =
-      token && (await readGrant(c.env.DB, await hashToken(token), at))
-    if (!token || !grant)
-      return c.json({ error: 'Authorization required' }, 401, {
-        ...NO_STORE,
-        'WWW-Authenticate': challengeOf(origin, token !== null),
-      })
-    const body = await readMessage(c.req.raw)
-    if (!body.ok)
-      return c.json(
-        {
-          jsonrpc: '2.0',
-          error: { code: body.code, message: body.message },
-          id: null,
-        },
-        body.status,
-        NO_STORE,
-      )
-    await touchGrant(c.env.DB, grant.id, at)
-    let eligibility: Promise<boolean> | undefined
-    const session = {
-      onPublished: (event: Published) => recordPublished(c, event),
-      mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
-      env: c.env,
-      ownerUserId: grant.ownerUserId,
-      grantId: grant.id,
-      scopes: grant.scopes,
-    }
-    const response = await createMcpHandler(() => slideServer(session)).fetch(
-      c.req.raw,
+export default defineHandler(async (c) => {
+  const origin = c.env.PUBLIC_ORIGIN
+  if (!isAllowedOrigin(c.req.header('origin'), origin))
+    return c.json({ error: 'Origin not allowed' }, 403, NO_STORE)
+  if (c.req.method !== 'POST')
+    return c.json({ error: 'Method not allowed' }, 405, {
+      ...NO_STORE,
+      Allow: 'POST',
+    })
+  if (!(await withinLimit(c.env, 'uploads', c.req.raw)))
+    return c.json({ error: 'Too many requests; retry later' }, 429, {
+      ...NO_STORE,
+      'Retry-After': String(RETRY_AFTER_SECONDS),
+    })
+  const token = bearerOf(c.req.header('authorization'))
+  const at = now()
+  const grant = token && (await readGrant(c.env.DB, await hashToken(token), at))
+  if (!token || !grant)
+    return c.json({ error: 'Authorization required' }, 401, {
+      ...NO_STORE,
+      'WWW-Authenticate': challengeOf(origin, token !== null),
+    })
+  const body = await readMessage(c.req.raw)
+  if (!body.ok)
+    return c.json(
       {
-        authInfo: {
-          resourceMetadataUrl: new URL(RESOURCE_METADATA_PATH, origin).href,
-          token,
-          clientId: grant.clientId,
-          scopes: [...grant.scopes],
-        },
-        parsedBody: body.message,
+        jsonrpc: '2.0',
+        error: { code: body.code, message: body.message },
+        id: null,
       },
+      body.status,
+      NO_STORE,
     )
-    response.headers.set('Cache-Control', 'no-store')
-    return response
-  }),
-)
+  await touchGrant(c.env.DB, grant.id, at)
+  let eligibility: Promise<boolean> | undefined
+  const session = {
+    onPublished: (event: Published) => recordPublished(c, event),
+    mayAct: () => (eligibility ??= mayAct(c.env.DB, grant.ownerUserId)),
+    env: c.env,
+    ownerUserId: grant.ownerUserId,
+    grantId: grant.id,
+    scopes: grant.scopes,
+  }
+  const response = await createMcpHandler(() => slideServer(session)).fetch(
+    c.req.raw,
+    {
+      authInfo: {
+        resourceMetadataUrl: new URL(RESOURCE_METADATA_PATH, origin).href,
+        token,
+        clientId: grant.clientId,
+        scopes: [...grant.scopes],
+      },
+      parsedBody: body.message,
+    },
+  )
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+})

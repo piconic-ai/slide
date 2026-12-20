@@ -98,7 +98,7 @@
 | `/help`、`/help/<狙い>`、`/help/<狙い>/<記事>` | `helpRoutes`。メンテナンスの前 | 8 つの狙い、カタログのすべての記事が 200。知らない狙いと記事は 404 |
 | `/help/bot` | `helpRoutes` の `HELP_BOT_PATH`。`/help/:aim` より前に登録 | 配信を読むボットの説明(`slide.community-bot/1.0`)。`/help/bot/x` は 404 |
 | `/my/slides/:deck/export/:file`、`/account/export/account.json`、`/account/export/picture` | `exportRoutes` | 本人だけ 200。ほかの人、存在しないファイルは 404 |
-| `/mcp/files/:value` | `fileRoutes`(`mcpRoutes` の中) | 作っていない値は本文のない 404(`Cache-Control: no-store`)。GET 以外は 405 |
+| `/mcp/files/:value` | `src/routes/mcp/files/[value].all.ts` | 作っていない値は本文のない 404(`Cache-Control: no-store`)。GET 以外は 405 |
 | `/maintenance/enter`(管理 origin)、`/maintenance/entrance`(運営 origin) | `acceptEntrance`、`operatorEntrance` | 止めていないとき、管理 origin の `/maintenance/enter` は 404。止めているときは 503 |
 | `/operations`、`/metrics`、`/metrics.csv` ほか | 運営の origin だけの `operatorApp`(別のホスト) | 運営の origin だけが答える。管理 origin には経路が無い |
 

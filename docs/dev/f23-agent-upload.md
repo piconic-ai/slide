@@ -67,7 +67,7 @@
 | `POST /oauth/token` | code と PKCE、または refresh token | access token と refresh token を出す |
 | `POST /settings/agents/:id/revoke` | 作者の session、CSRF | 接続を取り消す |
 
-cookie を読むのは、`/oauth/authorize` と `/settings/agents/…` だけである。`/mcp`、`/oauth/token`、`/oauth/register`、metadata は cookie を読まない(F23 の「MCP の経路は cookie を読まない」)。経路のファイルを分けて、混ざらないようにする(`oauth-consent-routes.ts` と、それ以外)。
+cookie を読むのは、`/oauth/authorize` と `/settings/agents/…` だけである。`/mcp`、`/oauth/token`、`/oauth/register`、metadata は cookie を読まない(F23 の「MCP の経路は cookie を読まない」)。経路のファイルを分けて、混ざらないようにする(`src/routes/oauth/authorize.get.ts`・`src/routes/oauth/authorize.post.ts` と、それ以外)。
 
 ### metadata
 

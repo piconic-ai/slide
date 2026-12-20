@@ -69,7 +69,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /my/slides/:deck | decks/routes の資料管理。版・slug・関連リンク・公開の変更を同じ資料に反映する |
 | /my/slides/:deck/article | articles/routes の記事編集。下書きとプレビュー、編集中に離れる確認を維持する |
 | /uploads/:id | app/routes の statusPage。受け取りの進行状況、no-store |
-| /oauth/authorize | oauth-consent-routes の同意・失敗文書。未認証時にログインを経由し、信頼できる要求だけで許可先を表示する |
+| /oauth/authorize | 同意画面と失敗文書。未認証時にログインを経由し、信頼できる要求だけで許可先を表示する |
 | /reports/new、/reports/external/:id | reports/routes と external-routes の通報フォーム。外部掲載では対象の公開状態を読み直し、受領後も対象を表示する |
 | /mutes/new、/blocks/new、/follows/new | mutes・blocks・follows の確認フォーム。対象と閲覧者の状態を確認して通常の POST で反映する |
 | /my/communities | manage-routes の管理一覧。未認証時はログイン導線 |
@@ -87,10 +87,10 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /communities/:id/admins、同 /:user/remove | 管理権限がない場合の 404 文書。操作結果は 303 の遷移先に表示 | U02、src/routes/communities/[id]/admins/ |
 | /communities/new、/communities/:id/external-talks/new、/communities/:id/external-talks/:talk/edit | 作成・掲載・編集で入力値や競合をフォームに表示 | U12、src/routes/communities/new.post.ts、src/routes/communities/[id]/external-talks/ |
 | /login、/login/code、/welcome | メール送信後のコード入力、コードの誤り・回数制限、登録情報の不備やハンドルの競合 | U12、src/auth/login-routes.ts |
-| /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/routes/settings/profile.post.ts、src/routes/settings/picture/index.post.ts、src/routes/settings/picture/remove.post.ts、src/mcp/connection-routes.ts、src/routes/account/delete.post.ts |
+| /settings/profile、/settings/picture、/settings/picture/remove、/settings/agents/:id/revoke、/account/delete | 本人のセッション、入力不正時の設定・退会画面、未認証時の案内を各経路で確認 | U12、src/routes/settings/profile.post.ts、src/routes/settings/picture/index.post.ts、src/routes/settings/picture/remove.post.ts、src/routes/settings/agents/[id]/revoke.post.ts、src/routes/account/delete.post.ts |
 | /my/slides/:deck/slug、同 /links、/links/kinds、/links/:link/delete、/delete、/publication | slug・リンク・削除の対象や入力に応じたエラー文書。公開フォームでは未認証の案内と公開結果の復帰先を確認 | U12、src/routes/my/slides/[deck]/slug.post.ts、src/routes/my/slides/[deck]/links/、src/routes/my/slides/[deck]/delete.post.ts、src/routes/my/slides/[deck]/publication.post.ts |
 | /my/slides/:deck/article、同 /article/publication | 下書きの表示、viewer プレビュー、競合や空の記事。/article/render は HTML 断片、/article/autosave は JSON | U12、src/routes/my/slides/[deck]/article/ |
-| /oauth/authorize | 要求を再検証し、未信頼の要求は失敗文書、セッション切れは 401 の案内を表示 | U12、src/mcp/oauth-consent-routes.ts |
+| /oauth/authorize | 要求を再検証し、未信頼の要求は失敗文書、セッション切れは 401 の案内を表示 | U12、src/routes/oauth/authorize.get.ts、src/routes/oauth/authorize.post.ts |
 | /reports、/reports/external/:id、/blocks、/mutes、/follows、/follows/:handle/release | 通報の入力エラー・受付と、未認証で送信した場合の案内。フォームと JSON の応答を区別する | U12、src/routes/reports/new.get.ts、src/routes/reports/external/[id].get.ts、各操作の routes.ts |
 | 運営 /operations/maintenance | 告知の入力が不正なときは入力値を残して operationsPage を 400 で返す。保存成功は 303 | U12、src/maintenance/notice-routes.ts |
 
