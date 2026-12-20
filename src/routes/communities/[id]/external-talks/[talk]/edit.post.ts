@@ -6,12 +6,13 @@ import { updateExternalTalk } from '../../../../../communities/external-talk-sto
 import {
   defineHandler,
   ExternalEnv,
+  rowGuard,
   storedEditForm,
   editForm,
   rowBack,
 } from '../../../../../communities/external-talk-shared-routes'
 
-export default defineHandler(csrf(), async (c) => {
+export default defineHandler(csrf(), rowGuard, async (c) => {
   const body = await c.req.parseBody()
   const talk = c.get('talk')
   // Older forms did not identify the slide their pasted player belonged to.

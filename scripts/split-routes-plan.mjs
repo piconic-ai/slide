@@ -348,13 +348,22 @@ function useCall(args, statement, constants) {
     statement,
     expression: path,
     directory,
+    usePath: value,
     exact,
   }
 }
 
-function inDirectory(directory, path) {
-  const prefix = directory.replace(/\/$/, '')
-  return !prefix || path === prefix || path.startsWith(prefix + '/')
+function pathsOverlap(left, right) {
+  const a = left.split('/').filter(Boolean)
+  const b = right.split('/').filter(Boolean)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i]
+    const y = b[i]
+    if (x === '*' || y === '*') return true
+    if (!x || !y) return false
+    if (x !== y && !x.startsWith(':') && !y.startsWith(':')) return false
+  }
+  return true
 }
 
 function covers(directory, path, childrenOnly = false) {
@@ -414,21 +423,16 @@ function declare(statement, names, groups, decls, problems) {
 }
 
 function place(file, statement, route, routes, middlewares, problems) {
+  let reason =
+    route?.problem ?? 'not a route with a string path and one handler'
   if (route && !route.problem) {
     if (route.method !== 'use') return routes.push(route)
-    if (
-      !routes.some((other) =>
-        inDirectory(route.directory ?? '/', other.subpath),
-      )
-    )
-      return middlewares.push(route)
+    const path = route.usePath ?? '*'
+    const earlier = routes.find((other) => pathsOverlap(path, other.subpath))
+    if (!earlier) return middlewares.push(route)
+    reason = `use(${path}) comes after ${earlier.method.toUpperCase()} ${earlier.subpath} that it would also match: not a route split that preserves earlier routes`
   }
   const line = file.getLineAndCharacterOfPosition(statement.getStart()).line + 1
-  const reason =
-    route?.problem ??
-    (route
-      ? 'not a route: moving middleware before earlier routes would change their behavior'
-      : 'not a route with a string path and one handler')
   problems.push(`line ${line}: ${reason}: ${statement.getText().slice(0, 60)}`)
 }
 

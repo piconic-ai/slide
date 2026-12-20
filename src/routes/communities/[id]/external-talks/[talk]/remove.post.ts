@@ -5,10 +5,11 @@ import { removeExternalTalk } from '../../../../../communities/external-talk-sto
 import {
   defineHandler,
   ExternalEnv,
+  rowGuard,
   rowBack,
 } from '../../../../../communities/external-talk-shared-routes'
 
-export default defineHandler(csrf(), async (c) => {
+export default defineHandler(csrf(), rowGuard, async (c) => {
   if (!(await removeExternalTalk(c.env.DB, c.get('target'))))
     return c.notFound()
   const back = rowBack(c)

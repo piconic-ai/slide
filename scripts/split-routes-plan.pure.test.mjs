@@ -760,7 +760,7 @@ forms.get('/communities/news/item', h)`)
   it('Given nested middleware after a sibling route, when split, then both directories keep their guards', () => {
     const result = scoped(`
 forms.use(base + '/*', first)
-forms.get('/communities/new', h)
+forms.get('/news/new', h)
 const row = base + '/:id'
 forms.use(\`\${row}/*\`, second)
 forms.post(row + '/edit', h)`)
@@ -867,4 +867,46 @@ it('Given a wildcard in the middle, when split, then no files are emitted', () =
   })
   expect(result.files).toEqual([])
   expect(result.problems.join()).toMatch(/wildcard/)
+})
+
+it.each([
+  ['/communities/new', '/communities/:id/*'],
+  [
+    '/communities/:id/external-talks/new',
+    '/communities/:id/external-talks/:talk/*',
+  ],
+  [
+    '/communities/:id/external-talks/new/preview',
+    '/communities/:id/external-talks/:talk/*',
+  ],
+  ['/communities/:id', '/communities/new'],
+  ['/communities/*', '/communities/new/edit'],
+])(
+  'Given GET %s before use(%s), when the paths overlap, then the split reports the earlier route',
+  (path, guard) => {
+    const result = split({
+      mount: '/',
+      source: `const forms = new Hono()
+forms.get('${path}', h)
+forms.use('${guard}', guard)`,
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join()).toContain(
+      `use(${guard}) comes after GET ${path}`,
+    )
+  },
+)
+
+it('Given a guard matching only later routes, when split, then the middleware keeps its directory', () => {
+  const result = split({
+    mount: '/',
+    source: `const forms = new Hono()
+forms.get('/communities/new', h)
+forms.use('/communities/:id/edit/*', guard)
+forms.post('/communities/:id/edit', h)`,
+  })
+  expect(result.problems).toEqual([])
+  expect(
+    byPath(result)['src/routes/communities/[id]/edit/_middleware.ts'],
+  ).toContain('export default guard')
 })

@@ -1,6 +1,6 @@
 import { createFactory } from 'hono/factory'
 import { externalEditBody } from './external-talk-form-page'
-import type { Context } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { privatePage } from '../site/private-page-routes'
 import { gatheringReturnPath } from '../links/link-address'
 import { readPublicExternalTalk } from './public-external-talk-store'
@@ -8,6 +8,7 @@ import { parseSharePath, profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import type { Owner } from '../auth/owner-session'
 import type { Community } from './community'
+import { communityIdOf } from './edit-shared-routes'
 import { externalEditTitle } from './external-talk-page'
 import type { ExternalTalkEdit } from './external-talk-input'
 import type { ManagedTalk } from './external-talk-store'
@@ -28,6 +29,19 @@ export function addReturnPath(c: Context<ExternalEnv>) {
   const path = c.req.query('returnTo')
   const community = profilePath(c.get('editor').community.handle)
   return path === community ? community : gatheringReturnPath(path)
+}
+
+export const rowGuard: MiddlewareHandler<ExternalEnv> = async (c, next) => {
+  const talkId = communityIdOf(c.req.param('talk'))
+  if (talkId === null) return c.notFound()
+  const { community, owner } = c.get('editor')
+  const target = { communityId: community.id, userId: owner.userId, talkId }
+  const talk = await readPublicExternalTalk(c.env.DB, talkId, true)
+  if (!talk || talk.communityId !== community.id) return c.notFound()
+  if (talk.linkedDeckId && c.req.path.endsWith('/edit')) return c.notFound()
+  c.set('target', target)
+  c.set('talk', talk)
+  return next()
 }
 
 export function rowBack(c: Context<ExternalEnv>) {

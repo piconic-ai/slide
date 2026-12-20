@@ -5,10 +5,11 @@ import { externalRemoveTitle } from '../../../../../communities/external-talk-pa
 import {
   defineHandler,
   ExternalEnv,
+  rowGuard,
   rowBack,
 } from '../../../../../communities/external-talk-shared-routes'
 
-export default defineHandler((c) => {
+export default defineHandler(rowGuard, (c) => {
   const { communityId, talkId } = c.get('target')
   const lang = langOf(c)
   return privatePage(

@@ -98,7 +98,6 @@ import m2 from '../routes/api/slides/_middleware'
 import m3 from '../routes/communities/new/_middleware'
 import m4 from '../routes/communities/[id]/external-talks/_middleware'
 import m5 from '../routes/communities/[id]/moderators/_middleware'
-import m6 from '../routes/communities/[id]/external-talks/[talk]/_middleware'
 
 export type RouteKey =
   | 'POST /account/delete'
@@ -193,7 +192,6 @@ export const fileMiddlewares = [
   { path: '/communities/new/*', handler: m3 },
   { path: '/communities/:id/external-talks/*', handler: m4 },
   { path: '/communities/:id/moderators/*', handler: m5 },
-  { path: '/communities/:id/external-talks/:talk/*', handler: m6 },
 ] as const
 
 export const fileRoutes = [
