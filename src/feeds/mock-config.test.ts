@@ -4,7 +4,7 @@ import { resolvedWorker } from '../test-worker-config'
 import { variablesOf } from '../worker-config'
 import server from '../app/routes'
 import { lumaTransport } from './luma-client'
-import { mockTransport } from './mock-routes'
+import { mockTransport } from './mock-shared-routes'
 import { feedTransportOf } from './reader-routes'
 
 const platform = await getPlatformProxy<Env>({ persist: false })

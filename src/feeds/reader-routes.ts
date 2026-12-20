@@ -11,7 +11,7 @@ import { addEventAliases, joinAliasedEvents } from './alias-store'
 import { isCalendar, lumaEventAliases, lumaEventKeys } from './ical'
 import { FEED_SPACING_MS } from './limits'
 import { lumaTransport, readLumaFeed, type FeedTransport } from './luma-client'
-import { mockTransport } from './mock-routes'
+import { mockTransport } from './mock-shared-routes'
 import { claimedRecord, recordAfter, type FeedRecord } from './schedule'
 import {
   claimFeed,

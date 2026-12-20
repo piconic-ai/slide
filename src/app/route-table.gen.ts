@@ -5,156 +5,161 @@ import r0 from '../routes/index.get'
 import r1 from '../routes/well-known/oauth-authorization-server.get'
 import r2 from '../routes/well-known/oauth-protected-resource/index.get'
 import r3 from '../routes/well-known/oauth-protected-resource/mcp.get'
-import r4 from '../routes/account/delete.post'
-import r5 from '../routes/account/export/account.json.get'
-import r6 from '../routes/account/export/picture.get'
-import r7 from '../routes/account/export/picture-small.get'
-import r8 from '../routes/api/home/index.get'
-import r9 from '../routes/api/home/communities.get'
-import r10 from '../routes/api/home/discover.get'
-import r11 from '../routes/api/home/following-slides.get'
-import r12 from '../routes/api/public/communities.get'
-import r13 from '../routes/api/public/slides.get'
-import r14 from '../routes/api/public/translations/titles.post'
-import r15 from '../routes/api/public/translations/[handle]/[slug].post'
-import r16 from '../routes/api/public/translations/[handle]/[slug]/stream.post'
-import r17 from '../routes/api/session.get'
-import r18 from '../routes/api/slides/index.get'
-import r19 from '../routes/api/slides/[deck]/deployments.get'
-import r20 from '../routes/api/slides/[deck]/preview-launch.post'
-import r21 from '../routes/api/slides/[deck]/publication.get'
-import r22 from '../routes/api/slides/[deck]/publication.post'
-import r23 from '../routes/api/sticky-notes/external.get'
-import r24 from '../routes/api/sticky-notes/external.post'
-import r25 from '../routes/api/sticky-notes/[id].patch'
-import r26 from '../routes/api/sticky-notes/[id].delete'
-import r27 from '../routes/api/sticky-notes/[handle]/[slug].get'
-import r28 from '../routes/api/sticky-notes/[handle]/[slug].post'
-import r29 from '../routes/api/viewer-lists/[handle]/[slug].get'
-import r30 from '../routes/auth/logout.post'
-import r31 from '../routes/auth/logout-device.post'
-import r32 from '../routes/auth/owner.get'
-import r33 from '../routes/avatars/[userId].get'
-import r34 from '../routes/blocks/index.post'
-import r35 from '../routes/blocks/new.get'
-import r36 from '../routes/blocks/[handle]/release.post'
-import r37 from '../routes/communities.get'
-import r38 from '../routes/communities/follows/index.post'
-import r39 from '../routes/communities/follows/release.post'
-import r40 from '../routes/communities/new.get'
-import r41 from '../routes/communities/new.post'
-import r42 from '../routes/communities/[id]/admins/index.post'
-import r43 from '../routes/communities/[id]/admins/[user]/remove.post'
-import r44 from '../routes/communities/[id]/delete.post'
-import r45 from '../routes/communities/[id]/edit.post'
-import r46 from '../routes/communities/[id]/external-talks/new/index.get'
-import r47 from '../routes/communities/[id]/external-talks/new/index.post'
-import r48 from '../routes/communities/[id]/external-talks/new/preview.get'
-import r49 from '../routes/communities/[id]/external-talks/[talk]/edit.get'
-import r50 from '../routes/communities/[id]/external-talks/[talk]/edit.post'
-import r51 from '../routes/communities/[id]/external-talks/[talk]/remove.get'
-import r52 from '../routes/communities/[id]/external-talks/[talk]/remove.post'
-import r53 from '../routes/communities/[id]/moderators/index.get'
-import r54 from '../routes/communities/[id]/moderators/index.post'
-import r55 from '../routes/communities/[id]/moderators/accounts.get'
-import r56 from '../routes/communities/[id]/moderators/[user]/remove.post'
-import r57 from '../routes/communities/[id]/[image]/index.get'
-import { constraints as c57 } from '../routes/communities/[id]/[image]/index.get'
-import r58 from '../routes/communities/[id]/[image]/index.post'
-import { constraints as c58 } from '../routes/communities/[id]/[image]/index.post'
-import r59 from '../routes/communities/[id]/[image]/remove.post'
-import { constraints as c59 } from '../routes/communities/[id]/[image]/remove.post'
-import r60 from '../routes/covers/en/[rest].get'
-import { constraints as c60 } from '../routes/covers/en/[rest].get'
-import r61 from '../routes/covers/external-talk/[id].get'
-import { constraints as c61 } from '../routes/covers/external-talk/[id].get'
-import r62 from '../routes/covers/ja/[rest].get'
-import { constraints as c62 } from '../routes/covers/ja/[rest].get'
-import r63 from '../routes/covers/[file].get'
-import r64 from '../routes/covers/[deployment]/[file].get'
-import r65 from '../routes/embed/external-talk/[id].get'
-import { constraints as c65 } from '../routes/embed/external-talk/[id].get'
-import r66 from '../routes/embed/[...rest].get'
-import r67 from '../routes/events/[id].get'
-import r68 from '../routes/follows/index.post'
-import r69 from '../routes/follows/new.get'
-import r70 from '../routes/follows/[handle]/release.post'
-import r71 from '../routes/link/index.get'
-import r72 from '../routes/link/[...rest].get'
-import r73 from '../routes/login/index.get'
-import r74 from '../routes/login/index.post'
-import r75 from '../routes/login/code.post'
-import r76 from '../routes/mcp.all'
-import r77 from '../routes/mcp/files/[value].all'
-import r78 from '../routes/mutes/index.post'
-import r79 from '../routes/mutes/new.get'
-import r80 from '../routes/mutes/[handle]/release.post'
-import r81 from '../routes/my/communities.get'
-import r82 from '../routes/my/slides/index.get'
-import r83 from '../routes/my/slides/new.get'
-import r84 from '../routes/my/slides/register-external.post'
-import r85 from '../routes/my/slides/[deck]/index.get'
-import r86 from '../routes/my/slides/[deck]/article/index.get'
-import r87 from '../routes/my/slides/[deck]/article/index.post'
-import r88 from '../routes/my/slides/[deck]/article/autosave.post'
-import r89 from '../routes/my/slides/[deck]/article/publication.post'
-import r90 from '../routes/my/slides/[deck]/article/render.post'
-import r91 from '../routes/my/slides/[deck]/delete.post'
-import r92 from '../routes/my/slides/[deck]/export/[file].get'
-import r93 from '../routes/my/slides/[deck]/links/index.post'
-import r94 from '../routes/my/slides/[deck]/links/kinds.post'
-import r95 from '../routes/my/slides/[deck]/links/[link]/delete.post'
-import r96 from '../routes/my/slides/[deck]/metadata.post'
-import r97 from '../routes/my/slides/[deck]/publication.post'
-import r98 from '../routes/my/slides/[deck]/slug.post'
-import r99 from '../routes/my/sticky-notes/index.get'
-import r100 from '../routes/my/sticky-notes/new.get'
-import r101 from '../routes/my/sticky-notes/[id]/remove.post'
-import r102 from '../routes/notifications/index.get'
-import r103 from '../routes/notifications/preferences.post'
-import r104 from '../routes/oauth/authorize.get'
-import r105 from '../routes/oauth/authorize.post'
-import r106 from '../routes/oauth/register.post'
-import r107 from '../routes/oauth/token.post'
-import r108 from '../routes/oembed.get'
-import r109 from '../routes/reports/index.post'
-import r110 from '../routes/reports/authorship/[deck]/index.get'
-import r111 from '../routes/reports/authorship/[deck]/check.post'
-import r112 from '../routes/reports/authorship/[deck]/code.post'
-import r113 from '../routes/reports/authorship/[deck]/request.post'
-import r114 from '../routes/reports/external/[id].get'
-import { constraints as c114 } from '../routes/reports/external/[id].get'
-import r115 from '../routes/reports/external/[id].post'
-import { constraints as c115 } from '../routes/reports/external/[id].post'
-import r116 from '../routes/reports/new.get'
-import r117 from '../routes/settings/index.get'
-import r118 from '../routes/settings/agents/[id]/revoke.post'
-import r119 from '../routes/settings/picture/index.post'
-import r120 from '../routes/settings/picture/remove.post'
-import r121 from '../routes/settings/profile.post'
-import r122 from '../routes/settings/translation.post'
-import r123 from '../routes/start.get'
-import r124 from '../routes/uploads/[id].get'
-import r125 from '../routes/view/index.get'
-import r126 from '../routes/view/[...rest].get'
-import r127 from '../routes/welcome/index.get'
-import r128 from '../routes/welcome/index.post'
-import r129 from '../routes/welcome/leave.post'
+import r4 from '../routes/__mock/luma/ics/get.get'
+import r5 from '../routes/_offline/evict.get'
+import r6 from '../routes/account/delete.post'
+import r7 from '../routes/account/export/account.json.get'
+import r8 from '../routes/account/export/picture.get'
+import r9 from '../routes/account/export/picture-small.get'
+import r10 from '../routes/api/home/index.get'
+import r11 from '../routes/api/home/communities.get'
+import r12 from '../routes/api/home/discover.get'
+import r13 from '../routes/api/home/following-slides.get'
+import r14 from '../routes/api/public/communities.get'
+import r15 from '../routes/api/public/slides.get'
+import r16 from '../routes/api/public/translations/titles.post'
+import r17 from '../routes/api/public/translations/[handle]/[slug].post'
+import r18 from '../routes/api/public/translations/[handle]/[slug]/stream.post'
+import r19 from '../routes/api/session.get'
+import r20 from '../routes/api/slides/index.get'
+import r21 from '../routes/api/slides/[deck]/deployments.get'
+import r22 from '../routes/api/slides/[deck]/preview-launch.post'
+import r23 from '../routes/api/slides/[deck]/publication.get'
+import r24 from '../routes/api/slides/[deck]/publication.post'
+import r25 from '../routes/api/sticky-notes/external.get'
+import r26 from '../routes/api/sticky-notes/external.post'
+import r27 from '../routes/api/sticky-notes/[id].patch'
+import r28 from '../routes/api/sticky-notes/[id].delete'
+import r29 from '../routes/api/sticky-notes/[handle]/[slug].get'
+import r30 from '../routes/api/sticky-notes/[handle]/[slug].post'
+import r31 from '../routes/api/viewer-lists/[handle]/[slug].get'
+import r32 from '../routes/auth/logout.post'
+import r33 from '../routes/auth/logout-device.post'
+import r34 from '../routes/auth/owner.get'
+import r35 from '../routes/avatars/[userId].get'
+import r36 from '../routes/blocks/index.post'
+import r37 from '../routes/blocks/new.get'
+import r38 from '../routes/blocks/[handle]/release.post'
+import r39 from '../routes/communities.get'
+import r40 from '../routes/communities/follows/index.post'
+import r41 from '../routes/communities/follows/release.post'
+import r42 from '../routes/communities/new.get'
+import r43 from '../routes/communities/new.post'
+import r44 from '../routes/communities/[id]/admins/index.post'
+import r45 from '../routes/communities/[id]/admins/[user]/remove.post'
+import r46 from '../routes/communities/[id]/delete.post'
+import r47 from '../routes/communities/[id]/edit.post'
+import r48 from '../routes/communities/[id]/external-talks/new/index.get'
+import r49 from '../routes/communities/[id]/external-talks/new/index.post'
+import r50 from '../routes/communities/[id]/external-talks/new/preview.get'
+import r51 from '../routes/communities/[id]/external-talks/[talk]/edit.get'
+import r52 from '../routes/communities/[id]/external-talks/[talk]/edit.post'
+import r53 from '../routes/communities/[id]/external-talks/[talk]/remove.get'
+import r54 from '../routes/communities/[id]/external-talks/[talk]/remove.post'
+import r55 from '../routes/communities/[id]/moderators/index.get'
+import r56 from '../routes/communities/[id]/moderators/index.post'
+import r57 from '../routes/communities/[id]/moderators/accounts.get'
+import r58 from '../routes/communities/[id]/moderators/[user]/remove.post'
+import r59 from '../routes/communities/[id]/[image]/index.get'
+import { constraints as c59 } from '../routes/communities/[id]/[image]/index.get'
+import r60 from '../routes/communities/[id]/[image]/index.post'
+import { constraints as c60 } from '../routes/communities/[id]/[image]/index.post'
+import r61 from '../routes/communities/[id]/[image]/remove.post'
+import { constraints as c61 } from '../routes/communities/[id]/[image]/remove.post'
+import r62 from '../routes/covers/en/[rest].get'
+import { constraints as c62 } from '../routes/covers/en/[rest].get'
+import r63 from '../routes/covers/external-talk/[id].get'
+import { constraints as c63 } from '../routes/covers/external-talk/[id].get'
+import r64 from '../routes/covers/ja/[rest].get'
+import { constraints as c64 } from '../routes/covers/ja/[rest].get'
+import r65 from '../routes/covers/[file].get'
+import r66 from '../routes/covers/[deployment]/[file].get'
+import r67 from '../routes/embed/external-talk/[id].get'
+import { constraints as c67 } from '../routes/embed/external-talk/[id].get'
+import r68 from '../routes/embed/[...rest].get'
+import r69 from '../routes/events/[id].get'
+import r70 from '../routes/follows/index.post'
+import r71 from '../routes/follows/new.get'
+import r72 from '../routes/follows/[handle]/release.post'
+import r73 from '../routes/link/index.get'
+import r74 from '../routes/link/[...rest].get'
+import r75 from '../routes/login/index.get'
+import r76 from '../routes/login/index.post'
+import r77 from '../routes/login/code.post'
+import r78 from '../routes/mcp.all'
+import r79 from '../routes/mcp/files/[value].all'
+import r80 from '../routes/mutes/index.post'
+import r81 from '../routes/mutes/new.get'
+import r82 from '../routes/mutes/[handle]/release.post'
+import r83 from '../routes/my/communities.get'
+import r84 from '../routes/my/slides/index.get'
+import r85 from '../routes/my/slides/new.get'
+import r86 from '../routes/my/slides/register-external.post'
+import r87 from '../routes/my/slides/[deck]/index.get'
+import r88 from '../routes/my/slides/[deck]/article/index.get'
+import r89 from '../routes/my/slides/[deck]/article/index.post'
+import r90 from '../routes/my/slides/[deck]/article/autosave.post'
+import r91 from '../routes/my/slides/[deck]/article/publication.post'
+import r92 from '../routes/my/slides/[deck]/article/render.post'
+import r93 from '../routes/my/slides/[deck]/delete.post'
+import r94 from '../routes/my/slides/[deck]/export/[file].get'
+import r95 from '../routes/my/slides/[deck]/links/index.post'
+import r96 from '../routes/my/slides/[deck]/links/kinds.post'
+import r97 from '../routes/my/slides/[deck]/links/[link]/delete.post'
+import r98 from '../routes/my/slides/[deck]/metadata.post'
+import r99 from '../routes/my/slides/[deck]/publication.post'
+import r100 from '../routes/my/slides/[deck]/slug.post'
+import r101 from '../routes/my/sticky-notes/index.get'
+import r102 from '../routes/my/sticky-notes/new.get'
+import r103 from '../routes/my/sticky-notes/[id]/remove.post'
+import r104 from '../routes/notifications/index.get'
+import r105 from '../routes/notifications/preferences.post'
+import r106 from '../routes/oauth/authorize.get'
+import r107 from '../routes/oauth/authorize.post'
+import r108 from '../routes/oauth/register.post'
+import r109 from '../routes/oauth/token.post'
+import r110 from '../routes/oembed.get'
+import r111 from '../routes/reports/index.post'
+import r112 from '../routes/reports/authorship/[deck]/index.get'
+import r113 from '../routes/reports/authorship/[deck]/check.post'
+import r114 from '../routes/reports/authorship/[deck]/code.post'
+import r115 from '../routes/reports/authorship/[deck]/request.post'
+import r116 from '../routes/reports/external/[id].get'
+import { constraints as c116 } from '../routes/reports/external/[id].get'
+import r117 from '../routes/reports/external/[id].post'
+import { constraints as c117 } from '../routes/reports/external/[id].post'
+import r118 from '../routes/reports/new.get'
+import r119 from '../routes/settings/index.get'
+import r120 from '../routes/settings/agents/[id]/revoke.post'
+import r121 from '../routes/settings/picture/index.post'
+import r122 from '../routes/settings/picture/remove.post'
+import r123 from '../routes/settings/profile.post'
+import r124 from '../routes/settings/translation.post'
+import r125 from '../routes/start.get'
+import r126 from '../routes/uploads/[id].get'
+import r127 from '../routes/view/index.get'
+import r128 from '../routes/view/[...rest].get'
+import r129 from '../routes/welcome/index.get'
+import r130 from '../routes/welcome/index.post'
+import r131 from '../routes/welcome/leave.post'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
 import m3 from '../routes/welcome/_middleware'
-import m4 from '../routes/api/slides/_middleware'
-import m5 from '../routes/communities/new/_middleware'
-import m6 from '../routes/oauth/authorize/_middleware'
-import m7 from '../routes/communities/[id]/external-talks/_middleware'
-import m8 from '../routes/communities/[id]/moderators/_middleware'
+import m4 from '../routes/__mock/luma/_middleware'
+import m5 from '../routes/api/slides/_middleware'
+import m6 from '../routes/communities/new/_middleware'
+import m7 from '../routes/oauth/authorize/_middleware'
+import m8 from '../routes/communities/[id]/external-talks/_middleware'
+import m9 from '../routes/communities/[id]/moderators/_middleware'
 
 export type RouteKey =
   | 'GET /'
   | 'GET /.well-known/oauth-authorization-server'
   | 'GET /.well-known/oauth-protected-resource'
   | 'GET /.well-known/oauth-protected-resource/mcp'
+  | 'GET /__mock/luma/ics/get'
+  | 'GET /_offline/evict'
   | 'POST /account/delete'
   | 'GET /account/export/account.json'
   | 'GET /account/export/picture'
@@ -287,11 +292,12 @@ export const fileMiddlewares = [
   { path: '/login/*', handler: m1 },
   { path: '/reports/*', handler: m2 },
   { path: '/welcome/*', handler: m3 },
-  { path: '/api/slides/*', handler: m4 },
-  { path: '/communities/new/*', handler: m5 },
-  { path: '/oauth/authorize/*', handler: m6 },
-  { path: '/communities/:id/external-talks/*', handler: m7 },
-  { path: '/communities/:id/moderators/*', handler: m8 },
+  { path: '/__mock/luma/*', handler: m4 },
+  { path: '/api/slides/*', handler: m5 },
+  { path: '/communities/new/*', handler: m6 },
+  { path: '/oauth/authorize/*', handler: m7 },
+  { path: '/communities/:id/external-talks/*', handler: m8 },
+  { path: '/communities/:id/moderators/*', handler: m9 },
 ] as const
 
 export const fileRoutes = [
@@ -314,520 +320,527 @@ export const fileRoutes = [
     handler: r3,
     constraints: null,
   },
-  { method: 'POST', path: '/account/delete', handler: r4, constraints: null },
+  {
+    method: 'GET',
+    path: '/__mock/luma/ics/get',
+    handler: r4,
+    constraints: null,
+  },
+  { method: 'GET', path: '/_offline/evict', handler: r5, constraints: null },
+  { method: 'POST', path: '/account/delete', handler: r6, constraints: null },
   {
     method: 'GET',
     path: '/account/export/account.json',
-    handler: r5,
+    handler: r7,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/account/export/picture',
-    handler: r6,
+    handler: r8,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/account/export/picture-small',
-    handler: r7,
-    constraints: null,
-  },
-  { method: 'GET', path: '/api/home', handler: r8, constraints: null },
-  {
-    method: 'GET',
-    path: '/api/home/communities',
     handler: r9,
     constraints: null,
   },
+  { method: 'GET', path: '/api/home', handler: r10, constraints: null },
   {
     method: 'GET',
-    path: '/api/home/discover',
-    handler: r10,
-    constraints: null,
-  },
-  {
-    method: 'GET',
-    path: '/api/home/following-slides',
+    path: '/api/home/communities',
     handler: r11,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/api/public/communities',
+    path: '/api/home/discover',
     handler: r12,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/api/public/slides',
+    path: '/api/home/following-slides',
     handler: r13,
     constraints: null,
   },
   {
-    method: 'POST',
-    path: '/api/public/translations/titles',
+    method: 'GET',
+    path: '/api/public/communities',
     handler: r14,
     constraints: null,
   },
   {
-    method: 'POST',
-    path: '/api/public/translations/:handle/:slug',
+    method: 'GET',
+    path: '/api/public/slides',
     handler: r15,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/api/public/translations/:handle/:slug/stream',
+    path: '/api/public/translations/titles',
     handler: r16,
-    constraints: null,
-  },
-  { method: 'GET', path: '/api/session', handler: r17, constraints: null },
-  { method: 'GET', path: '/api/slides', handler: r18, constraints: null },
-  {
-    method: 'GET',
-    path: '/api/slides/:deck/deployments',
-    handler: r19,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/api/slides/:deck/preview-launch',
-    handler: r20,
+    path: '/api/public/translations/:handle/:slug',
+    handler: r17,
     constraints: null,
   },
   {
+    method: 'POST',
+    path: '/api/public/translations/:handle/:slug/stream',
+    handler: r18,
+    constraints: null,
+  },
+  { method: 'GET', path: '/api/session', handler: r19, constraints: null },
+  { method: 'GET', path: '/api/slides', handler: r20, constraints: null },
+  {
     method: 'GET',
-    path: '/api/slides/:deck/publication',
+    path: '/api/slides/:deck/deployments',
     handler: r21,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/api/slides/:deck/publication',
+    path: '/api/slides/:deck/preview-launch',
     handler: r22,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/api/sticky-notes/external',
+    path: '/api/slides/:deck/publication',
     handler: r23,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/api/sticky-notes/external',
+    path: '/api/slides/:deck/publication',
     handler: r24,
+    constraints: null,
+  },
+  {
+    method: 'GET',
+    path: '/api/sticky-notes/external',
+    handler: r25,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/api/sticky-notes/external',
+    handler: r26,
     constraints: null,
   },
   {
     method: 'PATCH',
     path: '/api/sticky-notes/:id',
-    handler: r25,
+    handler: r27,
     constraints: null,
   },
   {
     method: 'DELETE',
     path: '/api/sticky-notes/:id',
-    handler: r26,
-    constraints: null,
-  },
-  {
-    method: 'GET',
-    path: '/api/sticky-notes/:handle/:slug',
-    handler: r27,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/api/sticky-notes/:handle/:slug',
     handler: r28,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/api/viewer-lists/:handle/:slug',
+    path: '/api/sticky-notes/:handle/:slug',
     handler: r29,
     constraints: null,
   },
-  { method: 'POST', path: '/auth/logout', handler: r30, constraints: null },
   {
     method: 'POST',
-    path: '/auth/logout-device',
+    path: '/api/sticky-notes/:handle/:slug',
+    handler: r30,
+    constraints: null,
+  },
+  {
+    method: 'GET',
+    path: '/api/viewer-lists/:handle/:slug',
     handler: r31,
     constraints: null,
   },
-  { method: 'GET', path: '/auth/owner', handler: r32, constraints: null },
-  { method: 'GET', path: '/avatars/:userId', handler: r33, constraints: null },
-  { method: 'POST', path: '/blocks', handler: r34, constraints: null },
-  { method: 'GET', path: '/blocks/new', handler: r35, constraints: null },
+  { method: 'POST', path: '/auth/logout', handler: r32, constraints: null },
+  {
+    method: 'POST',
+    path: '/auth/logout-device',
+    handler: r33,
+    constraints: null,
+  },
+  { method: 'GET', path: '/auth/owner', handler: r34, constraints: null },
+  { method: 'GET', path: '/avatars/:userId', handler: r35, constraints: null },
+  { method: 'POST', path: '/blocks', handler: r36, constraints: null },
+  { method: 'GET', path: '/blocks/new', handler: r37, constraints: null },
   {
     method: 'POST',
     path: '/blocks/:handle/release',
-    handler: r36,
+    handler: r38,
     constraints: null,
   },
-  { method: 'GET', path: '/communities', handler: r37, constraints: null },
+  { method: 'GET', path: '/communities', handler: r39, constraints: null },
   {
     method: 'POST',
     path: '/communities/follows',
-    handler: r38,
+    handler: r40,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/communities/follows/release',
-    handler: r39,
+    handler: r41,
     constraints: null,
   },
-  { method: 'GET', path: '/communities/new', handler: r40, constraints: null },
-  { method: 'POST', path: '/communities/new', handler: r41, constraints: null },
+  { method: 'GET', path: '/communities/new', handler: r42, constraints: null },
+  { method: 'POST', path: '/communities/new', handler: r43, constraints: null },
   {
     method: 'POST',
     path: '/communities/:id/admins',
-    handler: r42,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/communities/:id/admins/:user/remove',
-    handler: r43,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/communities/:id/delete',
     handler: r44,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/communities/:id/edit',
+    path: '/communities/:id/admins/:user/remove',
     handler: r45,
     constraints: null,
   },
   {
-    method: 'GET',
-    path: '/communities/:id/external-talks/new',
+    method: 'POST',
+    path: '/communities/:id/delete',
     handler: r46,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/communities/:id/external-talks/new',
+    path: '/communities/:id/edit',
     handler: r47,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/communities/:id/external-talks/new/preview',
+    path: '/communities/:id/external-talks/new',
     handler: r48,
     constraints: null,
   },
   {
-    method: 'GET',
-    path: '/communities/:id/external-talks/:talk/edit',
+    method: 'POST',
+    path: '/communities/:id/external-talks/new',
     handler: r49,
     constraints: null,
   },
   {
-    method: 'POST',
-    path: '/communities/:id/external-talks/:talk/edit',
+    method: 'GET',
+    path: '/communities/:id/external-talks/new/preview',
     handler: r50,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/communities/:id/external-talks/:talk/remove',
+    path: '/communities/:id/external-talks/:talk/edit',
     handler: r51,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/communities/:id/external-talks/:talk/remove',
+    path: '/communities/:id/external-talks/:talk/edit',
     handler: r52,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/communities/:id/moderators',
+    path: '/communities/:id/external-talks/:talk/remove',
     handler: r53,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/communities/:id/moderators',
+    path: '/communities/:id/external-talks/:talk/remove',
     handler: r54,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/communities/:id/moderators/accounts',
+    path: '/communities/:id/moderators',
     handler: r55,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/communities/:id/moderators/:user/remove',
+    path: '/communities/:id/moderators',
     handler: r56,
     constraints: null,
   },
   {
     method: 'GET',
-    path: '/communities/:id/:image',
+    path: '/communities/:id/moderators/accounts',
     handler: r57,
-    constraints: c57,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/communities/:id/moderators/:user/remove',
+    handler: r58,
+    constraints: null,
+  },
+  {
+    method: 'GET',
+    path: '/communities/:id/:image',
+    handler: r59,
+    constraints: c59,
   },
   {
     method: 'POST',
     path: '/communities/:id/:image',
-    handler: r58,
-    constraints: c58,
+    handler: r60,
+    constraints: c60,
   },
   {
     method: 'POST',
     path: '/communities/:id/:image/remove',
-    handler: r59,
-    constraints: c59,
-  },
-  { method: 'GET', path: '/covers/en/:rest', handler: r60, constraints: c60 },
-  {
-    method: 'GET',
-    path: '/covers/external-talk/:id',
     handler: r61,
     constraints: c61,
   },
-  { method: 'GET', path: '/covers/ja/:rest', handler: r62, constraints: c62 },
-  { method: 'GET', path: '/covers/:file', handler: r63, constraints: null },
+  { method: 'GET', path: '/covers/en/:rest', handler: r62, constraints: c62 },
+  {
+    method: 'GET',
+    path: '/covers/external-talk/:id',
+    handler: r63,
+    constraints: c63,
+  },
+  { method: 'GET', path: '/covers/ja/:rest', handler: r64, constraints: c64 },
+  { method: 'GET', path: '/covers/:file', handler: r65, constraints: null },
   {
     method: 'GET',
     path: '/covers/:deployment/:file',
-    handler: r64,
+    handler: r66,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/embed/external-talk/:id',
-    handler: r65,
-    constraints: c65,
+    handler: r67,
+    constraints: c67,
   },
-  { method: 'GET', path: '/embed/*', handler: r66, constraints: null },
-  { method: 'GET', path: '/events/:id', handler: r67, constraints: null },
-  { method: 'POST', path: '/follows', handler: r68, constraints: null },
-  { method: 'GET', path: '/follows/new', handler: r69, constraints: null },
+  { method: 'GET', path: '/embed/*', handler: r68, constraints: null },
+  { method: 'GET', path: '/events/:id', handler: r69, constraints: null },
+  { method: 'POST', path: '/follows', handler: r70, constraints: null },
+  { method: 'GET', path: '/follows/new', handler: r71, constraints: null },
   {
     method: 'POST',
     path: '/follows/:handle/release',
-    handler: r70,
+    handler: r72,
     constraints: null,
   },
-  { method: 'GET', path: '/link', handler: r71, constraints: null },
-  { method: 'GET', path: '/link/*', handler: r72, constraints: null },
-  { method: 'GET', path: '/login', handler: r73, constraints: null },
-  { method: 'POST', path: '/login', handler: r74, constraints: null },
-  { method: 'POST', path: '/login/code', handler: r75, constraints: null },
-  { method: 'ALL', path: '/mcp', handler: r76, constraints: null },
-  { method: 'ALL', path: '/mcp/files/:value', handler: r77, constraints: null },
-  { method: 'POST', path: '/mutes', handler: r78, constraints: null },
-  { method: 'GET', path: '/mutes/new', handler: r79, constraints: null },
+  { method: 'GET', path: '/link', handler: r73, constraints: null },
+  { method: 'GET', path: '/link/*', handler: r74, constraints: null },
+  { method: 'GET', path: '/login', handler: r75, constraints: null },
+  { method: 'POST', path: '/login', handler: r76, constraints: null },
+  { method: 'POST', path: '/login/code', handler: r77, constraints: null },
+  { method: 'ALL', path: '/mcp', handler: r78, constraints: null },
+  { method: 'ALL', path: '/mcp/files/:value', handler: r79, constraints: null },
+  { method: 'POST', path: '/mutes', handler: r80, constraints: null },
+  { method: 'GET', path: '/mutes/new', handler: r81, constraints: null },
   {
     method: 'POST',
     path: '/mutes/:handle/release',
-    handler: r80,
+    handler: r82,
     constraints: null,
   },
-  { method: 'GET', path: '/my/communities', handler: r81, constraints: null },
-  { method: 'GET', path: '/my/slides', handler: r82, constraints: null },
-  { method: 'GET', path: '/my/slides/new', handler: r83, constraints: null },
+  { method: 'GET', path: '/my/communities', handler: r83, constraints: null },
+  { method: 'GET', path: '/my/slides', handler: r84, constraints: null },
+  { method: 'GET', path: '/my/slides/new', handler: r85, constraints: null },
   {
     method: 'POST',
     path: '/my/slides/register-external',
-    handler: r84,
-    constraints: null,
-  },
-  { method: 'GET', path: '/my/slides/:deck', handler: r85, constraints: null },
-  {
-    method: 'GET',
-    path: '/my/slides/:deck/article',
     handler: r86,
     constraints: null,
   },
+  { method: 'GET', path: '/my/slides/:deck', handler: r87, constraints: null },
   {
-    method: 'POST',
+    method: 'GET',
     path: '/my/slides/:deck/article',
-    handler: r87,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/my/slides/:deck/article/autosave',
     handler: r88,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/article/publication',
+    path: '/my/slides/:deck/article',
     handler: r89,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/article/render',
+    path: '/my/slides/:deck/article/autosave',
     handler: r90,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/delete',
+    path: '/my/slides/:deck/article/publication',
     handler: r91,
     constraints: null,
   },
   {
-    method: 'GET',
-    path: '/my/slides/:deck/export/:file',
+    method: 'POST',
+    path: '/my/slides/:deck/article/render',
     handler: r92,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/links',
+    path: '/my/slides/:deck/delete',
     handler: r93,
     constraints: null,
   },
   {
-    method: 'POST',
-    path: '/my/slides/:deck/links/kinds',
+    method: 'GET',
+    path: '/my/slides/:deck/export/:file',
     handler: r94,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/links/:link/delete',
+    path: '/my/slides/:deck/links',
     handler: r95,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/metadata',
+    path: '/my/slides/:deck/links/kinds',
     handler: r96,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/publication',
+    path: '/my/slides/:deck/links/:link/delete',
     handler: r97,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/my/slides/:deck/slug',
+    path: '/my/slides/:deck/metadata',
     handler: r98,
     constraints: null,
   },
-  { method: 'GET', path: '/my/sticky-notes', handler: r99, constraints: null },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/publication',
+    handler: r99,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/my/slides/:deck/slug',
+    handler: r100,
+    constraints: null,
+  },
+  { method: 'GET', path: '/my/sticky-notes', handler: r101, constraints: null },
   {
     method: 'GET',
     path: '/my/sticky-notes/new',
-    handler: r100,
+    handler: r102,
     constraints: null,
   },
   {
     method: 'POST',
     path: '/my/sticky-notes/:id/remove',
-    handler: r101,
-    constraints: null,
-  },
-  { method: 'GET', path: '/notifications', handler: r102, constraints: null },
-  {
-    method: 'POST',
-    path: '/notifications/preferences',
     handler: r103,
     constraints: null,
   },
-  { method: 'GET', path: '/oauth/authorize', handler: r104, constraints: null },
+  { method: 'GET', path: '/notifications', handler: r104, constraints: null },
   {
     method: 'POST',
-    path: '/oauth/authorize',
+    path: '/notifications/preferences',
     handler: r105,
     constraints: null,
   },
-  { method: 'POST', path: '/oauth/register', handler: r106, constraints: null },
-  { method: 'POST', path: '/oauth/token', handler: r107, constraints: null },
-  { method: 'GET', path: '/oembed', handler: r108, constraints: null },
-  { method: 'POST', path: '/reports', handler: r109, constraints: null },
+  { method: 'GET', path: '/oauth/authorize', handler: r106, constraints: null },
+  {
+    method: 'POST',
+    path: '/oauth/authorize',
+    handler: r107,
+    constraints: null,
+  },
+  { method: 'POST', path: '/oauth/register', handler: r108, constraints: null },
+  { method: 'POST', path: '/oauth/token', handler: r109, constraints: null },
+  { method: 'GET', path: '/oembed', handler: r110, constraints: null },
+  { method: 'POST', path: '/reports', handler: r111, constraints: null },
   {
     method: 'GET',
     path: '/reports/authorship/:deck',
-    handler: r110,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/reports/authorship/:deck/check',
-    handler: r111,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/reports/authorship/:deck/code',
     handler: r112,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/reports/authorship/:deck/request',
+    path: '/reports/authorship/:deck/check',
     handler: r113,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/reports/authorship/:deck/code',
+    handler: r114,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/reports/authorship/:deck/request',
+    handler: r115,
     constraints: null,
   },
   {
     method: 'GET',
     path: '/reports/external/:id',
-    handler: r114,
-    constraints: c114,
+    handler: r116,
+    constraints: c116,
   },
   {
     method: 'POST',
     path: '/reports/external/:id',
-    handler: r115,
-    constraints: c115,
+    handler: r117,
+    constraints: c117,
   },
-  { method: 'GET', path: '/reports/new', handler: r116, constraints: null },
-  { method: 'GET', path: '/settings', handler: r117, constraints: null },
+  { method: 'GET', path: '/reports/new', handler: r118, constraints: null },
+  { method: 'GET', path: '/settings', handler: r119, constraints: null },
   {
     method: 'POST',
     path: '/settings/agents/:id/revoke',
-    handler: r118,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/settings/picture',
-    handler: r119,
-    constraints: null,
-  },
-  {
-    method: 'POST',
-    path: '/settings/picture/remove',
     handler: r120,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/settings/profile',
+    path: '/settings/picture',
     handler: r121,
     constraints: null,
   },
   {
     method: 'POST',
-    path: '/settings/translation',
+    path: '/settings/picture/remove',
     handler: r122,
     constraints: null,
   },
-  { method: 'GET', path: '/start', handler: r123, constraints: null },
-  { method: 'GET', path: '/uploads/:id', handler: r124, constraints: null },
-  { method: 'GET', path: '/view', handler: r125, constraints: null },
-  { method: 'GET', path: '/view/*', handler: r126, constraints: null },
-  { method: 'GET', path: '/welcome', handler: r127, constraints: null },
-  { method: 'POST', path: '/welcome', handler: r128, constraints: null },
-  { method: 'POST', path: '/welcome/leave', handler: r129, constraints: null },
+  {
+    method: 'POST',
+    path: '/settings/profile',
+    handler: r123,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/settings/translation',
+    handler: r124,
+    constraints: null,
+  },
+  { method: 'GET', path: '/start', handler: r125, constraints: null },
+  { method: 'GET', path: '/uploads/:id', handler: r126, constraints: null },
+  { method: 'GET', path: '/view', handler: r127, constraints: null },
+  { method: 'GET', path: '/view/*', handler: r128, constraints: null },
+  { method: 'GET', path: '/welcome', handler: r129, constraints: null },
+  { method: 'POST', path: '/welcome', handler: r130, constraints: null },
+  { method: 'POST', path: '/welcome/leave', handler: r131, constraints: null },
 ] as const

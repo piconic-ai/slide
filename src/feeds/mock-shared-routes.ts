@@ -1,19 +1,10 @@
-/**
- * The local feed (D-69): answers like Luma's feed, from src/feeds/mock-feed.ts,
- * without leaving the Worker. Only a local start that asks for it has it
- * (F33-AC15); see feedModeOf.
- */
-import { Hono } from 'hono'
-import { defineHandler } from '@/zero/server'
-import { feedModeOf } from './feed-mode'
 import type { FeedTransport } from './luma-client'
-import { LUMA_FEED_PATH } from './luma-url'
 import { mockAnswer, type MockAnswer } from './mock-feed'
 
 /** The path the local feed answers on, for curl. */
 export const MOCK_FEED_BASE = '/__mock/luma'
 
-const waitOrAbort = (ms: number, signal: AbortSignal) =>
+export const waitOrAbort = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms)
     signal.addEventListener('abort', () => {
@@ -22,7 +13,7 @@ const waitOrAbort = (ms: number, signal: AbortSignal) =>
     })
   })
 
-async function responseOf(answer: MockAnswer, signal: AbortSignal) {
+export async function responseOf(answer: MockAnswer, signal: AbortSignal) {
   switch (answer.kind) {
     case 'fixed':
       return new Response(answer.body, {
@@ -53,7 +44,7 @@ async function responseOf(answer: MockAnswer, signal: AbortSignal) {
 }
 
 /** Answers one request for a feed the way the local feed does. */
-async function answerFeed(request: Request): Promise<Response> {
+export async function answerFeed(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const headers = request.headers
   // The log is the record of what reached "Luma": who asked, and with
@@ -81,18 +72,3 @@ async function answerFeed(request: Request): Promise<Response> {
  * reader checked the address already; only its query is used.
  */
 export const mockTransport: FeedTransport = (request) => answerFeed(request)
-
-/** The local feed on `MOCK_FEED_BASE`, answering 404 unless it is on. */
-export const mockFeedRoutes = new Hono<{ Bindings: Env }>()
-mockFeedRoutes.use(async (c, next) => {
-  const mode = feedModeOf({
-    mock: c.env.LUMA_FEED_MOCK,
-    publicOrigin: c.env.PUBLIC_ORIGIN,
-  })
-  if (mode !== 'mock') return c.notFound()
-  await next()
-})
-mockFeedRoutes.get(
-  LUMA_FEED_PATH,
-  defineHandler((c) => answerFeed(c.req.raw)),
-)

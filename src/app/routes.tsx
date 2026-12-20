@@ -32,12 +32,10 @@ import {
 } from '../site/goodbye-page'
 import { helpArticleOfReferrer } from '../metrics/help-referrer'
 import { recordFrom } from '../metrics/record-routes'
-import { evictRoutes } from '../offline/evict-routes'
 import { shareRoutes } from '../share/routes'
 import { mountFileRoutes } from './file-routes'
 import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
-import { MOCK_FEED_BASE, mockFeedRoutes } from '../feeds/mock-routes'
 import {
   noBodyRewrite,
   noindexPrivate,
@@ -163,9 +161,7 @@ app.route('/api/uploads', uploadsApi)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app)
 app.route('/api/slides', deckUploadsApi)
-app.route('/', evictRoutes)
 app.route('/', shareRoutes)
-app.route(MOCK_FEED_BASE, mockFeedRoutes)
 
 /**
  * The service's own static files exist on the management host only. The
