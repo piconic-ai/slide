@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { setExternalPublication } from '../external-slides/publication-store'
 import { externalSharePath } from '../external-slides/share-path'
 import { ownDocumentForPreview } from '../external-slides/viewer-store'
@@ -166,5 +167,8 @@ export async function externalFormDestination(
       : null
   return shown
     ? externalSharePath(shown.handle, shown.key)
-    : `/my/slides/${deck.slug}?result=${result}`
+    : routeOf('GET /my/slides/:deck', {
+        params: { deck: deck.slug },
+        query: { result },
+      })
 }

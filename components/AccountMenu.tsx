@@ -120,7 +120,7 @@ export function AccountMenu(props: { lang: Lang }) {
               {member()?.handle && (
                 <a href={'/@' + member()?.handle}>{t.profile}</a>
               )}
-              <a href="/my/slides">{t.decks}</a>
+              <a href={routeOf('GET /my/slides')}>{t.decks}</a>
               <a href="/my/communities">{t.communities}</a>
               <a href={routeOf('GET /my/sticky-notes')}>{t.notes}</a>
               <a href="/settings">{t.settings}</a>

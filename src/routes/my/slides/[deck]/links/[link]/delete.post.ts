@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../../../site/private-page-routes'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
@@ -27,5 +28,8 @@ export default defineHandler({
     ownerUserId,
     linkId: param.link,
   })
-  return c.redirect(`/my/slides/${deck.slug}#links`, 303)
+  return c.redirect(
+    routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }) + '#links',
+    303,
+  )
 })

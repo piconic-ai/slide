@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import { createSignal } from '@barefootjs/client'
 import { registrationWords } from '../src/external-slides/notice'
 import { parseSourceUrl } from '../src/external-slides/registration'
@@ -43,7 +44,7 @@ export function ExternalSlideForm(props: {
     <form
       className="drop-source-form"
       data-source-form=""
-      action="/my/slides/register-external"
+      action={routeOf('POST /my/slides/register-external')}
       method="post"
       hidden={props.hidden}
       onSubmit={submit}

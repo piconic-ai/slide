@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { ArticleEditor } from '@/components/ArticleEditor'
 import { editorText as text } from './editor-text'
@@ -74,7 +75,12 @@ export function editBody(view: EditView, lang: Lang) {
       data-stopped={view.notice === 'stale' ? 'true' : 'false'}
     >
       <div class="article-top">
-        <a class="back-link" href={`/my/slides/${view.slug}`}>
+        <a
+          class="back-link"
+          href={routeOf('GET /my/slides/:deck', {
+            params: { deck: view.slug },
+          })}
+        >
           {t.back(view.deckName)}
         </a>
         <button
@@ -100,7 +106,9 @@ export function editBody(view: EditView, lang: Lang) {
           <form
             id="article-form"
             method="post"
-            action={`/my/slides/${view.slug}/article`}
+            action={routeOf('POST /my/slides/:deck/article', {
+              params: { deck: view.slug },
+            })}
             data-unsaved={String(unsaved)}
           >
             <input
@@ -184,7 +192,9 @@ export const refusalBody = (
       {refusalText[lang][reason]}
     </Notice>
     <p>
-      <a href={`/my/slides/${slug}`}>{refusalText[lang].back}</a>
+      <a href={routeOf('GET /my/slides/:deck', { params: { deck: slug } })}>
+        {refusalText[lang].back}
+      </a>
     </p>
   </>
 )

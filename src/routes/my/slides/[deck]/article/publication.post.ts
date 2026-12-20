@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../../site/private-page-routes'
 import type { Context } from 'hono'
 import { csrf } from 'hono/csrf'
@@ -95,6 +96,9 @@ export default defineHandler({ param: deckPathSchema })(
     if (kept === 'not_kept') return refuse('stale', 409)
     if (action === 'publish')
       recordFrom(c, { name: 'article_published', deckId: deck.id })
-    return c.redirect(`/my/slides/${deck.slug}`, 303)
+    return c.redirect(
+      routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }),
+      303,
+    )
   },
 )

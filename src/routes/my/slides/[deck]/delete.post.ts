@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../site/private-page-routes'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
@@ -48,6 +49,6 @@ export default defineHandler({ param: deckPathSchema })(
     // Unknown and foreign decks look the same.
     if (result === 'not_found')
       return privatePage(c, t.notFoundTitle, notFoundBody(lang), 404)
-    return c.redirect('/my/slides', 303)
+    return c.redirect(routeOf('GET /my/slides'), 303)
   },
 )

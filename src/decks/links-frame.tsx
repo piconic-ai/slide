@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import {
   linkLabelOf,
@@ -152,7 +153,9 @@ export const linksFrame = (
               </span>
               <form
                 method="post"
-                action={`/my/slides/${view.slug}/links/${link.id}/delete`}
+                action={routeOf('POST /my/slides/:deck/links/:link/delete', {
+                  params: { deck: view.slug, link: String(link.id) },
+                })}
               >
                 <button
                   class="button-secondary"
@@ -173,7 +176,9 @@ export const linksFrame = (
       ) : null}
       <form
         method="post"
-        action={`/my/slides/${view.slug}/links`}
+        action={routeOf('POST /my/slides/:deck/links', {
+          params: { deck: view.slug },
+        })}
         class="link-form"
       >
         <div class="field">

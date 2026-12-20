@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { privateAccessPage } from '../../../../site/private-page-routes'
 import { defineHandler } from '@/zero/server'
 import { csrf } from 'hono/csrf'
@@ -29,7 +30,13 @@ export default defineHandler({ param: deckPathSchema })(
     if (!deck) return c.text('Deck not found', 404)
     const { next, ...fields } = await c.req.parseBody()
     const back = (result: string) =>
-      c.redirect(`/my/slides/${deck.slug}?result=${result}`, 303)
+      c.redirect(
+        routeOf('GET /my/slides/:deck', {
+          params: { deck: deck.slug },
+          query: { result },
+        }),
+        303,
+      )
     if (
       fields.action === 'publish_external' ||
       fields.action === 'pause_external'

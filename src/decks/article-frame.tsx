@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { StatusChip } from '@/components/StatusChip'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { dayFormats } from '../share/dates'
@@ -68,7 +69,12 @@ export function articleFrame(
           </span>
         ) : null}
         <div class="article-frame-actions">
-          <a class="button-secondary" href={`/my/slides/${slug}/article`}>
+          <a
+            class="button-secondary"
+            href={routeOf('GET /my/slides/:deck/article', {
+              params: { deck: slug },
+            })}
+          >
             {article ? frameText[lang].edit : frameText[lang].write}
           </a>
           {article ? publicationForm(slug, article, state, lang) : null}
@@ -92,7 +98,12 @@ function publicationForm(
   const t = text[lang]
   const draft = state === 'draft'
   return (
-    <form method="post" action={`/my/slides/${slug}/article/publication`}>
+    <form
+      method="post"
+      action={routeOf('POST /my/slides/:deck/article/publication', {
+        params: { deck: slug },
+      })}
+    >
       <input type="hidden" name="revision" value={String(article.revision)} />
       <PublicationSubmit
         __instanceId="PublicationSubmit_article"

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
@@ -109,7 +110,9 @@ const changeForm = (
     <summary>{t.changeUrl}</summary>
     <form
       method="post"
-      action={`/my/slides/${view.slug}/slug`}
+      action={routeOf('POST /my/slides/:deck/slug', {
+        params: { deck: view.slug },
+      })}
       data-url-name-form
     >
       <div class="field">

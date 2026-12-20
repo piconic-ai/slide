@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import {
   revertDeckMetadata,
   saveDeckMetadata,
@@ -24,7 +25,13 @@ export default defineHandler({ param: deckPathSchema })(
     const deck = await resolveDeck(c.env.DB, owner, param.deck)
     if (!deck) return c.notFound()
     const back = (notice: MetadataNotice) =>
-      c.redirect(`/my/slides/${deck.slug}?metadata=${notice}`, 303)
+      c.redirect(
+        routeOf('GET /my/slides/:deck', {
+          params: { deck: deck.slug },
+          query: { metadata: notice },
+        }),
+        303,
+      )
     const form = parseMetadataForm(await c.req.parseBody())
     if (form.kind === 'revert') {
       if (!(await revertDeckMetadata(c.env.DB, deck.id, owner, form.field)))
