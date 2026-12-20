@@ -229,11 +229,9 @@ const KNOWN = {
     '/reports',
     '/welcome',
   ],
-  // The mock feed base is a mount prefix for curl, not a request URL.
-  'src/feeds/mock-shared-routes.ts': ['/__mock/luma'],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
-    '/__mock/luma',
+    '/__mock/luma/ics/get',
     '/_offline/evict',
     '/account/export/picture-small',
     '/account/export/picture',
