@@ -108,6 +108,7 @@ const KNOWN = {
   'src/site/router.browser.test.ts': 24,
   'src/site/style-src.browser.test.ts': 9,
   'src/sticky-notes/delete.browser.test.ts': 1,
+  'src/sticky-notes/external-cover.browser.test.ts': 2,
   'src/sticky-notes/external.browser.test.ts': 1,
   'src/sticky-notes/list-look.browser.test.ts': 2,
   'src/translations/preference.browser.test.ts': 1,
