@@ -27,6 +27,7 @@ import {
   Deck,
   showEditor,
   now,
+  defineHandler,
 } from '../../../../../articles/shared-routes'
 
 /** What a form sent: the text in the box, the revision it loaded, the button. */

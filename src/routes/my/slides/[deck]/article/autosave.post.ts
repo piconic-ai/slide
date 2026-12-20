@@ -10,6 +10,7 @@ import {
   ArticleEnv,
   reply,
   now,
+  defineHandler,
 } from '../../../../../articles/shared-routes'
 
 /**

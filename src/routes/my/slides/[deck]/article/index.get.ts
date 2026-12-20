@@ -14,6 +14,7 @@ import {
   showEditor,
   ArticleEnv,
   Deck,
+  defineHandler,
 } from '../../../../../articles/shared-routes'
 
 const RESULTS: Readonly<Record<string, EditNotice>> = {

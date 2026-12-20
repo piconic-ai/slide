@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { privatePage } from '../site/private-page-routes'
 import type { Context } from 'hono'
+import { createFactory } from 'hono/factory'
 import { raw } from 'hono/html'
 import type { Owner } from '../auth/owner-session'
 import { ownDeckName } from '../decks/own-decks'
@@ -20,6 +21,9 @@ import { readArticle } from './store'
 import { renderArticlePane } from './viewer-preview-routes'
 
 export type ArticleEnv = { Bindings: Env; Variables: { owner: Owner } }
+
+/** Typed with the owner the routes' middleware puts on the request. */
+export const { defineHandler } = createFactory<ArticleEnv>()
 
 export const now = () => Math.floor(Date.now() / 1000)
 

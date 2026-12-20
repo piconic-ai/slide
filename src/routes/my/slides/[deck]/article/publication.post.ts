@@ -27,6 +27,7 @@ import {
   notFound,
   Deck,
   now,
+  defineHandler,
 } from '../../../../../articles/shared-routes'
 
 /** Publishes the kept text of a draft, with the links it makes. */

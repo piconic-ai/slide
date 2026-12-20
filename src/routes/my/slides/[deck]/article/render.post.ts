@@ -7,6 +7,7 @@ import {
   ownDeck,
   ArticleEnv,
   reply,
+  defineHandler,
 } from '../../../../../articles/shared-routes'
 
 /**
