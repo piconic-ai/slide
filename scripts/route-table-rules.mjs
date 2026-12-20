@@ -4,8 +4,9 @@
 //
 // The path of a file is the route. `mutes/[handle]/release.post.ts` answers
 // `POST /mutes/:handle/release`; `mutes/index.post.ts` answers `POST /mutes`.
+// A leading well-known segment represents /.well-known to keep files visible.
 
-export const METHODS = ['get', 'post', 'put', 'patch', 'delete']
+export const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all']
 
 const ROUTE_FILE = new RegExp(`^(.+)\\.(${METHODS.join('|')})\\.tsx?$`)
 const SEGMENT =
@@ -34,6 +35,7 @@ export function fileRoute(path) {
     return new Error(
       `${path}: "${bad}" is not a path segment (lowercase words, or [name] for a parameter)`,
     )
+  if (segments[0] === 'well-known') segments[0] = '.well-known'
   if (wildcard) segments.push('*')
   const route = {
     method: method.toUpperCase(),
