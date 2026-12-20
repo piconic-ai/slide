@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import type { Context } from 'hono'
 import { langOf } from '../site/lang'
 import { servicePage } from '../site/service-page'
@@ -53,7 +54,7 @@ export function suspensionPage(
         {t.time}: <time datetime={date.toISOString()}>{time}</time>
       </p>
       <p>
-        <a href="/contact">{t.contact}</a>: {CONTACT_ADDRESS}
+        <a href={routeOf('GET /contact')}>{t.contact}</a>: {CONTACT_ADDRESS}
       </p>
       <FrameHelpLink place="suspended" lang={lang} /> {logoutForm(lang)}
       <h2>{t.leave}</h2>

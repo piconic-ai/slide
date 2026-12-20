@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { ArticleText } from '../document'
 
 /**
@@ -260,7 +261,7 @@ export const privacy = {
   links: [
     {
       phrase: '「外部への送信」',
-      href: '/privacy/external',
+      href: routeOf('GET /privacy/external'),
     },
   ],
   history: [

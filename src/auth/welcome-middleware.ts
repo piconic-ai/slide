@@ -19,7 +19,7 @@ const OPEN = [
   '/mcp',
   '/covers/',
   '/oembed',
-  '/robots.txt',
+  routeOf('GET /robots.txt'),
 ]
 const isOpen = (path: string) =>
   OPEN.some((prefix) => path === prefix || path.startsWith(prefix))

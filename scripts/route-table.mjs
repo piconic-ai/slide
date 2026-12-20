@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import {
   duplicateMiddlewareErrors,
   exportsConstraints,
+  exportsEarly,
   fileRoute,
   middlewareOf,
   renderTable,
@@ -54,7 +55,12 @@ export function currentTable() {
     if (route instanceof Error) errors.push(route.message)
     else {
       const text = readFileSync(join(ROOT, 'src/routes', path), 'utf8')
-      routes.push({ ...route, module, constraints: exportsConstraints(text) })
+      routes.push({
+        ...route,
+        module,
+        constraints: exportsConstraints(text),
+        early: exportsEarly(text),
+      })
     }
   }
   errors.push(...duplicateMiddlewareErrors(middlewarePaths))

@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { currentTable } from './route-table.mjs'
-import { fileRoute, middlewareOf } from './route-table-rules.mjs'
+import { legalKinds, legalPath } from '../src/site/legal-paths'
+import { exportsEarly, fileRoute, middlewareOf } from './route-table-rules.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -165,6 +166,8 @@ const KNOWN = {
   'src/communities/new-form.ts': ['/welcome'],
   // The parser checks the raw prefix before decoding any path segments.
   'src/covers/translated-image-shot.ts': ['/covers'],
+  // The operator host registers its own robots.txt handler.
+  'src/operator/routes.ts': ['/robots.txt'],
   // Operator forms use literal actions because the route is not a file yet.
   'src/communities/operator-page.tsx': ['/communities'],
   // Operator handlers register paths because the route is not a file yet.
@@ -173,6 +176,11 @@ const KNOWN = {
   'src/drops/send.ts': ['/api/slides'],
   // The browser test matches a URL fragment across translation requests.
   'src/share/test-reading-translation.ts': ['/api/public/translations'],
+  // These comments describe the URL format of help aims and articles.
+  'src/help/aims.ts': ['/help'],
+  'src/help/article.ts': ['/help'],
+  // Article prose describes how to reach other articles and related pages.
+  'src/help/articles/': ['/contact', '/help', '/privacy', '/terms'],
   // In these help articles the text shows the path to readers.
   'src/help/articles/community/community-admins.tsx': ['/my/communities'],
   'src/help/articles/community/create-community.tsx': [
@@ -246,10 +254,13 @@ const KNOWN = {
     '/avatars',
     '/blocks',
     '/communities',
+    '/contact',
     '/covers',
     '/embed',
     '/events',
     '/follows',
+    '/goodbye',
+    '/help',
     '/link',
     '/login',
     '/mutes',
@@ -258,8 +269,11 @@ const KNOWN = {
     '/my/sticky-notes',
     '/notifications',
     '/oembed',
+    '/privacy',
     '/reports',
+    '/robots.txt',
     '/start',
+    '/terms',
     '/uploads',
     '/view',
     '/welcome',
@@ -310,14 +324,55 @@ describe('the places that link to a route that is a file', () => {
         !path.startsWith('src/routes/') &&
         path !== 'src/app/route-table.gen.ts',
     )
+    const directories = Object.keys(KNOWN).filter((key) => key.endsWith('/'))
     const found = {}
     for (const path of sources) {
       const text = readFileSync(join(ROOT, path), 'utf8')
       const hits = prefixes.filter((prefix) =>
         new RegExp('([\'"`])' + prefix + '(?=[/?#\'"`]|\\$\\{)').test(text),
       )
-      if (hits.length) found[path] = hits
+      for (const hit of hits) {
+        const key =
+          directories.find(
+            (dir) => path.startsWith(dir) && KNOWN[dir].includes(hit),
+          ) ?? path
+        const recorded = (found[key] ??= [])
+        if (!recorded.includes(hit)) recorded.push(hit)
+      }
+    }
+    // A directory must match at least one file, just like an exact key.
+    for (const dir of directories) {
+      expect(found[dir], dir).toBeDefined()
+      found[dir].sort()
     }
     expect(found).toEqual(KNOWN)
+  })
+})
+
+describe('the pages that stay readable during maintenance', () => {
+  const earlyGets = routeFiles
+    .filter((path) => exportsEarly(readFileSync(join(ROOT, path), 'utf8')))
+    .map((path) => fileRoute(path.slice('src/routes/'.length)))
+    .filter((route) => route.method === 'GET')
+    .map((route) => route.path)
+
+  it.each(legalKinds)(
+    'Given the legal kind %s, when the routes are read, then its page is registered before the gates',
+    (kind) => {
+      expect(earlyGets).toContain(legalPath(kind))
+    },
+  )
+
+  it('Given help, robots.txt and goodbye, when the routes are read, then they are registered before the gates', () => {
+    expect(earlyGets).toEqual(
+      expect.arrayContaining([
+        '/help',
+        '/help/bot',
+        '/help/:aim',
+        '/help/:aim/:slug',
+        '/robots.txt',
+        '/goodbye',
+      ]),
+    )
   })
 })

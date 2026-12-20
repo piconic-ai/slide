@@ -13,6 +13,7 @@
 // by hand, then run scripts/route-table.mjs.
 //
 // Limits
+// --early applies to every route and cannot be used under directory middleware.
 // Middleware token comparison can miss whitespace inside regex literals
 // and differences in automatic semicolon insertion.
 // At a shared mount, registration order is unchecked when an app with use
@@ -122,6 +123,7 @@ const result = splitRoutes({
   sourcePath,
   resolveImported: resolver(join(ROOT, sourcePath)),
   apps: appOptions(args),
+  early: args.includes('--early'),
   shared: flag('shared') ?? posix.join(dirname(sourcePath), 'shared-routes.ts'),
   outDir: flag('out') ?? 'src/routes',
 })

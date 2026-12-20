@@ -79,7 +79,12 @@ export function ArticleEditor(props: ArticleEditorProps) {
         <span className="article-saved" data-autosave-status="" role="status">
           {status()}
         </span>
-        <a className="article-guide" href="/help/articles/markdown">
+        <a
+          className="article-guide"
+          href={routeOf('GET /help/:aim/:slug', {
+            params: { aim: 'articles', slug: 'markdown' },
+          })}
+        >
           {t.guide}
         </a>
       </div>

@@ -8,7 +8,7 @@ import { langOf } from './lang'
 import { servicePage } from './service-page'
 
 /** Where leaving the service ends (F28-AC77). A page of service markup only. */
-export const GOODBYE_PATH = '/goodbye'
+export const GOODBYE_PATH = routeOf('GET /goodbye')
 export const GOODBYE_PAGE_POLICY = PLAIN_PAGE_POLICY.replace(
   "style-src 'unsafe-inline'",
   "style-src 'self'",

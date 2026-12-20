@@ -24,7 +24,7 @@
 | `components/HelpArticleLink.tsx` | サーバーコンポーネント | 画面から記事へ単独で置くリンク(`HelpArticleLink`) |
 | `src/help/paths.ts` | 純粋 | URL の組み立てと `HELP_BOT_PATH` |
 | `src/help/pages.tsx` | pages | 入口、一覧、記事、検索の結果の HTML |
-| `src/help/routes.ts` | routes | 経路と、索引を 1 度だけ作ること |
+| `src/routes/help/`・`src/help/shared-routes.ts` | routes | 経路と、索引を 1 度だけ作ること |
 | `scripts/help-registry.mjs` | — | 記事のファイルを数えて `registry.generated.ts` を書く |
 
 ## 記事の持ち方

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import type { Context } from 'hono'
 import { raw } from 'hono/html'
 import { langOf } from '../site/lang'
@@ -102,7 +103,7 @@ const contactLine = (lang: Lang) => {
   return (
     <p class="help-contact">
       {t.contactBefore}
-      <a href="/contact">{t.contactLink}</a>
+      <a href={routeOf('GET /contact')}>{t.contactLink}</a>
       {t.contactAfter}
     </p>
   )
@@ -267,7 +268,7 @@ export async function helpArticlePage(
       <section class="help-unresolved">
         <h2>{t.unresolved}</h2>
         <p>
-          <a href="/contact">{t.contactLink}</a>
+          <a href={routeOf('GET /contact')}>{t.contactLink}</a>
           {t.unresolvedAfter}
         </p>
       </section>

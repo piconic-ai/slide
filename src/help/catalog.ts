@@ -1,6 +1,6 @@
 import { HELP_AIMS, isHelpAim, type HelpAim } from './aims'
 import type { Article } from './article'
-import { HELP_BOT_PATH, helpArticlePath } from './paths'
+import { HELP_BOT_PATH, HELP_PATH, helpAimPath, helpArticlePath } from './paths'
 import type { SignupMode } from '../auth/signup-mode'
 
 /** What the generated registry lists: an article and where its file is. */
@@ -148,5 +148,5 @@ export const relatedOf = (catalog: Catalog, entry: CatalogEntry) =>
 export const isHelpPath = (catalog: Catalog, path: string) =>
   path === HELP_BOT_PATH ||
   catalog.some((entry) => entry.path === path) ||
-  HELP_AIMS.some((aim) => path === `/help/${aim}`) ||
-  path === '/help'
+  HELP_AIMS.some((aim) => path === helpAimPath(aim)) ||
+  path === HELP_PATH

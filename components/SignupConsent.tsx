@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import { Notice } from './Notice'
 
 import { createSignal, onMount } from '@barefootjs/client'
@@ -38,11 +39,11 @@ export function SignupConsent(props: ConsentProps) {
           />
           <span>
             {props.lang === 'en' ? 'I agree to the ' : ''}
-            <a className="terms-link" href="/terms">
+            <a className="terms-link" href={routeOf('GET /terms')}>
               {props.terms}
             </a>
             {props.lang === 'en' ? ' and the ' : 'と'}
-            <a className="terms-link" href="/privacy">
+            <a className="terms-link" href={routeOf('GET /privacy')}>
               {props.privacy}
             </a>
             {props.lang === 'en' ? '.' : 'に同意します。'}

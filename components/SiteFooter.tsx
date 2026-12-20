@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { raw } from 'hono/html'
 import {
   footerText,
@@ -15,10 +16,10 @@ export function SiteFooter(props: { lang: Lang; url: URL; routed?: boolean }) {
   return (
     <footer className="site-footer">
       <nav>
-        <a href="/help">{t.help}</a>
-        <a href="/terms">{t.terms}</a>
-        <a href="/privacy">{t.privacy}</a>
-        <a href="/contact">{t.contact}</a>
+        <a href={routeOf('GET /help')}>{t.help}</a>
+        <a href={routeOf('GET /terms')}>{t.terms}</a>
+        <a href={routeOf('GET /privacy')}>{t.privacy}</a>
+        <a href={routeOf('GET /contact')}>{t.contact}</a>
         <a
           className="github-link"
           href={REPOSITORY_URL}
