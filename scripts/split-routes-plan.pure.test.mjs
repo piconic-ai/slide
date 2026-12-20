@@ -148,6 +148,14 @@ describe('splitRoutes', () => {
     expect(text.match(/export const a = 1, b = 2/g)).toHaveLength(1)
   })
 
+  it('Given an import that is there for its effect, when split, then it is refused, for no route could keep it', () => {
+    const result = split({ source: "import './initialize'\n" + source })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(
+      /\.\/initialize is imported for its effect/,
+    )
+  })
+
   it('Given a path that is not a string, when split, then it is refused', () => {
     const result = split({ source: source + '\nforms.get(PATH, h)\n' })
     expect(result.files).toEqual([])

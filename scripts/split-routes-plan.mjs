@@ -196,7 +196,14 @@ function collect(file, app) {
   const routes = []
   const problems = []
   for (const statement of file.statements) {
-    if (ts.isImportDeclaration(statement)) continue
+    if (ts.isImportDeclaration(statement)) {
+      // `import './setup'` brings in no name, so no route could say it needs it.
+      if (!statement.importClause)
+        problems.push(
+          `${statement.moduleSpecifier.text} is imported for its effect: not moved`,
+        )
+      continue
+    }
     const names = declaredNames(statement)
     if (names) declare(statement, names, app, decls, problems)
     else place(file, statement, app, routes, problems)
