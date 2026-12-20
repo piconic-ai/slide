@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { launchAddress } from '../preview/launch-address'
 import { issueLaunch } from '../preview/store'
 import { raw } from 'hono/html'
@@ -113,7 +114,9 @@ export async function showViewerPreview(
       article: raw(await renderArticlePane(c, deck, owner, body)),
       previewBand: articlePreviewBand(
         {
-          action: '/my/slides/' + deck.slug + '/article',
+          action: routeOf('POST /my/slides/:deck/article', {
+            params: { deck: deck.slug },
+          }),
           body,
           revision: known,
         },
@@ -184,7 +187,9 @@ export async function showViewerPreview(
         launch,
         preview: null,
         articlePreview: {
-          action: `/my/slides/${deck.slug}/article`,
+          action: routeOf('POST /my/slides/:deck/article', {
+            params: { deck: deck.slug },
+          }),
           body,
           revision: known,
         },

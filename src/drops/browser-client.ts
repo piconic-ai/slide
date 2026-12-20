@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { SendRequest, SendResult, DropTarget } from './send'
 import {
   continueMark,
@@ -52,7 +53,7 @@ export const getDropDestination = (
   // the version not published yet: the page opens again, and the viewer (of
   // the version readers see) is not where the author looks next.
   if (target.kind === 'version')
-    return `/my/slides/${encodeURIComponent(target.slug)}`
+    return routeOf('GET /my/slides/:deck', { params: { deck: target.slug } })
   for (const address of [result.viewUrl, result.manageUrl]) {
     // An answer without a viewer (the author has no handle) names none: an
     // empty address would resolve to the page the author is on.
@@ -62,7 +63,7 @@ export const getDropDestination = (
       if (url.origin === location.origin) return url.href
     } catch {}
   }
-  return `/my/slides/${encodeURIComponent(result.slug)}`
+  return routeOf('GET /my/slides/:deck', { params: { deck: result.slug } })
 }
 
 // A file picked before signing in is kept here, one at a time, until its

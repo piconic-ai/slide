@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '@/zero/shared'
 import {
   createSignal,
   createMutation,
@@ -29,20 +30,28 @@ interface ArticleEditorProps {
 
 export function ArticleEditor(props: ArticleEditorProps) {
   const t = editorText[props.lang]
-  const action = '/my/slides/' + props.slug + '/article'
+  const renderUrl = routeOf('POST /my/slides/:deck/article/render', {
+    params: { deck: props.slug },
+  })
   const [pending, setPending] = createSignal(props.state === 'pending')
   const [status, setStatus] = createSignal('')
   let root: HTMLElement
   let fields: ReturnType<typeof editorControls>
   let session: ReturnType<typeof articleEditorSession> | undefined
   const [, write] = createMutation(() =>
-    http.post<unknown>(action + '/autosave', articleSaveFields(fields), {
-      credentials: 'same-origin',
-    }),
+    http.post<unknown>(
+      routeOf('POST /my/slides/:deck/article/autosave', {
+        params: { deck: props.slug },
+      }),
+      articleSaveFields(fields),
+      {
+        credentials: 'same-origin',
+      },
+    ),
   )
   onMount(() => {
     fields = editorControls(root)
-    session = articleEditorSession(fields, action, {
+    session = articleEditorSession(fields, renderUrl, {
       lang: props.lang,
       unsaved: props.unsaved,
       stale: props.stale,

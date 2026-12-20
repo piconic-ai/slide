@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { SERVICE_NAME } from '../site/service'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { deckSlugSchema } from '../decks/deck-id'
@@ -125,7 +126,10 @@ export function slideLinks(
   deck: ShareableDeck,
 ): SlideLinks {
   return {
-    manageUrl: new URL(`/my/slides/${deck.slug}`, origin).href,
+    manageUrl: new URL(
+      routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }),
+      origin,
+    ).href,
     shareUrl:
       deck.isPublic && handle !== null
         ? new URL(ownDeckSharePath(handle, deck), origin).href
@@ -198,12 +202,15 @@ export const putView = (
   slide: slug,
   uploadId,
   visibility: 'private' as const,
-  manageUrl: new URL(`/my/slides/${slug}`, origin).href,
+  manageUrl: new URL(
+    routeOf('GET /my/slides/:deck', { params: { deck: slug } }),
+    origin,
+  ).href,
   // The author's viewer of this version; an author without a handle has
   // none, and is sent to the manage page.
   previewUrl: new URL(
     handle === null
-      ? `/my/slides/${slug}`
+      ? routeOf('GET /my/slides/:deck', { params: { deck: slug } })
       : ownerViewerPath(handle, deckSlugSchema.parse(slug), uploadId),
     origin,
   ).href,

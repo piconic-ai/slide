@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { checkBody } from '../articles/article'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { autosaveArticle, readArticle } from '../articles/store'
@@ -28,8 +29,11 @@ type Session = Readonly<{ env: Env; ownerUserId: string }>
 
 const now = () => Math.floor(Date.now() / 1000)
 
-const editUrl = (origin: string, slug: string, path: string) =>
-  new URL(`/my/slides/${slug}${path}`, origin).href
+const editUrl = (origin: string, slug: string, path = '') =>
+  new URL(
+    routeOf('GET /my/slides/:deck', { params: { deck: slug } }) + path,
+    origin,
+  ).href
 
 const LINK_MESSAGES: Readonly<Record<LinkRefusal, string>> = {
   kind: '`kind` must be one of video, article, event or other.',
@@ -48,8 +52,11 @@ void (LINK_REFUSALS satisfies readonly (keyof typeof LINK_MESSAGES)[])
 
 /** The article's editing page and the slide's manage page. */
 const articleUrls = (origin: string, slug: string): ArticleUrls => ({
-  editUrl: editUrl(origin, slug, '/article'),
-  manageUrl: editUrl(origin, slug, ''),
+  editUrl: new URL(
+    routeOf('GET /my/slides/:deck/article', { params: { deck: slug } }),
+    origin,
+  ).href,
+  manageUrl: editUrl(origin, slug),
 })
 
 /**

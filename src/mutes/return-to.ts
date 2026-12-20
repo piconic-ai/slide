@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { parseSharePath } from '../share/path'
 
 /**
@@ -5,7 +6,9 @@ import { parseSharePath } from '../share/path'
  * it is a deck or one of its pages, otherwise their own list.
  */
 export function returnToSlide(input: unknown) {
-  if (typeof input !== 'string') return '/my/slides'
+  if (typeof input !== 'string') return routeOf('GET /my/slides')
   const path = parseSharePath(input)
-  return path.kind === 'deck' || path.kind === 'page' ? input : '/my/slides'
+  return path.kind === 'deck' || path.kind === 'page'
+    ? input
+    : routeOf('GET /my/slides')
 }

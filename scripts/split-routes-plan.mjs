@@ -11,10 +11,17 @@ import ts from 'typescript'
 import { METHODS } from './route-table-rules.mjs'
 
 /** The names a declaration statement introduces, or null if it is not one. */
+function bindingNames(name) {
+  if (ts.isIdentifier(name)) return [name.text]
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : bindingNames(element.name),
+  )
+}
+
 function declaredNames(statement) {
   if (ts.isVariableStatement(statement))
     return statement.declarationList.declarations.flatMap((d) =>
-      ts.isIdentifier(d.name) ? [d.name.text] : [],
+      bindingNames(d.name),
     )
   if (
     ts.isFunctionDeclaration(statement) ||
@@ -152,17 +159,36 @@ function patternHasSlash(path, start) {
 
 function parsePath(path) {
   const constraints = new Map()
+  const names = new Set()
+  let problem
   const subpath = path.replace(
-    /:([\w]+)\{([^/]+)\}(?=\/|$)/g,
-    (_, name, pattern) => {
-      constraints.set(name, pattern)
+    /:(\w+)(?:\{([^/]+)\})?(\?)?(?=\/|$)/g,
+    (_, name, pattern, optional) => {
+      if (optional) problem ??= `optional parameter :${name} is not supported`
+      if (names.has(name)) {
+        problem ??= `parameter :${name} appears twice`
+        return ':' + name
+      }
+      names.add(name)
+      if (pattern) constraints.set(name, pattern)
       return ':' + name
     },
   )
+  if (problem) return { problem }
   return { subpath, constraints }
 }
 
 /** Where the file of a route goes, relative to the routes directory. */
+function indexProblems(entries) {
+  const problems = []
+  for (const { group, route } of entries) {
+    const path = fullPath(group.mount, route.subpath)
+    if (posix.basename(path) === 'index')
+      problems.push(`${path} ends in the reserved segment index: not split`)
+  }
+  return problems
+}
+
 export function fileOf(mount, subpath, method, ext, hasChildren) {
   const path = parsePath(fullPath(mount, subpath)).subpath
   const segments = path
@@ -175,6 +201,11 @@ export function fileOf(mount, subpath, method, ext, hasChildren) {
 
 /** Why the app's declaration cannot be left out, or null. */
 function appProblem(statement, app) {
+  if (
+    ts.isVariableStatement(statement) &&
+    statement.declarationList.declarations.length > 1
+  )
+    return `${app} must be the only declarator in its statement`
   // Anything chained onto the app (.use, .route) would be lost.
   const declaration = ts.isVariableStatement(statement)
     ? statement.declarationList.declarations.find(
@@ -299,8 +330,9 @@ function literalMethods(node) {
   return methods
 }
 
-function declare(statement, names, app, decls, problems) {
-  if (names.includes(app)) {
+function declare(statement, names, groups, decls, problems) {
+  const app = names.find((name) => groups.has(name))
+  if (app) {
     const problem = appProblem(statement, app)
     if (problem) problems.push(problem)
     return
@@ -327,12 +359,43 @@ function place(file, statement, route, routes, middlewares, problems) {
 }
 
 /** The declarations, the routes, and what could not be placed. */
-function collect(file, app) {
+function middlewareTokens(handler, file) {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    true,
+    file.languageVariant,
+    handler.getText(file),
+  )
+  const tokens = []
+  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken)
+    tokens.push(scanner.getTokenText())
+  return tokens.join(' ')
+}
+
+function placeRoute(file, statement, groups, constants, problems) {
+  const call = statement.expression
+  const group = groups.get(call?.expression?.expression?.text)
+  if (!group) {
+    place(file, statement, null, [], [], problems)
+    return
+  }
+  const { name, routes, middlewares } = group
+  const route = routeCall(statement, name, constants)
+  const before = middlewares.length
+  place(file, statement, route, routes, middlewares, problems)
+  if (middlewares.length > before)
+    group.handlers.push(middlewareTokens(route.handler, file))
+}
+
+function collect(file, apps) {
   const decls = new Map()
   const constants = new Map()
-  const routes = []
-  const middlewares = []
+  const groups = new Map()
   const problems = []
+  for (const { name, mount } of apps) {
+    if (groups.has(name)) problems.push(`duplicate app: ${name}`)
+    groups.set(name, { name, mount, routes: [], middlewares: [], handlers: [] })
+  }
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
       // `import './setup'` brings in no name, so no route could say it needs it.
@@ -348,19 +411,18 @@ function collect(file, app) {
       statement.exportClause &&
       ts.isNamedExports(statement.exportClause) &&
       statement.exportClause.elements.length === 1 &&
-      statement.exportClause.elements[0].propertyName?.text === app
+      groups.has(statement.exportClause.elements[0].propertyName?.text)
     )
       continue
     const names = declaredNames(statement)
     if (names) {
       collectStrings(statement, constants)
-      declare(statement, names, app, decls, problems)
+      declare(statement, names, groups, decls, problems)
     } else {
-      const route = routeCall(statement, app, constants)
-      place(file, statement, route, routes, middlewares, problems)
+      placeRoute(file, statement, groups, constants, problems)
     }
   }
-  return { decls, routes, middlewares, problems }
+  return { decls, groups: [...groups.values()], problems }
 }
 
 /** The declarations that `names` need, through the ones they use. */
@@ -377,7 +439,17 @@ function reach(decls, names) {
 }
 
 /** What each route needs, and which declarations are shared or unused. */
-function classify(routes, decls) {
+function mutableStateProblems(entries) {
+  return entries
+    .filter(
+      ({ statement }) =>
+        ts.isVariableStatement(statement) &&
+        !(statement.declarationList.flags & ts.NodeFlags.Const),
+    )
+    .map(({ names }) => `${names} is mutable module state: not moved`)
+}
+
+function classify(routes, decls, multiple) {
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
   const pathNames = routes.flatMap((route) =>
     route.expression ? [...mentions(route.expression)] : [],
@@ -399,7 +471,7 @@ function classify(routes, decls) {
       (entry) =>
         publicEntries.has(entry) ||
         (usedBy.has(entry) &&
-          (usedBy.get(entry) >= 2 || pathEntries.has(entry))),
+          (multiple || usedBy.get(entry) >= 2 || pathEntries.has(entry))),
     ),
     unused: entries.filter(
       (entry) =>
@@ -517,12 +589,19 @@ function rewriter(sourcePath) {
 
 /** Messages for files that two routes would both be written to. */
 function fileClashes(files) {
-  const written = new Set()
+  const written = new Map()
   const clashes = []
   for (const { path } of files) {
-    if (written.has(path))
+    // A leaf and its directory index register the same method and path.
+    const key = path.replace(/\/index(?=\.[^.\/]+\.tsx?$)/, '')
+    const previous = written.get(key)
+    if (previous === path)
       clashes.push(`two routes would be written to the same file: ${path}`)
-    written.add(path)
+    else if (previous)
+      clashes.push(
+        `two files would register the same route: ${previous} and ${path}`,
+      )
+    written.set(key, path)
   }
   return clashes
 }
@@ -532,11 +611,62 @@ function fileClashes(files) {
  * that several routes use go; `outDir` is the routes directory. Returns the
  * files to write, and anything it could not place.
  */
+function uniqueMiddleware(group, seen, problems) {
+  const { name, mount, handlers } = group
+  if (handlers.length && (mount === '/' || mount === ''))
+    problems.push('Middleware mounted at / would apply to every request')
+  const previous = seen.get(mount)
+  if (!previous) {
+    seen.set(mount, group)
+    return true
+  }
+  if (JSON.stringify(previous.handlers) !== JSON.stringify(handlers))
+    problems.push(
+      `different middleware at ${mount} for ${previous.name} and ${name}`,
+    )
+  return false
+}
+
+function entriesFor(groups, file, problems) {
+  const seen = new Map()
+  return groups.flatMap((group) => {
+    const { mount, routes, middlewares } = group
+    if (/:\w+\{/.test(mount))
+      problems.push('the mount has a parameter pattern: not split')
+    const entries = routes.map((route) => ({ group, route, middleware: false }))
+    if (!uniqueMiddleware(group, seen, problems) || !middlewares.length)
+      return entries
+    const middleware = {
+      group,
+      route: middlewareEntry(middlewares, file),
+      middleware: true,
+    }
+    // Keep the original single-app output order.
+    return groups.length === 1
+      ? [...entries, middleware]
+      : [middleware, ...entries]
+  })
+}
+
+function renderEntry(context, { group, route, middleware }, needs) {
+  const local = { ...context, mount: group.mount, routes: group.routes }
+  if (!middleware) return renderMethods(local, route, needs)
+  const output = renderRoute(local, route, needs)
+  return {
+    path: output.path.replace(
+      /_middleware\.use\.tsx?$/,
+      `_middleware${context.ext}`,
+    ),
+    text: output.text,
+  }
+}
+
 export function splitRoutes({
   source,
   sourcePath,
   app,
   mount,
+  apps = [{ name: app, mount }],
   shared,
   outDir,
 }) {
@@ -548,48 +678,44 @@ export function splitRoutes({
     true,
     ext === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
-  const { decls, routes, middlewares, problems } = collect(file, app)
-  if (/:\w+\{/.test(mount))
-    problems.push('the mount has a parameter pattern: not split')
-  if (middlewares.length && (mount === '/' || mount === ''))
-    problems.push('Middleware mounted at / would apply to every request')
+  const { decls, groups, problems } = collect(file, apps)
+  const entries = entriesFor(groups, file, problems)
+  for (const { group, route } of entries) {
+    const path = fullPath(group.mount, route.subpath)
+    const { problem } = parsePath(path)
+    if (problem) problems.push(`${path}: ${problem}`)
+  }
   if (problems.length) return { files: [], problems }
 
-  const middleware = middlewares.length
-    ? middlewareEntry(middlewares, file)
-    : null
-  const entries = middleware ? [...routes, middleware] : routes
   const {
     needs,
     shared: sharedEntries,
     unused,
     exportedNames,
-  } = classify(entries, decls)
+  } = classify(
+    entries.map((entry) => entry.route),
+    decls,
+    groups.length > 1,
+  )
+  problems.push(...mutableStateProblems(sharedEntries))
+  if (problems.length) return { files: [], problems }
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
     file,
     ext,
-    mount,
     outDir,
     shared,
-    routes,
+    routes: groups.flatMap((group) => group.routes),
     imports: importedNames(file),
     rewriteFrom: rewriter(sourcePath),
     sharedNames: new Set(sharedEntries.flatMap((e) => e.names)),
   }
   const files = [
     ...(sharedEntries.length ? [renderShared(context, sharedEntries)] : []),
-    ...routes.flatMap((route, i) => renderMethods(context, route, needs[i])),
+    ...entries.flatMap((entry, i) => renderEntry(context, entry, needs[i])),
   ]
-  if (middleware) {
-    const output = renderRoute(context, middleware, needs[routes.length])
-    files.push({
-      path: output.path.replace(/_middleware\.use\.tsx?$/, `_middleware${ext}`),
-      text: output.text,
-    })
-  }
   // A clash would overwrite a route: write nothing.
-  const clashes = fileClashes(files)
+  const clashes = [...fileClashes(files), ...indexProblems(entries)]
   if (clashes.length) return { files: [], problems: [...problems, ...clashes] }
   if (!exportedNames.length) return { files, problems }
   return {

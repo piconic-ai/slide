@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { html } from 'hono/html'
 import type { Child } from 'hono/jsx'
 import { articleFor } from '../articles/viewer-article-routes'
@@ -49,7 +50,9 @@ export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
   const { document: doc, state } = own
   const lang = langOf(c)
   const canonical = externalSharePath(doc.handle, doc.key)
-  const editPath = '/my/slides/' + encodeURIComponent(doc.slug)
+  const editPath = routeOf('GET /my/slides/:deck', {
+    params: { deck: doc.slug },
+  })
   const article = await articleFor(
     c,
     {
@@ -118,7 +121,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     sticky: { signedIn: viewer !== null, slide: canonical },
     editPath:
       viewer === doc.owner
-        ? '/my/slides/' + encodeURIComponent(doc.slug)
+        ? routeOf('GET /my/slides/:deck', { params: { deck: doc.slug } })
         : undefined,
     disputePath:
       viewer === doc.owner ? undefined : ownershipDisputePath(doc.id),

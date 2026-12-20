@@ -20,7 +20,7 @@ export function articleSaveFields({ box, revision }: Fields) {
 /** Own the listeners, preview and autosave for one mounted article editor. */
 export function articleEditorSession(
   { box, revision, pane }: Fields,
-  action: string,
+  renderUrl: string,
   options: {
     lang: Lang
     stale: boolean
@@ -51,7 +51,7 @@ export function articleEditorSession(
     const current = new AbortController()
     request = current
     try {
-      const response = await window.fetch(action + '/render', {
+      const response = await window.fetch(renderUrl, {
         method: 'POST',
         body: new URLSearchParams({ body: box.value }),
         signal: current.signal,

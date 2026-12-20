@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { and, eq, exists, gt, isNull, lte, notExists, or } from 'drizzle-orm'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import {
@@ -640,7 +641,10 @@ export async function startUpload(c: UploadScope, start: UploadStart) {
     ...(await receipt(c, row)),
     credential,
     slug: deck.slug,
-    manageUrl: new URL(`/my/slides/${deck.slug}`, c.req.url).href,
+    manageUrl: new URL(
+      routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }),
+      c.req.url,
+    ).href,
     // Where the author checks what was put: the viewer of the slides.
     viewUrl: await viewUrlOf(c, ownerUserId, deck.slug),
   }

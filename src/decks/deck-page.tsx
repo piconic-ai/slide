@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { deckTitles } from './pages'
 import {
@@ -115,7 +116,7 @@ export type DeckPageView = Readonly<{
 export const deckPageBody = (view: DeckPageView, lang: Lang) => (
   <div class="deck-page">
     <p>
-      <a class="back-link" href="/my/slides">
+      <a class="back-link" href={routeOf('GET /my/slides')}>
         {text[lang].back}
       </a>
     </p>
@@ -223,7 +224,9 @@ export function deletionMismatchBody(deck: string, lang: Lang) {
       <h1>{t.deleteFailedTitle}</h1>
       <Notice tone="danger">{t.deleteMismatch}</Notice>
       <p>
-        <a href={`/my/slides/${deck}`}>{t.backToDeck}</a>
+        <a href={routeOf('GET /my/slides/:deck', { params: { deck } })}>
+          {t.backToDeck}
+        </a>
       </p>
     </>
   )

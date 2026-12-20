@@ -500,11 +500,15 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
       kind: view.kind,
       publish: {
         source: 'hosted',
-        action: `/my/slides/${path.slug}/publication`,
+        action: routeOf('POST /my/slides/:deck/publication', {
+          params: { deck: path.slug },
+        }),
         deploymentId: view.deploymentId,
         revision: deck.state.revision,
       },
-      editPath: `/my/slides/${path.slug}`,
+      editPath: routeOf('GET /my/slides/:deck', {
+        params: { deck: path.slug },
+      }),
     } satisfies PreviewNotice,
   }
 }
@@ -828,7 +832,9 @@ const answerShare = defineHandler(async (c) => {
         controls,
         // Only the author's own session gets the way to editing.
         editPath:
-          viewer === shared.ownerUserId ? `/my/slides/${path.slug}` : null,
+          viewer === shared.ownerUserId
+            ? routeOf('GET /my/slides/:deck', { params: { deck: path.slug } })
+            : null,
         author: authorShown(author),
         listsVersion: shared.id,
         listCaps: listTranslationCaps(c.env.TRANSLATION_LIMITS),

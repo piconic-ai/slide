@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { frameAdvice } from '../external-slides/frame-policy'
 import {
   ownershipDisputePath,
@@ -32,8 +33,10 @@ function claimedResult(env: Env, deckId: string, checked: CheckOutcome) {
     case 'switched':
       return toolResult({
         slide: checked.slug,
-        manageUrl: new URL('/my/slides/' + checked.slug, env.PUBLIC_ORIGIN)
-          .href,
+        manageUrl: new URL(
+          routeOf('GET /my/slides/:deck', { params: { deck: checked.slug } }),
+          env.PUBLIC_ORIGIN,
+        ).href,
         state: 'draft',
         ownershipVerified: true,
       })
@@ -87,7 +90,10 @@ export async function saveExternalSlide(env: Env, owner: string, url: string) {
               ),
             }
           : {}),
-        manageUrl: new URL('/my/slides/' + result.slug, env.PUBLIC_ORIGIN).href,
+        manageUrl: new URL(
+          routeOf('GET /my/slides/:deck', { params: { deck: result.slug } }),
+          env.PUBLIC_ORIGIN,
+        ).href,
         ...(result.kind === 'created'
           ? { state: 'draft' }
           : { alreadyRegistered: true }),

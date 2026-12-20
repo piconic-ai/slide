@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
 
@@ -36,7 +37,10 @@ export const deletionFrame = (
     <section class="panel" data-deck-frame="delete">
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
-      <form method="post" action={`/my/slides/${deck}/delete`}>
+      <form
+        method="post"
+        action={routeOf('POST /my/slides/:deck/delete', { params: { deck } })}
+      >
         <div class="field">
           <label for="delete-confirm">
             {t.confirm(<code>{confirm}</code>)}

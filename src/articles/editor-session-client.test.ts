@@ -25,14 +25,18 @@ function setup(value = 'original', wide = true) {
   }
   const pending = vi.fn()
   const write = vi.fn(async () => ({ revision: 2, savedAt: 10, pending: true }))
-  const session = articleEditorSession(fields, '/my/slides/article/article', {
-    lang: 'en',
-    stale: false,
-    unsaved: false,
-    pending,
-    say: vi.fn(),
-    write,
-  })
+  const session = articleEditorSession(
+    fields,
+    '/my/slides/article/article/render',
+    {
+      lang: 'en',
+      stale: false,
+      unsaved: false,
+      pending,
+      say: vi.fn(),
+      write,
+    },
+  )
   function type(text: string) {
     fields.box.value = text
     session.changed()

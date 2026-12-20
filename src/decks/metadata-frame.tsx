@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { messages, type Lang } from '../site/i18n'
 import {
@@ -139,7 +140,9 @@ export const metadataFrame = (
       )}
       <form
         method="post"
-        action={`/my/slides/${view.slug}/metadata`}
+        action={routeOf('POST /my/slides/:deck/metadata', {
+          params: { deck: view.slug },
+        })}
         data-metadata-form
       >
         <input type="hidden" name="title_before" value={view.name} />
@@ -181,7 +184,9 @@ export const metadataFrame = (
       <form
         id={REVERT_FORM}
         method="post"
-        action={`/my/slides/${view.slug}/metadata`}
+        action={routeOf('POST /my/slides/:deck/metadata', {
+          params: { deck: view.slug },
+        })}
       />
     </section>
   )

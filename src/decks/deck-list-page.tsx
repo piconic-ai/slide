@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { NoticeBlock } from '@/components/NoticeBlock'
 import { StatusChip } from '@/components/StatusChip'
 import {
@@ -51,7 +52,7 @@ export const deckListDropFrame = (lang: Lang) => (
  */
 export const deckViewHref = (deck: OwnDeck, handle: string | null) =>
   handle === null || ('external' in deck && !deck.isPublic)
-    ? `/my/slides/${deck.slug}`
+    ? routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })
     : ownDeckSharePath(handle, deck)
 
 const deckRow = (
@@ -94,7 +95,7 @@ const deckRow = (
       </StatusChip>
       <a
         class="deck-row-edit"
-        href={`/my/slides/${deck.slug}`}
+        href={routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })}
         aria-label={t.editNamed(name)}
       >
         {t.edit}

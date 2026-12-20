@@ -26,11 +26,11 @@ export type RegistrationRefusal =
 
 /** The list of slides, saying why the registration was refused. */
 export function registrationNoticePath(refusal: RegistrationRefusal) {
-  const query = new URLSearchParams({ registration: refusal.kind })
-  if (refusal.kind === 'claimed') query.set('claim', refusal.id)
+  const query: Record<string, string> = { registration: refusal.kind }
+  if (refusal.kind === 'claimed') query.claim = refusal.id
   if (refusal.kind === 'new_author_limit' && refusal.availableAt !== null)
-    query.set('available', String(refusal.availableAt))
-  return '/my/slides?' + query
+    query.available = String(refusal.availableAt)
+  return routeOf('GET /my/slides', { query })
 }
 
 /**

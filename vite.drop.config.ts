@@ -10,6 +10,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 // Current pages use the hashed DropZone island and its deferred file helpers.
 export default defineConfig({
   publicDir: false,
+  // src/drops may import `@/zero/shared` (routeOf).
+  resolve: { alias: { '@/zero': resolve(HERE, 'zero') } },
   build: {
     outDir: 'public',
     emptyOutDir: false,

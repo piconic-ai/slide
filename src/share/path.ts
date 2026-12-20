@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { handleSchema, type Handle } from './handle'
 
@@ -188,13 +189,15 @@ export const stickyReturnPath = (slide: string) =>
 
 /** A canonical share destination for a reader returning from a form or sign-in. */
 export function returnToShare(input: unknown): string {
-  if (typeof input !== 'string') return '/my/slides'
+  if (typeof input !== 'string') return routeOf('GET /my/slides')
   const marker = [STICKY_RETURN_QUERY, '?sticky=card'].find((query) =>
     input.endsWith(query),
   )
   if (marker) {
     const deck = parseSharePath(input.slice(0, -marker.length))
-    return deck.kind === 'deck' || deck.kind === 'page' ? input : '/my/slides'
+    return deck.kind === 'deck' || deck.kind === 'page'
+      ? input
+      : routeOf('GET /my/slides')
   }
   const path = parseSharePath(input)
   switch (path.kind) {
@@ -212,6 +215,6 @@ export function returnToShare(input: unknown): string {
       return sharePath(path.handle, path.slug, path.page)
     case 'redirect':
     case 'invalid':
-      return '/my/slides'
+      return routeOf('GET /my/slides')
   }
 }

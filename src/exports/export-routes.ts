@@ -1,6 +1,7 @@
 // The routes that hand a signed-in person their own data (F35). Every route
 // answers only the person whose session it is, for their own slides and
 // account; a slide of someone else is answered as a slide that is not there.
+import { routeOf } from '@/zero/shared'
 import { recordFrom } from '../metrics/record-routes'
 import type { ExportKind } from '../metrics/events'
 import { Hono, type Context } from 'hono'
@@ -103,7 +104,7 @@ async function zipOf(
 ) {
   const version = deck.versions[role]
   if (!version) return slideNotFound(c)
-  const back = `/my/slides/${deck.slug}`
+  const back = routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })
   const read = await readVersionFiles(c.env.DB, {
     ownerUserId: owner.userId,
     deckId: deck.id,

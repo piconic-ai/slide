@@ -49,7 +49,229 @@ const split = (overrides = {}) =>
 const byPath = (result) =>
   Object.fromEntries(result.files.map((f) => [f.path, f.text]))
 
+describe('splitRoutes with multiple apps', () => {
+  const apps = [
+    { name: 'api', mount: '/api/slides' },
+    { name: 'forms', mount: '/my/slides' },
+  ]
+  const both = `
+export const forms = new Hono()
+export const api = new Hono()
+const label = 'slide'
+const title = 'new'
+forms.get('/', () => label)
+api.post('/save', () => label)
+forms.get('/new', () => title)
+api.get('/', h)
+`
+
+  it('Given interleaved routes, when split by app, then one shared file precedes the mounts in argument order', () => {
+    const result = split({ apps, source: both })
+    expect(result.problems).toEqual([])
+    expect(result.files.map((f) => f.path)).toEqual([
+      'src/mutes/shared-routes.ts',
+      'src/routes/api/slides/save.post.ts',
+      'src/routes/api/slides/index.get.ts',
+      'src/routes/my/slides/index.get.ts',
+      'src/routes/my/slides/new.get.ts',
+    ])
+    expect(result.files[0].text).toContain("export const label = 'slide'")
+    expect(result.files[0].text).toContain("export const title = 'new'")
+  })
+
+  const guards = (body) => ({
+    apps: apps.map(({ name }) => ({ name, mount: '/slides' })),
+    source: `
+export const forms = new Hono()
+export const api = new Hono()
+forms.use('*', (c, next) => { return next() })
+api.use('*', (c,next)=>{${body}})
+forms.get('/', h)
+api.post('/', h)
+`,
+  })
+
+  it('Given identical middleware except for whitespace, when mounts coincide, then one middleware is emitted', () => {
+    const result = split(guards('return next()'))
+    expect(result.problems).toEqual([])
+    expect(
+      result.files.filter((f) => f.path.endsWith('/_middleware.ts')),
+    ).toHaveLength(1)
+  })
+
+  it('Given separate mounts, when each app uses middleware, then each guard precedes its own routes', () => {
+    const result = split({ ...guards('return c.text("blocked")'), apps })
+    expect(result.problems).toEqual([])
+    expect(result.files.map((f) => f.path)).toEqual([
+      'src/routes/api/slides/_middleware.ts',
+      'src/routes/api/slides.post.ts',
+      'src/routes/my/slides/_middleware.ts',
+      'src/routes/my/slides.get.ts',
+    ])
+    expect(result.files[0].text).toContain('return c.text("blocked")')
+    expect(result.files[2].text).toContain('return next()')
+  })
+
+  it('Given different middleware, when mounts coincide, then both apps and the mount are reported without files', () => {
+    const result = split(guards('return c.text("blocked")'))
+    expect(result.files).toEqual([])
+    for (const name of ['/slides', 'forms', 'api'])
+      expect(result.problems.join('\n')).toContain(name)
+  })
+
+  const sameMount = (code) =>
+    split({
+      apps: apps.map(({ name }) => ({ name, mount: '/slides' })),
+      source: `
+const forms = new Hono()
+const api = new Hono()
+${code}
+`,
+    })
+
+  it.each(['api = new Hono().use(auth)', 'helper = makeHelper()'])(
+    'Given an app declared alongside %s, when split, then the declaration is refused',
+    (other) => {
+      const result = split({
+        apps,
+        source: `const forms = new Hono(), ${other}\nforms.get('/', h)`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toMatch(/forms.*declarator/)
+    },
+  )
+
+  it('Given middleware differing only in comments, when split, then one middleware is written', () => {
+    const result = sameMount(`
+forms.use('*', guard(/* reason */ 'a b'))
+api.use('*', guard('a b'))
+forms.get('/', h)
+api.post('/', h)
+`)
+    expect(result.problems).toEqual([])
+    expect(
+      result.files.filter((f) => f.path.endsWith('/_middleware.ts')),
+    ).toHaveLength(1)
+  })
+
+  it.each([
+    ["guard('a b')", "guard('ab')"],
+    ['first', ''],
+    ['', 'first'],
+    ['first;second', 'second;first'],
+    ['first;first', 'first'],
+  ])(
+    'Given middleware lists "%s" and "%s", when sharing a mount, then a mismatch stops both apps',
+    (a, b) => {
+      const uses = (name, list) =>
+        list
+          .split(';')
+          .filter(Boolean)
+          .map((handler) => `${name}.use('*', ${handler})`)
+          .join('\n')
+      const result = sameMount(`
+${uses('forms', a)}
+${uses('api', b)}
+forms.get('/', h)
+api.post('/', h)
+`)
+      expect(result.files).toEqual([])
+      for (const name of ['/slides', 'forms', 'api'])
+        expect(result.problems.join('\n')).toContain(name)
+    },
+  )
+
+  it.each(['', "forms.get('/new', h)"])(
+    'Given two GET roots with child route "%s", when sharing a mount, then the overlapping route stops the split',
+    (child) => {
+      const result = sameMount(`forms.get('/', h)\napi.get('/', h)\n${child}`)
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toMatch(/slides.*get/)
+    },
+  )
+
+  it('Given a file and an index file for the same GET path, when split, then neither is written', () => {
+    const result = sameMount("forms.get('/item', h)\napi.get('/item/index', h)")
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/item.*get/)
+  })
+
+  it('Given a legacy app and mount, when split, then the result matches a single apps entry', () => {
+    expect(split()).toEqual(
+      split({ apps: [{ name: 'forms', mount: '/mutes' }] }),
+    )
+  })
+
+  it('Given an unlisted app, when splitting its routes, then no files are emitted', () => {
+    const result = split({ apps, source: both + "\nother.get('/', h)" })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/not a route/)
+  })
+
+  it('Given two declared apps, when only one is selected, then the other app stops the split', () => {
+    const result = split({ apps: apps.slice(0, 1), source: both })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(/not a route.*forms\.get/)
+  })
+})
+
 describe('splitRoutes', () => {
+  it.each(['let', 'var'])(
+    'Given shared %s state, when a handler increments it, then the split stops before moving it',
+    (keyword) => {
+      const result = split({
+        source: `
+const forms = new Hono()
+${keyword} count = 0
+forms.get('/count', () => count)
+forms.post('/increment', () => ++count)
+`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems).toContain(
+        'count is mutable module state: not moved',
+      )
+    },
+  )
+
+  it.each([
+    ['/slides', '/index'],
+    ['/slides/index', '/'],
+  ])(
+    'Given mount %s and route %s, when the final segment is index, then the split stops even without a collision',
+    (mount, path) => {
+      const result = split({
+        mount,
+        source: `const forms = new Hono()\nforms.get('${path}', h)`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toContain('/slides/index')
+    },
+  )
+
+  it('Given a parameter repeated across mount and subpath, when split, then the duplicate is reported', () => {
+    const result = split({
+      mount: '/org/:id',
+      source: "const forms = new Hono()\nforms.get('/:id', h)",
+    })
+    expect(result.problems.join('\n')).toContain('parameter :id appears twice')
+    expect(result.files).toEqual([])
+  })
+
+  it.each([
+    ['/org', '/:id?'],
+    ['/org/:id?', '/show'],
+  ])(
+    'Given an optional parameter in %s and %s, when split, then no files are written',
+    (mount, path) => {
+      const result = split({
+        mount,
+        source: `const forms = new Hono()\nforms.get('${path}', h)`,
+      })
+      expect(result.problems.join('\n')).toMatch(/optional parameter :id/)
+      expect(result.files).toEqual([])
+    },
+  )
   it('Given a parameter pattern in the mount, when split, then no files are written and the mount is named', () => {
     const result = split({ mount: '/org/:org{[0-9]+}' })
     expect(result.files).toEqual([])
@@ -83,6 +305,74 @@ import { defineHandler } from '@/zero/server'
 export const forms = new Hono()
 ${code}`,
     })
+
+  it('Given a destructured factory used by two routes, when split, then both import the shared handler', () => {
+    const result = split({
+      source: `
+import { Hono } from 'hono'
+import { createFactory } from 'hono/factory'
+export const forms = new Hono()
+const { defineHandler } = createFactory<ArticleEnv>()
+forms.get('/x', defineHandler(h))
+forms.post('/y', defineHandler(h))
+`,
+    })
+    expect(result.problems).toEqual([])
+    const files = byPath(result)
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      'export const { defineHandler } = createFactory<ArticleEnv>()',
+    )
+    for (const route of ['x.get', 'y.post'])
+      expect(files[`src/routes/mutes/${route}.ts`]).toContain(
+        "import { defineHandler } from '../../mutes/shared-routes'",
+      )
+  })
+
+  it('Given exported destructuring, when split, then only the bound names move with their dependency', () => {
+    const result = reports(`
+const { source: values } = makeValues()
+export const { x } = values
+export const { a, b: c, nested: [first, , { last }], ...rest } = values
+export const [left, right] = values
+forms.get('/', h)
+`)
+    expect(result.problems).toEqual([])
+    expect(result.moved.names).toEqual([
+      'x',
+      'a',
+      'c',
+      'first',
+      'last',
+      'rest',
+      'left',
+      'right',
+    ])
+    const shared = byPath(result)['src/mutes/shared-routes.ts']
+    expect(shared).toContain('const { source: values } = makeValues()')
+    expect(shared).toContain('export const { x } = values')
+    expect(shared).not.toContain('export export')
+  })
+
+  it('Given unused destructuring, when split, then the local name is reported', () => {
+    const result = reports("const { key: local } = values\nforms.get('/', h)")
+    expect(result.problems).toEqual(['local is not used'])
+  })
+
+  it.each([
+    '/:id{[0-9]+}/:id{[a-z]+}',
+    '/:id/:id',
+    '/:id{[0-9]+}/:id',
+    '/:id/:id{[a-z]+}',
+  ])(
+    'Given a repeated parameter in %s, when split, then the parameter is named and no files are written',
+    (path) => {
+      const result = reports(`forms.get('${path}', h)`)
+      expect(result.problems.join('\n')).toContain(
+        'parameter :id appears twice',
+      )
+      expect(result.files).toEqual([])
+    },
+  )
 
   it('Given string constants used only in paths, when split, then concatenations and templates become file names without declarations', () => {
     const result = reports(`

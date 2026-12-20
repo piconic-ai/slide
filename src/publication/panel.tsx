@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { NoticeBlock } from '@/components/NoticeBlock'
 import { dayFormats } from '../share/dates'
@@ -107,7 +108,7 @@ export function pointedId(deck: DeckPublication): string | null {
 }
 
 export const publicationAction = (deck: string) =>
-  `/my/slides/${deck}/publication`
+  routeOf('POST /my/slides/:deck/publication', { params: { deck } })
 
 const resultTone = (result: ResultMessage) =>
   result === 'applied' || result === 'unchanged' ? 'success' : 'danger'

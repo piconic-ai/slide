@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { type Context, Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
@@ -92,7 +93,7 @@ export function contentApp(
       if (!session)
         return c.html(
           reopenPage(
-            new URL('/my/slides', c.env.PUBLIC_ORIGIN).href,
+            new URL(routeOf('GET /my/slides'), c.env.PUBLIC_ORIGIN).href,
             langOf(c),
           ),
           403,
@@ -157,7 +158,7 @@ export function contentApp(
       if (access.kind === 'reopen')
         return c.html(
           reopenPage(
-            new URL('/my/slides', c.env.PUBLIC_ORIGIN).href,
+            new URL(routeOf('GET /my/slides'), c.env.PUBLIC_ORIGIN).href,
             langOf(c),
           ),
           401,

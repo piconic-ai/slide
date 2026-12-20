@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
   const worker = mode === 'worker'
   return {
     publicDir: false,
+    // The modules under src/offline may import `@/zero/shared` (routeOf).
+    resolve: { alias: { '@/zero': resolve(HERE, 'zero') } },
     build: {
       outDir: 'public',
       emptyOutDir: false,
