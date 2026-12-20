@@ -5,7 +5,7 @@ import type { Lang } from '../site/i18n'
 import { accountTitles } from './pages'
 
 export const logoutForm = (lang: Lang) => (
-  <form method="post" action="/auth/logout">
+  <form method="post" action={routeOf('POST /auth/logout')}>
     <button class="button-secondary">{accountTitles(lang).logout}</button>
   </form>
 )
