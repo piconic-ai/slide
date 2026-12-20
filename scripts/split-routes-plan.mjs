@@ -179,6 +179,16 @@ function parsePath(path) {
 }
 
 /** Where the file of a route goes, relative to the routes directory. */
+function indexProblems(entries) {
+  const problems = []
+  for (const { group, route } of entries) {
+    const path = fullPath(group.mount, route.subpath)
+    if (posix.basename(path) === 'index')
+      problems.push(`${path} ends in the reserved segment index: not split`)
+  }
+  return problems
+}
+
 export function fileOf(mount, subpath, method, ext, hasChildren) {
   const path = parsePath(fullPath(mount, subpath)).subpath
   const segments = path
@@ -429,6 +439,16 @@ function reach(decls, names) {
 }
 
 /** What each route needs, and which declarations are shared or unused. */
+function mutableStateProblems(entries) {
+  return entries
+    .filter(
+      ({ statement }) =>
+        ts.isVariableStatement(statement) &&
+        !(statement.declarationList.flags & ts.NodeFlags.Const),
+    )
+    .map(({ names }) => `${names} is mutable module state: not moved`)
+}
+
 function classify(routes, decls, multiple) {
   const needs = routes.map((route) => reach(decls, mentions(route.handler)))
   const pathNames = routes.flatMap((route) =>
@@ -677,6 +697,8 @@ export function splitRoutes({
     decls,
     groups.length > 1,
   )
+  problems.push(...mutableStateProblems(sharedEntries))
+  if (problems.length) return { files: [], problems }
   for (const entry of unused) problems.push(`${entry.names} is not used`)
   const context = {
     file,
@@ -693,7 +715,7 @@ export function splitRoutes({
     ...entries.flatMap((entry, i) => renderEntry(context, entry, needs[i])),
   ]
   // A clash would overwrite a route: write nothing.
-  const clashes = fileClashes(files)
+  const clashes = [...fileClashes(files), ...indexProblems(entries)]
   if (clashes.length) return { files: [], problems: [...problems, ...clashes] }
   if (!exportedNames.length) return { files, problems }
   return {

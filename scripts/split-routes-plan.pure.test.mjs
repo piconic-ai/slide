@@ -216,6 +216,39 @@ api.post('/', h)
 })
 
 describe('splitRoutes', () => {
+  it.each(['let', 'var'])(
+    'Given shared %s state, when a handler increments it, then the split stops before moving it',
+    (keyword) => {
+      const result = split({
+        source: `
+const forms = new Hono()
+${keyword} count = 0
+forms.get('/count', () => count)
+forms.post('/increment', () => ++count)
+`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems).toContain(
+        'count is mutable module state: not moved',
+      )
+    },
+  )
+
+  it.each([
+    ['/slides', '/index'],
+    ['/slides/index', '/'],
+  ])(
+    'Given mount %s and route %s, when the final segment is index, then the split stops even without a collision',
+    (mount, path) => {
+      const result = split({
+        mount,
+        source: `const forms = new Hono()\nforms.get('${path}', h)`,
+      })
+      expect(result.files).toEqual([])
+      expect(result.problems.join('\n')).toContain('/slides/index')
+    },
+  )
+
   it('Given a parameter repeated across mount and subpath, when split, then the duplicate is reported', () => {
     const result = split({
       mount: '/org/:id',

@@ -11,6 +11,14 @@
 // It prints the plan. With --write it writes the files and formats them. It
 // does not delete the source or change the code that mounts the app: do that
 // by hand, then run scripts/route-table.mjs.
+//
+// Limits
+// Middleware token comparison can miss whitespace inside regex literals
+// and differences in automatic semicolon insertion.
+// At a shared mount, registration order is unchecked when an app with use
+// is mounted between another app's routes.
+// route-table.mjs rejects overlaps differing only by parameter name (:id vs :slug).
+// Always review the diff and regenerate the route table to verify the output.
 import { execFileSync } from 'node:child_process'
 import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
