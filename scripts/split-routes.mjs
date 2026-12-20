@@ -179,7 +179,17 @@ export function splitRoutes({
       const exported = statement.modifiers?.some(
         (m) => m.kind === ts.SyntaxKind.ExportKeyword,
       )
-      if (names.includes(app)) continue
+      if (names.includes(app)) {
+        // Anything chained onto the app (.use, .route) would be lost.
+        const init = ts.isVariableStatement(statement)
+          ? statement.declarationList.declarations.find(
+              (d) => ts.isIdentifier(d.name) && d.name.text === app,
+            )?.initializer
+          : undefined
+        if (!init || !ts.isNewExpression(init))
+          problems.push(`${app} is not created by \`new Hono()\`: not split`)
+        continue
+      }
       if (exported) problems.push(`${names.join(', ')} is exported: not moved`)
       const entry = { names, statement, exported: false }
       for (const name of names) decls.set(name, entry)
@@ -226,10 +236,10 @@ export function splitRoutes({
   needs.forEach((set) => {
     for (const entry of set) usedBy.set(entry, (usedBy.get(entry) ?? 0) + 1)
   })
-  const sharedEntries = [...decls.values()].filter(
-    (entry) => (usedBy.get(entry) ?? 0) >= 2,
-  )
-  const unused = [...decls.values()].filter((e) => !usedBy.has(e))
+  // One statement may declare several names; it is one entry.
+  const entries = [...new Set(decls.values())]
+  const sharedEntries = entries.filter((entry) => (usedBy.get(entry) ?? 0) >= 2)
+  const unused = entries.filter((e) => !usedBy.has(e))
   for (const entry of unused) problems.push(`${entry.names} is not used`)
 
   const sourceDir = dirname(sourcePath)
@@ -305,6 +315,15 @@ export function splitRoutes({
     ]
     files.push({ path, text: lines.join('\n') })
   })
+  const written = new Set()
+  const clashes = []
+  for (const { path } of files) {
+    if (written.has(path))
+      clashes.push(`two routes would be written to the same file: ${path}`)
+    written.add(path)
+  }
+  // A clash would overwrite a route: write nothing.
+  if (clashes.length) return { files: [], problems: [...problems, ...clashes] }
   return { files, problems }
 }
 

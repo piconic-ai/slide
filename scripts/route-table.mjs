@@ -44,7 +44,7 @@ export function fileRoute(path) {
   return route
 }
 
-/** Static segments before parameters, then by name, then by method. */
+/** Static segments before parameters, then by name, then by method. A parameter's name is ignored. */
 export function compareRoutes(a, b) {
   const left = a.path.split('/').slice(1).filter(Boolean)
   const right = b.path.split('/').slice(1).filter(Boolean)
@@ -52,7 +52,8 @@ export function compareRoutes(a, b) {
     const [x, y] = [left[i], right[i]]
     const [px, py] = [x.startsWith(':'), y.startsWith(':')]
     if (px !== py) return px ? 1 : -1
-    if (x !== y) return x < y ? -1 : 1
+    // The name of a parameter does not tell requests apart.
+    if (!px && x !== y) return x < y ? -1 : 1
   }
   if (left.length !== right.length) return left.length - right.length
   return (
@@ -69,8 +70,18 @@ export function compareRoutes(a, b) {
 export function renderTable(routes) {
   const sorted = [...routes].sort(compareRoutes)
   const keys = sorted.map((r) => `${r.method} ${r.path}`)
-  const duplicate = keys.find((key, i) => keys.indexOf(key) !== i)
-  if (duplicate !== undefined) throw new Error(`${duplicate} is defined twice`)
+  // Routes that differ only in the name of a parameter match the same requests.
+  const shape = (key) => key.replace(/:[^/]+/g, ':')
+  const shapes = keys.map(shape)
+  const again = shapes.findIndex((value, i) => shapes.indexOf(value) !== i)
+  if (again !== -1) {
+    const first = shapes.indexOf(shapes[again])
+    throw new Error(
+      keys[again] === keys[first]
+        ? `${keys[again]} is defined twice`
+        : `${keys[again]} and ${keys[first]} match the same requests`,
+    )
+  }
   const imports = sorted.map((r, i) => `import r${i} from '${r.module}'`)
   const union = keys.length
     ? keys.map((key) => `  | '${key}'`).join('\n')

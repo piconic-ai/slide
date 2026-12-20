@@ -78,9 +78,17 @@ const KNOWN = {
 
 describe('the places that link to a route that is a file', () => {
   it('Given the sources, when they are read, then only the recorded ones write the path by hand', () => {
+    // The first segment of each route's path: a file may sit directly in
+    // src/routes/, so the file name is not a segment.
     const prefixes = [
       ...new Set(
-        routeFiles.map((path) => '/' + path.split('/')[2]).filter(Boolean),
+        routeFiles
+          .map((path) => fileRoute(path.slice('src/routes/'.length)))
+          // A misnamed file is reported by the first test.
+          .filter((route) => !(route instanceof Error))
+          .map((route) => route.path.split('/')[1])
+          .filter(Boolean)
+          .map((segment) => '/' + segment),
       ),
     ]
     const sources = [

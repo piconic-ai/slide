@@ -49,6 +49,15 @@ describe('compareRoutes', () => {
     ).toEqual(['GET /mutes/new', 'GET /mutes/:handle'])
   })
 
+  it('Given parameters with different names before a static segment, then the name does not decide the order', () => {
+    expect(
+      order([
+        { method: 'GET', path: '/a/:id/:x' },
+        { method: 'GET', path: '/a/:user/new' },
+      ]),
+    ).toEqual(['GET /a/:user/new', 'GET /a/:id/:x'])
+  })
+
   it('Given a path and a longer one, then the shorter comes first, and methods follow their usual order', () => {
     expect(
       order([
@@ -86,5 +95,23 @@ describe('renderTable', () => {
     expect(() =>
       renderTable([route, { ...route, module: '../routes/b' }]),
     ).toThrow(/GET \/a is defined twice/)
+  })
+
+  it('Given two routes that differ only in the name of a parameter, then they are refused, for they match the same requests', () => {
+    expect(() =>
+      renderTable([
+        { method: 'GET', path: '/a/:id', module: '../routes/a/id' },
+        { method: 'GET', path: '/a/:name', module: '../routes/a/name' },
+      ]),
+    ).toThrow(/GET \/a\/:name .* GET \/a\/:id/)
+  })
+
+  it('Given the same path with two methods, then both are kept', () => {
+    expect(() =>
+      renderTable([
+        { method: 'GET', path: '/a/:id', module: '../routes/a/get' },
+        { method: 'POST', path: '/a/:name', module: '../routes/a/post' },
+      ]),
+    ).not.toThrow()
   })
 })

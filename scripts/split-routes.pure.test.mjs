@@ -115,6 +115,39 @@ describe('splitRoutes', () => {
     expect(result.problems.join('\n')).toMatch(/not a route/)
   })
 
+  it('Given an app that is created with middleware, when split, then it is refused, for the middleware would be lost', () => {
+    const result = split({
+      source: source.replace(
+        'new Hono<{ Bindings: Env }>()',
+        "new Hono<{ Bindings: Env }>().use('*', auth)",
+      ),
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(
+      /forms is not created by `new Hono/,
+    )
+  })
+
+  it('Given two routes that would be the same file, when split, then nothing is written and both are named', () => {
+    const result = split({
+      source:
+        "import { Hono } from 'hono'\nconst forms = new Hono()\nforms.get('/', h)\nforms.get('/index', h)\n",
+    })
+    expect(result.files).toEqual([])
+    expect(result.problems.join('\n')).toMatch(
+      /same file.*mutes\/index\.get\.ts/,
+    )
+  })
+
+  it('Given one statement that declares two names used by two routes, when split, then the shared file declares it once', () => {
+    const result = split({
+      source:
+        "import { Hono } from 'hono'\nexport const forms = new Hono()\nconst a = 1, b = 2\nforms.get('/x', (c) => a)\nforms.get('/y', (c) => b)\n",
+    })
+    const text = byPath(result)['src/mutes/shared-routes.ts']
+    expect(text.match(/export const a = 1, b = 2/g)).toHaveLength(1)
+  })
+
   it('Given a path that is not a string, when split, then it is refused', () => {
     const result = split({ source: source + '\nforms.get(PATH, h)\n' })
     expect(result.files).toEqual([])
