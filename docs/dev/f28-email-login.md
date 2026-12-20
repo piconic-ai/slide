@@ -238,7 +238,7 @@
 | F28-AC31(ヘッダー) | `src/site/account-link.browser.test.ts` |
 | F28-AC34 | `src/decks/account-deletion.test.ts` |
 | F22-AC38〜F22-AC42 | `src/uploads/invited-authors.test.ts`、`src/drops/send.test.ts`、`src/auth/login-routes.test.ts`(F28-AC29) |
-| F21-AC61 | `src/follows/routes.test.ts`、`src/site/login-prompt.browser.test.ts` |
+| F21-AC61 | `src/routes/follows/follows.test.ts`、`src/site/login-prompt.browser.test.ts` |
 
 ## 退会のあとのページ(F28-AC77、F28-AC80〜F28-AC84)
 

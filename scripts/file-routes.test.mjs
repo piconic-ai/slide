@@ -1,0 +1,109 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+import { currentTable, fileRoute } from './route-table.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+const below = (dir) =>
+  readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(ROOT.length + 1)
+        .replaceAll('\\', '/'),
+    )
+    .sort()
+
+const routeFiles = below('src/routes').filter(
+  (path) => fileRoute(path.slice('src/routes/'.length)) !== null,
+)
+
+describe('the files under src/routes/', () => {
+  it('Given the directory, when its files are named, then each is a route, a test, or a helper', () => {
+    const errors = below('src/routes')
+      .map((path) => fileRoute(path.slice('src/routes/'.length)))
+      .filter((route) => route instanceof Error)
+      .map((error) => error.message)
+    expect(errors).toEqual([])
+  })
+
+  it('Given the files, when the table is generated, then src/app/route-table.gen.ts is up to date', () => {
+    expect(readFileSync(join(ROOT, 'src/app/route-table.gen.ts'), 'utf8')).toBe(
+      currentTable(),
+    )
+  })
+
+  it('Given a route file, when its default export is read, then it is a defineHandler', () => {
+    const wrong = routeFiles.filter((path) => {
+      const file = ts.createSourceFile(
+        path,
+        readFileSync(join(ROOT, path), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+        path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      )
+      const exported = file.statements.find(ts.isExportAssignment)
+      if (!exported) return true
+      let call = exported.expression
+      // defineHandler({ ... })(handler) is a call of a call.
+      if (ts.isCallExpression(call) && ts.isCallExpression(call.expression))
+        call = call.expression
+      return !(
+        ts.isCallExpression(call) &&
+        ts.isIdentifier(call.expression) &&
+        call.expression.text === 'defineHandler'
+      )
+    })
+    expect(
+      wrong,
+      'export default defineHandler(...) in each route file',
+    ).toEqual([])
+  })
+})
+
+/**
+ * Places that name a route's path by hand although the route is a file. A
+ * table of paths, such as a rate limit policy, may; a page that links to the
+ * route must use routeOf. This list only shrinks.
+ */
+const KNOWN = {
+  // A plain script that the build does not touch, so it cannot call routeOf.
+  'public/share.js': ['/follows', '/mutes'],
+  'src/site/rate-limit-policy.ts': ['/blocks', '/follows', '/mutes'],
+  'src/site/test-no-email-pages.ts': ['/blocks', '/follows', '/mutes'],
+}
+
+describe('the places that link to a route that is a file', () => {
+  it('Given the sources, when they are read, then only the recorded ones write the path by hand', () => {
+    const prefixes = [
+      ...new Set(
+        routeFiles.map((path) => '/' + path.split('/')[2]).filter(Boolean),
+      ),
+    ]
+    const sources = [
+      ...below('src'),
+      ...below('components'),
+      'public/share.js',
+    ].filter(
+      (path) =>
+        /\.(tsx?|js)$/.test(path) &&
+        !/\.(test|spec)\./.test(path) &&
+        !path.startsWith('src/routes/') &&
+        path !== 'src/app/route-table.gen.ts' &&
+        // The type of a key quotes the path in a comment.
+        path !== 'src/app/route-of.ts',
+    )
+    const found = {}
+    for (const path of sources) {
+      const text = readFileSync(join(ROOT, path), 'utf8')
+      const hits = prefixes.filter((prefix) =>
+        new RegExp('([\'"`])' + prefix + '(?=[/?#\'"`]|\\$\\{)').test(text),
+      )
+      if (hits.length) found[path] = hits
+    }
+    expect(found).toEqual(KNOWN)
+  })
+})

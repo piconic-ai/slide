@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '../app/route-of'
 import { RelationshipForm } from '@/components/RelationshipForm'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import type { Handle } from '../share/handle'
@@ -89,7 +90,7 @@ export function signedOutFollowLink(handle: string, slide: string, lang: Lang) {
       data-slide-return=""
       data-login-prompt="follow"
       aria-haspopup="dialog"
-      href={'/follows/new?' + new URLSearchParams({ handle, slide })}
+      href={routeOf('GET /follows/new', { query: { handle, slide } })}
       title={t.follow}
       aria-label={t.follow}
     >
@@ -203,10 +204,15 @@ export function followForm(
   return followButton(
     state,
     {
-      signIn: `/follows/new?${new URLSearchParams({ handle, slide: back }).toString()}`,
-      follow: { action: '/follows', fields: { handle, slide: back } },
+      signIn: routeOf('GET /follows/new', { query: { handle, slide: back } }),
+      follow: {
+        action: routeOf('POST /follows'),
+        fields: { handle, slide: back },
+      },
       release: {
-        action: `/follows/${handle}/release`,
+        action: routeOf('POST /follows/:handle/release', {
+          params: { handle },
+        }),
         fields: { slide: back },
       },
       followName: named ? t.followOf(handle) : t.follow,
@@ -274,7 +280,9 @@ export function followFormBody(
   lang: Lang,
 ) {
   const t = text[lang]
-  const action = following ? `/follows/${handle}/release` : '/follows'
+  const action = following
+    ? routeOf('POST /follows/:handle/release', { params: { handle } })
+    : routeOf('POST /follows')
   return (
     <RelationshipForm
       heading={following ? t.confirmRelease(handle) : t.confirm(handle)}

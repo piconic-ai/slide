@@ -16,6 +16,10 @@ describe('layerOf', () => {
     ['src/db/schema.ts', 'schema'],
     ['src/db/auth-schema.ts', 'schema'],
     ['src/uploads/inventory.ts', 'pure'],
+    ['src/routes/mutes/new.get.ts', 'routes'],
+    ['src/routes/mutes/[handle]/release.post.ts', 'routes'],
+    ['../routes/mutes/new.get.ts', 'routes'],
+    ['src/app/route-table.gen.ts', 'routes'],
   ])('Given %s, then its layer is %s', (path, layer) => {
     expect(layerOf(path)).toBe(layer)
   })

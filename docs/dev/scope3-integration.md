@@ -83,7 +83,7 @@
 | viewer の引用の一覧、表紙のカードの数 | `src/citations/store.ts`、`src/citations/pair-store.ts` | `src/share/blocks.test.ts`(F32-AC3、F32-AC6、F32-AC7) |
 | プロフィールの「引用された」の数と一覧 | `src/citations/store.ts` | `src/share/blocks.test.ts`(F32-AC7) |
 | お知らせ(書くときと読むとき) | `src/notifications/store.ts` | `src/share/blocks.test.ts`(F32-AC5) |
-| フォロー(ブロックしている間の、どちら向きのフォローも) | `src/follows/store.ts`(`notBlocking` を両向きに)、`src/follows/routes.ts`、`src/share/routes.ts`(`blockedBetween`) | `src/blocks/routes.test.ts`、`src/blocks/store.test.ts`、`src/blocks/screens.test.ts`(F32-AC1、F32-AC2) |
+| フォロー(ブロックしている間の、どちら向きのフォローも) | `src/follows/store.ts`(`notBlocking` を両向きに)、`src/routes/follows/`、`src/share/routes.ts`(`blockedBetween`) | `src/routes/blocks/blocks.test.ts`、`src/blocks/store.test.ts`、`src/blocks/screens.test.ts`(F32-AC1、F32-AC2) |
 
 抜けはなかった。
 

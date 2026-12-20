@@ -2,6 +2,7 @@
 import { RelationshipForm } from '@/components/RelationshipForm'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
+import { routeOf } from '../app/route-of'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
 
@@ -32,7 +33,7 @@ export function muteFormBody(handle: Handle, slide: string, lang: Lang) {
     <RelationshipForm
       heading={t.heading(handle)}
       effect={t.effect}
-      action="/mutes"
+      action={routeOf('POST /mutes')}
       handle={handle}
       back={slide}
       submit={t.title}

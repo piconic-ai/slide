@@ -37,13 +37,10 @@ test.each([
     const rows = handles.map((handle) => ({
       handle,
       releaseName: release.name(handle),
+      releaseAction: `${action}/${handle}/release`,
     }))
     const html = String(
-      <SettingsPeopleList
-        rows={rows}
-        action={action}
-        releaseLabel={release.label}
-      />,
+      <SettingsPeopleList rows={rows} releaseLabel={release.label} />,
     )
     expect(withoutBfMarks(html)).toBe(expected)
     expect(
@@ -57,8 +54,6 @@ test.each([
 
 test('Given no rows, When rendering the list, Then the list is empty', () => {
   expect(
-    withoutBfMarks(
-      String(<SettingsPeopleList rows={[]} action="/blocks" releaseLabel="" />),
-    ),
+    withoutBfMarks(String(<SettingsPeopleList rows={[]} releaseLabel="" />)),
   ).toBe('<ul class="settings-rows" role="list"></ul>')
 })

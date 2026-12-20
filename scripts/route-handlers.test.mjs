@@ -17,11 +17,21 @@ const KNOWN = {
   'src/share/routes.ts': ['GET *'],
 }
 
+/**
+ * Registers the generated table of src/routes/. Each of those files is checked
+ * to export a defineHandler in file-routes.test.mjs, so the registration is
+ * not judged here.
+ */
+const FROM_TABLE = 'src/app/file-routes.ts'
+
 it('Given the src tree, when routes are checked, then only recorded dispatchers skip defineHandler', () => {
   const paths = readdirSync(join(ROOT, 'src'), { recursive: true })
     .map((file) => 'src/' + file.replaceAll('\\', '/'))
     .filter(
-      (path) => /\.tsx?$/.test(path) && !/\.(test|spec)\.[^/]+$/.test(path),
+      (path) =>
+        /\.tsx?$/.test(path) &&
+        !/\.(test|spec)\.[^/]+$/.test(path) &&
+        path !== FROM_TABLE,
     )
     .sort()
   const found = Object.fromEntries(

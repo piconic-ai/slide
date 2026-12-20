@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { routeOf } from '../app/route-of'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
 import { initialOf } from '../follows/people'
@@ -102,7 +103,7 @@ export function blockFormBody(target: BlockTarget, back: string, lang: Lang) {
         ))}
       </ul>
       <div class="block-actions">
-        <form method="post" action="/blocks">
+        <form method="post" action={routeOf('POST /blocks')}>
           <input type="hidden" name="handle" value={target.handle} />
           <input type="hidden" name="slide" value={back} />
           <button class="button-primary" type="submit">
@@ -159,7 +160,8 @@ export function profileBlockAction(
     href:
       block === 'blocking'
         ? '/settings#blocks'
-        : '/blocks/new?' +
-          new URLSearchParams({ handle, slide: profilePath(handle) }),
+        : routeOf('GET /blocks/new', {
+            query: { handle, slide: profilePath(handle) },
+          }),
   }
 }

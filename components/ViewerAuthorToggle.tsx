@@ -7,6 +7,7 @@ import {
   type RelationshipAction,
   type RelationshipView,
 } from '../src/share/viewer-relationship-client'
+import { routeOf } from '../src/app/route-of'
 
 interface ViewerAuthorToggleProps {
   kind: RelationshipAction
@@ -31,8 +32,13 @@ export function ViewerAuthorToggle(props: ViewerAuthorToggleProps) {
   const muted = () => view().state === 'muted'
   const active = () => (isMute ? muted() : view().state === 'following')
   const confirmation = () =>
-    (isMute ? '/mutes/new?' : '/follows/new?') +
-    new URLSearchParams({ handle: props.handle, slide: view().slide })
+    isMute
+      ? routeOf('GET /mutes/new', {
+          query: { handle: props.handle, slide: view().slide },
+        })
+      : routeOf('GET /follows/new', {
+          query: { handle: props.handle, slide: view().slide },
+        })
   let link: HTMLAnchorElement
   let session: ReturnType<typeof connectRelationship>
   onMount(() => {

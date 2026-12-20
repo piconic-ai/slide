@@ -1,5 +1,6 @@
 'use client'
 
+import { routeOf } from '../src/app/route-of'
 import { FaceImage } from './FaceImage'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
@@ -101,13 +102,9 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
               {props.avatar && <FaceImage src={props.avatar} />}
             </span>
             <a
-              href={
-                '/follows/new?' +
-                new URLSearchParams({
-                  handle: props.handle,
-                  slide: slide(),
-                })
-              }
+              href={routeOf('GET /follows/new', {
+                query: { handle: props.handle, slide: slide() },
+              })}
               aria-label={t.followName(props.handle)}
               data-login-prompt={props.endpoint ? undefined : 'follow'}
               onClick={(event: MouseEvent) => card.follow(event)}
