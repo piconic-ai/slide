@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { createFactory } from 'hono/factory'
 import { launchAddress } from '../preview/launch-address'
 import {
@@ -624,7 +625,9 @@ function translationOf(
   const limits = parseTranslationLimits(setting)
   if (limits.kind === 'off') return null
   return {
-    endpoint: '/api/public/translations/' + path.handle + '/' + path.slug,
+    endpoint: routeOf('POST /api/public/translations/:handle/:slug', {
+      params: { handle: path.handle, slug: path.slug },
+    }),
     caps: limits.caps,
     stream: streamEnabledFor(parseStreamFlag(flag), path.handle, path.slug),
   }

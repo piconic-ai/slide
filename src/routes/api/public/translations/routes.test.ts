@@ -8,9 +8,9 @@ import {
   test,
   vi,
 } from 'vitest'
-import { getPlatformProxy } from '../test-platform'
-import server from '../app/routes'
-import { applyMigrations } from '../db/test-migrations'
+import { getPlatformProxy } from '../../../../test-platform'
+import server from '../../../../app/routes'
+import { applyMigrations } from '../../../../db/test-migrations'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -21,12 +21,12 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
-import { setTranslationAllowed } from './author-setting-store'
-import { MIN_CHARS_PER_PAGE } from './limits'
-import type { ChatMessage } from './prompt'
-import { modelLines, readModelInput } from './test-model'
-import { maxBodyBytes } from './receive-caps'
+} from '../../../../publication/test-support'
+import { setTranslationAllowed } from '../../../../translations/author-setting-store'
+import { MIN_CHARS_PER_PAGE } from '../../../../translations/limits'
+import type { ChatMessage } from '../../../../translations/prompt'
+import { modelLines, readModelInput } from '../../../../translations/test-model'
+import { maxBodyBytes } from '../../../../translations/receive-caps'
 
 const run = vi.fn(
   async (_model: string, input: { messages: ChatMessage[] }) => {

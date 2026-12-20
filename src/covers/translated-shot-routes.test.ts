@@ -2,7 +2,7 @@ import puppeteer from '@cloudflare/puppeteer'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FakeBrowserBinding } from '../test-browser-setup'
 import { deckIdSchema } from '../decks/deck-id'
-import * as routes from '../translations/routes'
+import * as routes from '../translations/shared-routes'
 import type { StoredTranslation } from '../translations/store'
 import { FLAT_SHOT_RETRY_MS, SHOT_DEADLINE_MS } from './shot'
 import {

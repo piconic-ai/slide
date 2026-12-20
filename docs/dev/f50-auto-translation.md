@@ -174,7 +174,7 @@ PR1a で各枠の本文を自動翻訳する。縦読みの中にボタンや案
 2. `ViewerReading` の `.reading-pages` はトップ文書の要素で、`iframe.reading-frame` は `iframe#deck` の兄弟に当たる別の閲覧コンテキストである。`src/pages/script.ts` の `viewed = parent !== window && parent === top` が真になる。さらに送信元が親で origin が設定済みの viewer と一致すれば、既存の文の要求に答える。埋め込み先の二重の枠と撮影時のトップ文書は外れる。これはコードでの確認で、実機確認はこれから行う。
 3. `reading-translation-client.ts` は列内の表示枠だけを登録する。版の URL から求めた origin、登録中の非 null の `contentWindow`、`pageOfMessage` の番号と箱の番号の一致を確かめる。すでに読み込まれた枠や通知を取り逃した枠には `slide:page-request` で現在地を聞く。下記の照合を要する場合を除き、最初の正しい `slide:page` で、その枠に新しい id の `slide:text-request` を送る。`page` は指定しない。同じページの総数だけの再通知で要求を重ねない。読み込み中の文は既存の `deferredAsk` が解析後に返す。load 前に受けた通知が仮の番号で、load 後の番号が異なれば古い要求を捨てる。
 4. `slide:text` の id とページを照合し、`sentencesToSend` で文字列の配列、200 文、各 2,000 字、計 10,000 字の上限、正規化後の空と `worthAsking` を検査する。対象外なら直ちに解放する。対象なら下の送信条件を適用する。通信は既存の `viewer-translation-source-client.ts` だけが行う。生の文の列が同じなら応答待ちの Promise と取得済みの答えを共用する。
-5. `POST /api/public/translations/:handle/:slug` の `{target, texts}` で足りる。`src/translations/routes.ts` は同一 origin、形式、量、公開状態、作者の許可を調べ、文と版の照合はしない。`textsOfResponse` が成功と文字列の数を確かめる。現在の要求だけに `slide:translation` を送り、枠内で元の文を照合して text node の `data` を更新する。`saysTranslated` で同じ id の `slide:translated` を受けて初めて表示済みにする。縦読みから `slide:translation-label` は送らない。API、表、migration、配信 script、CSP、モデル、指示、呼び出しの引数、`PROMPT_REVISION`、ゲートウェイ、上限設定は変えない。
+5. `POST /api/public/translations/:handle/:slug` の `{target, texts}` で足りる。`src/routes/api/public/translations/[handle]/[slug].post.ts` は同一 origin、形式、量、公開状態、作者の許可を調べ、文と版の照合はしない。`textsOfResponse` が成功と文字列の数を確かめる。現在の要求だけに `slide:translation` を送り、枠内で元の文を照合して text node の `data` を更新する。`saysTranslated` で同じ id の `slide:translated` を受けて初めて表示済みにする。縦読みから `slide:translation-label` は送らない。API、表、migration、配信 script、CSP、モデル、指示、呼び出しの引数、`PROMPT_REVISION`、ゲートウェイ、上限設定は変えない。
 
 ### 送信のタイミングと費用(PR1a)
 
@@ -412,7 +412,7 @@ SSR、追加 JSON、HTML 断片には原文の画像 URL を残す。匿名ト�
 
 1. 公開版の origin の `/` または `/#n` を枠で開く。`slide:page-request` に対する `slide:page` の番号を表紙なら 1、ほかは指定番号と照合する。`slide:page` の `total` が届いたら、番号が一致しない場合も含め、総ページ数を版と訳先の組ごとに内部 cache に覚える。版は不変なので長く保持する。指定番号が総数を超えていれば 404 を返す。
 2. 新しい ID の `slide:text-request` を送る。先読み用の `page` は付けない。`slide:text` では版の origin、送信元の枠、ID、番号、応答順を照合する。内部 URL から得た訳先を必須の引数として撮影処理に渡す。`sentencesToSend` にその訳先を渡し、型、文数、各文と合計の字数、空、文字種を検査し、1 回の撮影で新しく訳すのは最大 1 列にする。
-3. Worker で公開状態と許可を再確認する。`src/translations/routes.ts` の `translationPorts` の組み立てを routes 層で共用し、`translateShotTexts` から同じ訳先で `translatePage` を直接呼ぶ。`shotTranslation` の `worthAsking` にも同じ訳先を渡す。撮影中のページから翻訳 API は呼ばない。AI、D1、認証情報、汎用の Puppeteer binding はページに渡さない。
+3. Worker で公開状態と許可を再確認する。`src/translations/shared-routes.ts` の `translationPorts` の組み立てを routes 層で共用し、`translateShotTexts` から同じ訳先で `translatePage` を直接呼ぶ。`shotTranslation` の `worthAsking` にも同じ訳先を渡す。撮影中のページから翻訳 API は呼ばない。AI、D1、認証情報、汎用の Puppeteer binding はページに渡さない。
 4. 訳の数を確かめて `slide:translation` を送り、枠内で元の文を照合し、text node の `data` に文字として入れる。対象ページで同じ枠・origin・要求 ID の `slide:translated` を待つ。返事にページ番号は含まれないため、`slide:page` でページの変更を監視し、描画後の撮影直前にも `slide:page-request` で現在地を確かめる。返事が届き、文書もページも変わっていない場合だけ品質 85 の JPEG を撮る。途中で変わったら原文を保つ。単色に近ければ既存どおり 2 秒後に同じ照合を経て一度だけ撮り直す。
 5. `networkidle2` の待ちは最長 15 秒、ページを開いてから撮影まで翻訳待ちを含めて 25 秒を上限とする。期限後の画像は保存しない。成否にかかわらずブラウザーを閉じる。終了処理の上限は 5 秒とする。
 

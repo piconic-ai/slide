@@ -1,8 +1,8 @@
 // The model is a stand-in. These tests exercise HTTP and local D1.
 import { Hono } from 'hono'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import server from '../app/routes'
-import { applyMigrations } from '../db/test-migrations'
+import server from '../../../../app/routes'
+import { applyMigrations } from '../../../../db/test-migrations'
 import {
   OWNER_ID,
   linkedDeckIds,
@@ -11,21 +11,28 @@ import {
   signIn,
   TEST_ORIGIN,
   testEnv,
-} from '../publication/test-support'
-import { getPlatformProxy } from '../test-platform'
-import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
-import { setTranslationAllowed } from './author-setting-store'
-import type { ChatMessage } from './prompt'
-import { modelLines, modelStream, readModelInput } from './test-model'
-import { maxBodyBytes } from './receive-caps'
+} from '../../../../publication/test-support'
+import { getPlatformProxy } from '../../../../test-platform'
+import {
+  ASSETS_DIRECTORY,
+  resolvedWorker,
+} from '../../../../test-worker-config'
+import { setTranslationAllowed } from '../../../../translations/author-setting-store'
+import type { ChatMessage } from '../../../../translations/prompt'
+import {
+  modelLines,
+  modelStream,
+  readModelInput,
+} from '../../../../translations/test-model'
+import { maxBodyBytes } from '../../../../translations/receive-caps'
 import {
   EMPTY_EVENTS,
   nextEvents,
   parseStreamEvent,
   type StreamEvent,
-} from './stream-events'
-import { streamOutcomes } from './stream-routes'
-import type { PageOutcome } from './translate-pages'
+} from '../../../../translations/stream-events'
+import { streamOutcomes } from '../../../../translations/stream-shared-routes'
+import type { PageOutcome } from '../../../../translations/translate-pages'
 
 async function translate(
   _model: string,
