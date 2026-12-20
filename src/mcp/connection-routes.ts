@@ -2,7 +2,7 @@ import { privateAccessPage } from '../site/private-page-routes'
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../auth/owner-middleware'
 import { revokeConnection } from './connections-store'
 

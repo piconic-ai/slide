@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { serviceOrigins } from '../site/service-origins'
 import { saveExternalCover } from './external-cover-store'
 import { Hono } from 'hono'

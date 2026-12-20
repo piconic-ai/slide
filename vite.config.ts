@@ -25,6 +25,7 @@ export default defineConfig({
     // to bundle, which is always the source one.
     alias: {
       '@/components': resolve(HERE, 'components'),
+      '@/zero': resolve(HERE, 'zero'),
     },
   },
   // `build.outDir` (`public/components`) is itself a subdirectory of

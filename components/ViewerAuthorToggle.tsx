@@ -7,7 +7,7 @@ import {
   type RelationshipAction,
   type RelationshipView,
 } from '../src/share/viewer-relationship-client'
-import { routeOf } from '../src/app/route-of'
+import { routeOf } from '@/zero/shared'
 
 interface ViewerAuthorToggleProps {
   kind: RelationshipAction

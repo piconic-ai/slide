@@ -1,4 +1,4 @@
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import type { Context, Hono } from 'hono'
 import { randomToken } from '../auth/owner-session'
 import { evictPage, evictPagePolicy } from './evict-pages'

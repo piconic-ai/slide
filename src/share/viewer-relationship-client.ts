@@ -1,4 +1,4 @@
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 export type Relationship = 'can-follow' | 'following' | 'muted'
 export type RelationshipAction = 'follow' | 'mute'
 export type RelationshipView = {

@@ -4,7 +4,7 @@
 import { recordFrom } from '../metrics/record-routes'
 import type { ExportKind } from '../metrics/events'
 import { Hono, type Context } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { readArticle } from '../articles/store'
 import { currentOwner } from '../auth/owner-middleware'

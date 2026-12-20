@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 import { RelationshipForm } from '@/components/RelationshipForm'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import type { Handle } from '../share/handle'

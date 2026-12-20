@@ -19,7 +19,10 @@
       // Build output first so the Worker resolves the compiled SSR
       // template (with hydration markers + script collection).
       // Source is the fallback for files not yet built.
-      "@/components/*": ["./dist/components/*", "./components/*"]
+      "@/components/*": ["./dist/components/*", "./components/*"],
+      // The foundation every route and page leans on: server.ts is for the
+      // Worker only, shared.ts is safe to ship to the browser.
+      "@/zero/*": ["./zero/*"]
     }
   },
   // `.cloudflare/types/index.d.ts` is written by `cf workers types` (the end of `pnpm build`);

@@ -1,6 +1,6 @@
 import { privatePage } from '../site/private-page-routes'
 import { Hono, type Context } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { HTTPException } from 'hono/http-exception'
 import { csrf } from 'hono/csrf'
 import { z } from 'zod'

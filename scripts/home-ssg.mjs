@@ -20,7 +20,10 @@ export async function renderHome(outDir) {
     appType: 'custom',
     server: { middlewareMode: true, hmr: false, ws: false },
     resolve: {
-      alias: { '@/components': resolve(root, 'dist/components') },
+      alias: {
+        '@/components': resolve(root, 'dist/components'),
+        '@/zero': resolve(root, 'zero'),
+      },
     },
   })
   try {

@@ -2,7 +2,7 @@
 import { RelationshipForm } from '@/components/RelationshipForm'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
-import { routeOf } from '../app/route-of'
+import { routeOf } from '@/zero/shared'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
 

@@ -111,7 +111,7 @@ type Publication =
 
 ルートのハンドラーは、すべて Hono の `defineHandler` で書く(#1505)。
 
-- **`defineHandler` の取り方**: `src/app/handler-routes.ts` から読み込む。これは `createFactory<{ Bindings: Env }>()` から取ったもので、型引数を書かなくても `c.env` に型が付く。Hono の app が、アプリ共通の Env にない変数(`c.set` で書く値、`use()` の middleware が置く値)を持つファイルだけは、そのファイルで `createFactory<その Env>()` から取る。型引数で補わない。静的に生成するトップの app(`src/site/home-page.tsx` の `homeSite`)は pages の層にあり、routes の層の `handler-routes.ts` を読み込めない。`c.env` も使わないので、`hono/handler` から読み込む。
+- **`defineHandler` の取り方**: `@/zero/server`(`zero/server.ts`)から読み込む。基盤の入口は 2 つで、`@/zero/server` は Worker だけのコード(`defineHandler`)、`@/zero/shared` はブラウザーに出てもよいコード(`routeOf`)である。`@/zero/server` は、routes の層だけが読む。ほかの層と、ブラウザーに出る部品が読むと、`scripts/layers.mjs` の検査が落ちる。これは `createFactory<{ Bindings: Env }>()` から取ったもので、型引数を書かなくても `c.env` に型が付く。Hono の app が、アプリ共通の Env にない変数(`c.set` で書く値、`use()` の middleware が置く値)を持つファイルだけは、そのファイルで `createFactory<その Env>()` から取る。型引数で補わない。静的に生成するトップの app(`src/site/home-page.tsx` の `homeSite`)は pages の層にあり、routes の層の `zero/server.ts` を読み込めない。`c.env` も使わないので、`hono/handler` から読み込む。
 - **middleware**: ルートに渡す middleware(`requireOwner`・`ownOrigin`・`jsonOnly`・`formOnly`・`csrf()` など)は、`defineHandler(...)` の中、ハンドラーの前に渡す。`requireOwner` を前に渡すと、`c.get('owner')` に型が付く。`use()` で掛ける middleware は、そのまま使ってよい。
 - **パスの値**: `param` に `z.object({ 名前: z.string() })` を渡し、ハンドラーの第 2 引数から読む。
 - **JSON の応答**: 成功の応答は `response` に `z.strictObject` の schema を渡し、値を返す。schema に変換(`transform`・`default`・`coerce`)を使わない。2xx でも 200 でないときは `c.status()` で決める。検証は本番でも常に行い、schema に合わない応答は 500 になって、`onError` がログに残す。エラーの JSON は、本文を変えずに `HTTPException` として投げる(`throw new HTTPException(404, { res: c.json(本文, 404) })`)。

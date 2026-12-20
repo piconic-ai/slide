@@ -1,5 +1,6 @@
 // The layer of a source file, read from its name, and what each layer may
 // use. See docs/dev/architecture.md. Pure: no file system, no globals.
+import { dirname, join } from 'node:path/posix'
 import ts from 'typescript'
 
 /** Layers, from the name of a file under src/. The first match wins. */
@@ -9,6 +10,9 @@ const LAYERS = [
   // (the import of one is a relative path like ../routes/mutes/new.get).
   ['routes', /^(src\/|(\.\.\/)+)routes\//],
   ['routes', /(^|\/)route-table\.gen\.ts$/],
+  // The foundation of the handlers: defineHandler is for the Worker, so the
+  // file is a route's by where it is (zero/shared.ts is pure, by its name).
+  ['routes', /^zero\/server\.ts$/],
   ['store', /(^|[-/])store\.ts$/],
   ['client', /(^|[-/])client\.ts$/],
   ['pages', /(^|[-/])pages?\.tsx?$/],
@@ -22,6 +26,9 @@ const LAYERS = [
 const HTTP = ['hono', /^hono(\/(?!html$|utils\/html$).*)?$/]
 const DATABASE = ['drizzle-orm', /^drizzle-orm(\/.*)?$/]
 const AUTH = ['better-auth', /^better-auth(\/.*)?$/]
+// defineHandler is for the Worker. Only routes may read it: a page, a store
+// or a component that reaches the browser would carry the Worker's code.
+const ZERO_SERVER = ['@/zero/server', /^@\/zero\/server$/]
 
 /** What a layer must not do in its code: a label and the pattern. */
 const BINDINGS = ['env', /\bc\.env\.|\benv\.[A-Z][A-Z_]+\b/]
@@ -41,33 +48,33 @@ const RANDOM = [
 const RULES = {
   routes: { packages: [], uses: [], layers: [] },
   store: {
-    packages: [HTTP],
+    packages: [HTTP, ZERO_SERVER],
     uses: [NETWORK],
     layers: ['client', 'pages', 'routes'],
   },
   client: {
-    packages: [HTTP, DATABASE],
+    packages: [HTTP, DATABASE, ZERO_SERVER],
     uses: [BINDINGS, HANDLES],
     layers: ['store', 'pages', 'routes'],
   },
   pages: {
-    packages: [DATABASE, AUTH],
+    packages: [DATABASE, AUTH, ZERO_SERVER],
     // A page may carry a script for the browser, so fetch is not judged.
     uses: [BINDINGS, HANDLES, CLOCK, RANDOM],
     layers: ['store', 'client', 'routes'],
   },
   component: {
-    packages: [DATABASE, AUTH],
+    packages: [DATABASE, AUTH, ZERO_SERVER],
     uses: [BINDINGS, HANDLES, NETWORK, CLOCK, RANDOM],
     layers: ['store', 'client', 'routes'],
   },
   schema: {
-    packages: [HTTP, AUTH],
+    packages: [HTTP, AUTH, ZERO_SERVER],
     uses: [BINDINGS, HANDLES, NETWORK, CLOCK, RANDOM],
     layers: ['store', 'client', 'routes'],
   },
   pure: {
-    packages: [HTTP, DATABASE, AUTH],
+    packages: [HTTP, DATABASE, AUTH, ZERO_SERVER],
     uses: [BINDINGS, HANDLES, NETWORK, CLOCK, RANDOM],
     layers: ['store', 'client', 'routes'],
   },
@@ -165,6 +172,17 @@ function runtimeModules(declarations) {
     .map((declaration) => declaration.module)
 }
 
+/**
+ * A relative path to zero/server is the same import as the alias, so it is
+ * judged the same way (../zero/server from a page, ./server from zero/shared).
+ */
+function asAlias(path, module) {
+  return module.startsWith('.') &&
+    join(dirname(path), module).replace(/\.tsx?$/, '') === 'zero/server'
+    ? '@/zero/server'
+    : module
+}
+
 /** The source without its module declarations, which are judged by name. */
 function body(declarations, source) {
   return declarations
@@ -179,10 +197,15 @@ function body(declarations, source) {
 export function violations(path, source) {
   const file = parseSource(path, source)
   const component = isServerComponent(path, file)
-  if (path.startsWith('components/') && !component) return []
-  const rules = component ? RULES.component : RULES[layerOf(path)]
   const declarations = moduleDeclarations(file)
-  const modules = runtimeModules(declarations)
+  const modules = runtimeModules(declarations).map((module) =>
+    asAlias(path, module),
+  )
+  if (path.startsWith('components/') && !component)
+    return modules.some((module) => ZERO_SERVER[1].test(module))
+      ? [ZERO_SERVER[0]]
+      : []
+  const rules = component ? RULES.component : RULES[layerOf(path)]
   const code = withoutComments(body(declarations, source))
   const relative = modules.filter((module) => module.startsWith('.'))
   return [

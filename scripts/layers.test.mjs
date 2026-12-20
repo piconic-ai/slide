@@ -33,6 +33,9 @@ describe('the source tree', () => {
   const found = Object.fromEntries(
     sources
       .concat(
+        readdirSync(join(ROOT, 'zero'))
+          .map((file) => `zero/${file}`)
+          .filter((path) => /\.ts$/.test(path) && !path.includes('.test.')),
         readdirSync(join(ROOT, 'components'), { recursive: true })
           .map((file) => `components/${String(file).replaceAll('\\', '/')}`)
           .filter((path) => path.endsWith('.tsx') && !path.includes('.test.')),

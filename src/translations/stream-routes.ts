@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { parseTranslationLimits } from './limits'
 import { TRANSLATION_VERSION } from './prompt'
 import { maxBodyBytes } from './receive-caps'

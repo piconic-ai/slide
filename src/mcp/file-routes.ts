@@ -5,7 +5,7 @@
 // signed can learn that it has run out (410). The value and the address are
 // never logged: nothing here writes a log, and the app's error log names
 // this route by its pattern. See docs/dev/f35-agent-export.md.
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { Hono, type Context } from 'hono'
 import { authSecret } from '../auth/auth-store'

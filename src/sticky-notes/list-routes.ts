@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { csrf } from 'hono/csrf'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { homePagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'

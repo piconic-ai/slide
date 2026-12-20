@@ -1,5 +1,5 @@
 import { Hono, type MiddlewareHandler } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { deckSlugSchema, type DeckId } from '../decks/deck-id'

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { csrf } from 'hono/csrf'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { requireOwnerEvenSuspended } from '../auth/owner-middleware'
 import { endOwnerSession, type Owner } from '../auth/owner-session'
 import { markAccountDeleted } from './deletion-store'

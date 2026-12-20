@@ -4,7 +4,7 @@ import { fileOf, splitRoutes } from './split-routes-plan.mjs'
 const source = `
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { helper } from './helper'
 import { unrelated } from './unrelated'
 
@@ -91,7 +91,7 @@ describe('splitRoutes', () => {
     const files = byPath(split())
     expect(files['src/routes/mutes/new.get.ts']).toBe(
       [
-        "import { defineHandler } from '../../app/handler-routes'",
+        "import { defineHandler } from '@/zero/server'",
         '',
         "export default defineHandler(() => 'x')",
         '',

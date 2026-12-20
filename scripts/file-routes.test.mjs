@@ -101,9 +101,7 @@ describe('the places that link to a route that is a file', () => {
         /\.(tsx?|js)$/.test(path) &&
         !/\.(test|spec)\./.test(path) &&
         !path.startsWith('src/routes/') &&
-        path !== 'src/app/route-table.gen.ts' &&
-        // The type of a key quotes the path in a comment.
-        path !== 'src/app/route-of.ts',
+        path !== 'src/app/route-table.gen.ts',
     )
     const found = {}
     for (const path of sources) {

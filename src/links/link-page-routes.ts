@@ -1,6 +1,6 @@
 import { newestFirst } from '../links/gather'
 import { Hono, type Context } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { routePath } from 'hono/route'
 import { currentOwner } from '../auth/owner-middleware'
 import { communityTitleTranslation } from '../communities/handle-routes'

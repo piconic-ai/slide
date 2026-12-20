@@ -1,5 +1,5 @@
 import type { Context, Hono, MiddlewareHandler } from 'hono'
-import { defineHandler } from '../app/handler-routes'
+import { defineHandler } from '@/zero/server'
 import { parseNoticeForm, isShown, type NoticeForm } from './notice'
 import { clearNotice, readNotice, saveNotice } from './notice-store'
 import { noticeCache } from './notice-middleware'
