@@ -328,6 +328,10 @@ test('Given an author on their slides, When they drop a file and it is received,
     release.resolve()
   }
   await expect.poll(() => bar.isVisible(), SETTLE).toBe(false)
+  // Received: the zone opens the new slide's check page, not a refusal.
+  await expect
+    .poll(() => new URL(page.url()).pathname, SETTLE)
+    .toBe('/@owner/slow-talk')
   // zod probes eval once; script-src stops it. Not a style issue (#1533).
   const zodProbe = '/my/slides: script-src eval '
   seen.violations.splice(
