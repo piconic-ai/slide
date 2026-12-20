@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareRoutes, fileRoute, renderTable } from './route-table.mjs'
+import { compareRoutes, fileRoute, renderTable } from './route-table-rules.mjs'
 
 describe('fileRoute', () => {
   it.each([

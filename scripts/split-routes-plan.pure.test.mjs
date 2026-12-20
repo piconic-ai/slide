@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, splitRoutes } from './split-routes.mjs'
+import { fileOf, splitRoutes } from './split-routes-plan.mjs'
 
 const source = `
 import { Hono, type Context } from 'hono'
