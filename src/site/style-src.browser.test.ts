@@ -332,13 +332,6 @@ test('Given an author on their slides, When they drop a file and it is received,
   await expect
     .poll(() => new URL(page.url()).pathname, SETTLE)
     .toBe('/@owner/slow-talk')
-  // zod probes eval once; script-src stops it. Not a style issue (#1533).
-  const zodProbe = '/my/slides: script-src eval '
-  seen.violations.splice(
-    0,
-    Infinity,
-    ...seen.violations.filter((v) => v !== zodProbe),
-  )
   await expectNoInlineStyle(seen)
 })
 
