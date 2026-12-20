@@ -90,18 +90,23 @@ it('Given a nested route, when it throws, then only middleware under the prefix 
 it('Given rows of two apps, when one app is mounted, then only its routes and middleware run', async () => {
   const both: Table = {
     fileRoutes: [
-      { ...route, app: 'main', path: '/same', handler: (c) => c.text('main') },
+      {
+        ...route,
+        app: 'main',
+        path: '/same',
+        handler: async (c) => c.text('main'),
+      },
       {
         ...route,
         app: 'operator',
         path: '/same',
-        handler: (c) => c.text('operator'),
+        handler: async (c) => c.text('operator'),
       },
       {
         ...route,
         app: 'operator',
         path: '/only-operator',
-        handler: (c) => c.text('only'),
+        handler: async (c) => c.text('only'),
       },
     ],
     fileMiddlewares: [
