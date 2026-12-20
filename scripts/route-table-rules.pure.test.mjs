@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { compareRoutes, fileRoute, renderTable } from './route-table-rules.mjs'
+import {
+  compareRoutes,
+  fileRoute,
+  middlewareOf,
+  renderTable,
+} from './route-table-rules.mjs'
 
 describe('fileRoute', () => {
   it.each([
@@ -70,7 +75,59 @@ describe('compareRoutes', () => {
   })
 })
 
+describe('middlewareOf', () => {
+  it.each([
+    ['_middleware.ts', '/*'],
+    ['auth/_middleware.ts', '/auth/*'],
+    ['a/[x]/b/[y]/_middleware.tsx', '/a/:x/b/:y/*'],
+  ])(
+    'Given %s, when classified, then it covers %s and is not a route',
+    (file, path) => {
+      expect(middlewareOf(file)).toEqual({ path })
+      expect(fileRoute(file)).toBeNull()
+    },
+  )
+
+  it.each([
+    'auth/index.get.ts',
+    '_shared.ts',
+    '_middleware.test.ts',
+    'auth/_middleware.js',
+    '',
+  ])('Given %s, when classified, then it is not middleware', (file) => {
+    expect(middlewareOf(file)).toBeNull()
+  })
+})
+
 describe('renderTable', () => {
+  it('Given no middleware, when the table is rendered, then it exports an empty list', () => {
+    expect(renderTable([])).toContain(
+      'export const fileMiddlewares = [] as const',
+    )
+  })
+
+  it('Given nested middleware, when the table is rendered, then imports and handlers follow depth and name order', () => {
+    const table = renderTable(
+      [],
+      [
+        { path: '/auth/:id/*', module: '../routes/auth/[id]/_middleware' },
+        { path: '/mutes/*', module: '../routes/mutes/_middleware' },
+        { path: '/*', module: '../routes/_middleware' },
+        { path: '/auth/*', module: '../routes/auth/_middleware' },
+      ],
+    )
+    expect(table).toContain(`import m0 from '../routes/_middleware'
+import m1 from '../routes/auth/_middleware'
+import m2 from '../routes/mutes/_middleware'
+import m3 from '../routes/auth/[id]/_middleware'`)
+    expect(table).toContain(`export const fileMiddlewares = [
+  { path: '/*', handler: m0 },
+  { path: '/auth/*', handler: m1 },
+  { path: '/mutes/*', handler: m2 },
+  { path: '/auth/:id/*', handler: m3 },
+] as const`)
+  })
+
   it('Given routes in any order, then the table lists keys and imports in route order', () => {
     const table = renderTable([
       { method: 'POST', path: '/mutes/:handle/release', module: '../routes/a' },

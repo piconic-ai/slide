@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fileRoute, renderTable } from './route-table-rules.mjs'
+import { fileRoute, middlewareOf, renderTable } from './route-table-rules.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = 'src/app/route-table.gen.ts'
@@ -28,19 +28,22 @@ function filesBelow(dir) {
 /** The table as it should be, formatted the way the repository is. */
 export function currentTable() {
   const routes = []
+  const middlewares = []
   const errors = []
   for (const path of filesBelow('src/routes')) {
+    const module = '../routes/' + path.replace(/\.tsx?$/, '')
+    const middleware = middlewareOf(path)
+    if (middleware) {
+      middlewares.push({ ...middleware, module })
+      continue
+    }
     const route = fileRoute(path)
     if (route === null) continue
     if (route instanceof Error) errors.push(route.message)
-    else
-      routes.push({
-        ...route,
-        module: '../routes/' + path.replace(/\.tsx?$/, ''),
-      })
+    else routes.push({ ...route, module })
   }
   if (errors.length) throw new Error(errors.join('\n'))
-  const raw = renderTable(routes)
+  const raw = renderTable(routes, middlewares)
   return execFileSync('node_modules/.bin/oxfmt', ['--stdin-filepath=' + OUT], {
     cwd: ROOT,
     input: raw,

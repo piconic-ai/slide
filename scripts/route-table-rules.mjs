@@ -62,7 +62,7 @@ export function compareRoutes(a, b) {
  * `{ method, path, module }`, where `module` is the import path of the
  * handler file, without its extension.
  */
-export function renderTable(routes) {
+export function renderTable(routes, middlewares = []) {
   const sorted = [...routes].sort(compareRoutes)
   const keys = sorted.map((r) => `${r.method} ${r.path}`)
   // Routes that differ only in the name of a parameter match the same requests.
@@ -77,6 +77,14 @@ export function renderTable(routes) {
         : `${keys[again]} and ${keys[first]} match the same requests`,
     )
   }
+  const ordered = [...middlewares].sort(
+    (a, b) =>
+      a.path.split('/').length - b.path.split('/').length ||
+      a.path.localeCompare(b.path),
+  )
+  const middlewareRows = ordered.map(
+    (m, i) => `  { path: '${m.path}', handler: m${i} },`,
+  )
   const imports = sorted.map((r, i) => `import r${i} from '${r.module}'`)
   const union = keys.length
     ? keys.map((key) => `  | '${key}'`).join('\n')
@@ -89,13 +97,33 @@ export function renderTable(routes) {
     '// Do not edit by hand: change a file there and run',
     '// `node scripts/route-table.mjs`.',
     ...imports,
+    ...ordered.map((m, i) => `import m${i} from '${m.module}'`),
     '',
     'export type RouteKey =',
     union,
+    '',
+    middlewareRows.length
+      ? [
+          'export const fileMiddlewares = [',
+          ...middlewareRows,
+          '] as const',
+        ].join('\n')
+      : 'export const fileMiddlewares = [] as const',
     '',
     'export const fileRoutes = [',
     ...rows,
     '] as const',
     '',
   ].join('\n')
+}
+
+export function middlewareOf(path) {
+  const segments = path.split('/')
+  if (!/^_middleware\.tsx?$/.test(segments.pop())) return null
+  if (segments.some((segment) => !SEGMENT.test(segment))) return null
+  return {
+    path:
+      '/' +
+      [...segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')), '*'].join('/'),
+  }
 }

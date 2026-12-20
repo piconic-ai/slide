@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { currentTable } from './route-table.mjs'
-import { fileRoute } from './route-table-rules.mjs'
+import { fileRoute, middlewareOf } from './route-table-rules.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -35,6 +35,24 @@ describe('the files under src/routes/', () => {
     expect(readFileSync(join(ROOT, 'src/app/route-table.gen.ts'), 'utf8')).toBe(
       currentTable(),
     )
+  })
+
+  it('Given middleware files, when their exports are read, then each has a default export', () => {
+    const wrong = below('src/routes').filter((path) => {
+      if (!middlewareOf(path.slice('src/routes/'.length))) return false
+      const file = ts.createSourceFile(
+        path,
+        readFileSync(join(ROOT, path), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+        path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      )
+      return !file.statements.some(
+        (statement) =>
+          ts.isExportAssignment(statement) && !statement.isExportEquals,
+      )
+    })
+    expect(wrong, 'export default in each middleware file').toEqual([])
   })
 
   it('Given a route file, when its default export is read, then it is a defineHandler', () => {

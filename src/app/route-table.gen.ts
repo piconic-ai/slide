@@ -46,6 +46,8 @@ export type RouteKey =
   | 'GET /notifications'
   | 'POST /notifications/preferences'
 
+export const fileMiddlewares = [] as const
+
 export const fileRoutes = [
   { method: 'POST', path: '/account/delete', handler: r0 },
   { method: 'GET', path: '/api/sticky-notes/external', handler: r1 },
