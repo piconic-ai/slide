@@ -25,7 +25,18 @@ import r20 from '../routes/my/sticky-notes/index.get'
 import r21 from '../routes/my/sticky-notes/[id]/remove.post'
 import r22 from '../routes/notifications/index.get'
 import r23 from '../routes/notifications/preferences.post'
+import r24 from '../routes/reports/index.post'
+import r25 from '../routes/reports/authorship/[deck]/index.get'
+import r26 from '../routes/reports/authorship/[deck]/check.post'
+import r27 from '../routes/reports/authorship/[deck]/code.post'
+import r28 from '../routes/reports/authorship/[deck]/request.post'
+import r29 from '../routes/reports/external/[id].get'
+import { constraints as c29 } from '../routes/reports/external/[id].get'
+import r30 from '../routes/reports/external/[id].post'
+import { constraints as c30 } from '../routes/reports/external/[id].post'
+import r31 from '../routes/reports/new.get'
 import m0 from '../routes/auth/_middleware'
+import m1 from '../routes/reports/_middleware'
 
 export type RouteKey =
   | 'POST /account/delete'
@@ -52,8 +63,19 @@ export type RouteKey =
   | 'POST /my/sticky-notes/:id/remove'
   | 'GET /notifications'
   | 'POST /notifications/preferences'
+  | 'POST /reports'
+  | 'GET /reports/authorship/:deck'
+  | 'POST /reports/authorship/:deck/check'
+  | 'POST /reports/authorship/:deck/code'
+  | 'POST /reports/authorship/:deck/request'
+  | 'GET /reports/external/:id'
+  | 'POST /reports/external/:id'
+  | 'GET /reports/new'
 
-export const fileMiddlewares = [{ path: '/auth/*', handler: m0 }] as const
+export const fileMiddlewares = [
+  { path: '/auth/*', handler: m0 },
+  { path: '/reports/*', handler: m1 },
+] as const
 
 export const fileRoutes = [
   { method: 'POST', path: '/account/delete', handler: r0, constraints: null },
@@ -145,4 +167,42 @@ export const fileRoutes = [
     handler: r23,
     constraints: null,
   },
+  { method: 'POST', path: '/reports', handler: r24, constraints: null },
+  {
+    method: 'GET',
+    path: '/reports/authorship/:deck',
+    handler: r25,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/reports/authorship/:deck/check',
+    handler: r26,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/reports/authorship/:deck/code',
+    handler: r27,
+    constraints: null,
+  },
+  {
+    method: 'POST',
+    path: '/reports/authorship/:deck/request',
+    handler: r28,
+    constraints: null,
+  },
+  {
+    method: 'GET',
+    path: '/reports/external/:id',
+    handler: r29,
+    constraints: c29,
+  },
+  {
+    method: 'POST',
+    path: '/reports/external/:id',
+    handler: r30,
+    constraints: c30,
+  },
+  { method: 'GET', path: '/reports/new', handler: r31, constraints: null },
 ] as const
