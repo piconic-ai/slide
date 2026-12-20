@@ -5,6 +5,7 @@ import {
   fileRoute,
   middlewareOf,
   exportsConstraints,
+  exportsOnError,
   renderTable,
 } from './route-table-rules.mjs'
 
@@ -187,6 +188,17 @@ describe('exportsConstraints', () => {
 })
 
 describe('renderTable', () => {
+  it('Given an exported error handler, when rendered, then its row uses the handler', () => {
+    expect(exportsOnError('export const onError = handle')).toBe(true)
+    expect(exportsOnError("export { h as onError } from './s'")).toBe(true)
+    expect(exportsOnError('// export const onError = handle')).toBe(false)
+    const table = renderTable([
+      { method: 'GET', path: '/', module: './index', onError: true },
+    ])
+    expect(table).toContain("import { onError as error0 } from './index'")
+    expect(table).toContain('onError: error0')
+  })
+
   it('Given routes with and without constraints, when rendered, then only constrained rows use an import and keys stay plain', () => {
     const table = renderTable([
       {
@@ -208,10 +220,10 @@ describe('renderTable', () => {
     expect(table).not.toContain('constraints as c0')
     expect(table).toContain("| 'GET /reports/external/:id'")
     expect(table).toContain(
-      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1, early: false },",
+      "{ method: 'GET', path: '/reports/external/:id', handler: r1, constraints: c1, early: false, onError: null },",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/about', handler: r0, constraints: null, early: false },",
+      "{ method: 'GET', path: '/about', handler: r0, constraints: null, early: false, onError: null },",
     )
   })
 
@@ -254,7 +266,7 @@ import m3 from '../routes/auth/[id]/_middleware'`)
       "  | 'GET /mutes/new'\n  | 'POST /mutes/:handle/release'",
     )
     expect(table).toContain(
-      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null, early: false },",
+      "{ method: 'GET', path: '/mutes/new', handler: r0, constraints: null, early: false, onError: null },",
     )
   })
 

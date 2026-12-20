@@ -1,13 +1,9 @@
+import { recordCitations } from '../citations/citation-store'
+import { uploadResourcePolicy } from './content-policy'
 import { routeOf } from '@/zero/shared'
 import { and, eq, exists, gt, isNull, lte, notExists, or } from 'drizzle-orm'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
-import {
-  Hono,
-  type Context,
-  type ErrorHandler,
-  type MiddlewareHandler,
-} from 'hono'
-import { defineHandler } from '@/zero/server'
+import type { Context, ErrorHandler, MiddlewareHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import {
@@ -48,7 +44,6 @@ import {
   readOwnerSlugs,
   resolveDeck,
 } from '../decks/store'
-import { uploadResourcePolicy } from './content-policy'
 import {
   inventoryRejection,
   quotaDecision,
@@ -76,7 +71,6 @@ import { checkStoredObject, hexDigest } from './stored-objects'
 import { coverPathOf } from './cover'
 import { descriptionOf } from './description'
 import { TITLE_SCAN_BYTES, titleOf } from './title'
-import { recordCitations } from '../citations/citation-store'
 import {
   isOwnOrigin,
   newSlideKey,
@@ -98,16 +92,20 @@ import {
 } from './new-author-limits'
 import { readNewSlideTimes, readRegisteredAt } from './new-author-store'
 
-const api = new Hono<{ Bindings: Env }>()
-type UploadContext = Context<{ Bindings: Env }>
+export type UploadContext = Context<{ Bindings: Env }>
+
 /**
  * What starting an upload reads of a request: the bindings, and the URL the
  * links in a receipt are made against. Any route's context fits.
  */
-type UploadScope = Readonly<{ env: Env; req: Readonly<{ url: string }> }>
-const now = () => Math.floor(Date.now() / 1000)
-const uploadLimits = (c: UploadScope) => parseUploadLimits(c.env.UPLOAD_LIMITS)
-type UploadErrorCode =
+export type UploadScope = Readonly<{ env: Env; req: Readonly<{ url: string }> }>
+
+export const now = () => Math.floor(Date.now() / 1000)
+
+export const uploadLimits = (c: UploadScope) =>
+  parseUploadLimits(c.env.UPLOAD_LIMITS)
+
+export type UploadErrorCode =
   | SessionErrorCode
   | 'immutable'
   | 'start_rejected'
@@ -116,8 +114,10 @@ type UploadErrorCode =
   | 'invitation_only'
   | 'not_registered'
   | 'new_author_limit'
-type UploadStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429
-class UploadError extends HTTPException {
+
+export type UploadStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429
+
+export class UploadError extends HTTPException {
   constructor(
     status: UploadStatus,
     message: string,
@@ -127,7 +127,8 @@ class UploadError extends HTTPException {
     super(status, { message })
   }
 }
-function fail(
+
+export function fail(
   status: UploadStatus,
   message: string,
   code?: UploadErrorCode,
@@ -135,7 +136,8 @@ function fail(
 ): never {
   throw new UploadError(status, message, code, details)
 }
-const sessionErrors: Readonly<
+
+export const sessionErrors: Readonly<
   Record<SessionErrorCode | 'immutable', readonly [401 | 409, string]>
 > = {
   // Only an expired credential can be fixed by starting the attempt again.
@@ -148,7 +150,8 @@ const sessionErrors: Readonly<
   session_failed: [409, 'Upload session failed; start a new attempt'],
   session_changed: [409, 'Upload session changed by another request; retry'],
 }
-function failSession(
+
+export function failSession(
   code: SessionErrorCode | 'immutable',
   row?: Pick<Deployment, 'failure_reason'>,
 ): never {
@@ -156,10 +159,12 @@ function failSession(
   const reason = row?.failure_reason
   return fail(status, message, code, reason ? { reason } : {})
 }
+
 export async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
   return hexDigest(digest) ?? ''
 }
+
 export async function readBounded(request: Request, maximum: number) {
   if (Number(request.headers.get('content-length')) > maximum)
     fail(413, 'Request exceeds byte limit')
@@ -189,13 +194,15 @@ export async function readBounded(request: Request, maximum: number) {
   }
   return result
 }
-function bearer(c: UploadContext) {
+
+export function bearer(c: UploadContext) {
   const match = /^Bearer ([A-Za-z0-9._~-]{20,8192})$/.exec(
     c.req.header('authorization') ?? '',
   )
   return match?.[1] ?? fail(401, 'Bearer credential required')
 }
-async function deployment(c: UploadContext, id: string) {
+
+export async function deployment(c: UploadContext, id: string) {
   const tokenHash = await sha256(new TextEncoder().encode(bearer(c)))
   const row = await drizzle(c.env.DB)
     .select()
@@ -210,16 +217,18 @@ async function deployment(c: UploadContext, id: string) {
     failClosedDeck()
   return row
 }
-function failClosedDeck(): never {
+
+export function failClosedDeck(): never {
   return fail(403, 'Uploads to this slide are not accepted')
 }
+
 /**
  * The owner of a deck that may receive files, or null: the deck is not
  * being deleted, and its owner is an invited author who is not suspended.
  * Checked on every request, so removing an author, suspending them or
  * deleting the deck also stops a credential issued before.
  */
-async function uploadingOwner(
+export async function uploadingOwner(
   c: UploadScope,
   deckId: string,
 ): Promise<string | null> {
@@ -230,8 +239,9 @@ async function uploadingOwner(
     ? deck.ownerUserId
     : null
 }
+
 /** Whether the person is an invited author who is not suspended. */
-async function isActiveAuthor(
+export async function isActiveAuthor(
   c: UploadScope,
   userId: string,
 ): Promise<boolean> {
@@ -240,7 +250,8 @@ async function isActiveAuthor(
     (await readSuspension(c.env.DB, userId)) === null
   )
 }
-async function files(c: UploadScope, id: string) {
+
+export async function files(c: UploadScope, id: string) {
   return drizzle(c.env.DB)
     .select()
     .from(uploadFiles)
@@ -249,7 +260,8 @@ async function files(c: UploadScope, id: string) {
     .all()
     .then((result) => uploadFileRowSchema.array().parse(result))
 }
-async function receipt(c: UploadScope, row: Deployment) {
+
+export async function receipt(c: UploadScope, row: Deployment) {
   return {
     deploymentId: row.id,
     state: row.state,
@@ -269,13 +281,14 @@ async function receipt(c: UploadScope, row: Deployment) {
     })),
   }
 }
-const noStore: MiddlewareHandler = async (c, next) => {
+
+export const noStore: MiddlewareHandler = async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('X-Content-Type-Options', 'nosniff')
   await next()
 }
-api.use('*', noStore)
-function invalidInventory(error: unknown): never {
+
+export function invalidInventory(error: unknown): never {
   if (error instanceof HTTPException) throw error
   return fail(
     400,
@@ -284,14 +297,16 @@ function invalidInventory(error: unknown): never {
       : 'Invalid static file inventory',
   )
 }
+
 /** What to send instead, for each part of a start that can be wrong. */
-const startFieldErrors: Readonly<Record<StartField, string>> = {
+export const startFieldErrors: Readonly<Record<StartField, string>> = {
   body: 'Invalid upload start; send a JSON object',
   attempt:
     'Invalid "attempt"; send { "attempt": "<16 to 64 URL-safe characters>" }',
   name: 'Invalid "name"; send { "name": { "title"?: string, "fileName"?: string } }, each up to 1000 characters',
 }
-function startRequest(json: unknown) {
+
+export function startRequest(json: unknown) {
   try {
     return parseStartRequest(json)
   } catch (error) {
@@ -303,7 +318,8 @@ function startRequest(json: unknown) {
     )
   }
 }
-async function requestStart(request: Request) {
+
+export async function requestStart(request: Request) {
   try {
     const bytes = await readBounded(request, MAX_INVENTORY_METADATA_BYTES)
     const json: unknown = JSON.parse(new TextDecoder().decode(bytes))
@@ -317,15 +333,17 @@ async function requestStart(request: Request) {
     return invalidInventory(error)
   }
 }
-function failConcurrentStart(): never {
+
+export function failConcurrentStart(): never {
   return fail(429, 'Concurrent start; retry', 'upload_busy')
 }
+
 /**
  * Refuses a start for a reason that retrying the attempt cannot fix. For a
  * new version the refusal is recorded in the slide's history when it can
  * be; a start that would have made a new slide leaves nothing behind.
  */
-async function rejectStart(
+export async function rejectStart(
   db: DrizzleD1Database,
   session: NewSession,
   reason: StartRejection,
@@ -345,6 +363,7 @@ async function rejectStart(
     recorded ? { reason, deploymentId: session.id } : { reason },
   )
 }
+
 /**
  * Explains a session insert that every condition together refused. It
  * returns only when trying the insert again is worth it: the refusal was for
@@ -352,7 +371,7 @@ async function rejectStart(
  * uploads nobody is sending any more, since a sender stopped halfway cannot
  * be continued: only it knew its attempt.
  */
-async function settleRefusedSession(
+export async function settleRefusedSession(
   db: DrizzleD1Database,
   session: NewSession,
   limits: UploadLimits,
@@ -377,7 +396,8 @@ async function settleRefusedSession(
     'upload_busy',
   )
 }
-async function createSession(
+
+export async function createSession(
   db: DrizzleD1Database,
   session: NewSession,
   limits: UploadLimits,
@@ -390,15 +410,17 @@ async function createSession(
   if (await insertSessionWithinQuota(db, session, limits)) return
   return failConcurrentStart()
 }
+
 /** How often a new slide's name is picked again when another start took it. */
-const SLUG_ATTEMPTS = 3
+export const SLUG_ATTEMPTS = 3
+
 /**
  * The name of a new slide. The last round does not take the first free
  * one, which starts at once read the same way and fight over, but one with a
  * random number, so a start is never turned away only for its name and a
  * refusal in the end always comes from a limit.
  */
-function pickSlug(
+export function pickSlug(
   base: DeckSlug,
   taken: ReadonlySet<string>,
   attempt: number,
@@ -407,12 +429,13 @@ function pickSlug(
   const [random = 0] = crypto.getRandomValues(new Uint32Array(1))
   return contendedSlug(base, random)
 }
+
 /**
  * Makes a new slide with the session of its first upload, and returns the
  * slide. Its name comes from what the sender knows of it; a start that is
  * refused makes no slide.
  */
-async function createSlide(
+export async function createSlide(
   c: UploadScope,
   db: DrizzleD1Database,
   session: Omit<NewSession, 'deckId'>,
@@ -449,11 +472,12 @@ async function createSlide(
   }
   return failConcurrentStart()
 }
+
 /**
  * Reports a refused guarded write. A session that closed meanwhile gets its
  * terminal code; otherwise the refusal is a conflict the caller may retry.
  */
-async function holdsLease(c: UploadContext, id: string, lease: string) {
+export async function holdsLease(c: UploadContext, id: string, lease: string) {
   const at = now()
   const row = await drizzle(c.env.DB)
     .select({ id: deployments.id })
@@ -470,7 +494,8 @@ async function holdsLease(c: UploadContext, id: string, lease: string) {
     .get()
   return row !== undefined
 }
-async function readDeployment(c: UploadScope, id: string) {
+
+export async function readDeployment(c: UploadScope, id: string) {
   return drizzle(c.env.DB)
     .select()
     .from(deployments)
@@ -478,7 +503,8 @@ async function readDeployment(c: UploadScope, id: string) {
     .get()
     .then((result) => deploymentRowSchema.optional().parse(result))
 }
-async function failRefusedWrite(
+
+export async function failRefusedWrite(
   c: UploadContext,
   id: string,
   conflict: string,
@@ -487,11 +513,13 @@ async function failRefusedWrite(
   const code = row ? closedSessionCode(row, now()) : 'session_expired'
   return code ? failSession(code, row) : fail(409, conflict)
 }
-function assertWritable(row: Deployment) {
+
+export function assertWritable(row: Deployment) {
   const decision = writeDecision(row)
   if (!decision.ok) failSession(decision.code, row)
 }
-async function rotateCredential(
+
+export async function rotateCredential(
   c: UploadScope,
   existing: Deployment,
   tokenHash: string,
@@ -519,11 +547,14 @@ async function rotateCredential(
     .run()
   if (!rotated.meta.changes) failSession('session_changed')
 }
-type UploadDeck = Readonly<{ id: DeckId; slug: DeckSlug }>
+
+export type UploadDeck = Readonly<{ id: DeckId; slug: DeckSlug }>
+
 /** What an upload is for: a new version of a slide, or a new slide. */
 export type UploadTarget =
   | Readonly<{ kind: 'version'; deck: UploadDeck }>
   | Readonly<{ kind: 'new'; name: SlideName }>
+
 export type UploadStart = Readonly<{
   /** The author. The caller has already checked who is asking. */
   ownerUserId: string
@@ -538,7 +569,7 @@ export type UploadStart = Readonly<{
  * The slide an attempt at a new slide made before, when the attempt is
  * started again. Null when the slide stopped taking uploads.
  */
-async function slideOfAttempt(
+export async function slideOfAttempt(
   c: UploadScope,
   existing: Deployment,
   ownerUserId: string,
@@ -652,8 +683,13 @@ export async function startUpload(c: UploadScope, start: UploadStart) {
     viewUrl: await viewUrlOf(c, ownerUserId, deck.slug),
   }
 }
+
 /** The author's viewer of the slides, or null before they have a handle. */
-async function viewUrlOf(c: UploadScope, ownerUserId: string, slug: string) {
+export async function viewUrlOf(
+  c: UploadScope,
+  ownerUserId: string,
+  slug: string,
+) {
   const handle = await readHandle(c.env.DB, ownerUserId)
   return handle === null
     ? null
@@ -661,7 +697,7 @@ async function viewUrlOf(c: UploadScope, ownerUserId: string, slug: string) {
 }
 
 /** Creates the session of a first start, and the slide when it is new. */
-async function startedDeck(
+export async function startedDeck(
   c: UploadScope,
   db: DrizzleD1Database,
   start: UploadStart,
@@ -676,6 +712,7 @@ async function startedDeck(
   await createSession(db, { ...session, deckId: target.deck.id }, limits)
   return target.deck
 }
+
 /**
  * A new slide of a newly registered person is held to the limit on how many
  * they may make in the last 24 hours (F42-AC19 to AC21, F42-AC31, D-130). It is checked
@@ -686,7 +723,7 @@ async function startedDeck(
  * returns is enforced again by the insert that makes the slide, so starts at
  * once cannot pass the limit together. Null when the person is not new.
  */
-async function guardNewAuthor(
+export async function guardNewAuthor(
   c: UploadScope,
   ownerUserId: string,
   at: number,
@@ -697,8 +734,9 @@ async function guardNewAuthor(
   if (cap !== null) await refuseOverCap(c, ownerUserId, cap, at)
   return cap
 }
+
 /** Refuses a new slide when the owner already made `cap.perDay` in the window. */
-async function refuseOverCap(
+export async function refuseOverCap(
   c: UploadScope,
   ownerUserId: string,
   cap: PlacementCap,
@@ -716,6 +754,7 @@ async function refuseOverCap(
       { availableAt: String(decision.availableAt) },
     )
 }
+
 /**
  * Refuses a new slide that the insert did not make for the limit of the day,
  * counting as of now. The insert counts every slide the person has, also the
@@ -723,12 +762,17 @@ async function refuseOverCap(
  * at this start's own time would leave out, and a start would then be
  * answered busy over and over while the limit is in fact reached (F42-AC31).
  */
-function refuseOverCapNow(c: UploadScope, owner: string, cap: PlacementCap) {
+export function refuseOverCapNow(
+  c: UploadScope,
+  owner: string,
+  cap: PlacementCap,
+) {
   const at = now()
   return refuseOverCap(c, owner, { ...cap, window: placementWindowOf(at) }, at)
 }
+
 /** Renews the credential of an attempt started before, and names its slide. */
-async function resumedDeck(
+export async function resumedDeck(
   c: UploadScope,
   start: UploadStart,
   existing: Deployment,
@@ -749,31 +793,34 @@ async function resumedDeck(
  * The author's own deck of this slug, not waiting to be purged. A slug
  * nobody has and a deck of someone else look the same.
  */
-async function ownDeck(env: Env, ownerUserId: string, slug: string) {
+export async function ownDeck(env: Env, ownerUserId: string, slug: string) {
   const deck = await resolveDeck(env.DB, ownerUserId, slug)
   if (!deck || deck.deleted) fail(404, 'Unknown slide')
   return deck
 }
+
 /**
  * A start is the only upload request the session cookie authorizes, so it
  * must come from a page of the service itself, whatever type it is sent
  * as. `hono/csrf` looks at the origin only for the types a form can send,
  * which a start is not.
  */
-const ownOrigin: MiddlewareHandler = async (c, next) => {
+export const ownOrigin: MiddlewareHandler = async (c, next) => {
   if (!isOwnOrigin(c.req.header('origin'), c.req.url))
     fail(403, 'Start uploads from the service’s own pages')
   await next()
 }
+
 /**
  * A start takes JSON alone: another origin cannot send that type without a
  * preflight this service never grants, which backs the origin check.
  */
-const jsonOnly: MiddlewareHandler = async (c, next) => {
+export const jsonOnly: MiddlewareHandler = async (c, next) => {
   if (!/^application\/json\b/i.test(c.req.header('content-type') ?? ''))
     fail(415, 'Send the upload start as application/json')
   await next()
 }
+
 /**
  * Lets a signed-in registered author through. Someone signed in who is not
  * registered, such as an author taken off the registration since, is told
@@ -781,7 +828,7 @@ const jsonOnly: MiddlewareHandler = async (c, next) => {
  * is needed, only that this account may not (F42-AC5); anyone else is asked
  * to sign in.
  */
-const requireAuthor: MiddlewareHandler<{
+export const requireAuthor: MiddlewareHandler<{
   Bindings: Env
   Variables: { owner: Owner }
 }> = async (c, next) => {
@@ -808,14 +855,10 @@ const requireAuthor: MiddlewareHandler<{
   c.set('owner', owner)
   await next()
 }
-/** Starts or resumes an upload: of a new slide, or of a new version of one. */
-export const deckUploadsApi = new Hono<{
-  Bindings: Env
-  Variables: { owner: Owner }
-}>()
-deckUploadsApi.use('*', noStore)
-const uploadPathSchema = z.object({ id: z.string() })
-const receiptSchema = z.strictObject({
+
+export const uploadPathSchema = z.object({ id: z.string() })
+
+export const receiptSchema = z.strictObject({
   deploymentId: deploymentRowSchema.shape.id,
   state: deploymentRowSchema.shape.state,
   expiresAt: deploymentRowSchema.shape.expires_at,
@@ -832,171 +875,29 @@ const receiptSchema = z.strictObject({
     }),
   ),
 })
-const startedSchema = receiptSchema.extend({
+
+export const startedSchema = receiptSchema.extend({
   credential: z.string(),
   slug: deckSlugSchema,
   manageUrl: z.string(),
   viewUrl: z.string().nullable(),
 })
 
-deckUploadsApi.post(
-  '/',
-  defineHandler({ response: startedSchema })(
-    ownOrigin,
-    requireAuthor,
-    jsonOnly,
-    async (c) => {
-      // Read before the body, so a misconfiguration is not blamed on it.
-      uploadLimits(c)
-      const { attempt, name, inventory } = await requestStart(c.req.raw)
-      const started = await startUpload(c, {
-        ownerUserId: c.get('owner').userId,
-        source: 'browser',
-        target: { kind: 'new', name },
-        attempt,
-        inventory,
-      })
-      c.status(201)
-      return started
-    },
-  ),
-)
-deckUploadsApi.post(
-  '/:deck/uploads',
-  defineHandler({
-    param: z.object({ deck: z.string() }),
-    response: startedSchema,
-  })(ownOrigin, requireAuthor, jsonOnly, async (c, { param }) => {
-    const owner = c.get('owner')
-    const deck = await ownDeck(c.env, owner.userId, param.deck)
-    // Read before the body, so a misconfiguration is not blamed on it.
-    uploadLimits(c)
-    const { attempt, inventory } = await requestStart(c.req.raw)
-    const started = await startUpload(c, {
-      ownerUserId: owner.userId,
-      source: 'browser',
-      target: { kind: 'version', deck },
-      attempt,
-      inventory,
-    })
-    c.status(201)
-    return started
-  }),
-)
-api.get(
-  '/:id',
-  defineHandler({ param: uploadPathSchema, response: receiptSchema })(
-    async (c, { param }) => receipt(c, await deployment(c, param.id)),
-  ),
-)
-const receivedSchema = z.strictObject({
+export const receivedSchema = z.strictObject({
   received: z.literal(true),
   id: uploadFileRowSchema.shape.id,
 })
-api.put(
-  '/:id/files/:fileId',
-  defineHandler({
-    param: uploadPathSchema.extend({ fileId: z.string() }),
-    response: receivedSchema,
-  })(async (c, { param }) => {
-    const row = await deployment(c, param.id)
-    assertWritable(row)
-    const db = drizzle(c.env.DB)
-    const file = await db
-      .select()
-      .from(uploadFiles)
-      .where(
-        and(
-          eq(uploadFiles.deployment_id, row.id),
-          eq(uploadFiles.id, param.fileId),
-        ),
-      )
-      .get()
-      .then((result) => uploadFileRowSchema.optional().parse(result))
-    if (!file) fail(404, 'Unknown upload file')
-    if (file.object_key) return { received: true as const, id: file.id }
-    const lease = crypto.randomUUID()
-    const leaseSeconds = uploadLimits(c).receiveLeaseSeconds
-    const acquired = await db
-      .update(deployments)
-      .set({ lease_id: lease, lease_until: now() + leaseSeconds })
-      .where(
-        and(
-          eq(deployments.id, row.id),
-          eq(deployments.state, 'uploading'),
-          gt(deployments.expires_at, now()),
-          or(isNull(deployments.lease_id), lte(deployments.lease_until, now())),
-        ),
-      )
-      .run()
-    if (!acquired.meta.changes)
-      await failRefusedWrite(c, row.id, 'Another file is being received; retry')
-    const key = `${row.id}/${file.id}/${lease}`
-    try {
-      const bytes = await readBounded(c.req.raw, file.size)
-      if (
-        bytes.byteLength !== file.size ||
-        (await sha256(bytes)) !== file.sha256
-      )
-        fail(400, 'File size or SHA-256 mismatch')
-      // Cleanup expires sessions by dropping their lease, and sweeps a prefix
-      // only after the longest lease. Checking the lease right before writing
-      // keeps a stalled receive from adding an object after that sweep.
-      if (!(await holdsLease(c, row.id, lease)))
-        await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
-      await c.env.UPLOADS.put(key, bytes, {
-        httpMetadata: { contentType: file.media_type },
-        // R2 rejects the write if the stored bytes differ, and keeps the
-        // checksum so finalize can verify the object later.
-        sha256: file.sha256,
-      })
-      const stored = await db
-        .update(uploadFiles)
-        .set({ object_key: key })
-        .where(
-          and(
-            eq(uploadFiles.deployment_id, row.id),
-            eq(uploadFiles.id, file.id),
-            exists(
-              db
-                .select({ id: deployments.id })
-                .from(deployments)
-                .where(
-                  and(
-                    eq(deployments.id, row.id),
-                    eq(deployments.state, 'uploading'),
-                    eq(deployments.lease_id, lease),
-                    gt(deployments.lease_until, now()),
-                    gt(deployments.expires_at, now()),
-                  ),
-                ),
-            ),
-          ),
-        )
-        .run()
-      if (!stored.meta.changes) {
-        await c.env.UPLOADS.delete(key)
-        await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
-      }
-      return { received: true as const, id: file.id }
-    } finally {
-      await db
-        .update(deployments)
-        .set({ lease_id: null, lease_until: null })
-        .where(and(eq(deployments.id, row.id), eq(deployments.lease_id, lease)))
-        .run()
-    }
-  }),
-)
+
 /**
  * Returns files that still need to be sent. A receipt whose R2 object is
  * missing or differs is cleared so the uploader can send the file again.
  */
-async function headObject(bucket: R2Bucket, key: string) {
+export async function headObject(bucket: R2Bucket, key: string) {
   const head = await bucket.head(key)
   return head && { size: head.size, sha256: hexDigest(head.checksums.sha256) }
 }
-async function checkReceivedFiles(c: UploadContext, id: string) {
+
+export async function checkReceivedFiles(c: UploadContext, id: string) {
   const settled = await Promise.allSettled(
     (await files(c, id)).map(async (file) => ({
       file,
@@ -1015,12 +916,13 @@ async function checkReceivedFiles(c: UploadContext, id: string) {
     result.status === 'fulfilled' ? [result.value] : [],
   )
 }
+
 /**
  * Returns files that still need to be sent. A receipt whose R2 object is
  * missing or differs is cleared, in one batch, so the uploader can send the
  * file again; its object is then deleted.
  */
-async function unverifiedFiles(c: UploadContext, id: string) {
+export async function unverifiedFiles(c: UploadContext, id: string) {
   const db = drizzle(c.env.DB)
   const unverified = (await checkReceivedFiles(c, id)).filter(
     ({ check }) => check !== 'ok',
@@ -1066,15 +968,21 @@ async function unverifiedFiles(c: UploadContext, id: string) {
   }
   return unverified.map(({ file }) => file)
 }
-const NO_ENTRY_TEXT = {
+
+export const NO_ENTRY_TEXT = {
   title: null,
   description: null,
   original_title: null,
   original_description: null,
   cover_path: null,
 }
+
 /** The path if the deployment has a file there, so a cover always loads. */
-async function uploadedPath(c: UploadContext, id: string, path: string | null) {
+export async function uploadedPath(
+  c: UploadContext,
+  id: string,
+  path: string | null,
+) {
   if (path === null) return null
   const file = await drizzle(c.env.DB)
     .select({ path: uploadFiles.path })
@@ -1083,12 +991,13 @@ async function uploadedPath(c: UploadContext, id: string, path: string | null) {
     .get()
   return file?.path ?? null
 }
+
 /**
  * The title, description and cover of a deployment's verified index.html.
  * They only describe the deck to readers, so a storage error leaves them
  * null instead of failing.
  */
-async function readEntryText(c: UploadContext, id: string) {
+export async function readEntryText(c: UploadContext, id: string) {
   const entry = await drizzle(c.env.DB)
     .select({ key: uploadFiles.object_key })
     .from(uploadFiles)
@@ -1121,127 +1030,208 @@ async function readEntryText(c: UploadContext, id: string) {
     cover_path: await uploadedPath(c, id, coverPathOf(head)),
   }
 }
-api.post(
-  '/:id/finalize',
-  defineHandler({ param: uploadPathSchema, response: receiptSchema })(
-    async (c, { param }) => {
-      const row = await deployment(c, param.id)
-      if (row.state === 'ready') return receipt(c, row)
-      assertWritable(row)
-      const missing = await unverifiedFiles(c, row.id)
-      if (missing.length) {
-        // A concurrent finalize may have made the deployment ready meanwhile.
-        const current = await readDeployment(c, row.id)
-        if (current?.state === 'ready') return receipt(c, current)
-        throw new HTTPException(409, {
-          res: c.json(
-            {
-              error: 'Files are missing',
-              code: 'files_missing',
-              missing: missing.map((file) => file.path),
-            },
-            409,
-          ),
-        })
-      }
-      const entryText = await readEntryText(c, row.id)
-      // Before the deployment is ready, so a retried finalize records them too.
-      const cited = await recordCitations(c.env, row.id)
-      const db = drizzle(c.env.DB)
-      const result = await db
-        .update(deployments)
-        .set({ state: 'ready', ready_at: now(), ...entryText })
-        .where(
-          and(
-            eq(deployments.id, row.id),
-            eq(deployments.state, 'uploading'),
-            gt(deployments.expires_at, now()),
-            or(
-              isNull(deployments.lease_id),
-              lte(deployments.lease_until, now()),
-            ),
-            exists(
-              db
-                .select({ id: uploadFiles.id })
-                .from(uploadFiles)
-                .where(
-                  and(
-                    eq(uploadFiles.deployment_id, row.id),
-                    eq(uploadFiles.path, 'index.html'),
-                  ),
-                ),
-            ),
-            notExists(
-              db
-                .select({ id: uploadFiles.id })
-                .from(uploadFiles)
-                .where(
-                  and(
-                    eq(uploadFiles.deployment_id, row.id),
-                    isNull(uploadFiles.object_key),
-                  ),
-                ),
-            ),
-          ),
-        )
-        .run()
-      const ready = await readDeployment(c, row.id)
-      // Only the request that made the version ready counts it.
-      if (ready?.state === 'ready' && result.meta.changes) {
-        if (row.deck_id)
-          record(c.env, {
-            name: 'upload_finished',
-            source: row.source,
-            deckId: row.deck_id,
-          })
-        if (cited > 0) record(c.env, { name: 'citation_made' })
-      }
-      // A concurrent finalize may have won; its result is this one's too.
-      if (ready?.state === 'ready') return receipt(c, ready)
-      if (!result.meta.changes)
-        await failRefusedWrite(
-          c,
-          row.id,
-          'Upload is in progress; retry finalize',
-        )
-      throw new Error('Ready deployment disappeared')
-    },
-  ),
-)
-api.get(
-  '/:id/content/*',
-  defineHandler({ param: uploadPathSchema })(async (c, { param }) => {
-    const row = await deployment(c, param.id)
-    if (row.state !== 'ready') fail(409, 'Deployment is not ready')
-    const path = c.req.path.slice(
-      c.req.path.indexOf('/content/') + '/content/'.length,
+
+export async function serveContent(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema>,
+) {
+  const row = await deployment(c, param.id)
+  if (row.state !== 'ready') fail(409, 'Deployment is not ready')
+  const path = c.req.path.slice(
+    c.req.path.indexOf('/content/') + '/content/'.length,
+  )
+  const file = await drizzle(c.env.DB)
+    .select()
+    .from(uploadFiles)
+    .where(
+      and(
+        eq(uploadFiles.deployment_id, row.id),
+        eq(uploadFiles.path, decodeURIComponent(path ?? '')),
+      ),
     )
-    const file = await drizzle(c.env.DB)
-      .select()
-      .from(uploadFiles)
+    .get()
+    .then((result) => uploadFileRowSchema.optional().parse(result))
+  if (!file?.object_key) fail(404, 'File not found')
+  const object = await c.env.UPLOADS.get(file.object_key)
+  if (!object) fail(404, 'Stored file not found')
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': file.media_type,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': `sandbox; ${uploadResourcePolicy}`,
+      'Content-Disposition': 'inline',
+    },
+  })
+}
+export async function receiveFile(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema> & { fileId: string },
+) {
+  const row = await deployment(c, param.id)
+  assertWritable(row)
+  const db = drizzle(c.env.DB)
+  const file = await db
+    .select()
+    .from(uploadFiles)
+    .where(
+      and(
+        eq(uploadFiles.deployment_id, row.id),
+        eq(uploadFiles.id, param.fileId),
+      ),
+    )
+    .get()
+    .then((result) => uploadFileRowSchema.optional().parse(result))
+  if (!file) fail(404, 'Unknown upload file')
+  if (file.object_key) return { received: true as const, id: file.id }
+  const lease = crypto.randomUUID()
+  const leaseSeconds = uploadLimits(c).receiveLeaseSeconds
+  const acquired = await db
+    .update(deployments)
+    .set({ lease_id: lease, lease_until: now() + leaseSeconds })
+    .where(
+      and(
+        eq(deployments.id, row.id),
+        eq(deployments.state, 'uploading'),
+        gt(deployments.expires_at, now()),
+        or(isNull(deployments.lease_id), lte(deployments.lease_until, now())),
+      ),
+    )
+    .run()
+  if (!acquired.meta.changes)
+    await failRefusedWrite(c, row.id, 'Another file is being received; retry')
+  const key = `${row.id}/${file.id}/${lease}`
+  try {
+    const bytes = await readBounded(c.req.raw, file.size)
+    if (bytes.byteLength !== file.size || (await sha256(bytes)) !== file.sha256)
+      fail(400, 'File size or SHA-256 mismatch')
+    // Cleanup expires sessions by dropping their lease, and sweeps a prefix
+    // only after the longest lease. Checking the lease right before writing
+    // keeps a stalled receive from adding an object after that sweep.
+    if (!(await holdsLease(c, row.id, lease)))
+      await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
+    await c.env.UPLOADS.put(key, bytes, {
+      httpMetadata: { contentType: file.media_type },
+      // R2 rejects the write if the stored bytes differ, and keeps the
+      // checksum so finalize can verify the object later.
+      sha256: file.sha256,
+    })
+    const stored = await db
+      .update(uploadFiles)
+      .set({ object_key: key })
       .where(
         and(
           eq(uploadFiles.deployment_id, row.id),
-          eq(uploadFiles.path, decodeURIComponent(path ?? '')),
+          eq(uploadFiles.id, file.id),
+          exists(
+            db
+              .select({ id: deployments.id })
+              .from(deployments)
+              .where(
+                and(
+                  eq(deployments.id, row.id),
+                  eq(deployments.state, 'uploading'),
+                  eq(deployments.lease_id, lease),
+                  gt(deployments.lease_until, now()),
+                  gt(deployments.expires_at, now()),
+                ),
+              ),
+          ),
         ),
       )
-      .get()
-      .then((result) => uploadFileRowSchema.optional().parse(result))
-    if (!file?.object_key) fail(404, 'File not found')
-    const object = await c.env.UPLOADS.get(file.object_key)
-    if (!object) fail(404, 'Stored file not found')
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': file.media_type,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': `sandbox; ${uploadResourcePolicy}`,
-        'Content-Disposition': 'inline',
-      },
+      .run()
+    if (!stored.meta.changes) {
+      await c.env.UPLOADS.delete(key)
+      await failRefusedWrite(c, row.id, 'Receive lease expired; retry')
+    }
+    return { received: true as const, id: file.id }
+  } finally {
+    await db
+      .update(deployments)
+      .set({ lease_id: null, lease_until: null })
+      .where(and(eq(deployments.id, row.id), eq(deployments.lease_id, lease)))
+      .run()
+  }
+}
+export async function finalizeUpload(
+  c: UploadContext,
+  param: z.infer<typeof uploadPathSchema>,
+) {
+  const row = await deployment(c, param.id)
+  if (row.state === 'ready') return receipt(c, row)
+  assertWritable(row)
+  const missing = await unverifiedFiles(c, row.id)
+  if (missing.length) {
+    // A concurrent finalize may have made the deployment ready meanwhile.
+    const current = await readDeployment(c, row.id)
+    if (current?.state === 'ready') return receipt(c, current)
+    throw new HTTPException(409, {
+      res: c.json(
+        {
+          error: 'Files are missing',
+          code: 'files_missing',
+          missing: missing.map((file) => file.path),
+        },
+        409,
+      ),
     })
-  }),
-)
-const handleUploadError: ErrorHandler = (error, c) => {
+  }
+  const entryText = await readEntryText(c, row.id)
+  // Before the deployment is ready, so a retried finalize records them too.
+  const cited = await recordCitations(c.env, row.id)
+  const db = drizzle(c.env.DB)
+  const result = await db
+    .update(deployments)
+    .set({ state: 'ready', ready_at: now(), ...entryText })
+    .where(
+      and(
+        eq(deployments.id, row.id),
+        eq(deployments.state, 'uploading'),
+        gt(deployments.expires_at, now()),
+        or(isNull(deployments.lease_id), lte(deployments.lease_until, now())),
+        exists(
+          db
+            .select({ id: uploadFiles.id })
+            .from(uploadFiles)
+            .where(
+              and(
+                eq(uploadFiles.deployment_id, row.id),
+                eq(uploadFiles.path, 'index.html'),
+              ),
+            ),
+        ),
+        notExists(
+          db
+            .select({ id: uploadFiles.id })
+            .from(uploadFiles)
+            .where(
+              and(
+                eq(uploadFiles.deployment_id, row.id),
+                isNull(uploadFiles.object_key),
+              ),
+            ),
+        ),
+      ),
+    )
+    .run()
+  const ready = await readDeployment(c, row.id)
+  // Only the request that made the version ready counts it.
+  if (ready?.state === 'ready' && result.meta.changes) {
+    if (row.deck_id)
+      record(c.env, {
+        name: 'upload_finished',
+        source: row.source,
+        deckId: row.deck_id,
+      })
+    if (cited > 0) record(c.env, { name: 'citation_made' })
+  }
+  // A concurrent finalize may have won; its result is this one's too.
+  if (ready?.state === 'ready') return receipt(c, ready)
+  if (!result.meta.changes)
+    await failRefusedWrite(c, row.id, 'Upload is in progress; retry finalize')
+  throw new Error('Ready deployment disappeared')
+}
+export const handleUploadError: ErrorHandler = (error, c) => {
   if (error instanceof SuspendedOwnerError)
     return c.json({ error: 'Account suspended' }, 403)
   if (error instanceof UploadError && error.code)
@@ -1264,6 +1254,3 @@ const handleUploadError: ErrorHandler = (error, c) => {
   console.error(JSON.stringify({ event: 'upload_api_error', name: error.name }))
   return c.json({ error: 'Upload service failed; retry the request' }, 500)
 }
-api.onError(handleUploadError)
-deckUploadsApi.onError(handleUploadError)
-export { api as uploadsApi }

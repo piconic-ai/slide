@@ -14,7 +14,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { uploadsApi } from '../uploads/api'
+import { uploadsApi } from '../uploads/test-api'
 import { startAsAuthor } from '../uploads/test-start'
 import { DECKS_SHOWN } from './citing'
 import { readCitedBy, readCites } from './store'

@@ -1,4 +1,4 @@
-import type { Hono, MiddlewareHandler } from 'hono'
+import { Hono, type ErrorHandler, type MiddlewareHandler } from 'hono'
 import { fileMiddlewares, fileRoutes } from './route-table.gen'
 
 function constrainedPath(
@@ -11,34 +11,83 @@ function constrainedPath(
   )
 }
 
-/**
- * Registers every route that is defined by a file under src/routes/, in the
- * order of the generated table (scripts/route-table.mjs). Mount it where the
- * routes it replaces were mounted: Hono answers with the first match.
- */
-export function mountFileRoutes(
-  app: Hono<{ Bindings: Env }>,
-  phase: 'early' | 'main',
-) {
-  type Handler = MiddlewareHandler<{ Bindings: Env }>
-  // A directory's middleware is typed with the variables it sets (editor,
-  // admin, ...); the app only has to call it, as for the route handlers.
-  const middlewares = fileMiddlewares as unknown as readonly {
+type AppEnv = { Bindings: Env }
+type Handler = MiddlewareHandler<AppEnv>
+type Table = {
+  fileRoutes: readonly {
+    method: string
+    path: string
+    handler: Handler
+    constraints: Record<string, string> | null
+    early: boolean
+    onError: ErrorHandler<AppEnv> | null
+  }[]
+  fileMiddlewares: readonly {
     path: string
     handler: Handler | readonly Handler[]
   }[]
-  if (phase === 'main') {
-    for (const { path, handler } of middlewares)
-      app.use(path, ...[handler].flat())
+}
+
+// Read the generated bindings lazily: MCP routes also use fileRoutesApp.
+// Each file has its own path, validators and variables.
+const defaultTable: Table = {
+  get fileRoutes() {
+    return fileRoutes as unknown as Table['fileRoutes']
+  },
+  get fileMiddlewares() {
+    return fileMiddlewares as unknown as Table['fileMiddlewares']
+  },
+}
+
+function register(
+  app: Hono<AppEnv>,
+  table: Table,
+  phase: 'early' | 'main' | 'all',
+  mapPath: (path: string) => string | null,
+) {
+  const middlewares = phase === 'early' ? [] : table.fileMiddlewares
+  for (const middleware of middlewares) {
+    const path = mapPath(middleware.path)
+    if (path !== null) app.use(path, ...[middleware.handler].flat())
   }
-  for (const { method, path, handler, constraints, early } of fileRoutes) {
-    if (early !== (phase === 'early')) continue
-    // Each handler is typed by its own path, validators and variables, and
-    // they differ from file to file. The app only has to call it.
-    app.on(
-      method,
-      constrainedPath(path, constraints),
-      handler as unknown as Handler,
-    )
+  for (const route of table.fileRoutes) {
+    if (phase !== 'all' && route.early !== (phase === 'early')) continue
+    const path = mapPath(route.path)
+    if (path === null) continue
+    const { method, handler, constraints, onError } = route
+    const target = onError ? new Hono<AppEnv>() : app
+    target.on(method, constrainedPath(path, constraints), handler)
+    if (onError) app.route('/', target.onError(onError))
   }
+}
+
+export function mountFileRoutes(
+  app: Hono<AppEnv>,
+  phase: 'early' | 'main',
+  table = defaultTable,
+) {
+  register(app, table, phase, (path) => path)
+}
+
+const apps = new WeakMap<Table, Map<string, Hono<AppEnv>>>()
+
+export function fileRoutesApp(
+  prefix: string,
+  table = defaultTable,
+): Hono<AppEnv> {
+  let cache = apps.get(table)
+  if (!cache) {
+    cache = new Map()
+    apps.set(table, cache)
+  }
+  const cached = cache.get(prefix)
+  if (cached) return cached
+  const app = new Hono<AppEnv>()
+  register(app, table, 'all', (path) =>
+    path === prefix || path.startsWith(prefix + '/')
+      ? path.slice(prefix.length) || '/'
+      : null,
+  )
+  cache.set(prefix, app)
+  return app
 }

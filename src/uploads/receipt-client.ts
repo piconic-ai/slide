@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { uploadResourcePolicy } from './content-policy'
 import type { receiptText } from './receipt-text'
 
@@ -103,17 +104,19 @@ export function receiptClient(
     if (!hasCredentials(receipt)) return reset()
     const signal = start()
     show({ message: text.script.checking })
-    const path = '/api/uploads/' + encodeURIComponent(receipt.deploymentId)
+    const id = receipt.deploymentId
     const status = kind === 'status'
+    const path = status
+      ? routeOf('GET /api/uploads/:id', { params: { id } })
+      : routeOf('GET /api/uploads/:id/content/*', {
+          params: { id, '*': 'index.html' },
+        })
     try {
-      const response = await send(
-        status ? path : path + '/content/index.html',
-        {
-          headers: { Authorization: 'Bearer ' + receipt.credential },
-          cache: 'no-store',
-          signal,
-        },
-      )
+      const response = await send(path, {
+        headers: { Authorization: 'Bearer ' + receipt.credential },
+        cache: 'no-store',
+        signal,
+      })
       const view = status
         ? await statusView(response, receipt.deploymentId)
         : await previewView(response)

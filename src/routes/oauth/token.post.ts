@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { HTTPException } from 'hono/http-exception'
 import { withinLimit } from '../../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../../site/rate-limit-policy'
-import { readBounded } from '../../uploads/api'
+import { readBounded } from '../../uploads/api-shared-routes'
 import {
   ACCESS_TOKEN_PREFIX,
   ACCESS_TOKEN_SECONDS,

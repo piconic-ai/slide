@@ -13,6 +13,7 @@
 // by hand, then run scripts/route-table.mjs.
 //
 // Limits
+// Each app may register one onError handler by name.
 // --early applies to every route and cannot be used under directory middleware.
 // Middleware token comparison can miss whitespace inside regex literals
 // and differences in automatic semicolon insertion.
@@ -26,6 +27,8 @@
 // before a use) is not detected.
 // A use on an exact path becomes a directory middleware, which also covers the
 // paths below it (use('/a') guards /a/x as well).
+// The directory middleware of a use runs outside the onError that the same app
+// has: a middleware that throws is answered by the parent app's handler.
 // A for-of loop over an array that the source mutates before the loop
 // (push, splice) expands only the literal elements.
 // Always review the diff and regenerate the route table to verify the output.

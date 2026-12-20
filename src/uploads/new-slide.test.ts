@@ -15,7 +15,7 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
-import { startUpload } from './api'
+import { startUpload } from './api-shared-routes'
 import { parseInventoryStructure } from './inventory'
 import { attemptSchema } from './start-request'
 

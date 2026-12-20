@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { PlannedFile } from './plan'
 
 /** What a request to the service answered: its status and its JSON, if any. */
@@ -107,8 +108,10 @@ async function withRetry(
 
 const startPath = (target: DropTarget) =>
   target.kind === 'new'
-    ? '/api/slides'
-    : `/api/slides/${encodeURIComponent(target.slug)}/uploads`
+    ? routeOf('POST /api/slides')
+    : routeOf('POST /api/slides/:deck/uploads', {
+        params: { deck: target.slug },
+      })
 
 function start(input: SendInput): Promise<Answer> {
   return withRetry(input, () =>
@@ -232,21 +235,29 @@ async function sendFiles(input: SendInput, session: Session): Promise<Step> {
     const fileId = session.missing.get(file.path)
     if (fileId === undefined) continue
     const answer = await withRetry(input, () =>
-      input.request(`/api/uploads/${session.id}/files/${fileId}`, {
-        method: 'PUT',
-        headers: auth,
-        body: file.bytes,
-      }),
+      input.request(
+        routeOf('PUT /api/uploads/:id/files/:fileId', {
+          params: { id: session.id, fileId },
+        }),
+        {
+          method: 'PUT',
+          headers: auth,
+          body: file.bytes,
+        },
+      ),
     )
     if (answer.status !== 200) return stepAfter(answer)
     received += 1
     input.onProgress?.(received, total)
   }
   const answer = await withRetry(input, () =>
-    input.request(`/api/uploads/${session.id}/finalize`, {
-      method: 'POST',
-      headers: auth,
-    }),
+    input.request(
+      routeOf('POST /api/uploads/:id/finalize', { params: { id: session.id } }),
+      {
+        method: 'POST',
+        headers: auth,
+      },
+    ),
   )
   return answer.status === 200 && json(answer.body).state === 'ready'
     ? 'done'

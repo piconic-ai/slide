@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import { exportsEarly, renderTable } from './route-table-rules.mjs'
+import {
+  exportsEarly,
+  exportsOnError,
+  renderTable,
+} from './route-table-rules.mjs'
 import { splitRoutes } from './split-routes-plan.mjs'
 
 const route = {
@@ -49,6 +53,44 @@ it('treats a leaf route as covered by the middleware of its own directory', () =
     early: true,
   }
   expect(() => renderTable([leaf], [middleware])).toThrow(/early.*skip/)
+})
+
+it('sees a middleware with a parameter that a static route can fall under', () => {
+  const middleware = {
+    path: '/communities/:id/*',
+    module: '../routes/communities/[id]/_middleware',
+  }
+  const early = (path) => ({
+    method: 'GET',
+    path,
+    module: '../routes/x',
+    early: true,
+  })
+  expect(() => renderTable([early('/communities/new')], [middleware])).toThrow(
+    /early.*skip/,
+  )
+  expect(() => renderTable([early('/communities')], [middleware])).not.toThrow()
+  expect(() => renderTable([early('/other/new')], [middleware])).not.toThrow()
+})
+
+it('sees a wildcard route that reaches below a deeper middleware', () => {
+  const middleware = {
+    path: '/communities/:id/moderators/*',
+    module: '../routes/communities/[id]/moderators/_middleware',
+  }
+  const route = {
+    method: 'GET',
+    path: '/communities/*',
+    module: '../routes/communities/[...rest].get',
+    early: true,
+  }
+  expect(() => renderTable([route], [middleware])).toThrow(/early.*skip/)
+})
+
+it('reads onError from a function declaration too', () => {
+  expect(exportsOnError('export function onError(error, c) {}')).toBe(true)
+  expect(exportsOnError('export async function onError(e, c) {}')).toBe(true)
+  expect(exportsOnError('function onError() {}')).toBe(false)
 })
 
 it('counts only the literal true as early', () => {

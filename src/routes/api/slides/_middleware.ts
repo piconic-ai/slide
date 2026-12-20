@@ -1,4 +1,3 @@
-export default (async (c, next) => {
-  c.header('Cache-Control', 'no-store')
-  await next()
-}) satisfies import('hono').MiddlewareHandler<{ Bindings: Env }>
+import { noStore } from '../../../uploads/api-shared-routes'
+
+export default noStore

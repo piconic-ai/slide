@@ -20,7 +20,6 @@ import { contentBaseOf } from '../preview/config'
 import { routeOfHost } from '../preview/origin'
 import { PREVIEW_COOKIE, privateHeaders } from '../preview/pages'
 import { contentApp } from '../preview/content-routes'
-import { deckUploadsApi, uploadsApi } from '../uploads/api'
 import { recordFrom } from '../metrics/record-routes'
 import { shareRoutes } from '../share/routes'
 import { mountFileRoutes } from './file-routes'
@@ -105,10 +104,8 @@ mountFileRoutes(app, 'early')
 app.use(ENTER_PATH, acceptEntrance)
 app.use(maintenance, rateLimit)
 app.use(welcomeFirst)
-app.route('/api/uploads', uploadsApi)
 // The routes that are files under src/routes/ (scripts/route-table.mjs).
 mountFileRoutes(app, 'main')
-app.route('/api/slides', deckUploadsApi)
 app.route('/', shareRoutes)
 
 /**
