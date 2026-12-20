@@ -49,10 +49,10 @@ export const isIndexablePath = (
   legal: Readonly<Record<LegalTextKind, LegalText>> = LEGAL_TEXTS,
 ): boolean =>
   path === routeOf('GET /') ||
-  path === '/help' ||
-  path === '/help/bot' ||
+  path === routeOf('GET /help') ||
+  path === routeOf('GET /help/bot') ||
   HELP_PAGE.test(path) ||
-  path === '/robots.txt' ||
+  path === routeOf('GET /robots.txt') ||
   path.startsWith('/@') ||
   path.startsWith(routeOf('GET /link') + '/') ||
   indexableLegalPaths(legal).has(path)

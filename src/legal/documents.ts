@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { LegalText } from './document'
 import { isDraft } from './document'
 import { externalTransmission } from './texts/external-transmission'
@@ -10,9 +11,9 @@ export type LegalTextKind = (typeof LEGAL_TEXT_KINDS)[number]
 
 /** Where each text is read (D-23). All three are served during maintenance. */
 export const LEGAL_TEXT_PATHS: Readonly<Record<LegalTextKind, string>> = {
-  terms: '/terms',
-  privacy: '/privacy',
-  external: '/privacy/external',
+  terms: routeOf('GET /terms'),
+  privacy: routeOf('GET /privacy'),
+  external: routeOf('GET /privacy/external'),
 }
 
 /** The texts as they are carried now. Each one is replaced on its own. */

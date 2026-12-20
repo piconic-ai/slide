@@ -205,10 +205,10 @@ const termsLinks = (
   t: { terms: string; privacy: string },
 ) =>
   sentence(
-    <a class="terms-link" href="/terms">
+    <a class="terms-link" href={routeOf('GET /terms')}>
       {t.terms}
     </a>,
-    <a class="terms-link" href="/privacy">
+    <a class="terms-link" href={routeOf('GET /privacy')}>
       {t.privacy}
     </a>,
   )

@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import type { ArticleText, TransmissionText } from './document'
 
 /**
@@ -38,7 +39,9 @@ export const sampleText = (
       body: { kind: 'plain', paragraphs: ['ただの文'], items: [] },
     },
   ],
-  links: [{ phrase: '「外部への送信」', href: '/privacy/external' }],
+  links: [
+    { phrase: '「外部への送信」', href: routeOf('GET /privacy/external') },
+  ],
   history: [{ date, summary: '制定' }],
   ...extra,
 })
