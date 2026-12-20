@@ -50,6 +50,109 @@ const byPath = (result) =>
   Object.fromEntries(result.files.map((f) => [f.path, f.text]))
 
 describe('splitRoutes', () => {
+  const reports = (code) =>
+    split({
+      mount: '/reports',
+      source: `import { Hono } from 'hono'
+import { defineHandler } from '@/zero/server'
+export const forms = new Hono()
+${code}`,
+    })
+
+  it('Given string constants used only in paths, when split, then concatenations and templates become file names without declarations', () => {
+    const result = reports(`
+const base = \`/authorship\`
+const path = base + '/:deck'
+forms.get(path, h)
+forms.post(path + '/code', h)
+forms.post(\`\${path}/x\`, h)`)
+    expect(result.problems).toEqual([])
+    expect(Object.keys(byPath(result)).toSorted()).toEqual([
+      'src/routes/reports/authorship/[deck]/code.post.ts',
+      'src/routes/reports/authorship/[deck]/index.get.ts',
+      'src/routes/reports/authorship/[deck]/x.post.ts',
+    ])
+    expect(JSON.stringify(result.files)).not.toMatch(/const (base|path)/)
+  })
+
+  it('Given a path used by two handlers, when split, then its declaration stays shared', () => {
+    const result = reports(`
+const path = '/authorship/:deck'
+forms.get(path, () => path)
+forms.post(path, () => path)`)
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/mutes/shared-routes.ts']).toContain(
+      "export const path = '/authorship/:deck'",
+    )
+  })
+
+  it('Given a constrained parameter, when split, then only the handler file contents carry the pattern', () => {
+    const result = reports("forms.get('/external/:id{[1-9][0-9]*}', h)")
+    expect(result.problems).toEqual([])
+    expect(byPath(result)['src/routes/reports/external/[id].get.ts']).toContain(
+      "export const constraints = { id: '[1-9][0-9]*' }",
+    )
+  })
+
+  it.each([
+    ['/external/:id', 'default'],
+    ['/external/:id{[1-9][0-9]*}', 'default, constraints'],
+  ])(
+    'Given multiple methods on %s, when split, then later methods only re-export the first handler',
+    (path, names) => {
+      const result = reports(`
+const path = '${path}'
+forms.on(['GET', 'POST'], path, defineHandler(() => 'ok'))`)
+      expect(result.problems).toEqual([])
+      const files = byPath(result)
+      expect(files['src/routes/reports/external/[id].get.ts']).toContain(
+        "export default defineHandler(() => 'ok')",
+      )
+      expect(files['src/routes/reports/external/[id].post.ts']).toBe(
+        `export { ${names} } from './[id].get'\n`,
+      )
+    },
+  )
+
+  it.each([
+    'const path = getPath()',
+    "let path = '/x'",
+    'const path = `/${id}`',
+  ])(
+    'Given %s, when the path cannot be resolved statically, then splitting stops',
+    (declaration) => {
+      const result = reports(`${declaration}\nforms.get(path, h)`)
+      expect(result.files).toEqual([])
+      expect(result.problems.length).toBeGreaterThan(0)
+    },
+  )
+
+  it('Given a constant used in a path and one handler, when split, then the handler imports it from the shared file', () => {
+    const result = reports(`
+const path = '/x'
+forms.get(path, () => path)`)
+    expect(result.problems).toEqual([])
+    const files = byPath(result)
+    expect(files['src/mutes/shared-routes.ts']).toContain(
+      "export const path = '/x'",
+    )
+    expect(files['src/routes/reports/x.get.ts']).toContain('import { path }')
+  })
+
+  it('Given a POST-first registration with a child route, when split, then GET re-exports the index POST file', () => {
+    const result = reports(`
+forms.on(['POST', 'GET'], '/:id{[1-9][0-9]*}', h)
+forms.post('/:id/code', h)`)
+    expect(result.problems).toEqual([])
+    const files = byPath(result)
+    expect(files['src/routes/reports/[id]/index.post.ts']).toContain(
+      'export default h',
+    )
+    expect(files['src/routes/reports/[id]/index.get.ts']).toBe(
+      "export { default, constraints } from './index.post'\n",
+    )
+  })
+
   const withMiddleware = (code) =>
     source.replace('/** The list. */', code + '\n/** The list. */')
 
