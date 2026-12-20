@@ -40,7 +40,10 @@ export function checkOutcomePath(deckId: string, outcome: CheckOutcome) {
   const params = { deck: deckId }
   switch (outcome.kind) {
     case 'switched':
-      return `/my/slides/${outcome.slug}?authorship=verified`
+      return routeOf('GET /my/slides/:deck', {
+        params: { deck: outcome.slug },
+        query: { authorship: 'verified' },
+      })
     case 'missing':
     case 'wait':
       return routeOf('GET /reports/authorship/:deck', {

@@ -147,12 +147,23 @@ const KNOWN = {
     '/auth/logout',
     '/follows',
     '/mutes',
+    '/my/slides',
     '/notifications',
   ],
-  // Global middleware matches a wildcard across all sticky note endpoints.
-  'src/app/routes.tsx': ['/api/sticky-notes'],
+  'src/app/routes.tsx': [
+    // This mounts the upload API because the route is not a file yet.
+    '/api/slides',
+    // Global middleware matches a wildcard across all sticky note endpoints.
+    '/api/sticky-notes',
+  ],
   // The sign-in destination /my/sticky-notes/new has no route file yet.
   'src/auth/login-routes.ts': ['/my/sticky-notes'],
+  // Both POSTs start uploads, and the route is not a file yet.
+  'src/drops/send.ts': ['/api/slides'],
+  // This registers the export endpoint itself.
+  'src/exports/export-routes.ts': ['/my/slides'],
+  // Export downloads use a literal path because the route is not a file yet.
+  'src/exports/links.ts': ['/my/slides'],
   // The browser test matches a URL fragment across translation requests.
   'src/share/test-reading-translation.ts': ['/api/public/translations'],
   // Rate limits match path prefixes as well as individual routes.
@@ -165,12 +176,14 @@ const KNOWN = {
   ],
   // The email exposure checks use a table of concrete request paths.
   'src/site/test-no-email-pages.ts': [
+    '/api/slides',
     '/api/sticky-notes',
     '/api/viewer-lists',
     '/auth/owner',
     '/blocks',
     '/follows',
     '/mutes',
+    '/my/slides',
     '/my/sticky-notes',
     '/notifications',
     '/reports',

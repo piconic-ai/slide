@@ -597,7 +597,9 @@ function previewLaunchOf(view: ViewerPageData) {
   const { launch, listsVersion } = view
   if (!launch || !listsVersion) return undefined
   return {
-    mintPath: `/api/slides/${view.slug}/preview-launch`,
+    mintPath: routeOf('POST /api/slides/:deck/preview-launch', {
+      params: { deck: view.slug },
+    }),
     deploymentId: listsVersion,
     action: launch.action,
   }
