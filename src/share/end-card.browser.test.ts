@@ -234,12 +234,11 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
     ).not.toContain('sticky')
     // The sign-in entrance returns the reader to this address; the identity
     // provider itself is outside this test, so the return is opened directly.
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
     await page.goto(TEST_ORIGIN + back!)
     await page.waitForURL((url) => url.pathname === '/@owner/talk/3')
     await page.waitForFunction(() => !location.search.includes('sticky'))
-    const now = new Date()
-    await page.clock.install({ time: now })
-    await page.clock.pauseAt(new Date(+now + 100))
+    await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'))
     await report(page, 3, 3)
     await dialog(page).waitFor({ timeout: 500 })
     expect(
