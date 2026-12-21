@@ -24,4 +24,6 @@ test('Given the test tree, When following runtime imports, Then test names disti
     ]),
   )
   expect(pureTestViolations(sources)).toEqual([])
-}, 15_000)
+  // It parses every file of the repository, so it grows with the repository:
+  // 1.5 s here, but 14 s of the old 15 s under coverage in CI.
+}, 30_000)
