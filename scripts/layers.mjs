@@ -143,17 +143,19 @@ function parseSource(path, source) {
   )
 }
 
-export function isServerComponent(path, file) {
+/** True when the first statement of the file is the `'use client'` directive. */
+function startsWithUseClient(file) {
   const first = file.statements[0]
-  return (
-    path.startsWith('components/') &&
-    !(
-      first &&
-      ts.isExpressionStatement(first) &&
-      ts.isStringLiteral(first.expression) &&
-      first.expression.getText(file).slice(1, -1) === 'use client'
-    )
+  return Boolean(
+    first &&
+    ts.isExpressionStatement(first) &&
+    ts.isStringLiteral(first.expression) &&
+    first.expression.getText(file).slice(1, -1) === 'use client',
   )
+}
+
+export function isServerComponent(path, file) {
+  return path.startsWith('components/') && !startsWithUseClient(file)
 }
 
 function moduleDeclarations(file) {
@@ -171,6 +173,22 @@ function moduleDeclarations(file) {
       start: statement.getStart(file),
       end: statement.end,
     }))
+}
+
+/**
+ * What a file imports or re-exports from, in order, with whether each is types
+ * only, and whether it is a client component. For tools that read the
+ * structure (scripts/components.mjs).
+ */
+export function readModule(path, source) {
+  const file = parseSource(path, source)
+  return {
+    client: startsWithUseClient(file),
+    imports: moduleDeclarations(file).map(({ module, typesOnly }) => ({
+      module,
+      typesOnly,
+    })),
+  }
 }
 
 /** The modules a file loads when it runs. */
