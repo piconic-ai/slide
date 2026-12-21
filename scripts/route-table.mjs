@@ -22,7 +22,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = 'src/app/route-table.gen.ts'
 
 /** Every file below `dir`, as paths relative to it, in a stable order. */
-function filesBelow(dir) {
+export function filesBelow(dir) {
   return readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) =>

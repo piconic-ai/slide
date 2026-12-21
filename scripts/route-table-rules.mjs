@@ -147,7 +147,8 @@ function covers(middlewarePath, routePath) {
 
 const appOf = (row) => row.app ?? 'main'
 
-function sortByApp(rows, compare) {
+/** Rows grouped by app, in the order the apps first appear, each sorted. */
+export function sortByApp(rows, compare) {
   return [...Map.groupBy(rows, appOf).values()].flatMap((group) =>
     group.sort(compare),
   )
