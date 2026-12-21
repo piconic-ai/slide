@@ -102,6 +102,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   `docs/dev/architecture.md` のような長い文書は、全体を `cat` や `Read` で読まない。見出しの一覧(`outline <文書>`、または `rg -n '^#' <文書>`)で節の行範囲を調べ、その節だけを読む(例: `outline docs/dev/architecture.md 'ルートはファイル'`)。
 - ルートの一覧、あるルートを使っている場所とテスト、ハンドラーは、`node scripts/routes.mjs`(`--help`)で調べる。
 - 機能がどの部品でできているか、ある部品がどこから使われているかは、`node scripts/components.mjs`(`--help`)で調べる。
+- ページで使われている CSS のクラスと、生の `<button>`・`<input>` などの数は、`node scripts/classes.mjs`(`--help`)で調べる。
 - README.md は、プロジェクトの短い説明と、ドキュメントへのリンクにとどめる。
 - セットアップ、コマンド、構成、検証は [開発ガイド](docs/dev/index.md) を読む。
   技術文書は docs/dev/ に置く。
