@@ -49,11 +49,12 @@ describe('usedClasses', () => {
   })
 
   it('Given a class joined with +, when read, then the literal that ends in a dash is a prefix', () => {
-    const { names, prefixes } = usedClasses(
+    const { names, prefixes, dynamic } = usedClasses(
       "<a class={'note-chip note-' + (color ?? 'all')}/>",
     )
-    expect(names).toEqual(['note-chip', 'all'])
+    expect(names).toEqual(['note-chip'])
     expect(prefixes).toEqual(['note-'])
+    expect(dynamic).toBe(2)
   })
 
   it('Given a value that is only a variable, when read, then it is dynamic and uses nothing', () => {
@@ -88,6 +89,12 @@ describe('usedClasses', () => {
     expect(usedClasses(text).names).toEqual(['a', 'b', 'c', 'd', 'f', 'g'])
   })
 
+  it('Given an array that is searched, when read, then its items are not classes, but a joined array is', () => {
+    const text =
+      "<a class={['draft', 'paused'].includes(state) ? 'hidden' : 'visible'}/><b class={['p', 'q'].join(' ')}/>"
+    expect(usedClasses(text).names).toEqual(['hidden', 'visible', 'p', 'q'])
+  })
+
   it('Given an interpolation between spaces, when read, then its literals are classes', () => {
     const text =
       "<a class={`carousel ${held ? 'carousel-held' : ''} wide`}/><b class={`tone-${x ? 'p' : 'q'}`}/>"
@@ -116,27 +123,27 @@ describe('usedClasses', () => {
 describe('definedClasses', () => {
   it('Given selectors, when read, then each class in them is defined', () => {
     const css = '.a, .b > .c:hover { color: red } a.d::after { x: y }'
-    expect([...definedClasses(css)].sort()).toEqual(['a', 'b', 'c', 'd'])
+    expect([...definedClasses(css, true)].sort()).toEqual(['a', 'b', 'c', 'd'])
   })
 
   it('Given nested rules, when read, then classes inside @media are defined', () => {
     const css = '@media (min-width: 40.5rem) { .wide { width: 1.5rem } }'
-    expect([...definedClasses(css)]).toEqual(['wide'])
+    expect([...definedClasses(css, true)]).toEqual(['wide'])
   })
 
   it('Given a number, a url and a declaration body, when read, then they are not classes', () => {
     const css = '.a { width: 0.5rem; background: url(img.png) }'
-    expect([...definedClasses(css)]).toEqual(['a'])
+    expect([...definedClasses(css, true)]).toEqual(['a'])
   })
 
   it('Given a template string with an interpolation, when read, then the interpolation is ignored', () => {
     const css = '.a-${n} { x: 1 }\n.b { y: ${v} }'
-    expect([...definedClasses(css)]).toEqual(['a-', 'b'])
+    expect([...definedClasses(css, true)]).toEqual(['a-', 'b'])
   })
 
   it('Given a method call in a style file, when read, then it is not a class', () => {
     const css = 'const s = names.map(f).join(" ")\n.real { x: 1 }'
-    expect([...definedClasses(css)]).toEqual(['real'])
+    expect([...definedClasses(css, true)]).toEqual(['real'])
   })
 
   it('Given a .ts style file with JavaScript around its template, when read, then only the template is scanned', () => {
@@ -145,12 +152,23 @@ describe('definedClasses', () => {
     expect([...definedClasses(source)].sort()).toEqual(['card', 'title'])
   })
 
+  it('Given a .ts file with no template string, when read, then none of its JavaScript is a class', () => {
+    expect([...definedClasses('if (community.name) { return 1 }')]).toEqual([])
+  })
+
+  it('Given a camel-case name and an attribute value, when read, then neither is a class', () => {
+    const css = '.fooBar { a: b } [href$=".pdf"] { a: b } .ok { a: b }'
+    expect([...definedClasses(css, true)]).toEqual(['ok'])
+  })
+
   it('Given a comment with a selector, when read, then it is not defined', () => {
-    expect([...definedClasses('/* .old { } */ .new { }')]).toEqual(['new'])
+    expect([...definedClasses('/* .old { } */ .new { }', true)]).toEqual([
+      'new',
+    ])
   })
 
   it('Given an upper-case name, when read, then it is not a class', () => {
-    expect([...definedClasses('x.COLORS { y: 1 }')]).toEqual([])
+    expect([...definedClasses('x.COLORS { y: 1 }', true)]).toEqual([])
   })
 })
 
@@ -210,7 +228,7 @@ const MARKUP = [
 const STYLES = [
   file(
     'src/site/page-style.ts',
-    '.button-primary { a: b } .tone-red { a: b } .unused { a: b }',
+    'export const s = `.button-primary { a: b } .tone-red { a: b } .unused { a: b }`',
   ),
   file(
     'src/auth/login.css',
