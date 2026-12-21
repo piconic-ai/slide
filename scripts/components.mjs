@@ -45,17 +45,28 @@ export function loadGraph() {
   return buildGraph(files)
 }
 
-/** The text a command line prints; throws an Error with the message to print. */
-export function run(argv) {
-  if (argv.includes('-h') || argv.includes('--help')) return HELP
-  const graph = loadGraph()
-  if (argv[0] === '--uses') {
+function checkArguments(argv) {
+  const [first] = argv
+  if (first === '--uses') {
     if (argv.length !== 2) throw new Error('--uses takes one component')
-    return usesText(graph, findComponent(graph, argv[1]))
+    return
   }
-  if (argv[0] === '--shared' && argv.length === 1) return sharedText(graph)
-  if (argv.length > 1 || argv[0]?.startsWith('-'))
+  if (argv.length > 1 || (first?.startsWith('-') && first !== '--shared'))
     throw new Error(`unknown arguments: ${argv.join(' ')}. See --help.`)
+}
+
+/**
+ * The text a command line prints; throws an Error with the message to print.
+ * The graph is read from the files unless one is given (reading it takes
+ * seconds, so a test reads it once).
+ */
+export function run(argv, loaded) {
+  if (argv.includes('-h') || argv.includes('--help')) return HELP
+  checkArguments(argv)
+  const graph = loaded ?? loadGraph()
+  if (argv[0] === '--uses')
+    return usesText(graph, findComponent(graph, argv[1]))
+  if (argv[0] === '--shared') return sharedText(graph)
   if (argv.length === 1) return treeText(graph, findFeature(graph, argv[0]))
   return summaryText(graph)
 }

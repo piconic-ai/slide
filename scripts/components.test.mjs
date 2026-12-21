@@ -4,9 +4,13 @@ import { componentId } from './components-query.mjs'
 import { loadGraph, run } from './components.mjs'
 import { filesBelow } from './route-table.mjs'
 
-describe('node scripts/components.mjs', () => {
+// Reading the graph takes seconds under coverage, so the tests read it once.
+let loaded
+const graphOf = () => (loaded ??= loadGraph())
+
+describe('node scripts/components.mjs', { timeout: 60_000 }, () => {
   it('Given the repository, when the graph is loaded, then every component file is a node', () => {
-    const graph = loadGraph()
+    const graph = graphOf()
     const files = readdirSync('components', { recursive: true })
       .map((path) => `components/${path.replaceAll('\\', '/')}`)
       .filter((path) => componentId(path) !== null)
@@ -17,7 +21,7 @@ describe('node scripts/components.mjs', () => {
   })
 
   it('Given every file of src/ that writes a plain import of a component, when the graph is loaded, then the file is an entry that lists it', () => {
-    const graph = loadGraph()
+    const graph = graphOf()
     const entries = new Map(
       [...graph.features.values()]
         .flatMap((feature) => feature.entries)
@@ -42,26 +46,28 @@ describe('node scripts/components.mjs', () => {
   })
 
   it('Given a feature, when its tree is printed, then it starts with the file of src/ that imports the components', () => {
-    expect(run(['mutes']).split('\n')[0]).toBe('src/mutes/pages.tsx')
+    expect(run(['mutes'], graphOf()).split('\n')[0]).toBe('src/mutes/pages.tsx')
   })
 
   it('Given no arguments, when the summary is printed, then there is a row for every feature the graph has', () => {
-    const graph = loadGraph()
-    const rows = run([])
+    const graph = graphOf()
+    const rows = run([], graphOf())
       .split('\n')
       .filter((l) => /^\S+ +\d+ +\d+ +\d+ +\d+$/.test(l))
     expect(rows).toHaveLength(graph.features.size)
   })
 
   it('Given a component, when its uses are asked, then the importing files and the features that reach it are printed', () => {
-    const text = run(['--uses', 'Notice'])
+    const text = run(['--uses', 'Notice'], graphOf())
     expect(text).toMatch(/^Notice {2}components\/Notice\.tsx/)
     expect(text).toMatch(/\nreached by \d+ features: /)
   })
 
   it('Given an unknown feature or component, or a bad flag, when asked, then an error says what to do', () => {
-    expect(() => run(['no-such-feature'])).toThrow(/no feature/)
-    expect(() => run(['--uses', 'NoSuchComponent'])).toThrow(/no component/)
+    expect(() => run(['no-such-feature'], graphOf())).toThrow(/no feature/)
+    expect(() => run(['--uses', 'NoSuchComponent'], graphOf())).toThrow(
+      /no component/,
+    )
     expect(() => run(['--uses'])).toThrow(/takes one component/)
     expect(() => run(['--uses', 'Notice', '--shared'])).toThrow(/takes one/)
     expect(() => run(['--shared', '--bogus'])).toThrow(/unknown arguments/)

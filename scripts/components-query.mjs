@@ -115,11 +115,18 @@ function link(graph, path, module, ids) {
  * `reachedBy` (id -> the features that reach it) and `tests` (id -> test files).
  */
 export function buildGraph(files) {
+  // A file can import a component only through a path with components/ in it
+  // (a sibling in components/ itself is read as the file of a component), so
+  // the rest of src/ is not parsed.
+  const relevant = files.filter(
+    (file) =>
+      file.path.startsWith('components/') || file.text.includes('components/'),
+  )
   const modules = new Map(
-    files.map((file) => [file.path, readModule(file.path, file.text)]),
+    relevant.map((file) => [file.path, readModule(file.path, file.text)]),
   )
   const graph = {
-    components: nodesOf(files, modules),
+    components: nodesOf(relevant, modules),
     features: new Map(),
     tests: new Map(),
   }
