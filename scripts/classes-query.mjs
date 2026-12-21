@@ -5,7 +5,9 @@
 // What it reads, and what it does not:
 // - A class is used when a `class=` or `className=` attribute holds it as a
 //   string literal: "a b", {'a b'}, {`a ${x}`}, {cond ? 'a' : 'b'}. Each string
-//   inside the braces counts, so `cond ? 'a' : 'b'` uses both. A token touching
+//   inside the braces counts, so `cond ? 'a' : 'b'` uses both, except a string
+//   that is compared or looked up (`kind === 'text'`, `.includes('x')`). An
+//   interpolation between spaces gives its literals as classes. A token touching
 //   `${...}`, and a value that is only a variable, are not read; they are counted
 //   as "dynamic". A literal that ends in `-` or comes before `${` (`'tone-' + c`,
 //   `tone-${c}`) is a prefix: a defined class that starts with one is not called
@@ -13,8 +15,8 @@
 //   a class only a script touches shows as unused.
 // - A class is defined when a stylesheet source has it in a selector (before a
 //   `{`). Names are lowercase (`a-z`, digits, `-`, `_`). Selectors written by
-//   JavaScript in a style file are not read, and method calls such as
-//   `.replace(` are skipped.
+//   JavaScript in a style file are not read: in a .ts file only the template
+//   strings are scanned, and method calls such as `.replace(` are skipped.
 // - UnoCSS utilities (`flex`, `gap-2`) are generated, so they show as undefined.
 // - A raw element is a tag `<button`, `<input`, `<textarea`, `<select` or
 //   `<form` in the text. Comment lines and block comments are skipped.
@@ -24,7 +26,9 @@ export const RAW_TAGS = ['button', 'input', 'textarea', 'select', 'form']
 
 const TEST = /\.(test|spec)\.|(^|\/)test-[^/]*$|-test-support\./
 const MARK = '\u0000'
-const ATTRIBUTE = /\bclass(?:Name)?=/g
+const ATTRIBUTE = /(?<![\w-])class(?:Name)?=/g
+const COMPARED = /(?:[!=]==?\s*|\.(?:includes|startsWith|endsWith|has)\(\s*)$/
+const COMPARING = /^\s*[!=]==?/
 const STRING = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g
 const LEFTOVER = /[${}(),+?]/
 const RAW = new RegExp(`<(${RAW_TAGS.join('|')})(?=[\\s/>])`, 'g')
@@ -81,15 +85,31 @@ function valueAt(text, start) {
   return end < 0 ? '' : text.slice(start, end)
 }
 
+/** The string literals of a source text, except the ones it compares or looks up (`kind === 'text'`). */
+function literalsOf(text) {
+  const found = []
+  for (const match of text.matchAll(STRING)) {
+    const before = text.slice(0, match.index)
+    const after = text.slice(match.index + match[0].length)
+    if (!COMPARED.test(before) && !COMPARING.test(after))
+      found.push(match[1] ?? match[2] ?? match[3])
+  }
+  return found
+}
+
+/** An interpolation that stands alone between spaces gives its literals as classes; one that touches a name leaves a mark. */
+function expandStandalone(string) {
+  return string
+    .replace(
+      /(^|\s)\$\{([^{}]*)\}(?=\s|$)/g,
+      (_, space, inner) => space + (literalsOf(inner).join(' ') || MARK),
+    )
+    .replace(/\$\{[^{}]*\}/g, MARK)
+}
+
 function tokensOf(value) {
-  const strings = [...value.matchAll(STRING)].map(
-    (match) => match[1] ?? match[2] ?? match[3],
-  )
-  return strings.flatMap((string) =>
-    string
-      .replace(/\$\{[^{}]*\}/g, MARK)
-      .split(/\s+/)
-      .filter(Boolean),
+  return literalsOf(value).flatMap((string) =>
+    expandStandalone(string).split(/\s+/).filter(Boolean),
   )
 }
 
@@ -124,13 +144,19 @@ export function usedClasses(text) {
   return { names, prefixes, dynamic }
 }
 
-/** The class names a stylesheet source has in its selectors. */
-export function definedClasses(text) {
+/** The CSS of a source: the template strings of a .ts style file (its JavaScript is left out), or the whole text of a .css file. */
+function styleText(text) {
   const flat = text
     .replace(/\$\{[^{}]*\}/g, ' ')
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  if (!flat.includes('`')) return flat
+  return [...flat.matchAll(/`([^`]*)`/g)].map((match) => match[1]).join('\n')
+}
+
+/** The class names a stylesheet source has in its selectors. */
+export function definedClasses(text) {
   const names = new Set()
-  for (const [, selector] of flat.matchAll(/([^{}]*)\{/g))
+  for (const [, selector] of styleText(text).matchAll(/([^{}]*)\{/g))
     for (const match of selector.matchAll(/\.([a-z_][a-z0-9_-]*)(?![\w-]*\()/g))
       names.add(match[1])
   return names
@@ -193,7 +219,7 @@ export function undefinedClasses(report) {
 export function unusedClasses(report) {
   const built = (name) =>
     [...report.prefixes].some(
-      (prefix) => prefix.length > 2 && name.startsWith(prefix),
+      (prefix) => /^.+[-_]$/.test(prefix) && name.startsWith(prefix),
     )
   return [...report.defined.keys()]
     .filter((name) => !report.classes.has(name) && !built(name))

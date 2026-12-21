@@ -82,6 +82,32 @@ describe('usedClasses', () => {
     expect(usedClasses(text).names).toEqual(['kept'])
   })
 
+  it('Given a string that is compared or looked up, when read, then it is not a class', () => {
+    const text =
+      "<a class={kind === 'text' ? 'a' : 'b'}/><b class={list.includes('x') ? 'c' : 'd'}/><i class={'e' !== kind ? 'f' : 'g'}/>"
+    expect(usedClasses(text).names).toEqual(['a', 'b', 'c', 'd', 'f', 'g'])
+  })
+
+  it('Given an interpolation between spaces, when read, then its literals are classes', () => {
+    const text =
+      "<a class={`carousel ${held ? 'carousel-held' : ''} wide`}/><b class={`tone-${x ? 'p' : 'q'}`}/>"
+    const { names, prefixes } = usedClasses(text)
+    expect(names).toEqual(['carousel', 'carousel-held', 'wide'])
+    expect(prefixes).toEqual(['tone-'])
+  })
+
+  it('Given an interpolation between spaces with no literal, when read, then it is dynamic', () => {
+    const { names, dynamic } = usedClasses('<a class={`card ${extra}`}/>')
+    expect(names).toEqual(['card'])
+    expect(dynamic).toBe(1)
+  })
+
+  it('Given a data attribute named like class, when read, then it is not a class attribute', () => {
+    expect(usedClasses('<a data-class="example" xclass="y"/>').names).toEqual(
+      [],
+    )
+  })
+
   it('Given the word class in a plain identifier, when read, then it is not an attribute', () => {
     expect(usedClasses('const subclass=1; const myclass="x"').names).toEqual([])
   })
@@ -111,6 +137,12 @@ describe('definedClasses', () => {
   it('Given a method call in a style file, when read, then it is not a class', () => {
     const css = 'const s = names.map(f).join(" ")\n.real { x: 1 }'
     expect([...definedClasses(css)]).toEqual(['real'])
+  })
+
+  it('Given a .ts style file with JavaScript around its template, when read, then only the template is scanned', () => {
+    const source =
+      'export const x = (community) => {\n  if (community.name) {\n    return `.card .title { a: b }`\n  }\n}'
+    expect([...definedClasses(source)].sort()).toEqual(['card', 'title'])
   })
 
   it('Given a comment with a selector, when read, then it is not defined', () => {
@@ -222,6 +254,14 @@ describe('buildReport', () => {
 
   it('Given a prefix built at run time, when unused classes are listed, then a class under the prefix is not unused', () => {
     expect(unusedClasses(REPORT)).not.toContain('tone-red')
+  })
+
+  it('Given a short prefix built at run time, when unused classes are listed, then a class under it is not unused', () => {
+    const report = buildReport(
+      [file('src/a/p.tsx', "<a class={'x-' + size}/><b class={`card${n}`}/>")],
+      [file('s.css', '.x-small { a: b } .card-wide { a: b } .card { a: b }')],
+    )
+    expect(unusedClasses(report)).toEqual(['card', 'card-wide'])
   })
 
   it('Given the report, when the most used are asked, then they come most used first', () => {

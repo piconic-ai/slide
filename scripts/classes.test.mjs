@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { RAW_TAGS, groupOf, rawByGroup } from './classes-query.mjs'
+import { RAW_TAGS, groupOf, isMarkup, rawByGroup } from './classes-query.mjs'
 import { loadReport, run } from './classes.mjs'
+import { filesBelow } from './route-table.mjs'
 
 // Reading the files takes seconds under coverage, so the tests read them once.
 let loaded
@@ -31,12 +32,12 @@ function rawBySyntax(path) {
 
 describe('node scripts/classes.mjs', { timeout: 60_000 }, () => {
   it('Given every .tsx file of src/ and components/, when raw elements are counted, then the text count matches the syntax tree count', () => {
-    const files = [...reportOf().raw.keys()].filter((path) =>
-      path.endsWith('.tsx'),
-    )
-    expect(files.length).toBeGreaterThan(50)
+    const files = ['src', 'components']
+      .flatMap((dir) => filesBelow(dir).map((path) => `${dir}/${path}`))
+      .filter((path) => isMarkup(path) && path.endsWith('.tsx'))
+    expect(files.length).toBeGreaterThan(200)
     const byText = Object.fromEntries(
-      files.map((path) => [path, reportOf().raw.get(path)]),
+      files.map((path) => [path, reportOf().raw.get(path) ?? {}]),
     )
     const bySyntax = Object.fromEntries(
       files.map((path) => [path, rawBySyntax(path)]),
