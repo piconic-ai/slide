@@ -50,7 +50,7 @@
 
 ### ルートはファイル
 
-ルートは `src/routes/` のファイルで、ファイルのパスがそのまま HTTP のルートになる(`mutes/[handle]/release.post.ts` は `POST /mutes/:handle/release`)。`ls src/routes` が、ルートの一覧である。手書きで登録するルートはない。名前の規則、`_middleware.ts`、`early`・`constraints`・`onError`、別のホストのアプリ(`@operator`・`@content`・`@home`)は、`scripts/route-table-rules.mjs` の先頭にある。
+ルートは `src/routes/` のファイルで、ファイルのパスがそのまま HTTP のルートになる(`mutes/[handle]/release.post.ts` は `POST /mutes/:handle/release`)。`ls src/routes` が、ルートの一覧である。手書きで登録するルートはない。調べるには `node scripts/routes.mjs` を使う(一覧、`<語>` で絞り込み、`--uses <ルート>` で参照元とテスト、`--open <ルート>` でハンドラー)。名前の規則、`_middleware.ts`、`early`・`constraints`・`onError`、別のホストのアプリ(`@operator`・`@content`・`@home`)は、`scripts/route-table-rules.mjs` の先頭にある。
 
 - **表と URL**: `node scripts/route-table.mjs` が、ファイルから `src/app/route-table.gen.ts` を作る(手で編集しない)。URL は `routeOf('POST /mutes/:handle/release', { params })`(`@/zero/shared`)で作る。コードの中のパスの手書きは、`scripts/file-routes.test.mjs` の `KNOWN` に載せたものだけが許される。まとめて移す道具が `scripts/split-routes.mjs` にある。
 - **ハンドラー**: すべて `defineHandler`(`@/zero/server`。共通の Env にない変数を持つ app は、`createFactory<その Env>()` から取る)で書く。ビルド時に静的なトップを作る app(`src/site/home-page.tsx` の `homeSite`)だけは pages の層で `@/zero/server` を読めず、`c.env` も使わないので、`hono/handler` から取る。middleware、`param`、`response`、検証の書き方は、`zero/server.ts` の先頭にある。
