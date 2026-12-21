@@ -1,5 +1,40 @@
 # Changelog
 
+## [v0.4.51](https://github.com/piconic-ai/slide/compare/v0.4.50...v0.4.51) - 2026-12-21
+
+- ブラウザーテストの宣言の数を、ファイルごとに記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1522
+- 揺れたテストを隔離し、main を止めずに流し続ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1523
+- Codex への渡し方を skill に分け、Codex に読ませる範囲を絞る by @kfly8 in https://github.com/piconic-ai/slide/pull/1525
+- docs: dev-loop の自己レビューを codex-review から始める by @kfly8 in https://github.com/piconic-ai/slide/pull/1526
+- test: 縦読みの 3 件の隔離を解き、peitho のページ番号の確認でも時計を止める by @kfly8 in https://github.com/piconic-ai/slide/pull/1527
+- fix(f50): 一覧の題名の翻訳の POST で、Firefox・WebKit も Origin を送る by @kfly8 in https://github.com/piconic-ai/slide/pull/1530
+- test(f48): end-card の時計を固定の時刻にして、pauseAt が過去に戻らないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1531
+- test(f48): 付箋の一覧の外部の表紙を、転送先の画像までブラウザーで確かめる by @kfly8 in https://github.com/piconic-ai/slide/pull/1532
+- feat(drops): ドロップ枠の進捗を <progress> で表し、3 画面の CSP から 'unsafe-inline' を外す by @kfly8 in https://github.com/piconic-ai/slide/pull/1534
+- fix(site): クライアントの zod を jitless にして、eval の CSP の違反を出さない by @kfly8 in https://github.com/piconic-ai/slide/pull/1536
+- docs: 長い文書は節ごとに読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1538
+- refactor: /mutes・/blocks・/follows のルートをファイルから作る by @kfly8 in https://github.com/piconic-ai/slide/pull/1539
+- refactor: 基盤を @/zero/server と @/zero/shared で読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1540
+- refactor: 通知・付箋・アカウント削除などの 5 つの app をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1542
+- feat: ディレクトリごとのミドルウェア(_middleware.ts)と /auth のファイルのルート化 by @kfly8 in https://github.com/piconic-ai/slide/pull/1543
+- refactor: /reports をファイルのルートへ(制約つきパラメーターと再 export) by @kfly8 in https://github.com/piconic-ai/slide/pull/1544
+- refactor: /api/public/translations をファイルのルートへ(共有の宣言の移動と import の書き換え) by @kfly8 in https://github.com/piconic-ai/slide/pull/1545
+- refactor: /my/slides と /api/slides をファイルのルートへ(21 本) by @kfly8 in https://github.com/piconic-ai/slide/pull/1546
+- refactor: コミュニティのルート 28 本をファイルのルートへ(末尾ワイルドカードと use の登録順) by @kfly8 in https://github.com/piconic-ai/slide/pull/1547
+- refactor: トップ・設定・埋め込み・リンク・書き出しの 24 本をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1548
+- refactor: MCP と OAuth の 10 本をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1549
+- refactor: 表紙・ログイン・登録・アップロード受領の 12 本をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1550
+- refactor: 先頭が _ のパス(offline の evict と mock feed)をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1551
+- refactor: help・robots.txt・利用規約・goodbye をファイルのルートへ(ゲートの前) by @kfly8 in https://github.com/piconic-ai/slide/pull/1552
+- refactor: アップロード API の 6 本をファイルのルートへ(onError と fileRoutesApp) by @kfly8 in https://github.com/piconic-ai/slide/pull/1553
+- refactor: 共有 URL の入口(GET *)をファイルのルートへ by @kfly8 in https://github.com/piconic-ai/slide/pull/1554
+- refactor: operator ホストのルート 24 本をファイルへ(@operator と app の欄) by @kfly8 in https://github.com/piconic-ai/slide/pull/1555
+- refactor: content ホストのルート 7 本をファイルへ(@content) by @kfly8 in https://github.com/piconic-ai/slide/pull/1556
+- refactor: 匿名トップページの入口(@home)をファイルへ。手書きのルートは 0 本に by @kfly8 in https://github.com/piconic-ai/slide/pull/1557
+- docs: architecture.md を半分に縮め、規則を検査の先頭に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1558
+- feat: ルートの一覧と逆引きの道具を scripts/routes.mjs としてリポジトリに置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1559
+- feat: 機能の部品の木と共有を調べる道具 scripts/components.mjs by @kfly8 in https://github.com/piconic-ai/slide/pull/1561
+
 ## [v0.4.50](https://github.com/piconic-ai/slide/compare/v0.4.49...v0.4.50) - 2026-12-18
 
 - chore: ルートのハンドラーを defineHandler で書く決まりを文書にし、検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/1518
