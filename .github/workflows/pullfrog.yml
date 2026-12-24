@@ -30,7 +30,10 @@ jobs:
           persist-credentials: false
       - uses: pullfrog/pullfrog@v0.1.171
         with:
-          model: openai/gpt-6.1-sol
+          # One of Pullfrog's own names, which follow the latest version of a tier. `effort` did not apply to
+          # `openai/gpt-6.1-sol`, a version Pullfrog does not list.
+          model: openai/gpt-astra
+          effort: high
           push: disabled
           timeout: 30m
           prompt: ${{ inputs.prompt }}
