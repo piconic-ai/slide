@@ -95,6 +95,10 @@ export const designTokensCss = `:root {
   --text-body: 17px;
   --text-note: 15px;
 
+  /* Place — every screen begins at the left edge of the logo. */
+  --pad: 30px;
+  --page: 1400px;
+
   /* Shape — a slide has right angles, what opens has 18px, what is pressed or
      written in is a pill. */
   --line: 2.5px;
@@ -109,6 +113,7 @@ export const designTokensCss = `:root {
 @media (max-width: 760px) {
   :root {
     --text-body: 16px;
+    --pad: 18px;
   }
 }
 

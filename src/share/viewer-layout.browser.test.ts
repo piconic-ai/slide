@@ -429,8 +429,8 @@ test('F03-AC134: Given slides with nothing for a right column but the author, Wh
   const page = await openViewer('/@owner/bare')
   expect(await layoutEl(page).getAttribute('data-side')).toBe('false')
   const actions = await box(page.locator('.viewer-actions'))
-  // The layout's own padding is 32px on each side.
-  expect(Math.abs(actions.x + actions.width - (1280 - 32))).toBeLessThan(2)
+  // The layout's own padding is 30px on each side.
+  expect(Math.abs(actions.x + actions.width - (1280 - 30))).toBeLessThan(2)
   await close(page)
 }, 30_000)
 
