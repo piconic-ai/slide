@@ -27,6 +27,17 @@
       "stateful": false
     },
     {
+      "name": "progress",
+      "title": "Progress",
+      "category": "display",
+      "description": "Progress Component Displays an indicator showing the completion progress of a task. Supports controlled mode where the parent updates the value reactively.",
+      "tags": [
+        "stateful",
+        "aria"
+      ],
+      "stateful": true
+    },
+    {
       "name": "switch",
       "title": "Switch",
       "category": "input",
