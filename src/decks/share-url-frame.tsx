@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { JSX } from 'hono/jsx/jsx-runtime'
@@ -136,7 +137,7 @@ const changeForm = (
           {t.renamableNote}
         </p>
       </div>
-      <button class="button-secondary">{t.change}</button>
+      <Button variant="outline">{t.change}</Button>
     </form>
   </details>
 )

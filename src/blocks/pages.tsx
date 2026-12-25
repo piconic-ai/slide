@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import { accountTitles } from '../decks/pages'
@@ -106,9 +107,7 @@ export function blockFormBody(target: BlockTarget, back: string, lang: Lang) {
         <form method="post" action={routeOf('POST /blocks')}>
           <input type="hidden" name="handle" value={target.handle} />
           <input type="hidden" name="slide" value={back} />
-          <button class="button-primary" type="submit">
-            {t.submit}
-          </button>
+          <Button type="submit">{t.submit}</Button>
         </form>
         <a class="button-secondary" href={back}>
           {t.cancel}

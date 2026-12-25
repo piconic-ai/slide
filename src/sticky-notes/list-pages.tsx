@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { EmptyState } from '@/components/EmptyState'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
@@ -148,13 +149,13 @@ function noteBody(row: ListNote, lang: Lang, query: ListQuery, now: number) {
             }) + listPath(query).slice(NOTES_PATH.length)
           }
         >
-          <button
-            class="button-secondary"
+          <Button
+            variant="outline"
             type="submit"
             aria-label={t.remove + ': ' + [...memo].slice(0, 32).join('')}
           >
             {t.remove}
-          </button>
+          </Button>
         </form>
       )}
     </li>

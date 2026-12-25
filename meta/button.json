@@ -2,79 +2,37 @@
   "name": "button",
   "title": "Button",
   "category": "input",
-  "description": "Button Component A versatile button component with multiple visual variants and sizes. Inspired by shadcn/ui with CSS variable theming support.",
-  "tags": [
-    "aria"
-  ],
+  "description": "The button of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
+  "tags": [],
   "stateful": false,
   "props": [
     {
       "name": "variant",
       "type": "ButtonVariant",
       "required": false,
-      "default": "default",
-      "description": "Visual style of the button."
+      "description": "What pressing it does; black without one."
     },
     {
-      "name": "size",
-      "type": "ButtonSize",
+      "name": "className",
+      "type": "string",
       "required": false,
-      "default": "default",
-      "description": "Size of the button."
-    },
-    {
-      "name": "asChild",
-      "type": "boolean",
-      "required": false,
-      "default": "false",
-      "description": "When true, renders child element with button styling instead of `<button>`. Useful for creating button-styled links or custom elements."
+      "description": ""
     },
     {
       "name": "children",
       "type": "Child",
       "required": false,
-      "description": "Children to render inside the button."
+      "description": ""
     }
   ],
-  "variants": {
-    "ButtonVariant": [
-      "default",
-      "destructive",
-      "outline",
-      "secondary",
-      "ghost",
-      "link"
-    ],
-    "ButtonSize": [
-      "default",
-      "sm",
-      "lg",
-      "icon",
-      "icon-sm",
-      "icon-lg"
-    ]
-  },
-  "examples": [
-    {
-      "title": "Basic usage",
-      "code": "<Button>Click me</Button>"
-    },
-    {
-      "title": "With variant and size",
-      "code": "<Button variant=\"destructive\" size=\"lg\">Delete</Button>"
-    },
-    {
-      "title": "As a link (polymorphic rendering)",
-      "code": "<Button asChild>\n  <a href=\"/home\">Go Home</a>\n</Button>"
-    }
-  ],
+  "examples": [],
   "accessibility": {
     "ariaAttributes": [],
     "dataAttributes": []
   },
   "dependencies": {
     "internal": [
-      "slot"
+      "button-class"
     ],
     "external": []
   },

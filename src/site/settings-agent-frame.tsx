@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { dayFormats } from '../share/dates'
 import { CopyField } from '@/components/CopyField'
@@ -98,13 +99,13 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
                       : t.lastUsedOn(dayOf(agent.lastUsedAt, lang))}
                   </span>
                 </span>
-                <button
-                  class="button-secondary"
+                <Button
+                  variant="outline"
                   type="submit"
                   aria-label={t.revoke.name(agent.name)}
                 >
                   {t.revoke.label}
-                </button>
+                </Button>
               </form>
             </li>
           ))}

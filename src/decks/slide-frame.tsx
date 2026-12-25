@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { StatusChip } from '@/components/StatusChip'
 import {
   hiddenRevision,
@@ -92,9 +93,7 @@ function rowForm(
           value={row.version.deploymentId}
         />
       ) : null}
-      <button class={primary ? 'button-primary' : 'button-secondary'}>
-        {label}
-      </button>
+      <Button variant={primary ? 'default' : 'outline'}>{label}</Button>
     </form>
   )
 }

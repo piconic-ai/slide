@@ -72,7 +72,9 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
 
 1. `bf search <言葉>` で探し、[ui.barefootjs.dev](https://ui.barefootjs.dev) で動きと使い方を見る。
 2. `bf add <部品>` で `components/ui/` に取り込み、その出力だけを 1 つの commit にする。次の commit からの差分が、slide で直したところになる。取り込んだあとは、`bf docs <部品>` で props を読める。
-3. 見た目を DESIGN.md に合わせる。使わない種類と大きさは消す。registry の更新は追わない。registry の部品は `'use client'` 付きで届くので、状態も、イベントも、`ref` も持たない部品は外す。`'use client'` の部品からも使うものは、付けたままにする(`AGENTS.md` の「UI コンポーネント」)。
+3. 見た目を DESIGN.md に合わせる。使わない種類と大きさは消す。registry の更新は追わない。見た目は、共通の CSS のクラスで付ける。registry が使う UnoCSS のクラスは `@layer` に入るので、共通の CSS の、要素に直接付けた規則(`a`、`button` など)に負ける。直したら `node_modules/.bin/bf meta extract` で `meta/` を作り直し(できた `meta/llms.txt` は消す)、`bf docs` が slide の props を出すようにする。
+   - registry の部品は `'use client'` 付きで届く。状態も、イベントも、`ref` も持たない部品は、外す。
+   - `'use client'` の部品からも、サーバーで書くだけの画面からも使うものは、2 つに分ける。`components/ui/<部品>`(`index.tsx`)は `'use client'` のままにし、`components/ui/<部品>/server` には付けない。前のものをサーバーの画面で使うと、部品ごとに script と props の JSON が付くからである。クラスの決め方は `src/site/` に 1 つだけ置き、両方から使う(例: `src/site/button-class.ts`)。
 4. 画面の生の要素を、その部品に置き換える。1 つの PR で、1 種類の部品を扱う。
 5. 置き換える前と後で、既存の受け入れ条件のテストを、期待を変えずに通す。スクリプトが動かないときも、フォームとリンクが使えることを保つ。
 6. 状態を持つ部品は、`bf debug summary` で、配る JS の大きさを比べ、PR に書く。
@@ -82,7 +84,7 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
 
 **registry にないもの。** スライドの表紙とポスターは、slide だけの部品として書く。アップロードの枠は、registry の `button`、`input-group`、`progress` を組み合わせて作る。ui.barefootjs.dev の [file-upload](https://ui.barefootjs.dev/components/file-upload) は、取り込めないドキュメントの例なので、並びと言葉の参考にする。
 
-**検査。** 画面のファイルに、生の `<button>`、`<input>`(`type="hidden"` を除く)、`<textarea>`、`<select>` が増えたら、CI を落とす。いまある分は「既知の一覧」に入れ、減らすだけにする(`scripts/route-handlers.test.mjs` と同じ方式)。数え方は `scripts/classes-query.mjs` を使う。`components/ui/` の中は数えない。最初の置き換えの PR で足す。
+**検査。** 画面のファイルに、生の `<button>`、`<input>`(`type="hidden"` を除く)、`<textarea>`、`<select>` が増えたら、CI が落ちる(`scripts/raw-elements.test.mjs`)。まだ置き換えていない分は、そのファイルの「既知の一覧」にあり、減らすだけにする。`components/ui/` の中は数えない。押すと移るリンクは `<a>` のままにし、ボタンと同じクラス(`button-primary`、`button-secondary`、`button-danger`)を付ける。
 
 ## 書体の配信
 

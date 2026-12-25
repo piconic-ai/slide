@@ -1,3 +1,4 @@
+import { Button } from './ui/button/server'
 import type { Handle } from '../src/share/handle'
 
 /** A reader can confirm the action and return to the page they came from. */
@@ -19,9 +20,7 @@ export function RelationshipForm(props: {
           <input type="hidden" name="handle" value={props.handle} />
         )}
         <input type="hidden" name="slide" value={props.back} />
-        <button className="button-primary" type="submit">
-          {props.submit}
-        </button>
+        <Button type="submit">{props.submit}</Button>
       </form>
       <p>
         <a className="button-secondary" href={props.back}>

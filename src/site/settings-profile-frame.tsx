@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { Button } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
@@ -312,9 +313,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
           choice={t.pictureChoice}
           notice={notice}
         />
-        <button class="button-primary" type="submit">
-          {t.save}
-        </button>
+        <Button type="submit">{t.save}</Button>
       </form>
       <form
         id="picture-upload"

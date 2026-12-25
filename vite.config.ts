@@ -20,8 +20,8 @@ export default defineConfig({
     // this plugin's own `transform` hook runs) and has no notion of
     // tsconfig `paths` without this. Points at the SOURCE tree (not
     // `dist/components`, the compiled SSR output tsconfig also maps):
-    // Vite's client bundler only ever needs to resolve the starter
-    // Counter's `@/components/ui/button` import to a real `.tsx` file
+    // Vite's client bundler only ever needs to resolve a part's
+    // `@/components/ui/button` import to a real `.tsx` file
     // to bundle, which is always the source one.
     alias: {
       '@/components': resolve(HERE, 'components'),
