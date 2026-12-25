@@ -136,6 +136,7 @@ export const viewerPolicy = (
     "script-src 'self'",
     "connect-src 'self'",
     "style-src 'self'",
+    "font-src 'self'",
     `img-src 'self' ${contentBase.protocol}//*.${contentBase.host}`,
     "base-uri 'none'",
     // Owner-only slides open by a form to their origin (the launch), and the

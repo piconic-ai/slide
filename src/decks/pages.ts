@@ -6,7 +6,7 @@ import { loginContent, missingDeckContent } from './access-content'
 // The header asks the service who is signed in, hence connect-src.
 // The one image a page shows is an author's picture, served by the service: on
 // their profile, and as the header's icon when they are signed in.
-export const PAGE_POLICY = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; img-src 'self'`
+export const PAGE_POLICY = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; font-src 'self'; img-src 'self'`
 
 /**
  * The static top page fetches its recent decks from the same origin and

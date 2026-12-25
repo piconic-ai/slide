@@ -132,6 +132,17 @@ test('F03-AC73: Given a policy that names nothing for a directive, When a page a
       false,
     ),
   ).toBe(true)
+  // A tab opened before the service had faces reads the next page whole.
+  expect(
+    policyCovers(
+      "default-src 'none'; style-src 'self'",
+      "default-src 'none'; style-src 'self'; font-src 'self'",
+      false,
+    ),
+  ).toBe(false)
+  expect(policyCovers("default-src 'self'", "font-src 'self'", false)).toBe(
+    true,
+  )
   expect(policyCovers("default-src 'none'", "form-action 'self'", true)).toBe(
     true,
   )

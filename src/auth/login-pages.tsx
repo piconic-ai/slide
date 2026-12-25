@@ -24,6 +24,7 @@ export const loginPolicy = (turnstile: boolean): string => {
     `img-src 'self'`,
     `frame-src ${turnstile ? TURNSTILE_ORIGIN : `'none'`}`,
     `style-src 'self'`,
+    `font-src 'self'`,
     `base-uri 'none'`,
     `form-action 'self'`,
     `frame-ancestors 'none'`,

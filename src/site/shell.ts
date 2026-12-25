@@ -1,8 +1,9 @@
 /**
  * What the shared header needs from a page's policy: its script, the request
- * that asks who is signed in, and the author's picture, which the service serves.
+ * that asks who is signed in, the author's picture, which the service serves,
+ * and the faces it is set in (src/site/font-faces.ts).
  */
-export const SHELL_SOURCES = `script-src 'self'; connect-src 'self'; img-src 'self'`
+export const SHELL_SOURCES = `script-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'`
 
 /** A page of service markup only: the shared frame and nothing else. */
 export const PLAIN_PAGE_POLICY = `default-src 'none'; ${SHELL_SOURCES}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
